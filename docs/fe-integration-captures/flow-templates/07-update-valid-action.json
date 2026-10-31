@@ -3,7 +3,7 @@
   "note": "",
   "request": {
     "method": "PUT",
-    "path": "/api/v1/flows/61cc51bb-9e50-4d2e-ba73-56456217d2be",
+    "path": "/api/v1/flows/6ac88933-67bb-4568-aab6-12d529b1f5d2",
     "auth": "tenant admin (dependency override)",
     "body": {
       "nodes": {
@@ -14,7 +14,7 @@
             "type": "action_call",
             "config": {
               "next_node_id": "end",
-              "action_id": "80557182-66dd-4379-9286-4b61c383e9a8"
+              "action_id": "06b38bcb-3299-4a9c-af52-6065f8ceb125"
             }
           },
           {
@@ -32,11 +32,11 @@
   "response": {
     "status": 200,
     "body": {
-      "name": "Flow 6c1c1c",
+      "name": "Flow da0d35",
       "description": "Regression flow",
       "trigger_type": "manual",
       "trigger_config": {
-        "menu_label": "Flow 6c1c1c",
+        "menu_label": "Flow da0d35",
         "exclude_from_router": false
       },
       "nodes": {
@@ -47,7 +47,7 @@
             "type": "action_call",
             "config": {
               "next_node_id": "end",
-              "action_id": "80557182-66dd-4379-9286-4b61c383e9a8"
+              "action_id": "06b38bcb-3299-4a9c-af52-6065f8ceb125"
             }
           },
           {
@@ -61,14 +61,14 @@
         "edges": []
       },
       "priority": 100,
-      "id": "61cc51bb-9e50-4d2e-ba73-56456217d2be",
-      "tenant_id": "738b933c-8f1e-49aa-8b45-e9a256ede9e6",
+      "id": "6ac88933-67bb-4568-aab6-12d529b1f5d2",
+      "tenant_id": "15fdcc36-d8e2-4337-85f4-4607068a874e",
       "status": "draft",
       "is_active": false,
       "version": 1,
       "created_by": null,
-      "created_at": "2026-10-31T21:42:40",
-      "updated_at": "2026-10-31T21:42:40"
+      "created_at": "2026-10-31T21:47:01",
+      "updated_at": "2026-10-31T21:47:01"
     }
   }
 }

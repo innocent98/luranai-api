@@ -9,6 +9,7 @@ script creates and discards. No uvicorn, no Postgres, no network. The tenant-adm
 is overridden with a throwaway tenant (the auth line in each capture names the role); that is the
 one thing not exercised live. Nothing outside this process is touched.
 
+    # with the CI test env block exported (see below):
     python scripts/capture_flow_templates.py
 """
 
@@ -22,10 +23,11 @@ from uuid import uuid4
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-# Public dummy values (the same ones CI uses); only set when the caller has not provided real ones.
+# Non-secret defaults for settings the app requires at import. The four secret-shaped settings are
+# NOT defaulted here: take them from the throwaway test block in .github/workflows/ci.yml
+# (SECRET_KEY, OPENAI_API_KEY, PAYSTACK_SECRET_KEY, FIRST_SUPERUSER_PASSWORD). Nothing is sent anywhere.
 for key, value in {
     "ENVIRONMENT": "test",
-    "SECRET_KEY": "test_secret_key_for_ci_testing_32chars_minimum",
     "DATABASE_URL": "sqlite:///:memory:",
     "REDIS_URL": "redis://localhost:6379/0",
     "SERVER_HOST": "http://localhost:8000",
@@ -33,12 +35,17 @@ for key, value in {
     "FRONTEND_DOC_URL": "http://localhost:3002",
     "QDRANT_URL": "http://localhost:6333",
     "QDRANT_COLLECTION_NAME": "test_collection",
-    "OPENAI_API_KEY": "sk-test-ci-openai-key",
-    "PAYSTACK_SECRET_KEY": "sk_test_ci_testing_key_12345",
     "FIRST_SUPERUSER_EMAIL": "ci_admin@test.com",
-    "FIRST_SUPERUSER_PASSWORD": "CI_Test_P@ssw0rd_2026!",
 }.items():
     os.environ.setdefault(key, value)
+
+_missing = [
+    k
+    for k in ("SECRET_KEY", "OPENAI_API_KEY", "PAYSTACK_SECRET_KEY", "FIRST_SUPERUSER_PASSWORD")
+    if not os.environ.get(k)
+]
+if _missing:
+    sys.exit(f"Set {', '.join(_missing)} (use the throwaway test values from ci.yml) and re-run.")
 
 from cryptography.fernet import Fernet  # noqa: E402
 

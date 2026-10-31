@@ -12,8 +12,8 @@
     "body": {
       "templates": [
         {
-          "id": "804d036d-31eb-474a-a006-45a71547add9",
-          "name": "tpl-81db0713",
+          "id": "e10e527c-65c5-4390-b29a-f4e324befdff",
+          "name": "tpl-aafc7eb3",
           "description": "Greets then ends",
           "category": "support",
           "min_tier": "trial",

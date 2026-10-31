@@ -3,7 +3,7 @@
   "note": "action_id that does not exist for this tenant.",
   "request": {
     "method": "PUT",
-    "path": "/api/v1/flows/61cc51bb-9e50-4d2e-ba73-56456217d2be",
+    "path": "/api/v1/flows/6ac88933-67bb-4568-aab6-12d529b1f5d2",
     "auth": "tenant admin (dependency override)",
     "body": {
       "nodes": {
@@ -14,7 +14,7 @@
             "type": "action_call",
             "config": {
               "next_node_id": "end",
-              "action_id": "37839fe8-f57e-4c50-ab61-3f589a33c131"
+              "action_id": "d47d2e6d-765e-4cd9-ae0b-7a5a483e3353"
             }
           },
           {
@@ -32,7 +32,7 @@
   "response": {
     "status": 400,
     "body": {
-      "detail": "ACTION_CALL node 'act' references unknown action_id: 37839fe8-f57e-4c50-ab61-3f589a33c131"
+      "detail": "ACTION_CALL node 'act' references unknown action_id: d47d2e6d-765e-4cd9-ae0b-7a5a483e3353"
     }
   }
 }

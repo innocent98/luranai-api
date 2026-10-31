@@ -19,13 +19,13 @@ Auth: tenant admin. Additive change: `nodes` is unchanged; `template_nodes` and 
 
 *Capture:* `docs/fe-integration-captures/flow-templates/01-template-detail.json`
 
-`GET /api/v1/flows/templates/804d036d-31eb-474a-a006-45a71547add9`  (auth: tenant admin (dependency override))
+`GET /api/v1/flows/templates/e10e527c-65c5-4390-b29a-f4e324befdff`  (auth: tenant admin (dependency override))
 
 Response **200**:
 ```json
 {
-  "id": "804d036d-31eb-474a-a006-45a71547add9",
-  "name": "tpl-81db0713",
+  "id": "e10e527c-65c5-4390-b29a-f4e324befdff",
+  "name": "tpl-aafc7eb3",
   "description": "Greets then ends",
   "category": "support",
   "min_tier": "trial",
@@ -33,7 +33,7 @@ Response **200**:
     "trigger_type": "manual",
     "keywords": [],
     "match_mode": "word",
-    "menu_label": "tpl-81db0713",
+    "menu_label": "tpl-aafc7eb3",
     "menu_description": "Greets then ends",
     "exclude_from_router": false
   },
@@ -151,7 +151,7 @@ Unknown or inactive template:
 
 *Capture:* `docs/fe-integration-captures/flow-templates/03-template-detail-unknown.json`
 
-`GET /api/v1/flows/templates/83f3f5c5-cabe-473e-886f-4dc87fe9dd93`  (auth: tenant admin (dependency override))
+`GET /api/v1/flows/templates/0ec33f90-0135-44af-91e3-4b344c6d943f`  (auth: tenant admin (dependency override))
 
 Response **404**:
 ```json
@@ -166,7 +166,7 @@ Only requests that include `nodes` are validated. The new rule: every `action_ca
 
 *Capture:* `docs/fe-integration-captures/flow-templates/04-update-unknown-action.json` (action does not exist)
 
-`PUT /api/v1/flows/61cc51bb-9e50-4d2e-ba73-56456217d2be`  (auth: tenant admin (dependency override))
+`PUT /api/v1/flows/6ac88933-67bb-4568-aab6-12d529b1f5d2`  (auth: tenant admin (dependency override))
 
 Request body:
 ```json
@@ -179,7 +179,7 @@ Request body:
         "type": "action_call",
         "config": {
           "next_node_id": "end",
-          "action_id": "37839fe8-f57e-4c50-ab61-3f589a33c131"
+          "action_id": "d47d2e6d-765e-4cd9-ae0b-7a5a483e3353"
         }
       },
       {
@@ -198,13 +198,13 @@ Request body:
 Response **400**:
 ```json
 {
-  "detail": "ACTION_CALL node 'act' references unknown action_id: 37839fe8-f57e-4c50-ab61-3f589a33c131"
+  "detail": "ACTION_CALL node 'act' references unknown action_id: d47d2e6d-765e-4cd9-ae0b-7a5a483e3353"
 }
 ```
 
 *Capture:* `docs/fe-integration-captures/flow-templates/05-update-malformed-action-id.json` (malformed id is reported the same way, not as a server error)
 
-`PUT /api/v1/flows/61cc51bb-9e50-4d2e-ba73-56456217d2be`  (auth: tenant admin (dependency override))
+`PUT /api/v1/flows/6ac88933-67bb-4568-aab6-12d529b1f5d2`  (auth: tenant admin (dependency override))
 
 Request body:
 ```json
@@ -242,7 +242,7 @@ Response **400**:
 
 *Capture:* `docs/fe-integration-captures/flow-templates/06-update-other-tenants-action.json` (another tenant's action looks exactly like an unknown one)
 
-`PUT /api/v1/flows/61cc51bb-9e50-4d2e-ba73-56456217d2be`  (auth: tenant admin (dependency override))
+`PUT /api/v1/flows/6ac88933-67bb-4568-aab6-12d529b1f5d2`  (auth: tenant admin (dependency override))
 
 Request body:
 ```json
@@ -255,7 +255,7 @@ Request body:
         "type": "action_call",
         "config": {
           "next_node_id": "end",
-          "action_id": "42288f26-5a6f-4ab6-949a-e0026ec215ec"
+          "action_id": "79a76364-1a1b-4cb1-8b3d-256a29ef873e"
         }
       },
       {
@@ -274,7 +274,7 @@ Request body:
 Response **400**:
 ```json
 {
-  "detail": "ACTION_CALL node 'act' references unknown action_id: 42288f26-5a6f-4ab6-949a-e0026ec215ec"
+  "detail": "ACTION_CALL node 'act' references unknown action_id: 79a76364-1a1b-4cb1-8b3d-256a29ef873e"
 }
 ```
 
@@ -282,7 +282,7 @@ Success is unchanged:
 
 *Capture:* `docs/fe-integration-captures/flow-templates/07-update-valid-action.json` (valid own action)
 
-`PUT /api/v1/flows/61cc51bb-9e50-4d2e-ba73-56456217d2be`  (auth: tenant admin (dependency override))
+`PUT /api/v1/flows/6ac88933-67bb-4568-aab6-12d529b1f5d2`  (auth: tenant admin (dependency override))
 
 Request body:
 ```json
@@ -295,7 +295,7 @@ Request body:
         "type": "action_call",
         "config": {
           "next_node_id": "end",
-          "action_id": "80557182-66dd-4379-9286-4b61c383e9a8"
+          "action_id": "06b38bcb-3299-4a9c-af52-6065f8ceb125"
         }
       },
       {
@@ -314,11 +314,11 @@ Request body:
 Response **200**:
 ```json
 {
-  "name": "Flow 6c1c1c",
+  "name": "Flow da0d35",
   "description": "Regression flow",
   "trigger_type": "manual",
   "trigger_config": {
-    "menu_label": "Flow 6c1c1c",
+    "menu_label": "Flow da0d35",
     "exclude_from_router": false
   },
   "nodes": {
@@ -329,7 +329,7 @@ Response **200**:
         "type": "action_call",
         "config": {
           "next_node_id": "end",
-          "action_id": "80557182-66dd-4379-9286-4b61c383e9a8"
+          "action_id": "06b38bcb-3299-4a9c-af52-6065f8ceb125"
         }
       },
       {
@@ -343,14 +343,14 @@ Response **200**:
     "edges": []
   },
   "priority": 100,
-  "id": "61cc51bb-9e50-4d2e-ba73-56456217d2be",
-  "tenant_id": "738b933c-8f1e-49aa-8b45-e9a256ede9e6",
+  "id": "6ac88933-67bb-4568-aab6-12d529b1f5d2",
+  "tenant_id": "15fdcc36-d8e2-4337-85f4-4607068a874e",
   "status": "draft",
   "is_active": false,
   "version": 1,
   "created_by": null,
-  "created_at": "2026-10-31T21:42:40",
-  "updated_at": "2026-10-31T21:42:40"
+  "created_at": "2026-10-31T21:47:01",
+  "updated_at": "2026-10-31T21:47:01"
 }
 ```
 
@@ -358,7 +358,7 @@ Structural errors and plan-limit errors now arrive as the **bare message** (they
 
 *Capture:* `docs/fe-integration-captures/flow-templates/08-update-structure-error.json`
 
-`PUT /api/v1/flows/61cc51bb-9e50-4d2e-ba73-56456217d2be`  (auth: tenant admin (dependency override))
+`PUT /api/v1/flows/6ac88933-67bb-4568-aab6-12d529b1f5d2`  (auth: tenant admin (dependency override))
 
 Request body:
 ```json
@@ -396,7 +396,7 @@ Response **400**:
 
 *Capture:* `docs/fe-integration-captures/flow-templates/09-update-webhook-not-on-plan.json` (tenant on a plan without webhooks)
 
-`PUT /api/v1/flows/61cc51bb-9e50-4d2e-ba73-56456217d2be`  (auth: tenant admin (dependency override))
+`PUT /api/v1/flows/6ac88933-67bb-4568-aab6-12d529b1f5d2`  (auth: tenant admin (dependency override))
 
 Request body:
 ```json
@@ -441,16 +441,16 @@ Only one new check: action nodes are verified. Nothing else about activation cha
 
 *Capture:* `docs/fe-integration-captures/flow-templates/10-activate-valid.json` (valid flow with a valid action)
 
-`POST /api/v1/flows/55e26b27-a2af-41e9-bb1f-e3fd3c7f848a/activate`  (auth: tenant admin (dependency override))
+`POST /api/v1/flows/cb8633ce-f89b-48e5-bcbd-804d8e7cb77d/activate`  (auth: tenant admin (dependency override))
 
 Response **200**:
 ```json
 {
-  "name": "Flow 624c29",
+  "name": "Flow 106c61",
   "description": "Regression flow",
   "trigger_type": "manual",
   "trigger_config": {
-    "menu_label": "Flow 624c29",
+    "menu_label": "Flow 106c61",
     "exclude_from_router": false
   },
   "nodes": {
@@ -461,7 +461,7 @@ Response **200**:
         "type": "action_call",
         "config": {
           "next_node_id": "end",
-          "action_id": "a248cb8e-9e4c-4deb-b962-806a05aba008"
+          "action_id": "add6db12-5f62-46f9-a03f-1f3059408608"
         }
       },
       {
@@ -475,31 +475,31 @@ Response **200**:
     "edges": []
   },
   "priority": 100,
-  "id": "55e26b27-a2af-41e9-bb1f-e3fd3c7f848a",
-  "tenant_id": "738b933c-8f1e-49aa-8b45-e9a256ede9e6",
+  "id": "cb8633ce-f89b-48e5-bcbd-804d8e7cb77d",
+  "tenant_id": "15fdcc36-d8e2-4337-85f4-4607068a874e",
   "status": "active",
   "is_active": true,
   "version": 1,
   "created_by": null,
-  "created_at": "2026-10-31T21:42:40",
-  "updated_at": "2026-10-31T21:42:40"
+  "created_at": "2026-10-31T21:47:01",
+  "updated_at": "2026-10-31T21:47:01"
 }
 ```
 
 *Capture:* `docs/fe-integration-captures/flow-templates/11-activate-dangling-action.json` (the action was deleted after the flow was built)
 
-`POST /api/v1/flows/3a043e5a-c8a9-419e-8df9-043c97da093b/activate`  (auth: tenant admin (dependency override))
+`POST /api/v1/flows/3be8eeb5-7431-46da-ab0d-ce3dac9b0cd3/activate`  (auth: tenant admin (dependency override))
 
 Response **400**:
 ```json
 {
-  "detail": "ACTION_CALL node 'act' references unknown action_id: cffd5996-e2ef-4ca8-bc01-2a7d4e905ee8"
+  "detail": "ACTION_CALL node 'act' references unknown action_id: 3330d4de-0e3b-4622-b3e0-018c9bfb77ee"
 }
 ```
 
 *Capture:* `docs/fe-integration-captures/flow-templates/12-activate-action-call-without-action-id.json` (action node saved without any action_id)
 
-`POST /api/v1/flows/816a109c-9cfe-4d3c-a43e-7d80a75bfb21/activate`  (auth: tenant admin (dependency override))
+`POST /api/v1/flows/42c29acb-07f4-441a-b5ba-cccc92be0c28/activate`  (auth: tenant admin (dependency override))
 
 Response **400**:
 ```json
@@ -512,16 +512,16 @@ Flows with a loose legacy structure still activate (no `next_node_id`, `from`/`t
 
 *Capture:* `docs/fe-integration-captures/flow-templates/13-activate-legacy-loose-structure.json`
 
-`POST /api/v1/flows/0c609e4f-55ea-4f30-acb8-32d2eae76c78/activate`  (auth: tenant admin (dependency override))
+`POST /api/v1/flows/f523ab02-326a-4b83-b3c9-491258e30e34/activate`  (auth: tenant admin (dependency override))
 
 Response **200**:
 ```json
 {
-  "name": "Flow d5c98f",
+  "name": "Flow 911e9d",
   "description": "Regression flow",
   "trigger_type": "manual",
   "trigger_config": {
-    "menu_label": "Flow d5c98f",
+    "menu_label": "Flow 911e9d",
     "exclude_from_router": false
   },
   "nodes": {
@@ -550,14 +550,14 @@ Response **200**:
     ]
   },
   "priority": 100,
-  "id": "0c609e4f-55ea-4f30-acb8-32d2eae76c78",
-  "tenant_id": "738b933c-8f1e-49aa-8b45-e9a256ede9e6",
+  "id": "f523ab02-326a-4b83-b3c9-491258e30e34",
+  "tenant_id": "15fdcc36-d8e2-4337-85f4-4607068a874e",
   "status": "active",
   "is_active": true,
   "version": 1,
   "created_by": null,
-  "created_at": "2026-10-31T21:42:40",
-  "updated_at": "2026-10-31T21:42:40"
+  "created_at": "2026-10-31T21:47:01",
+  "updated_at": "2026-10-31T21:47:01"
 }
 ```
 
@@ -569,14 +569,14 @@ Auth: tenant admin, and the flow must belong to the caller's tenant. The executi
 
 *Capture:* `docs/fe-integration-captures/flow-templates/14-execution-detail.json` (fixture execution; real runs also fill started_at / completed_at / result_data)
 
-`GET /api/v1/flows/52508586-1afc-4001-a266-af3e66487ecf/executions/e5322ef6-fc29-46cb-ac84-b5471c102074`  (auth: tenant admin (dependency override))
+`GET /api/v1/flows/0985106d-e110-427f-be4f-c8aa9ac1c107/executions/bf02b2bc-13b2-448d-bfe8-b8c17bfc8f15`  (auth: tenant admin (dependency override))
 
 Response **200**:
 ```json
 {
-  "id": "e5322ef6-fc29-46cb-ac84-b5471c102074",
-  "flow_id": "52508586-1afc-4001-a266-af3e66487ecf",
-  "session_id": "3c1501b8-d3f7-4dc6-8e34-ba628f062284",
+  "id": "bf02b2bc-13b2-448d-bfe8-b8c17bfc8f15",
+  "flow_id": "0985106d-e110-427f-be4f-c8aa9ac1c107",
+  "session_id": "c95bb089-b1a8-46ed-9e6c-773c1df593bb",
   "current_node_id": "hello",
   "collected_data": {
     "name": "Ada"
@@ -586,8 +586,8 @@ Response **200**:
   "error_message": null,
   "started_at": null,
   "completed_at": null,
-  "created_at": "2026-10-31T21:42:40",
-  "updated_at": "2026-10-31T21:42:40"
+  "created_at": "2026-10-31T21:47:01",
+  "updated_at": "2026-10-31T21:47:01"
 }
 ```
 
@@ -595,7 +595,7 @@ Errors:
 
 *Capture:* `docs/fe-integration-captures/flow-templates/15-execution-not-in-this-flow.json`
 
-`GET /api/v1/flows/0f866306-3105-4775-b428-1ebca606de6c/executions/e5322ef6-fc29-46cb-ac84-b5471c102074`  (auth: tenant admin (dependency override))
+`GET /api/v1/flows/548e8244-9f2d-40ed-b352-d15ab69b5bed/executions/bf02b2bc-13b2-448d-bfe8-b8c17bfc8f15`  (auth: tenant admin (dependency override))
 
 Response **404**:
 ```json
@@ -606,7 +606,7 @@ Response **404**:
 
 *Capture:* `docs/fe-integration-captures/flow-templates/16-execution-flow-unknown.json`
 
-`GET /api/v1/flows/2bf07d37-a18d-426a-8812-f201839d1f5c/executions/e5322ef6-fc29-46cb-ac84-b5471c102074`  (auth: tenant admin (dependency override))
+`GET /api/v1/flows/1d3c9a9e-8948-4a9e-84b0-981c04ea1d3b/executions/bf02b2bc-13b2-448d-bfe8-b8c17bfc8f15`  (auth: tenant admin (dependency override))
 
 Response **404**:
 ```json
@@ -617,7 +617,7 @@ Response **404**:
 
 *Capture:* `docs/fe-integration-captures/flow-templates/17-execution-other-tenant.json`
 
-`GET /api/v1/flows/52508586-1afc-4001-a266-af3e66487ecf/executions/e5322ef6-fc29-46cb-ac84-b5471c102074`  (auth: tenant admin of a DIFFERENT tenant (dependency override))
+`GET /api/v1/flows/0985106d-e110-427f-be4f-c8aa9ac1c107/executions/bf02b2bc-13b2-448d-bfe8-b8c17bfc8f15`  (auth: tenant admin of a DIFFERENT tenant (dependency override))
 
 Response **403**:
 ```json
@@ -628,7 +628,7 @@ Response **403**:
 
 *Capture:* `docs/fe-integration-captures/flow-templates/18-execution-no-auth.json` (no Authorization header)
 
-`GET /api/v1/flows/52508586-1afc-4001-a266-af3e66487ecf/executions/e5322ef6-fc29-46cb-ac84-b5471c102074`  (auth: none)
+`GET /api/v1/flows/0985106d-e110-427f-be4f-c8aa9ac1c107/executions/bf02b2bc-13b2-448d-bfe8-b8c17bfc8f15`  (auth: none)
 
 Response **401**:
 ```json
