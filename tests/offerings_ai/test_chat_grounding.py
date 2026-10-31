@@ -126,6 +126,32 @@ def test_no_match_keeps_the_clarify_policy_and_says_not_listed(client, db):
     assert "No listed item matches" in plain.prompts[0]
 
 
+def test_the_no_match_stub_says_not_in_the_catalog_offers_the_team_and_forbids_clarifying(
+    client, db
+):
+    """Real model (staging): it asked "are you asking whether we offer plumbing?" and never offered
+    the team. The stub now says the behaviour outright."""
+    tid = _shop(db)
+    plain = Plain()
+    with plain.patch(), retrieval_patch(), automation_patch():
+        send(client, tid, "do you do plumbing")
+    prompt = plain.prompts[0]
+    assert (
+        "say plainly that it is not in our catalog and offer to connect them with the team"
+        in prompt
+    )
+    assert "Do not ask the customer to clarify whether we offer it" in prompt
+    assert "a service" in prompt  # services, not only items
+
+
+def test_a_tenant_with_a_catalog_and_a_match_does_not_get_the_stub(client, db):
+    tid = _shop(db)
+    plain = Plain()
+    with plain.patch(), retrieval_patch(), automation_patch():
+        send(client, tid, "how much is the black sneaker")
+    assert "not in our catalog" not in plain.prompts[0]
+
+
 def test_sales_mode_gets_the_catalog_addendum(client, db):
     tid = _shop(db, sales_enabled=True)
     sales = Sales()
