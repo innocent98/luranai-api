@@ -1,0 +1,16 @@
+{
+  "scenario": "execution-no-auth",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/flows/52508586-1afc-4001-a266-af3e66487ecf/executions/e5322ef6-fc29-46cb-ac84-b5471c102074",
+    "auth": "none",
+    "body": null
+  },
+  "response": {
+    "status": 401,
+    "body": {
+      "detail": "Could not validate credentials"
+    }
+  }
+}

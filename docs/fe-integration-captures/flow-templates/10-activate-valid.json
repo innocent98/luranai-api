@@ -1,0 +1,52 @@
+{
+  "scenario": "activate-valid",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/flows/55e26b27-a2af-41e9-bb1f-e3fd3c7f848a/activate",
+    "auth": "tenant admin (dependency override)",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "name": "Flow 624c29",
+      "description": "Regression flow",
+      "trigger_type": "manual",
+      "trigger_config": {
+        "menu_label": "Flow 624c29",
+        "exclude_from_router": false
+      },
+      "nodes": {
+        "start_node_id": "act",
+        "nodes": [
+          {
+            "id": "act",
+            "type": "action_call",
+            "config": {
+              "next_node_id": "end",
+              "action_id": "a248cb8e-9e4c-4deb-b962-806a05aba008"
+            }
+          },
+          {
+            "id": "end",
+            "type": "end",
+            "config": {
+              "message": "Done"
+            }
+          }
+        ],
+        "edges": []
+      },
+      "priority": 100,
+      "id": "55e26b27-a2af-41e9-bb1f-e3fd3c7f848a",
+      "tenant_id": "738b933c-8f1e-49aa-8b45-e9a256ede9e6",
+      "status": "active",
+      "is_active": true,
+      "version": 1,
+      "created_by": null,
+      "created_at": "2026-10-31T21:42:40",
+      "updated_at": "2026-10-31T21:42:40"
+    }
+  }
+}

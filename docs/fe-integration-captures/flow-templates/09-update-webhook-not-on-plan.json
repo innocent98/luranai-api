@@ -1,0 +1,39 @@
+{
+  "scenario": "update-webhook-not-on-plan",
+  "note": "Plan-limit errors on update are now 402 (they were 400), matching create.",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/flows/61cc51bb-9e50-4d2e-ba73-56456217d2be",
+    "auth": "tenant admin (dependency override)",
+    "body": {
+      "nodes": {
+        "start_node_id": "wh",
+        "nodes": [
+          {
+            "id": "wh",
+            "type": "webhook",
+            "config": {
+              "url": "https://example.test/hook",
+              "method": "POST",
+              "next_node_id": "end"
+            }
+          },
+          {
+            "id": "end",
+            "type": "end",
+            "config": {
+              "message": "Done"
+            }
+          }
+        ],
+        "edges": []
+      }
+    }
+  },
+  "response": {
+    "status": 402,
+    "body": {
+      "detail": "Webhook nodes are not available on your current plan. Please upgrade to use webhook integrations."
+    }
+  }
+}

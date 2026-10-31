@@ -1,0 +1,38 @@
+{
+  "scenario": "update-structure-error",
+  "note": "Structural errors now arrive as the bare message (no 'Failed to update flow:' prefix).",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/flows/61cc51bb-9e50-4d2e-ba73-56456217d2be",
+    "auth": "tenant admin (dependency override)",
+    "body": {
+      "nodes": {
+        "start_node_id": "nope",
+        "nodes": [
+          {
+            "id": "hello",
+            "type": "message",
+            "config": {
+              "message": "Hi",
+              "next_node_id": "end"
+            }
+          },
+          {
+            "id": "end",
+            "type": "end",
+            "config": {
+              "message": "Bye"
+            }
+          }
+        ],
+        "edges": []
+      }
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "detail": "Start node 'nope' not found in nodes"
+    }
+  }
+}

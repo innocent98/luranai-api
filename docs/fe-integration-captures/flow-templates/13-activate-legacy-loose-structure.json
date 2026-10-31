@@ -1,0 +1,56 @@
+{
+  "scenario": "activate-legacy-loose-structure",
+  "note": "No next_node_id and legacy from/to edges: still activates (structure is not validated on activate).",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/flows/0c609e4f-55ea-4f30-acb8-32d2eae76c78/activate",
+    "auth": "tenant admin (dependency override)",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "name": "Flow d5c98f",
+      "description": "Regression flow",
+      "trigger_type": "manual",
+      "trigger_config": {
+        "menu_label": "Flow d5c98f",
+        "exclude_from_router": false
+      },
+      "nodes": {
+        "start_node_id": "hello",
+        "nodes": [
+          {
+            "id": "hello",
+            "type": "message",
+            "config": {
+              "message": "Hi"
+            }
+          },
+          {
+            "id": "end",
+            "type": "end",
+            "config": {
+              "message": "Bye"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "hello",
+            "to": "end"
+          }
+        ]
+      },
+      "priority": 100,
+      "id": "0c609e4f-55ea-4f30-acb8-32d2eae76c78",
+      "tenant_id": "738b933c-8f1e-49aa-8b45-e9a256ede9e6",
+      "status": "active",
+      "is_active": true,
+      "version": 1,
+      "created_by": null,
+      "created_at": "2026-10-31T21:42:40",
+      "updated_at": "2026-10-31T21:42:40"
+    }
+  }
+}

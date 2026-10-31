@@ -1,0 +1,38 @@
+{
+  "scenario": "update-other-tenants-action",
+  "note": "action_id that belongs to a different tenant is reported exactly like an unknown one.",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/flows/61cc51bb-9e50-4d2e-ba73-56456217d2be",
+    "auth": "tenant admin (dependency override)",
+    "body": {
+      "nodes": {
+        "start_node_id": "act",
+        "nodes": [
+          {
+            "id": "act",
+            "type": "action_call",
+            "config": {
+              "next_node_id": "end",
+              "action_id": "42288f26-5a6f-4ab6-949a-e0026ec215ec"
+            }
+          },
+          {
+            "id": "end",
+            "type": "end",
+            "config": {
+              "message": "Done"
+            }
+          }
+        ],
+        "edges": []
+      }
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "detail": "ACTION_CALL node 'act' references unknown action_id: 42288f26-5a6f-4ab6-949a-e0026ec215ec"
+    }
+  }
+}
