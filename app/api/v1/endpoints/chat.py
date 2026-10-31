@@ -80,7 +80,13 @@ from app.offerings.grounding import GroundingResult
 from app.offerings.guard_flow import guard_reply
 from app.offerings.offer_turn import ASK_TEAM, HANDOVER_LINE, compose_offer_turn, is_offer_turn
 from app.offerings.handover import REASON as HANDOVER_REASON
-from app.offerings.handover import STRICT_KEY, should_arm, strict_consent
+from app.offerings.handover import (
+    STRICT_KEY,
+    is_latest_non_customer_message,
+    offers_the_team,
+    should_arm,
+    strict_consent,
+)
 from app.offerings.misses import record_miss
 from app.offerings.orchestrate import (
     QuoteOutcome,
@@ -574,6 +580,16 @@ def _resolve_customer_contact_email(
                 return valid
 
     return None
+
+
+_GUARD_FALLBACK_REASON = "Offerings guard fell back to a code reply"
+
+
+def _fresh_meta(db, session_model) -> dict:
+    """The session meta as stored now: contact details saved earlier in this same turn are in it,
+    unlike the snapshot read when the request started."""
+    db.refresh(session_model)
+    return dict(session_model.meta or {})
 
 
 def _resolve_customer_name(
@@ -2346,12 +2362,23 @@ async def _send_message_impl(
 
     pending_escalation = session_meta.get("pending_escalation", False)
     escalation_context = session_meta.get("escalation_context", {})
+    # armed by a catalog miss one message ago and not answered with a yes: if the model offers the
+    # team again below, the flag is re-armed (a "yes" to that offer must work too)
+    _prev_strict = bool(pending_escalation and escalation_context.get(STRICT_KEY))
+    _prev_strict_query = escalation_context.get("original_query")
 
     if pending_escalation:
         # User was asked if they want escalation - check their response
         if escalation_context.get(STRICT_KEY):
-            # armed by a catalog miss: only a short whole-message yes / no counts (handover.py)
-            consent_decision = strict_consent(message_data.message)
+            # armed by a catalog miss: only a short whole-message yes / no counts, and only while
+            # the offer is still the last thing said to the customer (handover.py)
+            consent_decision = (
+                strict_consent(message_data.message)
+                if is_latest_non_customer_message(
+                    db, session_id, escalation_context.get("assistant_message_id")
+                )
+                else None
+            )
         else:
             consent_decision = rag_service.detect_escalation_consent(message_data.message)
 
@@ -2722,6 +2749,7 @@ async def _send_message_impl(
         _sales_meta: dict | None = None  # populated only in sales mode
         _offerings: GroundingResult | None = None  # set only on the generation path below
         _arm_strict_handover = False  # set after the reply is final (catalog miss + team offer)
+        _strict_offer = False
         _guard_record: dict | None = None
         is_api_error = False  # set by the generation path below
         _offer_turn = False
@@ -3031,7 +3059,7 @@ async def _send_message_impl(
                     escalation_decision.skip_quality_check = True
                     if escalation_decision.action == EscalationAction.NO_ESCALATION:
                         escalation_decision.action = EscalationAction.OFFER_ESCALATION
-                        escalation_decision.reason = "Offerings guard fell back to a code reply"
+                        escalation_decision.reason = _GUARD_FALLBACK_REASON
 
             if token_count and prompt_components.prompt_tokens:
                 completion_tokens = token_count - prompt_components.prompt_tokens
@@ -3251,9 +3279,18 @@ async def _send_message_impl(
         # next should start the handover, but only for this reason and only as a strict yes
         _arm_strict_handover = (
             _offerings is not None
-            and _offerings.mode == "none"
             and escalation_decision.action == EscalationAction.NO_ESCALATION
-            and should_arm(message_data.message, ai_response_text)
+            and (
+                (_offerings.mode == "none" and should_arm(message_data.message, ai_response_text))
+                or (_prev_strict and offers_the_team(ai_response_text))
+            )
+        )
+        # the guard's code-written fallback ("I don't have that listed. Would you like me to
+        # connect you with the team?") arms through OFFER_ESCALATION: strict as well
+        _strict_offer = (
+            _offerings is not None
+            and escalation_decision.action == EscalationAction.OFFER_ESCALATION
+            and escalation_decision.reason == _GUARD_FALLBACK_REASON
         )
 
         # Step 8: Save assistant message
@@ -3443,15 +3480,26 @@ async def _send_message_impl(
                 "reason": escalation_decision.reason,
                 "original_query": message_data.message,
             }
+            if _strict_offer:
+                session_meta = _fresh_meta(db, session_model)
+                session_meta["pending_escalation"] = True
+                session_meta["escalation_context"] = {
+                    "reason": escalation_decision.reason,
+                    "original_query": message_data.message,
+                    STRICT_KEY: True,
+                    "assistant_message_id": str(assistant_message.id),
+                }
             conversation_service.update_session_meta(session_id, session_meta)
             logger.info("Pending escalation stored, waiting for user consent")
         elif _arm_strict_handover and not pending_contact_capture_reason:
-            session_meta = session.meta or {}
+            session_meta = _fresh_meta(db, session_model)
             session_meta["pending_escalation"] = True
             session_meta["escalation_context"] = {
                 "reason": HANDOVER_REASON,
-                "original_query": message_data.message,
+                "original_query": (_prev_strict_query if _prev_strict else None)
+                or message_data.message,
                 STRICT_KEY: True,
+                "assistant_message_id": str(assistant_message.id),
             }
             conversation_service.update_session_meta(session_id, session_meta)
             logger.info("Pending escalation stored after a catalog miss (strict consent)")

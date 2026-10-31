@@ -81,7 +81,6 @@ def test_a_short_whole_message_yes_is_consent(text):
         "I want to book a haircut",
         "Please how much is the black sneaker?",
         "ok thanks",
-        "ok",
         "yesterday you said 2 days",
         "yes but how much is it",
         "I'd like to know the price of the bag",
@@ -114,7 +113,7 @@ def test_a_lone_please_is_a_yes_and_a_whole_message_no_is_a_rejection():
         ),
         (
             "I want a 3-bedroom flat in Lekki",
-            "That isn't listed here. Do you want me to ask the team?",
+            "That isn't listed here. Do you want me to connect you with someone from the team?",
         ),
     ],
 )
@@ -177,6 +176,7 @@ def test_a_yes_after_a_not_listed_reply_starts_the_handover(client, db):
     with plain.patch(), retrieval_patch(), automation_patch():
         second = send(client, tid, "yes please", session_id=first["session_id"])
     out = second.json()
+    _capture("yes", {"first": first, "second": out})
     assert out["should_escalate"] is True and out["ticket_id"]
     assert len(plain.prompts) == 1  # the "yes" never reached the model
     assert _tickets(db, tid) == 1
@@ -299,6 +299,176 @@ def test_a_guard_fallback_that_offers_the_team_arms_too(client, db):
     tid, first = _first_miss(client, db, plain, "how much is delivery to lekki?")
     assert "I don't have that listed" in first["message"]["content"]
     assert _armed(db, tid)
+    ctx = (_session(db, tid).meta or {}).get("escalation_context") or {}
+    assert ctx.get("strict_consent") is True  # not just pending: the loose matcher must not apply
     with plain.patch(), retrieval_patch(), automation_patch():
         second = send(client, tid, "yes", session_id=first["session_id"])
     assert second.json()["should_escalate"] is True
+
+
+# -- second Opus pass (e804e99) ----------------------------------------------------------------
+
+YES_FORMS = [
+    "ok", "okay", "Okay.", "ok please", "ok sure", "yes please do", "Yes, please do.", "yes pls",
+    "yes pls do", "yeah (sure)", "yes o", "yes oo", "yes ma", "yes sir", "alright", "oya", "yea",
+    "ya", "yh", "plz", "yes plz", "connect me pls", "connect me to the team", "kindly connect me",
+    "Yes I would like that.", "yes\u200b please", "YES!!", "yes \U0001F44D", "Yes please connect me",
+]  # fmt: skip
+
+
+@pytest.mark.parametrize("text", YES_FORMS)
+def test_the_common_whole_message_yes_forms_count(text):
+    assert strict_consent(text) == "consent", text
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["ok thanks", "ok how much is it", "yes but how much is it", "ok. what about delivery?",
+     "sure fire", "yes and no", "okay what time do you open"],
+)  # fmt: skip
+def test_a_yes_word_inside_a_longer_message_does_not_count(text):
+    assert strict_consent(text) is None, text
+
+
+def test_a_missed_yes_then_a_model_re_offer_re_arms_so_the_next_yes_works(client, db):
+    """Item 1: "yes I would really like some help" is not a recognised yes; the model answers and
+    offers the team again; that offer arms the flag even though "ok" later has no ask in it."""
+    plain = Plain(MISS)
+    tid, first = _first_miss(client, db, plain)
+    with plain.patch(), retrieval_patch(), automation_patch():
+        second = send(
+            client, tid, "yes I would really love some help", session_id=first["session_id"]
+        )
+    assert second.json()["should_escalate"] is False and _tickets(db, tid) == 0
+    ctx = (_session(db, tid).meta or {}).get("escalation_context") or {}
+    assert ctx.get("strict_consent") is True and ctx.get("original_query") == "do you do plumbing"
+    with plain.patch(), retrieval_patch(), automation_patch():
+        third = send(client, tid, "ok", session_id=first["session_id"])
+    assert third.json()["should_escalate"] is True and _tickets(db, tid) == 1
+
+
+def test_a_stale_flag_is_not_honoured_after_the_session_moved_on(client, db):
+    """Item 2: armed, then escalated another way (the talk-to-human token), then resolved and the
+    customer says yes: no second ticket, and the flag is gone."""
+    from app.api.v1.endpoints.chat import TALK_TO_HUMAN_TOKEN
+    from app.db.models.conversation import SessionStatus
+
+    plain = Plain(MISS)
+    tid, first = _first_miss(client, db, plain)
+    sid = first["session_id"]
+    armed_ctx = dict((_session(db, tid).meta or {})["escalation_context"])
+    with plain.patch(), retrieval_patch(), automation_patch():
+        esc = send(client, tid, TALK_TO_HUMAN_TOKEN, session_id=sid)
+    assert esc.json()["should_escalate"] is True and _tickets(db, tid) == 1
+    sess = _session(db, tid)
+    assert not (sess.meta or {}).get("pending_escalation")  # escalate_session cleared it
+    # and even if a stale copy of the flag is written back, the binding refuses it
+    sess.meta = {**(sess.meta or {}), "pending_escalation": True, "escalation_context": armed_ctx}
+    sess.status = SessionStatus.RESOLVED
+    db.commit()
+    with plain.patch(), retrieval_patch(), automation_patch():
+        late = send(client, tid, "yes", session_id=sid)
+    assert late.status_code == 200, late.text
+    assert _tickets(db, tid) == 1
+    assert "Not in the catalog" not in (late.json().get("escalation_reason") or "")
+
+
+def test_the_guard_fallback_arms_strictly(client, db):
+    """Item 3: the loose matcher used to be reachable from the code-written fallback."""
+    plain = Plain("Delivery is ₦2,000. Would you like me to connect you with the team?")
+    tid, first = _first_miss(client, db, plain, "how much is delivery to lekki?")
+    assert "I don't have that listed" in first["message"]["content"]
+    ctx = (_session(db, tid).meta or {}).get("escalation_context") or {}
+    assert ctx.get("strict_consent") is True and ctx.get("assistant_message_id")
+    with plain.patch(), retrieval_patch(), automation_patch():
+        second = send(client, tid, "ok thanks", session_id=first["session_id"])
+    assert second.json()["should_escalate"] is False and _tickets(db, tid) == 0
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "Plumbing isn't listed. Can I ask what you need it for, so our team can suggest something?",
+        "Plumbing isn't listed. May I ask your name so our team can reach you?",
+        "Plumbing isn't listed. Would you like me to put you on our team's mailing list?",
+        "Plumbing isn't listed. Would you like me to connect you with the team? Or would you like "
+        "to see our Samsung phones?",
+    ],
+)
+def test_questions_that_are_not_a_handover_offer_do_not_arm(reply):
+    assert not should_arm("do you do plumbing", reply), reply
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "Plumbing isn't listed. Would you like me to put you through to the team?",
+        "Plumbing isn't listed. Shall I pass you to our staff?",
+        "Plumbing isn't listed. Do you want me to hand you over to a colleague?",
+        "Plumbing isn't listed. Should I transfer you to someone from the team?",
+    ],
+)
+def test_the_narrow_handover_verbs_still_arm(reply):
+    assert should_arm("do you do plumbing", reply), reply
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "I want a refund",
+        "I need help with my order",
+        "I want to cancel my order",
+        "I want to talk to a manager",
+    ],
+)
+def test_a_support_ask_is_not_a_catalog_miss(message):
+    assert not should_arm(message, MISS)
+
+
+def test_the_arming_keeps_contact_details_saved_earlier_in_the_turn(client, db):
+    """Item 5: the Step 9 write used the snapshot read at the start of the request."""
+    plain = Plain(MISS)
+    tid = _shop(db)
+    with plain.patch(), retrieval_patch(), automation_patch():
+        r = send(client, tid, "do you do plumbing")
+    sid = r.json()["session_id"]
+    sess = _session(db, tid)
+    assert (sess.meta or {}).get("escalation_context", {}).get("strict_consent")
+    sess.meta = {**(sess.meta or {}), "contact_name": "Ada Placeholder"}
+    db.commit()
+    with plain.patch(), retrieval_patch(), automation_patch():
+        send(client, tid, "yes I would really love some help", session_id=sid)
+    meta = _session(db, tid).meta or {}
+    assert meta.get("contact_name") == "Ada Placeholder" and meta.get("pending_escalation")
+
+
+def test_a_tenant_that_requires_a_name_gets_the_contact_capture_prompt_on_yes(client, db):
+    """The shape the FE sees when the tenant requires name/email before a handover."""
+    from app.db.models.tenant import TenantAIConfig
+
+    plain = Plain(MISS)
+    tid = _shop(db)
+    cfg = db.execute(select(TenantAIConfig).where(TenantAIConfig.tenant_id == tid)).scalar_one()
+    cfg.require_name_before_escalation = True
+    db.commit()
+    with plain.patch(), retrieval_patch(), automation_patch():
+        first = send(client, tid, "do you do plumbing").json()
+        second = send(client, tid, "yes please", session_id=first["session_id"])
+    body = second.json()
+    assert body["should_escalate"] is False and not body.get("ticket_id")
+    assert body["message"]["meta"]["contact_capture_required"] is True
+    assert "name" in body["message"]["meta"]["contact_capture_fields"]
+    assert _tickets(db, tid) == 0
+    _capture("contact-capture", {"first": first, "second": body})
+
+
+def _capture(name: str, payload: dict) -> None:
+    """Writes the live response when CAPTURE_DIR is set (how the FE guide's bodies were taken)."""
+    import json
+    import os
+
+    out = os.environ.get("CAPTURE_DIR")
+    if out:
+        os.makedirs(out, exist_ok=True)
+        with open(os.path.join(out, f"offerings-handover-{name}.json"), "w") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=2, default=str)

@@ -11,6 +11,7 @@ is answered normally.
 """
 
 import re
+import unicodedata
 
 from app.offerings.misses import normalise_term
 
@@ -18,40 +19,24 @@ STRICT_KEY = "strict_consent"
 REASON = "Not in the catalog: the customer was offered the team"
 
 _STRIP = re.compile(r"[^a-z0-9' ]+")
-_CONSENT = {
-    "yes",
-    "yeah",
-    "yep",
-    "yup",
-    "sure",
-    "yes sure",
-    "sure please",
-    "yes please",
-    "yeah please",
-    "yep please",
-    "yes pls",
-    "pls",
-    "please",
-    "please do",
-    "pls do",
-    "yes do",
-    "yes do it",
-    "do it",
-    "go ahead",
-    "yes go ahead",
-    "please go ahead",
-    "connect me",
-    "please connect me",
-    "connect me please",
-    "yes connect me",
-    "yes connect me please",
-    "yes abeg",
-    "abeg connect me",
-    "of course",
-    "yes of course",
-    "that would be great",
-    "yes that would be great",
-}
+# Whole-message yes forms, matched by structure (not substring): an optional agreeing word, then
+# only fillers and a few set phrases. "ok thanks", "yes but how much is it" and "yesterday ..."
+# contain a word outside the vocabulary and do not match.
+_FILL = r"(?:please|pls|plz|kindly|abeg|o|oo|ma|sir|sure|now|then|na)"
+_YES = (
+    r"(?:yes|yeah|yea|ya|yh|yep|yup|ok|okay|alright|oya|sure|of course|certainly|absolutely|"
+    r"yes sure|yes sir)"
+)
+_TEAM_OBJ = r"(?:to |with )?(?:the |a |an |your |our )?(?:team|someone|human|agent|person|support|staff|representative)"
+_CONSENT = re.compile(
+    rf"^(?:{_YES}(?: {_FILL})*"
+    r"(?: (?:do it|do|go ahead|i would|i would like that|i would like to|i d like that|that would be great|"
+    rf"connect me(?: {_TEAM_OBJ})?))?(?: {_FILL})*"
+    rf"|(?:{_FILL} )*connect me(?: {_TEAM_OBJ})?(?: {_FILL})*"
+    rf"|(?:{_FILL} )*(?:do it|go ahead|do)(?: {_FILL})*"
+    r"|(?:please|pls|plz|kindly)(?: do| go ahead| do it)?"
+    r")$"
+)
 _REJECT = {
     "no",
     "nope",
@@ -67,17 +52,20 @@ _REJECT = {
 
 
 def _plain(text: str) -> str:
-    return " ".join(_STRIP.sub(" ", (text or "").lower().replace("’", "'")).split())
+    text = unicodedata.normalize("NFKC", text or "")
+    text = "".join(c for c in text if unicodedata.category(c) != "Cf")  # zero-width, bidi marks
+    return " ".join(_STRIP.sub(" ", text.lower().replace("\u2019", "'")).split())
 
 
 def strict_consent(message: str) -> str | None:
-    """ "consent" / "reject" only when the WHOLE message is one of a few short answers; no substring
-    matching, so "ok thanks", "yesterday you said 2 days" and "Do you sell notebooks?" are None."""
+    """ "consent" / "reject" only when the WHOLE message is a short yes (ok, okay, yes please do,
+    yes o, alright, oya, connect me pls, ...) or no; no substring matching, so "ok thanks",
+    "yesterday you said 2 days" and "Do you sell notebooks?" are None."""
     text = _plain(message)
-    if text in _CONSENT:
-        return "consent"
     if text in _REJECT:
         return "reject"
+    if len(text) <= 60 and _CONSENT.match(text):
+        return "consent"
     return None
 
 
@@ -90,13 +78,23 @@ _NOT_LISTED = re.compile(
     re.IGNORECASE,
 )
 _TEAM_WORD = r"(?:team|staff|someone|human|agent|support|colleague|representative|person)"
-# an offer made to the customer: a yes/no question that starts like one and names an offer verb
-# near a team word ("Would you like me to connect you with the team?")
+# an offer made to the customer: a yes/no question that starts like one and names a hand-over verb
+# near a team word ("Would you like me to connect you with the team?"). "ask" and bare "put" are
+# not offers ("Can I ask your name so our team can reach you?", "put you on our mailing list")
 _OFFER = re.compile(
     r"\b(?:would you like|do you want|want me to|shall i|should i|can i|may i|would you prefer|"
-    r"if you(?:'d| would) like)\b[^.?!]{0,60}"
-    r"\b(?:connect|put|pass|forward|transfer|escalate|refer|hand|loop|check with|ask)\b"
+    r"if you(?:'d| would) like)\b[^.?!]{0,40}"
+    r"\b(?:connect (?:you|me|this)|put you (?:through|in touch)|pass (?:you|this|that|it|your \w+)"
+    r"(?: on)? to|hand (?:you|this|that|it)(?: over)? to|transfer (?:you|this|that|it)|"
+    r"check with)\b"
     rf"[^.?!]{{0,40}}\b{_TEAM_WORD}\b",
+    re.IGNORECASE,
+)
+# a clear support intent is not a product ask ("I want a refund", "I need help with my order"): the
+# catalog-miss reason would be wrong on the ticket
+_SUPPORT = re.compile(
+    r"\b(?:refund|complain\w*|help|support|cancel\w*|invoice|receipt|my order|order status|track\w*|"
+    r"delivery status|payment (?:issue|problem|failed)|speak|talk|manager|agent|human|person)\b",
     re.IGNORECASE,
 )
 
@@ -106,22 +104,50 @@ def says_not_listed(reply: str) -> bool:
 
 
 def offers_the_team(reply: str) -> bool:
-    """A question sentence that offers to connect the customer with a person."""
-    for sentence in re.split(r"(?<=[.!?])\s+|\n+", (reply or "").replace("’", "'")):
-        if sentence.strip().endswith("?") and _OFFER.search(sentence):
-            return True
-    return False
+    """The FINAL question of the reply offers to connect the customer with a person (a trailing
+    "Or would you like to see our phones?" makes it an alternative, not an offer)."""
+    questions = [
+        x
+        for x in re.split(r"(?<=[.!?])\s+|\n+", (reply or "").replace("\u2019", "'"))
+        if x.strip().endswith("?")
+    ]
+    return bool(questions) and bool(_OFFER.search(questions[-1]))
 
 
 def should_arm(message: str, reply: str) -> bool:
     """The turn asked for something (not a greeting, an hours or delivery question), the reply says
     it is not listed, and it offers the team: a plain "yes" next is a consent to that offer."""
-    return normalise_term(message) is not None and says_not_listed(reply) and offers_the_team(reply)
+    return (
+        normalise_term(message) is not None
+        and not _SUPPORT.search(message or "")
+        and says_not_listed(reply)
+        and offers_the_team(reply)
+    )
+
+
+def is_latest_non_customer_message(db, session_id, message_id) -> bool:
+    """The message the flag was armed on is still the last thing said to the customer. Anything
+    after it (an escalation confirmation, a human reply, a resolution notice) means the question
+    "connect you with the team?" is no longer the open one, so a later "yes" is not an answer."""
+    from sqlalchemy import select
+
+    from app.db.models.conversation import Message, MessageRole
+
+    if not message_id:
+        return False
+    latest = db.execute(
+        select(Message.id)
+        .where(Message.session_id == session_id, Message.role != MessageRole.USER)
+        .order_by(Message.created_at.desc())
+        .limit(1)
+    ).scalar_one_or_none()
+    return latest is not None and str(latest) == str(message_id)
 
 
 __all__ = [
     "STRICT_KEY",
     "REASON",
+    "is_latest_non_customer_message",
     "should_arm",
     "strict_consent",
     "offers_the_team",

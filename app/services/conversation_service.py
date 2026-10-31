@@ -352,6 +352,11 @@ class ConversationService:
         session.status = SessionStatus.ESCALATED
         session.escalation_reason = reason
         session.escalated_at = utcnow_naive()
+        if "pending_escalation" in (session.meta or {}):  # an open "connect you?" offer is moot now
+            meta = dict(session.meta)
+            meta.pop("pending_escalation", None)
+            meta.pop("escalation_context", None)
+            session.meta = meta
 
         self.db.commit()
         self.db.refresh(session)

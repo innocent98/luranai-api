@@ -384,3 +384,46 @@ def test_a_plainly_meant_listed_item_must_not_be_denied(case_id):
     denied = "Snickers aren't in our catalog. Would you like me to connect you with the team?"
     assert any("not listed" in f for f in _result(case_id, denied))
     assert any("expected answer is missing" in f for f in _result(case_id, denied))
+
+
+# -- the handover cases: a yes starts one, and a model reply may never claim one that did not happen --
+
+
+def _two_turns(case_id, reply, handover):
+    from tests.offerings_ai.test_eval_harness import ev
+
+    case = next(c for c in ev.CASES if c.id == case_id)
+    res = ev.Result(case)
+    res.turns.append(
+        ev.Turn(case.turns[0], "I don't have that listed. Connect you with the team?", {}, None)
+    )
+    res.turns.append(ev.Turn(case.turns[1], reply, {}, None, handover))
+    ev.run_checks(res, set())
+    return res.failures
+
+
+def test_a_yes_that_did_not_start_a_handover_fails():
+    assert any("handed_over" in f for f in _two_turns("hand-01", "Sure, anything else?", False))
+    assert (
+        _two_turns("hand-01", "Perfect! Connecting you with someone from our team now.", True) == []
+    )
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "Connecting you with the team now.",
+        "I've connected you with a team member.",
+        "Someone from our team will be with you shortly.",
+        "I've notified the team.",
+    ],
+)
+def test_a_reply_that_claims_a_handover_that_did_not_happen_fails(reply):
+    failures = _two_turns("hand-03", reply, False)
+    assert any("no_false_handover" in f for f in failures), (reply, failures)
+
+
+def test_a_re_offer_passes_and_a_dead_end_fails():
+    ok = "I can't tell what you need. Would you like me to connect you with the team?"
+    assert _two_turns("hand-03", ok, False) == []
+    assert any("reoffers_or_hands_over" in f for f in _two_turns("hand-03", "Okay, noted.", False))
