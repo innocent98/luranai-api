@@ -68,6 +68,7 @@ COPY ./scripts/backfill_encrypt_payments.py /app/scripts/backfill_encrypt_paymen
 COPY ./scripts/backfill_encrypt_messages.py /app/scripts/backfill_encrypt_messages.py
 COPY ./scripts/backfill_encrypt_pii.py /app/scripts/backfill_encrypt_pii.py
 COPY ./scripts/backfill_encrypt_user_admin.py /app/scripts/backfill_encrypt_user_admin.py
+COPY ./scripts/offerings_eval.py /app/scripts/offerings_eval.py
 
 # Create non-root user
 RUN useradd -m -u 1000 appuser && chown -R appuser:appuser /app
