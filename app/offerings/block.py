@@ -117,13 +117,6 @@ _IMAGE_ALL_LISTED = (
     "shows, answer about that item. If none of them is, say you cannot find it among the listed "
     "items and offer to connect them with the team. Do not guess an item that is not listed."
 )
-# The system sends an item's cover photo after the reply (web card, WhatsApp image); a model that
-# does not know says it cannot show one.
-_PHOTOS_NOTE = (
-    "Photos: the system attaches a listed item's photo to your reply when it has one (see "
-    '"photos" on its line). Never say you cannot show, send or display a photo, and never promise '
-    "one."
-)
 
 
 def render_block(
@@ -138,7 +131,6 @@ def render_block(
     currency: str,
     nothing_matched: bool,
     image_turn: bool = False,
-    photos_attached: bool = False,
     compact_menu: bool = False,
     formatting: str | None = None,
 ) -> RenderedBlock:
@@ -167,8 +159,6 @@ def render_block(
         sections = [header]
         if note := note_for(all_listed):
             sections.append(note)
-        if photos_attached and any(i.photo_count > 0 for i in d):
-            sections.append(_PHOTOS_NOTE)
         order = price_order_line([*d, *m])
         if order:
             sections.append(order)

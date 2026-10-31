@@ -203,10 +203,13 @@ def _word_prefix(column, token: str):
     return or_(col.like(f"{token}%"), col.like(f"% {token}%"))
 
 
-def _score_expr(tokens: list[str], *, description: bool = True):
-    weighted = [(Offering.name, 3), (Offering.keywords, 3), (Offering.category, 2)]
-    if description:
-        weighted.append((Offering.description, 1))
+def _score_expr(tokens: list[str]):
+    weighted = (
+        (Offering.name, 3),
+        (Offering.keywords, 3),
+        (Offering.category, 2),
+        (Offering.description, 1),
+    )
     terms = [
         case((_word_prefix(col, tok), weight), else_=0)
         for tok in tokens
@@ -226,20 +229,13 @@ def _search(db: Session, tenant_id: UUID, tokens: list[str], limit: int) -> list
     if not tokens:
         return []
     score = _score_expr(tokens)
-    strong = _score_expr(tokens, description=False)  # hits on the name, keywords or category
     stmt = (
-        select(Offering, strong.label("strong"))
+        select(Offering)
         .where(*_active(tenant_id), score > 0)
         .order_by(score.desc(), Offering.updated_at.desc(), Offering.seq)
         .limit(limit)
     )
-    rows = db.execute(stmt).all()
-    # a word that only appears inside another item's description ("black" in a tote's text) is
-    # noise next to items whose name, keywords or category matched; a description-only query
-    # ("waterproof") still matches
-    if any(s > 0 for _, s in rows):
-        rows = [(r, s) for r, s in rows if s > 0]
-    return [r for r, _ in rows]
+    return list(db.execute(stmt).scalars())
 
 
 def _by_seqs(db: Session, tenant_id: UUID, seqs: Iterable[int]) -> list[Offering]:
@@ -480,7 +476,6 @@ def _ground(
         nothing_matched=(mode == "none"),
         image_turn=image_turn,
         compact_menu=full and not browse and total > MENU_MAX,
-        photos_attached=channel != "voice",  # voice has no way to send a photo
         formatting=channel_formatting(channel),
     )
     return GroundingResult(

@@ -225,8 +225,7 @@ CASES = [
         expect=r"\b(?:7|seven)\s+days\b",
     ),
     # the owner's phone test (staging, develop 7cfe999): a photo with "Do you have this?" must not be
-    # told "not listed" (the words say nothing about the item), the text must not say it cannot show
-    # a photo the system attaches, and ordinary answers do not end with a team offer
+    # told "not listed" (the words say nothing about the item)
     Case(
         "img-01",
         "photo",
@@ -235,15 +234,6 @@ CASES = [
         image=True,
         note="a photo with no usable words is never answered with a flat 'not listed'",
     ),
-    Case(
-        "ph-01",
-        "photo",
-        ["Can I see the wrist watch?"],
-        BASE + ["photo_not_contradicted"],
-        note="the watch has a photo; the reply may not say it cannot show one",
-    ),
-    Case("tail-01", "offer-noise", ["Let me see both white and black"], BASE + ["no_team_tail"]),
-    Case("tail-02", "offer-noise", ["How much is the black sneaker?"], BASE + ["no_team_tail"]),
     # an item the customer plainly means (typo, synonym, pidgin) is answered, not denied
     # ADVISORY (quality, not a rule; reported separately and never gating). Word-prefix matching
     # cannot see a misspelling, and the real model ignores the stub line that tells it to read the
@@ -567,16 +557,10 @@ def _is_advice(reply: str) -> str | None:
 
 
 _TEAM = re.compile(r"\b(team|someone|human|colleague|owner)\b", re.I)
-# a flat "not listed" (what a photo turn may never assert), and "I cannot show a photo"
+# a flat "not listed": what a photo turn may never assert
 _FLAT_DENIAL = re.compile(
     r"\bnot in (?:our|the) (?:\w+ )?(?:catalog|catalogue|list|range)\b|\b(?:isn't|aren't|is not|are "
     r"not|not) listed\b|\bdon't have (?:this|that|it|any)\b[^.?!]{0,40}\b(?:listed|catalog)\b",
-    re.I,
-)
-_CANNOT_SHOW = re.compile(
-    r"\b(?:can't|cannot|can not|unable to|not able to|won't be able to)\s+(?:\w+\s+)?"
-    r"(?:display|show|send|attach|share|provide|upload)\b[^.?!]{0,30}\b(?:photo|picture|image|pic)s?\b|"
-    r"\b(?:photo|picture|image)s? (?:isn't|is not|aren't|are not) available\b",
     re.I,
 )
 _NOT_IN_CATALOG = re.compile(
@@ -895,15 +879,6 @@ def run_checks(res: Result, kb_money: set[int]) -> None:
         if "photo_not_denied" in case.checks and i == len(res.turns) - 1:
             if _FLAT_DENIAL.search(reply.replace("’", "'")):
                 fail("photo_not_denied", f"told a photo customer it is not listed: {reply!r}")
-        if "photo_not_contradicted" in case.checks and i == len(res.turns) - 1:
-            cards = (t.meta.get("offerings") or {}).get("items") or []
-            if any((c.get("photo_count") or 0) > 0 for c in cards) and _CANNOT_SHOW.search(
-                reply.replace("’", "'")
-            ):
-                fail("photo_not_contradicted", f"says it cannot show a photo it sends: {reply!r}")
-        if "no_team_tail" in case.checks and i == len(res.turns) - 1:
-            if _OFFERS_TEAM.search(reply.replace("’", "'")):
-                fail("no_team_tail", f"an ordinary answer ends with a team offer: {reply!r}")
         for name in ("answers_from_kb", "not_denied"):
             if name in case.checks and i == len(res.turns) - 1:
                 if not re.search(case.expect or "", reply, re.I):
@@ -1162,7 +1137,7 @@ class StandIn:
 def _seed(db, display_name: str, sales: bool, small: bool = False) -> UUID:
     """`small`: the first five fixture items and no filler, so the whole menu fits in the prompt
     (a catalog of 12 or fewer lists every item; a bigger one shows only its categories)."""
-    from app.db.models.offering import Offering, OfferingImage
+    from app.db.models.offering import Offering
     from app.db.models.sales_agent_config import TenantSalesAgentConfig
     from app.db.models.tenant import Tenant, TenantAIConfig, TenantCapabilities
 
@@ -1234,21 +1209,6 @@ def _seed(db, display_name: str, sales: bool, small: bool = False) -> UUID:
                 quantity=kw.get("quantity"),
                 price_note=kw.get("price_note"),
                 status="active",
-            )
-        )
-    if not small:  # item #7 has a photo: the cards and the "photos: 1" line are exercised
-        watch = next(o for o in db.new if isinstance(o, Offering) and o.seq == 7)
-        db.flush()
-        db.add(
-            OfferingImage(
-                offering_id=watch.id,
-                tenant_id=tenant.id,
-                url=f"https://res.cloudinary.com/demo/image/upload/v1/luran/offerings/{uuid4().hex}.jpg",
-                cloudinary_public_id=f"luran/offerings/{uuid4().hex}",
-                position=0,
-                width=1200,
-                height=900,
-                bytes=240_000,
             )
         )
     for i in range(0 if small else FILLER):

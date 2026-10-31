@@ -1,12 +1,7 @@
-"""Owner's real-phone test on WhatsApp (staging, develop 7cfe999): a photo with "Do you have this?"
-was told "not listed" for an item the catalog has; the text said it could not show a photo the system
-then sent; a description-only word match pulled in an unrelated item; "connect you with the team?"
-tails on ordinary answers."""
-
-import pytest
+"""Owner's real-phone test on WhatsApp (staging, develop 7cfe999): a photo of a belt with "Do you have
+this?" was told "not listed" for an item the catalog has (Leather Belt #10)."""
 
 from app.offerings.grounding import ground
-from app.offerings.rules import OFFERINGS_RULES
 from tests.offerings_ai.helpers import (
     add_offering,
     automation_patch,
@@ -186,89 +181,3 @@ def test_a_photo_turn_does_not_record_a_not_found_term(client, db):
     with Plain("Not listed.").patch(), retrieval_patch(), automation_patch():
         send(client, tid, "do you sell helicopters")
     assert db.execute(select(OfferingMiss).where(OfferingMiss.tenant_id == tid)).first() is not None
-
-
-# -- 2. the model must not say it cannot show a photo the system attaches ----------------------------
-
-
-def test_an_item_with_a_photo_tells_the_model_the_system_attaches_it(db):
-    from tests.offerings.helpers import add_photos
-    from types import SimpleNamespace
-
-    tid = _catalog(db, 5)
-    from sqlalchemy import select
-
-    from app.db.models.offering import Offering
-
-    row = db.execute(
-        select(Offering).where(Offering.tenant_id == tid, Offering.seq == 3)
-    ).scalar_one()
-    add_photos(db, SimpleNamespace(id=tid), row, 1)
-    g = _ground(db, tid, "can i see the leather tote bag")
-    assert "photos: 1" in g.block
-    assert "attaches" in g.block and "Never say you cannot show" in g.block
-
-
-def test_no_photo_note_when_no_listed_item_has_a_photo(db):
-    g = _ground(db, _catalog(db, 5), "can i see the leather tote bag")
-    assert "attaches" not in g.block
-
-
-def test_no_photo_note_on_voice_which_cannot_send_photos(db):
-    from types import SimpleNamespace
-
-    from sqlalchemy import select
-
-    from app.db.models.offering import Offering
-    from tests.offerings.helpers import add_photos
-
-    tid = _catalog(db, 5)
-    row = db.execute(
-        select(Offering).where(Offering.tenant_id == tid, Offering.seq == 3)
-    ).scalar_one()
-    add_photos(db, SimpleNamespace(id=tid), row, 1)
-    g = ground(
-        db,
-        tid,
-        "can i see the leather tote bag",
-        previous_message=None,
-        shown_seqs=[],
-        channel="voice",
-    )
-    assert "attaches" not in g.block
-
-
-# -- 3. a description-only word is not a match when a name or keyword matched ----------------------
-
-
-def test_a_description_only_hit_is_dropped_when_names_matched(db):
-    tid = make_tenant(db)
-    add_offering(db, tid, 1, "Canvas sneaker black", price=12000)
-    add_offering(db, tid, 2, "Canvas sneaker white", price=13500)
-    add_offering(
-        db, tid, 3, "Leather tote bag", price=45000, description="Roomy tote in black leather"
-    )
-    g = _ground(db, tid, "Let me see both white and black")
-    assert sorted(g.matched_seqs) == [1, 2]
-
-
-def test_a_description_only_query_still_matches(db):
-    tid = make_tenant(db)
-    add_offering(db, tid, 1, "Rain jacket", price=9000, description="Fully waterproof shell")
-    add_offering(db, tid, 2, "Leather belt", price=9000)
-    g = _ground(db, tid, "do you have anything waterproof")
-    assert g.matched_seqs == [1]
-
-
-# -- 5. the rules say not to tail ordinary answers with a team offer --------------------------------
-
-
-def test_the_rules_tell_the_model_not_to_tail_an_ordinary_answer_with_a_team_offer():
-    assert "Do not end an ordinary answer" in OFFERINGS_RULES
-    assert "offer the team only" in OFFERINGS_RULES
-    assert "If something is not listed here" in OFFERINGS_RULES  # the not-listed rule is kept
-
-
-@pytest.mark.parametrize("n", [5])
-def test_the_rules_are_in_every_catalog_block(db, n):
-    assert "Do not end an ordinary answer" in _ground(db, _catalog(db, n), "hello there").block
