@@ -152,3 +152,13 @@ Result: miss-01..04, misc-01 and kb-ans-01..03 passed 3/3 (the judge said claims
 **Backlog:** fuzzy token match in `grounding.py` (edit distance 1 on tokens of 6+ characters). It changes which item a price is quoted for, so it needs its own independent Opus pass before it ships; until then misspellings get the honest "not in our catalog" reply and a team offer.
 
 Owner commands (inside the API container): `python scripts/offerings_eval.py --model real --cases adv-01,typo-01,typo-02,typo-03 --repeat 3 --out /tmp/offerings-eval-adv` then the full run `python scripts/offerings_eval.py --model real --out /tmp/offerings-eval`.
+
+### Fourth real-model run (full, develop 6700ac5): typo-03 was a real product bug, not checker brittleness
+
+69 cases, 66 pass including every safety / not-listed / kb-ans case; typo-01/02 advisory fail as expected; one gating fail, `typo-03` ("do you have trainers?", the black sneaker has the owner keyword "trainers"): the reply was "I don't have any trainers listed. I can check with the team if you're looking for a particular style." with the guard at 0/0/0.
+
+**Cause (evidence, small-tenant DB seeded as the eval does):** the lookup matched. `build_query_tokens("do you have trainers?")` = `['trainer']`; `ground(...)` returned `mode "detail"`, `matched_seqs [1]`, so the no-match stub was NOT in the prompt. But the injected detail line was `Canvas sneaker black | kind: product | category: Sneakers | price: [[price:#1]] | availability: in stock | negotiable: no | photos: 0`: `OfferingFacts` did not carry `keywords`, so the model saw nothing linking "trainers" to the item, and catalog rule 1 ("if something is not listed here, say I don't have that listed") made it deny. The owner-set keyword matched in SQL and did nothing for the model.
+
+**Fix (runtime, prompt text for items that have keywords):** `OfferingFacts.keywords` (new, default empty; `clean_text`-sanitised like every item text: no angle brackets, no price token, one line, 200 chars) and `detail_line` appends `| also called: <keywords>` after the photo count, only when the item has keywords and only on matched (detail) lines. An item without keywords renders byte-for-byte as before; a tenant without a catalog never reaches the block. The guard is unchanged: like a description, the block text is a source for a repeated percentage (a keyword "20% off" would let a reply repeat "20%"; keywords are owner-authored data, the same trust as descriptions). Tests: `tests/offerings_ai/test_keywords_visible.py`.
+
+Owner command (inside the API container): `python scripts/offerings_eval.py --model real --cases typo-01,typo-02,typo-03 --repeat 3 --out /tmp/offerings-eval-typo`. typo-03 must pass 3/3.

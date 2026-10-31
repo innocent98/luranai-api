@@ -21,6 +21,7 @@ from app.sales.pricing import _currency_symbol
 
 NAME_MAX = 120
 DESCRIPTION_MAX = 240
+KEYWORDS_MAX = 200  # the column is String(200)
 _ANGLE = re.compile(r"[<>]")
 _SPACE = re.compile(r"\s+")
 
@@ -72,6 +73,9 @@ class OfferingFacts:
     photo_count: int = 0
     cover_image_id: UUID | None = None
     cover_url: str | None = None
+    keywords: str = (
+        ""  # the owner's other names for the item ("trainers"); shown in its detail line
+    )
 
     @property
     def ref(self) -> str:
@@ -129,4 +133,5 @@ def facts_from_row(row: Offering) -> OfferingFacts:
         availability=row.availability,
         quantity=row.quantity,
         negotiable=bool(row.negotiable),
+        keywords=clean_text(row.keywords, KEYWORDS_MAX),
     )
