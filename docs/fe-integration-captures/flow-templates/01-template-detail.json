@@ -3,15 +3,15 @@
   "note": "Template whose stored edges use legacy from/to; both `nodes` and `template_nodes` are normalised.",
   "request": {
     "method": "GET",
-    "path": "/api/v1/flows/templates/e10e527c-65c5-4390-b29a-f4e324befdff",
+    "path": "/api/v1/flows/templates/e9d3baa1-c057-417b-b103-8ee0d934111b",
     "auth": "tenant admin (dependency override)",
     "body": null
   },
   "response": {
     "status": 200,
     "body": {
-      "id": "e10e527c-65c5-4390-b29a-f4e324befdff",
-      "name": "tpl-aafc7eb3",
+      "id": "e9d3baa1-c057-417b-b103-8ee0d934111b",
+      "name": "tpl-57fe9ef9",
       "description": "Greets then ends",
       "category": "support",
       "min_tier": "trial",
@@ -19,7 +19,7 @@
         "trigger_type": "manual",
         "keywords": [],
         "match_mode": "word",
-        "menu_label": "tpl-aafc7eb3",
+        "menu_label": "tpl-57fe9ef9",
         "menu_description": "Greets then ends",
         "exclude_from_router": false
       },

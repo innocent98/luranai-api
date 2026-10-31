@@ -10,8 +10,8 @@ Backend: branch `fix/flow-template-preview-and-validation` (PR to `develop`). SO
 |---|---|---|
 | Template detail page (`/dashboard/flows/templates/[templateId]`): the "Flow structure" panel and the trigger / node-count / node-types tiles | Panel empty and tiles showed "Not specified" / 0, because the detail response had neither `template_nodes` nor `preview` | `template_nodes` and `preview` are returned |
 | Flow execution detail page (`/dashboard/flows/[flowId]/executions/[executionId]`, hook `useFlowExecution`) | `GET /flows/{id}/executions/{executionId}` did not exist (404) | Endpoint exists |
-| Saving a flow that contains an action node (`PUT /flows/{id}`) | A node pointing at a missing or foreign action was **saved** and failed later at runtime | Rejected with a 400 and a readable message |
-| Activating a flow (`POST /flows/{id}/activate`) | Always succeeded | Refused with a 400 if an action node points at a missing action; everything else still activates |
+| Saving a flow that contains an action node (`PUT /flows/{id}`) | A node pointing at a missing or foreign action was **saved** and failed later at runtime | Rejected with a 400 and a readable message. All other update errors keep their old status and body |
+| Activating a flow (`POST /flows/{id}/activate`, or `PUT` with `status: active`) | Always succeeded | Refused with a 400 if an action node points at a missing action; everything else still activates |
 
 ## 2. Template detail (`GET /api/v1/flows/templates/{template_id}`)
 
@@ -19,13 +19,13 @@ Auth: tenant admin. Additive change: `nodes` is unchanged; `template_nodes` and 
 
 *Capture:* `docs/fe-integration-captures/flow-templates/01-template-detail.json`
 
-`GET /api/v1/flows/templates/e10e527c-65c5-4390-b29a-f4e324befdff`  (auth: tenant admin (dependency override))
+`GET /api/v1/flows/templates/e9d3baa1-c057-417b-b103-8ee0d934111b`  (auth: tenant admin (dependency override))
 
 Response **200**:
 ```json
 {
-  "id": "e10e527c-65c5-4390-b29a-f4e324befdff",
-  "name": "tpl-aafc7eb3",
+  "id": "e9d3baa1-c057-417b-b103-8ee0d934111b",
+  "name": "tpl-57fe9ef9",
   "description": "Greets then ends",
   "category": "support",
   "min_tier": "trial",
@@ -33,7 +33,7 @@ Response **200**:
     "trigger_type": "manual",
     "keywords": [],
     "match_mode": "word",
-    "menu_label": "tpl-aafc7eb3",
+    "menu_label": "tpl-57fe9ef9",
     "menu_description": "Greets then ends",
     "exclude_from_router": false
   },
@@ -151,7 +151,7 @@ Unknown or inactive template:
 
 *Capture:* `docs/fe-integration-captures/flow-templates/03-template-detail-unknown.json`
 
-`GET /api/v1/flows/templates/0ec33f90-0135-44af-91e3-4b344c6d943f`  (auth: tenant admin (dependency override))
+`GET /api/v1/flows/templates/0a1aaea4-4f65-4955-a77d-72a509fd417a`  (auth: tenant admin (dependency override))
 
 Response **404**:
 ```json
@@ -166,7 +166,7 @@ Only requests that include `nodes` are validated. The new rule: every `action_ca
 
 *Capture:* `docs/fe-integration-captures/flow-templates/04-update-unknown-action.json` (action does not exist)
 
-`PUT /api/v1/flows/6ac88933-67bb-4568-aab6-12d529b1f5d2`  (auth: tenant admin (dependency override))
+`PUT /api/v1/flows/16f9ad90-7137-49be-9a8f-ef713173b90b`  (auth: tenant admin (dependency override))
 
 Request body:
 ```json
@@ -179,7 +179,7 @@ Request body:
         "type": "action_call",
         "config": {
           "next_node_id": "end",
-          "action_id": "d47d2e6d-765e-4cd9-ae0b-7a5a483e3353"
+          "action_id": "53c1a547-0b7d-4e16-97dd-69b82a404b7b"
         }
       },
       {
@@ -198,13 +198,13 @@ Request body:
 Response **400**:
 ```json
 {
-  "detail": "ACTION_CALL node 'act' references unknown action_id: d47d2e6d-765e-4cd9-ae0b-7a5a483e3353"
+  "detail": "ACTION_CALL node 'act' references unknown action_id: 53c1a547-0b7d-4e16-97dd-69b82a404b7b"
 }
 ```
 
 *Capture:* `docs/fe-integration-captures/flow-templates/05-update-malformed-action-id.json` (malformed id is reported the same way, not as a server error)
 
-`PUT /api/v1/flows/6ac88933-67bb-4568-aab6-12d529b1f5d2`  (auth: tenant admin (dependency override))
+`PUT /api/v1/flows/16f9ad90-7137-49be-9a8f-ef713173b90b`  (auth: tenant admin (dependency override))
 
 Request body:
 ```json
@@ -242,7 +242,7 @@ Response **400**:
 
 *Capture:* `docs/fe-integration-captures/flow-templates/06-update-other-tenants-action.json` (another tenant's action looks exactly like an unknown one)
 
-`PUT /api/v1/flows/6ac88933-67bb-4568-aab6-12d529b1f5d2`  (auth: tenant admin (dependency override))
+`PUT /api/v1/flows/16f9ad90-7137-49be-9a8f-ef713173b90b`  (auth: tenant admin (dependency override))
 
 Request body:
 ```json
@@ -255,7 +255,7 @@ Request body:
         "type": "action_call",
         "config": {
           "next_node_id": "end",
-          "action_id": "79a76364-1a1b-4cb1-8b3d-256a29ef873e"
+          "action_id": "18df4e34-b526-4068-a026-6ab95451065f"
         }
       },
       {
@@ -274,7 +274,7 @@ Request body:
 Response **400**:
 ```json
 {
-  "detail": "ACTION_CALL node 'act' references unknown action_id: 79a76364-1a1b-4cb1-8b3d-256a29ef873e"
+  "detail": "ACTION_CALL node 'act' references unknown action_id: 18df4e34-b526-4068-a026-6ab95451065f"
 }
 ```
 
@@ -282,7 +282,7 @@ Success is unchanged:
 
 *Capture:* `docs/fe-integration-captures/flow-templates/07-update-valid-action.json` (valid own action)
 
-`PUT /api/v1/flows/6ac88933-67bb-4568-aab6-12d529b1f5d2`  (auth: tenant admin (dependency override))
+`PUT /api/v1/flows/16f9ad90-7137-49be-9a8f-ef713173b90b`  (auth: tenant admin (dependency override))
 
 Request body:
 ```json
@@ -295,7 +295,7 @@ Request body:
         "type": "action_call",
         "config": {
           "next_node_id": "end",
-          "action_id": "06b38bcb-3299-4a9c-af52-6065f8ceb125"
+          "action_id": "14492811-f82a-4b9c-b4d2-fd8aba5bf6c5"
         }
       },
       {
@@ -314,11 +314,11 @@ Request body:
 Response **200**:
 ```json
 {
-  "name": "Flow da0d35",
+  "name": "Flow eae880",
   "description": "Regression flow",
   "trigger_type": "manual",
   "trigger_config": {
-    "menu_label": "Flow da0d35",
+    "menu_label": "Flow eae880",
     "exclude_from_router": false
   },
   "nodes": {
@@ -329,7 +329,7 @@ Response **200**:
         "type": "action_call",
         "config": {
           "next_node_id": "end",
-          "action_id": "06b38bcb-3299-4a9c-af52-6065f8ceb125"
+          "action_id": "14492811-f82a-4b9c-b4d2-fd8aba5bf6c5"
         }
       },
       {
@@ -343,22 +343,22 @@ Response **200**:
     "edges": []
   },
   "priority": 100,
-  "id": "6ac88933-67bb-4568-aab6-12d529b1f5d2",
-  "tenant_id": "15fdcc36-d8e2-4337-85f4-4607068a874e",
+  "id": "16f9ad90-7137-49be-9a8f-ef713173b90b",
+  "tenant_id": "dab9ffba-8051-4012-b841-cedbc5b2abdd",
   "status": "draft",
   "is_active": false,
   "version": 1,
   "created_by": null,
-  "created_at": "2026-10-31T21:47:01",
-  "updated_at": "2026-10-31T21:47:01"
+  "created_at": "2026-10-31T22:09:03",
+  "updated_at": "2026-10-31T22:09:03"
 }
 ```
 
-Structural errors and plan-limit errors now arrive as the **bare message** (they used to be wrapped as `Failed to update flow: ...`), and plan-limit errors are **402** (they were 400), exactly like create:
+**Everything else about update errors is unchanged**, deliberately: structural errors and plan-limit errors (webhook not on plan, webhook count, node count) stay **400** with the `Failed to update flow: ...` prefix. They are *not* 402 on this route, because the dashboard's global 402 handler navigates to the upgrade page and the flow builder autosaves the whole graph with `PUT {nodes}`, which would lose unsaved edits. (Create-flow still answers plan limits with 402; that difference is existing behaviour.)
 
-*Capture:* `docs/fe-integration-captures/flow-templates/08-update-structure-error.json`
+*Capture:* `docs/fe-integration-captures/flow-templates/08-update-structure-error.json` (unchanged behaviour)
 
-`PUT /api/v1/flows/6ac88933-67bb-4568-aab6-12d529b1f5d2`  (auth: tenant admin (dependency override))
+`PUT /api/v1/flows/16f9ad90-7137-49be-9a8f-ef713173b90b`  (auth: tenant admin (dependency override))
 
 Request body:
 ```json
@@ -390,13 +390,13 @@ Request body:
 Response **400**:
 ```json
 {
-  "detail": "Start node 'nope' not found in nodes"
+  "detail": "Failed to update flow: Start node 'nope' not found in nodes"
 }
 ```
 
-*Capture:* `docs/fe-integration-captures/flow-templates/09-update-webhook-not-on-plan.json` (tenant on a plan without webhooks)
+*Capture:* `docs/fe-integration-captures/flow-templates/09-update-webhook-not-on-plan.json` (tenant on a plan without webhooks: still 400, not 402)
 
-`PUT /api/v1/flows/6ac88933-67bb-4568-aab6-12d529b1f5d2`  (auth: tenant admin (dependency override))
+`PUT /api/v1/flows/16f9ad90-7137-49be-9a8f-ef713173b90b`  (auth: tenant admin (dependency override))
 
 Request body:
 ```json
@@ -426,14 +426,18 @@ Request body:
 }
 ```
 
-Response **402**:
+Response **400**:
 ```json
 {
-  "detail": "Webhook nodes are not available on your current plan. Please upgrade to use webhook integrations."
+  "detail": "Failed to update flow: Webhook nodes are not available on your current plan. Please upgrade to use webhook integrations."
 }
 ```
 
-**UX instructions.** Show `detail` verbatim in the editor's save error. On **402** show the upgrade prompt (same handling as the create-flow 402), not a generic error. Do not match on the old `Failed to update flow:` prefix.
+**Only the action-reference errors are new**, and they are a clean `{"detail": "ACTION_CALL node '<id>' ..."}` (no `Failed to update flow:` prefix), always status 400.
+
+**UX instructions.** Show `detail` verbatim in the editor's save error. Do **not** add 402 handling to the update call. For an action-reference error, point the user at the node named in the message (its node id, not its label) and let them pick an existing action.
+
+**What counts as "exists".** Only that an action with that id exists for this tenant. An **inactive or archived action passes** this validation; it is blocked later at run time by the automation policy, so a saved flow can still fail at run time for that reason.
 
 ## 4. Activating a flow (`POST /api/v1/flows/{flow_id}/activate`)
 
@@ -441,16 +445,16 @@ Only one new check: action nodes are verified. Nothing else about activation cha
 
 *Capture:* `docs/fe-integration-captures/flow-templates/10-activate-valid.json` (valid flow with a valid action)
 
-`POST /api/v1/flows/cb8633ce-f89b-48e5-bcbd-804d8e7cb77d/activate`  (auth: tenant admin (dependency override))
+`POST /api/v1/flows/4adf5971-7dc2-4650-ab50-af756c19edd5/activate`  (auth: tenant admin (dependency override))
 
 Response **200**:
 ```json
 {
-  "name": "Flow 106c61",
+  "name": "Flow dbf983",
   "description": "Regression flow",
   "trigger_type": "manual",
   "trigger_config": {
-    "menu_label": "Flow 106c61",
+    "menu_label": "Flow dbf983",
     "exclude_from_router": false
   },
   "nodes": {
@@ -461,7 +465,7 @@ Response **200**:
         "type": "action_call",
         "config": {
           "next_node_id": "end",
-          "action_id": "add6db12-5f62-46f9-a03f-1f3059408608"
+          "action_id": "2e009010-924b-49ca-b842-53cc2fa56e75"
         }
       },
       {
@@ -475,31 +479,31 @@ Response **200**:
     "edges": []
   },
   "priority": 100,
-  "id": "cb8633ce-f89b-48e5-bcbd-804d8e7cb77d",
-  "tenant_id": "15fdcc36-d8e2-4337-85f4-4607068a874e",
+  "id": "4adf5971-7dc2-4650-ab50-af756c19edd5",
+  "tenant_id": "dab9ffba-8051-4012-b841-cedbc5b2abdd",
   "status": "active",
   "is_active": true,
   "version": 1,
   "created_by": null,
-  "created_at": "2026-10-31T21:47:01",
-  "updated_at": "2026-10-31T21:47:01"
+  "created_at": "2026-10-31T22:09:03",
+  "updated_at": "2026-10-31T22:09:03"
 }
 ```
 
 *Capture:* `docs/fe-integration-captures/flow-templates/11-activate-dangling-action.json` (the action was deleted after the flow was built)
 
-`POST /api/v1/flows/3be8eeb5-7431-46da-ab0d-ce3dac9b0cd3/activate`  (auth: tenant admin (dependency override))
+`POST /api/v1/flows/a4328671-dab5-479d-bade-ed69c97ee30a/activate`  (auth: tenant admin (dependency override))
 
 Response **400**:
 ```json
 {
-  "detail": "ACTION_CALL node 'act' references unknown action_id: 3330d4de-0e3b-4622-b3e0-018c9bfb77ee"
+  "detail": "ACTION_CALL node 'act' references unknown action_id: a9fcbe88-bc8b-405a-a2ee-c11754ac954c"
 }
 ```
 
 *Capture:* `docs/fe-integration-captures/flow-templates/12-activate-action-call-without-action-id.json` (action node saved without any action_id)
 
-`POST /api/v1/flows/42c29acb-07f4-441a-b5ba-cccc92be0c28/activate`  (auth: tenant admin (dependency override))
+`POST /api/v1/flows/93c2ae1f-fb31-4e51-8f3f-e9e2528f33a6/activate`  (auth: tenant admin (dependency override))
 
 Response **400**:
 ```json
@@ -512,16 +516,16 @@ Flows with a loose legacy structure still activate (no `next_node_id`, `from`/`t
 
 *Capture:* `docs/fe-integration-captures/flow-templates/13-activate-legacy-loose-structure.json`
 
-`POST /api/v1/flows/f523ab02-326a-4b83-b3c9-491258e30e34/activate`  (auth: tenant admin (dependency override))
+`POST /api/v1/flows/a2bcbf80-2016-4a24-9950-f2e264c0aa94/activate`  (auth: tenant admin (dependency override))
 
 Response **200**:
 ```json
 {
-  "name": "Flow 911e9d",
+  "name": "Flow c311c6",
   "description": "Regression flow",
   "trigger_type": "manual",
   "trigger_config": {
-    "menu_label": "Flow 911e9d",
+    "menu_label": "Flow c311c6",
     "exclude_from_router": false
   },
   "nodes": {
@@ -550,16 +554,39 @@ Response **200**:
     ]
   },
   "priority": 100,
-  "id": "f523ab02-326a-4b83-b3c9-491258e30e34",
-  "tenant_id": "15fdcc36-d8e2-4337-85f4-4607068a874e",
+  "id": "a2bcbf80-2016-4a24-9950-f2e264c0aa94",
+  "tenant_id": "dab9ffba-8051-4012-b841-cedbc5b2abdd",
   "status": "active",
   "is_active": true,
   "version": 1,
   "created_by": null,
-  "created_at": "2026-10-31T21:47:01",
-  "updated_at": "2026-10-31T21:47:01"
+  "created_at": "2026-10-31T22:09:03",
+  "updated_at": "2026-10-31T22:09:03"
 }
 ```
+
+**Activating through `PUT /flows/{flow_id}`** with `{"status": "active", "is_active": true}` and **no `nodes`** in the body is guarded the same way (the stored nodes are checked); the same message, same 400:
+
+*Capture:* `docs/fe-integration-captures/flow-templates/19-update-activate-via-put-dangling-action.json` (same flow as capture 11)
+
+`PUT /api/v1/flows/a4328671-dab5-479d-bade-ed69c97ee30a`  (auth: tenant admin (dependency override))
+
+Request body:
+```json
+{
+  "status": "active",
+  "is_active": true
+}
+```
+
+Response **400**:
+```json
+{
+  "detail": "ACTION_CALL node 'act' references unknown action_id: a9fcbe88-bc8b-405a-a2ee-c11754ac954c"
+}
+```
+
+Renaming or editing other fields of a flow whose action is gone is **not** blocked; only activation is.
 
 **UX instructions.** `ActivateFlowModal` already renders `response.data.detail`; keep that. For the dangling-action message, link the user to the flow editor so they can pick an existing action (or delete the node). The message names the node id (`act`), not its label.
 
@@ -569,14 +596,14 @@ Auth: tenant admin, and the flow must belong to the caller's tenant. The executi
 
 *Capture:* `docs/fe-integration-captures/flow-templates/14-execution-detail.json` (fixture execution; real runs also fill started_at / completed_at / result_data)
 
-`GET /api/v1/flows/0985106d-e110-427f-be4f-c8aa9ac1c107/executions/bf02b2bc-13b2-448d-bfe8-b8c17bfc8f15`  (auth: tenant admin (dependency override))
+`GET /api/v1/flows/1aa37a8b-1ae7-4299-a1fd-027a516df8b1/executions/4a99b030-e4e6-4a08-974f-b341b3952c83`  (auth: tenant admin (dependency override))
 
 Response **200**:
 ```json
 {
-  "id": "bf02b2bc-13b2-448d-bfe8-b8c17bfc8f15",
-  "flow_id": "0985106d-e110-427f-be4f-c8aa9ac1c107",
-  "session_id": "c95bb089-b1a8-46ed-9e6c-773c1df593bb",
+  "id": "4a99b030-e4e6-4a08-974f-b341b3952c83",
+  "flow_id": "1aa37a8b-1ae7-4299-a1fd-027a516df8b1",
+  "session_id": "3fc44714-e06c-4992-9b10-cdd962119045",
   "current_node_id": "hello",
   "collected_data": {
     "name": "Ada"
@@ -586,8 +613,8 @@ Response **200**:
   "error_message": null,
   "started_at": null,
   "completed_at": null,
-  "created_at": "2026-10-31T21:47:01",
-  "updated_at": "2026-10-31T21:47:01"
+  "created_at": "2026-10-31T22:09:03",
+  "updated_at": "2026-10-31T22:09:03"
 }
 ```
 
@@ -595,7 +622,7 @@ Errors:
 
 *Capture:* `docs/fe-integration-captures/flow-templates/15-execution-not-in-this-flow.json`
 
-`GET /api/v1/flows/548e8244-9f2d-40ed-b352-d15ab69b5bed/executions/bf02b2bc-13b2-448d-bfe8-b8c17bfc8f15`  (auth: tenant admin (dependency override))
+`GET /api/v1/flows/7033d0fa-46e9-4d47-a0e8-bd84958e9bb8/executions/4a99b030-e4e6-4a08-974f-b341b3952c83`  (auth: tenant admin (dependency override))
 
 Response **404**:
 ```json
@@ -606,7 +633,7 @@ Response **404**:
 
 *Capture:* `docs/fe-integration-captures/flow-templates/16-execution-flow-unknown.json`
 
-`GET /api/v1/flows/1d3c9a9e-8948-4a9e-84b0-981c04ea1d3b/executions/bf02b2bc-13b2-448d-bfe8-b8c17bfc8f15`  (auth: tenant admin (dependency override))
+`GET /api/v1/flows/78d025e6-bed7-40e4-a490-eea11e6dfd7b/executions/4a99b030-e4e6-4a08-974f-b341b3952c83`  (auth: tenant admin (dependency override))
 
 Response **404**:
 ```json
@@ -617,7 +644,7 @@ Response **404**:
 
 *Capture:* `docs/fe-integration-captures/flow-templates/17-execution-other-tenant.json`
 
-`GET /api/v1/flows/0985106d-e110-427f-be4f-c8aa9ac1c107/executions/bf02b2bc-13b2-448d-bfe8-b8c17bfc8f15`  (auth: tenant admin of a DIFFERENT tenant (dependency override))
+`GET /api/v1/flows/1aa37a8b-1ae7-4299-a1fd-027a516df8b1/executions/4a99b030-e4e6-4a08-974f-b341b3952c83`  (auth: tenant admin of a DIFFERENT tenant (dependency override))
 
 Response **403**:
 ```json
@@ -628,7 +655,7 @@ Response **403**:
 
 *Capture:* `docs/fe-integration-captures/flow-templates/18-execution-no-auth.json` (no Authorization header)
 
-`GET /api/v1/flows/0985106d-e110-427f-be4f-c8aa9ac1c107/executions/bf02b2bc-13b2-448d-bfe8-b8c17bfc8f15`  (auth: none)
+`GET /api/v1/flows/1aa37a8b-1ae7-4299-a1fd-027a516df8b1/executions/4a99b030-e4e6-4a08-974f-b341b3952c83`  (auth: none)
 
 Response **401**:
 ```json
@@ -655,8 +682,11 @@ No new states. Executions use the existing `status` values (`running` in the cap
 | `preview` on detail equals `preview` on the list row (captures 01, 02) | verified-live |
 | Unknown template 404 (03) | verified-live |
 | Update rejects unknown / malformed / foreign `action_id` with 400 (04-06) | verified-live |
-| Update with valid action 200 (07); structure error 400 bare message (08); webhook-not-on-plan 402 (09) | verified-live |
+| Update with valid action 200 (07); structure error 400 with old prefix (08); webhook-not-on-plan still 400, not 402 (09) | verified-live |
 | Activate: valid 200, dangling action 400, missing `action_id` 400, loose legacy structure 200 (10-13) | verified-live |
+| Activate via `PUT {status, is_active}` without `nodes`: dangling action 400 (19) | verified-live |
+| Stored node lists containing a non-object entry still activate (no 400) | covered by a test only (`test_activate_tolerates_malformed_stored_node_entries`), no capture |
+| Inactive/archived action passes validation and is blocked at run time by the automation policy | **NOT LIVE** - read from the code (the validator only checks existence and tenant); not exercised |
 | Execution detail 200 / 404 (wrong flow) / 404 (unknown flow) / 403 (other tenant) / 401 (no auth) (14-18) | verified-live |
 | Real JWT login for the tenant admin | **NOT LIVE** - the auth dependency was overridden (except capture 18); the role check is the existing `get_current_tenant_admin` |
 | Postgres behaviour of the action lookup | **NOT LIVE** - captured on SQLite. The lookup now binds a `UUID`, which Postgres accepts identically; a malformed id is handled before any SQL |

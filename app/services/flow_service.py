@@ -544,14 +544,21 @@ class FlowService:
             ValueError: If action reference is missing/invalid.
         """
         node_list = nodes.get("nodes", [])
-        action_call_nodes = [node for node in node_list if node.get("type") == "action_call"]
+        if not isinstance(node_list, list):
+            return
+        # Stored flows are not all well-formed: skip entries that are not node objects.
+        action_call_nodes = [
+            node
+            for node in node_list
+            if isinstance(node, dict) and node.get("type") == "action_call"
+        ]
         if not action_call_nodes:
             return
 
         for node in action_call_nodes:
             node_id = node.get("id")
-            config = node.get("config", {})
-            action_id = config.get("action_id")
+            config = node.get("config")
+            action_id = config.get("action_id") if isinstance(config, dict) else None
             if not action_id:
                 raise ValueError(f"ACTION_CALL node '{node_id}' must include 'action_id'.")
 

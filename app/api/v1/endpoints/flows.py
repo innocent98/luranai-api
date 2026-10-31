@@ -48,6 +48,18 @@ def _status_for_flow_value_error(message: str) -> int:
     return status.HTTP_400_BAD_REQUEST
 
 
+class _ActionReferenceError(ValueError):
+    """An action_call node references a missing, foreign or unspecified action."""
+
+
+def _check_action_references(flow_service: FlowService, tenant_id: UUID, nodes: dict) -> None:
+    """Validate action_call references, tagging failures so callers can answer with a clean 400."""
+    try:
+        flow_service._validate_action_call_usage(tenant_id, nodes)
+    except ValueError as e:
+        raise _ActionReferenceError(str(e)) from e
+
+
 def _normalize_tier_name(tier: str | None) -> str:
     """Normalize tier aliases to canonical tier names."""
     if not tier:
@@ -900,7 +912,10 @@ def update_flow(
             update_data["nodes"] = flow_service._normalize_nodes_payload(update_data["nodes"])
             flow_service._validate_nodes(update_data["nodes"])
             flow_service._validate_webhook_usage(flow.tenant_id, update_data["nodes"])
-            flow_service._validate_action_call_usage(flow.tenant_id, update_data["nodes"])
+            _check_action_references(flow_service, flow.tenant_id, update_data["nodes"])
+        elif activating_via_update and isinstance(flow.nodes, dict) and flow.nodes:
+            # Activating through PUT must not bypass the guard POST /activate applies.
+            _check_action_references(flow_service, flow.tenant_id, flow.nodes)
 
         for field, value in update_data.items():
             setattr(flow, field, value)
@@ -912,12 +927,10 @@ def update_flow(
 
         return flow
 
-    except HTTPException:
-        raise
-    except ValueError as e:
+    except _ActionReferenceError as e:
         db.rollback()
         logger.error(f"Failed to update flow {flow_id}: {e}")
-        raise HTTPException(status_code=_status_for_flow_value_error(str(e)), detail=str(e)) from e
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
     except Exception as e:
         db.rollback()
         logger.error(f"Failed to update flow {flow_id}: {e}")
@@ -1022,7 +1035,7 @@ def activate_flow(
         # A dangling action_id, by contrast, always fails at runtime ("Configured action
         # not found") for the end customer.
         if isinstance(flow.nodes, dict) and flow.nodes:
-            FlowService(db)._validate_action_call_usage(flow.tenant_id, flow.nodes)
+            _check_action_references(FlowService(db), flow.tenant_id, flow.nodes)
 
         flow.status = FlowStatus.ACTIVE
         flow.is_active = True
@@ -1034,12 +1047,10 @@ def activate_flow(
 
         return flow
 
-    except HTTPException:
-        raise
-    except ValueError as e:
+    except _ActionReferenceError as e:
         db.rollback()
         logger.error(f"Failed to activate flow {flow_id}: {e}")
-        raise HTTPException(status_code=_status_for_flow_value_error(str(e)), detail=str(e)) from e
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
     except Exception as e:
         db.rollback()
         logger.error(f"Failed to activate flow {flow_id}: {e}")

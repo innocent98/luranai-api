@@ -3,7 +3,7 @@
   "note": "action_id that belongs to a different tenant is reported exactly like an unknown one.",
   "request": {
     "method": "PUT",
-    "path": "/api/v1/flows/6ac88933-67bb-4568-aab6-12d529b1f5d2",
+    "path": "/api/v1/flows/16f9ad90-7137-49be-9a8f-ef713173b90b",
     "auth": "tenant admin (dependency override)",
     "body": {
       "nodes": {
@@ -14,7 +14,7 @@
             "type": "action_call",
             "config": {
               "next_node_id": "end",
-              "action_id": "79a76364-1a1b-4cb1-8b3d-256a29ef873e"
+              "action_id": "18df4e34-b526-4068-a026-6ab95451065f"
             }
           },
           {
@@ -32,7 +32,7 @@
   "response": {
     "status": 400,
     "body": {
-      "detail": "ACTION_CALL node 'act' references unknown action_id: 79a76364-1a1b-4cb1-8b3d-256a29ef873e"
+      "detail": "ACTION_CALL node 'act' references unknown action_id: 18df4e34-b526-4068-a026-6ab95451065f"
     }
   }
 }

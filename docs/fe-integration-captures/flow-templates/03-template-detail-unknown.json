@@ -3,7 +3,7 @@
   "note": "",
   "request": {
     "method": "GET",
-    "path": "/api/v1/flows/templates/0ec33f90-0135-44af-91e3-4b344c6d943f",
+    "path": "/api/v1/flows/templates/0a1aaea4-4f65-4955-a77d-72a509fd417a",
     "auth": "tenant admin (dependency override)",
     "body": null
   },

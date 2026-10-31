@@ -1,9 +1,9 @@
 {
   "scenario": "update-webhook-not-on-plan",
-  "note": "Plan-limit errors on update are now 402 (they were 400), matching create.",
+  "note": "Unchanged behaviour: plan-limit errors on update stay 400 (NOT 402), because the dashboard's global 402 handler would navigate away from the flow builder.",
   "request": {
     "method": "PUT",
-    "path": "/api/v1/flows/6ac88933-67bb-4568-aab6-12d529b1f5d2",
+    "path": "/api/v1/flows/16f9ad90-7137-49be-9a8f-ef713173b90b",
     "auth": "tenant admin (dependency override)",
     "body": {
       "nodes": {
@@ -31,9 +31,9 @@
     }
   },
   "response": {
-    "status": 402,
+    "status": 400,
     "body": {
-      "detail": "Webhook nodes are not available on your current plan. Please upgrade to use webhook integrations."
+      "detail": "Failed to update flow: Webhook nodes are not available on your current plan. Please upgrade to use webhook integrations."
     }
   }
 }

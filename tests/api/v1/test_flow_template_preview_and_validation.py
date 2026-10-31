@@ -24,6 +24,7 @@ from app.db.models.flow import (
     FlowStatus,
     FlowTemplate,
 )
+from app.db.models.tenant import TenantCapabilities
 from app.main import app
 from tests.api.v1.test_flow_action_call_regressions import (
     _add_action,
@@ -236,11 +237,10 @@ def test_update_accepts_action_call_with_own_action(
     assert response.json()["nodes"]["start_node_id"] == "act"
 
 
-def test_update_validation_error_is_mapped_without_wrapper_text(
+def test_update_structure_error_keeps_existing_400_and_body(
     client: TestClient, db: Session, as_tenant_admin
 ):
-    # Structural validation errors surface as the bare message (as on create),
-    # not "Failed to update flow: ...".
+    # Existing behaviour must not change: only action-reference errors get the clean message.
     tenant = _create_tenant_base(db, name_prefix="upd_struct")
     flow = _make_flow(db, tenant.id, _msg_end_nodes(), active=False)
     as_tenant_admin(tenant.id)
@@ -249,10 +249,33 @@ def test_update_validation_error_is_mapped_without_wrapper_text(
     response = client.put(f"{BASE}/{flow.id}", json={"nodes": bad})
 
     assert response.status_code == 400, response.text
-    assert response.json()["detail"] == "Start node 'nope' not found in nodes"
+    assert (
+        response.json()["detail"] == "Failed to update flow: Start node 'nope' not found in nodes"
+    )
 
 
-def test_update_plan_limit_error_maps_to_402(client: TestClient, db: Session, as_tenant_admin):
+def _webhook_nodes(count: int) -> dict:
+    nodes = [
+        {
+            "id": f"wh{i}",
+            "type": "webhook",
+            "config": {
+                "url": f"https://example.test/h{i}",
+                "method": "POST",
+                "next_node_id": f"wh{i + 1}" if i < count - 1 else "end",
+            },
+        }
+        for i in range(count)
+    ]
+    nodes.append({"id": "end", "type": "end", "config": {"message": "Done"}})
+    return {"start_node_id": "wh0", "nodes": nodes, "edges": []}
+
+
+def test_update_plan_limit_errors_keep_existing_400_and_body(
+    client: TestClient, db: Session, as_tenant_admin
+):
+    # The dashboard's global 402 handler navigates away from the builder, and the builder
+    # autosaves with PUT {nodes}; plan-limit errors on update must stay 400 with the old body.
     _ensure_subscription_plan(
         db, tier="lite", max_flows=5, can_use_webhooks=False, max_webhooks_per_flow=0
     )
@@ -261,27 +284,100 @@ def test_update_plan_limit_error_maps_to_402(client: TestClient, db: Session, as
     db.commit()
     flow = _make_flow(db, tenant.id, _msg_end_nodes(), active=False)
     as_tenant_admin(tenant.id)
-    webhook_nodes = {
-        "start_node_id": "wh",
-        "nodes": [
-            {
-                "id": "wh",
-                "type": "webhook",
-                "config": {
-                    "url": "https://example.test/h",
-                    "method": "POST",
-                    "next_node_id": "end",
-                },
-            },
-            {"id": "end", "type": "end", "config": {"message": "Done"}},
-        ],
-        "edges": [],
-    }
 
-    response = client.put(f"{BASE}/{flow.id}", json={"nodes": webhook_nodes})
+    response = client.put(f"{BASE}/{flow.id}", json={"nodes": _webhook_nodes(1)})
 
-    assert response.status_code == 402, response.text
-    assert "not available on your current plan" in response.json()["detail"]
+    assert response.status_code == 400, response.text
+    assert response.json()["detail"] == (
+        "Failed to update flow: Webhook nodes are not available on your current plan. "
+        "Please upgrade to use webhook integrations."
+    )
+
+
+def test_update_webhook_count_limit_keeps_existing_400_and_body(
+    client: TestClient, db: Session, as_tenant_admin
+):
+    _ensure_subscription_plan(
+        db, tier="professional", max_flows=10, can_use_webhooks=True, max_webhooks_per_flow=1
+    )
+    tenant = _create_tenant_base(db, name_prefix="upd_plan_count")
+    tenant.subscription_tier = "professional"
+    capabilities = (
+        db.query(TenantCapabilities).filter(TenantCapabilities.tenant_id == tenant.id).one()
+    )
+    capabilities.can_use_webhooks = True
+    capabilities.max_webhooks_per_flow = 1
+    db.commit()
+    flow = _make_flow(db, tenant.id, _msg_end_nodes(), active=False)
+    as_tenant_admin(tenant.id)
+
+    response = client.put(f"{BASE}/{flow.id}", json={"nodes": _webhook_nodes(2)})
+
+    assert response.status_code == 400, response.text
+    assert response.json()["detail"].startswith("Failed to update flow: Webhook node limit reached")
+
+
+def test_update_action_reference_error_is_clean_400(
+    client: TestClient, db: Session, as_tenant_admin
+):
+    tenant = _create_tenant_base(db, name_prefix="upd_action_clean")
+    flow = _make_flow(db, tenant.id, _msg_end_nodes(), active=False)
+    as_tenant_admin(tenant.id)
+    missing = str(uuid4())
+
+    response = client.put(f"{BASE}/{flow.id}", json={"nodes": _action_call_nodes(missing)})
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == (
+        f"ACTION_CALL node 'act' references unknown action_id: {missing}"
+    )
+
+
+def test_update_activating_without_nodes_checks_the_stored_action(
+    client: TestClient, db: Session, as_tenant_admin, mocker
+):
+    # PUT {"status": "active", "is_active": true} must not bypass the /activate guard.
+    tenant = _create_tenant_base(db, name_prefix="upd_act_bypass")
+    action = _add_action(db, tenant_id=tenant.id, name="Gone", slug="gone-upd")
+    flow = _make_flow(db, tenant.id, _action_call_nodes(str(action.id)), active=False)
+    db.delete(action)
+    db.commit()
+    as_tenant_admin(tenant.id)
+    commit = mocker.spy(db, "commit")
+
+    response = client.put(f"{BASE}/{flow.id}", json={"status": "active", "is_active": True})
+
+    assert response.status_code == 400, response.text
+    assert "unknown action_id" in response.json()["detail"]
+    commit.assert_not_called()
+
+
+def test_update_activating_without_nodes_succeeds_when_action_is_valid(
+    client: TestClient, db: Session, as_tenant_admin
+):
+    tenant = _create_tenant_base(db, name_prefix="upd_act_ok")
+    action = _add_action(db, tenant_id=tenant.id, name="Mine", slug="mine-upd")
+    flow = _make_flow(db, tenant.id, _action_call_nodes(str(action.id)), active=False)
+    as_tenant_admin(tenant.id)
+
+    response = client.put(f"{BASE}/{flow.id}", json={"status": "active", "is_active": True})
+
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "active"
+
+
+def test_update_without_activation_does_not_check_stored_actions(
+    client: TestClient, db: Session, as_tenant_admin
+):
+    # Renaming a flow whose action is gone must keep working (only activation is guarded).
+    tenant = _create_tenant_base(db, name_prefix="upd_rename")
+    flow = _make_flow(db, tenant.id, _action_call_nodes(str(uuid4())), active=False)
+    as_tenant_admin(tenant.id)
+
+    response = client.put(f"{BASE}/{flow.id}", json={"name": "Renamed"})
+
+    assert response.status_code == 200, response.text
+    assert response.json()["name"] == "Renamed"
 
 
 def test_activate_valid_flow_with_valid_action_succeeds(
@@ -377,6 +473,46 @@ def test_activate_flow_without_nodes_still_succeeds(
     as_tenant_admin(tenant.id)
 
     assert client.post(f"{BASE}/{flow.id}/activate").status_code == 200
+
+
+def test_activate_tolerates_malformed_stored_node_entries(
+    client: TestClient, db: Session, as_tenant_admin
+):
+    # Stored data we did not write: a non-dict element must never turn a 200 into a 400.
+    tenant = _create_tenant_base(db, name_prefix="act_malformed")
+    odd = {
+        "start_node_id": "hello",
+        "nodes": [
+            "not-a-node",
+            {"id": "hello", "type": "message", "config": None},
+            {"id": "end", "type": "end", "config": {"message": "Bye"}},
+        ],
+        "edges": [],
+    }
+    flow = _make_flow(db, tenant.id, odd, active=False)
+    as_tenant_admin(tenant.id)
+
+    response = client.post(f"{BASE}/{flow.id}/activate")
+
+    assert response.status_code == 200, response.text
+
+
+def test_activate_still_refuses_action_call_with_non_dict_config(
+    client: TestClient, db: Session, as_tenant_admin
+):
+    tenant = _create_tenant_base(db, name_prefix="act_badcfg")
+    nodes = {
+        "start_node_id": "act",
+        "nodes": [{"id": "act", "type": "action_call", "config": None}],
+        "edges": [],
+    }
+    flow = _make_flow(db, tenant.id, nodes, active=False)
+    as_tenant_admin(tenant.id)
+
+    response = client.post(f"{BASE}/{flow.id}/activate")
+
+    assert response.status_code == 400, response.text
+    assert "must include 'action_id'" in response.json()["detail"]
 
 
 # ---------------------------------------------------------------------------

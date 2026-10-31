@@ -197,7 +197,7 @@ record(
     "PUT",
     f"{BASE}/{flow.id}",
     body={"nodes": {"start_node_id": "nope", "nodes": _msg_end_nodes()["nodes"], "edges": []}},
-    note="Structural errors now arrive as the bare message (no 'Failed to update flow:' prefix).",
+    note="Unchanged behaviour: structural errors on update stay 400 with the 'Failed to update flow:' prefix.",
 )
 _ensure_subscription_plan(
     db, tier="lite", max_flows=5, can_use_webhooks=False, max_webhooks_per_flow=0
@@ -226,7 +226,7 @@ record(
             "edges": [],
         }
     },
-    note="Plan-limit errors on update are now 402 (they were 400), matching create.",
+    note="Unchanged behaviour: plan-limit errors on update stay 400 (NOT 402), because the dashboard's global 402 handler would navigate away from the flow builder.",
 )
 
 # --- activate ----------------------------------------------------------------------------------
@@ -287,5 +287,13 @@ record(
     "GET",
     f"{BASE}/{exec_flow.id}/executions/{execution.id}",
     auth="none",
+)
+login_as(tenant.id)
+record(
+    "update-activate-via-put-dangling-action",
+    "PUT",
+    f"{BASE}/{gone_flow.id}",
+    body={"status": "active", "is_active": True},
+    note="Activating through PUT without `nodes` is guarded exactly like POST /activate (same flow as capture 11).",
 )
 print("done ->", OUT)
