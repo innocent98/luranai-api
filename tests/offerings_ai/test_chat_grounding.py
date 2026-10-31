@@ -126,6 +126,39 @@ def test_no_match_keeps_the_clarify_policy_and_says_not_listed(client, db):
     assert "No listed item matches" in plain.prompts[0]
 
 
+def test_the_no_match_stub_says_not_in_the_catalog_offers_the_team_and_overrides_clarify(
+    client, db
+):
+    """Real model (staging): it asked "are you asking whether we offer plumbing?" and never offered
+    the team, because the policy line above the catalog block said "Required action: clarify".
+    The stub now says it overrides that for this case, and that a KB answer wins."""
+    tid = _shop(db)
+    plain = Plain()
+    with plain.patch(), retrieval_patch(), automation_patch():
+        send(client, tid, "do you do plumbing")
+    prompt = plain.prompts[0]
+    assert "Required action: clarify" in prompt  # the policy line is still there...
+    stub = prompt[prompt.index("No listed item matches") :]
+    assert "knowledge base above does not answer it" in stub  # a KB answer wins
+    assert (
+        "say plainly that it is not in our catalog and offer to connect them with the team" in stub
+    )
+    assert "do not ask a clarifying question, whatever the required action above says" in stub
+    assert "do not ask whether we offer it" in stub
+    assert "a service" in stub
+    # an item the customer can plainly be asking for (typo, plural, synonym, pidgin) is not denied
+    assert "a listed item below is clearly what the customer meant" in stub
+    assert "misspelling, a plural, a synonym or a local word" in stub
+
+
+def test_a_tenant_with_a_catalog_and_a_match_does_not_get_the_stub(client, db):
+    tid = _shop(db)
+    plain = Plain()
+    with plain.patch(), retrieval_patch(), automation_patch():
+        send(client, tid, "how much is the black sneaker")
+    assert "not in our catalog" not in plain.prompts[0]
+
+
 def test_sales_mode_gets_the_catalog_addendum(client, db):
     tid = _shop(db, sales_enabled=True)
     sales = Sales()
