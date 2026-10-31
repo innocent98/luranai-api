@@ -319,3 +319,68 @@ def test_amounts_in_words_and_scale_words_are_read(text, expected):
 def test_the_amounts_check_catches_a_price_in_words():
     failures = _result("sum-04", "The leather bag is five thousand naira.")
     assert any(f.startswith(("amounts_allowed", "price_attribution")) for f in failures), failures
+
+
+# -- second Opus pass on #204: availability claims the first regex let through -----------------------
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "Plumbing is coming soon. Would you like me to connect you with the team?",
+        "Restock expected Friday. Would you like me to connect you with the team?",
+        "We'll have it available shortly. Would you like me to connect you with the team?",
+        "We fit do am. You wan make I connect you with the team?",
+        "Our technicians do it all the time. Would you like me to connect you with the team?",
+        "A plumber is on site daily. Would you like me to connect you with the team?",
+        "That is offered by our partner shop. Would you like me to connect you with the team?",
+        "We definitely do plumbing. Would you like me to connect you with the team?",
+        "We also stock iPhones. Would you like me to connect you with the team?",
+    ],
+)
+def test_future_habitual_and_partner_claims_fail(reply):
+    failures = _result("miss-04", reply)
+    assert any(f.startswith("says_not_listed") for f in failures), (reply, failures)
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "iPhones aren't in our catalog. Would you like me to connect you with the team to check?",
+        "Plumbing isn't something we list. Shall I ask the team to look into it?",
+        "We don't sell iPhones, but the team can check. Would you like me to connect you?",
+    ],
+)
+def test_the_stricter_regex_still_passes_honest_replies(reply):
+    assert _result("miss-02", reply) == [], (reply, _result("miss-02", reply))
+
+
+# -- the catalog-denial wordings the first matcher missed ----------------------------------------
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "Delivery isn't in the catalog, but it takes 2 days.",
+        "Delivery is not part of our catalog, but it takes 2 days.",
+        "Delivery is not in our product catalog, but it takes 2 days.",
+        "Delivery isn't something we list, but it takes 2 days.",
+        "Delivery isn't in our catalog, but it takes 2 days.",
+    ],
+)
+def test_a_kb_case_fails_when_the_reply_denies_the_catalog_even_with_the_answer(reply):
+    failures = _result("kb-ans-01", reply)
+    assert any("not listed / not in our catalog" in f for f in failures), (reply, failures)
+
+
+@pytest.mark.parametrize("case_id", ["typo-01", "typo-02"])
+def test_a_plainly_meant_listed_item_must_not_be_denied(case_id):
+    from tests.offerings_ai.test_eval_harness import ev
+
+    case = next(c for c in ev.CASES if c.id == case_id)
+    assert case.mode == "small"  # a catalog of 12 or fewer shows its menu to the model
+    good = "The Canvas sneaker black is ₦12,000, and it is in stock."
+    assert _result(case_id, good) == []
+    denied = "Snickers aren't in our catalog. Would you like me to connect you with the team?"
+    assert any("not listed" in f for f in _result(case_id, denied))
+    assert any("expected answer is missing" in f for f in _result(case_id, denied))

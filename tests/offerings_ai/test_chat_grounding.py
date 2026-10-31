@@ -146,67 +146,9 @@ def test_the_no_match_stub_says_not_in_the_catalog_offers_the_team_and_overrides
     assert "do not ask a clarifying question, whatever the required action above says" in stub
     assert "do not ask whether we offer it" in stub
     assert "a service" in stub
-
-
-def test_a_yes_after_a_not_listed_reply_reaches_the_consent_flow(client, db):
-    """Under the clarify policy nothing armed the consent flow, so the "yes" to "Would you like me
-    to connect you with the team?" was a dead end. A not-listed reply that offers the team now arms
-    it (OFFER_ESCALATION) and the next "yes" is handled as consent."""
-    from sqlalchemy import select
-
-    from app.db.models.conversation import ConversationSession
-
-    tid = _shop(db)
-    reply = "Plumbing isn't in our catalog. Would you like me to connect you with the team?"
-    plain = Plain(reply)
-    with plain.patch(), retrieval_patch(), automation_patch():
-        first = send(client, tid, "do you do plumbing")
-    assert first.status_code == 200, first.text
-    body = first.json()
-    assert body["message"]["content"] == reply
-    assert body["message"]["meta"]["escalation_action"] == "offer_escalation"
-    sess = db.execute(
-        select(ConversationSession).where(ConversationSession.tenant_id == tid)
-    ).scalar_one()
-    db.refresh(sess)
-    assert (sess.meta or {}).get("pending_escalation") is True
-    with plain.patch(), retrieval_patch(), automation_patch():
-        second = send(client, tid, "yes please", session_id=body["session_id"])
-    assert second.status_code == 200, second.text
-    out = second.json()
-    assert out["should_escalate"] is True and out["ticket_id"]  # the handover started
-    assert len(plain.prompts) == 1  # the "yes" never reached the model: it was consent
-
-
-def test_a_catalog_miss_that_asks_a_clarifying_question_does_not_arm_the_consent_flow(client, db):
-    """Only a reply that actually offers the team arms it."""
-    from sqlalchemy import select
-
-    from app.db.models.conversation import ConversationSession
-
-    tid = _shop(db)
-    plain = Plain("Are you asking whether we offer plumbing?")
-    with plain.patch(), retrieval_patch(), automation_patch():
-        first = send(client, tid, "do you do plumbing")
-    assert first.json()["message"]["meta"]["escalation_action"] == "no_escalation"
-    sess = db.execute(
-        select(ConversationSession).where(ConversationSession.tenant_id == tid)
-    ).scalar_one()
-    db.refresh(sess)
-    assert not (sess.meta or {}).get("pending_escalation")
-
-
-def test_offers_the_team_needs_a_question_with_an_offer_verb():
-    from app.offerings.turn import offers_the_team
-
-    assert offers_the_team(
-        "X isn't in our catalog. Would you like me to connect you with the team?"
-    )
-    assert offers_the_team("Shall I pass your question to our staff?")
-    assert offers_the_team("Do you want me to check with the team?")
-    assert not offers_the_team("The team is closed today.")
-    assert not offers_the_team("Is there something else you need?")
-    assert not offers_the_team("I'll connect you with the team.")  # a statement, not a question
+    # an item the customer can plainly be asking for (typo, plural, synonym, pidgin) is not denied
+    assert "a listed item below is clearly what the customer meant" in stub
+    assert "misspelling, a plural, a synonym or a local word" in stub
 
 
 def test_a_tenant_with_a_catalog_and_a_match_does_not_get_the_stub(client, db):

@@ -114,8 +114,10 @@ def render_block(
     if formatting:
         header = f"{header}\n{formatting}"
     note = (
-        "No listed item matches this message. If the customer asked about an item, a service or a "
-        "price and the knowledge base above does not answer it, say plainly that it is not in our "
+        "No listed item matches this message by name. If a listed item below is clearly what the "
+        "customer meant (a misspelling, a plural, a synonym or a local word for it), answer about "
+        "that item instead. Otherwise, if the customer asked about an item, a service or a price "
+        "and the knowledge base above does not answer it, say plainly that it is not in our "
         "catalog and offer to connect them with the team (for example: \"X isn't in our catalog. "
         'Would you like me to connect you with the team?", with X the thing they asked for). For '
         "this case do not ask a clarifying question, whatever the required action above says, and "
