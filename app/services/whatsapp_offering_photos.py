@@ -54,6 +54,11 @@ from app.utils.datetime import ensure_utc_aware, utcnow_aware
 
 MAX_ITEMS_WITH_PHOTOS = 3
 MAX_PHOTOS_PER_REPLY = 3
+PHOTO_MEMORY_REPLIES = 5  # an item shown in one of this chat's last 5 replies already had its photo
+# the customer is asking to see it: "can I see it", "send a picture", "show me", "what does it look like"
+_ASKS_TO_SEE = re.compile(
+    r"\b(?:see|show|photos?|pictures?|pics?|images?|view|look(?:s|ing)? like)\b", re.IGNORECASE
+)
 CHAT_PHOTOS_PER_HOUR = 6
 CHAT_WINDOW_S = 3600
 MINUTE_WINDOW_S = 60
@@ -257,9 +262,9 @@ def offerings_allowed(db: Session, tenant_id: UUID) -> bool:
 
 
 # --------------------------------------------------------------------------- planning
-def _shown_offering_ids(meta: dict | None) -> list[UUID]:
+def _shown_offering_ids(meta: dict | None, max_items: int = MAX_ITEMS_WITH_PHOTOS) -> list[UUID]:
     shown = ((meta or {}).get("offerings") or {}).get("items") or []
-    if not 1 <= len(shown) <= MAX_ITEMS_WITH_PHOTOS:
+    if not 1 <= len(shown) <= max_items:
         return []
     ids: list[UUID] = []
     for entry in shown:
@@ -357,6 +362,33 @@ async def _recover_unsent_quote(
     return None
 
 
+def _already_shown(db: Session, chat: WhatsAppChat, message: Any) -> set[UUID]:
+    """Items whose card (and so their cover photo) went out in one of this chat's last replies, unless
+    the customer's latest message asks to see them: the same photo on every turn about one item
+    ("last price?", "another variation?") is noise."""
+    if chat.session_id is None:
+        return set()
+    last_user = db.execute(
+        select(Message.content)
+        .where(Message.session_id == chat.session_id, Message.role == MessageRole.USER)
+        .order_by(Message.created_at.desc())
+        .limit(1)
+    ).scalar_one_or_none()
+    if last_user and _ASKS_TO_SEE.search(last_user):
+        return set()
+    rows = db.execute(
+        select(Message.meta)
+        .where(
+            Message.session_id == chat.session_id,
+            Message.role == MessageRole.ASSISTANT,
+            Message.id != message.id,
+        )
+        .order_by(Message.created_at.desc())
+        .limit(PHOTO_MEMORY_REPLIES)
+    ).scalars()
+    return {oid for meta in rows for oid in _shown_offering_ids(meta, max_items=100)}
+
+
 async def plan_followups(
     db: Session, conn: WhatsAppConnection, chat: WhatsAppChat, message: Any
 ) -> list[dict]:
@@ -370,7 +402,9 @@ async def plan_followups(
     except Exception as exc:  # noqa: BLE001 - the reply text must still go
         logger.error("whatsapp quote text skipped: {}", type(exc).__name__)
     try:
-        covers = _cover_image_ids(db, conn.tenant_id, _shown_offering_ids(meta))
+        seen = _already_shown(db, chat, message)
+        wanted = [oid for oid in _shown_offering_ids(meta) if oid not in seen]
+        covers = _cover_image_ids(db, conn.tenant_id, wanted)
         if covers[:MAX_PHOTOS_PER_REPLY]:
             steps.append(
                 {
