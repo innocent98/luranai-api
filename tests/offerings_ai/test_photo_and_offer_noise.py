@@ -181,3 +181,53 @@ def test_a_photo_turn_does_not_record_a_not_found_term(client, db):
     with Plain("Not listed.").patch(), retrieval_patch(), automation_patch():
         send(client, tid, "do you sell helicopters")
     assert db.execute(select(OfferingMiss).where(OfferingMiss.tenant_id == tid)).first() is not None
+
+
+# -- 2. the model must not say it cannot show a photo the system attaches ----------------------------
+
+
+def test_an_item_with_a_photo_tells_the_model_the_system_attaches_it(db):
+    from tests.offerings.helpers import add_photos
+    from types import SimpleNamespace
+
+    tid = _catalog(db, 5)
+    from sqlalchemy import select
+
+    from app.db.models.offering import Offering
+
+    row = db.execute(
+        select(Offering).where(Offering.tenant_id == tid, Offering.seq == 3)
+    ).scalar_one()
+    add_photos(db, SimpleNamespace(id=tid), row, 1)
+    g = _ground(db, tid, "can i see the leather tote bag")
+    assert "photos: 1" in g.block
+    assert "attaches" in g.block and "Never say you cannot show" in g.block
+
+
+def test_no_photo_note_when_no_listed_item_has_a_photo(db):
+    g = _ground(db, _catalog(db, 5), "can i see the leather tote bag")
+    assert "attaches" not in g.block
+
+
+def test_no_photo_note_on_voice_which_cannot_send_photos(db):
+    from types import SimpleNamespace
+
+    from sqlalchemy import select
+
+    from app.db.models.offering import Offering
+    from tests.offerings.helpers import add_photos
+
+    tid = _catalog(db, 5)
+    row = db.execute(
+        select(Offering).where(Offering.tenant_id == tid, Offering.seq == 3)
+    ).scalar_one()
+    add_photos(db, SimpleNamespace(id=tid), row, 1)
+    g = ground(
+        db,
+        tid,
+        "can i see the leather tote bag",
+        previous_message=None,
+        shown_seqs=[],
+        channel="voice",
+    )
+    assert "attaches" not in g.block

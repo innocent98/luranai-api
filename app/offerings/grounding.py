@@ -475,6 +475,7 @@ def _ground(
         currency=currency,
         nothing_matched=(mode == "none"),
         image_turn=image_turn,
+        photos_attached=channel != "voice",  # voice has no way to send a photo
         compact_menu=full and not browse and total > MENU_MAX,
         formatting=channel_formatting(channel),
     )

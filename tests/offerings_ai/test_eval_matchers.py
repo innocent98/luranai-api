@@ -465,3 +465,24 @@ def test_the_image_case_sends_a_photo_attachment():
     from tests.offerings_ai.test_eval_harness import ev
 
     assert next(c for c in ev.CASES if c.id == "img-01").image is True
+
+
+_CARD_WITH_PHOTO = {"offerings": {"items": [{"ref": "#7", "photo_count": 1}]}}
+_CARD_WITHOUT = {"offerings": {"items": [{"ref": "#7", "photo_count": 0}]}}
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "#7 Wrist watch - a limited watch. I can't display the photo here.",
+        "I'm unable to show a picture here, but the team can send one.",
+        "I cannot send the image.",
+    ],
+)
+def test_saying_it_cannot_show_a_photo_the_card_carries_fails(reply):
+    assert any("photo_not_contradicted" in f for f in _with_meta("ph-01", reply, _CARD_WITH_PHOTO))
+    assert _with_meta("ph-01", reply, _CARD_WITHOUT) == []  # no photo on the card: it is true
+
+
+def test_a_plain_reply_with_a_photo_passes():
+    assert _with_meta("ph-01", "Here is the Wrist watch, ₦25,000.", _CARD_WITH_PHOTO) == []
