@@ -9,7 +9,7 @@ the facts the price guard and `meta.offerings` need. A failure after the gate fa
 import logging
 import time
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Literal
 from collections.abc import Iterable
@@ -27,7 +27,7 @@ from app.db.models.offering import (
 )
 from app.db.models.sales_agent_config import TenantSalesAgentConfig
 from app.offerings.block import BLOCK_TOKEN_CAP, render_block, unavailable_block
-from app.offerings.facts import OfferingFacts, facts_from_row
+from app.offerings.facts import OfferingFacts, facts_from_row, matched_keywords_first
 from app.offerings.names import NameIndex, singular  # noqa: F401  (singular is re-exported)
 from app.offerings.prompt import channel_formatting
 from app.services.rag_service import RAGService
@@ -444,8 +444,16 @@ def _ground(
         _menu_rows(db, tenant_id, MENU_MAX, {r.id for r in detail_rows}) if show_menu else []
     )
 
-    detail_facts = attach_photos(db, tenant_id, [facts_from_row(r) for r in detail_rows])
-    menu_facts = [facts_from_row(r) for r in menu_rows]
+    detail_facts = attach_photos(
+        db,
+        tenant_id,
+        [
+            replace(f, keywords=matched_keywords_first(f.keywords, tokens))
+            for f in (facts_from_row(r) for r in detail_rows)
+        ],
+    )
+    # menu lines carry no keywords: what the model was not shown is not something it can repeat
+    menu_facts = [replace(facts_from_row(r), keywords="") for r in menu_rows]
     rendered = render_block(
         detail=detail_facts,
         menu=menu_facts,

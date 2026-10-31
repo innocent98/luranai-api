@@ -102,7 +102,7 @@ All tables tenant-scoped (`tenant_id` FK `tenants.id` ON DELETE CASCADE, indexed
 | `name` | varchar(120) | required |
 | `description` | text ≤ 2,000 | optional |
 | `category` | varchar(60) null | free text in v1 (no categories table; **[call]**) |
-| `keywords` | varchar(200) null | owner's aliases ("trainers, sneakers"); searched like the name |
+| `keywords` | varchar(200) null | owner's aliases ("trainers, sneakers"); searched like the name, and shown to the model on a matched item as `also called: ...` (first 70 characters; `\|`, `:`, percentages and money-like figures removed). A CSV `tags` column maps here, so import tags become words the AI may repeat (import preview note: follow-up) |
 | `price_mode` | enum `fixed` \| `from` \| `on_request` | |
 | `price` | bigint null | **whole currency units** (naira), required for `fixed`/`from`, null for `on_request`; `0 < price ≤ 10,000,000,000`. **[call]** Whole units match `Quote.total` and `pricing_tiers`; kobo/cents are a v2 migration (×100) when Paystack links need minor units. Mixed units would be a silent bug, so there is one unit. |
 | `price_note` | varchar(60) null | "per session", "per pair", "per sq m" (services need it) |
