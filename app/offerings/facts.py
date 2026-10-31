@@ -17,6 +17,7 @@ from app.db.models.offering import (
     OfferingPriceMode,
 )
 from app.offerings.markup import strip_brackets
+from app.offerings.names import singular
 from app.sales.pricing import _currency_symbol
 
 NAME_MAX = 120
@@ -39,24 +40,45 @@ def clean_text(value: str | None, limit: int) -> str:
     return kept if len(kept) <= limit else kept[: limit - 1].rstrip() + "…"
 
 
-# a percentage or an amount in a keyword would become something a reply may repeat (the guard reads
-# the block for percentages); keywords are names, so figures that look like money are dropped
-_KW_FIGURES = re.compile(
-    r"\d+(?:[.,]\d+)?\s?(?:%|percent\b|per\s?cent\b)|(?:₦|\bN)\s?\d[\d,.]*\s?[kKmM]?\b|"
-    r"\b\d{1,3}(?:,\d{3})+\b|\b\d{4,}\b|\b\d+(?:\.\d+)?\s?(?:k|thousand|million)\b",
-    re.IGNORECASE,
+# A percentage in a keyword would become something a reply may repeat (the guard reads the block for
+# percentages). Amounts need no stripping: allowed amounts come from item prices, the KB, tiers and
+# the customer's own figures, never from block text, and model numbers ("RTX 3060", "N95", "3310")
+# are names. Fullwidth forms ("２０％") are folded first so they cannot hide a percentage.
+_KW_PERCENT = re.compile(
+    r"\d+(?:[.,]\d+)?\s?(?:%|percent\b|per\s?cent\b)|%|\bper\s?cent\b|\bpercent\b", re.IGNORECASE
 )
 
 
 def clean_keywords(value: str | None) -> str:
-    """The owner's other names for an item, safe to show the model: item text rules, `|` and `:` (which would
-    forge another "field: value" of the line) turned into a comma, money-like figures and percentages dropped,
+    """The owner's other names for an item, safe to show the model: item text rules, `|` and `:`
+    (which would forge another "field: value" of the line) turned into a comma, percentages dropped,
     leftovers of removed brackets tidied."""
-    text = clean_text((value or "").replace("|", ",").replace(":", ","), KEYWORDS_MAX)
-    text = _KW_FIGURES.sub(" ", text)
+    raw = unicodedata.normalize("NFKC", value or "").replace("|", ",").replace(":", ",")
+    text = _KW_PERCENT.sub(" ", clean_text(raw, KEYWORDS_MAX))
     text = re.sub(r"\s*,(?:\s*,)+", ",", text)  # ", ,"  ->  ","
     text = re.sub(r"\s+", " ", text).replace(" ,", ",").strip(" ,")
     return text
+
+
+def keyword_phrases(value: str) -> list[str]:
+    return [p.strip() for p in value.split(",") if p.strip()]
+
+
+def matched_keywords_first(value: str, query_tokens: list[str]) -> str:
+    """The phrases that contain a query word (prefix match, as the search does) come first, so the
+    prompt's short list never hides the word the customer used."""
+    if not value or not query_tokens:
+        return value
+    phrases = keyword_phrases(value)
+
+    def hit(phrase: str) -> bool:
+        words = re.findall(r"[a-z0-9]+", phrase.lower())
+        return any(
+            w.startswith(t) or singular(w).startswith(t) for w in words for t in query_tokens
+        )
+
+    ordered = [p for p in phrases if hit(p)] + [p for p in phrases if not hit(p)]
+    return ", ".join(ordered)
 
 
 def short_keywords(value: str, limit: int = KEYWORDS_SHOWN) -> str:

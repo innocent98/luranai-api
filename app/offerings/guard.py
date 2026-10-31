@@ -32,7 +32,7 @@ from app.offerings.amounts import (
     mask_non_money,
     normalise,
 )
-from app.offerings.facts import OfferingFacts
+from app.offerings.facts import OfferingFacts, keyword_phrases, short_keywords
 from app.offerings.grounding import GroundingResult
 from app.offerings.names import (
     NAME_STOP,
@@ -543,27 +543,52 @@ def _says_sold_out_item_is_available(sentence: str, plain: str, items) -> bool:
         top = _top_mentions(clause, items)
         if any(i.seq in top and i.availability == OfferingAvailability.OUT_OF_STOCK for i in items):
             return True
-        # "Yes, we have trainers available" when "trainers" is a keyword of a sold-out item
-        if any(
-            i.availability == OfferingAvailability.OUT_OF_STOCK and _names_by_keyword(clause, i)
-            for i in items
+        # "Yes, we have trainers available" when "trainers" is a keyword of a sold-out item the
+        # model was shown: only when the clause is not about an in-stock item
+        if not any(
+            i.seq in top and i.availability != OfferingAvailability.OUT_OF_STOCK for i in items
         ):
-            return True
+            if _sold_out_keyword_named(clause, items):
+                return True
     return False
 
 
-def _names_by_keyword(clause: str, item: OfferingFacts) -> bool:
-    """The clause says one of the item's owner keywords (whole words, plural-tolerant)."""
-    if not item.keywords:
-        return False
+# generic tag words an owner (or a CSV `tags` column) may attach to an item: they never make a
+# sentence a claim about that one sold-out item
+_GENERIC_KEYWORDS = frozenset(
+    "new sale women woman men man ladies kids kid boys girls unisex hot best top offer deal "
+    "discount free cheap today now get available stock instock ready fresh original quality "
+    "big small large the and for with".split()
+)
+
+
+def _keyword_phrases(item: OfferingFacts) -> list[tuple[str, ...]]:
+    """The keyword phrases the model SAW on the item line (the first KEYWORDS_SHOWN characters)."""
+    out = []
+    for phrase in keyword_phrases(short_keywords(item.keywords)):
+        want = tuple(singular(w) for w in re.findall(r"[a-z0-9]+", phrase.lower()))
+        if want and len("".join(want)) >= 3 and not all(w in _GENERIC_KEYWORDS for w in want):
+            out.append(want)
+    return out
+
+
+def _sold_out_keyword_named(clause: str, items) -> bool:
+    """The clause says a keyword phrase that belongs to a sold-out item and to nothing in stock:
+    a word that is also a name word or keyword of an in-stock item ("black", "shoes") is not a
+    claim about the sold-out one."""
+    live = [i for i in items if i.availability != OfferingAvailability.OUT_OF_STOCK]
+    live_words = set().union(*[_name_tokens(i) for i in live]) if live else set()
+    live_phrases = {p for i in live for p in _keyword_phrases(i)}
     words = [singular(w) for w in re.findall(r"[a-z0-9]+", lower_same_len(clause))]
-    for phrase in item.keywords.split(","):
-        want = [singular(w) for w in re.findall(r"[a-z0-9]+", phrase.lower())]
-        if len("".join(want)) < 3:
+    for item in items:
+        if item.availability != OfferingAvailability.OUT_OF_STOCK:
             continue
-        n = len(want)
-        if any(words[i : i + n] == want for i in range(len(words) - n + 1)):
-            return True
+        for want in _keyword_phrases(item):
+            if want in live_phrases or (len(want) == 1 and want[0] in live_words):
+                continue
+            n = len(want)
+            if any(tuple(words[k : k + n]) == want for k in range(len(words) - n + 1)):
+                return True
     return False
 
 
