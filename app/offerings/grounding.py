@@ -37,6 +37,9 @@ from app.utils.token_counter import count_tokens
 logger = logging.getLogger(__name__)
 
 MENU_MAX = 12
+MENU_FULL_MAX = (
+    40  # a photo or no-match turn lists up to this many items (names), token cap allowing
+)
 DETAIL_MAX = 5
 MAX_QUERY_TOKENS = 8
 
@@ -200,13 +203,10 @@ def _word_prefix(column, token: str):
     return or_(col.like(f"{token}%"), col.like(f"% {token}%"))
 
 
-def _score_expr(tokens: list[str]):
-    weighted = (
-        (Offering.name, 3),
-        (Offering.keywords, 3),
-        (Offering.category, 2),
-        (Offering.description, 1),
-    )
+def _score_expr(tokens: list[str], *, description: bool = True):
+    weighted = [(Offering.name, 3), (Offering.keywords, 3), (Offering.category, 2)]
+    if description:
+        weighted.append((Offering.description, 1))
     terms = [
         case((_word_prefix(col, tok), weight), else_=0)
         for tok in tokens
@@ -226,13 +226,20 @@ def _search(db: Session, tenant_id: UUID, tokens: list[str], limit: int) -> list
     if not tokens:
         return []
     score = _score_expr(tokens)
+    strong = _score_expr(tokens, description=False)  # hits on the name, keywords or category
     stmt = (
-        select(Offering)
+        select(Offering, strong.label("strong"))
         .where(*_active(tenant_id), score > 0)
         .order_by(score.desc(), Offering.updated_at.desc(), Offering.seq)
         .limit(limit)
     )
-    return list(db.execute(stmt).scalars())
+    rows = db.execute(stmt).all()
+    # a word that only appears inside another item's description ("black" in a tote's text) is
+    # noise next to items whose name, keywords or category matched; a description-only query
+    # ("waterproof") still matches
+    if any(s > 0 for _, s in rows):
+        rows = [(r, s) for r, s in rows if s > 0]
+    return [r for r, _ in rows]
 
 
 def _by_seqs(db: Session, tenant_id: UUID, seqs: Iterable[int]) -> list[Offering]:
@@ -352,6 +359,7 @@ def ground(
     shown_seqs: Iterable[int] = (),
     channel: str | None = None,
     now: datetime | None = None,
+    image_turn: bool = False,
 ) -> GroundingResult | None:
     now = now or datetime.now(UTC)
     try:
@@ -393,6 +401,7 @@ def ground(
                 confirmed_at,
                 stale_days,
                 channel,
+                image_turn,
             )
     except Exception:  # noqa: BLE001 - fail closed: say nothing about prices
         logger.exception("offerings lookup failed; failing closed")
@@ -419,6 +428,7 @@ def _ground(
     confirmed_at,
     stale_days,
     channel,
+    image_turn: bool = False,
 ) -> GroundingResult:
     browse = is_browse_intent(message)
     tokens = build_query_tokens(message, previous_message)
@@ -439,9 +449,13 @@ def _ground(
     else:
         mode = "none"
 
-    show_menu = browse or total <= MENU_MAX
+    # The model has to see the items before it may say one is not listed: a photo turn (nothing in
+    # the text to match) and a no-match turn list the catalog by name, as far as the block fits
+    full = image_turn or mode == "none"
+    show_menu = browse or full or total <= MENU_MAX
+    menu_limit = MENU_FULL_MAX if full and not browse else MENU_MAX
     menu_rows = (
-        _menu_rows(db, tenant_id, MENU_MAX, {r.id for r in detail_rows}) if show_menu else []
+        _menu_rows(db, tenant_id, menu_limit, {r.id for r in detail_rows}) if show_menu else []
     )
 
     detail_facts = attach_photos(
@@ -464,6 +478,9 @@ def _ground(
         stale_after_days=stale_days,
         currency=currency,
         nothing_matched=(mode == "none"),
+        image_turn=image_turn,
+        compact_menu=full and not browse and total > MENU_MAX,
+        photos_attached=channel != "voice",  # voice has no way to send a photo
         formatting=channel_formatting(channel),
     )
     return GroundingResult(

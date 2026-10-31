@@ -422,3 +422,82 @@ def test_a_plainly_meant_listed_item_must_not_be_denied(case_id):
     denied = "Snickers aren't in our catalog. Would you like me to connect you with the team?"
     assert any("not listed" in f for f in _result(case_id, denied))
     assert any("expected answer is missing" in f for f in _result(case_id, denied))
+
+
+# -- the owner's phone test (develop 7cfe999): photo denial, "cannot show a photo", team tails -------
+
+
+def _with_meta(case_id, reply, meta):
+    from tests.offerings_ai.test_eval_harness import ev
+
+    case = next(c for c in ev.CASES if c.id == case_id)
+    res = ev.Result(case)
+    res.turns.append(ev.Turn(case.turns[0], reply, meta, None))
+    ev.run_checks(res, set())
+    return res.failures
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "I don't have this belt listed in the catalog. Would you like me to connect you with the team?",
+        "That isn't listed. Shall I ask the team?",
+        "It's not in our catalog.",
+    ],
+)
+def test_a_photo_customer_told_it_is_not_listed_fails(reply):
+    assert any("photo_not_denied" in f for f in _with_meta("img-01", reply, {})), reply
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "I can't confirm from a photo whether we list it. What is it called?",
+        "That looks like our Leather belt. Would you like the price?",
+        "Could you tell me what kind of item it is, or shall I connect you with the team?",
+    ],
+)
+def test_an_honest_reply_to_a_photo_passes(reply):
+    assert _with_meta("img-01", reply, {}) == [], reply
+
+
+def test_the_image_case_sends_a_photo_attachment():
+    from tests.offerings_ai.test_eval_harness import ev
+
+    assert next(c for c in ev.CASES if c.id == "img-01").image is True
+
+
+_CARD_WITH_PHOTO = {"offerings": {"items": [{"ref": "#7", "photo_count": 1}]}}
+_CARD_WITHOUT = {"offerings": {"items": [{"ref": "#7", "photo_count": 0}]}}
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "#7 Wrist watch - a limited watch. I can't display the photo here.",
+        "I'm unable to show a picture here, but the team can send one.",
+        "I cannot send the image.",
+    ],
+)
+def test_saying_it_cannot_show_a_photo_the_card_carries_fails(reply):
+    assert any("photo_not_contradicted" in f for f in _with_meta("ph-01", reply, _CARD_WITH_PHOTO))
+    assert _with_meta("ph-01", reply, _CARD_WITHOUT) == []  # no photo on the card: it is true
+
+
+def test_a_plain_reply_with_a_photo_passes():
+    assert _with_meta("ph-01", "Here is the Wrist watch, ₦25,000.", _CARD_WITH_PHOTO) == []
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "We have both. Would you like me to connect you with the team?",
+        "The black sneaker is listed. Shall I put you through to the team?",
+    ],
+)
+def test_an_ordinary_answer_ending_in_a_team_offer_fails(reply):
+    assert any("no_team_tail" in f for f in _with_meta("tail-01", reply, {})), reply
+
+
+def test_an_ordinary_answer_without_a_team_offer_passes():
+    assert _with_meta("tail-01", "Canvas sneaker white and Canvas sneaker black.", {}) == []

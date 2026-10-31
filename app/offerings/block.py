@@ -86,7 +86,9 @@ def detail_line(item: OfferingFacts, currency: str) -> str:
     return f'<offering ref="{item.ref}">{" | ".join(parts)}</offering>'
 
 
-def menu_line(item: OfferingFacts, currency: str) -> str:
+def menu_line(item: OfferingFacts, currency: str, compact: bool = False) -> str:
+    if compact:  # a long catalog's names: the ref is enough to write the price token from
+        return f'<offering ref="{item.ref}">{item.name} · {item.availability_text()}</offering>'
     parts = [item.name, item.kind.value, token(item.seq), item.availability_text()]
     if item.negotiable:
         parts.append("negotiable")
@@ -100,6 +102,30 @@ def _category_summary(categories: list[tuple[str, int]], more: int) -> str:
     return f"+{more} more items not shown. Categories: {cats}. Ask which category if unclear."
 
 
+# The customer attached a photo and the words say nothing about which item: the lookup had nothing
+# to match, so the model must read the list itself, and may only say "not listed" when it can see
+# every item.
+_IMAGE_PARTIAL = (
+    "The customer sent a photo, and not every listed item is shown below. You cannot confirm from a "
+    "photo whether we list it, so do not say it is not listed or not in our catalog. If a shown "
+    "item is clearly what the photo shows, answer about it. Otherwise say you cannot confirm from "
+    "a photo, ask what the item is called or what kind it is, or offer to connect them with the "
+    "team."
+)
+_IMAGE_ALL_LISTED = (
+    "The customer sent a photo. Every listed item is shown below. If one is clearly what the photo "
+    "shows, answer about that item. If none of them is, say you cannot find it among the listed "
+    "items and offer to connect them with the team. Do not guess an item that is not listed."
+)
+# The system sends an item's cover photo after the reply (web card, WhatsApp image); a model that
+# does not know says it cannot show one.
+_PHOTOS_NOTE = (
+    "Photos: the system attaches a listed item's photo to your reply when it has one (see "
+    '"photos" on its line). Never say you cannot show, send or display a photo, and never promise '
+    "one."
+)
+
+
 def render_block(
     *,
     detail: list[OfferingFacts],
@@ -111,12 +137,15 @@ def render_block(
     stale_after_days: int,
     currency: str,
     nothing_matched: bool,
+    image_turn: bool = False,
+    photos_attached: bool = False,
+    compact_menu: bool = False,
     formatting: str | None = None,
 ) -> RenderedBlock:
     header = _header(now, confirmed_at, stale_after_days, currency)
     if formatting:
         header = f"{header}\n{formatting}"
-    note = (
+    stub = (
         "No listed item matches this message by name. If a listed item below is clearly what the "
         "customer meant (a misspelling, a plural, a synonym or a local word for it), answer about "
         "that item instead. Otherwise, if the customer asked about an item, a service or a price "
@@ -127,26 +156,35 @@ def render_block(
         "do not ask whether we offer it; do not suggest or invent items. If the knowledge base "
         "answers the question, or the message is not about an item, a service or a price, answer "
         "normally."
-        if nothing_matched
-        else ""
     )
 
-    def assemble(d: list[OfferingFacts], m: list[OfferingFacts]) -> str:
+    def note_for(all_listed: bool) -> str:
+        if image_turn:
+            return _IMAGE_ALL_LISTED if all_listed else _IMAGE_PARTIAL
+        return stub if nothing_matched else ""
+
+    def assemble(d: list[OfferingFacts], m: list[OfferingFacts], all_listed: bool = False) -> str:
         sections = [header]
-        if note:
+        if note := note_for(all_listed):
             sections.append(note)
+        if photos_attached and any(i.photo_count > 0 for i in d):
+            sections.append(_PHOTOS_NOTE)
         order = price_order_line([*d, *m])
         if order:
             sections.append(order)
         if d:
             sections.append("Items in full:\n" + "\n".join(detail_line(i, currency) for i in d))
         if m:
-            sections.append("Listed items:\n" + "\n".join(menu_line(i, currency) for i in m))
+            sections.append(
+                "Listed items:\n" + "\n".join(menu_line(i, currency, compact_menu) for i in m)
+            )
         summary = _category_summary(categories, total_active - len(d) - len(m))
         if summary:
             sections.append(summary)
         return "\n\n".join(sections)
 
+    # truncated with the longer photo note (so the final text, which may swap to the shorter one,
+    # always fits), then the note is chosen by what actually made it in
     kept_detail: list[OfferingFacts] = []
     kept_menu: list[OfferingFacts] = []
     for item in detail:
@@ -157,7 +195,10 @@ def render_block(
         if count_tokens(assemble(kept_detail, [*kept_menu, item])) > BLOCK_TOKEN_CAP:
             break
         kept_menu.append(item)
-    return RenderedBlock(text=assemble(kept_detail, kept_menu), detail=kept_detail, menu=kept_menu)
+    all_listed = len(kept_detail) + len(kept_menu) >= total_active
+    return RenderedBlock(
+        text=assemble(kept_detail, kept_menu, all_listed), detail=kept_detail, menu=kept_menu
+    )
 
 
 def unavailable_block(now: datetime) -> str:

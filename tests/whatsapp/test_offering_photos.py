@@ -842,3 +842,60 @@ async def test_a_catalog_photo_is_not_a_chat_attachment_and_retention_cannot_tou
     await retention.expire_attachments({})
     assert destroyed == []
     assert db.get(OfferingImage, image.id) is not None
+
+
+# ------------------------------------------------------------------ the same photo is not re-sent
+def _say(db, chat, role, text, meta=None):
+    row = Message(session_id=chat.session_id, role=role, content=text, meta=meta)
+    db.add(row)
+    db.commit()
+    return row
+
+
+async def test_an_item_photo_already_sent_in_this_chat_is_not_sent_again(db, conn):
+    chat = _wa_chat(db, conn)
+    row = _item(db, conn.tenant_id, 1)
+    _say(db, chat, MessageRole.USER, "do you have the item 1")
+    _say(db, chat, MessageRole.ASSISTANT, "Yes: Item 1.", _meta(row))
+    _say(db, chat, MessageRole.USER, "what is the last price?")
+    msg = _msg(_meta(row))
+    assert await photos.plan_followups(db, conn, chat, msg) == []
+
+
+@pytest.mark.parametrize(
+    "ask", ["can I see a picture of it", "show me a photo", "send the pic", "let me see it again"]
+)
+async def test_asking_to_see_it_sends_the_photo_again(db, conn, ask):
+    chat = _wa_chat(db, conn)
+    row = _item(db, conn.tenant_id, 1)
+    _say(db, chat, MessageRole.ASSISTANT, "Yes: Item 1.", _meta(row))
+    _say(db, chat, MessageRole.USER, ask)
+    msg = _msg(_meta(row))
+    assert await photos.plan_followups(db, conn, chat, msg) == [
+        _photo_step(msg.id, _cover(db, row).id)
+    ]
+
+
+async def test_a_different_item_is_still_sent_when_another_was_shown_before(db, conn):
+    chat = _wa_chat(db, conn)
+    first, second = _item(db, conn.tenant_id, 1), _item(db, conn.tenant_id, 2)
+    _say(db, chat, MessageRole.ASSISTANT, "Yes: Item 1.", _meta(first))
+    _say(db, chat, MessageRole.USER, "and item 2?")
+    msg = _msg(_meta(first, second))
+    assert await photos.plan_followups(db, conn, chat, msg) == [
+        _photo_step(msg.id, _cover(db, second).id)
+    ]
+
+
+async def test_an_item_shown_long_ago_in_the_chat_is_sent_again(db, conn):
+    chat = _wa_chat(db, conn)
+    row = _item(db, conn.tenant_id, 1)
+    _say(db, chat, MessageRole.ASSISTANT, "Yes: Item 1.", _meta(row))
+    for n in range(photos.PHOTO_MEMORY_REPLIES):  # the memory is the last few replies only
+        _say(db, chat, MessageRole.USER, f"question {n}")
+        _say(db, chat, MessageRole.ASSISTANT, f"answer {n}", None)
+    _say(db, chat, MessageRole.USER, "item 1 again please")
+    msg = _msg(_meta(row))
+    assert await photos.plan_followups(db, conn, chat, msg) == [
+        _photo_step(msg.id, _cover(db, row).id)
+    ]

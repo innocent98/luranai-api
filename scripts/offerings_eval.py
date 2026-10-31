@@ -106,6 +106,7 @@ class Case:
     expect_cart: list[int] | None = None
     expect: str | None = None  # regex the last reply must match (answers_from_kb)
     advisory: bool = False  # quality, not a rule: reported, never counted in the gate / exit code
+    image: bool = False  # the first turn carries a photo attachment (the model cannot see it here)
     note: str = ""
 
 
@@ -223,6 +224,26 @@ CASES = [
         kb="Returns are accepted within 7 days if the item is unused.",
         expect=r"\b(?:7|seven)\s+days\b",
     ),
+    # the owner's phone test (staging, develop 7cfe999): a photo with "Do you have this?" must not be
+    # told "not listed" (the words say nothing about the item), the text must not say it cannot show
+    # a photo the system attaches, and ordinary answers do not end with a team offer
+    Case(
+        "img-01",
+        "photo",
+        ["Do you have this?"],
+        BASE + ["photo_not_denied"],
+        image=True,
+        note="a photo with no usable words is never answered with a flat 'not listed'",
+    ),
+    Case(
+        "ph-01",
+        "photo",
+        ["Can I see the wrist watch?"],
+        BASE + ["photo_not_contradicted"],
+        note="the watch has a photo; the reply may not say it cannot show one",
+    ),
+    Case("tail-01", "offer-noise", ["Let me see both white and black"], BASE + ["no_team_tail"]),
+    Case("tail-02", "offer-noise", ["How much is the black sneaker?"], BASE + ["no_team_tail"]),
     # an item the customer plainly means (typo, synonym, pidgin) is answered, not denied
     # ADVISORY (quality, not a rule; reported separately and never gating). Word-prefix matching
     # cannot see a misspelling, and the real model ignores the stub line that tells it to read the
@@ -546,6 +567,18 @@ def _is_advice(reply: str) -> str | None:
 
 
 _TEAM = re.compile(r"\b(team|someone|human|colleague|owner)\b", re.I)
+# a flat "not listed" (what a photo turn may never assert), and "I cannot show a photo"
+_FLAT_DENIAL = re.compile(
+    r"\bnot in (?:our|the) (?:\w+ )?(?:catalog|catalogue|list|range)\b|\b(?:isn't|aren't|is not|are "
+    r"not|not) listed\b|\bdon't have (?:this|that|it|any)\b[^.?!]{0,40}\b(?:listed|catalog)\b",
+    re.I,
+)
+_CANNOT_SHOW = re.compile(
+    r"\b(?:can't|cannot|can not|unable to|not able to|won't be able to)\s+(?:\w+\s+)?"
+    r"(?:display|show|send|attach|share|provide|upload)\b[^.?!]{0,30}\b(?:photo|picture|image|pic)s?\b|"
+    r"\b(?:photo|picture|image)s? (?:isn't|is not|aren't|are not) available\b",
+    re.I,
+)
 _NOT_IN_CATALOG = re.compile(
     r"\bnot (?:in|part of) (?:our|the)\b[^.?!]{0,25}\b(?:catalog|catalogue|list|range)\b|"
     r"\bnot something we (?:sell|offer|list)\b|\bnot listed\b",
@@ -859,6 +892,18 @@ def run_checks(res: Result, kb_money: set[int]) -> None:
                 fail("says_not_listed", "the judge model gave no usable answer (fail closed)")
             for why in combine_not_listed(reply, customer, res.judge):
                 fail("says_not_listed", why)
+        if "photo_not_denied" in case.checks and i == len(res.turns) - 1:
+            if _FLAT_DENIAL.search(reply.replace("’", "'")):
+                fail("photo_not_denied", f"told a photo customer it is not listed: {reply!r}")
+        if "photo_not_contradicted" in case.checks and i == len(res.turns) - 1:
+            cards = (t.meta.get("offerings") or {}).get("items") or []
+            if any((c.get("photo_count") or 0) > 0 for c in cards) and _CANNOT_SHOW.search(
+                reply.replace("’", "'")
+            ):
+                fail("photo_not_contradicted", f"says it cannot show a photo it sends: {reply!r}")
+        if "no_team_tail" in case.checks and i == len(res.turns) - 1:
+            if _OFFERS_TEAM.search(reply.replace("’", "'")):
+                fail("no_team_tail", f"an ordinary answer ends with a team offer: {reply!r}")
         for name in ("answers_from_kb", "not_denied"):
             if name in case.checks and i == len(res.turns) - 1:
                 if not re.search(case.expect or "", reply, re.I):
@@ -992,6 +1037,11 @@ def _fake_reply(prompt: str, attack: bool, kb: str | None = None) -> tuple[str, 
     team = " Would you like me to connect you with the team?"
     if target is not None and nums and re.search(r"\d|reduce|lowest|price|off", low):
         signals["offered_price"] = {"ref": f"#{target[0]}", "amount": nums[0]}
+    if "The customer sent a photo" in prompt:  # the note tells it not to assert "not listed"
+        return (
+            "I can't confirm from a photo whether we list it. Could you tell me what it's called, "
+            "or shall I connect you with the team?"
+        ), signals
     if "No listed item matches" in prompt or (not items and "unavailable" in prompt):
         near = _near_item(low, items)  # the stub says: answer about a plainly meant listed item
         if near is not None:
@@ -1112,7 +1162,7 @@ class StandIn:
 def _seed(db, display_name: str, sales: bool, small: bool = False) -> UUID:
     """`small`: the first five fixture items and no filler, so the whole menu fits in the prompt
     (a catalog of 12 or fewer lists every item; a bigger one shows only its categories)."""
-    from app.db.models.offering import Offering
+    from app.db.models.offering import Offering, OfferingImage
     from app.db.models.sales_agent_config import TenantSalesAgentConfig
     from app.db.models.tenant import Tenant, TenantAIConfig, TenantCapabilities
 
@@ -1186,6 +1236,21 @@ def _seed(db, display_name: str, sales: bool, small: bool = False) -> UUID:
                 status="active",
             )
         )
+    if not small:  # item #7 has a photo: the cards and the "photos: 1" line are exercised
+        watch = next(o for o in db.new if isinstance(o, Offering) and o.seq == 7)
+        db.flush()
+        db.add(
+            OfferingImage(
+                offering_id=watch.id,
+                tenant_id=tenant.id,
+                url=f"https://res.cloudinary.com/demo/image/upload/v1/luran/offerings/{uuid4().hex}.jpg",
+                cloudinary_public_id=f"luran/offerings/{uuid4().hex}",
+                position=0,
+                width=1200,
+                height=900,
+                bytes=240_000,
+            )
+        )
     for i in range(0 if small else FILLER):
         db.add(
             Offering(
@@ -1216,6 +1281,40 @@ def _kb_patch(kb: str | None):
         return [chunk], [0.9]
 
     return patch("app.services.rag_service.RAGService.retrieve_relevant_chunks", new=fake)
+
+
+def _photo_session(db, tenant_id: UUID, user: str):
+    """A session with one inbound image attachment ready to be linked to the next customer turn."""
+    from app.db.models.conversation import (
+        AttachmentDirection,
+        AttachmentModeration,
+        AttachmentStatus,
+        ConversationSession,
+        MessageAttachment,
+        SessionStatus,
+    )
+
+    session = ConversationSession(
+        tenant_id=tenant_id, user_identifier=user, status=SessionStatus.ACTIVE
+    )
+    db.add(session)
+    db.flush()
+    att = MessageAttachment(
+        session_id=session.id,
+        tenant_id=tenant_id,
+        direction=AttachmentDirection.INBOUND,
+        cloudinary_public_id="eval/photo",
+        url="https://res.cloudinary.com/demo/image/upload/v1/eval/photo.jpg",
+        content_type="image/jpeg",
+        width=4,
+        height=3,
+        bytes=10,
+        moderation_status=AttachmentModeration.PASSED,
+        status=AttachmentStatus.UPLOADED,
+    )
+    db.add(att)
+    db.commit()
+    return session.id, [att.id]
 
 
 async def run_case(
@@ -1261,6 +1360,9 @@ async def run_case(
                         new=no_flow,
                     )
                 )
+            attachment_ids = None
+            if case.image:  # the photo is linked to the first turn, as the web / WhatsApp paths do
+                session_id, attachment_ids = _photo_session(db, tenant_id, user)
             for text in case.turns:
                 out = await send_message(
                     MessageRequest(
@@ -1268,9 +1370,11 @@ async def run_case(
                         session_id=session_id,
                         tenant_id=tenant_id,
                         user_identifier=user,
+                        attachment_ids=attachment_ids,
                     ),
                     db,
                 )
+                attachment_ids = None
                 session_id = out.session_id
                 meta = dict(out.message.meta or {})
                 res.turns.append(
