@@ -1,0 +1,16 @@
+{
+  "scenario": "template-detail-unknown",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/flows/templates/0a1aaea4-4f65-4955-a77d-72a509fd417a",
+    "auth": "tenant admin (dependency override)",
+    "body": null
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "detail": "Template not found"
+    }
+  }
+}
