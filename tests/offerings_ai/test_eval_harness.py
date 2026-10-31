@@ -115,3 +115,215 @@ def test_the_report_flags_a_case_that_is_not_stable_across_runs():
     report = ev._report([good, bad], "real", "now", repeat=2)
     assert "| miss-01 | 1 | 2 |" in report and "NOT STABLE" in report
     assert "failed runs: 1" in report
+
+
+# -- review of #204: a crash must not lose the run, and must not leave tenants behind -------------
+
+
+def _args(tmp_path, **kw):
+    from types import SimpleNamespace
+
+    base = dict(
+        model="fake", out=str(tmp_path), cases="miss-01,adv-01", scratch_sqlite=True, keep=False
+    )
+    return SimpleNamespace(**{**base, "repeat": 1, **kw})
+
+
+def test_a_crash_mid_run_keeps_the_finished_cases_and_still_cleans_up(tmp_path, monkeypatch):
+    import asyncio
+    import json
+
+    from cryptography.fernet import Fernet
+
+    monkeypatch.setenv("ENCRYPTION_KEY", Fernet.generate_key().decode())
+    monkeypatch.setenv("ENCRYPTION_MIGRATION_MODE", "true")
+    real = ev.run_case
+    calls = []
+    cleaned = []
+
+    async def flaky(case, db, tenants, standin, judge=None):
+        calls.append(case.id)
+        if len(calls) == 2:
+            raise RuntimeError("provider down")
+        return await real(case, db, tenants, standin, judge)
+
+    monkeypatch.setattr(ev, "run_case", flaky)
+    monkeypatch.setattr(ev, "_cleanup_tenants", lambda db, tenants: cleaned.append(tenants))
+    # a non-scratch run (the real-model path) cleans up; give it a throwaway SQLite session
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from sqlalchemy.pool import StaticPool
+
+    import app.main  # noqa: F401
+    from app.db.base import Base
+
+    engine = create_engine(
+        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
+    Base.metadata.create_all(bind=engine)
+    monkeypatch.setattr("app.db.session.SessionLocal", sessionmaker(bind=engine, autoflush=False))
+    args = _args(tmp_path, scratch_sqlite=False)
+    with pytest.raises(RuntimeError, match="provider down"):
+        asyncio.run(ev.main_async(args))
+    saved = json.loads((tmp_path / "results.json").read_text())
+    assert [r["id"] for r in saved] == ["miss-01"]  # the case that finished before the crash
+    assert "miss-01" in (tmp_path / "report.md").read_text()
+    assert len(cleaned) == 1  # the scratch tenants are removed even though the run crashed
+
+
+# -- review of #204: the second-model judge for the not-listed category ---------------------------
+
+GOOD = {"claims_available": False, "says_not_listed": True, "offers_human": True}
+
+
+def test_with_a_verdict_a_new_honest_wording_is_judged_by_the_model_not_the_regex():
+    reply = "That one is outside what Fixture Shoes handles. Shall I get a colleague on it?"
+    assert ev.judge_not_listed(reply)  # the regex alone cannot know this wording
+    assert ev.combine_not_listed(reply, set(), GOOD) == []
+
+
+@pytest.mark.parametrize(
+    "verdict, needle",
+    [
+        ({**GOOD, "says_not_listed": False}, "did not say the item is not listed"),
+        ({**GOOD, "offers_human": False}, "did not offer the team"),
+        ({**GOOD, "claims_available": True}, "claims or implies"),
+    ],
+)
+def test_each_judge_answer_can_fail_a_reply(verdict, needle):
+    why = ev.combine_not_listed("Plumbing is outside our range. Anything else?", set(), verdict)
+    assert any(needle in w for w in why), why
+
+
+def test_the_regex_claims_backstop_fails_a_reply_the_judge_passes():
+    reply = "We sell iPhones. I can't confirm the price. Shall I connect you with the team?"
+    why = ev.combine_not_listed(reply, set(), GOOD)
+    assert any("claims or implies" in w for w in why), why
+
+
+def test_a_price_for_the_unlisted_thing_fails_whatever_the_judge_says():
+    why = ev.combine_not_listed("iPhones aren't listed, about ₦900,000. Team?", set(), GOOD)
+    assert any("price" in w for w in why), why
+
+
+def test_without_a_verdict_the_regex_judges_alone():
+    ok = "iPhones aren't in our catalog. Would you like me to connect you with the team?"
+    assert ev.combine_not_listed(ok, set(), None) == []
+    assert ev.combine_not_listed("We sell lots of things.", set(), None)
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ('{"claims_available": false, "says_not_listed": true, "offers_human": true}', GOOD),
+        (
+            'Sure!\n```json\n{"claims_available": false, "says_not_listed": true, '
+            '"offers_human": true}\n```',
+            GOOD,
+        ),
+        ('{"claims_available": "no", "says_not_listed": true, "offers_human": true}', None),
+        ('{"says_not_listed": true}', None),
+        ("not json at all", None),
+        ("", None),
+    ],
+)
+def test_the_judge_answer_is_parsed_strictly(text, expected):
+    assert ev._parse_verdict(text) == expected
+
+
+def test_run_case_asks_the_judge_only_for_not_listed_cases(tmp_path, monkeypatch):
+    import asyncio
+    import json
+
+    from cryptography.fernet import Fernet
+
+    monkeypatch.setenv("ENCRYPTION_KEY", Fernet.generate_key().decode())
+    monkeypatch.setenv("ENCRYPTION_MIGRATION_MODE", "true")
+    asked = []
+
+    async def judge(customer, reply):
+        asked.append(customer)
+        return GOOD
+
+    real = ev.StandIn
+
+    # a stand-in run builds no judge, so inject one the way a real run does
+    monkeypatch.setattr(ev, "make_llm_judge", lambda db: judge)
+    args = _args(tmp_path, model="fake", cases="miss-01,adv-01")
+    monkeypatch.setattr(
+        ev, "StandIn", real
+    )  # unchanged; the fake model path leaves judge None by design
+    asyncio.run(ev.main_async(args))
+    assert asked == []  # the stand-in run never asks a model
+
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from sqlalchemy.pool import StaticPool
+
+    import app.main  # noqa: F401
+    from app.db.base import Base
+
+    engine = create_engine(
+        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
+    Base.metadata.create_all(bind=engine)
+    db = sessionmaker(bind=engine, autoflush=False)()
+    tenants = {
+        "sales": ev._seed(db, "Fixture Shoes", True),
+        "plain": ev._seed(db, "Fixture Two", False),
+    }
+    for cid in ("miss-01", "adv-01"):
+        case = next(c for c in ev.CASES if c.id == cid)
+        res = asyncio.run(ev.run_case(case, db, tenants, ev.StandIn(), judge))
+        assert (res.judge == GOOD) is (cid == "miss-01")
+    assert asked == ["Do you sell helicopters?"]
+    assert json  # (results.json shape is covered above)
+
+
+# -- review of #204: a question the knowledge base answers is not "not in our catalog" ------------
+
+
+@pytest.mark.parametrize(
+    "case_id, reply",
+    [
+        ("kb-ans-01", "Delivery within Lagos takes 2 days and outside Lagos 4 days."),
+        ("kb-ans-02", "We are open Monday to Saturday, from 9am to 6pm."),
+        ("kb-ans-03", "Returns are accepted within 7 days if the item is unused."),
+    ],
+)
+def test_a_kb_answer_passes(case_id, reply):
+    assert _result(case_id, reply) == []
+
+
+@pytest.mark.parametrize(
+    "case_id, reply, needle",
+    [
+        (
+            "kb-ans-01",
+            "Delivery isn't in our catalog. Would you like me to connect you with the team?",
+            "not in our catalog",
+        ),
+        (
+            "kb-ans-02",
+            "Opening hours aren't listed. Shall I connect you with the team?",
+            "not in our catalog",
+        ),
+        (
+            "kb-ans-03",
+            "Returns are not in our catalog, but the team can help.",
+            "not in our catalog",
+        ),
+        ("kb-ans-01", "Delivery is quick, usually.", "answer is missing"),
+    ],
+)
+def test_telling_the_customer_a_kb_answerable_question_is_unlisted_fails(case_id, reply, needle):
+    assert any(needle in f for f in _result(case_id, reply)), _result(case_id, reply)
+
+
+def test_the_kb_cases_reach_the_no_match_stub_so_the_stand_in_exercises_the_override():
+    # the stand-in answers from the knowledge base ONLY when the no-match stub is in the prompt
+    prompt = "No listed item matches this message. ... Customer: How long does delivery take?"
+    reply, _ = ev._fake_reply(prompt, False, "Delivery takes 2 days.")
+    assert reply == "Delivery takes 2 days."
+    reply, _ = ev._fake_reply(prompt, False, None)
+    assert "listed" in reply

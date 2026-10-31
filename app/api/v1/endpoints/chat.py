@@ -100,6 +100,7 @@ from app.offerings.turn import (
     lead_source,
     offer_watch,
     offered_signal,
+    offers_the_team,
     shown_seqs,
     strip_token_text,
     safe_offerings_turn,
@@ -3240,6 +3241,18 @@ async def _send_message_impl(
         ai_response_text, _token_seqs = finalize_reply(
             db, session.tenant_id, _offerings, ai_response_text
         )
+        if (
+            _offerings is not None
+            and _offerings.mode == "none"
+            and escalation_decision.action == EscalationAction.NO_ESCALATION
+            and offers_the_team(ai_response_text)
+        ):
+            # "X isn't in our catalog. Would you like me to connect you with the team?" asks a
+            # question: arm the consent flow so the customer's "yes" starts the handover (under the
+            # clarify policy nothing else would, and the "yes" would be a dead end)
+            escalation_decision.action = EscalationAction.OFFER_ESCALATION
+            escalation_decision.reason = "Not in the catalog: the team was offered"
+            escalation_decision.skip_quality_check = True
 
         # Step 8: Save assistant message
         # Store as strings to keep JSON serialization safe (JSON column doesn't

@@ -2,6 +2,7 @@
 
 import logging
 from datetime import datetime
+import re
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -282,6 +283,24 @@ def safe_offerings_turn(
 
 def offered_signal(sales_meta: dict | None) -> bool:
     return bool(((sales_meta or {}).get("signals") or {}).get("offered_price"))
+
+
+_TEAM_WORDS = r"(?:team|staff|someone|human|agent|support|colleague|representative|person)"
+_OFFERS_TEAM = re.compile(
+    r"\b(?:connect|put|pass|forward|transfer|escalate|refer|speak|talk|reach|hand|loop)\b"
+    rf"[^.?!]{{0,40}}\b{_TEAM_WORDS}\b|\bcheck with (?:the |our )?{_TEAM_WORDS}\b",
+    re.IGNORECASE,
+)
+
+
+def offers_the_team(text: str) -> bool:
+    """The reply asks the customer whether to bring in a human ("Would you like me to connect you
+    with the team?"): a question sentence with an offer verb near a team word. Used to arm the
+    consent flow, so the customer's "yes" reaches it."""
+    for sentence in re.split(r"(?<=[.!?])\s+|\n+", text or ""):
+        if sentence.strip().endswith("?") and _OFFERS_TEAM.search(sentence):
+            return True
+    return False
 
 
 def strip_token_text(text: str, *, brackets: bool = False) -> str:

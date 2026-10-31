@@ -115,11 +115,13 @@ def render_block(
         header = f"{header}\n{formatting}"
     note = (
         "No listed item matches this message. If the customer asked about an item, a service or a "
-        "price, say plainly that it is not in our catalog and offer to connect them with the team "
-        "(for example: \"X isn't in our catalog. Would you like me to connect you with the "
-        'team?", with X the thing they asked for). Do not ask the customer to clarify whether we '
-        "offer it, and do not suggest or invent items. If the message is not about an item, a "
-        "service or a price, answer normally."
+        "price and the knowledge base above does not answer it, say plainly that it is not in our "
+        "catalog and offer to connect them with the team (for example: \"X isn't in our catalog. "
+        'Would you like me to connect you with the team?", with X the thing they asked for). For '
+        "this case do not ask a clarifying question, whatever the required action above says, and "
+        "do not ask whether we offer it; do not suggest or invent items. If the knowledge base "
+        "answers the question, or the message is not about an item, a service or a price, answer "
+        "normally."
         if nothing_matched
         else ""
     )
