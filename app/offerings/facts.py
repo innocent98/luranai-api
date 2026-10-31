@@ -22,6 +22,7 @@ from app.sales.pricing import _currency_symbol
 NAME_MAX = 120
 DESCRIPTION_MAX = 240
 KEYWORDS_MAX = 200  # the column is String(200)
+KEYWORDS_SHOWN = 70  # what the item line carries: a long list must not push items out of the block
 _ANGLE = re.compile(r"[<>]")
 _SPACE = re.compile(r"\s+")
 
@@ -36,6 +37,35 @@ def clean_text(value: str | None, limit: int) -> str:
     kept = _SPACE.sub(" ", _ANGLE.sub("", kept)).strip()
     kept = strip_brackets(kept).strip()  # tenant text can never carry a price token
     return kept if len(kept) <= limit else kept[: limit - 1].rstrip() + "…"
+
+
+# a percentage or an amount in a keyword would become something a reply may repeat (the guard reads
+# the block for percentages); keywords are names, so figures that look like money are dropped
+_KW_FIGURES = re.compile(
+    r"\d+(?:[.,]\d+)?\s?(?:%|percent\b|per\s?cent\b)|(?:₦|\bN)\s?\d[\d,.]*\s?[kKmM]?\b|"
+    r"\b\d{1,3}(?:,\d{3})+\b|\b\d{4,}\b|\b\d+(?:\.\d+)?\s?(?:k|thousand|million)\b",
+    re.IGNORECASE,
+)
+
+
+def clean_keywords(value: str | None) -> str:
+    """The owner's other names for an item, safe to show the model: item text rules, `|` and `:` (which would
+    forge another "field: value" of the line) turned into a comma, money-like figures and percentages dropped,
+    leftovers of removed brackets tidied."""
+    text = clean_text((value or "").replace("|", ",").replace(":", ","), KEYWORDS_MAX)
+    text = _KW_FIGURES.sub(" ", text)
+    text = re.sub(r"\s*,(?:\s*,)+", ",", text)  # ", ,"  ->  ","
+    text = re.sub(r"\s+", " ", text).replace(" ,", ",").strip(" ,")
+    return text
+
+
+def short_keywords(value: str, limit: int = KEYWORDS_SHOWN) -> str:
+    """At most `limit` characters for the prompt, cut at a comma or a space so no word is split."""
+    if len(value) <= limit:
+        return value
+    cut = value[:limit]
+    boundary = max(cut.rfind(","), cut.rfind(" "))
+    return (cut[:boundary] if boundary > 0 else cut).strip(" ,")
 
 
 def format_amount(amount: int, currency: str = "NGN") -> str:
@@ -133,5 +163,5 @@ def facts_from_row(row: Offering) -> OfferingFacts:
         availability=row.availability,
         quantity=row.quantity,
         negotiable=bool(row.negotiable),
-        keywords=clean_text(row.keywords, KEYWORDS_MAX),
+        keywords=clean_keywords(row.keywords),
     )

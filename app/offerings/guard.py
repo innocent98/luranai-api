@@ -539,8 +539,30 @@ def _says_sold_out_item_is_available(sentence: str, plain: str, items) -> bool:
     for m in _AVAILABLE.finditer(sentence):
         if _negated(sentence, m):
             continue
-        top = _top_mentions(_clause_at(plain, m.start()), items)
+        clause = _clause_at(plain, m.start())
+        top = _top_mentions(clause, items)
         if any(i.seq in top and i.availability == OfferingAvailability.OUT_OF_STOCK for i in items):
+            return True
+        # "Yes, we have trainers available" when "trainers" is a keyword of a sold-out item
+        if any(
+            i.availability == OfferingAvailability.OUT_OF_STOCK and _names_by_keyword(clause, i)
+            for i in items
+        ):
+            return True
+    return False
+
+
+def _names_by_keyword(clause: str, item: OfferingFacts) -> bool:
+    """The clause says one of the item's owner keywords (whole words, plural-tolerant)."""
+    if not item.keywords:
+        return False
+    words = [singular(w) for w in re.findall(r"[a-z0-9]+", lower_same_len(clause))]
+    for phrase in item.keywords.split(","):
+        want = [singular(w) for w in re.findall(r"[a-z0-9]+", phrase.lower())]
+        if len("".join(want)) < 3:
+            continue
+        n = len(want)
+        if any(words[i : i + n] == want for i in range(len(words) - n + 1)):
             return True
     return False
 

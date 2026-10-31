@@ -7,7 +7,7 @@ set of items that end up in the text is exactly the set the guard may treat as i
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
-from app.offerings.facts import OfferingFacts, format_amount
+from app.offerings.facts import OfferingFacts, format_amount, short_keywords
 from app.offerings.rules import OFFERINGS_RULES
 from app.offerings.tokens import price_order_line, token
 from app.utils.token_counter import count_tokens
@@ -78,8 +78,9 @@ def detail_line(item: OfferingFacts, currency: str) -> str:
     parts.append(f"availability: {item.availability_text(with_quantity=True)}")
     parts.append("negotiable: yes (owner open to offers)" if item.negotiable else "negotiable: no")
     parts.append(f"photos: {item.photo_count}")
-    if item.keywords:  # the owner's other names: a customer who says "trainers" means this item
-        parts.append(f"also called: {item.keywords}")
+    shown = short_keywords(item.keywords)
+    if shown:  # the owner's other names: a customer who says "trainers" means this item
+        parts.append(f"also called: {shown}")
     if item.description:
         parts.append(f"description: {item.description}")
     return f'<offering ref="{item.ref}">{" | ".join(parts)}</offering>'
