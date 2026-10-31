@@ -79,6 +79,8 @@ from app.offerings.cart import (
 from app.offerings.grounding import GroundingResult
 from app.offerings.guard_flow import guard_reply
 from app.offerings.offer_turn import ASK_TEAM, HANDOVER_LINE, compose_offer_turn, is_offer_turn
+from app.offerings.handover import REASON as HANDOVER_REASON
+from app.offerings.handover import STRICT_KEY, should_arm, strict_consent
 from app.offerings.misses import record_miss
 from app.offerings.orchestrate import (
     QuoteOutcome,
@@ -2347,7 +2349,11 @@ async def _send_message_impl(
 
     if pending_escalation:
         # User was asked if they want escalation - check their response
-        consent_decision = rag_service.detect_escalation_consent(message_data.message)
+        if escalation_context.get(STRICT_KEY):
+            # armed by a catalog miss: only a short whole-message yes / no counts (handover.py)
+            consent_decision = strict_consent(message_data.message)
+        else:
+            consent_decision = rag_service.detect_escalation_consent(message_data.message)
 
         if consent_decision == "consent":
             # User agreed to escalation - escalate now
@@ -2715,6 +2721,7 @@ async def _send_message_impl(
         policy_reason = "normal_generation"
         _sales_meta: dict | None = None  # populated only in sales mode
         _offerings: GroundingResult | None = None  # set only on the generation path below
+        _arm_strict_handover = False  # set after the reply is final (catalog miss + team offer)
         _guard_record: dict | None = None
         is_api_error = False  # set by the generation path below
         _offer_turn = False
@@ -3240,6 +3247,14 @@ async def _send_message_impl(
         ai_response_text, _token_seqs = finalize_reply(
             db, session.tenant_id, _offerings, ai_response_text
         )
+        # "X isn't in our catalog. Would you like me to connect you with the team?": a plain "yes"
+        # next should start the handover, but only for this reason and only as a strict yes
+        _arm_strict_handover = (
+            _offerings is not None
+            and _offerings.mode == "none"
+            and escalation_decision.action == EscalationAction.NO_ESCALATION
+            and should_arm(message_data.message, ai_response_text)
+        )
 
         # Step 8: Save assistant message
         # Store as strings to keep JSON serialization safe (JSON column doesn't
@@ -3430,6 +3445,16 @@ async def _send_message_impl(
             }
             conversation_service.update_session_meta(session_id, session_meta)
             logger.info("Pending escalation stored, waiting for user consent")
+        elif _arm_strict_handover and not pending_contact_capture_reason:
+            session_meta = session.meta or {}
+            session_meta["pending_escalation"] = True
+            session_meta["escalation_context"] = {
+                "reason": HANDOVER_REASON,
+                "original_query": message_data.message,
+                STRICT_KEY: True,
+            }
+            conversation_service.update_session_meta(session_id, session_meta)
+            logger.info("Pending escalation stored after a catalog miss (strict consent)")
         elif pending_contact_capture_reason:
             session_meta = dict(session.meta or {})
             _store_pending_contact_capture(

@@ -27,7 +27,7 @@ There is **no new endpoint** in this part. What changes:
 |---|---|---|---|---|
 | "What do you have?" | the menu (up to 12 items) | `browse` | up to 5, those the reply names | |
 | Names an item / asks a price | the item at its live price | `detail` | the items the reply is about | |
-| Asks for something not listed | "not in our catalog", asks whether to connect the team (words only: a "yes" does not start a handover yet, so show nothing extra and do not promise one) | `none` | none | the term is counted in Not-found |
+| Asks for something not listed | "not in our catalog", asks whether to connect the team (a plain "yes" / "yes please" next starts the handover: `should_escalate: true` with a `ticket_id` and the usual confirmation text; any other message is answered normally. Shapes not captured live yet) | `none` | none | the term is counted in Not-found |
 | Asks for a sold-out item | says it is sold out | `detail` | the item (`availability: "out_of_stock"`) | never offered as available |
 | Haggles on a listed price | code-written: `The listed price for … is ₦… and it is firm.` | `detail` | | `guard.checked` false (no model text) |
 | Offers a price on a **negotiable** item | code-written: `I've noted your offer of ₦…` + handover line | `detail` | | offer stored on the lead; `auto_escalate`; **no quote** |
