@@ -182,12 +182,9 @@ def test_no_match_big_catalog_gets_stub_and_no_items(db):
     tid = _shop(db, n_extra=30)
     res = ground(db, tid, "do you sell helicopters", now=NOW)
     assert res.mode == "none"
+    assert res.items == [] and res.allowed_amounts == frozenset()
     assert "no listed item matches" in res.block.lower()
-    # a no-match turn lists the catalog by name (as far as the block fits) so the stub's "if a listed
-    # item is clearly what they meant" is something the model can act on; nothing is in detail
-    assert res.matched_seqs == [] and res.items
-    assert "Canvas sneaker black" in res.block
-    assert "[[price:" not in res.block.split("Listed items:")[1]  # compact names only (big catalog)
+    assert "<offering ref=" not in res.block
 
 
 # -- follow-ups and session memory -------------------------------------------------------------

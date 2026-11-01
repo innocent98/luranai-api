@@ -35,6 +35,11 @@ def fallback_reply(grounding: GroundingResult) -> str:
     if grounding.strict or grounding.mode == "unavailable":
         return f"I can't check our list at the moment, so I won't quote a price. {ASK_TEAM}"
     shown = shown_in_fallback(grounding)
+    if not shown and grounding.image_turn:  # never "not listed" for something seen only in a photo
+        return (
+            "I can't confirm from a photo whether we list it. Could you tell me what the item is "
+            f"called? {ASK_TEAM}"
+        )
     if not shown:
         return f"I don't have that listed. {ASK_TEAM}"
     lines = [_line(i, grounding.currency) for i in shown]

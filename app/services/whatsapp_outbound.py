@@ -41,6 +41,7 @@ from app.services.whatsapp_offering_photos import (
     claim_photo_send,
     live_catalog_photo,
     offerings_allowed,
+    remember_photo_sent,
     take_photo_budget,
     whatsapp_rendition,
 )
@@ -279,6 +280,7 @@ async def send_offering_image(
         return "dropped_rate_capped"
     except SidecarUnavailable:
         return "dropped_sidecar_unavailable"
+    remember_photo_sent(db, chat.session_id, item.id)  # only a confirmed send is remembered
     return "sent"
 
 

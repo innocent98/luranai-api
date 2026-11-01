@@ -15,15 +15,15 @@ from app.services.offering_media import thumb_url
 
 def _mentions(item: OfferingFacts, reply: str) -> int | None:
     """Position of the first mention (`#12` or the full name) in the reply, else None."""
-    lowered = reply.lower()
     positions = []
     ref = re.search(rf"#\s?{item.seq}\b", reply)
     if ref:
         positions.append(ref.start())
     if item.name:
-        at = lowered.find(item.name.lower())
-        if at >= 0:
-            positions.append(at)
+        # whole words only: "Hat" is not in "What", "Tea" is not in "team"
+        word = re.search(rf"(?<!\w){re.escape(item.name)}(?!\w)", reply, re.IGNORECASE)
+        if word:
+            positions.append(word.start())
     return min(positions) if positions else None
 
 
@@ -47,6 +47,12 @@ def shown_items(
         ]
     if not chosen and token_seqs:  # items the reply priced by token
         chosen = [by_seq[q] for q in dict.fromkeys(token_seqs) if q in by_seq]
+    # an item that was only listed by name (a photo turn) gets a card only when the reply presents it
+    chosen = [
+        i
+        for i in chosen
+        if i.seq not in grounding.names_only_seqs or _mentions(i, reply) is not None
+    ]
     if not chosen:
         found = [(pos, i) for i in grounding.items if (pos := _mentions(i, reply)) is not None]
         chosen = [i for _, i in sorted(found, key=lambda p: p[0])]

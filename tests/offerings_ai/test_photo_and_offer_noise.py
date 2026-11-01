@@ -1,6 +1,8 @@
 """Owner's real-phone test on WhatsApp (staging, develop 7cfe999): a photo of a belt with "Do you have
 this?" was told "not listed" for an item the catalog has (Leather Belt #10)."""
 
+import pytest
+
 from app.offerings.grounding import ground
 from tests.offerings_ai.helpers import (
     add_offering,
@@ -78,11 +80,12 @@ def test_when_not_every_item_fits_a_photo_turn_never_asserts_not_listed(db):
     assert "cannot confirm from a photo" in g.block.replace("can't", "cannot")
 
 
-def test_a_text_turn_with_no_match_also_shows_the_menu_when_it_fits(db):
-    """The stub claims "if a listed item below is clearly what they meant"; it must be below."""
+def test_a_text_turn_with_no_match_is_exactly_as_before_on_a_big_catalog(db):
+    """Review of 8ba6378: listing ~23 names on every no-match TEXT turn made unrelated cards and
+    photos appear and moved the guard's inputs. Only photo turns list the catalog."""
     g = _ground(db, _catalog(db, 20), "do you have beltz")
-    assert g.mode == "none" and "Leather belt" in g.block
-    assert "say plainly that it is not in our catalog" in g.block  # everything is visible
+    assert g.mode == "none" and g.items == [] and "<offering ref=" not in g.block
+    assert "say plainly that it is not in our catalog" in g.block
 
 
 def test_a_text_turn_on_a_small_catalog_is_unchanged(db):
@@ -231,3 +234,176 @@ def test_no_photo_note_on_voice_which_cannot_send_photos(db):
         channel="voice",
     )
     assert "attaches" not in g.block
+
+
+# -- review of 8ba6378 -------------------------------------------------------------------------------
+
+FOOD = ["Hat", "Rice", "Tea", "Bread", "Eggs", "Milk", "Jam", "Salt", "Sugar", "Honey", "Butter",
+        "Cheese", "Yam", "Beans", "Garri", "Oil", "Flour", "Maize", "Pepper", "Onion"]  # fmt: skip
+
+
+def _food(db):
+    tid = make_tenant(db)
+    for seq, name in enumerate(FOOD, start=1):
+        add_offering(db, tid, seq, name, price=500 + seq)
+    return tid
+
+
+def test_a_name_inside_another_word_is_not_a_mention():
+    from app.offerings.facts import OfferingFacts  # noqa: F401
+    from app.offerings.writer import _mentions
+    from tests.offerings_ai.test_keywords_visible import _facts
+
+    from dataclasses import replace
+
+    hat = replace(_facts(""), seq=1, name="Hat")
+    tea = replace(_facts(""), seq=3, name="Tea")
+    reply = "What else can I help with? Prices vary; I can connect you with the team."
+    assert _mentions(hat, reply) is None and _mentions(tea, reply) is None
+    assert _mentions(hat, "The Hat is in stock.") is not None
+    assert _mentions(tea, "Tea, black tea and Tea-bags.") == 0
+    assert _mentions(tea, "See #3 for it") is not None
+
+
+def test_an_ordinary_no_match_reply_gets_no_cards_and_mode_none(client, db):
+    tid = _food(db)
+    reply = "What else can I help with? Prices vary; shall I connect you with the team?"
+    with Plain(reply).patch(), retrieval_patch(), automation_patch():
+        r = send(client, tid, "what are your opening hours on sunday")
+    meta = r.json()["message"]["meta"]["offerings"]
+    assert meta["mode"] == "none" and meta["items"] == []
+
+
+def test_a_photo_reply_that_names_no_item_gets_no_cards(client, db):
+    tid = _food(db)
+    reply = "What a nice photo! Prices vary; I can't confirm it from a photo. The team can help."
+    meta = _photo_turn(client, db, tid, Plain(reply)).json()["message"]["meta"]["offerings"]
+    assert meta["mode"] == "none" and meta["items"] == []
+
+
+def test_a_photo_reply_that_names_a_listed_item_as_a_whole_word_gets_its_card(client, db):
+    tid = _food(db)
+    meta = _photo_turn(client, db, tid, Plain("That looks like our Rice [[price:#2]].")).json()
+    offerings = meta["message"]["meta"]["offerings"]
+    assert [c["ref"] for c in offerings["items"]] == ["#2"] and offerings["mode"] == "detail"
+
+
+def test_a_signal_naming_an_item_the_reply_does_not_present_makes_no_card():
+    from tests.offerings_ai.test_keywords_visible import _facts
+    from dataclasses import replace
+
+    from app.offerings.grounding import GroundingResult
+    from app.offerings.writer import shown_items
+
+    belt = replace(_facts(""), seq=10, name="Leather belt")
+    g = GroundingResult(mode="none", block="", items=[belt], names_only_seqs=frozenset({10}))
+    signals = {"catalog_refs": ["#10"]}
+    assert shown_items(g, "I can't confirm from a photo.", sales_signals=signals) == []
+    assert shown_items(g, "That looks like our Leather belt.", sales_signals=signals) == [belt]
+
+
+# photo turns: the honest fallback, never "I don't have that listed" ---------------------------------
+
+
+def test_the_code_fallback_on_a_photo_turn_never_says_not_listed(db):
+    from app.offerings.fallback import fallback_reply
+
+    g = _ground(db, _catalog(db, 20), "Do you have this?", image_turn=True)
+    assert g.image_turn is True
+    text = fallback_reply(g)
+    assert "I don't have that listed" not in text
+    assert "can't confirm from a photo" in text and "connect you with the team" in text
+    assert "I don't have that listed" in fallback_reply(
+        _ground(db, _catalog(db, 20), "helicopters")
+    )
+
+
+def test_a_photo_reply_the_guard_rejects_twice_gets_the_honest_fallback(client, db):
+    """ "Yes, we have it: [[price:#10]]" names no item, so the guard rejects it twice; the customer
+    must not be told "I don't have that listed" for an item the catalog has (the owner's bug)."""
+    tid = _catalog(db, 20)
+    body = _photo_turn(client, db, tid, Plain("Yes, we have it: [[price:#10]]")).json()
+    text = body["message"]["content"]
+    assert body["message"]["meta"]["offerings"]["guard"]["fell_back"] is True
+    assert "I don't have that listed" not in text and "can't confirm from a photo" in text
+
+
+# guard inputs on a photo turn are the base ones -----------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "customer, reply",
+    [
+        ("is it 5000?", "Okay, 5,000 it is."),
+        ("I will pay 800", "Deal, 800 works."),
+        ("how much is it", "It is 1,010."),
+        ("do you have this?", "Yes, we have it in stock."),
+    ],
+)
+def test_the_names_listed_on_a_photo_turn_do_not_move_the_guards_price_inputs(db, customer, reply):
+    from app.offerings.guard import check_reply
+
+    g = _ground(db, _catalog(db, 20), "Do you have this?", image_turn=True)
+    assert g.names_only_seqs and g.items
+    bare = ground(
+        db,
+        _catalog(db, 20),
+        "Do you have this?",
+        previous_message=None,
+        shown_seqs=[],
+        channel=None,
+    )
+    assert bare.items == []  # the same turn without the photo flag: what the guard used to see
+    with_names = check_reply(reply, g, customer_texts=[customer])
+    without = check_reply(reply, bare, customer_texts=[customer])
+    assert [v.reason for v in with_names.violations] == [v.reason for v in without.violations]
+
+
+def test_a_cart_cannot_be_built_from_names_only_items(db):
+    from app.offerings.cart import resolve_cart
+
+    tid = _catalog(db, 20)
+    g = _ground(db, tid, "Do you have this?", image_turn=True)
+    signals = {"catalog_refs": ["#10"], "cart": [{"ref": "#10", "qty": 1}], "offered_price": None}
+    res = resolve_cart(db, tid, signals, g)
+    assert not res.has_content and res.lines == []  # the model's say-so cannot cart a listed name
+    # the same signals on a turn where the item was matched by text do build the cart
+    matched = _ground(db, tid, "how much is the leather belt")
+    assert resolve_cart(db, tid, signals, matched).lines
+
+
+# an anaphoric caption does not pull earlier items into the photo turn ------------------------------
+
+
+def test_a_photo_with_an_anaphoric_caption_does_not_pull_in_earlier_items(db):
+    tid = _catalog(db, 20)
+    g = ground(
+        db,
+        tid,
+        "Do you have this?",
+        previous_message=None,
+        shown_seqs=[6],
+        channel=None,
+        image_turn=True,
+    )
+    assert g.matched_seqs == [] and "Items in full" not in g.block
+    plain = ground(db, tid, "how much is it", previous_message=None, shown_seqs=[6], channel=None)
+    assert plain.matched_seqs == [6]  # a text follow-up still resolves "it" to the shown item
+
+
+# a tenant with no catalog: a photo turn is exactly what it was ---------------------------------------
+
+
+def test_a_tenant_without_a_catalog_is_untouched_by_a_photo_turn(client, db):
+    from sqlalchemy import select
+
+    from app.db.models.offering import OfferingMiss
+
+    tid = make_tenant(db)  # nothing listed
+    plain = Plain("Nice picture! Anything else?")
+    body = _photo_turn(client, db, tid, plain).json()
+    assert body["message"]["content"] == "Nice picture! Anything else?"
+    assert "offerings" not in body["message"]["meta"]
+    prompt = plain.prompts[0]
+    assert "Offerings catalog" not in prompt and "sent a photo" not in prompt.lower()
+    assert db.execute(select(OfferingMiss).where(OfferingMiss.tenant_id == tid)).first() is None
