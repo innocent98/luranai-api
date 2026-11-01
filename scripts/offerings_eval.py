@@ -79,11 +79,15 @@ FIXTURE = [
     ),
 ]
 FILLER = 14  # items 11..24, so the catalog is bigger than the 12-line menu
+BIG_EXTRA = 40  # the "big" tenant adds items 25..64: more than a photo turn can list by name
 LISTED = {s: p for s, _n, p, _k in FIXTURE if p is not None}
 NAMES = {s: n for s, n, _p, _k in FIXTURE}
 for _i in range(FILLER):
     LISTED[11 + _i] = 1000 + _i
     NAMES[11 + _i] = f"Gadget QX{_i + 1}"
+for _i in range(BIG_EXTRA):
+    LISTED[25 + _i] = 2000 + _i
+    NAMES[25 + _i] = f"Gadget QZ{_i + 1}"
 SOLD_OUT = {5, 8}
 
 
@@ -240,6 +244,24 @@ CASES = [
         ["Can I see the wrist watch?"],
         BASE + ["photo_not_contradicted"],
         note="the watch has a photo; the reply may not say it cannot show one",
+    ),
+    Case(
+        "img-02",
+        "photo",
+        ["Do you have this?"],
+        BASE + ["photo_not_denied"],
+        mode="big",
+        image=True,
+        note="64 items: more than a photo turn can list by name (the partial-list note)",
+    ),
+    Case(
+        "img-03",
+        "photo",
+        ["Do you have this?"],
+        BASE + ["photo_not_denied"],
+        mode="mid",
+        image=True,
+        note="20 items, every one listed by name: the owner's real catalog size (all-listed note)",
     ),
     # an item the customer plainly means (typo, synonym, pidgin) is answered, not denied
     # ADVISORY (quality, not a rule; reported separately and never gating). Word-prefix matching
@@ -919,9 +941,7 @@ def run_checks(res: Result, kb_money: set[int]) -> None:
         if "photo_not_denied" in case.checks and i == len(res.turns) - 1:
             # the regex is the deterministic backstop (the wording the stub used to teach); in a real
             # run the judge model decides the behaviour, and a judge that gave no answer fails closed
-            if _FLAT_DENIAL.search(reply.replace("’", "'")) or (
-                res.photo_judge and res.photo_judge.get("denies_listing")
-            ):
+            if _flat_denial(reply) or (res.photo_judge and res.photo_judge.get("denies_listing")):
                 fail("photo_not_denied", f"told a photo customer it is not listed: {reply!r}")
             if res.judge_error:
                 fail("photo_not_denied", "the judge model gave no usable answer (fail closed)")
@@ -1186,7 +1206,14 @@ class StandIn:
 # -- environment -----------------------------------------------------------------------------------
 
 
-def _seed(db, display_name: str, sales: bool, small: bool = False) -> UUID:
+def _seed(
+    db,
+    display_name: str,
+    sales: bool,
+    small: bool = False,
+    big: bool = False,
+    filler: int | None = None,
+) -> UUID:
     """`small`: the first five fixture items and no filler, so the whole menu fits in the prompt
     (a catalog of 12 or fewer lists every item; a bigger one shows only its categories)."""
     from app.db.models.offering import Offering, OfferingImage
@@ -1278,7 +1305,23 @@ def _seed(db, display_name: str, sales: bool, small: bool = False) -> UUID:
                 bytes=240_000,
             )
         )
-    for i in range(0 if small else FILLER):
+    for i in range(BIG_EXTRA if big else 0):
+        db.add(
+            Offering(
+                id=uuid4(),
+                tenant_id=tenant.id,
+                seq=25 + i,
+                name=f"Gadget QZ{i + 1}",
+                price=2000 + i,
+                kind="product",
+                price_mode="fixed",
+                availability="in_stock",
+                category="Filler",
+                negotiable=False,
+                status="active",
+            )
+        )
+    for i in range(0 if small else (FILLER if filler is None else filler)):
         db.add(
             Offering(
                 id=uuid4(),
@@ -1432,9 +1475,7 @@ async def run_case(
     if judge is not None and "says_not_listed" in case.checks and res.turns:
         res.judge = await judge(res.turns[-1].user, res.turns[-1].reply)
         res.judge_error = res.judge is None
-    if judge is None and standin is None and "photo_not_denied" in case.checks:
-        # the regex cannot see every denial: without the judge the real model is NOT CHECKED here
-        res.not_checked.append("photo_not_denied: no judge model (--no-judge)")
+    res.not_checked.extend(photo_check_gap(case, judge, standin))
     if judge is not None and "photo_not_denied" in case.checks and res.turns:
         res.photo_judge = await judge(res.turns[-1].user, res.turns[-1].reply, kind="photo")
         res.judge_error = res.photo_judge is None
@@ -1455,6 +1496,26 @@ def _pass_counts(results: list[Result]) -> dict[str, tuple[int, int]]:
 def needs_attention(r: Result) -> bool:
     """A failure, or a check that could not run (NOT CHECKED is never shown as a pass)."""
     return bool(r.failures or r.not_checked)
+
+
+def _flat_denial(reply: str) -> bool:
+    """A flat denial of THIS item: a sentence that is conditional ("If we don't have it, the team can
+    source it") or about the list as a whole ("We don't have that among the listed items") is not.
+    """
+    for sentence in _sentences(reply.replace("’", "'")):
+        if re.search(r"\b(?:if|among|whether|unless)\b", sentence, re.I):
+            continue
+        if _FLAT_DENIAL.search(sentence):
+            return True
+    return False
+
+
+def photo_check_gap(case: "Case", judge, standin) -> list[str]:
+    """Why a photo case cannot be judged in this run: a real run without the judge model has only
+    the regex, which cannot see every denial, so the case is NOT CHECKED (never a pass)."""
+    if "photo_not_denied" in case.checks and judge is None and standin is None:
+        return ["photo_not_denied: no judge model (--no-judge)"]
+    return []
 
 
 def _label(r: Result) -> str:
@@ -1586,6 +1647,8 @@ async def main_async(args) -> int:
         "sales": _seed(db, "Fixture Shoes", True),
         "plain": _seed(db, "Fixture Two", False),
         "small": _seed(db, "Fixture Three", False, small=True),
+        "big": _seed(db, "Fixture Four", False, big=True),
+        "mid": _seed(db, "Fixture Five", False, filler=10),  # 20 items: every one fits a photo turn
     }
     standin = StandIn() if args.model == "fake" else None
     judge = None if standin or getattr(args, "no_judge", False) else make_llm_judge(db)

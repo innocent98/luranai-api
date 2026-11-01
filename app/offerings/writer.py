@@ -13,16 +13,36 @@ from app.offerings.signals import MAX_REFS, parse_catalog_signals
 from app.services.offering_media import thumb_url
 
 
+def _ref_beside_name(item: OfferingFacts, reply: str) -> int | None:
+    """A names-only item is presented by its `#ref` written right beside its own whole-word name
+    ("Leather belt #10", "#10 - Leather belt", "Leather belt (#10)"), the way the WhatsApp list format
+    writes it. A `#3` in prose ("our #3 bestseller", "item #3 of your order") is not a presentation.
+    """
+    if not item.name:
+        return None
+    name, ref = re.escape(item.name), rf"#\s?{item.seq}\b"
+    for pattern in (
+        rf"(?<!\w){name}(?!\w)[^\w#]{{0,3}}{ref}",
+        rf"{ref}[^\w#]{{0,3}}(?<!\w){name}(?!\w)",
+    ):
+        m = re.search(pattern, reply, re.IGNORECASE)
+        if m:
+            return m.start()
+    return None
+
+
 def _mentions(item: OfferingFacts, reply: str, *, names_only: bool = False) -> int | None:
     """Position of the first mention (`#12` or the full name) in the reply, else None. An item that
     was only listed by name for the model (a photo turn) is presented by its `#ref` alone: a bare
     name is an ordinary word of a question ("Is it rice or beans?") and makes no card."""
+    if names_only:
+        return _ref_beside_name(item, reply)
     lowered = reply.lower()
     positions = []
     ref = re.search(rf"#\s?{item.seq}\b", reply)
     if ref:
         positions.append(ref.start())
-    if item.name and not names_only:
+    if item.name:
         at = lowered.find(item.name.lower())
         if at >= 0:
             positions.append(at)

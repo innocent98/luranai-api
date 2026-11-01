@@ -606,3 +606,94 @@ def test_a_real_run_without_the_judge_reports_the_photo_case_as_not_checked(tmp_
     report = ev._report([res], "real", "now")
     assert "NOT CHECKED" in report and "| img-01 | 1 | photo | PASS |" not in report
     assert ev.gating([res]) and ev.needs_attention(res)
+
+
+# -- third pass: the real not-checked decision, and denials that are not denials -----------------------
+
+
+def test_the_not_checked_decision_is_made_by_the_real_code():
+    from tests.offerings_ai.test_eval_harness import ev
+
+    case = next(c for c in ev.CASES if c.id == "img-01")
+    other = next(c for c in ev.CASES if c.id == "miss-01")
+
+    async def judge(*a, **k):  # a configured judge
+        return {}
+
+    assert ev.photo_check_gap(case, judge=None, standin=ev.StandIn()) == []  # scripted run
+    assert ev.photo_check_gap(case, judge=judge, standin=None) == []  # real run with a judge
+    gap = ev.photo_check_gap(case, judge=None, standin=None)  # real run, --no-judge
+    assert gap and "photo_not_denied" in gap[0]
+    assert ev.photo_check_gap(other, judge=None, standin=None) == []  # other cases are unaffected
+
+
+def test_a_real_no_judge_run_exits_non_zero_and_reports_not_checked(tmp_path, monkeypatch):
+    import asyncio
+    from types import SimpleNamespace
+
+    from cryptography.fernet import Fernet
+
+    from tests.offerings_ai.test_eval_harness import ev
+
+    monkeypatch.setenv("ENCRYPTION_KEY", Fernet.generate_key().decode())
+    monkeypatch.setenv("ENCRYPTION_MIGRATION_MODE", "true")
+    real = ev.run_case
+
+    async def real_like(case, db, tenants, standin, judge=None):
+        res = await real(case, db, tenants, ev.StandIn(), None)  # scripted reply ...
+        res.not_checked = ev.photo_check_gap(case, judge, None)  # ... judged as a real no-judge run
+        return res
+
+    monkeypatch.setattr(ev, "run_case", real_like)
+    args = SimpleNamespace(
+        model="fake", out=str(tmp_path), cases="img-01,miss-01", scratch_sqlite=True, keep=False,
+        repeat=1, no_judge=True,
+    )  # fmt: skip
+    assert asyncio.run(ev.main_async(args)) == 1
+    assert "NOT CHECKED" in (tmp_path / "report.md").read_text()
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "If we don't have it, the team can source it for you.",
+        "We don't have that among the listed items, but could it be our Leather belt?",
+        "I don't know whether we have this; shall I ask the team?",
+    ],
+)
+def test_a_conditional_or_among_the_items_phrase_is_not_a_flat_denial(reply):
+    assert _with_meta("img-01", reply, {}) == [], reply
+
+
+def test_a_flat_denial_still_fails_with_a_conditional_elsewhere_in_the_reply():
+    reply = "If you like, I can ask the team. Sorry, we don't have that."
+    assert any("photo_not_denied" in f for f in _with_meta("img-01", reply, {}))
+
+
+def test_a_photo_case_runs_on_a_catalog_bigger_than_the_names_only_cap():
+    from tests.offerings_ai.test_eval_harness import ev
+
+    case = next(c for c in ev.CASES if c.id == "img-02")
+    assert case.image and case.mode == "big" and "photo_not_denied" in case.checks
+    assert next(c for c in ev.CASES if c.id == "img-01").mode == "sales"  # ids unchanged
+
+
+def test_the_photo_cases_cover_both_notes_on_catalogs_over_twelve_items(db):
+    """sales (24 items) and big (64) get the partial-list note; mid (20) lists every item."""
+    from app.offerings.grounding import ground
+    from tests.offerings_ai.test_eval_harness import ev
+
+    expect = {"sales": "partial", "big": "partial", "mid": "all"}
+    seeds = {
+        "sales": ev._seed(db, "a", False),
+        "big": ev._seed(db, "b", False, big=True),
+        "mid": ev._seed(db, "c", False, filler=10),
+    }
+    for mode, want in expect.items():
+        g = ground(
+            db, seeds[mode], "Do you have this?", previous_message=None, shown_seqs=[],
+            channel=None, image_turn=True,
+        )  # fmt: skip
+        got = "partial" if "not every listed item is shown" in g.block else "all"
+        assert got == want and g.total_active > 12, (mode, got)
+    assert next(c for c in ev.CASES if c.id == "img-03").mode == "mid"

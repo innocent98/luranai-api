@@ -262,7 +262,8 @@ def test_a_names_only_item_is_never_a_mention_by_bare_name():
     reply = "What else can I help with? Prices vary; I can connect you with the team."
     assert _mentions(hat, reply, names_only=True) is None
     assert _mentions(hat, "The Hat is in stock.", names_only=True) is None
-    assert _mentions(hat, "See #1 for it", names_only=True) is not None
+    assert _mentions(hat, "See #1 for it", names_only=True) is None  # a bare ref is prose
+    assert _mentions(hat, "Hat #1 is in stock", names_only=True) is not None
     assert _mentions(hat, "The Hat is in stock.") is not None  # an ordinary item: base behaviour
 
 
@@ -301,7 +302,7 @@ def test_a_signal_naming_an_item_the_reply_does_not_present_makes_no_card():
     signals = {"catalog_refs": ["#10"]}
     assert shown_items(g, "I can't confirm from a photo.", sales_signals=signals) == []
     assert shown_items(g, "That looks like our Leather belt.", sales_signals=signals) == []
-    assert shown_items(g, "That looks like #10, our Leather belt.", sales_signals=signals) == [belt]
+    assert shown_items(g, "That looks like #10 Leather belt.", sales_signals=signals) == [belt]
 
 
 # photo turns: the honest fallback, never "I don't have that listed" ---------------------------------
@@ -466,7 +467,8 @@ def test_a_names_only_item_gets_a_card_by_its_token_or_its_ref_only():
     g = GroundingResult(mode="none", block="", items=[rice], names_only_seqs=frozenset({2}))
     assert shown_items(g, "Is it rice or beans?", sales_signals=None) == []
     assert shown_items(g, "Our Rice is [[price:#2]].", sales_signals=None, token_seqs=[2]) == [rice]
-    assert shown_items(g, "That looks like #2 to me.", sales_signals=None) == [rice]
+    assert shown_items(g, "That looks like #2 to me.", sales_signals=None) == []
+    assert shown_items(g, "That looks like Rice #2 to me.", sales_signals=None) == [rice]
     assert shown_items(g, "Is it rice?", sales_signals={"catalog_refs": ["#2"]}) == []
 
 
@@ -547,3 +549,81 @@ def test_cards_on_ordinary_turns_are_exactly_the_bases(reply):
             found.append((pos, item))
     expected = [item for _, item in sorted(found, key=lambda x: x[0])][:MAX_REFS]
     assert shown_items(g, reply, sales_signals=None) == expected
+
+
+# -- third Opus pass on 90bf1de: a bare "#N" in prose is not a card ---------------------------------------
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "We're the #1 choice in Lagos!",
+        "Our #3 bestseller?",
+        "Item #3 of your order?",
+        "It is #2 on my list, or #5; what is it called?",
+    ],
+)
+def test_a_bare_hash_number_in_prose_makes_no_card_for_a_names_only_item(reply):
+    from dataclasses import replace
+
+    from app.offerings.grounding import GroundingResult
+    from app.offerings.writer import shown_items
+    from tests.offerings_ai.test_keywords_visible import _facts
+
+    items = [
+        replace(_facts(""), seq=n, name=nm)
+        for n, nm in ((1, "Canvas"), (2, "Bag"), (3, "Belt"), (5, "Hat"))
+    ]
+    g = GroundingResult(mode="none", block="", items=items, names_only_seqs=frozenset({1, 2, 3, 5}))
+    assert shown_items(g, reply, sales_signals=None) == []
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "Leather Belt #10",
+        "#10 Leather Belt",
+        "#10 - Leather belt, in stock",
+        "Our Leather belt (#10) is in stock.",
+        "Here you go:\n#10 Leather belt\n#4 Phone repair",
+    ],
+)
+def test_a_ref_written_next_to_the_items_own_name_makes_the_card(reply):
+    from dataclasses import replace
+
+    from app.offerings.grounding import GroundingResult
+    from app.offerings.writer import shown_items
+    from tests.offerings_ai.test_keywords_visible import _facts
+
+    belt = replace(_facts(""), seq=10, name="Leather belt")
+    phone = replace(_facts(""), seq=4, name="Phone repair")
+    g = GroundingResult(
+        mode="none", block="", items=[belt, phone], names_only_seqs=frozenset({10, 4})
+    )
+    got = shown_items(g, reply, sales_signals=None)
+    assert belt in got, reply
+
+
+def test_a_ref_next_to_another_items_name_does_not_card_that_item():
+    from dataclasses import replace
+
+    from app.offerings.grounding import GroundingResult
+    from app.offerings.writer import shown_items
+    from tests.offerings_ai.test_keywords_visible import _facts
+
+    belt = replace(_facts(""), seq=10, name="Leather belt")
+    hat = replace(_facts(""), seq=3, name="Hat")
+    g = GroundingResult(
+        mode="none", block="", items=[belt, hat], names_only_seqs=frozenset({10, 3})
+    )
+    assert shown_items(g, "Hat #10 maybe?", sales_signals=None) == []
+    assert shown_items(g, "Leather belt [[price:#10]]", sales_signals=None, token_seqs=[10]) == [
+        belt
+    ]
+
+
+def test_a_photo_turn_reply_with_a_stray_ref_makes_no_card_end_to_end(client, db):
+    tid = _catalog(db, 20)
+    reply = "Is it our #10 bestseller? I can't confirm from a photo; what is it called?"
+    meta = _photo_turn(client, db, tid, Plain(reply)).json()["message"]["meta"]["offerings"]
+    assert meta["items"] == [] and meta["mode"] == "none"
