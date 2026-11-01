@@ -842,3 +842,145 @@ async def test_a_catalog_photo_is_not_a_chat_attachment_and_retention_cannot_tou
     await retention.expire_attachments({})
     assert destroyed == []
     assert db.get(OfferingImage, image.id) is not None
+
+
+# ------------------------------------------------------------------ the same photo is not re-sent
+def _say(db, chat, role, text, meta=None):
+    row = Message(session_id=chat.session_id, role=role, content=text, meta=meta)
+    db.add(row)
+    db.commit()
+    return row
+
+
+def _sent(db, chat, *offerings):
+    """What `send_offering_image` records once the sidecar accepted a photo."""
+    for o in offerings:
+        photos.remember_photo_sent(db, chat.session_id, o.id)
+
+
+async def test_an_item_photo_already_sent_in_this_chat_is_not_sent_again(db, conn):
+    chat = _wa_chat(db, conn)
+    row = _item(db, conn.tenant_id, 1)
+    _sent(db, chat, row)
+    _say(db, chat, MessageRole.USER, "what is the last price?")
+    assert await photos.plan_followups(db, conn, chat, _msg(_meta(row))) == []
+
+
+async def test_a_card_that_never_had_its_photo_sent_still_gets_it(db, conn):
+    """Review of 8ba6378: suppression keyed on a card being in the last replies; a card with no
+    photo sent (4+ cards, a budget trim, a failed send) then lost its photo for good."""
+    chat = _wa_chat(db, conn)
+    row = _item(db, conn.tenant_id, 1)
+    _say(db, chat, MessageRole.ASSISTANT, "Here is what we have.", _meta(row))  # a card, no photo
+    _say(db, chat, MessageRole.USER, "how much is item 1?")
+    msg = _msg(_meta(row))
+    assert await photos.plan_followups(db, conn, chat, msg) == [
+        _photo_step(msg.id, _cover(db, row).id)
+    ]
+
+
+@pytest.mark.parametrize(
+    "ask", ["can I see a picture of it", "show me a photo", "send the pic", "let me see it again"]
+)
+async def test_asking_to_see_it_sends_the_photo_again(db, conn, ask):
+    chat = _wa_chat(db, conn)
+    row = _item(db, conn.tenant_id, 1)
+    _sent(db, chat, row)
+    _say(db, chat, MessageRole.USER, ask)
+    msg = _msg(_meta(row))
+    assert await photos.plan_followups(db, conn, chat, msg) == [
+        _photo_step(msg.id, _cover(db, row).id)
+    ]
+
+
+async def test_a_different_item_is_still_sent_when_another_was_sent_before(db, conn):
+    chat = _wa_chat(db, conn)
+    first, second = _item(db, conn.tenant_id, 1), _item(db, conn.tenant_id, 2)
+    _sent(db, chat, first)
+    _say(db, chat, MessageRole.USER, "and item 2?")
+    msg = _msg(_meta(first, second))
+    assert await photos.plan_followups(db, conn, chat, msg) == [
+        _photo_step(msg.id, _cover(db, second).id)
+    ]
+
+
+async def test_the_sent_memory_is_bounded(db, conn):
+    chat = _wa_chat(db, conn)
+    old = _item(db, conn.tenant_id, 1)
+    _sent(db, chat, old)
+    for n in range(photos.PHOTO_MEMORY_ITEMS):  # newer photos push the oldest out of the memory
+        _sent(db, chat, _item(db, conn.tenant_id, 10 + n))
+    _say(db, chat, MessageRole.USER, "item 1 again please")
+    msg = _msg(_meta(old))
+    assert await photos.plan_followups(db, conn, chat, msg) == [
+        _photo_step(msg.id, _cover(db, old).id)
+    ]
+
+
+async def test_a_confirmed_send_records_the_item_and_a_dropped_one_does_not(
+    db, conn, fake_sidecar, roomy_budget
+):
+    chat = _wa_chat(db, conn)
+    row = _item(db, conn.tenant_id, 1)
+    image = _cover(db, row)
+    assert await _send(db, conn, chat, image, claim=f"sent-{RUN}") == "sent"
+    sess = db.execute(
+        select(ConversationSession).where(ConversationSession.id == chat.session_id)
+    ).scalar_one()
+    db.refresh(sess)
+    assert str(row.id) in (sess.meta or {}).get("offering_photos_sent", [])
+    other = _item(db, conn.tenant_id, 2)
+    await _send(db, conn, chat, _cover(db, other), claim=f"dup-{RUN}")  # a duplicate claim below
+    assert await _send(db, conn, chat, _cover(db, other), claim=f"dup-{RUN}") == "dropped_duplicate"
+
+
+async def test_a_tenant_without_shown_items_costs_no_extra_queries(db, conn, monkeypatch):
+    """Review of 8ba6378: the memory used to be read on every reply, catalog or not."""
+    chat = _wa_chat(db, conn)
+
+    def boom(*a, **k):
+        raise AssertionError("the photo memory was read for a reply with no cards")
+
+    monkeypatch.setattr(photos, "_already_sent", boom)
+    assert await photos.plan_followups(db, conn, chat, _msg({})) == []
+    assert await photos.plan_followups(db, conn, chat, _msg(None)) == []
+
+
+async def test_a_failing_memory_read_rolls_back_and_still_plans_the_photo(db, conn, monkeypatch):
+    chat = _wa_chat(db, conn)
+    row = _item(db, conn.tenant_id, 1)
+    rolled = []
+    monkeypatch.setattr(db, "rollback", lambda: rolled.append(1))
+
+    def boom(*a, **k):
+        raise RuntimeError("db hiccup")
+
+    monkeypatch.setattr(photos, "_already_sent", boom)
+    msg = _msg(_meta(row))
+    steps = await photos.plan_followups(db, conn, chat, msg)
+    assert rolled and steps == [_photo_step(msg.id, _cover(db, row).id)]  # fails toward sending
+
+
+@pytest.mark.parametrize(
+    "error, outcome",
+    [
+        ((413, "media_too_large"), "dropped_media_too_large"),
+        ((429, "rate_cap"), "dropped_rate_capped"),
+    ],
+)
+async def test_a_refused_or_rate_capped_send_is_not_remembered(
+    db, conn, fake_sidecar, roomy_budget, error, outcome
+):
+    chat = _wa_chat(db, conn)
+    row = _item(db, conn.tenant_id, 1)
+    fake_sidecar.image_send_error = error
+    assert await _send(db, conn, chat, _cover(db, row)) == outcome
+    sess = db.execute(
+        select(ConversationSession).where(ConversationSession.id == chat.session_id)
+    ).scalar_one()
+    db.refresh(sess)
+    assert (sess.meta or {}).get(photos.SENT_KEY, []) == []
+    msg = _msg(_meta(row))  # so the photo is planned again on the next reply
+    assert await photos.plan_followups(db, conn, chat, msg) == [
+        _photo_step(msg.id, _cover(db, row).id)
+    ]

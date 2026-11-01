@@ -51,6 +51,7 @@ def ground_turn(
     history: list,
     session_meta: dict | None,
     now: datetime | None = None,
+    image_turn: bool = False,
 ) -> GroundingResult | None:
     return ground(
         db,
@@ -60,6 +61,7 @@ def ground_turn(
         shown_seqs=shown_seqs(session_meta),
         channel=turn_channel(),
         now=now,
+        image_turn=image_turn,
     )
 
 
@@ -140,7 +142,14 @@ def build_offerings_turn(
     except Exception:  # noqa: BLE001 - cards without photos beat no reply
         logger.exception("offerings card photos failed (non-fatal)")
     meta = {
-        "mode": result.mode if result.mode in ("browse", "detail") else "none",
+        # a PHOTO turn can end with cards (the reply presented a listed item) though the lookup found
+        # nothing by text: the frozen contract has cards only under browse / detail; every other
+        # turn keeps the mode it had
+        "mode": (
+            result.mode
+            if result.mode in ("browse", "detail")
+            else ("detail" if items and result.image_turn else "none")
+        ),
         "items": [card(i, result.currency) for i in items],
         "shown_at": result.read_at.isoformat(),
         "guard": guard,

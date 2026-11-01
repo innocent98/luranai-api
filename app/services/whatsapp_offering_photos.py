@@ -35,7 +35,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.db.models.conversation import Message, MessageRole
+from app.db.models.conversation import ConversationSession, Message, MessageRole
 from app.db.models.offering import (
     Offering,
     OfferingAvailability,
@@ -54,6 +54,11 @@ from app.utils.datetime import ensure_utc_aware, utcnow_aware
 
 MAX_ITEMS_WITH_PHOTOS = 3
 MAX_PHOTOS_PER_REPLY = 3
+PHOTO_MEMORY_ITEMS = 10  # the last 10 items whose photo was sent to this chat are not sent again
+# the customer is asking to see it: "can I see it", "send a picture", "show me", "what does it look like"
+_ASKS_TO_SEE = re.compile(
+    r"\b(?:see|show|photos?|pictures?|pics?|images?|view|look(?:s|ing)? like)\b", re.IGNORECASE
+)
 CHAT_PHOTOS_PER_HOUR = 6
 CHAT_WINDOW_S = 3600
 MINUTE_WINDOW_S = 60
@@ -257,9 +262,9 @@ def offerings_allowed(db: Session, tenant_id: UUID) -> bool:
 
 
 # --------------------------------------------------------------------------- planning
-def _shown_offering_ids(meta: dict | None) -> list[UUID]:
+def _shown_offering_ids(meta: dict | None, max_items: int = MAX_ITEMS_WITH_PHOTOS) -> list[UUID]:
     shown = ((meta or {}).get("offerings") or {}).get("items") or []
-    if not 1 <= len(shown) <= MAX_ITEMS_WITH_PHOTOS:
+    if not 1 <= len(shown) <= max_items:
         return []
     ids: list[UUID] = []
     for entry in shown:
@@ -357,6 +362,56 @@ async def _recover_unsent_quote(
     return None
 
 
+SENT_KEY = "offering_photos_sent"  # session.meta: offering ids whose photo the sidecar accepted
+
+
+def remember_photo_sent(db: Session, session_id: UUID | None, offering_id: UUID) -> None:
+    """Record, after the sidecar accepted it, that this item's cover photo went to this chat (the
+    last `PHOTO_MEMORY_ITEMS` items). Never raises: the photo is already sent."""
+    if session_id is None:
+        return
+    try:
+        row = db.execute(
+            select(ConversationSession)
+            .where(ConversationSession.id == session_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        ).scalar_one_or_none()
+        if row is None:
+            return
+        meta = dict(row.meta or {})
+        sent = [s for s in meta.get(SENT_KEY, []) if s != str(offering_id)] + [str(offering_id)]
+        meta[SENT_KEY] = sent[-PHOTO_MEMORY_ITEMS:]
+        row.meta = meta
+        db.commit()
+    except Exception as exc:  # noqa: BLE001
+        logger.error("whatsapp photo memory write skipped: {}", type(exc).__name__)
+        db.rollback()
+
+
+def _already_sent(db: Session, chat: WhatsAppChat, shown: list[UUID]) -> set[UUID]:
+    """The shown items whose cover photo was actually sent in this chat, unless the customer's latest
+    message asks to see them: the same photo on every turn about one item ("last price?",
+    "another variation?") is noise. A card that never had its photo sent (4+ cards, a budget trim, a
+    failed send) is not in the memory, so every doubt fails toward sending."""
+    if chat.session_id is None:
+        return set()
+    meta = db.execute(
+        select(ConversationSession.meta).where(ConversationSession.id == chat.session_id)
+    ).scalar_one_or_none()
+    sent = {str(x) for x in (meta or {}).get(SENT_KEY, [])}
+    seen = {oid for oid in shown if str(oid) in sent}
+    if not seen:
+        return set()
+    last_user = db.execute(
+        select(Message.content)
+        .where(Message.session_id == chat.session_id, Message.role == MessageRole.USER)
+        .order_by(Message.created_at.desc())
+        .limit(1)
+    ).scalar_one_or_none()
+    return set() if last_user and _ASKS_TO_SEE.search(last_user) else seen
+
+
 async def plan_followups(
     db: Session, conn: WhatsAppConnection, chat: WhatsAppChat, message: Any
 ) -> list[dict]:
@@ -370,7 +425,15 @@ async def plan_followups(
     except Exception as exc:  # noqa: BLE001 - the reply text must still go
         logger.error("whatsapp quote text skipped: {}", type(exc).__name__)
     try:
-        covers = _cover_image_ids(db, conn.tenant_id, _shown_offering_ids(meta))
+        shown = _shown_offering_ids(meta)
+        seen: set[UUID] = set()
+        if shown:  # a reply with no cards (every non-catalog tenant) costs no extra query
+            try:
+                seen = _already_sent(db, chat, shown)
+            except Exception as exc:  # noqa: BLE001 - any doubt fails toward sending the photo
+                logger.error("whatsapp photo memory read skipped: {}", type(exc).__name__)
+                db.rollback()
+        covers = _cover_image_ids(db, conn.tenant_id, [oid for oid in shown if oid not in seen])
         if covers[:MAX_PHOTOS_PER_REPLY]:
             steps.append(
                 {

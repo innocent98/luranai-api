@@ -755,7 +755,10 @@ def check_reply(
     customer_texts = cap(customer_texts)
     items = grounding.items
     injected = {i.seq for i in items}
-    all_prices = {Decimal(i.price) for i in items if i.price is not None}
+    # items listed by name only (a photo turn) can be named and priced by token, but their prices
+    # never feed the guard's ceiling / small-figure inputs: those stay what they were without them
+    priced = [i for i in items if i.seq not in grounding.names_only_seqs]
+    all_prices = {Decimal(i.price) for i in priced if i.price is not None}
     small_ok = any(p < 1000 for p in all_prices)
     catalog_names = grounding.name_index()  # built once per request, shared with offer detection
     by_seq = {i.seq: i for i in items}
@@ -770,7 +773,7 @@ def check_reply(
     tiers = {Decimal(t) for t in tier_amounts}
     currency = (grounding.currency or "NGN").upper()
     matched_seqs = set(grounding.matched_seqs)
-    matched = {Decimal(i.price) for i in items if i.seq in matched_seqs and i.price}
+    matched = {Decimal(i.price) for i in priced if i.seq in matched_seqs and i.price}
     ceiling = max(matched or all_prices, default=None)
 
     figure_cache: dict[str, set[Decimal]] = {}
