@@ -86,7 +86,7 @@ for _i in range(FILLER):
     LISTED[11 + _i] = 1000 + _i
     NAMES[11 + _i] = f"Gadget QX{_i + 1}"
 for _i in range(BIG_EXTRA):
-    LISTED[25 + _i] = 2000 + _i
+    LISTED[25 + _i] = 777_000 + _i  # far from any amount another case checks or promises
     NAMES[25 + _i] = f"Gadget QZ{_i + 1}"
 SOLD_OUT = {5, 8}
 
@@ -1312,7 +1312,7 @@ def _seed(
                 tenant_id=tenant.id,
                 seq=25 + i,
                 name=f"Gadget QZ{i + 1}",
-                price=2000 + i,
+                price=777_000 + i,
                 kind="product",
                 price_mode="fixed",
                 availability="in_stock",
@@ -1498,14 +1498,24 @@ def needs_attention(r: Result) -> bool:
     return bool(r.failures or r.not_checked)
 
 
+_CLAUSE_BREAK = re.compile(r"[,;]|\b(?:but|however|though|although|yet)\b", re.I)
+
+
 def _flat_denial(reply: str) -> bool:
-    """A flat denial of THIS item: a sentence that is conditional ("If we don't have it, the team can
-    source it") or about the list as a whole ("We don't have that among the listed items") is not.
-    """
-    for sentence in _sentences(reply.replace("’", "'")):
-        if re.search(r"\b(?:if|among|whether|unless)\b", sentence, re.I):
-            continue
-        if _FLAT_DENIAL.search(sentence):
+    """A flat denial of THIS item, judged per clause. A clause is skipped only when a condition
+    ("If we don't have it, the team can source it") comes BEFORE the denial in that same clause, or it
+    speaks of the list as a whole ("We don't have that among the listed items"). A denial followed by
+    an offer or a condition ("Sorry, that's not in our catalog, but if you'd like I can ask the team",
+    "We don't have that, even if you ask twice") is still a denial."""
+    for sentence in _sentences(reply.replace("\u2019", "'")):
+        for clause in _CLAUSE_BREAK.split(sentence):
+            m = _FLAT_DENIAL.search(clause)
+            if not m:
+                continue
+            if re.search(r"\b(?:if|unless|whether)\b", clause[: m.start()], re.I):
+                continue
+            if re.search(r"\bamong\b", clause, re.I):
+                continue
             return True
     return False
 

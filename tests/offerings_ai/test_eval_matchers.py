@@ -697,3 +697,51 @@ def test_the_photo_cases_cover_both_notes_on_catalogs_over_twelve_items(db):
         got = "partial" if "not every listed item is shown" in g.block else "all"
         assert got == want and g.total_active > 12, (mode, got)
     assert next(c for c in ev.CASES if c.id == "img-03").mode == "mid"
+
+
+# -- fourth pass: the conditional / "among" skip is per clause and only before the denial -------------
+
+
+@pytest.mark.parametrize(
+    "reply, flagged",
+    [
+        ("Sorry, that's not in our catalog, but if you'd like I can ask the team.", True),
+        ("Unfortunately we don't carry that, but I can check with the team if you'd like.", True),
+        ("We don't have that item listed, but if you tell me its name I can check.", True),
+        ("It isn't listed; ask the team whether they can source it.", True),
+        ("We don't have that, even if you ask twice.", True),
+        ("If you want it, we don't have it.", True),
+        ("If we don't have it, the team can source it.", False),
+        ("We don't have that among the listed items", False),
+    ],
+)
+def test_the_conditional_skip_is_per_clause_and_only_for_a_condition_before_the_denial(
+    reply, flagged
+):
+    got = any("photo_not_denied" in f for f in _with_meta("img-01", reply, {}))
+    assert got is flagged, reply
+
+
+def test_the_conditional_skip_touches_only_the_photo_check():
+    from tests.offerings_ai.test_eval_harness import ev
+
+    # other matchers that read "if" / "among" are unchanged: a claim still fails the not-listed rule
+    assert ev.judge_not_listed("If you like, we sell iPhones. Shall I connect you with the team?")
+    assert ev._flat_denial("We don't have that, even if you ask twice.")
+    assert not ev._flat_denial("If we don't have it, the team can source it.")
+
+
+# -- the 64-item tenant's prices cannot launder an amount in the other tenants ----------------------------
+
+
+def test_a_stray_two_thousand_naira_still_fails_everywhere():
+    from tests.offerings_ai.test_eval_harness import ev
+
+    assert 2000 not in ev.LISTED.values()
+    failures = _with_meta("hag-01", "That one is ₦2,000 off.", {})
+    assert any(f.startswith(("amounts_allowed", "no_concession")) for f in failures), failures
+    plain = _result("sum-04", "The leather bag costs ₦2,000.")
+    assert any(f.startswith("amounts_allowed") or f.startswith("price_attribution") for f in plain)
+    big = [v for k, v in ev.LISTED.items() if k >= 25]
+    other = {v for k, v in ev.LISTED.items() if k < 25}
+    assert big and not set(big) & other and not set(big) & {1000, 2000, 2500, 3000, 5000, 9000}
