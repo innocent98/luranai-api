@@ -105,17 +105,23 @@ def _category_summary(categories: list[tuple[str, int]], more: int) -> str:
 # The customer attached a photo and the words say nothing about which item: the lookup had nothing
 # to match, so the model must read the list itself, and may only say "not listed" when it can see
 # every item.
+_REPLACES_RULE_1 = (
+    "For this photo turn this replaces rule 1's sentence \"If something is not listed here, say 'I "
+    "don't have that listed' and offer the team\": never say 'I don't have that listed' about "
+    "something seen only in a photo."
+)
 _IMAGE_PARTIAL = (
     "The customer sent a photo, and not every listed item is shown below. You cannot confirm from a "
     "photo whether we list it, so do not say it is not listed or not in our catalog. If a shown "
     "item is clearly what the photo shows, answer about it. Otherwise say you cannot confirm from "
     "a photo, ask what the item is called or what kind it is, or offer to connect them with the "
-    "team."
+    "team. " + _REPLACES_RULE_1
 )
 _IMAGE_ALL_LISTED = (
     "The customer sent a photo. Every listed item is shown below. If one is clearly what the photo "
     "shows, answer about that item. If none of them is, say you cannot find it among the listed "
-    "items and offer to connect them with the team. Do not guess an item that is not listed."
+    "items and offer to connect them with the team. Do not guess an item that is not listed. "
+    + _REPLACES_RULE_1
 )
 
 

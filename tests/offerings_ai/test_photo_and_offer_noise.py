@@ -249,20 +249,21 @@ def _food(db):
     return tid
 
 
-def test_a_name_inside_another_word_is_not_a_mention():
-    from app.offerings.facts import OfferingFacts  # noqa: F401
+def test_a_names_only_item_is_never_a_mention_by_bare_name():
+    """On a photo turn an item listed only for the model is presented by `#ref` alone ("Hat" in
+    "What", "Tea" in "team", "rice" in "Is it rice?" are ordinary words). Ordinary items keep the
+    base matching (plurals and inflections still make cards)."""
+    from dataclasses import replace
+
     from app.offerings.writer import _mentions
     from tests.offerings_ai.test_keywords_visible import _facts
 
-    from dataclasses import replace
-
     hat = replace(_facts(""), seq=1, name="Hat")
-    tea = replace(_facts(""), seq=3, name="Tea")
     reply = "What else can I help with? Prices vary; I can connect you with the team."
-    assert _mentions(hat, reply) is None and _mentions(tea, reply) is None
-    assert _mentions(hat, "The Hat is in stock.") is not None
-    assert _mentions(tea, "Tea, black tea and Tea-bags.") == 0
-    assert _mentions(tea, "See #3 for it") is not None
+    assert _mentions(hat, reply, names_only=True) is None
+    assert _mentions(hat, "The Hat is in stock.", names_only=True) is None
+    assert _mentions(hat, "See #1 for it", names_only=True) is not None
+    assert _mentions(hat, "The Hat is in stock.") is not None  # an ordinary item: base behaviour
 
 
 def test_an_ordinary_no_match_reply_gets_no_cards_and_mode_none(client, db):
@@ -299,7 +300,8 @@ def test_a_signal_naming_an_item_the_reply_does_not_present_makes_no_card():
     g = GroundingResult(mode="none", block="", items=[belt], names_only_seqs=frozenset({10}))
     signals = {"catalog_refs": ["#10"]}
     assert shown_items(g, "I can't confirm from a photo.", sales_signals=signals) == []
-    assert shown_items(g, "That looks like our Leather belt.", sales_signals=signals) == [belt]
+    assert shown_items(g, "That looks like our Leather belt.", sales_signals=signals) == []
+    assert shown_items(g, "That looks like #10, our Leather belt.", sales_signals=signals) == [belt]
 
 
 # photo turns: the honest fallback, never "I don't have that listed" ---------------------------------
@@ -407,3 +409,141 @@ def test_a_tenant_without_a_catalog_is_untouched_by_a_photo_turn(client, db):
     prompt = plain.prompts[0]
     assert "Offerings catalog" not in prompt and "sent a photo" not in prompt.lower()
     assert db.execute(select(OfferingMiss).where(OfferingMiss.tenant_id == tid)).first() is None
+
+
+# -- second Opus pass on caa21c1 ----------------------------------------------------------------------
+
+
+def test_the_photo_note_replaces_rule_1s_not_listed_sentence_only_on_a_photo_turn(db):
+    """Rule 1 says "If something is not listed here, say 'I don't have that listed'" and claims to
+    override anything else; on a photo turn the note must say it replaces that sentence. The rules
+    text itself is unchanged, so a non-photo turn is byte-identical."""
+    from app.offerings.rules import OFFERINGS_RULES
+
+    tid = _catalog(db, 20)
+    photo = _ground(db, tid, "Do you have this?", image_turn=True).block
+    assert OFFERINGS_RULES in photo  # the rules are not edited
+    assert "replaces rule 1's sentence" in photo and "I don't have that listed" in photo
+    text = _ground(db, tid, "do you have helicopters").block
+    assert OFFERINGS_RULES in text and "replaces rule 1" not in text and "sent a photo" not in text
+    small = _ground(db, _catalog(db, 5), "do you have helicopters").block
+    assert "replaces rule 1" not in small
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "Is it rice, beans or something else?",
+        "Is it a bag or a belt?",
+        "Is it water or juice? What kind of fish is it?",
+        "What a nice photo! Prices vary; I can't confirm it from a photo.",
+    ],
+)
+def test_a_photo_reply_that_asks_what_it_is_gets_no_cards_even_if_a_word_matches_a_name(
+    client, db, reply
+):
+    """The photo note tells the model to ask what kind it is; the words of that question must not
+    turn names-only items into cards (and WhatsApp photos)."""
+    tid = make_tenant(db)
+    for seq, name in enumerate(
+        ["Rice", "Beans", "Bag", "Belt", "Water", "Juice", "Fish", "Yam", "Oil", "Salt", "Tea",
+         "Hat", "Jam", "Milk", "Eggs", "Bread", "Corn", "Pepper", "Onion", "Soap"],
+        start=1,
+    ):  # fmt: skip
+        add_offering(db, tid, seq, name, price=500 + seq)
+    meta = _photo_turn(client, db, tid, Plain(reply)).json()["message"]["meta"]["offerings"]
+    assert meta["mode"] == "none" and meta["items"] == []
+
+
+def test_a_names_only_item_gets_a_card_by_its_token_or_its_ref_only():
+    from dataclasses import replace
+
+    from app.offerings.grounding import GroundingResult
+    from app.offerings.writer import shown_items
+    from tests.offerings_ai.test_keywords_visible import _facts
+
+    rice = replace(_facts(""), seq=2, name="Rice")
+    g = GroundingResult(mode="none", block="", items=[rice], names_only_seqs=frozenset({2}))
+    assert shown_items(g, "Is it rice or beans?", sales_signals=None) == []
+    assert shown_items(g, "Our Rice is [[price:#2]].", sales_signals=None, token_seqs=[2]) == [rice]
+    assert shown_items(g, "That looks like #2 to me.", sales_signals=None) == [rice]
+    assert shown_items(g, "Is it rice?", sales_signals={"catalog_refs": ["#2"]}) == []
+
+
+# -- non-photo cards are exactly the base's --------------------------------------------------------------
+
+
+def test_plural_and_inflected_mentions_still_make_cards_on_ordinary_turns(db):
+    from dataclasses import replace
+
+    from app.offerings.grounding import GroundingResult
+    from app.offerings.writer import shown_items
+    from tests.offerings_ai.test_keywords_visible import _facts
+
+    pie = replace(_facts(""), seq=1, name="meat pie")
+    g = GroundingResult(mode="detail", block="", items=[pie], matched_seqs=[1])
+    assert shown_items(g, "Yes, we have meat pies in stock today.", sales_signals=None) == [pie]
+    names = ["meat pie", "sausage roll", "doughnut", "t-shirt", "hat"]
+    items = [replace(_facts(""), seq=n, name=nm) for n, nm in enumerate(names, 1)]
+    browse = GroundingResult(mode="browse", block="", items=items)
+    reply = "We sell meat pies, sausage rolls, doughnuts, t-shirts and hats."
+    assert len(shown_items(browse, reply, sales_signals=None)) == 5
+
+
+def test_non_photo_meta_mode_stays_none_even_when_a_card_exists(client, db):
+    """<= 12 items: the menu is listed and may be mentioned; the meta mode flip to detail is for
+    photo turns only."""
+    tid = _catalog(db, 8)
+    with (
+        Plain("We only have Hat... no, but our Phone repair is [[price:#4]].").patch(),
+        retrieval_patch(),
+        automation_patch(),
+    ):
+        r = send(client, tid, "do you have helicopters")
+    meta = r.json()["message"]["meta"]["offerings"]
+    assert meta["mode"] == "none"
+
+
+def _base_mentions(name, seq, reply):
+    """The mention rule of base 7cfe999, copied: `#ref` or the name as a plain substring."""
+    import re
+
+    lowered = reply.lower()
+    spots = [m.start() for m in [re.search(rf"#\s?{seq}\b", reply)] if m]
+    if name and (at := lowered.find(name.lower())) >= 0:
+        spots.append(at)
+    return min(spots) if spots else None
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "Yes, we have meat pies in stock today.",
+        "We sell meat pies, sausage rolls, doughnuts, t-shirts and hats.",
+        "What a hat! The Hat is #5.",
+        "Nothing like that.",
+        "#2 sausage roll and #1 meat pie",
+    ],
+)
+def test_cards_on_ordinary_turns_are_exactly_the_bases(reply):
+    from dataclasses import replace
+
+    from app.offerings.grounding import GroundingResult
+    from app.offerings.writer import _mentions
+    from tests.offerings_ai.test_keywords_visible import _facts
+
+    names = ["meat pie", "sausage roll", "doughnut", "t-shirt", "hat"]
+    items = [replace(_facts(""), seq=n, name=nm) for n, nm in enumerate(names, 1)]
+    g = GroundingResult(mode="browse", block="", items=items)
+    for item in items:
+        assert _mentions(item, reply) == _base_mentions(item.name, item.seq, reply)
+    from app.offerings.signals import MAX_REFS
+    from app.offerings.writer import shown_items
+
+    found = []
+    for item in items:
+        pos = _base_mentions(item.name, item.seq, reply)
+        if pos is not None:
+            found.append((pos, item))
+    expected = [item for _, item in sorted(found, key=lambda x: x[0])][:MAX_REFS]
+    assert shown_items(g, reply, sales_signals=None) == expected

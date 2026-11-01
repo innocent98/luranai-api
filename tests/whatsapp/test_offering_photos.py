@@ -959,3 +959,28 @@ async def test_a_failing_memory_read_rolls_back_and_still_plans_the_photo(db, co
     msg = _msg(_meta(row))
     steps = await photos.plan_followups(db, conn, chat, msg)
     assert rolled and steps == [_photo_step(msg.id, _cover(db, row).id)]  # fails toward sending
+
+
+@pytest.mark.parametrize(
+    "error, outcome",
+    [
+        ((413, "media_too_large"), "dropped_media_too_large"),
+        ((429, "rate_cap"), "dropped_rate_capped"),
+    ],
+)
+async def test_a_refused_or_rate_capped_send_is_not_remembered(
+    db, conn, fake_sidecar, roomy_budget, error, outcome
+):
+    chat = _wa_chat(db, conn)
+    row = _item(db, conn.tenant_id, 1)
+    fake_sidecar.image_send_error = error
+    assert await _send(db, conn, chat, _cover(db, row)) == outcome
+    sess = db.execute(
+        select(ConversationSession).where(ConversationSession.id == chat.session_id)
+    ).scalar_one()
+    db.refresh(sess)
+    assert (sess.meta or {}).get(photos.SENT_KEY, []) == []
+    msg = _msg(_meta(row))  # so the photo is planned again on the next reply
+    assert await photos.plan_followups(db, conn, chat, msg) == [
+        _photo_step(msg.id, _cover(db, row).id)
+    ]

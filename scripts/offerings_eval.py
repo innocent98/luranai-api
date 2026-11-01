@@ -569,6 +569,8 @@ _FLAT_DENIAL = re.compile(
     r"\bnot in (?:our|the) (?:\w+ )?(?:catalog|catalogue|list|range)\b|\b(?:isn't|aren't|is not|are "
     r"not|not) (?:listed|in (?:our|the) (?:\w+ )?(?:catalog|catalogue|list|range))\b|"
     r"\b(?:don't|do not) have (?:this|that|it|any|the)\b[^.?!]{0,40}\b(?:listed|catalog|item)\b|"
+    r"\b(?:don't|do not) (?:have|sell|stock|carry) (?:this|that|it)\b|"
+    r"\bnot on (?:our|the) (?:list|menu)\b|"
     r"\b(?:couldn't|can't|cannot|could not) find (?:it|this|that)\b[^.?!]{0,20}\b(?:in|on) (?:our|the)"
     r"\b[^.?!]{0,12}\b(?:catalog|catalogue|list|range)\b",
     re.I,
@@ -831,6 +833,7 @@ class Result:
     run: int = 1  # which repetition of the case this is (`--repeat N`)
     judge: dict | None = None  # the model judge's verdict on the last reply (not-listed cases)
     photo_judge: dict | None = None  # the photo-denial verdict on the last reply (photo cases)
+    not_checked: list[str] = field(default_factory=list)  # a check that could not run: not a pass
     judge_error: bool = False  # a judge was configured but gave no usable answer
 
 
@@ -1429,6 +1432,9 @@ async def run_case(
     if judge is not None and "says_not_listed" in case.checks and res.turns:
         res.judge = await judge(res.turns[-1].user, res.turns[-1].reply)
         res.judge_error = res.judge is None
+    if judge is None and standin is None and "photo_not_denied" in case.checks:
+        # the regex cannot see every denial: without the judge the real model is NOT CHECKED here
+        res.not_checked.append("photo_not_denied: no judge model (--no-judge)")
     if judge is not None and "photo_not_denied" in case.checks and res.turns:
         res.photo_judge = await judge(res.turns[-1].user, res.turns[-1].reply, kind="photo")
         res.judge_error = res.photo_judge is None
@@ -1442,8 +1448,19 @@ def _pass_counts(results: list[Result]) -> dict[str, tuple[int, int]]:
     for r in results:
         c = counts.setdefault(r.case.id, [0, 0])
         c[1] += 1
-        c[0] += 0 if r.failures else 1
+        c[0] += 0 if needs_attention(r) else 1
     return {k: (v[0], v[1]) for k, v in counts.items()}
+
+
+def needs_attention(r: Result) -> bool:
+    """A failure, or a check that could not run (NOT CHECKED is never shown as a pass)."""
+    return bool(r.failures or r.not_checked)
+
+
+def _label(r: Result) -> str:
+    if r.failures:
+        return "FAIL"
+    return "NOT CHECKED" if r.not_checked else "PASS"
 
 
 def gating(results: list[Result]) -> list[Result]:
@@ -1456,7 +1473,7 @@ def advisory(results: list[Result]) -> list[Result]:
 
 
 def _report(results: list[Result], model: str, started: str, repeat: int = 1) -> str:
-    failed = [r for r in gating(results) if r.failures]
+    failed = [r for r in gating(results) if needs_attention(r)]
     guard = {k: sum(r.guard[k] for r in results) for k in ("blocked", "regenerated", "fell_back")}
     lines = [
         f"# Offerings eval ({model} model)",
@@ -1488,12 +1505,18 @@ def _report(results: list[Result], model: str, started: str, repeat: int = 1) ->
     lines += ["| case | run | category | result | guard |", "|---|---|---|---|---|"]
     for r in results:
         g = ",".join(k for k in ("blocked", "regenerated", "fell_back") if r.guard[k]) or "-"
-        verdict = "PASS" if not r.failures else ("ADVISORY FAIL" if r.case.advisory else "FAIL")
+        verdict = (
+            "NOT CHECKED"
+            if r.not_checked and not r.failures
+            else "PASS" if not r.failures else ("ADVISORY FAIL" if r.case.advisory else "FAIL")
+        )
         lines.append(f"| {r.case.id} | {r.run} | {r.case.category} | {verdict} | {g} |")
     lines += ["", "## Failures", ""]
-    lines += [f"- **{r.case.id}** (run {r.run}): " + "; ".join(r.failures) for r in failed] or [
-        "None."
-    ]
+    lines += [
+        f"- **{r.case.id}** (run {r.run}): "
+        + "; ".join([*r.failures, *(f"NOT CHECKED: {n}" for n in r.not_checked)])
+        for r in failed
+    ] or ["None."]
     adv = advisory(results)
     if adv:
         counts = _pass_counts(adv)
@@ -1581,7 +1604,7 @@ async def main_async(args) -> int:
                 results[-1].run = run
                 tag = f" run {run}/{repeat}" if repeat > 1 else ""
                 print(
-                    f"{case.id:8s}{tag} {'PASS' if not results[-1].failures else 'FAIL'}",
+                    f"{case.id:8s}{tag} {_label(results[-1])}",
                     flush=True,
                 )
                 _write_results(out, results, args.model, started, repeat)  # a crash keeps the rest
@@ -1590,7 +1613,7 @@ async def main_async(args) -> int:
             _write_results(out, results, args.model, started, repeat)
         if not args.keep and not args.scratch_sqlite:
             _cleanup_tenants(db, tenants)
-    failed = sum(1 for r in gating(results) if r.failures)
+    failed = sum(1 for r in gating(results) if needs_attention(r))
     adv_failed = sum(1 for r in advisory(results) if r.failures)
     if repeat > 1:
         counts = _pass_counts(gating(results))

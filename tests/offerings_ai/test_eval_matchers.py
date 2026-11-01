@@ -579,3 +579,30 @@ def test_the_stand_in_photo_case_fails_when_the_photo_handling_is_off(monkeypatc
     )
     broken = asyncio.run(ev.run_case(case, db, tenants, ev.StandIn()))
     assert any("photo_not_denied" in f for f in broken.failures), broken.failures
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "Sorry, we don't have that.",
+        "We do not have it in our catalogue.",
+        "We don't sell that item.",
+        "It's not on our list.",
+    ],
+)
+def test_more_everyday_denials_fail_a_photo_case_without_the_judge(reply):
+    assert any("photo_not_denied" in f for f in _with_meta("img-01", reply, {})), reply
+
+
+def test_a_real_run_without_the_judge_reports_the_photo_case_as_not_checked(tmp_path, monkeypatch):
+    """--no-judge leaves img-01 with the regex alone, which cannot see every denial: it must not
+    show as a pass. (A stand-in run is scripted and keeps its pass.)"""
+    from tests.offerings_ai.test_eval_harness import ev
+
+    case = next(c for c in ev.CASES if c.id == "img-01")
+    res = ev.Result(case)
+    res.turns.append(ev.Turn(case.turns[0], "Could you tell me what it is called?", {}, None))
+    res.not_checked.append("photo_not_denied: no judge model")
+    report = ev._report([res], "real", "now")
+    assert "NOT CHECKED" in report and "| img-01 | 1 | photo | PASS |" not in report
+    assert ev.gating([res]) and ev.needs_attention(res)

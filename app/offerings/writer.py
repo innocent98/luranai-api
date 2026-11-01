@@ -13,17 +13,19 @@ from app.offerings.signals import MAX_REFS, parse_catalog_signals
 from app.services.offering_media import thumb_url
 
 
-def _mentions(item: OfferingFacts, reply: str) -> int | None:
-    """Position of the first mention (`#12` or the full name) in the reply, else None."""
+def _mentions(item: OfferingFacts, reply: str, *, names_only: bool = False) -> int | None:
+    """Position of the first mention (`#12` or the full name) in the reply, else None. An item that
+    was only listed by name for the model (a photo turn) is presented by its `#ref` alone: a bare
+    name is an ordinary word of a question ("Is it rice or beans?") and makes no card."""
+    lowered = reply.lower()
     positions = []
     ref = re.search(rf"#\s?{item.seq}\b", reply)
     if ref:
         positions.append(ref.start())
-    if item.name:
-        # whole words only: "Hat" is not in "What", "Tea" is not in "team"
-        word = re.search(rf"(?<!\w){re.escape(item.name)}(?!\w)", reply, re.IGNORECASE)
-        if word:
-            positions.append(word.start())
+    if item.name and not names_only:
+        at = lowered.find(item.name.lower())
+        if at >= 0:
+            positions.append(at)
     return min(positions) if positions else None
 
 
@@ -47,14 +49,23 @@ def shown_items(
         ]
     if not chosen and token_seqs:  # items the reply priced by token
         chosen = [by_seq[q] for q in dict.fromkeys(token_seqs) if q in by_seq]
-    # an item that was only listed by name (a photo turn) gets a card only when the reply presents it
+    # an item that was only listed by name (a photo turn) gets a card only when the reply presents
+    # it by its price token or its #ref, never by a bare word that happens to be its name
+    token_set = set(token_seqs or [])
     chosen = [
         i
         for i in chosen
-        if i.seq not in grounding.names_only_seqs or _mentions(i, reply) is not None
+        if i.seq not in grounding.names_only_seqs
+        or i.seq in token_set
+        or _mentions(i, reply, names_only=True) is not None
     ]
     if not chosen:
-        found = [(pos, i) for i in grounding.items if (pos := _mentions(i, reply)) is not None]
+        found = [
+            (pos, i)
+            for i in grounding.items
+            if (pos := _mentions(i, reply, names_only=i.seq in grounding.names_only_seqs))
+            is not None
+        ]
         chosen = [i for _, i in sorted(found, key=lambda p: p[0])]
     return chosen[:MAX_REFS]
 

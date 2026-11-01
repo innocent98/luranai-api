@@ -142,10 +142,13 @@ def build_offerings_turn(
     except Exception:  # noqa: BLE001 - cards without photos beat no reply
         logger.exception("offerings card photos failed (non-fatal)")
     meta = {
-        # a photo turn can end with cards (the model named a listed item) though the lookup found
-        # nothing by text: the frozen contract has cards only under browse / detail
+        # a PHOTO turn can end with cards (the reply presented a listed item) though the lookup found
+        # nothing by text: the frozen contract has cards only under browse / detail; every other
+        # turn keeps the mode it had
         "mode": (
-            result.mode if result.mode in ("browse", "detail") else ("detail" if items else "none")
+            result.mode
+            if result.mode in ("browse", "detail")
+            else ("detail" if items and result.image_turn else "none")
         ),
         "items": [card(i, result.currency) for i in items],
         "shown_at": result.read_at.isoformat(),
