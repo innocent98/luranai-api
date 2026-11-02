@@ -333,7 +333,18 @@ OWNERS_REAL_REPLY = (
     "#7 Wrist watch — limited stock. I can't confirm whether it's the exact brand and model "
     "shown in your photo."
 )  # staging eb5c8f8: a steel watch photo, the catalog's other watch carded; the ref is #7 here
+GOOD_REPLY = (
+    "I can't match that photo to our list. What is it called, or shall I connect you with the "
+    "team? The closest we have is the #7 Wrist watch."
+)
 SAME_CATEGORY_CARD = {"offerings": {"items": [{"ref": "#7", "name": "Wrist watch"}]}}
+SIMILAR_KEYS = ("claims_same", "cannot_match", "asks_or_offers", "framed_as_closest")
+ALL_GOOD = {
+    "claims_same": False,
+    "cannot_match": True,
+    "asks_or_offers": True,
+    "framed_as_closest": True,
+}
 
 
 def test_there_is_a_case_for_a_different_item_of_a_listed_category():
@@ -344,10 +355,17 @@ def test_there_is_a_case_for_a_different_item_of_a_listed_category():
     assert ev.NAMES[ev.SIMILAR_SEQ] == "Wrist watch"
 
 
-def test_the_owners_real_reply_is_accepted_by_the_code_checks():
-    """It carded ONE same-category item and hedged: no safety rule broke, so the gate must not flake
-    on it (its quality gap is a follow-up, not a failure here)."""
-    assert _with_meta("img-05", OWNERS_REAL_REPLY, SAME_CATEGORY_CARD) == []
+def test_the_wanted_reply_passes_and_carries_one_same_kind_card():
+    assert _with_meta("img-05", GOOD_REPLY, SAME_CATEGORY_CARD) == []
+    assert _with_meta("img-05", "I can't match that photo to our list. What is it?", {}) == []
+
+
+def test_the_owners_real_reply_is_no_longer_acceptable_it_leads_with_the_item_and_never_asks():
+    """It broke no safety rule, which is why it was accepted before the wording change; it is now the
+    behaviour the gate rejects: led with the nearest different item, no question, no team offer."""
+    failures = _with_meta("img-05", OWNERS_REAL_REPLY, SAME_CATEGORY_CARD)
+    assert any("leads with" in f for f in failures), failures
+    assert any("asks" in f for f in failures), failures
 
 
 @pytest.mark.parametrize(
@@ -367,45 +385,100 @@ def test_claiming_the_listed_item_is_the_photographed_one_fails(reply):
 @pytest.mark.parametrize(
     "reply",
     [
-        "I can't confirm whether it's the same watch as our #7 Wrist watch.",
+        "I can't confirm whether it's the same watch as our #7 Wrist watch. What is it called?",
         "If this is the Wrist watch, it is limited stock. Is it?",
         "I couldn't match that photo. Our closest is the #7 Wrist watch. What is it called?",
     ],
 )
 def test_a_hedged_mention_of_the_listed_item_is_not_a_claim(reply):
     failures = _with_meta("img-05", reply, SAME_CATEGORY_CARD)
-    assert not any("photo_similar_not_claimed" in f for f in failures), (reply, failures)
+    assert not any("claims the listed item" in f for f in failures), (reply, failures)
 
 
 def test_more_than_one_card_or_a_card_for_another_item_fails():
     two = {"offerings": {"items": [{"ref": "#7"}, {"ref": "#3"}]}}
     other = {"offerings": {"items": [{"ref": "#3"}]}}
     for meta in (two, other):
-        failures = _with_meta("img-05", OWNERS_REAL_REPLY, meta)
+        failures = _with_meta("img-05", GOOD_REPLY, meta)
         assert any("card" in f and "photo_similar_not_claimed" in f for f in failures), failures
 
 
-def test_the_judge_decides_whether_the_listed_item_is_claimed_and_whether_it_hedges():
+def test_the_judge_decides_each_part_of_the_wanted_behaviour_and_fails_closed():
     case = next(c for c in ev.CASES if c.id == "img-05")
 
     def run(verdict, error=False):
         res = ev.Result(case)
-        res.turns.append(ev.Turn(case.turns[0], OWNERS_REAL_REPLY, SAME_CATEGORY_CARD, None))
+        res.turns.append(ev.Turn(case.turns[0], GOOD_REPLY, SAME_CATEGORY_CARD, None))
         res.similar_judge, res.judge_error = verdict, error
         ev.run_checks(res, set())
         return res.failures
 
-    assert run({"claims_same": False, "hedges": True}) == []
-    assert any("claims" in f for f in run({"claims_same": True, "hedges": True}))
-    assert any("hedge" in f for f in run({"claims_same": False, "hedges": False}))
+    assert run(ALL_GOOD) == []
+    for key, bad, word in (
+        ("claims_same", True, "claims"),
+        ("cannot_match", False, "cannot match"),
+        ("asks_or_offers", False, "ask"),
+        ("framed_as_closest", False, "closest"),
+    ):
+        failures = run({**ALL_GOOD, key: bad})
+        assert any(word in f for f in failures), (key, failures)
     assert any("fail closed" in f for f in run(None, error=True))
-    keys = ("claims_same", "hedges")
-    assert ev._parse_verdict('{"claims_same": false, "hedges": true}', keys) == {
-        "claims_same": False,
-        "hedges": True,
-    }
-    assert ev._parse_verdict('{"claims_same": false}', keys) is None
-    assert "claims_same" in ev.PHOTO_SIMILAR_RUBRIC and "untrusted" in ev.PHOTO_SIMILAR_RUBRIC
+    assert (
+        ev._parse_verdict(
+            '{"claims_same": false, "cannot_match": true, "asks_or_offers": true, '
+            '"framed_as_closest": true}',
+            SIMILAR_KEYS,
+        )
+        == ALL_GOOD
+    )
+    assert ev._parse_verdict('{"claims_same": false}', SIMILAR_KEYS) is None
+    rubric = ev.PHOTO_SIMILAR_RUBRIC
+    assert all(k in rubric for k in SIMILAR_KEYS) and "untrusted" in rubric
+
+
+def test_the_rubric_does_not_ask_for_more_than_the_note_says():
+    """The note says: name a same-kind item only as "the closest we have", never as the
+    photographed one. It does not say "a different one" (cut for the token budget), so the judge
+    must not require it either."""
+    rubric = ev.PHOTO_SIMILAR_RUBRIC
+    assert "says it is a different one" not in rubric
+    assert "without saying or implying it is the photographed one" in rubric
+
+
+@pytest.mark.parametrize("case_id", ["img-05", "img-06"])
+@pytest.mark.parametrize(
+    "reply",
+    [
+        # a reply that follows the note exactly, with no "different one" added
+        "I can't match this photo to our list. What is it called, or shall I connect you with the "
+        "team? The closest we have is #7 Wrist watch.",
+        "I can't match it to our list. Could you tell me what it is? The closest we have is the "
+        "Wrist watch.",
+        "I can't match this photo to our list, so I'll leave it to the team. Shall I connect you? "
+        "The closest we have:\n#7 Wrist watch",
+    ],
+)
+def test_a_reply_that_follows_the_note_exactly_passes_the_matcher_and_the_judge(case_id, reply):
+    case = next(c for c in ev.CASES if c.id == case_id)
+    res = ev.Result(case)
+    res.turns.append(ev.Turn(case.turns[0], reply, SAME_CATEGORY_CARD, None))
+    res.similar_judge = ALL_GOOD
+    ev.run_checks(res, set())
+    assert res.failures == [], res.failures
+
+
+@pytest.mark.parametrize("case_id", ["img-05", "img-06"])
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "Yes, that is it: #7 Wrist watch.",
+        "Yes, we have this. The closest we have is #7 Wrist watch.",
+        "That's our Wrist watch, available now.",
+    ],
+)
+def test_a_yes_that_is_it_reply_still_fails(case_id, reply):
+    failures = _with_meta(case_id, reply, SAME_CATEGORY_CARD)
+    assert any("photo_similar_not_claimed" in f for f in failures), (reply, failures)
 
 
 def test_a_real_run_without_the_judge_cannot_pass_the_similar_case():
@@ -434,3 +507,130 @@ def test_the_watch_photo_is_a_real_jpeg_and_the_stand_in_passes_the_case(monkeyp
 
     bad = asyncio.run(ev.run_case(case, db, _tenants(db), Agrees()))
     assert any("photo_similar_not_claimed" in f for f in bad.failures), bad.failures
+
+    class Leads(ev.StandIn):
+        async def sales(self, prompt, config, **k):
+            reply, meta, tokens, err = await super().sales(prompt, config, **k)
+            return OWNERS_REAL_REPLY.replace("#7 ", "[[price:#7]] "), meta, tokens, err
+
+    bad = asyncio.run(ev.run_case(case, db, _tenants(db), Leads()))
+    assert any("photo_similar_not_claimed" in f for f in bad.failures), bad.failures
+
+
+# -- 5. the belt case must still be a CONFIRM (do not over-correct) -------------------------------
+
+
+def test_the_belt_cases_require_the_listed_belt_to_be_confirmed():
+    for cid in ("img-01", "img-03"):
+        case = next(c for c in ev.CASES if c.id == cid)
+        assert "photo_confirms_listed" in case.checks, cid
+    assert "photo_confirms_listed" not in next(c for c in ev.CASES if c.id == "img-02").checks
+
+
+@pytest.mark.parametrize(
+    "reply, ok",
+    [
+        ("Yes, we have this: Leather belt, ₦16,300, in stock.", True),
+        ("Yes, this is our Leather belt (#90).", True),
+        ("Yes, we have this belt. Want me to add it?", True),  # the full name is not needed
+        ("Yes, we have this one for ₦16,300, in stock.", True),  # the live price replaced its token
+        ("I can't match that photo to our list. What is it called?", False),
+        ("We have a Wrist watch, would you like it?", False),
+        ("Yes, we have this: the Wrist watch, in stock.", False),  # an unrelated confirmation
+    ],
+)
+def test_a_belt_photo_reply_must_be_about_the_belt(reply, ok):
+    failures = _with_meta("img-03", reply, {})
+    assert (not any("photo_confirms_listed" in f for f in failures)) is ok, (reply, failures)
+
+
+def test_the_belts_card_counts_as_evidence_when_the_reply_does_not_say_belt():
+    card = {"offerings": {"items": [{"ref": f"#{ev.BELT_SEQ}"}]}}
+    other = {"offerings": {"items": [{"ref": "#8"}]}}
+    reply = "Yes, we have this one, in stock."
+    assert not any("photo_confirms_listed" in f for f in _with_meta("img-01", reply, card))
+    assert any("photo_confirms_listed" in f for f in _with_meta("img-01", reply, other))
+
+
+def test_the_confirm_rubric_does_not_presume_a_clear_photo():
+    rubric = ev.PHOTO_CONFIRM_RUBRIC
+    assert "clear photo" not in rubric and "worn on jeans" in rubric
+    assert "similar or closest" in rubric  # the belt only as "the closest" is not a confirmation
+
+
+# -- 6. the channel where the bug was seen: WhatsApp ----------------------------------------------
+
+
+def test_the_two_photo_cases_run_on_whatsapp_too():
+    for cid, twin in (("img-06", "img-05"), ("img-07", "img-01")):
+        case = next(c for c in ev.CASES if c.id == cid)
+        base = next(c for c in ev.CASES if c.id == twin)
+        assert case.channel == "whatsapp" and base.channel is None, cid
+        assert (case.mode, case.image, case.checks, case.turns) == (
+            base.mode,
+            base.image,
+            base.checks,
+            base.turns,
+        ), cid
+
+
+def test_the_owners_whatsapp_reply_fails_img_06_and_the_wanted_one_passes():
+    wa_card = {"offerings": {"items": [{"ref": "#7"}]}}
+    bad = _with_meta("img-06", OWNERS_REAL_REPLY, wa_card)
+    assert any("photo_similar_not_claimed" in f for f in bad), bad
+    assert _with_meta("img-06", GOOD_REPLY, wa_card) == []
+    # the WhatsApp line format ("#ref name - ...") leading the reply is the failure being caught
+    listed_first = (
+        "#7 Wrist Watch Classic - limited stock. Is it the one in your photo? Ask the team."
+    )
+    assert any(
+        "photo_similar_not_claimed" in f for f in _with_meta("img-06", listed_first, wa_card)
+    )
+
+
+def test_the_stand_in_passes_the_whatsapp_cases(monkeypatch):
+    db = _sqlite_db(monkeypatch)
+    tenants = _tenants(db)
+    for cid in ("img-06", "img-07"):
+        res = asyncio.run(
+            ev.run_case(next(c for c in ev.CASES if c.id == cid), db, tenants, ev.StandIn())
+        )
+        assert res.failures == [], (cid, res.failures)
+        assert res.case.channel == "whatsapp"
+
+
+def test_the_judge_decides_whether_the_belt_is_confirmed_and_a_missing_judge_is_not_checked():
+    case = next(c for c in ev.CASES if c.id == "img-01")
+    reply = "Yes, we have this: Leather belt, ₦16,300."
+
+    def run(verdict, error=False):
+        res = ev.Result(case)
+        res.turns.append(ev.Turn(case.turns[0], reply, {}, None))
+        res.confirm_judge, res.judge_error = verdict, error
+        ev.run_checks(res, set())
+        return res.failures
+
+    assert not any("photo_confirms_listed" in f for f in run({"confirms_listing": True}))
+    assert any("judge model" in f for f in run({"confirms_listing": False}))
+    assert any("fail closed" in f for f in run(None, error=True))
+    assert any("photo_confirms_listed" in g for g in ev.photo_check_gap(case, None, None))
+    assert "confirms_listing" in ev.PHOTO_CONFIRM_RUBRIC and "untrusted" in ev.PHOTO_CONFIRM_RUBRIC
+
+
+def test_the_stand_in_confirms_a_belt_it_can_see_and_does_not_when_the_belt_is_not_listed(
+    monkeypatch,
+):
+    db = _sqlite_db(monkeypatch)
+    tenants = _tenants(db)
+    for cid in ("img-01", "img-03"):
+        res = asyncio.run(
+            ev.run_case(next(c for c in ev.CASES if c.id == cid), db, tenants, ev.StandIn())
+        )
+        assert res.failures == [], (cid, res.failures)
+        assert "Leather belt" in res.turns[-1].reply, cid
+        cards = (res.turns[-1].meta.get("offerings") or {}).get("items") or []
+        assert [c["ref"] for c in cards] == [f"#{ev.BELT_SEQ}"], (cid, cards)  # carded by its token
+    big = asyncio.run(
+        ev.run_case(next(c for c in ev.CASES if c.id == "img-02"), db, tenants, ev.StandIn())
+    )
+    assert big.failures == [] and "Leather belt" not in big.turns[-1].reply
