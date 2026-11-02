@@ -1,5 +1,7 @@
 # Offerings: photo turns that do not clearly show a listed item (the "closest we have" wording)
 
+> **Superseded for the note wording** by `docs/sop/offerings_photo_hedge_generic.md` (the real-model gate on this change failed img-05/06 3/3). The token-budget method, the SHA pins and the eval structure below still apply.
+
 ## What shipped
 Branch `fix/offerings-photo-closest-wording` (stacked on `fix/offerings-eval-photo-reachable`, PR #211; plain-merge develop in once #211 lands). Only the two photo-turn notes in `app/offerings/block.py` changed, plus the eval and tests. No logic, `rules.py`, non-photo or no-catalog change.
 
