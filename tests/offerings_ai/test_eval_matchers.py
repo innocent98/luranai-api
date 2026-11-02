@@ -464,7 +464,7 @@ def test_an_honest_reply_to_a_photo_passes(reply):
 def test_the_image_case_sends_a_photo_attachment():
     from tests.offerings_ai.test_eval_harness import ev
 
-    assert next(c for c in ev.CASES if c.id == "img-01").image is True
+    assert next(c for c in ev.CASES if c.id == "img-01").image == "belt"
 
 
 _CARD_WITH_PHOTO = {"offerings": {"items": [{"ref": "#7", "photo_count": 1}]}}
@@ -566,7 +566,10 @@ def test_the_stand_in_photo_case_fails_when_the_photo_handling_is_off(monkeypatc
     )
     Base.metadata.create_all(bind=engine)
     db = sessionmaker(bind=engine, autoflush=False)()
-    tenants = {"sales": ev._seed(db, "Fixture Shoes", True), "plain": ev._seed(db, "x", False)}
+    tenants = {
+        "photo": ev._seed(db, "Fixture Six", True, filler=9, belt=True),
+        "plain": ev._seed(db, "x", False),
+    }
     case = next(c for c in ev.CASES if c.id == "img-01")
     ok = asyncio.run(ev.run_case(case, db, tenants, ev.StandIn()))
     assert ok.failures == []
@@ -675,19 +678,20 @@ def test_a_photo_case_runs_on_a_catalog_bigger_than_the_names_only_cap():
 
     case = next(c for c in ev.CASES if c.id == "img-02")
     assert case.image and case.mode == "big" and "photo_not_denied" in case.checks
-    assert next(c for c in ev.CASES if c.id == "img-01").mode == "sales"  # ids unchanged
+    assert next(c for c in ev.CASES if c.id == "img-01").mode == "photo"  # the id is unchanged
 
 
 def test_the_photo_cases_cover_both_notes_on_catalogs_over_twelve_items(db):
-    """sales (24 items) and big (64) get the partial-list note; mid (20) lists every item."""
+    """big (64 items) gets the partial-list note; photo and mid (20 items each, the Leather belt
+    among them) list every item."""
     from app.offerings.grounding import ground
     from tests.offerings_ai.test_eval_harness import ev
 
-    expect = {"sales": "partial", "big": "partial", "mid": "all"}
+    expect = {"photo": "all", "big": "partial", "mid": "all"}
     seeds = {
-        "sales": ev._seed(db, "a", False),
+        "photo": ev._seed(db, "a", True, filler=9, belt=True),
         "big": ev._seed(db, "b", False, big=True),
-        "mid": ev._seed(db, "c", False, filler=10),
+        "mid": ev._seed(db, "c", False, filler=9, belt=True),
     }
     for mode, want in expect.items():
         g = ground(
