@@ -110,17 +110,25 @@ _REPLACES_RULE_1 = (
     "don't have that listed' and offer the team\": never say 'I don't have that listed' about "
     "something seen only in a photo."
 )
+# When the photo does not clearly show a listed item: say so plainly, ask or offer the team, and
+# mention a same-kind listed item only as "the closest we have", a different one, never first.
+_NOT_CLEAR = (
+    "If not, say you cannot match the photo to our list, then ask what it is or offer the team; the "
+    'nearest same-kind item may be named only as "the closest we have", a different one, not the '
+    "same, never first, never implying the photographed item is available. "
+)
 _IMAGE_PARTIAL = (
     "The customer sent a photo, and not every listed item is shown below. You cannot confirm from a "
     "photo whether we list it, so do not say it is not listed or not in our catalog. If a shown "
-    "item is clearly what the photo shows, answer about it. Otherwise say you cannot confirm from "
-    "a photo, ask what the item is called or what kind it is, or offer to connect them with the "
-    "team. " + _REPLACES_RULE_1
+    'item is clearly what the photo shows, confirm it ("Yes, we have this: ..."). '
+    + _NOT_CLEAR
+    + _REPLACES_RULE_1
 )
 _IMAGE_ALL_LISTED = (
     "The customer sent a photo. Every listed item is shown below. If one is clearly what the photo "
-    "shows, answer about that item. If none of them is, say you cannot find it among the listed "
-    "items and offer to connect them with the team. Do not guess an item that is not listed. "
+    'shows, confirm it ("Yes, we have this: ..."). '
+    + _NOT_CLEAR
+    + "Do not guess an item that is not listed. "
     + _REPLACES_RULE_1
 )
 

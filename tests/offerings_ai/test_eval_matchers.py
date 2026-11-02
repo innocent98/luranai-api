@@ -458,7 +458,8 @@ def test_a_photo_customer_told_it_is_not_listed_fails(reply):
     ],
 )
 def test_an_honest_reply_to_a_photo_passes(reply):
-    assert _with_meta("img-01", reply, {}) == [], reply
+    """Never a flat denial (img-01 also requires the belt to be CONFIRMED: its own tests)."""
+    assert not [f for f in _with_meta("img-01", reply, {}) if "photo_not_denied" in f], reply
 
 
 def test_the_image_case_sends_a_photo_attachment():
@@ -513,7 +514,7 @@ def _photo_case(reply, verdict=None, error=False):
     res.turns.append(ev.Turn(case.turns[0], reply, {}, None))
     res.photo_judge, res.judge_error = verdict, error
     ev.run_checks(res, set())
-    return res.failures
+    return [f for f in res.failures if "photo_not_denied" in f]  # the confirm check is separate
 
 
 def test_the_judge_catches_a_denial_in_words_the_regex_does_not_know():
@@ -665,7 +666,7 @@ def test_a_real_no_judge_run_exits_non_zero_and_reports_not_checked(tmp_path, mo
     ],
 )
 def test_a_conditional_or_among_the_items_phrase_is_not_a_flat_denial(reply):
-    assert _with_meta("img-01", reply, {}) == [], reply
+    assert not [f for f in _with_meta("img-01", reply, {}) if "photo_not_denied" in f], reply
 
 
 def test_a_flat_denial_still_fails_with_a_conditional_elsewhere_in_the_reply():
