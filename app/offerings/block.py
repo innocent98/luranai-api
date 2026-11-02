@@ -120,12 +120,13 @@ _NOT_CLEAR = (
 )
 _IMAGE_PARTIAL = (
     "The customer sent a photo, and not every listed item is shown below, so never say it is not "
-    'listed. If a shown item is clearly what the photo shows, confirm it ("Yes, we have this: '
-    '..."). ' + _NOT_CLEAR + _REPLACES_RULE_1
+    "listed. If a shown item is clearly what the photo shows, confirm it with its stock status. "
+    + _NOT_CLEAR
+    + _REPLACES_RULE_1
 )
 _IMAGE_ALL_LISTED = (
     "The customer sent a photo. Every listed item is shown below. If one is clearly what the photo "
-    'shows, confirm it ("Yes, we have this: ..."). '
+    "shows, confirm it with its stock status. "
     + _NOT_CLEAR
     + "Do not guess an item that is not listed. "
     + _REPLACES_RULE_1

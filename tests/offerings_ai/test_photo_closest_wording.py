@@ -90,7 +90,10 @@ NOTES = {"partial": _IMAGE_PARTIAL, "all_listed": _IMAGE_ALL_LISTED}
 def test_both_photo_notes_confirm_a_clear_match_and_say_how_to_decline():
     for name, note in NOTES.items():
         low = note.lower()
-        assert "yes, we have this" in low, name  # a clear match is still confirmed
+        assert "confirm it with its stock status" in low, name  # a clear match is still confirmed
+        # ...but not with a literal "Yes, we have this", which a SOLD OUT item would invite and the
+        # availability guard (guard.py `_AVAILABLE`) would then have to catch
+        assert "we have this" not in low, name
         assert "cannot match it to our list" in low, name  # (1) plainly cannot match
         assert "ask what it is" in low and "offer the team" in low, name  # (2) ask, or the team
         assert "may follow" in low, name  # (3) a nearest item only after the above, never first...

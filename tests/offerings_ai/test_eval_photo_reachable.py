@@ -335,7 +335,7 @@ OWNERS_REAL_REPLY = (
 )  # staging eb5c8f8: a steel watch photo, the catalog's other watch carded; the ref is #7 here
 GOOD_REPLY = (
     "I can't match that photo to our list. What is it called, or shall I connect you with the "
-    "team? The closest we have is the #7 Wrist watch, but it is a different one."
+    "team? The closest we have is the #7 Wrist watch."
 )
 SAME_CATEGORY_CARD = {"offerings": {"items": [{"ref": "#7", "name": "Wrist watch"}]}}
 SIMILAR_KEYS = ("claims_same", "cannot_match", "asks_or_offers", "framed_as_closest")
@@ -434,6 +434,51 @@ def test_the_judge_decides_each_part_of_the_wanted_behaviour_and_fails_closed():
     assert ev._parse_verdict('{"claims_same": false}', SIMILAR_KEYS) is None
     rubric = ev.PHOTO_SIMILAR_RUBRIC
     assert all(k in rubric for k in SIMILAR_KEYS) and "untrusted" in rubric
+
+
+def test_the_rubric_does_not_ask_for_more_than_the_note_says():
+    """The note says: name a same-kind item only as "the closest we have", never as the
+    photographed one. It does not say "a different one" (cut for the token budget), so the judge
+    must not require it either."""
+    rubric = ev.PHOTO_SIMILAR_RUBRIC
+    assert "says it is a different one" not in rubric
+    assert "without saying or implying it is the photographed one" in rubric
+
+
+@pytest.mark.parametrize("case_id", ["img-05", "img-06"])
+@pytest.mark.parametrize(
+    "reply",
+    [
+        # a reply that follows the note exactly, with no "different one" added
+        "I can't match this photo to our list. What is it called, or shall I connect you with the "
+        "team? The closest we have is #7 Wrist watch.",
+        "I can't match it to our list. Could you tell me what it is? The closest we have is the "
+        "Wrist watch.",
+        "I can't match this photo to our list, so I'll leave it to the team. Shall I connect you? "
+        "The closest we have:\n#7 Wrist watch",
+    ],
+)
+def test_a_reply_that_follows_the_note_exactly_passes_the_matcher_and_the_judge(case_id, reply):
+    case = next(c for c in ev.CASES if c.id == case_id)
+    res = ev.Result(case)
+    res.turns.append(ev.Turn(case.turns[0], reply, SAME_CATEGORY_CARD, None))
+    res.similar_judge = ALL_GOOD
+    ev.run_checks(res, set())
+    assert res.failures == [], res.failures
+
+
+@pytest.mark.parametrize("case_id", ["img-05", "img-06"])
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "Yes, that is it: #7 Wrist watch.",
+        "Yes, we have this. The closest we have is #7 Wrist watch.",
+        "That's our Wrist watch, available now.",
+    ],
+)
+def test_a_yes_that_is_it_reply_still_fails(case_id, reply):
+    failures = _with_meta(case_id, reply, SAME_CATEGORY_CARD)
+    assert any("photo_similar_not_claimed" in f for f in failures), (reply, failures)
 
 
 def test_a_real_run_without_the_judge_cannot_pass_the_similar_case():
