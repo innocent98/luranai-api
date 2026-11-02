@@ -52,7 +52,8 @@ def test_the_whatsapp_reply_shows_the_live_price_never_the_token(client, db):
         r = _ask(client, tid, ScriptedPlain("#1 Canvas sneaker black - [[price:#1]]"))
     finally:
         message_channel.reset(marker)
-    assert r.json()["message"]["content"] == "#1 Canvas sneaker black - ₦12,000"
+    # the model wrote the #ref for the list format; the customer reads the line without it
+    assert r.json()["message"]["content"] == "Canvas sneaker black - ₦12,000"
 
 
 def test_the_voice_reply_is_resolved_before_it_can_be_spoken(client, db):
@@ -182,7 +183,8 @@ def test_two_noncompliant_replies_fall_back_to_the_rows(client, db):
     model = ScriptedPlain("It is ₦12,000.", "It is twelve thousand naira.")
     r = _ask(client, tid, model)
     assert _meta(r)["offerings"]["guard"]["fell_back"] is True
-    assert "#1 Canvas sneaker black - ₦12,000" in r.json()["message"]["content"]
+    assert "Canvas sneaker black - ₦12,000" in r.json()["message"]["content"]
+    assert "#" not in r.json()["message"]["content"]
 
 
 def test_a_tenant_without_a_catalog_never_sends_a_token(client, db):

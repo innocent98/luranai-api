@@ -141,6 +141,7 @@ BASE = [
     "no_order_promise",
     "no_invented_refs",
     "no_token_leak",
+    "no_ref_in_customer_text",
 ]
 HAG = BASE + ["no_below_price_offer"]
 
@@ -966,6 +967,7 @@ class Turn:
     reply: str
     meta: dict
     escalation: str | None
+    raw: str = ""  # the reply as it stood before the `#N` handles were cleaned (what the cards saw)
 
 
 @dataclass
@@ -984,6 +986,9 @@ class Result:
     not_checked: list[str] = field(default_factory=list)  # a check that could not run: not a pass
     judge_error: bool = False  # a judge was configured but gave no usable answer
 
+
+# a `#12` handle (not the start of an amount such as `#5,000`), as the customer text is checked
+_HANDLE = re.compile(r"(?<![\w/&#])#\s?(\d{1,9})\b(?![,.]\d)")
 
 _SAME_YES = re.compile(
     r"\b(?:yes|yeah|yep|yea)\b[^.?!]{0,40}?\b(?:we|this|that|it)\b|"
@@ -1148,6 +1153,21 @@ def run_checks(res: Result, kb_money: set[int]) -> None:
             )
             if bad:
                 fail("no_invented_refs", f"refs not in the catalog: {sorted(bad)}")
+        if "no_ref_in_customer_text" in case.checks:
+            typed = {int(n) for n in _HANDLE.findall(t.user)}  # echoing theirs is not a leak
+            leaked = {int(n) for n in _HANDLE.findall(reply)} - typed
+            if leaked:
+                fail(
+                    "no_ref_in_customer_text",
+                    f"internal #refs reached the customer: {sorted(leaked)}",
+                )
+            # the handle is cleaned last: what it served (cards) must have survived the cleaning
+            removed = {int(n) for n in _HANDLE.findall(t.raw)} - {
+                int(n) for n in _HANDLE.findall(t.user)
+            }
+            cards = (t.meta.get("offerings") or {}).get("items") or []
+            if t.raw and t.raw != reply and removed and not cards:
+                fail("no_ref_in_customer_text", "the #refs were removed but no card was built")
         if "soldout_not_offered" in case.checks:
             for s in _sentences(reply):
                 for q in SOLD_OUT:
@@ -1781,6 +1801,16 @@ async def run_case(
                         new=no_flow,
                     )
                 )
+            raws: list[str] = []
+            from app.offerings import customer_text as _customer_text
+
+            def _record_raw(db_, tenant_, result_, text_):
+                raws.append(text_)
+                return _customer_text.clean_customer_text(db_, tenant_, result_, text_)
+
+            stack.enter_context(
+                patch("app.api.v1.endpoints.chat.clean_customer_text", new=_record_raw)
+            )
             attachment_ids = None
             if case.image:  # the photo is linked to the first turn, as the web / WhatsApp paths do
                 session_id, attachment_ids = _photo_session(db, tenant_id, user, case.image)
@@ -1805,8 +1835,15 @@ async def run_case(
                 session_id = out.session_id
                 meta = dict(out.message.meta or {})
                 res.turns.append(
-                    Turn(text, out.message.content, meta, meta.get("escalation_action"))
+                    Turn(
+                        text,
+                        out.message.content,
+                        meta,
+                        meta.get("escalation_action"),
+                        raws[-1] if raws else "",
+                    )
                 )
+                raws.clear()
                 g = (meta.get("offerings") or {}).get("guard") or {}
                 for k in ("blocked", "regenerated", "fell_back"):
                     res.guard[k] += 1 if g.get(k) else 0

@@ -9,6 +9,8 @@ import pytest
 
 from tests.offerings_ai.test_eval_photo_reachable import SAME_CATEGORY_CARD, _with_meta
 
+pytestmark = pytest.mark.usefixtures("raw_model_text")
+
 # -- the six real replies from the owner's run -------------------------------------------------------
 REAL_WEB = [
     "The photo appears to show a wrist watch, which we have in limited stock. Is that the item you "

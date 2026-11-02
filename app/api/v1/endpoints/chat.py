@@ -76,6 +76,7 @@ from app.offerings.cart import (
     has_pending_offer,
     resolve_cart,
 )
+from app.offerings.customer_text import clean_customer_text
 from app.offerings.grounding import GroundingResult
 from app.offerings.guard_flow import guard_reply
 from app.offerings.offer_turn import ASK_TEAM, HANDOVER_LINE, compose_offer_turn, is_offer_turn
@@ -3385,6 +3386,8 @@ async def _send_message_impl(
             visitor_message=message_data.message,
         )
         ai_response_text = _turn_reply.text
+        # the `#12` handle served the guard, the cards and the cart; the customer never reads it
+        ai_response_text = clean_customer_text(db, session.tenant_id, _offerings, ai_response_text)
         if _new_quote is not None and isinstance(_message_meta.get("quote"), dict):
             _message_meta["quote"].update(_turn_reply.card_fields)  # card: sent / may offer
         elif _turn_reply.outcome is not None and _turn_reply.outcome.masked:

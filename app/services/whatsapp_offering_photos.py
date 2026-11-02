@@ -97,9 +97,10 @@ return room
 
 # --------------------------------------------------------------------------- rendering
 def build_caption(facts: OfferingFacts, currency: str) -> str:
-    """`#12 Canvas sneaker · ₦12,000 · In stock`, built from the row read at send time."""
+    """`Canvas sneaker · ₦12,000 · In stock`, built from the row read at send time. The `#12`
+    handle is internal and is not printed."""
     availability = facts.availability_text()
-    caption = f"{facts.ref} {facts.name} · {facts.price_text(currency)} · "
+    caption = f"{facts.name} · {facts.price_text(currency)} · "
     caption += availability[:1].upper() + availability[1:]
     return caption if len(caption) <= CAPTION_MAX else caption[: CAPTION_MAX - 1].rstrip() + "…"
 
