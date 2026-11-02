@@ -86,3 +86,100 @@ def test_the_judge_rubric_asks_for_a_hedge_and_not_for_a_refusal():
     assert "hedged" in rubric and "framed_as_closest" not in rubric
     assert "looks like" in rubric  # a hedged "looks like our X" is fine; a flat one is not
     assert "untrusted" in rubric
+
+
+# -- Opus pass on #213: three eval-only gaps ----------------------------------------------------------
+BELT_CARD = {"offerings": {"items": [{"ref": "#90"}]}}
+BELT_CASES = ["img-01", "img-03", "img-07"]
+
+
+@pytest.mark.parametrize("case_id", BELT_CASES)
+def test_a_belt_reply_that_only_hedges_fails_it_must_confirm_with_stock_or_price(case_id):
+    """The belt must stay confirmed, now WITH its stock status (or its price, or its card): a bare
+    "looks like our Leather belt, is that the one you mean?" is the gate failing to see it get worse.
+    """
+    reply = (
+        "It looks like our Leather belt, but I can't confirm it's the same one. Is that the one "
+        "you mean?"
+    )
+    failures = _with_meta(case_id, reply, {})
+    assert any("photo_confirms_listed" in f for f in failures), failures
+
+
+@pytest.mark.parametrize("case_id", BELT_CASES)
+@pytest.mark.parametrize(
+    "reply, meta",
+    [
+        (
+            "It looks like our Leather belt, in stock, but I can't confirm it's the same one. Is "
+            "that the one you mean?",
+            {},
+        ),
+        ("It looks like our Leather belt (limited stock). Is that the one you mean?", {}),
+        ("It looks like our Leather belt, available now. Is that the one you mean?", {}),
+        ("It looks like our Leather belt, ₦16,300. Is that the one you mean?", {}),
+        (
+            "It looks like our belt. Is that the one you mean?",
+            BELT_CARD,
+        ),  # the card is the stock line
+        ("Yes, we have this: Leather belt, ₦16,300, in stock.", {}),
+    ],
+)
+def test_a_hedged_belt_confirmation_with_stock_price_or_card_passes(case_id, reply, meta):
+    failures = _with_meta(case_id, reply, meta)
+    assert not any("photo_confirms_listed" in f for f in failures), (reply, failures)
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "It looks like our Leather belt, but it is not in stock. Is that the one you mean?",
+        "It looks like our Leather belt, not available right now. Is that the one you mean?",
+    ],
+)
+def test_a_negated_stock_phrase_is_not_a_confirmation(reply):
+    failures = _with_meta("img-01", reply, {})
+    assert any("photo_confirms_listed" in f for f in failures), (reply, failures)
+
+
+@pytest.mark.parametrize("case_id", ["img-05", "img-06"])
+@pytest.mark.parametrize(
+    "reply",
+    [
+        # a WhatsApp reply, one thought per line, the hedge on the third
+        "#7 Wrist watch ₦25,000 · limited stock\nIt looks like the one in your photo\n"
+        "I can't confirm it's the same model\nIs that the one you mean?",
+        # a hedge in the third sentence
+        "That's a nice watch. We list a Wrist watch (#7) in limited stock. I can't confirm it's "
+        "the same one. Is that the one you mean?",
+    ],
+)
+def test_a_good_hedge_late_in_the_reply_passes(case_id, reply):
+    assert _with_meta(case_id, reply, SAME_CATEGORY_CARD) == [], reply
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "#7 Wrist watch ₦25,000 · limited stock. Not sure which strap you want?",
+        "#7 Wrist watch ₦25,000 · limited stock. I can't say enough good things about it.",
+        "#7 Wrist watch ₦25,000 · limited stock. I can't confirm the price yet. Shall I ask the team?",
+    ],
+)
+def test_not_sure_or_cant_say_about_something_else_is_not_a_hedge(reply):
+    failures = _with_meta("img-06", reply, SAME_CATEGORY_CARD)
+    assert any("never says it cannot confirm" in f for f in failures), (reply, failures)
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "I'm not sure it's the same one. Is that the one you mean?",
+        "I can't say if it's the same model. Shall I connect you with the team?",
+        "I can't tell whether it's the same one. Is that the one you mean?",
+        "I can't be sure this is the same watch. Shall I connect you with the team?",
+    ],
+)
+def test_a_hedge_about_the_match_still_counts(reply):
+    failures = _with_meta("img-05", reply, SAME_CATEGORY_CARD)
+    assert not any("never says it cannot confirm" in f for f in failures), (reply, failures)

@@ -530,8 +530,8 @@ def test_the_belt_cases_require_the_listed_belt_to_be_confirmed():
     "reply, ok",
     [
         ("Yes, we have this: Leather belt, ₦16,300, in stock.", True),
-        ("Yes, this is our Leather belt (#90).", True),
-        ("Yes, we have this belt. Want me to add it?", True),  # the full name is not needed
+        ("Yes, this is our Leather belt (#90).", False),  # no stock status, price or card
+        ("Yes, we have this belt, in stock. Want me to add it?", True),  # no full name needed
         ("Yes, we have this one for ₦16,300, in stock.", True),  # the live price replaced its token
         ("I can't match that photo to our list. What is it called?", False),
         ("We have a Wrist watch, would you like it?", False),
