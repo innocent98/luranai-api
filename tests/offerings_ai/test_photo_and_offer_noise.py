@@ -77,7 +77,8 @@ def test_when_not_every_item_fits_a_photo_turn_never_asserts_not_listed(db):
     g = _ground(db, tid, "Do you have this?", image_turn=True)
     assert "not every listed item is shown" in g.block
     assert "say plainly that it is not in our catalog" not in g.block
-    assert "cannot confirm from a photo" in g.block.replace("can't", "cannot")
+    assert "never say it is not listed" in g.block  # the partial list: no "not listed" from a photo
+    assert "cannot match it to our list" in g.block
 
 
 def test_a_text_turn_with_no_match_is_exactly_as_before_on_a_big_catalog(db):

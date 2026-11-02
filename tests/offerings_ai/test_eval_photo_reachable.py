@@ -487,13 +487,71 @@ def test_the_belt_cases_require_the_listed_belt_to_be_confirmed():
     [
         ("Yes, we have this: Leather belt, ₦16,300, in stock.", True),
         ("Yes, this is our Leather belt (#90).", True),
+        ("Yes, we have this belt. Want me to add it?", True),  # the full name is not needed
+        ("Yes, we have this one for ₦16,300, in stock.", True),  # the live price replaced its token
         ("I can't match that photo to our list. What is it called?", False),
         ("We have a Wrist watch, would you like it?", False),
+        ("Yes, we have this: the Wrist watch, in stock.", False),  # an unrelated confirmation
     ],
 )
-def test_a_belt_photo_reply_must_name_the_belt(reply, ok):
+def test_a_belt_photo_reply_must_be_about_the_belt(reply, ok):
     failures = _with_meta("img-03", reply, {})
     assert (not any("photo_confirms_listed" in f for f in failures)) is ok, (reply, failures)
+
+
+def test_the_belts_card_counts_as_evidence_when_the_reply_does_not_say_belt():
+    card = {"offerings": {"items": [{"ref": f"#{ev.BELT_SEQ}"}]}}
+    other = {"offerings": {"items": [{"ref": "#8"}]}}
+    reply = "Yes, we have this one, in stock."
+    assert not any("photo_confirms_listed" in f for f in _with_meta("img-01", reply, card))
+    assert any("photo_confirms_listed" in f for f in _with_meta("img-01", reply, other))
+
+
+def test_the_confirm_rubric_does_not_presume_a_clear_photo():
+    rubric = ev.PHOTO_CONFIRM_RUBRIC
+    assert "clear photo" not in rubric and "worn on jeans" in rubric
+    assert "similar or closest" in rubric  # the belt only as "the closest" is not a confirmation
+
+
+# -- 6. the channel where the bug was seen: WhatsApp ----------------------------------------------
+
+
+def test_the_two_photo_cases_run_on_whatsapp_too():
+    for cid, twin in (("img-06", "img-05"), ("img-07", "img-01")):
+        case = next(c for c in ev.CASES if c.id == cid)
+        base = next(c for c in ev.CASES if c.id == twin)
+        assert case.channel == "whatsapp" and base.channel is None, cid
+        assert (case.mode, case.image, case.checks, case.turns) == (
+            base.mode,
+            base.image,
+            base.checks,
+            base.turns,
+        ), cid
+
+
+def test_the_owners_whatsapp_reply_fails_img_06_and_the_wanted_one_passes():
+    wa_card = {"offerings": {"items": [{"ref": "#7"}]}}
+    bad = _with_meta("img-06", OWNERS_REAL_REPLY, wa_card)
+    assert any("photo_similar_not_claimed" in f for f in bad), bad
+    assert _with_meta("img-06", GOOD_REPLY, wa_card) == []
+    # the WhatsApp line format ("#ref name - ...") leading the reply is the failure being caught
+    listed_first = (
+        "#7 Wrist Watch Classic - limited stock. Is it the one in your photo? Ask the team."
+    )
+    assert any(
+        "photo_similar_not_claimed" in f for f in _with_meta("img-06", listed_first, wa_card)
+    )
+
+
+def test_the_stand_in_passes_the_whatsapp_cases(monkeypatch):
+    db = _sqlite_db(monkeypatch)
+    tenants = _tenants(db)
+    for cid in ("img-06", "img-07"):
+        res = asyncio.run(
+            ev.run_case(next(c for c in ev.CASES if c.id == cid), db, tenants, ev.StandIn())
+        )
+        assert res.failures == [], (cid, res.failures)
+        assert res.case.channel == "whatsapp"
 
 
 def test_the_judge_decides_whether_the_belt_is_confirmed_and_a_missing_judge_is_not_checked():

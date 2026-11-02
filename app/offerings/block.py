@@ -106,23 +106,22 @@ def _category_summary(categories: list[tuple[str, int]], more: int) -> str:
 # to match, so the model must read the list itself, and may only say "not listed" when it can see
 # every item.
 _REPLACES_RULE_1 = (
-    "For this photo turn this replaces rule 1's sentence \"If something is not listed here, say 'I "
+    "For a photo this replaces rule 1's sentence \"If something is not listed here, say 'I "
     "don't have that listed' and offer the team\": never say 'I don't have that listed' about "
     "something seen only in a photo."
 )
 # When the photo does not clearly show a listed item: say so plainly, ask or offer the team, and
-# mention a same-kind listed item only as "the closest we have", a different one, never first.
+# name a same-kind listed item only as "the closest we have", never as the photographed one. Kept
+# short on purpose: the block is truncated with the longer (partial) note, so each token here costs
+# a catalog item on a long list.
 _NOT_CLEAR = (
-    "If not, say you cannot match the photo to our list, then ask what it is or offer the team; the "
-    'nearest same-kind item may be named only as "the closest we have", a different one, not the '
-    "same, never first, never implying the photographed item is available. "
+    "Otherwise say you cannot match it to our list, then ask what it is or offer the team; a "
+    'same-kind item may follow only as "the closest we have", never as the photographed one. '
 )
 _IMAGE_PARTIAL = (
-    "The customer sent a photo, and not every listed item is shown below. You cannot confirm from a "
-    "photo whether we list it, so do not say it is not listed or not in our catalog. If a shown "
-    'item is clearly what the photo shows, confirm it ("Yes, we have this: ..."). '
-    + _NOT_CLEAR
-    + _REPLACES_RULE_1
+    "The customer sent a photo, and not every listed item is shown below, so never say it is not "
+    'listed. If a shown item is clearly what the photo shows, confirm it ("Yes, we have this: '
+    '..."). ' + _NOT_CLEAR + _REPLACES_RULE_1
 )
 _IMAGE_ALL_LISTED = (
     "The customer sent a photo. Every listed item is shown below. If one is clearly what the photo "
