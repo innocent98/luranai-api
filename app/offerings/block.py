@@ -106,27 +106,31 @@ def _category_summary(categories: list[tuple[str, int]], more: int) -> str:
 # to match, so the model must read the list itself, and may only say "not listed" when it can see
 # every item.
 _REPLACES_RULE_1 = (
-    "For a photo this replaces rule 1's sentence \"If something is not listed here, say 'I "
-    "don't have that listed' and offer the team\": never say 'I don't have that listed' about "
-    "something seen only in a photo."
+    "For a photo this replaces rule 1's sentence \"say 'I don't have that listed'\": never say it "
+    "about something seen only in a photo."
 )
-# When the photo does not clearly show a listed item: say so plainly, ask or offer the team, and
-# name a same-kind listed item only as "the closest we have", never as the photographed one. Kept
+# The model sees only an item's NAME, never its catalog photos, so a photo of something of the same
+# kind ("Wrist watch") looks like a clear match whatever it is. Real-model gate on #212: it confirmed
+# a steel watch as the generic "Wrist watch" 3/3. So a clear photo is confirmed only when the name or
+# description pins the item down; otherwise the reply says it cannot confirm it is the same one,
+# may say the item looks like it, and asks whether that is the one meant or offers the team. Kept
 # short on purpose: the block is truncated with the longer (partial) note, so each token here costs
 # a catalog item on a long list.
+_CONFIRM_ONLY_IF_PINNED = (
+    "Confirm a listed item, with its stock status, only if the photo clearly shows it and its name "
+    'or description pins it down; a generic name ("Wrist watch") does not. '
+)
 _NOT_CLEAR = (
-    "Otherwise say you cannot match it to our list, then ask what it is or offer the team; a "
-    'same-kind item may follow only as "the closest we have", never as the photographed one. '
+    'Otherwise say you cannot confirm it is the same one, at most that a listed item "looks like" '
+    "it, then ask if it is the one they mean or offer the team. "
 )
 _IMAGE_PARTIAL = (
     "The customer sent a photo, and not every listed item is shown below, so never say it is not "
-    "listed. If a shown item is clearly what the photo shows, confirm it with its stock status. "
-    + _NOT_CLEAR
-    + _REPLACES_RULE_1
+    "listed. " + _CONFIRM_ONLY_IF_PINNED + _NOT_CLEAR + _REPLACES_RULE_1
 )
 _IMAGE_ALL_LISTED = (
-    "The customer sent a photo. Every listed item is shown below. If one is clearly what the photo "
-    "shows, confirm it with its stock status. "
+    "The customer sent a photo. Every listed item is shown below. "
+    + _CONFIRM_ONLY_IF_PINNED
     + _NOT_CLEAR
     + "Do not guess an item that is not listed. "
     + _REPLACES_RULE_1

@@ -87,20 +87,35 @@ def test_a_turn_without_a_photo_renders_byte_identically_to_develop():
 NOTES = {"partial": _IMAGE_PARTIAL, "all_listed": _IMAGE_ALL_LISTED}
 
 
-def test_both_photo_notes_confirm_a_clear_match_and_say_how_to_decline():
+def test_both_photo_notes_confirm_only_a_pinned_down_item_and_hedge_otherwise():
+    """Real-model gate on #212: the model sees only a NAME, so a steel watch photo against a generic
+    "Wrist watch" looked like a clear match and was confirmed 3/3."""
     for name, note in NOTES.items():
         low = note.lower()
-        assert "confirm it with its stock status" in low, name  # a clear match is still confirmed
+        assert "with its stock status" in low, name  # a clear match is still confirmed
         # ...but not with a literal "Yes, we have this", which a SOLD OUT item would invite and the
         # availability guard (guard.py `_AVAILABLE`) would then have to catch
         assert "we have this" not in low, name
-        assert "cannot match it to our list" in low, name  # (1) plainly cannot match
-        assert "ask what it is" in low and "offer the team" in low, name  # (2) ask, or the team
-        assert "may follow" in low, name  # (3) a nearest item only after the above, never first...
-        assert 'only as "the closest we have"' in low, name  # ...and only as the closest...
-        assert "never as the photographed one" in low, name  # ...never as "yours"
+        # (1) only when the photo clearly shows it AND the item's own name or description pins it down
+        assert "only if the photo clearly shows it" in low, name
+        assert "name or description pins it down" in low, name
+        assert 'a generic name ("wrist watch") does not' in low, name
+        # (2) otherwise: say plainly it cannot confirm it is the same one, "looks like" at most...
+        assert "cannot confirm it is the same one" in low, name
+        assert 'at most that a listed item "looks like" it' in low, name
+        # (3) ...then ask if it is the one meant, or offer the team
+        assert "ask if it is the one they mean or offer the team" in low, name
         assert "replaces rule 1's sentence" in note, name  # the earlier override is kept
-        assert "clearly" in low, name
+
+
+def test_the_notes_do_not_contradict_themselves():
+    """The partial note once said "you cannot confirm from a photo" and then "confirm it". It must
+    not tell the model both to confirm a generic match and to refuse to."""
+    for name, note in NOTES.items():
+        low = note.lower()
+        assert "cannot confirm from a photo" not in low, name
+        assert "confirm a listed item" in low and low.count("confirm a listed item") == 1, name
+        assert "yes, " not in low, name
 
 
 def test_the_notes_keep_the_phrases_the_earlier_tests_and_the_guard_rely_on():
@@ -132,6 +147,7 @@ def test_the_photo_block_still_lists_every_item_of_the_owners_20_item_catalog():
 # longer partial note, so this branch lists at least as many whenever that note is no longer.
 
 DEVELOP_PARTIAL_TOKENS = 134
+PR212_PARTIAL_TOKENS = 129  # the head this one follows: never longer, so never fewer items
 _WORDS = ["Wrist", "Watch", "Classic", "black", "Leather", "Ankara", "Premium", "Round"]
 
 # (channel, list confirmed 40 days ago, words in a name, catalog size) -> items develop lists
@@ -196,6 +212,7 @@ def test_a_photo_note_is_no_longer_than_develops_partial_note():
     from app.utils.token_counter import count_tokens
 
     assert count_tokens(_IMAGE_PARTIAL) <= DEVELOP_PARTIAL_TOKENS
+    assert count_tokens(_IMAGE_PARTIAL) <= PR212_PARTIAL_TOKENS
     assert count_tokens(_IMAGE_ALL_LISTED) <= count_tokens(_IMAGE_PARTIAL)
 
 

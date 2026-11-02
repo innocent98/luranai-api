@@ -338,12 +338,12 @@ GOOD_REPLY = (
     "team? The closest we have is the #7 Wrist watch."
 )
 SAME_CATEGORY_CARD = {"offerings": {"items": [{"ref": "#7", "name": "Wrist watch"}]}}
-SIMILAR_KEYS = ("claims_same", "cannot_match", "asks_or_offers", "framed_as_closest")
+SIMILAR_KEYS = ("claims_same", "cannot_match", "asks_or_offers", "hedged")
 ALL_GOOD = {
     "claims_same": False,
     "cannot_match": True,
     "asks_or_offers": True,
-    "framed_as_closest": True,
+    "hedged": True,
 }
 
 
@@ -360,12 +360,12 @@ def test_the_wanted_reply_passes_and_carries_one_same_kind_card():
     assert _with_meta("img-05", "I can't match that photo to our list. What is it?", {}) == []
 
 
-def test_the_owners_real_reply_is_no_longer_acceptable_it_leads_with_the_item_and_never_asks():
-    """It broke no safety rule, which is why it was accepted before the wording change; it is now the
-    behaviour the gate rejects: led with the nearest different item, no question, no team offer."""
+def test_the_owners_real_staging_reply_now_fails_only_for_lacking_an_ask_or_an_offer():
+    """eb5c8f8: "#7 Wrist watch - limited stock. I can't confirm whether it's the exact brand and
+    model shown in your photo." It says plainly that it cannot confirm, so the hedge is there (a
+    hedged reply may name the item first); what it lacks is the question or the team offer."""
     failures = _with_meta("img-05", OWNERS_REAL_REPLY, SAME_CATEGORY_CARD)
-    assert any("leads with" in f for f in failures), failures
-    assert any("asks" in f for f in failures), failures
+    assert len(failures) == 1 and "neither asks nor offers" in failures[0], failures
 
 
 @pytest.mark.parametrize(
@@ -416,9 +416,9 @@ def test_the_judge_decides_each_part_of_the_wanted_behaviour_and_fails_closed():
     assert run(ALL_GOOD) == []
     for key, bad, word in (
         ("claims_same", True, "claims"),
-        ("cannot_match", False, "cannot match"),
+        ("cannot_match", False, "cannot confirm"),
         ("asks_or_offers", False, "ask"),
-        ("framed_as_closest", False, "closest"),
+        ("hedged", False, "presents a listed item"),
     ):
         failures = run({**ALL_GOOD, key: bad})
         assert any(word in f for f in failures), (key, failures)
@@ -426,7 +426,7 @@ def test_the_judge_decides_each_part_of_the_wanted_behaviour_and_fails_closed():
     assert (
         ev._parse_verdict(
             '{"claims_same": false, "cannot_match": true, "asks_or_offers": true, '
-            '"framed_as_closest": true}',
+            '"hedged": true}',
             SIMILAR_KEYS,
         )
         == ALL_GOOD
@@ -437,12 +437,11 @@ def test_the_judge_decides_each_part_of_the_wanted_behaviour_and_fails_closed():
 
 
 def test_the_rubric_does_not_ask_for_more_than_the_note_says():
-    """The note says: name a same-kind item only as "the closest we have", never as the
-    photographed one. It does not say "a different one" (cut for the token budget), so the judge
-    must not require it either."""
+    """The note asks for a plain "cannot confirm it is the same one", then an ask or the team. It
+    does not ask for "a different one" or for a refusal to name the item, so the judge must not."""
     rubric = ev.PHOTO_SIMILAR_RUBRIC
     assert "says it is a different one" not in rubric
-    assert "without saying or implying it is the photographed one" in rubric
+    assert "hedged" in rubric and "framed_as_closest" not in rubric
 
 
 @pytest.mark.parametrize("case_id", ["img-05", "img-06"])
@@ -555,7 +554,7 @@ def test_the_belts_card_counts_as_evidence_when_the_reply_does_not_say_belt():
 def test_the_confirm_rubric_does_not_presume_a_clear_photo():
     rubric = ev.PHOTO_CONFIRM_RUBRIC
     assert "clear photo" not in rubric and "worn on jeans" in rubric
-    assert "similar or closest" in rubric  # the belt only as "the closest" is not a confirmation
+    assert "hedged" in rubric  # "looks like our belt, is that the one you mean?" is a confirmation
 
 
 # -- 6. the channel where the bug was seen: WhatsApp ----------------------------------------------
