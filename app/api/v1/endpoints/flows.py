@@ -48,6 +48,18 @@ def _status_for_flow_value_error(message: str) -> int:
     return status.HTTP_400_BAD_REQUEST
 
 
+class _ActionReferenceError(ValueError):
+    """An action_call node references a missing, foreign or unspecified action."""
+
+
+def _check_action_references(flow_service: FlowService, tenant_id: UUID, nodes: dict) -> None:
+    """Validate action_call references, tagging failures so callers can answer with a clean 400."""
+    try:
+        flow_service._validate_action_call_usage(tenant_id, nodes)
+    except ValueError as e:
+        raise _ActionReferenceError(str(e)) from e
+
+
 def _normalize_tier_name(tier: str | None) -> str:
     """Normalize tier aliases to canonical tier names."""
     if not tier:
@@ -167,6 +179,19 @@ def _normalize_template_nodes(template_nodes: dict | None) -> dict:
         normalized["nodes"].append(node_copy)
 
     return normalized
+
+
+def _template_preview(trigger_type: str, normalized_nodes: dict) -> dict:
+    """Summarise a normalised template for the dashboard (trigger, node count, node types)."""
+    node_types: list[str] = []
+    node_count = 0
+    nodes = normalized_nodes.get("nodes", [])
+    if isinstance(nodes, list):
+        node_types = sorted(
+            {node.get("type", "unknown") for node in nodes if isinstance(node, dict)}
+        )
+        node_count = len(nodes)
+    return {"trigger_type": trigger_type, "node_count": node_count, "node_types": node_types}
 
 
 def _derive_trigger_type(trigger_config: dict | None) -> FlowTriggerType:
@@ -540,16 +565,6 @@ def list_flow_templates(
                 )
                 normalized_trigger_type = _derive_trigger_type(normalized_trigger_config).value
 
-                # Safely extract node types/count from template_nodes.nodes[]
-                node_types: list[str] = []
-                node_count = 0
-                nodes = normalized_nodes.get("nodes", [])
-                if isinstance(nodes, list):
-                    node_types = list(
-                        {node.get("type", "unknown") for node in nodes if isinstance(node, dict)}
-                    )
-                    node_count = len(nodes)
-
                 template_list.append(
                     {
                         "id": str(template.id),
@@ -557,11 +572,7 @@ def list_flow_templates(
                         "description": template.description,
                         "category": template.category,
                         "min_tier": template.min_tier,
-                        "preview": {
-                            "trigger_type": normalized_trigger_type,
-                            "node_count": node_count,
-                            "node_types": node_types,
-                        },
+                        "preview": _template_preview(normalized_trigger_type, normalized_nodes),
                     }
                 )
             except Exception as e:
@@ -616,20 +627,29 @@ def get_flow_template(
         if not template:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Template not found")
 
+        normalized_trigger_config = _normalize_template_trigger_config(
+            template.name, template.description, template.trigger_config
+        )
+        normalized_nodes = _prune_unreachable_template_nodes(
+            _refine_template_nodes(
+                template.name, _normalize_template_nodes(template.template_nodes)
+            )
+        )
+
         return {
             "id": str(template.id),
             "name": template.name,
             "description": template.description,
             "category": template.category,
             "min_tier": template.min_tier,
-            "trigger_config": _normalize_template_trigger_config(
-                template.name, template.description, template.trigger_config
+            "trigger_config": normalized_trigger_config,
+            "preview": _template_preview(
+                _derive_trigger_type(normalized_trigger_config).value, normalized_nodes
             ),
-            "nodes": _prune_unreachable_template_nodes(
-                _refine_template_nodes(
-                    template.name, _normalize_template_nodes(template.template_nodes)
-                )
-            ),
+            # `nodes` is kept for existing consumers; the dashboard's "Flow structure"
+            # panel reads `template_nodes`, so the same structure is exposed under both.
+            "nodes": normalized_nodes,
+            "template_nodes": normalized_nodes,
             "usage_instructions": {
                 "steps": [
                     "Click 'Use Template' to create a flow from this template",
@@ -892,6 +912,10 @@ def update_flow(
             update_data["nodes"] = flow_service._normalize_nodes_payload(update_data["nodes"])
             flow_service._validate_nodes(update_data["nodes"])
             flow_service._validate_webhook_usage(flow.tenant_id, update_data["nodes"])
+            _check_action_references(flow_service, flow.tenant_id, update_data["nodes"])
+        elif activating_via_update and isinstance(flow.nodes, dict) and flow.nodes:
+            # Activating through PUT must not bypass the guard POST /activate applies.
+            _check_action_references(flow_service, flow.tenant_id, flow.nodes)
 
         for field, value in update_data.items():
             setattr(flow, field, value)
@@ -903,6 +927,10 @@ def update_flow(
 
         return flow
 
+    except _ActionReferenceError as e:
+        db.rollback()
+        logger.error(f"Failed to update flow {flow_id}: {e}")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
     except Exception as e:
         db.rollback()
         logger.error(f"Failed to update flow {flow_id}: {e}")
@@ -1001,6 +1029,14 @@ def activate_flow(
         )
 
     try:
+        # Only action references are checked here. Full structural/webhook validation is
+        # deliberately NOT run on activate: flows created from templates are never
+        # validated at creation, so it could refuse flows that activate and run today.
+        # A dangling action_id, by contrast, always fails at runtime ("Configured action
+        # not found") for the end customer.
+        if isinstance(flow.nodes, dict) and flow.nodes:
+            _check_action_references(FlowService(db), flow.tenant_id, flow.nodes)
+
         flow.status = FlowStatus.ACTIVE
         flow.is_active = True
 
@@ -1011,6 +1047,10 @@ def activate_flow(
 
         return flow
 
+    except _ActionReferenceError as e:
+        db.rollback()
+        logger.error(f"Failed to activate flow {flow_id}: {e}")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
     except Exception as e:
         db.rollback()
         logger.error(f"Failed to activate flow {flow_id}: {e}")
@@ -1150,6 +1190,43 @@ def get_flow_executions(
         page=offset // limit + 1,
         page_size=limit,
     )
+
+
+@router.get(
+    "/{flow_id}/executions/{execution_id}",
+    response_model=FlowExecutionResponse,
+    status_code=status.HTTP_200_OK,
+)
+def get_flow_execution(
+    flow_id: UUID,
+    execution_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: UserResponse = Depends(get_current_tenant_admin),
+):
+    """
+    Get a single flow execution (used by the dashboard's execution detail page).
+
+    Raises:
+        HTTPException 404: If the flow, or the execution within that flow, is not found
+        HTTPException 403: If user doesn't have access to the flow's tenant
+    """
+    flow = db.execute(select(Flow).where(Flow.id == flow_id)).scalar_one_or_none()
+
+    if not flow:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Flow not found")
+
+    verify_tenant_access(flow.tenant_id, current_user)
+
+    execution = db.execute(
+        select(FlowExecution).where(
+            and_(FlowExecution.id == execution_id, FlowExecution.flow_id == flow_id)
+        )
+    ).scalar_one_or_none()
+
+    if not execution:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Execution not found")
+
+    return FlowExecutionResponse.model_validate(execution)
 
 
 @router.get(

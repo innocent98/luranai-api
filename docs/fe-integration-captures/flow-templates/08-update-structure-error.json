@@ -1,0 +1,38 @@
+{
+  "scenario": "update-structure-error",
+  "note": "Unchanged behaviour: structural errors on update stay 400 with the 'Failed to update flow:' prefix.",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/flows/16f9ad90-7137-49be-9a8f-ef713173b90b",
+    "auth": "tenant admin (dependency override)",
+    "body": {
+      "nodes": {
+        "start_node_id": "nope",
+        "nodes": [
+          {
+            "id": "hello",
+            "type": "message",
+            "config": {
+              "message": "Hi",
+              "next_node_id": "end"
+            }
+          },
+          {
+            "id": "end",
+            "type": "end",
+            "config": {
+              "message": "Bye"
+            }
+          }
+        ],
+        "edges": []
+      }
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "detail": "Failed to update flow: Start node 'nope' not found in nodes"
+    }
+  }
+}

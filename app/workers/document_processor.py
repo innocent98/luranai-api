@@ -1292,6 +1292,10 @@ class WorkerSettings:
         expire_attachments,
         sweep_unregistered_videos,
     )
+    from app.workers.offering_cleanup import (  # type: ignore[misc]
+        sweep_old_offering_misses,
+        sweep_orphan_offering_images,
+    )
 
     from app.auditor.pipeline import run_website_audit  # type: ignore[misc]
 
@@ -1313,6 +1317,7 @@ class WorkerSettings:
         process_whatsapp_event,
         send_whatsapp_image,
         send_whatsapp_message,
+        send_whatsapp_offering_image,
         whatsapp_capacity_check,
     )
     from arq import func as arq_func  # type: ignore[misc]
@@ -1324,6 +1329,7 @@ class WorkerSettings:
         arq_func(process_whatsapp_event, max_tries=30),
         arq_func(send_whatsapp_message, max_tries=MAX_SEND_TRIES),
         arq_func(send_whatsapp_image, max_tries=MAX_SEND_TRIES),
+        arq_func(send_whatsapp_offering_image, max_tries=MAX_SEND_TRIES),
         whatsapp_capacity_check,
         run_website_audit,
         send_rep_alert,
@@ -1342,6 +1348,8 @@ class WorkerSettings:
         cleanup_orphan_attachments,
         expire_attachments,
         sweep_unregistered_videos,
+        sweep_orphan_offering_images,
+        sweep_old_offering_misses,
         check_trial_expiration_3days,
         expire_lapsed_trials,
         check_subscription_renewal_reminders,
@@ -1438,6 +1446,20 @@ class WorkerSettings:
             sweep_unregistered_videos,
             hour={3},
             minute=30,
+            run_at_startup=False,
+        ),
+        # Destroy offering photos no row references (>24h) - daily at 3:45 AM UTC
+        cron(
+            sweep_orphan_offering_images,
+            hour={3},
+            minute=45,
+            run_at_startup=False,
+        ),
+        # Drop Not-found terms unseen for 90 days (privacy retention) - daily at 3:50 AM UTC
+        cron(
+            sweep_old_offering_misses,
+            hour={3},
+            minute=50,
             run_at_startup=False,
         ),
         # Check trial expiration reminders (14/7/3/1/0 days) - daily at 9 AM UTC

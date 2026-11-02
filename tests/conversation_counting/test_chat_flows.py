@@ -116,7 +116,9 @@ async def test_escalated_thread_is_continued_whatever_its_age(db, tenant, make_v
     )
     again = await _send(db, _req(tenant, visitor))
     assert again.session_id == seeded.id
-    assert count_conversations_this_month(db, tenant.id) == 1
+    # the seed is 50 h old, so on the 1st or 2nd of a month it belongs to the previous month: count
+    # from the month the seed was created in (a duplicate session would still add a second row)
+    assert count_conversations_this_month(db, tenant.id, now=seeded.created_at) == 1
 
 
 # ------------------------------------------------------------------ explicit session id

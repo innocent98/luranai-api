@@ -544,23 +544,40 @@ class FlowService:
             ValueError: If action reference is missing/invalid.
         """
         node_list = nodes.get("nodes", [])
-        action_call_nodes = [node for node in node_list if node.get("type") == "action_call"]
+        if not isinstance(node_list, list):
+            return
+        # Stored flows are not all well-formed: skip entries that are not node objects.
+        action_call_nodes = [
+            node
+            for node in node_list
+            if isinstance(node, dict) and node.get("type") == "action_call"
+        ]
         if not action_call_nodes:
             return
 
         for node in action_call_nodes:
             node_id = node.get("id")
-            config = node.get("config", {})
-            action_id = config.get("action_id")
+            config = node.get("config")
+            action_id = config.get("action_id") if isinstance(config, dict) else None
             if not action_id:
                 raise ValueError(f"ACTION_CALL node '{node_id}' must include 'action_id'.")
 
-            action = self.db.execute(
-                select(TenantAction).where(
-                    TenantAction.id == action_id,
-                    TenantAction.tenant_id == tenant_id,
-                )
-            ).scalar_one_or_none()
+            # action_id arrives as a JSON string; bind it as a UUID so a malformed value is
+            # reported as an unknown action instead of a database error.
+            try:
+                action_uuid = action_id if isinstance(action_id, UUID) else UUID(str(action_id))
+            except ValueError:
+                action_uuid = None
+            action = (
+                self.db.execute(
+                    select(TenantAction).where(
+                        TenantAction.id == action_uuid,
+                        TenantAction.tenant_id == tenant_id,
+                    )
+                ).scalar_one_or_none()
+                if action_uuid
+                else None
+            )
             if not action:
                 raise ValueError(
                     f"ACTION_CALL node '{node_id}' references unknown action_id: {action_id}"

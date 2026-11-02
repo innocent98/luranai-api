@@ -1,0 +1,29 @@
+{
+  "scenario": "execution-detail",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/flows/1aa37a8b-1ae7-4299-a1fd-027a516df8b1/executions/4a99b030-e4e6-4a08-974f-b341b3952c83",
+    "auth": "tenant admin (dependency override)",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "id": "4a99b030-e4e6-4a08-974f-b341b3952c83",
+      "flow_id": "1aa37a8b-1ae7-4299-a1fd-027a516df8b1",
+      "session_id": "3fc44714-e06c-4992-9b10-cdd962119045",
+      "current_node_id": "hello",
+      "collected_data": {
+        "name": "Ada"
+      },
+      "status": "running",
+      "result_data": null,
+      "error_message": null,
+      "started_at": null,
+      "completed_at": null,
+      "created_at": "2026-10-31T22:09:03",
+      "updated_at": "2026-10-31T22:09:03"
+    }
+  }
+}

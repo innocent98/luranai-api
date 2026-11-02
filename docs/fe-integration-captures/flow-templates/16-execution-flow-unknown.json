@@ -1,0 +1,16 @@
+{
+  "scenario": "execution-flow-unknown",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/flows/78d025e6-bed7-40e4-a490-eea11e6dfd7b/executions/4a99b030-e4e6-4a08-974f-b341b3952c83",
+    "auth": "tenant admin (dependency override)",
+    "body": null
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "detail": "Flow not found"
+    }
+  }
+}

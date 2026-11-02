@@ -102,7 +102,7 @@ All tables tenant-scoped (`tenant_id` FK `tenants.id` ON DELETE CASCADE, indexed
 | `name` | varchar(120) | required |
 | `description` | text ≤ 2,000 | optional |
 | `category` | varchar(60) null | free text in v1 (no categories table; **[call]**) |
-| `keywords` | varchar(200) null | owner's aliases ("trainers, sneakers"); searched like the name |
+| `keywords` | varchar(200) null | owner's aliases ("trainers, sneakers"); searched like the name, and shown to the model on a matched item as `also called: ...` (first 70 characters; `\|`, `:`, percentages and money-like figures removed). A CSV `tags` column maps here, so import tags become words the AI may repeat (import preview note: follow-up) |
 | `price_mode` | enum `fixed` \| `from` \| `on_request` | |
 | `price` | bigint null | **whole currency units** (naira), required for `fixed`/`from`, null for `on_request`; `0 < price ≤ 10,000,000,000`. **[call]** Whole units match `Quote.total` and `pricing_tiers`; kobo/cents are a v2 migration (×100) when Paystack links need minor units. Mixed units would be a silent bug, so there is one unit. |
 | `price_note` | varchar(60) null | "per session", "per pair", "per sq m" (services need it) |
@@ -193,6 +193,7 @@ Sales-conversation behaviour (ask one clarifying question per reply, qualify, pa
 6. **Contact:** on WhatsApp the customer's number is the contact and the human continues in the same Luran conversation (takeover), so the AI asks for a **name only**; on web it asks name and email as today. **[unknown]** the lead has no phone field; whether a human can reach a widget visitor with only a name is the existing Stage 3 behaviour, unchanged.
 7. **Support-mode tenants (Sales Agent off)** get grounded answers, photos and the guard, but **no cart, no wanted-items record, no recorded offer and no `OFFERING_REQUEST`** (those need the structured sales call). For a negotiable item the AI still says the owner is open to offers and offers a human through the existing escalation consent flow (D1 holds: it never agrees or counters). **[call]** The dashboard shows "Turn on the Sales Agent to capture wanted items and offers" on the Offerings page when it is off; a pilot that wants records must enable lead capture.
 8. **Human handoff** also happens when the customer asks for a person, insists on a lower price, asks for something not listed twice, or the guard fell back — through the existing escalation consent flow.
+   > **Status (#204, 2026-10-31):** the first not-listed reply offers the team **in words only**; a plain "yes" to that offer does not yet start the handover (the consent flow is armed only on offer/escalation actions, and the clarify policy never arms it; this pre-dates #204 and fails safe). "Asks for something not listed twice" is **not implemented**: `offering_misses` only counts terms and nothing escalates on the second ask. Both are owned by the follow-up PR `fix/offerings-notlisted-handover` (strict-consent flag, armed only for a truly unlisted request).
 
 ## 9. API (stay on `/api/v1`, additive)
 

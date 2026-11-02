@@ -1,0 +1,16 @@
+{
+  "scenario": "activate-dangling-action",
+  "note": "The flow's action was deleted after the flow was built.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/flows/a4328671-dab5-479d-bade-ed69c97ee30a/activate",
+    "auth": "tenant admin (dependency override)",
+    "body": null
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "detail": "ACTION_CALL node 'act' references unknown action_id: a9fcbe88-bc8b-405a-a2ee-c11754ac954c"
+    }
+  }
+}
