@@ -5,6 +5,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
+from app.services.billing.currency import normalize_country
+
 REFERRAL_CODE_MAX_LENGTH = 64
 
 
@@ -58,6 +60,19 @@ class CompanyRegistrationRequest(BaseModel):
         None,
         description="Where the code came from: the luran_ref cookie or the form field",
     )
+
+    # Optional ISO-2 country hint that sets the initial billing currency (NG => NGN, else USD).
+    # Lenient like referral_code: anything unusable becomes None and never fails a signup.
+    signup_country: str | None = Field(
+        None,
+        description="ISO-2 country code (optional; ignored if malformed)",
+    )
+
+    @field_validator("signup_country", mode="before")
+    @classmethod
+    def _drop_unusable_signup_country(cls, value: object) -> str | None:
+        """Anything that is not two ASCII letters becomes None; never a validation error."""
+        return normalize_country(value)
 
     @field_validator("referral_code", mode="before")
     @classmethod

@@ -6,6 +6,7 @@ from loguru import logger
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.services.billing.currency import currency_for_country
 from app.services.entitlements import new_tenant_capabilities
 from app.core.encryption import hash_for_lookup
 from app.core.security import get_password_hash
@@ -121,6 +122,9 @@ class CompanyRegistrationService:
                 subscription_tier="trial",
                 subscription_status="trialing",
                 trial_ends_at=trial_ends_at,
+                # Location-only initial currency; other Tenant() creators leave NULL (=> NGN).
+                billing_currency=currency_for_country(registration_data.signup_country),
+                billing_currency_locked_at=None,
             )
             self.db.add(tenant)
             self.db.flush()  # Get tenant ID without committing
