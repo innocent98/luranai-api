@@ -1,0 +1,12 @@
+{
+  "status_code": 401,
+  "request": {
+    "event": "charge.completed",
+    "data": {
+      "id": 7001
+    }
+  },
+  "response": {
+    "error": "Invalid signature"
+  }
+}

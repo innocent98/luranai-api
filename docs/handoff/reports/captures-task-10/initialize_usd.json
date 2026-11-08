@@ -1,0 +1,16 @@
+{
+  "status_code": 200,
+  "request": {
+    "tier": "lite",
+    "billing_cycle": "monthly",
+    "checkout_country": "GB"
+  },
+  "response": {
+    "authorization_url": "https://checkout.example/pay/abc",
+    "access_code": null,
+    "reference": "luran_usd_d7066ed5_cd0da931b84b",
+    "amount": 1500,
+    "currency": "USD",
+    "provider": "flutterwave"
+  }
+}

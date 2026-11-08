@@ -1,0 +1,13 @@
+{
+  "status_code": 409,
+  "request": {
+    "currency": "NGN",
+    "reason": "Customer moved abroad"
+  },
+  "response": {
+    "detail": {
+      "code": "subscription_changed",
+      "message": "The subscription changed while this request was processed. Review the tenant and try again."
+    }
+  }
+}

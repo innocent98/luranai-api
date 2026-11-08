@@ -1,8 +1,9 @@
 # Handoff: dual-currency billing, backend (luran / `innocent98/luranai-api`)
 
 > Start here: "Read `docs/handoff/billing-be-handoff.md` on branch `feature/dual-currency-billing` and continue."
-> Written 2026-11-08 ~20:50 WAT by the backend builder session, paused at the owner's request (the build
-> moves to another account). The file is self-contained; nothing else from the previous session is needed.
+> First written 2026-11-08 ~20:50 WAT (build moved to another account); UPDATED ~23:40 WAT by the continuation
+> session after Task 11 (head `1e083c4`, pushed). Self-contained; the ledger (`billing-be-ledger.md`) holds every
+> ruling, review round and deferred minor.
 
 ## 1. Goal
 
@@ -61,10 +62,10 @@ Reviews: Sonnet for ordinary tasks, **Opus for money paths** (tasks 4, 7, 8, 9, 
 | 5 | Plans by currency + my-subscription fields (+ `has_active_paid_subscription`) | ✅ done, reviewed | `59c91fb` |
 | 6 | Signup currency from `signup_country` | ✅ done, reviewed | `a3cd936` |
 | 7 | Settlement core + Paystack hooks (atomic settle, first-naira flag, provider guard) | ✅ done, Opus-reviewed (1 fix round) | `b4cf1b7`, `c134177` |
-| 8 | Checkout initialize/verify via provider + USD upgrade credit | 🟡 **implemented, NOT yet reviewed**: needs an Opus task review (see §5) | `cc00835` |
-| 9 | Flutterwave webhook `/api/v1/webhooks/flutterwave` | ⬜ not started |  |
-| 10 | USD cancel + end-of-period downgrade | ⬜ not started |  |
-| 11 | Admin currency override, review flags, admin billing fields (pinned shapes) | ⬜ not started |  |
+| 8 | Checkout initialize/verify via provider + USD upgrade credit | ✅ done: Opus review, 2 fix rounds, security fix, all re-reviewed | `cc00835`, `ba5f854`, `ebb3431`, `92d6bd1`, `8098767` |
+| 9 | Flutterwave webhook `/api/v1/webhooks/flutterwave` | ✅ done: Opus review + fix round, re-reviewed | `e125e3c`, `762496d` |
+| 10 | USD cancel + end-of-period downgrade (+ webhook polish, Task 8 minors) | ✅ done: Opus review + fix round, re-reviewed | `66f876d`, `4b03864`, `5e8fc50`, `ccadb30`, `83eb483`, `0c5db49` |
+| 11 | Admin currency override, review flags, admin billing fields (pinned shapes) | ✅ done: Opus review + 2 fix rounds, re-reviewed | `64f8777`, `6234480`, `1e083c4` |
 | 12 | Enterprise by member count, on-demand custom plan, card checkout | ⬜ not started (plan rewritten for the owner decision) |  |
 | 13 | Revenue / MRR / emails per currency | ⬜ not started |  |
 | 14 | `scripts/create_flutterwave_plans.py` | ⬜ not started |  |
@@ -72,55 +73,36 @@ Reviews: Sonnet for ordinary tasks, **Opus for money paths** (tasks 4, 7, 8, 9, 
 
 Docs commits along the way: `64e1ff8` (plan), `219d6a3` (draft FE contract), `344034b` (spec §16), `00f1f42` (owner decisions in plan, spec and guide), `392c4cf` (`checkout_country` name), `1f8ddf0` (pinned admin shapes).
 
-## 5. Task 8 resume point
+## 5. Resume point (after Task 11)
 
-**State:**
-- Task 8 is fully implemented and committed in `cc00835`:
-  - `app/services/billing/upgrade_credit.py`
-  - `app/services/billing/checkout.py`
-  - `/upgrade/initialize` and `/upgrade/verify`
-  - the schema changes
-  - every test named in the plan, plus the carried fixes below
-- The implementer reported that `tests/billing` and the related webhook and route tests pass (148 + 7), and that ruff and black are clean.
-- Its report, with four real TestClient request/response pairs for the FE guide, is `docs/handoff/reports/task-8-report.md`.
+**Next: Task 12** (enterprise by member count, on-demand custom plan, card checkout; Opus review: money path). Then 13, 14, 15. Pull the brief with the SDD skill's `task-brief` script (plan `docs/superpowers/plans/2026-11-08-dual-currency-billing.md`, Tasks 12-15), write a short `task-N-context.md` with the carried rulings below, dispatch ONE Sonnet implementer, then the reviews. The working loop used so far (and it caught real defects on every money task): implementer (TDD, fast checks) -> controller re-runs the fast checks and greps commits for attribution -> Opus task review on a review package (`review-package` script) -> rulings recorded in the ledger -> fix round (resume the same implementer) -> scoped re-review -> push `git push origin HEAD:feature/dual-currency-billing` -> next task. **Automated security-scan notes arrive after commits; each so far was valid or partly valid: rule on them and fold them into the open fix round.**
 
-**Resume here:** run the **Opus task review of Task 8**:
-- Diff: `git diff c134177 cc00835`.
-- Brief: plan "Task 8" plus the rulings below.
-- Report: the file above.
-- Fix any findings in rounds, then go on to Task 9.
+**Where the work lives:** worktree `luran/.claude/worktrees/dual-currency-billing-ad967b` (local branch `feature/dual-currency-billing-wt`, pushes go to `feature/dual-currency-billing`). The SDD workspace is git-ignored inside it: `.superpowers/sdd/2026-11-08-dual-currency-billing/` (briefs, reports, review diffs, `test.env`, `progress.md` = the ledger; a committed copy is `docs/handoff/billing-be-ledger.md`). If the workspace is gone, trust the ledger copy and `git log`.
 
-Implementer concerns the review must judge:
-1. `complete_checkout` returns `CheckoutOutcome(transaction, charge)`, not a bare `PaymentTransaction`, because the Paystack response needs the live charge.
-2. **Deviation from spec §16, for a ruling or a question to the owner.**
-   - With no usable `checkout_country` and no active paid subscription, checkout falls back to the tenant's stored currency (NULL counts as NGN), not to USD.
-   - The reason: today's dashboard doesn't send `checkout_country` yet, and legacy NGN tenants would otherwise flip to USD.
-   - §16 says "unknown → USD".
-   - Recommended: keep the fallback until the dashboard ships `checkout_country`, record it in the SOP and the FE guide, and confirm with the owner.
-   - **OWNER RULING 2026-11-08 ~20:57 WAT: "Default to USD".** Change task 8 so that with no usable `checkout_country` and no active paid subscription, checkout goes to **USD/Flutterwave**, as spec §16 says. Remove the stored-currency fallback, update the tests, and record it in the SOP and the FE guide. Consequence to handle at release: tenants with no active paid subscription who check out from a dashboard that does not yet send `checkout_country` would get USD, so the backend and dashboard PR #129 (which sends `checkout_country`) must deploy together. Tenants with an active paid subscription are unaffected because of the soft lock. Note this in the PR body.
-3. The upgrade credit is stored in the pending row's `paystack_data` JSON, and settlement copies it into the history metadata.
-4. Settlement runs inside a SAVEPOINT, so a failure leaves the row pending.
-5. Paystack errors from initialize/verify now surface as 502 `provider_error` instead of the raw HTTPException. This is a change to the NGN error shape; check it against the "byte-identical" rule.
-6. **Automated security scan, for the Task 8 review: stale upgrade credit (medium).**
-   - The credit is computed when checkout starts, and settlement checks only `charge.amount == transaction.amount`.
-   - A tenant could open a credited USD checkout, let the old period roll over or start another checkout, then pay the old pending link and still get the credit.
-   - Suggested fix: bind the credit to the period it was computed for (`subscription_starts_at` / `provider_subscription_id` stored with the pending row), and refuse or flag settlement if that period changed.
-   - Also void other pending credited checkouts when one settles, and expire pending checkouts after a short window (for example 1 hour).
+**Environment (changed since the first handoff):**
+- The Docker VM disk is FULL (60/63 GB, 0 avail) and killed the old test container `luran-dc10-pg`. The controller did not prune Docker (other projects' volumes; owner's call). Tests now run against a scratch Homebrew Postgres 17 on **localhost:55492** (user `test_user`, db `test_db`), data dir in the previous controller's scratchpad `pg17/`. If it is gone: `initdb` a new dir with `/opt/homebrew/opt/postgresql@17/bin`, start with `LC_ALL=en_US.UTF-8 pg_ctl -D <dir> -o "-p 55492 -c fsync=off -c unix_socket_directories=''" start` (a long socket path or a missing locale makes it fail), `create database test_db`. `test.env` has `DATABASE_URL` pointing at 55492. NEVER use 55432 or 5432.
+- Redis is not running locally: `tests/referral` Redis-dependent tests fail locally; CI is the authority.
+- Fast check command (all green at `1e083c4`: 471 passed): `set -a; . .superpowers/sdd/2026-11-08-dual-currency-billing/test.env; set +a; poetry run pytest tests/billing tests/api/v1/test_subscription_upgrade_direct_removed.py tests/services/test_webhook_charge_success_idempotent.py tests/services/test_subscription_tier_sync_respects_manual_override.py --no-cov -q`, plus `poetry run ruff check app/ tests/billing` and `poetry run black --check app/ tests/billing`.
 
-Task 8's carried minor fixes, each to be done with a test:
-- `_DIGITS` in `providers/flutterwave.py` must be ASCII-only (`[0-9]{1,20}`).
-- `normalize_country` must run the `isascii()` check before `upper()` (`"ß"` → None).
-- Remove the leftover `print(` in `tests/billing/test_signup_currency.py`.
+### 5.1 Rulings that bind every later task (full text: ledger)
+1. **Default to USD (owner 2026-11-08):** no usable `checkout_country` and no active paid subscription => USD/Flutterwave, even for a legacy NGN tenant. **Backend and dashboard PR #129 (sends `checkout_country`) must deploy together.** Say so in the PR body, SOP and FE guide.
+2. **Stale upgrade credit:** the credit is bound to the period (`credit_period_start`, `credit_old_subscription_id`, 1 h expiry judged at `charge.paid_at`) in the pending row's `paystack_data`, committed WITH the row; a stale credit refuses settlement (409 `payment_mismatch`), other pending credited checkouts are voided when one settles.
+3. **E-mail rule (security):** never find, cancel or bind a provider subscription through the PAYER-SUPPLIED charge e-mail. Initial-checkout lookups use the STORED `transaction.customer_email` (settlement overwrites the row e-mail with the payer's: read it BEFORE settling); user-initiated cancels use the AUTHENTICATED user's e-mail; admin override uses the stored provider id only (Paystack code from `provider_subscription_id` else the tenant's latest Paystack payment row). Never cancel an id another tenant holds (`checkout.held_by_other_tenant`, and for Paystack the payment-row/customer-code guard in `currency.py`). Not provable => skip the cancel, log ids only, `cancelled_subscription: false`/`provider_cancel: "not_found"` so the admin stops renewals manually.
+4. **Lock/commit pattern:** lock the pending transaction row first, then the tenant row; read snapshot -> provider call with NO lock -> `FOR UPDATE` + snapshot re-check (409 `subscription_changed`) -> write -> commit; commit settlement BEFORE slow provider swap calls. A commit failure after a provider cancel => 500 `override_not_recorded_retry` (override) and the retry is safe.
+5. **Renewal webhook (public internet):** only the provider-VERIFIED charge is used; renewal mapping by verified e-mail needs exactly one tenant; underpaid (< plan price) => row stored `failed`, skipped, error log; overpaid settles + log; enterprise expected = latest successful FW payment of tier enterprise + same cycle; reused initial `tx_ref` on a success row => renewal for that row's tenant; failed renewal => `past_due` only from `active` with exact amount + recorded subscription id (+ plan-id match when the payload carries one); out-of-order renewal (paid_at before current period start) is flagged `out_of_order`, floor = Lite monthly USD, excluded from expected-amount/e-mail mapping, never moves the period; `subscription.cancelled` ignored when the tenant has a recorded id and the payload id is absent/different; dispute mapped by tx_ref/transaction id only (never `data.id`); unmapped disputes are logged and skipped (owner holds the reward by hand).
+6. **Provider-status rule:** one helper, `app/services/billing/provider_status.py`: Flutterwave stopped only for `cancelled`/`canceled`; Paystack `non-renewing`/`cancelled`/`canceled`/`complete(d)`. Anything else keeps the 502.
+7. **Paystack period math is provider-derived (pre-existing limitation):** Paystack renewals never update `subscription_starts_at` or create payment rows, and Paystack tenants keep `subscription_ends_at` NULL. Override uses `get_subscription(code)["next_payment_date"]`, else a rolled `starts + k*period` boundary; ends-now only for `past_due`.
+8. **Tier rule:** Paystack path = today's rule (lower/equal tier refused) except canceled/expired may re-buy; Flutterwave path also relaxes `past_due` and an ended `subscription_ends_at`. The relaxation is evaluated AFTER provider resolution.
+9. NGN/Paystack responses stay byte-identical except additive fields (`provider`, nullable `access_code`, `provider_cancel`, `effective_at`, `checkout_required`, `next_billing_currency`, `billing_currency`/`billing_provider` on tenant shapes). Paystack 5xx now surfaces as 502 `provider_error` with `detail` an OBJECT (the dashboard must render `detail.message` when `detail` is an object).
+10. Money = integer minor units; never sum currencies; `revenue_by_currency` (success only), `total_revenue_naira` NGN-only.
 
-Controller rulings for Task 8 (already given to the implementer):
-- NGN/Paystack responses stay byte-identical for legacy tenants, apart from the additive `provider` field and a nullable `access_code`.
-- When `complete_checkout` (Flutterwave) calls settle:
-  - a `ProviderError` rolls back and returns 502 `provider_error`, leaving the row pending;
-  - any other exception rolls back, sets a fixed `error_message` in a fresh commit, and returns 500 with a generic message.
-- A non-digit `transaction_id` returns 400 `{"code":"invalid_transaction","message":"Invalid transaction reference"}`.
-- USD reference: `f"luran_usd_{tenant_id.hex[:8]}_{uuid4().hex[:12]}"`.
-
-**Review:** when Task 8 is finished, it needs an **Opus** task review (money path), as do tasks 9, 11 and 12.
+### 5.2 Notes for Tasks 12-15
+- **Task 12 (enterprise, Opus-reviewed):** Enterprise is refused in `/upgrade/initialize` today (endpoint tier whitelist) and the relaxed tier rule must not let a tenant buy enterprise without an offer. Offer = `{offer_id, currency, members, billing_cycle, amount, amount_display, provider, status}` (pinned with the dashboard, see FE guide §enterprise). Apply rules 3-5 above: custom provider plan created on demand in the tenant's currency, card checkout through the same `start_checkout`/`complete_checkout`/webhook paths (webhook enterprise expected amount already keys on the latest enterprise FW payment: the FIRST enterprise charge has no expectation, so settle it through the checkout verify, not a renewal), admin-only offer creation with audit, expiry of unused offers, per-member price ₦3,000 / $3 (yearly 10x), retire the conversation-based NGN calculator from `/enterprise/calculate`. Think about: who can create an offer for which tenant (authorization), amount computed server-side from members only, offer reuse/replay, a custom plan whose price later changes.
+- **Task 13:** revenue/MRR/emails per currency; emails grouped by currency, never summed (`_get_plan_price_display` takes the tenant: check callers).
+- **Task 14:** `scripts/create_flutterwave_plans.py` (idempotent plan creation: 6 USD plans; read keys from the environment only, never print them; dry-run default).
+- **Task 15 (controller):** migration round trip on a scratch DB (`alembic upgrade head`, `downgrade of10offerings`, `upgrade head`, single head `dc10_dual_currency_billing`; generate a Fernet `ENCRYPTION_KEY`); **live captures** against the running app for the FE guide (pattern: `scripts/capture_referral.py`, output `docs/fe-integration-captures/billing/`; every payload/status/error copied from a real response; label what the sandbox cannot show); reports `docs/handoff/reports/captures-task-9|10|11/` already hold TestClient captures to reuse; update `docs/fe-integration-guide-billing.md` in the SAME pass for every shape in rules above, and **announce contract changes to the dashboard builder session ("Billing FE ...") before/with the push**; SOP `docs/sop/dual_currency_billing.md`; checklist section in `/Users/adebayovictor/Documents/dev/luran/docs/checklist/master.md` (outside this repo); final whole-branch Opus review (point it at the ledger's `minor (deferred)` and `parked` lines); then open the PR to `develop` (never merge), CI green on the pushed head, no attribution, branch name `feature/dual-currency-billing`.
+- **Must appear in the guide/SOP/PR body (labels and UX consequences):** deploy backend + dashboard #129 together (default-to-USD); no USD undo before period end (`can_reactivate_until` is returned but no reactivation path exists); a refused paid charge is a manual refund/reconcile (error log lists ids); payer e-mail edited on the Flutterwave page => post-settlement lookup misses, the old plan is cancelled, `provider_subscription_id` NULL, the new plan renews unrecorded until the cancel-time lookup by the authenticated user's e-mail; UNVERIFIED on the sandbox (label each): custom first charge (`payment_plan` + `amount`), `amount` vs `charged_amount`, renewal `tx_ref` shape, `subscription.cancelled` and dispute payload shapes, plan-id presence in verify payloads, the Flutterwave cancelled-subscription status string, Paystack `get_subscription` fields (`email_token`, `next_payment_date`, customer code, status words); disputes unmapped are skipped (owner holds referral rewards by hand); `past_due` only from `active`.
+- **Owner to-dos still open:** free Docker disk space; merge order stays #216 (merged) -> this backend PR -> dashboard #128 -> dashboard phase-2 PR -> one prod promotion (live Flutterwave keys, the 6 live plans via the script, webhook URL `/api/v1/webhooks/flutterwave`, prod env update, `BILLING_PROVIDER_USD=flutterwave`); re-private `luranai-api`; fix GitHub Actions billing for `luran-dashboard`.
 
 ## 6. Open review findings and deferred minors (triage at the final review)
 
@@ -134,6 +116,8 @@ None are blocking. The full list is in `docs/handoff/billing-be-ledger.md` (line
 - The dc10 USD `UPDATE` overwrites prices on rerun.
 
 ## 7. Running things locally
+
+> Superseded where it conflicts with §5 (scratch Postgres on 55492 now; the Docker container is down).
 
 - **Never read, cat, grep or print any `.env*` file** except `.env.example`. Flutterwave sandbox keys sit in the main checkout's `.env` and `.env.staging`, unencrypted. Tests use fakes and `httpx.MockTransport` only.
 - Toolchain: Poetry with Python 3.11, matching CI (ruff 0.8.6, black 24.10.0). In a fresh worktree:

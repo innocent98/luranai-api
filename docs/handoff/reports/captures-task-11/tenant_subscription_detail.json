@@ -1,0 +1,25 @@
+{
+  "status_code": 200,
+  "request": null,
+  "response": {
+    "tenant_id": "3f7149ea-5ab3-4716-8eb6-69025914c271",
+    "tenant_name": "t-3a406708",
+    "subscription_tier": "professional",
+    "subscription_status": "active",
+    "billing_cycle": "monthly",
+    "trial_ends_at": null,
+    "subscription_starts_at": "2026-10-29T23:20:26+01:00",
+    "has_overrides": false,
+    "override_fields": [],
+    "billing_currency": "USD",
+    "billing_provider": "flutterwave",
+    "billing_currency_locked": true,
+    "recent_changes": [],
+    "total_payments": 3,
+    "total_revenue_naira": 45000.0,
+    "revenue_by_currency": {
+      "USD": 1500,
+      "NGN": 4500000
+    }
+  }
+}

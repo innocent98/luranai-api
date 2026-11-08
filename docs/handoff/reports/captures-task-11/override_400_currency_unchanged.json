@@ -1,0 +1,13 @@
+{
+  "status_code": 400,
+  "request": {
+    "currency": "NGN",
+    "reason": "Customer moved abroad"
+  },
+  "response": {
+    "detail": {
+      "code": "currency_unchanged",
+      "message": "The tenant already bills in this currency."
+    }
+  }
+}

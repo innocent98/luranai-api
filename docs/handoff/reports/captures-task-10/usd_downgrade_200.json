@@ -1,0 +1,20 @@
+{
+  "status_code": 200,
+  "request": {
+    "tier": "lite",
+    "reason": "Reducing costs"
+  },
+  "response": {
+    "success": true,
+    "message": "Your plan will change to lite when your current period ends on 2026-11-28. Until then you keep professional.",
+    "previous_tier": "professional",
+    "new_tier": "lite",
+    "next_billing_date": "2026-11-28T21:46:41Z",
+    "next_billing_amount_kobo": null,
+    "next_billing_amount": 1500,
+    "next_billing_currency": "USD",
+    "effective_at": "2026-11-28T21:46:41Z",
+    "checkout_required": true,
+    "warnings": []
+  }
+}

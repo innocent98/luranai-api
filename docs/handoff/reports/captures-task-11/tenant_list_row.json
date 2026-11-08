@@ -1,0 +1,29 @@
+{
+  "status_code": 200,
+  "request": null,
+  "response": {
+    "name": "t-665ace9b",
+    "display_name": "Admin Currency Test",
+    "description": null,
+    "long_description": null,
+    "support_headline": null,
+    "support_subheadline": null,
+    "support_hours": null,
+    "support_response_time": null,
+    "support_footer_note": null,
+    "is_publicly_listed": false,
+    "is_featured": false,
+    "status": "active",
+    "id": "2ea00621-2a5f-483a-872a-500adb46c690",
+    "public_slug": null,
+    "subscription_tier": "professional",
+    "subscription_status": "active",
+    "billing_cycle": "monthly",
+    "trial_ends_at": null,
+    "billing_currency": "USD",
+    "billing_provider": "flutterwave",
+    "created_at": "2026-11-08T23:20:40.063346+01:00",
+    "updated_at": "2026-11-08T23:20:40.063346+01:00",
+    "category": null
+  }
+}
