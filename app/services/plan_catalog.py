@@ -243,12 +243,17 @@ def build_feature_strings(tier: str, caps: dict[str, Any]) -> list[str]:
     return features
 
 
+# USD enterprise pricing: cents per team member per month (annual = 10 x monthly).
+ENTERPRISE_USD_CENTS_PER_MEMBER_MONTH = 300
+
 _IDENTITY: dict[str, dict[str, Any]] = {
     "trial": {
         "display_name": "Trial",
         "description": "Try Luran with core AI support and starter limits.",
         "monthly_price_kobo": 0,
         "annual_price_kobo": 0,
+        "monthly_price_usd_cents": 0,
+        "annual_price_usd_cents": 0,
         "sort_order": 0,
     },
     "lite": {
@@ -256,6 +261,8 @@ _IDENTITY: dict[str, dict[str, Any]] = {
         "description": "For small teams getting started.",
         "monthly_price_kobo": 1_500_000,  # 15,000 naira/month
         "annual_price_kobo": 15_000_000,  # 150,000 naira/year (10 months of monthly)
+        "monthly_price_usd_cents": 1500,
+        "annual_price_usd_cents": 15000,
         "sort_order": 1,
     },
     "professional": {
@@ -263,6 +270,8 @@ _IDENTITY: dict[str, dict[str, Any]] = {
         "description": "Advanced features for growing teams",
         "monthly_price_kobo": 4_000_000,  # 40,000 naira/month
         "annual_price_kobo": 40_000_000,  # 400,000 naira/year
+        "monthly_price_usd_cents": 4000,
+        "annual_price_usd_cents": 40000,
         "sort_order": 2,
     },
     "growth": {
@@ -270,6 +279,8 @@ _IDENTITY: dict[str, dict[str, Any]] = {
         "description": "Perfect for scaling businesses with growing customer support needs",
         "monthly_price_kobo": 8_000_000,  # 80,000 naira/month
         "annual_price_kobo": 80_000_000,  # 800,000 naira/year
+        "monthly_price_usd_cents": 7000,
+        "annual_price_usd_cents": 70000,
         "sort_order": 3,
     },
     "enterprise": {
@@ -277,6 +288,8 @@ _IDENTITY: dict[str, dict[str, Any]] = {
         "description": "Custom pricing for high-scale operations (10,001+ conversations a month)",
         "monthly_price_kobo": 0,  # Contact for pricing
         "annual_price_kobo": 0,  # Contact for pricing
+        "monthly_price_usd_cents": 0,
+        "annual_price_usd_cents": 0,
         "sort_order": 4,
     },
 }
