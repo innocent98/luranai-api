@@ -2316,3 +2316,215 @@ def test_paystack_settlement_locks_payment_then_tenant_then_offer(pg_client, db_
     finally:
         sa_event.remove(engine, "before_cursor_execute", spy)
     assert locks[:3] == ["payment_transactions", "tenants", "enterprise_offers"], locks
+
+
+# ---- fix round 1 (I-2): the previous Paystack subscription is cancelled after enterprise ---
+
+PREVIOUS_FLAG = "enterprise_previous_subscription_not_cancelled"
+
+
+def _old_subscription(db, tenant, code="SUB_old", customer="CUS_old", **kw):
+    """The tenant's earlier successful Paystack payment that carries its subscription code."""
+    return _success_row(
+        db,
+        tenant,
+        customer=customer,
+        subscription_code=code,
+        paid_at=datetime.now(UTC) - timedelta(days=10),
+        **kw,
+    )
+
+
+def _ngn_buyer(db, **kw):
+    now = datetime.now(UTC)
+    kw.setdefault("subscription_tier", "professional")
+    kw.setdefault("subscription_status", "active")
+    kw.setdefault("billing_cycle", "monthly")
+    kw.setdefault("billing_provider", "paystack")
+    kw.setdefault("subscription_starts_at", now - timedelta(days=10))
+    kw.setdefault("subscription_ends_at", None)
+    return _tenant(db, "NGN", **kw)
+
+
+async def _settle_paystack(client, db, auth, tenant, handler=None, tx=None):
+    if tx is None:
+        _offer_for(client, auth, tenant)
+        tx = _checkout(client, db, tenant)
+    handler = handler or _handler(db)
+    result = handler.handle_event("charge.success", _paystack_event(tx))
+    await handler.run_deferred()
+    return tx, result
+
+
+async def test_enterprise_settlement_cancels_the_previous_paystack_subscription_once(
+    pg_client, db_session, gw, auth
+):
+    tenant = _ngn_buyer(db_session)
+    _old_subscription(db_session, tenant)
+    _offer_for(pg_client, auth, tenant)
+    tx = _checkout(pg_client, db_session, tenant)
+    handler = _handler(db_session)
+    assert handler.handle_event("charge.success", _paystack_event(tx))["status"] == "success"
+    await handler.run_deferred()
+    assert gw.ps_get_calls == ["SUB_old"]
+    assert gw.ps_cancelled == [("SUB_old", "tok_placeholder")]  # fetched from the provider
+    assert _fresh(db_session, tenant).subscription_tier == "enterprise"
+    assert _flags(db_session, tenant, PREVIOUS_FLAG) == []
+
+    # a redelivery of the same event is a no-op: no second cancel
+    again = _handler(db_session)
+    assert (
+        again.handle_event("charge.success", _paystack_event(tx))["status"] == "already_processed"
+    )
+    await again.run_deferred()
+    assert gw.ps_cancelled == [("SUB_old", "tok_placeholder")]
+
+
+async def test_stored_provider_subscription_id_wins_over_payment_rows(
+    pg_client, db_session, gw, auth
+):
+    tenant = _ngn_buyer(db_session, provider_subscription_id="SUB_stored")
+    _old_subscription(db_session, tenant)
+    await _settle_paystack(pg_client, db_session, auth, tenant)
+    assert [c for c, _ in gw.ps_cancelled] == ["SUB_stored"]
+
+
+async def test_the_just_settled_row_and_its_new_subscription_are_never_the_old_one(
+    pg_client, db_session, gw, auth
+):
+    tenant = _ngn_buyer(db_session)
+    _old_subscription(db_session, tenant)
+    _offer_for(pg_client, auth, tenant)
+    tx = _checkout(pg_client, db_session, tenant)
+    tx.subscription_code = "SUB_new1"  # the new subscription is already attached to the new row
+    db_session.commit()
+    await _settle_paystack(pg_client, db_session, auth, tenant, tx=tx)
+    assert [c for c, _ in gw.ps_cancelled] == ["SUB_old"]  # not the more recent SUB_new1
+
+
+async def test_a_previous_subscription_that_is_really_the_offers_plan_is_not_cancelled(
+    pg_client, db_session, gw, auth
+):
+    """subscription.create can arrive before charge.success and be attached to the OLD row."""
+    tenant = _ngn_buyer(db_session)
+    _old_subscription(db_session, tenant, code="SUB_misattached")
+    _offer_for(pg_client, auth, tenant)
+    tx = _checkout(pg_client, db_session, tenant)
+    gw.ps_subs["SUB_misattached"] = {
+        "status": "active",
+        "email_token": "tok_placeholder",
+        "plan": {"plan_code": "PLN_ent_1"},  # the offer's own plan: this is the NEW subscription
+    }
+    await _settle_paystack(pg_client, db_session, auth, tenant, tx=tx)
+    assert gw.ps_cancelled == []
+    assert _flags(db_session, tenant, PREVIOUS_FLAG)
+    assert _fresh(db_session, tenant).subscription_tier == "enterprise"
+
+
+async def test_no_previous_subscription_means_no_call_and_no_flag(pg_client, db_session, gw, auth):
+    tenant = _ngn_buyer(db_session, subscription_tier="trial", subscription_status="trial_expired")
+    await _settle_paystack(pg_client, db_session, auth, tenant)
+    assert gw.ps_get_calls == [] and gw.ps_cancelled == []
+    assert _flags(db_session, tenant, PREVIOUS_FLAG) == []
+
+
+async def test_a_code_another_tenant_holds_is_not_cancelled_and_is_flagged(
+    pg_client, db_session, gw, auth
+):
+    other = _ngn_buyer(db_session)
+    _old_subscription(db_session, other, code="SUB_shared", customer="CUS_other")
+    tenant = _ngn_buyer(db_session)
+    _old_subscription(db_session, tenant, code="SUB_shared", customer="CUS_mine")
+    await _settle_paystack(pg_client, db_session, auth, tenant)
+    assert gw.ps_cancelled == [] and gw.ps_get_calls == []
+    assert _flags(db_session, tenant, PREVIOUS_FLAG)
+    assert _fresh(db_session, tenant).subscription_tier == "enterprise"
+
+
+async def test_a_code_stored_on_another_tenants_row_is_not_cancelled_and_is_flagged(
+    pg_client, db_session, gw, auth
+):
+    _ngn_buyer(db_session, provider_subscription_id="SUB_held")
+    tenant = _ngn_buyer(db_session)
+    _old_subscription(db_session, tenant, code="SUB_held")
+    await _settle_paystack(pg_client, db_session, auth, tenant)
+    assert gw.ps_cancelled == []
+    assert _flags(db_session, tenant, PREVIOUS_FLAG)
+
+
+async def test_an_ambiguous_customer_is_not_cancelled_and_is_flagged(
+    pg_client, db_session, gw, auth
+):
+    other = _ngn_buyer(db_session)
+    _success_row(db_session, other, customer="CUS_both")
+    tenant = _ngn_buyer(db_session)
+    _old_subscription(db_session, tenant, code="SUB_old", customer="CUS_both")
+    await _settle_paystack(pg_client, db_session, auth, tenant)
+    assert gw.ps_cancelled == []
+    assert _flags(db_session, tenant, PREVIOUS_FLAG)
+
+
+@pytest.mark.parametrize("failure", ["cancel", "get_subscription", "no_token"])
+async def test_a_failed_previous_cancel_is_flagged_and_the_settlement_stands(
+    pg_client, db_session, gw, auth, failure
+):
+    tenant = _ngn_buyer(db_session)
+    _old_subscription(db_session, tenant)
+    if failure == "cancel":
+        gw.ps_cancel_error = ProviderError("Payment provider error")
+    elif failure == "get_subscription":
+        gw.ps_get_error = ProviderError("Payment provider error")
+    else:
+        gw.ps_subs["SUB_old"] = {"status": "active", "email_token": ""}
+    messages, sink = _errors()
+    try:
+        tx, result = await _settle_paystack(pg_client, db_session, auth, tenant)
+    finally:
+        logger.remove(sink)
+    assert result["status"] == "success"
+    fresh = _fresh(db_session, tenant)
+    assert fresh.subscription_tier == "enterprise"
+    assert _offers(db_session, tenant)[0].status == "paid"
+    assert db_session.get(PaymentTransaction, tx.id).status == "success"
+    (flag,) = _flags(db_session, tenant, PREVIOUS_FLAG)
+    assert flag.payment_id == tx.id
+    log = "\n".join(messages)
+    assert str(tenant.id) in log and "SUB_old" in log
+    assert "tok_placeholder" not in log and EMAIL not in log
+
+
+async def test_a_non_enterprise_ngn_upgrade_does_not_cancel_anything(pg_client, db_session, gw):
+    tenant = _ngn_buyer(db_session, subscription_tier="lite")
+    _old_subscription(db_session, tenant)
+    tx = PaymentTransaction(
+        tenant_id=tenant.id,
+        reference=f"luran_sub_{uuid4().hex[:8]}",
+        amount=4_000_000,
+        currency="NGN",
+        provider="paystack",
+        tier="professional",
+        billing_cycle="monthly",
+        status="pending",
+    )
+    db_session.add(tx)
+    db_session.commit()
+    handler = _handler(db_session)
+    assert handler.handle_event("charge.success", _paystack_event(tx))["status"] == "success"
+    await handler.run_deferred()
+    assert gw.ps_get_calls == [] and gw.ps_cancelled == []
+    assert _flags(db_session, tenant) == []
+
+
+def test_the_paystack_route_cancels_the_previous_subscription_after_settlement(
+    pg_client, db_session, gw, auth
+):
+    from app.utils.http_rate_limiter import webhook_rate_limit
+
+    app.dependency_overrides[webhook_rate_limit] = lambda: None
+    tenant = _ngn_buyer(db_session)
+    _old_subscription(db_session, tenant)
+    _offer_for(pg_client, auth, tenant)
+    tx = _checkout(pg_client, db_session, tenant)
+    resp = _paystack_signed(pg_client, {"event": "charge.success", "data": _paystack_event(tx)})
+    assert resp.status_code == 200
+    assert [c for c, _ in gw.ps_cancelled] == ["SUB_old"]

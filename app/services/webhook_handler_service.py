@@ -14,7 +14,10 @@ from app.db.models.payment import PaymentTransaction
 from app.db.models.subscription import SubscriptionHistory
 from app.db.models.tenant import Tenant
 from app.services.billing import enterprise, registry, settlement
-from app.services.billing.currency import confirm_billing_currency
+from app.services.billing.currency import (
+    cancel_previous_paystack_subscription,
+    confirm_billing_currency,
+)
 from app.services.referral import notifications as referral_notifications
 from app.services.referral import payouts as referral_payouts
 from app.services.referral import rewards as referral_rewards
@@ -142,6 +145,8 @@ class WebhookHandlerService:
             return {"status": "skipped", "message": "Not a Paystack transaction"}
 
         offer_backed = enterprise.has_offer(transaction)
+        offer_plan_id = enterprise.pending_plan_id(transaction)  # read before paystack_data changes
+        tx_id, tenant_id = transaction.id, transaction.tenant_id
         if offer_backed and not self._offer_allows_settlement(transaction, data):
             return {"status": "skipped", "message": "Enterprise offer mismatch"}
 
@@ -242,6 +247,13 @@ class WebhookHandlerService:
 
         self.db.commit()
 
+        if offer_backed:
+            # After the commit: the settlement is durable first. The tenant's PREVIOUS Paystack
+            # subscription would otherwise keep charging next to the new Enterprise one.
+            self._deferred.append(
+                lambda: self._cancel_previous_subscription(tenant_id, tx_id, offer_plan_id)
+            )
+
         # After the commit, so the reward is durable first; a failure here is logged, never raised.
         if new_reward_id is not None:
             referral_notifications.send_conversion_notices(self.db, [new_reward_id])
@@ -252,6 +264,36 @@ class WebhookHandlerService:
             "transaction_id": str(transaction.id),
             "tenant_id": str(transaction.tenant_id),
         }
+
+    async def _cancel_previous_subscription(
+        self, tenant_id: UUID, tx_id: UUID, new_plan_id: str | None
+    ) -> None:
+        """Best effort, after an Enterprise settlement; any trouble is logged (ids) and flagged.
+
+        The settlement is never undone. ``already_processed`` redeliveries never reach this, so
+        the cancel is not repeated.
+        """
+        try:
+            outcome = await cancel_previous_paystack_subscription(
+                self.db, tenant_id, tx_id, forbidden_plan=new_plan_id
+            )
+        except Exception as exc:  # noqa: BLE001 - flagged below
+            self.db.rollback()
+            outcome = f"error_{type(exc).__name__}"
+        if outcome in ("ok", "not_found"):
+            logger.info(
+                f"Previous Paystack subscription of tenant {tenant_id} after Enterprise "
+                f"transaction {tx_id}: {outcome}"
+            )
+            return
+        logger.error(
+            f"Previous Paystack subscription of tenant {tenant_id} was NOT cancelled after "
+            f"Enterprise transaction {tx_id}: {outcome}; stop it by hand in Paystack"
+        )
+        settlement.raise_review_flag(
+            self.db, tenant_id, enterprise.PREVIOUS_NOT_CANCELLED_FLAG, payment_id=tx_id
+        )
+        self.db.commit()
 
     async def _disable_void_offer_subscription(
         self, code: str, token: str | None, tenant_id: UUID, offer_id: UUID

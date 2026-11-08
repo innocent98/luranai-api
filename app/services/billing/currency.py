@@ -85,12 +85,18 @@ class _ProviderOutcome:
     next_payment: datetime | None = None
 
 
-def _stored_subscription_code(db: Session, tenant: "Tenant", provider: str | None) -> str | None:
+def _stored_subscription_code(
+    db: Session,
+    tenant: "Tenant",
+    provider: str | None,
+    exclude_transaction_id: UUID | None = None,
+) -> str | None:
     """The provider subscription reference WE stored for this tenant, never a guess.
 
     Flutterwave: ``provider_subscription_id``. Paystack never writes that column; its code is on
     the tenant's latest successful Paystack payment row (set by the ``subscription.create``
-    webhook), with ``provider_subscription_id`` winning when present.
+    webhook), with ``provider_subscription_id`` winning when present. ``exclude_transaction_id``
+    leaves one payment row out (the row that was just settled, whose code is the NEW one).
     """
     from app.db.models.payment import PaymentTransaction
 
@@ -98,17 +104,15 @@ def _stored_subscription_code(db: Session, tenant: "Tenant", provider: str | Non
         return str(tenant.provider_subscription_id)
     if provider != "paystack":
         return None
-    code = db.scalar(
-        select(PaymentTransaction.subscription_code)
-        .where(
-            PaymentTransaction.tenant_id == tenant.id,
-            PaymentTransaction.provider == "paystack",
-            PaymentTransaction.status == "success",
-            PaymentTransaction.subscription_code.is_not(None),
-        )
-        .order_by(PaymentTransaction.created_at.desc())
-        .limit(1)
+    query = select(PaymentTransaction.subscription_code).where(
+        PaymentTransaction.tenant_id == tenant.id,
+        PaymentTransaction.provider == "paystack",
+        PaymentTransaction.status == "success",
+        PaymentTransaction.subscription_code.is_not(None),
     )
+    if exclude_transaction_id is not None:
+        query = query.where(PaymentTransaction.id != exclude_transaction_id)
+    code = db.scalar(query.order_by(PaymentTransaction.created_at.desc()).limit(1))
     return str(code) if code else None
 
 
@@ -182,12 +186,20 @@ def _response_customer_code(subscription: Any) -> str | None:
     return str(customer) if isinstance(customer, str) and customer else None
 
 
+def _response_plan_code(subscription: Any) -> str | None:
+    plan = subscription.get("plan") if isinstance(subscription, dict) else None
+    if isinstance(plan, dict):
+        plan = plan.get("plan_code")
+    return str(plan) if isinstance(plan, str) and plan else None
+
+
 async def _cancel_at_provider(
     db: Session,
     provider_name: str,
     code: str,
     tenant_id: UUID,
     customer_code: str | None = None,
+    forbidden_plan: str | None = None,
 ) -> _ProviderOutcome:
     """Stop renewals of ``code`` at its provider. Raises ``ProviderError`` on any doubt.
 
@@ -195,7 +207,9 @@ async def _cancel_at_provider(
     already reports the subscription as stopped. The Paystack e-mail token is fetched from the
     provider and goes nowhere but the cancel call (never logged, stored or returned). When the
     Paystack response names a customer it must be the customer on our payment row; a response
-    without one is accepted (that field's shape is unverified on the sandbox).
+    without one is accepted (that field's shape is unverified on the sandbox). A Paystack
+    subscription on ``forbidden_plan`` is refused: it is the subscription just bought, not the
+    one being replaced.
     """
     try:
         provider = registry.get_provider(provider_name, db)
@@ -203,6 +217,8 @@ async def _cancel_at_provider(
             data = await provider.get_subscription(code)
             theirs = _response_customer_code(data)
             if customer_code is not None and theirs is not None and theirs != customer_code:
+                raise ProviderError("Payment provider error")
+            if forbidden_plan is not None and _response_plan_code(data) == forbidden_plan:
                 raise ProviderError("Payment provider error")
             next_payment = _parse_provider_datetime(
                 data.get("next_payment_date") if isinstance(data, dict) else None
@@ -272,6 +288,58 @@ def _scheduled_end(
         boundary = starts + period * max(1, (now - starts) // period + 1)
         return boundary, tenant.subscription_status
     return now, "canceled"
+
+
+async def cancel_previous_paystack_subscription(
+    db: Session,
+    tenant_id: UUID,
+    exclude_transaction_id: UUID,
+    forbidden_plan: str | None = None,
+) -> str:
+    """Stop the tenant's PREVIOUS Paystack subscription after an Enterprise settlement.
+
+    Same guarded resolution as the currency override: the code WE stored (``provider_subscription_id``,
+    else the latest Paystack payment row with a code, leaving the just-settled row out), never one
+    another tenant holds, never an ambiguous customer, the e-mail token fetched from the provider
+    (the payer-supplied e-mail is never used), and never a subscription on ``forbidden_plan``
+    (the one just bought). Returns ``"ok"``, ``"not_found"`` (no previous subscription: normal for
+    a first purchase), ``"held_by_other_tenant"``, ``"ambiguous_customer"`` or
+    ``"provider_error"``; it never raises. The caller flags every outcome except ok/not_found.
+    """
+    from app.db.models.payment import PaymentTransaction
+    from app.db.models.tenant import Tenant
+    from app.services.billing.checkout import held_by_other_tenant
+
+    tenant = db.get(Tenant, tenant_id)
+    if tenant is None:
+        return "not_found"
+    code = _stored_subscription_code(db, tenant, "paystack", exclude_transaction_id)
+    if code is None:
+        return "not_found"
+    new_row_code = db.scalar(
+        select(PaymentTransaction.subscription_code).where(
+            PaymentTransaction.id == exclude_transaction_id
+        )
+    )
+    if new_row_code is not None and str(new_row_code) == code:
+        return "provider_error"  # the stored id IS the new subscription: never cancel it
+    if held_by_other_tenant(db, code, tenant_id):
+        return "held_by_other_tenant"
+    conflict = _paystack_conflict(db, tenant, code)
+    if conflict is not None:
+        return conflict
+    try:
+        await _cancel_at_provider(
+            db,
+            "paystack",
+            code,
+            tenant_id,
+            _paystack_source_customer(db, tenant, code),
+            forbidden_plan=forbidden_plan,
+        )
+    except ProviderError:
+        return "provider_error"
+    return "ok"
 
 
 def _has_live_subscription(tenant: "Tenant", now: datetime) -> bool:
