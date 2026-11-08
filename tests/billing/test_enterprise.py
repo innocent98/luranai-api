@@ -1892,3 +1892,46 @@ def test_paystack_rows_without_an_offer_keep_todays_settlement(pg_client, db_ses
     del data["amount"]  # today's handler never checked the amount of a non-offer row
     assert _handle(db_session, data)["status"] == "success"
     assert _fresh(db_session, tenant).subscription_tier == "lite"
+
+
+# ---- fix round 1: provider id guard, shared timestamp parser -----------------------------
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("bad_id", ["abc", "12/../x", "", "1 2", "9" * 21, None, True])
+async def test_flutterwave_create_plan_validates_the_returned_plan_id(_fw_cfg, bad_id):
+    """A returned id that is not digits would later go into a URL or a request body."""
+    body = {"data": {"id": bad_id}}
+    with pytest.raises(ProviderError):
+        await _fw(_recorder(httpx.Response(200, json=body), [])).create_plan(
+            "n", 7500, "monthly", "USD"
+        )
+
+
+@pytest.mark.asyncio
+async def test_offer_with_an_invalid_flutterwave_plan_id_is_502_and_nothing_stored(
+    pg_client, db_session, auth, monkeypatch
+):
+    def bad(self, request):
+        return httpx.Response(200, json={"data": {"id": "../evil"}})
+
+    def get_provider(name, db):
+        return FlutterwaveProvider(db, transport=httpx.MockTransport(lambda r: bad(None, r)))
+
+    monkeypatch.setattr(registry, "get_provider", get_provider)
+    tenant = _tenant(db_session, "USD")
+    resp = _make_offer(pg_client, auth, tenant)[1]
+    assert resp.status_code == 502 and resp.json()["detail"]["code"] == "provider_error"
+    assert _offers(db_session, tenant) == []
+
+
+def test_provider_timestamp_parser_is_shared_and_lenient():
+    from app.utils.datetime import parse_iso_datetime
+
+    assert parse_iso_datetime("2026-11-08T12:00:00.000Z") == datetime(
+        2026, 11, 8, 12, 0, tzinfo=UTC
+    )
+    assert parse_iso_datetime("2026-11-08T12:00:00").tzinfo is not None
+    assert parse_iso_datetime("garbage") is None
+    assert parse_iso_datetime(None) is None
+    assert parse_iso_datetime("") is None

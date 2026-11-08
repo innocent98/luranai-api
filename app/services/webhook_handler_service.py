@@ -16,8 +16,8 @@ from app.services.billing.currency import confirm_billing_currency
 from app.services.referral import notifications as referral_notifications
 from app.services.referral import payouts as referral_payouts
 from app.services.referral import rewards as referral_rewards
-from app.services.billing.providers.paystack import _parse_paid_at
 from app.services.subscription_service import SubscriptionService
+from app.utils.datetime import parse_iso_datetime
 
 
 class WebhookHandlerService:
@@ -246,7 +246,7 @@ class WebhookHandlerService:
         subscription it may have created is not cancellable here (no e-mail token) and must be
         stopped by hand.
         """
-        paid_at = _parse_paid_at(data.get("paid_at")) or datetime.now(UTC)
+        paid_at = parse_iso_datetime(data.get("paid_at")) or datetime.now(UTC)
         reason = enterprise.offer_refusal(
             self.db,
             transaction,

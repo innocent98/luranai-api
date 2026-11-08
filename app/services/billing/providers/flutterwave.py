@@ -168,8 +168,11 @@ class FlutterwaveProvider(BillingProvider):
                 "currency": "USD",
             },
         )
-        plan_id = (body.get("data") or {}).get("id")
-        if plan_id is None:
+        data = body.get("data")
+        plan_id = data.get("id") if isinstance(data, dict) else None
+        # The id goes into later request bodies and checkout calls: digits only, like every
+        # other provider id (a malformed answer is a provider error, never stored).
+        if isinstance(plan_id, bool) or not _DIGITS.fullmatch(str(plan_id)):
             raise ProviderError(_ERROR_MESSAGE)
         return str(plan_id)
 

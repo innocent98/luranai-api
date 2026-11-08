@@ -2,8 +2,6 @@
 
 import re
 from collections.abc import Mapping
-from datetime import UTC, datetime
-from typing import Any
 from uuid import uuid4
 
 import httpx
@@ -20,23 +18,13 @@ from app.services.billing.providers.base import (
     VerifiedCharge,
 )
 from app.services.paystack_service import PaystackService
+from app.utils.datetime import parse_iso_datetime
 
 
 _TIMEOUT = httpx.Timeout(connect=5, read=30, write=10, pool=5)
 _ERROR_MESSAGE = "Payment provider error"
 _PLAN_CODE = re.compile(r"[A-Za-z0-9_]{1,100}")
 _INTERVALS = {"monthly": "monthly", "annual": "annually"}
-
-
-def _parse_paid_at(value: Any) -> datetime | None:
-    """Parse Paystack's ISO-8601 timestamp (trailing "Z") to an aware datetime."""
-    if not isinstance(value, str) or not value:
-        return None
-    try:
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
 
 def _translate(exc: HTTPException) -> ProviderError:
@@ -237,7 +225,7 @@ class PaystackProvider(BillingProvider):
             currency=raw["currency"],
             customer_email=raw.get("customer_email"),
             card_country=country.upper() if isinstance(country, str) and country else None,
-            paid_at=_parse_paid_at(raw.get("paid_at")),
+            paid_at=parse_iso_datetime(raw.get("paid_at")),
             raw=raw,
         )
 
