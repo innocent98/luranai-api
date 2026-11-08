@@ -5,6 +5,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 
+from app.services.billing.money import Currency
+
 
 @dataclass(frozen=True)
 class CheckoutSession:
@@ -57,8 +59,19 @@ class BillingProvider(ABC):
         amount_minor: int | None,
         reference: str,
         callback_url: str,
+        plan_id: str | None = None,
     ) -> CheckoutSession:
-        """Start checkout. amount_minor=None means the plan's standard price."""
+        """Start checkout. amount_minor=None means the plan's standard price.
+
+        ``plan_id`` (an Enterprise offer's custom provider plan) charges that plan instead of the
+        tier's configured one; it needs an explicit ``amount_minor``.
+        """
+
+    @abstractmethod
+    async def create_plan(
+        self, name: str, amount_minor: int, interval: str, currency: Currency
+    ) -> str:
+        """Create a recurring provider plan and return its id. ``interval``: monthly | annual."""
 
     @abstractmethod
     async def verify(self, transaction_ref: str) -> VerifiedCharge: ...

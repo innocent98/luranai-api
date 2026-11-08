@@ -18,7 +18,7 @@ from loguru import logger
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.services.billing.money import plan_price_minor
+from app.services.billing.money import Currency, plan_price_minor
 from app.services.billing.providers.base import (
     BillingProvider,
     CheckoutSession,
@@ -149,7 +149,11 @@ class FlutterwaveProvider(BillingProvider):
             raise ProviderError("checkout_unavailable")
         return str(value)
 
-    async def create_plan(self, name: str, amount_minor: int, interval: str) -> str:
+    async def create_plan(
+        self, name: str, amount_minor: int, interval: str, currency: Currency = "USD"
+    ) -> str:
+        if currency != "USD":
+            raise ProviderError("Flutterwave plans support USD only")
         if amount_minor <= 0:
             raise ProviderError("Invalid plan amount")
         if interval not in _INTERVALS:
@@ -194,10 +198,18 @@ class FlutterwaveProvider(BillingProvider):
         amount_minor: int | None,
         reference: str,
         callback_url: str,
+        plan_id: str | None = None,
     ) -> CheckoutSession:
         if currency != "USD":
             raise ProviderError("Flutterwave checkout supports USD only")
-        plan_id = self.plan_id(tier, billing_cycle)
+        if plan_id is not None:
+            # An Enterprise offer's custom plan: the amount is the offer's, never a tier price.
+            if not isinstance(plan_id, str) or not _DIGITS.fullmatch(plan_id):
+                raise ProviderError("Invalid plan id")
+            if amount_minor is None:
+                raise ProviderError("Invalid checkout amount")
+        else:
+            plan_id = self.plan_id(tier, billing_cycle)
         if amount_minor is None:
             plan = PlanService(self.db).get_plan(tier)
             amount_minor = plan_price_minor(plan, "USD", billing_cycle)

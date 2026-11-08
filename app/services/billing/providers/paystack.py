@@ -1,13 +1,18 @@
 """Paystack implementation of BillingProvider; delegates to the existing PaystackService."""
 
+import re
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any
+from uuid import uuid4
 
+import httpx
 from fastapi import HTTPException
 from loguru import logger
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
+from app.services.billing.money import Currency
 from app.services.billing.providers.base import (
     BillingProvider,
     CheckoutSession,
@@ -15,6 +20,12 @@ from app.services.billing.providers.base import (
     VerifiedCharge,
 )
 from app.services.paystack_service import PaystackService
+
+
+_TIMEOUT = httpx.Timeout(connect=5, read=30, write=10, pool=5)
+_ERROR_MESSAGE = "Payment provider error"
+_PLAN_CODE = re.compile(r"[A-Za-z0-9_]{1,100}")
+_INTERVALS = {"monthly": "monthly", "annual": "annually"}
 
 
 def _parse_paid_at(value: Any) -> datetime | None:
@@ -37,9 +48,123 @@ def _translate(exc: HTTPException) -> ProviderError:
 class PaystackProvider(BillingProvider):
     name = "paystack"
 
-    def __init__(self, db: Session):
+    def __init__(self, db: Session, transport: httpx.AsyncBaseTransport | None = None):
         self.db = db
         self._service = PaystackService(db)
+        self._transport = transport  # tests inject an httpx.MockTransport (plan / custom init)
+
+    async def _post(self, path: str, payload: dict) -> dict:
+        """POST to Paystack; return the JSON dict of a ``status: true`` answer.
+
+        Every failure becomes a ``ProviderError`` with a generic message: the response body,
+        headers and secret key are never put into an exception or a log line (HTTP status and
+        path only).
+        """
+        try:
+            async with httpx.AsyncClient(
+                base_url=settings.PAYSTACK_BASE_URL,
+                transport=self._transport,
+                timeout=_TIMEOUT,
+                headers={"Authorization": f"Bearer {settings.PAYSTACK_SECRET_KEY}"},
+            ) as client:
+                resp = await client.post(path, json=payload)
+        except httpx.HTTPError:
+            logger.warning("Paystack POST {} request failed", path)
+            raise ProviderError(_ERROR_MESSAGE) from None
+        if not 200 <= resp.status_code < 300:
+            logger.warning("Paystack POST {} -> HTTP {}", path, resp.status_code)
+            raise ProviderError(_ERROR_MESSAGE, status_code=resp.status_code)
+        try:
+            body = resp.json()
+        except ValueError:
+            raise ProviderError(_ERROR_MESSAGE, status_code=resp.status_code) from None
+        if not isinstance(body, dict) or body.get("status") is not True:
+            raise ProviderError(_ERROR_MESSAGE, status_code=resp.status_code)
+        return body
+
+    async def create_plan(
+        self, name: str, amount_minor: int, interval: str, currency: Currency
+    ) -> str:
+        """Create a recurring Paystack plan (NGN only) and return its plan code."""
+        if currency != "NGN":
+            raise ProviderError("Paystack plans support NGN only")
+        if isinstance(amount_minor, bool) or not isinstance(amount_minor, int) or amount_minor <= 0:
+            raise ProviderError("Invalid plan amount")
+        if interval not in _INTERVALS:
+            raise ProviderError("Unsupported billing interval")
+        body = await self._post(
+            "/plan",
+            {
+                "name": name,
+                "amount": amount_minor,
+                "interval": _INTERVALS[interval],
+                "currency": "NGN",
+            },
+        )
+        code = (
+            (body.get("data") or {}).get("plan_code")
+            if isinstance(body.get("data"), dict)
+            else None
+        )
+        if not isinstance(code, str) or not _PLAN_CODE.fullmatch(code):
+            raise ProviderError(_ERROR_MESSAGE)
+        return code
+
+    async def _initialize_with_plan(
+        self,
+        *,
+        tenant_id: str,
+        email: str,
+        tier: str,
+        billing_cycle: str,
+        currency: str,
+        amount_minor: int | None,
+        callback_url: str,
+        plan_id: str,
+    ) -> CheckoutSession:
+        """Direct ``/transaction/initialize`` charging one custom plan (an Enterprise offer)."""
+        if currency != "NGN":
+            raise ProviderError("Paystack checkout supports NGN only")
+        if (
+            amount_minor is None
+            or isinstance(amount_minor, bool)
+            or not isinstance(amount_minor, int)
+            or amount_minor <= 0
+        ):
+            raise ProviderError("Invalid checkout amount")
+        if not isinstance(plan_id, str) or not _PLAN_CODE.fullmatch(plan_id):
+            raise ProviderError("Invalid plan id")
+        reference = f"luran_ent_{tenant_id[:8]}_{uuid4().hex[:12]}"
+        body = await self._post(
+            "/transaction/initialize",
+            {
+                "email": email,
+                "amount": amount_minor,
+                "plan": plan_id,
+                "reference": reference,
+                "callback_url": callback_url,
+                "metadata": {
+                    "tenant_id": tenant_id,
+                    "tier": tier,
+                    "billing_cycle": billing_cycle,
+                    "subscription_type": "recurring",
+                },
+            },
+        )
+        data = body.get("data")
+        data = data if isinstance(data, dict) else {}
+        url = data.get("authorization_url")
+        if not isinstance(url, str) or not url or data.get("reference") != reference:
+            raise ProviderError(_ERROR_MESSAGE)
+        access_code = data.get("access_code")
+        return CheckoutSession(
+            provider=self.name,
+            authorization_url=url,
+            reference=reference,
+            amount=amount_minor,
+            currency="NGN",
+            access_code=access_code if isinstance(access_code, str) else None,
+        )
 
     async def initialize_subscription(
         self,
@@ -52,7 +177,20 @@ class PaystackProvider(BillingProvider):
         amount_minor: int | None,
         reference: str,
         callback_url: str,
+        plan_id: str | None = None,
     ) -> CheckoutSession:
+        if plan_id is not None:
+            # An Enterprise offer's custom plan: our own reference (`luran_ent_...`).
+            return await self._initialize_with_plan(
+                tenant_id=tenant_id,
+                email=email,
+                tier=tier,
+                billing_cycle=billing_cycle,
+                currency=currency,
+                amount_minor=amount_minor,
+                callback_url=callback_url,
+                plan_id=plan_id,
+            )
         # `reference` is ignored: Paystack generates its own and we use the returned one.
         if currency != "NGN":
             raise ProviderError("Paystack checkout supports NGN only")
