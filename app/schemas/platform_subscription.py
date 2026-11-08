@@ -96,6 +96,13 @@ class PricingPlanResponse(BaseModel):
     annual_price_naira: float
     annual_savings_naira: float
     annual_discount_percentage: float
+    currency: str = "NGN"
+    monthly_price: int = 0
+    annual_price: int = 0
+    monthly_price_display: str = ""
+    annual_price_display: str = ""
+    annual_savings: int = 0
+    checkout_available: bool = True
     capabilities: dict
     features: list[str]
     is_popular: bool = False

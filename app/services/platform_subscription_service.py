@@ -21,6 +21,8 @@ from app.schemas.platform_subscription import (
     TrialExtensionResponse,
 )
 from app.utils.datetime import ensure_utc_aware
+from app.services.billing.money import Currency, format_money, plan_price_minor
+from app.services.billing.registry import provider_for_currency
 from app.services.entitlements import apply_plan_to_capabilities
 from app.services.plan_service import PlanService
 from app.services.subscription_service import SubscriptionService
@@ -511,9 +513,12 @@ class PlatformSubscriptionService:
             offset=offset,
         )
 
-    def get_pricing_plans(self) -> list[PricingPlanResponse]:
+    def get_pricing_plans(self, currency: Currency = "NGN") -> list[PricingPlanResponse]:
         """
         Get public pricing information for all tiers.
+
+        The legacy ``*_kobo``/``*_naira`` fields always carry NGN; the new
+        ``monthly_price``/``annual_price`` fields are minor units of ``currency``.
 
         Note: Enterprise tier is excluded from public plans (contact-only).
 
@@ -521,6 +526,7 @@ class PlatformSubscriptionService:
             List of pricing plans with capabilities and features
         """
         plans = []
+        checkout_available = provider_for_currency(currency, self.db) is not None
 
         # Get all active plans from database
         db_plans = self.plan_service.get_all_plans(active_only=True)
@@ -535,11 +541,16 @@ class PlatformSubscriptionService:
             monthly_naira = monthly_kobo / 100
             annual_naira = annual_kobo / 100
 
-            # Calculate savings
+            # Calculate savings (legacy NGN, naira)
             annual_equivalent = monthly_naira * 12
             annual_savings = annual_equivalent - annual_naira
+
+            # Requested-currency prices, integer minor units
+            monthly_minor = plan_price_minor(plan, currency, "monthly")
+            annual_minor = plan_price_minor(plan, currency, "annual")
+            savings_minor = monthly_minor * 12 - annual_minor
             annual_discount_pct = (
-                (annual_savings / annual_equivalent * 100) if annual_equivalent > 0 else 0
+                savings_minor * 100 / (monthly_minor * 12) if monthly_minor > 0 else 0
             )
 
             pricing_plan = PricingPlanResponse(
@@ -552,6 +563,13 @@ class PlatformSubscriptionService:
                 annual_price_naira=float(annual_naira),
                 annual_savings_naira=float(annual_savings),
                 annual_discount_percentage=round(annual_discount_pct, 1),
+                currency=currency,
+                monthly_price=monthly_minor,
+                annual_price=annual_minor,
+                monthly_price_display=format_money(monthly_minor, currency),
+                annual_price_display=format_money(annual_minor, currency),
+                annual_savings=savings_minor,
+                checkout_available=checkout_available,
                 capabilities=plan.get_capabilities(),
                 features=list(plan.features or []),
                 is_popular=str(plan.tier) == "professional",  # Mark professional as popular

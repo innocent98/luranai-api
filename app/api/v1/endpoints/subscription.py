@@ -1,6 +1,6 @@
 """Subscription management endpoints."""
 
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
@@ -232,6 +232,7 @@ async def verify_subscription_payment(
     dependencies=[Depends(subscription_read_rate_limit)],
 )
 async def get_pricing_plans(
+    currency: Literal["NGN", "USD"] | None = None,
     db: Session = Depends(get_db),
 ):
     """
@@ -247,6 +248,7 @@ async def get_pricing_plans(
     along with capabilities, features list, and savings calculations.
 
     Args:
+        currency: NGN (default) or USD; selects the monthly_price/annual_price fields
         db: Database session
 
     Returns:
@@ -255,7 +257,7 @@ async def get_pricing_plans(
     service = PlatformSubscriptionService(db)
 
     try:
-        plans = service.get_pricing_plans()
+        plans = service.get_pricing_plans(currency or "NGN")
         return plans
     except Exception as e:
         raise HTTPException(

@@ -8,7 +8,11 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.db.models.subscription import SubscriptionHistory
+from app.db.models.subscription_plan import SubscriptionPlan
 from app.db.models.tenant import Tenant, TenantCapabilities
+from app.services.billing.currency import has_active_paid_subscription
+from app.services.billing.money import plan_price_minor, tenant_currency
+from app.services.billing.registry import provider_for_currency
 from app.services.entitlements import apply_plan_to_capabilities
 from app.services.plan_service import PlanService
 from app.utils.datetime import ensure_utc_aware
@@ -152,6 +156,19 @@ class SubscriptionService:
             and tenant.subscription_tier != "trial"
         )
 
+        currency = tenant_currency(tenant)
+        current_plan_price: int | None = None
+        if tenant.subscription_tier not in ("trial", "enterprise"):
+            plan = (
+                self.db.query(SubscriptionPlan)
+                .filter(SubscriptionPlan.tier == tenant.subscription_tier)
+                .first()
+            )
+            if plan is not None:
+                current_plan_price = plan_price_minor(
+                    plan, currency, "annual" if tenant.billing_cycle == "annual" else "monthly"
+                )
+
         return {
             "tenant_id": tenant.id,
             "tenant_name": tenant.name,
@@ -166,6 +183,11 @@ class SubscriptionService:
             "can_cancel": can_cancel,
             "is_trial": is_trial,
             "days_until_expiry": days_until_expiry,
+            "billing_currency": currency,
+            "billing_provider": tenant.billing_provider,
+            "billing_currency_locked": has_active_paid_subscription(tenant, now),
+            "checkout_available": provider_for_currency(currency, self.db) is not None,
+            "current_plan_price": current_plan_price,
         }
 
     def cancel_subscription(

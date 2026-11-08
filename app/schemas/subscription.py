@@ -34,6 +34,17 @@ class MySubscriptionResponse(BaseModel):
     can_cancel: bool = Field(..., description="Whether user can cancel (active paid subscription)")
     is_trial: bool = Field(..., description="Whether currently on trial")
     days_until_expiry: int | None = Field(None, description="Days until trial/subscription expires")
+    billing_currency: str = Field("NGN", description="Tenant billing currency: NGN or USD")
+    billing_provider: str | None = Field(None, description="Provider of the live subscription")
+    billing_currency_locked: bool = Field(
+        False, description="True while a paid subscription period is active (currency fixed)"
+    )
+    checkout_available: bool = Field(
+        True, description="Whether a payment provider is configured for billing_currency"
+    )
+    current_plan_price: int | None = Field(
+        None, description="Current plan price in minor units of billing_currency; null on trial"
+    )
 
     model_config = ConfigDict(
         json_schema_extra={
