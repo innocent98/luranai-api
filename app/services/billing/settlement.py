@@ -127,6 +127,41 @@ def flag_foreign_card_on_first_naira_charge(
         return None
 
 
+def raise_review_flag(
+    db: Session, tenant_id: UUID, reason: str, payment_id: UUID | None = None
+) -> BillingReviewFlag | None:
+    """Make a manual step visible in the admin flags list. Does NOT commit (the caller does).
+
+    One flag per (tenant, reason): an open one stays as it is (the log has the ids of every
+    incident); a resolved one is reopened and pointed at the new payment, so a later incident is
+    never lost behind the unique key. Ids only, never an e-mail.
+    """
+    existing = db.execute(
+        select(BillingReviewFlag)
+        .where(BillingReviewFlag.tenant_id == tenant_id, BillingReviewFlag.reason == reason)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).scalar_one_or_none()
+    if existing is not None:
+        if existing.status != "open":
+            previous = existing.resolution or ""
+            existing.status = "open"
+            existing.payment_id = payment_id
+            existing.reviewed_by = None
+            existing.reviewed_at = None
+            existing.resolution = f"(reopened) previous resolution: {previous}"[:2000]
+        return existing
+    try:
+        with db.begin_nested():
+            flag = BillingReviewFlag(
+                tenant_id=tenant_id, payment_id=payment_id, reason=reason, status="open"
+            )
+            db.add(flag)
+        return flag
+    except IntegrityError:
+        return None
+
+
 def settle_successful_charge(
     db: Session,
     transaction: PaymentTransaction,

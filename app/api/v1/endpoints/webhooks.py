@@ -107,6 +107,9 @@ async def paystack_webhook(
     try:
         webhook_handler = WebhookHandlerService(db)
         result = webhook_handler.handle_event(event_type, data)
+        # Provider calls queued by the handler (e.g. disabling a void Enterprise offer's
+        # subscription); never raises.
+        await webhook_handler.run_deferred()
 
         return JSONResponse(
             status_code=status.HTTP_200_OK,

@@ -1,17 +1,19 @@
 """Paystack webhook event handler service."""
 
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
 from fastapi import HTTPException, status
 from loguru import logger
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.models.payment import PaymentTransaction
 from app.db.models.subscription import SubscriptionHistory
 from app.db.models.tenant import Tenant
-from app.services.billing import enterprise, settlement
+from app.services.billing import enterprise, registry, settlement
 from app.services.billing.currency import confirm_billing_currency
 from app.services.referral import notifications as referral_notifications
 from app.services.referral import payouts as referral_payouts
@@ -26,6 +28,22 @@ class WebhookHandlerService:
     def __init__(self, db: Session):
         self.db = db
         self.subscription_service = SubscriptionService(db)
+        # Provider calls a (sync) handler needs AFTER its commit. The webhook route awaits
+        # ``run_deferred()``; it never raises, so a failure here cannot turn the event into a 5xx.
+        self._deferred: list[Callable[[], Awaitable[None]]] = []
+
+    async def run_deferred(self) -> None:
+        """Run the provider calls queued by ``handle_event``; failures are logged, never raised."""
+        pending, self._deferred = self._deferred, []
+        for action in pending:
+            try:
+                await action()
+            except Exception as exc:  # noqa: BLE001 - the event was already acknowledged
+                logger.error(f"Deferred webhook action failed: {type(exc).__name__}")
+                try:
+                    self.db.rollback()
+                except Exception:  # noqa: BLE001 - nothing more to do for a broken session
+                    pass
 
     def handle_event(self, event_type: str, data: dict) -> dict:
         """
@@ -235,6 +253,29 @@ class WebhookHandlerService:
             "tenant_id": str(transaction.tenant_id),
         }
 
+    async def _disable_void_offer_subscription(
+        self, code: str, token: str | None, tenant_id: UUID, offer_id: UUID
+    ) -> None:
+        """Disable a Paystack subscription of a void offer; on any failure log ids and flag it."""
+        try:
+            if not token:
+                raise ValueError("no email token in the event")
+            provider = registry.get_provider("paystack", self.db)
+            await provider.cancel(code, email_token=token)
+            logger.info(
+                f"Disabled subscription {code} of void Enterprise offer {offer_id} "
+                f"(tenant {tenant_id})"
+            )
+        except Exception as exc:  # noqa: BLE001 - flagged for a manual stop below
+            logger.error(
+                f"Could not disable subscription {code} of void Enterprise offer {offer_id} "
+                f"(tenant {tenant_id}): {type(exc).__name__}; stop it by hand in Paystack"
+            )
+            settlement.raise_review_flag(
+                self.db, tenant_id, enterprise.SUBSCRIPTION_NOT_DISABLED_FLAG
+            )
+            self.db.commit()
+
     def _offer_allows_settlement(self, transaction: PaymentTransaction, data: dict) -> bool:
         """Judge an Enterprise offer-backed charge; on refusal fail the row and say so (False).
 
@@ -247,6 +288,13 @@ class WebhookHandlerService:
         stopped by hand.
         """
         paid_at = parse_iso_datetime(data.get("paid_at")) or datetime.now(UTC)
+        # Lock order everywhere: payment row (held) -> tenant -> offer.
+        self.db.execute(
+            select(Tenant)
+            .where(Tenant.id == transaction.tenant_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
         reason = enterprise.offer_refusal(
             self.db,
             transaction,
@@ -264,6 +312,19 @@ class WebhookHandlerService:
         transaction.status = "failed"
         transaction.error_message = enterprise.OFFER_REFUSAL_MESSAGE
         self.db.commit()  # releases the row and offer locks
+        # Visible in the admin flags list: the customer was charged and the recurring Paystack
+        # subscription may be live. Ids only. A failure here never changes the answer.
+        try:
+            settlement.raise_review_flag(
+                self.db, tenant_id, enterprise.REFUSED_CHARGE_FLAG, payment_id=tx_id
+            )
+            self.db.commit()
+        except Exception as exc:  # noqa: BLE001 - the refusal log line above is the record
+            self.db.rollback()
+            logger.error(
+                f"Review flag for refused transaction {tx_id} (tenant {tenant_id}) failed: "
+                f"{type(exc).__name__}"
+            )
         return False
 
     def _create_referral_reward(self, transaction: PaymentTransaction) -> UUID | None:
@@ -367,6 +428,25 @@ class WebhookHandlerService:
             raise ValueError("Missing subscription_code in subscription.create event")
 
         logger.info(f"Handling subscription creation: {subscription_code} (plan: {plan_code})")
+
+        void_offer = enterprise.void_offer_for_plan(self.db, plan_code)
+        if void_offer is not None:
+            # The plan belongs to an Enterprise offer that was voided: nobody can settle it, so
+            # this recurring subscription would charge a customer for nothing. Disable it with
+            # the EVENT's own code and token (provider-delivered, not a payer-e-mail lookup) and
+            # attach it to no payment row. Open, paid and expired-but-unsettled offers are never
+            # touched here: webhook order is not guaranteed.
+            offer_id, offer_tenant = void_offer.id, void_offer.tenant_id
+            token = data.get("email_token")
+            self._deferred.append(
+                lambda: self._disable_void_offer_subscription(
+                    str(subscription_code),
+                    token if isinstance(token, str) else None,
+                    offer_tenant,
+                    offer_id,
+                )
+            )
+            return {"status": "skipped", "message": "Subscription of a void Enterprise offer"}
 
         # Find most recent successful transaction for this customer
         transaction = (

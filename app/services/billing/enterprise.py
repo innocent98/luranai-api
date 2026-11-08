@@ -44,6 +44,12 @@ MAX_AMOUNT_MINOR = 2_000_000_000
 # The one currency each provider can take (also used by checkout).
 PROVIDER_CURRENCY = {"paystack": "NGN", "flutterwave": "USD"}
 _CYCLES = ("monthly", "annual")
+# Billing review flag reasons (ids only, never an e-mail): a refused PAID Paystack charge, a
+# Paystack subscription of a void offer that could not be disabled, and a previous subscription
+# that could not be cancelled after an Enterprise settlement. Each needs a manual step.
+REFUSED_CHARGE_FLAG = "enterprise_charge_refused"
+SUBSCRIPTION_NOT_DISABLED_FLAG = "enterprise_subscription_not_disabled"
+PREVIOUS_NOT_CANCELLED_FLAG = "enterprise_previous_subscription_not_cancelled"
 OFFER_REFUSAL_MESSAGE = "Enterprise offer is not payable or does not match the charge"
 
 __all__ = [
@@ -379,6 +385,29 @@ def offer_refusal(
     ):
         return "row_mismatch"
     return None
+
+
+def void_offer_for_plan(db: Session, plan_code: object) -> EnterpriseOffer | None:
+    """The VOID Paystack offer behind ``plan_code``, only when every offer with that plan is void.
+
+    An open, paid or expired-but-unsettled offer on the plan means a payment may still be (or
+    already was) legitimately settled, so nothing is returned and the subscription is left alone.
+    """
+    if not isinstance(plan_code, str) or not plan_code:
+        return None
+    offers = list(
+        db.execute(
+            select(EnterpriseOffer)
+            .where(
+                EnterpriseOffer.provider == "paystack",
+                EnterpriseOffer.provider_plan_id == plan_code,
+            )
+            .order_by(EnterpriseOffer.created_at.desc())
+        ).scalars()
+    )
+    if not offers or any(o.status != "void" for o in offers):
+        return None
+    return offers[0]
 
 
 def mark_offer_paid(db: Session, transaction: "PaymentTransaction") -> None:

@@ -372,6 +372,13 @@ class Gateway:
         self.cancel_error: Exception | None = None
         self.find_calls: list[tuple] = []
         self.new_subscription_id: str | None = "9001"
+        # Paystack subscription doubles (get_subscription / cancel)
+        self.ps_plan_counter = 0
+        self.ps_subs: dict[str, dict] = {}
+        self.ps_cancelled: list[tuple[str, str | None]] = []
+        self.ps_get_calls: list[str] = []
+        self.ps_cancel_error: Exception | None = None
+        self.ps_get_error: Exception | None = None
 
     def _record(self, name: str, request: httpx.Request) -> dict:
         body = json.loads(request.content) if request.content else {}
@@ -383,7 +390,9 @@ class Gateway:
         if request.url.path == "/plan":
             if self.fail_plan_with:
                 return httpx.Response(self.fail_plan_with, json={"message": "boom"})
-            return httpx.Response(200, json={"status": True, "data": {"plan_code": "PLN_ent_1"}})
+            self.ps_plan_counter += 1
+            code = f"PLN_ent_{self.ps_plan_counter}"
+            return httpx.Response(200, json={"status": True, "data": {"plan_code": code}})
         if request.url.path == "/transaction/initialize":
             return httpx.Response(
                 200,
@@ -440,6 +449,34 @@ class _FwDouble(FlutterwaveProvider):
         return self.gw.new_subscription_id
 
 
+class _PsDouble(PaystackProvider):
+    """Real plan creation / checkout over the mock transport; subscription calls are doubles."""
+
+    def __init__(self, db, gateway: Gateway):
+        super().__init__(db, transport=httpx.MockTransport(gateway.paystack_handler))
+        self.gw = gateway
+
+    async def get_subscription(self, subscription_id):
+        self.gw.ps_get_calls.append(subscription_id)
+        if self.gw.ps_get_error:
+            raise self.gw.ps_get_error
+        return dict(
+            self.gw.ps_subs.get(
+                subscription_id,
+                {
+                    "status": "active",
+                    "email_token": "tok_placeholder",
+                    "plan": {"plan_code": "PLN_old"},
+                },
+            )
+        )
+
+    async def cancel(self, subscription_id, *, email_token=None):
+        if self.gw.ps_cancel_error:
+            raise self.gw.ps_cancel_error
+        self.gw.ps_cancelled.append((subscription_id, email_token))
+
+
 @pytest.fixture(autouse=True)
 def _cfg(monkeypatch):
     app.dependency_overrides[platform_admin_rate_limit] = lambda: None
@@ -461,7 +498,7 @@ def gw(db_session, monkeypatch):
     def get_provider(name, db):
         if name == "flutterwave":
             return _FwDouble(db, gateway)
-        return PaystackProvider(db, transport=httpx.MockTransport(gateway.paystack_handler))
+        return _PsDouble(db, gateway)
 
     monkeypatch.setattr(registry, "get_provider", get_provider)
     return gateway
@@ -2036,3 +2073,246 @@ def test_the_locked_flag_and_the_soft_lock_rule_are_unchanged_for_enterprise(pg_
     assert has_active_paid_subscription(tenant, datetime.now(UTC)) is False
     _login(tenant)
     assert pg_client.get(MY_SUB).json()["billing_currency_locked"] is False
+
+
+# ---- fix round 1 (I-1): refused Paystack enterprise charge and void-offer subscriptions ---
+
+REFUSED_FLAG = "enterprise_charge_refused"
+NOT_DISABLED_FLAG = "enterprise_subscription_not_disabled"
+
+
+def _flags(db, tenant, reason=None):
+    from app.db.models.billing_flag import BillingReviewFlag
+
+    db.expire_all()
+    query = select(BillingReviewFlag).where(BillingReviewFlag.tenant_id == tenant.id)
+    if reason:
+        query = query.where(BillingReviewFlag.reason == reason)
+    return list(db.execute(query).scalars())
+
+
+async def _run_deferred(handler):
+    await handler.run_deferred()
+
+
+def _handler(db):
+    from app.services.webhook_handler_service import WebhookHandlerService
+
+    return WebhookHandlerService(db)
+
+
+def test_refused_paystack_enterprise_charge_raises_a_review_flag_with_ids_only(
+    pg_client, db_session, gw, auth
+):
+    tenant = _tenant(db_session, "NGN")
+    _offer_for(pg_client, auth, tenant)
+    tx = _checkout(pg_client, db_session, tenant)
+    _paystack_refused(db_session, tenant, tx, _paystack_event(tx, amount=tx.amount - 1))
+    (flag,) = _flags(db_session, tenant, REFUSED_FLAG)
+    assert (flag.status, flag.payment_id, flag.card_country) == ("open", tx.id, None)
+    # the admin list shows the flag, the payment reference, and never the payer e-mail
+    resp = pg_client.get(f"{SUBS}/billing-flags", headers=auth)
+    assert resp.status_code == 200, resp.text
+    mine = [f for f in resp.json() if f["tenant_id"] == str(tenant.id)]
+    assert [f["reason"] for f in mine] == [REFUSED_FLAG]
+    assert mine[0]["payment_reference"] == tx.reference
+    assert EMAIL not in resp.text and "@" not in json.dumps(mine)
+
+
+def test_a_second_refusal_for_the_same_tenant_does_not_break_the_webhook(
+    pg_client, db_session, gw, auth
+):
+    tenant = _tenant(db_session, "NGN")
+    _offer_for(pg_client, auth, tenant)
+    first = _checkout(pg_client, db_session, tenant)
+    second = _checkout(pg_client, db_session, tenant)
+    assert _handle(db_session, _paystack_event(first, amount=1))["status"] == "skipped"
+    # the admin resolves it; a later refusal must reopen it (one flag per tenant and reason)
+    (flag,) = _flags(db_session, tenant, REFUSED_FLAG)
+    flag.status, flag.resolution = "resolved", "refunded by hand"
+    db_session.commit()
+    assert _handle(db_session, _paystack_event(second, amount=1))["status"] == "skipped"
+    (flag,) = _flags(db_session, tenant, REFUSED_FLAG)
+    assert flag.status == "open" and flag.payment_id == second.id
+
+
+def test_a_non_offer_paystack_row_raises_no_flag(pg_client, db_session, gw):
+    tenant = _tenant(db_session, "NGN", subscription_status="trialing")
+    tx = PaymentTransaction(
+        tenant_id=tenant.id,
+        reference=f"luran_sub_{uuid4().hex[:8]}",
+        amount=1_500_000,
+        currency="NGN",
+        provider="paystack",
+        tier="lite",
+        billing_cycle="monthly",
+        status="pending",
+    )
+    db_session.add(tx)
+    db_session.commit()
+    assert _handle(db_session, _paystack_event(tx))["status"] == "success"
+    assert _flags(db_session, tenant) == []
+
+
+def _sub_event(code="SUB_new1", plan="PLN_ent_1", token="tok_placeholder", customer="CUS_ent"):
+    return {
+        "subscription_code": code,
+        "email_token": token,
+        "customer": {"customer_code": customer},
+        "plan": {"plan_code": plan},
+    }
+
+
+def _success_row(db, tenant, customer="CUS_ent", **kw):
+    tx = PaymentTransaction(
+        tenant_id=tenant.id,
+        reference=f"luran_ent_{uuid4().hex[:12]}",
+        amount=7_500_000,
+        currency="NGN",
+        provider="paystack",
+        tier="enterprise",
+        billing_cycle="monthly",
+        status="success",
+        customer_code=customer,
+        **kw,
+    )
+    db.add(tx)
+    db.commit()
+    return tx
+
+
+async def test_subscription_create_of_a_void_offers_plan_is_disabled_with_the_events_own_token(
+    pg_client, db_session, gw, auth
+):
+    tenant = _tenant(db_session, "NGN")
+    _offer_for(pg_client, auth, tenant, members=10)
+    _offer_for(pg_client, auth, tenant, members=11)  # voids the first (plan PLN_ent_1)
+    row = _success_row(db_session, tenant)
+    handler = _handler(db_session)
+    result = handler.handle_event("subscription.create", _sub_event())
+    assert result["status"] == "skipped"
+    await handler.run_deferred()
+    assert gw.ps_cancelled == [("SUB_new1", "tok_placeholder")]  # the EVENT's code and token
+    assert gw.ps_get_calls == []  # no lookup: the provider-delivered values are used
+    db_session.expire_all()
+    assert db_session.get(PaymentTransaction, row.id).subscription_code is None  # not attached
+    assert _flags(db_session, tenant, NOT_DISABLED_FLAG) == []
+
+
+@pytest.mark.parametrize("offer_state", ["open", "paid", "expired"])
+async def test_subscription_create_of_a_live_offers_plan_is_attached_not_disabled(
+    pg_client, db_session, gw, auth, offer_state
+):
+    tenant = _tenant(db_session, "NGN")
+    _offer_for(pg_client, auth, tenant)
+    offer = _offers(db_session, tenant)[0]
+    if offer_state == "paid":
+        offer.status = "paid"
+    elif offer_state == "expired":
+        offer.created_at = datetime.now(UTC) - timedelta(days=30)  # still "open", unsettled
+    db_session.commit()
+    row = _success_row(db_session, tenant)
+    handler = _handler(db_session)
+    assert handler.handle_event("subscription.create", _sub_event())["status"] != "skipped"
+    await handler.run_deferred()
+    assert gw.ps_cancelled == []
+    db_session.expire_all()
+    assert db_session.get(PaymentTransaction, row.id).subscription_code == "SUB_new1"
+
+
+async def test_subscription_create_of_an_unrelated_plan_is_untouched(
+    pg_client, db_session, gw, auth
+):
+    tenant = _tenant(db_session, "NGN")
+    _offer_for(pg_client, auth, tenant)
+    _offer_for(pg_client, auth, tenant, members=3)  # one void, one open
+    row = _success_row(db_session, tenant)
+    handler = _handler(db_session)
+    handler.handle_event("subscription.create", _sub_event(plan="PLN_lite_monthly"))
+    await handler.run_deferred()
+    assert gw.ps_cancelled == []
+    db_session.expire_all()
+    assert db_session.get(PaymentTransaction, row.id).subscription_code == "SUB_new1"
+
+
+@pytest.mark.parametrize("failure", ["provider_error", "no_token"])
+async def test_void_offer_disable_failure_is_flagged_logged_and_never_raised(
+    pg_client, db_session, gw, auth, failure
+):
+    tenant = _tenant(db_session, "NGN")
+    _offer_for(pg_client, auth, tenant, members=10)
+    _offer_for(pg_client, auth, tenant, members=11)
+    _success_row(db_session, tenant)
+    if failure == "provider_error":
+        gw.ps_cancel_error = ProviderError("Payment provider error")
+        event = _sub_event()
+    else:
+        event = _sub_event(token="")
+    handler = _handler(db_session)
+    messages, sink = _errors()
+    try:
+        handler.handle_event("subscription.create", event)
+        await handler.run_deferred()  # must not raise
+    finally:
+        logger.remove(sink)
+    (flag,) = _flags(db_session, tenant, NOT_DISABLED_FLAG)
+    assert flag.status == "open"
+    log = "\n".join(messages)
+    assert str(tenant.id) in log and "SUB_new1" in log
+    assert "tok_placeholder" not in log and EMAIL not in log
+
+
+def _paystack_signed(client, body: dict):
+    import hashlib
+    import hmac
+
+    raw = json.dumps(body).encode()
+    sig = hmac.new(PLACEHOLDER_KEY.encode(), raw, hashlib.sha512).hexdigest()
+    return client.post(
+        "/api/v1/webhooks/paystack", content=raw, headers={"x-paystack-signature": sig}
+    )
+
+
+def test_the_paystack_route_runs_the_deferred_disable_and_answers_200(
+    pg_client, db_session, gw, auth, monkeypatch
+):
+    from app.utils.http_rate_limiter import webhook_rate_limit
+
+    app.dependency_overrides[webhook_rate_limit] = lambda: None
+    tenant = _tenant(db_session, "NGN")
+    _offer_for(pg_client, auth, tenant, members=10)
+    _offer_for(pg_client, auth, tenant, members=11)
+    _success_row(db_session, tenant)
+    resp = _paystack_signed(pg_client, {"event": "subscription.create", "data": _sub_event()})
+    assert resp.status_code == 200
+    assert gw.ps_cancelled == [("SUB_new1", "tok_placeholder")]
+    # and a failing disable still answers 200 (a retry cannot fix it)
+    gw.ps_cancel_error = ProviderError("Payment provider error")
+    resp = _paystack_signed(
+        pg_client, {"event": "subscription.create", "data": _sub_event(code="SUB_new2")}
+    )
+    assert resp.status_code == 200
+    assert _flags(db_session, tenant, NOT_DISABLED_FLAG)
+
+
+def test_paystack_settlement_locks_payment_then_tenant_then_offer(pg_client, db_session, gw, auth):
+    from sqlalchemy import event as sa_event
+
+    tenant = _tenant(db_session, "NGN")
+    _offer_for(pg_client, auth, tenant)
+    tx = _checkout(pg_client, db_session, tenant)
+    locks: list[str] = []
+
+    def spy(conn, cursor, statement, params, context, executemany):
+        if "FOR UPDATE" in statement:
+            for table in ("payment_transactions", "tenants", "enterprise_offers"):
+                if f"FROM {table}" in statement:
+                    locks.append(table)
+
+    engine = db_session.get_bind().engine
+    sa_event.listen(engine, "before_cursor_execute", spy)
+    try:
+        assert _handle(db_session, _paystack_event(tx))["status"] == "success"
+    finally:
+        sa_event.remove(engine, "before_cursor_execute", spy)
+    assert locks[:3] == ["payment_transactions", "tenants", "enterprise_offers"], locks
