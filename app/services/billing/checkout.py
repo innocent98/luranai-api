@@ -22,14 +22,13 @@ from sqlalchemy.orm import Session
 from app.db.models.payment import PaymentTransaction
 from app.db.models.subscription import SubscriptionHistory
 from app.db.models.tenant import Tenant
-from app.services.billing import enterprise, registry
+from app.services.billing import enterprise, registry, settlement
 from app.services.billing.currency import (
     currency_for_country,
     has_active_paid_subscription,
 )
 from app.services.billing.money import Currency, plan_price_minor, tenant_currency
 from app.services.billing.providers.base import CheckoutSession, ProviderError, VerifiedCharge
-from app.services.billing import settlement
 from app.services.billing.settlement import period_length, settle_successful_charge
 from app.services.billing.upgrade_credit import (
     CREDIT_INVALID_ERROR,

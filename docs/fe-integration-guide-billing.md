@@ -614,6 +614,17 @@ Response:
 subscription is settled by the webhook, so verify only reports status; for an Enterprise payment the webhook refused,
 verify returns this same 409 instead of Paystack's live "success".
 
+**Paystack Enterprise: `my-subscription` is the authority, not the verify answer.** For an Enterprise charge paid through
+Paystack (NGN), `POST /upgrade/verify` can report `"status": "success"` (Paystack's own view of the charge) before our
+webhook has judged it, and the webhook may still **refuse** the charge (amount or currency not matching the offer, offer
+void or expired, offer already paid). After verify says success the FE must therefore NOT show "you are now Enterprise" on
+that alone. Re-read `GET /api/v1/subscription/my-subscription` and treat `subscription_tier == "enterprise"` (and
+`enterprise_offer == null`, because the paid offer is no longer open) as the confirmation. While the tier is still the old
+one, show a "confirming your payment" state and poll `my-subscription` every 3 seconds for up to about 30 seconds; if it
+never turns Enterprise, tell the customer to contact support. *Not live-exercised: inferred from the code path (verify reads
+the provider's charge status; the Paystack webhook settles and can refuse independently); a verify that follows an
+already-refused webhook returns the 409 above.*
+
 ### 8.6 Operations the FE does not drive (so nobody is surprised)
 
 - A refused **paid** Paystack Enterprise charge raises a billing review flag (`reason: "enterprise_charge_refused"`) in
