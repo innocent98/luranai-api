@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import HTTPException
+from loguru import logger
 from sqlalchemy.orm import Session
 
 from app.services.billing.providers.base import (
@@ -28,7 +29,9 @@ def _parse_paid_at(value: Any) -> datetime | None:
 
 
 def _translate(exc: HTTPException) -> ProviderError:
-    return ProviderError(str(exc.detail))
+    """Generic, safe ProviderError; the raw detail (may embed provider text) is not kept."""
+    logger.error("Paystack provider call failed with status {}", exc.status_code)
+    return ProviderError("Payment provider error", status_code=exc.status_code)
 
 
 class PaystackProvider(BillingProvider):
@@ -60,7 +63,7 @@ class PaystackProvider(BillingProvider):
                 email, tier, billing_cycle, tenant_id, callback_url
             )
         except HTTPException as exc:
-            if exc.status_code == 502:
+            if exc.status_code >= 500:
                 raise _translate(exc) from exc
             raise
         return CheckoutSession(
@@ -83,7 +86,7 @@ class PaystackProvider(BillingProvider):
         try:
             raw = await self._service.verify_transaction(transaction_ref)
         except HTTPException as exc:
-            if exc.status_code == 502:
+            if exc.status_code >= 500:
                 raise _translate(exc) from exc
             raise
         country = (raw.get("authorization") or {}).get("country_code")
@@ -106,7 +109,7 @@ class PaystackProvider(BillingProvider):
         try:
             await self._service.cancel_subscription(subscription_id, email_token)
         except HTTPException as exc:
-            if exc.status_code == 502:
+            if exc.status_code >= 500:
                 raise _translate(exc) from exc
             raise
 
@@ -114,7 +117,7 @@ class PaystackProvider(BillingProvider):
         try:
             return await self._service.get_subscription(subscription_id)
         except HTTPException as exc:
-            if exc.status_code == 502:
+            if exc.status_code >= 500:
                 raise _translate(exc) from exc
             raise
 

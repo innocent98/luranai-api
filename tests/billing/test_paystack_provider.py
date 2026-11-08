@@ -72,8 +72,10 @@ async def test_initialize_502_becomes_provider_error(monkeypatch):
         raise HTTPException(status_code=502, detail="gateway said no")
 
     monkeypatch.setattr(PaystackService, "initialize_subscription", fake)
-    with pytest.raises(ProviderError, match="gateway said no"):
+    with pytest.raises(ProviderError) as ei:
         await PaystackProvider(None).initialize_subscription(**_init_kwargs())
+    assert "gateway said no" not in str(ei.value)
+    assert ei.value.status_code == 502
 
 
 async def test_initialize_other_http_exception_propagates(monkeypatch):
@@ -158,3 +160,28 @@ def test_verify_webhook(monkeypatch):
     assert seen["a"] == (b"{}", "sig")
     p.verify_webhook(b"{}", {})
     assert seen["a"] == (b"{}", "")
+
+
+async def test_5xx_translated_for_all_methods(monkeypatch):
+    async def boom(self, *a, **k):
+        raise HTTPException(status_code=500, detail="Failed: secret-ish raw text")
+
+    for name in (
+        "initialize_subscription",
+        "verify_transaction",
+        "get_subscription",
+        "cancel_subscription",
+    ):
+        monkeypatch.setattr(PaystackService, name, boom)
+    p = PaystackProvider(None)
+    calls = [
+        p.initialize_subscription(**_init_kwargs()),
+        p.verify("r"),
+        p.get_subscription("S"),
+        p.cancel("S", email_token="t"),
+    ]
+    for coro in calls:
+        with pytest.raises(ProviderError) as ei:
+            await coro
+        assert "raw text" not in str(ei.value)
+        assert ei.value.status_code == 500
