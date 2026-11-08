@@ -78,9 +78,9 @@ New fields:
 
 ### 5.1 Start — `POST /api/v1/subscription/upgrade/initialize` (tenant admin)
 
-Request: `{"tier": "professional", "billing_cycle": "monthly", "country": "NG"}`.
+Request: `{"tier": "professional", "billing_cycle": "monthly", "checkout_country": "NG"}`.
 
-- **`country` (new):** ISO-2. The dashboard's server-side handler forwards `x-vercel-ip-country`.
+- **`checkout_country` (new):** ISO-2. The dashboard's server-side handler forwards `x-vercel-ip-country`.
   - It is lenient: an invalid value counts as absent.
   - It only matters when the tenant has **no active paid subscription**. Absent or non-`NG` then
     gives USD.
