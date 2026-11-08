@@ -31,7 +31,7 @@ _TIMEOUT = httpx.Timeout(connect=5, read=20, write=10, pool=5)
 _ERROR_MESSAGE = "Payment provider error"
 _MAX_PLAN_PAGES = 20
 _MAX_SUBSCRIPTION_PAGES = 5
-_DIGITS = re.compile(r"\d{1,20}")
+_DIGITS = re.compile(r"[0-9]{1,20}")
 _RETRY_BACKOFF_SECONDS = 0.3
 _INTERVALS = {"monthly": "monthly", "annual": "yearly", "yearly": "yearly"}
 

@@ -45,7 +45,15 @@ def test_currency_for_country(country, expected):
 
 @pytest.mark.parametrize(
     ("value", "expected"),
-    [(" ng ", "NG"), ("Nigeria", None), (5, None), (None, None), ("N1", None), ("é", None)],
+    [
+        (" ng ", "NG"),
+        ("Nigeria", None),
+        (5, None),
+        (None, None),
+        ("N1", None),
+        ("é", None),
+        ("ß", None),
+    ],
 )
 def test_normalize_country(value, expected):
     assert normalize_country(value) == expected
@@ -59,7 +67,6 @@ def _tenant(db, tenant_id: str) -> Tenant:
 def test_register_with_ng_sets_ngn(client, db):
     body = _payload(signup_country="ng")
     resp = client.post(URL, json=body)
-    print("REQUEST", body, "RESPONSE", resp.status_code, resp.json())
     assert resp.status_code == 201
     tenant = _tenant(db, resp.json()["tenant_id"])
     assert tenant.billing_currency == "NGN"

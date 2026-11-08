@@ -30,9 +30,10 @@ def normalize_country(value: object) -> str | None:
     """Two upper-case ASCII letters (ISO-2 shape) or None; never raises."""
     if not isinstance(value, str):
         return None
-    code = value.strip().upper()
-    if len(code) == 2 and code.isascii() and code.isalpha():
-        return code
+    stripped = value.strip()
+    # ASCII check before upper-casing: "ß".upper() is "SS", which would pass as ISO-2.
+    if len(stripped) == 2 and stripped.isascii() and stripped.isalpha():
+        return stripped.upper()
     return None
 
 

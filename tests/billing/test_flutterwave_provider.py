@@ -223,7 +223,7 @@ async def test_create_plan_and_list_plans_paginates():
     assert [x["id"] for x in await p.list_plans()] == [1, 2]
 
 
-@pytest.mark.parametrize("bad", ["../../v3/transfers/5", "1#x", "1?a=b", "", "12a", "1" * 21])
+@pytest.mark.parametrize("bad", ["../../v3/transfers/5", "1#x", "1?a=b", "", "12a", "1" * 21, "١٢"])
 async def test_ids_validated_before_any_request(bad):
     calls = []
 

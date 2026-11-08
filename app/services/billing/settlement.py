@@ -176,6 +176,15 @@ def settle_successful_charge(
         tenant.billing_provider = transaction.provider
         confirm_billing_currency(tenant, transaction.currency, paid_at)  # type: ignore[arg-type]
 
+    event_metadata: dict = {
+        "transaction_reference": transaction.reference,
+        "amount": transaction.amount,
+        "billing_cycle": transaction.billing_cycle,
+    }
+    credit = (transaction.paystack_data or {}).get("upgrade_credit_minor")
+    if isinstance(credit, int) and not isinstance(credit, bool):
+        event_metadata["upgrade_credit_minor"] = credit  # USD mid-period upgrade credit
+
     db.add(
         SubscriptionHistory(
             tenant_id=transaction.tenant_id,
@@ -187,11 +196,7 @@ def settle_successful_charge(
             changed_by_type="webhook",
             changed_by_name=actor_name,
             reason=f"Payment successful for {transaction.tier} {transaction.billing_cycle}",
-            event_metadata={
-                "transaction_reference": transaction.reference,
-                "amount": transaction.amount,
-                "billing_cycle": transaction.billing_cycle,
-            },
+            event_metadata=event_metadata,
             payment_reference=transaction.reference,
         )
     )

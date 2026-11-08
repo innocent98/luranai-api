@@ -1,0 +1,342 @@
+"""Provider-routed checkout: start (initialize) and complete (verify) a subscription payment.
+
+Currency follows the spec §16 soft lock: while the tenant holds an active paid subscription its
+own currency and provider apply; otherwise the checkout country decides (Nigeria pays NGN,
+everywhere else USD). Money is integer minor units (kobo / cents).
+
+Paystack (NGN) keeps today's flow: the webhook settles, verify is for UI feedback only.
+Flutterwave (USD) settles here, server-side, after re-verifying the charge with the provider.
+"""
+
+import re
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from uuid import UUID, uuid4
+
+from loguru import logger
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.db.models.payment import PaymentTransaction
+from app.db.models.subscription import SubscriptionHistory
+from app.db.models.tenant import Tenant
+from app.services.billing import registry
+from app.services.billing.currency import (
+    currency_for_country,
+    has_active_paid_subscription,
+    normalize_country,
+)
+from app.services.billing.money import Currency, plan_price_minor, tenant_currency
+from app.services.billing.providers.base import CheckoutSession, ProviderError, VerifiedCharge
+from app.services.billing.settlement import period_length, settle_successful_charge
+from app.services.billing.upgrade_credit import first_charge_minor, unused_credit_minor
+from app.services.plan_service import PlanService
+from app.services.referral import notifications as referral_notifications
+from app.services.webhook_handler_service import WebhookHandlerService
+from app.utils.datetime import ensure_utc_aware
+
+PAID_TIERS = ("lite", "professional", "growth")
+_TIER_RANK = {"trial": 0, "lite": 1, "professional": 2, "growth": 3, "enterprise": 4}
+_LAPSED_STATUSES = {"canceled", "expired", "past_due"}
+_FW_TRANSACTION_ID = re.compile(r"[0-9]{1,20}")
+
+MISMATCH_ERROR = "Charge did not match the checkout (status, reference, currency or amount)"
+SETTLE_ERROR = "Settlement failed; retry or reconcile manually"
+DOWNGRADE_ERROR = (
+    "Lower-tier changes must use the downgrade flow. "
+    "Please use the downgrade page to move to a lower plan."
+)
+
+
+class CheckoutUnavailable(Exception):
+    """No usable provider is configured for the checkout currency."""
+
+
+class CheckoutMismatch(Exception):
+    """The provider's charge does not match the pending checkout; nothing was activated."""
+
+
+class CheckoutSettleError(Exception):
+    """Settlement failed for a non-provider reason; the row is left pending."""
+
+
+class InvalidTransactionReference(Exception):
+    """Missing or malformed provider transaction id."""
+
+
+class TransactionNotFound(Exception):
+    """No payment transaction with this reference."""
+
+
+class TransactionForbidden(Exception):
+    """The transaction belongs to another tenant."""
+
+
+@dataclass(frozen=True)
+class CheckoutOutcome:
+    """Result of ``complete_checkout``.
+
+    ``charge`` is the provider's fresh verification (Paystack path, for UI feedback) or the
+    one just settled (Flutterwave); ``None`` when the transaction was already settled.
+    """
+
+    transaction: PaymentTransaction
+    charge: VerifiedCharge | None = None
+
+
+def _utcnow() -> datetime:
+    return datetime.now(UTC)
+
+
+def checkout_currency(tenant: Tenant, checkout_country: str | None, now: datetime) -> Currency:
+    """Spec §16 soft lock. Without a usable country, a tenant keeps its own currency."""
+    if has_active_paid_subscription(tenant, now):
+        return tenant_currency(tenant)
+    if normalize_country(checkout_country) is None:
+        # No location signal (older dashboards): legacy/NGN tenants stay on Naira, signup-USD
+        # tenants stay on dollars.
+        return tenant_currency(tenant)
+    return currency_for_country(checkout_country)
+
+
+def _check_tier_rule(tenant: Tenant, requested_tier: str) -> None:
+    """Active tenants may only move up; a lapsed one may buy any paid tier again."""
+    if tenant.subscription_status in _LAPSED_STATUSES:
+        return
+    if _TIER_RANK.get(requested_tier, -1) <= _TIER_RANK.get(str(tenant.subscription_tier), -1):
+        raise ValueError(DOWNGRADE_ERROR)
+
+
+def _upgrade_credit(
+    db: Session, tenant: Tenant, currency: Currency, new_price_minor: int, now: datetime
+) -> int:
+    """Credit (USD cents) for the unused part of an active Flutterwave period; else 0."""
+    if (
+        currency != "USD"
+        or tenant.subscription_status != "active"
+        or tenant.subscription_tier not in PAID_TIERS
+        or tenant.billing_provider != "flutterwave"
+        or tenant.subscription_starts_at is None
+    ):
+        return 0
+    cycle = str(tenant.billing_cycle or "monthly")
+    start = ensure_utc_aware(tenant.subscription_starts_at)
+    if start is None:
+        return 0
+    old_plan = PlanService(db).get_plan(str(tenant.subscription_tier))
+    old_price = plan_price_minor(old_plan, "USD", cycle)
+    return unused_credit_minor(old_price, start, start + period_length(cycle), now)
+
+
+async def start_checkout(
+    db: Session,
+    tenant: Tenant,
+    user_email: str,
+    tier: str,
+    billing_cycle: str,
+    callback_url: str,
+    checkout_country: str | None,
+) -> CheckoutSession:
+    """Create the provider checkout and the pending ``PaymentTransaction``.
+
+    Raises ``ValueError`` (tier rule / provider-side validation), ``CheckoutUnavailable`` and
+    ``ProviderError``.
+    """
+    _check_tier_rule(tenant, tier)
+    now = _utcnow()
+    currency = checkout_currency(tenant, checkout_country, now)
+    provider = registry.provider_for_currency(currency, db)
+    if provider is None:
+        raise CheckoutUnavailable(currency)
+
+    credit = 0
+    if currency == "NGN":
+        # Today's flow: the amount comes from PaystackService.
+        reference = ""
+        amount_minor = None
+    else:
+        reference = f"luran_usd_{tenant.id.hex[:8]}_{uuid4().hex[:12]}"
+        new_price = plan_price_minor(PlanService(db).get_plan(tier), "USD", billing_cycle)
+        credit = _upgrade_credit(db, tenant, currency, new_price, now)
+        amount_minor = first_charge_minor(new_price, credit) if credit else new_price
+
+    session = await provider.initialize_subscription(
+        tenant_id=str(tenant.id),
+        email=user_email,
+        tier=tier,
+        billing_cycle=billing_cycle,
+        currency=currency,
+        amount_minor=amount_minor,
+        reference=reference,
+        callback_url=callback_url,
+    )
+
+    transaction = WebhookHandlerService(db).create_transaction(
+        tenant_id=tenant.id,
+        reference=session.reference,
+        amount=session.amount,
+        tier=tier,
+        billing_cycle=billing_cycle,
+        customer_email=user_email,
+        currency=session.currency,
+        provider=session.provider,
+    )
+    if credit:
+        # Carried to settlement, which records it in the upgrade history metadata.
+        transaction.paystack_data = {"upgrade_credit_minor": credit}
+        db.commit()
+    return session
+
+
+def _mark_failed(db: Session, transaction_id: UUID) -> None:
+    transaction = db.get(PaymentTransaction, transaction_id)
+    if transaction is not None and transaction.status != "success":
+        transaction.status = "failed"
+        transaction.error_message = MISMATCH_ERROR
+    db.commit()
+
+
+def _record_settle_error(db: Session, transaction_id: UUID) -> None:
+    transaction = db.get(PaymentTransaction, transaction_id)
+    if transaction is not None and transaction.status != "success":
+        transaction.error_message = SETTLE_ERROR
+    db.commit()
+
+
+def _add_history_note(db: Session, reference: str, key: str, value: str) -> None:
+    row = db.execute(
+        select(SubscriptionHistory)
+        .where(
+            SubscriptionHistory.payment_reference == reference,
+            SubscriptionHistory.action == "upgrade",
+        )
+        .order_by(SubscriptionHistory.created_at.desc())
+        .limit(1)
+    ).scalar_one_or_none()
+    if row is not None:
+        row.event_metadata = {**(row.event_metadata or {}), key: value}
+
+
+async def _swap_provider_subscription(
+    db: Session,
+    provider,
+    transaction: PaymentTransaction,
+    charge: VerifiedCharge,
+    old_id: str | None,
+) -> None:
+    """Cancel the tenant's previous Flutterwave plan and record the new one. Best effort.
+
+    ``old_id`` is read BEFORE settlement (which rewrites ``billing_provider``) and is only set
+    when it was a Flutterwave subscription.
+    """
+    tenant = db.get(Tenant, transaction.tenant_id)
+    if tenant is None:
+        return
+    cancelled = old_id is None
+    if old_id:
+        try:
+            await provider.cancel(old_id)
+            cancelled = True
+            _add_history_note(db, transaction.reference, "old_subscription_cancel", "ok")
+        except Exception as exc:  # noqa: BLE001 - never undo a settled payment
+            logger.error(
+                "Cancelling previous subscription for tenant {} failed: {}",
+                transaction.tenant_id,
+                type(exc).__name__,
+            )
+            _add_history_note(db, transaction.reference, "old_subscription_cancel", "failed")
+    try:
+        email = charge.customer_email or transaction.customer_email
+        plan_id = provider.plan_id(transaction.tier, transaction.billing_cycle)
+        new_id = await provider.find_subscription_id(email, plan_id) if email else None
+    except Exception as exc:  # noqa: BLE001 - the webhook / cancel path looks it up later
+        logger.warning(
+            "Looking up the new subscription for tenant {} failed: {}",
+            transaction.tenant_id,
+            type(exc).__name__,
+        )
+        new_id = None
+    if new_id is not None:
+        tenant.provider_subscription_id = new_id
+    elif cancelled:
+        tenant.provider_subscription_id = None
+
+
+async def complete_checkout(
+    db: Session, tenant_id: UUID, reference: str, transaction_id: str | None
+) -> CheckoutOutcome:
+    """Verify (Paystack) or verify-and-settle (Flutterwave) a checkout the tenant started."""
+    transaction = db.execute(
+        select(PaymentTransaction).where(PaymentTransaction.reference == reference)
+    ).scalar_one_or_none()
+    if transaction is None:
+        raise TransactionNotFound(reference)
+    if transaction.tenant_id != tenant_id:
+        raise TransactionForbidden(reference)
+
+    if transaction.provider != "flutterwave":
+        # Today's behaviour: verify for UI feedback; the webhook settles.
+        provider = registry.get_provider(transaction.provider, db)
+        charge = await provider.verify(reference)
+        return CheckoutOutcome(transaction, charge)
+
+    if not transaction_id or not _FW_TRANSACTION_ID.fullmatch(transaction_id):
+        raise InvalidTransactionReference(reference)
+
+    # Serialise concurrent verifies / the webhook on the pending row.
+    db.refresh(transaction, with_for_update=True)
+    if transaction.status == "success":
+        db.commit()  # release the row lock
+        return CheckoutOutcome(transaction)
+
+    try:
+        provider = registry.get_provider("flutterwave", db)
+        charge = await provider.verify(transaction_id)
+    except Exception:
+        db.commit()  # nothing written; release the row lock
+        raise
+
+    if charge.status == "pending":
+        db.commit()
+        return CheckoutOutcome(transaction, charge)
+
+    tx_id = transaction.id
+    if (
+        charge.status != "success"
+        or charge.reference != reference
+        or charge.currency != transaction.currency
+        or charge.amount != transaction.amount
+    ):
+        logger.warning(
+            "Flutterwave verify mismatch for transaction {} (tenant {})", tx_id, tenant_id
+        )
+        _mark_failed(db, tx_id)
+        raise CheckoutMismatch(reference)
+
+    tenant = db.get(Tenant, transaction.tenant_id)
+    old_subscription_id = (
+        tenant.provider_subscription_id
+        if tenant is not None and tenant.billing_provider == "flutterwave"
+        else None
+    )
+    try:
+        # A savepoint keeps a failed settlement from leaving partial writes without a full
+        # session rollback.
+        with db.begin_nested():
+            reward_id = settle_successful_charge(
+                db, transaction, charge, actor_name="Flutterwave checkout"
+            )
+    except ProviderError:
+        db.commit()
+        raise
+    except Exception as exc:  # noqa: BLE001 - never echoed to the caller
+        logger.error("Settling transaction {} failed: {}", tx_id, type(exc).__name__)
+        _record_settle_error(db, tx_id)
+        raise CheckoutSettleError(reference) from None
+
+    await _swap_provider_subscription(db, provider, transaction, charge, old_subscription_id)
+    db.commit()
+    if reward_id is not None:
+        referral_notifications.send_conversion_notices(db, [reward_id])
+    db.refresh(transaction)
+    return CheckoutOutcome(transaction, charge)

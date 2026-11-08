@@ -22,10 +22,10 @@ from app.schemas.subscription import (
     SubscriptionDowngradeResponse,
 )
 from app.schemas.user import UserResponse
-from app.services.paystack_service import PaystackService
+from app.services.billing import checkout
+from app.services.billing.providers.base import ProviderError
 from app.services.platform_subscription_service import PlatformSubscriptionService
 from app.services.subscription_service import SubscriptionService
-from app.services.webhook_handler_service import WebhookHandlerService
 from app.utils.http_rate_limiter import (
     payment_rate_limit,
     subscription_rate_limit,
@@ -34,15 +34,26 @@ from app.utils.http_rate_limiter import (
 
 router = APIRouter()
 
-
-def _tier_rank(tier: str) -> int:
-    return {
-        "trial": 0,
-        "lite": 1,
-        "professional": 2,
-        "growth": 3,
-        "enterprise": 4,
-    }.get(tier, -1)
+_CHECKOUT_UNAVAILABLE = {
+    "code": "checkout_unavailable",
+    "message": "Card checkout in this currency is not available yet. Please contact us.",
+}
+_PAYMENT_MISMATCH = {
+    "code": "payment_mismatch",
+    "message": (
+        "This payment does not match the checkout. You have not been upgraded; "
+        "contact support if you were charged."
+    ),
+}
+_PROVIDER_ERROR = {"code": "provider_error", "message": "Payment provider error"}
+_INVALID_TRANSACTION = {
+    "code": "invalid_transaction",
+    "message": "Invalid transaction reference",
+}
+_SETTLE_FAILED = {
+    "code": "settlement_failed",
+    "message": "We could not complete your upgrade. Please try again or contact support.",
+}
 
 
 @router.post(
@@ -94,47 +105,22 @@ async def initialize_subscription_payment(
     if not tenant:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not found")
 
-    current_tier = str(tenant.subscription_tier)
-    requested_tier = str(payment_request.tier)
-
-    if _tier_rank(requested_tier) <= _tier_rank(current_tier):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Lower-tier changes must use the downgrade flow. Please use the downgrade page to move to a lower plan.",
-        )
-
-    # Initialize Paystack payment
-    paystack_service = PaystackService(db)
-    webhook_handler = WebhookHandlerService(db)
-
     try:
-        # Initialize recurring subscription
-        payment_data = await paystack_service.initialize_subscription(
-            email=current_user.email,
-            tier=payment_request.tier,
-            billing_cycle=payment_request.billing_cycle,
-            tenant_id=str(current_user.tenant_id),
-            callback_url=f"{settings.FRONTEND_URL}/dashboard/settings/subscription/callback",
+        session = await checkout.start_checkout(
+            db,
+            tenant,
+            current_user.email,
+            payment_request.tier,
+            payment_request.billing_cycle,
+            f"{settings.FRONTEND_URL}/dashboard/settings/subscription/callback",
+            payment_request.checkout_country,
         )
-
-        # Create transaction record
-        webhook_handler.create_transaction(
-            tenant_id=current_user.tenant_id,
-            reference=payment_data["reference"],
-            amount=payment_data["amount"],
-            tier=payment_request.tier,
-            billing_cycle=payment_request.billing_cycle,
-            customer_email=current_user.email,
-        )
-
-        return PaymentInitializeResponse(
-            authorization_url=payment_data["authorization_url"],
-            access_code=payment_data["access_code"],
-            reference=payment_data["reference"],
-            amount=payment_data["amount"],
-            currency=payment_data["currency"],
-        )
-
+    except checkout.CheckoutUnavailable as e:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_CHECKOUT_UNAVAILABLE
+        ) from e
+    except ProviderError as e:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=_PROVIDER_ERROR) from e
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -148,6 +134,15 @@ async def initialize_subscription_payment(
             detail="Failed to initialize payment.",
         ) from e
 
+    return PaymentInitializeResponse(
+        authorization_url=session.authorization_url,
+        access_code=session.access_code,
+        reference=session.reference,
+        amount=session.amount,
+        currency=session.currency,
+        provider=session.provider,
+    )
+
 
 @router.post(
     "/upgrade/verify",
@@ -160,69 +155,88 @@ async def verify_subscription_payment(
     db: Session = Depends(get_db),
 ):
     """
-    Verify payment and check subscription upgrade status.
+    Verify a payment after the provider redirect.
 
-    This endpoint is called after user returns from Paystack payment page.
-    It verifies the payment status and returns the result.
-
-    Note: Subscription upgrade is handled by webhook automatically.
-    This endpoint just verifies payment status for UI feedback.
-
-    Args:
-        verification_request: Verification request with payment reference
-        current_user: Current authenticated tenant admin
-        db: Database session
-
-    Returns:
-        Payment verification response with status
+    Paystack (NGN): verifies the payment for UI feedback; the webhook performs the upgrade.
+    Flutterwave (USD): re-verifies the charge with Flutterwave and, only if status, reference,
+    currency and amount all match the checkout, upgrades the subscription (idempotent).
 
     Raises:
-        HTTPException 400: Invalid reference
+        HTTPException 400: Invalid transaction reference
+        HTTPException 403: Transaction belongs to a different tenant
         HTTPException 404: Transaction not found
+        HTTPException 409: Charge does not match the checkout (payment_mismatch)
+        HTTPException 502: Provider error (retry later)
     """
-    paystack_service = PaystackService(db)
-    webhook_handler = WebhookHandlerService(db)
-
     try:
-        # Verify transaction with Paystack
-        verification_data = await paystack_service.verify_transaction(
-            verification_request.reference
+        outcome = await checkout.complete_checkout(
+            db,
+            current_user.tenant_id,
+            verification_request.reference,
+            verification_request.transaction_id,
         )
-
-        # Get transaction record
-        transaction = webhook_handler.get_transaction_by_reference(verification_request.reference)
-
-        if not transaction:
+    except checkout.TransactionNotFound as e:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Transaction not found"
+        ) from e
+    except checkout.TransactionForbidden as e:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Unauthorized: Transaction belongs to different tenant",
+        ) from e
+    except checkout.InvalidTransactionReference as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=_INVALID_TRANSACTION
+        ) from e
+    except checkout.CheckoutMismatch as e:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=_PAYMENT_MISMATCH) from e
+    except ProviderError as e:
+        if str(e) == "Invalid transaction reference":
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Transaction not found",
-            )
-
-        # Verify tenant matches
-        if transaction.tenant_id != current_user.tenant_id:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Unauthorized: Transaction belongs to different tenant",
-            )
-
-        return PaymentVerificationResponse(
-            status=verification_data["status"],
-            reference=verification_data["reference"],
-            amount=verification_data["amount"],
-            currency=verification_data["currency"],
-            paid_at=verification_data.get("paid_at"),
-            channel=verification_data.get("channel"),
-            customer_email=verification_data.get("customer_email"),
-            subscription_code=transaction.subscription_code,
-        )
-
+                status_code=status.HTTP_400_BAD_REQUEST, detail=_INVALID_TRANSACTION
+            ) from e
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=_PROVIDER_ERROR) from e
+    except checkout.CheckoutSettleError as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=_SETTLE_FAILED
+        ) from e
     except HTTPException:
         raise
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to verify payment: {str(e)}",
+            detail="Failed to verify payment.",
         ) from e
+
+    transaction, charge = outcome.transaction, outcome.charge
+    if transaction.provider != "flutterwave" and charge is not None:
+        # Paystack: live provider status for UI feedback (the webhook settles).
+        return PaymentVerificationResponse(
+            status=charge.status,
+            reference=charge.reference,
+            amount=charge.amount,
+            currency=charge.currency,
+            paid_at=charge.raw.get("paid_at"),
+            channel=charge.raw.get("channel"),
+            customer_email=charge.customer_email,
+            subscription_code=transaction.subscription_code,
+            provider=transaction.provider,
+            tier=transaction.tier,
+            billing_cycle=transaction.billing_cycle,
+        )
+    return PaymentVerificationResponse(
+        status="success" if transaction.status == "success" else "pending",
+        reference=transaction.reference,
+        amount=transaction.amount,
+        currency=transaction.currency,
+        paid_at=transaction.paid_at,
+        channel=transaction.channel,
+        customer_email=transaction.customer_email,
+        subscription_code=transaction.subscription_code,
+        provider=transaction.provider,
+        tier=transaction.tier,
+        billing_cycle=transaction.billing_cycle,
+    )
 
 
 @router.get(

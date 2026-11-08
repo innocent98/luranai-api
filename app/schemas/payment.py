@@ -12,12 +12,24 @@ class PaymentInitializeRequest(BaseModel):
 
     tier: str = Field(..., description="Subscription tier: lite, professional, enterprise")
     billing_cycle: str = Field(..., description="Billing cycle: monthly, annual")
+    checkout_country: str | None = Field(
+        default=None,
+        description=(
+            "ISO-2 country of the buyer (the dashboard forwards x-vercel-ip-country). "
+            "Lenient: unusable values are ignored. Decides the currency only while the tenant "
+            "has no active paid subscription."
+        ),
+    )
 
 
 class PaymentVerificationRequest(BaseModel):
     """Schema for verifying a payment."""
 
-    reference: str = Field(..., description="Paystack transaction reference")
+    reference: str = Field(..., description="Our transaction reference (Flutterwave tx_ref)")
+    transaction_id: str | None = Field(
+        default=None,
+        description="Flutterwave transaction_id from the redirect; required for Flutterwave",
+    )
 
 
 # Response Schemas
@@ -25,10 +37,13 @@ class PaymentInitializeResponse(BaseModel):
     """Schema for payment initialization response."""
 
     authorization_url: str = Field(..., description="URL to redirect user for payment")
-    access_code: str = Field(..., description="Paystack access code")
+    access_code: str | None = Field(
+        default=None, description="Paystack access code (null for Flutterwave)"
+    )
     reference: str = Field(..., description="Unique transaction reference")
-    amount: int = Field(..., description="Amount in kobo (₦1 = 100 kobo)")
+    amount: int = Field(..., description="Amount in minor units of `currency` (kobo or cents)")
     currency: str = Field(default="NGN", description="Currency code")
+    provider: str = Field(..., description="Billing provider: paystack or flutterwave")
 
 
 class PaymentVerificationResponse(BaseModel):
@@ -36,12 +51,15 @@ class PaymentVerificationResponse(BaseModel):
 
     status: str = Field(..., description="Payment status: success, failed, pending")
     reference: str = Field(..., description="Transaction reference")
-    amount: int = Field(..., description="Amount in kobo")
+    amount: int = Field(..., description="Amount in minor units of `currency`")
     currency: str = Field(..., description="Currency code")
     paid_at: datetime | None = Field(None, description="When payment was completed")
     channel: str | None = Field(None, description="Payment channel: card, bank, etc.")
     customer_email: str | None = Field(None, description="Customer email")
     subscription_code: str | None = Field(None, description="Paystack subscription code")
+    provider: str = Field(..., description="Billing provider: paystack or flutterwave")
+    tier: str = Field(..., description="Tier the checkout is for")
+    billing_cycle: str = Field(..., description="Billing cycle the checkout is for")
 
 
 class SubscriptionPlanResponse(BaseModel):
