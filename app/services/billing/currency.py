@@ -1,5 +1,6 @@
 """Currency-lock helpers for dual-currency billing (spec §16 soft lock)."""
 
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
@@ -11,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.services.billing import registry
 from app.services.billing.money import Currency, tenant_currency
+from app.services.billing.provider_status import is_subscription_stopped
 from app.services.billing.providers.base import ProviderError
 from app.utils.datetime import ensure_utc_aware
 
@@ -68,8 +70,20 @@ class CurrencyUnchangedError(ValueError):
     """The tenant already bills in the requested currency."""
 
 
-# Paystack subscription statuses that mean renewals have already stopped.
-_PAYSTACK_STOPPED = {"cancelled", "non-renewing", "completed"}
+class OverrideNotRecordedError(Exception):
+    """The provider subscription was cancelled but the override could not be written.
+
+    Nothing of the override is in the database; retrying the override is safe (the provider
+    reports the subscription as stopped, so it is not cancelled twice).
+    """
+
+
+@dataclass(frozen=True)
+class _ProviderOutcome:
+    """What the provider told us while cancelling (Paystack only carries a next payment date)."""
+
+    already_stopped: bool = False
+    next_payment: datetime | None = None
 
 
 def _stored_subscription_code(db: Session, tenant: "Tenant", provider: str | None) -> str | None:
@@ -99,35 +113,115 @@ def _stored_subscription_code(db: Session, tenant: "Tenant", provider: str | Non
     return str(code) if code else None
 
 
-def _status_text(subscription: Any) -> str:
-    raw = subscription.get("status") if isinstance(subscription, dict) else None
-    return str(raw).strip().lower() if raw is not None else ""
+def _paystack_source_customer(db: Session, tenant: "Tenant", code: str) -> str | None:
+    """The Paystack customer code on this tenant's own payment row for ``code``, if any."""
+    from app.db.models.payment import PaymentTransaction
+
+    value = db.scalar(
+        select(PaymentTransaction.customer_code)
+        .where(
+            PaymentTransaction.tenant_id == tenant.id,
+            PaymentTransaction.subscription_code == code,
+            PaymentTransaction.customer_code.is_not(None),
+        )
+        .order_by(PaymentTransaction.created_at.desc())
+        .limit(1)
+    )
+    return str(value) if value else None
 
 
-async def _cancel_at_provider(db: Session, provider_name: str, code: str, tenant_id: UUID) -> None:
+def _paystack_conflict(db: Session, tenant: "Tenant", code: str) -> str | None:
+    """Why ``code`` must NOT be cancelled on behalf of ``tenant``, or None when it is safe.
+
+    The code is read from payment rows that a payer's e-mail can influence, so before any
+    provider call: another tenant's payment must not reference the same code
+    (``held_by_other_tenant``), and the customer behind it must not also fund another tenant
+    (``ambiguous_customer``). Either way nothing is cancelled and the admin stops it by hand.
+    """
+    from app.db.models.payment import PaymentTransaction
+
+    other_holds_code = db.scalar(
+        select(PaymentTransaction.id)
+        .where(
+            PaymentTransaction.subscription_code == code,
+            PaymentTransaction.tenant_id != tenant.id,
+        )
+        .limit(1)
+    )
+    if other_holds_code is not None:
+        return "held_by_other_tenant"
+    customer = _paystack_source_customer(db, tenant, code)
+    if customer is None:
+        return None
+    other_pays_for_customer = db.scalar(
+        select(PaymentTransaction.id)
+        .where(
+            PaymentTransaction.customer_code == customer,
+            PaymentTransaction.status == "success",
+            PaymentTransaction.tenant_id != tenant.id,
+        )
+        .limit(1)
+    )
+    return "ambiguous_customer" if other_pays_for_customer is not None else None
+
+
+def _parse_provider_datetime(value: Any) -> datetime | None:
+    """A provider ISO timestamp as an aware datetime; None for anything unreadable."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return ensure_utc_aware(parsed)
+
+
+def _response_customer_code(subscription: Any) -> str | None:
+    customer = subscription.get("customer") if isinstance(subscription, dict) else None
+    if isinstance(customer, dict):
+        customer = customer.get("customer_code")
+    return str(customer) if isinstance(customer, str) and customer else None
+
+
+async def _cancel_at_provider(
+    db: Session,
+    provider_name: str,
+    code: str,
+    tenant_id: UUID,
+    customer_code: str | None = None,
+) -> _ProviderOutcome:
     """Stop renewals of ``code`` at its provider. Raises ``ProviderError`` on any doubt.
 
     A retry after a cancel that went through but was never recorded is a success: the provider
     already reports the subscription as stopped. The Paystack e-mail token is fetched from the
-    provider and goes nowhere but the cancel call (never logged, stored or returned).
+    provider and goes nowhere but the cancel call (never logged, stored or returned). When the
+    Paystack response names a customer it must be the customer on our payment row; a response
+    without one is accepted (that field's shape is unverified on the sandbox).
     """
     try:
         provider = registry.get_provider(provider_name, db)
         if provider_name == "paystack":
             data = await provider.get_subscription(code)
-            if _status_text(data) in _PAYSTACK_STOPPED:
-                return
+            theirs = _response_customer_code(data)
+            if customer_code is not None and theirs is not None and theirs != customer_code:
+                raise ProviderError("Payment provider error")
+            next_payment = _parse_provider_datetime(
+                data.get("next_payment_date") if isinstance(data, dict) else None
+            )
+            if is_subscription_stopped("paystack", data):
+                return _ProviderOutcome(already_stopped=True, next_payment=next_payment)
             token = data.get("email_token") if isinstance(data, dict) else None
             if not token:
                 raise ProviderError("Payment provider error")
             await provider.cancel(code, email_token=str(token))
-            return
+            return _ProviderOutcome(next_payment=next_payment)
         try:
             await provider.cancel(code)
         except Exception:  # noqa: BLE001 - maybe cancelled by an earlier attempt; verified below
-            status_text = _status_text(await provider.get_subscription(code))
-            if not status_text or status_text == "active":
+            if not is_subscription_stopped(provider_name, await provider.get_subscription(code)):
                 raise
+            return _ProviderOutcome(already_stopped=True)
+        return _ProviderOutcome()
     except Exception as exc:  # noqa: BLE001 - surfaced as a 502, details stay out of the response
         logger.error(
             "Cancelling {} subscription {} of tenant {} failed: {}",
@@ -139,23 +233,67 @@ async def _cancel_at_provider(db: Session, provider_name: str, code: str, tenant
         raise ProviderError("Payment provider error") from None
 
 
-def _scheduled_end(tenant: "Tenant", now: datetime) -> tuple[datetime, str]:
-    """(end of access, status) after the provider subscription was stopped.
+def _latest_paid_at(db: Session, tenant: "Tenant") -> datetime | None:
+    """When money last came in for this tenant on Paystack (``paid_at``, else row creation)."""
+    from app.db.models.payment import PaymentTransaction
 
-    An end already scheduled in the future stays. Otherwise the paid period end; with no period
-    left (an open-ended row whose period is long over) access ends now and the status is
-    ``canceled``, as in the USD cancel.
+    row = db.execute(
+        select(PaymentTransaction.paid_at, PaymentTransaction.created_at)
+        .where(
+            PaymentTransaction.tenant_id == tenant.id,
+            PaymentTransaction.provider == "paystack",
+            PaymentTransaction.status == "success",
+        )
+        .order_by(PaymentTransaction.created_at.desc())
+        .limit(1)
+    ).first()
+    if row is None:
+        return None
+    return ensure_utc_aware(row[0] or row[1])
+
+
+def _scheduled_end(
+    db: Session,
+    tenant: "Tenant",
+    now: datetime,
+    *,
+    paystack: bool,
+    outcome: _ProviderOutcome | None,
+) -> tuple[datetime, str]:
+    """(end of access, status) once the provider subscription is stopped.
+
+    An end already scheduled in the future stays. Otherwise:
+
+    * Flutterwave (USD): ``starts + one period`` (its renewals move ``subscription_starts_at``);
+      no period left means access ends now and the status is ``canceled``, as in the USD cancel.
+    * Paystack: renewals never move ``subscription_starts_at`` and ``subscription_ends_at`` stays
+      NULL, so the paid period end is the provider's ``next_payment_date``, else the first
+      ``starts + k * period`` boundary after now. Access ends now (``canceled``) only for
+      ``past_due``, or when the provider says the subscription was already stopped and the last
+      payment is older than one period (the period is genuinely over).
     """
     from app.services.billing.settlement import period_length
 
     existing = ensure_utc_aware(tenant.subscription_ends_at)
     if existing is not None and existing > now:
         return existing, tenant.subscription_status
+    period = period_length(str(tenant.billing_cycle or "monthly"))
     starts = ensure_utc_aware(tenant.subscription_starts_at)
+    if not paystack:
+        if starts is not None and starts + period > now:
+            return starts + period, tenant.subscription_status
+        return now, "canceled"
+    if tenant.subscription_status == "past_due":
+        return now, "canceled"
+    if outcome is not None and outcome.next_payment is not None and outcome.next_payment > now:
+        return outcome.next_payment, tenant.subscription_status
+    if outcome is not None and outcome.already_stopped:
+        last_paid = _latest_paid_at(db, tenant)
+        if last_paid is not None and last_paid + period <= now:
+            return now, "canceled"
     if starts is not None:
-        period_end = starts + period_length(str(tenant.billing_cycle or "monthly"))
-        if period_end > now:
-            return period_end, tenant.subscription_status
+        boundary = starts + period * max(1, (now - starts) // period + 1)
+        return boundary, tenant.subscription_status
     return now, "canceled"
 
 
@@ -211,6 +349,13 @@ async def override_billing_currency(
     provider_name = tenant.billing_provider or ("paystack" if previous == "NGN" else None)
     code = _stored_subscription_code(db, tenant, provider_name) if live else None
 
+    is_paystack = provider_name == "paystack"
+
+    def _conflict(row: "Tenant", row_code: str | None) -> str | None:
+        if is_paystack and row_code is not None:
+            return _paystack_conflict(db, row, row_code)
+        return None
+
     def _snapshot(row: "Tenant", row_code: str | None, row_live: bool) -> tuple:
         return (
             row.provider_subscription_id,
@@ -220,10 +365,11 @@ async def override_billing_currency(
             row_live,
         )
 
-    snapshot = _snapshot(tenant, code, live)
+    snapshot = _snapshot(tenant, code, live) + (_conflict(tenant, code) if live else None,)
 
     provider_cancel: str | None = None
     cancelled = False
+    outcome: _ProviderOutcome | None = None
     if live:
         if provider_name is None:
             provider_cancel = "no_provider"
@@ -231,8 +377,11 @@ async def override_billing_currency(
             provider_cancel = "not_found"
         elif held_by_other_tenant(db, code, tenant_id):
             provider_cancel = "held_by_other_tenant"
+        elif is_paystack and (conflict := _paystack_conflict(db, tenant, code)) is not None:
+            provider_cancel = conflict
         else:
-            await _cancel_at_provider(db, provider_name, code, tenant_id)
+            source_customer = _paystack_source_customer(db, tenant, code) if is_paystack else None
+            outcome = await _cancel_at_provider(db, provider_name, code, tenant_id, source_customer)
             provider_cancel, cancelled = "ok", True
         if not cancelled:
             logger.error(
@@ -248,68 +397,83 @@ async def override_billing_currency(
         raise TenantNotFoundError("Tenant not found")
     locked_live = has_active_paid_subscription(locked, now)
     locked_code = _stored_subscription_code(db, locked, provider_name) if live else None
-    if snapshot != _snapshot(locked, locked_code, locked_live):
+    locked_conflict = _conflict(locked, locked_code) if live else None
+    if snapshot != _snapshot(locked, locked_code, locked_live) + (locked_conflict,):
         # A checkout settled, or another admin acted, during the provider call: what we cancelled
         # or computed is stale. Write nothing; the admin reviews and retries.
         db.commit()  # release the lock
         logger.warning("Subscription of tenant {} changed during a currency override", tenant_id)
         raise SubscriptionChangedError(str(tenant_id))
 
-    previous_status = locked.subscription_status
     ends_at: datetime | None = None
-    if live:
-        ends_at, new_status = _scheduled_end(locked, now)
-        locked.subscription_ends_at = ends_at
-        locked.subscription_status = new_status
-    locked.billing_currency = new_currency
-    locked.billing_currency_locked_at = now
-    if cancelled:
-        locked.billing_provider = None
-        locked.provider_subscription_id = None
-    elif not live and locked.billing_provider == _configured_provider(previous):
-        locked.billing_provider = None
+    try:
+        previous_status = locked.subscription_status
+        if live:
+            ends_at, new_status = _scheduled_end(
+                db, locked, now, paystack=is_paystack, outcome=outcome
+            )
+            locked.subscription_ends_at = ends_at
+            locked.subscription_status = new_status
+        locked.billing_currency = new_currency
+        locked.billing_currency_locked_at = now
+        if cancelled:
+            locked.billing_provider = None
+            locked.provider_subscription_id = None
+        elif not live and locked.billing_provider == _configured_provider(previous):
+            locked.billing_provider = None
 
-    event_metadata: dict[str, Any] = {
-        "from": previous,
-        "to": new_currency,
-        "cancelled_subscription": cancelled,
-    }
-    if live:
-        event_metadata["provider"] = provider_name
-        event_metadata["provider_cancel"] = provider_cancel
-    db.add(
-        SubscriptionHistory(
-            tenant_id=tenant_id,
-            action="currency_override",
-            previous_tier=locked.subscription_tier,
-            new_tier=locked.subscription_tier,
-            previous_status=previous_status,
-            new_status=locked.subscription_status,
-            changed_by_type="platform_admin",
-            changed_by_id=admin_id,
-            changed_by_name=admin_name,
-            reason=reason,
-            event_metadata=event_metadata,
-        )
-    )
-    # log_action commits: the tenant change, the history row and the audit row land together.
-    EnhancedAuditService(db).log_action(
-        action_type="billing_currency_override",
-        performed_by_type="platform_admin",
-        performed_by_id=admin_id,
-        performed_by_name=admin_name,
-        target_type="tenant",
-        target_id=tenant_id,
-        description=f"Billing currency changed from {previous} to {new_currency}",
-        severity="high",
-        metadata={
+        event_metadata: dict[str, Any] = {
             "from": previous,
             "to": new_currency,
-            "reason": reason,
             "cancelled_subscription": cancelled,
-        },
-        tenant_id=tenant_id,
-    )
+        }
+        if live:
+            event_metadata["provider"] = provider_name
+            event_metadata["provider_cancel"] = provider_cancel
+        db.add(
+            SubscriptionHistory(
+                tenant_id=tenant_id,
+                action="currency_override",
+                previous_tier=locked.subscription_tier,
+                new_tier=locked.subscription_tier,
+                previous_status=previous_status,
+                new_status=locked.subscription_status,
+                changed_by_type="platform_admin",
+                changed_by_id=admin_id,
+                changed_by_name=admin_name,
+                reason=reason,
+                event_metadata=event_metadata,
+            )
+        )
+        # log_action commits: the tenant change, the history row and the audit row land together.
+        EnhancedAuditService(db).log_action(
+            action_type="billing_currency_override",
+            performed_by_type="platform_admin",
+            performed_by_id=admin_id,
+            performed_by_name=admin_name,
+            target_type="tenant",
+            target_id=tenant_id,
+            description=f"Billing currency changed from {previous} to {new_currency}",
+            severity="high",
+            metadata={
+                "from": previous,
+                "to": new_currency,
+                "reason": reason,
+                "cancelled_subscription": cancelled,
+            },
+            tenant_id=tenant_id,
+        )
+    except Exception as exc:
+        db.rollback()  # releases the lock; nothing of the override stays
+        if not cancelled:
+            raise
+        logger.error(
+            "Provider subscription of tenant {} was cancelled but the currency override was not "
+            "recorded ({}); retry the override",
+            tenant_id,
+            type(exc).__name__,
+        )
+        raise OverrideNotRecordedError(str(tenant_id)) from None
     return {
         "tenant_id": tenant_id,
         "billing_currency": new_currency,

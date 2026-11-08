@@ -139,13 +139,13 @@ def _tenant(db, **kw):
     return tenant
 
 
-def _ngn_tenant(db, code="SUB_placeholder1", **kw):
+def _ngn_tenant(db, code="SUB_placeholder1", customer_code=None, **kw):
     """NGN tenant on Paystack; the subscription code lives on its success payment row."""
     kw.setdefault("billing_provider", "paystack")
     kw.setdefault("billing_currency", "NGN")
     tenant = _tenant(db, **kw)
     if code:
-        _payment(db, tenant, subscription_code=code)
+        _payment(db, tenant, subscription_code=code, customer_code=customer_code)
     return tenant
 
 
@@ -918,3 +918,386 @@ class _RowResp:
 
     def json(self):
         return self._row
+
+
+# ---- fix round 1, item 1: Paystack override is END OF PERIOD past the first cycle -------------
+
+
+def _paystack_tenant_past_first_cycle(db, days=95, **kw):
+    """Paystack renewals never move subscription_starts_at and ends_at stays NULL."""
+    kw.setdefault("subscription_starts_at", NOW - timedelta(days=days))
+    kw.setdefault("subscription_ends_at", None)
+    return _ngn_tenant(db, **kw)
+
+
+def test_override_paystack_past_first_cycle_uses_next_payment_date(pg_client, db_session, ps, auth):
+    next_payment = (NOW + timedelta(days=12)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    ps.sub = {
+        "status": "active",
+        "email_token": PLACEHOLDER_TOKEN,
+        "next_payment_date": next_payment,
+    }
+    tenant = _paystack_tenant_past_first_cycle(db_session)
+    _, resp = _override(pg_client, auth, tenant)
+    assert resp.status_code == 200, resp.text
+    fresh = _fresh(db_session, tenant)
+    assert fresh.subscription_status == "active"
+    assert fresh.subscription_ends_at == NOW + timedelta(days=12)
+    assert datetime.fromisoformat(resp.json()["subscription_ends_at"]) == NOW + timedelta(days=12)
+    assert resp.json()["cancelled_subscription"] is True
+
+
+@pytest.mark.parametrize("bad", [None, "", "not-a-date", 12345, "2020-01-01T00:00:00.000Z"])
+def test_override_paystack_unusable_next_payment_date_rolls_the_period(
+    pg_client, db_session, ps, auth, bad
+):
+    ps.sub = {"status": "active", "email_token": PLACEHOLDER_TOKEN, "next_payment_date": bad}
+    tenant = _paystack_tenant_past_first_cycle(db_session, days=95)
+    _, resp = _override(pg_client, auth, tenant)
+    assert resp.status_code == 200, resp.text
+    fresh = _fresh(db_session, tenant)
+    assert fresh.subscription_status == "active"
+    # 95 days in, monthly: the first boundary after now is start + 4 periods (120 days)
+    assert fresh.subscription_ends_at == tenant.subscription_starts_at + timedelta(days=120)
+
+
+def test_override_paystack_rolled_period_annual(pg_client, db_session, ps, auth):
+    tenant = _paystack_tenant_past_first_cycle(db_session, days=400, billing_cycle="annual")
+    _, resp = _override(pg_client, auth, tenant)
+    assert resp.status_code == 200
+    fresh = _fresh(db_session, tenant)
+    assert fresh.subscription_status == "active"
+    assert fresh.subscription_ends_at == tenant.subscription_starts_at + timedelta(days=730)
+
+
+def test_override_paystack_without_a_stored_code_still_ends_at_the_period_end(
+    pg_client, db_session, ps, auth
+):
+    tenant = _paystack_tenant_past_first_cycle(db_session, code=None)
+    _, resp = _override(pg_client, auth, tenant)
+    assert resp.status_code == 200
+    assert resp.json()["cancelled_subscription"] is False
+    fresh = _fresh(db_session, tenant)
+    assert fresh.subscription_status == "active"
+    assert fresh.subscription_ends_at == tenant.subscription_starts_at + timedelta(days=120)
+
+
+def test_override_paystack_past_due_ends_now(pg_client, db_session, ps, auth):
+    tenant = _paystack_tenant_past_first_cycle(db_session, subscription_status="past_due")
+    _, resp = _override(pg_client, auth, tenant)
+    assert resp.status_code == 200
+    fresh = _fresh(db_session, tenant)
+    assert fresh.subscription_status == "canceled"
+    assert fresh.subscription_ends_at <= datetime.now(UTC)
+
+
+def test_override_paystack_stopped_and_period_genuinely_over_ends_now(
+    pg_client, db_session, ps, auth
+):
+    ps.sub = {"status": "non-renewing", "email_token": PLACEHOLDER_TOKEN}
+    tenant = _paystack_tenant_past_first_cycle(db_session)
+    pay = db_session.execute(
+        select(PaymentTransaction).where(PaymentTransaction.tenant_id == tenant.id)
+    ).scalar_one()
+    pay.created_at = NOW - timedelta(days=100)  # last money in is older than one period
+    db_session.commit()
+    _, resp = _override(pg_client, auth, tenant)
+    assert resp.status_code == 200
+    fresh = _fresh(db_session, tenant)
+    assert fresh.subscription_status == "canceled"
+    assert fresh.subscription_ends_at <= datetime.now(UTC)
+
+
+def test_override_paystack_stopped_but_recently_paid_keeps_the_period(
+    pg_client, db_session, ps, auth
+):
+    ps.sub = {"status": "non-renewing", "email_token": PLACEHOLDER_TOKEN}
+    tenant = _paystack_tenant_past_first_cycle(db_session)  # payment row created just now
+    _, resp = _override(pg_client, auth, tenant)
+    assert resp.status_code == 200
+    fresh = _fresh(db_session, tenant)
+    assert fresh.subscription_status == "active"
+    assert fresh.subscription_ends_at == tenant.subscription_starts_at + timedelta(days=120)
+
+
+# ---- fix round 1, item 2: Paystack cross-tenant guard ------------------------------------------
+
+
+def test_override_paystack_code_on_another_tenants_payment_cancels_nothing(
+    pg_client, db_session, ps, auth
+):
+    other = _ngn_tenant(db_session, code="SUB_shared")
+    tenant = _ngn_tenant(db_session, code="SUB_shared")
+    messages, sink = _log_errors()
+    try:
+        _, resp = _override(pg_client, auth, tenant)
+    finally:
+        logger.remove(sink)
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["cancelled_subscription"] is False
+    assert resp.json()["billing_currency"] == "USD"  # the override itself still applies
+    assert ps.get_calls == [] and ps.cancelled == []
+    assert _history(db_session, tenant)[0].event_metadata["provider_cancel"] == (
+        "held_by_other_tenant"
+    )
+    assert _fresh(db_session, other).billing_currency == "NGN"
+    assert str(tenant.id) in "\n".join(messages)
+
+
+def test_override_paystack_customer_funding_two_tenants_cancels_nothing(
+    pg_client, db_session, ps, auth
+):
+    _ngn_tenant(db_session, code="SUB_other", customer_code="CUS_payer")
+    tenant = _ngn_tenant(db_session, code="SUB_mine", customer_code="CUS_payer")
+    messages, sink = _log_errors()
+    try:
+        _, resp = _override(pg_client, auth, tenant)
+    finally:
+        logger.remove(sink)
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["cancelled_subscription"] is False
+    assert ps.get_calls == [] and ps.cancelled == []
+    assert _history(db_session, tenant)[0].event_metadata["provider_cancel"] == (
+        "ambiguous_customer"
+    )
+    text = "\n".join(messages)
+    assert str(tenant.id) in text and "CUS_payer" not in text and "@" not in text
+
+
+def test_override_paystack_other_tenants_failed_payment_does_not_block(
+    pg_client, db_session, ps, auth
+):
+    """Only the other tenant's SUCCESS payments by the same customer make the payer ambiguous."""
+    other = _ngn_tenant(db_session, code=None)
+    _payment(db_session, other, status="failed", customer_code="CUS_payer")
+    tenant = _ngn_tenant(db_session, code="SUB_mine", customer_code="CUS_payer")
+    _, resp = _override(pg_client, auth, tenant)
+    assert resp.status_code == 200
+    assert resp.json()["cancelled_subscription"] is True
+    assert ps.cancelled == [("SUB_mine", PLACEHOLDER_TOKEN)]
+
+
+def test_override_paystack_provider_customer_mismatch_is_502_and_changes_nothing(
+    pg_client, db_session, ps, auth
+):
+    ps.sub = {
+        "status": "active",
+        "email_token": PLACEHOLDER_TOKEN,
+        "customer": {"customer_code": "CUS_someone_else"},
+    }
+    tenant = _ngn_tenant(db_session, code="SUB_mine", customer_code="CUS_mine")
+    _, resp = _override(pg_client, auth, tenant)
+    assert resp.status_code == 502
+    assert resp.json()["detail"]["code"] == "provider_error"
+    assert "CUS_" not in resp.text
+    assert ps.get_calls == ["SUB_mine"] and ps.cancelled == []
+    assert _fresh(db_session, tenant).billing_currency == "NGN"
+    assert _history(db_session, tenant) == [] and _audit(db_session, tenant) == []
+
+
+@pytest.mark.parametrize(
+    "customer",
+    [
+        {"customer_code": "CUS_mine"},
+        "CUS_mine",
+        None,  # the field is absent: the shape is unverified on the sandbox, so no check
+        {},
+    ],
+    ids=["matching-object", "matching-string", "absent", "empty-object"],
+)
+def test_override_paystack_provider_customer_match_or_absent_proceeds(
+    pg_client, db_session, ps, auth, customer
+):
+    ps.sub = {"status": "active", "email_token": PLACEHOLDER_TOKEN}
+    if customer is not None:
+        ps.sub["customer"] = customer
+    tenant = _ngn_tenant(db_session, code="SUB_mine", customer_code="CUS_mine")
+    _, resp = _override(pg_client, auth, tenant)
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["cancelled_subscription"] is True
+    assert ps.cancelled == [("SUB_mine", PLACEHOLDER_TOKEN)]
+
+
+# ---- fix round 1, item 3: commit/audit failure after a successful provider cancel --------------
+
+
+@pytest.fixture
+def savepoint_rollback(db_session, monkeypatch):
+    """`db_session.rollback()` rolls back the fixture's OUTER transaction (after the first commit
+    no savepoint is left), which would also delete the test's own rows. Call the returned
+    function once the test data exists: a rollback then undoes only the work after that point,
+    as it does in production."""
+    holder: dict = {}
+
+    def rollback():
+        savepoint = holder.get("savepoint")
+        if savepoint is not None and savepoint.is_active:
+            savepoint.rollback()
+
+    monkeypatch.setattr(db_session, "rollback", rollback)
+
+    def arm():
+        holder["savepoint"] = db_session.begin_nested()
+
+    return arm
+
+
+def test_override_not_recorded_after_provider_cancel_then_retry_succeeds(
+    pg_client, db_session, ps, auth, monkeypatch, savepoint_rollback
+):
+    from app.services.enhanced_audit_service import EnhancedAuditService
+
+    tenant = _ngn_tenant(db_session)
+    savepoint_rollback()
+    real = EnhancedAuditService.log_action
+
+    def boom(self, *args, **kwargs):
+        raise RuntimeError("audit store down: secret detail")
+
+    monkeypatch.setattr(EnhancedAuditService, "log_action", boom)
+    messages, sink = _log_errors()
+    try:
+        body, resp = _override(pg_client, auth, tenant)
+    finally:
+        logger.remove(sink)
+    assert resp.status_code == 500
+    detail = resp.json()["detail"]
+    assert detail["code"] == "override_not_recorded_retry"
+    assert "secret" not in resp.text and "audit store" not in resp.text
+    _capture("override_500_not_recorded", body, resp)
+    assert len(ps.cancelled) == 1  # the provider side already happened
+    fresh = _fresh(db_session, tenant)
+    assert fresh.billing_currency == "NGN" and fresh.billing_provider == "paystack"
+    assert _history(db_session, tenant) == []
+    text = "\n".join(messages)
+    assert str(tenant.id) in text and "retry" in text and "secret" not in text
+
+    # retry: the provider now reports the subscription as stopped, so no second cancel call
+    monkeypatch.setattr(EnhancedAuditService, "log_action", real)
+    ps.sub = {"status": "non-renewing", "email_token": PLACEHOLDER_TOKEN}
+    retry = pg_client.post(f"{SUBS}/{tenant.id}/billing-currency", json=body, headers=auth)
+    assert retry.status_code == 200, retry.text
+    assert retry.json()["cancelled_subscription"] is True
+    assert len(ps.cancelled) == 1
+    assert _fresh(db_session, tenant).billing_currency == "USD"
+    assert len(_history(db_session, tenant)) == 1 and len(_audit(db_session, tenant)) == 1
+
+
+def test_override_failure_without_a_provider_cancel_is_the_generic_500(
+    pg_client, db_session, ps, auth, monkeypatch, savepoint_rollback
+):
+    from app.services.enhanced_audit_service import EnhancedAuditService
+
+    monkeypatch.setattr(
+        EnhancedAuditService, "log_action", lambda self, *a, **k: (_ for _ in ()).throw(KeyError())
+    )
+    tenant = _tenant(
+        db_session,
+        subscription_tier="trial",
+        subscription_status="trialing",
+        billing_cycle=None,
+        subscription_starts_at=None,
+        subscription_ends_at=None,
+    )
+    _, resp = _override(pg_client, auth, tenant)
+    assert resp.status_code == 500
+    assert (
+        resp.json()["detail"] != {}
+    )  # not the "retry" code: nothing was cancelled at the provider
+    assert "override_not_recorded_retry" not in resp.text
+    assert _fresh(db_session, tenant).billing_currency is None
+
+
+# ---- fix round 1, item 4: one shared "provider subscription is stopped" rule -------------------
+
+
+@pytest.mark.parametrize(
+    ("provider", "status", "stopped"),
+    [
+        ("flutterwave", "cancelled", True),
+        ("flutterwave", "Canceled", True),
+        (" flutterwave".strip(), " CANCELLED ", True),
+        ("flutterwave", "active", False),
+        ("flutterwave", "inactive", False),
+        ("flutterwave", "expired", False),
+        ("flutterwave", "paused", False),
+        ("flutterwave", "non-renewing", False),
+        ("flutterwave", "", False),
+        ("flutterwave", None, False),
+        ("paystack", "non-renewing", True),
+        ("paystack", "cancelled", True),
+        ("paystack", "canceled", True),
+        ("paystack", "complete", True),
+        ("paystack", "completed", True),
+        ("paystack", "active", False),
+        ("paystack", "attention", False),
+        ("paystack", None, False),
+        ("stripe", "cancelled", False),
+    ],
+)
+def test_provider_status_helper(provider, status, stopped):
+    from app.services.billing.provider_status import is_subscription_stopped
+
+    assert is_subscription_stopped(provider, {"status": status}) is stopped
+
+
+@pytest.mark.parametrize("payload", [None, "cancelled", [], {}, {"state": "cancelled"}])
+def test_provider_status_helper_unreadable_is_not_stopped(payload):
+    from app.services.billing.provider_status import is_subscription_stopped
+
+    assert is_subscription_stopped("flutterwave", payload) is False
+    assert is_subscription_stopped("paystack", payload) is False
+
+
+@pytest.mark.parametrize("status", ["inactive", "expired", "paused", "active", None, ""])
+def test_override_flutterwave_failed_cancel_only_cancelled_counts_as_stopped(
+    pg_client, db_session, fw, auth, status
+):
+    fw.cancel_error = ProviderError("boom", status_code=400)
+    fw.sub_status = status
+    tenant = _usd_tenant(db_session)
+    _, resp = _override(pg_client, auth, tenant, currency="NGN")
+    assert resp.status_code == 502
+    assert _fresh(db_session, tenant).billing_currency == "USD"
+
+
+def test_override_flutterwave_failed_cancel_unreadable_status_is_502(
+    pg_client, db_session, fw, auth
+):
+    fw.cancel_error = ProviderError("boom", status_code=400)
+    fw.get_error = ProviderError("down", status_code=503)
+    tenant = _usd_tenant(db_session)
+    _, resp = _override(pg_client, auth, tenant, currency="NGN")
+    assert resp.status_code == 502
+
+
+@pytest.mark.parametrize(
+    ("status", "expected"),
+    [
+        ("cancelled", True),
+        ("Canceled", True),
+        ("inactive", False),
+        ("expired", False),
+        ("active", False),
+        (None, False),
+    ],
+)
+def test_usd_cancel_inactive_check_uses_the_shared_rule(db_session, fw, status, expected):
+    import asyncio
+
+    from app.services.subscription_service import SubscriptionService
+
+    fw.sub_status = status
+    got = asyncio.run(SubscriptionService(db_session)._usd_subscription_is_inactive(fw, "4242"))
+    assert got is expected
+
+
+def test_usd_cancel_inactive_check_unreadable_provider_is_false(db_session, fw):
+    import asyncio
+
+    from app.services.subscription_service import SubscriptionService
+
+    fw.get_error = ProviderError("down", status_code=503)
+    assert asyncio.run(SubscriptionService(db_session)._usd_subscription_is_inactive(fw, "1")) is (
+        False
+    )

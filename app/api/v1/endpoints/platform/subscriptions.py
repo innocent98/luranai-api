@@ -24,6 +24,7 @@ from app.schemas.platform_subscription import (
 )
 from app.services.billing.currency import (
     CurrencyUnchangedError,
+    OverrideNotRecordedError,
     TenantNotFoundError,
     override_billing_currency,
 )
@@ -45,6 +46,13 @@ _SUBSCRIPTION_CHANGED = {
     "message": (
         "The subscription changed while this request was processed. "
         "Review the tenant and try again."
+    ),
+}
+_OVERRIDE_NOT_RECORDED = {
+    "code": "override_not_recorded_retry",
+    "message": (
+        "The payment provider subscription was cancelled but the change could not be saved. "
+        "Retry the override."
     ),
 }
 _FLAG_NOT_FOUND = {"code": "flag_not_found", "message": "Billing flag not found"}
@@ -209,6 +217,10 @@ async def override_tenant_billing_currency(
     except SubscriptionChangedError as e:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=_SUBSCRIPTION_CHANGED
+        ) from e
+    except OverrideNotRecordedError as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=_OVERRIDE_NOT_RECORDED
         ) from e
     except Exception as e:
         logger.error("Billing currency override failed: {}", type(e).__name__)

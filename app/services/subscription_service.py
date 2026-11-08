@@ -15,6 +15,7 @@ from app.db.models.tenant import Tenant, TenantCapabilities
 from app.services.billing.currency import has_active_paid_subscription
 from app.services.billing import registry
 from app.services.billing.money import plan_price_minor, tenant_currency
+from app.services.billing.provider_status import is_subscription_stopped
 from app.services.billing.providers.base import ProviderError
 from app.services.billing.registry import provider_for_currency
 from app.services.entitlements import apply_plan_to_capabilities
@@ -369,7 +370,7 @@ class SubscriptionService:
         )
 
     async def _usd_subscription_is_inactive(self, provider: Any, subscription_id: str) -> bool:
-        """True only when the provider positively reports the subscription as not active.
+        """True only when the provider positively reports the subscription as cancelled.
 
         Used after a failed cancel call: the cancel may have gone through earlier (a retry), in
         which case the subscription is already stopped. Any doubt answers False.
@@ -383,9 +384,7 @@ class SubscriptionService:
                 type(exc).__name__,
             )
             return False
-        raw = subscription.get("status") if isinstance(subscription, dict) else None
-        status_text = str(raw).strip().lower() if raw is not None else ""
-        return bool(status_text) and status_text != "active"
+        return is_subscription_stopped("flutterwave", subscription)
 
     async def _find_usd_subscription_id(
         self, provider: Any, tenant: Tenant, user_email: str | None
