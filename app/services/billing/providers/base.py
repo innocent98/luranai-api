@@ -38,6 +38,10 @@ class ProviderError(Exception):
         self.status_code = status_code
 
 
+class InvalidReferenceError(ProviderError):
+    """The provider-side transaction id / reference is malformed (a client error, not an outage)."""
+
+
 class BillingProvider(ABC):
     name: str
 

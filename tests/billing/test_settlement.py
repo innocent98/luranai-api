@@ -396,3 +396,20 @@ def test_raising_flag_helper_keeps_payment_and_history(db_session, monkeypatch):
     )
     assert result["status"] == "success"
     assert db_session.query(SubscriptionHistory).filter_by(tenant_id=ngn_tenant.id).count() == 1
+
+
+def test_create_transaction_paystack_data_is_written_with_the_row(db_session):
+    tenant = _tenant(db_session)
+    handler = WebhookHandlerService(db_session)
+    plain = handler.create_transaction(tenant.id, f"r_{uuid4().hex[:8]}", 100, "lite", "monthly")
+    assert plain.paystack_data is None
+    marked = handler.create_transaction(
+        tenant.id,
+        f"r_{uuid4().hex[:8]}",
+        100,
+        "lite",
+        "monthly",
+        paystack_data={"upgrade_credit_minor": 5},
+    )
+    db_session.expire_all()
+    assert db_session.get(type(marked), marked.id).paystack_data == {"upgrade_credit_minor": 5}

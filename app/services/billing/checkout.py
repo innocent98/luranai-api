@@ -45,7 +45,12 @@ from app.utils.datetime import ensure_utc_aware
 
 PAID_TIERS = ("lite", "professional", "growth")
 _TIER_RANK = {"trial": 0, "lite": 1, "professional": 2, "growth": 3, "enterprise": 4}
-_LAPSED_STATUSES = {"canceled", "expired", "past_due"}
+# A lapsed tenant may buy any paid tier again. Paystack/NGN keeps today's rule except for
+# canceled/expired (a recorded, deliberate relaxation); the Flutterwave path also relaxes
+# past_due.
+_LAPSED_STATUSES_PAYSTACK = {"canceled", "expired"}
+_LAPSED_STATUSES_FLUTTERWAVE = {"canceled", "expired", "past_due"}
+_PROVIDER_CURRENCY = {"paystack": "NGN", "flutterwave": "USD"}
 _FW_TRANSACTION_ID = re.compile(r"[0-9]{1,20}")
 
 MISMATCH_ERROR = "Charge did not match the checkout (status, reference, currency or amount)"
@@ -104,9 +109,18 @@ def checkout_currency(tenant: Tenant, checkout_country: str | None, now: datetim
     return currency_for_country(checkout_country)
 
 
-def _check_tier_rule(tenant: Tenant, requested_tier: str) -> None:
-    """Active tenants may only move up; a lapsed one may buy any paid tier again."""
-    if tenant.subscription_status in _LAPSED_STATUSES:
+def _check_tier_rule(tenant: Tenant, requested_tier: str, provider_name: str | None) -> None:
+    """Active tenants may only move up; a lapsed one may buy any paid tier again.
+
+    What counts as lapsed depends on the resolved provider (see the module constants), so this
+    runs after the checkout currency and provider are known.
+    """
+    lapsed = (
+        _LAPSED_STATUSES_FLUTTERWAVE
+        if provider_name == "flutterwave"
+        else _LAPSED_STATUSES_PAYSTACK
+    )
+    if tenant.subscription_status in lapsed:
         return
     if _TIER_RANK.get(requested_tier, -1) <= _TIER_RANK.get(str(tenant.subscription_tier), -1):
         raise ValueError(DOWNGRADE_ERROR)
@@ -147,12 +161,19 @@ async def start_checkout(
     Raises ``ValueError`` (tier rule / provider-side validation), ``CheckoutUnavailable`` and
     ``ProviderError``.
     """
-    _check_tier_rule(tenant, tier)
     now = _utcnow()
     currency = checkout_currency(tenant, checkout_country, now)
     provider = registry.provider_for_currency(currency, db)
     if provider is None:
         raise CheckoutUnavailable(currency)
+    provider_name = getattr(provider, "name", None)
+    supported = _PROVIDER_CURRENCY.get(str(provider_name))
+    if supported is not None and supported != currency:
+        # Misconfiguration (e.g. BILLING_PROVIDER_USD=paystack): the provider cannot take this
+        # currency, so checkout is unavailable rather than a provider failure.
+        logger.error("Billing provider {} cannot take {} checkouts", provider_name, currency)
+        raise CheckoutUnavailable(currency)
+    _check_tier_rule(tenant, tier, provider_name)
 
     credit = 0
     if currency == "NGN":
@@ -164,6 +185,10 @@ async def start_checkout(
         new_price = plan_price_minor(PlanService(db).get_plan(tier), "USD", billing_cycle)
         credit = _upgrade_credit(db, tenant, currency, new_price, now)
         amount_minor = first_charge_minor(new_price, credit) if credit else new_price
+    # Pinned to the subscription it was computed from: settlement refuses it once that period
+    # or subscription has changed (credit_is_valid) and records it in the history. Written in
+    # the same commit as the row, so a credited amount never exists without its marker.
+    credit_data = credit_metadata(credit, tenant, now) if credit else None
 
     session = await provider.initialize_subscription(
         tenant_id=str(tenant.id),
@@ -176,7 +201,7 @@ async def start_checkout(
         callback_url=callback_url,
     )
 
-    transaction = WebhookHandlerService(db).create_transaction(
+    WebhookHandlerService(db).create_transaction(
         tenant_id=tenant.id,
         reference=session.reference,
         amount=session.amount,
@@ -185,12 +210,8 @@ async def start_checkout(
         customer_email=user_email,
         currency=session.currency,
         provider=session.provider,
+        paystack_data=credit_data,
     )
-    if credit:
-        # Pinned to the subscription it was computed from: settlement refuses it once that
-        # period or subscription has changed (credit_is_valid), and records it in the history.
-        transaction.paystack_data = credit_metadata(credit, tenant, now)
-        db.commit()
     return session
 
 
@@ -268,6 +289,67 @@ async def _swap_provider_subscription(
         tenant.provider_subscription_id = None
 
 
+async def _cancel_refused_subscription(
+    provider,
+    transaction: PaymentTransaction,
+    charge: VerifiedCharge,
+    keep_ids: set[str | None],
+) -> None:
+    """Best effort: cancel the subscription a refused PAID charge enrolled (payment_plan).
+
+    The row is already failed and committed (no locks held). ``keep_ids`` are the tenant's own
+    subscription ids, which are never cancelled. Never raises; logs ids only. Only called when
+    the charge is ours (its tx_ref is this checkout's), so the customer e-mail is ours too.
+    """
+    try:
+        email = charge.customer_email or transaction.customer_email
+        plan_id = provider.plan_id(transaction.tier, transaction.billing_cycle)
+        new_id = await provider.find_subscription_id(email, plan_id) if email else None
+        if new_id is None or new_id in keep_ids:
+            return
+        await provider.cancel(new_id)
+    except Exception as exc:  # noqa: BLE001 - reconciliation is logged above; never raise
+        logger.error(
+            "Cancelling the subscription of refused transaction {} (tenant {}) failed: {}",
+            transaction.id,
+            transaction.tenant_id,
+            type(exc).__name__,
+        )
+
+
+async def _refuse_charge(
+    db: Session,
+    provider,
+    transaction: PaymentTransaction,
+    charge: VerifiedCharge,
+    *,
+    message: str,
+    cancel_new_subscription: bool,
+    credit_old_id: str | None = None,
+) -> None:
+    """Mark the checkout failed, log it for reconciliation, clean up, raise CheckoutMismatch."""
+    tx_id, tenant_id, reference = transaction.id, transaction.tenant_id, transaction.reference
+    tenant = db.get(Tenant, tenant_id)
+    keep_ids = {
+        tenant.provider_subscription_id if tenant is not None else None,
+        credit_old_id,
+    }
+    paid = charge.status == "success"
+    provider_tx = charge.transaction_id
+    _mark_failed(db, tx_id, message)  # commits: no lock is held across the provider calls
+    if paid:
+        logger.error(
+            "Refused a PAID Flutterwave charge: transaction {} (tenant {}, provider "
+            "transaction {}); reconcile or refund",
+            tx_id,
+            tenant_id,
+            provider_tx,
+        )
+        if cancel_new_subscription:
+            await _cancel_refused_subscription(provider, transaction, charge, keep_ids)
+    raise CheckoutMismatch(reference)
+
+
 async def complete_checkout(
     db: Session, tenant_id: UUID, reference: str, transaction_id: str | None
 ) -> CheckoutOutcome:
@@ -316,8 +398,15 @@ async def complete_checkout(
         logger.warning(
             "Flutterwave verify mismatch for transaction {} (tenant {})", tx_id, tenant_id
         )
-        _mark_failed(db, tx_id)
-        raise CheckoutMismatch(reference)
+        await _refuse_charge(
+            db,
+            provider,
+            transaction,
+            charge,
+            message=MISMATCH_ERROR,
+            # A charge under another tx_ref is not ours: its customer's subscription is not ours.
+            cancel_new_subscription=charge.reference == reference,
+        )
 
     # Lock the tenant row (after the transaction row; the webhook must keep this order) so two
     # credited checkouts of one tenant cannot both settle against the same old period.
@@ -327,12 +416,21 @@ async def complete_checkout(
         .with_for_update()
         .execution_options(populate_existing=True)
     ).scalar_one_or_none()
-    if not credit_is_valid(transaction, tenant, _utcnow()):
+    # Judged when the customer paid, not when we verify (a slow redirect must not void it).
+    paid_at = charge.paid_at or _utcnow()
+    if not credit_is_valid(transaction, tenant, paid_at):
         logger.warning(
             "Upgrade credit no longer valid for transaction {} (tenant {})", tx_id, tenant_id
         )
-        _mark_failed(db, tx_id, CREDIT_INVALID_ERROR)
-        raise CheckoutMismatch(reference)
+        await _refuse_charge(
+            db,
+            provider,
+            transaction,
+            charge,
+            message=CREDIT_INVALID_ERROR,
+            cancel_new_subscription=True,
+            credit_old_id=(transaction.paystack_data or {}).get("credit_old_subscription_id"),
+        )
 
     old_subscription_id = (
         tenant.provider_subscription_id
@@ -356,8 +454,16 @@ async def complete_checkout(
         _record_settle_error(db, tx_id)
         raise CheckoutSettleError(reference) from None
 
-    await _swap_provider_subscription(db, provider, transaction, charge, old_subscription_id)
+    # The settlement is durable (and the row/tenant locks released) BEFORE any provider call.
     db.commit()
+    try:
+        await _swap_provider_subscription(db, provider, transaction, charge, old_subscription_id)
+        db.commit()
+    except Exception as exc:  # noqa: BLE001 - never undo a settled payment
+        logger.error(
+            "Provider subscription swap for transaction {} failed: {}", tx_id, type(exc).__name__
+        )
+        db.rollback()
     if reward_id is not None:
         referral_notifications.send_conversion_notices(db, [reward_id])
     db.refresh(transaction)

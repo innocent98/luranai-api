@@ -22,6 +22,7 @@ from app.services.billing.money import plan_price_minor
 from app.services.billing.providers.base import (
     BillingProvider,
     CheckoutSession,
+    InvalidReferenceError,
     ProviderError,
     VerifiedCharge,
 )
@@ -232,7 +233,7 @@ class FlutterwaveProvider(BillingProvider):
     async def verify(self, transaction_ref: str) -> VerifiedCharge:
         """`transaction_ref` is Flutterwave's numeric transaction id."""
         if not isinstance(transaction_ref, str) or not _DIGITS.fullmatch(transaction_ref):
-            raise ProviderError("Invalid transaction reference")
+            raise InvalidReferenceError("Invalid transaction reference")
         body = await self._request("GET", f"/transactions/{transaction_ref}/verify", retry=True)
         data = body.get("data")
         if not isinstance(data, dict):

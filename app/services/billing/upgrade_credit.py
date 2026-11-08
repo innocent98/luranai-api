@@ -83,15 +83,17 @@ def _parse_utc(value: object) -> datetime | None:
         return None
 
 
-def credit_is_valid(
-    transaction: PaymentTransaction, tenant: "Tenant | None", now: datetime
-) -> bool:
-    """Whether the row's upgrade credit may still be honoured. Pure: no I/O.
+def credit_is_valid(transaction: PaymentTransaction, tenant: "Tenant | None", at: datetime) -> bool:
+    """Whether the row's upgrade credit may still be honoured at time ``at``. Pure: no I/O.
+
+    ``at`` is the moment the customer paid (the provider's ``paid_at``; the caller falls back
+    to the current time when the provider gave none), not the moment we verify: a slow
+    redirect or a retry must not void a credit that was valid when the charge was made.
 
     A row without a credit is always valid. With a credit, every condition must hold:
     the tenant's current period start and provider subscription id are the ones recorded at
-    checkout, the tenant is still ``active`` on Flutterwave, and the checkout is at most
-    ``CREDIT_VALIDITY`` old. A malformed credit or guard field fails closed.
+    checkout, the tenant is still ``active`` on Flutterwave, and the checkout was at most
+    ``CREDIT_VALIDITY`` old at ``at``. A malformed credit or guard field fails closed.
     """
     credit = _credit_amount(transaction)
     if credit is None:
@@ -111,7 +113,7 @@ def credit_is_valid(
         return False
     if tenant.subscription_status != "active" or tenant.billing_provider != "flutterwave":
         return False
-    return (ensure_utc_aware(now) or now) - created_at <= CREDIT_VALIDITY
+    return (ensure_utc_aware(at) or at) - created_at <= CREDIT_VALIDITY
 
 
 def void_other_credited_pending(db: Session, tenant_id: UUID, settled_transaction_id: UUID) -> int:

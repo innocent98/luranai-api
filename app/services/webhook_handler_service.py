@@ -591,6 +591,7 @@ class WebhookHandlerService:
         customer_email: str | None = None,
         currency: str = "NGN",
         provider: str = "paystack",
+        paystack_data: dict | None = None,
     ) -> PaymentTransaction:
         """
         Create a new payment transaction record.
@@ -604,6 +605,8 @@ class WebhookHandlerService:
             customer_email: Customer email (optional)
             currency: Currency of the amount (default NGN)
             provider: Billing provider (default paystack)
+            paystack_data: Extra data stored with the row in the same commit (default none);
+                the Flutterwave checkout uses it for the upgrade-credit marker
 
         Returns:
             Created PaymentTransaction
@@ -618,6 +621,7 @@ class WebhookHandlerService:
             tier=tier,
             billing_cycle=billing_cycle,
             customer_email=customer_email,
+            paystack_data=paystack_data,
         )
 
         self.db.add(transaction)

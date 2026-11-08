@@ -20,9 +20,14 @@ from app.db.models.user import UserRole
 from app.main import app
 from app.schemas.user import UserResponse
 from app.services.billing import checkout, registry, upgrade_credit
-from app.services.billing.providers.base import ProviderError, VerifiedCharge
+from app.services.billing.providers.base import (
+    InvalidReferenceError,
+    ProviderError,
+    VerifiedCharge,
+)
 from app.services.billing.providers.flutterwave import FlutterwaveProvider
 from app.services.paystack_service import PaystackService
+from app.services.webhook_handler_service import WebhookHandlerService
 from app.utils.http_rate_limiter import payment_rate_limit
 
 INIT = "/api/v1/subscription/upgrade/initialize"
@@ -376,6 +381,8 @@ class FakeFlutterwave:
         self.verified: list[str] = []
         self.cancelled: list[str] = []
         self.cancel_error: Exception | None = None
+        self.find_error: Exception | None = None
+        self.find_calls: list[tuple] = []
         self.new_subscription_id: str | None = "9001"
 
     async def verify(self, transaction_id):
@@ -391,6 +398,9 @@ class FakeFlutterwave:
         return "111"
 
     async def find_subscription_id(self, email, plan_id):
+        self.find_calls.append((email, plan_id))
+        if self.find_error:
+            raise self.find_error
         return self.new_subscription_id
 
 
@@ -645,7 +655,8 @@ def test_upgrade_cancels_old_flutterwave_subscription_after_verify(pg_client, db
     fw.charge = _charge(tx)
     _login(tenant)
 
-    # A mismatching verify cancels nothing.
+    # A refused paid charge never cancels the tenant's current subscription ("4242"); only the
+    # newly enrolled one ("9001") is cancelled.
     fw.charge = _charge(tx, amount=1)
     assert (
         pg_client.post(
@@ -653,7 +664,8 @@ def test_upgrade_cancels_old_flutterwave_subscription_after_verify(pg_client, db
         ).status_code
         == 409
     )
-    assert fw.cancelled == []
+    assert fw.cancelled == ["9001"]
+    fw.cancelled.clear()
 
     tx2 = _pending(db_session, tenant, tier="professional", amount=3250, credit=750)
     fw.charge = _charge(tx2)
@@ -786,7 +798,8 @@ def _assert_credit_rejected(pg_client, db_session, fw, tenant, tx):
     assert row.status == "failed"
     assert row.error_message == "Upgrade credit no longer valid; contact support"
     assert _history(db_session, tx.reference) == []
-    assert fw.cancelled == []
+    # The refused charge enrolled a new subscription: it is cancelled, the tenant's is not.
+    assert fw.cancelled == ["9001"]
 
 
 def test_verify_rejects_credit_when_period_moved(pg_client, db_session, fw):
@@ -824,13 +837,38 @@ def test_verify_rejects_credit_when_tenant_no_longer_active(pg_client, db_sessio
     assert db_session.get(PaymentTransaction, tx.id).status == "failed"
 
 
-def test_verify_rejects_credit_older_than_one_hour(pg_client, db_session, fw, monkeypatch):
+def test_verify_rejects_credit_paid_after_one_hour(pg_client, db_session, fw, monkeypatch):
     tenant = _credited_tenant(db_session)
     tx = _pending(db_session, tenant, tier="professional", amount=3250, credit=750)
-    fw.charge = _charge(tx)
-    monkeypatch.setattr(
-        checkout, "_utcnow", lambda: NOW + upgrade_credit.CREDIT_VALIDITY + timedelta(seconds=1)
-    )
+    paid_at = NOW + upgrade_credit.CREDIT_VALIDITY + timedelta(seconds=1)
+    fw.charge = _charge(tx, paid_at=paid_at)
+    monkeypatch.setattr(checkout, "_utcnow", lambda: paid_at)
+    _login(tenant)
+    _assert_credit_rejected(pg_client, db_session, fw, tenant, tx)
+
+
+def test_credit_expiry_is_judged_at_payment_time_not_verify_time(
+    pg_client, db_session, fw, monkeypatch
+):
+    """Paid at minute 59, verified at minute 61 (slow redirect / retry): the credit stands."""
+    tenant = _credited_tenant(db_session)
+    tx = _pending(db_session, tenant, tier="professional", amount=3250, credit=750)
+    fw.charge = _charge(tx, paid_at=NOW + timedelta(minutes=59))
+    monkeypatch.setattr(checkout, "_utcnow", lambda: NOW + timedelta(minutes=61))
+    _login(tenant)
+    resp = _verify(pg_client, tx)
+    assert resp.status_code == 200, resp.text
+    db_session.expire_all()
+    assert db_session.get(Tenant, tenant.id).subscription_tier == "professional"
+    (history,) = _history(db_session, tx.reference)
+    assert history.event_metadata["upgrade_credit_minor"] == 750
+
+
+def test_credit_without_paid_at_is_judged_at_verify_time(pg_client, db_session, fw, monkeypatch):
+    tenant = _credited_tenant(db_session)
+    tx = _pending(db_session, tenant, tier="professional", amount=3250, credit=750)
+    fw.charge = _charge(tx, paid_at=None)
+    monkeypatch.setattr(checkout, "_utcnow", lambda: NOW + timedelta(minutes=61))
     _login(tenant)
     _assert_credit_rejected(pg_client, db_session, fw, tenant, tx)
 
@@ -838,7 +876,7 @@ def test_verify_rejects_credit_older_than_one_hour(pg_client, db_session, fw, mo
 def test_verify_settles_credit_within_the_hour(pg_client, db_session, fw, monkeypatch):
     tenant = _credited_tenant(db_session)
     tx = _pending(db_session, tenant, tier="professional", amount=3250, credit=750)
-    fw.charge = _charge(tx)
+    fw.charge = _charge(tx, paid_at=NOW + timedelta(minutes=59))
     monkeypatch.setattr(checkout, "_utcnow", lambda: NOW + timedelta(minutes=59))
     _login(tenant)
     resp = _verify(pg_client, tx)
@@ -891,3 +929,377 @@ def test_failed_settlement_does_not_void_other_rows(pg_client, db_session, fw, m
     assert _verify(pg_client, winner).status_code == 500
     db_session.expire_all()
     assert db_session.get(PaymentTransaction, other.id).status == "pending"
+
+
+# ---- refused paid charge: cancel the newly enrolled subscription -------------------------
+
+
+def _stale(db_session, tenant):
+    """Move the tenant's period so a credited checkout is stale."""
+    tenant.subscription_starts_at = NOW - timedelta(days=1)
+    db_session.commit()
+
+
+def test_refused_paid_charge_cancels_the_new_subscription_not_the_old(pg_client, db_session, fw):
+    tenant = _credited_tenant(db_session)
+    tx = _pending(db_session, tenant, tier="professional", amount=3250, credit=750)
+    fw.charge = _charge(tx)
+    _stale(db_session, tenant)
+    _login(tenant)
+    assert _verify(pg_client, tx).status_code == 409
+    assert fw.find_calls == [("owner@example.com", "111")]
+    assert fw.cancelled == ["9001"]
+    assert "4242" not in fw.cancelled
+
+
+def test_refusal_never_cancels_the_tenants_current_subscription(pg_client, db_session, fw):
+    tenant = _credited_tenant(db_session)
+    tx = _pending(db_session, tenant, tier="professional", amount=3250, credit=750)
+    fw.charge = _charge(tx)
+    fw.new_subscription_id = "4242"  # the lookup resolves to the tenant's own subscription
+    _stale(db_session, tenant)
+    _login(tenant)
+    assert _verify(pg_client, tx).status_code == 409
+    assert fw.cancelled == []
+
+
+def test_refusal_never_cancels_the_subscription_recorded_in_the_credit(pg_client, db_session, fw):
+    tenant = _credited_tenant(db_session)
+    tx = _pending(db_session, tenant, tier="professional", amount=3250, credit=750)
+    fw.charge = _charge(tx)
+    fw.new_subscription_id = "4242"
+    tenant.provider_subscription_id = "9999"  # moved on, but "4242" was the old one
+    db_session.commit()
+    _login(tenant)
+    assert _verify(pg_client, tx).status_code == 409
+    assert fw.cancelled == []
+
+
+def test_amount_mismatch_on_a_paid_charge_cancels_the_new_subscription(pg_client, db_session, fw):
+    tenant = _usd_tenant(db_session)
+    tx = _pending(db_session, tenant)
+    fw.charge = _charge(tx, amount=1400)
+    _login(tenant)
+    assert _verify(pg_client, tx).status_code == 409
+    assert fw.cancelled == ["9001"]
+    db_session.expire_all()
+    assert db_session.get(PaymentTransaction, tx.id).status == "failed"
+
+
+def test_reference_mismatch_never_cancels_anything(pg_client, db_session, fw):
+    """The charge is not ours (another tx_ref), so its customer's subscription is not ours."""
+    tenant = _usd_tenant(db_session)
+    tx = _pending(db_session, tenant)
+    fw.charge = _charge(tx, reference="someone-elses-tx-ref", customer_email="victim@example.com")
+    _login(tenant)
+    assert _verify(pg_client, tx).status_code == 409
+    assert fw.find_calls == []
+    assert fw.cancelled == []
+
+
+def test_failed_charge_cancels_nothing(pg_client, db_session, fw):
+    tenant = _usd_tenant(db_session)
+    tx = _pending(db_session, tenant)
+    fw.charge = _charge(tx, status="failed")
+    _login(tenant)
+    assert _verify(pg_client, tx).status_code == 409
+    assert fw.find_calls == []
+    assert fw.cancelled == []
+
+
+def test_pending_charge_cancels_nothing(pg_client, db_session, fw):
+    tenant = _usd_tenant(db_session)
+    tx = _pending(db_session, tenant)
+    fw.charge = _charge(tx, status="pending")
+    _login(tenant)
+    assert _verify(pg_client, tx).status_code == 200
+    assert fw.find_calls == []
+    assert fw.cancelled == []
+
+
+@pytest.mark.parametrize("which", ["cancel", "find"])
+def test_refusal_cleanup_failure_is_swallowed(pg_client, db_session, fw, which):
+    tenant = _credited_tenant(db_session)
+    tx = _pending(db_session, tenant, tier="professional", amount=3250, credit=750)
+    fw.charge = _charge(tx)
+    if which == "cancel":
+        fw.cancel_error = ProviderError("nope")
+    else:
+        fw.find_error = ProviderError("nope")
+    _stale(db_session, tenant)
+    _login(tenant)
+    resp = _verify(pg_client, tx)
+    assert resp.status_code == 409
+    assert resp.json()["detail"]["code"] == "payment_mismatch"
+    db_session.expire_all()
+    assert db_session.get(PaymentTransaction, tx.id).status == "failed"
+    assert db_session.get(Tenant, tenant.id).subscription_tier == "lite"
+
+
+def test_refusal_logs_ids_only(pg_client, db_session, fw):
+    from loguru import logger
+
+    messages: list[str] = []
+    sink = logger.add(lambda m: messages.append(str(m)), level="ERROR")
+    try:
+        tenant = _credited_tenant(db_session)
+        tx = _pending(db_session, tenant, tier="professional", amount=3250, credit=750)
+        fw.charge = _charge(tx, transaction_id="7001")
+        _stale(db_session, tenant)
+        _login(tenant)
+        assert _verify(pg_client, tx).status_code == 409
+    finally:
+        logger.remove(sink)
+    text = "\n".join(messages)
+    assert str(tenant.id) in text and str(tx.id) in text and "7001" in text
+    assert "owner@example.com" not in text
+
+
+# ---- credit marker is written with the row -----------------------------------------------
+
+
+def test_credited_checkout_row_is_created_with_its_marker(
+    pg_client, db_session, fw_sent, monkeypatch
+):
+    seen: list[dict | None] = []
+    real = WebhookHandlerService.create_transaction
+
+    def spy(self, *args, **kwargs):
+        tx = real(self, *args, **kwargs)
+        seen.append(dict(tx.paystack_data) if tx.paystack_data else None)  # state at creation
+        return tx
+
+    monkeypatch.setattr(WebhookHandlerService, "create_transaction", spy)
+    tenant = _credited_tenant(db_session)
+    _login(tenant)
+    resp = pg_client.post(
+        INIT, json={"tier": "professional", "billing_cycle": "monthly", "checkout_country": "NG"}
+    )
+    assert resp.status_code == 200, resp.text
+    (data,) = seen
+    assert data is not None
+    assert data["upgrade_credit_minor"] == 750
+    assert data["credit_old_subscription_id"] == "4242"
+    assert set(data) == {
+        "upgrade_credit_minor",
+        "credit_period_start",
+        "credit_old_subscription_id",
+        "credit_created_at",
+    }
+
+
+def test_uncredited_checkout_row_has_no_marker(pg_client, db_session, fw_sent):
+    tenant = _usd_tenant(db_session, subscription_status="trialing")
+    _login(tenant)
+    assert (
+        pg_client.post(INIT, json={"tier": "lite", "billing_cycle": "monthly"}).status_code == 200
+    )
+    (row,) = _rows(db_session, tenant)
+    assert row.paystack_data is None
+
+
+# ---- tier rule depends on the resolved provider ------------------------------------------
+
+
+def _legacy_ngn(db, **kw):
+    kw.setdefault("billing_currency", "NGN")
+    kw.setdefault("billing_provider", "paystack")
+    kw.setdefault("subscription_ends_at", NOW + timedelta(days=10))
+    return _tenant(db, **kw)
+
+
+def test_past_due_paystack_tenant_same_tier_still_refused(pg_client, db_session, monkeypatch):
+    mock = _mock_paystack(monkeypatch)
+    tenant = _legacy_ngn(db_session, subscription_tier="lite", subscription_status="past_due")
+    _login(tenant)
+    resp = pg_client.post(INIT, json={"tier": "lite", "billing_cycle": "monthly"})
+    assert resp.status_code == 400
+    assert resp.json()["detail"] == (
+        "Lower-tier changes must use the downgrade flow. "
+        "Please use the downgrade page to move to a lower plan."
+    )
+    mock.assert_not_awaited()
+    assert _rows(db_session, tenant) == []
+
+
+@pytest.mark.parametrize("state", ["canceled", "expired"])
+def test_lapsed_paystack_tenant_may_buy_a_lower_tier(pg_client, db_session, monkeypatch, state):
+    _mock_paystack(monkeypatch)
+    tenant = _legacy_ngn(
+        db_session,
+        subscription_tier="professional",
+        subscription_status=state,
+        subscription_ends_at=NOW - timedelta(days=1),
+    )
+    _login(tenant)
+    resp = pg_client.post(
+        INIT, json={"tier": "lite", "billing_cycle": "monthly", "checkout_country": "NG"}
+    )
+    assert resp.status_code == 200, resp.text
+    assert (resp.json()["currency"], resp.json()["provider"]) == ("NGN", "paystack")
+
+
+def test_past_due_flutterwave_tenant_may_buy_again(pg_client, db_session, fw_sent):
+    tenant = _usd_tenant(
+        db_session,
+        subscription_tier="professional",
+        subscription_status="past_due",
+        billing_provider="flutterwave",
+        subscription_ends_at=NOW + timedelta(days=10),
+    )
+    _login(tenant)
+    resp = pg_client.post(INIT, json={"tier": "lite", "billing_cycle": "monthly"})
+    assert resp.status_code == 200, resp.text
+    assert (resp.json()["currency"], resp.json()["provider"]) == ("USD", "flutterwave")
+
+
+# ---- soft lock while canceled but paid-through -------------------------------------------
+
+
+def test_canceled_but_paid_through_ngn_tenant_abroad_stays_ngn(pg_client, db_session, monkeypatch):
+    _mock_paystack(monkeypatch, amount=4_000_000)
+    tenant = _legacy_ngn(
+        db_session,
+        subscription_tier="lite",
+        subscription_status="canceled",
+        subscription_ends_at=NOW + timedelta(days=10),
+    )
+    _login(tenant)
+    body = pg_client.post(
+        INIT, json={"tier": "professional", "billing_cycle": "monthly", "checkout_country": "GB"}
+    ).json()
+    assert (body["currency"], body["provider"]) == ("NGN", "paystack")
+
+
+# ---- provider / currency configuration mismatch ------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("ngn_provider", "usd_provider", "country"),
+    [("paystack", "paystack", "GB"), ("flutterwave", "flutterwave", "NG")],
+)
+def test_provider_currency_mismatch_is_503_checkout_unavailable(
+    pg_client, db_session, monkeypatch, ngn_provider, usd_provider, country
+):
+    monkeypatch.setattr(settings, "BILLING_PROVIDER_NGN", ngn_provider)
+    monkeypatch.setattr(settings, "BILLING_PROVIDER_USD", usd_provider)
+    tenant = _tenant(db_session, subscription_status="trialing")
+    _login(tenant)
+    resp = pg_client.post(
+        INIT, json={"tier": "lite", "billing_cycle": "monthly", "checkout_country": country}
+    )
+    assert resp.status_code == 503, resp.text
+    assert resp.json()["detail"]["code"] == "checkout_unavailable"
+    assert _rows(db_session, tenant) == []
+
+
+# ---- typed invalid-reference error -------------------------------------------------------
+
+
+def test_provider_invalid_reference_error_is_400(pg_client, db_session, fw):
+    tenant = _usd_tenant(db_session)
+    tx = _pending(db_session, tenant)
+
+    async def reject(_):
+        raise InvalidReferenceError("Invalid transaction reference")
+
+    fw.verify = reject
+    _login(tenant)
+    resp = _verify(pg_client, tx)
+    assert resp.status_code == 400
+    assert resp.json()["detail"]["code"] == "invalid_transaction"
+
+
+def test_provider_error_with_the_same_text_is_not_matched_by_string(pg_client, db_session, fw):
+    tenant = _usd_tenant(db_session)
+    tx = _pending(db_session, tenant)
+
+    async def boom(_):
+        raise ProviderError("Invalid transaction reference")
+
+    fw.verify = boom
+    _login(tenant)
+    assert _verify(pg_client, tx).status_code == 502
+
+
+# ---- settlement is durable before the provider swap --------------------------------------
+
+
+def test_settlement_is_committed_before_the_provider_swap(pg_client, db_session, fw, monkeypatch):
+    """The settlement commit (which releases the row locks) precedes every provider call."""
+    tenant = _credited_tenant(db_session)
+    tx = _pending(db_session, tenant, tier="professional", amount=3250, credit=750)
+    fw.charge = _charge(tx)
+    events: list[str] = []
+    real_commit = db_session.commit
+
+    def commit():
+        events.append("commit")
+        real_commit()
+
+    async def cancel(subscription_id, *, email_token=None):
+        events.append("cancel")
+        assert not db_session.new and not db_session.dirty
+        fw.cancelled.append(subscription_id)
+
+    monkeypatch.setattr(db_session, "commit", commit)
+    fw.cancel = cancel
+    _login(tenant)
+    assert _verify(pg_client, tx).status_code == 200
+    assert events[:2] == ["commit", "cancel"]
+    assert events[-1] == "commit"  # the subscription id / history note: a second short commit
+    db_session.expire_all()
+    assert db_session.get(Tenant, tenant.id).provider_subscription_id == "9001"
+
+
+@pytest.mark.parametrize("which", ["cancel", "find"])
+def test_settlement_survives_a_raising_swap(pg_client, db_session, fw, which):
+    tenant = _credited_tenant(db_session)
+    tx = _pending(db_session, tenant, tier="professional", amount=3250, credit=750)
+    fw.charge = _charge(tx)
+    if which == "cancel":
+        fw.cancel_error = RuntimeError("boom")
+    else:
+        fw.find_error = RuntimeError("boom")
+    _login(tenant)
+    assert _verify(pg_client, tx).status_code == 200
+    db_session.expire_all()
+    assert db_session.get(Tenant, tenant.id).subscription_tier == "professional"
+    assert db_session.get(PaymentTransaction, tx.id).status == "success"
+
+
+# ---- two credited checkouts settle exactly one -------------------------------------------
+
+
+@pytest.mark.parametrize("void_enabled", [True, False])
+def test_two_credited_checkouts_settle_exactly_one(
+    pg_client, db_session, fw, monkeypatch, void_enabled
+):
+    """With voiding off, credit_is_valid alone must stop the second (defence in depth)."""
+    if not void_enabled:
+        monkeypatch.setattr(checkout, "void_other_credited_pending", lambda *a, **k: 0)
+    tenant = _credited_tenant(db_session)
+    first = _pending(db_session, tenant, tier="professional", amount=3250, credit=750)
+    second = _pending(db_session, tenant, tier="growth", amount=6250, credit=750)
+    _login(tenant)
+
+    fw.charge = _charge(first)
+    assert _verify(pg_client, first).status_code == 200
+    fw.charge = _charge(second, transaction_id="7002")
+    resp = pg_client.post(VERIFY, json={"reference": second.reference, "transaction_id": "7002"})
+    assert resp.status_code == 409
+    assert resp.json()["detail"]["code"] == "payment_mismatch"
+
+    db_session.expire_all()
+    assert db_session.get(Tenant, tenant.id).subscription_tier == "professional"
+    assert db_session.get(PaymentTransaction, first.id).status == "success"
+    assert db_session.get(PaymentTransaction, second.id).status == "failed"
+    rows = list(
+        db_session.execute(
+            select(SubscriptionHistory).where(
+                SubscriptionHistory.tenant_id == tenant.id, SubscriptionHistory.action == "upgrade"
+            )
+        ).scalars()
+    )
+    assert len(rows) == 1
+    assert rows[0].event_metadata["upgrade_credit_minor"] == 750

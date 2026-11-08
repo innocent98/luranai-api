@@ -23,7 +23,7 @@ from app.schemas.subscription import (
 )
 from app.schemas.user import UserResponse
 from app.services.billing import checkout
-from app.services.billing.providers.base import ProviderError
+from app.services.billing.providers.base import InvalidReferenceError, ProviderError
 from app.services.platform_subscription_service import PlatformSubscriptionService
 from app.services.subscription_service import SubscriptionService
 from app.utils.http_rate_limiter import (
@@ -190,11 +190,11 @@ async def verify_subscription_payment(
         ) from e
     except checkout.CheckoutMismatch as e:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=_PAYMENT_MISMATCH) from e
+    except InvalidReferenceError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=_INVALID_TRANSACTION
+        ) from e
     except ProviderError as e:
-        if str(e) == "Invalid transaction reference":
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST, detail=_INVALID_TRANSACTION
-            ) from e
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=_PROVIDER_ERROR) from e
     except checkout.CheckoutSettleError as e:
         raise HTTPException(
