@@ -13,8 +13,9 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_super_admin, get_db
 from app.db.models.platform_admin import PlatformAdmin
 from app.schemas.pricing import (
-    EnterprisePricingResponse,
     EnterprisePricingTiersResponse,
+    EnterpriseQuoteRequest,
+    EnterpriseQuoteResponse,
     PricingCalculatorRequest,
     PricingPlanCapabilitiesResponse,
     PricingPlanListResponse,
@@ -23,6 +24,7 @@ from app.schemas.pricing import (
     TierComparison,
     VolumePricingTier,
 )
+from app.services.billing.enterprise import enterprise_quote
 from app.services.enhanced_audit_service import EnhancedAuditService
 from app.services.plan_service import PlanService
 from app.utils.enterprise_pricing import EnterprisePricingCalculator
@@ -246,52 +248,33 @@ async def get_enterprise_pricing_tiers(
 
 @router.post(
     "/enterprise/calculate",
-    response_model=EnterprisePricingResponse,
-    summary="Calculate Enterprise Pricing",
-    description="Calculate monthly cost for Enterprise tier based on conversation volume (platform admin only)",
+    response_model=EnterpriseQuoteResponse,
+    summary="Quote Enterprise by team size",
+    description=(
+        "Quote the Enterprise price per team member in NGN or USD (platform admin only). "
+        "Replaces the conversation-based calculator."
+    ),
     dependencies=[Depends(platform_admin_rate_limit)],
 )
 async def calculate_enterprise_pricing(
-    request: PricingCalculatorRequest,
+    request: EnterpriseQuoteRequest,
     admin: Annotated[PlatformAdmin, Depends(get_current_super_admin)],
-) -> EnterprisePricingResponse:
+) -> EnterpriseQuoteResponse:
     """
-    Calculate monthly cost for Enterprise tier based on conversation volume.
+    Quote Enterprise by member count.
 
-    Platform admins can use this to quote Enterprise customers based on their
-    expected conversation volume. Includes cost breakdown, profit margins, and
-    AI cost estimates.
+    Enterprise is NGN 3,000 (300_000 kobo) or USD 3 (300 cents) per member per month; annual is
+    10 x monthly. Money fields are integer minor units. Enterprise pays by card through a custom
+    plan the admin creates for the tenant (see ``POST /platform/subscriptions/{tenant_id}/enterprise-offer``).
 
-    **Example:**
-    - 50,000 conversations/month = ₦142,500 (₦2.85/conv average)
-    - 150,000 conversations/month = ₦390,000 (₦2.60/conv average)
-    - 350,000 conversations/month = ₦770,000 (₦2.20/conv average - capped)
-
-    **Raises:**
-    - 400: If conversation volume is below 25,000 (the published volume schedule starts there;
-      Enterprise itself starts at 10,001 and 10,001-24,999 is quoted custom)
+    The retired body ``{"conversations": n}`` is rejected with 422.
     """
-    result = EnterprisePricingCalculator.calculate_monthly_cost(request.conversations)
-
-    if "error" in result:
-        logger.warning(
-            f"Platform admin {admin.email} attempted Enterprise calculation for {request.conversations} conversations (below minimum)"
-        )
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail={
-                "error": result["error"],
-                "message": result["message"],
-                "recommended_tier": result.get("recommended_tier"),
-                "growth_tier_cost_naira": result.get("growth_tier_cost_naira"),
-            },
-        )
-
+    quote = enterprise_quote(request.currency, request.members, request.billing_cycle)
     logger.info(
-        f"Platform admin {admin.email} calculated Enterprise pricing for {request.conversations:,} conversations: ₦{result['total_cost_naira']:,.2f}"
+        f"Platform admin {admin.id} quoted Enterprise: {request.members} members, "
+        f"{request.billing_cycle}, {request.currency}"
     )
-
-    return EnterprisePricingResponse(**result)
+    return EnterpriseQuoteResponse(**quote)
 
 
 @router.post(

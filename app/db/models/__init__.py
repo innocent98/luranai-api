@@ -59,6 +59,7 @@ from app.db.models.knowledge import (
     SourceType,
 )
 from app.db.models.billing_flag import BillingReviewFlag
+from app.db.models.enterprise_offer import EnterpriseOffer
 from app.db.models.payment import PaymentTransaction
 from app.db.models.platform_admin import PlatformAdmin, PlatformAdminRole
 from app.db.models.platform_email_campaign import (
@@ -191,6 +192,7 @@ __all__ = [
     # Payment models
     "PaymentTransaction",
     "BillingReviewFlag",
+    "EnterpriseOffer",
     # Subscription models
     "SubscriptionHistory",
     "SubscriptionPlan",

@@ -243,7 +243,9 @@ def build_feature_strings(tier: str, caps: dict[str, Any]) -> list[str]:
     return features
 
 
-# USD enterprise pricing: cents per team member per month (annual = 10 x monthly).
+# Enterprise pricing per team member per month, in minor units (annual = 10 x monthly), both
+# paid by card through a custom provider plan (owner decision 2026-11-08, spec §16).
+ENTERPRISE_NGN_KOBO_PER_MEMBER_MONTH = 300_000
 ENTERPRISE_USD_CENTS_PER_MEMBER_MONTH = 300
 
 _IDENTITY: dict[str, dict[str, Any]] = {

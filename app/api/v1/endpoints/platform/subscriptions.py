@@ -8,12 +8,15 @@ from loguru import logger
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_super_admin, get_db
+from app.db.models.tenant import Tenant
 from app.schemas.platform_admin import PlatformAdminResponse
 from app.schemas.platform_subscription import (
     BillingCurrencyOverrideRequest,
     BillingCurrencyOverrideResponse,
     BillingFlagResolveRequest,
     BillingFlagResponse,
+    EnterpriseOfferRequest,
+    EnterpriseOfferResponse,
     PaymentTransactionResponse,
     SubscriptionOverrideResponse,
     TenantSubscriptionDetailResponse,
@@ -27,6 +30,14 @@ from app.services.billing.currency import (
     OverrideNotRecordedError,
     TenantNotFoundError,
     override_billing_currency,
+)
+from app.services.billing.enterprise import (
+    MembersTooLargeError,
+    OfferNotRecordedError,
+    OfferUnavailableError,
+    create_offer,
+    get_open_offer,
+    offer_view,
 )
 from app.services.billing.providers.base import ProviderError
 from app.services.platform_subscription_service import PlatformSubscriptionService
@@ -54,6 +65,19 @@ _OVERRIDE_NOT_RECORDED = {
         "The payment provider subscription was cancelled but the change could not be saved. "
         "Retry the override."
     ),
+}
+_MEMBERS_TOO_LARGE = {
+    "code": "members_too_large",
+    "message": "That team size is above the largest Enterprise price that can be charged online.",
+}
+_CHECKOUT_UNAVAILABLE = {
+    "code": "checkout_unavailable",
+    "message": "No card provider is configured for this tenant's currency.",
+}
+_OFFER_NOT_FOUND = {"code": "offer_not_found", "message": "No open Enterprise offer"}
+_OFFER_NOT_RECORDED = {
+    "code": "offer_not_recorded",
+    "message": "The offer could not be saved. Nothing was offered to the tenant; retry.",
 }
 _FLAG_NOT_FOUND = {"code": "flag_not_found", "message": "Billing flag not found"}
 _ALREADY_RESOLVED = {
@@ -229,6 +253,90 @@ async def override_tenant_billing_currency(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to override billing currency.",
         ) from e
+
+
+@router.post(
+    "/{tenant_id}/enterprise-offer",
+    response_model=EnterpriseOfferResponse,
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(platform_admin_rate_limit)],
+)
+async def create_enterprise_offer(
+    tenant_id: UUID,
+    request: EnterpriseOfferRequest,
+    db: Session = Depends(get_db),
+    current_admin: PlatformAdminResponse = Depends(get_current_super_admin),
+):
+    """
+    Create an Enterprise offer for a tenant (super admin only).
+
+    The price is members x the per-member rate (annual = 10 x monthly) in the tenant's own billing
+    currency; the request carries no amount. A custom card plan is created at the tenant's
+    provider, and any previous open offer for the tenant is voided. The tenant then pays through
+    the normal checkout with ``tier: "enterprise"``. Offers expire after 14 days.
+
+    Errors: 404 tenant_not_found, 422 members_too_large, 409 subscription_changed,
+    502 provider_error (nothing stored), 503 checkout_unavailable, 500 offer_not_recorded.
+    """
+    try:
+        offer = await create_offer(
+            db,
+            tenant_id,
+            request.members,
+            request.billing_cycle,
+            request.reason,
+            current_admin.id,
+            current_admin.full_name,  # a display name: audit rows never carry e-mails
+        )
+    except TenantNotFoundError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=_TENANT_NOT_FOUND) from e
+    except MembersTooLargeError as e:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=_MEMBERS_TOO_LARGE
+        ) from e
+    except OfferUnavailableError as e:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_CHECKOUT_UNAVAILABLE
+        ) from e
+    except ProviderError as e:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=_PROVIDER_ERROR) from e
+    except SubscriptionChangedError as e:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=_SUBSCRIPTION_CHANGED
+        ) from e
+    except OfferNotRecordedError as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=_OFFER_NOT_RECORDED
+        ) from e
+    except Exception as e:
+        logger.error("Enterprise offer creation failed: {}", type(e).__name__)
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to create the Enterprise offer.",
+        ) from e
+    return offer_view(offer)
+
+
+@router.get(
+    "/{tenant_id}/enterprise-offer",
+    response_model=EnterpriseOfferResponse,
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(platform_admin_rate_limit)],
+)
+def get_enterprise_offer(
+    tenant_id: UUID,
+    db: Session = Depends(get_db),
+    current_admin: PlatformAdminResponse = Depends(get_current_super_admin),
+):
+    """The tenant's open (unexpired) Enterprise offer, or 404 offer_not_found (super admin only).
+    A paid, void or expired offer is not returned. 404 tenant_not_found for an unknown tenant."""
+    if db.get(Tenant, tenant_id) is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=_TENANT_NOT_FOUND)
+    offer = get_open_offer(db, tenant_id)
+    if offer is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=_OFFER_NOT_FOUND)
+    return offer_view(offer)
 
 
 # Declared before "/{tenant_id}": a single-segment path would otherwise be taken as a tenant id.

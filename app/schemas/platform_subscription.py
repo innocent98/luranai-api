@@ -58,6 +58,31 @@ class BillingCurrencyOverrideRequest(BaseModel):
         return normalize_currency(value) or value
 
 
+class EnterpriseOfferRequest(BaseModel):
+    """Platform admin creates an Enterprise offer for a tenant.
+
+    The amount is computed on the server from `members`, `billing_cycle` and the tenant's own
+    billing currency; the request carries no amount or currency.
+    """
+
+    members: int = Field(..., ge=1, description="Team members (seats)")
+    billing_cycle: Literal["monthly", "annual"] = Field(..., description="monthly or annual")
+    reason: _Note = Field(..., description="Why this offer is made (audit trail)")
+
+
+class EnterpriseOfferResponse(BaseModel):
+    """An Enterprise offer. `amount` is integer minor units of `currency` for one period."""
+
+    offer_id: UUID
+    currency: Currency
+    members: int
+    billing_cycle: Literal["monthly", "annual"]
+    amount: int
+    amount_display: str
+    provider: str
+    status: Literal["open", "paid", "void"]
+
+
 class BillingFlagResolveRequest(BaseModel):
     """Platform admin closes a billing review flag."""
 

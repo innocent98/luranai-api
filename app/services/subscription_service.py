@@ -13,7 +13,7 @@ from app.db.models.subscription import SubscriptionHistory
 from app.db.models.subscription_plan import SubscriptionPlan
 from app.db.models.tenant import Tenant, TenantCapabilities
 from app.services.billing.currency import has_active_paid_subscription
-from app.services.billing import registry
+from app.services.billing import enterprise, registry
 from app.services.billing.money import plan_price_minor, tenant_currency
 from app.services.billing.provider_status import is_subscription_stopped
 from app.services.billing.providers.base import ProviderError
@@ -217,6 +217,9 @@ class SubscriptionService:
             "billing_currency_locked": has_active_paid_subscription(tenant, now),
             "checkout_available": provider_for_currency(currency, self.db) is not None,
             "current_plan_price": current_plan_price,
+            "enterprise_offer": enterprise.summary_view(
+                enterprise.get_open_offer(self.db, tenant.id, now)
+            ),
         }
 
     def cancel_subscription(

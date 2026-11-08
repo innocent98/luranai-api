@@ -7,6 +7,17 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
+class EnterpriseOfferSummary(BaseModel):
+    """The tenant's open Enterprise offer (what the billing page offers to pay)."""
+
+    offer_id: UUID
+    currency: str
+    members: int
+    billing_cycle: str
+    amount: int = Field(..., description="Minor units of `currency` for one period")
+    amount_display: str
+
+
 class MySubscriptionResponse(BaseModel):
     """Schema for user's current subscription details."""
 
@@ -45,6 +56,9 @@ class MySubscriptionResponse(BaseModel):
     )
     current_plan_price: int | None = Field(
         None, description="Current plan price in minor units of billing_currency; null on trial"
+    )
+    enterprise_offer: EnterpriseOfferSummary | None = Field(
+        None, description="Open, unexpired Enterprise offer for this tenant; null if none"
     )
 
     model_config = ConfigDict(

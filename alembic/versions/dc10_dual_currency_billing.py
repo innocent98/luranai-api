@@ -16,6 +16,8 @@ Docs: docs/superpowers/specs/2026-11-08-dual-currency-billing-design.md.
 * `payment_transactions` gains `provider` (NOT NULL, default `paystack`, so existing rows are
   Paystack) and `provider_transaction_id`, with a unique index on the pair.
 * New table `billing_review_flags` (one flag per tenant and reason).
+* New table `enterprise_offers` (an admin-created Enterprise price per tenant: members x the
+  per-member rate, a custom provider plan, at most one open offer per tenant).
 
 Idempotent (each step checks first; data steps converge) and reversible (the downgrade undoes
 the steps in the opposite order). Prices are frozen here (no app imports); the live values sit in
@@ -48,6 +50,7 @@ TENANT_COLUMNS = (
 )
 PAYMENT_INDEX = "ux_payment_transactions_provider_txn"
 FLAGS_TABLE = "billing_review_flags"
+OFFERS_TABLE = "enterprise_offers"
 
 
 def _columns(bind, table: str) -> set[str]:
@@ -173,6 +176,46 @@ def _create_flags_table(bind) -> None:
     op.create_index("ix_billing_review_flags_tenant_id", FLAGS_TABLE, ["tenant_id"])
 
 
+def _create_offers_table(bind) -> None:
+    if sa.inspect(bind).has_table(OFFERS_TABLE):
+        return
+    op.create_table(
+        OFFERS_TABLE,
+        sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True),
+        sa.Column(
+            "tenant_id",
+            postgresql.UUID(as_uuid=True),
+            sa.ForeignKey("tenants.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
+        sa.Column("currency", sa.String(3), nullable=False),
+        sa.Column("members", sa.Integer(), nullable=False),
+        sa.Column("billing_cycle", sa.String(20), nullable=False),
+        # BigInteger although capped at 2_000_000_000: payments.amount is a 32-bit Integer.
+        sa.Column("amount_minor", sa.BigInteger(), nullable=False),
+        sa.Column("provider", sa.String(20), nullable=False),
+        sa.Column("provider_plan_id", sa.String(100), nullable=False),
+        sa.Column("status", sa.String(20), nullable=False, server_default="open"),
+        sa.Column("created_by", postgresql.UUID(as_uuid=True), nullable=True),
+        sa.Column("paid_reference", sa.String(100), nullable=True),
+        sa.Column(
+            "created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False
+        ),
+        sa.Column(
+            "updated_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False
+        ),
+    )
+    op.create_index("ix_enterprise_offers_id", OFFERS_TABLE, ["id"])
+    op.create_index("ix_enterprise_offers_tenant_status", OFFERS_TABLE, ["tenant_id", "status"])
+    op.create_index(
+        "ux_enterprise_offers_one_open",
+        OFFERS_TABLE,
+        ["tenant_id"],
+        unique=True,
+        postgresql_where=sa.text("status = 'open'"),
+    )
+
+
 def upgrade() -> None:
     bind = op.get_bind()
     op.execute("SET LOCAL lock_timeout = '5s'")
@@ -180,11 +223,15 @@ def upgrade() -> None:
     _add_tenant_columns(bind)
     _add_payment_columns(bind)
     _create_flags_table(bind)
+    _create_offers_table(bind)
 
 
 def downgrade() -> None:
     bind = op.get_bind()
     op.execute("SET LOCAL lock_timeout = '5s'")
+
+    if sa.inspect(bind).has_table(OFFERS_TABLE):
+        op.drop_table(OFFERS_TABLE)  # drops its indexes with it
 
     if sa.inspect(bind).has_table(FLAGS_TABLE):
         op.drop_table(FLAGS_TABLE)  # drops its indexes with it
