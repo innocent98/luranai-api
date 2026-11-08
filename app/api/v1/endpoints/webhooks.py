@@ -1,5 +1,7 @@
 """Webhook endpoints for external integrations."""
 
+import json
+
 from fastapi import APIRouter, Depends, Header, Request, status
 from fastapi.responses import JSONResponse
 from loguru import logger
@@ -12,6 +14,8 @@ from app.channels import signing as whatsapp_signing
 from app.core.config import settings
 from app.schemas.whatsapp import WebhookEvent
 from app.services import whatsapp_enqueue
+from app.services.billing import registry as billing_registry
+from app.services.billing.flutterwave_webhooks import FlutterwaveWebhookService
 from app.services.whatsapp_exclusion import is_excluded
 from app.services.paystack_service import PaystackService
 from app.services.whatsapp_inbound import get_connection_by_session_key
@@ -140,6 +144,79 @@ async def paystack_webhook(
                 "message": "Event logged for manual review",
             },
         )
+
+
+MAX_FLUTTERWAVE_EVENT_LENGTH = 100
+
+
+@router.post(
+    "/flutterwave",
+    status_code=status.HTTP_200_OK,
+    summary="Flutterwave webhook endpoint",
+    description="""
+    Receives webhook events from Flutterwave. Authenticated by the `verif-hash` header, which
+    must equal FLUTTERWAVE_WEBHOOK_HASH (compared in constant time; unset rejects everything).
+
+    Events handled:
+    - charge.completed: re-verified with Flutterwave; settles the initial checkout or a renewal
+    - subscription.cancelled: access continues until the end of the paid period
+    - chargeback* / charge.dispute*: holds the tenant's referral reward
+
+    Any other event is acknowledged with `{"status": "ignored"}`.
+
+    Webhook URL: {BASE_URL}/api/v1/webhooks/flutterwave
+    """,
+    dependencies=[Depends(webhook_rate_limit)],
+)
+async def flutterwave_webhook(request: Request, db: Session = Depends(get_db)):
+    """Verify the hash, parse, hand to the service. The response never echoes payload data.
+
+    401 bad/missing hash (before any parsing), 400 bad body, 200 handled/ignored/skipped,
+    500 processing failed (rolled back; Flutterwave retries and every handler is idempotent).
+    """
+    body = await request.body()
+
+    provider = billing_registry.get_provider("flutterwave", db)
+    if not provider.verify_webhook(body, request.headers):
+        logger.warning("Invalid Flutterwave webhook signature")
+        return JSONResponse(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            content={"error": "Invalid signature"},
+        )
+
+    try:
+        payload = json.loads(body)
+    except ValueError:
+        return JSONResponse(
+            status_code=status.HTTP_400_BAD_REQUEST, content={"error": "Invalid JSON"}
+        )
+    event = payload.get("event") if isinstance(payload, dict) else None
+    if not isinstance(event, str) or not event or len(event) > MAX_FLUTTERWAVE_EVENT_LENGTH:
+        return JSONResponse(
+            status_code=status.HTTP_400_BAD_REQUEST, content={"error": "Missing event type"}
+        )
+    data = payload.get("data")
+    if not isinstance(data, dict):
+        data = {}
+
+    logger.info("Received Flutterwave webhook: {}", event)
+    try:
+        result = await FlutterwaveWebhookService(db, provider).handle(event, data)
+    except Exception as exc:  # noqa: BLE001 - never echoed; Flutterwave retries on 5xx
+        try:
+            db.rollback()
+        except Exception:  # noqa: BLE001 - nothing more to do for a broken session
+            pass
+        logger.error(
+            "Failed to process Flutterwave webhook {}: {}; Flutterwave will retry",
+            event,
+            type(exc).__name__,
+        )
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={"status": "error", "message": "Event processing failed; retry"},
+        )
+    return JSONResponse(status_code=status.HTTP_200_OK, content=result)
 
 
 @router.get(

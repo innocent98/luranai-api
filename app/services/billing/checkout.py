@@ -474,44 +474,27 @@ async def _refuse_charge(
     raise CheckoutMismatch(reference)
 
 
-async def complete_checkout(
-    db: Session, tenant_id: UUID, reference: str, transaction_id: str | None
-) -> CheckoutOutcome:
-    """Verify (Paystack) or verify-and-settle (Flutterwave) a checkout the tenant started."""
-    transaction = db.execute(
-        select(PaymentTransaction).where(PaymentTransaction.reference == reference)
-    ).scalar_one_or_none()
-    if transaction is None:
-        raise TransactionNotFound(reference)
-    if transaction.tenant_id != tenant_id:
-        raise TransactionForbidden(reference)
+async def settle_pending_flutterwave_charge(
+    db: Session,
+    provider,
+    transaction: PaymentTransaction,
+    charge: VerifiedCharge,
+    *,
+    actor_name: str,
+) -> None:
+    """Settle ONE provider-verified initial Flutterwave charge against its pending row.
 
-    if transaction.provider != "flutterwave":
-        # Today's behaviour: verify for UI feedback; the webhook settles.
-        provider = registry.get_provider(transaction.provider, db)
-        charge = await provider.verify(reference)
-        return CheckoutOutcome(transaction, charge)
-
-    if not transaction_id or not _FW_TRANSACTION_ID.fullmatch(transaction_id):
-        raise InvalidTransactionReference(reference)
-
-    # Serialise concurrent verifies / the webhook on the pending row.
-    db.refresh(transaction, with_for_update=True)
-    if transaction.status == "success":
-        db.commit()  # release the row lock
-        return CheckoutOutcome(transaction)
-
-    try:
-        provider = registry.get_provider("flutterwave", db)
-        charge = await provider.verify(transaction_id)
-    except Exception:
-        db.commit()  # nothing written; release the row lock
-        raise
-
-    if charge.status == "pending":
-        db.commit()
-        return CheckoutOutcome(transaction, charge)
-
+    Shared by the redirect verify (``complete_checkout``) and the webhook, so the two cannot
+    diverge. The caller holds the row lock on ``transaction`` (taken FIRST; the tenant row is
+    locked here, after it), has checked ``transaction.status != "success"`` and that
+    ``charge`` is not ``pending``. Raises ``CheckoutMismatch`` (a refused charge: row failed
+    and committed, cleanup done), ``ProviderError`` or ``CheckoutSettleError``; every path
+    commits or rolls back, so no lock is held when it returns or raises. The settlement is
+    committed BEFORE any slow provider call (the subscription swap) and a second short commit
+    records the swap.
+    """
+    tenant_id = transaction.tenant_id
+    reference = transaction.reference
     tx_id = transaction.id
     if (
         charge.status != "success"
@@ -568,9 +551,7 @@ async def complete_checkout(
         # A savepoint keeps a failed settlement from leaving partial writes without a full
         # session rollback.
         with db.begin_nested():
-            reward_id = settle_successful_charge(
-                db, transaction, charge, actor_name="Flutterwave checkout"
-            )
+            reward_id = settle_successful_charge(db, transaction, charge, actor_name=actor_name)
             # The period just moved: every other credited pending checkout is now stale.
             void_other_credited_pending(db, tenant_id, tx_id)
     except ProviderError:
@@ -600,5 +581,48 @@ async def complete_checkout(
         db.rollback()
     if reward_id is not None:
         referral_notifications.send_conversion_notices(db, [reward_id])
+
+
+async def complete_checkout(
+    db: Session, tenant_id: UUID, reference: str, transaction_id: str | None
+) -> CheckoutOutcome:
+    """Verify (Paystack) or verify-and-settle (Flutterwave) a checkout the tenant started."""
+    transaction = db.execute(
+        select(PaymentTransaction).where(PaymentTransaction.reference == reference)
+    ).scalar_one_or_none()
+    if transaction is None:
+        raise TransactionNotFound(reference)
+    if transaction.tenant_id != tenant_id:
+        raise TransactionForbidden(reference)
+
+    if transaction.provider != "flutterwave":
+        # Today's behaviour: verify for UI feedback; the webhook settles.
+        provider = registry.get_provider(transaction.provider, db)
+        charge = await provider.verify(reference)
+        return CheckoutOutcome(transaction, charge)
+
+    if not transaction_id or not _FW_TRANSACTION_ID.fullmatch(transaction_id):
+        raise InvalidTransactionReference(reference)
+
+    # Serialise concurrent verifies / the webhook on the pending row.
+    db.refresh(transaction, with_for_update=True)
+    if transaction.status == "success":
+        db.commit()  # release the row lock
+        return CheckoutOutcome(transaction)
+
+    try:
+        provider = registry.get_provider("flutterwave", db)
+        charge = await provider.verify(transaction_id)
+    except Exception:
+        db.commit()  # nothing written; release the row lock
+        raise
+
+    if charge.status == "pending":
+        db.commit()
+        return CheckoutOutcome(transaction, charge)
+
+    await settle_pending_flutterwave_charge(
+        db, provider, transaction, charge, actor_name="Flutterwave checkout"
+    )
     db.refresh(transaction)
     return CheckoutOutcome(transaction, charge)
