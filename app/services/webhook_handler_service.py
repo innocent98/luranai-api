@@ -109,6 +109,19 @@ class WebhookHandlerService:
             self.db.commit()  # nothing was mutated; this only releases the row lock
             return {"status": "already_processed"}
 
+        # Only Paystack transactions settle here; a Flutterwave/other-currency row must not be
+        # activated by a Paystack event (reference collision or tampered payload).
+        event_currency = data.get("currency")
+        if transaction.provider != "paystack" or (
+            event_currency and event_currency != transaction.currency
+        ):
+            logger.error(
+                f"charge.success rejected for transaction {transaction.id}: "
+                f"provider/currency mismatch"
+            )
+            self.db.commit()  # nothing was mutated; this only releases the row lock
+            return {"status": "skipped", "message": "Not a Paystack transaction"}
+
         # Update transaction record
         transaction.status = "success"
         transaction.paid_at = datetime.now(UTC)
@@ -175,7 +188,7 @@ class WebhookHandlerService:
             try:
                 if tenant is not None:
                     tenant.billing_provider = "paystack"
-                    confirm_billing_currency(tenant, "NGN", transaction.paid_at)
+                    confirm_billing_currency(tenant, transaction.currency, transaction.paid_at)
                 authorization = data.get("authorization") or {}
                 card_country = authorization.get("country_code")
                 settlement.flag_foreign_card_on_first_naira_charge(

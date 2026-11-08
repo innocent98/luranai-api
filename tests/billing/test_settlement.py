@@ -3,6 +3,7 @@
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
+import pytest
 from sqlalchemy import select
 
 from app.db.models.billing_flag import BillingReviewFlag
@@ -291,3 +292,107 @@ def test_referral_reward_from_usd_settlement(db_session, monkeypatch):
     assert reward_id is not None
     reward = db_session.get(ReferralReward, reward_id)
     assert reward.amount_kobo == 500_000
+
+
+def test_settle_is_atomic_rollback_persists_nothing(db_session):
+    tenant = _tenant(db_session)
+    tx = _tx(db_session, tenant, currency="USD", provider="flutterwave", amount=1500)
+
+    unit = db_session.begin_nested()  # the caller's unit of work
+    settle_successful_charge(db_session, tx, _charge(tx), actor_name="FW")
+    unit.rollback()  # the caller's later failure: any internal commit would have escaped this
+    db_session.refresh(tenant)
+    db_session.refresh(tx)
+
+    assert tx.status == "pending"
+    assert tenant.subscription_tier == "trial"
+    assert tenant.subscription_ends_at is None
+    assert tenant.billing_provider is None
+    assert db_session.query(SubscriptionHistory).filter_by(tenant_id=tenant.id).count() == 0
+
+
+def test_settle_sets_status_and_period_in_same_unit(db_session):
+    tenant = _tenant(db_session)
+    tx = _tx(db_session, tenant, currency="USD", provider="flutterwave", amount=1500)
+    settle_successful_charge(db_session, tx, _charge(tx), actor_name="FW")
+    # Still uncommitted: the pending state is visible in the same session, all together.
+    assert tx.status == "success"
+    assert tenant.subscription_status == "active"
+    assert tenant.subscription_ends_at == T + timedelta(days=33)
+
+
+def test_settle_propagates_upgrade_failure(db_session):
+    tenant = _tenant(db_session)
+    tx = _tx(db_session, tenant, tier="no-such-tier", currency="USD", provider="flutterwave")
+    unit = db_session.begin_nested()
+    with pytest.raises(ValueError):
+        settle_successful_charge(db_session, tx, _charge(tx), actor_name="FW")
+    unit.rollback()
+    db_session.refresh(tx)
+    assert tx.status == "pending"
+
+
+def test_flag_fires_on_first_naira_charge_after_usd(db_session):
+    tenant = _tenant(db_session)
+    usd = _tx(db_session, tenant, currency="USD", provider="flutterwave", amount=1500)
+    usd.status = "success"
+    usd.paid_at = T - timedelta(days=30)
+    db_session.commit()
+    ngn = _tx(db_session, tenant)
+    WebhookHandlerService(db_session).handle_event("charge.success", _payload(ngn.reference, "GB"))
+    assert len(_flags(db_session, tenant.id)) == 1
+
+
+def test_paystack_skips_non_paystack_transaction(db_session):
+    tenant = _tenant(db_session)
+    tx = _tx(db_session, tenant, currency="USD", provider="flutterwave", amount=1500)
+    result = WebhookHandlerService(db_session).handle_event(
+        "charge.success", _payload(tx.reference)
+    )
+    assert result == {"status": "skipped", "message": "Not a Paystack transaction"}
+    db_session.refresh(tx)
+    db_session.refresh(tenant)
+    assert tx.status == "pending"
+    assert tenant.subscription_tier == "trial"
+
+
+def test_paystack_skips_currency_mismatch(db_session):
+    tenant = _tenant(db_session)
+    tx = _tx(db_session, tenant)
+    payload = _payload(tx.reference)
+    payload["currency"] = "USD"
+    result = WebhookHandlerService(db_session).handle_event("charge.success", payload)
+    assert result == {"status": "skipped", "message": "Not a Paystack transaction"}
+    db_session.refresh(tx)
+    assert tx.status == "pending"
+
+
+def test_paystack_matching_currency_settles(db_session):
+    tenant = _tenant(db_session)
+    tx = _tx(db_session, tenant)
+    payload = _payload(tx.reference)
+    payload["currency"] = "NGN"
+    result = WebhookHandlerService(db_session).handle_event("charge.success", payload)
+    assert result["status"] == "success"
+
+
+def test_raising_flag_helper_keeps_payment_and_history(db_session, monkeypatch):
+    tenant = _tenant(db_session)
+    tx = _tx(db_session, tenant, currency="USD", provider="flutterwave", amount=1500)
+
+    def boom(*a, **k):
+        raise RuntimeError("flag boom")
+
+    monkeypatch.setattr(settlement, "flag_foreign_card_on_first_naira_charge", boom)
+    settle_successful_charge(db_session, tx, _charge(tx, card_country="GB"), actor_name="FW")
+    db_session.commit()
+    assert tx.status == "success"
+    assert db_session.query(SubscriptionHistory).filter_by(tenant_id=tenant.id).count() == 1
+
+    ngn_tenant = _tenant(db_session)
+    ngn = _tx(db_session, ngn_tenant)
+    result = WebhookHandlerService(db_session).handle_event(
+        "charge.success", _payload(ngn.reference, "GB")
+    )
+    assert result["status"] == "success"
+    assert db_session.query(SubscriptionHistory).filter_by(tenant_id=ngn_tenant.id).count() == 1

@@ -27,7 +27,7 @@ class SubscriptionService:
         self.plan_service = PlanService(db)
 
     def upgrade_subscription(
-        self, tenant_id: UUID, tier: str, billing_cycle: str = "monthly"
+        self, tenant_id: UUID, tier: str, billing_cycle: str = "monthly", *, commit: bool = True
     ) -> Tenant:
         """
         Upgrade tenant to paid tier.
@@ -36,6 +36,8 @@ class SubscriptionService:
             tenant_id: Tenant UUID
             tier: New tier (lite, professional, enterprise)
             billing_cycle: monthly or annual
+            commit: when False, flush instead of committing (and skip the refresh) so the
+                caller can finish a larger unit of work and commit once
 
         Returns:
             Updated tenant
@@ -58,15 +60,23 @@ class SubscriptionService:
         tenant.trial_ends_at = None  # Clear trial
 
         # Update capabilities based on tier. Upgrades preserve manual overrides.
-        self._update_capabilities_for_tier(tenant_id, tier, respect_overrides=True)
+        self._update_capabilities_for_tier(tenant_id, tier, respect_overrides=True, commit=commit)
 
-        self.db.commit()
-        self.db.refresh(tenant)
+        if commit:
+            self.db.commit()
+            self.db.refresh(tenant)
+        else:
+            self.db.flush()
 
         return tenant
 
     def _update_capabilities_for_tier(
-        self, tenant_id: UUID, tier: str, respect_overrides: bool = False
+        self,
+        tenant_id: UUID,
+        tier: str,
+        respect_overrides: bool = False,
+        *,
+        commit: bool = True,
     ):
         """
         Update tenant capabilities based on tier.
@@ -108,7 +118,10 @@ class SubscriptionService:
 
         apply_plan_to_capabilities(capabilities, config, respect_overrides=respect_overrides)
 
-        self.db.commit()
+        if commit:
+            self.db.commit()
+        else:
+            self.db.flush()
 
     def get_my_subscription(self, tenant_id: UUID) -> dict[str, Any]:
         """

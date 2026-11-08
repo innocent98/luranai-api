@@ -66,7 +66,7 @@ def create_referral_reward(db: Session, transaction: PaymentTransaction) -> UUID
 
 
 def _is_earliest_success(db: Session, transaction: PaymentTransaction) -> bool:
-    """True when no other successful payment of the tenant precedes this one.
+    """True when no other successful Naira payment of the tenant precedes this one.
 
     Ordered by ``paid_at``, ties broken by ``created_at``; the transaction itself is excluded.
     """
@@ -77,6 +77,7 @@ def _is_earliest_success(db: Session, transaction: PaymentTransaction) -> bool:
         .where(
             PaymentTransaction.tenant_id == transaction.tenant_id,
             PaymentTransaction.status == "success",
+            PaymentTransaction.currency == "NGN",
             PaymentTransaction.id != transaction.id,
             PaymentTransaction.paid_at.is_not(None),
             or_(
@@ -135,16 +136,19 @@ def settle_successful_charge(
     """Apply a verified successful charge to its pending transaction and the tenant.
 
     The caller holds the transaction row lock and has checked ``transaction.status != "success"``.
-    Does NOT commit: the caller commits, then sends the referral conversion notice for the
-    returned reward id. An upgrade failure propagates so the caller can roll back and leave the
-    transaction pending for a retry.
+    Atomic and does NOT commit: the upgrade runs with ``commit=False`` (flush only), so the
+    status, tier, period, provider, currency and history row all commit together in the caller,
+    which then sends the referral conversion notice for the returned reward id. Any exception
+    propagates with nothing committed (the caller should roll back, leaving the transaction
+    pending). The caller decides what to do: a deterministic failure (e.g. an invalid tier) must
+    be recorded and answered with a 200, not retried forever.
     """
     now = datetime.now(UTC)
     paid_at = charge.paid_at or now
 
     transaction.status = "success"
     transaction.paid_at = paid_at
-    transaction.customer_email = charge.customer_email
+    transaction.customer_email = charge.customer_email or transaction.customer_email
     transaction.provider_transaction_id = charge.transaction_id
     transaction.channel = "card"
 
@@ -156,6 +160,7 @@ def settle_successful_charge(
         tenant_id=transaction.tenant_id,
         tier=transaction.tier,
         billing_cycle=transaction.billing_cycle,
+        commit=False,
     )
     logger.info(
         f"Upgraded tenant {transaction.tenant_id} to {transaction.tier} {transaction.billing_cycle}"
