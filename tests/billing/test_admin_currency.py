@@ -991,21 +991,28 @@ def test_override_paystack_past_due_ends_now(pg_client, db_session, ps, auth):
     assert fresh.subscription_ends_at <= datetime.now(UTC)
 
 
-def test_override_paystack_stopped_and_period_genuinely_over_ends_now(
-    pg_client, db_session, ps, auth
+@pytest.mark.parametrize("provider_status", ["non-renewing", "expiring"])
+def test_override_paystack_old_only_payment_row_does_not_end_access(
+    pg_client, db_session, ps, auth, provider_status
 ):
-    ps.sub = {"status": "non-renewing", "email_token": PLACEHOLDER_TOKEN}
-    tenant = _paystack_tenant_past_first_cycle(db_session)
+    """Paystack renewals never create payment rows, so an old row proves nothing about the paid
+    period: a paying tenant (retry after our own cancel, or a subscription disabled by e-mail)
+    keeps access to the rolled period end."""
+    ps.sub = {"status": provider_status, "email_token": PLACEHOLDER_TOKEN}
+    tenant = _paystack_tenant_past_first_cycle(db_session, days=95)
     pay = db_session.execute(
         select(PaymentTransaction).where(PaymentTransaction.tenant_id == tenant.id)
     ).scalar_one()
-    pay.created_at = NOW - timedelta(days=100)  # last money in is older than one period
+    pay.created_at = NOW - timedelta(days=95)  # the ONLY row, from the first charge
     db_session.commit()
     _, resp = _override(pg_client, auth, tenant)
-    assert resp.status_code == 200
+    assert resp.status_code == 200, resp.text
     fresh = _fresh(db_session, tenant)
-    assert fresh.subscription_status == "canceled"
-    assert fresh.subscription_ends_at <= datetime.now(UTC)
+    assert fresh.subscription_status == "active"
+    assert fresh.subscription_ends_at == tenant.subscription_starts_at + timedelta(days=120)
+    assert fresh.subscription_ends_at > datetime.now(UTC)
+    if provider_status == "non-renewing":
+        assert ps.cancelled == []  # already stopped: no second provider cancel
 
 
 def test_override_paystack_stopped_but_recently_paid_keeps_the_period(
@@ -1199,13 +1206,51 @@ def test_override_failure_without_a_provider_cancel_is_the_generic_500(
         subscription_starts_at=None,
         subscription_ends_at=None,
     )
+    savepoint_rollback()  # armed: the rollback below must really undo the pending override
     _, resp = _override(pg_client, auth, tenant)
     assert resp.status_code == 500
-    assert (
-        resp.json()["detail"] != {}
-    )  # not the "retry" code: nothing was cancelled at the provider
+    # not the "retry" code: nothing was cancelled at the provider
     assert "override_not_recorded_retry" not in resp.text
-    assert _fresh(db_session, tenant).billing_currency is None
+    fresh = _fresh(db_session, tenant)
+    assert fresh.billing_currency is None and fresh.billing_currency_locked_at is None
+    assert _history(db_session, tenant) == []
+
+
+def test_override_response_does_not_reload_the_tenant_after_the_commit(
+    pg_client, db_session, ps, auth, monkeypatch
+):
+    """The override is recorded once log_action commits; a failed reload afterwards must not
+    turn it into a 500 (the response is built from values read before the commit)."""
+    from sqlalchemy import delete
+
+    from app.services.enhanced_audit_service import EnhancedAuditService
+
+    real = EnhancedAuditService.log_action
+    tenant = _tenant(
+        db_session,
+        subscription_tier="trial",
+        subscription_status="trialing",
+        billing_cycle=None,
+        subscription_starts_at=None,
+        subscription_ends_at=None,
+    )
+    tenant_id = tenant.id
+
+    def commit_then_lose_the_row(self, *args, **kwargs):
+        result = real(self, *args, **kwargs)
+        db_session.execute(delete(Tenant).where(Tenant.id == tenant_id))
+        db_session.expire_all()  # any later attribute read of the tenant would now raise
+        return result
+
+    monkeypatch.setattr(EnhancedAuditService, "log_action", commit_then_lose_the_row)
+    resp = pg_client.post(
+        f"{SUBS}/{tenant_id}/billing-currency",
+        json={"currency": "USD", "reason": "moving abroad"},
+        headers=auth,
+    )
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["billing_currency"] == "USD"
+    assert resp.json()["billing_currency_locked_at"] is not None
 
 
 # ---- fix round 1, item 4: one shared "provider subscription is stopped" rule -------------------

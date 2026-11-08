@@ -80,9 +80,8 @@ class OverrideNotRecordedError(Exception):
 
 @dataclass(frozen=True)
 class _ProviderOutcome:
-    """What the provider told us while cancelling (Paystack only carries a next payment date)."""
+    """What the provider told us while cancelling (only Paystack gives a next payment date)."""
 
-    already_stopped: bool = False
     next_payment: datetime | None = None
 
 
@@ -209,7 +208,7 @@ async def _cancel_at_provider(
                 data.get("next_payment_date") if isinstance(data, dict) else None
             )
             if is_subscription_stopped("paystack", data):
-                return _ProviderOutcome(already_stopped=True, next_payment=next_payment)
+                return _ProviderOutcome(next_payment=next_payment)
             token = data.get("email_token") if isinstance(data, dict) else None
             if not token:
                 raise ProviderError("Payment provider error")
@@ -220,7 +219,7 @@ async def _cancel_at_provider(
         except Exception:  # noqa: BLE001 - maybe cancelled by an earlier attempt; verified below
             if not is_subscription_stopped(provider_name, await provider.get_subscription(code)):
                 raise
-            return _ProviderOutcome(already_stopped=True)
+            return _ProviderOutcome()
         return _ProviderOutcome()
     except Exception as exc:  # noqa: BLE001 - surfaced as a 502, details stay out of the response
         logger.error(
@@ -233,27 +232,7 @@ async def _cancel_at_provider(
         raise ProviderError("Payment provider error") from None
 
 
-def _latest_paid_at(db: Session, tenant: "Tenant") -> datetime | None:
-    """When money last came in for this tenant on Paystack (``paid_at``, else row creation)."""
-    from app.db.models.payment import PaymentTransaction
-
-    row = db.execute(
-        select(PaymentTransaction.paid_at, PaymentTransaction.created_at)
-        .where(
-            PaymentTransaction.tenant_id == tenant.id,
-            PaymentTransaction.provider == "paystack",
-            PaymentTransaction.status == "success",
-        )
-        .order_by(PaymentTransaction.created_at.desc())
-        .limit(1)
-    ).first()
-    if row is None:
-        return None
-    return ensure_utc_aware(row[0] or row[1])
-
-
 def _scheduled_end(
-    db: Session,
     tenant: "Tenant",
     now: datetime,
     *,
@@ -266,11 +245,13 @@ def _scheduled_end(
 
     * Flutterwave (USD): ``starts + one period`` (its renewals move ``subscription_starts_at``);
       no period left means access ends now and the status is ``canceled``, as in the USD cancel.
-    * Paystack: renewals never move ``subscription_starts_at`` and ``subscription_ends_at`` stays
-      NULL, so the paid period end is the provider's ``next_payment_date``, else the first
-      ``starts + k * period`` boundary after now. Access ends now (``canceled``) only for
-      ``past_due``, or when the provider says the subscription was already stopped and the last
-      payment is older than one period (the period is genuinely over).
+    * Paystack: renewals never move ``subscription_starts_at`` (and create no payment rows) and
+      ``subscription_ends_at`` stays NULL, so the paid period end is the provider's
+      ``next_payment_date``, else the first ``starts + k * period`` boundary after now, with the
+      status unchanged even when the provider reports the subscription as stopped (a stopped
+      subscription says nothing about money already paid). Access ends now (``canceled``) only
+      for ``past_due``. A tenant already ``canceled`` by the ``subscription.disable`` webhook
+      keeps the end that webhook scheduled (the first rule).
     """
     from app.services.billing.settlement import period_length
 
@@ -287,10 +268,6 @@ def _scheduled_end(
         return now, "canceled"
     if outcome is not None and outcome.next_payment is not None and outcome.next_payment > now:
         return outcome.next_payment, tenant.subscription_status
-    if outcome is not None and outcome.already_stopped:
-        last_paid = _latest_paid_at(db, tenant)
-        if last_paid is not None and last_paid + period <= now:
-            return now, "canceled"
     if starts is not None:
         boundary = starts + period * max(1, (now - starts) // period + 1)
         return boundary, tenant.subscription_status
@@ -409,9 +386,7 @@ async def override_billing_currency(
     try:
         previous_status = locked.subscription_status
         if live:
-            ends_at, new_status = _scheduled_end(
-                db, locked, now, paystack=is_paystack, outcome=outcome
-            )
+            ends_at, new_status = _scheduled_end(locked, now, paystack=is_paystack, outcome=outcome)
             locked.subscription_ends_at = ends_at
             locked.subscription_status = new_status
         locked.billing_currency = new_currency
@@ -477,7 +452,7 @@ async def override_billing_currency(
     return {
         "tenant_id": tenant_id,
         "billing_currency": new_currency,
-        "billing_currency_locked_at": locked.billing_currency_locked_at,
+        "billing_currency_locked_at": now,  # what was written; the row is not reloaded after commit
         "cancelled_subscription": cancelled,
         "subscription_ends_at": ends_at,
     }
