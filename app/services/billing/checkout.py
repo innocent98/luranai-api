@@ -29,6 +29,7 @@ from app.services.billing.currency import (
 )
 from app.services.billing.money import Currency, plan_price_minor, tenant_currency
 from app.services.billing.providers.base import CheckoutSession, ProviderError, VerifiedCharge
+from app.services.billing import settlement
 from app.services.billing.settlement import period_length, settle_successful_charge
 from app.services.billing.upgrade_credit import (
     CREDIT_INVALID_ERROR,
@@ -534,6 +535,7 @@ async def _refuse_charge(
     cancel_new_subscription: bool,
     stale_credit: bool = False,
     credit_old_id: str | None = None,
+    flag_reason: str | None = None,
 ) -> None:
     """Mark the checkout failed, log it for reconciliation, clean up, raise CheckoutMismatch."""
     tx_id, tenant_id, reference = transaction.id, transaction.tenant_id, transaction.reference
@@ -549,6 +551,19 @@ async def _refuse_charge(
     paid = charge.status == "success"
     provider_tx = charge.transaction_id
     _mark_failed(db, tx_id, message)  # commits: no lock is held across the provider calls
+    if flag_reason is not None:
+        # A manual step is needed (ids only): visible in the admin flags list.
+        try:
+            settlement.raise_review_flag(db, tenant_id, flag_reason, payment_id=tx_id)
+            db.commit()
+        except Exception as exc:  # noqa: BLE001 - the refusal (409) must survive a DB error
+            db.rollback()
+            logger.error(
+                "Review flag for refused transaction {} (tenant {}) failed: {}",
+                tx_id,
+                tenant_id,
+                type(exc).__name__,
+            )
     if paid:
         logger.error(
             "Refused a PAID Flutterwave charge: transaction {} (tenant {}, provider "
@@ -665,7 +680,10 @@ async def settle_pending_flutterwave_charge(
                 transaction,
                 charge,
                 message=enterprise.OFFER_REFUSAL_MESSAGE,
-                cancel_new_subscription=True,
+                # The offer was paid by ANOTHER reference: a lookup by the plan could return that
+                # legitimately paid subscription, so fail closed (log ids + flag, cancel nothing).
+                cancel_new_subscription=reason != "offer_paid",
+                flag_reason=enterprise.REFUSED_CHARGE_FLAG if reason == "offer_paid" else None,
             )
     if not credit_is_valid(transaction, tenant, paid_at):
         logger.warning(
@@ -738,6 +756,10 @@ async def complete_checkout(
         raise TransactionForbidden(reference)
 
     if transaction.provider != "flutterwave":
+        if transaction.status == "failed" and enterprise.has_offer(transaction):
+            # The webhook refused this Enterprise charge (offer void, expired, paid or not the
+            # offer's amount): Paystack's live "success" must not be shown as an upgrade.
+            raise CheckoutMismatch(reference)
         # Today's behaviour: verify for UI feedback; the webhook settles.
         provider = registry.get_provider(transaction.provider, db)
         charge = await provider.verify(reference)

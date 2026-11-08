@@ -2528,3 +2528,110 @@ def test_the_paystack_route_cancels_the_previous_subscription_after_settlement(
     resp = _paystack_signed(pg_client, {"event": "charge.success", "data": _paystack_event(tx)})
     assert resp.status_code == 200
     assert [c for c, _ in gw.ps_cancelled] == ["SUB_old"]
+
+
+# ---- fix round 1 (minors 1 and 4) --------------------------------------------------------
+
+
+def test_flutterwave_offer_already_paid_by_another_reference_cancels_nothing_and_flags(
+    pg_client, db_session, gw, auth
+):
+    """The lookup could return the LEGITIMATELY paid subscription, so fail closed."""
+    tenant = _tenant(db_session, "USD")
+    _offer_for(pg_client, auth, tenant)
+    first = _checkout(pg_client, db_session, tenant)
+    second = _checkout(pg_client, db_session, tenant)
+    gw.charge = _charge(first)
+    assert _verify(pg_client, first)[1].status_code == 200
+    row = db_session.get(Tenant, tenant.id)
+    row.provider_subscription_id = None  # e.g. the bind after the first settlement failed
+    db_session.commit()
+    gw.cancelled.clear()
+    gw.find_calls.clear()
+    gw.charge = _charge(second, transaction_id="7002")
+    messages, sink = _errors()
+    try:
+        _, resp = _verify(pg_client, second, "7002")
+    finally:
+        logger.remove(sink)
+    assert resp.status_code == 409 and resp.json()["detail"] == MISMATCH_DETAIL
+    assert gw.cancelled == [] and gw.find_calls == []  # nothing looked up, nothing cancelled
+    (flag,) = _flags(db_session, tenant, REFUSED_FLAG)
+    assert flag.payment_id == second.id
+    log = "\n".join(messages)
+    assert str(tenant.id) in log and str(second.id) in log and "7002" in log
+    assert EMAIL not in log
+
+
+@pytest.mark.parametrize("reason_setup", ["expired", "void"])
+def test_flutterwave_other_refusals_still_cancel_the_new_subscription(
+    pg_client, db_session, gw, auth, reason_setup
+):
+    tenant = _tenant(db_session, "USD")
+    _offer_for(pg_client, auth, tenant, members=10)
+    tx = _checkout(pg_client, db_session, tenant)
+    if reason_setup == "expired":
+        offer = _offers(db_session, tenant)[0]
+        offer.created_at = datetime.now(UTC) - timedelta(days=15)
+        db_session.commit()
+    else:
+        _offer_for(pg_client, auth, tenant, members=11)
+    gw.charge = _charge(tx)
+    _verify(pg_client, tx)
+    assert gw.cancelled == ["9001"]
+
+
+def test_verify_reports_a_refused_paystack_offer_row_as_failed_not_live_success(
+    pg_client, db_session, gw, auth, monkeypatch
+):
+    from app.services.paystack_service import PaystackService
+
+    tenant = _tenant(db_session, "NGN")
+    _offer_for(pg_client, auth, tenant)
+    tx = _checkout(pg_client, db_session, tenant)
+    _paystack_refused(db_session, tenant, tx, _paystack_event(tx, amount=tx.amount - 1))
+
+    async def live_success(self, reference):
+        return {
+            "status": "success",
+            "reference": reference,
+            "amount": tx.amount - 1,
+            "currency": "NGN",
+            "paid_at": "2026-11-09T10:00:00.000Z",
+            "channel": "card",
+            "customer_email": EMAIL,
+        }
+
+    monkeypatch.setattr(PaystackService, "verify_transaction", live_success)
+    _login(tenant)
+    body = {"reference": tx.reference}
+    resp = pg_client.post(VERIFY, json=body)
+    assert resp.status_code == 409
+    assert resp.json()["detail"] == MISMATCH_DETAIL
+    _capture("verify_enterprise_paystack_refused_409", body, resp)
+
+
+def test_verify_still_shows_paystack_live_status_for_other_rows(
+    pg_client, db_session, gw, auth, monkeypatch
+):
+    from app.services.paystack_service import PaystackService
+
+    tenant = _tenant(db_session, "NGN")
+    _offer_for(pg_client, auth, tenant)
+    tx = _checkout(pg_client, db_session, tenant)  # pending offer row: unchanged behaviour
+
+    async def live(self, reference):
+        return {
+            "status": "success",
+            "reference": reference,
+            "amount": tx.amount,
+            "currency": "NGN",
+            "paid_at": "2026-11-09T10:00:00.000Z",
+            "channel": "card",
+            "customer_email": EMAIL,
+        }
+
+    monkeypatch.setattr(PaystackService, "verify_transaction", live)
+    _login(tenant)
+    resp = pg_client.post(VERIFY, json={"reference": tx.reference})
+    assert resp.status_code == 200 and resp.json()["status"] == "success"
