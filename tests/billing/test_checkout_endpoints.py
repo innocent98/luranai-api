@@ -1303,3 +1303,142 @@ def test_two_credited_checkouts_settle_exactly_one(
     )
     assert len(rows) == 1
     assert rows[0].event_metadata["upgrade_credit_minor"] == 750
+
+
+# ---- never act on a subscription found through the payer-supplied e-mail ------------------
+
+PAYER_EMAIL = "someone-else@example.com"
+
+
+def _other_tenant_holding(db, subscription_id="9001"):
+    return _usd_tenant(
+        db,
+        subscription_tier="lite",
+        subscription_status="active",
+        billing_provider="flutterwave",
+        provider_subscription_id=subscription_id,
+    )
+
+
+def _clear_email(db, tx):
+    tx.customer_email = None
+    db.commit()
+
+
+def test_swap_looks_up_by_the_stored_email_not_the_charge_email(pg_client, db_session, fw):
+    tenant = _credited_tenant(db_session)
+    tx = _pending(db_session, tenant, tier="professional", amount=3250, credit=750)
+    fw.charge = _charge(tx, customer_email=PAYER_EMAIL)
+    _login(tenant)
+    assert _verify(pg_client, tx).status_code == 200
+    assert fw.find_calls == [("owner@example.com", "111")]
+
+
+def test_refusal_looks_up_by_the_stored_email_not_the_charge_email(pg_client, db_session, fw):
+    tenant = _credited_tenant(db_session)
+    tx = _pending(db_session, tenant, tier="professional", amount=3250, credit=750)
+    fw.charge = _charge(tx, customer_email=PAYER_EMAIL)
+    _stale(db_session, tenant)
+    _login(tenant)
+    assert _verify(pg_client, tx).status_code == 409
+    assert fw.find_calls == [("owner@example.com", "111")]
+    assert fw.cancelled == ["9001"]
+
+
+def test_swap_never_binds_a_subscription_another_tenant_holds(pg_client, db_session, fw):
+    other = _other_tenant_holding(db_session, "9001")
+    tenant = _credited_tenant(db_session)
+    tx = _pending(db_session, tenant, tier="professional", amount=3250, credit=750)
+    fw.charge = _charge(tx)
+    _login(tenant)
+    assert _verify(pg_client, tx).status_code == 200
+    db_session.expire_all()
+    refreshed = db_session.get(Tenant, tenant.id)
+    assert refreshed.subscription_tier == "professional"  # the payment still settles
+    assert refreshed.provider_subscription_id is None  # old one cancelled, "9001" not bound
+    assert fw.cancelled == ["4242"]
+    assert db_session.get(Tenant, other.id).provider_subscription_id == "9001"
+
+
+def test_refusal_never_cancels_a_subscription_another_tenant_holds(pg_client, db_session, fw):
+    _other_tenant_holding(db_session, "9001")
+    tenant = _credited_tenant(db_session)
+    tx = _pending(db_session, tenant, tier="professional", amount=3250, credit=750)
+    fw.charge = _charge(tx)
+    _stale(db_session, tenant)
+    _login(tenant)
+    assert _verify(pg_client, tx).status_code == 409
+    assert fw.find_calls == [("owner@example.com", "111")]
+    assert fw.cancelled == []
+
+
+def test_swap_with_no_stored_email_does_no_lookup(pg_client, db_session, fw):
+    tenant = _credited_tenant(db_session)
+    tx = _pending(db_session, tenant, tier="professional", amount=3250, credit=750)
+    _clear_email(db_session, tx)
+    fw.charge = _charge(tx, customer_email=PAYER_EMAIL)
+    _login(tenant)
+    assert _verify(pg_client, tx).status_code == 200
+    assert fw.find_calls == []  # settlement copies the charge e-mail onto the row; not used
+    assert fw.cancelled == ["4242"]
+    db_session.expire_all()
+    assert db_session.get(Tenant, tenant.id).provider_subscription_id is None
+
+
+def test_refusal_with_no_stored_email_does_no_lookup_and_no_cancel(pg_client, db_session, fw):
+    tenant = _credited_tenant(db_session)
+    tx = _pending(db_session, tenant, tier="professional", amount=3250, credit=750)
+    _clear_email(db_session, tx)
+    fw.charge = _charge(tx, customer_email=PAYER_EMAIL)
+    _stale(db_session, tenant)
+    _login(tenant)
+    assert _verify(pg_client, tx).status_code == 409
+    assert fw.find_calls == []
+    assert fw.cancelled == []
+
+
+# ---- stale credit: a sibling settled in the meantime ------------------------------------
+
+
+def test_stale_credit_refusal_skips_cancel_when_a_sibling_settled(pg_client, db_session, fw):
+    tenant = _credited_tenant(db_session)
+    winner = _pending(db_session, tenant, tier="professional", amount=3250, credit=750)
+    loser = _pending(db_session, tenant, tier="growth", amount=6250, credit=750)
+    _login(tenant)
+    fw.charge = _charge(winner)
+    assert _verify(pg_client, winner).status_code == 200
+    assert fw.cancelled == ["4242"]  # the old subscription, cancelled by the swap
+    finds_before = len(fw.find_calls)
+
+    fw.charge = _charge(loser, transaction_id="7002")
+    resp = pg_client.post(VERIFY, json={"reference": loser.reference, "transaction_id": "7002"})
+    assert resp.status_code == 409
+    # The lookup could resolve to the subscription the sibling just created: no auto-cancel.
+    assert fw.cancelled == ["4242"]
+    assert len(fw.find_calls) == finds_before
+    db_session.expire_all()
+    assert db_session.get(Tenant, tenant.id).subscription_tier == "professional"
+    assert db_session.get(PaymentTransaction, loser.id).status == "failed"
+
+
+# ---- swap failure logs the ids -----------------------------------------------------------
+
+
+def test_swap_failure_logs_old_and_new_ids_only(pg_client, db_session, fw):
+    from loguru import logger
+
+    messages: list[str] = []
+    sink = logger.add(lambda m: messages.append(str(m)), level="WARNING")
+    try:
+        tenant = _credited_tenant(db_session)
+        tx = _pending(db_session, tenant, tier="professional", amount=3250, credit=750)
+        fw.charge = _charge(tx, customer_email=PAYER_EMAIL)
+        fw.cancel_error = ProviderError("nope")
+        fw.find_error = ProviderError("nope")
+        _login(tenant)
+        assert _verify(pg_client, tx).status_code == 200
+    finally:
+        logger.remove(sink)
+    text = "\n".join(messages)
+    assert "4242" in text  # old id, for manual reconciliation
+    assert "owner@example.com" not in text and PAYER_EMAIL not in text

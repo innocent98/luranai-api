@@ -244,21 +244,69 @@ def _add_history_note(db: Session, reference: str, key: str, value: str) -> None
         row.event_metadata = {**(row.event_metadata or {}), key: value}
 
 
+def _held_by_other_tenant(db: Session, subscription_id: str, tenant_id: UUID) -> bool:
+    """True when another tenant row already references this provider subscription id."""
+    return (
+        db.scalar(
+            select(Tenant.id)
+            .where(Tenant.provider_subscription_id == subscription_id, Tenant.id != tenant_id)
+            .limit(1)
+        )
+        is not None
+    )
+
+
+async def _lookup_new_subscription(
+    db: Session,
+    provider,
+    *,
+    tenant_id: UUID,
+    transaction_id: UUID,
+    tier: str,
+    billing_cycle: str,
+    stored_email: str | None,
+) -> str | None:
+    """Find the subscription the checkout enrolled, or None when it cannot be trusted.
+
+    The lookup key is ONLY the e-mail stored on the checkout row (taken from the authenticated
+    user at initialize), never the payer-supplied e-mail on the charge: a payer who types
+    someone else's address must not be able to make us cancel or bind that person's subscription.
+    A subscription another tenant already references is never returned.
+    """
+    if not stored_email:
+        return None
+    plan_id = provider.plan_id(tier, billing_cycle)
+    new_id = await provider.find_subscription_id(stored_email, plan_id)
+    if new_id is None:
+        return None
+    if _held_by_other_tenant(db, new_id, tenant_id):
+        logger.error(
+            "Subscription found for transaction {} (tenant {}) is held by another tenant; "
+            "not used",
+            transaction_id,
+            tenant_id,
+        )
+        return None
+    return new_id
+
+
 async def _swap_provider_subscription(
     db: Session,
     provider,
     transaction: PaymentTransaction,
-    charge: VerifiedCharge,
+    stored_email: str | None,
     old_id: str | None,
 ) -> None:
     """Cancel the tenant's previous Flutterwave plan and record the new one. Best effort.
 
     ``old_id`` is read BEFORE settlement (which rewrites ``billing_provider``) and is only set
-    when it was a Flutterwave subscription.
+    when it was a Flutterwave subscription. ``stored_email`` is the checkout row's e-mail as
+    it was BEFORE settlement (settlement overwrites it with the charge's e-mail).
     """
     tenant = db.get(Tenant, transaction.tenant_id)
     if tenant is None:
         return
+    tenant_id, transaction_id = tenant.id, transaction.id
     cancelled = old_id is None
     if old_id:
         try:
@@ -267,54 +315,106 @@ async def _swap_provider_subscription(
             _add_history_note(db, transaction.reference, "old_subscription_cancel", "ok")
         except Exception as exc:  # noqa: BLE001 - never undo a settled payment
             logger.error(
-                "Cancelling previous subscription for tenant {} failed: {}",
-                transaction.tenant_id,
+                "Cancelling previous subscription {} for tenant {} failed: {}",
+                old_id,
+                tenant_id,
                 type(exc).__name__,
             )
             _add_history_note(db, transaction.reference, "old_subscription_cancel", "failed")
     try:
-        email = charge.customer_email or transaction.customer_email
-        plan_id = provider.plan_id(transaction.tier, transaction.billing_cycle)
-        new_id = await provider.find_subscription_id(email, plan_id) if email else None
-    except Exception as exc:  # noqa: BLE001 - the webhook / cancel path looks it up later
+        new_id = await _lookup_new_subscription(
+            db,
+            provider,
+            tenant_id=tenant_id,
+            transaction_id=transaction_id,
+            tier=transaction.tier,
+            billing_cycle=transaction.billing_cycle,
+            stored_email=stored_email,
+        )
+    except Exception as exc:  # noqa: BLE001 - a missing id is resolved at cancel time
         logger.warning(
-            "Looking up the new subscription for tenant {} failed: {}",
-            transaction.tenant_id,
+            "Looking up the new subscription for tenant {} (transaction {}, previous "
+            "subscription {}) failed: {}",
+            tenant_id,
+            transaction_id,
+            old_id,
             type(exc).__name__,
         )
         new_id = None
     if new_id is not None:
         tenant.provider_subscription_id = new_id
     elif cancelled:
+        # No id is recorded. A missing id is resolved at cancel time by a lookup on the stored
+        # e-mail (Task 10 implements that); until then renewals can only be stopped manually.
         tenant.provider_subscription_id = None
 
 
 async def _cancel_refused_subscription(
+    db: Session,
     provider,
-    transaction: PaymentTransaction,
-    charge: VerifiedCharge,
+    *,
+    tenant_id: UUID,
+    transaction_id: UUID,
+    tier: str,
+    billing_cycle: str,
+    stored_email: str | None,
     keep_ids: set[str | None],
 ) -> None:
     """Best effort: cancel the subscription a refused PAID charge enrolled (payment_plan).
 
     The row is already failed and committed (no locks held). ``keep_ids`` are the tenant's own
-    subscription ids, which are never cancelled. Never raises; logs ids only. Only called when
-    the charge is ours (its tx_ref is this checkout's), so the customer e-mail is ours too.
+    subscription ids, which are never cancelled. Never raises; logs ids only. The lookup uses
+    the stored e-mail only and skips any subscription another tenant references; whenever the
+    cancel is skipped the refusal log line stays the record for manual reconciliation.
     """
     try:
-        email = charge.customer_email or transaction.customer_email
-        plan_id = provider.plan_id(transaction.tier, transaction.billing_cycle)
-        new_id = await provider.find_subscription_id(email, plan_id) if email else None
+        new_id = await _lookup_new_subscription(
+            db,
+            provider,
+            tenant_id=tenant_id,
+            transaction_id=transaction_id,
+            tier=tier,
+            billing_cycle=billing_cycle,
+            stored_email=stored_email,
+        )
         if new_id is None or new_id in keep_ids:
             return
         await provider.cancel(new_id)
     except Exception as exc:  # noqa: BLE001 - reconciliation is logged above; never raise
         logger.error(
             "Cancelling the subscription of refused transaction {} (tenant {}) failed: {}",
-            transaction.id,
-            transaction.tenant_id,
+            transaction_id,
+            tenant_id,
             type(exc).__name__,
         )
+
+
+def _sibling_settled_since_credit(db: Session, tenant_id: UUID, credit_created_at: object) -> bool:
+    """True when the tenant has a successful payment newer than the credit (or it is unreadable).
+
+    A sibling checkout that settled meanwhile may have created the subscription a lookup would
+    find, so the automatic cancel must be skipped. Fails closed on an unreadable timestamp.
+    """
+    created = None
+    if isinstance(credit_created_at, str):
+        try:
+            created = ensure_utc_aware(datetime.fromisoformat(credit_created_at))
+        except ValueError:
+            created = None
+    if created is None:
+        return True
+    return (
+        db.scalar(
+            select(PaymentTransaction.id)
+            .where(
+                PaymentTransaction.tenant_id == tenant_id,
+                PaymentTransaction.status == "success",
+                PaymentTransaction.updated_at > created,
+            )
+            .limit(1)
+        )
+        is not None
+    )
 
 
 async def _refuse_charge(
@@ -325,10 +425,14 @@ async def _refuse_charge(
     *,
     message: str,
     cancel_new_subscription: bool,
+    stale_credit: bool = False,
     credit_old_id: str | None = None,
 ) -> None:
     """Mark the checkout failed, log it for reconciliation, clean up, raise CheckoutMismatch."""
     tx_id, tenant_id, reference = transaction.id, transaction.tenant_id, transaction.reference
+    tier, billing_cycle = transaction.tier, transaction.billing_cycle
+    stored_email = transaction.customer_email
+    credit_created_at = (transaction.paystack_data or {}).get("credit_created_at")
     tenant = db.get(Tenant, tenant_id)
     keep_ids = {
         tenant.provider_subscription_id if tenant is not None else None,
@@ -345,8 +449,28 @@ async def _refuse_charge(
             tenant_id,
             provider_tx,
         )
-        if cancel_new_subscription:
-            await _cancel_refused_subscription(provider, transaction, charge, keep_ids)
+        if (
+            cancel_new_subscription
+            and stale_credit
+            and _sibling_settled_since_credit(db, tenant_id, credit_created_at)
+        ):
+            logger.error(
+                "A sibling checkout of tenant {} settled meanwhile; not auto-cancelling the "
+                "subscription of refused transaction {}",
+                tenant_id,
+                tx_id,
+            )
+        elif cancel_new_subscription:
+            await _cancel_refused_subscription(
+                db,
+                provider,
+                tenant_id=tenant_id,
+                transaction_id=tx_id,
+                tier=tier,
+                billing_cycle=billing_cycle,
+                stored_email=stored_email,
+                keep_ids=keep_ids,
+            )
     raise CheckoutMismatch(reference)
 
 
@@ -429,6 +553,7 @@ async def complete_checkout(
             charge,
             message=CREDIT_INVALID_ERROR,
             cancel_new_subscription=True,
+            stale_credit=True,
             credit_old_id=(transaction.paystack_data or {}).get("credit_old_subscription_id"),
         )
 
@@ -437,6 +562,8 @@ async def complete_checkout(
         if tenant is not None and tenant.billing_provider == "flutterwave"
         else None
     )
+    # Settlement overwrites the row's e-mail with the charge's (payer-supplied): keep ours.
+    stored_email = transaction.customer_email
     try:
         # A savepoint keeps a failed settlement from leaving partial writes without a full
         # session rollback.
@@ -457,11 +584,18 @@ async def complete_checkout(
     # The settlement is durable (and the row/tenant locks released) BEFORE any provider call.
     db.commit()
     try:
-        await _swap_provider_subscription(db, provider, transaction, charge, old_subscription_id)
+        await _swap_provider_subscription(
+            db, provider, transaction, stored_email, old_subscription_id
+        )
         db.commit()
     except Exception as exc:  # noqa: BLE001 - never undo a settled payment
         logger.error(
-            "Provider subscription swap for transaction {} failed: {}", tx_id, type(exc).__name__
+            "Provider subscription swap for transaction {} (tenant {}, previous subscription "
+            "{}) failed: {}",
+            tx_id,
+            tenant_id,
+            old_subscription_id,
+            type(exc).__name__,
         )
         db.rollback()
     if reward_id is not None:
