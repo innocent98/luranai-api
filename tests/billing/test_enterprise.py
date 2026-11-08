@@ -466,6 +466,7 @@ class _PsDouble(PaystackProvider):
                 {
                     "status": "active",
                     "email_token": "tok_placeholder",
+                    "customer": {"customer_code": "CUS_old"},
                     "plan": {"plan_code": "PLN_old"},
                 },
             )
@@ -2385,6 +2386,7 @@ async def test_stored_provider_subscription_id_wins_over_payment_rows(
 ):
     tenant = _ngn_buyer(db_session, provider_subscription_id="SUB_stored")
     _old_subscription(db_session, tenant)
+    _old_subscription(db_session, tenant, code="SUB_stored")  # our row for it names the customer
     await _settle_paystack(pg_client, db_session, auth, tenant)
     assert [c for c, _ in gw.ps_cancelled] == ["SUB_stored"]
 
@@ -2413,6 +2415,7 @@ async def test_a_previous_subscription_that_is_really_the_offers_plan_is_not_can
     gw.ps_subs["SUB_misattached"] = {
         "status": "active",
         "email_token": "tok_placeholder",
+        "customer": {"customer_code": "CUS_old"},
         "plan": {"plan_code": "PLN_ent_1"},  # the offer's own plan: this is the NEW subscription
     }
     await _settle_paystack(pg_client, db_session, auth, tenant, tx=tx)
@@ -2464,6 +2467,138 @@ async def test_an_ambiguous_customer_is_not_cancelled_and_is_flagged(
     assert _flags(db_session, tenant, PREVIOUS_FLAG)
 
 
+async def test_a_stale_flutterwave_id_on_the_tenant_is_never_sent_to_paystack(
+    pg_client, db_session, gw, auth
+):
+    """A USD -> NGN switch can leave a numeric Flutterwave id behind; Paystack never sees it."""
+    tenant = _ngn_buyer(db_session, provider_subscription_id="4821937")
+    _old_subscription(db_session, tenant)
+    await _settle_paystack(pg_client, db_session, auth, tenant)
+    assert gw.ps_get_calls == ["SUB_old"]  # fell back to the payment-row code
+    assert [c for c, _ in gw.ps_cancelled] == ["SUB_old"]
+    assert _flags(db_session, tenant, PREVIOUS_FLAG) == []
+
+
+async def test_a_stale_flutterwave_id_without_a_payment_row_code_is_not_found(
+    pg_client, db_session, gw, auth
+):
+    tenant = _ngn_buyer(db_session, provider_subscription_id="4821937")
+    await _settle_paystack(pg_client, db_session, auth, tenant)
+    assert gw.ps_get_calls == [] and gw.ps_cancelled == []
+    assert _flags(db_session, tenant, PREVIOUS_FLAG) == []
+
+
+@pytest.mark.parametrize(
+    "code",
+    ["SUB_", "SUB_old/../x", "sub_old", "SUB_old\nx", "SUB_o ld", "SUB_old?x=1", "PLN_old"],
+)
+def test_a_malformed_paystack_code_is_ignored_wherever_it_is_stored(db_session, code):
+    from app.services.billing.currency import _stored_subscription_code
+
+    tenant = _ngn_buyer(db_session, provider_subscription_id=code)
+    _old_subscription(db_session, tenant, code=code)
+    assert _stored_subscription_code(db_session, tenant, "paystack") is None
+    # the Flutterwave path is unchanged: whatever id we stored is what it cancels
+    assert _stored_subscription_code(db_session, tenant, "flutterwave") == code
+
+
+async def test_a_malformed_code_is_refused_before_any_paystack_call(db_session, gw):
+    from app.services.billing.currency import _cancel_at_provider
+
+    tenant = _ngn_buyer(db_session)
+    for code in ["4821937", "SUB_x/../y", "SUB_", "SUB_a b"]:
+        with pytest.raises(ProviderError):
+            await _cancel_at_provider(db_session, "paystack", code, tenant.id, "CUS_old")
+    assert gw.ps_get_calls == [] and gw.ps_cancelled == []
+
+
+async def test_a_payment_row_with_a_bad_code_falls_back_to_an_older_good_one(
+    pg_client, db_session, gw, auth
+):
+    tenant = _ngn_buyer(db_session)
+    _old_subscription(db_session, tenant, code="SUB_old")
+    _success_row(db_session, tenant, customer="CUS_old", subscription_code="4821937")
+    await _settle_paystack(pg_client, db_session, auth, tenant)
+    assert gw.ps_get_calls == ["SUB_old"]
+
+
+async def test_our_own_row_without_a_customer_code_is_refused_and_flagged(
+    pg_client, db_session, gw, auth
+):
+    tenant = _ngn_buyer(db_session)
+    _old_subscription(db_session, tenant, customer=None)
+    await _settle_paystack(pg_client, db_session, auth, tenant)
+    assert gw.ps_cancelled == []
+    assert _flags(db_session, tenant, PREVIOUS_FLAG)
+    assert _fresh(db_session, tenant).subscription_tier == "enterprise"
+
+
+async def test_a_provider_response_without_a_customer_is_refused_and_flagged(
+    pg_client, db_session, gw, auth
+):
+    tenant = _ngn_buyer(db_session)
+    _old_subscription(db_session, tenant)
+    gw.ps_subs["SUB_old"] = {
+        "status": "active",
+        "email_token": "tok_placeholder",
+        "plan": {"plan_code": "PLN_old"},
+    }
+    await _settle_paystack(pg_client, db_session, auth, tenant)
+    assert gw.ps_cancelled == []
+    assert _flags(db_session, tenant, PREVIOUS_FLAG)
+
+
+async def test_a_provider_response_with_a_different_customer_is_refused_and_flagged(
+    pg_client, db_session, gw, auth
+):
+    tenant = _ngn_buyer(db_session)
+    _old_subscription(db_session, tenant)
+    gw.ps_subs["SUB_old"] = {
+        "status": "active",
+        "email_token": "tok_placeholder",
+        "customer": {"customer_code": "CUS_somebody_else"},
+        "plan": {"plan_code": "PLN_old"},
+    }
+    await _settle_paystack(pg_client, db_session, auth, tenant)
+    assert gw.ps_cancelled == []
+    assert _flags(db_session, tenant, PREVIOUS_FLAG)
+
+
+async def test_a_provider_response_without_a_plan_code_is_refused_when_a_plan_is_forbidden(
+    pg_client, db_session, gw, auth
+):
+    tenant = _ngn_buyer(db_session)
+    _old_subscription(db_session, tenant)
+    gw.ps_subs["SUB_old"] = {
+        "status": "active",
+        "email_token": "tok_placeholder",
+        "customer": {"customer_code": "CUS_old"},
+    }
+    await _settle_paystack(pg_client, db_session, auth, tenant)
+    assert gw.ps_cancelled == []
+    assert _flags(db_session, tenant, PREVIOUS_FLAG)
+
+
+async def test_an_upgrade_that_raised_queues_no_cancel_and_writes_the_flag(
+    pg_client, db_session, gw, auth, monkeypatch
+):
+    """The payment is kept for a manual fix: cancelling the old subscription would strand them."""
+    from app.services.subscription_service import SubscriptionService
+
+    def boom(self, **kwargs):
+        raise RuntimeError("upgrade exploded")
+
+    monkeypatch.setattr(SubscriptionService, "upgrade_subscription", boom)
+    tenant = _ngn_buyer(db_session)
+    _old_subscription(db_session, tenant)
+    tx, result = await _settle_paystack(pg_client, db_session, auth, tenant)
+    assert result["status"] == "success"  # the payment is acknowledged and kept
+    assert gw.ps_get_calls == [] and gw.ps_cancelled == []
+    (flag,) = _flags(db_session, tenant, PREVIOUS_FLAG)
+    assert flag.payment_id == tx.id
+    assert _fresh(db_session, tenant).subscription_tier == "professional"  # tier was not moved
+
+
 @pytest.mark.parametrize("failure", ["cancel", "get_subscription", "no_token"])
 async def test_a_failed_previous_cancel_is_flagged_and_the_settlement_stands(
     pg_client, db_session, gw, auth, failure
@@ -2475,7 +2610,12 @@ async def test_a_failed_previous_cancel_is_flagged_and_the_settlement_stands(
     elif failure == "get_subscription":
         gw.ps_get_error = ProviderError("Payment provider error")
     else:
-        gw.ps_subs["SUB_old"] = {"status": "active", "email_token": ""}
+        gw.ps_subs["SUB_old"] = {
+            "status": "active",
+            "email_token": "",
+            "customer": {"customer_code": "CUS_old"},
+            "plan": {"plan_code": "PLN_old"},
+        }
     messages, sink = _errors()
     try:
         tx, result = await _settle_paystack(pg_client, db_session, auth, tenant)

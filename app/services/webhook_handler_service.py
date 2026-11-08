@@ -170,12 +170,14 @@ class WebhookHandlerService:
         previous_status = tenant.subscription_status if tenant else None
 
         # Upgrade tenant subscription
+        upgraded = False
         try:
             self.subscription_service.upgrade_subscription(
                 tenant_id=transaction.tenant_id,
                 tier=transaction.tier,
                 billing_cycle=transaction.billing_cycle,
             )
+            upgraded = True
 
             logger.info(
                 f"Upgraded tenant {transaction.tenant_id} to {transaction.tier} {transaction.billing_cycle}"
@@ -247,12 +249,16 @@ class WebhookHandlerService:
 
         self.db.commit()
 
-        if offer_backed:
+        if offer_backed and upgraded:
             # After the commit: the settlement is durable first. The tenant's PREVIOUS Paystack
             # subscription would otherwise keep charging next to the new Enterprise one.
             self._deferred.append(
                 lambda: self._cancel_previous_subscription(tenant_id, tx_id, offer_plan_id)
             )
+        elif offer_backed:
+            # The tier write failed and the payment is kept for a manual fix: cancelling the old
+            # subscription now could leave the customer with neither. Flag it instead.
+            self._flag_previous_subscription_untouched(tenant_id, tx_id)
 
         # After the commit, so the reward is durable first; a failure here is logged, never raised.
         if new_reward_id is not None:
@@ -264,6 +270,24 @@ class WebhookHandlerService:
             "transaction_id": str(transaction.id),
             "tenant_id": str(transaction.tenant_id),
         }
+
+    def _flag_previous_subscription_untouched(self, tenant_id: UUID, tx_id: UUID) -> None:
+        """The Enterprise upgrade did not apply, so the previous subscription is left running."""
+        logger.error(
+            f"Enterprise transaction {tx_id} (tenant {tenant_id}) was paid but the upgrade did not "
+            f"apply; the previous Paystack subscription was NOT cancelled: fix the tenant by hand "
+            f"first, then stop the old subscription"
+        )
+        try:
+            settlement.raise_review_flag(
+                self.db, tenant_id, enterprise.PREVIOUS_NOT_CANCELLED_FLAG, payment_id=tx_id
+            )
+            self.db.commit()
+        except Exception as exc:  # noqa: BLE001 - never turns a paid charge into a 5xx
+            self.db.rollback()
+            logger.error(
+                f"Could not raise the review flag for transaction {tx_id}: {type(exc).__name__}"
+            )
 
     async def _cancel_previous_subscription(
         self, tenant_id: UUID, tx_id: UUID, new_plan_id: str | None

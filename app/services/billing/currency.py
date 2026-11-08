@@ -1,5 +1,6 @@
 """Currency-lock helpers for dual-currency billing (spec §16 soft lock)."""
 
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
@@ -22,6 +23,13 @@ if TYPE_CHECKING:
 _NO_PAID_TIERS = {"trial", "enterprise"}
 _NO_PAID_STATUSES = {"trialing", "trial_expired"}
 _OPEN_ENDED_STATUSES = {"active", "past_due", "expiring"}
+# A Paystack subscription code. Anything else (a stale Flutterwave numeric id left after a
+# USD -> NGN switch, a malformed or hostile value) is never sent to Paystack.
+_PAYSTACK_SUBSCRIPTION_CODE = re.compile(r"SUB_[A-Za-z0-9]+")
+
+
+def _is_paystack_subscription_code(value: object) -> bool:
+    return isinstance(value, str) and _PAYSTACK_SUBSCRIPTION_CODE.fullmatch(value) is not None
 
 
 def has_active_paid_subscription(tenant: "Tenant", now: datetime) -> bool:
@@ -95,15 +103,20 @@ def _stored_subscription_code(
 
     Flutterwave: ``provider_subscription_id``. Paystack never writes that column; its code is on
     the tenant's latest successful Paystack payment row (set by the ``subscription.create``
-    webhook), with ``provider_subscription_id`` winning when present. ``exclude_transaction_id``
-    leaves one payment row out (the row that was just settled, whose code is the NEW one).
+    webhook), with ``provider_subscription_id`` winning when present. For Paystack only values
+    shaped ``SUB_<alphanumeric>`` count (others are ignored, never sent to the provider).
+    ``exclude_transaction_id`` leaves one payment row out (the row that was just settled, whose
+    code is the NEW one).
     """
     from app.db.models.payment import PaymentTransaction
 
-    if tenant.provider_subscription_id:
-        return str(tenant.provider_subscription_id)
+    stored = tenant.provider_subscription_id
     if provider != "paystack":
-        return None
+        return str(stored) if stored else None
+    # Paystack only accepts ``SUB_<alphanumeric>``: a stored value of any other shape (e.g. a
+    # stale Flutterwave id) is ignored here and never reaches a Paystack call.
+    if _is_paystack_subscription_code(stored):
+        return str(stored)
     query = select(PaymentTransaction.subscription_code).where(
         PaymentTransaction.tenant_id == tenant.id,
         PaymentTransaction.provider == "paystack",
@@ -112,8 +125,10 @@ def _stored_subscription_code(
     )
     if exclude_transaction_id is not None:
         query = query.where(PaymentTransaction.id != exclude_transaction_id)
-    code = db.scalar(query.order_by(PaymentTransaction.created_at.desc()).limit(1))
-    return str(code) if code else None
+    for code in db.scalars(query.order_by(PaymentTransaction.created_at.desc())):
+        if _is_paystack_subscription_code(code):
+            return str(code)
+    return None
 
 
 def _paystack_source_customer(db: Session, tenant: "Tenant", code: str) -> str | None:
@@ -200,26 +215,38 @@ async def _cancel_at_provider(
     tenant_id: UUID,
     customer_code: str | None = None,
     forbidden_plan: str | None = None,
+    require_customer: bool = False,
 ) -> _ProviderOutcome:
     """Stop renewals of ``code`` at its provider. Raises ``ProviderError`` on any doubt.
 
     A retry after a cancel that went through but was never recorded is a success: the provider
     already reports the subscription as stopped. The Paystack e-mail token is fetched from the
-    provider and goes nowhere but the cancel call (never logged, stored or returned). When the
-    Paystack response names a customer it must be the customer on our payment row; a response
-    without one is accepted (that field's shape is unverified on the sandbox). A Paystack
-    subscription on ``forbidden_plan`` is refused: it is the subscription just bought, not the
-    one being replaced.
+    provider and goes nowhere but the cancel call (never logged, stored or returned). A Paystack
+    code that is not ``SUB_<alphanumeric>`` is refused before any call. When the Paystack
+    response names a customer it must be the customer on our payment row; with the default
+    (lenient) rule a response or row without one is accepted (that field's shape is unverified
+    on the sandbox), with ``require_customer`` the call fails closed unless our row has a
+    customer code AND the response names the same one. A Paystack subscription on
+    ``forbidden_plan`` is refused unless the response names a DIFFERENT plan (a response without
+    a plan code is refused): it could be the subscription just bought, not the one replaced.
     """
     try:
         provider = registry.get_provider(provider_name, db)
         if provider_name == "paystack":
+            if not _is_paystack_subscription_code(code):
+                raise ProviderError("Payment provider error")
+            if require_customer and customer_code is None:
+                raise ProviderError("Payment provider error")
             data = await provider.get_subscription(code)
             theirs = _response_customer_code(data)
+            if require_customer and theirs is None:
+                raise ProviderError("Payment provider error")
             if customer_code is not None and theirs is not None and theirs != customer_code:
                 raise ProviderError("Payment provider error")
-            if forbidden_plan is not None and _response_plan_code(data) == forbidden_plan:
-                raise ProviderError("Payment provider error")
+            if forbidden_plan is not None:
+                plan_code = _response_plan_code(data)
+                if plan_code is None or plan_code == forbidden_plan:
+                    raise ProviderError("Payment provider error")
             next_payment = _parse_provider_datetime(
                 data.get("next_payment_date") if isinstance(data, dict) else None
             )
@@ -241,7 +268,7 @@ async def _cancel_at_provider(
         logger.error(
             "Cancelling {} subscription {} of tenant {} failed: {}",
             provider_name,
-            code,
+            code if provider_name != "paystack" or _is_paystack_subscription_code(code) else "?",
             tenant_id,
             type(exc).__name__,
         )
@@ -302,7 +329,9 @@ async def cancel_previous_paystack_subscription(
     else the latest Paystack payment row with a code, leaving the just-settled row out), never one
     another tenant holds, never an ambiguous customer, the e-mail token fetched from the provider
     (the payer-supplied e-mail is never used), and never a subscription on ``forbidden_plan``
-    (the one just bought). Returns ``"ok"``, ``"not_found"`` (no previous subscription: normal for
+    (the one just bought). Fails CLOSED: our payment row for the code must carry a customer code,
+    the provider response must name the same customer, and (when ``forbidden_plan`` is given) a
+    plan different from it; otherwise nothing is cancelled (``provider_error``, flagged). Returns ``"ok"``, ``"not_found"`` (no previous subscription: normal for
     a first purchase), ``"held_by_other_tenant"``, ``"ambiguous_customer"`` or
     ``"provider_error"``; it never raises. The caller flags every outcome except ok/not_found.
     """
@@ -336,6 +365,7 @@ async def cancel_previous_paystack_subscription(
             tenant_id,
             _paystack_source_customer(db, tenant, code),
             forbidden_plan=forbidden_plan,
+            require_customer=True,
         )
     except ProviderError:
         return "provider_error"
