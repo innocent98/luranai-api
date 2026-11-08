@@ -321,6 +321,7 @@ class FlutterwaveWebhookService:
                 charge.amount - expected,
             )
 
+        self._log_renewal_after_cancel(tenant, charge)
         row = self._insert_row(tenant_id, charge, tier, cycle, "pending")
         if row is None:
             return dict(ALREADY_PROCESSED)
@@ -336,6 +337,26 @@ class FlutterwaveWebhookService:
         if reward_id is not None:
             referral_notifications.send_conversion_notices(self.db, [reward_id])
         return dict(PROCESSED)
+
+    def _log_renewal_after_cancel(self, tenant: Tenant, charge: VerifiedCharge) -> None:
+        """Flag (log only) a renewal that arrives after the tenant cancelled or scheduled a
+        downgrade and has no recorded subscription: the provider may still be charging, so
+        someone must refund it or cancel at the provider. Settlement is not affected."""
+        if tenant.provider_subscription_id is not None:
+            return
+        latest = self.db.scalar(
+            select(SubscriptionHistory.action)
+            .where(SubscriptionHistory.tenant_id == tenant.id)
+            .order_by(SubscriptionHistory.created_at.desc())
+            .limit(1)
+        )
+        if latest in ("cancellation", "downgrade_scheduled"):
+            logger.error(
+                "Flutterwave renewal charge {} (tenant {}) arrived after a cancellation or "
+                "downgrade; reconcile (refund it or cancel at the provider)",
+                charge.transaction_id,
+                tenant.id,
+            )
 
     def _store_underpaid(
         self, tenant_id: UUID, charge: VerifiedCharge, tier: str, cycle: str, expected: int

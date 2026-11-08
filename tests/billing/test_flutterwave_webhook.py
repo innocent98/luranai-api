@@ -878,6 +878,53 @@ def test_reused_tx_ref_branch_never_applies_to_our_own_renewal_rows(pg_client, d
     assert len(_payments(db_session, tenant)) == 1
 
 
+@pytest.mark.parametrize("action", ["cancellation", "downgrade_scheduled"])
+def test_renewal_after_a_cancel_or_downgrade_is_logged_but_still_settles(
+    pg_client, db_session, fw, action
+):
+    tenant = _active_tenant(db_session, provider_subscription_id=None)
+    _prior_payment(db_session, tenant)
+    db_session.add(
+        SubscriptionHistory(
+            tenant_id=tenant.id,
+            action=action,
+            previous_tier="lite",
+            new_tier="lite",
+            previous_status="active",
+            new_status="active",
+            changed_by_type="user",
+            changed_by_name=EMAIL,
+            reason="x",
+            event_metadata={"provider": "flutterwave", "provider_cancel": "ok"},
+        )
+    )
+    db_session.commit()
+    fw.charges["7100"] = _charge(transaction_id="7100", reference="renewal-tx-ref")
+    messages, sink = _log_errors()
+    try:
+        resp = _completed(pg_client, "7100")
+    finally:
+        logger.remove(sink)
+    assert resp.json() == {"status": "processed"}
+    db_session.expire_all()
+    assert db_session.get(Tenant, tenant.id).subscription_starts_at == NOW
+    text = "\n".join(messages)
+    assert "after a cancellation or downgrade" in text
+    assert str(tenant.id) in text and "7100" in text and EMAIL not in text
+
+
+def test_renewal_without_a_prior_cancel_is_not_flagged(pg_client, db_session, fw):
+    tenant = _active_tenant(db_session, provider_subscription_id=None)
+    _prior_payment(db_session, tenant)
+    fw.charges["7100"] = _charge(transaction_id="7100", reference="renewal-tx-ref")
+    messages, sink = _log_errors()
+    try:
+        assert _completed(pg_client, "7100").json() == {"status": "processed"}
+    finally:
+        logger.remove(sink)
+    assert "after a cancellation or downgrade" not in "\n".join(messages)
+
+
 def test_renewal_ambiguous_email_skipped(pg_client, db_session, fw):
     first = _active_tenant(db_session)
     second = _active_tenant(db_session, provider_subscription_id="4343")
