@@ -2,7 +2,9 @@
 
 Currency follows the spec §16 soft lock: while the tenant holds an active paid subscription its
 own currency and provider apply; otherwise the checkout country decides (Nigeria pays NGN,
-everywhere else USD). Money is integer minor units (kobo / cents).
+everywhere else USD). With no usable country the answer is USD (owner ruling 2026-11-08,
+"default to USD"): the tenant's stored currency is not consulted. Money is integer minor units
+(kobo / cents).
 
 Paystack (NGN) keeps today's flow: the webhook settles, verify is for UI feedback only.
 Flutterwave (USD) settles here, server-side, after re-verifying the charge with the provider.
@@ -24,7 +26,6 @@ from app.services.billing import registry
 from app.services.billing.currency import (
     currency_for_country,
     has_active_paid_subscription,
-    normalize_country,
 )
 from app.services.billing.money import Currency, plan_price_minor, tenant_currency
 from app.services.billing.providers.base import CheckoutSession, ProviderError, VerifiedCharge
@@ -89,12 +90,9 @@ def _utcnow() -> datetime:
 
 
 def checkout_currency(tenant: Tenant, checkout_country: str | None, now: datetime) -> Currency:
-    """Spec §16 soft lock. Without a usable country, a tenant keeps its own currency."""
+    """Spec §16 soft lock. An active paid subscription keeps its currency; otherwise the
+    country decides, and a missing or invalid country means USD (``currency_for_country``)."""
     if has_active_paid_subscription(tenant, now):
-        return tenant_currency(tenant)
-    if normalize_country(checkout_country) is None:
-        # No location signal (older dashboards): legacy/NGN tenants stay on Naira, signup-USD
-        # tenants stay on dollars.
         return tenant_currency(tenant)
     return currency_for_country(checkout_country)
 

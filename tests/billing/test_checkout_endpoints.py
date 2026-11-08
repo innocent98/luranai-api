@@ -134,10 +134,17 @@ def _rows(db, tenant):
 
 
 def test_initialize_ngn_unchanged(pg_client, db_session, monkeypatch):
+    """A legacy (NULL-currency) tenant in Nigeria gets today's Paystack flow, byte for byte.
+
+    The request sends ``checkout_country="NG"``: since the owner ruling "default to USD"
+    (spec §16) a missing country no longer keeps a legacy tenant on Naira.
+    """
     mock = _mock_paystack(monkeypatch)
     tenant = _tenant(db_session, subscription_status="trialing", billing_currency=None)
     _login(tenant)
-    resp = pg_client.post(INIT, json={"tier": "lite", "billing_cycle": "monthly"})
+    resp = pg_client.post(
+        INIT, json={"tier": "lite", "billing_cycle": "monthly", "checkout_country": "NG"}
+    )
     assert resp.status_code == 200, resp.text
     body = resp.json()
     assert body["currency"] == "NGN"
@@ -175,12 +182,44 @@ def test_initialize_trial_no_country_uses_usd(pg_client, db_session, fw_sent):
     assert (resp.json()["currency"], resp.json()["provider"]) == ("USD", "flutterwave")
 
 
-def test_initialize_legacy_null_currency_no_country_stays_ngn(pg_client, db_session, monkeypatch):
-    """Dashboards that do not send checkout_country yet keep legacy tenants on Naira."""
-    _mock_paystack(monkeypatch)
+def test_initialize_trial_ngn_currency_no_country_uses_usd(pg_client, db_session, fw_sent):
+    """Owner ruling 2026-11-08: no usable country and no active paid sub means USD."""
+    tenant = _tenant(db_session, subscription_status="trialing", billing_currency="NGN")
+    _login(tenant)
+    resp = pg_client.post(INIT, json={"tier": "lite", "billing_cycle": "monthly"})
+    assert resp.status_code == 200, resp.text
+    assert (resp.json()["currency"], resp.json()["provider"]) == ("USD", "flutterwave")
+
+
+@pytest.mark.parametrize("country", [None, "", "  ", "N", "NGA", "12", "ß", "N1"])
+def test_initialize_legacy_null_currency_no_usable_country_defaults_to_usd(
+    pg_client, db_session, fw_sent, country
+):
+    """Intended since the owner ruling: a legacy NULL-currency tenant with no active paid
+    subscription and no usable country is checked out in USD, not kept on Naira."""
     tenant = _tenant(db_session, subscription_status="trialing", billing_currency=None)
     _login(tenant)
-    body = pg_client.post(INIT, json={"tier": "lite", "billing_cycle": "monthly"}).json()
+    request = {"tier": "lite", "billing_cycle": "monthly"}
+    if country is not None:
+        request["checkout_country"] = country
+    resp = pg_client.post(INIT, json=request)
+    assert resp.status_code == 200, resp.text
+    assert (resp.json()["currency"], resp.json()["provider"]) == ("USD", "flutterwave")
+
+
+def test_initialize_active_ngn_tenant_no_country_stays_ngn(pg_client, db_session, monkeypatch):
+    """Soft lock unchanged: an active paid NGN subscription keeps Naira without a country."""
+    _mock_paystack(monkeypatch, amount=4_000_000)
+    tenant = _tenant(
+        db_session,
+        subscription_tier="lite",
+        subscription_status="active",
+        billing_currency="NGN",
+        billing_provider="paystack",
+        subscription_ends_at=NOW + timedelta(days=10),
+    )
+    _login(tenant)
+    body = pg_client.post(INIT, json={"tier": "professional", "billing_cycle": "monthly"}).json()
     assert (body["currency"], body["provider"]) == ("NGN", "paystack")
 
 
