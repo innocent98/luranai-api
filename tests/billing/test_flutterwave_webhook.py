@@ -292,6 +292,31 @@ def test_initial_charge_settles_and_replay_is_noop(pg_client, db_session, fw):
     assert (rows[0].status, rows[0].provider_transaction_id) == ("success", "7001")
 
 
+def test_initial_charge_settled_under_the_lock_by_this_same_charge_is_already_processed(
+    pg_client, db_session, fw, monkeypatch
+):
+    """The redirect verify settled this charge between the pre-check and our row lock."""
+    tenant = _tenant(db_session)
+    tx = _pending(db_session, tenant)
+    tx.status = "success"
+    tx.provider_transaction_id = "7001"
+    tx.paid_at = NOW
+    db_session.commit()
+    fw.charges["7001"] = _charge(reference=tx.reference)
+    monkeypatch.setattr(
+        flutterwave_webhooks.FlutterwaveWebhookService, "_find_by_provider_id", lambda self, i: None
+    )
+    messages, sink = _log_errors()
+    try:
+        resp = _completed(pg_client)
+    finally:
+        logger.remove(sink)
+    assert resp.json() == {"status": "already_processed"}
+    assert not any("reconcile" in m for m in messages)  # no false refund alarm
+    assert len(_payments(db_session, tenant)) == 1
+    assert _history(db_session, tenant) == []
+
+
 def test_webhook_after_redirect_verify_is_noop(pg_client, db_session, fw):
     tenant = _tenant(db_session)
     tx = _pending(db_session, tenant)
@@ -536,14 +561,46 @@ def test_renewal_race_on_the_unique_provider_id_index_is_already_processed(
     assert len(_history(db_session, tenant, "upgrade")) == 1
 
 
-def test_renewal_amount_not_the_plan_price_still_settles_and_logs_ids_only(
-    pg_client, db_session, fw
-):
+def _log_errors():
+    messages: list[str] = []
+    return messages, logger.add(lambda m: messages.append(str(m)), level="ERROR")
+
+
+def test_renewal_underpaid_is_skipped_and_stored_failed(pg_client, db_session, fw):
+    """A $15 charge for a Professional tenant (as after a failed upgrade swap) is no renewal."""
+    tenant = _active_tenant(db_session, subscription_tier="professional")
+    _prior_payment(db_session, tenant)
+    fw.charges["7100"] = _charge(transaction_id="7100", reference="renewal-tx-ref", amount=1500)
+    messages, sink = _log_errors()
+    try:
+        resp = _completed(pg_client, "7100")
+    finally:
+        logger.remove(sink)
+    assert resp.status_code == 200
+    assert resp.json() == {"status": "skipped"}
+    _capture(
+        "webhook_200_skipped_renewal_underpaid",
+        {"event": "charge.completed", "data": {"id": 7100}},
+        resp,
+    )
+    db_session.expire_all()
+    refreshed = db_session.get(Tenant, tenant.id)
+    assert refreshed.subscription_starts_at == NOW - timedelta(days=15)
+    assert refreshed.subscription_ends_at == NOW + timedelta(days=18)
+    assert refreshed.subscription_tier == "professional"
+    row = next(r for r in _payments(db_session, tenant) if r.reference == "flw_7100")
+    assert (row.status, row.error_message) == ("failed", "Renewal amount below plan price")
+    assert _history(db_session, tenant) == []
+    text = "\n".join(messages)
+    assert str(tenant.id) in text and "7100" in text and EMAIL not in text
+    assert _completed(pg_client, "7100").json() == {"status": "already_processed"}
+
+
+def test_renewal_overpaid_settles_and_logs_the_difference_ids_only(pg_client, db_session, fw):
     tenant = _active_tenant(db_session)
     _prior_payment(db_session, tenant)
     fw.charges["7100"] = _charge(transaction_id="7100", reference="renewal-tx-ref", amount=1600)
-    messages: list[str] = []
-    sink = logger.add(lambda m: messages.append(str(m)), level="ERROR")
+    messages, sink = _log_errors()
     try:
         resp = _completed(pg_client, "7100")
     finally:
@@ -552,8 +609,87 @@ def test_renewal_amount_not_the_plan_price_still_settles_and_logs_ids_only(
     db_session.expire_all()
     assert db_session.get(Tenant, tenant.id).subscription_starts_at == NOW
     text = "\n".join(messages)
-    assert str(tenant.id) in text and "7100" in text
+    assert str(tenant.id) in text and "7100" in text and "100" in text
     assert EMAIL not in text
+
+
+def test_renewal_enterprise_expects_the_latest_successful_payment(pg_client, db_session, fw):
+    tenant = _active_tenant(db_session, subscription_tier="enterprise")
+    _prior_payment(db_session, tenant)  # 1500
+    fw.charges["7100"] = _charge(transaction_id="7100", reference="renewal-tx-ref", amount=1400)
+    assert _completed(pg_client, "7100").json() == {"status": "skipped"}
+    db_session.expire_all()
+    assert db_session.get(Tenant, tenant.id).subscription_starts_at == NOW - timedelta(days=15)
+    fw.charges["7101"] = _charge(transaction_id="7101", reference="renewal-tx-ref-2", amount=1500)
+    assert _completed(pg_client, "7101").json() == {"status": "processed"}
+    db_session.expire_all()
+    assert db_session.get(Tenant, tenant.id).subscription_starts_at == NOW
+
+
+def test_renewal_with_an_unknown_expected_price_fails_closed(
+    pg_client, db_session, fw, monkeypatch
+):
+    tenant = _active_tenant(db_session)
+    _prior_payment(db_session, tenant)
+    monkeypatch.setattr(flutterwave_webhooks.PlanService, "get_plan", lambda self, tier: None)
+    fw.charges["7100"] = _charge(transaction_id="7100", reference="renewal-tx-ref")
+    messages, sink = _log_errors()
+    try:
+        resp = _completed(pg_client, "7100")
+    finally:
+        logger.remove(sink)
+    assert resp.json() == {"status": "skipped"}
+    assert "7100" in "\n".join(messages)
+    db_session.expire_all()
+    assert db_session.get(Tenant, tenant.id).subscription_starts_at == NOW - timedelta(days=15)
+    assert len(_payments(db_session, tenant)) == 1
+
+
+def test_reused_tx_ref_of_a_settled_checkout_is_a_renewal_for_that_tenant(
+    pg_client, db_session, fw
+):
+    tenant = _active_tenant(db_session)
+    settled = _prior_payment(db_session, tenant, provider_transaction_id="6000")
+    # A second charge under the same tx_ref, with a different payer e-mail: no e-mail mapping.
+    fw.charges["7100"] = _charge(
+        transaction_id="7100", reference=settled.reference, customer_email="payer@example.org"
+    )
+    resp = _completed(pg_client, "7100")
+    assert resp.json() == {"status": "processed"}
+    db_session.expire_all()
+    assert db_session.get(Tenant, tenant.id).subscription_starts_at == NOW
+    rows = {r.reference: r for r in _payments(db_session, tenant)}
+    assert rows["flw_7100"].status == "success"
+    assert rows[settled.reference].provider_transaction_id == "6000"
+    assert _completed(pg_client, "7100").json() == {"status": "already_processed"}
+
+
+def test_reused_tx_ref_underpaid_is_skipped(pg_client, db_session, fw):
+    tenant = _active_tenant(db_session, subscription_tier="professional")
+    settled = _prior_payment(db_session, tenant, provider_transaction_id="6000")
+    fw.charges["7100"] = _charge(transaction_id="7100", reference=settled.reference, amount=1500)
+    assert _completed(pg_client, "7100").json() == {"status": "skipped"}
+    db_session.expire_all()
+    assert db_session.get(Tenant, tenant.id).subscription_starts_at == NOW - timedelta(days=15)
+
+
+def test_out_of_order_renewal_is_recorded_without_moving_the_period(pg_client, db_session, fw):
+    tenant = _active_tenant(db_session)
+    _prior_payment(db_session, tenant)
+    older = NOW - timedelta(days=20)  # before the current period started (NOW - 15 days)
+    fw.charges["7100"] = _charge(transaction_id="7100", reference="renewal-tx-ref", paid_at=older)
+    resp = _completed(pg_client, "7100")
+    assert resp.json() == {"status": "processed"}
+    db_session.expire_all()
+    refreshed = db_session.get(Tenant, tenant.id)
+    assert refreshed.subscription_starts_at == NOW - timedelta(days=15)
+    assert refreshed.subscription_ends_at == NOW + timedelta(days=18)
+    row = next(r for r in _payments(db_session, tenant) if r.reference == "flw_7100")
+    assert (row.status, row.paid_at) == ("success", older)
+    history = _history(db_session, tenant, "renewal_out_of_order")
+    assert len(history) == 1 and history[0].payment_reference == "flw_7100"
+    assert _history(db_session, tenant, "upgrade") == []
+    assert _completed(pg_client, "7100").json() == {"status": "already_processed"}
 
 
 def test_renewal_ambiguous_email_skipped(pg_client, db_session, fw):
@@ -640,6 +776,61 @@ def test_failed_renewal_sets_past_due(pg_client, db_session, fw, notices):
     assert len(notices) == 1
 
 
+@pytest.mark.parametrize(
+    ("tenant_kw", "charge_over"),
+    [
+        ({}, {"amount": 1400}),
+        ({"provider_subscription_id": None}, {}),
+        ({"subscription_status": "past_due"}, {}),
+        ({"subscription_status": "canceled"}, {}),
+        ({}, {"raw": {"plan": 999}}),
+        ({}, {"raw": {"data": {"payment_plan": "999"}}}),
+    ],
+    ids=["amount", "no_subscription_id", "past_due", "canceled", "plan", "nested_plan"],
+)
+def test_failed_charge_that_is_not_the_subscription_renewal_is_skipped(
+    pg_client, db_session, fw, notices, tenant_kw, charge_over
+):
+    tenant = _active_tenant(db_session, **tenant_kw)
+    _prior_payment(db_session, tenant)
+    status_before = tenant.subscription_status
+    fw.charges["7100"] = _charge(
+        transaction_id="7100", reference="renewal-tx-ref", status="failed", **charge_over
+    )
+    messages, sink = _log_errors()
+    try:
+        resp = _completed(pg_client, "7100")
+    finally:
+        logger.remove(sink)
+    assert resp.status_code == 200
+    assert resp.json() == {"status": "skipped"}
+    db_session.expire_all()
+    assert db_session.get(Tenant, tenant.id).subscription_status == status_before
+    assert len(_payments(db_session, tenant)) == 1
+    assert notices == []
+    text = "\n".join(messages)
+    assert str(tenant.id) in text and "7100" in text and EMAIL not in text
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [{}, {"plan": 111}, {"payment_plan": "111"}, {"data": {"plan": {"id": 111}}}, {"plan": None}],
+    ids=["absent", "plan", "payment_plan", "nested_dict", "null"],
+)
+def test_failed_renewal_with_a_matching_or_absent_plan_id_sets_past_due(
+    pg_client, db_session, fw, notices, raw
+):
+    tenant = _active_tenant(db_session)
+    _prior_payment(db_session, tenant)
+    fw.charges["7100"] = _charge(
+        transaction_id="7100", reference="renewal-tx-ref", status="failed", raw=raw
+    )
+    assert _completed(pg_client, "7100").json() == {"status": "processed"}
+    db_session.expire_all()
+    assert db_session.get(Tenant, tenant.id).subscription_status == "past_due"
+    assert len(notices) == 1
+
+
 def test_failed_renewal_notification_error_does_not_fail_the_webhook(
     pg_client, db_session, fw, monkeypatch
 ):
@@ -699,7 +890,7 @@ def test_subscription_cancelled_sets_end_of_period_once(pg_client, db_session, f
 def test_subscription_cancelled_after_period_end_ends_now(pg_client, db_session, fw):
     tenant = _active_tenant(db_session, subscription_starts_at=NOW - timedelta(days=40))
     _prior_payment(db_session, tenant)
-    resp = _post(pg_client, "subscription.cancelled", {"customer": {"email": EMAIL}})
+    resp = _post(pg_client, "subscription.cancelled", {"id": 4242, "customer": {"email": EMAIL}})
     assert resp.json() == {"status": "processed"}
     db_session.expire_all()
     assert db_session.get(Tenant, tenant.id).subscription_ends_at == NOW
@@ -718,15 +909,45 @@ def test_subscription_cancelled_for_a_replaced_subscription_is_ignored(pg_client
     assert _history(db_session, tenant, "cancellation") == []
 
 
+def test_subscription_cancelled_without_an_id_is_ignored_when_the_tenant_has_one(
+    pg_client, db_session, fw
+):
+    tenant = _active_tenant(db_session, provider_subscription_id="9001")
+    _prior_payment(db_session, tenant)
+    data = {"customer": {"email": EMAIL}}
+    resp = _post(pg_client, "subscription.cancelled", data)
+    assert resp.json() == {"status": "skipped"}
+    _capture(
+        "webhook_200_skipped_cancel_without_id",
+        {"event": "subscription.cancelled", "data": data},
+        resp,
+    )
+    db_session.expire_all()
+    refreshed = db_session.get(Tenant, tenant.id)
+    assert refreshed.provider_subscription_id == "9001"
+    assert refreshed.subscription_ends_at == NOW + timedelta(days=18)
+    assert _history(db_session, tenant, "cancellation") == []
+
+
 def test_subscription_cancelled_ambiguous_or_unknown_email_skipped(pg_client, db_session, fw):
     first = _active_tenant(db_session)
     second = _active_tenant(db_session, provider_subscription_id="4343")
     _prior_payment(db_session, first, provider_transaction_id="6000")
     _prior_payment(db_session, second, provider_transaction_id="6001")
-    resp = _post(pg_client, "subscription.cancelled", {"customer": {"email": EMAIL}})
-    assert resp.json() == {"status": "skipped"}
-    resp = _post(pg_client, "subscription.cancelled", {"customer": {"email": "nobody@example.com"}})
-    assert resp.json() == {"status": "skipped"}
+    # Id 5555 is recorded on nobody, so the e-mail mapping decides.
+    messages, sink = _log_errors()
+    try:
+        resp = _post(
+            pg_client, "subscription.cancelled", {"id": 5555, "customer": {"email": EMAIL}}
+        )
+        assert resp.json() == {"status": "skipped"}
+        assert "matched 2 tenants" in "\n".join(messages)
+        other = {"id": 5555, "customer": {"email": "nobody@example.com"}}
+        resp = _post(pg_client, "subscription.cancelled", other)
+        assert resp.json() == {"status": "skipped"}
+        assert "matched 0 tenants" in "\n".join(messages)
+    finally:
+        logger.remove(sink)
     assert _history(db_session, first, "cancellation") == []
     assert _history(db_session, second, "cancellation") == []
 
@@ -766,6 +987,24 @@ def test_dispute_event_maps_by_tx_ref(pg_client, db_session, fw, monkeypatch):
     resp = _post(pg_client, "chargeback.created", {"tx_ref": prior.reference})
     assert resp.json() == {"status": "processed"}
     assert calls == [tenant.id]
+
+
+def test_dispute_event_never_maps_by_the_events_own_id(pg_client, db_session, fw, monkeypatch):
+    """`id` of a dispute event may be the dispute's: it must not hit another tenant's payment."""
+    calls: list = []
+    monkeypatch.setattr(
+        referral_rewards, "record_dispute", lambda db, tenant_id: calls.append(tenant_id)
+    )
+    tenant = _active_tenant(db_session)
+    _prior_payment(db_session, tenant, provider_transaction_id="6000")
+    messages, sink = _log_errors()
+    try:
+        resp = _post(pg_client, "chargeback.created", {"id": 6000})
+    finally:
+        logger.remove(sink)
+    assert resp.json() == {"status": "skipped"}
+    assert calls == []
+    assert "unmapped dispute" in "\n".join(messages)
 
 
 def test_dispute_event_for_an_unknown_transaction_is_skipped(

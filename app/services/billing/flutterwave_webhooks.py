@@ -42,6 +42,7 @@ _TRANSACTION_ID = re.compile(r"[0-9]{1,20}")
 _RENEWABLE_TIERS = (*checkout.PAID_TIERS, "enterprise")
 _CYCLES = ("monthly", "annual")
 RENEWAL_FAILED_ERROR = "Renewal charge failed"
+UNDERPAID_ERROR = "Renewal amount below plan price"
 
 PROCESSED = {"status": "processed"}
 ALREADY_PROCESSED = {"status": "already_processed"}
@@ -69,6 +70,27 @@ def _customer_email(data: dict) -> str | None:
         value = customer.get(key)
         if isinstance(value, str) and value.strip():
             return value.strip()
+    return None
+
+
+def _payment_plan_id(raw: object) -> str | None:
+    """The payment-plan id a verified charge carries (``plan`` / ``payment_plan``, at the top or
+    under ``data``; an int, a string or an object with an ``id``), or None when it has none."""
+    if not isinstance(raw, dict):
+        return None
+    containers = [raw]
+    nested = raw.get("data")
+    if isinstance(nested, dict):
+        containers.append(nested)
+    for container in containers:
+        for key in ("plan", "payment_plan"):
+            value = container.get(key)
+            if isinstance(value, dict):
+                value = value.get("id")
+            if value is None or isinstance(value, bool):
+                continue
+            if isinstance(value, int | str) and str(value).strip():
+                return str(value).strip()
     return None
 
 
@@ -116,7 +138,7 @@ class FlutterwaveWebhookService:
         )
 
     async def _initial_charge(self, row: PaymentTransaction, charge: VerifiedCharge) -> dict:
-        """The charge answers one of our pending checkouts (matched by tx_ref)."""
+        """The charge answers a checkout we know (matched by tx_ref)."""
         row_id, tenant_id = row.id, row.tenant_id
         if row.provider != "flutterwave":
             logger.error(
@@ -128,11 +150,19 @@ class FlutterwaveWebhookService:
 
         # Serialise with the redirect verify and with a concurrent delivery.
         self.db.refresh(row, with_for_update=True)
+        if row.provider_transaction_id == charge.transaction_id:
+            # This very charge was settled between the pre-check and the lock.
+            self.db.commit()
+            return dict(ALREADY_PROCESSED)
+        if row.status == "success" and row.provider_transaction_id is not None:
+            # The checkout was paid by another charge and this tx_ref was used again: a later
+            # charge of the same subscription, not a second payment for the checkout.
+            self.db.commit()
+            return await self._renewal_charge(charge, tenant_id=tenant_id)
         if row.status != "pending":
             self.db.commit()  # release the row lock
             if charge.status == "success":
-                # Paid, but the checkout was already settled by another charge or refused
-                # earlier: the customer may need a refund.
+                # Paid, but the checkout was refused earlier: the customer may need a refund.
                 logger.error(
                     "Paid Flutterwave charge {} arrived for transaction {} (tenant {}) that is "
                     "already {}; reconcile or refund",
@@ -158,38 +188,43 @@ class FlutterwaveWebhookService:
             return dict(SKIPPED)
         return dict(PROCESSED)
 
-    async def _renewal_charge(self, charge: VerifiedCharge) -> dict:
-        """A charge under no checkout we know: a recurring renewal of a Flutterwave tenant."""
+    async def _renewal_charge(self, charge: VerifiedCharge, tenant_id: UUID | None = None) -> dict:
+        """A charge that is not a first checkout payment: a recurring renewal.
+
+        ``tenant_id`` is given when the charge reused the tx_ref of an already paid checkout
+        (the tenant is then known); otherwise the tenant is mapped by the verified e-mail.
+        """
         provider_tx = charge.transaction_id
         if charge.currency != "USD":
             logger.error("Flutterwave renewal charge {} is not in USD; skipped", provider_tx)
             return dict(SKIPPED)
         if charge.status not in ("success", "failed"):
             return dict(SKIPPED)
-        if not charge.customer_email:
-            logger.error(
-                "Flutterwave renewal charge {} has no customer e-mail; skipped", provider_tx
-            )
-            return dict(SKIPPED)
 
-        tenant_ids = self._tenants_for_email(charge.customer_email)
-        if len(tenant_ids) != 1:
-            # Never settle on an ambiguous or missing mapping: reconcile by hand.
-            logger.error(
-                "Flutterwave renewal charge {} matched {} tenants; not settled (reconcile "
-                "manually)",
-                provider_tx,
-                len(tenant_ids),
-            )
-            return dict(SKIPPED)
+        if tenant_id is None:
+            if not charge.customer_email:
+                logger.error(
+                    "Flutterwave renewal charge {} has no customer e-mail; skipped", provider_tx
+                )
+                return dict(SKIPPED)
+            tenant_ids = self._tenants_for_email(charge.customer_email)
+            if len(tenant_ids) != 1:
+                # Never settle on an ambiguous or missing mapping: reconcile by hand.
+                logger.error(
+                    "Flutterwave renewal charge {} matched {} tenants; not settled (reconcile "
+                    "manually)",
+                    provider_tx,
+                    len(tenant_ids),
+                )
+                return dict(SKIPPED)
+            tenant_id = tenant_ids[0]
 
         tenant = self.db.execute(
             select(Tenant)
-            .where(Tenant.id == tenant_ids[0])
+            .where(Tenant.id == tenant_id)
             .with_for_update()
             .execution_options(populate_existing=True)
         ).scalar_one_or_none()
-        tenant_id = tenant_ids[0]
         cycle = str(tenant.billing_cycle or "monthly") if tenant is not None else ""
         if (
             tenant is None
@@ -211,38 +246,53 @@ class FlutterwaveWebhookService:
             self.db.commit()
             return dict(ALREADY_PROCESSED)
 
-        row = PaymentTransaction(
-            tenant_id=tenant_id,
-            reference=f"flw_{provider_tx}",
-            amount=charge.amount,
-            currency=charge.currency,
-            provider="flutterwave",
-            provider_transaction_id=provider_tx,
-            tier=tier,
-            billing_cycle=cycle,
-            status="pending",
-            customer_email=charge.customer_email,
-        )
-        try:
-            with self.db.begin_nested():
-                self.db.add(row)
-                self.db.flush()
-        except IntegrityError:
-            # The unique (provider, provider_transaction_id) index is the backstop for a race.
+        expected = self._expected_amount(tenant_id, tier, cycle)
+        if expected is None:
             self.db.commit()
-            return dict(ALREADY_PROCESSED)
-
-        if charge.status == "failed":
-            return await self._failed_renewal(tenant, row, charge)
-
-        expected = self._expected_price(tier, cycle)
-        if expected is not None and charge.amount != expected:
             logger.error(
-                "Flutterwave renewal charge {} (tenant {}) is not the plan price; settled anyway",
+                "Flutterwave renewal charge {} (tenant {}): the expected amount is unknown; "
+                "skipped (reconcile manually)",
                 provider_tx,
                 tenant_id,
             )
+            return dict(SKIPPED)
+
+        if charge.status == "failed":
+            return await self._failed_renewal(tenant, charge, tier, cycle, expected)
+
+        if charge.amount < expected:
+            # E.g. the old plan renewed after a failed upgrade swap: not this tenant's renewal.
+            if self._insert_row(tenant_id, charge, tier, cycle, "failed", UNDERPAID_ERROR) is None:
+                return dict(ALREADY_PROCESSED)
+            self.db.commit()
+            logger.error(
+                "Flutterwave renewal charge {} (tenant {}) is {} below the plan price; not "
+                "settled (reconcile manually)",
+                provider_tx,
+                tenant_id,
+                expected - charge.amount,
+            )
+            return dict(SKIPPED)
+        if charge.amount > expected:
+            logger.error(
+                "Flutterwave renewal charge {} (tenant {}) is {} above the plan price; settled "
+                "anyway",
+                provider_tx,
+                tenant_id,
+                charge.amount - expected,
+            )
+
+        row = self._insert_row(tenant_id, charge, tier, cycle, "pending")
+        if row is None:
+            return dict(ALREADY_PROCESSED)
         row_id = row.id
+        starts = ensure_utc_aware(tenant.subscription_starts_at)
+        paid_at = ensure_utc_aware(charge.paid_at)
+        if paid_at is not None and starts is not None and paid_at < starts:
+            self._record_out_of_order(tenant, row, charge, paid_at)
+            self.db.commit()
+            return dict(PROCESSED)
+
         with self.db.begin_nested():
             reward_id = settle_successful_charge(
                 self.db, row, charge, actor_name="Flutterwave webhook"
@@ -254,20 +304,126 @@ class FlutterwaveWebhookService:
             referral_notifications.send_conversion_notices(self.db, [reward_id])
         return dict(PROCESSED)
 
-    def _expected_price(self, tier: str, cycle: str) -> int | None:
-        """The plan's USD price, or None when it is not a fixed price (enterprise)."""
-        if tier not in checkout.PAID_TIERS:
+    def _insert_row(
+        self,
+        tenant_id: UUID,
+        charge: VerifiedCharge,
+        tier: str,
+        cycle: str,
+        status: str,
+        error_message: str | None = None,
+    ) -> PaymentTransaction | None:
+        """Store the renewal charge as a payment row; None when a concurrent delivery won.
+
+        The unique (provider, provider_transaction_id) index is the backstop for a race: the
+        session is committed (lock released) before returning None.
+        """
+        row = PaymentTransaction(
+            tenant_id=tenant_id,
+            reference=f"flw_{charge.transaction_id}",
+            amount=charge.amount,
+            currency=charge.currency,
+            provider="flutterwave",
+            provider_transaction_id=charge.transaction_id,
+            tier=tier,
+            billing_cycle=cycle,
+            status=status,
+            error_message=error_message,
+            customer_email=charge.customer_email,
+        )
+        try:
+            with self.db.begin_nested():
+                self.db.add(row)
+                self.db.flush()
+        except IntegrityError:
+            self.db.commit()
             return None
-        return plan_price_minor(PlanService(self.db).get_plan(tier), "USD", cycle)
+        return row
+
+    def _expected_amount(self, tenant_id: UUID, tier: str, cycle: str) -> int | None:
+        """What one renewal of this tenant must cost (USD cents), or None when unknown.
+
+        A paid tier has a fixed plan price; enterprise is custom, so its expectation is the
+        amount of the tenant's latest successful Flutterwave payment.
+        """
+        if tier in checkout.PAID_TIERS:
+            try:
+                price = plan_price_minor(PlanService(self.db).get_plan(tier), "USD", cycle)
+            except Exception:  # noqa: BLE001 - an unreadable plan means "unknown": fail closed
+                return None
+            return price if price > 0 else None
+        latest = self.db.scalar(
+            select(PaymentTransaction.amount)
+            .where(
+                PaymentTransaction.tenant_id == tenant_id,
+                PaymentTransaction.provider == "flutterwave",
+                PaymentTransaction.status == "success",
+            )
+            .order_by(
+                PaymentTransaction.paid_at.desc().nulls_last(),
+                PaymentTransaction.created_at.desc(),
+            )
+            .limit(1)
+        )
+        return latest if latest is not None and latest > 0 else None
+
+    def _record_out_of_order(
+        self, tenant: Tenant, row: PaymentTransaction, charge: VerifiedCharge, paid_at: datetime
+    ) -> None:
+        """A renewal paid before the current period began (delivered late): keep the payment,
+        never move the period backwards."""
+        row.status = "success"
+        row.paid_at = paid_at
+        row.channel = "card"
+        self.db.add(
+            SubscriptionHistory(
+                tenant_id=tenant.id,
+                action="renewal_out_of_order",
+                previous_tier=tenant.subscription_tier,
+                new_tier=tenant.subscription_tier,
+                previous_status=tenant.subscription_status,
+                new_status=tenant.subscription_status,
+                changed_by_type="webhook",
+                changed_by_name="Flutterwave Webhook",
+                reason="Renewal paid before the current period began; period not changed",
+                event_metadata={
+                    "transaction_reference": row.reference,
+                    "amount": row.amount,
+                    "billing_cycle": row.billing_cycle,
+                },
+                payment_reference=row.reference,
+            )
+        )
+        logger.warning(
+            "Flutterwave renewal charge {} (tenant {}) is older than the current period; "
+            "recorded without moving it",
+            charge.transaction_id,
+            tenant.id,
+        )
 
     async def _failed_renewal(
-        self, tenant: Tenant, row: PaymentTransaction, charge: VerifiedCharge
+        self, tenant: Tenant, charge: VerifiedCharge, tier: str, cycle: str, expected: int
     ) -> dict:
-        tenant_id, row_id = tenant.id, row.id
-        row.status = "failed"
-        row.error_message = RENEWAL_FAILED_ERROR
-        if tenant.subscription_status == "active":
-            tenant.subscription_status = "past_due"
+        """A verified FAILED charge marks the tenant past_due only when it is provably the
+        tenant's own renewal: the plan price, a recorded subscription, an active tenant and (when
+        the payload names a payment plan) the tenant's plan."""
+        tenant_id = tenant.id
+        reason = self._failed_charge_rejection(tenant, charge, tier, cycle, expected)
+        if reason is not None:
+            self.db.commit()
+            logger.error(
+                "Flutterwave failed charge {} (tenant {}) is not provably the tenant's renewal "
+                "({}); tenant left unchanged",
+                charge.transaction_id,
+                tenant_id,
+                reason,
+            )
+            return dict(SKIPPED)
+        row = self._insert_row(tenant_id, charge, tier, cycle, "failed", RENEWAL_FAILED_ERROR)
+        if row is None:
+            return dict(ALREADY_PROCESSED)
+        row_id = row.id
+        tenant.subscription_status = "past_due"
         self.db.commit()
         logger.warning(
             "Flutterwave renewal charge {} failed for tenant {}", charge.transaction_id, tenant_id
@@ -284,6 +440,26 @@ class FlutterwaveWebhookService:
                 type(exc).__name__,
             )
         return dict(PROCESSED)
+
+    def _failed_charge_rejection(
+        self, tenant: Tenant, charge: VerifiedCharge, tier: str, cycle: str, expected: int
+    ) -> str | None:
+        """Why a failed charge must not flag the tenant (a constant), or None when it may."""
+        if charge.amount != expected:
+            return "amount"
+        if not tenant.provider_subscription_id:
+            return "no recorded subscription"
+        if tenant.subscription_status != "active":
+            return "tenant not active"
+        payload_plan = _payment_plan_id(charge.raw)
+        if payload_plan is not None:
+            try:
+                own_plan = self.provider.plan_id(tier, cycle)
+            except Exception:  # noqa: BLE001 - cannot prove it is our plan: fail closed
+                return "plan unknown"
+            if payload_plan != str(own_plan):
+                return "payment plan"
+        return None
 
     # ---- tenant mapping by e-mail ----------------------------------------------------
 
@@ -341,13 +517,19 @@ class FlutterwaveWebhookService:
         if tenant.provider_subscription_id is None and tenant.subscription_ends_at is not None:
             self.db.commit()  # a replay: the end of the period is already recorded
             return dict(SKIPPED)
-        if (
-            subscription_id is not None
-            and tenant.provider_subscription_id is not None
-            and tenant.provider_subscription_id != subscription_id
+        if tenant.provider_subscription_id is not None and (
+            subscription_id is None or tenant.provider_subscription_id != subscription_id
         ):
+            # An older plan we replaced, or an event that does not say which subscription it is
+            # about: neither may end the current one.
             self.db.commit()
-            return dict(SKIPPED)  # an older plan we replaced: it does not end the current one
+            logger.warning(
+                "Flutterwave subscription.cancelled does not match the recorded subscription of "
+                "tenant {} (event subscription {}); ignored",
+                tenant.id,
+                subscription_id,
+            )
+            return dict(SKIPPED)
 
         now = _utcnow()
         cycle = str(tenant.billing_cycle or "monthly")
@@ -413,15 +595,16 @@ class FlutterwaveWebhookService:
     def _dispute(self, data: dict) -> dict:
         row = self._disputed_transaction(data)
         if row is None:
-            logger.error("Flutterwave dispute event for an unknown transaction; no reward held")
+            logger.error("Flutterwave unmapped dispute event; no reward held (hold it manually)")
             return dict(SKIPPED)
         referral_rewards.record_dispute(self.db, row.tenant_id)
         self.db.commit()
         return dict(PROCESSED)
 
     def _disputed_transaction(self, data: dict) -> PaymentTransaction | None:
-        """The payment a dispute refers to: by transaction id, then tx_ref, then (last resort)
-        the event's own id, which may be the dispute's rather than the transaction's."""
+        """The payment a dispute refers to, by a field that identifies OUR transaction: the
+        transaction id or the tx_ref (also inside a nested ``transaction`` object). The event's
+        own ``id`` is never used: it may be the dispute's id and hit another tenant's payment."""
         sources: list[dict[str, Any]] = [data]
         nested = data.get("transaction")
         if isinstance(nested, dict):
@@ -442,5 +625,4 @@ class FlutterwaveWebhookService:
                 )
                 if row is not None:
                     return row
-        provider_id = _provider_id(data.get("id"))
-        return self._find_by_provider_id(provider_id) if provider_id is not None else None
+        return None
