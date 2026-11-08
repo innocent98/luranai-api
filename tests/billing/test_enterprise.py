@@ -2635,3 +2635,15 @@ def test_verify_still_shows_paystack_live_status_for_other_rows(
     _login(tenant)
     resp = pg_client.post(VERIFY, json={"reference": tx.reference})
     assert resp.status_code == 200 and resp.json()["status"] == "success"
+
+
+def test_my_subscription_after_settlement_is_enterprise_with_no_open_offer(
+    pg_client, db_session, gw, auth
+):
+    tenant = _tenant(db_session, "USD")
+    _offer_for(pg_client, auth, tenant)
+    tx = _checkout(pg_client, db_session, tenant)
+    gw.charge = _charge(tx)
+    assert _verify(pg_client, tx)[1].status_code == 200
+    body = pg_client.get(MY_SUB).json()
+    assert body["subscription_tier"] == "enterprise" and body["enterprise_offer"] is None
