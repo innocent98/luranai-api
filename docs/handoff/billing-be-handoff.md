@@ -100,6 +100,11 @@ Implementer concerns the review must judge:
 3. The upgrade credit is stored in the pending row's `paystack_data` JSON, and settlement copies it into the history metadata.
 4. Settlement runs inside a SAVEPOINT, so a failure leaves the row pending.
 5. Paystack errors from initialize/verify now surface as 502 `provider_error` instead of the raw HTTPException. This is a change to the NGN error shape; check it against the "byte-identical" rule.
+6. **Automated security scan, for the Task 8 review: stale upgrade credit (medium).**
+   - The credit is computed when checkout starts, and settlement checks only `charge.amount == transaction.amount`.
+   - A tenant could open a credited USD checkout, let the old period roll over or start another checkout, then pay the old pending link and still get the credit.
+   - Suggested fix: bind the credit to the period it was computed for (`subscription_starts_at` / `provider_subscription_id` stored with the pending row), and refuse or flag settlement if that period changed.
+   - Also void other pending credited checkouts when one settles, and expire pending checkouts after a short window (for example 1 hour).
 
 Task 8's carried minor fixes, each to be done with a test:
 - `_DIGITS` in `providers/flutterwave.py` must be ASCII-only (`[0-9]{1,20}`).
