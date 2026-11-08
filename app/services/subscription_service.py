@@ -5,17 +5,27 @@ from typing import Any
 from uuid import UUID
 
 from fastapi import HTTPException, status
+from loguru import logger
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.models.subscription import SubscriptionHistory
 from app.db.models.subscription_plan import SubscriptionPlan
 from app.db.models.tenant import Tenant, TenantCapabilities
 from app.services.billing.currency import has_active_paid_subscription
+from app.services.billing import registry
 from app.services.billing.money import plan_price_minor, tenant_currency
+from app.services.billing.providers.base import ProviderError
 from app.services.billing.registry import provider_for_currency
 from app.services.entitlements import apply_plan_to_capabilities
 from app.services.plan_service import PlanService
 from app.utils.datetime import ensure_utc_aware
+
+_USD_DOWNGRADE_TARGETS = ("lite", "professional", "growth")
+_PROVIDER_NOT_FOUND_NOTICE = (
+    "We could not find your subscription with our payment provider. If you are still being "
+    "charged, please contact support so renewals can be stopped."
+)
 
 
 class SubscriptionService:
@@ -307,6 +317,209 @@ class SubscriptionService:
             "can_reactivate_until": can_reactivate_until,
         }
 
+    # ---- USD (Flutterwave) cancel: always end of period -------------------------------
+
+    @staticmethod
+    def _ensure_cancellable(tenant: Tenant) -> None:
+        if tenant.subscription_tier == "trial":
+            raise ValueError("Cannot cancel trial subscription. Trial will expire automatically.")
+        if tenant.subscription_status in ["canceled", "trial_expired"]:
+            raise ValueError("Subscription is already canceled")
+
+    def _usd_cancel_already_scheduled(self, tenant: Tenant) -> bool:
+        """True when the provider subscription was already cancelled for this very period.
+
+        Read from the history written by a successful USD cancel (it pins the period start), so
+        a repeated request neither calls the provider again nor reports a false "not found".
+        """
+        if tenant.provider_subscription_id is not None:
+            return False
+        latest = self.db.scalars(
+            select(SubscriptionHistory)
+            .where(
+                SubscriptionHistory.tenant_id == tenant.id,
+                SubscriptionHistory.action.in_(("cancellation", "downgrade_scheduled")),
+            )
+            .order_by(SubscriptionHistory.created_at.desc())
+            .limit(1)
+        ).first()
+        starts = ensure_utc_aware(tenant.subscription_starts_at)
+        meta = (latest.event_metadata if latest is not None else None) or {}
+        return (
+            starts is not None
+            and meta.get("provider") == "flutterwave"
+            and meta.get("provider_cancel") == "ok"
+            and meta.get("period_start") == starts.isoformat()
+        )
+
+    async def _find_usd_subscription_id(
+        self, provider: Any, tenant: Tenant, user_email: str | None
+    ) -> str | None:
+        """The tenant's Flutterwave subscription id when none is recorded, else None.
+
+        Only the AUTHENTICATED user's e-mail is used: the e-mail on a payment row is the payer's
+        after settlement and proves nothing about this tenant. A subscription another tenant
+        references is never returned. A provider failure raises ``ProviderError`` (it is not
+        "not found": the customer retries).
+        """
+        from app.services.billing.checkout import held_by_other_tenant
+
+        if not user_email:
+            return None
+        try:
+            plan_id = provider.plan_id(
+                str(tenant.subscription_tier), str(tenant.billing_cycle or "monthly")
+            )
+        except Exception:  # noqa: BLE001 - no provider plan configured for this tier
+            logger.warning("No provider plan id for the tier of tenant {}", tenant.id)
+            return None
+        try:
+            found = await provider.find_subscription_id(user_email, plan_id)
+        except Exception as exc:  # noqa: BLE001 - surfaced as a 502, details stay in the log
+            logger.error(
+                "Looking up the subscription of tenant {} failed: {}", tenant.id, type(exc).__name__
+            )
+            raise ProviderError("Payment provider error") from None
+        if found is None:
+            return None
+        if held_by_other_tenant(self.db, found, tenant.id):
+            logger.error(
+                "Subscription {} found for tenant {} is held by another tenant; not cancelled",
+                found,
+                tenant.id,
+            )
+            return None
+        return found
+
+    async def cancel_usd_subscription(
+        self,
+        tenant: Tenant,
+        reason: str | None,
+        user_id: UUID | None,
+        user_email: str | None,
+        *,
+        action: str = "cancellation",
+        extra_metadata: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Cancel a Flutterwave (USD) subscription at the end of the paid period.
+
+        Stops provider renewals (the recorded subscription id, else a lookup by the
+        authenticated user's e-mail), keeps the status and the tier, and sets
+        ``subscription_ends_at`` to the period end. ``immediate`` does not exist for USD: there
+        is no refund path. Raises ``ValueError`` (nothing to cancel) and ``ProviderError`` (the
+        provider failed: nothing was changed). When no provider subscription can be found, the
+        end of access is still recorded and ``provider_cancel`` is ``"not_found"``.
+
+        Order: read (lookup), provider call, then lock the tenant, re-check, write, commit; the
+        lock is never held across a provider call.
+        """
+        tenant_id = tenant.id
+        self._ensure_cancellable(tenant)
+        already = self._usd_cancel_already_scheduled(tenant)
+        if already and action == "cancellation":
+            return self._usd_cancel_outcome(tenant, "ok")  # a repeat request: nothing to do
+        provider_cancel = "ok"
+        if not already:
+            provider = registry.get_provider("flutterwave", self.db)
+            subscription_id = tenant.provider_subscription_id
+            if subscription_id is None:
+                subscription_id = await self._find_usd_subscription_id(provider, tenant, user_email)
+            if subscription_id is None:
+                provider_cancel = "not_found"
+                logger.error(
+                    "No Flutterwave subscription found to cancel for tenant {}; renewals must be "
+                    "stopped manually if the customer is still charged",
+                    tenant_id,
+                )
+            else:
+                try:
+                    await provider.cancel(subscription_id)
+                except Exception as exc:  # noqa: BLE001 - surfaced as a 502, nothing changed
+                    logger.error(
+                        "Cancelling Flutterwave subscription {} of tenant {} failed: {}",
+                        subscription_id,
+                        tenant_id,
+                        type(exc).__name__,
+                    )
+                    raise ProviderError("Payment provider error") from None
+
+        locked = self.db.execute(
+            select(Tenant)
+            .where(Tenant.id == tenant_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        ).scalar_one()
+        try:
+            self._ensure_cancellable(locked)  # it may have changed during the provider call
+        except ValueError:
+            self.db.commit()  # nothing written: release the lock
+            raise
+
+        outcome = self._usd_cancel_outcome(locked, provider_cancel)
+        ends_at, new_status = outcome["ends_at"], outcome["status"]
+        cycle = str(locked.billing_cycle or "monthly")
+        starts = ensure_utc_aware(locked.subscription_starts_at)
+        previous_status = locked.subscription_status
+
+        locked.subscription_ends_at = ends_at
+        locked.subscription_status = new_status
+        locked.provider_subscription_id = None
+        self.db.add(
+            SubscriptionHistory(
+                tenant_id=tenant_id,
+                action=action,
+                previous_tier=locked.subscription_tier,
+                new_tier=locked.subscription_tier,
+                previous_status=previous_status,
+                new_status=new_status,
+                changed_by_type="user",
+                changed_by_id=user_id,
+                changed_by_name=user_email or "Unknown User",
+                reason=reason or "User requested cancellation",
+                event_metadata={
+                    "provider": "flutterwave",
+                    "provider_cancel": provider_cancel,
+                    "immediate": False,
+                    "ends_at": ends_at.isoformat(),
+                    "billing_cycle": cycle,
+                    "period_start": starts.isoformat() if starts is not None else None,
+                    **(extra_metadata or {}),
+                },
+            )
+        )
+        self.db.commit()
+        return outcome
+
+    @staticmethod
+    def _usd_cancel_outcome(tenant: Tenant, provider_cancel: str) -> dict[str, Any]:
+        """What a USD cancel does to ``tenant`` now, as the response dict (nothing is written)."""
+        from app.services.billing.settlement import period_length
+
+        now = datetime.now(UTC)
+        cycle = str(tenant.billing_cycle or "monthly")
+        starts = ensure_utc_aware(tenant.subscription_starts_at)
+        if starts is not None and starts + period_length(cycle) > now:
+            ends_at = starts + period_length(cycle)
+            new_status = tenant.subscription_status
+            message = f"Subscription will be canceled on {ends_at.strftime('%Y-%m-%d')}"
+            can_reactivate_until = ends_at
+        else:
+            # The paid period is already over: nothing is left to keep.
+            ends_at = now
+            new_status = "canceled"
+            message = "Subscription canceled"
+            can_reactivate_until = now + timedelta(days=30)
+        if provider_cancel == "not_found":
+            message = f"{message}. {_PROVIDER_NOT_FOUND_NOTICE}"
+        return {
+            "message": message,
+            "status": new_status,
+            "ends_at": ends_at,
+            "refund_eligible": False,
+            "can_reactivate_until": can_reactivate_until,
+            "provider_cancel": provider_cancel,
+        }
+
     def get_subscription_history(
         self,
         tenant_id: UUID,
@@ -395,6 +608,10 @@ class SubscriptionService:
         if tier_order.get(new_tier, -1) >= tier_order.get(current_tier, -1):
             raise ValueError("Use upgrade endpoint for tier increases")
 
+        # USD (Flutterwave): the target must be a plan the customer can check out on later.
+        if tenant.billing_provider == "flutterwave" and new_tier not in _USD_DOWNGRADE_TARGETS:
+            raise ValueError("Choose lite, professional or growth to downgrade to")
+
         # 4. Validate data fits new tier limits
         validation_service = SubscriptionValidationService(self.db)
         validation_result = validation_service.validate_tier_change(tenant_id, new_tier)
@@ -406,6 +623,11 @@ class SubscriptionService:
                     "violations": [v.dict() for v in validation_result.violations],
                     "message": "Your current usage exceeds the new tier's limits",
                 }
+            )
+
+        if tenant.billing_provider == "flutterwave":
+            return await self._downgrade_usd(
+                tenant, new_tier, reason, user_id, user_email, validation_result.warnings
             )
 
         # 5. Store previous state for audit
@@ -540,4 +762,52 @@ class SubscriptionService:
                 else new_pricing.annual_price_kobo
             ),
             "warnings": validation_result.warnings,
+        }
+
+    async def _downgrade_usd(
+        self,
+        tenant: Tenant,
+        new_tier: str,
+        reason: str | None,
+        user_id: UUID | None,
+        user_email: str | None,
+        validation_warnings: list[str],
+    ) -> dict[str, Any]:
+        """USD downgrade: stop the Flutterwave renewals now, keep the current tier until the
+        paid period ends, then the customer checks out on the smaller plan (no refund, no
+        proration, and no provider call that could change the plan in place)."""
+        previous_tier = str(tenant.subscription_tier)
+        cycle = str(tenant.billing_cycle or "monthly")
+        warnings = list(validation_warnings)
+        cancel = await self.cancel_usd_subscription(
+            tenant,
+            reason or "User requested downgrade",
+            user_id,
+            user_email,
+            action="downgrade_scheduled",
+            extra_metadata={
+                "target_tier": new_tier,
+                "validation_warnings": warnings,
+                "refund_issued": False,
+            },
+        )
+        if cancel["provider_cancel"] == "not_found":
+            warnings.append(_PROVIDER_NOT_FOUND_NOTICE)
+        ends_at = cancel["ends_at"]
+        new_price = plan_price_minor(self.plan_service.get_plan(new_tier), "USD", cycle)
+        return {
+            "success": True,
+            "message": (
+                f"Your plan will change to {new_tier} when your current period ends on "
+                f"{ends_at.strftime('%Y-%m-%d')}. Until then you keep {previous_tier}."
+            ),
+            "previous_tier": previous_tier,
+            "new_tier": new_tier,
+            "next_billing_date": ends_at,
+            "next_billing_amount_kobo": None,
+            "next_billing_amount": new_price,
+            "next_billing_currency": "USD",
+            "effective_at": ends_at,
+            "checkout_required": True,
+            "warnings": warnings,
         }

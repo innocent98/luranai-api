@@ -1,9 +1,10 @@
 """Subscription Pydantic schemas."""
 
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class MySubscriptionResponse(BaseModel):
@@ -91,6 +92,15 @@ class SubscriptionCancelResponse(BaseModel):
     can_reactivate_until: datetime | None = Field(
         None, description="Deadline to reactivate before data deletion"
     )
+    provider_cancel: Literal["ok", "not_found"] | None = Field(
+        None,
+        description=(
+            "USD (Flutterwave) only. 'ok': the provider subscription was cancelled, no more "
+            "renewals. 'not_found': no subscription could be found at the provider, access "
+            "still ends at the period end but renewals may need to be stopped manually. "
+            "Null for NGN."
+        ),
+    )
 
 
 class SubscriptionDowngradeRequest(BaseModel):
@@ -139,8 +149,32 @@ class SubscriptionDowngradeResponse(BaseModel):
     previous_tier: str
     new_tier: str
     next_billing_date: datetime | None
-    next_billing_amount_kobo: int
+    next_billing_amount_kobo: int | None = Field(
+        None, description="NGN only: next renewal in kobo. Null for USD."
+    )
+    next_billing_amount: int | None = Field(
+        None, description="Next renewal in the currency's minor units (kobo / cents)."
+    )
+    next_billing_currency: str = Field("NGN", description="Currency of next_billing_amount.")
+    effective_at: datetime | None = Field(
+        None,
+        description="USD only: when the lower plan takes effect (end of the paid period).",
+    )
+    checkout_required: bool = Field(
+        False,
+        description=(
+            "USD only: true when the customer must check out on the lower plan at "
+            "effective_at; the current plan keeps running until then and is not renewed."
+        ),
+    )
     warnings: list[str] = []
+
+    @model_validator(mode="after")
+    def _fill_minor_units_for_ngn(self):
+        """NGN responses carry the kobo amount under the currency-neutral name as well."""
+        if self.next_billing_amount is None and self.next_billing_amount_kobo is not None:
+            self.next_billing_amount = self.next_billing_amount_kobo
+        return self
 
     model_config = ConfigDict(
         json_schema_extra={

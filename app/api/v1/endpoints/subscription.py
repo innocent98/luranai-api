@@ -3,6 +3,7 @@
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from loguru import logger
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_tenant_admin, get_current_user, get_db
@@ -347,6 +348,12 @@ async def cancel_my_subscription(
     - **Immediate**: Cancel right away (may be eligible for prorated refund)
     - **End of billing period**: Cancel at the end of current billing cycle (no refund)
 
+    USD (Flutterwave) tenants: always end of billing period (``immediate`` is ignored, no
+    refund). The provider subscription is cancelled so renewals stop; access continues to the
+    period end. ``provider_cancel`` is ``"ok"`` or ``"not_found"`` (no provider subscription
+    could be found: renewals may have to be stopped manually). Provider failure: 502
+    ``provider_error``, nothing changed.
+
     After cancellation:
     - You'll have a 30-day grace period to reactivate before data deletion
     - Your data will be archived and accessible during grace period
@@ -371,6 +378,30 @@ async def cancel_my_subscription(
         HTTPException 500: Server error
     """
     subscription_service = SubscriptionService(db)
+
+    from app.db.models.tenant import Tenant
+
+    tenant = db.query(Tenant).filter(Tenant.id == current_user.tenant_id).first()
+    if tenant is not None and tenant.billing_provider == "flutterwave":
+        # USD: always end of period (``immediate`` does not apply: there is no refund path).
+        try:
+            usd_data = await subscription_service.cancel_usd_subscription(
+                tenant, cancel_request.reason, current_user.id, current_user.email
+            )
+            return SubscriptionCancelResponse(**usd_data)
+        except ValueError as e:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
+        except ProviderError as e:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY, detail=_PROVIDER_ERROR
+            ) from e
+        except Exception as e:
+            logger.error("Error cancelling USD subscription: {}", type(e).__name__)
+            db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Failed to cancel subscription.",
+            ) from e
 
     try:
         cancellation_data = subscription_service.cancel_subscription(
@@ -476,6 +507,10 @@ async def downgrade_subscription(
 
     **Immediate downgrade**: Takes effect immediately, new pricing on next billing cycle.
 
+    **USD (Flutterwave) tenants**: end of period instead. Renewals stop now, the current tier
+    stays until ``effective_at``, and ``checkout_required`` is true: the customer checks out on
+    the smaller plan at that point.
+
     **No refund**: Current billing cycle is not refunded (you paid for the full period).
 
     **Paystack update**: Automatically updates your Paystack subscription to ensure
@@ -539,6 +574,9 @@ async def downgrade_subscription(
             error_detail = e.args[0]
 
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=error_detail) from e
+
+    except ProviderError as e:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=_PROVIDER_ERROR) from e
 
     except Exception as e:
         logger.error(f"Error downgrading subscription: {e}")
