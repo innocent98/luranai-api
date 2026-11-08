@@ -274,6 +274,24 @@ def _scheduled_end(
     return now, "canceled"
 
 
+def _has_live_subscription(tenant: "Tenant", now: datetime) -> bool:
+    """Whether the override must stop a provider subscription before changing the currency.
+
+    The soft-lock rule (``has_active_paid_subscription``) plus a paying Enterprise tenant: an
+    active, past-due or expiring Enterprise subscription whose period has not ended (or that has
+    no recorded end) is billed by the provider and must be cancelled like a paid tier's. The soft
+    lock itself, and the ``billing_currency_locked`` response field, are deliberately unchanged.
+    """
+    if has_active_paid_subscription(tenant, now):
+        return True
+    if tenant.subscription_tier != "enterprise" or tenant.subscription_status not in (
+        _OPEN_ENDED_STATUSES
+    ):
+        return False
+    ends_at = ensure_utc_aware(tenant.subscription_ends_at)
+    return ends_at is None or ends_at > (ensure_utc_aware(now) or now)
+
+
 def _configured_provider(currency: Currency) -> str | None:
     return settings.BILLING_PROVIDER_NGN if currency == "NGN" else settings.BILLING_PROVIDER_USD
 
@@ -320,7 +338,7 @@ async def override_billing_currency(
         raise CurrencyUnchangedError("already")
 
     now = datetime.now(UTC)
-    live = has_active_paid_subscription(tenant, now)
+    live = _has_live_subscription(tenant, now)
     # An NGN tenant with no recorded provider can only be on Paystack (the only NGN provider
     # before dual-currency billing).
     provider_name = tenant.billing_provider or ("paystack" if previous == "NGN" else None)
@@ -372,7 +390,7 @@ async def override_billing_currency(
     if locked is None:  # deleted during the provider call
         db.rollback()
         raise TenantNotFoundError("Tenant not found")
-    locked_live = has_active_paid_subscription(locked, now)
+    locked_live = _has_live_subscription(locked, now)
     locked_code = _stored_subscription_code(db, locked, provider_name) if live else None
     locked_conflict = _conflict(locked, locked_code) if live else None
     if snapshot != _snapshot(locked, locked_code, locked_live) + (locked_conflict,):

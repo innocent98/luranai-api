@@ -1935,3 +1935,104 @@ def test_provider_timestamp_parser_is_shared_and_lenient():
     assert parse_iso_datetime("garbage") is None
     assert parse_iso_datetime(None) is None
     assert parse_iso_datetime("") is None
+
+
+# ---- fix round 1 (I-3): a paying Enterprise tenant is "live" for the currency override ----
+
+
+class _CancelFw:
+    name = "flutterwave"
+
+    def __init__(self):
+        self.cancelled: list[str] = []
+
+    async def get_subscription(self, subscription_id):
+        return {"id": subscription_id, "status": "active"}
+
+    async def cancel(self, subscription_id, *, email_token=None):
+        self.cancelled.append(subscription_id)
+
+
+@pytest.fixture
+def cancel_fw(monkeypatch):
+    fake = _CancelFw()
+    monkeypatch.setattr(registry, "get_provider", lambda name, db: fake)
+    return fake
+
+
+def _override(client, auth, tenant, currency="NGN"):
+    return client.post(
+        f"{SUBS}/{tenant.id}/billing-currency",
+        json={"currency": currency, "reason": "Customer moved to Nigeria"},
+        headers=auth,
+    )
+
+
+def _paying(db, **kw):
+    now = datetime.now(UTC)
+    kw.setdefault("subscription_tier", "enterprise")
+    kw.setdefault("subscription_status", "active")
+    kw.setdefault("billing_cycle", "monthly")
+    kw.setdefault("billing_provider", "flutterwave")
+    kw.setdefault("provider_subscription_id", "4242")
+    kw.setdefault("subscription_starts_at", now - timedelta(days=10))
+    kw.setdefault("subscription_ends_at", now + timedelta(days=20))
+    return _tenant(db, "USD", **kw)
+
+
+@pytest.mark.parametrize("status", ["active", "past_due", "expiring"])
+def test_override_cancels_a_live_enterprise_subscription_like_a_paid_tier(
+    pg_client, db_session, auth, cancel_fw, status
+):
+    tenant = _paying(db_session, subscription_status=status)
+    ends = tenant.subscription_ends_at
+    resp = _override(pg_client, auth, tenant)
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["cancelled_subscription"] is True
+    assert cancel_fw.cancelled == ["4242"]
+    fresh = _fresh(db_session, tenant)
+    assert fresh.billing_currency == "NGN" and fresh.provider_subscription_id is None
+    assert fresh.subscription_ends_at == ends  # access runs to the paid period's end
+
+
+def test_override_treats_an_open_ended_active_enterprise_tenant_as_live(
+    pg_client, db_session, auth, cancel_fw
+):
+    tenant = _paying(db_session, subscription_ends_at=None)
+    assert _override(pg_client, auth, tenant).json()["cancelled_subscription"] is True
+    assert cancel_fw.cancelled == ["4242"]
+
+
+@pytest.mark.parametrize(
+    "over",
+    [
+        {"subscription_status": "trial_expired"},
+        {"subscription_status": "canceled"},
+        {"subscription_status": "trialing"},
+        {"subscription_ends_at": datetime.now(UTC) - timedelta(days=1)},
+    ],
+)
+def test_override_does_not_cancel_a_lapsed_enterprise_tenant(
+    pg_client, db_session, auth, cancel_fw, over
+):
+    tenant = _paying(db_session, **over)
+    resp = _override(pg_client, auth, tenant)
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["cancelled_subscription"] is False
+    assert cancel_fw.cancelled == []
+    assert _fresh(db_session, tenant).billing_currency == "NGN"
+
+
+def test_override_for_a_paid_tier_is_unchanged(pg_client, db_session, auth, cancel_fw):
+    tenant = _paying(db_session, subscription_tier="professional")
+    assert _override(pg_client, auth, tenant).json()["cancelled_subscription"] is True
+    assert cancel_fw.cancelled == ["4242"]
+
+
+def test_the_locked_flag_and_the_soft_lock_rule_are_unchanged_for_enterprise(pg_client, db_session):
+    from app.services.billing.currency import has_active_paid_subscription
+
+    tenant = _paying(db_session)
+    assert has_active_paid_subscription(tenant, datetime.now(UTC)) is False
+    _login(tenant)
+    assert pg_client.get(MY_SUB).json()["billing_currency_locked"] is False
