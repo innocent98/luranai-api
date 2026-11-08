@@ -19,7 +19,7 @@ from app.db.models.tenant import Tenant, TenantCapabilities
 from app.db.models.user import UserRole
 from app.main import app
 from app.schemas.user import UserResponse
-from app.services.billing import checkout, registry
+from app.services.billing import checkout, registry, upgrade_credit
 from app.services.billing.providers.base import ProviderError, VerifiedCharge
 from app.services.billing.providers.flutterwave import FlutterwaveProvider
 from app.services.paystack_service import PaystackService
@@ -300,6 +300,7 @@ def test_initialize_usd_upgrade_applies_credit(pg_client, db_session, fw_sent):
         billing_cycle="monthly",
         billing_currency="USD",
         billing_provider="flutterwave",
+        provider_subscription_id="4242",
         subscription_starts_at=NOW - timedelta(days=15),
         subscription_ends_at=NOW + timedelta(days=18),
     )
@@ -312,7 +313,12 @@ def test_initialize_usd_upgrade_applies_credit(pg_client, db_session, fw_sent):
     assert fw_sent[0]["amount"] == "32.50"
     (row,) = _rows(db_session, tenant)
     assert row.amount == 3250
-    assert row.paystack_data == {"upgrade_credit_minor": 750}
+    assert row.paystack_data == {
+        "upgrade_credit_minor": 750,
+        "credit_period_start": (NOW - timedelta(days=15)).isoformat(),
+        "credit_old_subscription_id": "4242",
+        "credit_created_at": NOW.isoformat(),
+    }
 
 
 def test_initialize_lower_tier_active_refused(pg_client, db_session, fw_sent):
@@ -408,7 +414,7 @@ def _pending(db, tenant, *, tier="lite", amount=1500, reference=None, credit=Non
         billing_cycle="monthly",
         status="pending",
         customer_email="owner@example.com",
-        paystack_data={"upgrade_credit_minor": credit} if credit else None,
+        paystack_data=upgrade_credit.credit_metadata(credit, tenant, NOW) if credit else None,
     )
     db.add(tx)
     db.commit()
@@ -447,7 +453,7 @@ def _history(db, reference):
 
 def test_verify_flutterwave_settles_once(pg_client, db_session, fw):
     tenant = _usd_tenant(db_session)
-    tx = _pending(db_session, tenant, credit=750)
+    tx = _pending(db_session, tenant)
     fw.charge = _charge(tx)
     _login(tenant)
     request = {"reference": tx.reference, "transaction_id": "7001"}
@@ -476,7 +482,7 @@ def test_verify_flutterwave_settles_once(pg_client, db_session, fw):
     assert refreshed.provider_subscription_id == "9001"
     rows = _history(db_session, tx.reference)
     assert len(rows) == 1
-    assert rows[0].event_metadata["upgrade_credit_minor"] == 750
+    assert "upgrade_credit_minor" not in rows[0].event_metadata
     assert fw.verified == ["7001"]  # the replay never re-hit the provider
 
 
@@ -745,3 +751,143 @@ def test_verify_paystack_reference_keeps_todays_flow(pg_client, db_session, monk
     db_session.expire_all()
     assert db_session.get(Tenant, tenant.id).subscription_tier == "trial"  # webhook settles
     assert db_session.get(PaymentTransaction, tx.id).status == "pending"
+
+
+# ---- stale upgrade credit ---------------------------------------------------------------
+
+
+def _credited_tenant(db, **kw):
+    kw.setdefault("subscription_tier", "lite")
+    kw.setdefault("subscription_status", "active")
+    kw.setdefault("billing_cycle", "monthly")
+    kw.setdefault("billing_provider", "flutterwave")
+    kw.setdefault("provider_subscription_id", "4242")
+    kw.setdefault("subscription_starts_at", NOW - timedelta(days=15))
+    kw.setdefault("subscription_ends_at", NOW + timedelta(days=18))
+    return _usd_tenant(db, **kw)
+
+
+def _verify(pg_client, tx):
+    return pg_client.post(VERIFY, json={"reference": tx.reference, "transaction_id": "7001"})
+
+
+def _assert_credit_rejected(pg_client, db_session, fw, tenant, tx):
+    resp = _verify(pg_client, tx)
+    assert resp.status_code == 409, resp.text
+    assert resp.json()["detail"]["code"] == "payment_mismatch"
+    assert resp.json()["detail"]["message"] == (
+        "This payment does not match the checkout. You have not been upgraded; "
+        "contact support if you were charged."
+    )
+    db_session.expire_all()
+    refreshed = db_session.get(Tenant, tenant.id)
+    assert refreshed.subscription_tier == "lite"
+    row = db_session.get(PaymentTransaction, tx.id)
+    assert row.status == "failed"
+    assert row.error_message == "Upgrade credit no longer valid; contact support"
+    assert _history(db_session, tx.reference) == []
+    assert fw.cancelled == []
+
+
+def test_verify_rejects_credit_when_period_moved(pg_client, db_session, fw):
+    tenant = _credited_tenant(db_session)
+    tx = _pending(db_session, tenant, tier="professional", amount=3250, credit=750)
+    fw.charge = _charge(tx)
+    # The old period rolled over after the credited checkout was opened.
+    tenant.subscription_starts_at = NOW - timedelta(days=1)
+    db_session.commit()
+    _login(tenant)
+    _assert_credit_rejected(pg_client, db_session, fw, tenant, tx)
+
+
+def test_verify_rejects_credit_when_old_subscription_changed(pg_client, db_session, fw):
+    tenant = _credited_tenant(db_session)
+    tx = _pending(db_session, tenant, tier="professional", amount=3250, credit=750)
+    fw.charge = _charge(tx)
+    tenant.provider_subscription_id = "9999"
+    db_session.commit()
+    _login(tenant)
+    _assert_credit_rejected(pg_client, db_session, fw, tenant, tx)
+
+
+def test_verify_rejects_credit_when_tenant_no_longer_active(pg_client, db_session, fw):
+    tenant = _credited_tenant(db_session)
+    tx = _pending(db_session, tenant, tier="professional", amount=3250, credit=750)
+    fw.charge = _charge(tx)
+    tenant.subscription_status = "canceled"
+    db_session.commit()
+    _login(tenant)
+    resp = _verify(pg_client, tx)
+    assert resp.status_code == 409
+    db_session.expire_all()
+    assert db_session.get(Tenant, tenant.id).subscription_tier == "lite"
+    assert db_session.get(PaymentTransaction, tx.id).status == "failed"
+
+
+def test_verify_rejects_credit_older_than_one_hour(pg_client, db_session, fw, monkeypatch):
+    tenant = _credited_tenant(db_session)
+    tx = _pending(db_session, tenant, tier="professional", amount=3250, credit=750)
+    fw.charge = _charge(tx)
+    monkeypatch.setattr(
+        checkout, "_utcnow", lambda: NOW + upgrade_credit.CREDIT_VALIDITY + timedelta(seconds=1)
+    )
+    _login(tenant)
+    _assert_credit_rejected(pg_client, db_session, fw, tenant, tx)
+
+
+def test_verify_settles_credit_within_the_hour(pg_client, db_session, fw, monkeypatch):
+    tenant = _credited_tenant(db_session)
+    tx = _pending(db_session, tenant, tier="professional", amount=3250, credit=750)
+    fw.charge = _charge(tx)
+    monkeypatch.setattr(checkout, "_utcnow", lambda: NOW + timedelta(minutes=59))
+    _login(tenant)
+    resp = _verify(pg_client, tx)
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["status"] == "success"
+    db_session.expire_all()
+    assert db_session.get(Tenant, tenant.id).subscription_tier == "professional"
+    (history,) = _history(db_session, tx.reference)
+    assert history.event_metadata["upgrade_credit_minor"] == 750
+    assert fw.cancelled == ["4242"]
+
+
+def test_settlement_voids_other_credited_pending_rows_only(pg_client, db_session, fw):
+    tenant = _credited_tenant(db_session)
+    winner = _pending(db_session, tenant, tier="professional", amount=3250, credit=750)
+    loser = _pending(db_session, tenant, tier="growth", amount=6250, credit=750)
+    plain = _pending(db_session, tenant, tier="growth", amount=7000)  # no credit
+    fw.charge = _charge(winner)
+    _login(tenant)
+    assert _verify(pg_client, winner).status_code == 200
+
+    db_session.expire_all()
+    assert db_session.get(PaymentTransaction, winner.id).status == "success"
+    voided = db_session.get(PaymentTransaction, loser.id)
+    assert (voided.status, voided.error_message) == ("failed", "Superseded by a settled checkout")
+    assert db_session.get(PaymentTransaction, plain.id).status == "pending"
+
+    # The voided checkout's link is paid later: it is a mismatch, never an upgrade.
+    fw.charge = _charge(loser, transaction_id="7002")
+    resp = pg_client.post(VERIFY, json={"reference": loser.reference, "transaction_id": "7002"})
+    assert resp.status_code == 409
+    assert resp.json()["detail"]["code"] == "payment_mismatch"
+    db_session.expire_all()
+    assert db_session.get(Tenant, tenant.id).subscription_tier == "professional"
+    assert db_session.get(PaymentTransaction, loser.id).status == "failed"
+    assert _history(db_session, loser.reference) == []
+
+
+def test_failed_settlement_does_not_void_other_rows(pg_client, db_session, fw, monkeypatch):
+    tenant = _credited_tenant(db_session)
+    winner = _pending(db_session, tenant, tier="professional", amount=3250, credit=750)
+    other = _pending(db_session, tenant, tier="growth", amount=6250, credit=750)
+    fw.charge = _charge(winner)
+
+    def explode(db, transaction, charge, *, actor_name):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(checkout, "settle_successful_charge", explode)
+    _login(tenant)
+    assert _verify(pg_client, winner).status_code == 500
+    db_session.expire_all()
+    assert db_session.get(PaymentTransaction, other.id).status == "pending"

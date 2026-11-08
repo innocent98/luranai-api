@@ -30,7 +30,14 @@ from app.services.billing.currency import (
 from app.services.billing.money import Currency, plan_price_minor, tenant_currency
 from app.services.billing.providers.base import CheckoutSession, ProviderError, VerifiedCharge
 from app.services.billing.settlement import period_length, settle_successful_charge
-from app.services.billing.upgrade_credit import first_charge_minor, unused_credit_minor
+from app.services.billing.upgrade_credit import (
+    CREDIT_INVALID_ERROR,
+    credit_is_valid,
+    credit_metadata,
+    first_charge_minor,
+    unused_credit_minor,
+    void_other_credited_pending,
+)
 from app.services.plan_service import PlanService
 from app.services.referral import notifications as referral_notifications
 from app.services.webhook_handler_service import WebhookHandlerService
@@ -180,17 +187,18 @@ async def start_checkout(
         provider=session.provider,
     )
     if credit:
-        # Carried to settlement, which records it in the upgrade history metadata.
-        transaction.paystack_data = {"upgrade_credit_minor": credit}
+        # Pinned to the subscription it was computed from: settlement refuses it once that
+        # period or subscription has changed (credit_is_valid), and records it in the history.
+        transaction.paystack_data = credit_metadata(credit, tenant, now)
         db.commit()
     return session
 
 
-def _mark_failed(db: Session, transaction_id: UUID) -> None:
+def _mark_failed(db: Session, transaction_id: UUID, message: str = MISMATCH_ERROR) -> None:
     transaction = db.get(PaymentTransaction, transaction_id)
     if transaction is not None and transaction.status != "success":
         transaction.status = "failed"
-        transaction.error_message = MISMATCH_ERROR
+        transaction.error_message = message
     db.commit()
 
 
@@ -311,7 +319,21 @@ async def complete_checkout(
         _mark_failed(db, tx_id)
         raise CheckoutMismatch(reference)
 
-    tenant = db.get(Tenant, transaction.tenant_id)
+    # Lock the tenant row (after the transaction row; the webhook must keep this order) so two
+    # credited checkouts of one tenant cannot both settle against the same old period.
+    tenant = db.execute(
+        select(Tenant)
+        .where(Tenant.id == transaction.tenant_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).scalar_one_or_none()
+    if not credit_is_valid(transaction, tenant, _utcnow()):
+        logger.warning(
+            "Upgrade credit no longer valid for transaction {} (tenant {})", tx_id, tenant_id
+        )
+        _mark_failed(db, tx_id, CREDIT_INVALID_ERROR)
+        raise CheckoutMismatch(reference)
+
     old_subscription_id = (
         tenant.provider_subscription_id
         if tenant is not None and tenant.billing_provider == "flutterwave"
@@ -324,6 +346,8 @@ async def complete_checkout(
             reward_id = settle_successful_charge(
                 db, transaction, charge, actor_name="Flutterwave checkout"
             )
+            # The period just moved: every other credited pending checkout is now stale.
+            void_other_credited_pending(db, tenant_id, tx_id)
     except ProviderError:
         db.commit()
         raise

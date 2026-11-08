@@ -1,4 +1,3 @@
-import json
 from datetime import UTC, datetime
 from uuid import uuid4
 
@@ -51,7 +50,6 @@ def test_plans_usd(client, seeded):
     assert lite["monthly_price_kobo"] == 1_500_000
     assert lite["annual_discount_percentage"] == 16.7
     assert lite["annual_savings"] == 3000
-    print(json.dumps(lite, indent=2, default=str))
 
 
 def test_plans_usd_checkout_unavailable_when_unset(client, seeded, monkeypatch):
@@ -127,7 +125,6 @@ def test_my_subscription_paid_usd_tenant(client, db, seeded):
     assert body["billing_provider"] == "flutterwave"
     assert body["billing_currency_locked"] is True
     assert body["current_plan_price"] == 1500
-    print(json.dumps(body, indent=2, default=str))
 
 
 def test_my_subscription_enterprise_has_no_price(client, db, seeded):
