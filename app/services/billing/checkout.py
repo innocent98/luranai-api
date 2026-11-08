@@ -109,18 +109,23 @@ def checkout_currency(tenant: Tenant, checkout_country: str | None, now: datetim
     return currency_for_country(checkout_country)
 
 
-def _check_tier_rule(tenant: Tenant, requested_tier: str, provider_name: str | None) -> None:
+def _check_tier_rule(
+    tenant: Tenant, requested_tier: str, provider_name: str | None, now: datetime
+) -> None:
     """Active tenants may only move up; a lapsed one may buy any paid tier again.
 
     What counts as lapsed depends on the resolved provider (see the module constants), so this
-    runs after the checkout currency and provider are known.
+    runs after the checkout currency and provider are known. On the Flutterwave path a period
+    that has ended counts as lapsed whatever the status says: a cancelled or downgrade-scheduled
+    tenant stays ``active`` until a job flips it, and must be able to re-buy meanwhile.
     """
-    lapsed = (
-        _LAPSED_STATUSES_FLUTTERWAVE
-        if provider_name == "flutterwave"
-        else _LAPSED_STATUSES_PAYSTACK
-    )
-    if tenant.subscription_status in lapsed:
+    if provider_name == "flutterwave":
+        if tenant.subscription_status in _LAPSED_STATUSES_FLUTTERWAVE:
+            return
+        ends_at = ensure_utc_aware(tenant.subscription_ends_at)
+        if ends_at is not None and ends_at <= now:
+            return
+    elif tenant.subscription_status in _LAPSED_STATUSES_PAYSTACK:
         return
     if _TIER_RANK.get(requested_tier, -1) <= _TIER_RANK.get(str(tenant.subscription_tier), -1):
         raise ValueError(DOWNGRADE_ERROR)
@@ -173,7 +178,7 @@ async def start_checkout(
         # currency, so checkout is unavailable rather than a provider failure.
         logger.error("Billing provider {} cannot take {} checkouts", provider_name, currency)
         raise CheckoutUnavailable(currency)
-    _check_tier_rule(tenant, tier, provider_name)
+    _check_tier_rule(tenant, tier, provider_name, now)
 
     credit = 0
     if currency == "NGN":

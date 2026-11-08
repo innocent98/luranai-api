@@ -28,6 +28,11 @@ _PROVIDER_NOT_FOUND_NOTICE = (
 )
 
 
+class SubscriptionChangedError(Exception):
+    """The tenant's subscription changed while a USD cancel/downgrade was talking to the
+    provider (e.g. a checkout settled). Nothing was written; the caller answers 409."""
+
+
 class SubscriptionService:
     """Manage tenant subscriptions and tier changes."""
 
@@ -329,8 +334,10 @@ class SubscriptionService:
     def _usd_cancel_already_scheduled(self, tenant: Tenant) -> bool:
         """True when the provider subscription was already cancelled for this very period.
 
-        Read from the history written by a successful USD cancel (it pins the period start), so
-        a repeated request neither calls the provider again nor reports a false "not found".
+        Read from the history: a successful USD cancel pins the period start; a Flutterwave
+        ``subscription.cancelled`` webhook row counts when it was written after the period
+        began. A repeated request then neither calls the provider again nor reports a false
+        "not found".
         """
         if tenant.provider_subscription_id is not None:
             return False
@@ -344,13 +351,41 @@ class SubscriptionService:
             .limit(1)
         ).first()
         starts = ensure_utc_aware(tenant.subscription_starts_at)
-        meta = (latest.event_metadata if latest is not None else None) or {}
-        return (
-            starts is not None
-            and meta.get("provider") == "flutterwave"
+        if latest is None or starts is None:
+            return False
+        meta = latest.event_metadata or {}
+        if (
+            meta.get("provider") == "flutterwave"
             and meta.get("provider_cancel") == "ok"
             and meta.get("period_start") == starts.isoformat()
+        ):
+            return True
+        created = ensure_utc_aware(latest.created_at)
+        return (
+            latest.action == "cancellation"
+            and latest.changed_by_type == "webhook"
+            and created is not None
+            and created >= starts
         )
+
+    async def _usd_subscription_is_inactive(self, provider: Any, subscription_id: str) -> bool:
+        """True only when the provider positively reports the subscription as not active.
+
+        Used after a failed cancel call: the cancel may have gone through earlier (a retry), in
+        which case the subscription is already stopped. Any doubt answers False.
+        """
+        try:
+            subscription = await provider.get_subscription(subscription_id)
+        except Exception as exc:  # noqa: BLE001 - doubt means "not proven cancelled"
+            logger.error(
+                "Checking Flutterwave subscription {} after a failed cancel failed: {}",
+                subscription_id,
+                type(exc).__name__,
+            )
+            return False
+        raw = subscription.get("status") if isinstance(subscription, dict) else None
+        status_text = str(raw).strip().lower() if raw is not None else ""
+        return bool(status_text) and status_text != "active"
 
     async def _find_usd_subscription_id(
         self, provider: Any, tenant: Tenant, user_email: str | None
@@ -415,6 +450,11 @@ class SubscriptionService:
         """
         tenant_id = tenant.id
         self._ensure_cancellable(tenant)
+        # What the provider work below is based on; compared again under the lock.
+        snapshot = (
+            tenant.provider_subscription_id,
+            ensure_utc_aware(tenant.subscription_starts_at),
+        )
         already = self._usd_cancel_already_scheduled(tenant)
         if already and action == "cancellation":
             return self._usd_cancel_outcome(tenant, "ok")  # a repeat request: nothing to do
@@ -441,7 +481,10 @@ class SubscriptionService:
                         tenant_id,
                         type(exc).__name__,
                     )
-                    raise ProviderError("Payment provider error") from None
+                    # A retry after a cancel that went through but was never recorded: the
+                    # provider now says it is not active, so the outcome is the same.
+                    if not await self._usd_subscription_is_inactive(provider, subscription_id):
+                        raise ProviderError("Payment provider error") from None
 
         locked = self.db.execute(
             select(Tenant)
@@ -454,6 +497,15 @@ class SubscriptionService:
         except ValueError:
             self.db.commit()  # nothing written: release the lock
             raise
+        if snapshot != (
+            locked.provider_subscription_id,
+            ensure_utc_aware(locked.subscription_starts_at),
+        ):
+            # A checkout settled during the provider call: the id we cancelled or the period we
+            # computed from is stale. Write nothing; the customer reviews and retries.
+            self.db.commit()  # release the lock
+            logger.warning("Subscription of tenant {} changed during a USD cancel", tenant_id)
+            raise SubscriptionChangedError(str(tenant_id))
 
         outcome = self._usd_cancel_outcome(locked, provider_cancel)
         ends_at, new_status = outcome["ends_at"], outcome["status"]
@@ -779,6 +831,8 @@ class SubscriptionService:
         previous_tier = str(tenant.subscription_tier)
         cycle = str(tenant.billing_cycle or "monthly")
         warnings = list(validation_warnings)
+        # Priced first: nothing may be cancelled at the provider if the quote cannot be built.
+        new_price = plan_price_minor(self.plan_service.get_plan(new_tier), "USD", cycle)
         cancel = await self.cancel_usd_subscription(
             tenant,
             reason or "User requested downgrade",
@@ -794,7 +848,6 @@ class SubscriptionService:
         if cancel["provider_cancel"] == "not_found":
             warnings.append(_PROVIDER_NOT_FOUND_NOTICE)
         ends_at = cancel["ends_at"]
-        new_price = plan_price_minor(self.plan_service.get_plan(new_tier), "USD", cycle)
         return {
             "success": True,
             "message": (

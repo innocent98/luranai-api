@@ -26,7 +26,7 @@ from app.schemas.user import UserResponse
 from app.services.billing import checkout
 from app.services.billing.providers.base import InvalidReferenceError, ProviderError
 from app.services.platform_subscription_service import PlatformSubscriptionService
-from app.services.subscription_service import SubscriptionService
+from app.services.subscription_service import SubscriptionChangedError, SubscriptionService
 from app.utils.http_rate_limiter import (
     payment_rate_limit,
     subscription_rate_limit,
@@ -47,6 +47,13 @@ _PAYMENT_MISMATCH = {
     ),
 }
 _PROVIDER_ERROR = {"code": "provider_error", "message": "Payment provider error"}
+_SUBSCRIPTION_CHANGED = {
+    "code": "subscription_changed",
+    "message": (
+        "Your subscription changed while we processed this request. "
+        "Please review it and try again."
+    ),
+}
 _INVALID_TRANSACTION = {
     "code": "invalid_transaction",
     "message": "Invalid transaction reference",
@@ -395,6 +402,10 @@ async def cancel_my_subscription(
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY, detail=_PROVIDER_ERROR
             ) from e
+        except SubscriptionChangedError as e:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT, detail=_SUBSCRIPTION_CHANGED
+            ) from e
         except Exception as e:
             logger.error("Error cancelling USD subscription: {}", type(e).__name__)
             db.rollback()
@@ -577,6 +588,11 @@ async def downgrade_subscription(
 
     except ProviderError as e:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=_PROVIDER_ERROR) from e
+
+    except SubscriptionChangedError as e:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=_SUBSCRIPTION_CHANGED
+        ) from e
 
     except Exception as e:
         logger.error(f"Error downgrading subscription: {e}")

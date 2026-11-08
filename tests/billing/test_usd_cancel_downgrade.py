@@ -21,15 +21,16 @@ from app.db.models.tenant import Tenant, TenantCapabilities
 from app.db.models.user import UserRole
 from app.main import app
 from app.schemas.user import UserResponse
-from app.services.billing import registry
-from app.services.billing.providers.base import ProviderError
+from app.services import subscription_service as subscription_service_module
+from app.services.billing import checkout, registry
+from app.services.billing.providers.base import CheckoutSession, ProviderError
 from app.services.paystack_service import PaystackService
 from app.services.subscription_validation_service import (
     SubscriptionValidationService,
     ValidationResult,
     ValidationViolation,
 )
-from app.utils.http_rate_limiter import subscription_rate_limit
+from app.utils.http_rate_limiter import payment_rate_limit, subscription_rate_limit
 
 CANCEL = "/api/v1/subscription/cancel"
 DOWNGRADE = "/api/v1/subscription/downgrade"
@@ -57,6 +58,15 @@ class FakeFlutterwave:
         self.find_error: Exception | None = None
         self.found: dict[str, str | None] = {}  # e-mail -> subscription id
         self.plan_error: Exception | None = None
+        self.sub_status: str | None = "active"  # what get_subscription reports
+        self.get_error: Exception | None = None
+        self.get_calls: list[str] = []
+
+    async def get_subscription(self, subscription_id):
+        self.get_calls.append(subscription_id)
+        if self.get_error:
+            raise self.get_error
+        return {"id": subscription_id, "status": self.sub_status}
 
     async def cancel(self, subscription_id, *, email_token=None):
         if self.cancel_error:
@@ -80,8 +90,10 @@ class FakeFlutterwave:
 @pytest.fixture(autouse=True)
 def _cfg(monkeypatch):
     app.dependency_overrides[subscription_rate_limit] = lambda: None
+    app.dependency_overrides[payment_rate_limit] = lambda: None
     yield
     app.dependency_overrides.pop(subscription_rate_limit, None)
+    app.dependency_overrides.pop(payment_rate_limit, None)
 
 
 @pytest.fixture
@@ -608,3 +620,256 @@ def test_usd_branch_is_chosen_by_billing_provider_not_currency(pg_client, db_ses
     _login(tenant)
     assert pg_client.post(CANCEL, json={}).status_code == 200
     assert fw.cancelled == [] and fw.find_calls == []
+
+
+# ---- fix round 1, item 1: re-buying once the period is over -------------------------------
+
+INIT = "/api/v1/subscription/upgrade/initialize"
+
+
+class FakeCheckoutProvider:
+    def __init__(self, name, currency):
+        self.name = name
+        self.currency = currency
+
+    async def initialize_subscription(self, **kw):
+        return CheckoutSession(
+            provider=self.name,
+            authorization_url="https://checkout.example/pay/abc",
+            reference=f"ref_{uuid4().hex[:10]}",
+            amount=kw.get("amount_minor") or 1500,
+            currency=self.currency,
+        )
+
+
+@pytest.fixture
+def checkout_time(monkeypatch):
+    """Controls ``checkout._utcnow``; USD routes to a fake Flutterwave, NGN to a fake Paystack."""
+    clock = {"now": datetime.now(UTC)}
+    monkeypatch.setattr(checkout, "_utcnow", lambda: clock["now"])
+    monkeypatch.setattr(
+        registry,
+        "provider_for_currency",
+        lambda currency, db: (
+            FakeCheckoutProvider("flutterwave", "USD")
+            if currency == "USD"
+            else FakeCheckoutProvider("paystack", "NGN")
+        ),
+    )
+    return clock
+
+
+def _init(pg_client, tier, **extra):
+    return pg_client.post(INIT, json={"tier": tier, "billing_cycle": "monthly", **extra})
+
+
+def test_usd_scheduled_downgrade_target_can_be_bought_once_the_period_ends(
+    pg_client, db_session, fw, checkout_time
+):
+    tenant = _usd_tenant(db_session)
+    _login(tenant)
+    data = pg_client.post(DOWNGRADE, json={"tier": "lite"}).json()
+    effective_at = datetime.fromisoformat(data["effective_at"])
+    # Before the period ends the tenant is still active on professional: still a downgrade.
+    refused = _init(pg_client, "lite")
+    assert refused.status_code == 400
+    assert "downgrade flow" in refused.json()["detail"]
+    # Status is still "active" with tier professional, but the period is over.
+    checkout_time["now"] = effective_at + timedelta(minutes=1)
+    assert _fresh(db_session, tenant).subscription_status == "active"
+    resp = _init(pg_client, "lite")
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["amount"] == 1500
+
+
+def test_usd_cancelled_tenant_can_rebuy_the_same_tier_after_the_period(
+    pg_client, db_session, fw, checkout_time
+):
+    tenant = _usd_tenant(db_session)
+    _login(tenant)
+    ends_at = datetime.fromisoformat(pg_client.post(CANCEL, json={}).json()["ends_at"])
+    assert _init(pg_client, "professional").status_code == 400  # still inside the period
+    checkout_time["now"] = ends_at + timedelta(minutes=1)
+    resp = _init(pg_client, "professional")
+    assert resp.status_code == 200, resp.text
+
+
+def test_paystack_active_tenant_with_an_ended_period_is_still_refused(
+    pg_client, db_session, checkout_time
+):
+    tenant = _ngn_tenant(
+        db_session,
+        billing_provider="paystack",
+        subscription_ends_at=datetime.now(UTC) - timedelta(days=1),
+    )
+    _login(tenant)
+    resp = _init(pg_client, "lite", checkout_country="NG")
+    assert resp.status_code == 400
+    assert "downgrade flow" in resp.json()["detail"]
+
+
+# ---- fix round 1, item 2: cancel retry ----------------------------------------------------
+
+
+def test_usd_cancel_error_but_subscription_already_cancelled_is_ok(pg_client, db_session, fw):
+    tenant = _usd_tenant(db_session)
+    starts = tenant.subscription_starts_at
+    fw.cancel_error = ProviderError("already cancelled", status_code=400)
+    fw.sub_status = "cancelled"
+    _login(tenant)
+    resp = pg_client.post(CANCEL, json={})
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["provider_cancel"] == "ok"
+    assert fw.get_calls == ["4242"]
+    fresh = _fresh(db_session, tenant)
+    assert fresh.subscription_ends_at == starts + timedelta(days=30)
+    assert fresh.provider_subscription_id is None
+    assert _history(db_session, tenant, "cancellation")[0].event_metadata["provider_cancel"] == "ok"
+
+
+def test_usd_cancel_error_and_subscription_still_active_is_502(pg_client, db_session, fw):
+    tenant = _usd_tenant(db_session)
+    before = tenant.subscription_ends_at
+    fw.cancel_error = ProviderError("boom", status_code=500)
+    fw.sub_status = "active"
+    _login(tenant)
+    resp = pg_client.post(CANCEL, json={})
+    assert resp.status_code == 502
+    fresh = _fresh(db_session, tenant)
+    assert fresh.subscription_ends_at == before and fresh.provider_subscription_id == "4242"
+    assert _history(db_session, tenant) == []
+
+
+@pytest.mark.parametrize("unknown", ["error", "no_status"])
+def test_usd_cancel_error_and_unreadable_subscription_is_502(pg_client, db_session, fw, unknown):
+    tenant = _usd_tenant(db_session)
+    fw.cancel_error = ProviderError("boom", status_code=500)
+    if unknown == "error":
+        fw.get_error = ProviderError("down", status_code=503)
+    else:
+        fw.sub_status = None
+    _login(tenant)
+    resp = pg_client.post(CANCEL, json={})
+    assert resp.status_code == 502
+    assert _fresh(db_session, tenant).provider_subscription_id == "4242"
+    assert _history(db_session, tenant) == []
+
+
+def test_usd_cancel_after_a_webhook_cancellation_is_idempotent(pg_client, db_session, fw):
+    """Flutterwave already told us (subscription.cancelled): a later cancel does nothing."""
+    tenant = _usd_tenant(db_session, provider_subscription_id=None)
+    db_session.add(
+        SubscriptionHistory(
+            tenant_id=tenant.id,
+            action="cancellation",
+            previous_tier=tenant.subscription_tier,
+            new_tier=tenant.subscription_tier,
+            previous_status="active",
+            new_status="active",
+            changed_by_type="webhook",
+            changed_by_name="Flutterwave Webhook",
+            reason="Flutterwave subscription cancelled; access continues until the period ends",
+            event_metadata={"subscription_ends_at": tenant.subscription_ends_at.isoformat()},
+        )
+    )
+    db_session.commit()
+    _login(tenant)
+    resp = pg_client.post(CANCEL, json={})
+    assert resp.status_code == 200
+    assert resp.json()["provider_cancel"] == "ok"
+    assert fw.cancelled == [] and fw.find_calls == [] and fw.get_calls == []
+    assert len(_history(db_session, tenant, "cancellation")) == 1
+
+
+def test_usd_cancel_ignores_a_webhook_cancellation_of_an_earlier_period(pg_client, db_session, fw):
+    tenant = _usd_tenant(db_session, provider_subscription_id=None)
+    row = SubscriptionHistory(
+        tenant_id=tenant.id,
+        action="cancellation",
+        previous_tier="professional",
+        new_tier="professional",
+        previous_status="active",
+        new_status="active",
+        changed_by_type="webhook",
+        changed_by_name="Flutterwave Webhook",
+        reason="old",
+        event_metadata={},
+    )
+    db_session.add(row)
+    db_session.commit()
+    # The tenant paid again since: the period moved after that cancellation.
+    tenant.subscription_starts_at = datetime.now(UTC) + timedelta(seconds=5)
+    db_session.commit()
+    _login(tenant)
+    resp = pg_client.post(CANCEL, json={})
+    assert resp.status_code == 200
+    assert resp.json()["provider_cancel"] == "not_found"  # the lookup ran: not treated as done
+
+
+# ---- fix round 1, item 4: the tenant changed during the provider call ---------------------
+
+
+@pytest.mark.parametrize("change", ["subscription_id", "period"])
+def test_usd_cancel_is_refused_when_a_checkout_settled_during_the_provider_call(
+    pg_client, db_session, fw, change
+):
+    tenant = _usd_tenant(db_session)
+    before = tenant.subscription_ends_at
+
+    def meanwhile():
+        row = db_session.get(Tenant, tenant.id)
+        if change == "subscription_id":
+            row.provider_subscription_id = "9001"
+        else:
+            row.subscription_starts_at = NOW
+        db_session.commit()
+
+    fw.cancel_hook = meanwhile
+    _login(tenant)
+    resp = pg_client.post(CANCEL, json={})
+    assert resp.status_code == 409
+    assert resp.json()["detail"] == {
+        "code": "subscription_changed",
+        "message": (
+            "Your subscription changed while we processed this request. "
+            "Please review it and try again."
+        ),
+    }
+    fresh = _fresh(db_session, tenant)
+    assert fresh.subscription_ends_at == before
+    assert _history(db_session, tenant) == []
+
+
+def test_usd_downgrade_is_refused_when_the_tenant_changed_during_the_provider_call(
+    pg_client, db_session, fw
+):
+    tenant = _usd_tenant(db_session)
+
+    def meanwhile():
+        row = db_session.get(Tenant, tenant.id)
+        row.provider_subscription_id = "9001"
+        db_session.commit()
+
+    fw.cancel_hook = meanwhile
+    _login(tenant)
+    assert pg_client.post(DOWNGRADE, json={"tier": "lite"}).status_code == 409
+    assert _history(db_session, tenant) == []
+
+
+# ---- fix round 1, item 5: the quote is computed before the cancel commits ------------------
+
+
+def test_usd_downgrade_prices_the_target_before_cancelling(pg_client, db_session, fw, monkeypatch):
+    tenant = _usd_tenant(db_session)
+
+    def boom(plan, currency, cycle):
+        raise RuntimeError("catalog unreadable")
+
+    monkeypatch.setattr(subscription_service_module, "plan_price_minor", boom)
+    _login(tenant)
+    resp = pg_client.post(DOWNGRADE, json={"tier": "lite"})
+    assert resp.status_code == 500
+    assert fw.cancelled == []  # nothing was cancelled at the provider
+    fresh = _fresh(db_session, tenant)
+    assert fresh.provider_subscription_id == "4242"
+    assert _history(db_session, tenant) == []
