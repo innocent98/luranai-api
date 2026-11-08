@@ -154,9 +154,14 @@ class FlutterwaveWebhookService:
             # This very charge was settled between the pre-check and the lock.
             self.db.commit()
             return dict(ALREADY_PROCESSED)
-        if row.status == "success" and row.provider_transaction_id is not None:
+        if (
+            row.status == "success"
+            and row.provider_transaction_id is not None
+            and not row.reference.startswith("flw_")
+        ):
             # The checkout was paid by another charge and this tx_ref was used again: a later
-            # charge of the same subscription, not a second payment for the checkout.
+            # charge of the same subscription, not a second payment for the checkout. Our own
+            # `flw_` renewal rows are excluded: their reference is derived, never a checkout's.
             self.db.commit()
             return await self._renewal_charge(charge, tenant_id=tenant_id)
         if row.status != "pending":
@@ -201,6 +206,7 @@ class FlutterwaveWebhookService:
         if charge.status not in ("success", "failed"):
             return dict(SKIPPED)
 
+        mapped_by_tx_ref = tenant_id is not None
         if tenant_id is None:
             if not charge.customer_email:
                 logger.error(
@@ -258,7 +264,30 @@ class FlutterwaveWebhookService:
             return dict(SKIPPED)
 
         if charge.status == "failed":
+            if mapped_by_tx_ref:
+                # The tenant came from a reused tx_ref alone: nothing proves this failure is the
+                # tenant's own renewal, so it is never allowed to flag the tenant.
+                self.db.commit()
+                logger.error(
+                    "Flutterwave failed charge {} (tenant {}) reached through a reused tx_ref; "
+                    "tenant left unchanged (reconcile manually)",
+                    provider_tx,
+                    tenant_id,
+                )
+                return dict(SKIPPED)
             return await self._failed_renewal(tenant, charge, tier, cycle, expected)
+
+        # Before the amount check: a late, legitimately paid renewal of an older plan is a
+        # success that must not move the period, whatever it cost.
+        starts = ensure_utc_aware(tenant.subscription_starts_at)
+        paid_at = ensure_utc_aware(charge.paid_at)
+        if paid_at is not None and starts is not None and paid_at < starts:
+            row = self._insert_row(tenant_id, charge, tier, cycle, "pending")
+            if row is None:
+                return dict(ALREADY_PROCESSED)
+            self._record_out_of_order(tenant, row, charge, paid_at)
+            self.db.commit()
+            return dict(PROCESSED)
 
         if charge.amount < expected:
             # E.g. the old plan renewed after a failed upgrade swap: not this tenant's renewal.
@@ -286,12 +315,6 @@ class FlutterwaveWebhookService:
         if row is None:
             return dict(ALREADY_PROCESSED)
         row_id = row.id
-        starts = ensure_utc_aware(tenant.subscription_starts_at)
-        paid_at = ensure_utc_aware(charge.paid_at)
-        if paid_at is not None and starts is not None and paid_at < starts:
-            self._record_out_of_order(tenant, row, charge, paid_at)
-            self.db.commit()
-            return dict(PROCESSED)
 
         with self.db.begin_nested():
             reward_id = settle_successful_charge(
@@ -344,7 +367,8 @@ class FlutterwaveWebhookService:
         """What one renewal of this tenant must cost (USD cents), or None when unknown.
 
         A paid tier has a fixed plan price; enterprise is custom, so its expectation is the
-        amount of the tenant's latest successful Flutterwave payment.
+        amount of the tenant's latest successful enterprise Flutterwave payment of the same
+        billing cycle (no such payment: unknown, fail closed).
         """
         if tier in checkout.PAID_TIERS:
             try:
@@ -358,6 +382,8 @@ class FlutterwaveWebhookService:
                 PaymentTransaction.tenant_id == tenant_id,
                 PaymentTransaction.provider == "flutterwave",
                 PaymentTransaction.status == "success",
+                PaymentTransaction.tier == "enterprise",
+                PaymentTransaction.billing_cycle == cycle,
             )
             .order_by(
                 PaymentTransaction.paid_at.desc().nulls_last(),
