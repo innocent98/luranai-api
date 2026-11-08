@@ -153,6 +153,23 @@ Error: 409 `{"code":"payment_mismatch","message":"This payment does not match th
   - Errors: 400 `{"code":"currency_unchanged"}`, 502 `provider_error`.
 - `GET /api/v1/platform/subscriptions/billing-flags?status=open|resolved|all` lists tenants whose first
   naira payment used a non-NG card. The payment stands; this is for review only.
+- **Billing-flags row** (exact fields): `id`, `tenant_id`, `tenant_name`, `reason` (`"non_ng_card_on_naira"`),
+  `card_country` (ISO-2 or null), `status` (`open` or `resolved`), `payment_reference` (nullable), `created_at`,
+  `reviewed_by` (nullable admin id), `reviewed_at` (nullable), and `resolution` (nullable text).
+  - **Trap:** the fields are `reviewed_*`, not `resolved_*`.
+- **Tenants list** (`GET /api/v1/platform/tenants`) and tenant detail (`GET /api/v1/platform/tenants/{id}`) gain:
+  - `billing_currency`: `"NGN"` or `"USD"`, never null (legacy tenants are NGN).
+  - `billing_provider`: `"paystack"`, `"flutterwave"` or null.
+  - The tenants list has **no** `total_revenue` field, now or before.
+- **Subscription details** (`GET /api/v1/platform/subscriptions/{tenant_id}`) gains `billing_currency`,
+  `billing_provider` and `billing_currency_locked`, plus `revenue_by_currency`.
+  - `revenue_by_currency` is an object of **minor-unit integers** keyed by currency, e.g.
+    `{"NGN": 4500000, "USD": 1500}`.
+  - `total_revenue_naira` stays as a **major-unit float of NGN payments only**. It summed all
+    currencies before; it no longer does.
+- **Units in the financials endpoints** (`/api/v1/platform/financials/*?currency=NGN|USD`): every money
+  figure is a **major-unit float in the requested currency**, as today (naira for NGN, dollars for USD).
+  The response `currency` echoes the request. Never sum two calls with different currencies.
 - `POST /api/v1/platform/subscriptions/billing-flags/{flag_id}/resolve` with body `{"resolution":"..."}`
   resolves a flag. A flag that is already resolved returns 409.
 - `POST /api/v1/platform/pricing/enterprise/calculate`: the body is
@@ -165,6 +182,9 @@ Error: 409 `{"code":"payment_mismatch","message":"This payment does not match th
   `{"members":25,"billing_cycle":"annual","reason":"..."}` creates a custom card plan on the tenant's
   provider, in the tenant's currency. Creating a new offer voids the previous open one. `GET` on the
   same path returns the open offer, or 404.
+  - Response (POST 201 and GET 200): `{offer_id, currency, members, billing_cycle, amount, amount_display, provider, status}`.
+    `amount` is minor units. This is the same shape as `my-subscription.enterprise_offer`, plus `provider` and `status`
+    (`open`, `paid` or `void`).
 - Financial endpoints take `?currency=NGN|USD` (default NGN) and return `available_currencies`.
 
 ## 8. Verification table
