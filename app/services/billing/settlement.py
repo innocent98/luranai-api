@@ -1,0 +1,218 @@
+"""Shared "settle a successful charge" core, used by every billing provider.
+
+The Paystack ``charge.success`` handler keeps its own flow (and calls the helpers here);
+Flutterwave settles through :func:`settle_successful_charge`. Money is integer minor units.
+"""
+
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
+
+from loguru import logger
+from sqlalchemy import and_, or_, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.db.models.billing_flag import BillingReviewFlag
+from app.db.models.payment import PaymentTransaction
+from app.db.models.subscription import SubscriptionHistory
+from app.db.models.tenant import Tenant
+from app.services.billing.currency import confirm_billing_currency, normalize_country
+from app.services.billing.providers.base import VerifiedCharge
+from app.services.referral import rewards as referral_rewards
+from app.services.subscription_service import SubscriptionService
+
+USD_GRACE = timedelta(days=3)
+NON_NG_CARD_ON_NAIRA = "non_ng_card_on_naira"
+
+
+def period_length(billing_cycle: str) -> timedelta:
+    """Length of one paid period: annual 365 days, anything else (monthly) 30 days."""
+    return timedelta(days=365) if billing_cycle == "annual" else timedelta(days=30)
+
+
+def create_referral_reward(db: Session, transaction: PaymentTransaction) -> UUID | None:
+    """Create the referral reward for a just-settled payment, without ever affecting it.
+
+    Runs inside a SAVEPOINT and swallows every failure (including a failed SQL statement,
+    which would otherwise abort the Postgres transaction): the payment, the upgrade and the
+    history row are already in the session and must still commit. Logs ids only. A reward lost
+    here is recreated by the daily ``reconcile_missing_rewards`` job, because a replay of this
+    event returns early and would never retry it.
+
+    Returns the id of the reward this call newly created, or ``None`` (not earned, already
+    rewarded, or a swallowed failure), so the caller sends the conversion notice once, after
+    its own commit.
+    """
+    tenant_id, reference, paid_at = (
+        transaction.tenant_id,
+        transaction.reference,
+        transaction.paid_at,
+    )
+    reward_id: UUID | None = None
+    try:
+        with db.begin_nested():
+            reward = referral_rewards.create_reward_for_first_payment(
+                db, tenant_id, reference, paid_at
+            )
+            if reward is not None:
+                reward_id = reward.id  # read inside the block: attributes expire on release
+    except Exception as exc:  # noqa: BLE001 - rewarding must never break the payment path
+        logger.error(
+            f"Referral reward creation failed for tenant {tenant_id}, payment {reference}: "
+            f"{type(exc).__name__}"
+        )
+        return None
+    return reward_id
+
+
+def _is_earliest_success(db: Session, transaction: PaymentTransaction) -> bool:
+    """True when no other successful payment of the tenant precedes this one.
+
+    Ordered by ``paid_at``, ties broken by ``created_at``; the transaction itself is excluded.
+    """
+    if transaction.paid_at is None:
+        return False
+    earlier = db.scalar(
+        select(PaymentTransaction.id)
+        .where(
+            PaymentTransaction.tenant_id == transaction.tenant_id,
+            PaymentTransaction.status == "success",
+            PaymentTransaction.id != transaction.id,
+            PaymentTransaction.paid_at.is_not(None),
+            or_(
+                PaymentTransaction.paid_at < transaction.paid_at,
+                and_(
+                    PaymentTransaction.paid_at == transaction.paid_at,
+                    PaymentTransaction.created_at < transaction.created_at,
+                ),
+            ),
+        )
+        .limit(1)
+    )
+    return earlier is None
+
+
+def flag_foreign_card_on_first_naira_charge(
+    db: Session,
+    tenant_id: UUID,
+    transaction: PaymentTransaction,
+    card_country: str | None,
+) -> BillingReviewFlag | None:
+    """Raise one open review flag when a non-Nigerian card paid the tenant's first Naira charge.
+
+    Never blocks or reverses the payment (the money is taken). The insert runs in a SAVEPOINT;
+    the (tenant_id, reason) unique key makes it once-only, and a violation returns ``None``.
+    """
+    if transaction.currency != "NGN":
+        return None
+    country = normalize_country(card_country)
+    if country is None or country == "NG":
+        return None
+    if not _is_earliest_success(db, transaction):
+        return None
+    try:
+        with db.begin_nested():
+            flag = BillingReviewFlag(
+                tenant_id=tenant_id,
+                payment_id=transaction.id,
+                reason=NON_NG_CARD_ON_NAIRA,
+                card_country=country,
+                status="open",
+            )
+            db.add(flag)
+        return flag
+    except IntegrityError:
+        return None
+
+
+def settle_successful_charge(
+    db: Session,
+    transaction: PaymentTransaction,
+    charge: VerifiedCharge,
+    *,
+    actor_name: str,
+) -> UUID | None:
+    """Apply a verified successful charge to its pending transaction and the tenant.
+
+    The caller holds the transaction row lock and has checked ``transaction.status != "success"``.
+    Does NOT commit: the caller commits, then sends the referral conversion notice for the
+    returned reward id. An upgrade failure propagates so the caller can roll back and leave the
+    transaction pending for a retry.
+    """
+    now = datetime.now(UTC)
+    paid_at = charge.paid_at or now
+
+    transaction.status = "success"
+    transaction.paid_at = paid_at
+    transaction.customer_email = charge.customer_email
+    transaction.provider_transaction_id = charge.transaction_id
+    transaction.channel = "card"
+
+    tenant = db.query(Tenant).filter(Tenant.id == transaction.tenant_id).first()
+    previous_tier = tenant.subscription_tier if tenant else None
+    previous_status = tenant.subscription_status if tenant else None
+
+    SubscriptionService(db).upgrade_subscription(
+        tenant_id=transaction.tenant_id,
+        tier=transaction.tier,
+        billing_cycle=transaction.billing_cycle,
+    )
+    logger.info(
+        f"Upgraded tenant {transaction.tenant_id} to {transaction.tier} {transaction.billing_cycle}"
+    )
+
+    tenant = db.query(Tenant).filter(Tenant.id == transaction.tenant_id).first()
+    if tenant is not None:
+        if transaction.provider == "flutterwave":
+            tenant.subscription_starts_at = paid_at
+            tenant.subscription_ends_at = (
+                paid_at + period_length(transaction.billing_cycle) + USD_GRACE
+            )
+        tenant.billing_provider = transaction.provider
+        confirm_billing_currency(tenant, transaction.currency, paid_at)  # type: ignore[arg-type]
+
+    db.add(
+        SubscriptionHistory(
+            tenant_id=transaction.tenant_id,
+            action="upgrade",
+            previous_tier=previous_tier,
+            new_tier=transaction.tier,
+            previous_status=previous_status,
+            new_status="active",
+            changed_by_type="webhook",
+            changed_by_name=actor_name,
+            reason=f"Payment successful for {transaction.tier} {transaction.billing_cycle}",
+            event_metadata={
+                "transaction_reference": transaction.reference,
+                "amount": transaction.amount,
+                "billing_cycle": transaction.billing_cycle,
+            },
+            payment_reference=transaction.reference,
+        )
+    )
+
+    try:
+        from app.services.promotional_grant_service import PromotionalGrantService
+
+        PromotionalGrantService(db).mark_converted_for_tenant(
+            tenant_id=transaction.tenant_id,
+            paid_tier=transaction.tier,
+            paid_billing_cycle=transaction.billing_cycle,
+        )
+    except Exception as promo_exc:  # noqa: BLE001 - never breaks the payment path
+        logger.error(
+            f"Promo conversion mark failed for tenant {transaction.tenant_id}: {promo_exc}"
+        )
+
+    new_reward_id = create_referral_reward(db, transaction)
+
+    try:
+        flag_foreign_card_on_first_naira_charge(
+            db, transaction.tenant_id, transaction, charge.card_country
+        )
+    except Exception as exc:  # noqa: BLE001 - a review flag must never break the payment path
+        logger.error(
+            f"Foreign-card flag failed for tenant {transaction.tenant_id}: {type(exc).__name__}"
+        )
+
+    return new_reward_id

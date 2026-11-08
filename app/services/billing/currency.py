@@ -39,3 +39,13 @@ def normalize_country(value: object) -> str | None:
 def currency_for_country(country: str | None) -> Currency:
     """Location-only currency rule (spec §16): Nigeria pays NGN, everywhere else USD."""
     return "NGN" if normalize_country(country) == "NG" else "USD"
+
+
+def confirm_billing_currency(tenant: "Tenant", currency: Currency, now: datetime) -> None:
+    """A successful charge is the authority on the tenant's currency (spec §16 soft lock).
+
+    Called on every paid charge, so a lapsed tenant who re-subscribes from abroad moves to USD.
+    ``billing_currency_locked_at`` records when a payment last confirmed the currency.
+    """
+    tenant.billing_currency = currency
+    tenant.billing_currency_locked_at = now

@@ -11,6 +11,8 @@ from sqlalchemy.orm import Session
 from app.db.models.payment import PaymentTransaction
 from app.db.models.subscription import SubscriptionHistory
 from app.db.models.tenant import Tenant
+from app.services.billing import settlement
+from app.services.billing.currency import confirm_billing_currency
 from app.services.referral import notifications as referral_notifications
 from app.services.referral import payouts as referral_payouts
 from app.services.referral import rewards as referral_rewards
@@ -167,6 +169,27 @@ class WebhookHandlerService:
                     f"Promo conversion mark failed for tenant {transaction.tenant_id}: {promo_exc}"
                 )
 
+            # Dual-currency hooks: record the provider, confirm NGN as the billing currency
+            # (the paid charge is the authority) and flag a foreign card on the first Naira
+            # charge. Own guard so a failure here never reads as an upgrade failure.
+            try:
+                if tenant is not None:
+                    tenant.billing_provider = "paystack"
+                    confirm_billing_currency(tenant, "NGN", transaction.paid_at)
+                authorization = data.get("authorization") or {}
+                card_country = authorization.get("country_code")
+                settlement.flag_foreign_card_on_first_naira_charge(
+                    self.db,
+                    transaction.tenant_id,
+                    transaction,
+                    card_country if isinstance(card_country, str) else None,
+                )
+            except Exception as hook_exc:  # noqa: BLE001 - never breaks the payment path
+                logger.error(
+                    f"Billing currency hooks failed for tenant {transaction.tenant_id}: "
+                    f"{type(hook_exc).__name__}"
+                )
+
         except Exception as e:
             logger.error(f"Failed to upgrade tenant subscription: {e}")
             transaction.error_message = f"Subscription upgrade failed: {str(e)}"
@@ -190,38 +213,8 @@ class WebhookHandlerService:
         }
 
     def _create_referral_reward(self, transaction: PaymentTransaction) -> UUID | None:
-        """Create the referral reward for a just-settled payment, without ever affecting it.
-
-        Runs inside a SAVEPOINT and swallows every failure (including a failed SQL statement,
-        which would otherwise abort the Postgres transaction): the payment, the upgrade and the
-        history row are already in the session and must still commit. Logs ids only. A reward lost
-        here is recreated by the daily ``reconcile_missing_rewards`` job, because a replay of this
-        event returns early and would never retry it.
-
-        Returns the id of the reward this call newly created, or ``None`` (not earned, already
-        rewarded, or a swallowed failure), so the caller sends the conversion notice once, after
-        its own commit.
-        """
-        tenant_id, reference, paid_at = (
-            transaction.tenant_id,
-            transaction.reference,
-            transaction.paid_at,
-        )
-        reward_id: UUID | None = None
-        try:
-            with self.db.begin_nested():
-                reward = referral_rewards.create_reward_for_first_payment(
-                    self.db, tenant_id, reference, paid_at
-                )
-                if reward is not None:
-                    reward_id = reward.id  # read inside the block: attributes expire on release
-        except Exception as exc:  # noqa: BLE001 - rewarding must never break the payment path
-            logger.error(
-                f"Referral reward creation failed for tenant {tenant_id}, payment {reference}: "
-                f"{type(exc).__name__}"
-            )
-            return None
-        return reward_id
+        """Delegates to the shared settlement core (kept as a method for existing callers)."""
+        return settlement.create_referral_reward(self.db, transaction)
 
     def _handle_transfer_event(self, event_type: str):
         """Referral payout transfers: delegate to the payout module.
@@ -583,6 +576,8 @@ class WebhookHandlerService:
         tier: str,
         billing_cycle: str,
         customer_email: str | None = None,
+        currency: str = "NGN",
+        provider: str = "paystack",
     ) -> PaymentTransaction:
         """
         Create a new payment transaction record.
@@ -594,6 +589,8 @@ class WebhookHandlerService:
             tier: Subscription tier
             billing_cycle: Billing cycle
             customer_email: Customer email (optional)
+            currency: Currency of the amount (default NGN)
+            provider: Billing provider (default paystack)
 
         Returns:
             Created PaymentTransaction
@@ -602,7 +599,8 @@ class WebhookHandlerService:
             tenant_id=tenant_id,
             reference=reference,
             amount=amount,
-            currency="NGN",
+            currency=currency,
+            provider=provider,
             status="pending",
             tier=tier,
             billing_cycle=billing_cycle,

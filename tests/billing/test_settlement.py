@@ -1,0 +1,293 @@
+"""Settlement core + Paystack charge.success hooks (Postgres: the handler takes a row lock)."""
+
+from datetime import UTC, datetime, timedelta
+from uuid import uuid4
+
+from sqlalchemy import select
+
+from app.db.models.billing_flag import BillingReviewFlag
+from app.db.models.payment import PaymentTransaction
+from app.db.models.referral import (
+    AttributionSource,
+    Marketer,
+    MarketerStatus,
+    ReferralAttribution,
+    ReferralReward,
+)
+from app.db.models.subscription import SubscriptionHistory
+from app.db.models.tenant import Tenant, TenantCapabilities
+from app.services.billing import settlement
+from app.services.billing.providers.base import VerifiedCharge
+from app.services.billing.settlement import (
+    USD_GRACE,
+    flag_foreign_card_on_first_naira_charge,
+    period_length,
+    settle_successful_charge,
+)
+from app.services.referral import rewards as referral_rewards
+from app.services.webhook_handler_service import WebhookHandlerService
+
+T = datetime(2026, 11, 8, 12, 0, tzinfo=UTC)
+
+
+def _tenant(db, *, tier="trial", status="trial_expired", currency=None, provider=None):
+    tenant = Tenant(
+        name=f"t-{uuid4().hex[:8]}",
+        display_name="Settlement Test",
+        api_key_hash="dummy",
+        subscription_tier=tier,
+        subscription_status=status,
+        billing_currency=currency,
+        billing_provider=provider,
+    )
+    db.add(tenant)
+    db.flush()
+    db.add(TenantCapabilities(tenant_id=tenant.id))
+    db.flush()
+    return tenant
+
+
+def _tx(db, tenant, *, currency="NGN", provider="paystack", tier="lite", amount=1_000_000):
+    tx = PaymentTransaction(
+        tenant_id=tenant.id,
+        reference=f"ref_{uuid4().hex[:12]}",
+        amount=amount,
+        currency=currency,
+        provider=provider,
+        tier=tier,
+        billing_cycle="monthly",
+        status="pending",
+    )
+    db.add(tx)
+    db.commit()
+    return tx
+
+
+def _charge(tx, *, card_country=None, paid_at=T):
+    return VerifiedCharge(
+        provider=tx.provider,
+        transaction_id=f"fw_{uuid4().hex[:8]}",
+        reference=tx.reference,
+        status="success",
+        amount=tx.amount,
+        currency=tx.currency,
+        customer_email="buyer@example.com",
+        card_country=card_country,
+        paid_at=paid_at,
+        raw={},
+    )
+
+
+def _payload(reference, country=None):
+    auth = {"authorization_code": "AUTH_placeholder"}
+    if country is not None:
+        auth["country_code"] = country
+    return {
+        "reference": reference,
+        "channel": "card",
+        "customer": {"email": "buyer@example.com", "customer_code": "CUS_placeholder"},
+        "authorization": auth,
+    }
+
+
+def _flags(db, tenant_id):
+    db.expire_all()
+    return list(
+        db.execute(
+            select(BillingReviewFlag).where(BillingReviewFlag.tenant_id == tenant_id)
+        ).scalars()
+    )
+
+
+def test_period_length_and_grace():
+    assert period_length("monthly") == timedelta(days=30)
+    assert period_length("annual") == timedelta(days=365)
+    assert USD_GRACE == timedelta(days=3)
+
+
+def test_settle_usd_extends_period_and_locks(db_session):
+    tenant = _tenant(db_session)
+    tx = _tx(db_session, tenant, currency="USD", provider="flutterwave", amount=1500)
+
+    settle_successful_charge(db_session, tx, _charge(tx), actor_name="Flutterwave Webhook")
+    db_session.commit()
+    db_session.refresh(tenant)
+    db_session.refresh(tx)
+
+    assert tenant.subscription_tier == "lite"
+    assert tenant.subscription_status == "active"
+    assert tenant.subscription_starts_at == T
+    assert tenant.subscription_ends_at == T + timedelta(days=33)
+    assert tenant.billing_currency == "USD"
+    assert tenant.billing_currency_locked_at == T
+    assert tenant.billing_provider == "flutterwave"
+    assert tx.status == "success"
+    assert tx.paid_at == T
+    assert tx.provider_transaction_id.startswith("fw_")
+    rows = db_session.query(SubscriptionHistory).filter_by(tenant_id=tenant.id).all()
+    assert len(rows) == 1
+    assert rows[0].changed_by_name == "Flutterwave Webhook"
+    assert rows[0].new_tier == "lite"
+
+
+def test_settlement_moves_lapsed_ngn_tenant_to_usd(db_session):
+    tenant = _tenant(
+        db_session, tier="lite", status="canceled", currency="NGN", provider="paystack"
+    )
+    tx = _tx(db_session, tenant, currency="USD", provider="flutterwave", amount=1500)
+
+    settle_successful_charge(db_session, tx, _charge(tx), actor_name="Flutterwave Webhook")
+    db_session.commit()
+    db_session.refresh(tenant)
+
+    assert tenant.billing_currency == "USD"
+    assert tenant.billing_provider == "flutterwave"
+    assert tenant.subscription_status == "active"
+
+
+def test_settle_usd_does_not_flag_foreign_card(db_session):
+    tenant = _tenant(db_session)
+    tx = _tx(db_session, tenant, currency="USD", provider="flutterwave", amount=1500)
+    settle_successful_charge(
+        db_session, tx, _charge(tx, card_country="GB"), actor_name="Flutterwave Webhook"
+    )
+    assert _flags(db_session, tenant.id) == []
+
+
+def test_paystack_first_charge_foreign_card_flags_once(db_session):
+    tenant = _tenant(db_session)
+    first = _tx(db_session, tenant)
+    handler = WebhookHandlerService(db_session)
+
+    result = handler.handle_event("charge.success", _payload(first.reference, "gb"))
+
+    assert result["status"] == "success"
+    flags = _flags(db_session, tenant.id)
+    assert len(flags) == 1
+    assert flags[0].card_country == "GB"
+    assert flags[0].status == "open"
+    assert flags[0].reason == "non_ng_card_on_naira"
+    assert flags[0].payment_id == first.id
+    db_session.refresh(tenant)
+    assert tenant.subscription_tier == "lite"  # money taken, never cancelled
+
+    renewal = _tx(db_session, tenant)
+    handler.handle_event("charge.success", _payload(renewal.reference, "GB"))
+    assert len(_flags(db_session, tenant.id)) == 1
+
+
+def test_flag_helper_unique_violation_returns_none(db_session):
+    tenant = _tenant(db_session)
+    tx = _tx(db_session, tenant)
+    tx.status = "success"
+    tx.paid_at = T
+    db_session.commit()
+
+    first = flag_foreign_card_on_first_naira_charge(db_session, tenant.id, tx, "US")
+    assert first is not None
+    assert flag_foreign_card_on_first_naira_charge(db_session, tenant.id, tx, "US") is None
+    assert len(_flags(db_session, tenant.id)) == 1
+
+
+def test_flag_not_raised_when_earlier_success_exists(db_session):
+    tenant = _tenant(db_session)
+    earlier = _tx(db_session, tenant)
+    earlier.status = "success"
+    earlier.paid_at = T - timedelta(days=30)
+    current = _tx(db_session, tenant)
+    current.status = "success"
+    current.paid_at = T
+    db_session.commit()
+
+    assert flag_foreign_card_on_first_naira_charge(db_session, tenant.id, current, "GB") is None
+    assert _flags(db_session, tenant.id) == []
+
+
+def test_flag_missing_empty_or_invalid_country_no_flag(db_session):
+    tenant = _tenant(db_session)
+    tx = _tx(db_session, tenant)
+    tx.status = "success"
+    tx.paid_at = T
+    db_session.commit()
+    for value in (None, "", "  ", "GBR", "NG", "ng"):
+        assert flag_foreign_card_on_first_naira_charge(db_session, tenant.id, tx, value) is None
+    assert _flags(db_session, tenant.id) == []
+
+
+def test_paystack_ng_card_no_flag(db_session):
+    tenant = _tenant(db_session)
+    tx = _tx(db_session, tenant)
+    WebhookHandlerService(db_session).handle_event("charge.success", _payload(tx.reference, "NG"))
+    assert _flags(db_session, tenant.id) == []
+
+
+def test_paystack_missing_country_no_flag(db_session):
+    tenant = _tenant(db_session)
+    tx = _tx(db_session, tenant)
+    WebhookHandlerService(db_session).handle_event("charge.success", _payload(tx.reference))
+    assert _flags(db_session, tenant.id) == []
+
+
+def test_paystack_charge_locks_ngn_and_sets_provider(db_session):
+    tenant = _tenant(db_session, tier="lite", status="canceled", currency="USD")
+    tx = _tx(db_session, tenant)
+
+    WebhookHandlerService(db_session).handle_event("charge.success", _payload(tx.reference, "NG"))
+    db_session.refresh(tenant)
+    db_session.refresh(tx)
+
+    assert tenant.billing_currency == "NGN"
+    assert tenant.billing_provider == "paystack"
+    assert tenant.billing_currency_locked_at == tx.paid_at
+
+
+def test_create_transaction_defaults_and_overrides(db_session):
+    tenant = _tenant(db_session)
+    handler = WebhookHandlerService(db_session)
+    default = handler.create_transaction(tenant.id, f"r_{uuid4().hex[:8]}", 100, "lite", "monthly")
+    assert (default.currency, default.provider) == ("NGN", "paystack")
+    usd = handler.create_transaction(
+        tenant.id, f"r_{uuid4().hex[:8]}", 1500, "lite", "monthly", currency="USD",
+        provider="flutterwave",
+    )  # fmt: skip
+    assert (usd.currency, usd.provider) == ("USD", "flutterwave")
+
+
+def test_referral_reward_from_usd_settlement(db_session, monkeypatch):
+    tenant = _tenant(db_session)
+    marketer = Marketer(
+        name="Marketer",
+        email=f"m_{uuid4().hex[:6]}@marketer-co.example",
+        code=f"code-{uuid4().hex[:8]}",
+        status=MarketerStatus.ACTIVE,
+    )
+    db_session.add(marketer)
+    db_session.flush()
+    db_session.add(
+        ReferralAttribution(
+            tenant_id=tenant.id,
+            marketer_id=marketer.id,
+            source=AttributionSource.COOKIE,
+            self_referral=False,
+            attributed_at=T - timedelta(days=10),
+        )
+    )
+    tenant.created_at = T - timedelta(days=10)
+    tx = _tx(db_session, tenant, currency="USD", provider="flutterwave", amount=1500)
+
+    calls = []
+    original = referral_rewards.create_reward_for_first_payment
+
+    def spy(db, tenant_id, reference, paid_at):
+        calls.append(reference)
+        return original(db, tenant_id, reference, paid_at)
+
+    monkeypatch.setattr(settlement.referral_rewards, "create_reward_for_first_payment", spy)
+
+    reward_id = settle_successful_charge(db_session, tx, _charge(tx), actor_name="FW")
+    db_session.commit()
+
+    assert calls == [tx.reference]
+    assert reward_id is not None
+    reward = db_session.get(ReferralReward, reward_id)
+    assert reward.amount_kobo == 500_000
