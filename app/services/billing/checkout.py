@@ -244,8 +244,12 @@ def _add_history_note(db: Session, reference: str, key: str, value: str) -> None
         row.event_metadata = {**(row.event_metadata or {}), key: value}
 
 
-def _held_by_other_tenant(db: Session, subscription_id: str, tenant_id: UUID) -> bool:
-    """True when another tenant row already references this provider subscription id."""
+def held_by_other_tenant(db: Session, subscription_id: str, tenant_id: UUID) -> bool:
+    """True when another tenant row already references this provider subscription id.
+
+    Shared rule: a subscription another tenant holds is never cancelled or bound on behalf of
+    this one (checkout cleanup, the swap, and the USD cancel).
+    """
     return (
         db.scalar(
             select(Tenant.id)
@@ -279,7 +283,7 @@ async def _lookup_new_subscription(
     new_id = await provider.find_subscription_id(stored_email, plan_id)
     if new_id is None:
         return None
-    if _held_by_other_tenant(db, new_id, tenant_id):
+    if held_by_other_tenant(db, new_id, tenant_id):
         logger.error(
             "Subscription found for transaction {} (tenant {}) is held by another tenant; "
             "not used",
@@ -343,9 +347,18 @@ async def _swap_provider_subscription(
         new_id = None
     if new_id is not None:
         tenant.provider_subscription_id = new_id
+        logger.info(
+            "Bound subscription {} to tenant {} (transaction {}, previous subscription {})",
+            new_id,
+            tenant_id,
+            transaction_id,
+            old_id,
+        )
     elif cancelled:
-        # No id is recorded. A missing id is resolved at cancel time by a lookup on the stored
-        # e-mail (Task 10 implements that); until then renewals can only be stopped manually.
+        # No id is recorded. It is resolved at cancel time (SubscriptionService.
+        # cancel_usd_subscription looks it up with the authenticated user's e-mail; the row
+        # e-mail is the payer's after settlement and is not trusted); until then renewals can
+        # only be stopped manually.
         tenant.provider_subscription_id = None
 
 
@@ -449,11 +462,23 @@ async def _refuse_charge(
             tenant_id,
             provider_tx,
         )
-        if (
-            cancel_new_subscription
-            and stale_credit
-            and _sibling_settled_since_credit(db, tenant_id, credit_created_at)
-        ):
+        sibling_settled = check_failed = False
+        if cancel_new_subscription and stale_credit:
+            try:
+                sibling_settled = _sibling_settled_since_credit(db, tenant_id, credit_created_at)
+            except Exception as exc:  # noqa: BLE001 - the refusal (409) must survive a DB error
+                db.rollback()
+                check_failed = True  # fail closed: no automatic cancel
+                logger.error(
+                    "Checking sibling settlements of tenant {} for refused transaction {} "
+                    "failed: {}",
+                    tenant_id,
+                    tx_id,
+                    type(exc).__name__,
+                )
+        if check_failed:
+            pass  # already logged above; the refusal log line is the reconciliation record
+        elif sibling_settled:
             logger.error(
                 "A sibling checkout of tenant {} settled meanwhile; not auto-cancelling the "
                 "subscription of refused transaction {}",

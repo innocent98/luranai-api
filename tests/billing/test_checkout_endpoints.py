@@ -1424,7 +1424,7 @@ def test_stale_credit_refusal_skips_cancel_when_a_sibling_settled(pg_client, db_
 # ---- swap failure logs the ids -----------------------------------------------------------
 
 
-def test_swap_failure_logs_old_and_new_ids_only(pg_client, db_session, fw):
+def test_swap_failure_logs_the_old_id_and_no_emails(pg_client, db_session, fw):
     from loguru import logger
 
     messages: list[str] = []
@@ -1442,3 +1442,45 @@ def test_swap_failure_logs_old_and_new_ids_only(pg_client, db_session, fw):
     text = "\n".join(messages)
     assert "4242" in text  # old id, for manual reconciliation
     assert "owner@example.com" not in text and PAYER_EMAIL not in text
+
+
+def test_swap_logs_the_new_subscription_id_it_binds(pg_client, db_session, fw):
+    from loguru import logger
+
+    messages: list[str] = []
+    sink = logger.add(lambda m: messages.append(str(m)), level="INFO")
+    try:
+        tenant = _credited_tenant(db_session)
+        tx = _pending(db_session, tenant, tier="professional", amount=3250, credit=750)
+        fw.charge = _charge(tx, customer_email=PAYER_EMAIL)
+        fw.new_subscription_id = "9001"
+        _login(tenant)
+        assert _verify(pg_client, tx).status_code == 200
+    finally:
+        logger.remove(sink)
+    db_session.expire_all()
+    assert db_session.get(Tenant, tenant.id).provider_subscription_id == "9001"
+    bind_lines = [m for m in messages if "9001" in m]
+    assert bind_lines, "the bound subscription id must be logged"
+    text = "\n".join(bind_lines)
+    assert str(tenant.id) in text and "4242" in text
+    assert "owner@example.com" not in text and PAYER_EMAIL not in text
+
+
+def test_a_failing_sibling_check_keeps_the_409_and_skips_the_cancel(
+    pg_client, db_session, fw, monkeypatch
+):
+    tenant = _credited_tenant(db_session)
+    tx = _pending(db_session, tenant, tier="professional", amount=3250, credit=750)
+    fw.charge = _charge(tx)
+    _stale(db_session, tenant)
+    _login(tenant)
+
+    def boom(db, tenant_id, credit_created_at):
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr(checkout, "_sibling_settled_since_credit", boom)
+    resp = _verify(pg_client, tx)
+    assert resp.status_code == 409
+    assert resp.json()["detail"]["code"] == "payment_mismatch"
+    assert fw.find_calls == [] and fw.cancelled == []  # fail closed: no automatic cancel
