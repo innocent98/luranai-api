@@ -14,15 +14,17 @@
 
 - Money is integer minor units everywhere (kobo for NGN, cents for USD). No float math on amounts; display strings are built from integers.
 - USD prices (cents): lite 1500 / 15000, professional 4000 / 40000, growth 7000 / 70000 (monthly / annual; annual = 10 × monthly). Trial 0/0, enterprise 0/0 on the plan row.
-- USD enterprise: 300 cents × members per month; annual = 10 × monthly.
-- NGN prices, NGN enterprise calculator, conversation caps, referral reward (₦5,000 NGN payout): unchanged.
+- Enterprise (spec §16): 300 cents (USD) or 300_000 kobo (NGN) × members per month; annual = 10 × monthly; card payment via an on-demand custom provider plan.
+- NGN prices, conversation caps, referral reward (₦5,000 NGN payout): unchanged.
 - Paystack code is never deleted or rewritten; `/api/v1/webhooks/paystack` route is unchanged. Additive hooks only in `WebhookHandlerService._handle_charge_success`.
 - Config: `BILLING_PROVIDER_NGN` ∈ {`paystack`,`flutterwave`}, default `paystack`. `BILLING_PROVIDER_USD` ∈ {`paystack`,`flutterwave`} or unset; unset ⇒ USD checkout disabled (HTTP 503, code `checkout_unavailable`). Invalid value ⇒ settings fail at startup.
 - All Flutterwave settings are optional (`str | None = None`) so CI (which sets only `PAYSTACK_SECRET_KEY`) still imports settings.
 - Secrets are never logged, printed or echoed into responses. Never read `.env*` files (except `.env.example`).
 - `GET /subscription/plans` with no `currency` returns NGN (back-compat, spec §13).
-- Register contract (agreed with the dashboard session): `POST /auth/register-company` gains optional `pricing_currency` ("NGN"|"USD") and `signup_country` (ISO-2). Unknown/invalid values are ignored (never 422). Lead note 2026-11-08: owner will likely drop `pricing_currency`; code must work from country alone, and the pricing-currency input must be removable by deleting one argument. **No tenant self-switch endpoint** in this plan; currency changes are admin-only.
-- Signup currency: `pricing_currency` if valid, else `signup_country == "NG"` ⇒ NGN, any other/unknown ⇒ USD.
+- **Spec §16 (owner, 2026-11-08 ~20:05) supersedes the pricing switch and hard lock.** Currency is decided by location only. There is no `pricing_currency` input and no tenant self-switch endpoint.
+- Register contract: `POST /auth/register-company` gains optional `signup_country` (ISO-2). Invalid values are ignored, never a 422. It sets the initial `billing_currency` for display: `"NG"` ⇒ NGN, any other or unknown ⇒ USD.
+- **Soft lock:** `has_active_paid_subscription(tenant, now) -> bool` in `app/services/billing/currency.py`. It is true when the tier is not `trial`/`enterprise`, the status is not `trialing`/`trial_expired`, and either `subscription_ends_at > now`, or `subscription_ends_at IS NULL` with status in {`active`,`past_due`,`expiring`}. While true, checkout uses `tenant_currency(tenant)` (fixed currency and provider). While false, checkout uses the request's `country`: `"NG"` ⇒ NGN, else USD. The checkout request gains a lenient `country` field.
+- `billing_currency_locked_at` is kept as "when the current currency was last confirmed by a payment" (informational). `billing_currency_locked` in API responses means `has_active_paid_subscription`.
 - Legacy tenants with `billing_currency IS NULL` are treated as NGN everywhere (`tenant_currency()`).
 - Commits carry no AI attribution of any kind. Push only to `feature/dual-currency-billing` (`git push origin HEAD:feature/dual-currency-billing`).
 - Fast checks before push: `poetry run ruff check app/` and `poetry run black --check app/` plus tests of touched modules.
@@ -48,7 +50,7 @@
 | `app/services/billing/providers/paystack.py` | `PaystackProvider` wrapping `PaystackService` |
 | `app/services/billing/providers/flutterwave.py` | `FlutterwaveProvider` (httpx) |
 | `app/services/billing/registry.py` | `get_provider(name, db)`, `provider_for_currency(currency, db)` |
-| `app/services/billing/currency.py` | `resolve_signup_currency`, `lock_billing_currency`, `override_billing_currency` |
+| `app/services/billing/currency.py` | `normalize_country`, `currency_for_country`, `has_active_paid_subscription`, `confirm_billing_currency`, `override_billing_currency` |
 | `app/services/billing/settlement.py` | `settle_successful_charge`, `period_length`, card-country flag |
 | `app/services/billing/upgrade_credit.py` | `unused_credit_minor`, `first_charge_minor` |
 | `app/services/billing/flutterwave_webhooks.py` | `FlutterwaveWebhookService` (`charge.completed`, `subscription.cancelled`) |
@@ -253,15 +255,16 @@ Behaviour pinned:
 
 **Files:**
 - Modify: `app/schemas/auth.py` (`CompanyRegistrationRequest`), `app/services/company_registration_service.py:~114`
-- Create: `app/services/billing/currency.py` (`resolve_signup_currency` only in this task)
+- Create: `app/services/billing/currency.py` (`normalize_country`, `currency_for_country`, `has_active_paid_subscription` in this task)
 - Test: `tests/billing/test_signup_currency.py`
 
 **Interfaces:**
-- Request fields `pricing_currency: str | None = None`, `signup_country: str | None = None`, each with a `field_validator(mode="before")` that returns the normalized value or `None` for anything unusable (never raises), mirroring `referral_code`'s leniency. `signup_country` normalized to 2 upper-case ASCII letters or `None`.
-- `resolve_signup_currency(signup_country: str | None, pricing_currency: str | None = None) -> Currency` — pricing currency first (one `if` line, removable), then `"NG"` ⇒ NGN, else USD.
-- Tenant creation sets `billing_currency=resolve_signup_currency(...)`, `billing_currency_locked_at=None`. The other `Tenant(` creators (`tenant_service.py:115`, platform `test_fixtures.py:98`) are left NULL ⇒ treated as NGN (documented).
+- Request field `signup_country: str | None = None` with a `field_validator(mode="before")` that normalizes to 2 upper-case ASCII letters, or returns `None` for anything unusable (never raises), mirroring `referral_code`'s leniency. No `pricing_currency` (spec §16). Put the normalizer in `currency.py` as `normalize_country(value: object) -> str | None` so Task 8 reuses it.
+- `currency_for_country(country: str | None) -> Currency` — `"NG"` ⇒ NGN, else USD. (Replaces `resolve_signup_currency`; used by signup and by checkout in Task 8.)
+- Also in this task: `has_active_paid_subscription(tenant, now) -> bool` (rule in Global Constraints), unit-tested with SimpleNamespace tenants: trial ⇒ False; active lite with ends_at None ⇒ True; active lite cancelled with ends_at in the future ⇒ True; canceled with ends_at in the past ⇒ False; trial_expired ⇒ False; past_due with ends_at None ⇒ True.
+- Tenant creation sets `billing_currency=currency_for_country(signup_country)`, `billing_currency_locked_at=None`. The other `Tenant(` creators (`tenant_service.py:115`, platform `test_fixtures.py:98`) are left NULL ⇒ treated as NGN (documented).
 
-- [ ] **Step 1: Failing tests:** unit table — `(None,None)→USD`, `("NG",None)→NGN`, `("GB",None)→USD`, `("NG","USD")→USD`, `("US","NGN")→NGN`, `(None,"EUR")→USD`. Endpoint (`client`, monkeypatch email sending as the existing registration tests do): register with `signup_country="ng"` ⇒ tenant `billing_currency == "NGN"`; with `pricing_currency="bogus", signup_country="Nigeria"` ⇒ 201/200 (same code as today) and `billing_currency == "USD"`.
+- [ ] **Step 1: Failing tests:** `currency_for_country`: `None→USD`, `"NG"→NGN`, `"GB"→USD`. `normalize_country`: `" ng "→"NG"`, `"Nigeria"→None`, `5→None`. The `has_active_paid_subscription` table above. Endpoint (`client`, monkeypatch email sending as the existing registration tests do): registering with `signup_country="ng"` ⇒ tenant `billing_currency == "NGN"`. Registering with `signup_country="Nigeria"` ⇒ same success code as today, and `billing_currency == "USD"`. A request containing `pricing_currency` is rejected by `extra="forbid"` (422), which proves the field does not exist.
 - [ ] **Step 2: Run** `poetry run pytest tests/billing/test_signup_currency.py -v` — FAIL.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** — PASS, plus existing registration tests `poetry run pytest tests -q -k register_company`.
@@ -272,21 +275,21 @@ Behaviour pinned:
 ### Task 7: Settlement core + Paystack hooks (Opus review: money path)
 
 **Files:**
-- Create: `app/services/billing/settlement.py`; extend `app/services/billing/currency.py` with `lock_billing_currency`
+- Create: `app/services/billing/settlement.py`; extend `app/services/billing/currency.py` with `confirm_billing_currency`
 - Modify (additive only): `app/services/webhook_handler_service.py` `_handle_charge_success` and `create_transaction` (accept `currency="NGN"`, `provider="paystack"` kwargs, defaults keep today's behaviour)
 - Test: `tests/billing/test_settlement.py` (Postgres `db_session`, because of `with_for_update`)
 
 **Interfaces:**
 - `period_length(billing_cycle: str) -> timedelta` — monthly 30 days, annual 365 days (matches existing code).
 - `USD_GRACE = timedelta(days=3)`.
-- `lock_billing_currency(tenant: Tenant, currency: Currency, now: datetime) -> None` — sets `billing_currency` if NULL, sets `billing_currency_locked_at` if NULL; never changes an already locked currency.
-- `settle_successful_charge(db: Session, transaction: PaymentTransaction, charge: VerifiedCharge, *, actor_name: str) -> UUID | None` — caller holds the row lock and has checked `transaction.status != "success"`. It: sets transaction `status="success"`, `paid_at=charge.paid_at or now`, `customer_email`, `provider_transaction_id=charge.transaction_id`, `channel`; calls `SubscriptionService.upgrade_subscription(tenant_id, tier, billing_cycle)`; for `provider == "flutterwave"` additionally sets `tenant.subscription_starts_at = paid_at` and `tenant.subscription_ends_at = paid_at + period_length + USD_GRACE`; sets `tenant.billing_provider = transaction.provider`; `lock_billing_currency(tenant, transaction.currency, paid_at)`; adds the `SubscriptionHistory` row (same shape as Paystack's, `changed_by_name=actor_name`); marks promotional grant converted (same try/except as today); creates the referral reward via the existing SAVEPOINT pattern (move `_create_referral_reward`'s body into `settlement.create_referral_reward(db, transaction) -> UUID | None` and have the handler method call it); calls `flag_foreign_card_on_first_naira_charge`. Returns the new reward id; does **not** commit (caller commits then sends `referral_notifications.send_conversion_notices`).
+- `confirm_billing_currency(tenant: Tenant, currency: Currency, now: datetime) -> None` (in `currency.py`) — sets `billing_currency = currency` and `billing_currency_locked_at = now` on every successful charge. The paid charge is the authority (spec §16 soft lock): a lapsed tenant who re-subscribes from abroad moves to USD here.
+- `settle_successful_charge(db: Session, transaction: PaymentTransaction, charge: VerifiedCharge, *, actor_name: str) -> UUID | None` — caller holds the row lock and has checked `transaction.status != "success"`. It: sets transaction `status="success"`, `paid_at=charge.paid_at or now`, `customer_email`, `provider_transaction_id=charge.transaction_id`, `channel`; calls `SubscriptionService.upgrade_subscription(tenant_id, tier, billing_cycle)`; for `provider == "flutterwave"` additionally sets `tenant.subscription_starts_at = paid_at` and `tenant.subscription_ends_at = paid_at + period_length + USD_GRACE`; sets `tenant.billing_provider = transaction.provider`; `confirm_billing_currency(tenant, transaction.currency, paid_at)`; adds the `SubscriptionHistory` row (same shape as Paystack's, `changed_by_name=actor_name`); marks promotional grant converted (same try/except as today); creates the referral reward via the existing SAVEPOINT pattern (move `_create_referral_reward`'s body into `settlement.create_referral_reward(db, transaction) -> UUID | None` and have the handler method call it); calls `flag_foreign_card_on_first_naira_charge`. Returns the new reward id; does **not** commit (caller commits then sends `referral_notifications.send_conversion_notices`).
 - `flag_foreign_card_on_first_naira_charge(db, tenant_id, transaction, card_country: str | None) -> BillingReviewFlag | None` — only when `transaction.currency == "NGN"`, this is the tenant's earliest successful payment, and `card_country` is a value other than `"NG"`. Insert inside a SAVEPOINT; unique violation ⇒ return None.
-- Paystack `_handle_charge_success`: after its existing upgrade, add `tenant.billing_provider = "paystack"` (if NULL), `lock_billing_currency(tenant, "NGN", paid_at)`, and the card-country flag with `data.get("authorization", {}).get("country_code")`. Its existing flow, idempotency, history row and referral call stay as they are.
+- Paystack `_handle_charge_success`: after its existing upgrade, set `tenant.billing_provider = "paystack"`, `confirm_billing_currency(tenant, "NGN", paid_at)`, and the card-country flag with `data.get("authorization", {}).get("country_code")`. Its existing flow, idempotency, history row and referral call stay as they are.
 
 - [ ] **Step 1: Failing tests:**
   - `test_settle_usd_extends_period_and_locks`: flutterwave USD lite monthly, paid_at T ⇒ tenant `subscription_tier "lite"`, `status "active"`, `subscription_ends_at == T + 33 days`, `billing_currency "USD"`, `billing_currency_locked_at == T`, `billing_provider "flutterwave"`, one history row.
-  - `test_lock_never_overrides_locked_currency`.
+  - `test_settlement_moves_lapsed_ngn_tenant_to_usd` (soft lock: an NGN tenant whose plan lapsed pays in USD ⇒ `billing_currency "USD"`, provider `flutterwave`).
   - `test_paystack_first_charge_foreign_card_flags_once`: charge.success with `authorization.country_code "GB"` ⇒ one open flag `card_country "GB"`; a second charge (renewal) ⇒ still one flag; tenant still upgraded (money taken, no cancel).
   - `test_paystack_ng_card_no_flag`, `test_paystack_charge_locks_ngn_and_sets_provider`.
   - `test_referral_reward_from_usd_settlement`: attributed tenant + USD settlement ⇒ `create_reward_for_first_payment` called with the transaction reference (monkeypatch spy), reward is the fixed NGN amount.
@@ -308,8 +311,9 @@ Behaviour pinned:
 **Interfaces:**
 - `unused_credit_minor(old_price_minor: int, period_start: datetime, period_end: datetime, now: datetime) -> int` — `old_price_minor * remaining_seconds // total_seconds`, clamped to `[0, old_price_minor]`, integer only.
 - `MIN_FIRST_CHARGE_CENTS = 100`; `first_charge_minor(new_price_minor: int, credit_minor: int) -> int = max(new_price_minor - credit_minor, MIN_FIRST_CHARGE_CENTS)`.
-- `checkout.start_checkout(db, tenant, user_email, tier, billing_cycle, callback_url) -> CheckoutSession` — currency = `tenant_currency(tenant)`; provider = `provider_for_currency` (None ⇒ raise `CheckoutUnavailable`); NGN path calls the provider exactly like today (amount from `PaystackService`); USD path builds `reference = f"luran_usd_{tenant_id.hex[:8]}_{uuid4().hex[:12]}"`, and when the tenant is USD + `status == "active"` + a paid tier + `billing_provider == "flutterwave"`, applies `first_charge_minor(new_price, unused_credit_minor(old_price, subscription_starts_at, subscription_starts_at + period_length(cycle), now))`. Persists the pending `PaymentTransaction(currency, provider, amount=session.amount, tier, billing_cycle, customer_email)` via `WebhookHandlerService.create_transaction`. History metadata of the eventual settlement includes `upgrade_credit_minor`.
-- Tier rule: keep today's "lower or equal tier ⇒ 400" for active tenants; **allow any paid tier when `subscription_status` is `canceled`/`expired`/`past_due`** (Review Focus 3). Enterprise still refused.
+- `checkout.start_checkout(db, tenant, user_email, tier, billing_cycle, callback_url, country: str | None) -> CheckoutSession` — currency (spec §16 soft lock) = `tenant_currency(tenant)` if `has_active_paid_subscription(tenant, now)`, else `currency_for_country(country)`; provider = `provider_for_currency` (None ⇒ raise `CheckoutUnavailable`); NGN path calls the provider exactly like today (amount from `PaystackService`); USD path builds `reference = f"luran_usd_{tenant_id.hex[:8]}_{uuid4().hex[:12]}"`, and when the tenant is USD + `status == "active"` + a paid tier + `billing_provider == "flutterwave"`, applies `first_charge_minor(new_price, unused_credit_minor(old_price, subscription_starts_at, subscription_starts_at + period_length(cycle), now))`. Persists the pending `PaymentTransaction(currency, provider, amount=session.amount, tier, billing_cycle, customer_email)` via `WebhookHandlerService.create_transaction`. History metadata of the eventual settlement includes `upgrade_credit_minor`.
+- `PaymentInitializeRequest` gains `country: str | None = None` (lenient via `normalize_country`; the dashboard forwards `x-vercel-ip-country` server-side; absent ⇒ USD for a tenant without an active paid subscription). Tests: `test_initialize_trial_ng_country_uses_ngn_paystack`, `test_initialize_trial_no_country_uses_usd`, `test_initialize_active_ngn_tenant_abroad_stays_ngn` (country="GB" ignored while active), `test_initialize_lapsed_ngn_tenant_abroad_gets_usd`.
+- Tier rule: keep today's "lower or equal tier ⇒ 400" for active tenants; **allow any paid tier when `subscription_status` is `canceled`/`expired`/`past_due`** (Review Focus 3). Enterprise is refused in this task; Task 12 opens it for tenants with an open enterprise offer.
 - `checkout.complete_checkout(db, tenant_id, reference: str, transaction_id: str | None) -> PaymentTransaction` — NGN/Paystack: today's behaviour (verify for UI, webhook settles; do not settle here). Flutterwave: requires `transaction_id`; lock the pending row `with_for_update`; if already success ⇒ return it (idempotent); `provider.verify(transaction_id)`; reject unless `charge.status == "success"`, `charge.reference == reference`, `charge.currency == transaction.currency`, `charge.amount == transaction.amount` ⇒ mark row `failed` with `error_message` (fixed text) and raise `CheckoutMismatch`; else `settle_successful_charge(..., actor_name="Flutterwave checkout")`; then, if the tenant had an older `provider_subscription_id`, `provider.cancel(old_id)` (failure logged, not raised; history notes it) and set `provider_subscription_id = await provider.find_subscription_id(email, plan_id)` (None tolerated; webhook/cancel will look it up later); commit; send referral notices.
 - Schemas: `PaymentInitializeResponse.access_code: str | None = None`; add `provider: str`; `amount` doc = minor units of `currency`. `PaymentVerificationRequest` adds `transaction_id: str | None = None` (Flutterwave redirect gives `transaction_id` and `tx_ref`; FE sends `reference=tx_ref`). `PaymentVerificationResponse` adds `provider: str`, `tier: str`, `billing_cycle: str`.
 - Errors (`detail` as dict so the FE can switch on `code`): 503 `{"code":"checkout_unavailable","message":"Card checkout in this currency is not available yet. Please contact us."}`; 409 `{"code":"payment_mismatch","message":"This payment does not match the checkout. You have not been upgraded; contact support if you were charged."}`; 502 `{"code":"provider_error","message":"Payment provider error"}`.
@@ -395,18 +399,28 @@ Behaviour pinned:
 
 ---
 
-### Task 12: USD enterprise calculator
+### Task 12: Enterprise by member count, on-demand custom plan, card checkout (Opus review: money path)
+
+Owner decision 2026-11-08 ~20:06 (spec §16): NGN enterprise = ₦3,000 (300_000 kobo) per member per month; USD = $3 (300 cents) per member per month; yearly = 10 × monthly in both. Enterprise pays by **card** in both currencies through a **custom provider plan the admin creates on demand in the tenant's currency**. No invoice/transfer flow. The conversation-based NGN calculator is retired from `/enterprise/calculate`; `EnterprisePricingCalculator` code and the `/enterprise/tiers` + `/enterprise/compare` endpoints stay untouched (legacy, unused by the new dashboard).
 
 **Files:**
-- Create: `app/services/billing/enterprise_usd.py`
-- Modify: `app/schemas/pricing.py` (`PricingCalculatorRequest`), `app/api/v1/endpoints/platform/pricing.py:247`
-- Test: `tests/billing/test_enterprise_usd.py`
+- Create: `app/services/billing/enterprise.py`, `app/db/models/enterprise_offer.py`
+- Modify: `alembic/versions/dc10_dual_currency_billing.py` (unreleased: add the table there, guarded, dropped first on downgrade), `app/db/models/__init__.py`, `app/services/plan_catalog.py` (`ENTERPRISE_NGN_KOBO_PER_MEMBER_MONTH = 300_000`), `app/schemas/pricing.py`, `app/api/v1/endpoints/platform/pricing.py:247`, `app/api/v1/endpoints/platform/subscriptions.py`, `app/services/billing/providers/{base,paystack,flutterwave}.py`, `app/services/billing/checkout.py`
+- Test: `tests/billing/test_enterprise.py`
 
-**Interfaces:** `enterprise_usd_quote(members: int, billing_cycle: str) -> dict` ⇒ `{"currency":"USD","members","billing_cycle","per_member_monthly":300,"monthly_total":300*members,"total": monthly_total if monthly else 10*monthly_total,"total_display": format_money(...)}`. `PricingCalculatorRequest` gains `currency: Literal["NGN","USD"] = "NGN"`, `members: int | None = Field(None, ge=1)`, `billing_cycle: Literal["monthly","annual"] = "monthly"`; `conversations` becomes optional but required when NGN (model validator ⇒ 422). `POST /platform/pricing/enterprise/calculate` with `currency=USD` returns `EnterpriseUsdQuoteResponse` (union response model); NGN path byte-identical.
+**Interfaces:**
+- `enterprise_quote(currency: Currency, members: int, billing_cycle: str) -> dict` ⇒ `{"currency","members","billing_cycle","per_member_monthly": 300_000 | 300,"monthly_total","total": monthly_total if monthly else 10*monthly_total,"total_display": format_money(total, currency)}`.
+- `POST /platform/pricing/enterprise/calculate` body `{"members": int>=1, "billing_cycle": "monthly"|"annual", "currency": "NGN"|"USD"}` ⇒ `EnterpriseQuoteResponse`. The old `conversations` body ⇒ 422 (retired).
+- `EnterpriseOffer` (table `enterprise_offers`, UUIDMixin+TimestampMixin): `tenant_id` FK CASCADE indexed; `currency String(3)`; `members Integer`; `billing_cycle String(20)`; `amount_minor Integer`; `provider String(20)`; `provider_plan_id String(100)`; `status String(20)` default `"open"` (`open`|`paid`|`void`); `created_by UUID`; `paid_reference String(100) | None`. At most one `open` offer per tenant (creating a new one voids the previous open one).
+- `BillingProvider.create_plan(name: str, amount_minor: int, interval: str, currency: Currency) -> str` (abstract; `interval` ∈ monthly/annual). Paystack: `POST /plan {name, amount, interval: "monthly"|"annually", currency: "NGN"}` ⇒ `data.plan_code` (new httpx call inside `PaystackProvider`; `PaystackService` untouched). Flutterwave: existing `create_plan` with `interval` mapped annual⇒`yearly`, USD only.
+- `BillingProvider.initialize_subscription` gains optional `plan_id: str | None = None`: when given, the provider charges that plan instead of the tier's configured plan. Paystack with `plan_id`: new direct `POST /transaction/initialize {email, amount, plan: plan_id, reference, callback_url, metadata}` in `PaystackProvider` (reference generated by us, `luran_ent_...`).
+- `POST /platform/subscriptions/{tenant_id}/enterprise-offer` (super admin) body `{"members": int>=1, "billing_cycle": "monthly"|"annual", "reason": str}` ⇒ creates the provider plan in `tenant_currency(tenant)` (provider via `provider_for_currency`; None ⇒ 503 `checkout_unavailable`), stores the offer, audit + history (`action="enterprise_offer"`). Response `{offer_id, currency, members, billing_cycle, amount, amount_display, provider, status}`. `GET` same path ⇒ the open offer or 404.
+- Checkout: `tier="enterprise"` in `/upgrade/initialize` is allowed **only** when the tenant has an open offer; currency/provider/amount/plan come from the offer (not from the request `country`). Settlement (Task 7 function) marks the offer `paid` with `paid_reference` and sets tier `enterprise`. Verify/webhook amount checks compare against the offer amount (pending row carries it).
+- `GET /subscription/my-subscription` adds `enterprise_offer: {offer_id, currency, members, billing_cycle, amount, amount_display} | null` so the billing page can show "Pay for your Enterprise plan".
 
-- [ ] **Step 1: Failing tests:** 25 members monthly ⇒ `total 7500`, display `"$75"`; annual ⇒ `75000`; USD without members ⇒ 422; NGN request without currency still returns today's keys (`total_cost_kobo`).
-- [ ] **Step 2–4:** run `poetry run pytest tests/billing/test_enterprise_usd.py -v` FAIL → implement → PASS.
-- [ ] **Step 5: Commit** `feat(billing): USD enterprise calculator by member count`
+- [ ] **Step 1: Failing tests:** quotes — NGN 25 members monthly ⇒ `total 7_500_000`, display `"₦75,000"`; annual ⇒ `75_000_000`; USD 25 monthly ⇒ `7500`, `"$75"`; annual `75000`; `conversations` body ⇒ 422. Offer — USD tenant ⇒ Flutterwave `create_plan` called with amount 7500 / interval yearly for annual; NGN tenant ⇒ Paystack `/plan` called with amount 7_500_000 interval `annually`; second offer voids the first; non-admin ⇒ 401/403. Checkout — enterprise without offer ⇒ 400; with offer ⇒ pending row amount = offer amount, provider plan id from the offer; settlement marks offer paid and tier enterprise.
+- [ ] **Step 2–4:** run `poetry run pytest tests/billing/test_enterprise.py -v` FAIL → implement → PASS; re-run `tests/billing/test_checkout_endpoints.py` and `tests/migrations/test_dc10_dual_currency_billing.py`.
+- [ ] **Step 5: Commit** `feat(billing): enterprise by member count in both currencies, on-demand custom plan, card checkout`
 
 ---
 
@@ -447,6 +461,4 @@ Behaviour pinned:
 
 ## Deferred (not in this plan)
 
-- Enterprise custom Flutterwave plan at admin-assign time (spec §7 "how enterprises pay" is OPEN with the owner).
-- Tenant pre-payment currency self-switch (lead 2026-11-08: likely removed; admin override only).
-- NGN enterprise per-member rate (OPEN with owner).
+- Tenant currency self-switch: dropped by the owner (spec §16).

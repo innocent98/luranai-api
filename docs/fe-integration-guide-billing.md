@@ -11,24 +11,30 @@ Spec: `docs/superpowers/specs/2026-11-08-dual-currency-billing-design.md`.
 
 ## 1. What changes for the FE
 
-- A tenant has a **billing currency** (`NGN` or `USD`). It is set at signup and **locked at the first
-  successful payment**. After that only a platform admin can change it. There is no tenant
-  self-switch endpoint.
-- The backend picks the payment provider from the tenant's currency: NGN → Paystack, USD → Flutterwave.
-  The FE never chooses a provider. It calls the same checkout endpoints and follows `authorization_url`.
+- **Currency is decided by location only (owner decision, spec §16).** There is no pricing switch input
+  and no tenant self-switch.
+- A tenant has a **billing currency** (`NGN` or `USD`).
+  - **Signup** sets an initial one from `signup_country`. This is for display only.
+  - **Soft lock.** While the tenant has an active paid subscription, the currency and provider are
+    fixed. That includes a cancelled plan whose paid period has not ended. Renewals, upgrades and
+    downgrades stay in that currency.
+  - **No active paid subscription** (trial, never paid, or lapsed): the currency is re-derived from
+    the **request country at the moment checkout starts**. `NG` gives NGN on Paystack; anything else,
+    or unknown, gives USD on Flutterwave. A Nigerian who lapses and resubscribes from abroad pays
+    USD, and the reverse case pays NGN.
+- The backend picks the provider. The FE never chooses one: it calls the same checkout endpoints and
+  follows `authorization_url`.
 - All amounts are **integers in minor units** of the stated `currency`: kobo for NGN, cents for USD.
   Never add NGN and USD amounts together.
 
-## 2. Signup — `POST /api/v1/auth/register-company`
+## 2. Signup: `POST /api/v1/auth/register-company`
 
-Two new optional fields. Both are **lenient**: an unknown or invalid value is ignored, never a 422.
-
-| Field | Values | Source |
-|---|---|---|
-| `pricing_currency` | `"NGN"` \| `"USD"` | the `pricing_currency` cookie (pricing switch). **Wins** when valid. **Likely to be dropped** (lead note 2026-11-08), so the FE should not depend on it. |
-| `signup_country` | ISO-2, e.g. `"NG"` | the server-side register handler forwards `x-vercel-ip-country`. Omit it when unknown. |
-
-Rule: a valid `pricing_currency` wins. Otherwise `signup_country == "NG"` gives NGN, and anything else or unknown gives USD.
+One new optional field, `signup_country`: ISO-2 (e.g. `"NG"`).
+- Source: the server-side register handler forwards `x-vercel-ip-country`. Omit the field when the
+  country is unknown.
+- It is **lenient**: an invalid value is ignored, never a 422.
+- Rule: `"NG"` gives NGN; anything else or absent gives USD.
+- `pricing_currency` does **not** exist. The body uses `extra="forbid"`, so sending it returns 422.
 
 ## 3. Public plans — `GET /api/v1/subscription/plans?currency=NGN|USD`
 
@@ -63,7 +69,8 @@ New fields:
 |---|---|
 | `billing_currency` | `"NGN"` or `"USD"` (legacy tenants: `"NGN"`) |
 | `billing_provider` | `"paystack"`, `"flutterwave"` or `null` (never paid) |
-| `billing_currency_locked` | `true` after the first payment |
+| `billing_currency_locked` | `true` while the tenant has an active paid subscription (soft lock). `false` means the next checkout's currency follows the request country. |
+| `enterprise_offer` | `null` or `{offer_id, currency, members, billing_cycle, amount, amount_display}`. Show "Pay for your Enterprise plan" and check out with `tier: "enterprise"`. |
 | `checkout_available` | whether checkout works in this tenant's currency right now |
 | `current_plan_price` | minor units of `billing_currency`; `null` on trial or enterprise |
 
@@ -71,7 +78,18 @@ New fields:
 
 ### 5.1 Start — `POST /api/v1/subscription/upgrade/initialize` (tenant admin)
 
-The request is unchanged: `{"tier": "professional", "billing_cycle": "monthly"}`.
+Request: `{"tier": "professional", "billing_cycle": "monthly", "country": "NG"}`.
+
+- **`country` (new):** ISO-2. The dashboard's server-side handler forwards `x-vercel-ip-country`.
+  - It is lenient: an invalid value counts as absent.
+  - It only matters when the tenant has **no active paid subscription**. Absent or non-`NG` then
+    gives USD.
+  - While a paid subscription is active it is ignored, and the tenant's fixed currency is used.
+  - The response's `currency` tells you which one was chosen. Show prices from the plans endpoint in
+    that currency.
+- **`tier: "enterprise"`:** allowed only when the admin has created an enterprise offer for the
+  tenant (see `enterprise_offer` in my-subscription). Amount, currency and provider come from the
+  offer.
 
 Response fields:
 
@@ -137,10 +155,16 @@ Error: 409 `{"code":"payment_mismatch","message":"This payment does not match th
   naira payment used a non-NG card. The payment stands; this is for review only.
 - `POST /api/v1/platform/subscriptions/billing-flags/{flag_id}/resolve` with body `{"resolution":"..."}`
   resolves a flag. A flag that is already resolved returns 409.
-- `POST /api/v1/platform/pricing/enterprise/calculate` takes
-  `{"currency":"USD","members":25,"billing_cycle":"monthly"}` and returns
-  `{"currency":"USD","members":25,"per_member_monthly":300,"monthly_total":7500,"total":7500,"total_display":"$75",...}`.
-  The NGN request without `currency` is unchanged.
+- `POST /api/v1/platform/pricing/enterprise/calculate`: the body is
+  `{"currency":"NGN"|"USD","members":25,"billing_cycle":"monthly"|"annual"}`.
+  - USD 25 members, monthly: `{"currency":"USD","members":25,"per_member_monthly":300,"monthly_total":7500,"total":7500,"total_display":"$75",...}`.
+  - NGN: 300000 kobo (₦3,000) per member per month.
+  - Yearly is 10 × monthly in both currencies.
+  - **The old `conversations` body is retired** and returns 422.
+- `POST /api/v1/platform/subscriptions/{tenant_id}/enterprise-offer` with body
+  `{"members":25,"billing_cycle":"annual","reason":"..."}` creates a custom card plan on the tenant's
+  provider, in the tenant's currency. Creating a new offer voids the previous open one. `GET` on the
+  same path returns the open offer, or 404.
 - Financial endpoints take `?currency=NGN|USD` (default NGN) and return `available_currencies`.
 
 ## 8. Verification table

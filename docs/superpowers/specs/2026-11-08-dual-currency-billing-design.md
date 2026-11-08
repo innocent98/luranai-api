@@ -145,3 +145,4 @@ Bot user-agent list, cookie name/lifetime (default 1 year), exact admin screen l
 - **Checkout carries the country.** The dashboard forwards it server-side from `x-vercel-ip-country`, just like `signup_country`. Signup still sets an initial `billing_currency` (from `signup_country`) for display.
 - **Kept:** platform-admin currency override with audit for edge cases, and the Paystack card-country flag on the first naira charge.
 - **Still open:** enterprise naira per-member rate; how enterprises pay.
+- **Enterprise (owner, 2026-11-08 ~20:06, "Yes, both"):** NGN is ₦3,000 per member per month and USD is $3 per member per month; yearly is 10 × monthly in both. The NGN calculator moves to member count, replacing the conversation formula. Enterprise pays by **card** in both currencies, through a custom provider plan the admin creates on demand in the tenant's currency. There is no invoice or bank-transfer flow. This closes §7's open items and §12 item 3.
