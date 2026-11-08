@@ -182,7 +182,7 @@ Error: 409 `{"code":"payment_mismatch","message":"This payment does not match th
   `{"members":25,"billing_cycle":"annual","reason":"..."}` creates a custom card plan on the tenant's
   provider, in the tenant's currency. Creating a new offer voids the previous open one. `GET` on the
   same path returns the open offer, or 404.
-  - Response (POST 201 and GET 200): `{offer_id, currency, members, billing_cycle, amount, amount_display, provider, status}`.
+  - Response (POST 200 and GET 200): `{offer_id, currency, members, billing_cycle, amount, amount_display, provider, status}`.
     `amount` is minor units. This is the same shape as `my-subscription.enterprise_offer`, plus `provider` and `status`
     (`open`, `paid` or `void`).
 - Financial endpoints take `?currency=NGN|USD` (default NGN) and return `available_currencies`.
