@@ -136,3 +136,12 @@ Nigeria stays the core market (small chat-first sellers), so naira pricing stays
 ## 15. Left to the builder
 
 Bot user-agent list, cookie name/lifetime (default 1 year), exact admin screen layout, Flutterwave SDK vs plain `httpx` (default: plain `httpx`, matching the Paystack service), retry/backoff for provider HTTP calls.
+
+## 16. Owner decision 2026-11-08 ~20:05 WAT: currency by location, soft lock (supersedes §5.2's pricing-switch input, the one-time self-switch and the hard lock)
+
+- **Location only.** No pricing switch input, no `pricing_currency` field, no tenant self-switch endpoint.
+- **Soft lock.** While a tenant has an active paid subscription, its currency and provider are fixed. That includes a cancelled one whose paid period has not ended. Renewals, upgrades and downgrades stay in that currency.
+- **Re-derived at checkout otherwise.** With no active paid subscription (trial, never paid, or expired after cancel), the currency comes from the **current request country** when checkout starts: `NG` → NGN/Paystack, anything else or unknown → USD/Flutterwave. A Nigerian who cancels, moves abroad and resubscribes therefore pays USD, and the reverse case pays NGN.
+- **Checkout carries the country.** The dashboard forwards it server-side from `x-vercel-ip-country`, just like `signup_country`. Signup still sets an initial `billing_currency` (from `signup_country`) for display.
+- **Kept:** platform-admin currency override with audit for edge cases, and the Paystack card-country flag on the first naira charge.
+- **Still open:** enterprise naira per-member rate; how enterprises pay.
