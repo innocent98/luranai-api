@@ -53,7 +53,7 @@ Nigeria stays the core market (small chat-first sellers), so naira pricing stays
 
 ### 5.2 Tenant billing currency (backend)
 - New `tenants.billing_currency` (`NGN` | `USD`, nullable until decided).
-- **Set at signup** from the signup request's country (dashboard forwards the Vercel country to the register call; `NG` → `NGN`, else `USD`; unknown → `USD`).
+- **Set at signup** from, in order: (1) the visitor's explicit choice on the pricing switch (`pricing_currency` cookie), so a diaspora business that chose ₦ signs up as `NGN`; (2) else the signup request's country (dashboard forwards the Vercel country to the register call; `NG` → `NGN`, else `USD`); (3) unknown → `USD`. Paying the naira price still needs a Nigerian card/bank because Paystack international card payments are **off** (owner confirmed 2026-11-08).
 - **Locked at first successful payment**: after that only a platform admin can change it (admin endpoint + audit log). Before the first payment the tenant may switch it once from the billing page (covers the Nigerian-abroad case).
 - **Existing tenants (migration backfill):** every existing tenant → `NGN` (they all signed up and paid in naira). Existing Paystack subscriptions keep renewing untouched.
 - In-app billing screens and `GET /subscription/plans` return the price set for the tenant's currency (public unauthenticated call takes `?currency=USD|NGN`, default USD).
@@ -66,7 +66,7 @@ Nigeria stays the core market (small chat-first sellers), so naira pricing stays
 ## 6. Abuse guard (VPN into Nigeria for naira)
 
 - Geo only chooses what a visitor *sees* first. The **charge currency is the tenant's locked `billing_currency`**.
-- Naira checkout runs on Paystack. Owner to confirm Paystack **international card payments are disabled** so only Nigerian cards/banks can pay naira. Backend also checks the Paystack authorization's card `country_code` on the first naira charge: non-`NG` → payment still recorded (money is taken) but tenant flagged for admin review in platform admin (no auto-cancel; avoids punishing edge cases).
+- Naira checkout runs on Paystack. Paystack **international card payments are disabled** (owner confirmed 2026-11-08) so only Nigerian cards/banks can pay naira. Backend also checks the Paystack authorization's card `country_code` on the first naira charge: non-`NG` → payment still recorded (money is taken) but tenant flagged for admin review in platform admin (no auto-cancel; avoids punishing edge cases).
 - A tenant cannot flip currency after first payment without an admin.
 
 ## 7. Enterprise
@@ -111,8 +111,8 @@ Nigeria stays the core market (small chat-first sellers), so naira pricing stays
 
 ## 12. Owner inputs needed
 
-1. Flutterwave **sandbox** keys (secret, public, encryption) + webhook secret hash, set in staging env by you (never pasted in chat); later live keys for prod.
-2. Confirm Paystack international card payments are **off**.
+1. Flutterwave **sandbox** keys: `FLUTTERWAVE_SECRET_KEY`, `FLUTTERWAVE_PUBLIC_KEY`, `FLUTTERWAVE_ENCRYPTION_KEY` added by owner to `.env` and `.env.staging` (2026-11-08, NOT yet encrypted for CD; never read or print them). Still needed: `FLUTTERWAVE_WEBHOOK_HASH` (a secret we choose and also enter in the Flutterwave dashboard webhook settings); later live keys for prod.
+2. ~~Confirm Paystack international card payments are off~~ — confirmed off 2026-11-08.
 3. Enterprise: naira per-member rate, and how enterprises pay (card vs invoice/transfer).
 4. Copy approval for the price-change wording on the public site.
 
