@@ -865,13 +865,14 @@ def test_the_tenants_own_admin_token_cannot_create_its_own_offer(
     pg_client, db_session, gw, regular_user_token
 ):
     tenant = _tenant(db_session, "USD")
+    body = {"members": 5, "billing_cycle": "monthly", "reason": "five seats"}
     resp = pg_client.post(
         f"{SUBS}/{tenant.id}/enterprise-offer",
-        json={"members": 5, "billing_cycle": "monthly", "reason": "five seats"},
+        json=body,
         headers={"Authorization": f"Bearer {regular_user_token}"},
     )
     assert resp.status_code in (401, 403)
-    _capture("offer_create_403_tenant_token", None, resp)
+    _capture("offer_create_403_tenant_token", body, resp)
     assert gw.sent == [] and _offers(db_session, tenant) == []
 
 
@@ -1132,3 +1133,762 @@ def test_my_subscription_never_shows_another_tenants_offer(pg_client, db_session
     _make_offer(pg_client, auth, a)
     _login(b)
     assert pg_client.get(MY_SUB).json()["enterprise_offer"] is None
+
+
+# ---- checkout: tier="enterprise" ---------------------------------------------------------
+
+
+def _offer_for(client, auth, tenant, **kw):
+    body, resp = _make_offer(client, auth, tenant, **kw)
+    assert resp.status_code == 200, resp.text
+    return resp.json()
+
+
+def _init(client, tier="enterprise", cycle="monthly", **extra):
+    body = {"tier": tier, "billing_cycle": cycle, **extra}
+    return body, client.post(INIT, json=body)
+
+
+def _rows(db, tenant) -> list[PaymentTransaction]:
+    db.expire_all()
+    return list(
+        db.execute(
+            select(PaymentTransaction).where(PaymentTransaction.tenant_id == tenant.id)
+        ).scalars()
+    )
+
+
+def test_enterprise_without_an_offer_is_400(pg_client, db_session, gw):
+    tenant = _tenant(db_session, "USD")
+    _login(tenant)
+    body, resp = _init(pg_client)
+    assert resp.status_code == 400
+    _capture("initialize_enterprise_400_no_offer", body, resp)
+    assert "offer" in resp.json()["detail"].lower()
+    assert gw.sent == [] and _rows(db_session, tenant) == []
+
+
+@pytest.mark.parametrize("state", ["expired", "paid", "void"])
+def test_enterprise_with_an_unusable_offer_is_400(pg_client, db_session, gw, auth, state):
+    tenant = _tenant(db_session, "USD")
+    _offer_for(pg_client, auth, tenant)
+    offer = _offers(db_session, tenant)[0]
+    if state == "expired":
+        offer.created_at = datetime.now(UTC) - timedelta(days=15)
+    else:
+        offer.status = state
+    db_session.commit()
+    gw.sent.clear()
+    _login(tenant)
+    resp = _init(pg_client)[1]
+    assert resp.status_code == 400
+    assert gw.sent == [] and _rows(db_session, tenant) == []
+
+
+def test_enterprise_usd_checkout_charges_the_offers_custom_plan(pg_client, db_session, gw, auth):
+    tenant = _tenant(db_session, "USD")
+    offer = _offer_for(pg_client, auth, tenant, members=25, cycle="annual")
+    gw.sent.clear()
+    _login(tenant, email="owner@example.com")
+    body, resp = _init(pg_client, cycle="annual")
+    assert resp.status_code == 200, resp.text
+    _capture("initialize_enterprise_200_usd", body, resp)
+    data = resp.json()
+    assert set(data) == {
+        "authorization_url",
+        "access_code",
+        "reference",
+        "amount",
+        "currency",
+        "provider",
+    }
+    assert (data["amount"], data["currency"], data["provider"]) == (75_000, "USD", "flutterwave")
+    assert data["access_code"] is None and data["reference"].startswith("luran_usd_")
+    (sent,) = gw.initializations("flutterwave")
+    assert sent["payment_plan"] == "321"  # the offer's plan, not a tier plan
+    assert sent["amount"] == "750.00" and sent["currency"] == "USD"
+    assert sent["tx_ref"] == data["reference"] and sent["meta"]["tier"] == "enterprise"
+    (row,) = _rows(db_session, tenant)
+    assert (row.tier, row.billing_cycle, row.status) == ("enterprise", "annual", "pending")
+    assert (row.amount, row.currency, row.provider) == (75_000, "USD", "flutterwave")
+    assert row.paystack_data == {"offer_id": offer["offer_id"], "provider_plan_id": "321"}
+    assert row.customer_email == "owner@example.com"
+
+
+def test_enterprise_ngn_checkout_charges_the_offers_custom_plan_on_paystack(
+    pg_client, db_session, gw, auth
+):
+    tenant = _tenant(db_session, "NGN")
+    offer = _offer_for(pg_client, auth, tenant, members=25, cycle="monthly")
+    gw.sent.clear()
+    _login(tenant)
+    body, resp = _init(pg_client)
+    assert resp.status_code == 200, resp.text
+    _capture("initialize_enterprise_200_ngn", body, resp)
+    data = resp.json()
+    assert (data["amount"], data["currency"], data["provider"]) == (7_500_000, "NGN", "paystack")
+    assert data["access_code"] == "AC_placeholder" and data["reference"].startswith("luran_ent_")
+    (sent,) = gw.initializations("paystack")
+    assert sent["plan"] == "PLN_ent_1" and sent["amount"] == 7_500_000
+    assert sent["reference"] == data["reference"] and sent["email"] == "owner@example.com"
+    (row,) = _rows(db_session, tenant)
+    assert (row.tier, row.amount, row.currency, row.provider) == (
+        "enterprise",
+        7_500_000,
+        "NGN",
+        "paystack",
+    )
+    assert row.paystack_data == {"offer_id": offer["offer_id"], "provider_plan_id": "PLN_ent_1"}
+
+
+@pytest.mark.parametrize(
+    ("currency", "country", "provider"),
+    [("USD", "NG", "flutterwave"), ("NGN", "US", "paystack"), ("NGN", None, "paystack")],
+)
+def test_enterprise_currency_and_provider_come_from_the_offer_not_the_country(
+    pg_client, db_session, gw, auth, currency, country, provider
+):
+    tenant = _tenant(db_session, currency)
+    _offer_for(pg_client, auth, tenant)
+    _login(tenant)
+    extra = {"checkout_country": country} if country else {}
+    resp = _init(pg_client, **extra)[1]
+    assert resp.status_code == 200, resp.text
+    assert (resp.json()["currency"], resp.json()["provider"]) == (currency, provider)
+
+
+def test_enterprise_checkout_billing_cycle_must_match_the_offer(pg_client, db_session, gw, auth):
+    tenant = _tenant(db_session, "USD")
+    _offer_for(pg_client, auth, tenant, cycle="annual")
+    gw.sent.clear()
+    _login(tenant)
+    resp = _init(pg_client, cycle="monthly")[1]
+    assert resp.status_code == 400
+    assert gw.sent == [] and _rows(db_session, tenant) == []
+
+
+@pytest.mark.parametrize("config", ["unset", "wrong_provider"])
+def test_enterprise_checkout_503_when_provider_config_changed_since_the_offer(
+    pg_client, db_session, gw, auth, monkeypatch, config
+):
+    tenant = _tenant(db_session, "USD")
+    _offer_for(pg_client, auth, tenant)
+    gw.sent.clear()
+    monkeypatch.setattr(settings, "BILLING_PROVIDER_USD", None if config == "unset" else "paystack")
+    _login(tenant)
+    body, resp = _init(pg_client)
+    assert resp.status_code == 503
+    _capture(f"initialize_enterprise_503_{config}", body, resp)
+    assert resp.json()["detail"]["code"] == "checkout_unavailable"
+    assert gw.sent == [] and _rows(db_session, tenant) == []
+
+
+def test_enterprise_checkout_refused_when_the_tenant_currency_changed_after_the_offer(
+    pg_client, db_session, gw, auth
+):
+    tenant = _tenant(db_session, "USD")
+    _offer_for(pg_client, auth, tenant)
+    gw.sent.clear()
+    row = db_session.get(Tenant, tenant.id)
+    row.billing_currency = "NGN"
+    db_session.commit()
+    _login(tenant)
+    resp = _init(pg_client)[1]
+    assert resp.status_code == 400
+    assert gw.sent == [] and _rows(db_session, tenant) == []
+
+
+def test_an_offer_of_tenant_a_is_unusable_by_tenant_b(pg_client, db_session, gw, auth):
+    a, b = _tenant(db_session, "USD"), _tenant(db_session, "USD")
+    offer_a = _offer_for(pg_client, auth, a)
+    gw.sent.clear()
+    _login(b)
+    resp = _init(pg_client)[1]
+    assert resp.status_code == 400
+    assert gw.sent == [] and _rows(db_session, b) == []
+    # and b cannot reach a's offer through any request field
+    resp = pg_client.post(
+        INIT,
+        json={
+            "tier": "enterprise",
+            "billing_cycle": "monthly",
+            "offer_id": offer_a["offer_id"],
+            "amount": 1,
+        },
+    )
+    assert resp.status_code == 400
+    assert [o.status for o in _offers(db_session, a)] == ["open"]
+
+
+def test_an_enterprise_tenant_can_buy_a_new_offer(pg_client, db_session, gw, auth):
+    now = datetime.now(UTC)
+    tenant = _tenant(
+        db_session,
+        "USD",
+        subscription_tier="enterprise",
+        subscription_status="active",
+        billing_cycle="monthly",
+        billing_provider="flutterwave",
+        provider_subscription_id="4242",
+        subscription_starts_at=now - timedelta(days=5),
+        subscription_ends_at=now + timedelta(days=28),
+    )
+    _offer_for(pg_client, auth, tenant, members=40)
+    _login(tenant)
+    resp = _init(pg_client)[1]
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["amount"] == 12_000
+
+
+def test_enterprise_checkout_carries_no_upgrade_credit(pg_client, db_session, gw, auth):
+    now = datetime.now(UTC)
+    tenant = _tenant(
+        db_session,
+        "USD",
+        subscription_tier="growth",
+        subscription_status="active",
+        billing_cycle="monthly",
+        billing_provider="flutterwave",
+        provider_subscription_id="4242",
+        subscription_starts_at=now - timedelta(days=2),
+        subscription_ends_at=now + timedelta(days=31),
+    )
+    _offer_for(pg_client, auth, tenant, members=25)
+    _login(tenant)
+    resp = _init(pg_client)[1]
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["amount"] == 7_500  # the full offer, no credit
+    (row,) = _rows(db_session, tenant)
+    assert set(row.paystack_data) == {"offer_id", "provider_plan_id"}
+
+
+def test_paid_tiers_are_unchanged_by_an_open_offer(pg_client, db_session, gw, auth, monkeypatch):
+    monkeypatch.setattr(settings, "FLUTTERWAVE_PLAN_LITE_MONTHLY", "111")
+    tenant = _tenant(db_session, "USD")
+    _offer_for(pg_client, auth, tenant)
+    _login(tenant)
+    resp = _init(pg_client, tier="lite")[1]
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["amount"] == 1_500
+    (row,) = _rows(db_session, tenant)
+    assert row.tier == "lite" and row.paystack_data is None
+
+
+def test_unknown_tiers_are_still_refused(pg_client, db_session, gw):
+    tenant = _tenant(db_session, "USD")
+    _login(tenant)
+    assert _init(pg_client, tier="platinum")[1].status_code == 400
+    assert _init(pg_client, tier="trial")[1].status_code == 400
+
+
+# ---- settlement: Flutterwave (redirect verify and webhook) -------------------------------
+
+EMAIL = "owner@example.com"
+
+
+def _checkout(client, db, tenant, cycle="monthly"):
+    """Run a real enterprise /upgrade/initialize and return its pending row."""
+    _login(tenant, email=EMAIL)
+    body, resp = _init(client, cycle=cycle)
+    assert resp.status_code == 200, resp.text
+    return next(r for r in _rows(db, tenant) if r.reference == resp.json()["reference"])
+
+
+def _charge(tx, **over):
+    base = {
+        "provider": "flutterwave",
+        "transaction_id": "7001",
+        "reference": tx.reference,
+        "status": "success",
+        "amount": tx.amount,
+        "currency": tx.currency,
+        "customer_email": EMAIL,
+        "card_country": "US",
+        "paid_at": datetime.now(UTC),
+        "raw": {},
+    }
+    base.update(over)
+    return VerifiedCharge(**base)
+
+
+def _verify(client, tx, transaction_id="7001"):
+    body = {"reference": tx.reference, "transaction_id": transaction_id}
+    return body, client.post(VERIFY, json=body)
+
+
+def _history(db, tenant, action="upgrade"):
+    db.expire_all()
+    return list(
+        db.execute(
+            select(SubscriptionHistory).where(
+                SubscriptionHistory.tenant_id == tenant.id, SubscriptionHistory.action == action
+            )
+        ).scalars()
+    )
+
+
+MISMATCH_DETAIL = {
+    "code": "payment_mismatch",
+    "message": (
+        "This payment does not match the checkout. You have not been upgraded; "
+        "contact support if you were charged."
+    ),
+}
+
+
+def test_flutterwave_verify_settles_the_offer_and_sets_the_tier(pg_client, db_session, gw, auth):
+    tenant = _tenant(db_session, "USD")
+    offer = _offer_for(pg_client, auth, tenant, members=25, cycle="annual")
+    tx = _checkout(pg_client, db_session, tenant, "annual")
+    gw.charge = _charge(tx)
+    body, first = _verify(pg_client, tx)
+    assert first.status_code == 200, first.text
+    _capture("verify_enterprise_200_settled", body, first)
+    assert first.json()["status"] == "success"
+    assert (first.json()["tier"], first.json()["amount"]) == ("enterprise", 75_000)
+
+    row = _fresh(db_session, tenant)
+    assert (row.subscription_tier, row.subscription_status) == ("enterprise", "active")
+    assert (row.billing_cycle, row.billing_provider) == ("annual", "flutterwave")
+    assert row.provider_subscription_id == "9001"
+    (stored,) = _offers(db_session, tenant)
+    assert (stored.status, stored.paid_reference) == ("paid", tx.reference)
+    assert str(stored.id) == offer["offer_id"]
+    assert _history(db_session, tenant)[0].event_metadata["amount"] == 75_000
+    # the new subscription is looked up by the OFFER's plan, never a tier plan
+    assert gw.find_calls == [(EMAIL, "321")]
+
+    # a replayed verify does not settle again
+    again = _verify(pg_client, tx)[1]
+    assert again.status_code == 200 and again.json()["status"] == "success"
+    assert len(_history(db_session, tenant)) == 1
+    assert gw.verified == ["7001"]
+
+
+def test_flutterwave_settlement_swaps_out_the_old_subscription(pg_client, db_session, gw, auth):
+    now = datetime.now(UTC)
+    tenant = _tenant(
+        db_session,
+        "USD",
+        subscription_tier="growth",
+        subscription_status="active",
+        billing_cycle="monthly",
+        billing_provider="flutterwave",
+        provider_subscription_id="4242",
+        subscription_starts_at=now - timedelta(days=2),
+        subscription_ends_at=now + timedelta(days=31),
+    )
+    _offer_for(pg_client, auth, tenant)
+    tx = _checkout(pg_client, db_session, tenant)
+    gw.charge = _charge(tx)
+    assert _verify(pg_client, tx)[1].status_code == 200
+    assert gw.cancelled == ["4242"]
+    assert _fresh(db_session, tenant).provider_subscription_id == "9001"
+
+
+def _refused(client, db, tenant, tx, offer_status="open"):
+    _, resp = _verify(client, tx)
+    assert resp.status_code == 409, resp.text
+    assert resp.json()["detail"] == MISMATCH_DETAIL
+    fresh = _fresh(db, tenant)
+    assert fresh.subscription_tier == "trial"
+    row = db.get(PaymentTransaction, tx.id)
+    assert row.status == "failed" and row.error_message
+    assert _history(db, tenant) == []
+    assert all(o.status != "paid" for o in _offers(db, tenant))
+    return resp
+
+
+def test_flutterwave_expired_offer_at_payment_time_is_refused_and_cancels_the_new_sub(
+    pg_client, db_session, gw, auth
+):
+    tenant = _tenant(db_session, "USD")
+    _offer_for(pg_client, auth, tenant)
+    tx = _checkout(pg_client, db_session, tenant)
+    offer = _offers(db_session, tenant)[0]
+    offer.created_at = datetime.now(UTC) - timedelta(days=15)
+    db_session.commit()
+    gw.charge = _charge(tx, paid_at=datetime.now(UTC))
+    messages, sink = _errors()
+    try:
+        resp = _refused(pg_client, db_session, tenant, tx)
+    finally:
+        logger.remove(sink)
+    _capture("verify_enterprise_409_payment_mismatch", {"reference": tx.reference}, resp)
+    assert gw.cancelled == ["9001"]  # the NEW subscription, found by the offer's plan
+    assert gw.find_calls == [(EMAIL, "321")]
+    log = "\n".join(messages)
+    assert str(tenant.id) in log and str(tx.id) in log and "7001" in log
+    assert EMAIL not in log
+
+
+def test_flutterwave_expiry_is_judged_when_the_customer_paid_not_when_we_verify(
+    pg_client, db_session, gw, auth
+):
+    tenant = _tenant(db_session, "USD")
+    _offer_for(pg_client, auth, tenant)
+    tx = _checkout(pg_client, db_session, tenant)
+    offer = _offers(db_session, tenant)[0]
+    offer.created_at = datetime.now(UTC) - timedelta(days=15)  # expired now...
+    db_session.commit()
+    gw.charge = _charge(tx, paid_at=datetime.now(UTC) - timedelta(days=2))  # ...paid on day 13
+    assert _verify(pg_client, tx)[1].status_code == 200
+    assert _fresh(db_session, tenant).subscription_tier == "enterprise"
+    assert _offers(db_session, tenant)[0].status == "paid"
+
+
+def test_flutterwave_voided_offer_cannot_settle(pg_client, db_session, gw, auth):
+    tenant = _tenant(db_session, "USD")
+    _offer_for(pg_client, auth, tenant, members=10)
+    tx = _checkout(pg_client, db_session, tenant)
+    _offer_for(pg_client, auth, tenant, members=11)  # voids the one tx was created for
+    gw.charge = _charge(tx)
+    _refused(pg_client, db_session, tenant, tx)
+    statuses = sorted(o.status for o in _offers(db_session, tenant))
+    assert statuses == ["open", "void"]  # the new open offer is untouched
+
+
+def test_flutterwave_a_paid_offer_can_never_settle_twice(pg_client, db_session, gw, auth):
+    tenant = _tenant(db_session, "USD")
+    _offer_for(pg_client, auth, tenant)
+    first = _checkout(pg_client, db_session, tenant)
+    second = _checkout(pg_client, db_session, tenant)  # a second checkout of the same offer
+    gw.charge = _charge(first)
+    assert _verify(pg_client, first)[1].status_code == 200
+    assert _offers(db_session, tenant)[0].paid_reference == first.reference
+
+    gw.charge = _charge(second, transaction_id="7002")
+    _, resp = _verify(pg_client, second, "7002")
+    assert resp.status_code == 409 and resp.json()["detail"] == MISMATCH_DETAIL
+    assert db_session.get(PaymentTransaction, second.id).status == "failed"
+    assert len(_history(db_session, tenant)) == 1
+    assert _offers(db_session, tenant)[0].paid_reference == first.reference
+
+
+def test_flutterwave_row_referencing_another_tenants_offer_is_refused(
+    pg_client, db_session, gw, auth
+):
+    a, b = _tenant(db_session, "USD"), _tenant(db_session, "USD")
+    _offer_for(pg_client, auth, a)
+    tx_a = _checkout(pg_client, db_session, a)
+    # a forged pending row of tenant b pointing at a's offer
+    forged = PaymentTransaction(
+        tenant_id=b.id,
+        reference=f"luran_usd_{uuid4().hex[:12]}",
+        amount=tx_a.amount,
+        currency="USD",
+        provider="flutterwave",
+        tier="enterprise",
+        billing_cycle="monthly",
+        status="pending",
+        customer_email=EMAIL,
+        paystack_data=dict(tx_a.paystack_data),
+    )
+    db_session.add(forged)
+    db_session.commit()
+    _login(b, email=EMAIL)
+    gw.charge = _charge(forged)
+    _, resp = _verify(pg_client, forged)
+    assert resp.status_code == 409
+    assert _fresh(db_session, b).subscription_tier == "trial"
+    assert _offers(db_session, a)[0].status == "open"  # a's offer is untouched
+
+
+def test_flutterwave_amount_that_differs_from_the_offer_is_refused_even_if_the_row_agrees(
+    pg_client, db_session, gw, auth
+):
+    tenant = _tenant(db_session, "USD")
+    _offer_for(pg_client, auth, tenant)
+    tx = _checkout(pg_client, db_session, tenant)
+    tx.amount = tx.amount - 1  # a tampered pending row that the charge then "matches"
+    db_session.commit()
+    gw.charge = _charge(tx)
+    _refused(pg_client, db_session, tenant, tx)
+    assert _offers(db_session, tenant)[0].status == "open"
+
+
+@pytest.mark.parametrize("over", [{"amount": 7_499}, {"currency": "NGN"}, {"status": "failed"}])
+def test_flutterwave_charge_that_differs_from_the_checkout_is_refused(
+    pg_client, db_session, gw, auth, over
+):
+    tenant = _tenant(db_session, "USD")
+    _offer_for(pg_client, auth, tenant)
+    tx = _checkout(pg_client, db_session, tenant)
+    gw.charge = _charge(tx, **over)
+    _refused(pg_client, db_session, tenant, tx)
+
+
+def test_flutterwave_refusal_never_cancels_the_tenants_current_subscription(
+    pg_client, db_session, gw, auth
+):
+    tenant = _tenant(
+        db_session,
+        "USD",
+        subscription_tier="trial",
+        billing_provider="flutterwave",
+        provider_subscription_id="4242",
+    )
+    _offer_for(pg_client, auth, tenant)
+    tx = _checkout(pg_client, db_session, tenant)
+    gw.new_subscription_id = "4242"  # the lookup returns the tenant's own current id
+    gw.charge = _charge(tx, amount=1)
+    _refused(pg_client, db_session, tenant, tx)
+    assert gw.cancelled == []
+
+
+def test_flutterwave_refusal_never_cancels_a_subscription_another_tenant_holds(
+    pg_client, db_session, gw, auth
+):
+    other = _tenant(db_session, "USD", provider_subscription_id="5151")
+    tenant = _tenant(db_session, "USD")
+    _offer_for(pg_client, auth, tenant)
+    tx = _checkout(pg_client, db_session, tenant)
+    gw.new_subscription_id = "5151"
+    gw.charge = _charge(tx, amount=1)
+    _refused(pg_client, db_session, tenant, tx)
+    assert gw.cancelled == []
+    assert _fresh(db_session, other).provider_subscription_id == "5151"
+
+
+def _webhook(client, body):
+    return client.post(
+        "/api/v1/webhooks/flutterwave",
+        content=json.dumps(body),
+        headers={"verif-hash": "placeholder-webhook-hash"},
+    )
+
+
+def test_flutterwave_webhook_settles_the_first_enterprise_charge_via_the_pending_row_once(
+    pg_client, db_session, gw, auth, monkeypatch
+):
+    from app.utils.http_rate_limiter import webhook_rate_limit
+
+    app.dependency_overrides[webhook_rate_limit] = lambda: None
+    monkeypatch.setattr(settings, "FLUTTERWAVE_WEBHOOK_HASH", "placeholder-webhook-hash")
+    tenant = _tenant(db_session, "USD")
+    _offer_for(pg_client, auth, tenant)
+    tx = _checkout(pg_client, db_session, tenant)
+    gw.charge = _charge(tx)
+    event = {"event": "charge.completed", "data": {"id": 7001}}
+
+    first = _webhook(pg_client, event)
+    assert first.status_code == 200, first.text
+    row = _fresh(db_session, tenant)
+    assert row.subscription_tier == "enterprise"
+    (offer,) = _offers(db_session, tenant)
+    assert (offer.status, offer.paid_reference) == ("paid", tx.reference)
+    rows = _rows(db_session, tenant)
+    assert [r.status for r in rows] == ["success"]  # settled through the pending row, not a renewal
+    assert not any(r.reference.startswith("flw_") for r in rows)
+
+    second = _webhook(pg_client, event)  # duplicate delivery
+    assert second.status_code == 200
+    assert len(_history(db_session, tenant)) == 1
+    assert len(_rows(db_session, tenant)) == 1
+
+    # the redirect verify arriving after the webhook is also a no-op
+    assert _verify(pg_client, tx)[1].status_code == 200
+    assert len(_history(db_session, tenant)) == 1
+
+
+def test_flutterwave_webhook_refuses_an_offer_mismatch_without_a_5xx(
+    pg_client, db_session, gw, auth, monkeypatch
+):
+    from app.utils.http_rate_limiter import webhook_rate_limit
+
+    app.dependency_overrides[webhook_rate_limit] = lambda: None
+    monkeypatch.setattr(settings, "FLUTTERWAVE_WEBHOOK_HASH", "placeholder-webhook-hash")
+    tenant = _tenant(db_session, "USD")
+    _offer_for(pg_client, auth, tenant)
+    tx = _checkout(pg_client, db_session, tenant)
+    offer = _offers(db_session, tenant)[0]
+    offer.created_at = datetime.now(UTC) - timedelta(days=15)
+    db_session.commit()
+    gw.charge = _charge(tx)
+    resp = _webhook(pg_client, {"event": "charge.completed", "data": {"id": 7001}})
+    assert resp.status_code == 200  # a deterministic refusal must not make Flutterwave retry
+    assert _fresh(db_session, tenant).subscription_tier == "trial"
+    assert db_session.get(PaymentTransaction, tx.id).status == "failed"
+
+
+# ---- settlement: Paystack charge.success webhook -----------------------------------------
+
+
+def _paystack_event(tx, **over):
+    data = {
+        "reference": tx.reference,
+        "amount": tx.amount,
+        "currency": tx.currency,
+        "channel": "card",
+        "paid_at": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+        "customer": {"email": EMAIL, "customer_code": "CUS_placeholder"},
+        "authorization": {"authorization_code": "AUTH_placeholder", "country_code": "NG"},
+    }
+    data.update(over)
+    return data
+
+
+def _handle(db, data):
+    from app.services.webhook_handler_service import WebhookHandlerService
+
+    return WebhookHandlerService(db).handle_event("charge.success", data)
+
+
+def test_paystack_webhook_settles_the_offer_and_sets_the_tier(pg_client, db_session, gw, auth):
+    tenant = _tenant(db_session, "NGN")
+    offer = _offer_for(pg_client, auth, tenant, members=25)
+    tx = _checkout(pg_client, db_session, tenant)
+    result = _handle(db_session, _paystack_event(tx))
+    assert result["status"] == "success"
+    row = _fresh(db_session, tenant)
+    assert (row.subscription_tier, row.subscription_status) == ("enterprise", "active")
+    assert (row.billing_provider, row.billing_currency) == ("paystack", "NGN")
+    (stored,) = _offers(db_session, tenant)
+    assert (stored.status, stored.paid_reference) == ("paid", tx.reference)
+    assert str(stored.id) == offer["offer_id"]
+    assert db_session.get(PaymentTransaction, tx.id).status == "success"
+    assert len(_history(db_session, tenant)) == 1
+    # a replayed delivery does nothing
+    assert _handle(db_session, _paystack_event(tx))["status"] == "already_processed"
+    assert len(_history(db_session, tenant)) == 1
+
+
+def _paystack_refused(db, tenant, tx, data):
+    messages, sink = _errors()
+    try:
+        result = _handle(db, data)
+    finally:
+        logger.remove(sink)
+    assert result["status"] == "skipped"  # a 200 for Paystack: no retry storm
+    assert _fresh(db, tenant).subscription_tier == "trial"
+    row = db.get(PaymentTransaction, tx.id)
+    assert row.status == "failed" and row.error_message
+    assert _history(db, tenant) == []
+    assert all(o.status != "paid" for o in _offers(db, tenant))
+    log = "\n".join(messages)
+    assert str(tenant.id) in log and str(tx.id) in log
+    assert EMAIL not in log
+    return log
+
+
+def test_paystack_webhook_amount_mismatch_with_the_offer_is_refused(
+    pg_client, db_session, gw, auth
+):
+    tenant = _tenant(db_session, "NGN")
+    _offer_for(pg_client, auth, tenant)
+    tx = _checkout(pg_client, db_session, tenant)
+    _paystack_refused(db_session, tenant, tx, _paystack_event(tx, amount=tx.amount - 1))
+    assert _offers(db_session, tenant)[0].status == "open"
+
+
+def test_paystack_webhook_missing_amount_is_refused_for_an_offer_row(
+    pg_client, db_session, gw, auth
+):
+    tenant = _tenant(db_session, "NGN")
+    _offer_for(pg_client, auth, tenant)
+    tx = _checkout(pg_client, db_session, tenant)
+    data = _paystack_event(tx)
+    del data["amount"]
+    _paystack_refused(db_session, tenant, tx, data)
+
+
+def test_paystack_webhook_row_that_disagrees_with_its_offer_is_refused(
+    pg_client, db_session, gw, auth
+):
+    tenant = _tenant(db_session, "NGN")
+    _offer_for(pg_client, auth, tenant)
+    tx = _checkout(pg_client, db_session, tenant)
+    tx.amount = tx.amount - 1  # tampered row; the event "matches" it
+    db_session.commit()
+    _paystack_refused(db_session, tenant, tx, _paystack_event(tx))
+    assert _offers(db_session, tenant)[0].status == "open"
+
+
+def test_paystack_webhook_expiry_is_judged_at_the_payment_time(pg_client, db_session, gw, auth):
+    tenant = _tenant(db_session, "NGN")
+    _offer_for(pg_client, auth, tenant)
+    tx = _checkout(pg_client, db_session, tenant)
+    offer = _offers(db_session, tenant)[0]
+    offer.created_at = datetime.now(UTC) - timedelta(days=15)
+    db_session.commit()
+    late = datetime.now(UTC).isoformat().replace("+00:00", "Z")
+    _paystack_refused(db_session, tenant, tx, _paystack_event(tx, paid_at=late))
+
+
+def test_paystack_webhook_paid_before_expiry_still_settles(pg_client, db_session, gw, auth):
+    tenant = _tenant(db_session, "NGN")
+    _offer_for(pg_client, auth, tenant)
+    tx = _checkout(pg_client, db_session, tenant)
+    offer = _offers(db_session, tenant)[0]
+    offer.created_at = datetime.now(UTC) - timedelta(days=15)
+    db_session.commit()
+    on_time = (datetime.now(UTC) - timedelta(days=2)).isoformat().replace("+00:00", "Z")
+    assert _handle(db_session, _paystack_event(tx, paid_at=on_time))["status"] == "success"
+    assert _fresh(db_session, tenant).subscription_tier == "enterprise"
+
+
+def test_paystack_webhook_voided_offer_cannot_settle(pg_client, db_session, gw, auth):
+    tenant = _tenant(db_session, "NGN")
+    _offer_for(pg_client, auth, tenant, members=10)
+    tx = _checkout(pg_client, db_session, tenant)
+    _offer_for(pg_client, auth, tenant, members=11)
+    _paystack_refused(db_session, tenant, tx, _paystack_event(tx))
+    assert sorted(o.status for o in _offers(db_session, tenant)) == ["open", "void"]
+
+
+def test_paystack_webhook_a_paid_offer_can_never_settle_twice(pg_client, db_session, gw, auth):
+    tenant = _tenant(db_session, "NGN")
+    _offer_for(pg_client, auth, tenant)
+    first = _checkout(pg_client, db_session, tenant)
+    second = _checkout(pg_client, db_session, tenant)
+    assert _handle(db_session, _paystack_event(first))["status"] == "success"
+    result = _handle(db_session, _paystack_event(second))
+    assert result["status"] == "skipped"
+    assert db_session.get(PaymentTransaction, second.id).status == "failed"
+    assert _offers(db_session, tenant)[0].paid_reference == first.reference
+    assert len(_history(db_session, tenant)) == 1
+
+
+def test_paystack_webhook_row_referencing_another_tenants_offer_is_refused(
+    pg_client, db_session, gw, auth
+):
+    a, b = _tenant(db_session, "NGN"), _tenant(db_session, "NGN")
+    _offer_for(pg_client, auth, a)
+    tx_a = _checkout(pg_client, db_session, a)
+    forged = PaymentTransaction(
+        tenant_id=b.id,
+        reference=f"luran_ent_{uuid4().hex[:12]}",
+        amount=tx_a.amount,
+        currency="NGN",
+        provider="paystack",
+        tier="enterprise",
+        billing_cycle="monthly",
+        status="pending",
+        paystack_data=dict(tx_a.paystack_data),
+    )
+    db_session.add(forged)
+    db_session.commit()
+    result = _handle(db_session, _paystack_event(forged))
+    assert result["status"] == "skipped"
+    assert _fresh(db_session, b).subscription_tier == "trial"
+    assert _offers(db_session, a)[0].status == "open"
+
+
+def test_paystack_rows_without_an_offer_keep_todays_settlement(pg_client, db_session, gw):
+    tenant = _tenant(db_session, "NGN", subscription_status="trialing")
+    tx = PaymentTransaction(
+        tenant_id=tenant.id,
+        reference=f"luran_sub_{uuid4().hex[:8]}",
+        amount=1_500_000,
+        currency="NGN",
+        provider="paystack",
+        tier="lite",
+        billing_cycle="monthly",
+        status="pending",
+    )
+    db_session.add(tx)
+    db_session.commit()
+    data = _paystack_event(tx)
+    del data["amount"]  # today's handler never checked the amount of a non-offer row
+    assert _handle(db_session, data)["status"] == "success"
+    assert _fresh(db_session, tenant).subscription_tier == "lite"

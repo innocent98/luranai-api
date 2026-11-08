@@ -16,6 +16,7 @@ from app.db.models.billing_flag import BillingReviewFlag
 from app.db.models.payment import PaymentTransaction
 from app.db.models.subscription import SubscriptionHistory
 from app.db.models.tenant import Tenant
+from app.services.billing import enterprise
 from app.services.billing.currency import confirm_billing_currency, normalize_country
 from app.services.billing.providers.base import VerifiedCharge
 from app.services.referral import rewards as referral_rewards
@@ -146,6 +147,15 @@ def settle_successful_charge(
     now = datetime.now(UTC)
     paid_at = charge.paid_at or now
 
+    if enterprise.has_offer(transaction):
+        # Defence in depth: the callers check (and refuse gracefully) before settling. This
+        # locks the offer and refuses a second settlement however this function is reached.
+        reason = enterprise.offer_refusal(
+            db, transaction, amount=charge.amount, currency=charge.currency, paid_at=paid_at
+        )
+        if reason is not None:
+            raise enterprise.OfferRefusedError(reason)
+
     transaction.status = "success"
     transaction.paid_at = paid_at
     transaction.customer_email = charge.customer_email or transaction.customer_email
@@ -165,6 +175,10 @@ def settle_successful_charge(
     logger.info(
         f"Upgraded tenant {transaction.tenant_id} to {transaction.tier} {transaction.billing_cycle}"
     )
+
+    if enterprise.has_offer(transaction):
+        # Same transaction as the tier write: a paid offer can never settle a second time.
+        enterprise.mark_offer_paid(db, transaction)
 
     tenant = db.query(Tenant).filter(Tenant.id == transaction.tenant_id).first()
     if tenant is not None:

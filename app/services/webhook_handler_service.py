@@ -11,11 +11,12 @@ from sqlalchemy.orm import Session
 from app.db.models.payment import PaymentTransaction
 from app.db.models.subscription import SubscriptionHistory
 from app.db.models.tenant import Tenant
-from app.services.billing import settlement
+from app.services.billing import enterprise, settlement
 from app.services.billing.currency import confirm_billing_currency
 from app.services.referral import notifications as referral_notifications
 from app.services.referral import payouts as referral_payouts
 from app.services.referral import rewards as referral_rewards
+from app.services.billing.providers.paystack import _parse_paid_at
 from app.services.subscription_service import SubscriptionService
 
 
@@ -122,6 +123,10 @@ class WebhookHandlerService:
             self.db.commit()  # nothing was mutated; this only releases the row lock
             return {"status": "skipped", "message": "Not a Paystack transaction"}
 
+        offer_backed = enterprise.has_offer(transaction)
+        if offer_backed and not self._offer_allows_settlement(transaction, data):
+            return {"status": "skipped", "message": "Enterprise offer mismatch"}
+
         # Update transaction record
         transaction.status = "success"
         transaction.paid_at = datetime.now(UTC)
@@ -129,6 +134,11 @@ class WebhookHandlerService:
         transaction.customer_code = data.get("customer", {}).get("customer_code")
         transaction.channel = data.get("channel")
         transaction.authorization_code = data.get("authorization", {}).get("authorization_code")
+        if offer_backed:
+            # Before upgrade_subscription (it commits) and before paystack_data is replaced by the
+            # event (the offer id lives there): the offer is paid in the SAME commit as the tier
+            # write, so it can never settle a second time.
+            enterprise.mark_offer_paid(self.db, transaction)
         transaction.paystack_data = data
 
         # Get tenant's previous tier for history
@@ -224,6 +234,37 @@ class WebhookHandlerService:
             "transaction_id": str(transaction.id),
             "tenant_id": str(transaction.tenant_id),
         }
+
+    def _offer_allows_settlement(self, transaction: PaymentTransaction, data: dict) -> bool:
+        """Judge an Enterprise offer-backed charge; on refusal fail the row and say so (False).
+
+        Only offer rows are checked (today's behaviour for every other row is unchanged). The
+        charge must be exactly the offer's amount and currency, the offer open and unexpired when
+        the customer paid (``data.paid_at``, else now) and belonging to the row's tenant. The
+        row lock is held by the caller; the offer row is locked here. A refusal is a 200 for
+        Paystack (a retry cannot fix it) and is logged by id for a manual refund; the Paystack
+        subscription it may have created is not cancellable here (no e-mail token) and must be
+        stopped by hand.
+        """
+        paid_at = _parse_paid_at(data.get("paid_at")) or datetime.now(UTC)
+        reason = enterprise.offer_refusal(
+            self.db,
+            transaction,
+            amount=data.get("amount"),
+            currency=data.get("currency"),
+            paid_at=paid_at,
+        )
+        if reason is None:
+            return True
+        tx_id, tenant_id = transaction.id, transaction.tenant_id
+        logger.error(
+            f"Refused a PAID Paystack Enterprise charge: transaction {tx_id} (tenant {tenant_id}): "
+            f"{reason}; reconcile or refund, and stop any Paystack subscription it created"
+        )
+        transaction.status = "failed"
+        transaction.error_message = enterprise.OFFER_REFUSAL_MESSAGE
+        self.db.commit()  # releases the row and offer locks
+        return False
 
     def _create_referral_reward(self, transaction: PaymentTransaction) -> UUID | None:
         """Delegates to the shared settlement core (kept as a method for existing callers)."""

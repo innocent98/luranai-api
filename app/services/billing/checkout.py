@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 from app.db.models.payment import PaymentTransaction
 from app.db.models.subscription import SubscriptionHistory
 from app.db.models.tenant import Tenant
-from app.services.billing import registry
+from app.services.billing import enterprise, registry
 from app.services.billing.currency import (
     currency_for_country,
     has_active_paid_subscription,
@@ -50,9 +50,17 @@ _TIER_RANK = {"trial": 0, "lite": 1, "professional": 2, "growth": 3, "enterprise
 # past_due.
 _LAPSED_STATUSES_PAYSTACK = {"canceled", "expired"}
 _LAPSED_STATUSES_FLUTTERWAVE = {"canceled", "expired", "past_due"}
-_PROVIDER_CURRENCY = {"paystack": "NGN", "flutterwave": "USD"}
+_PROVIDER_CURRENCY = enterprise.PROVIDER_CURRENCY
 _FW_TRANSACTION_ID = re.compile(r"[0-9]{1,20}")
 
+ENTERPRISE_OFFER_REQUIRED_ERROR = (
+    "Enterprise needs an offer from our team first. Contact sales to get your Enterprise offer."
+)
+ENTERPRISE_CYCLE_ERROR = "The billing cycle does not match your Enterprise offer."
+ENTERPRISE_STALE_ERROR = (
+    "Your Enterprise offer is no longer valid for your billing currency. "
+    "Contact sales for a new offer."
+)
 MISMATCH_ERROR = "Charge did not match the checkout (status, reference, currency or amount)"
 SETTLE_ERROR = "Settlement failed; retry or reconcile manually"
 DOWNGRADE_ERROR = (
@@ -167,6 +175,10 @@ async def start_checkout(
     ``ProviderError``.
     """
     now = _utcnow()
+    if tier == "enterprise":
+        return await _start_enterprise_checkout(
+            db, tenant, user_email, billing_cycle, callback_url, now
+        )
     currency = checkout_currency(tenant, checkout_country, now)
     provider = registry.provider_for_currency(currency, db)
     if provider is None:
@@ -216,6 +228,78 @@ async def start_checkout(
         currency=session.currency,
         provider=session.provider,
         paystack_data=credit_data,
+    )
+    return session
+
+
+async def _start_enterprise_checkout(
+    db: Session,
+    tenant: Tenant,
+    user_email: str,
+    billing_cycle: str,
+    callback_url: str,
+    now: datetime,
+) -> CheckoutSession:
+    """Checkout for the tenant's open Enterprise offer.
+
+    The offer is looked up by the authenticated tenant only. Currency, provider, plan and amount
+    come from the offer, never from the request or ``checkout_country``. The tier rule and the
+    upgrade credit do not apply (the offer is the price). The pending row carries the offer id so
+    settlement can lock and judge it.
+    """
+    offer = enterprise.get_open_offer(db, tenant.id, now)
+    if offer is None:
+        raise ValueError(ENTERPRISE_OFFER_REQUIRED_ERROR)
+    if billing_cycle != offer.billing_cycle:
+        raise ValueError(ENTERPRISE_CYCLE_ERROR)
+    currency: Currency = offer.currency  # type: ignore[assignment]
+    if tenant_currency(tenant) != currency:
+        raise ValueError(ENTERPRISE_STALE_ERROR)
+    provider = registry.provider_for_currency(currency, db)
+    if provider is None or getattr(provider, "name", None) != offer.provider:
+        # The configuration changed since the offer was made: its plan lives at another provider.
+        logger.error(
+            "Enterprise offer {} (tenant {}) is for provider {} but {} is configured",
+            offer.id,
+            tenant.id,
+            offer.provider,
+            getattr(provider, "name", None),
+        )
+        raise CheckoutUnavailable(currency)
+    offer_id, amount, plan_id = offer.id, int(offer.amount_minor), offer.provider_plan_id
+    metadata = enterprise.checkout_metadata(offer)
+    # Flutterwave takes our reference; Paystack makes its own (`luran_ent_...`) and we use it.
+    reference = (
+        f"luran_usd_{tenant.id.hex[:8]}_{uuid4().hex[:12]}"
+        if offer.provider == "flutterwave"
+        else ""
+    )
+
+    session = await provider.initialize_subscription(
+        tenant_id=str(tenant.id),
+        email=user_email,
+        tier="enterprise",
+        billing_cycle=billing_cycle,
+        currency=currency,
+        amount_minor=amount,
+        reference=reference,
+        callback_url=callback_url,
+        plan_id=plan_id,
+    )
+    if session.amount != amount or session.currency != currency:
+        logger.error("Provider checkout for Enterprise offer {} did not match the offer", offer_id)
+        raise ProviderError("Payment provider error")
+
+    WebhookHandlerService(db).create_transaction(
+        tenant_id=tenant.id,
+        reference=session.reference,
+        amount=amount,
+        tier="enterprise",
+        billing_cycle=billing_cycle,
+        customer_email=user_email,
+        currency=currency,
+        provider=session.provider,
+        paystack_data=metadata,
     )
     return session
 
@@ -274,6 +358,7 @@ async def _lookup_new_subscription(
     tier: str,
     billing_cycle: str,
     stored_email: str | None,
+    plan_id: str | None = None,
 ) -> str | None:
     """Find the subscription the checkout enrolled, or None when it cannot be trusted.
 
@@ -284,7 +369,8 @@ async def _lookup_new_subscription(
     """
     if not stored_email:
         return None
-    plan_id = provider.plan_id(tier, billing_cycle)
+    # An Enterprise checkout enrolled the offer's custom plan, not a tier plan.
+    plan_id = plan_id or provider.plan_id(tier, billing_cycle)
     new_id = await provider.find_subscription_id(stored_email, plan_id)
     if new_id is None:
         return None
@@ -339,6 +425,7 @@ async def _swap_provider_subscription(
             tier=transaction.tier,
             billing_cycle=transaction.billing_cycle,
             stored_email=stored_email,
+            plan_id=enterprise.pending_plan_id(transaction),
         )
     except Exception as exc:  # noqa: BLE001 - a missing id is resolved at cancel time
         logger.warning(
@@ -377,6 +464,7 @@ async def _cancel_refused_subscription(
     billing_cycle: str,
     stored_email: str | None,
     keep_ids: set[str | None],
+    plan_id: str | None = None,
 ) -> None:
     """Best effort: cancel the subscription a refused PAID charge enrolled (payment_plan).
 
@@ -394,6 +482,7 @@ async def _cancel_refused_subscription(
             tier=tier,
             billing_cycle=billing_cycle,
             stored_email=stored_email,
+            plan_id=plan_id,
         )
         if new_id is None or new_id in keep_ids:
             return
@@ -450,6 +539,7 @@ async def _refuse_charge(
     tx_id, tenant_id, reference = transaction.id, transaction.tenant_id, transaction.reference
     tier, billing_cycle = transaction.tier, transaction.billing_cycle
     stored_email = transaction.customer_email
+    offer_plan_id = enterprise.pending_plan_id(transaction)  # read before the row is expired
     credit_created_at = (transaction.paystack_data or {}).get("credit_created_at")
     tenant = db.get(Tenant, tenant_id)
     keep_ids = {
@@ -500,6 +590,7 @@ async def _refuse_charge(
                 billing_cycle=billing_cycle,
                 stored_email=stored_email,
                 keep_ids=keep_ids,
+                plan_id=offer_plan_id,
             )
     raise CheckoutMismatch(reference)
 
@@ -555,6 +646,27 @@ async def settle_pending_flutterwave_charge(
     ).scalar_one_or_none()
     # Judged when the customer paid, not when we verify (a slow redirect must not void it).
     paid_at = charge.paid_at or _utcnow()
+    if enterprise.has_offer(transaction):
+        # Locks the offer row (after the tenant row: the shared lock order). The charge must be
+        # exactly the offer's, the offer open and unexpired when the customer paid, and ours.
+        reason = enterprise.offer_refusal(
+            db, transaction, amount=charge.amount, currency=charge.currency, paid_at=paid_at
+        )
+        if reason is not None:
+            logger.warning(
+                "Enterprise offer refused for transaction {} (tenant {}): {}",
+                tx_id,
+                tenant_id,
+                reason,
+            )
+            await _refuse_charge(
+                db,
+                provider,
+                transaction,
+                charge,
+                message=enterprise.OFFER_REFUSAL_MESSAGE,
+                cancel_new_subscription=True,
+            )
     if not credit_is_valid(transaction, tenant, paid_at):
         logger.warning(
             "Upgrade credit no longer valid for transaction {} (tenant {})", tx_id, tenant_id

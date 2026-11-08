@@ -95,7 +95,9 @@ async def initialize_subscription_payment(
         HTTPException 402: Trial expired or subscription inactive
     """
     # Validate tier and billing cycle
-    if payment_request.tier not in ["lite", "professional", "growth"]:
+    # "enterprise" is allowed through only to reach the offer check in checkout.start_checkout
+    # (400 without an open offer for this tenant); it has no standard price of its own.
+    if payment_request.tier not in ["lite", "professional", "growth", "enterprise"]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid tier. Choose 'lite', 'professional', or 'growth'. For Enterprise, contact sales.",
