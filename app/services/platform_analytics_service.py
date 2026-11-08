@@ -19,6 +19,8 @@ from app.db.models.knowledge import KnowledgeSource
 from app.db.models.subscription_plan import SubscriptionPlan
 from app.db.models.subscription import SubscriptionHistory
 from app.db.models.tenant import Tenant
+from app.services.billing.money import SUPPORTED_CURRENCIES, plan_price_minor
+from app.services.billing.reporting import tenant_row_currency
 from app.services.visit_analytics_service import VisitAnalyticsService
 
 
@@ -55,12 +57,15 @@ class PlatformAnalyticsService:
             if not start_date:
                 start_date = end_date - timedelta(days=30)
 
-            # Calculate MRR (Monthly Recurring Revenue)
-            # Sum of monthly subscriptions + (annual subscriptions / 12)
+            # Calculate MRR (Monthly Recurring Revenue) per billing currency.
+            # Sum of monthly subscriptions + (annual subscriptions / 12). Currencies are never
+            # added together: the legacy `mrr`/`arr`/`revenue_by_tier` fields are NGN tenants
+            # only, and `mrr_by_currency` carries every currency in integer minor units.
             active_subscriptions_query = (
                 select(
                     Tenant.subscription_tier,
                     Tenant.billing_cycle,
+                    Tenant.billing_currency,
                     func.count(Tenant.id).label("count"),
                 )
                 .where(
@@ -68,26 +73,34 @@ class PlatformAnalyticsService:
                         Tenant.subscription_status == "active", Tenant.subscription_tier != "trial"
                     )
                 )
-                .group_by(Tenant.subscription_tier, Tenant.billing_cycle)
+                .group_by(Tenant.subscription_tier, Tenant.billing_cycle, Tenant.billing_currency)
             )
 
             result = self.db.execute(active_subscriptions_query)
-            subscriptions = result.all()
+            all_subscriptions = [
+                (tier, cycle, tenant_row_currency(raw_currency), count)
+                for tier, cycle, raw_currency, count in result.all()
+            ]
+            subscriptions = [
+                (tier, cycle, count)
+                for tier, cycle, currency, count in all_subscriptions
+                if currency == "NGN"
+            ]
 
             # Pricing from DB plans (fallback to 0 when unavailable).
-            plans = self.db.execute(
-                select(
-                    SubscriptionPlan.tier,
-                    SubscriptionPlan.monthly_price_kobo,
-                    SubscriptionPlan.annual_price_kobo,
-                ).where(SubscriptionPlan.is_active.is_(True))
-            ).all()
+            active_plans = (
+                self.db.execute(
+                    select(SubscriptionPlan).where(SubscriptionPlan.is_active.is_(True))
+                )
+                .scalars()
+                .all()
+            )
             pricing = {
-                str(tier).lower(): {
-                    "monthly": int(monthly_price_kobo or 0) / 100,
-                    "annual": int(annual_price_kobo or 0) / 100,
+                str(plan.tier).lower(): {
+                    "monthly": int(plan.monthly_price_kobo or 0) / 100,
+                    "annual": int(plan.annual_price_kobo or 0) / 100,
                 }
-                for tier, monthly_price_kobo, annual_price_kobo in plans
+                for plan in active_plans
             }
 
             mrr = 0
@@ -99,6 +112,19 @@ class PlatformAnalyticsService:
                     elif cycle == "annual":
                         # Annualize to monthly
                         mrr += (pricing[tier_lower]["annual"] / 12) * count
+
+            # Integer minor units per currency; both keys are always present.
+            plan_by_tier = {str(plan.tier).lower(): plan for plan in active_plans}
+            mrr_by_currency: dict[str, int] = {code: 0 for code in SUPPORTED_CURRENCIES}
+            for tier, cycle, currency, count in all_subscriptions:
+                plan = plan_by_tier.get(tier.lower())
+                if plan is None or cycle not in ("monthly", "annual"):
+                    continue
+                price_minor = plan_price_minor(plan, currency, cycle) or 0
+                if cycle == "monthly":
+                    mrr_by_currency[currency] += price_minor * count
+                else:
+                    mrr_by_currency[currency] += (price_minor * count) // 12
 
             arr = mrr * 12
 
@@ -135,6 +161,7 @@ class PlatformAnalyticsService:
                 "mrr_growth_rate": float(mrr_growth_rate),
                 "revenue_by_tier": {k: float(v) for k, v in revenue_by_tier.items()},
                 "currency": "NGN",
+                "mrr_by_currency": mrr_by_currency,
                 "period": {
                     "start": start_date.isoformat(),
                     "end": end_date.isoformat(),

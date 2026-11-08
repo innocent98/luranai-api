@@ -18,6 +18,12 @@ from app.db.models.payment import PaymentTransaction
 from app.db.models.subscription_plan import SubscriptionPlan
 from app.db.models.tenant import Tenant
 from app.db.models.user import User, UserRole
+from app.services.billing.money import (
+    format_money,
+    normalize_currency,
+    plan_price_minor,
+    tenant_currency,
+)
 from app.services.conversation_counting import monthly_conversation_count_stmt
 from app.services.email_service import email_service
 
@@ -160,8 +166,13 @@ class EmailNotificationService:
         result = await self._execute(query)
         return cast(User | None, result.scalars().first())
 
-    async def _get_plan_price_display(self, tier: str) -> str:
-        """Get monthly price display for a subscription tier."""
+    @staticmethod
+    def _format_payment_amount(payment: PaymentTransaction) -> str:
+        """Display a payment's minor-unit amount in its own currency (symbol included)."""
+        return format_money(payment.amount, normalize_currency(payment.currency) or "NGN")
+
+    async def _get_plan_price_display(self, tenant: Tenant, tier: str) -> str:
+        """Get the monthly price of a tier in the tenant's billing currency (NULL = NGN)."""
         query = select(SubscriptionPlan).where(
             and_(
                 SubscriptionPlan.tier == tier,
@@ -172,10 +183,13 @@ class EmailNotificationService:
         plan = result.scalars().first()
         if not plan:
             return "N/A"
-        return f"₦{int(plan.monthly_price_kobo / 100):,}"
+        currency = tenant_currency(tenant)
+        return format_money(plan_price_minor(plan, currency, "monthly"), currency)
 
-    async def _get_plan_renewal_amount_display(self, tier: str, billing_cycle: str | None) -> str:
-        """Get renewal amount display from current subscription plan pricing."""
+    async def _get_plan_renewal_amount_display(
+        self, tenant: Tenant, tier: str, billing_cycle: str | None
+    ) -> str:
+        """Get the renewal amount from current plan pricing in the tenant's billing currency."""
         query = select(SubscriptionPlan).where(
             and_(
                 SubscriptionPlan.tier == tier,
@@ -188,10 +202,13 @@ class EmailNotificationService:
             return "N/A"
 
         cycle = (billing_cycle or "monthly").lower()
-        amount_kobo = plan.annual_price_kobo if cycle == "annual" else plan.monthly_price_kobo
-        if not amount_kobo:
+        currency = tenant_currency(tenant)
+        amount_minor = plan_price_minor(
+            plan, currency, "annual" if cycle == "annual" else "monthly"
+        )
+        if not amount_minor:
             return "Contact Sales"
-        return f"₦{int(amount_kobo / 100):,}"
+        return format_money(amount_minor, currency)
 
     async def _get_monthly_usage_summary(self, tenant_id: uuid.UUID) -> dict[str, int]:
         """Get current-month usage summary for reminder emails."""
@@ -313,8 +330,8 @@ class EmailNotificationService:
                 return False
 
             # Prepare template data
-            lite_monthly = await self._get_plan_price_display("lite")
-            professional_monthly = await self._get_plan_price_display("professional")
+            lite_monthly = await self._get_plan_price_display(tenant, "lite")
+            professional_monthly = await self._get_plan_price_display(tenant, "professional")
             usage_summary = await self._get_monthly_usage_summary(tenant_id)
             days_label = "today" if days_remaining <= 0 else str(days_remaining)
 
@@ -439,8 +456,7 @@ class EmailNotificationService:
                 "admin_name": admin.full_name,
                 "company_name": tenant.display_name,
                 "plan_name": tenant.subscription_tier.replace("_", " ").title(),
-                "currency": payment.currency,
-                "amount": f"{payment.amount:,.2f}",
+                "amount": self._format_payment_amount(payment),
                 "billing_cycle": (
                     tenant.billing_cycle.title() if tenant.billing_cycle else "Monthly"
                 ),
@@ -568,8 +584,7 @@ class EmailNotificationService:
                 "admin_name": admin.full_name,
                 "company_name": tenant.display_name,
                 "plan_name": tenant.subscription_tier.replace("_", " ").title(),
-                "currency": payment.currency,
-                "amount": f"{payment.amount:,.2f}",
+                "amount": self._format_payment_amount(payment),
                 "payment_date": payment.created_at.strftime("%B %d, %Y at %I:%M %p"),
                 "failure_reason": failure_reason or "Payment declined by your bank",
                 "grace_days": grace_days,
@@ -667,7 +682,8 @@ class EmailNotificationService:
                 return False
 
             latest_payment = await self._get_latest_successful_payment(tenant_id)
-            amount_naira = await self._get_plan_renewal_amount_display(
+            amount_display = await self._get_plan_renewal_amount_display(
+                tenant,
                 tier=tenant.subscription_tier,
                 billing_cycle=tenant.billing_cycle,
             )
@@ -685,7 +701,7 @@ class EmailNotificationService:
                 "renewal_date": renewal_date_local,
                 "renewal_time": renewal_time_local,
                 "renewal_timezone": "GMT+1 (Africa/Lagos)",
-                "renewal_amount": amount_naira,
+                "renewal_amount": amount_display,
                 "app_url": settings.FRONTEND_URL,
                 "doc_url": settings.FRONTEND_DOC_URL,
                 "current_year": datetime.now(UTC).year,
