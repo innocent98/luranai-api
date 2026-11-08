@@ -26,6 +26,14 @@ def _cfg(monkeypatch):
     )
 
 
+@pytest.fixture(autouse=True)
+def _no_backoff(monkeypatch):
+    async def _instant(_):
+        return None
+
+    monkeypatch.setattr("app.services.billing.providers.flutterwave.asyncio.sleep", _instant)
+
+
 def _provider(handler):
     return FlutterwaveProvider(None, transport=httpx.MockTransport(handler))
 
@@ -132,24 +140,24 @@ async def test_verify_maps_success_and_card_country():
 
 
 async def test_verify_statuses_and_card_country_edge():
-    ch = await _provider(_capture(_verify_payload(status="failed"), [])).verify("1")
+    ch = await _provider(_capture(_verify_payload(status="failed"), [])).verify("285959875")
     assert ch.status == "failed"
     ch = await _provider(
         _capture(_verify_payload(status="pending", card={"country": "NIGERIA NG"}), [])
-    ).verify("1")
+    ).verify("285959875")
     assert (ch.status, ch.card_country) == ("pending", "NG")
-    ch = await _provider(_capture(_verify_payload(card=None), [])).verify("1")
+    ch = await _provider(_capture(_verify_payload(card=None), [])).verify("285959875")
     assert ch.card_country is None
 
 
 async def test_verify_rejects_fractional_cents():
     with pytest.raises(ProviderError):
-        await _provider(_capture(_verify_payload(amount=40.005), [])).verify("1")
+        await _provider(_capture(_verify_payload(amount=40.005), [])).verify("285959875")
 
 
 async def test_verify_retries_get_once_on_5xx():
     seq = [httpx.Response(502, json={}), httpx.Response(200, json=_verify_payload())]
-    ch = await _provider(lambda r: seq.pop(0)).verify("1")
+    ch = await _provider(lambda r: seq.pop(0)).verify("285959875")
     assert ch.status == "success"
 
 
@@ -170,7 +178,7 @@ async def test_error_message_never_contains_secret():
         return httpx.Response(401, json={"message": f"bad key {KEY}"})
 
     with pytest.raises(ProviderError) as ei:
-        await _provider(handler).verify("1")
+        await _provider(handler).verify("285959875")
     assert KEY not in str(ei.value)
     assert str(ei.value) == "Payment provider error"
     assert ei.value.status_code == 401
@@ -213,3 +221,46 @@ async def test_create_plan_and_list_plans_paginates():
     }
     p = _provider(lambda r: httpx.Response(200, json=pages[r.url.params["page"]]))
     assert [x["id"] for x in await p.list_plans()] == [1, 2]
+
+
+@pytest.mark.parametrize("bad", ["../../v3/transfers/5", "1#x", "1?a=b", "", "12a", "1" * 21])
+async def test_ids_validated_before_any_request(bad):
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(200, json=_verify_payload())
+
+    p = _provider(handler)
+    with pytest.raises(ProviderError, match="Invalid transaction reference"):
+        await p.verify(bad)
+    with pytest.raises(ProviderError, match="Invalid subscription id"):
+        await p.cancel(bad)
+    with pytest.raises(ProviderError, match="Invalid subscription id"):
+        await p.get_subscription(bad)
+    assert calls == []
+
+
+async def test_verify_rejects_id_mismatch_missing_id_and_missing_tx_ref():
+    for payload in (
+        _verify_payload(id=999),
+        _verify_payload(id=None),
+        _verify_payload(tx_ref=""),
+        _verify_payload(tx_ref=None),
+    ):
+        with pytest.raises(ProviderError):
+            await _provider(_capture(payload, [])).verify("285959875")
+
+
+async def test_verify_rejects_negative_amount_and_create_plan_rejects_zero():
+    with pytest.raises(ProviderError):
+        await _provider(_capture(_verify_payload(amount=-5), [])).verify("285959875")
+    with pytest.raises(ProviderError):
+        await _provider(_capture({"data": {"id": 1}}, [])).create_plan("Lite", 0, "monthly")
+
+
+async def test_card_country_rejects_non_ascii():
+    ch = await _provider(_capture(_verify_payload(card={"country": "TURKEY \u00dcS"}), [])).verify(
+        "285959875"
+    )
+    assert ch.card_country is None

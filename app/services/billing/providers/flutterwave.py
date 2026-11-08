@@ -5,7 +5,9 @@ through Decimal; no float math. Response bodies, headers and the secret key are 
 into exceptions or logs (only the HTTP status and endpoint path are).
 """
 
+import asyncio
 import hmac
+import re
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
@@ -29,6 +31,8 @@ _TIMEOUT = httpx.Timeout(connect=5, read=20, write=10, pool=5)
 _ERROR_MESSAGE = "Payment provider error"
 _MAX_PLAN_PAGES = 20
 _MAX_SUBSCRIPTION_PAGES = 5
+_DIGITS = re.compile(r"\d{1,20}")
+_RETRY_BACKOFF_SECONDS = 0.3
 _INTERVALS = {"monthly": "monthly", "annual": "yearly", "yearly": "yearly"}
 
 
@@ -45,8 +49,8 @@ def _minor_from_amount(value: Any) -> int:
         cents = Decimal(str(value)) * 100
     except (InvalidOperation, ValueError, TypeError) as exc:
         raise ProviderError(_ERROR_MESSAGE) from exc
-    if not cents.is_finite() or cents != cents.to_integral_value():
-        raise ProviderError("Payment provider returned a non-integral amount")
+    if not cents.is_finite() or cents != cents.to_integral_value() or cents < 0:
+        raise ProviderError("Payment provider returned an invalid amount")
     return int(cents)
 
 
@@ -68,7 +72,7 @@ def _card_country(card: Any) -> str | None:
     if not isinstance(country, str) or not country.split():
         return None
     token = country.split()[-1].upper()
-    return token if len(token) == 2 and token.isalpha() else None
+    return token if len(token) == 2 and token.isascii() and token.isalpha() else None
 
 
 class FlutterwaveProvider(BillingProvider):
@@ -111,11 +115,13 @@ class FlutterwaveProvider(BillingProvider):
                     if last:
                         logger.warning("Flutterwave {} {} connection failed", method, path)
                         raise ProviderError(_ERROR_MESSAGE) from None
+                    await asyncio.sleep(_RETRY_BACKOFF_SECONDS)
                     continue
                 except httpx.HTTPError:
                     logger.warning("Flutterwave {} {} request failed", method, path)
                     raise ProviderError(_ERROR_MESSAGE) from None
                 if resp.status_code >= 500 and not last:
+                    await asyncio.sleep(_RETRY_BACKOFF_SECONDS)
                     continue
                 if not 200 <= resp.status_code < 300:
                     logger.warning("Flutterwave {} {} -> HTTP {}", method, path, resp.status_code)
@@ -129,6 +135,11 @@ class FlutterwaveProvider(BillingProvider):
                 return body
         raise ProviderError(_ERROR_MESSAGE)  # pragma: no cover
 
+    @staticmethod
+    def _check_subscription_id(subscription_id: str) -> None:
+        if not isinstance(subscription_id, str) or not _DIGITS.fullmatch(subscription_id):
+            raise ProviderError("Invalid subscription id")
+
     # ---- Plans ---------------------------------------------------------------------
 
     def plan_id(self, tier: str, billing_cycle: str) -> str:
@@ -138,6 +149,8 @@ class FlutterwaveProvider(BillingProvider):
         return str(value)
 
     async def create_plan(self, name: str, amount_minor: int, interval: str) -> str:
+        if amount_minor <= 0:
+            raise ProviderError("Invalid plan amount")
         if interval not in _INTERVALS:
             raise ProviderError("Unsupported billing interval")
         body = await self._request(
@@ -218,17 +231,24 @@ class FlutterwaveProvider(BillingProvider):
 
     async def verify(self, transaction_ref: str) -> VerifiedCharge:
         """`transaction_ref` is Flutterwave's numeric transaction id."""
+        if not isinstance(transaction_ref, str) or not _DIGITS.fullmatch(transaction_ref):
+            raise ProviderError("Invalid transaction reference")
         body = await self._request("GET", f"/transactions/{transaction_ref}/verify", retry=True)
         data = body.get("data")
         if not isinstance(data, dict):
+            raise ProviderError(_ERROR_MESSAGE)
+        if data.get("id") is None or str(data["id"]) != transaction_ref:
+            raise ProviderError("Payment provider returned a mismatched transaction")
+        tx_ref = data.get("tx_ref")
+        if not isinstance(tx_ref, str) or not tx_ref:
             raise ProviderError(_ERROR_MESSAGE)
         raw_status = str(data.get("status") or "").lower()
         status = {"successful": "success", "failed": "failed"}.get(raw_status, "pending")
         customer = data.get("customer") if isinstance(data.get("customer"), dict) else {}
         return VerifiedCharge(
             provider=self.name,
-            transaction_id=str(data.get("id")),
-            reference=str(data.get("tx_ref") or ""),
+            transaction_id=transaction_ref,
+            reference=tx_ref,
             status=status,
             amount=_minor_from_amount(data.get("amount")),
             currency=str(data.get("currency") or "").upper(),
@@ -239,10 +259,12 @@ class FlutterwaveProvider(BillingProvider):
         )
 
     async def cancel(self, subscription_id: str, *, email_token: str | None = None) -> None:
+        self._check_subscription_id(subscription_id)
         await self._request("PUT", f"/subscriptions/{subscription_id}/cancel")
 
     async def get_subscription(self, subscription_id: str) -> dict:
         """Flutterwave has no get-by-id; scan the subscription list for it."""
+        self._check_subscription_id(subscription_id)
         for page in range(1, _MAX_SUBSCRIPTION_PAGES + 1):
             body = await self._request("GET", "/subscriptions", params={"page": page}, retry=True)
             data = body.get("data")
