@@ -54,6 +54,20 @@ def _utcnow() -> datetime:
     return datetime.now(UTC)
 
 
+OUT_OF_ORDER_FLAG = {"out_of_order": True}
+
+
+def _not_out_of_order():
+    """SQL filter: rows that are not late old-plan renewals (see ``_record_out_of_order``).
+
+    Those rows are only a record of a payment; they must never act as the tenant's latest
+    payment (expected amount, e-mail mapping).
+    """
+    return func.coalesce(PaymentTransaction.paystack_data["out_of_order"].as_boolean(), False).is_(
+        False
+    )
+
+
 def _provider_id(value: object) -> str | None:
     """A Flutterwave numeric id from a payload value (int or digit string), else None."""
     if isinstance(value, bool):
@@ -282,7 +296,13 @@ class FlutterwaveWebhookService:
         starts = ensure_utc_aware(tenant.subscription_starts_at)
         paid_at = ensure_utc_aware(charge.paid_at)
         if paid_at is not None and starts is not None and paid_at < starts:
-            row = self._insert_row(tenant_id, charge, tier, cycle, "pending")
+            floor = self._price_floor()
+            if floor is None or charge.amount < floor:
+                # Not a plan price at all: never recorded as a success.
+                return self._store_underpaid(tenant_id, charge, tier, cycle, floor or 0)
+            row = self._insert_row(
+                tenant_id, charge, tier, cycle, "pending", paystack_data=dict(OUT_OF_ORDER_FLAG)
+            )
             if row is None:
                 return dict(ALREADY_PROCESSED)
             self._record_out_of_order(tenant, row, charge, paid_at)
@@ -291,17 +311,7 @@ class FlutterwaveWebhookService:
 
         if charge.amount < expected:
             # E.g. the old plan renewed after a failed upgrade swap: not this tenant's renewal.
-            if self._insert_row(tenant_id, charge, tier, cycle, "failed", UNDERPAID_ERROR) is None:
-                return dict(ALREADY_PROCESSED)
-            self.db.commit()
-            logger.error(
-                "Flutterwave renewal charge {} (tenant {}) is {} below the plan price; not "
-                "settled (reconcile manually)",
-                provider_tx,
-                tenant_id,
-                expected - charge.amount,
-            )
-            return dict(SKIPPED)
+            return self._store_underpaid(tenant_id, charge, tier, cycle, expected)
         if charge.amount > expected:
             logger.error(
                 "Flutterwave renewal charge {} (tenant {}) is {} above the plan price; settled "
@@ -327,6 +337,30 @@ class FlutterwaveWebhookService:
             referral_notifications.send_conversion_notices(self.db, [reward_id])
         return dict(PROCESSED)
 
+    def _store_underpaid(
+        self, tenant_id: UUID, charge: VerifiedCharge, tier: str, cycle: str, expected: int
+    ) -> dict:
+        """Store a renewal below the price it had to meet as failed; the tenant is untouched."""
+        if self._insert_row(tenant_id, charge, tier, cycle, "failed", UNDERPAID_ERROR) is None:
+            return dict(ALREADY_PROCESSED)
+        self.db.commit()
+        logger.error(
+            "Flutterwave renewal charge {} (tenant {}) is {} below the plan price; not "
+            "settled (reconcile manually)",
+            charge.transaction_id,
+            tenant_id,
+            max(expected - charge.amount, 0),
+        )
+        return dict(SKIPPED)
+
+    def _price_floor(self) -> int | None:
+        """The cheapest USD paid-plan price (Lite monthly), or None when unreadable."""
+        try:
+            price = plan_price_minor(PlanService(self.db).get_plan("lite"), "USD", "monthly")
+        except Exception:  # noqa: BLE001 - an unreadable plan means "unknown": fail closed
+            return None
+        return price if price > 0 else None
+
     def _insert_row(
         self,
         tenant_id: UUID,
@@ -335,6 +369,7 @@ class FlutterwaveWebhookService:
         cycle: str,
         status: str,
         error_message: str | None = None,
+        paystack_data: dict | None = None,
     ) -> PaymentTransaction | None:
         """Store the renewal charge as a payment row; None when a concurrent delivery won.
 
@@ -353,6 +388,7 @@ class FlutterwaveWebhookService:
             status=status,
             error_message=error_message,
             customer_email=charge.customer_email,
+            paystack_data=paystack_data,
         )
         try:
             with self.db.begin_nested():
@@ -384,6 +420,7 @@ class FlutterwaveWebhookService:
                 PaymentTransaction.status == "success",
                 PaymentTransaction.tier == "enterprise",
                 PaymentTransaction.billing_cycle == cycle,
+                _not_out_of_order(),
             )
             .order_by(
                 PaymentTransaction.paid_at.desc().nulls_last(),
@@ -501,6 +538,7 @@ class FlutterwaveWebhookService:
                 PaymentTransaction.provider == "flutterwave",
                 PaymentTransaction.status == "success",
                 func.lower(PaymentTransaction.customer_email) == lowered,
+                _not_out_of_order(),
             )
             .distinct()
         ).all()
@@ -512,6 +550,7 @@ class FlutterwaveWebhookService:
                     PaymentTransaction.tenant_id == tenant_id,
                     PaymentTransaction.provider == "flutterwave",
                     PaymentTransaction.status == "success",
+                    _not_out_of_order(),
                 )
                 .order_by(
                     PaymentTransaction.paid_at.desc().nulls_last(),

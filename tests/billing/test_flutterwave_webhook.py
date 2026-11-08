@@ -166,6 +166,7 @@ def _prior_payment(
     cycle="monthly",
     paid_at=None,
     reference=None,
+    paystack_data=None,
 ):
     """The tenant's earlier successful Flutterwave payment (what the renewal mapping reads)."""
     tx = PaymentTransaction(
@@ -180,6 +181,7 @@ def _prior_payment(
         status="success",
         customer_email=email,
         paid_at=paid_at or NOW - timedelta(days=15),
+        paystack_data=paystack_data,
     )
     db.add(tx)
     db.commit()
@@ -764,6 +766,79 @@ def test_out_of_order_renewal_below_the_current_price_is_recorded_success(
     row = next(r for r in _payments(db_session, tenant) if r.reference == "flw_7100")
     assert (row.status, row.error_message) == ("success", None)
     assert len(_history(db_session, tenant, "renewal_out_of_order")) == 1
+    assert row.paystack_data == {"out_of_order": True}
+
+
+def test_out_of_order_renewal_below_the_price_floor_is_stored_failed(pg_client, db_session, fw):
+    """The floor is the cheapest paid plan (Lite monthly): below it nothing is recorded as a
+    success, and the period never moves."""
+    tenant = _active_tenant(db_session, subscription_tier="professional")
+    _prior_payment(db_session, tenant)
+    older = NOW - timedelta(days=20)
+    fw.charges["7100"] = _charge(
+        transaction_id="7100", reference="renewal-tx-ref", amount=1499, paid_at=older
+    )
+    messages, sink = _log_errors()
+    try:
+        resp = _completed(pg_client, "7100")
+    finally:
+        logger.remove(sink)
+    assert resp.json() == {"status": "skipped"}
+    db_session.expire_all()
+    refreshed = db_session.get(Tenant, tenant.id)
+    assert refreshed.subscription_starts_at == NOW - timedelta(days=15)
+    assert refreshed.subscription_ends_at == NOW + timedelta(days=18)
+    row = next(r for r in _payments(db_session, tenant) if r.reference == "flw_7100")
+    assert (row.status, row.error_message) == ("failed", "Renewal amount below plan price")
+    assert _history(db_session, tenant) == []
+    text = "\n".join(messages)
+    assert str(tenant.id) in text and "7100" in text and EMAIL not in text
+    assert _completed(pg_client, "7100").json() == {"status": "already_processed"}
+
+
+def test_out_of_order_rows_do_not_become_the_enterprise_expectation(pg_client, db_session, fw):
+    tenant = _active_tenant(db_session, subscription_tier="enterprise")
+    _prior_payment(
+        db_session, tenant, tier="enterprise", amount=3000, provider_transaction_id="6000"
+    )
+    _prior_payment(
+        db_session,
+        tenant,
+        tier="enterprise",
+        amount=1500,
+        provider_transaction_id="6001",
+        paid_at=NOW - timedelta(days=1),
+        paystack_data={"out_of_order": True},
+    )
+    fw.charges["7100"] = _charge(transaction_id="7100", reference="renewal-tx-ref", amount=1500)
+    assert _completed(pg_client, "7100").json() == {"status": "skipped"}
+    db_session.expire_all()
+    assert db_session.get(Tenant, tenant.id).subscription_starts_at == NOW - timedelta(days=15)
+    fw.charges["7101"] = _charge(transaction_id="7101", reference="renewal-tx-ref-2", amount=3000)
+    assert _completed(pg_client, "7101").json() == {"status": "processed"}
+
+
+def test_out_of_order_rows_do_not_take_part_in_the_email_mapping(pg_client, db_session, fw):
+    tenant = _active_tenant(db_session)
+    _prior_payment(db_session, tenant, provider_transaction_id="6000")  # EMAIL, 15 days ago
+    _prior_payment(
+        db_session,
+        tenant,
+        email="late-payer@example.org",
+        provider_transaction_id="6001",
+        paid_at=NOW - timedelta(days=1),
+        paystack_data={"out_of_order": True},
+    )
+    # The flagged row's e-mail maps to nothing ...
+    fw.charges["7100"] = _charge(
+        transaction_id="7100", reference="renewal-tx-ref", customer_email="late-payer@example.org"
+    )
+    assert _completed(pg_client, "7100").json() == {"status": "skipped"}
+    db_session.expire_all()
+    assert db_session.get(Tenant, tenant.id).subscription_starts_at == NOW - timedelta(days=15)
+    # ... and it does not displace the latest real payment's e-mail.
+    fw.charges["7101"] = _charge(transaction_id="7101", reference="renewal-tx-ref-2")
+    assert _completed(pg_client, "7101").json() == {"status": "processed"}
 
 
 def test_failed_charge_via_a_reused_tx_ref_is_reconcile_only(pg_client, db_session, fw, notices):
