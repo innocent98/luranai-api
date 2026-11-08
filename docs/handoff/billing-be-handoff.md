@@ -97,6 +97,7 @@ Implementer concerns the review must judge:
    - The reason: today's dashboard doesn't send `checkout_country` yet, and legacy NGN tenants would otherwise flip to USD.
    - §16 says "unknown → USD".
    - Recommended: keep the fallback until the dashboard ships `checkout_country`, record it in the SOP and the FE guide, and confirm with the owner.
+   - **OWNER RULING 2026-11-08 ~20:57 WAT: "Default to USD".** Change task 8 so that with no usable `checkout_country` and no active paid subscription, checkout goes to **USD/Flutterwave**, as spec §16 says. Remove the stored-currency fallback, update the tests, and record it in the SOP and the FE guide. Consequence to handle at release: tenants with no active paid subscription who check out from a dashboard that does not yet send `checkout_country` would get USD, so the backend and dashboard PR #129 (which sends `checkout_country`) must deploy together. Tenants with an active paid subscription are unaffected because of the soft lock. Note this in the PR body.
 3. The upgrade credit is stored in the pending row's `paystack_data` JSON, and settlement copies it into the history metadata.
 4. Settlement runs inside a SAVEPOINT, so a failure leaves the row pending.
 5. Paystack errors from initialize/verify now surface as 502 `provider_error` instead of the raw HTTPException. This is a change to the NGN error shape; check it against the "byte-identical" rule.
