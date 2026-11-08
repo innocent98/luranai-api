@@ -186,6 +186,10 @@ class FlutterwaveProvider(BillingProvider):
             total = ((body.get("meta") or {}).get("page_info") or {}).get("total_pages")
             if not isinstance(total, int) or page >= total:
                 break
+        else:
+            # Never hand back a silently truncated list: callers that dedupe against it
+            # (the plan-creation script) would create duplicates.
+            raise ProviderError("Payment plan list exceeds the page cap")
         return plans
 
     # ---- BillingProvider -----------------------------------------------------------
