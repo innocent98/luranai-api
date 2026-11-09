@@ -185,3 +185,76 @@ async def test_5xx_translated_for_all_methods(monkeypatch):
             await coro
         assert "raw text" not in str(ei.value)
         assert ei.value.status_code == 500
+
+
+# ---- fix wave B / G8: Paystack's documented disable answer has no `data` -------------------
+
+DISABLE_OK = {"status": True, "message": "Subscription disabled successfully"}
+
+
+def _paystack_http(monkeypatch, answers: dict):
+    """Route PaystackService's httpx calls to canned answers keyed by (METHOD, path suffix)."""
+    import httpx
+
+    from app.services import paystack_service
+
+    sent: list = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append((request.method, request.url.path))
+        for (method, suffix), body in answers.items():
+            if request.method == method and request.url.path.endswith(suffix):
+                return httpx.Response(200, json=body)
+        return httpx.Response(404, json={"status": False, "message": "unexpected"})
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(
+        paystack_service.httpx,
+        "AsyncClient",
+        lambda *a, **k: real(*a, transport=httpx.MockTransport(handler), **k),
+    )
+    return sent
+
+
+async def test_cancel_subscription_accepts_the_documented_answer_without_data(monkeypatch):
+    sent = _paystack_http(monkeypatch, {("POST", "/subscription/disable"): DISABLE_OK})
+    result = await PaystackService(None).cancel_subscription("SUB_abc", "tok_placeholder")
+    assert result == {}
+    assert sent == [("POST", "/subscription/disable")]
+
+
+async def test_cancel_subscription_still_returns_data_when_present(monkeypatch):
+    body = {**DISABLE_OK, "data": {"status": "cancelled"}}
+    _paystack_http(monkeypatch, {("POST", "/subscription/disable"): body})
+    result = await PaystackService(None).cancel_subscription("SUB_abc", "tok_placeholder")
+    assert result == {"status": "cancelled"}
+
+
+async def test_cancel_subscription_status_false_still_raises(monkeypatch):
+    body = {"status": False, "message": "Subscription not found"}
+    _paystack_http(monkeypatch, {("POST", "/subscription/disable"): body})
+    with pytest.raises(HTTPException):
+        await PaystackService(None).cancel_subscription("SUB_abc", "tok_placeholder")
+
+
+async def test_override_and_enterprise_cancel_work_against_the_documented_answer(monkeypatch):
+    """Both go through ``_cancel_at_provider``: fetch the token, disable, no ``data`` back."""
+    from uuid import uuid4
+
+    from app.services.billing import registry
+    from app.services.billing.currency import _cancel_at_provider
+
+    fetched = {
+        "status": True,
+        "data": {"status": "active", "email_token": "tok_placeholder", "next_payment_date": None},
+    }
+    sent = _paystack_http(
+        monkeypatch,
+        {
+            ("GET", "/subscription/SUB_abc"): fetched,
+            ("POST", "/subscription/disable"): DISABLE_OK,
+        },
+    )
+    monkeypatch.setattr(registry, "get_provider", lambda name, db: PaystackProvider(None))
+    await _cancel_at_provider(None, "paystack", "SUB_abc", uuid4())
+    assert ("POST", "/subscription/disable") in sent
