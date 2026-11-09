@@ -1,0 +1,92 @@
+"""Read-only accessors over the static geo taxonomy.
+
+Lookups are indexed once at import. Listing functions return fresh lists so callers can
+never mutate the underlying data. Country codes are expected already upper-case.
+"""
+
+from dataclasses import dataclass
+
+from app.core.geo.countries import COUNTRIES
+from app.core.geo.regions_ng import NG_CITIES, NG_REGIONS
+
+# Bump whenever countries/regions/cities change (the fingerprint test enforces this);
+# it feeds the ETag of the taxonomy endpoints.
+TAXONOMY_VERSION: int = 1
+
+_PRIORITY_COUNTRY = "NG"
+
+
+@dataclass(frozen=True)
+class Country:
+    code: str
+    name: str
+    has_regions: bool
+
+
+@dataclass(frozen=True)
+class Place:
+    slug: str
+    name: str
+
+
+_COUNTRY_NAMES: dict[str, str] = dict(COUNTRIES)
+
+# country code -> region slug -> name (insertion order is the data order)
+_REGION_NAMES: dict[str, dict[str, str]] = {"NG": dict(NG_REGIONS)}
+
+# country code -> region slug -> city slug -> name
+_CITY_NAMES: dict[str, dict[str, dict[str, str]]] = {
+    "NG": {region: dict(cities) for region, cities in NG_CITIES.items()},
+}
+
+_COUNTRIES_SORTED: tuple[Country, ...] = tuple(
+    Country(code=code, name=name, has_regions=code in _REGION_NAMES)
+    for code, name in sorted(COUNTRIES, key=lambda item: (item[0] != _PRIORITY_COUNTRY, item[1]))
+)
+
+
+def _sorted_places(names: dict[str, str]) -> list[Place]:
+    return [
+        Place(slug=slug, name=name)
+        for slug, name in sorted(names.items(), key=lambda item: item[1])
+    ]
+
+
+def list_countries() -> list[Country]:
+    return list(_COUNTRIES_SORTED)
+
+
+def country_exists(code: str) -> bool:
+    return code in _COUNTRY_NAMES
+
+
+def has_regions(code: str) -> bool:
+    return code in _REGION_NAMES
+
+
+def list_regions(code: str) -> list[Place]:
+    return _sorted_places(_REGION_NAMES.get(code, {}))
+
+
+def region_exists(code: str, region_slug: str) -> bool:
+    return region_slug in _REGION_NAMES.get(code, {})
+
+
+def list_cities(code: str, region_slug: str) -> list[Place]:
+    return _sorted_places(_CITY_NAMES.get(code, {}).get(region_slug, {}))
+
+
+def city_exists(code: str, region_slug: str, city_slug: str) -> bool:
+    return city_slug in _CITY_NAMES.get(code, {}).get(region_slug, {})
+
+
+def country_name(code: str) -> str | None:
+    return _COUNTRY_NAMES.get(code)
+
+
+def region_name(code: str, region_slug: str) -> str | None:
+    return _REGION_NAMES.get(code, {}).get(region_slug)
+
+
+def city_name(code: str, region_slug: str, city_slug: str) -> str | None:
+    return _CITY_NAMES.get(code, {}).get(region_slug, {}).get(city_slug)
