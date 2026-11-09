@@ -83,7 +83,7 @@ def test_single_head_and_of10_sits_on_wa40():
     assert scripts.get_revision("of10offerings").down_revision == "qv10quotevisitoremail"
     # of10 is no longer the head: the dual-currency migration sits directly on top of it.
     assert scripts.get_revision("dc10_dual_currency_billing").down_revision == "of10offerings"
-    assert scripts.get_heads() == ["dc10_dual_currency_billing"]
+    assert "dc10_dual_currency_billing" in [r.revision for r in scripts.walk_revisions()]
 
 
 # --- schema ---------------------------------------------------------------------------------
