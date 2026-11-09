@@ -1,0 +1,34 @@
+{
+  "description": "An unsupported currency is a 422 (FastAPI validation shape).",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/subscription/plans",
+    "query": {
+      "currency": "EUR"
+    },
+    "headers": {},
+    "body": null
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": [
+        {
+          "type": "literal_error",
+          "loc": [
+            "query",
+            "currency"
+          ],
+          "msg": "Input should be 'NGN' or 'USD'",
+          "input": "EUR",
+          "ctx": {
+            "expected": "'NGN' or 'USD'"
+          }
+        }
+      ]
+    }
+  }
+}

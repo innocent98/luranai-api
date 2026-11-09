@@ -1,0 +1,32 @@
+{
+  "description": "Provider failure on initialize: 502 and detail is an OBJECT {code, message} (not a string). Render detail.message when detail is an object.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/subscription/upgrade/initialize",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer <redacted>"
+    },
+    "body": {
+      "tier": "growth",
+      "billing_cycle": "monthly"
+    }
+  },
+  "response": {
+    "status": 502,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": {
+        "code": "provider_error",
+        "message": "Payment provider error"
+      }
+    }
+  },
+  "note": "SIMULATED: the Flutterwave side is the capture script's fake server. The fake answers 500 to POST /payments.",
+  "redacted": [
+    "request.header.authorization"
+  ]
+}

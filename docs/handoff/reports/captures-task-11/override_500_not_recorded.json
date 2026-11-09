@@ -1,0 +1,13 @@
+{
+  "status_code": 500,
+  "request": {
+    "currency": "USD",
+    "reason": "Customer moved abroad"
+  },
+  "response": {
+    "detail": {
+      "code": "override_not_recorded_retry",
+      "message": "The payment provider subscription was cancelled but the change could not be saved. Retry the override."
+    }
+  }
+}

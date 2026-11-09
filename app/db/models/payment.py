@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSON
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -46,6 +46,15 @@ class PaymentTransaction(Base):
         index=True,
     )
 
+    __table_args__ = (
+        Index(
+            "ux_payment_transactions_provider_txn",
+            "provider",
+            "provider_transaction_id",
+            unique=True,
+        ),
+    )
+
     # Tenant relationship
     tenant_id: Mapped[UUID] = mapped_column(
         PGUUID(as_uuid=True),
@@ -78,6 +87,20 @@ class PaymentTransaction(Base):
         nullable=False,
         index=True,
         comment="Transaction status: pending, success, failed, abandoned",
+    )
+
+    # Payment provider (dual-currency billing)
+    provider: Mapped[str] = mapped_column(
+        String(20),
+        default="paystack",
+        server_default="paystack",
+        nullable=False,
+        comment="paystack or flutterwave",
+    )
+    provider_transaction_id: Mapped[str | None] = mapped_column(
+        String(100),
+        nullable=True,
+        comment="Provider-side transaction id (idempotency key with provider)",
     )
 
     # Subscription details

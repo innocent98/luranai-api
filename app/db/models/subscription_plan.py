@@ -23,6 +23,8 @@ PLAN_META_FIELDS = frozenset(
         "description",
         "monthly_price_kobo",
         "annual_price_kobo",
+        "monthly_price_usd_cents",
+        "annual_price_usd_cents",
         "features",
         "is_active",
         "sort_order",
@@ -50,6 +52,13 @@ class SubscriptionPlan(Base, UUIDMixin, TimestampMixin):
     # Pricing (all prices in kobo)
     monthly_price_kobo: Mapped[int] = mapped_column(Integer, nullable=False)
     annual_price_kobo: Mapped[int] = mapped_column(Integer, nullable=False)
+    # USD prices in cents (dual-currency billing); 0 = not sold in USD (trial, enterprise)
+    monthly_price_usd_cents: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    annual_price_usd_cents: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
 
     # Capabilities (matching TIER_CONFIGS structure)
     can_access_analytics: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
@@ -138,6 +147,8 @@ class SubscriptionPlan(Base, UUIDMixin, TimestampMixin):
             "annual_price_kobo": self.annual_price_kobo,
             "monthly_price_naira": self.monthly_price_kobo / 100,
             "annual_price_naira": self.annual_price_kobo / 100,
+            "monthly_price_usd_cents": self.monthly_price_usd_cents,
+            "annual_price_usd_cents": self.annual_price_usd_cents,
             "capabilities": self.get_capabilities(),
             "features": self.features,
             "is_active": self.is_active,

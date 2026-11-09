@@ -1,0 +1,19 @@
+{
+  "status_code": 200,
+  "request": {
+    "resolution": "Checked: genuine customer abroad"
+  },
+  "response": {
+    "id": "9f8e2390-540e-4bd4-9660-87711d308787",
+    "tenant_id": "82f4c452-0f5b-45b4-93c0-e1faabab5757",
+    "tenant_name": "t-1403e9e9",
+    "reason": "non_ng_card_on_naira",
+    "card_country": "US",
+    "status": "resolved",
+    "payment_reference": "ref_0e93499bdcde",
+    "created_at": "2026-11-07T23:20:26+01:00",
+    "reviewed_by": "344731fc-223f-430f-8f0f-0422a8e696a4",
+    "reviewed_at": "2026-11-08T23:20:38.076836+01:00",
+    "resolution": "Checked: genuine customer abroad"
+  }
+}

@@ -221,6 +221,19 @@ class Tenant(Base, UUIDMixin, TimestampMixin):
         nullable=True,
         comment="When subscription ends (canceled or expired)",
     )
+    # Dual-currency billing: NULL currency = legacy tenant, treated as NGN
+    billing_currency: Mapped[str | None] = mapped_column(
+        String(3), nullable=True, comment="NGN or USD; NULL = legacy (NGN)"
+    )
+    billing_currency_locked_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, comment="When the currency became fixed"
+    )
+    billing_provider: Mapped[str | None] = mapped_column(
+        String(20), nullable=True, comment="paystack or flutterwave"
+    )
+    provider_subscription_id: Mapped[str | None] = mapped_column(
+        String(100), nullable=True, comment="Provider-side subscription/plan reference"
+    )
 
     # Relationships
     ai_config: Mapped[Optional["TenantAIConfig"]] = relationship(

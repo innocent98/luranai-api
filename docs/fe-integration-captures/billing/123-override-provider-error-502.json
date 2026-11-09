@@ -1,0 +1,31 @@
+{
+  "description": "A live USD subscription whose provider cancel fails: 502 provider_error, nothing changed (detail is an object).",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/platform/subscriptions/82f2f54f-4b5c-487a-a48d-773165d53822/billing-currency",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "cookies_sent": [
+        "access_token"
+      ]
+    },
+    "body": {
+      "currency": "NGN",
+      "reason": "Customer moved to Lagos"
+    }
+  },
+  "response": {
+    "status": 502,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": {
+        "code": "provider_error",
+        "message": "Payment provider error"
+      }
+    }
+  },
+  "note": "SIMULATED: the Flutterwave side is the capture script's fake server. The fake answers 500 to the cancel call."
+}

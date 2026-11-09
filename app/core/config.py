@@ -212,6 +212,30 @@ class Settings(BaseSettings):
     PAYSTACK_WEBHOOK_SECRET: str | None = None  # Not used - kept for backwards compatibility
     PAYSTACK_BASE_URL: str = "https://api.paystack.co"
 
+    # Dual-currency billing: which provider charges each currency.
+    # NGN defaults to Paystack; USD is off (None) until a provider is configured.
+    BILLING_PROVIDER_NGN: Literal["paystack", "flutterwave"] = "paystack"
+    BILLING_PROVIDER_USD: Literal["paystack", "flutterwave"] | None = None
+
+    @field_validator("BILLING_PROVIDER_USD", mode="before")
+    @classmethod
+    def _blank_usd_provider_is_none(cls, v):
+        return None if isinstance(v, str) and not v.strip() else v
+
+    # Flutterwave (USD billing). All optional so the app boots without them.
+    FLUTTERWAVE_SECRET_KEY: str | None = None
+    FLUTTERWAVE_PUBLIC_KEY: str | None = None
+    FLUTTERWAVE_ENCRYPTION_KEY: str | None = None
+    # Secret we choose; also entered in the Flutterwave dashboard (verif-hash header).
+    FLUTTERWAVE_WEBHOOK_HASH: str | None = None
+    FLUTTERWAVE_BASE_URL: str = "https://api.flutterwave.com/v3"
+    FLUTTERWAVE_PLAN_LITE_MONTHLY: str | None = None
+    FLUTTERWAVE_PLAN_LITE_ANNUAL: str | None = None
+    FLUTTERWAVE_PLAN_PROFESSIONAL_MONTHLY: str | None = None
+    FLUTTERWAVE_PLAN_PROFESSIONAL_ANNUAL: str | None = None
+    FLUTTERWAVE_PLAN_GROWTH_MONTHLY: str | None = None
+    FLUTTERWAVE_PLAN_GROWTH_ANNUAL: str | None = None
+
     # Marketer referral program (see docs/superpowers/specs/2026-10-28-referral-program-design.md).
     # Reward/hold/window can be overridden at runtime by admins (referral_config table).
     # One reward per referred tenant, integer kobo (NGN).

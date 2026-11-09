@@ -1,0 +1,13 @@
+{
+  "status_code": 502,
+  "request": {
+    "currency": "USD",
+    "reason": "Customer moved abroad"
+  },
+  "response": {
+    "detail": {
+      "code": "provider_error",
+      "message": "Payment provider error"
+    }
+  }
+}

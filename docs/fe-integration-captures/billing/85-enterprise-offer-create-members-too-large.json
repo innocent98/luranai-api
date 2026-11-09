@@ -1,0 +1,31 @@
+{
+  "description": "Error: members above the largest price that can be charged online: 422 members_too_large (annual NGN allows at most 666 members).",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/platform/subscriptions/976888bd-df0f-4588-9a36-ddde213eecfa/enterprise-offer",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "cookies_sent": [
+        "access_token"
+      ]
+    },
+    "body": {
+      "members": 667,
+      "billing_cycle": "annual",
+      "reason": "Too big"
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": {
+        "code": "members_too_large",
+        "message": "That team size is above the largest Enterprise price that can be charged online."
+      }
+    }
+  }
+}

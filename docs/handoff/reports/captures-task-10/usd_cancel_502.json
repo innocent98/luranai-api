@@ -1,0 +1,12 @@
+{
+  "status_code": 502,
+  "request": {
+    "reason": "x"
+  },
+  "response": {
+    "detail": {
+      "code": "provider_error",
+      "message": "Payment provider error"
+    }
+  }
+}

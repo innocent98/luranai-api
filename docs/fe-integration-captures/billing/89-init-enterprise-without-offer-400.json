@@ -1,0 +1,28 @@
+{
+  "description": "Error: enterprise checkout without an offer (a plain string detail).",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/subscription/upgrade/initialize",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer <redacted>"
+    },
+    "body": {
+      "tier": "enterprise",
+      "billing_cycle": "monthly"
+    }
+  },
+  "response": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": "Enterprise needs an offer from our team first. Contact sales to get your Enterprise offer."
+    }
+  },
+  "redacted": [
+    "request.header.authorization"
+  ]
+}

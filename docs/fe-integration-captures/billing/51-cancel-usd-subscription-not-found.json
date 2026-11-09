@@ -1,0 +1,34 @@
+{
+  "description": "USD cancel when no provider subscription can be found: still 200 and access runs to the period end, but provider_cancel is not_found and message ends with a notice. Show message to the customer: renewals may have to be stopped by support.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/subscription/cancel",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer <redacted>"
+    },
+    "body": {
+      "reason": "Closing the account",
+      "immediate": false
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "message": "Subscription will be canceled on 2026-12-09. We could not find your subscription with our payment provider. If you are still being charged, please contact support so renewals can be stopped.",
+      "status": "active",
+      "ends_at": "2026-12-09T00:24:35Z",
+      "refund_eligible": false,
+      "can_reactivate_until": "2026-12-09T00:24:35Z",
+      "provider_cancel": "not_found"
+    }
+  },
+  "note": "SIMULATED: the Flutterwave side is the capture script's fake server. The fake created no subscription for this charge (the script chose that), so the e-mail lookup finds nothing.",
+  "redacted": [
+    "request.header.authorization"
+  ]
+}
