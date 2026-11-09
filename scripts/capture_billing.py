@@ -1791,6 +1791,61 @@ def run_flow(rec, fakes, db, nousd, flw_hash, auth_service_cls, admin_create_cls
         expect=200,
     )
 
+    # --- an offer that is voided while its checkout is pending: the payment is refused
+    rec.call(
+        "setup-refusal-offer-a",
+        "setup",
+        "POST",
+        offer_path("bad"),
+        body={"members": 10, "billing_cycle": "monthly", "reason": "First offer"},
+        jar=admin_jar,
+        quiet=True,
+        expect=200,
+    )
+    r = rec.call(
+        "setup-refusal-init",
+        "setup",
+        "POST",
+        init,
+        body={"tier": "enterprise", "billing_cycle": "monthly"},
+        token=tokens["bad"],
+        quiet=True,
+        expect=200,
+    )
+    void_ref = r.json()["reference"]
+    rec.call(
+        "enterprise-offer-create-replaces-pending-checkout",
+        "A newer offer for the tenant whose checkout for the OLD offer is still open: the old "
+        "offer becomes void.",
+        "POST",
+        offer_path("bad"),
+        body={"members": 12, "billing_cycle": "monthly", "reason": "Replacement offer"},
+        jar=admin_jar,
+        note=SIM_FW,
+        expect=200,
+    )
+    fakes.fw_pay("9031", void_ref)
+    rec.call(
+        "verify-enterprise-usd-refused-409",
+        "The customer paid the checkout of the voided offer: Luran refuses it. 409 "
+        "payment_mismatch, the row is marked failed, the tenant is not upgraded. A paid charge "
+        "that is refused needs a manual refund: show the support message.",
+        "POST",
+        verify,
+        body={"reference": void_ref, "transaction_id": "9031"},
+        token=tokens["bad"],
+        note=SIM_FW,
+        expect=409,
+    )
+    rec.call(
+        "my-subscription-after-refused-enterprise-payment",
+        "After the refusal the tenant is unchanged (still trial) and shows the replacement offer.",
+        "GET",
+        "/api/v1/subscription/my-subscription",
+        token=tokens["bad"],
+        expect=200,
+    )
+
     # ============================================================== 8. platform admin
     rec.call(
         "platform-tenants-list",
