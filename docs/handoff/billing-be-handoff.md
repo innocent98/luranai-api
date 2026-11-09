@@ -5,6 +5,14 @@
 > session after Task 11 (head `1e083c4`, pushed). Self-contained; the ledger (`billing-be-ledger.md`) holds every
 > ruling, review round and deferred minor.
 
+## 0. FINAL STATUS (2026-11-09): backend COMPLETE, PR opened to `develop` (never merged by the builder)
+
+Tasks 1-15 are done. After Task 11 the controller session ran Tasks 12-14, three fix waves from the reviews (Tasks 12-14 minors and a security scan; two parallel whole-branch Opus reviews; their fixes and scoped re-reviews), the migration round trip, the live HTTP captures (`scripts/capture_billing.py`, `docs/fe-integration-captures/billing/`, 127 files) and the verified FE guide, the SOP (`docs/sop/dual_currency_billing.md`) and the master-checklist subsection. Everything below this block is the earlier handoff, kept for history. **Current truth: `billing-be-ledger.md` (every ruling, review round, deferred minor) and the SOP follow-ups.** Reports: `docs/handoff/reports/`.
+
+Remaining work is the owner's: merge order (#216 merged -> this PR -> dashboard #128 -> dashboard phase-2 PR -> one prod promotion; **backend and dashboard #129 deploy together**), live Flutterwave keys + webhook hash + `BILLING_PROVIDER_USD=flutterwave` + the six plans via `scripts/create_flutterwave_plans.py` (dry run first), a Paystack and Flutterwave sandbox/staging round trip (the captures use simulated providers), and the follow-ups in the SOP.
+
+---
+
 ## 1. Goal
 
 Sell Luran in two currencies:
