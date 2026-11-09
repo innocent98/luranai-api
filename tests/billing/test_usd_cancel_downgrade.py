@@ -197,7 +197,7 @@ def test_usd_cancel_calls_provider_and_keeps_access(pg_client, db_session, fw):
     assert meta["provider"] == "flutterwave" and meta["provider_cancel"] == "ok"
     assert meta["immediate"] is False
     assert history[0].reason == "Too expensive"
-    assert history[0].changed_by_name == EMAIL
+    assert history[0].changed_by_name == "Account owner"  # never the e-mail
 
 
 def test_usd_cancel_annual_period_is_365_days(pg_client, db_session, fw):
@@ -873,3 +873,71 @@ def test_usd_downgrade_prices_the_target_before_cancelling(pg_client, db_session
     fresh = _fresh(db_session, tenant)
     assert fresh.provider_subscription_id == "4242"
     assert _history(db_session, tenant) == []
+
+
+# ---- fix wave B / G7: the history row names the user, never their e-mail --------------------
+
+
+def _user_row(db, tenant, full_name):
+    import hashlib
+
+    from app.db.models.user import User
+
+    email = f"ada-{uuid4().hex[:6]}@example.com"
+    user = User(
+        email=email,
+        email_hash=hashlib.sha256(email.encode()).hexdigest(),
+        hashed_password="x",
+        full_name=full_name,
+        role=UserRole.TENANT_ADMIN,
+        tenant_id=tenant.id,
+        is_active=True,
+    )
+    db.add(user)
+    db.commit()
+    return user
+
+
+def _login_as(user):
+    now = datetime.now(UTC)
+    app.dependency_overrides[get_current_user] = lambda: UserResponse(
+        id=user.id,
+        tenant_id=user.tenant_id,
+        email=EMAIL,
+        full_name=user.full_name,
+        role=UserRole.TENANT_ADMIN,
+        is_active=True,
+        created_at=now,
+        updated_at=now,
+    )
+
+
+def test_usd_cancel_history_uses_the_users_full_name(pg_client, db_session, fw):
+    tenant = _usd_tenant(db_session)
+    user = _user_row(db_session, tenant, "Ada Lovelace")
+    _login_as(user)
+    assert pg_client.post(CANCEL, json={}).status_code == 200
+    row = _history(db_session, tenant, "cancellation")[0]
+    assert row.changed_by_name == "Ada Lovelace"
+    assert row.changed_by_id == user.id
+
+
+def test_platform_detail_of_a_usd_cancel_and_downgrade_carries_no_email(
+    pg_client, db_session, fw, super_admin_token
+):
+    from app.utils.http_rate_limiter import platform_admin_rate_limit
+
+    app.dependency_overrides[platform_admin_rate_limit] = lambda: None
+    try:
+        tenant = _usd_tenant(db_session, subscription_tier="growth")
+        _login(tenant)  # a user that has no users row: neutral label
+        assert pg_client.post(DOWNGRADE, json={"tier": "lite"}).status_code == 200
+        assert _history(db_session, tenant, "downgrade_scheduled")
+        auth = {"Authorization": f"Bearer {super_admin_token}"}
+        resp = pg_client.get(f"/api/v1/platform/subscriptions/{tenant.id}", headers=auth)
+        assert resp.status_code == 200, resp.text
+        assert EMAIL not in resp.text
+        names = {c["changed_by_name"] for c in resp.json()["recent_changes"]}
+        assert names == {"Account owner"}
+    finally:
+        app.dependency_overrides.pop(platform_admin_rate_limit, None)

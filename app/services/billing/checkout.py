@@ -747,7 +747,11 @@ async def settle_pending_flutterwave_charge(
                 # The offer was paid by ANOTHER reference: a lookup by the plan could return that
                 # legitimately paid subscription, so fail closed (log ids + flag, cancel nothing).
                 cancel_new_subscription=reason != "offer_paid",
-                flag_reason=enterprise.REFUSED_CHARGE_FLAG if reason == "offer_paid" else None,
+                flag_reason=(
+                    enterprise.REFUSED_CHARGE_FLAG
+                    if reason in ("offer_paid", enterprise.TENANT_CURRENCY_CHANGED)
+                    else None
+                ),
             )
     if not credit_is_valid(transaction, tenant, paid_at):
         logger.warning(

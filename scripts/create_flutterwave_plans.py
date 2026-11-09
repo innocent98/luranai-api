@@ -9,7 +9,8 @@ would create, and creates nothing. Pass ``--apply`` to create the missing plans.
     poetry run python scripts/create_flutterwave_plans.py --apply    # create what is missing
 
 Stdout carries only ``FLUTTERWAVE_PLAN_*=<plan id>`` lines (plan ids are not secrets); the
-summary and warnings go to stderr. The secret key is never printed or logged.
+summary and warnings go to stderr, starting with ``mode: test|live|unknown`` (judged from the
+key's prefix only). The secret key is never printed or logged.
 
 Idempotent and non-destructive: an ACTIVE plan with the same name, amount, interval and
 currency is reused. A plan with the same name but anything different is never modified or
@@ -100,6 +101,15 @@ def _plan_id(plan: dict, name: str) -> str:
     return text
 
 
+def _key_mode(key: str) -> str:
+    """ "test", "live" or "unknown", judged from the key's prefix only (never echoes the key)."""
+    if key.startswith("FLWSECK_TEST"):
+        return "test"
+    if key.startswith(("FLWSECK-", "FLWSECK_")):
+        return "live"
+    return "unknown"
+
+
 def _warn(message: str) -> None:
     print(f"warning: {message}", file=sys.stderr)
 
@@ -161,6 +171,8 @@ def main(
         print("FLUTTERWAVE_SECRET_KEY is not configured", file=sys.stderr)
         return 1
     apply = args.apply
+    # Before anything is created: running against the wrong account is the costly mistake.
+    print(f"mode: {_key_mode(settings.FLUTTERWAVE_SECRET_KEY)}", file=sys.stderr)
     provider = FlutterwaveProvider(None, transport=transport)
 
     def _emit(key: str, plan_id: str) -> None:

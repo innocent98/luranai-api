@@ -50,6 +50,7 @@ _CYCLES = ("monthly", "annual")
 REFUSED_CHARGE_FLAG = "enterprise_charge_refused"
 SUBSCRIPTION_NOT_DISABLED_FLAG = "enterprise_subscription_not_disabled"
 PREVIOUS_NOT_CANCELLED_FLAG = "enterprise_previous_subscription_not_cancelled"
+TENANT_CURRENCY_CHANGED = "tenant_currency_changed"  # offer_refusal reason (log code)
 OFFER_REFUSAL_MESSAGE = "Enterprise offer is not payable or does not match the charge"
 
 __all__ = [
@@ -370,6 +371,11 @@ def offer_refusal(
         return f"offer_{offer.status}"
     if not offer_is_open_at(offer, paid_at):
         return "offer_expired"
+    tenant = db.get(Tenant, transaction.tenant_id)
+    if tenant is None or tenant_currency(tenant) != offer.currency:
+        # The tenant's currency moved after the checkout started (an admin override): paying
+        # this must not settle, or it would silently undo that override.
+        return TENANT_CURRENCY_CHANGED
     if (
         isinstance(amount, bool)
         or not isinstance(amount, int)

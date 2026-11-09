@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.db.models.subscription import SubscriptionHistory
 from app.db.models.subscription_plan import SubscriptionPlan
 from app.db.models.tenant import Tenant, TenantCapabilities
+from app.db.models.user import User
 from app.services.billing.currency import has_active_paid_subscription
 from app.services.billing import enterprise, registry
 from app.services.billing.money import plan_price_minor, tenant_currency
@@ -22,6 +23,7 @@ from app.services.entitlements import apply_plan_to_capabilities
 from app.services.plan_service import PlanService
 from app.utils.datetime import ensure_utc_aware
 
+_NEUTRAL_ACTOR_NAME = "Account owner"
 _USD_DOWNGRADE_TARGETS = ("lite", "professional", "growth")
 _PROVIDER_NOT_FOUND_NOTICE = (
     "We could not find your subscription with our payment provider. If you are still being "
@@ -528,7 +530,8 @@ class SubscriptionService:
                 new_status=new_status,
                 changed_by_type="user",
                 changed_by_id=user_id,
-                changed_by_name=user_email or "Unknown User",
+                # The history is shown to platform admins: a name, never the user's e-mail.
+                changed_by_name=self._actor_display_name(user_id),
                 reason=reason or "User requested cancellation",
                 event_metadata={
                     "provider": "flutterwave",
@@ -543,6 +546,19 @@ class SubscriptionService:
         )
         self.db.commit()
         return outcome
+
+    def _actor_display_name(self, user_id: UUID | None) -> str:
+        """The user's full name for a history row, else a neutral label (never an e-mail)."""
+        name = None
+        if user_id is not None:
+            try:
+                user = self.db.get(User, user_id)
+                name = (user.full_name or "").strip() if user is not None else None
+            except Exception as exc:  # noqa: BLE001 - a name is cosmetic; never fail the cancel
+                logger.warning(
+                    "Could not read the user name for a history row: {}", type(exc).__name__
+                )
+        return name or _NEUTRAL_ACTOR_NAME
 
     @staticmethod
     def _usd_cancel_outcome(tenant: Tenant, provider_cancel: str) -> dict[str, Any]:

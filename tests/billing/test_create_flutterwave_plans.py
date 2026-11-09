@@ -435,3 +435,25 @@ async def test_a_missing_total_pages_blocks_the_script_before_any_create(capsys)
     code = await asyncio.to_thread(script.main, ["--apply"], transport=transport)
     out, err = capsys.readouterr()
     assert code == 2 and out == ""
+
+
+@pytest.mark.parametrize(
+    ("key", "mode"),
+    [
+        ("FLWSECK_TEST-abc123secretpart", "test"),
+        ("FLWSECK-abc123secretpart-X", "live"),
+        ("FLWSECK_abc123secretpart", "live"),
+        ("garbage-abc123secretpart", "unknown"),
+    ],
+)
+@pytest.mark.parametrize("flags", [[], ["--apply"]])
+def test_main_states_the_key_mode_first_without_echoing_the_key(
+    capsys, monkeypatch, key, mode, flags
+):
+    monkeypatch.setattr(settings, "FLUTTERWAVE_SECRET_KEY", key)
+    fake = FakeFlutterwave()
+    assert _run(flags, fake) == 0
+    out, err = capsys.readouterr()
+    assert err.splitlines()[0] == f"mode: {mode}"  # before any plan work is reported
+    assert "abc123secretpart" not in out and "abc123secretpart" not in err
+    assert key not in out and key not in err

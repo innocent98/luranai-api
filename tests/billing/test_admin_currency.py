@@ -186,6 +186,7 @@ def _flag(db, tenant, *, status="open", payment=None, created=None, country="US"
     db.commit()
     if created is not None:
         flag.created_at = created
+        flag.updated_at = created  # last activity: an explicit value wins over ``onupdate``
         db.commit()
     return flag
 
@@ -707,6 +708,22 @@ def test_override_takes_the_tenant_row_lock_and_releases_it(pg_client, db_sessio
 # ---- billing review flags --------------------------------------------------------------------
 
 
+def test_a_reopened_flag_sorts_as_the_newest(pg_client, db_session, auth):
+    """Newest first means last activity: a resolved flag reopened by a new incident leads."""
+    from app.services.billing import settlement
+
+    t_old, t_mid = _ngn_tenant(db_session, code=None), _ngn_tenant(db_session, code=None)
+    reopened = _flag(
+        db_session, t_old, status="resolved", created=NOW - timedelta(days=5), resolution="done"
+    )
+    newer = _flag(db_session, t_mid, created=NOW - timedelta(days=1))
+    settlement.raise_review_flag(db_session, t_old.id, reopened.reason)  # the incident again
+    db_session.commit()
+    rows = pg_client.get(f"{SUBS}/billing-flags", headers=auth).json()
+    ids = [r["id"] for r in rows]
+    assert ids.index(str(reopened.id)) < ids.index(str(newer.id))
+
+
 def test_flags_list_and_resolve(pg_client, db_session, auth, super_admin_user):
     t_old = _ngn_tenant(db_session, code=None)
     t_new = _ngn_tenant(db_session, code=None)
@@ -847,6 +864,21 @@ def test_subscription_details_revenue_by_currency_never_mixed(pg_client, db_sess
     assert data["total_payments"] == 3
     assert data["billing_currency"] == "USD" and data["billing_provider"] == "flutterwave"
     assert data["billing_currency_locked"] is True  # live paid subscription
+
+
+def test_subscription_details_revenue_groups_currency_spellings_together(
+    pg_client, db_session, auth
+):
+    """A stored "usd" row is the same currency as "USD": one total, never two buckets."""
+    tenant = _usd_tenant(db_session)
+    _payment(db_session, tenant, currency="USD", amount=1500)
+    _payment(db_session, tenant, currency="usd", amount=2500)
+    _payment(db_session, tenant, currency="Ngn", amount=500_000)
+    _payment(db_session, tenant, currency="NGN", amount=700_000)
+    data = pg_client.get(f"{SUBS}/{tenant.id}", headers=auth).json()
+    assert data["revenue_by_currency"] == {"NGN": 1_200_000, "USD": 4000}
+    assert data["total_payments"] == 4
+    assert data["total_revenue_naira"] == 12_000.0
 
 
 def test_subscription_details_legacy_tenant_and_no_payments(pg_client, db_session, auth):

@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from loguru import logger
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -402,7 +402,12 @@ async def override_billing_currency(
     admin_id: UUID,
     admin_name: str,
 ) -> dict[str, Any]:
-    """Platform admin sets a tenant's billing currency (the admin's choice is a lock, spec §13).
+    """Platform admin sets a tenant's billing currency (the admin's choice, spec §13/§16).
+
+    Under the §16 soft lock the override changes what a trial or lapsed tenant is shown and
+    starts with; checkout re-derives the currency from the request country once there is no
+    active paid subscription. The tenant's open Enterprise offers are voided with it (they are
+    priced in the old currency); their ids go to the history and audit metadata.
 
     With a live paid subscription (the soft-lock rule) its provider subscription is cancelled at
     the STORED id only (Paystack: ``email_token`` from ``get_subscription``; Flutterwave:
@@ -416,6 +421,7 @@ async def override_billing_currency(
     Raises ``CurrencyUnchangedError`` / ``TenantNotFoundError`` (both ``ValueError``) and
     ``ProviderError`` (provider failed: nothing was changed).
     """
+    from app.db.models.enterprise_offer import EnterpriseOffer
     from app.db.models.subscription import SubscriptionHistory
     from app.db.models.tenant import Tenant
     from app.services.billing.checkout import held_by_other_tenant
@@ -513,11 +519,32 @@ async def override_billing_currency(
         elif not live and locked.billing_provider == _configured_provider(previous):
             locked.billing_provider = None
 
+        # The tenant's open offers are priced and backed in the OLD currency: void them in this
+        # same write (tenant lock held), so they stop being payable and a checkout started
+        # before the override cannot settle and silently undo it.
+        voided_offer_ids = [
+            str(offer.id)
+            for offer in db.execute(
+                select(EnterpriseOffer)
+                .where(EnterpriseOffer.tenant_id == tenant_id, EnterpriseOffer.status == "open")
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            ).scalars()
+        ]
+        if voided_offer_ids:
+            db.execute(
+                update(EnterpriseOffer)
+                .where(EnterpriseOffer.tenant_id == tenant_id, EnterpriseOffer.status == "open")
+                .values(status="void")
+            )
+
         event_metadata: dict[str, Any] = {
             "from": previous,
             "to": new_currency,
             "cancelled_subscription": cancelled,
         }
+        if voided_offer_ids:
+            event_metadata["voided_offer_ids"] = voided_offer_ids
         if live:
             event_metadata["provider"] = provider_name
             event_metadata["provider_cancel"] = provider_cancel
@@ -551,6 +578,7 @@ async def override_billing_currency(
                 "to": new_currency,
                 "reason": reason,
                 "cancelled_subscription": cancelled,
+                **({"voided_offer_ids": voided_offer_ids} if voided_offer_ids else {}),
             },
             tenant_id=tenant_id,
         )

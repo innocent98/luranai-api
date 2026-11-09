@@ -2804,3 +2804,76 @@ def test_my_subscription_after_settlement_is_enterprise_with_no_open_offer(
     assert _verify(pg_client, tx)[1].status_code == 200
     body = pg_client.get(MY_SUB).json()
     assert body["subscription_tier"] == "enterprise" and body["enterprise_offer"] is None
+
+
+# ---- fix wave B / G7: a currency override voids the open offer and cannot be undone ---------
+
+
+def test_override_voids_the_open_offer_and_records_its_id(pg_client, db_session, gw, auth):
+    tenant = _tenant(db_session, "USD")
+    created = _offer_for(pg_client, auth, tenant)
+    resp = _override(pg_client, auth, tenant)
+    assert resp.status_code == 200, resp.text
+    assert [o.status for o in _offers(db_session, tenant)] == ["void"]
+
+    _login(tenant)
+    assert pg_client.get(MY_SUB).json()["enterprise_offer"] is None
+    got = pg_client.get(f"{SUBS}/{tenant.id}/enterprise-offer", headers=auth)
+    assert got.status_code == 404
+
+    history = _history(db_session, tenant, "currency_override")
+    assert len(history) == 1
+    assert history[0].event_metadata["voided_offer_ids"] == [created["offer_id"]]
+    audit = db_session.execute(
+        select(AuditLog).where(
+            AuditLog.resource_id == tenant.id, AuditLog.action == "billing_currency_override"
+        )
+    ).scalar_one()
+    assert audit.changes["metadata"]["voided_offer_ids"] == [created["offer_id"]]
+
+
+def test_override_without_an_offer_records_no_voided_ids(pg_client, db_session, gw, auth):
+    tenant = _tenant(db_session, "USD")
+    assert _override(pg_client, auth, tenant).status_code == 200
+    meta = _history(db_session, tenant, "currency_override")[0].event_metadata
+    assert "voided_offer_ids" not in meta
+
+
+def test_pending_enterprise_checkout_from_before_an_override_is_refused(
+    pg_client, db_session, gw, auth
+):
+    """The checkout was started in USD; the admin then moves the tenant to NGN: paying it must
+    neither settle nor silently undo the override (and the offer is void by then)."""
+    tenant = _tenant(db_session, "USD")
+    _offer_for(pg_client, auth, tenant)
+    tx = _checkout(pg_client, db_session, tenant)
+    assert _override(pg_client, auth, tenant).status_code == 200
+    gw.charge = _charge(tx)
+    _refused(pg_client, db_session, tenant, tx)
+    assert _fresh(db_session, tenant).billing_currency == "NGN"
+
+
+def test_enterprise_settlement_refuses_when_the_tenant_currency_no_longer_matches_the_offer(
+    pg_client, db_session, gw, auth
+):
+    """Independent of the offer's status: the settle-time currency check on its own."""
+    from app.db.models.billing_flag import BillingReviewFlag
+
+    tenant = _tenant(db_session, "USD")
+    _offer_for(pg_client, auth, tenant)
+    tx = _checkout(pg_client, db_session, tenant)
+    fresh = _fresh(db_session, tenant)
+    fresh.billing_currency = "NGN"  # changed behind the open offer's back
+    db_session.commit()
+    gw.charge = _charge(tx)
+    messages, sink = _errors()
+    try:
+        _refused(pg_client, db_session, tenant, tx)
+    finally:
+        logger.remove(sink)
+    assert _fresh(db_session, tenant).billing_currency == "NGN"
+    assert gw.cancelled == ["9001"]  # the subscription this refused charge enrolled
+    flags = db_session.execute(
+        select(BillingReviewFlag).where(BillingReviewFlag.tenant_id == tenant.id)
+    ).scalars()
+    assert [f.reason for f in flags] == [enterprise.REFUSED_CHARGE_FLAG]

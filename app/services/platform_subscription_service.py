@@ -260,9 +260,10 @@ class PlatformSubscriptionService:
         history_responses = [SubscriptionHistoryResponse.model_validate(h) for h in history]
 
         # Payment stats. Money is never summed across currencies: one total per currency.
+        currency_key = func.upper(func.trim(PaymentTransaction.currency))
         revenue_rows = (
             self.db.query(
-                PaymentTransaction.currency,
+                currency_key,
                 func.count(PaymentTransaction.id),
                 func.coalesce(func.sum(PaymentTransaction.amount), 0),
             )
@@ -272,7 +273,7 @@ class PlatformSubscriptionService:
                     PaymentTransaction.status == "success",
                 )
             )
-            .group_by(PaymentTransaction.currency)
+            .group_by(currency_key)
             .all()
         )
         revenue_by_currency = {str(cur): int(total) for cur, _count, total in revenue_rows}
@@ -415,7 +416,12 @@ class PlatformSubscriptionService:
         )
         if status != "all":
             query = query.filter(BillingReviewFlag.status == status)
-        rows = query.order_by(BillingReviewFlag.created_at.desc(), BillingReviewFlag.id).all()
+        # Newest = last activity: a resolved flag reopened by a new incident (updated_at moves)
+        # must lead, not sit where it was first created.
+        rows = query.order_by(
+            func.greatest(BillingReviewFlag.created_at, BillingReviewFlag.updated_at).desc(),
+            BillingReviewFlag.id,
+        ).all()
         return [self._flag_response(flag, name, ref) for flag, name, ref in rows]
 
     def resolve_billing_flag(
