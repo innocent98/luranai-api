@@ -7,8 +7,10 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.geo.validation import LOCATION_FIELDS, Location, resolve_location
 from app.core.security import get_password_hash
 from app.db.models.tenant import Tenant, TenantAIConfig, TenantCapabilities, TenantStatus
+from app.schemas.explore import ServiceReach
 from app.schemas.tenant import (
     TenantAIConfigResponse,
     TenantAIConfigUpdate,
@@ -276,6 +278,7 @@ class TenantService:
 
         Raises:
             ValueError: If tenant not found
+            GeoValidationError: If the location fields are invalid
         """
         stmt = select(Tenant).where(Tenant.id == tenant_id)
         tenant = self.db.execute(stmt).scalar_one_or_none()
@@ -290,6 +293,18 @@ class TenantService:
                 str(update_data["public_slug"]),
                 exclude_tenant_id=tenant_id,
             )
+        if any(key in update_data for key in LOCATION_FIELDS):
+            resolved = resolve_location(
+                Location(tenant.country_code, tenant.region_slug, tenant.city_slug),
+                {key: update_data[key] for key in LOCATION_FIELDS if key in update_data},
+            )
+            update_data.update(
+                country_code=resolved.country_code,
+                region_slug=resolved.region_slug,
+                city_slug=resolved.city_slug,
+            )
+        if update_data.get("service_reach") is not None:
+            update_data["service_reach"] = ServiceReach(update_data["service_reach"]).value
         for field, value in update_data.items():
             setattr(tenant, field, value)
 

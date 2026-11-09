@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_tenant_admin, get_current_user, get_db
+from app.core.geo.validation import GeoValidationError
 from app.db.models.tenant import Tenant, TenantAIConfig
 from app.schemas.entitlements import EntitlementsResponse
 from app.schemas.onboarding import OnboardingStatus
@@ -27,6 +28,7 @@ from app.services.onboarding_service import get_onboarding_status
 from app.services.tenant_service import TenantService
 from app.services.voice.metering import VoiceMeter
 from app.services.voice.voices import CURATED_VOICES, is_curated_voice_id
+from app.utils.geo_http import from_geo_error
 
 logger = logging.getLogger(__name__)
 
@@ -119,6 +121,9 @@ def update_my_tenant(
     try:
         tenant = tenant_service.update_tenant(current_user.tenant_id, tenant_data)
         return tenant
+    except GeoValidationError as e:
+        # Must come before ValueError (mapped to 404): geo errors are 422s.
+        raise from_geo_error(e, loc_prefix=["body"]) from e
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
 

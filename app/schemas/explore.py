@@ -22,6 +22,12 @@ class TenantCategory(str, Enum):
     OTHER = "other"
 
 
+class ServiceReach(str, Enum):
+    LOCAL = "local"
+    NATIONWIDE = "nationwide"
+    WORLDWIDE = "worldwide"
+
+
 class ConversationSource(str, Enum):
     WIDGET = "widget"
     EXPLORE_PERSONAL = "explore_personal"
