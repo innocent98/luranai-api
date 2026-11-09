@@ -21,6 +21,8 @@ Snapshot (Conversation limit numbers): built on `feature/conversation-limit-numb
 
 Snapshot (Conversation counting): built on `feature/conversation-counting-window` (2026-10-29), PR to `develop` open, NOT merged; 6-hour same-conversation window + one shared limit check; no plan numbers changed, no migration; `luran-chat` must adopt a changed `session_id`. Prod untouched.
 
+Snapshot (WhatsApp enabled by default in code): `WHATSAPP_ENABLED` now defaults to true (owner decision 2026-11-09; WhatsApp is live in production since 2026-10-30); unset + no sidecar configured stays off, explicit `false` is still the kill switch; PR to `develop`, NOT merged; SOP `docs/sop/whatsapp_enabled_default_on.md`.
+
 Snapshot (WhatsApp default-on): backend built on `feature/whatsapp-default-on` (2026-10-29), PR to `develop` open, NOT merged; owner reversed the per-tenant grant (WhatsApp is now plan-driven for all tenants, `WHATSAPP_ENABLED` stays the prod kill switch, default false); capacity alert emails `PLATFORM_ALERT_EMAILS`. Dashboard work, production sidecar, `PLATFORM_ALERT_EMAILS` value and the pre-deploy override count are open. Prod untouched.
 
 Snapshot (WhatsApp module): spike, build, sidecar, dashboard, media and rating ALL merged to develop/staging; deployed on STAGING and live-tested with real phones 2026-10-28 (text, images both ways, escalation + agent app, join line, rating reply, resolve notice). Production NOT touched: see `docs/deployment/prod-release-plan-2026-10.md`.
@@ -297,6 +299,12 @@ See the grouped list in `docs/sop/referral_program_backend.md` ("Known gaps / Fo
 - [ ] Refresh-reuse detection and a `password_changed_at` check for marketer tokens
 - [ ] SQL prefilter for the shared-domain sweep when the tenant count grows; periodic `tldextract` bump
 
+## WhatsApp enabled by default in code — BUILT 2026-11-09, PR to `develop`, not merged
+- [x] `WHATSAPP_ENABLED` default flipped to `True` in `app/core/config.py` (kill switch preserved: explicit `false` wins)
+- [x] Guard: variable unset AND no `WHATSAPP_SIDECAR_URL` + `WHATSAPP_SIDECAR_TOKEN` stays off (local dev / CI identical to before)
+- [x] `tests/test_config_whatsapp_default.py` (7 tests); `.env.example` and the docs that stated the old default updated
+- [ ] Owner/lead: check `scripts/prepare_production_whatsapp_env.sh` mode detection (an absent `WHATSAPP_ENABLED` reads as `disabled` there) if the production env line is ever removed
+
 ## WhatsApp default-on (plan-driven access + capacity alert) — BUILT 2026-10-29, PR open to `develop`, not merged; dashboard and prod rollout open
 Docs: SOP `docs/sop/whatsapp_default_on.md`; FE guide `docs/fe-integration-guide-whatsapp-default-on.md`; captures `docs/fe-integration-captures/whatsapp-default-on/`; plan `docs/superpowers/plans/2026-10-29-whatsapp-default-on.md`. Decision change by Adebayo 2026-10-29 (reverses the 2026-10-28 platform grant).
 - [x] `subscription_plans.can_use_whatsapp` (true on all tiers) + catalog + feature string; `can_use_whatsapp` leaves the tenant-only list
@@ -404,7 +412,7 @@ Docs: SOP `docs/sop/whatsapp_sidecar_production_deploy.md` (owner actions in ord
 - [ ] PR merged to `develop` (lead), then promoted to `main` (no secrets yet: skip path)
 - [x] Owner: secrets generated, `WHATSAPP_AUTH_MASTER_KEY` backed up, names added with `WHATSAPP_ENABLED=false`, promoted (#181 / #183; prod sidecar up and healthy, dark)
 - [ ] First sidecar deploy in a quiet window (not near 02:00); smoke 7 PASS + 1 SKIP; install snapshot cron
-- [ ] Flip `WHATSAPP_ENABLED=true`: encrypted env PR #187 open (also ceiling 10 + sidecar Redis password); consent/ToS wording approved; WhatsApp is plan-driven default-on, so there is no per-tenant grant: invite pilots on the normal trial and watch the snapshot log; strict smoke after the promotion that carries #186 + #187
+- [x] (live in production 2026-10-30; code default also on since 2026-11-09, see "WhatsApp enabled by default in code") Flip `WHATSAPP_ENABLED=true`: encrypted env PR #187 (also ceiling 10 + sidecar Redis password); consent/ToS wording approved; WhatsApp is plan-driven default-on, so there is no per-tenant grant: invite pilots on the normal trial and watch the snapshot log; strict smoke after the promotion that carries #186 + #187
 - [ ] Not proven anywhere: the new CD steps on a real runner/VPS, live prod Redis/Postgres settings, more than 2 sessions
 
 ## WhatsApp connect requires an active subscription — BUILT 2026-10-30, PR open to `develop`, not merged

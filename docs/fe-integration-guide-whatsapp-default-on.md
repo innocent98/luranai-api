@@ -14,7 +14,7 @@ LLM stubbed), captured by `scripts/capture_whatsapp_default_on.py` into
   its plan**: Trial 1 number, Lite 1, Professional 2, Growth 5, Enterprise unlimited. Nobody has to be granted anything.
 * There are now **two independent switches**:
   1. the tenant's plan/override: `features.whatsapp.enabled` in `GET /api/v1/tenant/entitlements`;
-  2. a platform-wide kill switch (`WHATSAPP_ENABLED`, off in production until the production sidecar exists):
+  2. a platform-wide kill switch (`WHATSAPP_ENABLED`, on by default in the backend code since 2026-11-09 and on in production since 2026-10-30; `false` turns it off everywhere):
      the new `features.whatsapp.platform_available`.
   **`enabled` does not include the kill switch.** While `platform_available` is `false` every tenant has
   `enabled: true` but cannot use WhatsApp (see capture 18/19). Gate the whole WhatsApp section on
