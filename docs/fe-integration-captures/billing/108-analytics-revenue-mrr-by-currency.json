@@ -1,0 +1,37 @@
+{
+  "description": "Revenue metrics: the legacy mrr / arr are NGN tenants only; mrr_by_currency has every currency in minor units.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/platform/analytics/revenue",
+    "query": {},
+    "headers": {
+      "cookies_sent": [
+        "access_token"
+      ]
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "mrr": 15000.0,
+      "arr": 180000.0,
+      "mrr_growth_rate": 17.647058823529413,
+      "revenue_by_tier": {
+        "lite": 15000.0
+      },
+      "currency": "NGN",
+      "mrr_by_currency": {
+        "NGN": 1500000,
+        "USD": 11000
+      },
+      "period": {
+        "start": "2026-10-10T00:24:36.559871",
+        "end": "2026-11-09T00:24:36.559871"
+      }
+    }
+  }
+}

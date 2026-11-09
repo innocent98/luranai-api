@@ -20,9 +20,9 @@
       "content-type": "application/json"
     },
     "body": {
-      "authorization_url": "https://checkout.paystack.example/luran_sub_38a8f8ad_1b737f8f",
+      "authorization_url": "https://checkout.paystack.example/luran_sub_6e6be0a5_2b05914f",
       "access_code": "AC_placeholder3",
-      "reference": "luran_sub_38a8f8ad_1b737f8f",
+      "reference": "luran_sub_6e6be0a5_2b05914f",
       "amount": 1500000,
       "currency": "NGN",
       "provider": "paystack"

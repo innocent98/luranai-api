@@ -58,81 +58,83 @@ Each file is `{description, note?, request, response, redacted?}`. Bodies are ve
 | `48-cancel-usd.json` | `POST /api/v1/subscription/cancel` | 200 | USD cancel: always end of period (immediate is ignored). Renewals stop at the provider, access continues to ends_at, refund_eligible false. can_reactivate_until is returned but there is NO reactivation endpoint. |
 | `49-cancel-usd-repeat.json` | `POST /api/v1/subscription/cancel` | 200 | A repeated cancel is harmless: the same outcome, no second provider call. |
 | `50-my-subscription-usd-after-cancel.json` | `GET /api/v1/subscription/my-subscription` | 200 | After a USD cancel the status is STILL active; only subscription_ends_at moved (to the end of the paid period, without the 3-day grace). |
-| `51-downgrade-usd-same-tier-400.json` | `POST /api/v1/subscription/downgrade` | 400 | Error: downgrading to the current tier (a plain string detail). |
-| `52-downgrade-usd-invalid-target-400.json` | `POST /api/v1/subscription/downgrade` | 400 | Error: a USD downgrade target must be lite, professional or growth (plain string). |
-| `53-downgrade-usd-provider-error.json` | `POST /api/v1/subscription/downgrade` | 502 | Provider failure while stopping renewals: 502 and detail is an OBJECT; nothing changed. |
-| `54-downgrade-usd.json` | `POST /api/v1/subscription/downgrade` | 200 | USD downgrade is SCHEDULED for the period end: the tier stays growth until effective_at; checkout_required is true; next_billing_amount / next_billing_currency are the new plan's price. |
-| `55-my-subscription-usd-downgrade-scheduled.json` | `GET /api/v1/subscription/my-subscription` | 200 | After scheduling the downgrade the tenant is still growth/active. |
-| `56-init-usd-after-downgrade-before-period-end.json` | `POST /api/v1/subscription/upgrade/initialize` | 400 | Before the period ends the tenant cannot buy the smaller plan: 400 (plain string). |
-| `57-init-usd-after-period-end-smaller-plan.json` | `POST /api/v1/subscription/upgrade/initialize` | 200 | After the period ended the tenant checks out on the smaller plan at the full price (no credit). |
-| `58-verify-usd-smaller-plan-success.json` | `POST /api/v1/subscription/upgrade/verify` | 200 | Verify settles the smaller plan. |
-| `59-webhook-flutterwave-bad-hash.json` | `POST /api/v1/webhooks/flutterwave` | 401 | Wrong verif-hash: 401 and a {error} body (not {detail}). |
-| `60-webhook-flutterwave-missing-hash.json` | `POST /api/v1/webhooks/flutterwave` | 401 | No verif-hash header at all: the same 401. |
-| `61-webhook-flutterwave-invalid-json.json` | `POST /api/v1/webhooks/flutterwave` | 400 | A body that is not JSON (with a valid hash): 400. |
-| `62-webhook-flutterwave-missing-event.json` | `POST /api/v1/webhooks/flutterwave` | 400 | A JSON body without an event name (valid hash): 400. |
-| `63-webhook-flutterwave-provider-down.json` | `POST /api/v1/webhooks/flutterwave` | 500 | The provider cannot be reached to re-verify the charge: 500 so Flutterwave retries. |
-| `64-webhook-flutterwave-initial-charge.json` | `POST /api/v1/webhooks/flutterwave` | 200 | charge.completed for a checkout we know: re-verified with the provider, then settled (the webhook can land before the customer's redirect verify). |
-| `65-webhook-flutterwave-duplicate-delivery.json` | `POST /api/v1/webhooks/flutterwave` | 200 | The same event again: already_processed (Flutterwave redelivers). |
-| `66-verify-usd-after-webhook.json` | `POST /api/v1/subscription/upgrade/verify` | 200 | The customer's redirect verify after the webhook already settled: still 200 success. |
-| `67-my-subscription-wh-before-renewal.json` | `GET /api/v1/subscription/my-subscription` | 200 | Before the renewal webhook (the period was back-dated 30 days through the scratch DB: it started 30 days ago and its 3-day grace ends in 3 days). |
-| `68-webhook-flutterwave-renewal.json` | `POST /api/v1/webhooks/flutterwave` | 200 | A renewal charge (a tx_ref that is not one of our checkouts) is mapped to the tenant by the payer e-mail and moves the period forward. |
-| `69-my-subscription-wh-after-renewal.json` | `GET /api/v1/subscription/my-subscription` | 200 | After the renewal webhook: subscription_starts_at / subscription_ends_at moved forward. |
-| `70-webhook-flutterwave-renewal-duplicate.json` | `POST /api/v1/webhooks/flutterwave` | 200 | The renewal event again: already_processed. |
-| `71-webhook-flutterwave-subscription-cancelled.json` | `POST /api/v1/webhooks/flutterwave` | 200 | subscription.cancelled for the tenant's recorded subscription: access continues to the end of the period. |
-| `72-my-subscription-wh-after-cancel-event.json` | `GET /api/v1/subscription/my-subscription` | 200 | After the cancel event: subscription_ends_at is the end of the paid period. |
-| `73-webhook-flutterwave-dispute-mapped.json` | `POST /api/v1/webhooks/flutterwave` | 200 | A dispute event naming one of our transactions: processed (holds the tenant's referral reward). |
-| `74-webhook-flutterwave-dispute-unmapped.json` | `POST /api/v1/webhooks/flutterwave` | 200 | A dispute event that names none of our transactions: skipped, nothing held. |
-| `75-webhook-flutterwave-unknown-event.json` | `POST /api/v1/webhooks/flutterwave` | 200 | Any other event name is acknowledged and ignored. |
-| `76-enterprise-quote-usd-monthly.json` | `POST /api/v1/platform/pricing/enterprise/calculate` | 200 | Quote, USD 25 members monthly (super admin). |
-| `77-enterprise-quote-ngn-annual.json` | `POST /api/v1/platform/pricing/enterprise/calculate` | 200 | Quote, NGN 25 members annual (annual is 10 x monthly). |
-| `78-enterprise-quote-old-conversations-body.json` | `POST /api/v1/platform/pricing/enterprise/calculate` | 422 | The retired {conversations} body is a 422. |
-| `79-enterprise-offer-get-404.json` | `GET /api/v1/platform/subscriptions/2a6965f9-ba24-402f-a3ba-cd600ff07e3e/enterprise-offer` | 404 | GET the open offer when there is none: 404 offer_not_found. |
-| `80-enterprise-offer-create-tenant-token-401.json` | `POST /api/v1/platform/subscriptions/2a6965f9-ba24-402f-a3ba-cd600ff07e3e/enterprise-offer` | 401 | A tenant token on the platform endpoint: 401 (it fails the platform-admin check first). |
-| `81-enterprise-offer-create-usd.json` | `POST /api/v1/platform/subscriptions/2a6965f9-ba24-402f-a3ba-cd600ff07e3e/enterprise-offer` | 200 | Create an offer for a USD tenant: a custom Flutterwave plan; 200 (not 201). |
-| `82-enterprise-offer-get-200.json` | `GET /api/v1/platform/subscriptions/2a6965f9-ba24-402f-a3ba-cd600ff07e3e/enterprise-offer` | 200 | GET the open offer (the shape adds provider and status to my-subscription's). |
-| `83-enterprise-offer-create-second-voids-first.json` | `POST /api/v1/platform/subscriptions/2a6965f9-ba24-402f-a3ba-cd600ff07e3e/enterprise-offer` | 200 | A second offer for the same tenant voids the first and becomes the open one. |
-| `84-enterprise-offer-create-members-too-large.json` | `POST /api/v1/platform/subscriptions/9d0f8684-bc68-4630-8dea-0a08307c7115/enterprise-offer` | 422 | Error: members above the largest price that can be charged online: 422 members_too_large (annual NGN allows at most 666 members). |
-| `85-enterprise-offer-create-ngn.json` | `POST /api/v1/platform/subscriptions/9d0f8684-bc68-4630-8dea-0a08307c7115/enterprise-offer` | 200 | Create an offer for an NGN tenant: a custom Paystack plan, amount in kobo. |
-| `86-enterprise-offer-create-checkout-unavailable.json` | `POST /api/v1/platform/subscriptions/1a4b3c63-32fd-4802-83be-0bf0ea365066/enterprise-offer` | 503 | Error: no card provider configured for the tenant's currency: 503. |
-| `87-my-subscription-with-enterprise-offer.json` | `GET /api/v1/subscription/my-subscription` | 200 | A tenant with an open offer: enterprise_offer is {offer_id, currency, members, billing_cycle, amount, amount_display} (no provider/status). |
-| `88-init-enterprise-without-offer-400.json` | `POST /api/v1/subscription/upgrade/initialize` | 400 | Error: enterprise checkout without an offer (a plain string detail). |
-| `89-init-enterprise-wrong-cycle-400.json` | `POST /api/v1/subscription/upgrade/initialize` | 400 | Error: the billing_cycle must equal the offer's (plain string detail). |
-| `90-init-enterprise-usd.json` | `POST /api/v1/subscription/upgrade/initialize` | 200 | Enterprise checkout for a USD offer: currency, provider, plan and amount come from the offer; checkout_country is ignored. |
-| `91-init-enterprise-ngn.json` | `POST /api/v1/subscription/upgrade/initialize` | 200 | Enterprise checkout for an NGN offer: Paystack, access_code set, reference starts luran_ent_. |
-| `92-verify-enterprise-usd-success.json` | `POST /api/v1/subscription/upgrade/verify` | 200 | Verify settles the Enterprise offer (Flutterwave). |
-| `93-my-subscription-enterprise-after-payment.json` | `GET /api/v1/subscription/my-subscription` | 200 | After settlement: tier enterprise, enterprise_offer null (the offer is paid). |
-| `94-enterprise-offer-create-replaces-pending-checkout.json` | `POST /api/v1/platform/subscriptions/1a4b3c63-32fd-4802-83be-0bf0ea365066/enterprise-offer` | 200 | A newer offer for the tenant whose checkout for the OLD offer is still open: the old offer becomes void. |
-| `95-verify-enterprise-usd-refused-409.json` | `POST /api/v1/subscription/upgrade/verify` | 409 | The customer paid the checkout of the voided offer: Luran refuses it. 409 payment_mismatch, the row is marked failed, the tenant is not upgraded. A paid charge that is refused needs a manual refund: show the support message. |
-| `96-my-subscription-after-refused-enterprise-payment.json` | `GET /api/v1/subscription/my-subscription` | 200 | After the refusal the tenant is unchanged (still trial) and shows the replacement offer. |
-| `97-platform-tenants-list.json` | `GET /api/v1/platform/tenants` | 200 | Tenants list: billing_currency (never null) and billing_provider on every row. |
-| `98-platform-tenant-detail.json` | `GET /api/v1/platform/tenants/38a8f8ad-8b9e-49df-aa4a-48fed2918a85` | 200 | Tenant detail: billing_currency and billing_provider. |
-| `99-platform-subscription-details-usd.json` | `GET /api/v1/platform/subscriptions/38a8f8ad-8b9e-49df-aa4a-48fed2918a85` | 200 | Subscription details of a USD tenant: billing_currency_locked, revenue_by_currency (minor units) and total_revenue_naira (NGN payments only). |
-| `100-platform-subscription-details-ngn.json` | `GET /api/v1/platform/subscriptions/f4d19ce1-e586-47bd-9234-4650e642eb35` | 200 | Subscription details of an NGN tenant. |
-| `101-financials-revenue-breakdown-usd.json` | `GET /api/v1/platform/financials/revenue-breakdown` | 200 | Revenue breakdown in USD. Money is a major-unit float in the requested currency; available_currencies lists the currencies that have payments. |
-| `102-financials-payment-analytics-usd.json` | `GET /api/v1/platform/financials/payment-analytics` | 200 | Payment analytics in USD. Money is a major-unit float in the requested currency; available_currencies lists the currencies that have payments. |
-| `103-financials-summary-usd.json` | `GET /api/v1/platform/financials/summary` | 200 | Financial summary in USD. Money is a major-unit float in the requested currency; available_currencies lists the currencies that have payments. |
-| `104-financials-forecast-usd.json` | `GET /api/v1/platform/financials/forecast` | 200 | Forecast in USD. Money is a major-unit float in the requested currency; available_currencies lists the currencies that have payments. |
-| `105-financials-summary-ngn-default.json` | `GET /api/v1/platform/financials/summary` | 200 | Financial summary with no currency: NGN. |
-| `106-financials-invalid-currency.json` | `GET /api/v1/platform/financials/summary` | 422 | An unsupported report currency is a 422. |
-| `107-analytics-revenue-mrr-by-currency.json` | `GET /api/v1/platform/analytics/revenue` | 200 | Revenue metrics: the legacy mrr / arr are NGN tenants only; mrr_by_currency has every currency in minor units. |
-| `108-billing-flags-list-open.json` | `GET /api/v1/platform/subscriptions/billing-flags` | 200 | Open review flags: the NGN tenant paid its first charge with a non-NG card. |
-| `109-billing-flags-list-invalid-status.json` | `GET /api/v1/platform/subscriptions/billing-flags` | 422 | An unknown status filter is a 422. |
-| `110-billing-flag-resolve.json` | `POST /api/v1/platform/subscriptions/billing-flags/f9db5579-1e9e-4493-813e-f24da9de8e5e/resolve` | 200 | Resolve a flag: reviewed_by / reviewed_at / resolution (not resolved_*). |
-| `111-billing-flag-resolve-again.json` | `POST /api/v1/platform/subscriptions/billing-flags/f9db5579-1e9e-4493-813e-f24da9de8e5e/resolve` | 409 | Resolving a resolved flag: 409 already_resolved. |
-| `112-billing-flag-resolve-unknown.json` | `POST /api/v1/platform/subscriptions/billing-flags/11111111-1111-4111-8111-111111111111/resolve` | 404 | Resolving an unknown flag: 404 flag_not_found. |
-| `113-billing-flags-list-all.json` | `GET /api/v1/platform/subscriptions/billing-flags` | 200 | All flags (status=all), including the resolved one. |
-| `114-platform-create-plain-admin.json` | `POST /api/v1/platform/auth/admins` | 201 | Super admin creates a plain ADMIN (used to show the 403). |
-| `115-platform-plain-admin-login.json` | `POST /api/v1/platform/auth/login` | 200 | The plain ADMIN signs in. |
-| `116-override-plain-admin-403.json` | `POST /api/v1/platform/subscriptions/1a4b3c63-32fd-4802-83be-0bf0ea365066/billing-currency` | 403 | Only a super admin may override: a plain ADMIN gets 403. |
-| `117-override-invalid-currency-422.json` | `POST /api/v1/platform/subscriptions/1a4b3c63-32fd-4802-83be-0bf0ea365066/billing-currency` | 422 | An unsupported currency is a 422. |
-| `118-override-unknown-tenant-404.json` | `POST /api/v1/platform/subscriptions/11111111-1111-4111-8111-111111111111/billing-currency` | 404 | Unknown tenant: 404 tenant_not_found. |
-| `119-override-trial-tenant.json` | `POST /api/v1/platform/subscriptions/1a4b3c63-32fd-4802-83be-0bf0ea365066/billing-currency` | 200 | Override a tenant with no live subscription (a trial): 200, cancelled_subscription false, subscription_ends_at null. |
-| `120-override-currency-unchanged-400.json` | `POST /api/v1/platform/subscriptions/1a4b3c63-32fd-4802-83be-0bf0ea365066/billing-currency` | 400 | The tenant already bills in that currency: 400 currency_unchanged. |
-| `121-override-provider-error-502.json` | `POST /api/v1/platform/subscriptions/eb9c2db3-48a5-48f0-9536-da4c958f4e4d/billing-currency` | 502 | A live USD subscription whose provider cancel fails: 502 provider_error, nothing changed (detail is an object). |
-| `122-override-live-usd-subscription.json` | `POST /api/v1/platform/subscriptions/eb9c2db3-48a5-48f0-9536-da4c958f4e4d/billing-currency` | 200 | A live USD subscription is cancelled at the provider and runs to the period end; the tenant re-subscribes in the new currency. cancelled_subscription true. |
-| `123-override-live-ngn-subscription-first-attempt.json` | `POST /api/v1/platform/subscriptions/f4d19ce1-e586-47bd-9234-4650e642eb35/billing-currency` | 502 | A live NGN (Paystack) subscription, first attempt: the code is read from our payment row, the e-mail token comes from Paystack, and the disable call is made. The answer is 502 provider_error although the (simulated) subscription WAS disabled. |
-| `124-override-live-ngn-subscription-retry.json` | `POST /api/v1/platform/subscriptions/f4d19ce1-e586-47bd-9234-4650e642eb35/billing-currency` | 200 | The same override again: Paystack now reports the subscription as non-renewing, which counts as already stopped, so the override completes (cancelled_subscription true). |
-| `125-my-subscription-after-override.json` | `GET /api/v1/subscription/my-subscription` | 200 | After the override the tenant's billing_currency is the new one, but it is still locked to the paid period that was running. |
+| `51-cancel-usd-subscription-not-found.json` | `POST /api/v1/subscription/cancel` | 200 | USD cancel when no provider subscription can be found: still 200 and access runs to the period end, but provider_cancel is not_found and message ends with a notice. Show message to the customer: renewals may have to be stopped by support. |
+| `52-downgrade-usd-same-tier-400.json` | `POST /api/v1/subscription/downgrade` | 400 | Error: downgrading to the current tier (a plain string detail). |
+| `53-downgrade-usd-invalid-target-400.json` | `POST /api/v1/subscription/downgrade` | 400 | Error: a USD downgrade target must be lite, professional or growth (plain string). |
+| `54-downgrade-usd-provider-error.json` | `POST /api/v1/subscription/downgrade` | 502 | Provider failure while stopping renewals: 502 and detail is an OBJECT; nothing changed. |
+| `55-downgrade-usd.json` | `POST /api/v1/subscription/downgrade` | 200 | USD downgrade is SCHEDULED for the period end: the tier stays growth until effective_at; checkout_required is true; next_billing_amount / next_billing_currency are the new plan's price. |
+| `56-my-subscription-usd-downgrade-scheduled.json` | `GET /api/v1/subscription/my-subscription` | 200 | After scheduling the downgrade the tenant is still growth/active. |
+| `57-init-usd-after-downgrade-before-period-end.json` | `POST /api/v1/subscription/upgrade/initialize` | 400 | Before the period ends the tenant cannot buy the smaller plan: 400 (plain string). |
+| `58-init-usd-after-period-end-smaller-plan.json` | `POST /api/v1/subscription/upgrade/initialize` | 200 | After the period ended the tenant checks out on the smaller plan at the full price (no credit). |
+| `59-verify-usd-smaller-plan-success.json` | `POST /api/v1/subscription/upgrade/verify` | 200 | Verify settles the smaller plan. |
+| `60-webhook-flutterwave-bad-hash.json` | `POST /api/v1/webhooks/flutterwave` | 401 | Wrong verif-hash: 401 and a {error} body (not {detail}). |
+| `61-webhook-flutterwave-missing-hash.json` | `POST /api/v1/webhooks/flutterwave` | 401 | No verif-hash header at all: the same 401. |
+| `62-webhook-flutterwave-invalid-json.json` | `POST /api/v1/webhooks/flutterwave` | 400 | A body that is not JSON (with a valid hash): 400. |
+| `63-webhook-flutterwave-missing-event.json` | `POST /api/v1/webhooks/flutterwave` | 400 | A JSON body without an event name (valid hash): 400. |
+| `64-webhook-flutterwave-provider-down.json` | `POST /api/v1/webhooks/flutterwave` | 500 | The provider cannot be reached to re-verify the charge: 500 so Flutterwave retries. |
+| `65-webhook-flutterwave-initial-charge.json` | `POST /api/v1/webhooks/flutterwave` | 200 | charge.completed for a checkout we know: re-verified with the provider, then settled (the webhook can land before the customer's redirect verify). |
+| `66-webhook-flutterwave-duplicate-delivery.json` | `POST /api/v1/webhooks/flutterwave` | 200 | The same event again: already_processed (Flutterwave redelivers). |
+| `67-verify-usd-after-webhook.json` | `POST /api/v1/subscription/upgrade/verify` | 200 | The customer's redirect verify after the webhook already settled: still 200 success. |
+| `68-my-subscription-wh-before-renewal.json` | `GET /api/v1/subscription/my-subscription` | 200 | Before the renewal webhook (the period was back-dated 30 days through the scratch DB: it started 30 days ago and its 3-day grace ends in 3 days). |
+| `69-webhook-flutterwave-renewal.json` | `POST /api/v1/webhooks/flutterwave` | 200 | A renewal charge (a tx_ref that is not one of our checkouts) is mapped to the tenant by the payer e-mail and moves the period forward. |
+| `70-my-subscription-wh-after-renewal.json` | `GET /api/v1/subscription/my-subscription` | 200 | After the renewal webhook: subscription_starts_at / subscription_ends_at moved forward. |
+| `71-webhook-flutterwave-renewal-duplicate.json` | `POST /api/v1/webhooks/flutterwave` | 200 | The renewal event again: already_processed. |
+| `72-webhook-flutterwave-subscription-cancelled.json` | `POST /api/v1/webhooks/flutterwave` | 200 | subscription.cancelled for the tenant's recorded subscription: access continues to the end of the period. |
+| `73-my-subscription-wh-after-cancel-event.json` | `GET /api/v1/subscription/my-subscription` | 200 | After the cancel event: subscription_ends_at is the end of the paid period. |
+| `74-webhook-flutterwave-dispute-mapped.json` | `POST /api/v1/webhooks/flutterwave` | 200 | A dispute event naming one of our transactions: processed (holds the tenant's referral reward). |
+| `75-webhook-flutterwave-dispute-unmapped.json` | `POST /api/v1/webhooks/flutterwave` | 200 | A dispute event that names none of our transactions: skipped, nothing held. |
+| `76-webhook-flutterwave-unknown-event.json` | `POST /api/v1/webhooks/flutterwave` | 200 | Any other event name is acknowledged and ignored. |
+| `77-enterprise-quote-usd-monthly.json` | `POST /api/v1/platform/pricing/enterprise/calculate` | 200 | Quote, USD 25 members monthly (super admin). |
+| `78-enterprise-quote-ngn-annual.json` | `POST /api/v1/platform/pricing/enterprise/calculate` | 200 | Quote, NGN 25 members annual (annual is 10 x monthly). |
+| `79-enterprise-quote-old-conversations-body.json` | `POST /api/v1/platform/pricing/enterprise/calculate` | 422 | The retired {conversations} body is a 422. |
+| `80-enterprise-offer-get-404.json` | `GET /api/v1/platform/subscriptions/cedc5ca3-eeaf-4914-9e44-435144d62396/enterprise-offer` | 404 | GET the open offer when there is none: 404 offer_not_found. |
+| `81-enterprise-offer-create-tenant-token-401.json` | `POST /api/v1/platform/subscriptions/cedc5ca3-eeaf-4914-9e44-435144d62396/enterprise-offer` | 401 | A tenant token on the platform endpoint: 401 (it fails the platform-admin check first). |
+| `82-enterprise-offer-create-usd.json` | `POST /api/v1/platform/subscriptions/cedc5ca3-eeaf-4914-9e44-435144d62396/enterprise-offer` | 200 | Create an offer for a USD tenant: a custom Flutterwave plan; 200 (not 201). |
+| `83-enterprise-offer-get-200.json` | `GET /api/v1/platform/subscriptions/cedc5ca3-eeaf-4914-9e44-435144d62396/enterprise-offer` | 200 | GET the open offer (the shape adds provider and status to my-subscription's). |
+| `84-enterprise-offer-create-second-voids-first.json` | `POST /api/v1/platform/subscriptions/cedc5ca3-eeaf-4914-9e44-435144d62396/enterprise-offer` | 200 | A second offer for the same tenant voids the first and becomes the open one. |
+| `85-enterprise-offer-create-members-too-large.json` | `POST /api/v1/platform/subscriptions/976888bd-df0f-4588-9a36-ddde213eecfa/enterprise-offer` | 422 | Error: members above the largest price that can be charged online: 422 members_too_large (annual NGN allows at most 666 members). |
+| `86-enterprise-offer-create-ngn.json` | `POST /api/v1/platform/subscriptions/976888bd-df0f-4588-9a36-ddde213eecfa/enterprise-offer` | 200 | Create an offer for an NGN tenant: a custom Paystack plan, amount in kobo. |
+| `87-enterprise-offer-create-checkout-unavailable.json` | `POST /api/v1/platform/subscriptions/7607cd85-9f8f-408e-9d09-49e21d3e9ba8/enterprise-offer` | 503 | Error: no card provider configured for the tenant's currency: 503. |
+| `88-my-subscription-with-enterprise-offer.json` | `GET /api/v1/subscription/my-subscription` | 200 | A tenant with an open offer: enterprise_offer is {offer_id, currency, members, billing_cycle, amount, amount_display} (no provider/status). |
+| `89-init-enterprise-without-offer-400.json` | `POST /api/v1/subscription/upgrade/initialize` | 400 | Error: enterprise checkout without an offer (a plain string detail). |
+| `90-init-enterprise-wrong-cycle-400.json` | `POST /api/v1/subscription/upgrade/initialize` | 400 | Error: the billing_cycle must equal the offer's (plain string detail). |
+| `91-init-enterprise-usd.json` | `POST /api/v1/subscription/upgrade/initialize` | 200 | Enterprise checkout for a USD offer: currency, provider, plan and amount come from the offer; checkout_country is ignored. |
+| `92-init-enterprise-ngn.json` | `POST /api/v1/subscription/upgrade/initialize` | 200 | Enterprise checkout for an NGN offer: Paystack, access_code set, reference starts luran_ent_. |
+| `93-verify-enterprise-usd-success.json` | `POST /api/v1/subscription/upgrade/verify` | 200 | Verify settles the Enterprise offer (Flutterwave). |
+| `94-my-subscription-enterprise-after-payment.json` | `GET /api/v1/subscription/my-subscription` | 200 | After settlement: tier enterprise, enterprise_offer null (the offer is paid). |
+| `95-enterprise-offer-create-replaces-pending-checkout.json` | `POST /api/v1/platform/subscriptions/7607cd85-9f8f-408e-9d09-49e21d3e9ba8/enterprise-offer` | 200 | A newer offer for the tenant whose checkout for the OLD offer is still open: the old offer becomes void. |
+| `96-verify-enterprise-usd-refused-409.json` | `POST /api/v1/subscription/upgrade/verify` | 409 | The customer paid the checkout of the voided offer: Luran refuses it. 409 payment_mismatch, the row is marked failed, the tenant is not upgraded. A paid charge that is refused needs a manual refund: show the support message. |
+| `97-my-subscription-after-refused-enterprise-payment.json` | `GET /api/v1/subscription/my-subscription` | 200 | After the refusal the tenant is unchanged (still trial) and shows the replacement offer. |
+| `98-platform-tenants-list.json` | `GET /api/v1/platform/tenants` | 200 | Tenants list: billing_currency (never null) and billing_provider on every row. |
+| `99-platform-tenant-detail.json` | `GET /api/v1/platform/tenants/6e6be0a5-90a6-4835-9c33-814dd5915ec4` | 200 | Tenant detail: billing_currency and billing_provider. |
+| `100-platform-subscription-details-usd.json` | `GET /api/v1/platform/subscriptions/6e6be0a5-90a6-4835-9c33-814dd5915ec4` | 200 | Subscription details of a USD tenant: billing_currency_locked, revenue_by_currency (minor units) and total_revenue_naira (NGN payments only). |
+| `101-platform-subscription-details-ngn.json` | `GET /api/v1/platform/subscriptions/cc71b8e6-1f36-43b3-b98d-426cb2822dcb` | 200 | Subscription details of an NGN tenant. |
+| `102-financials-revenue-breakdown-usd.json` | `GET /api/v1/platform/financials/revenue-breakdown` | 200 | Revenue breakdown in USD. Money is a major-unit float in the requested currency; available_currencies lists the currencies that have payments. |
+| `103-financials-payment-analytics-usd.json` | `GET /api/v1/platform/financials/payment-analytics` | 200 | Payment analytics in USD. Money is a major-unit float in the requested currency; available_currencies lists the currencies that have payments. |
+| `104-financials-summary-usd.json` | `GET /api/v1/platform/financials/summary` | 200 | Financial summary in USD. Money is a major-unit float in the requested currency; available_currencies lists the currencies that have payments. |
+| `105-financials-forecast-usd.json` | `GET /api/v1/platform/financials/forecast` | 200 | Forecast in USD. Money is a major-unit float in the requested currency; available_currencies lists the currencies that have payments. |
+| `106-financials-summary-ngn-default.json` | `GET /api/v1/platform/financials/summary` | 200 | Financial summary with no currency: NGN. |
+| `107-financials-invalid-currency.json` | `GET /api/v1/platform/financials/summary` | 422 | An unsupported report currency is a 422. |
+| `108-analytics-revenue-mrr-by-currency.json` | `GET /api/v1/platform/analytics/revenue` | 200 | Revenue metrics: the legacy mrr / arr are NGN tenants only; mrr_by_currency has every currency in minor units. |
+| `109-analytics-dashboard-summary.json` | `GET /api/v1/platform/analytics/dashboard` | 200 | The platform dashboard summary: its revenue block carries the legacy NGN-only mrr plus mrr_by_currency. |
+| `110-billing-flags-list-open.json` | `GET /api/v1/platform/subscriptions/billing-flags` | 200 | Open review flags: the NGN tenant paid its first charge with a non-NG card. |
+| `111-billing-flags-list-invalid-status.json` | `GET /api/v1/platform/subscriptions/billing-flags` | 422 | An unknown status filter is a 422. |
+| `112-billing-flag-resolve.json` | `POST /api/v1/platform/subscriptions/billing-flags/801c27ba-da77-4c16-841a-f94468e3012d/resolve` | 200 | Resolve a flag: reviewed_by / reviewed_at / resolution (not resolved_*). |
+| `113-billing-flag-resolve-again.json` | `POST /api/v1/platform/subscriptions/billing-flags/801c27ba-da77-4c16-841a-f94468e3012d/resolve` | 409 | Resolving a resolved flag: 409 already_resolved. |
+| `114-billing-flag-resolve-unknown.json` | `POST /api/v1/platform/subscriptions/billing-flags/11111111-1111-4111-8111-111111111111/resolve` | 404 | Resolving an unknown flag: 404 flag_not_found. |
+| `115-billing-flags-list-all.json` | `GET /api/v1/platform/subscriptions/billing-flags` | 200 | All flags (status=all), including the resolved one. |
+| `116-platform-create-plain-admin.json` | `POST /api/v1/platform/auth/admins` | 201 | Super admin creates a plain ADMIN (used to show the 403). |
+| `117-platform-plain-admin-login.json` | `POST /api/v1/platform/auth/login` | 200 | The plain ADMIN signs in. |
+| `118-override-plain-admin-403.json` | `POST /api/v1/platform/subscriptions/7607cd85-9f8f-408e-9d09-49e21d3e9ba8/billing-currency` | 403 | Only a super admin may override: a plain ADMIN gets 403. |
+| `119-override-invalid-currency-422.json` | `POST /api/v1/platform/subscriptions/7607cd85-9f8f-408e-9d09-49e21d3e9ba8/billing-currency` | 422 | An unsupported currency is a 422. |
+| `120-override-unknown-tenant-404.json` | `POST /api/v1/platform/subscriptions/11111111-1111-4111-8111-111111111111/billing-currency` | 404 | Unknown tenant: 404 tenant_not_found. |
+| `121-override-trial-tenant.json` | `POST /api/v1/platform/subscriptions/7607cd85-9f8f-408e-9d09-49e21d3e9ba8/billing-currency` | 200 | Override a tenant with no live subscription (a trial): 200, cancelled_subscription false, subscription_ends_at null. |
+| `122-override-currency-unchanged-400.json` | `POST /api/v1/platform/subscriptions/7607cd85-9f8f-408e-9d09-49e21d3e9ba8/billing-currency` | 400 | The tenant already bills in that currency: 400 currency_unchanged. |
+| `123-override-provider-error-502.json` | `POST /api/v1/platform/subscriptions/82f2f54f-4b5c-487a-a48d-773165d53822/billing-currency` | 502 | A live USD subscription whose provider cancel fails: 502 provider_error, nothing changed (detail is an object). |
+| `124-override-live-usd-subscription.json` | `POST /api/v1/platform/subscriptions/82f2f54f-4b5c-487a-a48d-773165d53822/billing-currency` | 200 | A live USD subscription is cancelled at the provider and runs to the period end; the tenant re-subscribes in the new currency. cancelled_subscription true. |
+| `125-override-live-ngn-subscription-first-attempt.json` | `POST /api/v1/platform/subscriptions/cc71b8e6-1f36-43b3-b98d-426cb2822dcb/billing-currency` | 502 | A live NGN (Paystack) subscription, first attempt: the code is read from our payment row, the e-mail token comes from Paystack, and the disable call is made. The answer is 502 provider_error although the (simulated) subscription WAS disabled. |
+| `126-override-live-ngn-subscription-retry.json` | `POST /api/v1/platform/subscriptions/cc71b8e6-1f36-43b3-b98d-426cb2822dcb/billing-currency` | 200 | The same override again: Paystack now reports the subscription as non-renewing, which counts as already stopped, so the override completes (cancelled_subscription true). |
+| `127-my-subscription-after-override.json` | `GET /api/v1/subscription/my-subscription` | 200 | After the override the tenant's billing_currency is the new one, but it is still locked to the paid period that was running. |
 
 ## How the app was run
 

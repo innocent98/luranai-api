@@ -1,0 +1,103 @@
+{
+  "description": "Tenant detail: billing_currency and billing_provider.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/platform/tenants/6e6be0a5-90a6-4835-9c33-814dd5915ec4",
+    "query": {},
+    "headers": {
+      "cookies_sent": [
+        "access_token"
+      ]
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "name": "placeholder_us_inc",
+      "display_name": "Placeholder US Inc",
+      "description": null,
+      "long_description": null,
+      "support_headline": null,
+      "support_subheadline": null,
+      "support_hours": null,
+      "support_response_time": null,
+      "support_footer_note": null,
+      "is_publicly_listed": true,
+      "is_featured": false,
+      "status": "active",
+      "id": "6e6be0a5-90a6-4835-9c33-814dd5915ec4",
+      "public_slug": "placeholder-us-inc",
+      "api_key": null,
+      "subscription_tier": "professional",
+      "subscription_status": "active",
+      "billing_cycle": "monthly",
+      "trial_ends_at": null,
+      "subscription_starts_at": "2026-11-09T00:24:35Z",
+      "subscription_ends_at": "2026-12-09T00:24:35Z",
+      "billing_currency": "USD",
+      "billing_provider": "flutterwave",
+      "created_at": "2026-11-09T00:24:26.088377Z",
+      "updated_at": "2026-11-09T00:24:35.307434Z",
+      "ai_config": {
+        "brand_voice": {},
+        "allowed_topics": null,
+        "blocked_topics": null,
+        "escalation_keywords": [],
+        "max_response_tokens": 450,
+        "grounding_requirement": true,
+        "grounding_mode": "balanced",
+        "low_confidence_action": "clarify",
+        "no_retrieval_action": "clarify",
+        "first_responder": "human",
+        "require_email_before_escalation": false,
+        "require_name_before_escalation": false,
+        "collect_name_before_chat": false,
+        "collect_email_before_chat": false,
+        "custom_instructions": null,
+        "id": "32c32089-2904-4c56-83fa-49d968c5b3cc",
+        "tenant_id": "6e6be0a5-90a6-4835-9c33-814dd5915ec4",
+        "active_knowledge_sources": 0,
+        "created_at": "2026-11-09T00:24:26.088377Z",
+        "updated_at": "2026-11-09T00:24:26.088377Z"
+      },
+      "capabilities": {
+        "can_create_tickets": true,
+        "can_access_analytics": true,
+        "can_upload_knowledge": true,
+        "max_knowledge_mb": 200,
+        "max_conversations_per_month": 5000,
+        "max_knowledge_sources": 50,
+        "can_use_url_sources": true,
+        "max_team_members": 10,
+        "max_automation_actions": 15,
+        "max_automation_executions_per_month": 5000,
+        "can_use_ai_chat_automation": true,
+        "can_use_lookup_chains": true,
+        "can_use_webhooks": true,
+        "max_flows": 10,
+        "max_webhooks_per_flow": 3,
+        "can_use_voice": false,
+        "max_voice_minutes_per_month": null,
+        "can_use_screen_recording": true,
+        "max_audit_pages_per_crawl": 500,
+        "max_audits_per_month": 15,
+        "can_use_sales_close": true,
+        "can_use_crm_notifications": true,
+        "can_export_ratings": true,
+        "can_use_whatsapp": true,
+        "max_whatsapp_numbers": 2,
+        "max_offerings": 500,
+        "max_offering_images": 8,
+        "id": "7297984b-ddb5-490d-b22d-4f1d2cc0b0bf",
+        "tenant_id": "6e6be0a5-90a6-4835-9c33-814dd5915ec4",
+        "created_at": "2026-11-09T00:24:26.088377Z",
+        "updated_at": "2026-11-09T00:24:35.175879Z"
+      },
+      "category": null
+    }
+  }
+}

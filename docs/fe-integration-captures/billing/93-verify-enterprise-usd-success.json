@@ -1,0 +1,39 @@
+{
+  "description": "Verify settles the Enterprise offer (Flutterwave).",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/subscription/upgrade/verify",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer <redacted>"
+    },
+    "body": {
+      "reference": "luran_usd_cedc5ca3_bf0c2be27109",
+      "transaction_id": "9030"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "status": "success",
+      "reference": "luran_usd_cedc5ca3_bf0c2be27109",
+      "amount": 120000,
+      "currency": "USD",
+      "paid_at": "2026-11-09T00:24:36Z",
+      "channel": "card",
+      "customer_email": "eu.placeholder@example.com",
+      "subscription_code": null,
+      "provider": "flutterwave",
+      "tier": "enterprise",
+      "billing_cycle": "annual"
+    }
+  },
+  "note": "SIMULATED: the Flutterwave side is the capture script's fake server.",
+  "redacted": [
+    "request.header.authorization"
+  ]
+}

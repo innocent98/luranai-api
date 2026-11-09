@@ -15,12 +15,12 @@
       "content-type": "application/json"
     },
     "body": {
-      "tenant_id": "f4d19ce1-e586-47bd-9234-4650e642eb35",
+      "tenant_id": "cc71b8e6-1f36-43b3-b98d-426cb2822dcb",
       "tenant_name": "placeholder_ng_ltd",
       "subscription_tier": "trial",
       "subscription_status": "trialing",
       "billing_cycle": null,
-      "trial_ends_at": "2026-12-09T00:22:47.463610Z",
+      "trial_ends_at": "2026-12-09T00:24:25.549544Z",
       "subscription_starts_at": null,
       "subscription_ends_at": null,
       "next_billing_date": null,

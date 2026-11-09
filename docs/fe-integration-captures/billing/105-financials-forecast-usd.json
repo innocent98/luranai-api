@@ -1,0 +1,73 @@
+{
+  "description": "Forecast in USD. Money is a major-unit float in the requested currency; available_currencies lists the currencies that have payments.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/platform/financials/forecast",
+    "query": {
+      "currency": "USD"
+    },
+    "headers": {
+      "cookies_sent": [
+        "access_token"
+      ]
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "current_mrr": 110.0,
+      "current_arr": 1320.0,
+      "monthly_growth_rate": 0.0,
+      "forecast_months": 6,
+      "forecast": [
+        {
+          "month": 1,
+          "date": "2026-12",
+          "projected_mrr": 110.0,
+          "projected_arr": 1320.0
+        },
+        {
+          "month": 2,
+          "date": "2027-01",
+          "projected_mrr": 110.0,
+          "projected_arr": 1320.0
+        },
+        {
+          "month": 3,
+          "date": "2027-02",
+          "projected_mrr": 110.0,
+          "projected_arr": 1320.0
+        },
+        {
+          "month": 4,
+          "date": "2027-03",
+          "projected_mrr": 110.0,
+          "projected_arr": 1320.0
+        },
+        {
+          "month": 5,
+          "date": "2027-04",
+          "projected_mrr": 110.0,
+          "projected_arr": 1320.0
+        },
+        {
+          "month": 6,
+          "date": "2027-05",
+          "projected_mrr": 110.0,
+          "projected_arr": 1320.0
+        }
+      ],
+      "total_projected_revenue": 660.0,
+      "currency": "USD",
+      "available_currencies": [
+        "NGN",
+        "USD"
+      ],
+      "disclaimer": "Limited historical conversion data; growth assumed at 0% for this forecast window."
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "description": "The provider cannot be reached to re-verify the charge: 500 so Flutterwave retries.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/webhooks/flutterwave",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "verif-hash": "placeholder-webhook-hash"
+    },
+    "body": {
+      "event": "charge.completed",
+      "data": {
+        "id": 9020,
+        "tx_ref": "luran_usd_2e2f785c_e7dbc4fa6a96",
+        "status": "successful"
+      }
+    }
+  },
+  "response": {
+    "status": 500,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "status": "error",
+      "message": "Event processing failed; retry"
+    }
+  },
+  "note": "SIMULATED: the Flutterwave side is the capture script's fake server. The fake answers 500 to the verify call."
+}

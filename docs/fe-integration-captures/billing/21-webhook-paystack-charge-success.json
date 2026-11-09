@@ -11,7 +11,7 @@
     "body": {
       "event": "charge.success",
       "data": {
-        "reference": "luran_sub_f4d19ce1_758dc163",
+        "reference": "luran_sub_cc71b8e6_dc0d2467",
         "amount": 1500000,
         "currency": "NGN",
         "channel": "card",
@@ -38,8 +38,8 @@
       "result": {
         "status": "success",
         "message": "Payment processed and subscription upgraded",
-        "transaction_id": "dc3f6d3a-292a-4ab1-89dd-adaed95b5bbc",
-        "tenant_id": "f4d19ce1-e586-47bd-9234-4650e642eb35"
+        "transaction_id": "f104d3a8-a7db-4e17-8f44-b8425027382d",
+        "tenant_id": "cc71b8e6-1f36-43b3-b98d-426cb2822dcb"
       }
     }
   },

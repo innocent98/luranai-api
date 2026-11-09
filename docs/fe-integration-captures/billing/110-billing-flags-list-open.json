@@ -1,0 +1,35 @@
+{
+  "description": "Open review flags: the NGN tenant paid its first charge with a non-NG card.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/platform/subscriptions/billing-flags",
+    "query": {},
+    "headers": {
+      "cookies_sent": [
+        "access_token"
+      ]
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": [
+      {
+        "id": "801c27ba-da77-4c16-841a-f94468e3012d",
+        "tenant_id": "cc71b8e6-1f36-43b3-b98d-426cb2822dcb",
+        "tenant_name": "placeholder_ng_ltd",
+        "reason": "non_ng_card_on_naira",
+        "card_country": "US",
+        "status": "open",
+        "payment_reference": "luran_sub_cc71b8e6_dc0d2467",
+        "created_at": "2026-11-09T00:24:34.875080Z",
+        "reviewed_by": null,
+        "reviewed_at": null,
+        "resolution": null
+      }
+    ]
+  }
+}

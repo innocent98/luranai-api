@@ -1,0 +1,39 @@
+{
+  "description": "The customer's redirect verify after the webhook already settled: still 200 success.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/subscription/upgrade/verify",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer <redacted>"
+    },
+    "body": {
+      "reference": "luran_usd_2e2f785c_e7dbc4fa6a96",
+      "transaction_id": "9020"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "status": "success",
+      "reference": "luran_usd_2e2f785c_e7dbc4fa6a96",
+      "amount": 4000,
+      "currency": "USD",
+      "paid_at": "2026-11-09T00:24:35Z",
+      "channel": "card",
+      "customer_email": "wh.placeholder@example.com",
+      "subscription_code": null,
+      "provider": "flutterwave",
+      "tier": "professional",
+      "billing_cycle": "monthly"
+    }
+  },
+  "note": "SIMULATED: the Flutterwave side is the capture script's fake server.",
+  "redacted": [
+    "request.header.authorization"
+  ]
+}

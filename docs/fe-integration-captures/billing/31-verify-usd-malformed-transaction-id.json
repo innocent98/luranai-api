@@ -9,7 +9,7 @@
       "authorization": "Bearer <redacted>"
     },
     "body": {
-      "reference": "luran_usd_38a8f8ad_9b2545e9f9ce",
+      "reference": "luran_usd_6e6be0a5_f887bd213c7f",
       "transaction_id": "abc"
     }
   },

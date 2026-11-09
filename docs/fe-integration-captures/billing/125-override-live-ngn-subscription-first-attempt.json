@@ -1,0 +1,31 @@
+{
+  "description": "A live NGN (Paystack) subscription, first attempt: the code is read from our payment row, the e-mail token comes from Paystack, and the disable call is made. The answer is 502 provider_error although the (simulated) subscription WAS disabled.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/platform/subscriptions/cc71b8e6-1f36-43b3-b98d-426cb2822dcb/billing-currency",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "cookies_sent": [
+        "access_token"
+      ]
+    },
+    "body": {
+      "currency": "USD",
+      "reason": "Customer relocated abroad"
+    }
+  },
+  "response": {
+    "status": 502,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": {
+        "code": "provider_error",
+        "message": "Payment provider error"
+      }
+    }
+  },
+  "note": "SIMULATED: the Paystack side is the capture script's fake server. POSSIBLE BUG, not changed here: the fake's disable answer is Paystack's documented {status, message} with no data field; PaystackService.cancel_subscription reads result['data'] after the disable and raises KeyError, so the app reports a provider error although Paystack already disabled the subscription. UNVERIFIED on the sandbox: whether the real disable answer carries data, and Paystack's get-subscription fields (email_token, next_payment_date, customer code, status words)."
+}

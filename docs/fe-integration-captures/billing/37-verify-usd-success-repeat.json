@@ -9,7 +9,7 @@
       "authorization": "Bearer <redacted>"
     },
     "body": {
-      "reference": "luran_usd_38a8f8ad_9b2545e9f9ce",
+      "reference": "luran_usd_6e6be0a5_f887bd213c7f",
       "transaction_id": "9001"
     }
   },
@@ -20,10 +20,10 @@
     },
     "body": {
       "status": "success",
-      "reference": "luran_usd_38a8f8ad_9b2545e9f9ce",
+      "reference": "luran_usd_6e6be0a5_f887bd213c7f",
       "amount": 1500,
       "currency": "USD",
-      "paid_at": "2026-11-09T00:22:55Z",
+      "paid_at": "2026-11-09T00:24:35Z",
       "channel": "card",
       "customer_email": "us.placeholder@example.com",
       "subscription_code": null,

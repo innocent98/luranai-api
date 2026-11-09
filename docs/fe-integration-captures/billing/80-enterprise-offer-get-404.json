@@ -1,0 +1,26 @@
+{
+  "description": "GET the open offer when there is none: 404 offer_not_found.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/platform/subscriptions/cedc5ca3-eeaf-4914-9e44-435144d62396/enterprise-offer",
+    "query": {},
+    "headers": {
+      "cookies_sent": [
+        "access_token"
+      ]
+    },
+    "body": null
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": {
+        "code": "offer_not_found",
+        "message": "No open Enterprise offer"
+      }
+    }
+  }
+}

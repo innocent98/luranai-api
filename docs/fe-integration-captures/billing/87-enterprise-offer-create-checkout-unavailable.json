@@ -1,0 +1,32 @@
+{
+  "description": "Error: no card provider configured for the tenant's currency: 503.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/platform/subscriptions/7607cd85-9f8f-408e-9d09-49e21d3e9ba8/enterprise-offer",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "cookies_sent": [
+        "access_token"
+      ]
+    },
+    "body": {
+      "members": 25,
+      "billing_cycle": "monthly",
+      "reason": "Signed 25 seat deal"
+    }
+  },
+  "response": {
+    "status": 503,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": {
+        "code": "checkout_unavailable",
+        "message": "No card provider is configured for this tenant's currency."
+      }
+    }
+  },
+  "note": "Served by a second app instance started with BILLING_PROVIDER_USD blank."
+}
