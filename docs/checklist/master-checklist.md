@@ -380,6 +380,17 @@ Idea (owner): businesses keep a live list of what they sell (name, description, 
 - P1 (first pilot week): stale-list nudge, activity counter reads, owner alert email shows items. v1.5: semantic recall (Qdrant, ids only), categories. v2: variants, order-driven stock, Paystack payment links, update by WhatsApp message, photo-to-item match, Flows AI node, agent-app item context
 - Deferred / unknown: availability wording not machine-checked; Cloudinary plan limits unknown; Meta policy on regulated products unresearched; Lite quotes (pricing decision); voice reading of currency untested
 
+## Tenant knowledge docs (`luran-knowledge-docs/`) — REFRESHED 2026-11-09, PR to `develop` open, not merged
+Docs: SOP `docs/sop/knowledge_docs_refresh_2026-11-09.md` (how the files are consumed, per-claim source table, owner decisions). Docs only; guard test `tests/conversation_counting/test_definition_copy.py` green.
+- [x] Consumption checked: nothing reads the folder at runtime; it is source material uploaded by a person (upload workspace not recorded)
+- [x] 10 existing files audited and rewritten from live plans, code, SOPs and the dashboard source
+- [x] New topical files: WhatsApp, Offerings, Luran Agent App, Sales Agent and leads, billing (NGN), customer chat features, account deletion
+- [x] USD and per-member Enterprise pricing split into `docs/hold/usd-knowledge-docs/usd_pricing_and_international_billing.txt` (outside the folder; move it in with the dual-currency promotion)
+- [ ] Owner: confirm WhatsApp is enabled in prod (`WHATSAPP_ENABLED`), attachment retention flag, agent rating and presence live in prod
+- [ ] Owner: decide the "beta" strings (plan feature string and dashboard WhatsApp pill), the Trial flow node limit of 0, the downgrade timing wording
+- [ ] After merge: upload the changed files to the knowledge base (the USD file is not in the folder); move the USD file into the folder and upload it with the dual-currency promotion
+- [ ] Re-run the refresh after the dual-currency promotion and after any plan change
+
 ## Backlog / upcoming
 - [ ] Reconcile all earlier modules into this checklist
 - [ ] Referral program: dashboard stream (marketer page + admin screens) is next, against `docs/fe-integration-guide-referral.md`

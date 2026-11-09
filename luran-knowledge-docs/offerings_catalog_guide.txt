@@ -1,0 +1,56 @@
+Offerings: the catalog your AI quotes from (Tenant Version)
+
+What Offerings is
+Offerings is Luran's catalog of your products and services. You list each item with a price and its availability. Luran's AI answers customers from that list, on web chat and on WhatsApp.
+
+Why use it
+Prices in a knowledge base file can be days old. Offerings is read live, so when you change a price or mark an item sold out, the AI uses the new value on the next message.
+
+What you can put on each item
+- Name
+- Type: product or service
+- Price: fixed, "from" a price, or on request
+- Availability: for products, in stock, limited or sold out. For services, available, limited slots or fully booked.
+- Quantity, when an item is limited
+- Description, category and keywords
+- Photos, up to your plan's limit per item. Photos can be JPEG, PNG or WEBP, up to 5 MB each.
+- Open to offers: a switch for items where you are willing to hear a lower price
+
+Daily upkeep
+- Change availability with one tap on the item card.
+- Use the "Everything is still correct today" bar to tell Luran your list is current.
+- Add many items at once by pasting a list (for example "Name - 12000 - in stock") or by uploading a CSV file. Luran shows a preview of every row before anything is saved. If a row has a problem, nothing is imported unless you choose to skip the bad rows.
+- Removing an item archives it by default. An archived item can be brought back. "Delete for good" cannot be undone.
+
+How the AI uses your list
+- Prices come from your list through code. The AI does not guess a price.
+- The AI never agrees to a price below the one you listed. For an item that is open to offers, it tells the customer you are open to offers, records the offer on the lead, and hands the chat to you.
+- On web chat, the AI shows item cards with photos.
+- On WhatsApp, the AI can send up to 3 cover photos with a reply. If more than 3 items match, it sends a list with no photos.
+- When a customer asks for something that is not listed, the AI says it is not listed and offers your team.
+- When a customer sends a photo, the AI looks for a listed item that fits, going by your item names and details, not your item photos. When it is not sure, it asks the customer or offers your team.
+
+The Not found list
+Items customers asked for that you have not listed appear on the Not found tab, with how many times they were asked. Use "Add this" to create the item.
+
+Quotes
+With the Sales Agent on, the AI can total fixed-price items into a quote. Quotes are available on Professional and above, and during the free trial. They are not available on Lite.
+
+What Offerings does not do
+- No checkout, payment links or order records.
+- No automatic stock updates. Your team confirms with the customer and takes payment.
+- No delivery handling and no item variants.
+- The AI never says an order is placed or reserved.
+- You are responsible for what you list.
+
+Items and photos by plan
+- Trial: 25 items, 4 photos per item
+- Lite: 100 items, 4 photos per item
+- Professional: 500 items, 8 photos per item
+- Growth: 2,000 items, 8 photos per item
+- Enterprise: unlimited items, 8 photos per item
+
+If you reach your item limit you can still edit existing items. You cannot add new ones until you archive some or move to a plan with a higher limit. If you lower your plan, the change is blocked while you have more items or photos than the new plan allows.
+
+If your subscription is inactive
+The Offerings page becomes read-only until you subscribe again. Team members with the Support Agent role can view Offerings but not edit it.

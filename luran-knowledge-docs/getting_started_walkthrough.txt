@@ -1,59 +1,69 @@
 Getting Started Walkthrough (Tenant Admin)
 
 Quick setup checklist
-1. Create your account and verify email.
+1. Create your account and verify your email.
 2. Upload your first knowledge files.
-3. Configure your widget look and greeting.
-4. Create a public API key.
+3. Let the AI answer first (a setting).
+4. Set up your widget and create a public API key.
 5. Install the widget snippet on your website.
 6. Run a real test conversation.
 
-Step 1: Account and Trial
-- After signup, your workspace and tenant admin account are created automatically.
-- Trial starts immediately and currently lasts 30 days.
-- Verify your email, then sign in to dashboard.
+Your dashboard Overview page shows a getting-started checklist with three steps: add knowledge, confirm your widget loads on your website, and send a test message. If the AI is not set to answer yet, a banner tells you why.
 
-Step 2: Upload Knowledge
-- Upload files your customers ask about most.
-- Supported: `.txt`, `.md`, `.pdf`, `.docx`.
-- Max file size: `10 MB` per file.
-- Uploads process in the background. Status moves from `PROCESSING` to `ACTIVE` when ready.
-- Start with FAQs, pricing, support policies, onboarding guides, and troubleshooting steps.
+Step 1: Account and trial
+- After you sign up, your workspace and your Tenant Admin account are created.
+- Your free trial starts and lasts 30 days.
+- Verify your email, then sign in to the dashboard.
 
-Step 3: Build Flows (Optional, Recommended)
-- Flows help guide users with step-by-step options.
-- Good examples: Data / Airtime / Services menu, billing troubleshooting, escalation to human support.
-- Use clear flow names because customers may see these as menu options.
-- If a request is not handled by flow, chat can continue with AI/RAG.
+Step 2: Upload knowledge
+- Open Knowledge Base in the sidebar and choose Upload knowledge.
+- Upload the files your customers ask about most. Start with FAQs, prices, policies, delivery or booking rules, and how-to steps.
+- Supported files: .txt, .md, .pdf and .docx, up to 10 MB each.
+- On a paid plan you can also add a webpage address (URL scraping). A trial can upload files only.
+- Write it the way a customer would ask: one topic per paragraph.
+- Uploads are processed in the background. The status changes from Processing to Active when the source is ready. If it shows Failed, the page shows the reason and you can upload again.
+- A trial can hold 2 knowledge sources and 10 MB in total.
 
-Step 4: Configure Widget
-- In Widget settings, set brand colors, welcome greeting, position, company logo, unread badge, and file-upload options.
+Step 3: Choose who answers first
+New workspaces start with "Human only". That means your team answers every new chat and the AI does not reply. To let the AI reply:
+1. Open Settings > AI Configuration.
+2. In "Who answers first", choose "AI first" or "AI with human handoff".
+3. Save the configuration.
+The banner on your Overview page also has a "Let AI answer first" button.
+- AI first: the AI answers. When it is unsure it follows your Low confidence and No retrieval settings.
+- AI with human handoff: the AI answers, and when it is unsure it passes the chat to your team.
+- Human only: customers are connected to your team immediately.
 
-Step 5: Install Widget Snippet
-Add before `</body>`:
+Step 4: Set up the widget
+- Open Widget in the sidebar, then the Configuration tab.
+- Set your primary color, accent color, logo, greeting message and position, and choose whether to show the unread badge.
+- Choose whether customers can upload files (photos) and send screen recordings.
+- Changes apply to the live widget straight away.
+- Create a public API key in Settings > API Keys. It starts with pk_live_.
 
-```html
-<script>
-  window.luranSettings = {
-    tenantId: 'YOUR_TENANT_UUID',
-    apiKey: 'YOUR_PUBLIC_API_KEY'
-  };
-</script>
-<script src="https://cdn.luranai.com/widget/v1/widget.js" async defer></script>
-```
+Step 5: Install the widget snippet
+- Open Widget > Installation and copy the snippet. It already has your tenant ID.
+- Paste it before the closing body tag on your website.
+- Replace YOUR_PUBLIC_API_KEY_HERE with your public key if it was not filled in.
+- Use the public key only, never a secret key (sk_live_).
+Details are in the widget guide.
 
-- Use public key only (`pk_live_...`), never a secret key.
+Step 6: Test end to end
+- Open your website and open the chat button.
+- Confirm your greeting appears.
+- Ask a question your knowledge covers.
+- Test escalation to a human, and reply from the dashboard under Support.
+- Check that your reply appears in the widget.
 
-Step 6: Verify End-to-End
-- Open your website and launch widget.
-- Confirm greeting appears.
-- Ask a question covered by knowledge base.
-- Test a flow path (if you created flows).
-- Test escalation to human support.
-- Confirm agent reply from dashboard appears in widget.
+Next steps
+- Add Offerings if you sell products or services.
+- Link your WhatsApp number from the WhatsApp page.
+- Invite your team from Team Members.
+- Build a flow for your most common requests.
 
 Common issues
-- Wrong `tenantId` or API key in script.
-- Knowledge source still `PROCESSING` or in `FAILED` state.
-- Plan limits reached (knowledge, flows, storage, conversations).
-- Subscription inactive.
+- Wrong tenant ID or API key in the snippet.
+- Knowledge source still Processing, or Failed.
+- Who answers first is still "Human only", so the AI does not reply.
+- A plan limit was reached (knowledge, flows, storage, conversations).
+- Your trial ended or your subscription is inactive.
