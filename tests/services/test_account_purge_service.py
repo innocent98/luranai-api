@@ -64,6 +64,8 @@ from app.db.models.offering import (
     TenantOfferingsSettings,
 )
 from app.db.models.notification_log import NotifChannel, NotificationLog, NotifEvent
+from app.db.models.billing_flag import BillingReviewFlag
+from app.db.models.enterprise_offer import EnterpriseOffer
 from app.db.models.payment import PaymentTransaction
 from app.db.models.promotional_grant import PromotionalGrant
 from app.db.models.quote import Quote
@@ -1152,7 +1154,29 @@ def _seed_every_tenant_scoped_table(db_session, tenant: Tenant, agent: User) -> 
         ),
         "rating_requests",
     )
-    _add(_make_payment_transaction(db_session, tenant), "payment_transactions")
+    payment = _make_payment_transaction(db_session, tenant)
+    _add(payment, "payment_transactions")
+    _add(
+        BillingReviewFlag(
+            tenant_id=tenant.id,
+            payment_id=payment.id,
+            reason="non_ng_card_on_naira",
+            card_country="US",
+        ),
+        "billing_review_flags",
+    )
+    _add(
+        EnterpriseOffer(
+            tenant_id=tenant.id,
+            currency="NGN",
+            members=10,
+            billing_cycle="monthly",
+            amount_minor=3_000_000,
+            provider="paystack",
+            provider_plan_id="PLN_placeholder",
+        ),
+        "enterprise_offers",
+    )
     _add(
         SubscriptionHistory(tenant_id=tenant.id, action="upgrade", changed_by_type="system"),
         "subscription_history",

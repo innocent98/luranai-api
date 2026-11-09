@@ -633,9 +633,21 @@ def test_override_paystack_code_comes_from_this_tenants_latest_success_payment(
 ):
     other = _ngn_tenant(db_session, code="SUB_other_tenant")
     tenant = _ngn_tenant(db_session, code="SUB_old")
-    _payment(db_session, tenant, status="failed", subscription_code="SUB_failed_row")
+    failed = _payment(db_session, tenant, status="failed", subscription_code="SUB_failed_row")
     newer = _payment(db_session, tenant, subscription_code="SUB_new")
-    newer.created_at = NOW + timedelta(minutes=1)
+    # Pin every created_at explicitly. ``NOW`` is fixed at import (collection) time while rows
+    # otherwise take the DB clock, so in a long full-suite run the "old" row looked newer than
+    # a ``NOW + 1 min`` row and the query (rightly) returned SUB_old.
+    clock = datetime.now(UTC)
+    old = db_session.scalars(
+        select(PaymentTransaction).where(
+            PaymentTransaction.tenant_id == tenant.id,
+            PaymentTransaction.subscription_code == "SUB_old",
+        )
+    ).one()
+    old.created_at = clock - timedelta(hours=2)
+    newer.created_at = clock - timedelta(hours=1)
+    failed.created_at = clock  # the newest row overall, but not a success: must be ignored
     db_session.commit()
     _, resp = _override(pg_client, auth, tenant)
     assert resp.status_code == 200

@@ -48,6 +48,7 @@ Paystack only charges naira cards well; customers abroad could not subscribe. Th
 | `app/services/billing/` | `money.py`, `currency.py` (lock, override, Paystack cancel helpers), `registry.py`, `providers/{base,paystack,flutterwave}.py`, `settlement.py`, `checkout.py`, `upgrade_credit.py`, `flutterwave_webhooks.py`, `provider_status.py`, `enterprise.py`, `reporting.py` |
 | `app/api/v1/endpoints/` | `subscription.py` (plans, my-subscription, initialize/verify, cancel, downgrade), `webhooks.py` (`POST /api/v1/webhooks/flutterwave`; the Paystack route gained one `run_deferred()` line), `platform/subscriptions.py` (override, flags, enterprise offers), `platform/pricing.py` (enterprise quote), `platform/financials.py` (`currency` param) |
 | `app/services/webhook_handler_service.py` | additive Paystack hooks (provider guard, first-naira flag, enterprise offer check, `subscription.create` handling) |
+| `app/services/account_purge_service.py` | the 30-day account purge now also deletes the tenant's `billing_review_flags` and `enterprise_offers`; the purge completeness guard test (`tests/services/test_account_purge_service.py`) seeds both. Found by the full-tree run, not by the fast set |
 | `scripts/create_flutterwave_plans.py` | creates the six USD plans (dry-run by default) |
 | Config | `BILLING_PROVIDER_NGN` (default `paystack`), `BILLING_PROVIDER_USD` (unset disables USD checkout: 503 `checkout_unavailable`), `FLUTTERWAVE_*` (all optional), six `FLUTTERWAVE_PLAN_*` ids |
 
