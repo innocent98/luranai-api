@@ -1506,8 +1506,9 @@ currency; it is not a lock. Show the admin this caveat.
 
 **An override also voids the tenant's open Enterprise offer** (offers are priced in the old currency): the offer ids are recorded in the
 history row and the audit entry (`voided_offer_ids`, ids only), `my-subscription.enterprise_offer` becomes `null` and the admin offer `GET`
-answers 404 `offer_not_found`. A checkout the customer had already started for that offer is refused at payment time (and flagged), so it can
-never undo the override. Create a new offer in the new currency afterwards. *(From the code and the tests; not captured live.)*
+answers 404 `offer_not_found`. A checkout the customer had already started for that offer is refused at payment time (reason `offer_void`:
+logged with ids, and the cancel of the subscription it enrolled is attempted, but it is **not** flagged, so an operator refunds the charge from
+the log), so it can never undo the override. Create a new offer in the new currency afterwards. *(From the code and the tests; not captured live.)*
 
 Trial tenant (`cancelled_subscription` false, `subscription_ends_at` null):
 
@@ -1658,7 +1659,8 @@ Other reasons that can appear: `enterprise_charge_refused`, `enterprise_subscrip
 `enterprise_previous_subscription_not_cancelled` (§8.6), and, added after the captures, `paid_charge_on_closed_checkout` (a paid charge reached
 a checkout that was already closed or refused: refund it), `currency_locked_charge_refused` (a charge in the other currency was paid while the
 tenant's paid period was live: refund it) and `previous_subscription_not_cancelled` (the previous Flutterwave subscription could not be
-cancelled when a new checkout settled: stop it by hand). All from code and tests, not captured. The list is ordered newest first by **last
+cancelled when a new checkout settled, or another tenant holds it: stop it by hand) and `previous_subscription_unchanged` (the subscription
+found for a new checkout is the one already recorded, so nothing was cancelled: check the customer has only one live subscription). All from code and tests, not captured. The list is ordered newest first by **last
 activity**: a resolved flag that a new incident reopens moves to the top.
 
 Flag row fields: `id`, `tenant_id`, `tenant_name`, `reason`, `card_country` (ISO-2 or null), `status` (`open` or `resolved`),
