@@ -2,8 +2,9 @@
 
 from datetime import datetime
 from enum import Enum
+from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class TenantCategory(str, Enum):
@@ -77,3 +78,52 @@ class PersonalBusinessItem(BaseModel):
 
 class PersonalBusinessesResponse(BaseModel):
     businesses: list[PersonalBusinessItem] = Field(default_factory=list)
+
+
+class CustomerLocationIn(BaseModel):
+    """A place the customer picked (or a hint suggested). Replaces the stored place wholesale.
+
+    Display names are response-only: a request carrying one is rejected (`extra_forbidden`).
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    country_code: str = Field(..., pattern=r"^[A-Za-z]{2}$")
+    region_slug: str | None = Field(None, max_length=40)
+    city_slug: str | None = Field(None, max_length=60)
+    source: Literal["user", "hint"] = "user"
+
+    @field_validator("country_code", mode="before")
+    @classmethod
+    def _normalize_country_code(cls, value: object) -> object:
+        return value.strip().upper() if isinstance(value, str) else value
+
+
+class ExplorePreferencesUpdate(BaseModel):
+    """Partial update: a key is applied only when the request carried it.
+
+    Read `model_fields_set`, never the defaults: an absent `location` leaves the place alone,
+    `location: null` is "Anywhere", and the `personalisation_enabled` default is never applied
+    (an explicit `null` there is a 422, since the field is a plain bool).
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    location: CustomerLocationIn | None = None
+    personalisation_enabled: bool = True
+
+
+class CustomerLocationOut(BaseModel):
+    country_code: str
+    country_name: str | None = None
+    region_slug: str | None = None
+    region_name: str | None = None
+    city_slug: str | None = None
+    city_name: str | None = None
+    source: str | None = None
+
+
+class ExplorePreferencesResponse(BaseModel):
+    location: CustomerLocationOut | None = None
+    location_choice: Literal["unset", "anywhere", "place"]
+    personalisation_enabled: bool

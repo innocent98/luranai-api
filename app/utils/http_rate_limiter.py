@@ -250,6 +250,14 @@ whatsapp_pairing_rate_limiter = RedisRateLimiter(
     window_seconds=600,
 )
 
+# Customer Explore location writes (PUT /customer/explore/preferences): per customer, keyed on the
+# JWT customer id. Deliberately NOT relaxed in staging/development (spec number, 10/min).
+explore_location_rate_limiter = RedisRateLimiter(
+    key_prefix="http_explore_location",
+    max_calls=10,
+    window_seconds=60,
+)
+
 _last_rate_limiter_error_log_at = 0.0
 
 # The caller's IP for code deep inside a request that has no `Request` (the chat handler's sales
