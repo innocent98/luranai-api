@@ -6,7 +6,7 @@ The backend now serves a static, versioned geo taxonomy (all ISO countries; Nige
 
 | Item | Reference |
 |---|---|
-| PR (`feature/explore-b0-location-backend` to `develop`) | PR: to be filled when opened; never merged by the builder, the owner says "merge #N" |
+| PR (`feature/explore-b0-location-backend` to `develop`) | open PR on this branch (its number is on the PR itself); never merged by the builder, the owner says "merge #N" |
 | Plan (binding, v2 rulings D-A..D-G) | `docs/superpowers/plans/2026-11-09-explore-b0-backend.md` |
 | Spec | `luran-chat` `docs/superpowers/specs/2026-11-09-explore-phase-b-design.md` (PR luran-chat#45) |
 | FE contract | `docs/fe-integration-guide-explore-b0.md` (live captures in `docs/fe-integration-captures/explore-b0/`, `scripts/capture_explore_b0.py`) |
