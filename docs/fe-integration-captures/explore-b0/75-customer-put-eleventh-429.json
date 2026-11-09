@@ -1,0 +1,31 @@
+{
+  "scenario": "customer-put-eleventh-429",
+  "note": "Fresh customer, PUT number 11 inside 60 s. The first 10 PUTs answered [200, 200, 200, 200, 200, 200, 200, 200, 200, 200].",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/customer/explore/preferences",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "location": {
+        "country_code": "NG"
+      }
+    }
+  },
+  "response": {
+    "status": 429,
+    "headers": {
+      "retry-after": "60",
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": {
+        "error": "Rate limit exceeded",
+        "limit": 10,
+        "window_seconds": 60,
+        "retry_after_seconds": 60
+      }
+    }
+  }
+}

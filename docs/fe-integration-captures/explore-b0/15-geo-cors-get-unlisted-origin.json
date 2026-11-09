@@ -1,0 +1,1271 @@
+{
+  "scenario": "geo-cors-get-unlisted-origin",
+  "note": "GET with an Origin header. Body is the same countries list as the first capture.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/geo/countries",
+    "headers": {
+      "Origin": "https://evil.example.org"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "cache-control": "public, max-age=86400",
+      "etag": "\"geo-v1\"",
+      "access-control-allow-credentials": "true"
+    },
+    "body": {
+      "version": 1,
+      "countries": [
+        {
+          "code": "NG",
+          "name": "Nigeria",
+          "has_regions": true
+        },
+        {
+          "code": "AF",
+          "name": "Afghanistan",
+          "has_regions": false
+        },
+        {
+          "code": "AL",
+          "name": "Albania",
+          "has_regions": false
+        },
+        {
+          "code": "DZ",
+          "name": "Algeria",
+          "has_regions": false
+        },
+        {
+          "code": "AS",
+          "name": "American Samoa",
+          "has_regions": false
+        },
+        {
+          "code": "AD",
+          "name": "Andorra",
+          "has_regions": false
+        },
+        {
+          "code": "AO",
+          "name": "Angola",
+          "has_regions": false
+        },
+        {
+          "code": "AI",
+          "name": "Anguilla",
+          "has_regions": false
+        },
+        {
+          "code": "AQ",
+          "name": "Antarctica",
+          "has_regions": false
+        },
+        {
+          "code": "AG",
+          "name": "Antigua and Barbuda",
+          "has_regions": false
+        },
+        {
+          "code": "AR",
+          "name": "Argentina",
+          "has_regions": false
+        },
+        {
+          "code": "AM",
+          "name": "Armenia",
+          "has_regions": false
+        },
+        {
+          "code": "AW",
+          "name": "Aruba",
+          "has_regions": false
+        },
+        {
+          "code": "AU",
+          "name": "Australia",
+          "has_regions": false
+        },
+        {
+          "code": "AT",
+          "name": "Austria",
+          "has_regions": false
+        },
+        {
+          "code": "AZ",
+          "name": "Azerbaijan",
+          "has_regions": false
+        },
+        {
+          "code": "BS",
+          "name": "Bahamas",
+          "has_regions": false
+        },
+        {
+          "code": "BH",
+          "name": "Bahrain",
+          "has_regions": false
+        },
+        {
+          "code": "BD",
+          "name": "Bangladesh",
+          "has_regions": false
+        },
+        {
+          "code": "BB",
+          "name": "Barbados",
+          "has_regions": false
+        },
+        {
+          "code": "BY",
+          "name": "Belarus",
+          "has_regions": false
+        },
+        {
+          "code": "BE",
+          "name": "Belgium",
+          "has_regions": false
+        },
+        {
+          "code": "BZ",
+          "name": "Belize",
+          "has_regions": false
+        },
+        {
+          "code": "BJ",
+          "name": "Benin",
+          "has_regions": false
+        },
+        {
+          "code": "BM",
+          "name": "Bermuda",
+          "has_regions": false
+        },
+        {
+          "code": "BT",
+          "name": "Bhutan",
+          "has_regions": false
+        },
+        {
+          "code": "BO",
+          "name": "Bolivia",
+          "has_regions": false
+        },
+        {
+          "code": "BQ",
+          "name": "Bonaire, Sint Eustatius and Saba",
+          "has_regions": false
+        },
+        {
+          "code": "BA",
+          "name": "Bosnia and Herzegovina",
+          "has_regions": false
+        },
+        {
+          "code": "BW",
+          "name": "Botswana",
+          "has_regions": false
+        },
+        {
+          "code": "BV",
+          "name": "Bouvet Island",
+          "has_regions": false
+        },
+        {
+          "code": "BR",
+          "name": "Brazil",
+          "has_regions": false
+        },
+        {
+          "code": "IO",
+          "name": "British Indian Ocean Territory",
+          "has_regions": false
+        },
+        {
+          "code": "BN",
+          "name": "Brunei Darussalam",
+          "has_regions": false
+        },
+        {
+          "code": "BG",
+          "name": "Bulgaria",
+          "has_regions": false
+        },
+        {
+          "code": "BF",
+          "name": "Burkina Faso",
+          "has_regions": false
+        },
+        {
+          "code": "BI",
+          "name": "Burundi",
+          "has_regions": false
+        },
+        {
+          "code": "CV",
+          "name": "Cabo Verde",
+          "has_regions": false
+        },
+        {
+          "code": "KH",
+          "name": "Cambodia",
+          "has_regions": false
+        },
+        {
+          "code": "CM",
+          "name": "Cameroon",
+          "has_regions": false
+        },
+        {
+          "code": "CA",
+          "name": "Canada",
+          "has_regions": false
+        },
+        {
+          "code": "KY",
+          "name": "Cayman Islands",
+          "has_regions": false
+        },
+        {
+          "code": "CF",
+          "name": "Central African Republic",
+          "has_regions": false
+        },
+        {
+          "code": "TD",
+          "name": "Chad",
+          "has_regions": false
+        },
+        {
+          "code": "CL",
+          "name": "Chile",
+          "has_regions": false
+        },
+        {
+          "code": "CN",
+          "name": "China",
+          "has_regions": false
+        },
+        {
+          "code": "CX",
+          "name": "Christmas Island",
+          "has_regions": false
+        },
+        {
+          "code": "CC",
+          "name": "Cocos (Keeling) Islands",
+          "has_regions": false
+        },
+        {
+          "code": "CO",
+          "name": "Colombia",
+          "has_regions": false
+        },
+        {
+          "code": "KM",
+          "name": "Comoros",
+          "has_regions": false
+        },
+        {
+          "code": "CG",
+          "name": "Congo",
+          "has_regions": false
+        },
+        {
+          "code": "CD",
+          "name": "Congo, The Democratic Republic of the",
+          "has_regions": false
+        },
+        {
+          "code": "CK",
+          "name": "Cook Islands",
+          "has_regions": false
+        },
+        {
+          "code": "CR",
+          "name": "Costa Rica",
+          "has_regions": false
+        },
+        {
+          "code": "HR",
+          "name": "Croatia",
+          "has_regions": false
+        },
+        {
+          "code": "CU",
+          "name": "Cuba",
+          "has_regions": false
+        },
+        {
+          "code": "CW",
+          "name": "Curaçao",
+          "has_regions": false
+        },
+        {
+          "code": "CY",
+          "name": "Cyprus",
+          "has_regions": false
+        },
+        {
+          "code": "CZ",
+          "name": "Czechia",
+          "has_regions": false
+        },
+        {
+          "code": "CI",
+          "name": "Côte d'Ivoire",
+          "has_regions": false
+        },
+        {
+          "code": "DK",
+          "name": "Denmark",
+          "has_regions": false
+        },
+        {
+          "code": "DJ",
+          "name": "Djibouti",
+          "has_regions": false
+        },
+        {
+          "code": "DM",
+          "name": "Dominica",
+          "has_regions": false
+        },
+        {
+          "code": "DO",
+          "name": "Dominican Republic",
+          "has_regions": false
+        },
+        {
+          "code": "EC",
+          "name": "Ecuador",
+          "has_regions": false
+        },
+        {
+          "code": "EG",
+          "name": "Egypt",
+          "has_regions": false
+        },
+        {
+          "code": "SV",
+          "name": "El Salvador",
+          "has_regions": false
+        },
+        {
+          "code": "GQ",
+          "name": "Equatorial Guinea",
+          "has_regions": false
+        },
+        {
+          "code": "ER",
+          "name": "Eritrea",
+          "has_regions": false
+        },
+        {
+          "code": "EE",
+          "name": "Estonia",
+          "has_regions": false
+        },
+        {
+          "code": "SZ",
+          "name": "Eswatini",
+          "has_regions": false
+        },
+        {
+          "code": "ET",
+          "name": "Ethiopia",
+          "has_regions": false
+        },
+        {
+          "code": "FK",
+          "name": "Falkland Islands (Malvinas)",
+          "has_regions": false
+        },
+        {
+          "code": "FO",
+          "name": "Faroe Islands",
+          "has_regions": false
+        },
+        {
+          "code": "FJ",
+          "name": "Fiji",
+          "has_regions": false
+        },
+        {
+          "code": "FI",
+          "name": "Finland",
+          "has_regions": false
+        },
+        {
+          "code": "FR",
+          "name": "France",
+          "has_regions": false
+        },
+        {
+          "code": "GF",
+          "name": "French Guiana",
+          "has_regions": false
+        },
+        {
+          "code": "PF",
+          "name": "French Polynesia",
+          "has_regions": false
+        },
+        {
+          "code": "TF",
+          "name": "French Southern Territories",
+          "has_regions": false
+        },
+        {
+          "code": "GA",
+          "name": "Gabon",
+          "has_regions": false
+        },
+        {
+          "code": "GM",
+          "name": "Gambia",
+          "has_regions": false
+        },
+        {
+          "code": "GE",
+          "name": "Georgia",
+          "has_regions": false
+        },
+        {
+          "code": "DE",
+          "name": "Germany",
+          "has_regions": false
+        },
+        {
+          "code": "GH",
+          "name": "Ghana",
+          "has_regions": false
+        },
+        {
+          "code": "GI",
+          "name": "Gibraltar",
+          "has_regions": false
+        },
+        {
+          "code": "GR",
+          "name": "Greece",
+          "has_regions": false
+        },
+        {
+          "code": "GL",
+          "name": "Greenland",
+          "has_regions": false
+        },
+        {
+          "code": "GD",
+          "name": "Grenada",
+          "has_regions": false
+        },
+        {
+          "code": "GP",
+          "name": "Guadeloupe",
+          "has_regions": false
+        },
+        {
+          "code": "GU",
+          "name": "Guam",
+          "has_regions": false
+        },
+        {
+          "code": "GT",
+          "name": "Guatemala",
+          "has_regions": false
+        },
+        {
+          "code": "GG",
+          "name": "Guernsey",
+          "has_regions": false
+        },
+        {
+          "code": "GN",
+          "name": "Guinea",
+          "has_regions": false
+        },
+        {
+          "code": "GW",
+          "name": "Guinea-Bissau",
+          "has_regions": false
+        },
+        {
+          "code": "GY",
+          "name": "Guyana",
+          "has_regions": false
+        },
+        {
+          "code": "HT",
+          "name": "Haiti",
+          "has_regions": false
+        },
+        {
+          "code": "HM",
+          "name": "Heard Island and McDonald Islands",
+          "has_regions": false
+        },
+        {
+          "code": "VA",
+          "name": "Holy See (Vatican City State)",
+          "has_regions": false
+        },
+        {
+          "code": "HN",
+          "name": "Honduras",
+          "has_regions": false
+        },
+        {
+          "code": "HK",
+          "name": "Hong Kong",
+          "has_regions": false
+        },
+        {
+          "code": "HU",
+          "name": "Hungary",
+          "has_regions": false
+        },
+        {
+          "code": "IS",
+          "name": "Iceland",
+          "has_regions": false
+        },
+        {
+          "code": "IN",
+          "name": "India",
+          "has_regions": false
+        },
+        {
+          "code": "ID",
+          "name": "Indonesia",
+          "has_regions": false
+        },
+        {
+          "code": "IR",
+          "name": "Iran",
+          "has_regions": false
+        },
+        {
+          "code": "IQ",
+          "name": "Iraq",
+          "has_regions": false
+        },
+        {
+          "code": "IE",
+          "name": "Ireland",
+          "has_regions": false
+        },
+        {
+          "code": "IM",
+          "name": "Isle of Man",
+          "has_regions": false
+        },
+        {
+          "code": "IL",
+          "name": "Israel",
+          "has_regions": false
+        },
+        {
+          "code": "IT",
+          "name": "Italy",
+          "has_regions": false
+        },
+        {
+          "code": "JM",
+          "name": "Jamaica",
+          "has_regions": false
+        },
+        {
+          "code": "JP",
+          "name": "Japan",
+          "has_regions": false
+        },
+        {
+          "code": "JE",
+          "name": "Jersey",
+          "has_regions": false
+        },
+        {
+          "code": "JO",
+          "name": "Jordan",
+          "has_regions": false
+        },
+        {
+          "code": "KZ",
+          "name": "Kazakhstan",
+          "has_regions": false
+        },
+        {
+          "code": "KE",
+          "name": "Kenya",
+          "has_regions": false
+        },
+        {
+          "code": "KI",
+          "name": "Kiribati",
+          "has_regions": false
+        },
+        {
+          "code": "KW",
+          "name": "Kuwait",
+          "has_regions": false
+        },
+        {
+          "code": "KG",
+          "name": "Kyrgyzstan",
+          "has_regions": false
+        },
+        {
+          "code": "LA",
+          "name": "Laos",
+          "has_regions": false
+        },
+        {
+          "code": "LV",
+          "name": "Latvia",
+          "has_regions": false
+        },
+        {
+          "code": "LB",
+          "name": "Lebanon",
+          "has_regions": false
+        },
+        {
+          "code": "LS",
+          "name": "Lesotho",
+          "has_regions": false
+        },
+        {
+          "code": "LR",
+          "name": "Liberia",
+          "has_regions": false
+        },
+        {
+          "code": "LY",
+          "name": "Libya",
+          "has_regions": false
+        },
+        {
+          "code": "LI",
+          "name": "Liechtenstein",
+          "has_regions": false
+        },
+        {
+          "code": "LT",
+          "name": "Lithuania",
+          "has_regions": false
+        },
+        {
+          "code": "LU",
+          "name": "Luxembourg",
+          "has_regions": false
+        },
+        {
+          "code": "MO",
+          "name": "Macao",
+          "has_regions": false
+        },
+        {
+          "code": "MG",
+          "name": "Madagascar",
+          "has_regions": false
+        },
+        {
+          "code": "MW",
+          "name": "Malawi",
+          "has_regions": false
+        },
+        {
+          "code": "MY",
+          "name": "Malaysia",
+          "has_regions": false
+        },
+        {
+          "code": "MV",
+          "name": "Maldives",
+          "has_regions": false
+        },
+        {
+          "code": "ML",
+          "name": "Mali",
+          "has_regions": false
+        },
+        {
+          "code": "MT",
+          "name": "Malta",
+          "has_regions": false
+        },
+        {
+          "code": "MH",
+          "name": "Marshall Islands",
+          "has_regions": false
+        },
+        {
+          "code": "MQ",
+          "name": "Martinique",
+          "has_regions": false
+        },
+        {
+          "code": "MR",
+          "name": "Mauritania",
+          "has_regions": false
+        },
+        {
+          "code": "MU",
+          "name": "Mauritius",
+          "has_regions": false
+        },
+        {
+          "code": "YT",
+          "name": "Mayotte",
+          "has_regions": false
+        },
+        {
+          "code": "MX",
+          "name": "Mexico",
+          "has_regions": false
+        },
+        {
+          "code": "FM",
+          "name": "Micronesia, Federated States of",
+          "has_regions": false
+        },
+        {
+          "code": "MD",
+          "name": "Moldova",
+          "has_regions": false
+        },
+        {
+          "code": "MC",
+          "name": "Monaco",
+          "has_regions": false
+        },
+        {
+          "code": "MN",
+          "name": "Mongolia",
+          "has_regions": false
+        },
+        {
+          "code": "ME",
+          "name": "Montenegro",
+          "has_regions": false
+        },
+        {
+          "code": "MS",
+          "name": "Montserrat",
+          "has_regions": false
+        },
+        {
+          "code": "MA",
+          "name": "Morocco",
+          "has_regions": false
+        },
+        {
+          "code": "MZ",
+          "name": "Mozambique",
+          "has_regions": false
+        },
+        {
+          "code": "MM",
+          "name": "Myanmar",
+          "has_regions": false
+        },
+        {
+          "code": "NA",
+          "name": "Namibia",
+          "has_regions": false
+        },
+        {
+          "code": "NR",
+          "name": "Nauru",
+          "has_regions": false
+        },
+        {
+          "code": "NP",
+          "name": "Nepal",
+          "has_regions": false
+        },
+        {
+          "code": "NL",
+          "name": "Netherlands",
+          "has_regions": false
+        },
+        {
+          "code": "NC",
+          "name": "New Caledonia",
+          "has_regions": false
+        },
+        {
+          "code": "NZ",
+          "name": "New Zealand",
+          "has_regions": false
+        },
+        {
+          "code": "NI",
+          "name": "Nicaragua",
+          "has_regions": false
+        },
+        {
+          "code": "NE",
+          "name": "Niger",
+          "has_regions": false
+        },
+        {
+          "code": "NU",
+          "name": "Niue",
+          "has_regions": false
+        },
+        {
+          "code": "NF",
+          "name": "Norfolk Island",
+          "has_regions": false
+        },
+        {
+          "code": "KP",
+          "name": "North Korea",
+          "has_regions": false
+        },
+        {
+          "code": "MK",
+          "name": "North Macedonia",
+          "has_regions": false
+        },
+        {
+          "code": "MP",
+          "name": "Northern Mariana Islands",
+          "has_regions": false
+        },
+        {
+          "code": "NO",
+          "name": "Norway",
+          "has_regions": false
+        },
+        {
+          "code": "OM",
+          "name": "Oman",
+          "has_regions": false
+        },
+        {
+          "code": "PK",
+          "name": "Pakistan",
+          "has_regions": false
+        },
+        {
+          "code": "PW",
+          "name": "Palau",
+          "has_regions": false
+        },
+        {
+          "code": "PS",
+          "name": "Palestine, State of",
+          "has_regions": false
+        },
+        {
+          "code": "PA",
+          "name": "Panama",
+          "has_regions": false
+        },
+        {
+          "code": "PG",
+          "name": "Papua New Guinea",
+          "has_regions": false
+        },
+        {
+          "code": "PY",
+          "name": "Paraguay",
+          "has_regions": false
+        },
+        {
+          "code": "PE",
+          "name": "Peru",
+          "has_regions": false
+        },
+        {
+          "code": "PH",
+          "name": "Philippines",
+          "has_regions": false
+        },
+        {
+          "code": "PN",
+          "name": "Pitcairn",
+          "has_regions": false
+        },
+        {
+          "code": "PL",
+          "name": "Poland",
+          "has_regions": false
+        },
+        {
+          "code": "PT",
+          "name": "Portugal",
+          "has_regions": false
+        },
+        {
+          "code": "PR",
+          "name": "Puerto Rico",
+          "has_regions": false
+        },
+        {
+          "code": "QA",
+          "name": "Qatar",
+          "has_regions": false
+        },
+        {
+          "code": "RO",
+          "name": "Romania",
+          "has_regions": false
+        },
+        {
+          "code": "RU",
+          "name": "Russian Federation",
+          "has_regions": false
+        },
+        {
+          "code": "RW",
+          "name": "Rwanda",
+          "has_regions": false
+        },
+        {
+          "code": "RE",
+          "name": "Réunion",
+          "has_regions": false
+        },
+        {
+          "code": "BL",
+          "name": "Saint Barthélemy",
+          "has_regions": false
+        },
+        {
+          "code": "SH",
+          "name": "Saint Helena, Ascension and Tristan da Cunha",
+          "has_regions": false
+        },
+        {
+          "code": "KN",
+          "name": "Saint Kitts and Nevis",
+          "has_regions": false
+        },
+        {
+          "code": "LC",
+          "name": "Saint Lucia",
+          "has_regions": false
+        },
+        {
+          "code": "MF",
+          "name": "Saint Martin (French part)",
+          "has_regions": false
+        },
+        {
+          "code": "PM",
+          "name": "Saint Pierre and Miquelon",
+          "has_regions": false
+        },
+        {
+          "code": "VC",
+          "name": "Saint Vincent and the Grenadines",
+          "has_regions": false
+        },
+        {
+          "code": "WS",
+          "name": "Samoa",
+          "has_regions": false
+        },
+        {
+          "code": "SM",
+          "name": "San Marino",
+          "has_regions": false
+        },
+        {
+          "code": "ST",
+          "name": "Sao Tome and Principe",
+          "has_regions": false
+        },
+        {
+          "code": "SA",
+          "name": "Saudi Arabia",
+          "has_regions": false
+        },
+        {
+          "code": "SN",
+          "name": "Senegal",
+          "has_regions": false
+        },
+        {
+          "code": "RS",
+          "name": "Serbia",
+          "has_regions": false
+        },
+        {
+          "code": "SC",
+          "name": "Seychelles",
+          "has_regions": false
+        },
+        {
+          "code": "SL",
+          "name": "Sierra Leone",
+          "has_regions": false
+        },
+        {
+          "code": "SG",
+          "name": "Singapore",
+          "has_regions": false
+        },
+        {
+          "code": "SX",
+          "name": "Sint Maarten (Dutch part)",
+          "has_regions": false
+        },
+        {
+          "code": "SK",
+          "name": "Slovakia",
+          "has_regions": false
+        },
+        {
+          "code": "SI",
+          "name": "Slovenia",
+          "has_regions": false
+        },
+        {
+          "code": "SB",
+          "name": "Solomon Islands",
+          "has_regions": false
+        },
+        {
+          "code": "SO",
+          "name": "Somalia",
+          "has_regions": false
+        },
+        {
+          "code": "ZA",
+          "name": "South Africa",
+          "has_regions": false
+        },
+        {
+          "code": "GS",
+          "name": "South Georgia and the South Sandwich Islands",
+          "has_regions": false
+        },
+        {
+          "code": "KR",
+          "name": "South Korea",
+          "has_regions": false
+        },
+        {
+          "code": "SS",
+          "name": "South Sudan",
+          "has_regions": false
+        },
+        {
+          "code": "ES",
+          "name": "Spain",
+          "has_regions": false
+        },
+        {
+          "code": "LK",
+          "name": "Sri Lanka",
+          "has_regions": false
+        },
+        {
+          "code": "SD",
+          "name": "Sudan",
+          "has_regions": false
+        },
+        {
+          "code": "SR",
+          "name": "Suriname",
+          "has_regions": false
+        },
+        {
+          "code": "SJ",
+          "name": "Svalbard and Jan Mayen",
+          "has_regions": false
+        },
+        {
+          "code": "SE",
+          "name": "Sweden",
+          "has_regions": false
+        },
+        {
+          "code": "CH",
+          "name": "Switzerland",
+          "has_regions": false
+        },
+        {
+          "code": "SY",
+          "name": "Syria",
+          "has_regions": false
+        },
+        {
+          "code": "TW",
+          "name": "Taiwan",
+          "has_regions": false
+        },
+        {
+          "code": "TJ",
+          "name": "Tajikistan",
+          "has_regions": false
+        },
+        {
+          "code": "TZ",
+          "name": "Tanzania",
+          "has_regions": false
+        },
+        {
+          "code": "TH",
+          "name": "Thailand",
+          "has_regions": false
+        },
+        {
+          "code": "TL",
+          "name": "Timor-Leste",
+          "has_regions": false
+        },
+        {
+          "code": "TG",
+          "name": "Togo",
+          "has_regions": false
+        },
+        {
+          "code": "TK",
+          "name": "Tokelau",
+          "has_regions": false
+        },
+        {
+          "code": "TO",
+          "name": "Tonga",
+          "has_regions": false
+        },
+        {
+          "code": "TT",
+          "name": "Trinidad and Tobago",
+          "has_regions": false
+        },
+        {
+          "code": "TN",
+          "name": "Tunisia",
+          "has_regions": false
+        },
+        {
+          "code": "TM",
+          "name": "Turkmenistan",
+          "has_regions": false
+        },
+        {
+          "code": "TC",
+          "name": "Turks and Caicos Islands",
+          "has_regions": false
+        },
+        {
+          "code": "TV",
+          "name": "Tuvalu",
+          "has_regions": false
+        },
+        {
+          "code": "TR",
+          "name": "Türkiye",
+          "has_regions": false
+        },
+        {
+          "code": "UG",
+          "name": "Uganda",
+          "has_regions": false
+        },
+        {
+          "code": "UA",
+          "name": "Ukraine",
+          "has_regions": false
+        },
+        {
+          "code": "AE",
+          "name": "United Arab Emirates",
+          "has_regions": false
+        },
+        {
+          "code": "GB",
+          "name": "United Kingdom",
+          "has_regions": false
+        },
+        {
+          "code": "US",
+          "name": "United States",
+          "has_regions": false
+        },
+        {
+          "code": "UM",
+          "name": "United States Minor Outlying Islands",
+          "has_regions": false
+        },
+        {
+          "code": "UY",
+          "name": "Uruguay",
+          "has_regions": false
+        },
+        {
+          "code": "UZ",
+          "name": "Uzbekistan",
+          "has_regions": false
+        },
+        {
+          "code": "VU",
+          "name": "Vanuatu",
+          "has_regions": false
+        },
+        {
+          "code": "VE",
+          "name": "Venezuela",
+          "has_regions": false
+        },
+        {
+          "code": "VN",
+          "name": "Vietnam",
+          "has_regions": false
+        },
+        {
+          "code": "VG",
+          "name": "Virgin Islands, British",
+          "has_regions": false
+        },
+        {
+          "code": "VI",
+          "name": "Virgin Islands, U.S.",
+          "has_regions": false
+        },
+        {
+          "code": "WF",
+          "name": "Wallis and Futuna",
+          "has_regions": false
+        },
+        {
+          "code": "EH",
+          "name": "Western Sahara",
+          "has_regions": false
+        },
+        {
+          "code": "YE",
+          "name": "Yemen",
+          "has_regions": false
+        },
+        {
+          "code": "ZM",
+          "name": "Zambia",
+          "has_regions": false
+        },
+        {
+          "code": "ZW",
+          "name": "Zimbabwe",
+          "has_regions": false
+        },
+        {
+          "code": "AX",
+          "name": "Åland Islands",
+          "has_regions": false
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "scenario": "geo-cors-preflight-dashboard-origin",
+  "note": "Preflight. Listed origins are echoed with credentials true; an unlisted origin gets no access-control-allow-origin.",
+  "request": {
+    "method": "OPTIONS",
+    "path": "/api/v1/geo/countries",
+    "headers": {
+      "Origin": "https://dashboard.example.com",
+      "Access-Control-Request-Method": "GET"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "vary": "Origin",
+      "access-control-allow-methods": "DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT",
+      "access-control-max-age": "600",
+      "access-control-allow-credentials": "true",
+      "access-control-allow-origin": "https://dashboard.example.com",
+      "content-type": "text/plain; charset=utf-8"
+    },
+    "body": "OK"
+  }
+}

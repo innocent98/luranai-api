@@ -1,0 +1,33 @@
+{
+  "scenario": "customer-put-personalisation-string-422",
+  "note": "",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/customer/explore/preferences",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "personalisation_enabled": "yes"
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": [
+        {
+          "type": "bool_type",
+          "loc": [
+            "body",
+            "personalisation_enabled"
+          ],
+          "msg": "Input should be a valid boolean",
+          "input": "yes"
+        }
+      ]
+    }
+  }
+}

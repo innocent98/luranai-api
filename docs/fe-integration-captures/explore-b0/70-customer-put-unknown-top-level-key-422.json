@@ -1,0 +1,33 @@
+{
+  "scenario": "customer-put-unknown-top-level-key-422",
+  "note": "",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/customer/explore/preferences",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "country": "NG"
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": [
+        {
+          "type": "extra_forbidden",
+          "loc": [
+            "body",
+            "country"
+          ],
+          "msg": "Extra inputs are not permitted",
+          "input": "NG"
+        }
+      ]
+    }
+  }
+}

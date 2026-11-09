@@ -1,0 +1,38 @@
+{
+  "scenario": "customer-put-place-ng-lagos-ikeja",
+  "note": "",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/customer/explore/preferences",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "location": {
+        "country_code": "NG",
+        "region_slug": "lagos",
+        "city_slug": "ikeja"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "location": {
+        "country_code": "NG",
+        "country_name": "Nigeria",
+        "region_slug": "lagos",
+        "region_name": "Lagos",
+        "city_slug": "ikeja",
+        "city_name": "Ikeja",
+        "source": "user"
+      },
+      "location_choice": "place",
+      "personalisation_enabled": false
+    }
+  }
+}

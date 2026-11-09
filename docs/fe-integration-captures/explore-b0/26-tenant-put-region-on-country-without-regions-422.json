@@ -1,0 +1,33 @@
+{
+  "scenario": "tenant-put-region-on-country-without-regions-422",
+  "note": "",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/tenant",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "country_code": "GB",
+      "region_slug": "lagos"
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": [
+        {
+          "type": "value_error",
+          "loc": [
+            "body",
+            "region_slug"
+          ],
+          "msg": "This country has no regions"
+        }
+      ]
+    }
+  }
+}
