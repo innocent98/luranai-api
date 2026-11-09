@@ -14,7 +14,10 @@ from app.schemas.explore import (
 from app.services.customer_explore_preferences_service import CustomerExplorePreferencesService
 from app.services.customer_explore_service import CustomerExploreService
 from app.utils.geo_http import from_geo_error
-from app.utils.http_rate_limiter import enforce_identifier_limit, explore_location_rate_limiter
+from app.utils.http_rate_limiter import (
+    enforce_identifier_limit_nonblocking,
+    explore_location_rate_limiter,
+)
 
 router = APIRouter()
 
@@ -41,9 +44,12 @@ async def explore_location_rate_limit(
 
     Depending on `get_current_customer` makes authentication run first (a 401 never spends
     budget). As a route dependency it also runs before body validation, so a write the body
-    check later rejects still counts.
+    check later rejects still counts. Non-blocking and atomic: writes past the limit, sequential
+    or concurrent, get a 429 at once instead of sleeping on a held DB connection.
     """
-    await enforce_identifier_limit(explore_location_rate_limiter, str(current_customer.id))
+    await enforce_identifier_limit_nonblocking(
+        explore_location_rate_limiter, str(current_customer.id)
+    )
 
 
 @router.get("/preferences", response_model=ExplorePreferencesResponse)

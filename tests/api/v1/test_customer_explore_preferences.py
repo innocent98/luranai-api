@@ -1,13 +1,20 @@
 """Integration tests for GET/PUT /api/v1/customer/explore/preferences."""
 
+import asyncio
+import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
+from types import SimpleNamespace
 
 import pytest
 
+from app.api.deps import get_current_customer
 from app.api.v1.endpoints import customer_explore
 from app.core.security import create_access_token
 from app.db.models.customer_user import CustomerUser
+from app.main import app
+from app.utils.rate_limiter import RedisRateLimiter
 
 URL = "/api/v1/customer/explore/preferences"
 UNAUTHORIZED = {"detail": "Could not validate customer credentials"}
@@ -355,7 +362,11 @@ def test_missing_country_code_is_422(client, signed_in):
 
 
 class _CountingLimiter:
-    """In-memory stand-in for RedisRateLimiter (same surface enforce_identifier_limit uses)."""
+    """In-memory stand-in for RedisRateLimiter: models the non-blocking `try_acquire` only.
+
+    It deliberately has no `acquire`/`get_current_usage`: the endpoint must not use the
+    blocking path, so touching either would fail the test with an AttributeError.
+    """
 
     max_calls = 10
     window_seconds = 60
@@ -363,12 +374,23 @@ class _CountingLimiter:
     def __init__(self) -> None:
         self.calls: dict[str, int] = {}
 
-    async def get_current_usage(self, identifier: str) -> dict:
-        return {"calls": self.calls.get(identifier, 0)}
-
-    async def acquire(self, identifier: str) -> bool:
+    async def try_acquire(self, identifier: str) -> bool:
+        if self.calls.get(identifier, 0) >= self.max_calls:
+            return False
         self.calls[identifier] = self.calls.get(identifier, 0) + 1
         return True
+
+
+@pytest.fixture(autouse=True)
+def real_limiter(monkeypatch, client):
+    """A fresh real limiter per test, so no connection cached by another test's event loop
+    (which would silently fail open) is reused, and the one it opens is closed on teardown."""
+    limiter = RedisRateLimiter(key_prefix="http_explore_location", max_calls=10, window_seconds=60)
+    monkeypatch.setattr(customer_explore, "explore_location_rate_limiter", limiter)
+    yield limiter
+    if limiter._redis is not None:
+        client.portal.call(limiter._redis.aclose)
+        limiter._redis = None
 
 
 @pytest.fixture
@@ -431,12 +453,41 @@ def test_unauthenticated_write_never_spends_budget(client, stub_limiter):
 
 def test_real_redis_limiter_is_wired_at_ten_per_minute(client, signed_in):
     _, headers = signed_in
-    # A connection cached by an earlier test's event loop would fail open.
-    customer_explore.explore_location_rate_limiter._redis = None
     for _ in range(10):
         assert client.put(URL, json={}, headers=headers).status_code == 200
     assert client.put(URL, json={}, headers=headers).status_code == 429
-    customer_explore.explore_location_rate_limiter._redis = None
+
+
+def test_concurrent_writes_get_429_not_a_hang(client, real_limiter):
+    """25 concurrent writes from one customer: exactly 10 pass, 15 get 429, and nothing sleeps.
+
+    The auth dependency is faked (no DB use) and the bodies are invalid, so the 10 admitted
+    requests end as 422 without touching the shared test DB session from several threads; the
+    limiter runs before body validation, so they still count.
+    """
+    fake = SimpleNamespace(id=uuid.uuid4())
+    app.dependency_overrides[get_current_customer] = lambda: fake
+    bad = {"personalisation_enabled": None}
+
+    def put(_: int):
+        return client.put(URL, json=bad)
+
+    started = time.monotonic()
+    with ThreadPoolExecutor(max_workers=25) as pool:
+        responses = list(pool.map(put, range(25)))
+    elapsed = time.monotonic() - started
+
+    codes = sorted(r.status_code for r in responses)
+    assert codes == [422] * 10 + [429] * 15
+    assert elapsed < 10, f"concurrent writes took {elapsed:.1f}s: the limiter is sleeping"
+    limited = next(r for r in responses if r.status_code == 429)
+    assert limited.headers["retry-after"] == "60"
+    assert limited.json()["detail"] == {
+        "error": "Rate limit exceeded",
+        "limit": 10,
+        "window_seconds": 60,
+        "retry_after_seconds": 60,
+    }
 
 
 # --- isolation and scope ----------------------------------------------------------------
@@ -469,3 +520,36 @@ def test_customer_auth_me_has_no_location_keys(client, signed_in):
     for key in ("location", "location_choice", "personalisation_enabled"):
         assert key not in body
     assert not [k for k in body if k.startswith(("location", "explore"))]
+
+
+# --- RedisRateLimiter.try_acquire -------------------------------------------------------
+
+
+async def test_try_acquire_is_non_blocking_and_caps_at_max_calls():
+    limiter = RedisRateLimiter(
+        key_prefix=f"http_test_try_acquire_{uuid.uuid4().hex}", max_calls=3, window_seconds=60
+    )
+    try:
+        started = time.monotonic()
+        results = [await limiter.try_acquire("k") for _ in range(5)]
+        assert results == [True, True, True, False, False]
+        assert time.monotonic() - started < 2
+        assert (await limiter.get_current_usage("k"))["calls"] == 3
+        assert await limiter.try_acquire("other") is True  # identifiers are independent
+    finally:
+        await limiter.reset("k")
+        await limiter.reset("other")
+        await limiter._redis.aclose()
+
+
+async def test_try_acquire_frees_a_slot_when_the_window_slides():
+    limiter = RedisRateLimiter(
+        key_prefix=f"http_test_try_acquire_{uuid.uuid4().hex}", max_calls=2, window_seconds=1
+    )
+    try:
+        assert [await limiter.try_acquire("k") for _ in range(3)] == [True, True, False]
+        await asyncio.sleep(1.2)
+        assert await limiter.try_acquire("k") is True
+    finally:
+        await limiter.reset("k")
+        await limiter._redis.aclose()
