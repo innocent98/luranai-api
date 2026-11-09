@@ -12,7 +12,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from sqlalchemy import create_engine, select
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import load_only, sessionmaker
 from sqlalchemy.orm.attributes import flag_modified
 
 from app.core.config import settings
@@ -26,7 +26,25 @@ def main():
     Session = sessionmaker(bind=engine)
     session = Session()
 
-    customers = session.execute(select(CustomerUser)).scalars().all()
+    # load_only pins the query to just the columns this backfill touches, so it
+    # stays valid when run at an INTERMEDIATE migration checkpoint in CD (before
+    # `alembic upgrade head`). A bare `select(CustomerUser)` compiles against the
+    # current model and would SELECT columns added by later migrations (e.g.
+    # explore_b0_location's `location_country_code`) that don't exist yet at that
+    # checkpoint. Do NOT revert this to `select(CustomerUser)`.
+    customers = (
+        session.execute(
+            select(CustomerUser).options(
+                load_only(
+                    CustomerUser.email,
+                    CustomerUser.full_name,
+                    CustomerUser.email_hash,
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
     for c in customers:
         # Compute hash from current plaintext value BEFORE flagging the column
         # for re-encryption (after flag_modified, reads still return plaintext
