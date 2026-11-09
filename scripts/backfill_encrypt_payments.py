@@ -15,7 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from sqlalchemy import create_engine, select
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import load_only, sessionmaker
 from sqlalchemy.orm.attributes import flag_modified
 
 from app.core.config import settings
@@ -27,7 +27,25 @@ def main():
     Session = sessionmaker(bind=engine)
     session = Session()
 
-    txns = session.execute(select(PaymentTransaction)).scalars().all()
+    # load_only pins the query to the columns this backfill touches. CD runs the
+    # backfills at an intermediate alembic revision (before `alembic upgrade head`),
+    # so a bare `select(PaymentTransaction)` would compile against columns added by
+    # later migrations (e.g. `provider`, dc10) that do not exist yet and crash the
+    # deploy. Same reason backfill_encrypt_user_admin.py uses load_only.
+    txns = (
+        session.execute(
+            select(PaymentTransaction).options(
+                load_only(
+                    PaymentTransaction.id,
+                    PaymentTransaction.authorization_code,
+                    PaymentTransaction.paystack_data,
+                    PaymentTransaction.paystack_data_encrypted,
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
     migrated = 0
 
     for txn in txns:
