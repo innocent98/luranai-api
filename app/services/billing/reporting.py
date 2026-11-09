@@ -24,9 +24,18 @@ def tenant_row_currency(raw: object) -> Currency:
     return normalize_currency(raw) or "NGN"
 
 
+def payment_in_currency(currency: Currency) -> ColumnElement[bool]:
+    """SQL twin of `normalize_currency(payment.currency) == currency` (trim + upper-case).
+
+    Matches the normalisation of `available_currencies`, so a stored "usd" or " USD" row that is
+    listed as available also shows up in the totals.
+    """
+    return func.upper(func.trim(PaymentTransaction.currency)) == currency
+
+
 def success_payments_in(currency: Currency) -> ColumnElement[bool]:
     """Only settled payments in this currency count toward revenue."""
-    return and_(PaymentTransaction.status == "success", PaymentTransaction.currency == currency)
+    return and_(PaymentTransaction.status == "success", payment_in_currency(currency))
 
 
 def available_currencies(db: Session) -> list[str]:

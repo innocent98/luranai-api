@@ -225,6 +225,33 @@ def test_payment_analytics_failed_dollars_never_leak_into_ngn(db_session, pg_cli
     assert body["recent_failures"] == []
 
 
+# payment_transactions.currency is VARCHAR(3), so a padded " USD" cannot be stored; only case varies.
+@pytest.mark.parametrize(
+    ("usd_spelling", "ngn_spelling"), [("usd", "ngn"), ("Usd", "Ngn"), ("uSD", "nGN")]
+)
+def test_currency_filters_match_the_available_currencies_normalisation(
+    db_session, pg_client, auth, usd_spelling, ngn_spelling
+):
+    """A stored "usd" row is listed as available, so it must also be in the totals."""
+    usd = _tenant(db_session, currency="USD")
+    ngn = _tenant(db_session, currency="NGN")
+    _payment(db_session, usd, currency=usd_spelling, amount=1500)
+    _payment(db_session, usd, currency=usd_spelling, amount=4000, status="failed")
+    _payment(db_session, ngn, currency=ngn_spelling, amount=1_500_000)
+    revenue = pg_client.get(f"{FIN}/revenue-breakdown?currency=USD", headers=auth).json()
+    assert revenue["available_currencies"] == ["NGN", "USD"]
+    assert revenue["total_revenue"] == 15.0
+    assert revenue["total_payments"] == 1
+    analytics = pg_client.get(f"{FIN}/payment-analytics?currency=USD", headers=auth).json()
+    assert analytics["total_attempts"] == 2
+    assert analytics["status_counts"] == {"success": 1, "failed": 1, "pending": 0}
+    assert analytics["successful_revenue"] == 15.0
+    assert [f["amount"] for f in analytics["recent_failures"]] == [40.0]
+    ngn_revenue = pg_client.get(f"{FIN}/revenue-breakdown", headers=auth).json()
+    assert ngn_revenue["total_revenue"] == 15000.0
+    assert ngn_revenue["total_payments"] == 1
+
+
 # ---- forecast / MRR --------------------------------------------------------------------------
 
 
@@ -342,3 +369,40 @@ def test_revenue_metrics_endpoint_returns_mrr_by_currency(db_session, pg_client,
     assert resp.status_code == 200
     assert resp.json()["mrr_by_currency"] == {"NGN": 0, "USD": 4000}
     assert resp.json()["mrr"] == 0.0
+
+
+def _set_prices(db, tier, **columns):
+    from sqlalchemy import select
+
+    from app.db.models.subscription_plan import SubscriptionPlan
+
+    plan = db.execute(select(SubscriptionPlan).where(SubscriptionPlan.tier == tier)).scalar_one()
+    for name, value in columns.items():
+        setattr(plan, name, value)
+    db.commit()  # rolled back with the test's outer transaction
+
+
+def test_usd_annual_mrr_for_three_tenants_is_the_group_total_over_twelve(db_session):
+    for _ in range(3):
+        _tenant(db_session, currency="USD", tier="lite", cycle="annual")  # 15000 cents each
+    metrics = PlatformAnalyticsService(db_session).get_revenue_metrics()
+    assert metrics["mrr_by_currency"]["USD"] == 3750  # 45000 // 12
+    assert metrics["mrr_by_currency"]["NGN"] == 0
+
+
+def test_annual_mrr_rounding_keeps_the_remainder_out_and_stays_an_integer(db_session):
+    """Summed first, floored once: 3 x 15001 cents = 45003 // 12 = 3750 (not 3 x 1250)."""
+    _set_prices(db_session, "lite", annual_price_usd_cents=15001, annual_price_kobo=1_000_001)
+    for _ in range(3):
+        _tenant(db_session, currency="USD", tier="lite", cycle="annual")
+        _tenant(db_session, currency="NGN", tier="lite", cycle="annual")
+    mrr = PlatformAnalyticsService(db_session).get_revenue_metrics()["mrr_by_currency"]
+    assert mrr == {"NGN": 250_000, "USD": 3750}  # 3_000_003 // 12 and 45003 // 12
+    assert all(isinstance(v, int) for v in mrr.values())
+
+
+def test_a_single_annual_tenant_whose_price_does_not_divide_by_twelve_floors(db_session):
+    _set_prices(db_session, "lite", annual_price_kobo=1_000_001)
+    _tenant(db_session, currency="NGN", tier="lite", cycle="annual")
+    mrr = PlatformAnalyticsService(db_session).get_revenue_metrics()["mrr_by_currency"]
+    assert mrr["NGN"] == 83_333  # 1_000_001 // 12, the 5 leftover kobo are dropped

@@ -13,6 +13,7 @@ from app.db.models.tenant import Tenant
 from app.services.billing.money import Currency, plan_price_minor
 from app.services.billing.reporting import (
     available_currencies,
+    payment_in_currency,
     success_payments_in,
     tenant_in_currency,
 )
@@ -168,7 +169,7 @@ class FinancialReportingService:
             # Get all payment attempts in this currency
             payments_query = select(PaymentTransaction).where(
                 and_(
-                    PaymentTransaction.currency == currency,
+                    payment_in_currency(currency),
                     PaymentTransaction.created_at >= start_date,
                     PaymentTransaction.created_at <= end_date,
                 )
@@ -222,7 +223,7 @@ class FinancialReportingService:
                 .where(
                     and_(
                         PaymentTransaction.status == "failed",
-                        PaymentTransaction.currency == currency,
+                        payment_in_currency(currency),
                         PaymentTransaction.created_at >= start_date,
                     )
                 )
