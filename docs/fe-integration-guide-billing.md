@@ -1506,9 +1506,9 @@ currency; it is not a lock. Show the admin this caveat.
 
 **An override also voids the tenant's open Enterprise offer** (offers are priced in the old currency): the offer ids are recorded in the
 history row and the audit entry (`voided_offer_ids`, ids only), `my-subscription.enterprise_offer` becomes `null` and the admin offer `GET`
-answers 404 `offer_not_found`. A checkout the customer had already started for that offer is refused at payment time (reason `offer_void`:
+answers 404 `offer_not_found`. A checkout the customer had already started for that offer is refused at payment time. On Flutterwave (reason `offer_void`):
 logged with ids, and the cancel of the subscription it enrolled is attempted, but it is **not** flagged, so an operator refunds the charge from
-the log), so it can never undo the override. Create a new offer in the new currency afterwards. *(From the code and the tests; not captured live.)*
+the log. On Paystack the webhook flags every such refusal (`enterprise_charge_refused`) and attempts no cancel. Either way it can never undo the override. Create a new offer in the new currency afterwards. *(From the code and the tests; not captured live.)*
 
 Trial tenant (`cancelled_subscription` false, `subscription_ends_at` null):
 
