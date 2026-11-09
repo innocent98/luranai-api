@@ -496,7 +496,7 @@ def test_verify_flutterwave_settles_once(pg_client, db_session, fw):
     assert fw.verified == ["7001"]  # the replay never re-hit the provider
 
 
-def _assert_rejected(pg_client, db_session, fw, over, capture=None):
+def _assert_rejected(pg_client, db_session, fw, over, capture=None, row_status="failed"):
     tenant = _usd_tenant(db_session)
     tx = _pending(db_session, tenant)
     fw.charge = _charge(tx, **over)
@@ -514,11 +514,15 @@ def _assert_rejected(pg_client, db_session, fw, over, capture=None):
     db_session.expire_all()
     assert db_session.get(Tenant, tenant.id).subscription_tier == "trial"
     row = db_session.get(PaymentTransaction, tx.id)
-    assert row.status == "failed"
-    assert row.error_message
+    assert row.status == row_status
+    if row_status == "failed":
+        assert row.error_message
+    else:
+        assert row.error_message is None
     assert _history(db_session, tx.reference) == []
     if capture:
         _capture(capture, request, resp)
+    return tenant, tx
 
 
 def test_verify_rejects_amount_mismatch(pg_client, db_session, fw):
@@ -530,11 +534,19 @@ def test_verify_rejects_currency_mismatch(pg_client, db_session, fw):
 
 
 def test_verify_rejects_tx_ref_mismatch(pg_client, db_session, fw):
-    _assert_rejected(pg_client, db_session, fw, {"reference": "someone-elses-tx-ref"})
+    """A foreign tx_ref answers 409 but never poisons the payable checkout."""
+    _assert_rejected(
+        pg_client,
+        db_session,
+        fw,
+        {"reference": "someone-elses-tx-ref"},
+        row_status="pending",
+    )
 
 
 def test_verify_rejects_failed_charge(pg_client, db_session, fw):
-    _assert_rejected(pg_client, db_session, fw, {"status": "failed"})
+    """A declined attempt answers 409 but the row stays pending (the customer can retry)."""
+    _assert_rejected(pg_client, db_session, fw, {"status": "failed"}, row_status="pending")
 
 
 def test_verify_pending_charge_leaves_row_pending(pg_client, db_session, fw):

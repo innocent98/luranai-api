@@ -30,7 +30,11 @@ from app.db.models.tenant import Tenant
 from app.services.billing import checkout
 from app.services.billing.money import plan_price_minor
 from app.services.billing.providers.base import BillingProvider, VerifiedCharge
-from app.services.billing.settlement import period_length, settle_successful_charge
+from app.services.billing.settlement import (
+    period_length,
+    raise_review_flag,
+    settle_successful_charge,
+)
 from app.services.billing.upgrade_credit import void_other_credited_pending
 from app.services.email_notification_service import EmailNotificationService
 from app.services.plan_service import PlanService
@@ -43,6 +47,7 @@ _RENEWABLE_TIERS = (*checkout.PAID_TIERS, "enterprise")
 _CYCLES = ("monthly", "annual")
 RENEWAL_FAILED_ERROR = "Renewal charge failed"
 UNDERPAID_ERROR = "Renewal amount below plan price"
+PAID_ON_CLOSED_CHECKOUT_FLAG = "paid_charge_on_closed_checkout"
 
 PROCESSED = {"status": "processed"}
 ALREADY_PROCESSED = {"status": "already_processed"}
@@ -190,6 +195,7 @@ class FlutterwaveWebhookService:
                     tenant_id,
                     row.status,
                 )
+                self._flag_paid_on_closed_checkout(tenant_id, row_id)
             return dict(SKIPPED)
         if charge.status != "success":
             # Pending, or a failed attempt: the customer can retry under the same tx_ref, so the
@@ -206,6 +212,24 @@ class FlutterwaveWebhookService:
             # Flutterwave retry a deterministic refusal.
             return dict(SKIPPED)
         return dict(PROCESSED)
+
+    def _flag_paid_on_closed_checkout(self, tenant_id: UUID, row_id: UUID) -> None:
+        """Money was taken for a checkout that is already closed: make it visible to an admin.
+
+        One open flag per (tenant, reason), so a redelivery adds nothing. Never raises: the
+        webhook answers 200 either way (the error log above is the fallback record).
+        """
+        try:
+            raise_review_flag(self.db, tenant_id, PAID_ON_CLOSED_CHECKOUT_FLAG, payment_id=row_id)
+            self.db.commit()
+        except Exception as exc:  # noqa: BLE001 - a flag failure must not turn into a retry loop
+            self.db.rollback()
+            logger.error(
+                "Review flag for paid charge on closed transaction {} (tenant {}) failed: {}",
+                row_id,
+                tenant_id,
+                type(exc).__name__,
+            )
 
     async def _renewal_charge(self, charge: VerifiedCharge, tenant_id: UUID | None = None) -> dict:
         """A charge that is not a first checkout payment: a recurring renewal.

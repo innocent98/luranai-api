@@ -631,12 +631,18 @@ async def settle_pending_flutterwave_charge(
     tenant_id = transaction.tenant_id
     reference = transaction.reference
     tx_id = transaction.id
-    if (
-        charge.status != "success"
-        or charge.reference != reference
-        or charge.currency != transaction.currency
-        or charge.amount != transaction.amount
-    ):
+    if charge.status != "success" or charge.reference != reference:
+        # A declined attempt (the customer can retry under the same tx_ref) or a charge that
+        # belongs to another checkout says nothing about THIS row: answer 409 but leave it
+        # payable, so a later matching paid charge still settles it.
+        logger.warning(
+            "Flutterwave verify did not match transaction {} (tenant {}): row left as is",
+            tx_id,
+            tenant_id,
+        )
+        db.commit()  # nothing written; release the row lock
+        raise CheckoutMismatch(reference)
+    if charge.currency != transaction.currency or charge.amount != transaction.amount:
         logger.warning(
             "Flutterwave verify mismatch for transaction {} (tenant {})", tx_id, tenant_id
         )
@@ -646,8 +652,7 @@ async def settle_pending_flutterwave_charge(
             transaction,
             charge,
             message=MISMATCH_ERROR,
-            # A charge under another tx_ref is not ours: its customer's subscription is not ours.
-            cancel_new_subscription=charge.reference == reference,
+            cancel_new_subscription=True,
         )
 
     # Lock the tenant row (after the transaction row; the webhook must keep this order) so two

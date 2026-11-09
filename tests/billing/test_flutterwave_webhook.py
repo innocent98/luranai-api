@@ -405,6 +405,66 @@ def test_failed_initial_charge_leaves_the_checkout_pending(pg_client, db_session
     assert fw.cancelled == []
 
 
+def test_declined_card_then_paid_retry_under_the_same_tx_ref_settles_via_the_webhook(
+    pg_client, db_session, fw
+):
+    """Fix wave B / G2: a failed redirect verify must not close a still-payable checkout."""
+    import asyncio
+
+    tenant = _tenant(db_session)
+    tx = _pending(db_session, tenant)
+    fw.charges["7000"] = _charge(transaction_id="7000", reference=tx.reference, status="failed")
+    with pytest.raises(checkout.CheckoutMismatch):
+        asyncio.run(checkout.complete_checkout(db_session, tenant.id, tx.reference, "7000"))
+    db_session.expire_all()
+    row = db_session.get(PaymentTransaction, tx.id)
+    assert (row.status, row.error_message) == ("pending", None)
+
+    fw.charges["7001"] = _charge(transaction_id="7001", reference=tx.reference)
+    resp = _completed(pg_client)
+    assert resp.json() == {"status": "processed"}
+    db_session.expire_all()
+    refreshed = db_session.get(PaymentTransaction, tx.id)
+    assert (refreshed.status, refreshed.provider_transaction_id) == ("success", "7001")
+    assert db_session.get(Tenant, tenant.id).subscription_tier == "lite"
+
+
+def _flags(db, tenant):
+    from app.db.models.billing_flag import BillingReviewFlag
+
+    db.expire_all()
+    return list(
+        db.execute(
+            select(BillingReviewFlag).where(BillingReviewFlag.tenant_id == tenant.id)
+        ).scalars()
+    )
+
+
+def test_paid_charge_on_a_refused_row_raises_one_review_flag(pg_client, db_session, fw):
+    """Money taken without service: visible to the admin, once, however often it is redelivered."""
+    tenant = _tenant(db_session)
+    tx = _pending(db_session, tenant)
+    tx.status = "failed"
+    tx.error_message = checkout.MISMATCH_ERROR
+    db_session.commit()
+    fw.charges["7001"] = _charge(reference=tx.reference)
+    messages, sink = _log_errors()
+    try:
+        first = _completed(pg_client)
+        second = _completed(pg_client)
+    finally:
+        logger.remove(sink)
+    assert first.json() == {"status": "skipped"}
+    assert second.json() == {"status": "skipped"}
+    flags = _flags(db_session, tenant)
+    assert [(f.reason, f.status, f.payment_id) for f in flags] == [
+        ("paid_charge_on_closed_checkout", "open", tx.id)
+    ]
+    assert db_session.get(Tenant, tenant.id).subscription_tier == "trial"
+    assert any("reconcile or refund" in m for m in messages)
+    assert not any(EMAIL in m for m in messages)
+
+
 def test_initial_charge_lookup_uses_the_stored_email_never_the_payers(pg_client, db_session, fw):
     tenant = _tenant(db_session)
     tx = _pending(db_session, tenant, email="owner@example.com")
