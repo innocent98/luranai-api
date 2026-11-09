@@ -254,6 +254,24 @@ def test_personalisation_null_is_422(client, signed_in):
     assert client.get(URL, headers=headers).json() == DEFAULT
 
 
+@pytest.mark.parametrize("loose", ["false", "true", "yes", 0, 1])
+def test_personalisation_loose_values_are_422_and_change_nothing(client, signed_in, loose):
+    _, headers = signed_in
+    before = client.get(URL, headers=headers).json()
+    resp = client.put(URL, json={"personalisation_enabled": loose}, headers=headers)
+    assert resp.status_code == 422
+    assert resp.json()["detail"][0]["loc"] == ["body", "personalisation_enabled"]
+    assert client.get(URL, headers=headers).json() == before
+
+
+def test_personalisation_json_booleans_still_work(client, signed_in):
+    _, headers = signed_in
+    off = client.put(URL, json={"personalisation_enabled": False}, headers=headers)
+    assert off.status_code == 200 and off.json()["personalisation_enabled"] is False
+    on = client.put(URL, json={"personalisation_enabled": True}, headers=headers)
+    assert on.status_code == 200 and on.json()["personalisation_enabled"] is True
+
+
 def test_unknown_top_level_and_location_keys_are_422(client, signed_in):
     _, headers = signed_in
     resp = client.put(URL, json={"nope": 1}, headers=headers)

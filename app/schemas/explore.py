@@ -4,7 +4,7 @@ from datetime import datetime
 from enum import Enum
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
 
 
 class TenantCategory(str, Enum):
@@ -104,13 +104,14 @@ class ExplorePreferencesUpdate(BaseModel):
 
     Read `model_fields_set`, never the defaults: an absent `location` leaves the place alone,
     `location: null` is "Anywhere", and the `personalisation_enabled` default is never applied
-    (an explicit `null` there is a 422, since the field is a plain bool).
+    (an explicit `null` there is a 422, and only JSON true/false are accepted: this is consent data,
+    so "false", 0 or "yes" are never coerced).
     """
 
     model_config = ConfigDict(extra="forbid")
 
     location: CustomerLocationIn | None = None
-    personalisation_enabled: bool = True
+    personalisation_enabled: StrictBool = True
 
 
 class CustomerLocationOut(BaseModel):
