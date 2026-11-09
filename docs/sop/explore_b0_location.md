@@ -9,7 +9,7 @@ The backend now serves a static, versioned geo taxonomy (all ISO countries; Nige
 | PR (`feature/explore-b0-location-backend` to `develop`) | PR: to be filled when opened; never merged by the builder, the owner says "merge #N" |
 | Plan (binding, v2 rulings D-A..D-G) | `docs/superpowers/plans/2026-11-09-explore-b0-backend.md` |
 | Spec | `luran-chat` `docs/superpowers/specs/2026-11-09-explore-phase-b-design.md` (PR luran-chat#45) |
-| FE contract | `docs/fe-integration-guide-explore-b0.md` (live captures in `docs/fe-integration-captures/explore-b0/`, `scripts/capture_explore_b0.py`); Task 9, built separately |
+| FE contract | `docs/fe-integration-guide-explore-b0.md` (live captures in `docs/fe-integration-captures/explore-b0/`, `scripts/capture_explore_b0.py`) |
 | Build ledger and per-task reports | `.superpowers/sdd/2026-11-09-explore-b0-backend/` |
 
 | Task | Commit(s) |
@@ -23,7 +23,7 @@ The backend now serves a static, versioned geo taxonomy (all ISO countries; Nige
 | 6 Tenant location on `PUT /api/v1/tenant` | `4693ec2` |
 | 7 Location on directory and personal-businesses | `23c1730` |
 | 8 Customer preferences and the limiter | `5f85b45`, fix `a26d9ef` (strict boolean) |
-| 9 Live captures + FE guide | PR: to be filled when opened (commit not yet landed when this SOP was written) |
+| 9 Live captures + FE guide | captures `4846c47` (79 captures + index, re-run after the geo sort fix), guide `a8b22f4` |
 
 ## Why
 
@@ -36,7 +36,7 @@ Explore Phase B ranks businesses for a customer. Location is its first signal, a
 | **Taxonomy (static code)** | Python module in `app/core/geo/`, not a DB table. Country list generated once from `pycountry` and pasted as a literal (`pycountry` is **not** a dependency). Only Nigeria has regions; every other country is country-only | no new table or dependency; ranking needs only slugs. A bad entry is a one-line fix |
 | **Fingerprint rule** | `tests/unit/geo/test_taxonomy_fingerprint.py` hashes the whole taxonomy. **Any taxonomy edit must bump `TAXONOMY_VERSION` and update `EXPECTED` in the same commit**; the version is the geo `ETag` (`"geo-v1"`), so an edit without a bump would leave stale caches | keeps the 24 h cache honest |
 | **Columns, no enum, no CHECK (spec 5.1)** | `VARCHAR` plus API-boundary validation. Slug widths are `region_slug` 40 and `city_slug` 60 (tenant and customer), `service_reach` 16 (`local \| nationwide \| worldwide`) | no `ALTER TYPE`; a taxonomy change never needs a migration |
-| **Over-length slugs** | Slugs over 40/60 characters fail Pydantic's own `string_too_long` (the native error shape, with `input`/`ctx`/`url`), not the custom `value_error` shape | the schema already caps the width; the FE reads only `loc` and `msg` |
+| **Over-length slugs** | Slugs over 40/60 characters fail Pydantic's own `string_too_long` (the native error shape: `type`, `loc`, `msg`, `input`, `ctx`, no `url`; see captures 29 and 30), not the custom `value_error` shape | the schema already caps the width; the FE reads only `loc` and `msg` |
 | **Migration** | One revision `explore_b0_location` (down `dc10_dual_currency_billing`): 4 tenant + 7 customer columns, partial index `ix_tenants_listed_region (country_code, region_slug) WHERE is_publicly_listed = true`, `SET LOCAL lock_timeout = '5s'`, guarded adds, no data steps, reversible | additive; the index is unused until B1 ranking (spec 7 lists it, near-zero cost on about 10K tenants) |
 | **S1 CD safety** | CD runs the backfills at intermediate revisions, and `backfill_encrypt_pii.py` did a bare `select(CustomerUser)`, which would crash with `UndefinedColumn` once the migration adds columns (the PR #219 failure for payments). The select now uses `load_only(email, full_name, email_hash)`, in the **same PR** as the migration | Alternative rejected: reordering `alembic upgrade head` before the backfills (changes the multi-phase contract for every environment). See `docs/sop/cd_backfill_load_only.md` |
 | **S2 real paths** | The spec's `PATCH /tenants/me` is `PUT /api/v1/tenant` (already partial); the directory is `GET /api/v1/public/businesses` | a `PATCH` alias rejected (YAGNI, the dashboard uses `PUT`) |
@@ -50,7 +50,7 @@ Explore Phase B ranks businesses for a customer. Location is its first signal, a
 | **S10 error shape** | Location rule violations are `{"detail": [{"type": "value_error", "loc": ["body", "<field>"], "msg": "..."}]}`; `country_code` is upper-cased server-side, slugs must already be lowercase, empty strings are `422`. `GeoValidationError` is **not** a `ValueError` (the tenant endpoint maps `ValueError` to 404) | an invalid location must never answer "Tenant not found" |
 | **S11 / D-F `service_reach`** | Independent of the place fields; clearing the country does not clear it (the dashboard sends `service_reach: null` explicitly). B1 ranking: `null` counts as `nationwide`, and `local` in a country with no regions behaves like `nationwide` | |
 | **S12 customer deletion** | Nothing built. The data is columns on the row. `explore_personalisation_enabled` is stored and returned but **inert until B1** | see Follow-ups |
-| **S13 / limiter** | **10 location writes per minute per customer** (`explore_location_rate_limiter`, key = JWT customer id), on **every** `PUT /customer/explore/preferences` including personalisation-only and failing writes, counted after auth and before body validation. `GET` and the public geo reads are not limited | spec 5.5. Auth first: a 401 never spends budget. Malformed (unparseable) JSON is rejected before dependencies and does not count |
+| **S13 / limiter** | **10 location writes per minute per customer** (`explore_location_rate_limiter`, key = JWT customer id, non-blocking and atomic: `RedisRateLimiter.try_acquire`, so concurrent writes beyond the 10th get `429` immediately instead of queueing), on **every** `PUT /customer/explore/preferences` including personalisation-only and failing writes, counted after auth and before body validation. `GET` and the public geo reads are not limited | spec 5.5. Auth first: a 401 never spends budget. Malformed (unparseable) JSON is rejected before dependencies and does not count |
 | **S14, S15** | FE guide named `fe-integration-guide-explore-b0.md`. `TenantListResponse` (admin lists) is not extended; `TenantResponse` is | |
 | **S16 / D-E CORS** | Geo routes inherit the API-wide credentialed CORS (`BACKEND_CORS_ORIGINS`, exact origin echoed, never `*`). No `allow_origin_regex` was added | a `*.vercel.app` regex would loosen CORS for the whole API |
 | **D-B display names** | The preferences `location` carries `country_name`, `region_name`, `city_name` (response only, resolved from the taxonomy; `null` when unset or the slug has left the taxonomy). A request containing them is `422` `extra_forbidden` | the chip renders names, not slugs |
@@ -71,7 +71,7 @@ Explore Phase B ranks businesses for a customer. Location is its first signal, a
 | `app/api/v1/endpoints/tenants_deprecated.py` | same except clause on the unmounted deprecated `PUT /tenants/{id}` (it calls the same `update_tenant`) |
 | `app/schemas/visitor.py`, `app/services/visitor_service.py`, `app/schemas/explore.py`, `app/services/customer_explore_service.py` | four additive flat fields on directory and personal-businesses items; private redaction by omission; `ServiceReach` enum |
 | `app/services/customer_explore_preferences_service.py`, `app/api/v1/endpoints/customer_explore.py`, `app/schemas/explore.py` | `GET`/`PUT /api/v1/customer/explore/preferences` (`Cache-Control: no-store`), limiter dependency |
-| `app/utils/http_rate_limiter.py`, `docs/RATE_LIMITERS.md` | `explore_location_rate_limiter` (10 / 60 s, key prefix `http_explore_location`, not relaxed in staging) |
+| `app/utils/rate_limiter.py`, `app/utils/http_rate_limiter.py`, `docs/RATE_LIMITERS.md` | `RedisRateLimiter.try_acquire` (atomic, non-blocking) and `explore_location_rate_limiter` (10 / 60 s, key prefix `http_explore_location`, not relaxed in staging) using it |
 | `scripts/backfill_encrypt_pii.py` | `load_only` on the `CustomerUser` select |
 | `tests/unit/geo/`, `tests/api/v1/{test_geo_api,test_tenant_location,test_customer_explore_preferences}.py`, `tests/migrations/{test_explore_b0_location,test_backfill_pii_columns}.py`, additions in `test_public_businesses.py` and `test_customer_explore.py` | tests |
 | `tests/migrations/test_of10_offerings.py` | head assertion loosened (it pinned dc10 as the only head, which fails whenever a new migration lands) |
@@ -87,7 +87,7 @@ Config and env: **none added**, no new dependency, nothing secret.
 | Geo API | `tests/api/v1/test_geo_api.py`: 21 (bodies, headers, 304, four 422 bodies in full, three `test_cors_*`) |
 | Tenant | `tests/api/v1/test_tenant_location.py`: 33 (cascades, every message, stale stored slug, support agent 403, cross-tenant isolation, unknown key) |
 | Directory | `test_public_businesses.py` (listed shows location; private is `is_private` with all four `null`), `test_customer_explore.py` (location fields; a private followed tenant is not returned) |
-| Customer | `tests/api/v1/test_customer_explore_preferences.py`: 35+ (unset/anywhere/place, names, wholesale replace, switch never changes the choice, 429 shape and per-customer bucket, invalid writes count, one real-Redis limiter test, strict boolean) |
+| Customer | `tests/api/v1/test_customer_explore_preferences.py`: 35+ (unset/anywhere/place, names, wholesale replace, switch never changes the choice, 429 shape and per-customer bucket, invalid writes count, one real-Redis limiter test, a real-Redis concurrency test (concurrent writes beyond 10/60 s get `429`, no hang), strict boolean) |
 | Migration | `tests/migrations/test_explore_b0_location.py` (single head, up/down/up with column widths, existing rows get NULLs and `personalisation true`, tolerates pre-existing columns and index); whole `tests/migrations` 139 passed, 0 skipped, on scratch Postgres |
 | Backfill | `tests/migrations/test_backfill_pii_columns.py`: fails on the bare select (compiled statement listed the new columns), passes with `load_only` |
 
@@ -95,7 +95,7 @@ Manual and review evidence:
 
 - **Migration round trip on a scratch Postgres:** `upgrade head`, `downgrade -1` (back to `dc10_dual_currency_billing`), `upgrade head`; `alembic heads` shows one head `explore_b0_location`; `information_schema` shows widths 40/60 and `explore_personalisation_enabled` NOT NULL default `true`.
 - **CD sequence on a throwaway DB** (`.github/workflows/cd.yml` order): `upgrade 145bebe88ecb`, secrets, payments, messages, pii backfills, `upgrade 3d8e2fa91c07`, user_admin backfill, `upgrade head`: reaches `explore_b0_location (head)`, exit 0. The **pre-fix** pii script on a DB at `145bebe88ecb` crashed with `psycopg2.errors.UndefinedColumn: column customer_users.location_country_code does not exist`; the fixed script ran clean. A second run seeded with real rows (2 customers, 1 tenant, 1 visitor, 1 tenant user) also exited 0 with hashes and encryption correct and a clean idempotent re-run.
-- **Reviews:** `database-ops-engineer` reviewed the migration (approved after two fix rounds: widths, comments, lossy-downgrade and lock note, index-drift test). **Opus** reviewed Task 7 (privacy of the public directory, approved, no Critical/Important) and Task 8 (abuse limit and consent data, approved; findings: strict boolean, fixed in `a26d9ef`; concurrent-request hang, see Follow-ups). Per-task spec and quality reviews were clean.
+- **Reviews:** `database-ops-engineer` reviewed the migration (approved after two fix rounds: widths, comments, lossy-downgrade and lock note, index-drift test). **Opus** reviewed Task 7 (privacy of the public directory, approved, no Critical/Important) and Task 8 (abuse limit and consent data, approved; findings: strict boolean, fixed in `a26d9ef`; concurrent-request hang, fixed in B0 for the customer location limiter by `fix(explore): customer location writes use a non-blocking atomic limiter...`, see Follow-ups). Per-task spec and quality reviews were clean.
 - **Lint:** `poetry run ruff check app/` and `poetry run black --check app/` clean (ruff 0.8.6, black 24.10.0).
 - **FE guide and live captures:** `docs/fe-integration-guide-explore-b0.md` holds every real request and response; its verification table says what was and was not exercised.
 - **Whole-phase checks (full unit suite, CI, Opus phase review)** are Task 11 and are recorded on the PR, not here.
@@ -121,15 +121,18 @@ Manual and review evidence:
 - After B1 ranking ships: `ANALYZE tenants`, then check `idx_scan` on `ix_tenants_listed_region` (the index is unused until then).
 
 **Known gaps (not fixed in B0)**
-- **Concurrent writes can hang (pre-existing, found by the Task 8 Opus review):** `enforce_identifier_limit` calls `RedisRateLimiter.acquire`, which blocks and sleeps instead of rejecting. Sequential 429s are correct, but concurrent PUTs from one customer hang instead of answering 429, so one customer can hold workers and DB connections while hung. The helper is shared by 11 callers; fixing it is its own PR.
+- **Shared blocking limiter (pre-existing, found by the Task 8 Opus review):** `enforce_identifier_limit` calls `RedisRateLimiter.acquire`, which blocks and sleeps instead of rejecting, so concurrent requests from one identifier hang instead of answering 429. **Fixed in B0 for the customer location writes only** (`fix(explore): customer location writes use a non-blocking atomic limiter...`, `RedisRateLimiter.try_acquire`; verified by a real-Redis concurrency test, not by a live capture). The shared `acquire` / `enforce_identifier_limit` behaviour remains for the other 11 callers (tenant, admin, internal): follow-up for the lead/owner.
 - **Country and region sort (resolved in B0):** the live capture showed a code-point sort put "Åland" last and "Côte d'Ivoire" after Cyprus; fixed in `2969a07` with a diacritic-folding, case-insensitive key (`taxonomy._sort_key`). The data modules and the fingerprint did not change. Names are still pycountry's verbatim (e.g. "Congo, The Democratic Republic of the", "Virgin Islands, British"): owner may want friendlier labels, which is a taxonomy edit (bump `TAXONOMY_VERSION` and `EXPECTED`).
-- **Country names are verbatim `pycountry` names** (for example "Congo, The Democratic Republic of the"): a display-text review for the owner.
 - **`personal-businesses` and the public profile lack a `Tenant.status == ACTIVE` filter (pre-existing):** a suspended listed tenant stays visible, and B0 now exposes its location to followers too.
 - **`tenants_deprecated.py` is unmounted** (dead code); it gained a harmless except clause only.
-- **Rate limiter fails open** when Redis is down (see above).
+- **Rate limiter fails open** when Redis is down (see Operate / roll back).
 - **Seed data quality:** Nigerian and ISO names are user-visible text; a typo ships until the next release (fix plus version bump).
 - **CD row-level coverage (done):** the sequence was re-run on a throwaway DB with seeded rows (2 customers, 1 tenant, 1 visitor, 1 tenant user at `145bebe88ecb`): exit 0, head `explore_b0_location`, rows survived and encrypted, new columns NULL and `explore_personalisation_enabled` true, second run idempotent.
 - Confirm `BACKEND_CORS_ORIGINS` per environment (S16).
+- **`Vary: Origin` on geo responses:** it should be sent on every `200`/`304`; today it is sent only when an allowed `Origin` is present, so a shared cache (CDN or proxy) could serve the dashboard a CORS-less copy for 24 h. Check whether any CDN fronts the API before fixing.
+- **Migration `lock_timeout` scope:** `SET LOCAL lock_timeout = '5s'` lasts for the whole alembic transaction, so any later migration in the same deploy inherits it, and the "milliseconds" lock note in Operate only holds while this revision is the last one applied.
+- **Capture script guard:** `scripts/capture_explore_b0.py` now aborts (exit 1, before touching Redis, the database or the capture folder) unless `DATABASE_URL`, `REDIS_URL` and `CAPTURE_API` hosts are localhost, 127.0.0.1 or [::1].
+- **Naming drift from the plan:** the plan named the branch `feature/explore-b0-backend` and the SOP `explore_b0_location_backend.md`; they shipped as `feature/explore-b0-location-backend` and `explore_b0_location.md` (the lead's instruction).
 
 **Review minors (deferred)**
 - Task 4: dead `or country is None` in `validation.py` (around line 64); add a docstring note that callers normalise case.

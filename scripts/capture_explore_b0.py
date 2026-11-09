@@ -53,6 +53,41 @@ KEEP_HEADERS = (
     "access-control-max-age",
 )
 
+
+def _assert_local_infrastructure():
+    """Abort before anything is deleted, seeded or updated unless every target is local.
+
+    The script clears a Redis counter, inserts rows and runs raw UPDATEs, so a stray
+    DATABASE_URL/REDIS_URL pointing at staging or production must never reach it.
+    """
+    from urllib.parse import urlparse
+
+    local_hosts = {"localhost", "127.0.0.1", "::1"}
+    targets = {
+        "DATABASE_URL": os.environ.get("DATABASE_URL"),
+        "REDIS_URL": os.environ.get("REDIS_URL"),
+        "CAPTURE_API": API,
+    }
+    problems = []
+    for name, value in targets.items():
+        if not value:
+            problems.append(f"{name} is not set")
+            continue
+        try:
+            host = urlparse(value).hostname
+        except ValueError:
+            host = None
+        if host not in local_hosts:
+            problems.append(f"{name} host is {host!r}, not localhost/127.0.0.1/[::1]")
+    if problems:
+        sys.exit(
+            "capture_explore_b0.py refuses to run: it writes to the database and Redis and "
+            "must only target local throwaway infrastructure.\n  - " + "\n  - ".join(problems)
+        )
+
+
+_assert_local_infrastructure()
+
 OUT.mkdir(parents=True, exist_ok=True)
 for old in OUT.glob("*"):
     if old.is_file():

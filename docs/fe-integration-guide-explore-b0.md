@@ -630,10 +630,11 @@ the 10 is not covered by a dedicated capture (the capture script had to spread i
 customers to avoid hitting the limit, and the contract says every `PUT` counts, counted before validation):
 **treat every `PUT`, valid or not, as one of the 10.**
 
-**Concurrency (not verified live).** From code review, not from a capture: the 10-per-minute limit is exact for
-**sequential** writes; **concurrent** writes from one customer are queued by the shared limiter rather than rejected.
-So **the FE must not fire parallel location `PUT`s**: serialise them (queue the next one after the previous response)
-and disable the control while a write is in flight. This was not exercised live.
+**Concurrency (not captured live).** From the code fix and a real-Redis concurrency test, not from a capture: the
+10-per-minute limit also holds for **concurrent** writes from one customer; writes beyond the 10th get the same `429`
+immediately, with no queueing and no hanging request. The FE should still **serialise location `PUT`s** (send the
+next one after the previous response) and disable the control while a write is in flight, for a clearer UX and so
+rapid edits do not spend the budget; this is advice, not something the server needs to avoid a hang.
 
 ### 2.6 Directory items: four new flat fields (C4)
 
@@ -760,7 +761,7 @@ Customer, no token [76] (`GET`) and [77] (`PUT`), `401`, header `www-authenticat
 {"detail": "Could not validate customer credentials"}
 ```
 
-A **tenant-admin** bearer token sent to the customer endpoint is also `401` with the customer string [75]. The two
+A **tenant-admin** bearer token sent to the customer `GET` endpoint is also `401` with the customer string [75]. The two
 strings differ on purpose: do not match on the text, route by which API you called.
 
 Tenant support agent (not an admin), on `PUT` [37] and on `GET` [38], `403`:
@@ -991,7 +992,7 @@ retry in a loop. The behaviour of the limiter when Redis is down (fail-open) was
 * **Rate limit copy.** On `429` show: "You are changing location too quickly, try again in a minute" [78]. Do not
   auto-retry.
 * **Do not fire parallel location `PUT`s**; serialise them and disable the control while a write is in flight
-  (2.5; **not verified live**).
+  (UX advice; concurrent writes beyond the 10th get `429` immediately, 2.5; **not captured live**).
 * **Do not ship the Personalise Explore switch UI in B0.** `personalisation_enabled` is stored and returned [49]
   [57] [58], but nothing reads it until B1, so a visible switch would do nothing. (The plan also notes that the default-on consent wording is pending the owner's legal review; that is a plan note, not
   something a capture shows.)
@@ -1026,10 +1027,10 @@ retry in a loop. The behaviour of the limiter when Redis is down (fail-open) was
 | Switch strictness (`null` and `"yes"` are `422` `bool_type`) | **verified live** [68] [69] (other loose values **not captured**) |
 | Customer `422`s (extra `country_name`, unknown country/region, no country, region on GB, city issues, `NGA`, bad source, unknown top-level key, 41-char slug) | **verified live** [59] to [67] [71] [74] |
 | Stale customer region: slug kept, `region_name: null` | **verified live** [73] |
-| Customer `401` (no token, tenant-admin token) on `GET` and `PUT` | **verified live** [75] [76] [77] |
+| Customer `401`: no token on `GET` [76] and `PUT` [77]; tenant-admin token on `GET` only [75] | **verified live** [75] [76] [77] (a tenant-admin token on `PUT` was **not captured**) |
 | Rate limit: first 10 `PUT`s `200`, 11th `429` with `Retry-After: 60` and the object body; `GET` still `200` | **verified live** [78] [79] (real Redis) |
 | A `422` counts toward the 10 | **not verified live** (no dedicated capture; stated by the contract) |
-| Concurrent `PUT`s are queued by the limiter, not rejected | **not verified live** (code review only) |
+| Concurrent `PUT`s beyond the 10th get `429` immediately (no queueing, no hang) | **not captured live**: from the code fix (`RedisRateLimiter.try_acquire`) and a real-Redis concurrency test only |
 | Limiter fail-open when Redis is down | **not verified live** (Redis was healthy) |
 | Customer cookie auth (`credentials: 'include'`) on `explore/preferences` from a browser | **not verified live** here; the script sent the cookie value as a Bearer header [48] to [79]; cookie auth is documented in `fe-integration-guide-customer-auth.md` |
 | `source: "hint"` derived from a real browser time zone | **not verified live** (sent by hand, [53]) |
