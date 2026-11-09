@@ -803,7 +803,7 @@ def run_flow(rec, fakes, db, nousd, flw_hash, auth_service_cls, admin_create_cls
 
     emails = {
         k: f"{k}.placeholder@example.com"
-        for k in ("ng", "us", "bad", "dg", "wh", "eu", "en", "ng2")
+        for k in ("ng", "us", "bad", "dg", "wh", "eu", "en", "ng2", "nf")
     }
     signup_note = (
         "The admin's temporary password is only e-mailed, so the script activated this user and "
@@ -850,6 +850,7 @@ def run_flow(rec, fakes, db, nousd, flw_hash, auth_service_cls, admin_create_cls
         ("eu", "Placeholder Enterprise US Inc", "US"),
         ("en", "Placeholder Enterprise NG Ltd", "NG"),
         ("ng2", "Placeholder NG Two Ltd", "NG"),
+        ("nf", "Placeholder No Subscription Inc", "US"),
     ):
         signup(
             f"setup-{key}",
@@ -861,7 +862,7 @@ def run_flow(rec, fakes, db, nousd, flw_hash, auth_service_cls, admin_create_cls
         )
     tenants: dict[str, str] = {}
     tokens: dict[str, str] = {}
-    for key in ("ng", "us", "bad", "dg", "wh", "eu", "en", "ng2"):
+    for key in ("ng", "us", "bad", "dg", "wh", "eu", "en", "ng2", "nf"):
         tenants[key], tokens[key] = onboard(emails[key])
 
     # ============================================================== 3. my-subscription (trial)
@@ -1306,6 +1307,43 @@ def run_flow(rec, fakes, db, nousd, flw_hash, auth_service_cls, admin_create_cls
         "GET",
         "/api/v1/subscription/my-subscription",
         token=tokens["us"],
+        expect=200,
+    )
+
+    # a paid USD tenant whose provider subscription cannot be found (no subscription was created)
+    r = rec.call(
+        "setup-nf-init",
+        "setup",
+        "POST",
+        init,
+        body={"tier": "lite", "billing_cycle": "monthly", "checkout_country": "US"},
+        token=tokens["nf"],
+        quiet=True,
+        expect=200,
+    )
+    nf_ref = r.json()["reference"]
+    fakes.fw_pay("9005", nf_ref, create_subscription=False)
+    rec.call(
+        "setup-nf-verify",
+        "setup",
+        "POST",
+        verify,
+        body={"reference": nf_ref, "transaction_id": "9005"},
+        token=tokens["nf"],
+        quiet=True,
+        expect=200,
+    )
+    rec.call(
+        "cancel-usd-subscription-not-found",
+        "USD cancel when no provider subscription can be found: still 200 and access runs to "
+        "the period end, but provider_cancel is not_found and message ends with a notice. Show "
+        "message to the customer: renewals may have to be stopped by support.",
+        "POST",
+        "/api/v1/subscription/cancel",
+        body={"reason": "Closing the account", "immediate": False},
+        token=tokens["nf"],
+        note=SIM_FW + " The fake created no subscription for this charge (the script chose "
+        "that), so the e-mail lookup finds nothing.",
         expect=200,
     )
 
@@ -1921,6 +1959,16 @@ def run_flow(rec, fakes, db, nousd, flw_hash, auth_service_cls, admin_create_cls
         "currency in minor units.",
         "GET",
         "/api/v1/platform/analytics/revenue",
+        jar=admin_jar,
+        expect=200,
+    )
+
+    rec.call(
+        "analytics-dashboard-summary",
+        "The platform dashboard summary: its revenue block carries the legacy NGN-only mrr plus "
+        "mrr_by_currency.",
+        "GET",
+        "/api/v1/platform/analytics/dashboard",
         jar=admin_jar,
         expect=200,
     )
