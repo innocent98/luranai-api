@@ -15,6 +15,16 @@ Create Date: 2026-11-09
 
 Idempotent (each step checks first: databases built by create_all drift) and reversible (the
 downgrade drops the index, then the columns in reverse order). No data steps and no app imports.
+
+The downgrade is LOSSY: it drops every saved tenant and customer location and every customer
+personalisation choice (explore_location_choice, explore_personalisation_enabled). Take a pg_dump
+of those columns first if the data matters.
+
+Locking: each ALTER takes ACCESS EXCLUSIVE on its table for milliseconds only (tenants has about
+10K rows; every added column is nullable or has a constant default, so nothing is rewritten, and
+the partial index starts empty). `SET LOCAL lock_timeout = '5s'` means that if a long transaction
+blocks an ALTER, the whole migration rolls back cleanly instead of queueing behind it and
+stalling every read. Deploy off-peak.
 """
 
 from collections.abc import Sequence

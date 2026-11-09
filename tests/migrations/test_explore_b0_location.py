@@ -160,3 +160,40 @@ def test_upgrade_tolerates_a_column_that_already_exists(scratch_db):
         conn.execute(text("ALTER TABLE tenants ADD COLUMN country_code VARCHAR(2)"))
     command.upgrade(cfg, "head")  # would raise DuplicateColumn if not guarded
     assert set(TENANT_COLUMNS) <= set(_cols(scratch_db, "tenants"))
+
+
+def test_upgrade_and_downgrade_tolerate_an_existing_index_and_missing_objects(scratch_db):
+    """A create_all-built database already has the columns and may already have the index; the
+    upgrade skips them, and a downgrade over a partly missing set does not fail."""
+    cfg = _cfg()
+    command.upgrade(cfg, PRIOR)
+    with scratch_db.begin() as conn:
+        for name, ddl in (
+            ("country_code", "VARCHAR(2)"),
+            ("region_slug", "VARCHAR(40)"),
+            ("city_slug", "VARCHAR(60)"),
+            ("service_reach", "VARCHAR(16)"),
+        ):
+            conn.execute(text(f"ALTER TABLE tenants ADD COLUMN {name} {ddl}"))
+        conn.execute(
+            text(
+                f"CREATE INDEX {INDEX} ON tenants (country_code, region_slug) "
+                "WHERE is_publicly_listed = true"
+            )
+        )
+    command.upgrade(cfg, "head")  # would raise on the existing columns or the existing index
+    assert set(TENANT_COLUMNS) <= set(_cols(scratch_db, "tenants"))
+    assert set(CUSTOMER_COLUMNS) <= set(_cols(scratch_db, "customer_users"))
+    indexes = [i["name"] for i in inspect(scratch_db).get_indexes("tenants")]
+    assert indexes.count(INDEX) == 1
+
+    # Downgrade over a database that already lost the index and some columns.
+    with scratch_db.begin() as conn:
+        conn.execute(text(f"DROP INDEX {INDEX}"))
+        conn.execute(text("ALTER TABLE tenants DROP COLUMN city_slug"))
+        conn.execute(text("ALTER TABLE customer_users DROP COLUMN location_source"))
+    command.downgrade(cfg, PRIOR)  # the guards skip what is already gone
+    for name in TENANT_COLUMNS:
+        assert name not in _cols(scratch_db, "tenants"), name
+    for name in CUSTOMER_COLUMNS:
+        assert name not in _cols(scratch_db, "customer_users"), name
