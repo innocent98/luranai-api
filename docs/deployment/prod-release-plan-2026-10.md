@@ -19,7 +19,7 @@ Scope: promote everything on `develop` / dashboard `staging` / chat `stage` that
 |---|---|
 | Activation / onboarding | New `GET /tenant/onboarding`, widget-seen tracking (hostname only), KB failure reasons, short-document handling. Dashboard checklist banner. |
 | Plan entitlements | One resolver for plan gates. **Lite loses** sales booking/quotes, Slack/CRM notifications, screen recording, ratings export, lookup chains, webhooks; Lite AI actions 5 -> 2; Lite price 9,000 -> 15,000 (annual 150,000). Trial, Professional, Growth keep or gain as per the approved matrix (`docs/sop/plan_entitlements.md`). |
-| WhatsApp channel | **Code ships dark.** `WHATSAPP_ENABLED` defaults to `false`, `can_use_whatsapp` defaults to `false` for every tenant, there is no sidecar in prod. The dashboard shows "not available" up front. No tenant can use it until section 6 is done. |
+| WhatsApp channel | **Code ships dark** (historical: WhatsApp has been live in production since 2026-10-30 and `WHATSAPP_ENABLED` is now on by default in code, `docs/sop/whatsapp_enabled_default_on.md`). `WHATSAPP_ENABLED` defaulted to `false`, `can_use_whatsapp` defaults to `false` for every tenant, there is no sidecar in prod. The dashboard shows "not available" up front. No tenant can use it until section 6 is done. |
 | Media + rating | Only reachable through WhatsApp, so also dark in prod. |
 | Platform admin | WhatsApp grant + number limit in the capabilities editor; Runtime Logs tab and endpoint removed. |
 | Leads / meeting card | Booked meeting card in lead details; leads detail fixes. |

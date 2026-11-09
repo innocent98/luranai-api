@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import EmailStr, field_validator
+from pydantic import EmailStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -381,8 +381,12 @@ class Settings(BaseSettings):
 
     # --- WhatsApp channel (linked-device sidecar) ----------------------------
     # WhatsApp access is plan-driven per tenant (`can_use_whatsapp`); this switch is the
-    # global kill switch (off by default).
-    WHATSAPP_ENABLED: bool = False
+    # global kill switch. On by default (WhatsApp is live in production): set
+    # WHATSAPP_ENABLED=false to switch it off everywhere. One guard keeps local dev/CI quiet: when
+    # the variable is NOT set at all and no sidecar is configured (WHATSAPP_SIDECAR_URL +
+    # WHATSAPP_SIDECAR_TOKEN), the default is not applied and the switch stays off, exactly like
+    # before; see `_whatsapp_default_needs_a_sidecar`. Setting it explicitly always wins.
+    WHATSAPP_ENABLED: bool = True
     WHATSAPP_SIDECAR_URL: str = ""
     WHATSAPP_SIDECAR_TOKEN: str = ""
     WHATSAPP_SIDECAR_TIMEOUT_S: float = 10.0
@@ -478,6 +482,21 @@ class Settings(BaseSettings):
             if host:
                 hosts.add(host.lower())
         return hosts
+
+    @model_validator(mode="after")
+    def _whatsapp_default_needs_a_sidecar(self) -> "Settings":
+        """The `True` default only applies where a sidecar is configured.
+
+        With the variable unset and no sidecar URL/token (local dev, CI, a fresh checkout) there is
+        nothing to talk to, so the switch stays off and nothing reaches for a sidecar that does not
+        exist. An explicit WHATSAPP_ENABLED (true or false) in the environment or .env is never
+        overridden: production and staging set it, and `false` is the kill switch.
+        """
+        if "WHATSAPP_ENABLED" not in self.model_fields_set and not (
+            self.WHATSAPP_SIDECAR_URL and self.WHATSAPP_SIDECAR_TOKEN
+        ):
+            self.WHATSAPP_ENABLED = False
+        return self
 
     model_config = SettingsConfigDict(
         case_sensitive=True,

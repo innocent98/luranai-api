@@ -52,7 +52,7 @@ The 2026-10-28 decision made WhatsApp a platform grant: default false, switched 
   `SELECT count(*) FROM tenant_capabilities WHERE override_flags::jsonb ? 'can_use_whatsapp' AND NOT can_use_whatsapp;`
   Compare with the tenants you know were revoked on purpose; decide the rest with the owner before migrating. (Read-only; run by the owner, not part of this PR.)
 * **Deploy order: migrate first, then the new code.** New code on an un-migrated database fails every entitlements lookup (`subscription_plans.can_use_whatsapp` does not exist). Old code on a migrated database is safe.
-* **Nothing turns WhatsApp on by itself.** `WHATSAPP_ENABLED` (default false) is the kill switch; production stays dark until the production sidecar exists and the owner sets it. Set `PLATFORM_ALERT_EMAILS` (comma separated) in the same release, and `WHATSAPP_MAX_CONNECTIONS` to what the host can carry.
+* **Nothing turns WhatsApp on by itself.** `WHATSAPP_ENABLED` is the kill switch (default false when this shipped; **now on by default, see `whatsapp_enabled_default_on.md`**); production stayed dark until the production sidecar exists and the owner sets it. Set `PLATFORM_ALERT_EMAILS` (comma separated) in the same release, and `WHATSAPP_MAX_CONNECTIONS` to what the host can carry.
 * Review plan `features` after migrating: the WARNING names tiers whose WhatsApp line was hand-edited. A fresh database built only from migrations warns for `growth` (as for ent10); the seed then writes the right strings.
 * Roll back: `alembic downgrade -1` restores the old feature strings, sets the stored flag back to false for tenants **without** an override key (a grant that was set by raw SQL without an override is lost too), and drops the plan column. Roll code and migration back together.
 
