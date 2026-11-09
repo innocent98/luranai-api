@@ -1,4 +1,5 @@
 import re
+import unicodedata
 
 from app.core.geo.countries import COUNTRIES
 from app.core.geo.regions_ng import NG_CITIES, NG_REGIONS
@@ -15,6 +16,13 @@ from app.core.geo.taxonomy import (
     region_exists,
     region_name,
 )
+
+
+def _folded(name: str) -> tuple[str, str]:
+    decomposed = unicodedata.normalize("NFKD", name)
+    stripped = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+    return stripped.casefold(), name
+
 
 SLUG = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 
@@ -44,9 +52,20 @@ def test_list_countries_ng_first_then_sorted_by_name():
     countries = list_countries()
     assert countries[0].code == "NG"
     rest = [c.name for c in countries[1:]]
-    assert rest == sorted(rest)
+    assert rest == sorted(rest, key=_folded)
     assert len(countries) == 249
     assert [c.code for c in countries if c.has_regions] == ["NG"]
+
+
+def test_list_countries_folds_diacritics():
+    names = [c.name for c in list_countries()]
+
+    def between(name: str, before: str, after: str) -> bool:
+        return names.index(before) < names.index(name) < names.index(after)
+
+    assert between("Åland Islands", "Afghanistan", "Albania")
+    assert between("Côte d'Ivoire", "Costa Rica", "Croatia")
+    assert between("Türkiye", "Tunisia", "Turkmenistan")
 
 
 def test_ng_regions():
@@ -94,12 +113,12 @@ def test_unknown_inputs_do_not_raise():
 
 def test_lists_are_sorted_and_fresh():
     regions = list_regions("NG")
-    assert [r.name for r in regions] == sorted(r.name for r in regions)
+    assert [r.name for r in regions] == sorted((r.name for r in regions), key=_folded)
     regions.clear()
     assert len(list_regions("NG")) == 37
 
     cities = list_cities("NG", "lagos")
-    assert [c.name for c in cities] == sorted(c.name for c in cities)
+    assert [c.name for c in cities] == sorted((c.name for c in cities), key=_folded)
     cities.pop()
     assert len(list_cities("NG", "lagos")) == 15
 

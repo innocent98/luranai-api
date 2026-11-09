@@ -4,6 +4,7 @@ Lookups are indexed once at import. Listing functions return fresh lists so call
 never mutate the underlying data. Country codes are expected already upper-case.
 """
 
+import unicodedata
 from dataclasses import dataclass
 
 from app.core.geo.countries import COUNTRIES
@@ -29,6 +30,13 @@ class Place:
     name: str
 
 
+def _sort_key(name: str) -> tuple[str, str]:
+    """A-Z key: diacritics folded, case-insensitive, original name as tie-break."""
+    decomposed = unicodedata.normalize("NFKD", name)
+    folded = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+    return folded.casefold(), name
+
+
 _COUNTRY_NAMES: dict[str, str] = dict(COUNTRIES)
 
 # country code -> region slug -> name (insertion order is the data order)
@@ -41,14 +49,16 @@ _CITY_NAMES: dict[str, dict[str, dict[str, str]]] = {
 
 _COUNTRIES_SORTED: tuple[Country, ...] = tuple(
     Country(code=code, name=name, has_regions=code in _REGION_NAMES)
-    for code, name in sorted(COUNTRIES, key=lambda item: (item[0] != _PRIORITY_COUNTRY, item[1]))
+    for code, name in sorted(
+        COUNTRIES, key=lambda item: (item[0] != _PRIORITY_COUNTRY, _sort_key(item[1]))
+    )
 )
 
 
 def _sorted_places(names: dict[str, str]) -> list[Place]:
     return [
         Place(slug=slug, name=name)
-        for slug, name in sorted(names.items(), key=lambda item: item[1])
+        for slug, name in sorted(names.items(), key=lambda item: _sort_key(item[1]))
     ]
 
 

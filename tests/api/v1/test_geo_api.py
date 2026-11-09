@@ -1,5 +1,7 @@
 """Public geo taxonomy endpoints (contract C1) and the credentialed-CORS acceptance checks."""
 
+import unicodedata
+
 import pytest
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.testclient import TestClient
@@ -11,6 +13,12 @@ ETAG = '"geo-v1"'
 
 DASHBOARD_ORIGIN = "https://dashboard.example.com"
 PREVIEW_ORIGIN = "https://luran-dashboard-git-branch-team.vercel.app"
+
+
+def _folded(name):
+    decomposed = unicodedata.normalize("NFKD", name)
+    stripped = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+    return stripped.casefold(), name
 
 
 def _assert_cache_headers(resp):
@@ -34,7 +42,7 @@ def test_countries_shape_order_and_headers(client):
     assert all(set(c) == {"code", "name", "has_regions"} for c in countries)
     assert [c["code"] for c in countries if c["has_regions"]] == ["NG"]
     rest = [c["name"] for c in countries[1:]]
-    assert rest == sorted(rest)
+    assert rest == sorted(rest, key=_folded)
 
 
 def test_countries_if_none_match_returns_304_with_headers_and_empty_body(client):
@@ -64,7 +72,7 @@ def test_places_regions_for_nigeria(client):
     assert len(body["regions"]) == 37
     assert all(set(r) == {"slug", "name"} for r in body["regions"])
     names = [r["name"] for r in body["regions"]]
-    assert names == sorted(names)
+    assert names == sorted(names, key=_folded)
     assert {"slug": "lagos", "name": "Lagos"} in body["regions"]
 
 
@@ -93,7 +101,7 @@ def test_places_cities_for_region(client):
     assert all(set(c) == {"slug", "name"} for c in body["cities"])
     assert "lagos-island" in {c["slug"] for c in body["cities"]}
     names = [c["name"] for c in body["cities"]]
-    assert names == sorted(names)
+    assert names == sorted(names, key=_folded)
 
 
 @pytest.mark.parametrize(
