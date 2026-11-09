@@ -671,6 +671,17 @@ async def settle_pending_flutterwave_charge(
     tenant_id = transaction.tenant_id
     reference = transaction.reference
     tx_id = transaction.id
+    if transaction.status != "pending":
+        # A closed row (refused earlier, or settled) never settles from here: the refusal
+        # judged conditions that may have changed since, and the money needs a manual review.
+        logger.warning(
+            "Flutterwave settlement refused for transaction {} (tenant {}): row is {}",
+            tx_id,
+            tenant_id,
+            transaction.status,
+        )
+        db.commit()  # release the row lock
+        raise CheckoutMismatch(reference)
     if charge.status != "success" or charge.reference != reference:
         # A declined attempt (the customer can retry under the same tx_ref) or a charge that
         # belongs to another checkout says nothing about THIS row: answer 409 but leave it
@@ -824,9 +835,10 @@ async def complete_checkout(
         raise TransactionForbidden(reference)
 
     if transaction.provider != "flutterwave":
-        if transaction.status == "failed" and enterprise.has_offer(transaction):
-            # The webhook refused this Enterprise charge (offer void, expired, paid or not the
-            # offer's amount): Paystack's live "success" must not be shown as an upgrade.
+        if transaction.status == "failed":
+            # The webhook refused this charge (an Enterprise offer that was void, expired, paid
+            # or not the offer's amount; a currency-lock refusal): Paystack's live "success"
+            # must not be shown as an upgrade.
             raise CheckoutMismatch(reference)
         # Today's behaviour: verify for UI feedback; the webhook settles.
         provider = registry.get_provider(transaction.provider, db)
@@ -849,6 +861,9 @@ async def complete_checkout(
     if transaction.status == "success":
         db.commit()  # settled while we were verifying (the webhook): release the row lock
         return CheckoutOutcome(transaction)
+    if transaction.status != "pending":
+        db.commit()  # refused earlier: never settled from here; release the row lock
+        raise CheckoutMismatch(reference)
 
     if charge.status == "pending":
         db.commit()

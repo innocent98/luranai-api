@@ -1709,3 +1709,103 @@ def test_failed_cancel_of_the_old_subscription_flags_and_keeps_the_settlement(
     assert [f.reason for f in flags] == [checkout.PREVIOUS_SUBSCRIPTION_FLAG]
     db_session.expire_all()
     assert db_session.get(PaymentTransaction, tx.id).status == "success"
+
+
+# ---- fix round 1 (wave B): a refused row never settles later ----------------------------------
+
+
+def _refuse_by_currency_lock(pg_client, db_session, fw):
+    tenant = _tenant(
+        db_session,
+        subscription_tier="lite",
+        subscription_status="active",
+        billing_cycle="monthly",
+        billing_currency="NGN",
+        billing_provider="paystack",
+        provider_subscription_id="SUB_naira",
+        subscription_starts_at=NOW - timedelta(days=5),
+        subscription_ends_at=NOW + timedelta(days=25),
+    )
+    tx = _pending(db_session, tenant, tier="professional", amount=4000)
+    fw.charge = _charge(tx)
+    _login(tenant)
+    assert _verify(pg_client, tx).status_code == 409
+    db_session.expire_all()
+    assert db_session.get(PaymentTransaction, tx.id).status == "failed"
+    return tenant, tx
+
+
+def test_a_refused_row_cannot_settle_through_a_later_verify_once_the_lock_is_gone(
+    pg_client, db_session, fw
+):
+    tenant, tx = _refuse_by_currency_lock(pg_client, db_session, fw)
+    # The condition that caused the refusal goes away (the naira period ended) ...
+    refreshed = db_session.get(Tenant, tenant.id)
+    refreshed.subscription_ends_at = NOW - timedelta(days=1)
+    refreshed.subscription_status = "canceled"
+    db_session.commit()
+    fw.cancelled.clear()
+    # ... and verifying the same paid charge again must still not settle the refused row.
+    resp = _verify(pg_client, tx)
+    assert resp.status_code == 409
+    assert resp.json()["detail"]["code"] == "payment_mismatch"
+    db_session.expire_all()
+    assert db_session.get(PaymentTransaction, tx.id).status == "failed"
+    assert db_session.get(Tenant, tenant.id).subscription_tier == "lite"
+    assert _history(db_session, tx.reference) == []
+    assert fw.cancelled == []
+
+
+def test_declined_attempt_row_still_settles_on_a_later_paid_retry(pg_client, db_session, fw):
+    tenant = _usd_tenant(db_session)
+    tx = _pending(db_session, tenant)
+    fw.charge = _charge(tx, status="failed")
+    _login(tenant)
+    assert _verify(pg_client, tx).status_code == 409
+    fw.charge = _charge(tx, transaction_id="7001")
+    assert _verify(pg_client, tx).status_code == 200
+    db_session.expire_all()
+    assert db_session.get(PaymentTransaction, tx.id).status == "success"
+
+
+def test_paystack_verify_reports_failure_for_a_row_refused_by_the_currency_lock(
+    pg_client, db_session, monkeypatch
+):
+    tenant = _tenant(
+        db_session,
+        subscription_tier="lite",
+        subscription_status="active",
+        billing_currency="USD",
+        billing_provider="flutterwave",
+        subscription_ends_at=NOW + timedelta(days=25),
+    )
+    tx = PaymentTransaction(
+        tenant_id=tenant.id,
+        reference=f"luran_sub_{uuid4().hex[:8]}",
+        amount=1_500_000,
+        currency="NGN",
+        provider="paystack",
+        tier="lite",
+        billing_cycle="monthly",
+        status="failed",
+        error_message=settlement.CURRENCY_LOCKED_ERROR,
+    )
+    db_session.add(tx)
+    db_session.commit()
+    verify = AsyncMock(
+        return_value={
+            "status": "success",
+            "reference": tx.reference,
+            "amount": 1_500_000,
+            "currency": "NGN",
+            "paid_at": "2026-11-08T12:00:00.000Z",
+            "channel": "card",
+            "customer_email": "owner@example.com",
+        }
+    )
+    monkeypatch.setattr(PaystackService, "verify_transaction", verify)
+    _login(tenant)
+    resp = pg_client.post(VERIFY, json={"reference": tx.reference})
+    assert resp.status_code == 409, resp.text
+    assert resp.json()["detail"]["code"] == "payment_mismatch"
+    verify.assert_not_called()
