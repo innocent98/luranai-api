@@ -7,6 +7,8 @@ Snapshot (Activation module): backend (#158) and dashboard (#89) merged to devel
 
 Snapshot (Plan entitlements): backend #159 + dashboard #90 merged and running on staging; Lite Paystack plans edited to 15,000 / 150,000 in staging AND prod by Adebayo (codes unchanged); test-mode Lite checkout on staging and the Growth-override read-only prod check still owed before promotion.
 
+Snapshot (Explore B0, location data backend): built on `feature/explore-b0-location-backend` (2026-11-09), contract `explore-b0-v2`; Tasks 1-8 and 10 done and reviewed (db-ops on the migration, Opus on Tasks 7 and 8); live captures + FE guide (Task 9) and whole-phase checks + PR (Task 11) NOT done; PR not yet opened, nothing merged; migration `explore_b0_location`; prod untouched.
+
 Snapshot (Sidecar on staging): deployed and healthy on staging since 2026-10-28 (CD gate + smoke PASS); prod has NO sidecar yet (the production wiring is built on branch `feature/sidecar-production-deploy`, PR to `develop`, 2026-10-29, nothing run on the VPS; see the "Sidecar on production" section); see `docs/deployment/prod-release-plan-2026-10.md`.
 
 Snapshot (Referral program): backend Tasks 1-10 built and tested on branch `feature/referral-backend` (2026-10-29); PR to `develop` NOT yet opened, whole-branch CI parity still owed (the final Opus review ran and its findings are fixed, 2026-10-29); payouts default to the `manual` provider; dashboard stream, `luran_ref` cookie script, login-page fallback, privacy-policy text and a Paystack test-mode transfer run are NOT done. Counts for this module (2026-10-29): 26 ticked, 23 open (see its section). Prod untouched.
@@ -390,6 +392,22 @@ Docs: SOP `docs/sop/knowledge_docs_refresh_2026-11-09.md` (how the files are con
 - [ ] Owner: decide the "beta" strings (plan feature string and dashboard WhatsApp pill), the Trial flow node limit of 0, the downgrade timing wording
 - [ ] After merge: upload the changed files to the knowledge base (the USD file is not in the folder); move the USD file into the folder and upload it with the dual-currency promotion
 - [ ] Re-run the refresh after the dual-currency promotion and after any plan change
+
+## Explore Phase B0 (location data), backend — BUILT 2026-11-09 (Tasks 1-8, 10); captures/guide (Task 9) and PR (Task 11) open; PR not yet opened, not merged
+Why: Explore Phase B ranks businesses by location, and tenants need weeks to fill it in, so the data and endpoints ship first (ranking is B1). Docs: SOP `docs/sop/explore_b0_location.md`; plan `docs/superpowers/plans/2026-11-09-explore-b0-backend.md` (contract `explore-b0-v2`); FE guide `docs/fe-integration-guide-explore-b0.md` and captures `docs/fe-integration-captures/explore-b0/` (Task 9, not yet landed). Branch `feature/explore-b0-location-backend`.
+- [x] Task 1: migration `explore_b0_location` + model columns (4 tenant + 7 customer incl. `explore_location_choice`; up/down/up verified on scratch Postgres; db-ops review approved) (`f714e81`, `e074d84`, `d025239`)
+- [x] Task 2: CD pii backfill hardened with `load_only` (regression test; full CD sequence reaches head on a throwaway DB; pre-fix script crashed with `UndefinedColumn`) (`060984a`; row-level run with seeded rows still owed in Task 11)
+- [x] Task 3: geo taxonomy data (249 countries, 37 NG states, 75 cities), name accessors, version fingerprint test (`788d919`)
+- [x] Task 4: shared location validation (`resolve_location`, unchanged-value exemption, ancestor-changed extension of D-D) and 422 mapping (`7de7768`)
+- [x] Task 5: `GET /api/v1/geo/countries` and `/geo/places` (ETag, 24 h cache, credentialed-CORS tests) (`169ccbf`)
+- [x] Task 6: tenant location + `service_reach` on `PUT /api/v1/tenant` (`4693ec2`)
+- [x] Task 7: location fields on public directory and personal-businesses (private redacted) + Opus review approved (`23c1730`)
+- [x] Task 8: customer preferences GET/PUT (`location_choice`, display names), personalisation switch (strict boolean), 10/min limiter + Opus review approved (`5f85b45`, `a26d9ef`)
+- [ ] Task 9: live captures + `docs/fe-integration-guide-explore-b0.md`
+- [x] Task 10: SOP + checklist + backfill SOP note
+- [ ] Task 11: ruff/black, full suite, Opus phase review, PR open (not merged); re-run the CD sequence with seeded `customer_users` rows
+- [ ] Deferred: `DELETE /customer/explore/activity` (B1, S3); customer deletion path check (B1 prerequisite, S12); owner legal review of default-on personalisation (Q6, before B1; the switch is inert until B1 and the FE must not ship its UI in B0); confirm `BACKEND_CORS_ORIGINS` lists the dashboard and preview origins per environment (S16)
+- [ ] Deferred (known gaps, see SOP Follow-ups): concurrent-request hang in the shared `RedisRateLimiter.acquire` (pre-existing, 11 callers); diacritic-folded country sort; `personal-businesses` and public profile lack a `Tenant.status == ACTIVE` filter; `ANALYZE tenants` and `idx_scan` check on `ix_tenants_listed_region` after B1 ranking ships
 
 ## Backlog / upcoming
 - [ ] Reconcile all earlier modules into this checklist
