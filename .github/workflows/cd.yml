@@ -346,8 +346,28 @@ jobs:
           LURAN_E2E_PLATFORM_EMAIL: ${{ secrets.LURAN_E2E_PLATFORM_EMAIL }}
           LURAN_E2E_PLATFORM_PASSWORD: ${{ secrets.LURAN_E2E_PLATFORM_PASSWORD }}
           LURAN_E2E_TIMEOUT_SECONDS: '30'
+          # tests/conftest.py imports app.main at collection, which loads pydantic Settings and
+          # needs these to exist. The live E2E tests only use `requests` against LURAN_E2E_BASE_URL,
+          # so these are inert placeholders (same values ci.yml uses, nothing real, nothing from
+          # secrets). ENCRYPTION_KEY is generated in-process by tests/conftest.py.
+          SERVER_HOST: "http://localhost:8000"
+          FRONTEND_URL: "http://localhost:3000"
+          FRONTEND_DOC_URL: "http://localhost:3002"
+          DATABASE_URL: "sqlite:///:memory:"
+          REDIS_URL: "redis://localhost:6379/0"
+          QDRANT_URL: "http://localhost:6333"
+          QDRANT_COLLECTION_NAME: "test_collection"
+          SECRET_KEY: "test_secret_key_for_ci_testing_32chars_minimum"
+          OPENAI_API_KEY: "sk-test-ci-openai-key"
+          PAYSTACK_SECRET_KEY: "sk_test_ci_testing_key_12345"
+          FIRST_SUPERUSER_EMAIL: "ci_admin@test.com"
+          FIRST_SUPERUSER_PASSWORD: "CI_Test_P@ssw0rd_2026!"
+          ENVIRONMENT: "test"
         run: |
-          poetry run pytest tests/e2e -m smoke -q | tee staging-smoke.log
+          # pipefail: without it `| tee` returns tee's exit code and a failing or crashing pytest
+          # still shows as a green job. --no-cov: coverage of app/ is meaningless for live HTTP tests.
+          set -o pipefail
+          poetry run pytest tests/e2e -m smoke -q --tb=short --no-cov | tee staging-smoke.log
 
       - name: Upload smoke logs
         if: always()
@@ -426,8 +446,27 @@ jobs:
           LURAN_E2E_PLATFORM_EMAIL: ${{ secrets.LURAN_E2E_PLATFORM_EMAIL }}
           LURAN_E2E_PLATFORM_PASSWORD: ${{ secrets.LURAN_E2E_PLATFORM_PASSWORD }}
           LURAN_E2E_TIMEOUT_SECONDS: '60'
+          # tests/conftest.py imports app.main at collection, which loads pydantic Settings and
+          # needs these to exist. The live E2E tests only use `requests` against LURAN_E2E_BASE_URL,
+          # so these are inert placeholders (same values ci.yml uses, nothing real, nothing from
+          # secrets). ENCRYPTION_KEY is generated in-process by tests/conftest.py.
+          SERVER_HOST: "http://localhost:8000"
+          FRONTEND_URL: "http://localhost:3000"
+          FRONTEND_DOC_URL: "http://localhost:3002"
+          DATABASE_URL: "sqlite:///:memory:"
+          REDIS_URL: "redis://localhost:6379/0"
+          QDRANT_URL: "http://localhost:6333"
+          QDRANT_COLLECTION_NAME: "test_collection"
+          SECRET_KEY: "test_secret_key_for_ci_testing_32chars_minimum"
+          OPENAI_API_KEY: "sk-test-ci-openai-key"
+          PAYSTACK_SECRET_KEY: "sk_test_ci_testing_key_12345"
+          FIRST_SUPERUSER_EMAIL: "ci_admin@test.com"
+          FIRST_SUPERUSER_PASSWORD: "CI_Test_P@ssw0rd_2026!"
+          ENVIRONMENT: "test"
         run: |
-          poetry run pytest tests/e2e -m e2e -q | tee staging-api-e2e.log
+          # Same pipe/Settings fix as the smoke step above (see the comments there).
+          set -o pipefail
+          poetry run pytest tests/e2e -m e2e -q --tb=short --no-cov | tee staging-api-e2e.log
 
       - name: Upload API E2E logs
         if: always()
