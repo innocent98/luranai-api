@@ -2555,6 +2555,22 @@ the capture script's fake provider (simulated provider side); **not exercised** 
 | Email delivery of any billing notice | **not exercised** (SMTP not configured) | n/a |
 | **Behaviour changed after capture (fix wave B), covered by tests only, not re-captured:** a declined or foreign-reference verify answers the same 409 `payment_mismatch` but no longer closes the checkout (a later paid retry under the same reference settles); a charge in the other currency paid during a live paid period is refused (409, flagged); the Paystack override/cancel no longer 502s on the documented disable answer; a Flutterwave `subscription.cancelled` event now only acts after the provider confirms the subscription stopped (captures `72`/`73` predate this); a currency override voids the open Enterprise offer | tests (no live HTTP run) | `tests/billing/` (fix wave B) |
 
+### Owner-observed on staging, 2026-11-09 (real provider round trips; NO payloads captured)
+
+The owner ran these by hand on `staging` against the real providers after the billing code deployed (`57e922e`). They prove the flows work end
+to end. They do **not** replace the shapes above: no request or response body was saved, so every body in this guide is still the fake-provider
+capture. Treat these rows as "behaviour confirmed by a human", not "shape verified live".
+
+| Behaviour | Status | Evidence |
+|---|---|---|
+| USD checkout for a Lite plan from outside Nigeria (VPN): checkout opened, subscription showed active in the dashboard, confirmation e-mail arrived | **owner-observed live** (Flutterwave) | owner report 2026-11-09; no capture |
+| USD upgrade Lite to Professional with the unused-time credit: charged **$25** instead of $40, because $15 had been paid earlier the same day (that is $40 minus the $15 credit); the upgrade went through | **owner-observed live** (Flutterwave) | owner report 2026-11-09; no capture |
+| NGN upgrade Lite to Professional on Paystack (regression check: Paystack path still works after the dual-currency change) | **owner-observed live** (Paystack) | owner report 2026-11-09; no capture |
+
+Still **not exercised on a real provider**: Flutterwave renewal, USD cancel, USD downgrade at period end, disputes, the custom Enterprise first
+charge, webhook-only paths, and everything listed below. Whoever runs them next should save the request and response bodies so these rows can
+be promoted from "owner-observed" to "verified live" and the guide's shapes can be corrected.
+
 ### Unverified on a real sandbox (shapes the code assumes; the captures cannot confirm them)
 
 These are provider behaviours. The fake servers were written from the code's reading of the providers' public docs, so a green capture says

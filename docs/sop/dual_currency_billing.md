@@ -60,7 +60,8 @@ Paystack only charges naira cards well; customers abroad could not subscribe. Th
 | Tests | fast set (`tests/billing`, the legacy subscription/webhook tests, the migration test) green at the pushed head: see the PR for the CI run; the full suite runs on CI only |
 | Migration | `alembic upgrade head` from empty, `downgrade of10offerings`, `upgrade head`; single head `dc10_dual_currency_billing` (scratch Postgres, 2026-11-09) |
 | FE guide | captured over HTTP against a locally running app with fake provider servers; the verification table in the guide lists what was and was not exercised |
-| **Not exercised live** | any real Paystack or Flutterwave round trip. See the guide's verification table; the Flutterwave sandbox round trip is an owner/staging step |
+| **Owner-observed on staging (2026-11-09, no payload captures)** | USD Lite checkout from outside Nigeria worked (checkout, active subscription, e-mail); USD Lite to Professional upgrade charged $25 (= $40 minus the $15 credit); NGN Lite to Professional on Paystack worked. See the guide's section 9 for what this does and does not prove |
+| **Not exercised on a real provider** | Flutterwave renewal, USD cancel, USD downgrade at period end, disputes, custom Enterprise first charge, and the guide's 'unverified on a real sandbox' list. When run, save the bodies and correct the guide |
 
 ## Operate / roll back
 
