@@ -451,3 +451,63 @@ def test_paystack_settlement_clears_past_ends_at(db_session, prior_currency):
     assert result.id == tenant.id
     db_session.refresh(tenant)
     assert tenant.subscription_status == "active"
+
+
+# --- fix wave B / G3: Paystack settlement refuses a charge in the wrong currency -------------
+
+
+def _active_usd_tenant(db_session):
+    tenant = _tenant(
+        db_session, tier="lite", status="active", currency="USD", provider="flutterwave"
+    )
+    tenant.subscription_ends_at = datetime.now(UTC) + timedelta(days=20)
+    tenant.provider_subscription_id = "4242"
+    db_session.commit()
+    return tenant
+
+
+def test_paystack_charge_after_the_tenant_bought_usd_is_refused_and_flagged(db_session):
+    tenant = _active_usd_tenant(db_session)
+    tx = _tx(db_session, tenant, tier="professional")
+
+    result = WebhookHandlerService(db_session).handle_event(
+        "charge.success", _payload(tx.reference, "NG")
+    )
+    db_session.expire_all()
+    db_session.refresh(tenant)
+    db_session.refresh(tx)
+
+    assert result["status"] == "skipped"
+    assert tx.status == "failed"
+    assert tx.error_message == settlement.CURRENCY_LOCKED_ERROR
+    assert (tenant.subscription_tier, tenant.billing_currency) == ("lite", "USD")
+    assert (tenant.billing_provider, tenant.provider_subscription_id) == ("flutterwave", "4242")
+    assert [(f.reason, f.status, f.payment_id) for f in _flags(db_session, tenant.id)] == [
+        ("currency_locked_charge_refused", "open", tx.id)
+    ]
+    assert db_session.query(SubscriptionHistory).filter_by(tenant_id=tenant.id).count() == 0
+
+
+def test_paystack_same_currency_upgrade_is_unaffected_by_the_currency_lock(db_session):
+    tenant = _tenant(db_session, tier="lite", status="active", currency="NGN", provider="paystack")
+    tenant.subscription_ends_at = datetime.now(UTC) + timedelta(days=20)
+    db_session.commit()
+    tx = _tx(db_session, tenant, tier="professional")
+    result = WebhookHandlerService(db_session).handle_event(
+        "charge.success", _payload(tx.reference, "NG")
+    )
+    assert result["status"] == "success"
+    db_session.refresh(tenant)
+    assert tenant.subscription_tier == "professional"
+    assert _flags(db_session, tenant.id) == []
+
+
+def test_paystack_charge_for_a_lapsed_usd_tenant_still_settles(db_session):
+    tenant = _tenant(db_session, tier="lite", status="canceled", currency="USD")
+    tenant.subscription_ends_at = datetime.now(UTC) - timedelta(days=5)
+    db_session.commit()
+    tx = _tx(db_session, tenant)
+    result = WebhookHandlerService(db_session).handle_event(
+        "charge.success", _payload(tx.reference, "NG")
+    )
+    assert result["status"] == "success"

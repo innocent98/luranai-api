@@ -19,7 +19,7 @@ from app.db.models.tenant import Tenant, TenantCapabilities
 from app.db.models.user import UserRole
 from app.main import app
 from app.schemas.user import UserResponse
-from app.services.billing import checkout, registry, upgrade_credit
+from app.services.billing import checkout, registry, settlement, upgrade_credit
 from app.services.billing.providers.base import (
     InvalidReferenceError,
     ProviderError,
@@ -1496,3 +1496,85 @@ def test_a_failing_sibling_check_keeps_the_409_and_skips_the_cancel(
     assert resp.status_code == 409
     assert resp.json()["detail"]["code"] == "payment_mismatch"
     assert fw.find_calls == [] and fw.cancelled == []  # fail closed: no automatic cancel
+
+
+# ---- fix wave B / G3: the soft lock is enforced at settlement -----------------------------
+
+
+def _flags_for(db, tenant):
+    from app.db.models.billing_flag import BillingReviewFlag
+
+    db.expire_all()
+    return list(
+        db.execute(
+            select(BillingReviewFlag).where(BillingReviewFlag.tenant_id == tenant.id)
+        ).scalars()
+    )
+
+
+def test_abandoned_usd_link_paid_after_the_tenant_bought_naira_is_refused(
+    pg_client, db_session, fw
+):
+    tenant = _tenant(
+        db_session,
+        subscription_tier="lite",
+        subscription_status="active",
+        billing_cycle="monthly",
+        billing_currency="NGN",
+        billing_provider="paystack",
+        provider_subscription_id="SUB_naira",
+        subscription_starts_at=NOW - timedelta(days=5),
+        subscription_ends_at=NOW + timedelta(days=25),
+    )
+    tx = _pending(db_session, tenant, tier="professional", amount=4000)
+    fw.charge = _charge(tx)
+    _login(tenant)
+    resp = _verify(pg_client, tx)
+    assert resp.status_code == 409
+    assert resp.json()["detail"]["code"] == "payment_mismatch"
+    db_session.expire_all()
+    refreshed = db_session.get(Tenant, tenant.id)
+    assert (refreshed.billing_currency, refreshed.billing_provider) == ("NGN", "paystack")
+    assert (refreshed.subscription_tier, refreshed.provider_subscription_id) == (
+        "lite",
+        "SUB_naira",
+    )
+    row = db_session.get(PaymentTransaction, tx.id)
+    assert row.status == "failed"
+    assert row.error_message == settlement.CURRENCY_LOCKED_ERROR
+    assert [(f.reason, f.status, f.payment_id) for f in _flags_for(db_session, tenant)] == [
+        ("currency_locked_charge_refused", "open", tx.id)
+    ]
+    assert fw.cancelled == ["9001"]  # the NEW Flutterwave subscription, never the tenant's own
+    assert _history(db_session, tx.reference) == []
+
+
+def test_currency_lock_refusal_never_cancels_a_subscription_another_tenant_holds(
+    pg_client, db_session, fw
+):
+    tenant = _tenant(
+        db_session,
+        subscription_tier="lite",
+        subscription_status="active",
+        billing_currency="NGN",
+        billing_provider="paystack",
+        subscription_ends_at=NOW + timedelta(days=25),
+    )
+    _usd_tenant(db_session, provider_subscription_id="9001")
+    tx = _pending(db_session, tenant, tier="professional", amount=4000)
+    fw.charge = _charge(tx)
+    _login(tenant)
+    assert _verify(pg_client, tx).status_code == 409
+    assert fw.cancelled == []
+    assert len(_flags_for(db_session, tenant)) == 1
+
+
+def test_same_currency_flutterwave_upgrade_is_unaffected_by_the_currency_lock(
+    pg_client, db_session, fw
+):
+    tenant = _credited_tenant(db_session)
+    tx = _pending(db_session, tenant, tier="professional", amount=4000)
+    fw.charge = _charge(tx)
+    _login(tenant)
+    assert _verify(pg_client, tx).status_code == 200
+    assert _flags_for(db_session, tenant) == []

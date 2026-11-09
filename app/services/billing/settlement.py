@@ -17,13 +17,31 @@ from app.db.models.payment import PaymentTransaction
 from app.db.models.subscription import SubscriptionHistory
 from app.db.models.tenant import Tenant
 from app.services.billing import enterprise
-from app.services.billing.currency import confirm_billing_currency, normalize_country
+from app.services.billing.currency import (
+    confirm_billing_currency,
+    has_active_paid_subscription,
+    normalize_country,
+)
+from app.services.billing.money import normalize_currency, tenant_currency
 from app.services.billing.providers.base import VerifiedCharge
 from app.services.referral import rewards as referral_rewards
 from app.services.subscription_service import SubscriptionService
 
 USD_GRACE = timedelta(days=3)
 NON_NG_CARD_ON_NAIRA = "non_ng_card_on_naira"
+CURRENCY_LOCKED_FLAG = "currency_locked_charge_refused"
+CURRENCY_LOCKED_ERROR = "Charge currency differs from the active subscription's billing currency"
+
+
+def violates_currency_lock(tenant: Tenant, currency: object, paid_at: datetime) -> bool:
+    """Spec §16 soft lock at settlement: an active paid period only takes its own currency.
+
+    A checkout started before another one settled (an abandoned link paid later) must not flip
+    the tenant's currency/provider while the other provider's subscription is still live.
+    """
+    return has_active_paid_subscription(tenant, paid_at) and normalize_currency(
+        currency
+    ) != tenant_currency(tenant)
 
 
 def period_length(billing_cycle: str) -> timedelta:

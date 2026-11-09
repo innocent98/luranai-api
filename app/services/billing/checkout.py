@@ -665,6 +665,26 @@ async def settle_pending_flutterwave_charge(
     ).scalar_one_or_none()
     # Judged when the customer paid, not when we verify (a slow redirect must not void it).
     paid_at = charge.paid_at or _utcnow()
+    if not enterprise.has_offer(transaction) and settlement.violates_currency_lock(
+        tenant, charge.currency, paid_at
+    ):
+        # Spec §16 soft lock: an abandoned link of the other currency, paid while this tenant's
+        # own paid period is live, must not flip its currency/provider (two live subscriptions).
+        logger.warning(
+            "Charge currency differs from the active subscription of tenant {} "
+            "(transaction {}): refused",
+            tenant_id,
+            tx_id,
+        )
+        await _refuse_charge(
+            db,
+            provider,
+            transaction,
+            charge,
+            message=settlement.CURRENCY_LOCKED_ERROR,
+            cancel_new_subscription=True,
+            flag_reason=settlement.CURRENCY_LOCKED_FLAG,
+        )
     if enterprise.has_offer(transaction):
         # Locks the offer row (after the tenant row: the shared lock order). The charge must be
         # exactly the offer's, the offer open and unexpired when the customer paid, and ours.

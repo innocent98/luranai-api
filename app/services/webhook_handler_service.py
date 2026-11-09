@@ -150,6 +150,9 @@ class WebhookHandlerService:
         if offer_backed and not self._offer_allows_settlement(transaction, data):
             return {"status": "skipped", "message": "Enterprise offer mismatch"}
 
+        if not offer_backed and self._currency_locked_refusal(transaction, data):
+            return {"status": "skipped", "message": "Currency does not match the subscription"}
+
         # Update transaction record
         transaction.status = "success"
         transaction.paid_at = datetime.now(UTC)
@@ -396,6 +399,47 @@ class WebhookHandlerService:
                 f"{type(exc).__name__}"
             )
         return False
+
+    def _currency_locked_refusal(self, transaction: PaymentTransaction, data: dict) -> bool:
+        """Spec §16 soft lock at settlement; on refusal fail the row, flag it, return True.
+
+        An abandoned checkout of the other currency, paid while the tenant's own paid period is
+        live, must not flip its currency/provider (two live subscriptions). Never raises out of
+        the webhook: a refusal is a 200 (a retry cannot fix it), logged by id for a manual
+        refund. The tenant row is locked after the payment row (the shared lock order).
+        """
+        tenant = self.db.execute(
+            select(Tenant)
+            .where(Tenant.id == transaction.tenant_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        ).scalar_one_or_none()
+        paid_at = parse_iso_datetime(data.get("paid_at")) or datetime.now(UTC)
+        if tenant is None or not settlement.violates_currency_lock(
+            tenant, transaction.currency, paid_at
+        ):
+            return False
+        tx_id, tenant_id = transaction.id, transaction.tenant_id
+        logger.error(
+            f"Refused a PAID Paystack charge in the wrong currency: transaction {tx_id} "
+            f"(tenant {tenant_id}); reconcile or refund, and stop any Paystack subscription it "
+            f"created"
+        )
+        transaction.status = "failed"
+        transaction.error_message = settlement.CURRENCY_LOCKED_ERROR
+        self.db.commit()  # releases the row and tenant locks
+        try:
+            settlement.raise_review_flag(
+                self.db, tenant_id, settlement.CURRENCY_LOCKED_FLAG, payment_id=tx_id
+            )
+            self.db.commit()
+        except Exception as exc:  # noqa: BLE001 - the refusal log line above is the record
+            self.db.rollback()
+            logger.error(
+                f"Review flag for refused transaction {tx_id} (tenant {tenant_id}) failed: "
+                f"{type(exc).__name__}"
+            )
+        return True
 
     def _create_referral_reward(self, transaction: PaymentTransaction) -> UUID | None:
         """Delegates to the shared settlement core (kept as a method for existing callers)."""
