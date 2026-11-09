@@ -67,6 +67,10 @@ class PersonalBusinessItem(BaseModel):
     widget_logo_url: str | None = None
     is_featured: bool
     category: TenantCategory | None = None
+    country_code: str | None = None
+    region_slug: str | None = None
+    city_slug: str | None = None
+    service_reach: str | None = None
     created_at: datetime
     relationship: PersonalBusinessRelationship
 
