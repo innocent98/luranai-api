@@ -207,16 +207,24 @@ async def start_checkout(
     # the same commit as the row, so a credited amount never exists without its marker.
     credit_data = credit_metadata(credit, tenant, now) if credit else None
 
-    session = await provider.initialize_subscription(
-        tenant_id=str(tenant.id),
-        email=user_email,
-        tier=tier,
-        billing_cycle=billing_cycle,
-        currency=currency,
-        amount_minor=amount_minor,
-        reference=reference,
-        callback_url=callback_url,
-    )
+    try:
+        session = await provider.initialize_subscription(
+            tenant_id=str(tenant.id),
+            email=user_email,
+            tier=tier,
+            billing_cycle=billing_cycle,
+            currency=currency,
+            amount_minor=amount_minor,
+            reference=reference,
+            callback_url=callback_url,
+        )
+    except ProviderError as exc:
+        if str(exc) == "checkout_unavailable":
+            # The provider is not configured for this plan (e.g. no FLUTTERWAVE_PLAN_<TIER>_<CYCLE>)
+            # or has no key: unavailable, not a provider failure.
+            logger.error("Billing provider {} is not configured for this checkout", provider_name)
+            raise CheckoutUnavailable(currency) from exc
+        raise
 
     WebhookHandlerService(db).create_transaction(
         tenant_id=tenant.id,
@@ -792,18 +800,19 @@ async def complete_checkout(
     if not transaction_id or not _FW_TRANSACTION_ID.fullmatch(transaction_id):
         raise InvalidTransactionReference(reference)
 
+    if transaction.status == "success":
+        return CheckoutOutcome(transaction)
+
+    # Ask the provider BEFORE taking the row lock: a slow provider must not hold a lock the
+    # webhook needs. The row is re-checked under the lock below.
+    provider = registry.get_provider("flutterwave", db)
+    charge = await provider.verify(transaction_id)
+
     # Serialise concurrent verifies / the webhook on the pending row.
     db.refresh(transaction, with_for_update=True)
     if transaction.status == "success":
-        db.commit()  # release the row lock
+        db.commit()  # settled while we were verifying (the webhook): release the row lock
         return CheckoutOutcome(transaction)
-
-    try:
-        provider = registry.get_provider("flutterwave", db)
-        charge = await provider.verify(transaction_id)
-    except Exception:
-        db.commit()  # nothing written; release the row lock
-        raise
 
     if charge.status == "pending":
         db.commit()

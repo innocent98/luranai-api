@@ -1578,3 +1578,47 @@ def test_same_currency_flutterwave_upgrade_is_unaffected_by_the_currency_lock(
     _login(tenant)
     assert _verify(pg_client, tx).status_code == 200
     assert _flags_for(db_session, tenant) == []
+
+
+# ---- fix wave B / G4: checkout hygiene -----------------------------------------------------
+
+
+def test_initialize_missing_flutterwave_plan_id_is_503_checkout_unavailable(
+    pg_client, db_session, fw_sent, monkeypatch
+):
+    monkeypatch.setattr(settings, "FLUTTERWAVE_PLAN_LITE_MONTHLY", None)
+    tenant = _tenant(db_session, subscription_status="trialing", billing_currency="USD")
+    _login(tenant)
+    resp = pg_client.post(INIT, json={"tier": "lite", "billing_cycle": "monthly"})
+    assert resp.status_code == 503, resp.text
+    assert resp.json()["detail"]["code"] == "checkout_unavailable"
+    assert fw_sent == []
+    assert _rows(db_session, tenant) == []
+
+
+def test_verify_that_loses_the_race_to_a_settlement_settles_exactly_once(pg_client, db_session, fw):
+    """The webhook settles while the redirect verify is still talking to the provider.
+
+    ``verify`` runs BEFORE the row lock is taken; the row is re-checked under the lock and the
+    already-settled outcome returned, so the charge is never settled twice.
+    """
+    tenant = _usd_tenant(db_session)
+    tx = _pending(db_session, tenant)
+    charge = _charge(tx)
+    fw.charge = charge
+    row_id = tx.id
+
+    async def verify_while_the_webhook_settles(transaction_id):
+        fw.verified.append(transaction_id)
+        row = db_session.get(PaymentTransaction, row_id)
+        checkout.settle_successful_charge(db_session, row, charge, actor_name="Flutterwave webhook")
+        db_session.commit()
+        return charge
+
+    fw.verify = verify_while_the_webhook_settles
+    _login(tenant)
+    resp = _verify(pg_client, tx)
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["status"] == "success"
+    assert len(_history(db_session, tx.reference)) == 1
+    assert fw.cancelled == [] and fw.find_calls == []  # no second settlement, no swap
