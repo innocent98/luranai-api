@@ -44,6 +44,7 @@ from app.services.webhook_handler_service import WebhookHandlerService
 from app.utils.datetime import ensure_utc_aware
 
 PREVIOUS_SUBSCRIPTION_FLAG = "previous_subscription_not_cancelled"
+PREVIOUS_SUBSCRIPTION_UNCHANGED_FLAG = "previous_subscription_unchanged"
 PAID_TIERS = ("lite", "professional", "growth")
 _TIER_RANK = {"trial": 0, "lite": 1, "professional": 2, "growth": 3, "enterprise": 4}
 # A lapsed tenant may buy any paid tier again. Paystack/NGN keeps today's rule except for
@@ -394,12 +395,15 @@ async def _lookup_new_subscription(
     return new_id
 
 
-def _flag_previous_subscription(db: Session, tenant_id: UUID, transaction_id: UUID) -> None:
+def _flag_previous_subscription(
+    db: Session,
+    tenant_id: UUID,
+    transaction_id: UUID,
+    reason: str = PREVIOUS_SUBSCRIPTION_FLAG,
+) -> None:
     """The previous subscription was not cancelled: visible to an admin (ids only). Never raises."""
     try:
-        settlement.raise_review_flag(
-            db, tenant_id, PREVIOUS_SUBSCRIPTION_FLAG, payment_id=transaction_id
-        )
+        settlement.raise_review_flag(db, tenant_id, reason, payment_id=transaction_id)
     except Exception as exc:  # noqa: BLE001 - the settlement stands; the error log is the record
         logger.error(
             "Review flag for the previous subscription of tenant {} (transaction {}) failed: {}",
@@ -452,7 +456,22 @@ async def _swap_provider_subscription(
         new_id = None
     cancelled = old_id is None
     if old_id is not None and new_id == old_id:
-        cancelled = True  # the very subscription we already hold: nothing to cancel
+        # The lookup cannot tell the new subscription from the one already recorded: cancelling
+        # could kill the one just bought, keeping it may leave two. Nothing is cancelled and an
+        # admin must look (ids only).
+        cancelled = True
+        logger.error(
+            "Subscription {} found for transaction {} (reference {}, tenant {}) is the one "
+            "already recorded; nothing cancelled, check for a second live subscription",
+            old_id,
+            transaction_id,
+            transaction.reference,
+            tenant_id,
+        )
+        _add_history_note(db, transaction.reference, "old_subscription_cancel", "same_id")
+        _flag_previous_subscription(
+            db, tenant_id, transaction_id, PREVIOUS_SUBSCRIPTION_UNCHANGED_FLAG
+        )
     elif old_id is not None and held_by_other_tenant(db, old_id, tenant_id):
         logger.error(
             "Previous subscription {} of tenant {} is held by another tenant; not cancelled "

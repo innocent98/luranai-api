@@ -1681,19 +1681,33 @@ def test_old_subscription_held_by_another_tenant_is_not_cancelled_and_is_flagged
     assert db_session.get(PaymentTransaction, tx.id).status == "success"  # settlement stands
 
 
-def test_renewal_like_settlement_on_the_same_subscription_cancels_nothing(
+def test_same_subscription_found_at_settlement_cancels_nothing_but_flags_and_logs(
     pg_client, db_session, fw
 ):
+    """The lookup returned the id already recorded: the new subscription cannot be told apart
+    from the old one, so nothing is cancelled and an admin must look (ids only)."""
+    from loguru import logger
+
     tenant = _late_usd_tenant(db_session)
     tx = _pending(db_session, tenant, tier="lite", amount=1500)
     fw.charge = _charge(tx)
     fw.new_subscription_id = "4242"  # the lookup finds the very subscription already recorded
     _login(tenant)
-    assert _verify(pg_client, tx).status_code == 200
+    messages: list[str] = []
+    sink = logger.add(lambda m: messages.append(str(m)), level="ERROR")
+    try:
+        assert _verify(pg_client, tx).status_code == 200
+    finally:
+        logger.remove(sink)
     assert fw.cancelled == []
     db_session.expire_all()
     assert db_session.get(Tenant, tenant.id).provider_subscription_id == "4242"
-    assert _flags_for(db_session, tenant) == []
+    flags = _flags_for(db_session, tenant)
+    assert [(f.reason, f.payment_id) for f in flags] == [
+        (checkout.PREVIOUS_SUBSCRIPTION_UNCHANGED_FLAG, tx.id)
+    ]
+    text = "\n".join(m for m in messages if "4242" in m)
+    assert str(tenant.id) in text and tx.reference in text and "owner@example.com" not in text
 
 
 def test_failed_cancel_of_the_old_subscription_flags_and_keeps_the_settlement(
