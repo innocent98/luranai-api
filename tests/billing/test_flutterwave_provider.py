@@ -264,3 +264,33 @@ async def test_card_country_rejects_non_ascii():
         "285959875"
     )
     assert ch.card_country is None
+
+
+def _subscription_pages(total_pages, found_on=None):
+    def handler(request):
+        page = int(request.url.params["page"])
+        data = [{"id": 100 + page, "status": "active"}]
+        if page == found_on:
+            data.append({"id": 4242, "status": "cancelled"})
+        return httpx.Response(
+            200, json={"data": data, "meta": {"page_info": {"total_pages": total_pages}}}
+        )
+
+    return handler
+
+
+async def test_get_subscription_scans_up_to_twenty_pages():
+    sub = await _provider(_subscription_pages(25, found_on=19)).get_subscription("4242")
+    assert sub["status"] == "cancelled"
+
+
+async def test_get_subscription_is_loud_at_the_page_cap_never_a_false_404():
+    with pytest.raises(ProviderError, match="page cap") as excinfo:
+        await _provider(_subscription_pages(50)).get_subscription("4242")
+    assert excinfo.value.status_code is None
+
+
+async def test_get_subscription_not_found_within_the_pages_is_a_404():
+    with pytest.raises(ProviderError) as excinfo:
+        await _provider(_subscription_pages(3)).get_subscription("4242")
+    assert excinfo.value.status_code == 404

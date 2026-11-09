@@ -53,6 +53,15 @@ class FakeFlutterwave:
         self.cancelled: list[str] = []
         self.find_calls: list[tuple] = []
         self.new_subscription_id: str | None = "9001"
+        self.subscription_status: str = "cancelled"  # what get_subscription answers
+        self.subscription_error: Exception | None = None
+        self.subscription_checks: list[str] = []
+
+    async def get_subscription(self, subscription_id):
+        self.subscription_checks.append(subscription_id)
+        if self.subscription_error:
+            raise self.subscription_error
+        return {"id": int(subscription_id), "status": self.subscription_status}
 
     def verify_webhook(self, body, headers):
         return self._real.verify_webhook(body, headers)
@@ -1180,6 +1189,69 @@ def test_subscription_cancelled_sets_end_of_period_once(pg_client, db_session, f
     assert db_session.get(Tenant, tenant.id).subscription_ends_at == refreshed.subscription_ends_at
 
 
+def test_subscription_cancelled_acts_only_after_the_provider_confirms_it_stopped(
+    pg_client, db_session, fw
+):
+    tenant = _active_tenant(db_session)
+    _prior_payment(db_session, tenant)
+    data = {"id": 4242, "customer": {"email": EMAIL}}
+    _post(pg_client, "subscription.cancelled", data)
+    assert fw.subscription_checks == ["4242"]
+    assert len(_history(db_session, tenant, "cancellation")) == 1
+
+
+@pytest.mark.parametrize("status", ["active", "", "paused", "inactive"])
+def test_subscription_cancelled_not_confirmed_by_the_provider_is_skipped(
+    pg_client, db_session, fw, status
+):
+    """A forged or premature event cannot end a live subscription's period."""
+    tenant = _active_tenant(db_session)
+    _prior_payment(db_session, tenant)
+    fw.subscription_status = status
+    resp = _post(pg_client, "subscription.cancelled", {"id": 4242, "customer": {"email": EMAIL}})
+    assert resp.status_code == 200
+    assert resp.json() == {"status": "skipped"}
+    db_session.expire_all()
+    refreshed = db_session.get(Tenant, tenant.id)
+    assert refreshed.provider_subscription_id == "4242"
+    assert refreshed.subscription_ends_at == NOW + timedelta(days=18)
+    assert _history(db_session, tenant, "cancellation") == []
+
+
+def test_subscription_cancelled_provider_error_is_skipped_with_ids_only_never_a_5xx(
+    pg_client, db_session, fw
+):
+    tenant = _active_tenant(db_session)
+    _prior_payment(db_session, tenant)
+    fw.subscription_error = ProviderError("upstream said: secret", status_code=503)
+    messages, sink = _log_errors()
+    try:
+        resp = _post(
+            pg_client, "subscription.cancelled", {"id": 4242, "customer": {"email": EMAIL}}
+        )
+    finally:
+        logger.remove(sink)
+    assert resp.status_code == 200
+    assert resp.json() == {"status": "skipped"}
+    text = "\n".join(m for m in messages if "4242" in m)
+    assert str(tenant.id) in text and "ProviderError" in text
+    assert EMAIL not in text and "secret" not in text
+    db_session.expire_all()
+    assert db_session.get(Tenant, tenant.id).provider_subscription_id == "4242"
+    assert _history(db_session, tenant, "cancellation") == []
+
+
+def test_subscription_cancelled_without_an_id_cannot_be_confirmed_and_is_skipped(
+    pg_client, db_session, fw
+):
+    tenant = _active_tenant(db_session, provider_subscription_id=None)
+    _prior_payment(db_session, tenant)
+    resp = _post(pg_client, "subscription.cancelled", {"customer": {"email": EMAIL}})
+    assert resp.json() == {"status": "skipped"}
+    assert fw.subscription_checks == []
+    assert _history(db_session, tenant, "cancellation") == []
+
+
 def test_subscription_cancelled_after_period_end_ends_now(pg_client, db_session, fw):
     tenant = _active_tenant(db_session, subscription_starts_at=NOW - timedelta(days=40))
     _prior_payment(db_session, tenant)
@@ -1331,3 +1403,34 @@ def test_paystack_route_unchanged(pg_client, db_session):
     )
     assert resp.status_code == 400
     assert resp.json() == {"error": "Invalid signature"}
+
+
+def test_renewal_settle_failure_logs_ids_and_reraises_so_flutterwave_retries(
+    pg_client, db_session, fw, monkeypatch
+):
+    tenant = _active_tenant(db_session)
+    _prior_payment(db_session, tenant)
+    tenant_id = tenant.id
+    fw.charges["7100"] = _charge(transaction_id="7100", reference="renewal-tx-ref", amount=1500)
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("boom with owner@example.com inside")
+
+    monkeypatch.setattr(flutterwave_webhooks, "settle_successful_charge", boom)
+    messages, sink = _log_errors()
+    try:
+        resp = _completed(pg_client, "7100")
+    finally:
+        logger.remove(sink)
+    assert resp.status_code == 500  # propagated: the transient failure is retried
+    assert resp.json() == {"status": "error", "message": "Event processing failed; retry"}
+    text = "\n".join(m for m in messages if "7100" in m)
+    assert str(tenant_id) in text and "RuntimeError" in text
+    assert "owner@example.com" not in text
+    db_session.expire_all()
+    stored = db_session.scalars(
+        select(PaymentTransaction.provider_transaction_id).where(
+            PaymentTransaction.tenant_id == tenant_id
+        )
+    ).all()
+    assert "7100" not in stored  # no row stored: Flutterwave's retry settles it afresh

@@ -31,7 +31,7 @@ from app.services.plan_service import PlanService
 _TIMEOUT = httpx.Timeout(connect=5, read=20, write=10, pool=5)
 _ERROR_MESSAGE = "Payment provider error"
 _MAX_PLAN_PAGES = 20
-_MAX_SUBSCRIPTION_PAGES = 5
+_MAX_SUBSCRIPTION_PAGES = 20
 _DIGITS = re.compile(r"[0-9]{1,20}")
 _RETRY_BACKOFF_SECONDS = 0.3
 _INTERVALS = {"monthly": "monthly", "annual": "yearly", "yearly": "yearly"}
@@ -303,6 +303,10 @@ class FlutterwaveProvider(BillingProvider):
             total = ((body.get("meta") or {}).get("page_info") or {}).get("total_pages")
             if not isinstance(total, int) or page >= total:
                 break
+        else:
+            # Never a false "not found" for a subscription that may sit beyond the cap: the
+            # callers (cancel confirmation, the webhook) must see a provider failure instead.
+            raise ProviderError("Subscription list exceeds the page cap")
         raise ProviderError("Subscription not found", status_code=404)
 
     async def find_subscription_id(self, email: str, plan_id: str) -> str | None:

@@ -29,6 +29,7 @@ from app.db.models.subscription import SubscriptionHistory
 from app.db.models.tenant import Tenant
 from app.services.billing import checkout
 from app.services.billing.money import plan_price_minor
+from app.services.billing.provider_status import is_subscription_stopped
 from app.services.billing.providers.base import BillingProvider, VerifiedCharge
 from app.services.billing.settlement import (
     period_length,
@@ -122,7 +123,7 @@ class FlutterwaveWebhookService:
         if event == "charge.completed":
             return await self._charge_completed(data)
         if event == "subscription.cancelled":
-            return self._subscription_cancelled(data)
+            return await self._subscription_cancelled(data)
         if event.startswith(("chargeback", "charge.dispute")):
             return self._dispute(data)
         return dict(IGNORED)
@@ -351,12 +352,23 @@ class FlutterwaveWebhookService:
             return dict(ALREADY_PROCESSED)
         row_id = row.id
 
-        with self.db.begin_nested():
-            reward_id = settle_successful_charge(
-                self.db, row, charge, actor_name="Flutterwave webhook"
+        try:
+            with self.db.begin_nested():
+                reward_id = settle_successful_charge(
+                    self.db, row, charge, actor_name="Flutterwave webhook"
+                )
+                # The period just moved: every credited pending checkout is stale now.
+                void_other_credited_pending(self.db, tenant_id, row_id)
+        except Exception as exc:
+            # Re-raised: the endpoint rolls back (no row is stored) and answers 500 so
+            # Flutterwave retries a transient failure. Ids only, never the exception text.
+            logger.error(
+                "Settling Flutterwave renewal charge {} (tenant {}) failed: {}",
+                provider_tx,
+                tenant_id,
+                type(exc).__name__,
             )
-            # The period just moved: every credited pending checkout is stale now.
-            void_other_credited_pending(self.db, tenant_id, row_id)
+            raise
         self.db.commit()
         if reward_id is not None:
             referral_notifications.send_conversion_notices(self.db, [reward_id])
@@ -609,10 +621,16 @@ class FlutterwaveWebhookService:
 
     # ---- subscription.cancelled ------------------------------------------------------
 
-    def _subscription_cancelled(self, data: dict) -> dict:
+    async def _subscription_cancelled(self, data: dict) -> dict:
         subscription_id = _provider_id(data.get("id"))
         tenant_id = self._cancelled_tenant(subscription_id, _customer_email(data))
         if tenant_id is None:
+            return dict(SKIPPED)
+        # The payload is not trusted: only the provider's own answer may end a period. Asked
+        # before any lock is taken (a provider call is slow).
+        if subscription_id is None or not await self._provider_says_stopped(
+            subscription_id, tenant_id
+        ):
             return dict(SKIPPED)
 
         tenant = self.db.execute(
@@ -666,6 +684,34 @@ class FlutterwaveWebhookService:
         )
         self.db.commit()
         return dict(PROCESSED)
+
+    async def _provider_says_stopped(self, subscription_id: str, tenant_id: UUID) -> bool:
+        """True only when the provider positively reports the subscription as stopped.
+
+        Any trouble (provider error, subscription not listed, any other status) is "not
+        confirmed": logged by id (never the payload, an e-mail or the provider's answer) and
+        the event is skipped, so the webhook still answers 200.
+        """
+        try:
+            subscription = await self.provider.get_subscription(subscription_id)
+        except Exception as exc:  # noqa: BLE001 - never a 5xx: a retry would ask the same question
+            logger.error(
+                "Could not confirm Flutterwave subscription {} (tenant {}) is stopped: {}; "
+                "cancellation event skipped",
+                subscription_id,
+                tenant_id,
+                type(exc).__name__,
+            )
+            return False
+        if is_subscription_stopped("flutterwave", subscription):
+            return True
+        logger.warning(
+            "Flutterwave subscription.cancelled for subscription {} (tenant {}) but the "
+            "provider does not report it stopped; ignored",
+            subscription_id,
+            tenant_id,
+        )
+        return False
 
     def _cancelled_tenant(self, subscription_id: str | None, email: str | None) -> UUID | None:
         """The tenant a cancellation applies to: by the subscription id we recorded when the
