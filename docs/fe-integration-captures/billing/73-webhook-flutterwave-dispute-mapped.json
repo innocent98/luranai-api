@@ -12,7 +12,7 @@
       "event": "charge.dispute.create",
       "data": {
         "transaction_id": 9020,
-        "tx_ref": "luran_usd_4ac7f055_843c21205049"
+        "tx_ref": "luran_usd_cafdb100_9e40acb494f4"
       }
     }
   },

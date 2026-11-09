@@ -2,7 +2,7 @@
   "description": "A tenant token on the platform endpoint: 401 (it fails the platform-admin check first).",
   "request": {
     "method": "POST",
-    "path": "/api/v1/platform/subscriptions/beb227a6-ab35-4ef9-8932-df9b3893ac5b/enterprise-offer",
+    "path": "/api/v1/platform/subscriptions/2a6965f9-ba24-402f-a3ba-cd600ff07e3e/enterprise-offer",
     "query": {},
     "headers": {
       "content-type": "application/json",

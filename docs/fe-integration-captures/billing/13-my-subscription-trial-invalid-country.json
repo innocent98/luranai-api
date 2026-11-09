@@ -15,12 +15,12 @@
       "content-type": "application/json"
     },
     "body": {
-      "tenant_id": "f1dee341-5f11-470f-8941-fbdd9c3d7b10",
+      "tenant_id": "1a4b3c63-32fd-4802-83be-0bf0ea365066",
       "tenant_name": "placeholder_invalid_country_ltd",
       "subscription_tier": "trial",
       "subscription_status": "trialing",
       "billing_cycle": null,
-      "trial_ends_at": "2026-12-09T00:21:02.643333Z",
+      "trial_ends_at": "2026-12-09T00:22:48.500641Z",
       "subscription_starts_at": null,
       "subscription_ends_at": null,
       "next_billing_date": null,

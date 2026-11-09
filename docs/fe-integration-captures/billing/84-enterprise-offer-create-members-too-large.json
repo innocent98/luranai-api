@@ -2,7 +2,7 @@
   "description": "Error: members above the largest price that can be charged online: 422 members_too_large (annual NGN allows at most 666 members).",
   "request": {
     "method": "POST",
-    "path": "/api/v1/platform/subscriptions/8a2fe403-9334-417b-80f3-15f642b98020/enterprise-offer",
+    "path": "/api/v1/platform/subscriptions/9d0f8684-bc68-4630-8dea-0a08307c7115/enterprise-offer",
     "query": {},
     "headers": {
       "content-type": "application/json",

@@ -21,8 +21,8 @@
     "body": {
       "revenue": {
         "period": {
-          "start": "2026-10-10T00:21:10.851301",
-          "end": "2026-11-09T00:21:10.851301",
+          "start": "2026-10-10T00:22:57.249198",
+          "end": "2026-11-09T00:22:57.249198",
           "days": 30
         },
         "total_revenue": 1410.01,
@@ -89,20 +89,20 @@
       },
       "payments": {
         "period_days": 30,
-        "total_attempts": 9,
+        "total_attempts": 10,
         "status_counts": {
           "success": 7,
-          "failed": 1,
+          "failed": 2,
           "pending": 1
         },
-        "success_rate": 77.77777777777779,
+        "success_rate": 70.0,
         "successful_revenue": 1410.01,
-        "potential_lost_revenue": 30.01,
+        "potential_lost_revenue": 60.01,
         "payment_methods": {
           "unknown": {
-            "count": 2.0,
+            "count": 3.0,
             "success": 0.0,
-            "failed": 1.0,
+            "failed": 2.0,
             "success_rate": 0.0
           },
           "card": {
@@ -114,10 +114,16 @@
         },
         "recent_failures": [
           {
-            "payment_reference": "luran_usd_3ee17d29_f9b13151a681",
+            "payment_reference": "luran_usd_1a4b3c63_fc7dde33f900",
+            "amount": 30.0,
+            "tenant_id": "1a4b3c63-32fd-4802-83be-0bf0ea365066",
+            "created_at": "2026-11-09T00:22:57.135240+00:00"
+          },
+          {
+            "payment_reference": "luran_usd_38a8f8ad_0a12451a7129",
             "amount": 30.01,
-            "tenant_id": "3ee17d29-c817-4d29-aa46-ea7fb170ac65",
-            "created_at": "2026-11-09T00:21:09.847436+00:00"
+            "tenant_id": "38a8f8ad-8b9e-49df-aa4a-48fed2918a85",
+            "created_at": "2026-11-09T00:22:56.052927+00:00"
           }
         ],
         "currency": "USD",
@@ -179,8 +185,8 @@
       },
       "refunds": {
         "period": {
-          "start": "2026-10-10T00:21:10.855743",
-          "end": "2026-11-09T00:21:10.855743"
+          "start": "2026-10-10T00:22:57.254029",
+          "end": "2026-11-09T00:22:57.254029"
         },
         "total_refunds": 0,
         "refunds_by_tier": {},
@@ -192,7 +198,7 @@
         "NGN",
         "USD"
       ],
-      "generated_at": "2026-11-09T00:21:10.856460"
+      "generated_at": "2026-11-09T00:22:57.254777"
     }
   }
 }

@@ -23,11 +23,11 @@
       "message": "Your plan will change to lite when your current period ends on 2026-12-09. Until then you keep growth.",
       "previous_tier": "growth",
       "new_tier": "lite",
-      "next_billing_date": "2026-12-09T00:21:09Z",
+      "next_billing_date": "2026-12-09T00:22:56Z",
       "next_billing_amount_kobo": null,
       "next_billing_amount": 1500,
       "next_billing_currency": "USD",
-      "effective_at": "2026-12-09T00:21:09Z",
+      "effective_at": "2026-12-09T00:22:56Z",
       "checkout_required": true,
       "warnings": []
     }

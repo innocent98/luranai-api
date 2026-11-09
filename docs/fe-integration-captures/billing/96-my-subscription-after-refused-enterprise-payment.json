@@ -1,0 +1,49 @@
+{
+  "description": "After the refusal the tenant is unchanged (still trial) and shows the replacement offer.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/subscription/my-subscription",
+    "query": {},
+    "headers": {
+      "authorization": "Bearer <redacted>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "tenant_id": "1a4b3c63-32fd-4802-83be-0bf0ea365066",
+      "tenant_name": "placeholder_invalid_country_ltd",
+      "subscription_tier": "trial",
+      "subscription_status": "trialing",
+      "billing_cycle": null,
+      "trial_ends_at": "2026-12-09T00:22:48.500641Z",
+      "subscription_starts_at": null,
+      "subscription_ends_at": null,
+      "next_billing_date": null,
+      "can_upgrade": true,
+      "can_cancel": false,
+      "is_trial": true,
+      "days_until_expiry": 29,
+      "billing_currency": "USD",
+      "billing_provider": null,
+      "billing_currency_locked": false,
+      "checkout_available": true,
+      "current_plan_price": null,
+      "enterprise_offer": {
+        "offer_id": "8eb06402-59e1-495c-9a4b-9aa3fe7eee2d",
+        "currency": "USD",
+        "members": 12,
+        "billing_cycle": "monthly",
+        "amount": 3600,
+        "amount_display": "$36"
+      }
+    }
+  },
+  "redacted": [
+    "request.header.authorization"
+  ]
+}

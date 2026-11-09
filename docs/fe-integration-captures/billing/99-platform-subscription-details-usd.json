@@ -2,7 +2,7 @@
   "description": "Subscription details of a USD tenant: billing_currency_locked, revenue_by_currency (minor units) and total_revenue_naira (NGN payments only).",
   "request": {
     "method": "GET",
-    "path": "/api/v1/platform/subscriptions/3ee17d29-c817-4d29-aa46-ea7fb170ac65",
+    "path": "/api/v1/platform/subscriptions/38a8f8ad-8b9e-49df-aa4a-48fed2918a85",
     "query": {},
     "headers": {
       "cookies_sent": [
@@ -17,13 +17,13 @@
       "content-type": "application/json"
     },
     "body": {
-      "tenant_id": "3ee17d29-c817-4d29-aa46-ea7fb170ac65",
+      "tenant_id": "38a8f8ad-8b9e-49df-aa4a-48fed2918a85",
       "tenant_name": "placeholder_us_inc",
       "subscription_tier": "professional",
       "subscription_status": "active",
       "billing_cycle": "monthly",
       "trial_ends_at": null,
-      "subscription_starts_at": "2026-11-09T00:21:09Z",
+      "subscription_starts_at": "2026-11-09T00:22:55Z",
       "has_overrides": false,
       "override_fields": [],
       "billing_currency": "USD",
@@ -31,8 +31,8 @@
       "billing_currency_locked": true,
       "recent_changes": [
         {
-          "id": "f558686f-79f8-4afa-a646-84316ba3b144",
-          "tenant_id": "3ee17d29-c817-4d29-aa46-ea7fb170ac65",
+          "id": "0a879c26-c823-47d1-b391-210d78da994d",
+          "tenant_id": "38a8f8ad-8b9e-49df-aa4a-48fed2918a85",
           "action": "cancellation",
           "previous_tier": "professional",
           "new_tier": "professional",
@@ -41,11 +41,11 @@
           "changed_by_type": "user",
           "changed_by_name": "us.placeholder@example.com",
           "reason": "Closing the account",
-          "created_at": "2026-11-09T00:21:09.911568Z"
+          "created_at": "2026-11-09T00:22:56.121561Z"
         },
         {
-          "id": "b98e391d-de6f-411c-84a7-0614913ceca5",
-          "tenant_id": "3ee17d29-c817-4d29-aa46-ea7fb170ac65",
+          "id": "c0258a83-f022-48ff-9a63-235ca24846ef",
+          "tenant_id": "38a8f8ad-8b9e-49df-aa4a-48fed2918a85",
           "action": "upgrade",
           "previous_tier": "lite",
           "new_tier": "professional",
@@ -54,11 +54,11 @@
           "changed_by_type": "webhook",
           "changed_by_name": "Flutterwave checkout",
           "reason": "Payment successful for professional monthly",
-          "created_at": "2026-11-09T00:21:09.790466Z"
+          "created_at": "2026-11-09T00:22:55.974734Z"
         },
         {
-          "id": "0f686d53-ab69-4c85-8059-145d1029bb3c",
-          "tenant_id": "3ee17d29-c817-4d29-aa46-ea7fb170ac65",
+          "id": "ff172106-5fdb-4bf0-8f29-c443c8c3a0c0",
+          "tenant_id": "38a8f8ad-8b9e-49df-aa4a-48fed2918a85",
           "action": "upgrade",
           "previous_tier": "trial",
           "new_tier": "lite",
@@ -67,7 +67,7 @@
           "changed_by_type": "webhook",
           "changed_by_name": "Flutterwave checkout",
           "reason": "Payment successful for lite monthly",
-          "created_at": "2026-11-09T00:21:09.729499Z"
+          "created_at": "2026-11-09T00:22:55.907415Z"
         }
       ],
       "total_payments": 2,

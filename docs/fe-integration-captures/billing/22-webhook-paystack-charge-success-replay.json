@@ -11,7 +11,7 @@
     "body": {
       "event": "charge.success",
       "data": {
-        "reference": "luran_sub_37fed9a2_3ab5b4bc",
+        "reference": "luran_sub_f4d19ce1_758dc163",
         "amount": 1500000,
         "currency": "NGN",
         "channel": "card",

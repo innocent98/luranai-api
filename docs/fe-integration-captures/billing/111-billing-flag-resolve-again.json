@@ -2,7 +2,7 @@
   "description": "Resolving a resolved flag: 409 already_resolved.",
   "request": {
     "method": "POST",
-    "path": "/api/v1/platform/subscriptions/billing-flags/7d25f5c0-2fff-45ec-88d6-1ee0b1dd6418/resolve",
+    "path": "/api/v1/platform/subscriptions/billing-flags/f9db5579-1e9e-4493-813e-f24da9de8e5e/resolve",
     "query": {},
     "headers": {
       "content-type": "application/json",

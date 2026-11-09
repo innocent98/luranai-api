@@ -2,7 +2,7 @@
   "description": "GET the open offer (the shape adds provider and status to my-subscription's).",
   "request": {
     "method": "GET",
-    "path": "/api/v1/platform/subscriptions/beb227a6-ab35-4ef9-8932-df9b3893ac5b/enterprise-offer",
+    "path": "/api/v1/platform/subscriptions/2a6965f9-ba24-402f-a3ba-cd600ff07e3e/enterprise-offer",
     "query": {},
     "headers": {
       "cookies_sent": [
@@ -17,7 +17,7 @@
       "content-type": "application/json"
     },
     "body": {
-      "offer_id": "af79c285-772c-4e28-bfca-3b660d8b3f69",
+      "offer_id": "fac6bb6f-f824-4703-8b01-0a7b1b45b5d7",
       "currency": "USD",
       "members": 25,
       "billing_cycle": "monthly",

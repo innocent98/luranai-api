@@ -2,7 +2,7 @@
   "description": "A live USD subscription whose provider cancel fails: 502 provider_error, nothing changed (detail is an object).",
   "request": {
     "method": "POST",
-    "path": "/api/v1/platform/subscriptions/9fd1053d-8a1c-4d3d-a157-24fea6f26db7/billing-currency",
+    "path": "/api/v1/platform/subscriptions/eb9c2db3-48a5-48f0-9536-da4c958f4e4d/billing-currency",
     "query": {},
     "headers": {
       "content-type": "application/json",

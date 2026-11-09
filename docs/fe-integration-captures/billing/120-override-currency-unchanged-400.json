@@ -1,8 +1,8 @@
 {
-  "description": "Only a super admin may override: a plain ADMIN gets 403.",
+  "description": "The tenant already bills in that currency: 400 currency_unchanged.",
   "request": {
     "method": "POST",
-    "path": "/api/v1/platform/subscriptions/f1dee341-5f11-470f-8941-fbdd9c3d7b10/billing-currency",
+    "path": "/api/v1/platform/subscriptions/1a4b3c63-32fd-4802-83be-0bf0ea365066/billing-currency",
     "query": {},
     "headers": {
       "content-type": "application/json",
@@ -16,12 +16,15 @@
     }
   },
   "response": {
-    "status": 403,
+    "status": 400,
     "headers": {
       "content-type": "application/json"
     },
     "body": {
-      "detail": "Not enough permissions. Super admin access required."
+      "detail": {
+        "code": "currency_unchanged",
+        "message": "The tenant already bills in this currency."
+      }
     }
   }
 }

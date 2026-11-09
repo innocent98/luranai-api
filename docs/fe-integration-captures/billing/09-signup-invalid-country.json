@@ -21,7 +21,7 @@
     },
     "body": {
       "message": "Company registered successfully. Please check your email to verify your account.",
-      "tenant_id": "f1dee341-5f11-470f-8941-fbdd9c3d7b10",
+      "tenant_id": "1a4b3c63-32fd-4802-83be-0bf0ea365066",
       "admin_email": "bad.placeholder@example.com",
       "verification_required": true
     }

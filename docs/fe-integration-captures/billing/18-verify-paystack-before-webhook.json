@@ -9,7 +9,7 @@
       "authorization": "Bearer <redacted>"
     },
     "body": {
-      "reference": "luran_sub_37fed9a2_3ab5b4bc"
+      "reference": "luran_sub_f4d19ce1_758dc163"
     }
   },
   "response": {
@@ -19,10 +19,10 @@
     },
     "body": {
       "status": "success",
-      "reference": "luran_sub_37fed9a2_3ab5b4bc",
+      "reference": "luran_sub_f4d19ce1_758dc163",
       "amount": 1500000,
       "currency": "NGN",
-      "paid_at": "2026-11-09T00:21:09Z",
+      "paid_at": "2026-11-09T00:22:55Z",
       "channel": "card",
       "customer_email": "ng.placeholder@example.com",
       "subscription_code": null,

@@ -15,12 +15,12 @@
       "content-type": "application/json"
     },
     "body": {
-      "tenant_id": "beb227a6-ab35-4ef9-8932-df9b3893ac5b",
+      "tenant_id": "2a6965f9-ba24-402f-a3ba-cd600ff07e3e",
       "tenant_name": "placeholder_enterprise_us_inc",
       "subscription_tier": "trial",
       "subscription_status": "trialing",
       "billing_cycle": null,
-      "trial_ends_at": "2026-12-09T00:21:04.128008Z",
+      "trial_ends_at": "2026-12-09T00:22:50.037969Z",
       "subscription_starts_at": null,
       "subscription_ends_at": null,
       "next_billing_date": null,
@@ -34,7 +34,7 @@
       "checkout_available": true,
       "current_plan_price": null,
       "enterprise_offer": {
-        "offer_id": "0c087f5b-a6e0-400f-ac25-2e5e23f6db10",
+        "offer_id": "b2e7e434-cce3-4df5-ba99-e73c77f76516",
         "currency": "USD",
         "members": 40,
         "billing_cycle": "annual",

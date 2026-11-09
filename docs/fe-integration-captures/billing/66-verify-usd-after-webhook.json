@@ -9,7 +9,7 @@
       "authorization": "Bearer <redacted>"
     },
     "body": {
-      "reference": "luran_usd_4ac7f055_843c21205049",
+      "reference": "luran_usd_cafdb100_9e40acb494f4",
       "transaction_id": "9020"
     }
   },
@@ -20,10 +20,10 @@
     },
     "body": {
       "status": "success",
-      "reference": "luran_usd_4ac7f055_843c21205049",
+      "reference": "luran_usd_cafdb100_9e40acb494f4",
       "amount": 4000,
       "currency": "USD",
-      "paid_at": "2026-11-09T00:21:10Z",
+      "paid_at": "2026-11-09T00:22:56Z",
       "channel": "card",
       "customer_email": "wh.placeholder@example.com",
       "subscription_code": null,

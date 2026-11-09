@@ -2,7 +2,7 @@
   "description": "Error: no card provider configured for the tenant's currency: 503.",
   "request": {
     "method": "POST",
-    "path": "/api/v1/platform/subscriptions/f1dee341-5f11-470f-8941-fbdd9c3d7b10/enterprise-offer",
+    "path": "/api/v1/platform/subscriptions/1a4b3c63-32fd-4802-83be-0bf0ea365066/enterprise-offer",
     "query": {},
     "headers": {
       "content-type": "application/json",

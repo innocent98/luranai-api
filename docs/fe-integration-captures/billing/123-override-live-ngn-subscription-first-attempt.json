@@ -2,7 +2,7 @@
   "description": "A live NGN (Paystack) subscription, first attempt: the code is read from our payment row, the e-mail token comes from Paystack, and the disable call is made. The answer is 502 provider_error although the (simulated) subscription WAS disabled.",
   "request": {
     "method": "POST",
-    "path": "/api/v1/platform/subscriptions/37fed9a2-c6c5-4378-ab73-1803cfec7a7e/billing-currency",
+    "path": "/api/v1/platform/subscriptions/f4d19ce1-e586-47bd-9234-4650e642eb35/billing-currency",
     "query": {},
     "headers": {
       "content-type": "application/json",

@@ -19,9 +19,9 @@
       "content-type": "application/json"
     },
     "body": {
-      "authorization_url": "https://checkout.flutterwave.example/pay/luran_usd_f1dee341_b8e485e9864a",
+      "authorization_url": "https://checkout.flutterwave.example/pay/luran_usd_1a4b3c63_a85c78873af2",
       "access_code": null,
-      "reference": "luran_usd_f1dee341_b8e485e9864a",
+      "reference": "luran_usd_1a4b3c63_a85c78873af2",
       "amount": 1500,
       "currency": "USD",
       "provider": "flutterwave"

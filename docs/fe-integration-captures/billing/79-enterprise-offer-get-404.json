@@ -2,7 +2,7 @@
   "description": "GET the open offer when there is none: 404 offer_not_found.",
   "request": {
     "method": "GET",
-    "path": "/api/v1/platform/subscriptions/beb227a6-ab35-4ef9-8932-df9b3893ac5b/enterprise-offer",
+    "path": "/api/v1/platform/subscriptions/2a6965f9-ba24-402f-a3ba-cd600ff07e3e/enterprise-offer",
     "query": {},
     "headers": {
       "cookies_sent": [

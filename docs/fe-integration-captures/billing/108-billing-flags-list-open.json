@@ -18,14 +18,14 @@
     },
     "body": [
       {
-        "id": "7d25f5c0-2fff-45ec-88d6-1ee0b1dd6418",
-        "tenant_id": "37fed9a2-c6c5-4378-ab73-1803cfec7a7e",
+        "id": "f9db5579-1e9e-4493-813e-f24da9de8e5e",
+        "tenant_id": "f4d19ce1-e586-47bd-9234-4650e642eb35",
         "tenant_name": "placeholder_ng_ltd",
         "reason": "non_ng_card_on_naira",
         "card_country": "US",
         "status": "open",
-        "payment_reference": "luran_sub_37fed9a2_3ab5b4bc",
-        "created_at": "2026-11-09T00:21:09.563380Z",
+        "payment_reference": "luran_sub_f4d19ce1_758dc163",
+        "created_at": "2026-11-09T00:22:55.710099Z",
         "reviewed_by": null,
         "reviewed_at": null,
         "resolution": null
