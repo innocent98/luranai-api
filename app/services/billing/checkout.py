@@ -43,6 +43,7 @@ from app.services.referral import notifications as referral_notifications
 from app.services.webhook_handler_service import WebhookHandlerService
 from app.utils.datetime import ensure_utc_aware
 
+PREVIOUS_SUBSCRIPTION_FLAG = "previous_subscription_not_cancelled"
 PAID_TIERS = ("lite", "professional", "growth")
 _TIER_RANK = {"trial": 0, "lite": 1, "professional": 2, "growth": 3, "enterprise": 4}
 # A lapsed tenant may buy any paid tier again. Paystack/NGN keeps today's rule except for
@@ -393,6 +394,21 @@ async def _lookup_new_subscription(
     return new_id
 
 
+def _flag_previous_subscription(db: Session, tenant_id: UUID, transaction_id: UUID) -> None:
+    """The previous subscription was not cancelled: visible to an admin (ids only). Never raises."""
+    try:
+        settlement.raise_review_flag(
+            db, tenant_id, PREVIOUS_SUBSCRIPTION_FLAG, payment_id=transaction_id
+        )
+    except Exception as exc:  # noqa: BLE001 - the settlement stands; the error log is the record
+        logger.error(
+            "Review flag for the previous subscription of tenant {} (transaction {}) failed: {}",
+            tenant_id,
+            transaction_id,
+            type(exc).__name__,
+        )
+
+
 async def _swap_provider_subscription(
     db: Session,
     provider,
@@ -402,28 +418,17 @@ async def _swap_provider_subscription(
 ) -> None:
     """Cancel the tenant's previous Flutterwave plan and record the new one. Best effort.
 
-    ``old_id`` is read BEFORE settlement (which rewrites ``billing_provider``) and is only set
-    when it was a Flutterwave subscription. ``stored_email`` is the checkout row's e-mail as
-    it was BEFORE settlement (settlement overwrites it with the charge's e-mail).
+    Runs for ANY settled Flutterwave checkout, not only credited upgrades. ``old_id`` is read
+    BEFORE settlement (which rewrites ``billing_provider``) and is only set when it was a
+    Flutterwave subscription. ``stored_email`` is the checkout row's e-mail as it was BEFORE
+    settlement (settlement overwrites it with the charge's e-mail). The old subscription is
+    cancelled only when it differs from the new one and no other tenant holds it; any trouble
+    raises a review flag and an ids-only error log (the settlement stands).
     """
     tenant = db.get(Tenant, transaction.tenant_id)
     if tenant is None:
         return
     tenant_id, transaction_id = tenant.id, transaction.id
-    cancelled = old_id is None
-    if old_id:
-        try:
-            await provider.cancel(old_id)
-            cancelled = True
-            _add_history_note(db, transaction.reference, "old_subscription_cancel", "ok")
-        except Exception as exc:  # noqa: BLE001 - never undo a settled payment
-            logger.error(
-                "Cancelling previous subscription {} for tenant {} failed: {}",
-                old_id,
-                tenant_id,
-                type(exc).__name__,
-            )
-            _add_history_note(db, transaction.reference, "old_subscription_cancel", "failed")
     try:
         new_id = await _lookup_new_subscription(
             db,
@@ -445,6 +450,33 @@ async def _swap_provider_subscription(
             type(exc).__name__,
         )
         new_id = None
+    cancelled = old_id is None
+    if old_id is not None and new_id == old_id:
+        cancelled = True  # the very subscription we already hold: nothing to cancel
+    elif old_id is not None and held_by_other_tenant(db, old_id, tenant_id):
+        logger.error(
+            "Previous subscription {} of tenant {} is held by another tenant; not cancelled "
+            "(transaction {})",
+            old_id,
+            tenant_id,
+            transaction_id,
+        )
+        _add_history_note(db, transaction.reference, "old_subscription_cancel", "held_by_other")
+        _flag_previous_subscription(db, tenant_id, transaction_id)
+    elif old_id is not None:
+        try:
+            await provider.cancel(old_id)
+            cancelled = True
+            _add_history_note(db, transaction.reference, "old_subscription_cancel", "ok")
+        except Exception as exc:  # noqa: BLE001 - never undo a settled payment
+            logger.error(
+                "Cancelling previous subscription {} for tenant {} failed: {}",
+                old_id,
+                tenant_id,
+                type(exc).__name__,
+            )
+            _add_history_note(db, transaction.reference, "old_subscription_cancel", "failed")
+            _flag_previous_subscription(db, tenant_id, transaction_id)
     if new_id is not None:
         tenant.provider_subscription_id = new_id
         logger.info(

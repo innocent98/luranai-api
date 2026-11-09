@@ -1622,3 +1622,90 @@ def test_verify_that_loses_the_race_to_a_settlement_settles_exactly_once(pg_clie
     assert resp.json()["status"] == "success"
     assert len(_history(db_session, tx.reference)) == 1
     assert fw.cancelled == [] and fw.find_calls == []  # no second settlement, no swap
+
+
+# ---- fix wave B / G6: no double subscription at Flutterwave settlement ----------------------
+
+
+def _late_usd_tenant(db, **kw):
+    """Past the 3-day grace: the period ended, a job has not yet flipped it, the recorded
+    Flutterwave subscription may still be live."""
+    kw.setdefault("subscription_tier", "lite")
+    kw.setdefault("subscription_status", "past_due")
+    kw.setdefault("billing_cycle", "monthly")
+    kw.setdefault("billing_provider", "flutterwave")
+    kw.setdefault("provider_subscription_id", "4242")
+    kw.setdefault("subscription_starts_at", NOW - timedelta(days=40))
+    kw.setdefault("subscription_ends_at", NOW - timedelta(days=6))
+    return _usd_tenant(db, **kw)
+
+
+def test_late_usd_tenant_buying_another_plan_cancels_the_old_subscription_once(
+    pg_client, db_session, fw
+):
+    tenant = _late_usd_tenant(db_session)
+    tx = _pending(db_session, tenant, tier="professional", amount=4000)
+    fw.charge = _charge(tx)
+    _login(tenant)
+    assert _verify(pg_client, tx).status_code == 200
+    assert fw.cancelled == ["4242"]
+    db_session.expire_all()
+    assert db_session.get(Tenant, tenant.id).provider_subscription_id == "9001"
+    assert _flags_for(db_session, tenant) == []
+
+
+def test_old_subscription_held_by_another_tenant_is_not_cancelled_and_is_flagged(
+    pg_client, db_session, fw
+):
+    from loguru import logger
+
+    tenant = _late_usd_tenant(db_session)
+    _usd_tenant(db_session, provider_subscription_id="4242")  # another tenant holds the id
+    tx = _pending(db_session, tenant, tier="professional", amount=4000)
+    fw.charge = _charge(tx)
+    _login(tenant)
+    messages: list[str] = []
+    sink = logger.add(lambda m: messages.append(str(m)), level="ERROR")
+    try:
+        assert _verify(pg_client, tx).status_code == 200
+    finally:
+        logger.remove(sink)
+    assert fw.cancelled == []
+    flags = _flags_for(db_session, tenant)
+    assert [(f.reason, f.status, f.payment_id) for f in flags] == [
+        (checkout.PREVIOUS_SUBSCRIPTION_FLAG, "open", tx.id)
+    ]
+    text = "\n".join(m for m in messages if "4242" in m)
+    assert str(tenant.id) in text and "owner@example.com" not in text
+    db_session.expire_all()
+    assert db_session.get(PaymentTransaction, tx.id).status == "success"  # settlement stands
+
+
+def test_renewal_like_settlement_on_the_same_subscription_cancels_nothing(
+    pg_client, db_session, fw
+):
+    tenant = _late_usd_tenant(db_session)
+    tx = _pending(db_session, tenant, tier="lite", amount=1500)
+    fw.charge = _charge(tx)
+    fw.new_subscription_id = "4242"  # the lookup finds the very subscription already recorded
+    _login(tenant)
+    assert _verify(pg_client, tx).status_code == 200
+    assert fw.cancelled == []
+    db_session.expire_all()
+    assert db_session.get(Tenant, tenant.id).provider_subscription_id == "4242"
+    assert _flags_for(db_session, tenant) == []
+
+
+def test_failed_cancel_of_the_old_subscription_flags_and_keeps_the_settlement(
+    pg_client, db_session, fw
+):
+    tenant = _late_usd_tenant(db_session)
+    tx = _pending(db_session, tenant, tier="professional", amount=4000)
+    fw.charge = _charge(tx)
+    fw.cancel_error = ProviderError("nope")
+    _login(tenant)
+    assert _verify(pg_client, tx).status_code == 200
+    flags = _flags_for(db_session, tenant)
+    assert [f.reason for f in flags] == [checkout.PREVIOUS_SUBSCRIPTION_FLAG]
+    db_session.expire_all()
+    assert db_session.get(PaymentTransaction, tx.id).status == "success"
