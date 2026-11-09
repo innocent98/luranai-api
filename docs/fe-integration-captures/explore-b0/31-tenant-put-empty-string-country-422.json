@@ -1,0 +1,36 @@
+{
+  "scenario": "tenant-put-empty-string-country-422",
+  "note": "",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/tenant",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "country_code": ""
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": [
+        {
+          "type": "string_pattern_mismatch",
+          "loc": [
+            "body",
+            "country_code"
+          ],
+          "msg": "String should match pattern '^[A-Za-z]{2}$'",
+          "input": "",
+          "ctx": {
+            "pattern": "^[A-Za-z]{2}$"
+          }
+        }
+      ]
+    }
+  }
+}

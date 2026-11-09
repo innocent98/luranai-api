@@ -1,0 +1,20 @@
+{
+  "scenario": "tenant-get-no-token",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/tenant",
+    "headers": {},
+    "body": null
+  },
+  "response": {
+    "status": 401,
+    "headers": {
+      "www-authenticate": "Bearer",
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": "Could not validate credentials"
+    }
+  }
+}

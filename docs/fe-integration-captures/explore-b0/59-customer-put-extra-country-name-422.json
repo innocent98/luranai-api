@@ -1,0 +1,37 @@
+{
+  "scenario": "customer-put-extra-country-name-422",
+  "note": "Names are response-only.",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/customer/explore/preferences",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "location": {
+        "country_code": "NG",
+        "country_name": "Nigeria"
+      }
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": [
+        {
+          "type": "extra_forbidden",
+          "loc": [
+            "body",
+            "location",
+            "country_name"
+          ],
+          "msg": "Extra inputs are not permitted",
+          "input": "Nigeria"
+        }
+      ]
+    }
+  }
+}

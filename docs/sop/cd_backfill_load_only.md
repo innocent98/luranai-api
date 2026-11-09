@@ -19,3 +19,7 @@ Pure script change; revert the commit to roll back. The rule for any future migr
 
 ## Follow-ups
 The empty scratch DB did not exercise real row data; the next staging deploy does. Each new column on a table a backfill reads needs the same care.
+
+**Explore B0 (`explore_b0_location`) changed `customer_users`, so the audit above is extended.** The statement "pii (`CustomerUser`, ...) touch tables `dc10` does not change" no longer holds: migration `explore_b0_location` adds 7 columns to `customer_users` (and 4 to `tenants`, which no backfill reads). `scripts/backfill_encrypt_pii.py` did a bare `select(CustomerUser)` and would have crashed with `UndefinedColumn` at `145bebe88ecb`, so it now uses `load_only(email, full_name, email_hash)`; regression test `tests/migrations/test_backfill_pii_columns.py`. The pre-fix script was shown to crash on a throwaway DB at `145bebe88ecb`, and the full CD sequence then reaches `explore_b0_location (head)`. Details: `docs/sop/explore_b0_location.md`.
+
+Still bare selects in the same script: `Visitor` and `VisitorSession`. B0 does not change those tables, so they are safe today, but any future migration that adds a column to either must add `load_only` there first. Every backfill that reads `CustomerUser` or `Tenant` must now be audited against `explore_b0_location` as well as `dc10`; the audit covers `explore_b0_location` (only `backfill_encrypt_pii.py` reads `CustomerUser`; no backfill reads `Tenant`).

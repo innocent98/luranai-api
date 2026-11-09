@@ -46,7 +46,7 @@ class PublicBusinessDirectoryItem(BaseModel):
     """Public business listing item shown in the support directory.
 
     Private tenants appear in the directory with name + logo + lock badge only —
-    description, headlines, and category are nulled in the response.
+    description, headlines, category, and location are nulled in the response.
     """
 
     tenant_id: UUID
@@ -59,6 +59,12 @@ class PublicBusinessDirectoryItem(BaseModel):
     widget_logo_url: str | None = None
     is_featured: bool = False
     category: TenantCategory | None = None
+    # Plain strings (not enums) so a later taxonomy change can never 500 a read.
+    # Always None for private tenants (redacted by omission in the service).
+    country_code: str | None = None
+    region_slug: str | None = None
+    city_slug: str | None = None
+    service_reach: str | None = None
     created_at: datetime
 
 

@@ -1,0 +1,28 @@
+{
+  "scenario": "geo-unknown-region-422",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/geo/places?country=NG&region=atlantis",
+    "headers": {},
+    "body": null
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": [
+        {
+          "type": "value_error",
+          "loc": [
+            "query",
+            "region"
+          ],
+          "msg": "Unknown region for this country"
+        }
+      ]
+    }
+  }
+}

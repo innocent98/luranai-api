@@ -1,0 +1,25 @@
+{
+  "scenario": "directory-follow-tenant-a",
+  "note": "Setup: customer one follows the located tenant through the app's follow endpoint.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/customer/follows/dcfceae6-64b4-43fd-b933-a930b8e42d8a",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 201,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "tenant_id": "dcfceae6-64b4-43fd-b933-a930b8e42d8a",
+      "is_following": true,
+      "follower_count": 1,
+      "published_post_count": 0,
+      "notifications_enabled": true
+    }
+  }
+}

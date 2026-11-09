@@ -1,0 +1,24 @@
+{
+  "scenario": "customer-get-default-unset",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/customer/explore/preferences",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "location": null,
+      "location_choice": "unset",
+      "personalisation_enabled": true
+    }
+  }
+}

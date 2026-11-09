@@ -250,6 +250,14 @@ whatsapp_pairing_rate_limiter = RedisRateLimiter(
     window_seconds=600,
 )
 
+# Customer Explore location writes (PUT /customer/explore/preferences): per customer, keyed on the
+# JWT customer id. Deliberately NOT relaxed in staging/development (spec number, 10/min).
+explore_location_rate_limiter = RedisRateLimiter(
+    key_prefix="http_explore_location",
+    max_calls=10,
+    window_seconds=60,
+)
+
 _last_rate_limiter_error_log_at = 0.0
 
 # The caller's IP for code deep inside a request that has no `Request` (the chat handler's sales
@@ -392,6 +400,27 @@ platform_analytics_rate_limit = create_rate_limit_dependency(
 team_management_rate_limit = create_rate_limit_dependency(team_management_rate_limiter, "user")
 
 
+def _rate_limit_exceeded(limiter: RedisRateLimiter) -> HTTPException:
+    """The 429 every identifier limiter returns (one builder so the shape cannot drift)."""
+    return HTTPException(
+        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        detail={
+            "error": "Rate limit exceeded",
+            "limit": limiter.max_calls,
+            "window_seconds": limiter.window_seconds,
+            "retry_after_seconds": limiter.window_seconds,
+        },
+        headers={"Retry-After": str(limiter.window_seconds)},
+    )
+
+
+def _limiter_unavailable() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail="Rate limiting temporarily unavailable",
+    )
+
+
 async def enforce_identifier_limit(limiter: RedisRateLimiter, identifier: str) -> None:
     """Rate limit on an arbitrary key (tenant id, phone hash, ...) instead of the caller IP.
 
@@ -401,23 +430,30 @@ async def enforce_identifier_limit(limiter: RedisRateLimiter, identifier: str) -
     try:
         usage = await limiter.get_current_usage(identifier)
         if usage["calls"] >= limiter.max_calls:
-            raise HTTPException(
-                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail={
-                    "error": "Rate limit exceeded",
-                    "limit": limiter.max_calls,
-                    "window_seconds": limiter.window_seconds,
-                    "retry_after_seconds": limiter.window_seconds,
-                },
-                headers={"Retry-After": str(limiter.window_seconds)},
-            )
+            raise _rate_limit_exceeded(limiter)
         await limiter.acquire(identifier)
     except HTTPException:
         raise
     except Exception:
         if settings.RATE_LIMIT_FAIL_OPEN:
             return
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Rate limiting temporarily unavailable",
-        ) from None
+        raise _limiter_unavailable() from None
+
+
+async def enforce_identifier_limit_nonblocking(limiter: RedisRateLimiter, identifier: str) -> None:
+    """Like `enforce_identifier_limit`, but atomic and never sleeping.
+
+    `enforce_identifier_limit` checks usage and then calls the blocking `acquire`, so concurrent
+    requests past the limit all pass the check and then sleep inside `acquire` (holding their DB
+    connection) instead of getting a 429. This takes a slot with one atomic `try_acquire` and
+    raises the same 429 the moment the window is full. Same fail-open rule on Redis errors.
+    """
+    try:
+        if not await limiter.try_acquire(identifier):
+            raise _rate_limit_exceeded(limiter)
+    except HTTPException:
+        raise
+    except Exception:
+        if settings.RATE_LIMIT_FAIL_OPEN:
+            return
+        raise _limiter_unavailable() from None

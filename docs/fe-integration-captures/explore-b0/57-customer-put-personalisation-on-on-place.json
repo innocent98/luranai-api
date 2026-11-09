@@ -1,0 +1,34 @@
+{
+  "scenario": "customer-put-personalisation-on-on-place",
+  "note": "Switch only: the stored place and location_choice place are kept. (Switch was already off before the place PUTs; this turns it back on.)",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/customer/explore/preferences",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "personalisation_enabled": true
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "location": {
+        "country_code": "NG",
+        "country_name": "Nigeria",
+        "region_slug": "lagos",
+        "region_name": "Lagos",
+        "city_slug": null,
+        "city_name": null,
+        "source": "user"
+      },
+      "location_choice": "place",
+      "personalisation_enabled": true
+    }
+  }
+}

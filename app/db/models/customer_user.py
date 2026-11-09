@@ -3,6 +3,7 @@
 import secrets
 from datetime import datetime
 
+import sqlalchemy as sa
 from sqlalchemy import Boolean, DateTime, Index, String, event
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -72,6 +73,43 @@ class CustomerUser(Base, UUIDMixin, TimestampMixin):
         DateTime(timezone=True),
         nullable=True,
         comment="Last successful login timestamp",
+    )
+    location_country_code: Mapped[str | None] = mapped_column(
+        String(2),
+        nullable=True,
+        comment="ISO 3166-1 alpha-2 country of the customer's Explore location",
+    )
+    location_region_slug: Mapped[str | None] = mapped_column(
+        String(40),
+        nullable=True,
+        comment="Slug of the customer's region/state",
+    )
+    location_city_slug: Mapped[str | None] = mapped_column(
+        String(60),
+        nullable=True,
+        comment="Slug of the customer's city",
+    )
+    location_source: Mapped[str | None] = mapped_column(
+        String(16),
+        nullable=True,
+        comment="How the location was set: user (chosen by the customer) | hint (suggested, e.g. from the device locale)",
+    )
+    location_updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+        comment="When the customer's location was last set",
+    )
+    explore_location_choice: Mapped[str | None] = mapped_column(
+        String(16),
+        nullable=True,
+        comment="NULL = never chose; 'anywhere' or 'place' once the customer has chosen",
+    )
+    explore_personalisation_enabled: Mapped[bool] = mapped_column(
+        Boolean,
+        default=True,
+        server_default=sa.true(),
+        nullable=False,
+        comment="Whether Explore may personalise results for this customer (default on; stored but not yet read)",
     )
 
     def __repr__(self) -> str:

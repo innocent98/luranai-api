@@ -18,6 +18,7 @@ from app.api.v1.endpoints import (
     customer_engagement,
     customer_explore,
     flows,
+    geo,
     health,
     jobs,
     knowledge,
@@ -128,6 +129,9 @@ api_router.include_router(
     prefix="/customer/explore",
     tags=["customer-explore"],
 )
+
+# Public read-only geo taxonomy (countries, regions, cities)
+api_router.include_router(geo.router, prefix="/geo", tags=["geo"])
 
 # User management endpoints (team members)
 api_router.include_router(
