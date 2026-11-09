@@ -13,13 +13,17 @@ summary and warnings go to stderr. The secret key is never printed or logged.
 
 Idempotent and non-destructive: an ACTIVE plan with the same name, amount, interval and
 currency is reused. A plan with the same name but anything different is never modified or
-cancelled; a new plan is created and a warning names the old plan id. If a run fails part way
-(for example a network error), re-run it: the plans already created are found and reused.
+cancelled; a new plan is created and a warning names the old plan id. Every ``KEY=id`` line is
+printed (and flushed) the moment its plan is created or found, so a run that fails part way
+has already shown the ids it made. Before re-running with ``--apply`` after a failure, check the
+Flutterwave dashboard or run the dry run: the plans already created are found and reused.
 """
 
 import argparse
 import asyncio
+import re
 import sys
+from collections.abc import Callable
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
@@ -84,15 +88,35 @@ def _matches(plan: dict, want: dict) -> bool:
     )
 
 
+_PLAN_ID = re.compile(r"[0-9]{1,20}")
+
+
+def _plan_id(plan: dict, name: str) -> str:
+    """The id of a plan Flutterwave returned; a missing or unusable one is a clear error."""
+    value = plan.get("id")
+    text = str(value) if isinstance(value, int | str) and not isinstance(value, bool) else ""
+    if not _PLAN_ID.fullmatch(text):
+        raise ProviderError(f"existing plan {name!r} has no usable id")
+    return text
+
+
 def _warn(message: str) -> None:
     print(f"warning: {message}", file=sys.stderr)
 
 
-async def ensure_plans(provider: FlutterwaveProvider, *, apply: bool = True) -> dict[str, str]:
+async def ensure_plans(
+    provider: FlutterwaveProvider,
+    *,
+    apply: bool,
+    on_resolved: Callable[[str, str], None] | None = None,
+) -> dict[str, str]:
     """Return ``{setting key: plan id}``, creating any missing plan when ``apply`` is true.
 
-    With ``apply=False`` nothing is created and the result holds only plans that already exist.
-    Raises ProviderError (before any create) when the plan list cannot be read in full.
+    ``apply`` has no default: a library caller must choose. With ``apply=False`` nothing is
+    created and the result holds only plans that already exist. ``on_resolved(key, plan_id)`` is
+    called as soon as each plan is created or found (the CLI prints it there, so a failure part
+    way never hides the ids already made). Raises ProviderError (before any create) when the plan
+    list cannot be read in full, and when a plan that matches has no usable id.
     """
     existing = await provider.list_plans()
     result: dict[str, str] = {}
@@ -100,17 +124,20 @@ async def ensure_plans(provider: FlutterwaveProvider, *, apply: bool = True) -> 
         same_name = [p for p in existing if p.get("name") == want["name"] and _is_active(p)]
         reusable = [p for p in same_name if _matches(p, want)]
         if reusable:
-            result[want["key"]] = str(reusable[0]["id"])
-            continue
-        for stale in same_name:
-            _warn(
-                f"plan {stale.get('id')} is named {want['name']!r} but has a different amount, "
-                "interval or currency; it is left untouched"
-            )
-        if apply:
+            result[want["key"]] = _plan_id(reusable[0], want["name"])
+        else:
+            for stale in same_name:
+                _warn(
+                    f"plan {stale.get('id')} is named {want['name']!r} but has a different "
+                    "amount, interval or currency; it is left untouched"
+                )
+            if not apply:
+                continue
             result[want["key"]] = await provider.create_plan(
                 want["name"], want["amount_minor"], want["interval"], "USD"
             )
+        if on_resolved is not None:
+            on_resolved(want["key"], result[want["key"]])
     return result
 
 
@@ -135,15 +162,21 @@ def main(
         return 1
     apply = args.apply
     provider = FlutterwaveProvider(None, transport=transport)
+
+    def _emit(key: str, plan_id: str) -> None:
+        print(f"{key}={plan_id}", flush=True)
+
     try:
-        result = asyncio.run(ensure_plans(provider, apply=apply))
+        result = asyncio.run(ensure_plans(provider, apply=apply, on_resolved=_emit))
     except ProviderError as exc:
         # The provider's messages never contain the key, headers or response bodies.
-        print(f"error: {exc}; nothing further was created", file=sys.stderr)
+        print(
+            f"error: {exc}. Plans created earlier in this run may already exist at Flutterwave "
+            "(their KEY=id lines are above): check the Flutterwave dashboard, or run the dry "
+            "run, before applying again",
+            file=sys.stderr,
+        )
         return 2
-    for key in (want["key"] for want in _desired_plans()):
-        if key in result:
-            print(f"{key}={result[key]}")
     missing = [want["key"] for want in _desired_plans() if want["key"] not in result]
     if apply:
         print(f"{len(result)} plans ready; put the lines above in the environment", file=sys.stderr)

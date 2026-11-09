@@ -183,8 +183,16 @@ class FlutterwaveProvider(BillingProvider):
             data = body.get("data")
             if isinstance(data, list):
                 plans.extend(p for p in data if isinstance(p, dict))
-            total = ((body.get("meta") or {}).get("page_info") or {}).get("total_pages")
-            if not isinstance(total, int) or page >= total:
+            meta = body.get("meta")
+            page_info = meta.get("page_info") if isinstance(meta, dict) else None
+            total = page_info.get("total_pages") if isinstance(page_info, dict) else None
+            if not isinstance(total, int) or isinstance(total, bool):
+                if isinstance(data, list) and data:
+                    # Stopping here would hand back a possibly truncated list, and the
+                    # plan-creation script would create duplicates of the plans it missed.
+                    raise ProviderError("Payment plan list pagination is unreadable")
+                break
+            if page >= total:
                 break
         else:
             # Never hand back a silently truncated list: callers that dedupe against it
