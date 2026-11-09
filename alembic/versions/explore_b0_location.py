@@ -32,14 +32,14 @@ INDEX = "ix_tenants_listed_region"
 # (name, column factory) in creation order; the downgrade walks them in reverse.
 TENANT_COLUMNS: tuple[tuple[str, sa.types.TypeEngine], ...] = (
     ("country_code", sa.String(2)),
-    ("region_slug", sa.String(80)),
-    ("city_slug", sa.String(80)),
+    ("region_slug", sa.String(40)),
+    ("city_slug", sa.String(60)),
     ("service_reach", sa.String(16)),
 )
 CUSTOMER_COLUMNS: tuple[tuple[str, sa.types.TypeEngine], ...] = (
     ("location_country_code", sa.String(2)),
-    ("location_region_slug", sa.String(80)),
-    ("location_city_slug", sa.String(80)),
+    ("location_region_slug", sa.String(40)),
+    ("location_city_slug", sa.String(60)),
     ("location_source", sa.String(16)),
     ("location_updated_at", sa.DateTime(timezone=True)),
     ("explore_location_choice", sa.String(16)),

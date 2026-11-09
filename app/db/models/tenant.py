@@ -105,19 +105,19 @@ class Tenant(Base, UUIDMixin, TimestampMixin):
         comment="ISO 3166-1 alpha-2 country of the business, for the Explore location filter",
     )
     region_slug: Mapped[str | None] = mapped_column(
-        String(80),
+        String(40),
         nullable=True,
         comment="Slug of the business's region/state (catalogue-validated at the API boundary)",
     )
     city_slug: Mapped[str | None] = mapped_column(
-        String(80),
+        String(60),
         nullable=True,
         comment="Slug of the business's city (catalogue-validated at the API boundary)",
     )
     service_reach: Mapped[str | None] = mapped_column(
         String(16),
         nullable=True,
-        comment="Where the business serves customers: local, regional, national or online",
+        comment="Where the business serves customers: local | nationwide | worldwide (validated at the API boundary; NULL is treated as nationwide for ranking)",
     )
     public_slug: Mapped[str | None] = mapped_column(
         String(50),

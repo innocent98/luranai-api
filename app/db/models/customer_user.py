@@ -77,22 +77,22 @@ class CustomerUser(Base, UUIDMixin, TimestampMixin):
     location_country_code: Mapped[str | None] = mapped_column(
         String(2),
         nullable=True,
-        comment="ISO 3166-1 alpha-2 country the customer chose or was detected in",
+        comment="ISO 3166-1 alpha-2 country of the customer's Explore location",
     )
     location_region_slug: Mapped[str | None] = mapped_column(
-        String(80),
+        String(40),
         nullable=True,
         comment="Slug of the customer's region/state",
     )
     location_city_slug: Mapped[str | None] = mapped_column(
-        String(80),
+        String(60),
         nullable=True,
         comment="Slug of the customer's city",
     )
     location_source: Mapped[str | None] = mapped_column(
         String(16),
         nullable=True,
-        comment="How the location was set (e.g. chosen or detected)",
+        comment="How the location was set: user (chosen by the customer) | hint (suggested, e.g. from the device locale)",
     )
     location_updated_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
@@ -109,7 +109,7 @@ class CustomerUser(Base, UUIDMixin, TimestampMixin):
         default=True,
         server_default=sa.true(),
         nullable=False,
-        comment="Whether Explore may personalise results for this customer",
+        comment="Whether Explore may personalise results for this customer (default on; stored but not yet read)",
     )
 
     def __repr__(self) -> str:

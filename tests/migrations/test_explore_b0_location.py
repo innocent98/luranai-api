@@ -52,6 +52,20 @@ def test_upgrade_adds_columns_index_and_downgrade_reverses(scratch_db):
         assert name in customer_cols, name
         assert customer_cols[name]["nullable"] == customer_model.columns[name].nullable, name
     assert customer_cols["explore_personalisation_enabled"]["nullable"] is False
+    widths = {
+        ("tenants", "country_code"): 2,
+        ("tenants", "region_slug"): 40,
+        ("tenants", "city_slug"): 60,
+        ("tenants", "service_reach"): 16,
+        ("customer_users", "location_country_code"): 2,
+        ("customer_users", "location_region_slug"): 40,
+        ("customer_users", "location_city_slug"): 60,
+        ("customer_users", "location_source"): 16,
+        ("customer_users", "explore_location_choice"): 16,
+    }
+    for (table, name), width in widths.items():
+        cols = tenant_cols if table == "tenants" else customer_cols
+        assert cols[name]["type"].length == width, f"{table}.{name}"
     assert INDEX in {i["name"] for i in inspect(scratch_db).get_indexes("tenants")}
 
     command.downgrade(cfg, PRIOR)  # exactly one step back
