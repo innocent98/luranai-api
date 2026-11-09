@@ -1,0 +1,32 @@
+Luran Agent App (Tenant Version)
+
+What it is
+The Luran Agent App is for the people on your team who answer customers. It alerts you when a chat needs a human, and lets you chat live and resolve the chat from your phone.
+
+Where to get it
+- Android: the Luran Agent App is on Google Play. Search for "Luran Agent App".
+- iPhone: iOS coming soon.
+
+What the app does
+- Alerts you full-screen when a chat needs a human. Silent mode and Do Not Disturb settings on your phone can still block alerts, so check your phone settings.
+- The first agent to tap the alert takes over the chat.
+- Chat live with the customer, with typing indicators.
+- Send photos, up to 3 per message.
+- Quote-reply to a specific message.
+- See whether the customer is present, so you know if they are still there.
+- Resolve the chat with a note.
+- Missed chats: if nobody takes a chat, you get a missed-chat summary.
+- History: past chats are kept, and you can search them.
+- Ratings: see how customers rated chats you handled.
+- Availability: switch yourself available or unavailable.
+
+Which chats it covers
+Chats from your website widget and from your linked WhatsApp number. On WhatsApp, the customer sees "You're now chatting with <name>" when you take over. A photo you send in the app reaches the customer on WhatsApp as a photo.
+
+Using the dashboard instead
+Agents can also take over and answer chats from the dashboard, under Support. The app is for being alerted and replying quickly when you are away from a computer.
+
+If you do not get alerts
+- Check that you are signed in to the app and that your availability is switched on.
+- Check that the app is allowed to show notifications on your phone.
+- Check that your phone is not in silent mode or Do Not Disturb.

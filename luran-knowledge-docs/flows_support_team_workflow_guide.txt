@@ -1,164 +1,103 @@
-Flows, Support Operations, and Team Workflow Guide (Tenant Version)
+Flows, Support Operations and Team Workflow Guide (Tenant Version)
 
 Purpose
-This guide explains how to run structured support operations in Luran using flows, support queues, ticket lifecycle controls, and team roles.
+This guide explains how to run support in Luran using flows, the Support queues, tickets and team roles.
 
 Part A: Flows
 
 What flows are for
-Flows help you handle repeatable customer journeys with consistent steps.
-Use flows when you want predictable outcomes, faster triage, and cleaner escalation.
+A flow is a fixed path for a repeatable customer request. Use a flow when you want the same steps every time, such as a menu, a troubleshooting path or a booking question list.
 
-Common flow use cases
+Common flow uses
 - onboarding and setup help
 - billing issue triage
-- account access recovery paths
-- service request qualification
-- guided escalation preparation
+- account access help
+- service request questions
+- preparing a handover to your team
 
-Flow creation journey
-1. Open Flows from the left sidebar.
-2. Choose create flow (or start from a template).
-3. Add and connect steps to reflect your support process.
-4. Test key paths before activation.
-5. Activate flow when ready for customer use.
+Create a flow
+1. Open Flows from the sidebar (under Build).
+2. Create a flow, or start from a template.
+3. Add and connect steps to match your process.
+4. Test the main paths.
+5. Activate the flow when it is ready for customers.
 
-Flow lifecycle states
+Flow states
 - Draft: work in progress
-- Active: available for customer handling
-- Paused: temporarily inactive
-- Archived: retired flow
+- Active: available to customers
+- Paused: switched off for now
+- Archived: retired
 
-Flow quality checklist before activation
-- all customer choices are clear
-- escalation branch exists where needed
-- dead ends are removed
-- language matches your support tone
-- high-risk paths are reviewed by an admin
+Check before you activate
+- every choice is clear to the customer
+- there is a way to reach a person where needed
+- there are no dead ends
+- the wording matches your tone
 
-Plan-aware flow restrictions
-Flow creation and usage are controlled by your current plan.
-If you cannot create new flows, confirm:
-- your current flow count vs plan limit
-- subscription status
-- role permissions
+Flow limits by plan
+- Trial: the plan shows 1 flow, but the limit on steps per flow is 0, so a Trial flow cannot hold steps. Flows work from Lite.
+- Lite: 3 flows, up to 20 steps (nodes) per flow
+- Professional: 10 flows, up to 50 steps per flow
+- Growth: 25 flows, up to 100 steps per flow
+- Enterprise: unlimited
+Webhooks inside flows: Professional up to 3 per flow, Growth up to 10 per flow, Enterprise unlimited. Not on Trial or Lite.
+If you cannot create a flow, check your flow count against your plan, your subscription status and your role.
 
-Part B: Support Operations
+Automation and AI actions
+Automation (under Build) lets Luran do things in your systems during a conversation, such as looking up an order or creating a record, by securely calling your APIs. AI actions per plan: Trial 2, Lite 2, Professional 15, Growth 40.
 
-Support area overview
-Open Support in the sidebar to access:
-- Conversations
-- Tickets
+Part B: Support operations
 
-1) Conversations workflow
-Use Conversations to review active/escalated customer sessions.
+Open Support in the sidebar. It has two tabs: Conversations and Tickets.
 
-Typical process:
-1. filter queue by status
-2. open a conversation
-3. take over if unassigned
-4. continue customer support
-5. resolve or transition to ticket if needed
+Conversations
+1. Filter the list by status.
+2. Open a conversation.
+3. Take over a chat that needs a human and reply to the customer.
+4. Resolve the chat when it is done.
+You can see whether the customer is Active, Away or Offline.
+Only one person can take over a chat. If another agent has already taken it, you cannot.
 
-Important behavior:
-- agents can take over unassigned escalated conversations
-- if a conversation is already assigned to another agent, takeover is restricted
-- closed/resolved conversation states restrict further chat handling
+Tickets
+When the AI escalates a chat, a ticket is created for it.
+Ticket statuses: Open, In Progress, Resolved, Closed, and Missed. A ticket becomes Missed when nobody takes the chat in time. The customer gets a notice. A Missed ticket can still be taken over.
+Priority levels: low, medium, high, urgent.
+- Filter tickets by status, priority and "Assigned to me".
+- A Support Agent can resolve only the tickets assigned to them. A Tenant Admin can resolve any ticket.
+- Only a Tenant Admin can close a ticket.
+- Add a resolution note when you resolve. It is optional.
+- When an agent resolves a ticket, the customer is asked to rate the help they got.
 
-2) Tickets workflow
-Use Tickets for formal case tracking and resolution management.
+Part C: Roles
+Luran has three roles.
+- Tenant Admin: full control. Invites and manages team members, sets AI, widget and subscription settings, closes tickets.
+- Support Agent: takes over chats and works tickets assigned to them.
+- Viewer: read-only.
+Only a Tenant Admin can invite people, and only as Support Agent or Viewer. Open Team Members, choose Invite member, enter the email and name, pick the role and send the invitation.
+How many people you can invite depends on your plan: Trial 1, Lite 3, Professional 10, Growth 20, Enterprise unlimited. If invitations fail, check your limit and your subscription status.
 
-Ticket lifecycle
-- Open
-- In Progress
-- Resolved
-- Closed
+Part D: AI, flows and people together
+A good order is:
+1. Flows handle repeatable requests.
+2. The AI answers open questions from your knowledge.
+3. People handle exceptions and anything the AI cannot answer.
+You choose who answers first in Settings > AI Configuration: AI first, AI with human handoff, or Human only.
 
-Typical process:
-1. create ticket from escalated context
-2. assign owner
-3. work ticket to resolution
-4. add resolution notes
-5. close after confirmation
+When a chat needs a person
+Agents with the Luran Agent App are alerted full-screen on their phone. The first agent to tap takes over. If nobody takes it in time, the ticket is marked Missed. Email alerts also go out.
 
-Priority levels
-- low
-- medium
-- high
-- urgent
+Part E: Where to find things
+- Flows: Flows
+- Chats that need a person: Support > Conversations
+- Cases: Support > Tickets
+- Invite staff: Team Members
+- Tune the AI: Settings > AI Configuration
+- Chat appearance: Widget > Configuration
+- Results: Analytics
 
-Operational best practices
-- always assign urgent tickets quickly
-- require clear resolution notes
-- close only after customer-impact checks
-- link ticket handling back to knowledge/flow improvements
-
-Part C: Team Roles and Collaboration
-
-Tenant roles
-- Tenant Admin
-- Support Agent
-- Viewer
-
-What each role should focus on
-Tenant Admin:
-- controls team invitations and role management
-- configures AI, widget, and key tenant settings
-- oversees subscription/capability decisions
-
-Support Agent:
-- handles conversation takeover and customer support
-- works assigned tickets
-- records clean resolution outcomes
-
-Viewer:
-- observes operations and reporting
-- no administrative management actions
-
-Team invitation journey
-1. Open Team Members.
-2. Invite new member.
-3. choose the appropriate role.
-4. confirm seat/limit availability under current plan.
-
-Plan-aware team restrictions
-Team size is controlled by your plan.
-If invitations fail, review current member limits and subscription status.
-
-Part D: AI + Flow + Human handoff model
-
-Recommended sequence
-1. Let flows handle repeatable journeys first.
-2. Let AI answer open-ended in-scope questions.
-3. Escalate to human support for exceptions, risk cases, or unresolved issues.
-
-This model gives:
-- better consistency
-- faster handling of common requests
-- cleaner human focus on high-value cases
-
-Part E: Navigation quick map (for operators)
-- Build structured journeys: Flows
-- Work escalated chat sessions: Support → Conversations
-- Manage case lifecycle: Support → Tickets
-- Invite/organize support staff: Team Members
-- Tune assistant behavior: Settings → AI Configuration
-- Manage customer-facing chat appearance: Widget
-- Improve quality with metrics: Analytics
-
-Part F: Continuous improvement loop
-Weekly cycle:
-1. review escalated conversations
-2. review unresolved and reopened tickets
-3. identify repeated causes
-4. update knowledge and flow branches
-5. adjust AI settings where needed
-
-Monthly cycle:
-1. review ratings trends
-2. review flow performance
-3. review support workload by queue and role
-4. align team capacity with plan capabilities
-
-Final principle
-Strong support operations come from role clarity, predictable flow design, disciplined ticket handling, and regular updates to knowledge and AI guidance.
+Part F: Weekly routine
+1. Review chats that were escalated or missed.
+2. Look at unresolved tickets.
+3. Note questions that repeat.
+4. Add knowledge for them, or build a flow.
+5. Check ratings in Analytics > Customer Ratings.

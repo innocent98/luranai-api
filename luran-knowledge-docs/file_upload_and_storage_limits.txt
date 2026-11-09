@@ -1,55 +1,45 @@
-File Upload and Storage Limits
+Knowledge Upload and Storage Limits
 
-How file upload works (for tenant admins)
-- Go to your Knowledge section and upload a file.
-- Supported file types: `.txt`, `.md`, `.pdf`, `.docx`.
-- Max file size: `10 MB` per file.
-- Empty files are rejected.
-- Files with no meaningful text (less than 10 extracted characters) are rejected.
+How upload works (for Tenant Admins)
+- Open Knowledge Base in the sidebar and choose Upload knowledge.
+- The File upload tab accepts .txt, .md, .pdf and .docx files, up to 10 MB each.
+- Empty files are rejected. A file with no readable text is rejected.
+- The URL scraping tab adds a webpage as a source. It is available from Lite and above, not on Trial.
+
+URL sources
+- Only http and https addresses work. Private and internal addresses are blocked.
+- A page with too little text (under 100 characters) is rejected.
+- Navigation, headers and footers are removed before the page is read.
 
 What happens after you upload
 - Luran accepts the upload and queues it for background processing.
-- Your source status starts as `PROCESSING`.
-- Luran extracts text, splits it into chunks, and creates embeddings.
-- Once processing succeeds, status becomes `ACTIVE`.
-- If processing fails, status becomes `FAILED`.
+- The status starts as Processing.
+- Luran reads the text, splits it into chunks and indexes it.
+- When it succeeds, the status becomes Active.
+- If it fails, the status becomes Failed. The page shows the reason as returned. Examples are a document that is too short or a file with no readable text. Upload again after fixing it.
 
-When your AI agent starts using the file
-- Your agent uses knowledge from processed chunks in your knowledge base.
-- In practice, treat `ACTIVE` as the ready state for full use.
-- If a source is `PROCESSING`, results can be incomplete until processing finishes.
+When the AI starts using a file
+The AI uses a source once its status is Active. While a source is Processing, answers can be incomplete.
 
-Storage and source limits
-- Limits are enforced by your subscription capabilities.
-- Two limits are checked: total storage (MB) and total number of knowledge sources.
+Limits by plan
+- Trial: 2 knowledge sources, 10 MB
+- Lite: 20 sources, 50 MB
+- Professional: 50 sources, 200 MB
+- Growth: 100 sources, 500 MB
+- Enterprise: unlimited
 
-Default storage limits by tier
-- trial: `10 MB`
-- lite: `50 MB`
-- professional: `200 MB`
-- growth: `500 MB`
-- enterprise: unlimited
+If you reach a limit
+The upload is blocked. For storage, you see a storage limit error. Delete old sources you no longer need, or move to a plan with a higher limit.
 
-Default source-count examples
-- trial: `2` sources
-- higher tiers: larger limits based on plan
-- URL/webpage sources are plan-gated (for example, trial can be file-only).
-
-What counts toward storage
-- File uploads and URL knowledge sources
-- Sources in `ACTIVE` and `PROCESSING` states
-
-What does not count toward this storage metric
-- Conversations
-- Widget settings
-- Team members
-
-If you hit a limit
-- Upload is blocked.
-- You receive a clear error with current usage and plan limit.
-- Upgrade your plan or remove old/inactive knowledge sources.
+What counts toward the limits
+Uploaded files and URL sources count. Conversations, widget settings and team members do not use knowledge storage.
 
 If you delete a source
-- The source is set to `INACTIVE`.
-- Its chunks are deactivated and vectors are removed.
-- This helps reduce active knowledge footprint and usage.
+- The source is set to Inactive and no longer used by the AI. Its content is removed from search.
+- Only a Tenant Admin can delete a source.
+- It stops counting toward your active knowledge.
+
+Other uploads in Luran
+- Offerings photos: JPEG, PNG or WEBP, up to 5 MB each. See the Offerings file.
+- Widget logo: up to 5 MB. See the widget file.
+- Customer photos in chat: up to 10 MB each. See the customer chat features file.

@@ -1,0 +1,37 @@
+Paying in US Dollars and International Billing (Tenant Version)
+
+HOLD BACK: do not upload this file to a live knowledge base until US dollar billing is live in production. Upload it in the same release.
+
+Luran takes payment in two currencies. Customers in Nigeria pay in naira. Customers elsewhere pay in US dollars (USD).
+
+Which currency you pay in
+- It depends on where you pay from, not on a setting you choose.
+- Customers in Nigeria pay in naira (NGN). Customers in other countries pay in USD. If your location cannot be worked out, you pay in USD.
+- Check the currency and the amount on the checkout page before you pay.
+- While you have an active paid plan (Lite, Professional or Growth), your currency stays the same until the paid period ends, including renewals, upgrades and downgrades. This includes a cancelled plan whose paid period has not ended.
+- If you have no active paid plan (on a trial, never paid, or your plan ended), the currency is worked out again the next time you start checkout.
+- Naira payments are processed by Paystack. US dollar payments are processed by Flutterwave.
+
+Prices in US dollars
+- Trial: free for 30 days
+- Lite: USD 15 per month, or USD 150 per year
+- Professional: USD 40 per month, or USD 400 per year
+- Growth: USD 70 per month, or USD 700 per year
+- Enterprise: per team member, see below
+
+The yearly price is 10 times the monthly price. What each plan includes (conversations, knowledge sources, WhatsApp numbers and so on) is the same in both currencies. See the pricing file for the limits.
+
+Enterprise: priced per team member
+- Enterprise costs NGN 3,000 or USD 3 per team member per month. The yearly price is 10 times the monthly price.
+- Enterprise is arranged with our team. Contact sales at sales@luranai.com.
+- Our team prepares an Enterprise offer for your workspace with the number of members and the billing period. The amount is worked out from those two things. The offer is valid for 14 days and can be paid once, by card.
+- You pay the offer from your billing page in your own currency.
+
+Changing plan when you pay in US dollars
+- Upgrade: takes effect straight away. You pay a first charge for the new plan, reduced by credit for the unused part of your old plan. The minimum charge is USD 1.00. Your old plan stops renewing once the new payment is confirmed.
+- Downgrade: takes effect when your current period ends. Renewals stop now, you keep your current plan until then, and you pay for the smaller plan when the period ends.
+- Cancel: always takes effect at the end of the paid period. Renewals stop and you keep access until the period ends. The status on your Subscription page can still read Active until then.
+- There are no refunds. A downgrade or cancellation does not refund the current period.
+
+Refunds and card problems
+Refunds are not issued. If a payment looks wrong, contact support with the date and amount.
