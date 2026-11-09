@@ -1,0 +1,47 @@
+{
+  "description": "The same event again: already_processed.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/webhooks/paystack",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "x-paystack-signature": "<redacted>"
+    },
+    "body": {
+      "event": "charge.success",
+      "data": {
+        "reference": "luran_sub_37fed9a2_3ab5b4bc",
+        "amount": 1500000,
+        "currency": "NGN",
+        "channel": "card",
+        "status": "success",
+        "customer": {
+          "email": "ng.placeholder@example.com",
+          "customer_code": "CUS_placeholder1"
+        },
+        "authorization": {
+          "authorization_code": "AUTH_placeholder1",
+          "country_code": "US"
+        }
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "status": "success",
+      "message": "Webhook processed",
+      "result": {
+        "status": "already_processed"
+      }
+    }
+  },
+  "note": "SIMULATED provider event: sent by the capture script, signed with the app's (fake) Paystack secret key. Not a captured Paystack delivery.",
+  "redacted": [
+    "request.header.x-paystack-signature"
+  ]
+}

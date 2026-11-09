@@ -1,0 +1,42 @@
+{
+  "description": "Trial tenant that signed up from US: USD. billing_currency_locked is false (no active paid subscription).",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/subscription/my-subscription",
+    "query": {},
+    "headers": {
+      "authorization": "Bearer <redacted>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "tenant_id": "3ee17d29-c817-4d29-aa46-ea7fb170ac65",
+      "tenant_name": "placeholder_us_inc",
+      "subscription_tier": "trial",
+      "subscription_status": "trialing",
+      "billing_cycle": null,
+      "trial_ends_at": "2026-12-09T00:21:02.140613Z",
+      "subscription_starts_at": null,
+      "subscription_ends_at": null,
+      "next_billing_date": null,
+      "can_upgrade": true,
+      "can_cancel": false,
+      "is_trial": true,
+      "days_until_expiry": 29,
+      "billing_currency": "USD",
+      "billing_provider": null,
+      "billing_currency_locked": false,
+      "checkout_available": true,
+      "current_plan_price": null,
+      "enterprise_offer": null
+    }
+  },
+  "redacted": [
+    "request.header.authorization"
+  ]
+}

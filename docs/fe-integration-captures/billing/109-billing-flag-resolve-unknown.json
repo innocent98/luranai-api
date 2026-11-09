@@ -1,0 +1,29 @@
+{
+  "description": "Resolving an unknown flag: 404 flag_not_found.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/platform/subscriptions/billing-flags/11111111-1111-4111-8111-111111111111/resolve",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "cookies_sent": [
+        "access_token"
+      ]
+    },
+    "body": {
+      "resolution": "nothing here"
+    }
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": {
+        "code": "flag_not_found",
+        "message": "Billing flag not found"
+      }
+    }
+  }
+}

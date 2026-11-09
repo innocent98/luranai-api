@@ -1,0 +1,32 @@
+{
+  "description": "The provider's charge (1.00 USD) does not match the checkout: 409 payment_mismatch, nothing is activated, the row is marked failed. If the customer really paid, this is a manual refund: show the support message.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/subscription/upgrade/verify",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer <redacted>"
+    },
+    "body": {
+      "reference": "luran_usd_3ee17d29_f9b13151a681",
+      "transaction_id": "9003"
+    }
+  },
+  "response": {
+    "status": 409,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": {
+        "code": "payment_mismatch",
+        "message": "This payment does not match the checkout. You have not been upgraded; contact support if you were charged."
+      }
+    }
+  },
+  "note": "SIMULATED: the Flutterwave side is the capture script's fake server. The mismatching amount is the capture script's.",
+  "redacted": [
+    "request.header.authorization"
+  ]
+}

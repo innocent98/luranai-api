@@ -1,0 +1,26 @@
+{
+  "description": "A JSON body without an event name (valid hash): 400.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/webhooks/flutterwave",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "verif-hash": "placeholder-webhook-hash"
+    },
+    "body": {
+      "event": "",
+      "data": {}
+    }
+  },
+  "response": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "error": "Missing event type"
+    }
+  },
+  "note": "SIMULATED provider event: sent by the capture script with the placeholder verif-hash. The payload shape comes from the code's reading of Flutterwave's docs, not from a captured delivery."
+}

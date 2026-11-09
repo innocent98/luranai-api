@@ -1,0 +1,39 @@
+{
+  "description": "The charge succeeded: Luran re-verifies it with the provider and activates the plan immediately. subscription_code is null for Flutterwave.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/subscription/upgrade/verify",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer <redacted>"
+    },
+    "body": {
+      "reference": "luran_usd_3ee17d29_48d858fefd6a",
+      "transaction_id": "9001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "status": "success",
+      "reference": "luran_usd_3ee17d29_48d858fefd6a",
+      "amount": 1500,
+      "currency": "USD",
+      "paid_at": "2026-11-09T00:21:09Z",
+      "channel": "card",
+      "customer_email": "us.placeholder@example.com",
+      "subscription_code": null,
+      "provider": "flutterwave",
+      "tier": "lite",
+      "billing_cycle": "monthly"
+    }
+  },
+  "note": "SIMULATED: the Flutterwave side is the capture script's fake server. The charge, its amount and the subscription are the fake's.",
+  "redacted": [
+    "request.header.authorization"
+  ]
+}

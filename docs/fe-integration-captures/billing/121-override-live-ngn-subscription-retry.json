@@ -1,0 +1,32 @@
+{
+  "description": "The same override again: Paystack now reports the subscription as non-renewing, which counts as already stopped, so the override completes (cancelled_subscription true).",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/platform/subscriptions/37fed9a2-c6c5-4378-ab73-1803cfec7a7e/billing-currency",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "cookies_sent": [
+        "access_token"
+      ]
+    },
+    "body": {
+      "currency": "USD",
+      "reason": "Customer relocated abroad"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "tenant_id": "37fed9a2-c6c5-4378-ab73-1803cfec7a7e",
+      "billing_currency": "USD",
+      "billing_currency_locked_at": "2026-11-09T00:21:11.502317Z",
+      "cancelled_subscription": true,
+      "subscription_ends_at": "2026-12-09T00:21:09Z"
+    }
+  },
+  "note": "SIMULATED: the Paystack side is the capture script's fake server. The fake's subscription status is non-renewing after the first attempt."
+}

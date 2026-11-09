@@ -1,0 +1,27 @@
+{
+  "description": "Error: another tenant's reference: 403 with a plain string detail.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/subscription/upgrade/verify",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer <redacted>"
+    },
+    "body": {
+      "reference": "luran_sub_37fed9a2_3ab5b4bc"
+    }
+  },
+  "response": {
+    "status": 403,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": "Unauthorized: Transaction belongs to different tenant"
+    }
+  },
+  "redacted": [
+    "request.header.authorization"
+  ]
+}

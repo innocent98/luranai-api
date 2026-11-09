@@ -1,0 +1,32 @@
+{
+  "description": "Provider failure while stopping renewals: 502 and detail is an OBJECT; nothing changed.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/subscription/downgrade",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer <redacted>"
+    },
+    "body": {
+      "tier": "lite",
+      "reason": "Too expensive"
+    }
+  },
+  "response": {
+    "status": 502,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": {
+        "code": "provider_error",
+        "message": "Payment provider error"
+      }
+    }
+  },
+  "note": "SIMULATED: the Flutterwave side is the capture script's fake server. The fake answers 500 to the cancel call.",
+  "redacted": [
+    "request.header.authorization"
+  ]
+}

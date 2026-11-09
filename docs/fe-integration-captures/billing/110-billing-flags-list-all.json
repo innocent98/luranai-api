@@ -1,0 +1,37 @@
+{
+  "description": "All flags (status=all), including the resolved one.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/platform/subscriptions/billing-flags",
+    "query": {
+      "status": "all"
+    },
+    "headers": {
+      "cookies_sent": [
+        "access_token"
+      ]
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": [
+      {
+        "id": "7d25f5c0-2fff-45ec-88d6-1ee0b1dd6418",
+        "tenant_id": "37fed9a2-c6c5-4378-ab73-1803cfec7a7e",
+        "tenant_name": "placeholder_ng_ltd",
+        "reason": "non_ng_card_on_naira",
+        "card_country": "US",
+        "status": "resolved",
+        "payment_reference": "luran_sub_37fed9a2_3ab5b4bc",
+        "created_at": "2026-11-09T00:21:09.563380Z",
+        "reviewed_by": "7a5d463c-a03a-4fb8-9467-3ff131d48091",
+        "reviewed_at": "2026-11-09T00:21:10.907069Z",
+        "resolution": "Checked: a travelling customer, payment accepted"
+      }
+    ]
+  }
+}

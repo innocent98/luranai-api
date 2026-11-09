@@ -1,0 +1,39 @@
+{
+  "description": "The provider says the charge is still pending: 200 with status pending. Poll again; do not show a result yet.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/subscription/upgrade/verify",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer <redacted>"
+    },
+    "body": {
+      "reference": "luran_usd_3ee17d29_48d858fefd6a",
+      "transaction_id": "9001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "status": "pending",
+      "reference": "luran_usd_3ee17d29_48d858fefd6a",
+      "amount": 1500,
+      "currency": "USD",
+      "paid_at": null,
+      "channel": null,
+      "customer_email": "us.placeholder@example.com",
+      "subscription_code": null,
+      "provider": "flutterwave",
+      "tier": "lite",
+      "billing_cycle": "monthly"
+    }
+  },
+  "note": "SIMULATED: the Flutterwave side is the capture script's fake server.",
+  "redacted": [
+    "request.header.authorization"
+  ]
+}

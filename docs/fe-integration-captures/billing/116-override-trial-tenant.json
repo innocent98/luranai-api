@@ -1,0 +1,31 @@
+{
+  "description": "Override a tenant with no live subscription (a trial): 200, cancelled_subscription false, subscription_ends_at null.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/platform/subscriptions/f1dee341-5f11-470f-8941-fbdd9c3d7b10/billing-currency",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "cookies_sent": [
+        "access_token"
+      ]
+    },
+    "body": {
+      "currency": "NGN",
+      "reason": "Customer moved to Lagos"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "tenant_id": "f1dee341-5f11-470f-8941-fbdd9c3d7b10",
+      "billing_currency": "NGN",
+      "billing_currency_locked_at": "2026-11-09T00:21:11.433097Z",
+      "cancelled_subscription": false,
+      "subscription_ends_at": null
+    }
+  }
+}

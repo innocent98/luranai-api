@@ -1,0 +1,28 @@
+{
+  "description": "Error: downgrading to the current tier (a plain string detail).",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/subscription/downgrade",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer <redacted>"
+    },
+    "body": {
+      "tier": "growth",
+      "reason": "test"
+    }
+  },
+  "response": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": "Use upgrade endpoint for tier increases"
+    }
+  },
+  "redacted": [
+    "request.header.authorization"
+  ]
+}

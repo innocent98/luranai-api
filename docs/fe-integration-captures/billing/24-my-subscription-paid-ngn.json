@@ -1,0 +1,42 @@
+{
+  "description": "Paid NGN tenant: billing_provider paystack, billing_currency_locked true, current_plan_price in kobo.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/subscription/my-subscription",
+    "query": {},
+    "headers": {
+      "authorization": "Bearer <redacted>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "tenant_id": "37fed9a2-c6c5-4378-ab73-1803cfec7a7e",
+      "tenant_name": "placeholder_ng_ltd",
+      "subscription_tier": "lite",
+      "subscription_status": "active",
+      "billing_cycle": "monthly",
+      "trial_ends_at": null,
+      "subscription_starts_at": "2026-11-09T00:21:09.559304Z",
+      "subscription_ends_at": null,
+      "next_billing_date": "2026-12-09T00:21:09.559304Z",
+      "can_upgrade": true,
+      "can_cancel": true,
+      "is_trial": false,
+      "days_until_expiry": null,
+      "billing_currency": "NGN",
+      "billing_provider": "paystack",
+      "billing_currency_locked": true,
+      "checkout_available": true,
+      "current_plan_price": 1500000,
+      "enterprise_offer": null
+    }
+  },
+  "redacted": [
+    "request.header.authorization"
+  ]
+}

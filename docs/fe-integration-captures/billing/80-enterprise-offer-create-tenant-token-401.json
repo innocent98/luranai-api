@@ -1,0 +1,29 @@
+{
+  "description": "A tenant token on the platform endpoint: 401 (it fails the platform-admin check first).",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/platform/subscriptions/beb227a6-ab35-4ef9-8932-df9b3893ac5b/enterprise-offer",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer <redacted>"
+    },
+    "body": {
+      "members": 5,
+      "billing_cycle": "monthly",
+      "reason": "five seats"
+    }
+  },
+  "response": {
+    "status": 401,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": "Could not validate credentials"
+    }
+  },
+  "redacted": [
+    "request.header.authorization"
+  ]
+}

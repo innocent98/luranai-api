@@ -1,0 +1,42 @@
+{
+  "description": "After the cancel event: subscription_ends_at is the end of the paid period.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/subscription/my-subscription",
+    "query": {},
+    "headers": {
+      "authorization": "Bearer <redacted>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "tenant_id": "4ac7f055-43fc-4ffe-a483-2f9bc3d47af4",
+      "tenant_name": "placeholder_webhook_inc",
+      "subscription_tier": "professional",
+      "subscription_status": "active",
+      "billing_cycle": "monthly",
+      "trial_ends_at": null,
+      "subscription_starts_at": "2026-11-09T00:21:10Z",
+      "subscription_ends_at": "2026-12-09T00:21:10Z",
+      "next_billing_date": "2026-12-09T00:21:10Z",
+      "can_upgrade": true,
+      "can_cancel": true,
+      "is_trial": false,
+      "days_until_expiry": 29,
+      "billing_currency": "USD",
+      "billing_provider": "flutterwave",
+      "billing_currency_locked": true,
+      "checkout_available": true,
+      "current_plan_price": 4000,
+      "enterprise_offer": null
+    }
+  },
+  "redacted": [
+    "request.header.authorization"
+  ]
+}

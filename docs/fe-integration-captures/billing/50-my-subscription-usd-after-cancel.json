@@ -1,0 +1,42 @@
+{
+  "description": "After a USD cancel the status is STILL active; only subscription_ends_at moved (to the end of the paid period, without the 3-day grace).",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/subscription/my-subscription",
+    "query": {},
+    "headers": {
+      "authorization": "Bearer <redacted>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "tenant_id": "3ee17d29-c817-4d29-aa46-ea7fb170ac65",
+      "tenant_name": "placeholder_us_inc",
+      "subscription_tier": "professional",
+      "subscription_status": "active",
+      "billing_cycle": "monthly",
+      "trial_ends_at": null,
+      "subscription_starts_at": "2026-11-09T00:21:09Z",
+      "subscription_ends_at": "2026-12-09T00:21:09Z",
+      "next_billing_date": "2026-12-09T00:21:09Z",
+      "can_upgrade": true,
+      "can_cancel": true,
+      "is_trial": false,
+      "days_until_expiry": 29,
+      "billing_currency": "USD",
+      "billing_provider": "flutterwave",
+      "billing_currency_locked": true,
+      "checkout_available": true,
+      "current_plan_price": 4000,
+      "enterprise_offer": null
+    }
+  },
+  "redacted": [
+    "request.header.authorization"
+  ]
+}

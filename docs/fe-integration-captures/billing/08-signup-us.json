@@ -1,0 +1,29 @@
+{
+  "description": "Signup with signup_country US: the tenant starts with billing_currency USD.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/auth/register-company",
+    "query": {},
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "company_name": "Placeholder US Inc",
+      "admin_full_name": "Pat Placeholder",
+      "admin_email": "us.placeholder@example.com",
+      "signup_country": "US"
+    }
+  },
+  "response": {
+    "status": 201,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "message": "Company registered successfully. Please check your email to verify your account.",
+      "tenant_id": "3ee17d29-c817-4d29-aa46-ea7fb170ac65",
+      "admin_email": "us.placeholder@example.com",
+      "verification_required": true
+    }
+  }
+}

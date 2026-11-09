@@ -1,0 +1,32 @@
+{
+  "description": "subscription.cancelled for the tenant's recorded subscription: access continues to the end of the period.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/webhooks/flutterwave",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "verif-hash": "placeholder-webhook-hash"
+    },
+    "body": {
+      "event": "subscription.cancelled",
+      "data": {
+        "id": 7006,
+        "customer": {
+          "email": "wh.placeholder@example.com"
+        },
+        "status": "cancelled"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "status": "processed"
+    }
+  },
+  "note": "SIMULATED provider event. UNVERIFIED on the sandbox: the real subscription.cancelled payload shape (this one is what the code reads)."
+}

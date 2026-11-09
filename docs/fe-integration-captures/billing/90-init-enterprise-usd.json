@@ -1,0 +1,35 @@
+{
+  "description": "Enterprise checkout for a USD offer: currency, provider, plan and amount come from the offer; checkout_country is ignored.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/subscription/upgrade/initialize",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer <redacted>"
+    },
+    "body": {
+      "tier": "enterprise",
+      "billing_cycle": "annual",
+      "checkout_country": "NG"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "authorization_url": "https://checkout.flutterwave.example/pay/luran_usd_beb227a6_6efa81ff9a96",
+      "access_code": null,
+      "reference": "luran_usd_beb227a6_6efa81ff9a96",
+      "amount": 120000,
+      "currency": "USD",
+      "provider": "flutterwave"
+    }
+  },
+  "note": "SIMULATED: the Flutterwave side is the capture script's fake server.",
+  "redacted": [
+    "request.header.authorization"
+  ]
+}

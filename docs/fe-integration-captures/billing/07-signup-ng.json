@@ -1,0 +1,30 @@
+{
+  "description": "Signup with signup_country NG: the tenant starts with billing_currency NGN.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/auth/register-company",
+    "query": {},
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "company_name": "Placeholder NG Ltd",
+      "admin_full_name": "Pat Placeholder",
+      "admin_email": "ng.placeholder@example.com",
+      "signup_country": "NG"
+    }
+  },
+  "response": {
+    "status": 201,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "message": "Company registered successfully. Please check your email to verify your account.",
+      "tenant_id": "37fed9a2-c6c5-4378-ab73-1803cfec7a7e",
+      "admin_email": "ng.placeholder@example.com",
+      "verification_required": true
+    }
+  },
+  "note": "The admin's temporary password is only e-mailed, so the script activated this user and set a known password through the project's own code on the scratch database, then signed in over HTTP (setup calls, not captured)."
+}

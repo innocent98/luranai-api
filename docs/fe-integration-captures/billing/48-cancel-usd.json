@@ -1,0 +1,34 @@
+{
+  "description": "USD cancel: always end of period (immediate is ignored). Renewals stop at the provider, access continues to ends_at, refund_eligible false. can_reactivate_until is returned but there is NO reactivation endpoint.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/subscription/cancel",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer <redacted>"
+    },
+    "body": {
+      "reason": "Closing the account",
+      "immediate": true
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "message": "Subscription will be canceled on 2026-12-09",
+      "status": "active",
+      "ends_at": "2026-12-09T00:21:09Z",
+      "refund_eligible": false,
+      "can_reactivate_until": "2026-12-09T00:21:09Z",
+      "provider_cancel": "ok"
+    }
+  },
+  "note": "SIMULATED: the Flutterwave side is the capture script's fake server. `immediate: true` was sent on purpose: it is ignored for USD.",
+  "redacted": [
+    "request.header.authorization"
+  ]
+}

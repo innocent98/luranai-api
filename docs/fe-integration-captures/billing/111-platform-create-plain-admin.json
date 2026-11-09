@@ -1,0 +1,36 @@
+{
+  "description": "Super admin creates a plain ADMIN (used to show the 403).",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/platform/auth/admins",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "cookies_sent": [
+        "access_token"
+      ]
+    },
+    "body": {
+      "email": "admin.placeholder@example.com",
+      "password": "Placeholder-Pass-123!",
+      "full_name": "Pat Admin",
+      "role": "ADMIN"
+    }
+  },
+  "response": {
+    "status": 201,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "email": "admin.placeholder@example.com",
+      "full_name": "Pat Admin",
+      "role": "ADMIN",
+      "id": "7b70f459-db15-466a-8822-4f5692e1ec94",
+      "is_active": true,
+      "last_login_at": null,
+      "created_at": "2026-11-09T00:21:10.932651Z",
+      "updated_at": "2026-11-09T00:21:10.932651Z"
+    }
+  }
+}

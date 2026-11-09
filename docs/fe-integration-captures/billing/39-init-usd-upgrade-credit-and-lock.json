@@ -1,0 +1,35 @@
+{
+  "description": "A paid USD tenant upgrades mid-period AND sends checkout_country NG. The lock ignores the country (still USD/Flutterwave), and amount is LOWER than the professional price (4000): the unused part of the lite period is credited.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/subscription/upgrade/initialize",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer <redacted>"
+    },
+    "body": {
+      "tier": "professional",
+      "billing_cycle": "monthly",
+      "checkout_country": "NG"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "authorization_url": "https://checkout.flutterwave.example/pay/luran_usd_3ee17d29_a89f586ad581",
+      "access_code": null,
+      "reference": "luran_usd_3ee17d29_a89f586ad581",
+      "amount": 3001,
+      "currency": "USD",
+      "provider": "flutterwave"
+    }
+  },
+  "note": "SIMULATED: the Flutterwave side is the capture script's fake server. The period start was back-dated 10 days through the scratch database (a real period takes 30 days), so the credit is about 20/30 of the lite price.",
+  "redacted": [
+    "request.header.authorization"
+  ]
+}

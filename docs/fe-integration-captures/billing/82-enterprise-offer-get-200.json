@@ -1,0 +1,30 @@
+{
+  "description": "GET the open offer (the shape adds provider and status to my-subscription's).",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/platform/subscriptions/beb227a6-ab35-4ef9-8932-df9b3893ac5b/enterprise-offer",
+    "query": {},
+    "headers": {
+      "cookies_sent": [
+        "access_token"
+      ]
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "offer_id": "af79c285-772c-4e28-bfca-3b660d8b3f69",
+      "currency": "USD",
+      "members": 25,
+      "billing_cycle": "monthly",
+      "amount": 7500,
+      "amount_display": "$75",
+      "provider": "flutterwave",
+      "status": "open"
+    }
+  }
+}

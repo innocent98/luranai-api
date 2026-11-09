@@ -1,0 +1,28 @@
+{
+  "description": "Error: a trial cannot be cancelled (plain string detail).",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/subscription/cancel",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer <redacted>"
+    },
+    "body": {
+      "reason": "testing",
+      "immediate": false
+    }
+  },
+  "response": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": "Cannot cancel trial subscription. Trial will expire automatically."
+    }
+  },
+  "redacted": [
+    "request.header.authorization"
+  ]
+}

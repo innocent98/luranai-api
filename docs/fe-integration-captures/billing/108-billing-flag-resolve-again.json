@@ -1,0 +1,29 @@
+{
+  "description": "Resolving a resolved flag: 409 already_resolved.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/platform/subscriptions/billing-flags/7d25f5c0-2fff-45ec-88d6-1ee0b1dd6418/resolve",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "cookies_sent": [
+        "access_token"
+      ]
+    },
+    "body": {
+      "resolution": "again"
+    }
+  },
+  "response": {
+    "status": 409,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": {
+        "code": "already_resolved",
+        "message": "This billing flag has already been resolved."
+      }
+    }
+  }
+}

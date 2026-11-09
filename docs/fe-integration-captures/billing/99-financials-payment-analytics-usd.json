@@ -1,0 +1,61 @@
+{
+  "description": "Payment analytics in USD. Money is a major-unit float in the requested currency; available_currencies lists the currencies that have payments.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/platform/financials/payment-analytics",
+    "query": {
+      "currency": "USD"
+    },
+    "headers": {
+      "cookies_sent": [
+        "access_token"
+      ]
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "period_days": 30,
+      "total_attempts": 9,
+      "status_counts": {
+        "success": 7,
+        "failed": 1,
+        "pending": 1
+      },
+      "success_rate": 77.77777777777779,
+      "successful_revenue": 1410.01,
+      "potential_lost_revenue": 30.01,
+      "payment_methods": {
+        "unknown": {
+          "count": 2.0,
+          "success": 0.0,
+          "failed": 1.0,
+          "success_rate": 0.0
+        },
+        "card": {
+          "count": 7.0,
+          "success": 7.0,
+          "failed": 0.0,
+          "success_rate": 100.0
+        }
+      },
+      "recent_failures": [
+        {
+          "payment_reference": "luran_usd_3ee17d29_f9b13151a681",
+          "amount": 30.01,
+          "tenant_id": "3ee17d29-c817-4d29-aa46-ea7fb170ac65",
+          "created_at": "2026-11-09T00:21:09.847436+00:00"
+        }
+      ],
+      "currency": "USD",
+      "available_currencies": [
+        "NGN",
+        "USD"
+      ]
+    }
+  }
+}

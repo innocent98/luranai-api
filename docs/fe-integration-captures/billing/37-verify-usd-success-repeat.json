@@ -1,0 +1,38 @@
+{
+  "description": "Verify is idempotent: calling it again (or after the webhook) returns the same success.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/subscription/upgrade/verify",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer <redacted>"
+    },
+    "body": {
+      "reference": "luran_usd_3ee17d29_48d858fefd6a",
+      "transaction_id": "9001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "status": "success",
+      "reference": "luran_usd_3ee17d29_48d858fefd6a",
+      "amount": 1500,
+      "currency": "USD",
+      "paid_at": "2026-11-09T00:21:09Z",
+      "channel": "card",
+      "customer_email": "us.placeholder@example.com",
+      "subscription_code": null,
+      "provider": "flutterwave",
+      "tier": "lite",
+      "billing_cycle": "monthly"
+    }
+  },
+  "redacted": [
+    "request.header.authorization"
+  ]
+}
