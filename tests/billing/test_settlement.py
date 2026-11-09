@@ -413,3 +413,41 @@ def test_create_transaction_paystack_data_is_written_with_the_row(db_session):
     )
     db_session.expire_all()
     assert db_session.get(type(marked), marked.id).paystack_data == {"upgrade_credit_minor": 5}
+
+
+# --- fix wave B / G1: Paystack settlement clears subscription_ends_at -------------------------
+
+
+@pytest.mark.parametrize("prior_currency", ["NGN", "USD"])
+def test_paystack_settlement_clears_past_ends_at(db_session, prior_currency):
+    from types import SimpleNamespace
+
+    from app.api.deps import verify_subscription_active
+    from app.services.billing.currency import has_active_paid_subscription
+
+    tenant = _tenant(
+        db_session,
+        tier="lite",
+        status="canceled",
+        currency=prior_currency,
+        provider="flutterwave" if prior_currency == "USD" else "paystack",
+    )
+    tenant.subscription_ends_at = datetime.now(UTC) - timedelta(days=5)
+    db_session.commit()
+    tx = _tx(db_session, tenant)
+
+    WebhookHandlerService(db_session).handle_event("charge.success", _payload(tx.reference, "NG"))
+    db_session.expire_all()
+    db_session.refresh(tenant)
+
+    assert tenant.subscription_ends_at is None
+    assert has_active_paid_subscription(tenant, datetime.now(UTC)) is True
+
+    import asyncio
+
+    result = asyncio.run(
+        verify_subscription_active(current_user=SimpleNamespace(tenant_id=tenant.id), db=db_session)
+    )
+    assert result.id == tenant.id
+    db_session.refresh(tenant)
+    assert tenant.subscription_status == "active"

@@ -223,6 +223,10 @@ class WebhookHandlerService:
             try:
                 if tenant is not None:
                     tenant.billing_provider = "paystack"
+                    # A Paystack period has no fixed end: a leftover end date (a cancel at
+                    # period end, a Flutterwave period) would flip the tenant back to
+                    # canceled/402 on the next request after paying.
+                    tenant.subscription_ends_at = None
                     confirm_billing_currency(tenant, transaction.currency, transaction.paid_at)
                 authorization = data.get("authorization") or {}
                 card_country = authorization.get("country_code")
