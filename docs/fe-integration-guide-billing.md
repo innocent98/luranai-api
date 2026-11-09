@@ -1498,7 +1498,16 @@ Response:
 
 Body: `{"currency": "USD", "reason": "..."}` (`reason` is stored in the audit trail). If the tenant has a **live** subscription in the other
 currency, the provider subscription is cancelled and access runs to the end of the paid period; the tenant re-subscribes in the new currency.
-Without a live subscription (a trial) only the currency changes.
+Without a live subscription (a trial, or a lapsed tenant) only the stored currency changes.
+
+**Under the soft lock (spec §16) an override on a trial or lapsed tenant changes only the displayed/initial currency.** Checkout re-derives
+the currency from the request country as soon as there is no active paid subscription (§2), so the override does not pin that tenant to the new
+currency; it is not a lock. Show the admin this caveat.
+
+**An override also voids the tenant's open Enterprise offer** (offers are priced in the old currency): the offer ids are recorded in the
+history row and the audit entry (`voided_offer_ids`, ids only), `my-subscription.enterprise_offer` becomes `null` and the admin offer `GET`
+answers 404 `offer_not_found`. A checkout the customer had already started for that offer is refused at payment time (and flagged), so it can
+never undo the override. Create a new offer in the new currency afterwards. *(From the code and the tests; not captured live.)*
 
 Trial tenant (`cancelled_subscription` false, `subscription_ends_at` null):
 
@@ -1600,9 +1609,11 @@ Response:
 409 `subscription_changed` (a checkout settled during the provider call) was **not reachable** in this run; 500 `override_not_recorded_retry`
 (provider cancelled but the write failed; retry) was **not exercised**.
 
-**Live NGN (Paystack) subscription: first attempt returned 502 although the simulated subscription was disabled.** The fake's disable answer
-is Paystack's documented `{status, message}` with no `data` field, and `PaystackService.cancel_subscription` reads `result["data"]` after the
-call, so the app raised after Paystack had already disabled the subscription:
+**Live NGN (Paystack) subscription: first attempt returned 502 although the simulated subscription was disabled (behaviour changed after
+capture).** The fake's disable answer is Paystack's documented `{status, message}` with no `data` field, and `PaystackService.cancel_subscription`
+read `result["data"]` after the call, so the app raised after Paystack had already disabled the subscription. **That bug is fixed after this
+capture** (`cancel_subscription` now tolerates an answer without `data`; covered by a test, not re-captured): the first attempt now answers
+**200** like the retry below. The captures `125`/`126` show the old behaviour and are kept for history:
 
 `POST /api/v1/platform/subscriptions/cc71b8e6-1f36-43b3-b98d-426cb2822dcb/billing-currency` returns **502** (capture `125-override-live-ngn-subscription-first-attempt`)
 
@@ -1636,15 +1647,19 @@ Response:
 }
 ```
 
-> This is a **possible backend bug exposed by a simulated shape** (see §9: whether the real Paystack disable answer carries `data` is
-> unverified). Admin UI: on a 502 from this endpoint, tell the operator to retry once and to check the provider dashboard if it fails again.
+> Fixed after this capture (see above). Admin UI: on a 502 from this endpoint, tell the operator to retry once and to check the provider
+> dashboard if it fails again.
 
 ### 7.2 Billing review flags
 
 `GET /api/v1/platform/subscriptions/billing-flags?status=open|resolved|all` (default `open`) lists tenants whose first naira payment used a
 non-NG card (`reason: "non_ng_card_on_naira"`). **The payment stands; the flag is for review only.** An invalid `status` is a 422.
 Other reasons that can appear: `enterprise_charge_refused`, `enterprise_subscription_not_disabled`,
-`enterprise_previous_subscription_not_cancelled` (§8.6; from code, not captured).
+`enterprise_previous_subscription_not_cancelled` (§8.6), and, added after the captures, `paid_charge_on_closed_checkout` (a paid charge reached
+a checkout that was already closed or refused: refund it), `currency_locked_charge_refused` (a charge in the other currency was paid while the
+tenant's paid period was live: refund it) and `previous_subscription_not_cancelled` (the previous Flutterwave subscription could not be
+cancelled when a new checkout settled: stop it by hand). All from code and tests, not captured. The list is ordered newest first by **last
+activity**: a resolved flag that a new incident reopens moves to the top.
 
 Flag row fields: `id`, `tenant_id`, `tenant_name`, `reason`, `card_country` (ISO-2 or null), `status` (`open` or `resolved`),
 `payment_reference` (nullable), `created_at`, `reviewed_by` (nullable admin id), `reviewed_at` (nullable), `resolution` (nullable text).
@@ -1993,7 +2008,9 @@ Response:
 
 _Trimmed in this guide (fields removed only; the capture file has the full body)._
 
-Summary (`revenue`, `payments`, `forecast`, `refunds` blocks, each with its own `currency` and `available_currencies`): see
+Summary: the `revenue`, `payments` and `forecast` blocks each carry their own `currency` and `available_currencies`; the **`refunds` block
+carries counts only** (`period`, `total_refunds`, `refunds_by_tier`, `refunds_by_reason`, `recent_refunds`) and has **no** `currency` or
+`available_currencies`. See
 `104-financials-summary-usd` (USD) and `106-financials-summary-ngn-default` (no `currency`: NGN). Top-level keys of the USD summary:
 
 `GET /api/v1/platform/financials/summary?currency=USD` returns **200** (capture `104-financials-summary-usd`)
@@ -2066,6 +2083,9 @@ TestClient captures (`.superpowers/sdd/2026-11-08-dual-currency-billing/captures
 **placeholders**. Provider calls (plan creation, checkout link, charge) ran against the capture script's fake servers.
 
 ### 8.1 Price
+
+> **Do not use the legacy `GET /api/v1/platform/pricing/enterprise/tiers` or `/enterprise/compare`.** They still serve the OLD per-conversation
+> price schedule, which no offer charges. Only `POST /api/v1/platform/pricing/enterprise/calculate` (below) quotes what an offer costs.
 
 NGN 300000 kobo (₦3,000) or USD 300 cents ($3) **per member per month**; annual is 10 x monthly. The amount is always computed by the server
 from `members`, `billing_cycle` and the tenant's own currency; no request can set an amount or currency.
@@ -2462,7 +2482,7 @@ still **refuse** the charge. After verify says success the FE must therefore NOT
 - **A tenant that is ALREADY Enterprise buying a new offer (a different seat count):** `subscription_tier == "enterprise"` and a `null`
   `enterprise_offer` do **not** prove the payment. An offer that expired or was voided, plus a webhook refusal, produces exactly the same view.
   Confirm instead by the **billing period moving forward** (`subscription_starts_at` / `subscription_ends_at` / `next_billing_date` later than
-  before the payment) or by the new member count taking effect, never by the tier and a null offer alone. *(Inferred from the code path; not
+  before the payment), never by the tier and a null offer alone. *(Inferred from the code path; not
   exercised live: no already-Enterprise tenant was bought a second offer in this run.)*
 
 While the confirmation has not appeared, show a "confirming your payment" state and poll `my-subscription` every 3 seconds for up to about
@@ -2531,6 +2551,7 @@ the capture script's fake provider (simulated provider side); **not exercised** 
 | Failed or `past_due` Flutterwave renewal; underpaid renewal | **not exercised** (code only) | n/a |
 | Real card-country flag from a real Paystack charge | **not exercised** (the flag came from a simulated `country_code: "US"`) | n/a |
 | Email delivery of any billing notice | **not exercised** (SMTP not configured) | n/a |
+| **Behaviour changed after capture (fix wave B), covered by tests only, not re-captured:** a declined or foreign-reference verify answers the same 409 `payment_mismatch` but no longer closes the checkout (a later paid retry under the same reference settles); a charge in the other currency paid during a live paid period is refused (409, flagged); the Paystack override/cancel no longer 502s on the documented disable answer; a Flutterwave `subscription.cancelled` event now only acts after the provider confirms the subscription stopped (captures `72`/`73` predate this); a currency override voids the open Enterprise offer | tests (no live HTTP run) | `tests/billing/` (fix wave B) |
 
 ### Unverified on a real sandbox (shapes the code assumes; the captures cannot confirm them)
 
@@ -2549,8 +2570,8 @@ nothing about them. One sandbox or staging check is owed for each before product
    (`non-renewing`, ...). The fail-closed previous-Paystack-subscription cancel (after an Enterprise settlement) **refuses when
    `get_subscription` lacks `customer.customer_code`**, so if the real shape differs the old subscription is never cancelled and a review flag is
    raised: **one Paystack sandbox/staging check is owed before prod.**
-8. **Paystack `subscription/disable` answer:** whether it carries a `data` field (the live NGN override capture `125` returned 502 when it does not;
-   see §7.1).
+8. **Paystack `subscription/disable` answer:** whether it carries a `data` field. The backend now accepts both (the 502 in capture `125` was
+   fixed after the capture; see §7.1).
 9. **Flutterwave list-plans field names** (used by `scripts/create_flutterwave_plans.py`, not touched by this run), and the `/subscriptions`
    list filters (`email`, `status=active`) and response fields the lookup reads.
 10. **Flutterwave error answer for an unknown transaction** (the fake used 404): any provider error is mapped to the same 502 body, so only the
