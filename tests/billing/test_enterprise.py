@@ -1645,7 +1645,7 @@ def test_flutterwave_amount_that_differs_from_the_offer_is_refused_even_if_the_r
     assert _offers(db_session, tenant)[0].status == "open"
 
 
-@pytest.mark.parametrize("over", [{"amount": 7_499}, {"currency": "NGN"}, {"status": "failed"}])
+@pytest.mark.parametrize("over", [{"amount": 7_499}, {"currency": "NGN"}])
 def test_flutterwave_charge_that_differs_from_the_checkout_is_refused(
     pg_client, db_session, gw, auth, over
 ):
@@ -1654,6 +1654,23 @@ def test_flutterwave_charge_that_differs_from_the_checkout_is_refused(
     tx = _checkout(pg_client, db_session, tenant)
     gw.charge = _charge(tx, **over)
     _refused(pg_client, db_session, tenant, tx)
+
+
+def test_flutterwave_declined_attempt_answers_409_but_leaves_the_offer_checkout_payable(
+    pg_client, db_session, gw, auth
+):
+    """Fix wave B / G2: a failed verify closes nothing; a later paid charge can still settle."""
+    tenant = _tenant(db_session, "USD")
+    _offer_for(pg_client, auth, tenant)
+    tx = _checkout(pg_client, db_session, tenant)
+    gw.charge = _charge(tx, status="failed")
+    _, resp = _verify(pg_client, tx)
+    assert resp.status_code == 409, resp.text
+    assert resp.json()["detail"] == MISMATCH_DETAIL
+    assert _fresh(db_session, tenant).subscription_tier == "trial"
+    row = db_session.get(PaymentTransaction, tx.id)
+    assert (row.status, row.error_message) == ("pending", None)
+    assert all(o.status != "paid" for o in _offers(db_session, tenant))
 
 
 def test_flutterwave_refusal_never_cancels_the_tenants_current_subscription(
