@@ -3,7 +3,7 @@
   "note": "Setup: customer one follows the located tenant through the app's follow endpoint.",
   "request": {
     "method": "POST",
-    "path": "/api/v1/customer/follows/24cbbac6-6a6d-457f-a0b2-35ecbaca2187",
+    "path": "/api/v1/customer/follows/dcfceae6-64b4-43fd-b933-a930b8e42d8a",
     "headers": {
       "Authorization": "Bearer <jwt-placeholder>"
     },
@@ -15,7 +15,7 @@
       "content-type": "application/json"
     },
     "body": {
-      "tenant_id": "24cbbac6-6a6d-457f-a0b2-35ecbaca2187",
+      "tenant_id": "dcfceae6-64b4-43fd-b933-a930b8e42d8a",
       "is_following": true,
       "follower_count": 1,
       "published_post_count": 0,

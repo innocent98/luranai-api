@@ -15,7 +15,7 @@
     "body": {
       "businesses": [
         {
-          "tenant_id": "24cbbac6-6a6d-457f-a0b2-35ecbaca2187",
+          "tenant_id": "dcfceae6-64b4-43fd-b933-a930b8e42d8a",
           "public_slug": "acme-a-located",
           "display_name": "Acme a Co (renamed)",
           "is_private": false,
@@ -29,10 +29,10 @@
           "region_slug": "lagos",
           "city_slug": "ikeja",
           "service_reach": "local",
-          "created_at": "2026-11-09T16:36:20.712517Z"
+          "created_at": "2026-11-09T16:40:48.719265Z"
         },
         {
-          "tenant_id": "8f35dba3-5db2-4e85-a2d9-7e00deb3ef86",
+          "tenant_id": "f14b2622-2d4d-4003-bdec-f2ad945c1c43",
           "public_slug": "acme-b-private",
           "display_name": "Acme b Co",
           "is_private": true,
@@ -46,7 +46,7 @@
           "region_slug": null,
           "city_slug": null,
           "service_reach": null,
-          "created_at": "2026-11-09T16:36:21.293346Z"
+          "created_at": "2026-11-09T16:40:49.311443Z"
         }
       ],
       "total": 2,

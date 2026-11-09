@@ -390,6 +390,14 @@ def main():
         note="umuahia is an Abia city, not a Lagos one.",
     )
     record(
+        "tenant-put-41-char-region-slug-422",
+        "PUT",
+        tenant_path,
+        token=admin,
+        body={"country_code": "NG", "region_slug": "a" * 41},
+        note="region_slug is capped at 40 characters (native string_too_long).",
+    )
+    record(
         "tenant-put-bad-service-reach-422",
         "PUT",
         tenant_path,
@@ -687,6 +695,21 @@ def main():
         PREFS,
         token=c3,
         note="Setup by SQL: stored region slug 'old-region' is not in the taxonomy; its name resolves to null.",
+    )
+    record(
+        "customer-put-41-char-region-slug-422",
+        "PUT",
+        PREFS,
+        token=c3,
+        body={"location": {"country_code": "NG", "region_slug": "a" * 41}},
+        note="region_slug is capped at 40 characters (native string_too_long).",
+    )
+    record(
+        "customer-get-with-tenant-admin-token-401",
+        "GET",
+        PREFS,
+        token=admin,
+        note="A tenant-admin bearer token is not a customer credential.",
     )
     record("customer-get-no-token", "GET", PREFS)
     record("customer-put-no-token", "PUT", PREFS, body={"location": None})

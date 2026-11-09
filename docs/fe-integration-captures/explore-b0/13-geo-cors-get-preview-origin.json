@@ -33,6 +33,11 @@
           "has_regions": false
         },
         {
+          "code": "AX",
+          "name": "Åland Islands",
+          "has_regions": false
+        },
+        {
           "code": "AL",
           "name": "Albania",
           "has_regions": false
@@ -293,6 +298,11 @@
           "has_regions": false
         },
         {
+          "code": "CI",
+          "name": "Côte d'Ivoire",
+          "has_regions": false
+        },
+        {
           "code": "HR",
           "name": "Croatia",
           "has_regions": false
@@ -315,11 +325,6 @@
         {
           "code": "CZ",
           "name": "Czechia",
-          "has_regions": false
-        },
-        {
-          "code": "CI",
-          "name": "Côte d'Ivoire",
           "has_regions": false
         },
         {
@@ -918,6 +923,11 @@
           "has_regions": false
         },
         {
+          "code": "RE",
+          "name": "Réunion",
+          "has_regions": false
+        },
+        {
           "code": "RO",
           "name": "Romania",
           "has_regions": false
@@ -930,11 +940,6 @@
         {
           "code": "RW",
           "name": "Rwanda",
-          "has_regions": false
-        },
-        {
-          "code": "RE",
-          "name": "Réunion",
           "has_regions": false
         },
         {
@@ -1153,6 +1158,11 @@
           "has_regions": false
         },
         {
+          "code": "TR",
+          "name": "Türkiye",
+          "has_regions": false
+        },
+        {
           "code": "TM",
           "name": "Turkmenistan",
           "has_regions": false
@@ -1165,11 +1175,6 @@
         {
           "code": "TV",
           "name": "Tuvalu",
-          "has_regions": false
-        },
-        {
-          "code": "TR",
-          "name": "Türkiye",
           "has_regions": false
         },
         {
@@ -1260,11 +1265,6 @@
         {
           "code": "ZW",
           "name": "Zimbabwe",
-          "has_regions": false
-        },
-        {
-          "code": "AX",
-          "name": "Åland Islands",
           "has_regions": false
         }
       ]

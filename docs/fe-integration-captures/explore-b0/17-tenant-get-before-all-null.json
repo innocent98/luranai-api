@@ -15,7 +15,7 @@
       "content-type": "application/json"
     },
     "body": {
-      "name": "b0_a_247b23",
+      "name": "b0_a_612863",
       "display_name": "Acme a Co",
       "description": null,
       "long_description": null,
@@ -27,8 +27,8 @@
       "is_publicly_listed": false,
       "is_featured": false,
       "status": "active",
-      "id": "24cbbac6-6a6d-457f-a0b2-35ecbaca2187",
-      "public_slug": "b0-a-247b23",
+      "id": "dcfceae6-64b4-43fd-b933-a930b8e42d8a",
+      "public_slug": "b0-a-612863",
       "api_key": null,
       "subscription_tier": "trial",
       "subscription_status": "trialing",
@@ -38,8 +38,8 @@
       "subscription_ends_at": null,
       "billing_currency": "NGN",
       "billing_provider": null,
-      "created_at": "2026-11-09T16:36:20.712517Z",
-      "updated_at": "2026-11-09T16:36:20.712517Z",
+      "created_at": "2026-11-09T16:40:48.719265Z",
+      "updated_at": "2026-11-09T16:40:48.719265Z",
       "ai_config": {
         "brand_voice": {},
         "allowed_topics": null,
@@ -56,11 +56,11 @@
         "collect_name_before_chat": false,
         "collect_email_before_chat": false,
         "custom_instructions": null,
-        "id": "2c97ff97-d357-4a27-b966-0451c4a9b7c3",
-        "tenant_id": "24cbbac6-6a6d-457f-a0b2-35ecbaca2187",
+        "id": "981eaf81-4d64-4b93-b680-9d7449e611a8",
+        "tenant_id": "dcfceae6-64b4-43fd-b933-a930b8e42d8a",
         "active_knowledge_sources": 0,
-        "created_at": "2026-11-09T16:36:20.712517Z",
-        "updated_at": "2026-11-09T16:36:20.712517Z"
+        "created_at": "2026-11-09T16:40:48.719265Z",
+        "updated_at": "2026-11-09T16:40:48.719265Z"
       },
       "capabilities": {
         "can_create_tickets": true,
@@ -90,10 +90,10 @@
         "max_whatsapp_numbers": 1,
         "max_offerings": 25,
         "max_offering_images": 4,
-        "id": "73f1d728-d366-4956-95ea-44ee9d1643ad",
-        "tenant_id": "24cbbac6-6a6d-457f-a0b2-35ecbaca2187",
-        "created_at": "2026-11-09T16:36:20.712517Z",
-        "updated_at": "2026-11-09T16:36:20.712517Z"
+        "id": "799e7596-4427-4450-afd7-e2db575ed1d8",
+        "tenant_id": "dcfceae6-64b4-43fd-b933-a930b8e42d8a",
+        "created_at": "2026-11-09T16:40:48.719265Z",
+        "updated_at": "2026-11-09T16:40:48.719265Z"
       },
       "category": null,
       "country_code": null,
