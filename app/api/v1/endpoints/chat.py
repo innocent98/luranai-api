@@ -2750,6 +2750,7 @@ async def _send_message_impl(
         _offerings: GroundingResult | None = None  # set only on the generation path below
         _arm_strict_handover = False  # set after the reply is final (catalog miss + team offer)
         _strict_offer = False
+        _image_turn = False
         _guard_record: dict | None = None
         is_api_error = False  # set by the generation path below
         _offer_turn = False
@@ -2815,12 +2816,14 @@ async def _send_message_impl(
             grounding_mode = str(getattr(tenant_ai_config, "grounding_mode", "balanced"))
             # Offerings: read the catalog live before the grounding policy runs, because a
             # catalog hit is grounding. None for a tenant with nothing listed (nothing changes).
+            _image_turn = any(a.kind == "image" for a in linked_attachments)
             _offerings = ground_turn(
                 db,
                 session.tenant_id,
                 message_data.message,
                 history=conversation_history,
                 session_meta=dict(session_model.meta or {}),
+                image_turn=_image_turn,
             )
             _catalog_grounded = bool(_offerings and _offerings.grounded)
             if _offerings is not None:  # nothing from the catalog code runs for anyone else
@@ -3348,7 +3351,7 @@ async def _send_message_impl(
                 _sales_meta,
                 _token_seqs,
             )
-            if _offerings.mode == "none":
+            if _offerings.mode == "none" and not _image_turn:  # a photo's words name nothing
                 record_miss(db, session.tenant_id, message_data.message)
         # a catalog quote goes through the same visitor-email path as a plan-tier quote
         _new_quote = _quote_outcome.created if _offerings is not None else None

@@ -1,0 +1,128 @@
+{
+  "scenario": "template-detail",
+  "note": "Template whose stored edges use legacy from/to; both `nodes` and `template_nodes` are normalised.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/flows/templates/e9d3baa1-c057-417b-b103-8ee0d934111b",
+    "auth": "tenant admin (dependency override)",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "id": "e9d3baa1-c057-417b-b103-8ee0d934111b",
+      "name": "tpl-57fe9ef9",
+      "description": "Greets then ends",
+      "category": "support",
+      "min_tier": "trial",
+      "trigger_config": {
+        "trigger_type": "manual",
+        "keywords": [],
+        "match_mode": "word",
+        "menu_label": "tpl-57fe9ef9",
+        "menu_description": "Greets then ends",
+        "exclude_from_router": false
+      },
+      "preview": {
+        "trigger_type": "manual",
+        "node_count": 3,
+        "node_types": [
+          "end",
+          "message",
+          "text_input"
+        ]
+      },
+      "nodes": {
+        "start_node_id": "hello",
+        "nodes": [
+          {
+            "id": "hello",
+            "type": "message",
+            "config": {
+              "message": "Hi",
+              "next_node_id": "q"
+            }
+          },
+          {
+            "id": "q",
+            "type": "text_input",
+            "config": {
+              "prompt": "Name?",
+              "save_to": "name",
+              "next_node_id": "end"
+            }
+          },
+          {
+            "id": "end",
+            "type": "end",
+            "config": {
+              "message": "Bye"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "source": "hello",
+            "target": "q"
+          },
+          {
+            "source": "q",
+            "target": "end"
+          }
+        ]
+      },
+      "template_nodes": {
+        "start_node_id": "hello",
+        "nodes": [
+          {
+            "id": "hello",
+            "type": "message",
+            "config": {
+              "message": "Hi",
+              "next_node_id": "q"
+            }
+          },
+          {
+            "id": "q",
+            "type": "text_input",
+            "config": {
+              "prompt": "Name?",
+              "save_to": "name",
+              "next_node_id": "end"
+            }
+          },
+          {
+            "id": "end",
+            "type": "end",
+            "config": {
+              "message": "Bye"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "source": "hello",
+            "target": "q"
+          },
+          {
+            "source": "q",
+            "target": "end"
+          }
+        ]
+      },
+      "usage_instructions": {
+        "steps": [
+          "Click 'Use Template' to create a flow from this template",
+          "Customize the messages and node configurations",
+          "Set your trigger keywords or conditions",
+          "Activate the flow when ready"
+        ],
+        "tips": [
+          "Test your flow before activating it",
+          "You can modify the template to fit your needs",
+          "Webhook nodes require valid API endpoints"
+        ]
+      }
+    }
+  }
+}

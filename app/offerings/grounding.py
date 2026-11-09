@@ -9,7 +9,7 @@ the facts the price guard and `meta.offerings` need. A failure after the gate fa
 import logging
 import time
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Literal
 from collections.abc import Iterable
@@ -27,7 +27,7 @@ from app.db.models.offering import (
 )
 from app.db.models.sales_agent_config import TenantSalesAgentConfig
 from app.offerings.block import BLOCK_TOKEN_CAP, render_block, unavailable_block
-from app.offerings.facts import OfferingFacts, facts_from_row
+from app.offerings.facts import OfferingFacts, facts_from_row, matched_keywords_first
 from app.offerings.names import NameIndex, singular  # noqa: F401  (singular is re-exported)
 from app.offerings.prompt import channel_formatting
 from app.services.rag_service import RAGService
@@ -37,6 +37,9 @@ from app.utils.token_counter import count_tokens
 logger = logging.getLogger(__name__)
 
 MENU_MAX = 12
+MENU_FULL_MAX = (
+    40  # a photo or no-match turn lists up to this many items (names), token cap allowing
+)
 DETAIL_MAX = 5
 MAX_QUERY_TOKENS = 8
 
@@ -138,6 +141,10 @@ class GroundingResult:
     strict: bool = False  # lookup failed: the guard treats any amount as a violation
     catalog_names: list[str] = field(default_factory=list)  # every active item's name
     token_count: int = 0
+    image_turn: bool = False  # the customer's message carried a photo
+    # items listed by name only (a photo turn on a big catalog): the model may name them, but they
+    # carry no price figures into the guard, no cart line and no card unless the reply presents them
+    names_only_seqs: frozenset[int] = frozenset()
     _name_index: tuple | None = field(default=None, repr=False, compare=False)
 
     def name_index(self) -> NameIndex:
@@ -352,6 +359,7 @@ def ground(
     shown_seqs: Iterable[int] = (),
     channel: str | None = None,
     now: datetime | None = None,
+    image_turn: bool = False,
 ) -> GroundingResult | None:
     now = now or datetime.now(UTC)
     try:
@@ -393,6 +401,7 @@ def ground(
                 confirmed_at,
                 stale_days,
                 channel,
+                image_turn,
             )
     except Exception:  # noqa: BLE001 - fail closed: say nothing about prices
         logger.exception("offerings lookup failed; failing closed")
@@ -419,13 +428,17 @@ def _ground(
     confirmed_at,
     stale_days,
     channel,
+    image_turn: bool = False,
 ) -> GroundingResult:
     browse = is_browse_intent(message)
     tokens = build_query_tokens(message, previous_message)
     matched = [] if browse else _search(db, tenant_id, tokens, DETAIL_MAX)
     detail_rows = list(matched)
     follow_up = len(tokens) < 2 or bool(_ANAPHORA.search(message or ""))
-    if not browse and follow_up:  # "the second one": a policy question is not about the items
+    # a photo with "Do you have this?" is about the photo, not about what was shown before
+    if (
+        not browse and follow_up and not image_turn
+    ):  # "the second one": a policy question is not about the items
         have = {r.id for r in detail_rows}
         for row in _by_seqs(db, tenant_id, shown_seqs):
             if row.id not in have and len(detail_rows) < DETAIL_MAX:
@@ -439,13 +452,26 @@ def _ground(
     else:
         mode = "none"
 
-    show_menu = browse or total <= MENU_MAX
+    # The model has to see the items before it may say a photographed one is not listed: a photo
+    # turn (nothing in the text to match) lists the catalog by name, as far as the block fits. A
+    # no-match TEXT turn is unchanged (the lookup already searched every item).
+    full = image_turn
+    show_menu = browse or full or total <= MENU_MAX
+    menu_limit = MENU_FULL_MAX if full and not browse else MENU_MAX
     menu_rows = (
-        _menu_rows(db, tenant_id, MENU_MAX, {r.id for r in detail_rows}) if show_menu else []
+        _menu_rows(db, tenant_id, menu_limit, {r.id for r in detail_rows}) if show_menu else []
     )
 
-    detail_facts = attach_photos(db, tenant_id, [facts_from_row(r) for r in detail_rows])
-    menu_facts = [facts_from_row(r) for r in menu_rows]
+    detail_facts = attach_photos(
+        db,
+        tenant_id,
+        [
+            replace(f, keywords=matched_keywords_first(f.keywords, tokens))
+            for f in (facts_from_row(r) for r in detail_rows)
+        ],
+    )
+    # menu lines carry no keywords: what the model was not shown is not something it can repeat
+    menu_facts = [replace(facts_from_row(r), keywords="") for r in menu_rows]
     rendered = render_block(
         detail=detail_facts,
         menu=menu_facts,
@@ -456,12 +482,21 @@ def _ground(
         stale_after_days=stale_days,
         currency=currency,
         nothing_matched=(mode == "none"),
+        image_turn=image_turn,
+        photos_attached=channel != "voice",  # voice has no way to send a photo
+        compact_menu=full and not browse and total > MENU_MAX,
         formatting=channel_formatting(channel),
     )
     return GroundingResult(
         mode=mode,
         block=rendered.text,
         items=rendered.items,
+        image_turn=image_turn,
+        names_only_seqs=(
+            frozenset(i.seq for i in rendered.menu)
+            if full and not browse and total > MENU_MAX
+            else frozenset()
+        ),
         matched_seqs=[i.seq for i in rendered.detail],
         total_active=total,
         currency=currency,

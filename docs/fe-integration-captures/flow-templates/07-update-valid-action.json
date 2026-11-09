@@ -1,0 +1,74 @@
+{
+  "scenario": "update-valid-action",
+  "note": "",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/flows/16f9ad90-7137-49be-9a8f-ef713173b90b",
+    "auth": "tenant admin (dependency override)",
+    "body": {
+      "nodes": {
+        "start_node_id": "act",
+        "nodes": [
+          {
+            "id": "act",
+            "type": "action_call",
+            "config": {
+              "next_node_id": "end",
+              "action_id": "14492811-f82a-4b9c-b4d2-fd8aba5bf6c5"
+            }
+          },
+          {
+            "id": "end",
+            "type": "end",
+            "config": {
+              "message": "Done"
+            }
+          }
+        ],
+        "edges": []
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "name": "Flow eae880",
+      "description": "Regression flow",
+      "trigger_type": "manual",
+      "trigger_config": {
+        "menu_label": "Flow eae880",
+        "exclude_from_router": false
+      },
+      "nodes": {
+        "start_node_id": "act",
+        "nodes": [
+          {
+            "id": "act",
+            "type": "action_call",
+            "config": {
+              "next_node_id": "end",
+              "action_id": "14492811-f82a-4b9c-b4d2-fd8aba5bf6c5"
+            }
+          },
+          {
+            "id": "end",
+            "type": "end",
+            "config": {
+              "message": "Done"
+            }
+          }
+        ],
+        "edges": []
+      },
+      "priority": 100,
+      "id": "16f9ad90-7137-49be-9a8f-ef713173b90b",
+      "tenant_id": "dab9ffba-8051-4012-b841-cedbc5b2abdd",
+      "status": "draft",
+      "is_active": false,
+      "version": 1,
+      "created_by": null,
+      "created_at": "2026-10-31T22:09:03",
+      "updated_at": "2026-10-31T22:09:03"
+    }
+  }
+}

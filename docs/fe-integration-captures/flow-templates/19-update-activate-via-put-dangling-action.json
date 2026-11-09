@@ -1,0 +1,19 @@
+{
+  "scenario": "update-activate-via-put-dangling-action",
+  "note": "Activating through PUT without `nodes` is guarded exactly like POST /activate (same flow as capture 11).",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/flows/a4328671-dab5-479d-bade-ed69c97ee30a",
+    "auth": "tenant admin (dependency override)",
+    "body": {
+      "status": "active",
+      "is_active": true
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "detail": "ACTION_CALL node 'act' references unknown action_id: a9fcbe88-bc8b-405a-a2ee-c11754ac954c"
+    }
+  }
+}

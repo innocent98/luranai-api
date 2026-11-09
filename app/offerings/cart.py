@@ -69,7 +69,10 @@ def resolve_cart(
     extra_seqs: Iterable[int] = (),
 ) -> CartResolution:
     parsed = parse_catalog_signals(signals)
-    allowed = {i.seq for i in grounding.items} | set(extra_seqs)
+    # an item listed by name only (a photo turn) cannot be put in a cart by the model's say-so
+    allowed = {i.seq for i in grounding.items if i.seq not in grounding.names_only_seqs} | set(
+        extra_seqs
+    )
     offer = parsed.offered_price
     wanted = [line.seq for line in parsed.cart if line.seq in allowed]
     if offer and offer.seq in allowed:

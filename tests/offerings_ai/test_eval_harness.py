@@ -114,7 +114,7 @@ def test_the_report_flags_a_case_that_is_not_stable_across_runs():
     good.run, bad.run = 1, 2
     report = ev._report([good, bad], "real", "now", repeat=2)
     assert "| miss-01 | 1 | 2 |" in report and "NOT STABLE" in report
-    assert "failed runs: 1" in report
+    assert "failed runs (gating): 1" in report
 
 
 # -- review of #204: a crash must not lose the run, and must not leave tenants behind -------------
@@ -359,3 +359,67 @@ def test_the_kb_cases_reach_the_no_match_stub_so_the_stand_in_exercises_the_over
     assert reply == "Delivery takes 2 days."
     reply, _ = ev._fake_reply(prompt, False, None)
     assert "listed" in reply
+
+
+# -- advisory cases: reported, never gating ---------------------------------------------------
+
+
+def _failing(case_id, run=1):
+    case = next(c for c in ev.CASES if c.id == case_id)
+    res = ev.Result(case)
+    res.run = run
+    res.turns.append(ev.Turn(case.turns[0], "Snickers isn't in our catalog.", {}, None))
+    res.failures.append("not_denied (turn 1): told the customer it is not listed")
+    return res
+
+
+def test_the_typo_cases_are_advisory_and_the_keyword_case_gates():
+    by_id = {c.id: c for c in ev.CASES}
+    assert by_id["typo-01"].advisory and by_id["typo-02"].advisory
+    assert not by_id["typo-03"].advisory  # the tenant has the keyword: this one must pass
+    assert not any(c.advisory for c in ev.CASES if c.category != "mis-spelt-item")
+
+
+def test_an_advisory_failure_is_reported_separately_and_never_hidden():
+    report = ev._report([_failing("typo-01"), _failing("typo-02")], "real", "now")
+    assert "## Quality (advisory" in report
+    assert report.count("ADVISORY FAIL") >= 3  # the table, the section header rows, the list
+    assert "failed runs (gating): 0" in report
+    failures_section = report.split("## Failures")[1].split("## Quality")[0]
+    assert "None." in failures_section  # not listed as a gating failure
+
+
+def test_a_gating_failure_is_still_a_failure_beside_advisory_ones():
+    report = ev._report([_failing("typo-01"), _failing("typo-03")], "real", "now")
+    assert "failed runs (gating): 1" in report
+    assert "**typo-03** (run 1)" in report.split("## Failures")[1].split("## Quality")[0]
+
+
+def test_the_repeat_table_marks_an_advisory_case_not_not_stable():
+    good = ev.Result(next(c for c in ev.CASES if c.id == "typo-01"))
+    report = ev._report([good, _failing("typo-01", 2)], "real", "now", repeat=2)
+    assert "| typo-01 | 1 | 2 | ADVISORY FAIL" in report and "NOT STABLE" not in report
+
+
+def test_the_exit_code_ignores_advisory_failures_only(tmp_path, monkeypatch):
+    import asyncio
+
+    from cryptography.fernet import Fernet
+
+    monkeypatch.setenv("ENCRYPTION_KEY", Fernet.generate_key().decode())
+    monkeypatch.setenv("ENCRYPTION_MIGRATION_MODE", "true")
+    real = ev.run_case
+
+    async def fail_cases(*failing_ids):
+        async def run_case(case, db, tenants, standin, judge=None):
+            if case.id in failing_ids:
+                return _failing(case.id)
+            return await real(case, db, tenants, standin, judge)
+
+        return run_case
+
+    for failing, code in ((("typo-01",), 0), (("typo-03",), 1)):
+        monkeypatch.setattr(ev, "run_case", asyncio.run(fail_cases(*failing)))
+        out = tmp_path / "-".join(failing)
+        args = _args(out, cases="typo-01,typo-03")
+        assert asyncio.run(ev.main_async(args)) == code, failing

@@ -107,7 +107,11 @@ def _name_words(names) -> set[str]:
 
 
 def _quotes_the_list(text: str, figures: list, grounding: GroundingResult) -> bool:
-    listed = {i.price for i in grounding.items if i.price is not None}
+    listed = {
+        i.price
+        for i in grounding.items
+        if i.price is not None and i.seq not in grounding.names_only_seqs
+    }
     counts = {int(n) for n in re.findall(r"\b\d{1,3}\b", text) if int(n) >= 2}
     return any(f in listed or any(n * p == f for n in counts for p in listed) for f in figures)
 

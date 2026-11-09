@@ -1,0 +1,34 @@
+{
+  "scenario": "template-list",
+  "note": "Same template as a list row, for comparing `preview`.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/flows/templates",
+    "auth": "tenant admin (dependency override)",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "templates": [
+        {
+          "id": "e9d3baa1-c057-417b-b103-8ee0d934111b",
+          "name": "tpl-57fe9ef9",
+          "description": "Greets then ends",
+          "category": "support",
+          "min_tier": "trial",
+          "preview": {
+            "trigger_type": "manual",
+            "node_count": 3,
+            "node_types": [
+              "end",
+              "message",
+              "text_input"
+            ]
+          }
+        }
+      ],
+      "total": 1
+    }
+  }
+}
