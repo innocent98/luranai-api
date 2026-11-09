@@ -1,62 +1,61 @@
 Luran Widget Integration Guide (Tenant Version)
 
 What you need before install
-- Your `tenantId` (from dashboard).
-- Your public API key (starts with `pk_live_`).
+- Your tenant ID. It is already filled in on the Widget > Installation page.
+- A public API key. It starts with pk_live_. Create one in Settings > API Keys.
 
 Important:
-- Use public key only in website code.
-- Never expose secret keys (`sk_live_`) in frontend.
+- Use the public key only in website code.
+- Never put a secret key (sk_live_) in website code.
 
 Quick install
-Add this before `</body>` on your website:
+Open Widget > Installation in your dashboard and copy the snippet. It looks like this. Paste it before the closing body tag on your website:
 
-```html
+<!-- Luran Widget Integration -->
+<script src="https://cdn.luranai.com/widget/v1/widget.js"></script>
 <script>
-  window.luranSettings = {
-    tenantId: 'YOUR_TENANT_UUID',
-    apiKey: 'YOUR_PUBLIC_API_KEY'
-  };
+  Luran.init({
+    tenantId: 'YOUR_TENANT_ID',
+    apiKey: 'YOUR_PUBLIC_API_KEY_HERE'
+  });
 </script>
-<script src="https://cdn.luranai.com/widget/v1/widget.js" async defer></script>
-```
+<!-- End Luran Widget -->
+
+The first script tag has no async or defer, so the Luran object exists when the second script runs. The Installation page shows the snippet for HTML, React, Next.js, Vue, Angular, Svelte and WordPress. If you use a framework, copy the version for it.
 
 What happens after install
-1. Widget reads your `tenantId` and public key.
-2. It loads your widget settings (name, colors, greeting, logo, position).
+1. The widget reads your tenant ID and public key.
+2. It loads your widget settings.
 3. It shows the floating chat button on your website.
-4. When users open it, chat starts with your tenant configuration.
+4. When a customer opens it, the chat starts with your settings.
 
-What you can customize in dashboard
-- brand colors
-- company name/description
-- greeting message
-- widget position
-- logo
-- unread badge
-- file upload toggle
-
-If you upload a logo:
-- Max logo upload size is `5 MB`.
+What you can set in Widget > Configuration
+- Primary color and accent color
+- Widget logo: JPEG, PNG, GIF or WebP, up to 5 MB. Square works best.
+- Greeting message, up to 500 characters
+- Position: bottom right, bottom left, top right or top left
+- Show unread badge
+- File uploads: lets customers send photos. Images are deleted 30 days after upload.
+- Screen recording: lets customers send a screen recording. Recordings are deleted 30 days after upload. Not included on Lite.
+Changes apply to the live widget straight away. A live preview shows your changes as you edit.
 
 How to test quickly
 1. Publish the snippet on a page.
-2. Open page in browser.
-3. Confirm floating button appears.
-4. Open chat and send a test message.
-5. Confirm message appears in your dashboard support view.
+2. Open the page in your browser.
+3. Confirm the floating chat button appears.
+4. Open the chat and send a test message.
+5. Open Support > Conversations in your dashboard and confirm the chat is there.
 
 Common issues and fixes
 - Widget not showing:
-  - missing or wrong `tenantId`
-  - missing or wrong public API key
-  - script not loaded (check browser console/network)
-
-- Config request fails:
-  - `401`: API key is invalid/revoked
-  - `403`: API key does not belong to that tenant
-  - `404`: tenant ID is wrong
-
-- Chat opens but answers are weak:
-  - knowledge files may still be `PROCESSING`
-  - no `ACTIVE` knowledge sources yet
+  - the tenant ID or public key is missing or wrong
+  - the script did not load (check the browser console and network tab)
+- The widget settings request fails:
+  - 401: the API key is not valid
+  - 403: the API key belongs to a different tenant
+  - 404: the tenant ID is wrong
+- The chat opens but the AI does not reply:
+  - Who answers first may still be "Human only". Change it in Settings > AI Configuration.
+  - your knowledge sources may still be Processing, or you have none that are Active
+- The AI gives weak answers:
+  - add or update knowledge, and check that your key sources are Active

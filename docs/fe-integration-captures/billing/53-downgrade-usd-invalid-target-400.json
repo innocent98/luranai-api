@@ -1,0 +1,28 @@
+{
+  "description": "Error: a USD downgrade target must be lite, professional or growth (plain string).",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/subscription/downgrade",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer <redacted>"
+    },
+    "body": {
+      "tier": "trial",
+      "reason": "test"
+    }
+  },
+  "response": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": "Choose lite, professional or growth to downgrade to"
+    }
+  },
+  "redacted": [
+    "request.header.authorization"
+  ]
+}

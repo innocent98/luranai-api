@@ -1,0 +1,14 @@
+{
+  "status_code": 200,
+  "request": {
+    "reason": "closing"
+  },
+  "response": {
+    "message": "Subscription will be canceled on 2026-11-28. We could not find your subscription with our payment provider. If you are still being charged, please contact support so renewals can be stopped.",
+    "status": "active",
+    "ends_at": "2026-11-28T21:46:41Z",
+    "refund_eligible": false,
+    "can_reactivate_until": "2026-11-28T21:46:41Z",
+    "provider_cancel": "not_found"
+  }
+}

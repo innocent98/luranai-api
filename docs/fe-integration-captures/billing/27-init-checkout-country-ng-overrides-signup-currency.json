@@ -1,0 +1,35 @@
+{
+  "description": "A trial tenant that signed up from the US starts checkout from Nigeria: the request country wins, so this checkout is NGN on Paystack.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/subscription/upgrade/initialize",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer <redacted>"
+    },
+    "body": {
+      "tier": "lite",
+      "billing_cycle": "monthly",
+      "checkout_country": "NG"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "authorization_url": "https://checkout.paystack.example/luran_sub_6e6be0a5_2b05914f",
+      "access_code": "AC_placeholder3",
+      "reference": "luran_sub_6e6be0a5_2b05914f",
+      "amount": 1500000,
+      "currency": "NGN",
+      "provider": "paystack"
+    }
+  },
+  "note": "SIMULATED: the Paystack side is the capture script's fake server.",
+  "redacted": [
+    "request.header.authorization"
+  ]
+}

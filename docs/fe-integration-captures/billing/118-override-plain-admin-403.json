@@ -1,0 +1,27 @@
+{
+  "description": "Only a super admin may override: a plain ADMIN gets 403.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/platform/subscriptions/7607cd85-9f8f-408e-9d09-49e21d3e9ba8/billing-currency",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "cookies_sent": [
+        "access_token"
+      ]
+    },
+    "body": {
+      "currency": "NGN",
+      "reason": "Customer moved to Lagos"
+    }
+  },
+  "response": {
+    "status": 403,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": "Not enough permissions. Super admin access required."
+    }
+  }
+}

@@ -621,7 +621,8 @@ class PaystackService:
                     )
 
                 logger.info(f"Subscription cancelled: {subscription_code}")
-                return cast(dict[str, Any], result["data"])
+                # Paystack's documented disable answer carries no `data`.
+                return cast(dict[str, Any], result.get("data") or {})
 
         except httpx.HTTPStatusError as e:
             logger.error(f"Paystack API error: {e.response.text}")

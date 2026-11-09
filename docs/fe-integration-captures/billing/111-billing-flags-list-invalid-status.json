@@ -1,0 +1,38 @@
+{
+  "description": "An unknown status filter is a 422.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/platform/subscriptions/billing-flags",
+    "query": {
+      "status": "bogus"
+    },
+    "headers": {
+      "cookies_sent": [
+        "access_token"
+      ]
+    },
+    "body": null
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": [
+        {
+          "type": "literal_error",
+          "loc": [
+            "query",
+            "status"
+          ],
+          "msg": "Input should be 'open', 'resolved' or 'all'",
+          "input": "bogus",
+          "ctx": {
+            "expected": "'open', 'resolved' or 'all'"
+          }
+        }
+      ]
+    }
+  }
+}

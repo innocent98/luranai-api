@@ -1,0 +1,34 @@
+{
+  "description": "Enterprise checkout for an NGN offer: Paystack, access_code set, reference starts luran_ent_.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/subscription/upgrade/initialize",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer <redacted>"
+    },
+    "body": {
+      "tier": "enterprise",
+      "billing_cycle": "monthly"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "authorization_url": "https://checkout.paystack.example/luran_ent_976888bd_a0e7c6f035fd",
+      "access_code": "AC_placeholder4",
+      "reference": "luran_ent_976888bd_a0e7c6f035fd",
+      "amount": 7500000,
+      "currency": "NGN",
+      "provider": "paystack"
+    }
+  },
+  "note": "SIMULATED: the Paystack side is the capture script's fake server.",
+  "redacted": [
+    "request.header.authorization"
+  ]
+}

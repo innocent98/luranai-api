@@ -1,0 +1,67 @@
+{
+  "description": "Payment analytics in USD. Money is a major-unit float in the requested currency; available_currencies lists the currencies that have payments.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/platform/financials/payment-analytics",
+    "query": {
+      "currency": "USD"
+    },
+    "headers": {
+      "cookies_sent": [
+        "access_token"
+      ]
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "period_days": 30,
+      "total_attempts": 11,
+      "status_counts": {
+        "success": 8,
+        "failed": 2,
+        "pending": 1
+      },
+      "success_rate": 72.72727272727273,
+      "successful_revenue": 1425.01,
+      "potential_lost_revenue": 60.01,
+      "payment_methods": {
+        "unknown": {
+          "count": 3.0,
+          "success": 0.0,
+          "failed": 2.0,
+          "success_rate": 0.0
+        },
+        "card": {
+          "count": 8.0,
+          "success": 8.0,
+          "failed": 0.0,
+          "success_rate": 100.0
+        }
+      },
+      "recent_failures": [
+        {
+          "payment_reference": "luran_usd_7607cd85_20daadaf2fb1",
+          "amount": 30.0,
+          "tenant_id": "7607cd85-9f8f-408e-9d09-49e21d3e9ba8",
+          "created_at": "2026-11-09T00:24:36.373945+00:00"
+        },
+        {
+          "payment_reference": "luran_usd_6e6be0a5_4921999cc5ff",
+          "amount": 30.01,
+          "tenant_id": "6e6be0a5-90a6-4835-9c33-814dd5915ec4",
+          "created_at": "2026-11-09T00:24:35.239062+00:00"
+        }
+      ],
+      "currency": "USD",
+      "available_currencies": [
+        "NGN",
+        "USD"
+      ]
+    }
+  }
+}

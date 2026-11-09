@@ -1,0 +1,28 @@
+{
+  "description": "A dispute event that names none of our transactions: skipped, nothing held.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/webhooks/flutterwave",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "verif-hash": "placeholder-webhook-hash"
+    },
+    "body": {
+      "event": "charge.dispute.create",
+      "data": {
+        "id": 123456
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "status": "skipped"
+    }
+  },
+  "note": "SIMULATED provider event. UNVERIFIED on the sandbox: the real dispute payload shape."
+}

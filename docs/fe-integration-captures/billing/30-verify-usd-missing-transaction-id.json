@@ -1,0 +1,30 @@
+{
+  "description": "Error: Flutterwave needs transaction_id; without it the call is a 400 invalid_transaction.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/subscription/upgrade/verify",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer <redacted>"
+    },
+    "body": {
+      "reference": "luran_usd_6e6be0a5_f887bd213c7f"
+    }
+  },
+  "response": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": {
+        "code": "invalid_transaction",
+        "message": "Invalid transaction reference"
+      }
+    }
+  },
+  "redacted": [
+    "request.header.authorization"
+  ]
+}

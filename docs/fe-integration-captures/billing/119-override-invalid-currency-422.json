@@ -1,0 +1,40 @@
+{
+  "description": "An unsupported currency is a 422.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/platform/subscriptions/7607cd85-9f8f-408e-9d09-49e21d3e9ba8/billing-currency",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "cookies_sent": [
+        "access_token"
+      ]
+    },
+    "body": {
+      "currency": "EUR",
+      "reason": "Customer moved"
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": [
+        {
+          "type": "literal_error",
+          "loc": [
+            "body",
+            "currency"
+          ],
+          "msg": "Input should be 'NGN' or 'USD'",
+          "input": "EUR",
+          "ctx": {
+            "expected": "'NGN' or 'USD'"
+          }
+        }
+      ]
+    }
+  }
+}

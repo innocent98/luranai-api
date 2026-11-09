@@ -29,3 +29,17 @@ def ensure_utc_aware(value: datetime | None) -> datetime | None:
     if value.tzinfo is None:
         return value.replace(tzinfo=UTC)
     return value.astimezone(UTC)
+
+
+def parse_iso_datetime(value: object) -> datetime | None:
+    """Parse a provider ISO-8601 timestamp (a trailing "Z" is UTC) to an aware datetime.
+
+    A naive value is taken as UTC. Anything unreadable (not a string, empty, malformed) is None.
+    """
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)

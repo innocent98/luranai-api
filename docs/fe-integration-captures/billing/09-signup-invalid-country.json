@@ -1,0 +1,29 @@
+{
+  "description": "Signup with an unusable signup_country: ignored, never a 422; the tenant is USD (a missing or unusable country means USD).",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/auth/register-company",
+    "query": {},
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "company_name": "Placeholder Invalid Country Ltd",
+      "admin_full_name": "Pat Placeholder",
+      "admin_email": "bad.placeholder@example.com",
+      "signup_country": "ZZZ"
+    }
+  },
+  "response": {
+    "status": 201,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "message": "Company registered successfully. Please check your email to verify your account.",
+      "tenant_id": "7607cd85-9f8f-408e-9d09-49e21d3e9ba8",
+      "admin_email": "bad.placeholder@example.com",
+      "verification_required": true
+    }
+  }
+}

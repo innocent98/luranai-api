@@ -1,0 +1,28 @@
+{
+  "description": "Error: an unknown tier (a plain string detail).",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/subscription/upgrade/initialize",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer <redacted>"
+    },
+    "body": {
+      "tier": "platinum",
+      "billing_cycle": "monthly"
+    }
+  },
+  "response": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": "Invalid tier. Choose 'lite', 'professional', or 'growth'. For Enterprise, contact sales."
+    }
+  },
+  "redacted": [
+    "request.header.authorization"
+  ]
+}

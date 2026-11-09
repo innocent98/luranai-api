@@ -1,0 +1,28 @@
+{
+  "description": "Any other event name is acknowledged and ignored.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/webhooks/flutterwave",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "verif-hash": "placeholder-webhook-hash"
+    },
+    "body": {
+      "event": "transfer.completed",
+      "data": {
+        "id": 1
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "status": "ignored"
+    }
+  },
+  "note": "SIMULATED provider event: sent by the capture script with the placeholder verif-hash. The payload shape comes from the code's reading of Flutterwave's docs, not from a captured delivery."
+}

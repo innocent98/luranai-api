@@ -4,10 +4,11 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.db.models.tenant import TenantStatus
 from app.schemas.explore import TenantCategory
+from app.services.billing.money import normalize_currency
 
 # Mirrors app.services.first_responder.FirstResponder (not imported: app.services
 # imports app.schemas, which would be circular).
@@ -344,11 +345,18 @@ class TenantResponse(TenantBase):
     trial_ends_at: datetime | None = None
     subscription_starts_at: datetime | None = None
     subscription_ends_at: datetime | None = None
+    billing_currency: str = "NGN"
+    billing_provider: str | None = None
     created_at: datetime
     updated_at: datetime
     ai_config: TenantAIConfigResponse | None = None
     capabilities: TenantCapabilitiesResponse | None = None
     category: TenantCategory | None = None
+
+    @field_validator("billing_currency", mode="before")
+    @classmethod
+    def _legacy_currency_is_ngn(cls, value: object) -> str:
+        return normalize_currency(value) or "NGN"  # same rule as tenant_currency()
 
 
 class TenantListResponse(TenantBase):
@@ -362,9 +370,16 @@ class TenantListResponse(TenantBase):
     subscription_status: str
     billing_cycle: str | None = None
     trial_ends_at: datetime | None = None
+    billing_currency: str = "NGN"
+    billing_provider: str | None = None
     created_at: datetime
     updated_at: datetime
     category: TenantCategory | None = None
+
+    @field_validator("billing_currency", mode="before")
+    @classmethod
+    def _legacy_currency_is_ngn(cls, value: object) -> str:
+        return normalize_currency(value) or "NGN"  # same rule as tenant_currency()
 
 
 class CuratedVoiceResponse(BaseModel):

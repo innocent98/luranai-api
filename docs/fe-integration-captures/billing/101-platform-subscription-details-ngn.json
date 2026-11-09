@@ -1,0 +1,54 @@
+{
+  "description": "Subscription details of an NGN tenant.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/platform/subscriptions/cc71b8e6-1f36-43b3-b98d-426cb2822dcb",
+    "query": {},
+    "headers": {
+      "cookies_sent": [
+        "access_token"
+      ]
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "tenant_id": "cc71b8e6-1f36-43b3-b98d-426cb2822dcb",
+      "tenant_name": "placeholder_ng_ltd",
+      "subscription_tier": "lite",
+      "subscription_status": "active",
+      "billing_cycle": "monthly",
+      "trial_ends_at": null,
+      "subscription_starts_at": "2026-11-09T00:24:34.867109Z",
+      "has_overrides": false,
+      "override_fields": [],
+      "billing_currency": "NGN",
+      "billing_provider": "paystack",
+      "billing_currency_locked": true,
+      "recent_changes": [
+        {
+          "id": "dbacbbd4-fc2a-48d9-a9b4-a85fa86995b8",
+          "tenant_id": "cc71b8e6-1f36-43b3-b98d-426cb2822dcb",
+          "action": "upgrade",
+          "previous_tier": "trial",
+          "new_tier": "lite",
+          "previous_status": "trialing",
+          "new_status": "active",
+          "changed_by_type": "webhook",
+          "changed_by_name": "Paystack Webhook",
+          "reason": "Payment successful for lite monthly",
+          "created_at": "2026-11-09T00:24:34.875080Z"
+        }
+      ],
+      "total_payments": 1,
+      "total_revenue_naira": 15000.0,
+      "revenue_by_currency": {
+        "NGN": 1500000
+      }
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "description": "Paystack verify right after the redirect. Paystack's own view says success, but the webhook has NOT settled yet.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/subscription/upgrade/verify",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer <redacted>"
+    },
+    "body": {
+      "reference": "luran_sub_cc71b8e6_dc0d2467"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "status": "success",
+      "reference": "luran_sub_cc71b8e6_dc0d2467",
+      "amount": 1500000,
+      "currency": "NGN",
+      "paid_at": "2026-11-09T00:24:34Z",
+      "channel": "card",
+      "customer_email": "ng.placeholder@example.com",
+      "subscription_code": null,
+      "provider": "paystack",
+      "tier": "lite",
+      "billing_cycle": "monthly"
+    }
+  },
+  "note": "SIMULATED: the Paystack side is the capture script's fake server. The fake answers success for any initialised reference.",
+  "redacted": [
+    "request.header.authorization"
+  ]
+}

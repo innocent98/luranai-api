@@ -10,6 +10,13 @@ from sqlalchemy.orm import Session
 from app.db.models.payment import PaymentTransaction
 from app.db.models.subscription import SubscriptionHistory
 from app.db.models.tenant import Tenant
+from app.services.billing.money import Currency, plan_price_minor
+from app.services.billing.reporting import (
+    available_currencies,
+    payment_in_currency,
+    success_payments_in,
+    tenant_in_currency,
+)
 from app.services.plan_service import PlanService
 
 
@@ -28,7 +35,7 @@ class FinancialReportingService:
 
     @staticmethod
     def _kobo_to_naira(amount_kobo: int | float | None) -> float:
-        """Convert kobo (minor unit) to naira (major unit)."""
+        """Convert minor units (kobo or cents) to major units (naira or dollars)."""
         if amount_kobo is None:
             return 0.0
         return float(amount_kobo) / 100.0
@@ -37,6 +44,7 @@ class FinancialReportingService:
         self,
         start_date: datetime | None = None,
         end_date: datetime | None = None,
+        currency: Currency = "NGN",
     ) -> dict[str, Any]:
         """
         Get detailed revenue breakdown by tier, billing cycle, and time period.
@@ -44,6 +52,7 @@ class FinancialReportingService:
         Args:
             start_date: Start date for analysis (defaults to 30 days ago)
             end_date: End date for analysis (defaults to now)
+            currency: Only success payments in this currency are counted
 
         Returns:
             Dict with revenue breakdown and analysis
@@ -54,10 +63,10 @@ class FinancialReportingService:
             if not start_date:
                 start_date = end_date - timedelta(days=30)
 
-            # Get successful payments in period
+            # Get successful payments in period (one currency only)
             payments_query = select(PaymentTransaction).where(
                 and_(
-                    PaymentTransaction.status == "success",
+                    success_payments_in(currency),
                     PaymentTransaction.created_at >= start_date,
                     PaymentTransaction.created_at <= end_date,
                 )
@@ -66,7 +75,7 @@ class FinancialReportingService:
             result = self.db.execute(payments_query)
             payments = result.scalars().all()
 
-            # Calculate total revenue (naira)
+            # Calculate total revenue (major units of the requested currency)
             total_revenue = self._kobo_to_naira(sum(payment.amount for payment in payments))
 
             # Revenue by tier (from payment snapshot to avoid drift when tenant changes plan later)
@@ -130,7 +139,8 @@ class FinancialReportingService:
                 "revenue_by_billing_cycle": {k: float(v) for k, v in revenue_by_cycle.items()},
                 "payment_counts_by_cycle": payment_counts_by_cycle,
                 "daily_revenue": {k: float(v) for k, v in daily_revenue.items()},
-                "currency": "NGN",
+                "currency": currency,
+                "available_currencies": available_currencies(self.db),
             }
 
         except Exception as e:
@@ -140,12 +150,14 @@ class FinancialReportingService:
     def get_payment_analytics(
         self,
         days: int = 30,
+        currency: Currency = "NGN",
     ) -> dict[str, Any]:
         """
         Get payment success/failure analytics.
 
         Args:
             days: Number of days to analyze (default 30)
+            currency: Only payment attempts in this currency are counted
 
         Returns:
             Dict with payment analytics
@@ -154,9 +166,10 @@ class FinancialReportingService:
             end_date = datetime.utcnow()
             start_date = end_date - timedelta(days=days)
 
-            # Get all payment attempts
+            # Get all payment attempts in this currency
             payments_query = select(PaymentTransaction).where(
                 and_(
+                    payment_in_currency(currency),
                     PaymentTransaction.created_at >= start_date,
                     PaymentTransaction.created_at <= end_date,
                 )
@@ -210,6 +223,7 @@ class FinancialReportingService:
                 .where(
                     and_(
                         PaymentTransaction.status == "failed",
+                        payment_in_currency(currency),
                         PaymentTransaction.created_at >= start_date,
                     )
                 )
@@ -247,7 +261,8 @@ class FinancialReportingService:
                     for method, stats in payment_methods.items()
                 },
                 "recent_failures": failure_details,
-                "currency": "NGN",
+                "currency": currency,
+                "available_currencies": available_currencies(self.db),
             }
 
         except Exception as e:
@@ -257,12 +272,14 @@ class FinancialReportingService:
     def get_subscription_forecast(
         self,
         months: int = 6,
+        currency: Currency = "NGN",
     ) -> dict[str, Any]:
         """
         Generate subscription revenue forecast based on current trends.
 
         Args:
             months: Number of months to forecast (default 6)
+            currency: Only tenants billed in this currency, priced from the matching plan column
 
         Returns:
             Dict with revenue forecast
@@ -279,6 +296,7 @@ class FinancialReportingService:
                     and_(
                         Tenant.subscription_status == "active",
                         Tenant.subscription_tier != "trial",
+                        tenant_in_currency(currency),
                     )
                 )
                 .group_by(Tenant.subscription_tier, Tenant.billing_cycle)
@@ -293,11 +311,11 @@ class FinancialReportingService:
             for plan in active_plans:
                 tier = str(plan.tier).lower()
                 price_by_tier[tier] = {
-                    "monthly": self._kobo_to_naira(plan.monthly_price_kobo),
-                    "annual": self._kobo_to_naira(plan.annual_price_kobo),
+                    "monthly": self._kobo_to_naira(plan_price_minor(plan, currency, "monthly")),
+                    "annual": self._kobo_to_naira(plan_price_minor(plan, currency, "annual")),
                 }
 
-            # Calculate current MRR (naira)
+            # Calculate current MRR (major units of the requested currency)
             current_mrr: float = 0.0
             for tier, cycle, count in active_subscriptions:
                 tier_lower = tier.lower()
@@ -317,6 +335,7 @@ class FinancialReportingService:
                     Tenant.subscription_status == "active",
                     Tenant.subscription_starts_at >= three_months_ago,
                     Tenant.subscription_starts_at < two_months_ago,
+                    tenant_in_currency(currency),
                 )
             )
             old_result = self.db.execute(old_conversions_query)
@@ -328,6 +347,7 @@ class FinancialReportingService:
                 and_(
                     Tenant.subscription_status == "active",
                     Tenant.subscription_starts_at >= recent_month_start,
+                    tenant_in_currency(currency),
                 )
             )
             recent_result = self.db.execute(recent_conversions_query)
@@ -372,7 +392,8 @@ class FinancialReportingService:
                 "forecast_months": months,
                 "forecast": forecast,
                 "total_projected_revenue": float(total_projected),
-                "currency": "NGN",
+                "currency": currency,
+                "available_currencies": available_currencies(self.db),
                 "disclaimer": (
                     "Limited historical conversion data; growth assumed at 0% for this forecast window."
                     if used_default_growth
@@ -471,17 +492,17 @@ class FinancialReportingService:
             logger.error(f"Error getting refund report: {e}")
             raise
 
-    def get_financial_summary(self) -> dict[str, Any]:
+    def get_financial_summary(self, currency: Currency = "NGN") -> dict[str, Any]:
         """
-        Get comprehensive financial summary.
+        Get comprehensive financial summary for one currency.
 
         Returns:
             Dict with all financial metrics
         """
         try:
-            revenue_breakdown = self.get_revenue_breakdown()
-            payment_analytics = self.get_payment_analytics()
-            forecast = self.get_subscription_forecast()
+            revenue_breakdown = self.get_revenue_breakdown(currency=currency)
+            payment_analytics = self.get_payment_analytics(currency=currency)
+            forecast = self.get_subscription_forecast(currency=currency)
             refunds = self.get_refund_report()
 
             return {
@@ -489,6 +510,8 @@ class FinancialReportingService:
                 "payments": payment_analytics,
                 "forecast": forecast,
                 "refunds": refunds,
+                "currency": currency,
+                "available_currencies": available_currencies(self.db),
                 "generated_at": datetime.utcnow().isoformat(),
             }
 

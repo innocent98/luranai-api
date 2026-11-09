@@ -1,0 +1,90 @@
+{
+  "description": "Revenue breakdown in USD. Money is a major-unit float in the requested currency; available_currencies lists the currencies that have payments.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/platform/financials/revenue-breakdown",
+    "query": {
+      "currency": "USD"
+    },
+    "headers": {
+      "cookies_sent": [
+        "access_token"
+      ]
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "period": {
+        "start": "2026-10-10T00:24:36.503172",
+        "end": "2026-11-09T00:24:36.503172",
+        "days": 30
+      },
+      "total_revenue": 1425.01,
+      "total_payments": 8,
+      "average_revenue_per_payment": 178.12625,
+      "revenue_by_tier": {
+        "lite": 45.0,
+        "professional": 110.01,
+        "growth": 70.0,
+        "enterprise": 1200.0
+      },
+      "payment_counts_by_tier": {
+        "lite": 3,
+        "professional": 3,
+        "growth": 1,
+        "enterprise": 1
+      },
+      "revenue_by_billing_cycle": {
+        "monthly": 225.01,
+        "annual": 1200.0
+      },
+      "payment_counts_by_cycle": {
+        "monthly": 7,
+        "annual": 1
+      },
+      "daily_revenue": {
+        "2026-10-10": 0.0,
+        "2026-10-11": 0.0,
+        "2026-10-12": 0.0,
+        "2026-10-13": 0.0,
+        "2026-10-14": 0.0,
+        "2026-10-15": 0.0,
+        "2026-10-16": 0.0,
+        "2026-10-17": 0.0,
+        "2026-10-18": 0.0,
+        "2026-10-19": 0.0,
+        "2026-10-20": 0.0,
+        "2026-10-21": 0.0,
+        "2026-10-22": 0.0,
+        "2026-10-23": 0.0,
+        "2026-10-24": 0.0,
+        "2026-10-25": 0.0,
+        "2026-10-26": 0.0,
+        "2026-10-27": 0.0,
+        "2026-10-28": 0.0,
+        "2026-10-29": 0.0,
+        "2026-10-30": 0.0,
+        "2026-10-31": 0.0,
+        "2026-11-01": 0.0,
+        "2026-11-02": 0.0,
+        "2026-11-03": 0.0,
+        "2026-11-04": 0.0,
+        "2026-11-05": 0.0,
+        "2026-11-06": 0.0,
+        "2026-11-07": 0.0,
+        "2026-11-08": 0.0,
+        "2026-11-09": 1425.01
+      },
+      "currency": "USD",
+      "available_currencies": [
+        "NGN",
+        "USD"
+      ]
+    }
+  }
+}

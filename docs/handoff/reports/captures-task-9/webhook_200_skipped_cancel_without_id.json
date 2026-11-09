@@ -1,0 +1,14 @@
+{
+  "status_code": 200,
+  "request": {
+    "event": "subscription.cancelled",
+    "data": {
+      "customer": {
+        "email": "owner@example.com"
+      }
+    }
+  },
+  "response": {
+    "status": "skipped"
+  }
+}

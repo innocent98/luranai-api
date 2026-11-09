@@ -1,0 +1,20 @@
+{
+  "status_code": 200,
+  "request": {
+    "reference": "luran_usd_0e46d15931a1",
+    "transaction_id": "7001"
+  },
+  "response": {
+    "status": "success",
+    "reference": "luran_usd_0e46d15931a1",
+    "amount": 1500,
+    "currency": "USD",
+    "paid_at": "2026-11-08T13:00:00+01:00",
+    "channel": "card",
+    "customer_email": "owner@example.com",
+    "subscription_code": null,
+    "provider": "flutterwave",
+    "tier": "lite",
+    "billing_cycle": "monthly"
+  }
+}

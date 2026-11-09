@@ -1,0 +1,34 @@
+{
+  "description": "Quote, USD 25 members monthly (super admin).",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/platform/pricing/enterprise/calculate",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "cookies_sent": [
+        "access_token"
+      ]
+    },
+    "body": {
+      "members": 25,
+      "billing_cycle": "monthly",
+      "currency": "USD"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "currency": "USD",
+      "members": 25,
+      "billing_cycle": "monthly",
+      "per_member_monthly": 300,
+      "monthly_total": 7500,
+      "total": 7500,
+      "total_display": "$75"
+    }
+  }
+}

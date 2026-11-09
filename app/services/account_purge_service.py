@@ -176,8 +176,8 @@ conversation_sessions (cascades messages + tickets via their own
     business_profiles, tenant_sales_agent_config,
     tenant_automation_configs, tenant_actions (cascades action_executions),
     action_secrets, flows (cascades flow_executions), audit_reports
-    (cascades audit_entries), processing_jobs, payment_transactions,
-    subscription_history, promotional_grants, audit_logs (tenant-scoped
+    (cascades audit_entries), processing_jobs, billing_review_flags,
+    enterprise_offers, payment_transactions, subscription_history, promotional_grants, audit_logs (tenant-scoped
     rows only — a NULL tenant_id row is a platform-level action, not this
     tenant's), analytics_metrics, tenant_ai_configs, tenant_capabilities,
     email_notifications (recipient_email — added in fix round 1, was
@@ -247,6 +247,8 @@ from app.db.models.offering import (
     OfferingMiss,
     TenantOfferingsSettings,
 )
+from app.db.models.billing_flag import BillingReviewFlag
+from app.db.models.enterprise_offer import EnterpriseOffer
 from app.db.models.payment import PaymentTransaction
 from app.db.models.platform_email_campaign import PlatformEmailCampaignRecipient
 from app.db.models.promotional_grant import PromotionalGrant
@@ -415,6 +417,8 @@ class AccountPurgeService:
         self.db.execute(delete(PlatformFeedback).where(PlatformFeedback.tenant_id == tenant_id))
 
         # Billing/subscription/audit — no retained subset any more.
+        self.db.execute(delete(BillingReviewFlag).where(BillingReviewFlag.tenant_id == tenant_id))
+        self.db.execute(delete(EnterpriseOffer).where(EnterpriseOffer.tenant_id == tenant_id))
         self.db.execute(delete(PaymentTransaction).where(PaymentTransaction.tenant_id == tenant_id))
         self.db.execute(
             delete(SubscriptionHistory).where(SubscriptionHistory.tenant_id == tenant_id)

@@ -1,0 +1,20 @@
+{
+  "status_code": 200,
+  "request": {
+    "tier": "lite",
+    "reason": "Cost"
+  },
+  "response": {
+    "success": true,
+    "message": "Successfully downgraded to lite",
+    "previous_tier": "professional",
+    "new_tier": "lite",
+    "next_billing_date": "2026-11-28T22:46:41+01:00",
+    "next_billing_amount_kobo": 1500000,
+    "next_billing_amount": 1500000,
+    "next_billing_currency": "NGN",
+    "effective_at": null,
+    "checkout_required": false,
+    "warnings": []
+  }
+}

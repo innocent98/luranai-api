@@ -1,0 +1,46 @@
+{
+  "description": "Paystack subscription.create stores the subscription code on the payment row.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/webhooks/paystack",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "x-paystack-signature": "<redacted>"
+    },
+    "body": {
+      "event": "subscription.create",
+      "data": {
+        "subscription_code": "SUB_placeholder1",
+        "email_token": "tok_placeholder1",
+        "customer": {
+          "customer_code": "CUS_placeholder1"
+        },
+        "plan": {
+          "plan_code": "PLN_placeholder_lite_monthly"
+        }
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "status": "success",
+      "message": "Webhook processed",
+      "result": {
+        "status": "success",
+        "message": "Subscription created and saved",
+        "transaction_id": "f104d3a8-a7db-4e17-8f44-b8425027382d",
+        "subscription_code": "SUB_placeholder1",
+        "plan_code": "PLN_placeholder_lite_monthly"
+      }
+    }
+  },
+  "note": "SIMULATED provider event: sent by the capture script, signed with the app's (fake) Paystack secret key. Not a captured Paystack delivery.",
+  "redacted": [
+    "request.header.x-paystack-signature"
+  ]
+}

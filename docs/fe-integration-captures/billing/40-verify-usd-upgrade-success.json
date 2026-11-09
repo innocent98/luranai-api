@@ -1,0 +1,39 @@
+{
+  "description": "Verify settles the credited upgrade: amount is the credited first charge, tier is professional.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/subscription/upgrade/verify",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer <redacted>"
+    },
+    "body": {
+      "reference": "luran_usd_6e6be0a5_aa0d50b337a5",
+      "transaction_id": "9002"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "status": "success",
+      "reference": "luran_usd_6e6be0a5_aa0d50b337a5",
+      "amount": 3001,
+      "currency": "USD",
+      "paid_at": "2026-11-09T00:24:35Z",
+      "channel": "card",
+      "customer_email": "us.placeholder@example.com",
+      "subscription_code": null,
+      "provider": "flutterwave",
+      "tier": "professional",
+      "billing_cycle": "monthly"
+    }
+  },
+  "note": "SIMULATED: the Flutterwave side is the capture script's fake server.",
+  "redacted": [
+    "request.header.authorization"
+  ]
+}

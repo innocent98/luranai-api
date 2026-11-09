@@ -1,0 +1,46 @@
+Billing and Payments in Naira (Tenant Version)
+
+This file covers paying for Luran in naira. Prices are in the pricing file.
+
+Who can manage billing
+Only a Tenant Admin can subscribe, change plan, downgrade or cancel. Team members with the Support Agent or Viewer role cannot.
+
+Where to manage it
+Open Settings > Subscription in your dashboard. You can see your current plan, its status, your next billing date and your plan limits there.
+
+How to subscribe or upgrade
+1. Open Settings > Subscription.
+2. Choose "Choose a plan" (on a trial) or "Change plan".
+3. Pick Monthly or Annual billing. Annual costs 10 times the monthly price.
+4. Pay on the secure payment page. Payments in naira are processed by Paystack.
+5. When the payment succeeds, your plan changes. Your plan limits update to the new plan.
+
+Enterprise is not bought from this page. Choose "Contact sales" or write to sales@luranai.com.
+
+Trial
+Your trial is free and lasts 30 days. You cannot cancel a trial. It ends by itself. Subscribe before it ends to keep your features. Luran sends reminder emails before the trial ends.
+
+Renewals
+Paid plans renew every billing period (about 30 days for monthly plans, one year for annual plans). If a renewal payment fails, your subscription shows Past due and protected features are blocked until a payment succeeds.
+
+Downgrading
+1. Open Settings > Subscription and choose Downgrade.
+2. Pick a lower plan.
+3. Luran checks that your current usage fits the smaller plan. If it does not, the downgrade is blocked and the page lists what to reduce first. It can be knowledge sources, storage, team members, URL knowledge sources, flows, automation actions, meeting booking and quotes, Slack and CRM notifications, WhatsApp numbers, or Offerings items or photos. If you are over your conversation limit this month you only get a warning.
+When it applies: a downgrade in naira takes effect immediately. Your plan and its limits change at once, and the lower price applies from your next renewal. The current billing period is not refunded.
+
+Cancelling
+1. Open Settings > Subscription and choose Cancel subscription.
+2. You can say why you are cancelling (this is optional), then confirm.
+Your subscription stays active until the end of the billing period. No refund is issued.
+
+Payment history
+Settings > Subscription has a "View history" button.
+
+If a payment problem blocks your account
+- Check the status shown in Settings > Subscription.
+- Check that your payment method has enough funds and is allowed for online payments.
+- If the page still shows Past due after a successful payment, contact support.
+
+Account deletion is separate
+Cancelling a subscription does not delete your account. See the account deletion guide.

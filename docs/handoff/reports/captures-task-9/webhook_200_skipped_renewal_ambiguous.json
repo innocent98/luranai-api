@@ -1,0 +1,12 @@
+{
+  "status_code": 200,
+  "request": {
+    "event": "charge.completed",
+    "data": {
+      "id": 7100
+    }
+  },
+  "response": {
+    "status": "skipped"
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "description": "A repeated cancel is harmless: the same outcome, no second provider call.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/subscription/cancel",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer <redacted>"
+    },
+    "body": {
+      "reason": "Closing the account",
+      "immediate": false
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "message": "Subscription will be canceled on 2026-12-09",
+      "status": "active",
+      "ends_at": "2026-12-09T00:24:35Z",
+      "refund_eligible": false,
+      "can_reactivate_until": "2026-12-09T00:24:35Z",
+      "provider_cancel": "ok"
+    }
+  },
+  "redacted": [
+    "request.header.authorization"
+  ]
+}

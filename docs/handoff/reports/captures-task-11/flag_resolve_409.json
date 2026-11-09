@@ -1,0 +1,12 @@
+{
+  "status_code": 409,
+  "request": {
+    "resolution": "second note"
+  },
+  "response": {
+    "detail": {
+      "code": "already_resolved",
+      "message": "This billing flag has already been resolved."
+    }
+  }
+}

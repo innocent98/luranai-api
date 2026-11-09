@@ -1,0 +1,14 @@
+{
+  "status_code": 200,
+  "request": {
+    "currency": "USD",
+    "reason": "Customer moved abroad"
+  },
+  "response": {
+    "tenant_id": "908edd5a-2752-4a07-8bb8-1db637b00788",
+    "billing_currency": "USD",
+    "billing_currency_locked_at": "2026-11-08T23:20:31.922581+01:00",
+    "cancelled_subscription": false,
+    "subscription_ends_at": null
+  }
+}

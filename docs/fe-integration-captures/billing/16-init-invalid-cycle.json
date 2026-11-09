@@ -1,0 +1,28 @@
+{
+  "description": "Error: an unknown billing cycle (a plain string detail).",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/subscription/upgrade/initialize",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer <redacted>"
+    },
+    "body": {
+      "tier": "lite",
+      "billing_cycle": "weekly"
+    }
+  },
+  "response": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": "Invalid billing cycle. Choose 'monthly' or 'annual'."
+    }
+  },
+  "redacted": [
+    "request.header.authorization"
+  ]
+}

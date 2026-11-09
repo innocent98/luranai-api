@@ -1,0 +1,10 @@
+# Task 4 report: FlutterwaveProvider
+Files: app/services/billing/providers/flutterwave.py (implemented), providers/base.py (ProviderError gains optional status_code attr), tests/billing/test_flutterwave_provider.py (14 tests, MockTransport only).
+RED: with the committed NotImplementedError skeleton restored, the new tests all failed (run after writing the tests+impl, then skeleton swapped back to confirm). GREEN: 14 passed; with paystack+registry tests 29 passed. ruff + black clean.
+Self-review: amounts via divmod strings, parsed via Decimal(str()), integral-cents required; POST never retried, GETs retry once on connect/5xx; errors fixed message "Payment provider error" + status_code, logs only method/path/status; webhook compare_digest on encoded bytes, case-insensitive header lookup, unset/empty hash => False; client built per call with Bearer header.
+Concerns: (1) ProviderError signature change in base.py (backward compatible). (2) get_subscription has no FW by-id endpoint; implemented as scan of /subscriptions (max 5 pages). (3) Missing FLUTTERWAVE_SECRET_KEY => ProviderError("checkout_unavailable"). (4) verify() treats transaction id as the arg; unknown statuses (e.g. "pending") map to pending. (5) customer_email from data.customer.email. (6) Not exercised live (no network).
+
+## Fix round 1
+Changes (flutterwave.py): verify requires `^\d{1,20}$` (else "Invalid transaction reference") before any HTTP; cancel/get_subscription require digits ("Invalid subscription id"); verify requires data.id == transaction_ref and non-empty tx_ref string (no more "None"); negative amounts rejected; create_plan guards amount_minor <= 0; card_country token must be ascii alpha, 2 chars; 0.3s asyncio.sleep backoff before GET retry.
+Tests: +traversal/#/?/empty/non-digit/too-long ids (zero requests asserted), id mismatch/missing id/missing tx_ref, negative amount, zero plan amount, non-ascii country; backoff patched to instant.
+Command: poetry run pytest tests/billing/test_flutterwave_provider.py --no-cov -q => 22 passed. ruff + black clean on touched files.

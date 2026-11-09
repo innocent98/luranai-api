@@ -1,0 +1,14 @@
+{
+  "status_code": 503,
+  "request": {
+    "tier": "lite",
+    "billing_cycle": "monthly",
+    "checkout_country": "GB"
+  },
+  "response": {
+    "detail": {
+      "code": "checkout_unavailable",
+      "message": "Card checkout in this currency is not available yet. Please contact us."
+    }
+  }
+}

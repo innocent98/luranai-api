@@ -1,0 +1,32 @@
+{
+  "description": "USD card checkout switched off: 503 and detail is an OBJECT with code checkout_unavailable. Show 'Contact us' instead of a checkout button.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/subscription/upgrade/initialize",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer <redacted>"
+    },
+    "body": {
+      "tier": "growth",
+      "billing_cycle": "monthly"
+    }
+  },
+  "response": {
+    "status": 503,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": {
+        "code": "checkout_unavailable",
+        "message": "Card checkout in this currency is not available yet. Please contact us."
+      }
+    }
+  },
+  "note": "Served by a second app instance started with BILLING_PROVIDER_USD blank.",
+  "redacted": [
+    "request.header.authorization"
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "description": "The renewal event again: already_processed.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/webhooks/flutterwave",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "verif-hash": "placeholder-webhook-hash"
+    },
+    "body": {
+      "event": "charge.completed",
+      "data": {
+        "id": 9021,
+        "tx_ref": "placeholder-renewal-tx-ref",
+        "status": "successful"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "status": "already_processed"
+    }
+  },
+  "note": "SIMULATED: the Flutterwave side is the capture script's fake server."
+}
