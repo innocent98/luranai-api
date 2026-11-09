@@ -94,7 +94,7 @@ Config and env: **none added**, no new dependency, nothing secret.
 Manual and review evidence:
 
 - **Migration round trip on a scratch Postgres:** `upgrade head`, `downgrade -1` (back to `dc10_dual_currency_billing`), `upgrade head`; `alembic heads` shows one head `explore_b0_location`; `information_schema` shows widths 40/60 and `explore_personalisation_enabled` NOT NULL default `true`.
-- **CD sequence on a throwaway DB** (`.github/workflows/cd.yml` order): `upgrade 145bebe88ecb`, secrets, payments, messages, pii backfills, `upgrade 3d8e2fa91c07`, user_admin backfill, `upgrade head`: reaches `explore_b0_location (head)`, exit 0. The **pre-fix** pii script on a DB at `145bebe88ecb` crashed with `psycopg2.errors.UndefinedColumn: column customer_users.location_country_code does not exist`; the fixed script ran clean. Both DBs were empty, so row-level behaviour (hash and re-encrypt under `load_only`) was **not** exercised.
+- **CD sequence on a throwaway DB** (`.github/workflows/cd.yml` order): `upgrade 145bebe88ecb`, secrets, payments, messages, pii backfills, `upgrade 3d8e2fa91c07`, user_admin backfill, `upgrade head`: reaches `explore_b0_location (head)`, exit 0. The **pre-fix** pii script on a DB at `145bebe88ecb` crashed with `psycopg2.errors.UndefinedColumn: column customer_users.location_country_code does not exist`; the fixed script ran clean. A second run seeded with real rows (2 customers, 1 tenant, 1 visitor, 1 tenant user) also exited 0 with hashes and encryption correct and a clean idempotent re-run.
 - **Reviews:** `database-ops-engineer` reviewed the migration (approved after two fix rounds: widths, comments, lossy-downgrade and lock note, index-drift test). **Opus** reviewed Task 7 (privacy of the public directory, approved, no Critical/Important) and Task 8 (abuse limit and consent data, approved; findings: strict boolean, fixed in `a26d9ef`; concurrent-request hang, see Follow-ups). Per-task spec and quality reviews were clean.
 - **Lint:** `poetry run ruff check app/` and `poetry run black --check app/` clean (ruff 0.8.6, black 24.10.0).
 - **FE guide and live captures:** `docs/fe-integration-guide-explore-b0.md` holds every real request and response; its verification table says what was and was not exercised.
@@ -122,13 +122,13 @@ Manual and review evidence:
 
 **Known gaps (not fixed in B0)**
 - **Concurrent writes can hang (pre-existing, found by the Task 8 Opus review):** `enforce_identifier_limit` calls `RedisRateLimiter.acquire`, which blocks and sleeps instead of rejecting. Sequential 429s are correct, but concurrent PUTs from one customer hang instead of answering 429, so one customer can hold workers and DB connections while hung. The helper is shared by 11 callers; fixing it is its own PR.
-- **Country and region sort is not diacritic-folded:** the sort is plain string order, so "Åland" sorts last, "Côte d'Ivoire" after Cyprus and "Türkiye" after Tuvalu, against the contract's "A-Z by name". Fix with a folding key (a taxonomy edit: bump `TAXONOMY_VERSION` and `EXPECTED`, and tell the FE it is cached by ETag).
+- **Country and region sort (resolved in B0):** the live capture showed a code-point sort put "Åland" last and "Côte d'Ivoire" after Cyprus; fixed in `2969a07` with a diacritic-folding, case-insensitive key (`taxonomy._sort_key`). The data modules and the fingerprint did not change. Names are still pycountry's verbatim (e.g. "Congo, The Democratic Republic of the", "Virgin Islands, British"): owner may want friendlier labels, which is a taxonomy edit (bump `TAXONOMY_VERSION` and `EXPECTED`).
 - **Country names are verbatim `pycountry` names** (for example "Congo, The Democratic Republic of the"): a display-text review for the owner.
 - **`personal-businesses` and the public profile lack a `Tenant.status == ACTIVE` filter (pre-existing):** a suspended listed tenant stays visible, and B0 now exposes its location to followers too.
 - **`tenants_deprecated.py` is unmounted** (dead code); it gained a harmless except clause only.
 - **Rate limiter fails open** when Redis is down (see above).
 - **Seed data quality:** Nigerian and ISO names are user-visible text; a typo ships until the next release (fix plus version bump).
-- **CD row-level coverage:** the CD sequence was proven on empty throwaway DBs; re-run it with seeded customer rows before relying on the pii backfill under `load_only` in production (planned in Task 11).
+- **CD row-level coverage (done):** the sequence was re-run on a throwaway DB with seeded rows (2 customers, 1 tenant, 1 visitor, 1 tenant user at `145bebe88ecb`): exit 0, head `explore_b0_location`, rows survived and encrypted, new columns NULL and `explore_personalisation_enabled` true, second run idempotent.
 - Confirm `BACKEND_CORS_ORIGINS` per environment (S16).
 
 **Review minors (deferred)**

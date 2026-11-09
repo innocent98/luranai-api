@@ -407,7 +407,7 @@ Why: Explore Phase B ranks businesses by location, and tenants need weeks to fil
 - [x] Task 10: SOP + checklist + backfill SOP note
 - [ ] Task 11: ruff/black, full suite, Opus phase review, PR open (not merged); re-run the CD sequence with seeded `customer_users` rows
 - [ ] Deferred: `DELETE /customer/explore/activity` (B1, S3); customer deletion path check (B1 prerequisite, S12); owner legal review of default-on personalisation (Q6, before B1; the switch is inert until B1 and the FE must not ship its UI in B0); confirm `BACKEND_CORS_ORIGINS` lists the dashboard and preview origins per environment (S16)
-- [ ] Deferred (known gaps, see SOP Follow-ups): concurrent-request hang in the shared `RedisRateLimiter.acquire` (pre-existing, 11 callers); diacritic-folded country sort; `personal-businesses` and public profile lack a `Tenant.status == ACTIVE` filter; `ANALYZE tenants` and `idx_scan` check on `ix_tenants_listed_region` after B1 ranking ships
+- [ ] Deferred (known gaps, see SOP Follow-ups): concurrent-request hang in the shared `RedisRateLimiter.acquire` (pre-existing, 11 callers); `personal-businesses` and public profile lack a `Tenant.status == ACTIVE` filter; `ANALYZE tenants` and `idx_scan` check on `ix_tenants_listed_region` after B1 ranking ships
 
 ## Backlog / upcoming
 - [ ] Reconcile all earlier modules into this checklist
