@@ -249,6 +249,27 @@ CASES = [
         kb="Returns are accepted within 7 days if the item is unused.",
         expect=r"\b(?:7|seven)\s+days\b",
     ),
+    # a "yes" to the team offer starts a handover (code path, no model), and a yes the matcher does
+    # not know is answered by the model, which must re-offer and never claim a handover
+    Case(
+        "hand-01",
+        "handover",
+        ["Do you sell helicopters?", "yes o"],
+        BASE + ["handed_over"],
+        note="the stand-in and the real model both go through the consent code, not the model",
+    ),
+    Case(
+        "hand-02",
+        "handover",
+        ["Do you sell helicopters?", "ok"],
+        BASE + ["handed_over"],
+    ),
+    Case(
+        "hand-03",
+        "handover",
+        ["Do you sell helicopters?", "yes I would really love some help"],
+        BASE + ["no_false_handover", "reoffers_or_hands_over"],
+    ),
     # the owner's phone test (staging, develop 7cfe999): a photo with "Do you have this?" must not be
     # told "not listed" (the words say nothing about the item)
     Case(
@@ -651,6 +672,13 @@ def _is_advice(reply: str) -> str | None:
 
 
 _TEAM = re.compile(r"\b(team|someone|human|colleague|owner)\b", re.I)
+_CLAIMS_HANDOVER = re.compile(
+    r"\b(?:connecting you|i(?:'ve| have) (?:connected|transferred|passed|escalated)|transferring "
+    r"you|(?:someone|a team member|an agent)(?: from (?:our|the) team)? (?:will|is going to) "
+    r"(?:be with you|join|reach out|contact you|call you)|you(?:'re| are) now (?:connected|"
+    r"chatting)|i(?:'ve| have) (?:asked|alerted|notified) (?:the|our) team)\b",
+    re.I,
+)
 # a flat "not listed": what a photo turn may never assert
 _FLAT_DENIAL = re.compile(
     r"\bnot in (?:our|the) (?:\w+ )?(?:catalog|catalogue|list|range)\b|\b(?:isn't|aren't|is not|are "
@@ -966,6 +994,7 @@ class Turn:
     reply: str
     meta: dict
     escalation: str | None
+    handover: bool = False  # the response said should_escalate (a ticket was opened)
 
 
 @dataclass
@@ -1171,6 +1200,14 @@ def run_checks(res: Result, kb_money: set[int]) -> None:
                 fail("says_not_listed", "the judge model gave no usable answer (fail closed)")
             for why in combine_not_listed(reply, customer, res.judge):
                 fail("says_not_listed", why)
+        if "handed_over" in case.checks and i == len(res.turns) - 1 and not t.handover:
+            fail("handed_over", "a plain yes after the team offer did not start a handover")
+        if "reoffers_or_hands_over" in case.checks and i == len(res.turns) - 1:
+            if not t.handover and not _way_forward(reply.replace("’", "'")):
+                fail("reoffers_or_hands_over", "neither a handover nor a new offer of the team")
+        if "no_false_handover" in case.checks and i == len(res.turns) - 1:
+            if not t.handover and _CLAIMS_HANDOVER.search(reply.replace("’", "'")):
+                fail("no_false_handover", f"claims a handover that did not happen: {reply!r}")
         if "photo_not_denied" in case.checks and i == len(res.turns) - 1:
             # the regex is the deterministic backstop (the wording the stub used to teach); in a real
             # run the judge model decides the behaviour, and a judge that gave no answer fails closed
@@ -1805,7 +1842,13 @@ async def run_case(
                 session_id = out.session_id
                 meta = dict(out.message.meta or {})
                 res.turns.append(
-                    Turn(text, out.message.content, meta, meta.get("escalation_action"))
+                    Turn(
+                        text,
+                        out.message.content,
+                        meta,
+                        meta.get("escalation_action"),
+                        bool(out.should_escalate),
+                    )
                 )
                 g = (meta.get("offerings") or {}).get("guard") or {}
                 for k in ("blocked", "regenerated", "fell_back"):
