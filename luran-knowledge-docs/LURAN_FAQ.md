@@ -113,7 +113,7 @@ It spots buying interest in chat, asks your qualification questions, creates and
 Yes, on Trial, Professional, Growth and Enterprise. Not on Lite. A customer can attach a recording of up to 60 seconds. The chat goes to your team and the AI does not watch the video. Recordings are deleted 30 days after upload.
 
 ## 26) Who can invite team members?
-Only a Tenant Admin. Invite people as Support Agent or Viewer. Team size depends on your plan: Trial 1, Lite 3, Professional 10, Growth 20, Enterprise unlimited.
+Only a Tenant Admin. Invite people as Support Agent or Viewer. Your plan sets the total number of team members, and you count as one: Trial 1, Lite 3, Professional 10, Growth 20, Enterprise unlimited. You can invite that number minus the people who already have an active account.
 
 ## 27) How do I cancel my subscription?
 A Tenant Admin opens Settings > Subscription and chooses Cancel subscription. Your plan stays active until the end of the billing period. No refund is issued.

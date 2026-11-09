@@ -26,12 +26,12 @@ Paid plans renew every billing period (about 30 days for monthly plans, one year
 Downgrading
 1. Open Settings > Subscription and choose Downgrade.
 2. Pick a lower plan.
-3. Luran checks that your current usage fits the smaller plan. If it does not, the downgrade is blocked and the page lists what to reduce first. It can be knowledge sources, storage, team members, flows, automation, Offerings items or photos, or WhatsApp numbers.
-The current billing period is not refunded when you downgrade.
+3. Luran checks that your current usage fits the smaller plan. If it does not, the downgrade is blocked and the page lists what to reduce first. It can be knowledge sources, storage, team members, URL knowledge sources, flows, automation actions, meeting booking and quotes, Slack and CRM notifications, WhatsApp numbers, or Offerings items or photos. If you are over your conversation limit this month you only get a warning.
+When it applies: a downgrade in naira takes effect immediately. Your plan and its limits change at once, and the lower price applies from your next renewal. The current billing period is not refunded.
 
 Cancelling
 1. Open Settings > Subscription and choose Cancel subscription.
-2. Say why you are cancelling, then confirm.
+2. You can say why you are cancelling (this is optional), then confirm.
 Your subscription stays active until the end of the billing period. No refund is issued.
 
 Payment history

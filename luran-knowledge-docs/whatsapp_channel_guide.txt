@@ -10,8 +10,9 @@ How to link your number
 1. Open the WhatsApp page in your dashboard.
 2. Enter your WhatsApp number.
 3. Luran shows an 8-character code.
-4. On your phone, open WhatsApp, go to Linked devices, then choose Link with phone number.
-5. Enter the code.
+4. On your phone, open WhatsApp and go to Settings > Linked devices.
+5. Tap Link a device, then choose "Link with phone number instead".
+6. Enter the code.
 
 To link a number your subscription must be active. If your trial has ended or your subscription has lapsed, linking a number is blocked until you subscribe again. You can still see your numbers and delete one while your subscription is inactive.
 

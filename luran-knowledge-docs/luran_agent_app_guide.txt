@@ -4,7 +4,7 @@ What it is
 The Luran Agent App is for the people on your team who answer customers. It alerts you when a chat needs a human, and lets you chat live and resolve the chat from your phone.
 
 Where to get it
-- Android: the Luran Agent App is on Google Play. Search for "Luran Agent App".
+- Android: the Luran Agent App is on Google Play: https://play.google.com/store/apps/details?id=com.luranai.agent
 - iPhone: iOS coming soon.
 
 What the app does

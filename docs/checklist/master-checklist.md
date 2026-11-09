@@ -385,10 +385,10 @@ Docs: SOP `docs/sop/knowledge_docs_refresh_2026-11-09.md` (how the files are con
 - [x] Consumption checked: nothing reads the folder at runtime; it is source material uploaded by a person (upload workspace not recorded)
 - [x] 10 existing files audited and rewritten from live plans, code, SOPs and the dashboard source
 - [x] New topical files: WhatsApp, Offerings, Luran Agent App, Sales Agent and leads, billing (NGN), customer chat features, account deletion
-- [x] USD and per-member Enterprise pricing split into `usd_pricing_and_international_billing.txt` (HOLD BACK until the dual-currency promotion)
+- [x] USD and per-member Enterprise pricing split into `docs/hold/usd-knowledge-docs/usd_pricing_and_international_billing.txt` (outside the folder; move it in with the dual-currency promotion)
 - [ ] Owner: confirm WhatsApp is enabled in prod (`WHATSAPP_ENABLED`), attachment retention flag, agent rating and presence live in prod
 - [ ] Owner: decide the "beta" strings (plan feature string and dashboard WhatsApp pill), the Trial flow node limit of 0, the downgrade timing wording
-- [ ] After merge: upload the changed files to the knowledge base (everything except the USD file); upload the USD file with the dual-currency promotion
+- [ ] After merge: upload the changed files to the knowledge base (the USD file is not in the folder); move the USD file into the folder and upload it with the dual-currency promotion
 - [ ] Re-run the refresh after the dual-currency promotion and after any plan change
 
 ## Backlog / upcoming

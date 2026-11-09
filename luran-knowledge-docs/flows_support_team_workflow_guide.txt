@@ -43,8 +43,8 @@ Flow limits by plan
 Webhooks inside flows: Professional up to 3 per flow, Growth up to 10 per flow, Enterprise unlimited. Not on Trial or Lite.
 If you cannot create a flow, check your flow count against your plan, your subscription status and your role.
 
-Automation and AI actions
-Automation (under Build) lets Luran do things in your systems during a conversation, such as looking up an order or creating a record, by securely calling your APIs. AI actions per plan: Trial 2, Lite 2, Professional 15, Growth 40.
+Automation and automation actions
+Automation (under Build) lets Luran do things in your systems during a conversation, such as looking up an order or creating a record, by securely calling your APIs. Automation actions per plan: Trial 2, Lite 2, Professional 15, Growth 40.
 
 Part B: Support operations
 
@@ -74,7 +74,7 @@ Luran has three roles.
 - Support Agent: takes over chats and works tickets assigned to them.
 - Viewer: read-only.
 Only a Tenant Admin can invite people, and only as Support Agent or Viewer. Open Team Members, choose Invite member, enter the email and name, pick the role and send the invitation.
-How many people you can invite depends on your plan: Trial 1, Lite 3, Professional 10, Growth 20, Enterprise unlimited. If invitations fail, check your limit and your subscription status.
+Your plan sets how many team members you can have in total, and you count as one: Trial 1, Lite 3, Professional 10, Growth 20, Enterprise unlimited. You can invite that number minus the people who already have an active account, so a new Lite workspace can invite 2 more. If invitations fail, check your limit and your subscription status.
 
 Part D: AI, flows and people together
 A good order is:

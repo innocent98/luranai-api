@@ -1,7 +1,7 @@
 # SOP: Refresh of `luran-knowledge-docs/` (2026-11-09)
 
 ## What shipped
-Every file in `luran-knowledge-docs/` was audited claim by claim and rewritten from our own data (code, the live plans endpoints, SOPs, FE guides, the dashboard source). Eight topical files were added. Branch `docs/refresh-platform-knowledge` -> `develop` (PR number is on the PR; **not merged**, the lead merges after the owner's word). No app code changed.
+Every file in `luran-knowledge-docs/` was audited claim by claim and rewritten from our own data (code, the live plans endpoints, SOPs, FE guides, the dashboard source). Seven topical files were added to the folder, and one held-back file under `docs/hold/`. Branch `docs/refresh-platform-knowledge` -> `develop` (PR number is on the PR; **not merged**, the lead merges after the owner's word). No app code changed.
 
 ## How the files are consumed (checked, not assumed)
 Nothing in this repo, its scripts, workflows, Docker files or the sibling repos reads the folder at runtime. The only code reference is `tests/conversation_counting/test_definition_copy.py`, which pins the conversation definition in three files (`subscription_plans_and_pricing.txt`, `LURAN_FAQ.md`, `luran_platform_knowledge.txt`) and the FAQ heading "What counts as a conversation?". The folder is therefore **source material for a human to upload** (a business-style knowledge base) to a Luran knowledge base; the upload step and which workspace holds it are not recorded anywhere in the repo. Retrieval works on plain text per file, so each file is small and about one topic.
@@ -13,7 +13,7 @@ The Feb 2026 files predated WhatsApp, Offerings, the Agent App, the Sales Agent 
 | Decision | Why |
 |---|---|
 | Money is written as `NGN 15,000` and `USD 15`, no currency symbols | Owner asked for ASCII-friendly text. |
-| USD and per-member Enterprise pricing live **only** in `usd_pricing_and_international_billing.txt`, headed HOLD BACK | Dual-currency billing is on staging only; prod serves NGN only until the next promotion. Upload that one file with the promotion. The other files make no USD claim. |
+| USD and per-member Enterprise pricing live **only** in `docs/hold/usd-knowledge-docs/usd_pricing_and_international_billing.txt`, outside `luran-knowledge-docs/` so the folder is never ingested with it | Dual-currency billing is on staging only; prod serves NGN only until the next promotion. Move that one file into `luran-knowledge-docs/` and upload it with the promotion (see its README). The other files make no USD claim. |
 | Enterprise in the plans file says "arranged with our team", with limits as `Custom` (WhatsApp) or `Unlimited` (the other plan-catalog `None` values) | Owner: WhatsApp is never "Unlimited" (internal capacity ceiling). The public pricing page says Offerings items are unlimited for Enterprise. |
 | Voice chat and the referral program are not mentioned | Voice is off by default (platform grant `can_use_voice` false, not in the plan catalog). Referral is marketer-only and backend-only, prod untouched. |
 | No "beta", "verified", "unofficial", "limited availability", "in review" | Owner copy rules; same list as `BANNED_PUBLIC_PHRASES` in the dashboard. |
@@ -35,10 +35,10 @@ The Feb 2026 files predated WhatsApp, Offerings, the Agent App, the Sales Agent 
 | `widget_integration_guide.txt` | rewritten | snippet is `Luran.init(...)` with no async or defer |
 | `whatsapp_channel_guide.txt` | new | link flow, pause, ignore list, photos, rating |
 | `offerings_catalog_guide.txt` | new | fields, daily upkeep, AI rules, limits |
-| `luran_agent_app_guide.txt` | new | |
+| `luran_agent_app_guide.txt` | new | Play link from `site-facts.ts` `AGENT_APP`, no invented listing title |
 | `sales_agent_and_leads_guide.txt` | new | |
 | `billing_and_payments.txt` | new (NGN) | subscribe, cancel, downgrade |
-| `usd_pricing_and_international_billing.txt` | new, **hold back** | USD prices, currency by location, per-member Enterprise |
+| `docs/hold/usd-knowledge-docs/usd_pricing_and_international_billing.txt` | new, **held back, outside the folder** | USD prices, currency by location, per-member Enterprise |
 | `customer_chat_features.txt` | new | customer photos, screen recording, presence, ratings |
 | `account_deletion_guide.txt` | new | 30-day grace |
 
@@ -51,7 +51,7 @@ Paths: BE = this repo; DB = `/Users/adebayovictor/Documents/dev/luran/luran-dash
 | plans, billing | Trial 30 days | `BE app/services/company_registration_service.py:104-105`; the Trial is a hard-coded `timedelta(days=30)` |
 | plans, FAQ | Conversations 100 / 1,000 / 5,000 / 10,000, Enterprise custom from 10,001 | Live; `BE docs/sop/conversation_limit_numbers.md`; plan_catalog Enterprise description |
 | plans, 3 files | Conversation definition | Byte-identical to `CANONICAL` in `BE tests/conversation_counting/test_definition_copy.py` (test run, 12 passed) |
-| plans | Sources, MB, team, flows, nodes, webhooks, AI actions per tier | Live capabilities (prod and staging match) |
+| plans | Sources, MB, team, flows, nodes, webhooks, automation actions per tier (the Automation page and the API both say automation) | Live capabilities (prod and staging match) |
 | plans, flows | Trial `max_nodes_per_flow = 0` with `max_flows = 1` | Live; node check at `BE app/services/flow_service.py:525-532` (a limit of 0 rejects any flow with nodes) |
 | plans, WhatsApp, Offerings | WhatsApp numbers 1/1/2/5, Offerings items 25/100/500/2,000, photos 4/4/8/8/8 | Live; DB `app/lib/__fixtures__/plans-2026-11-03.json`; DB `docs/sop/public_site_refresh.md` S3 |
 | plans, billing | Enterprise contact `sales@luranai.com` | DB `app/(dashboard)/dashboard/settings/subscription/upgrade/page.tsx` (mailto) |
@@ -111,6 +111,16 @@ Paths: BE = this repo; DB = `/Users/adebayovictor/Documents/dev/luran/luran-dash
 7. **Failed-payment grace.** The failed-payment email says a 7-day grace, nothing enforces it, and `past_due` blocks at once. The files make no grace claim.
 8. **Where the files are uploaded.** Nothing in the repo records it. Owner: confirm the workspace, and re-upload the changed files (and remove retired ones).
 
+## Audit fixes (2026-11-09, second commit)
+| Fix | Source re-checked |
+|---|---|
+| Deletion: dashboard path goes straight into the 30-day grace, signs the user out and emails a cancel link; the 24-hour verification link is only for the public website form | `BE app/services/account_deletion_service.py` `request_self`, `request_public`, `_enter_grace`; `app/core/config.py:308`; `app/api/v1/endpoints/account_deletion.py:117-135` |
+| Team size counts all active users including the admin, so invitable = limit minus current members | `BE app/services/user_management_service.py:405-419` |
+| Downgrade from Professional/Growth to Lite is blocked until meeting booking, quotes and Slack/CRM are off; blocker list completed (URL sources, automation actions, sales options); naira downgrade is immediate, USD timing only in the held-back file | `BE app/services/subscription_validation_service.py:63-95,317-356`; `app/services/subscription_service.py:625-640,698-712` |
+| WhatsApp link path: Settings > Linked devices > Link a device > "Link with phone number instead"; cancel reason optional | DB `PairingCodePanel.tsx:10-12`; `cancel/page.tsx:51` |
+| Navigation: added Newsletter, Settings > Automation, Settings > Voice Chat. **Owner flag:** one neutral line says "Voice Chat: not available yet" (owner decision: voice is deliberately not rolled out) | DB `B2BDashShell.tsx:67`, `settings/layout.tsx:40,84`, `channels/page.tsx:250` |
+| Verified, unchanged: "changes apply instantly" (widget page text) and escalation keywords ignore case (`rag_service.py:782-784`, `keyword.lower()`) | DB `widget/setup/page.tsx:489`; BE |
+
 ## Verification
 - `tests/conversation_counting/test_definition_copy.py`: 12 passed (2026-11-09). The project venv for this worktree was not built (`poetry run` made a py3.14 venv, which is wrong; CI is 3.11), so the test ran with an existing py3.11 venv from a sibling checkout with the CI env vars, `PYTHONPATH=.`.
 - Wording scan over the folder: no match for `beta`, `verified`, `unofficial`, `limited availability`, `in review`, `ban`, `referral`; no non-ASCII characters.
@@ -118,7 +128,7 @@ Paths: BE = this repo; DB = `/Users/adebayovictor/Documents/dev/luran/luran-dash
 - Not verified live: any logged-in dashboard screen (labels come from source, not a browser), the WhatsApp prod state, a real Flutterwave payment, retention and rating in prod.
 
 ## Operate / roll back
-Docs only. Upload the changed files to the knowledge base, but hold `usd_pricing_and_international_billing.txt` until the dual-currency promotion. Roll back with `git revert` of the merge. CI has no docs check; the only gate is the guard test above.
+Docs only. Upload the changed files to the knowledge base, but keep `docs/hold/usd-knowledge-docs/usd_pricing_and_international_billing.txt` out of the folder until the dual-currency promotion. Roll back with `git revert` of the merge. CI has no docs check; the only gate is the guard test above.
 
 ## Follow-ups
 - Re-run this refresh after the dual-currency promotion (then fold the USD file into the pricing file or upload it) and after any plan change.

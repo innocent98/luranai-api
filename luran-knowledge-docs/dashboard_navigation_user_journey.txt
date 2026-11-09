@@ -24,6 +24,7 @@ Grow
 Deploy
 - Widget
 - WhatsApp
+- Newsletter
 
 Workspace
 - Team Members
@@ -58,7 +59,7 @@ Flows
 - Your plan limits the number of flows and the steps in each.
 
 Automation
-- Lets Luran do things in your systems during a chat, by securely calling your APIs. AI actions per plan: Trial 2, Lite 2, Professional 15, Growth 40.
+- Lets Luran do things in your systems during a chat, by securely calling your APIs. Automation actions per plan: Trial 2, Lite 2, Professional 15, Growth 40.
 
 Website Auditor
 - Scan your website and see how well it answers customer questions. The number of audits per month depends on your plan: Trial 2, Lite 5, Professional 15, Growth 30.
@@ -78,6 +79,9 @@ Use your public API key (pk_live_...) in the snippet.
 WhatsApp
 - Link your own WhatsApp number, switch the AI on or off per number, and manage Contacts Luran ignores. See the WhatsApp file.
 
+Newsletter
+- Publish announcements, product updates and support notices. Followers see published posts in their Luran channels feed.
+
 Support
 Two tabs:
 - Conversations: filter by status, open a chat, take over a chat that needs a person, reply, resolve.
@@ -86,15 +90,17 @@ Two tabs:
 Team Members
 - Tenant Admins invite people with "Invite member". The role can be Support Agent or Viewer (Read-only).
 - Roles: Tenant Admin (full control), Support Agent (handles chats and tickets), Viewer (read-only).
-- How many people you can have depends on your plan.
+- Your plan sets the total number of team members, and you count as one.
 
 Settings
 Tabs:
 - Company Profile: your workspace details
 - AI Configuration: who answers first, tone and formality, grounding, topics, custom instructions
+- Voice Chat: not available yet
 - Subscription: your plan, status, limits, upgrade, downgrade, cancel and payment history
 - API Keys: create and manage keys for the widget and integrations. Store secret keys safely.
 - Password: change your password
+- Automation: opens the Automation page
 - Delete Account: delete your account or workspace, with a 30-day grace period
 
 Legal links

@@ -40,7 +40,7 @@ Quotes
 Which plans include what
 - Lead capture, scoring, and email and dashboard alerts are available on every plan.
 - Meeting booking and quotes, and Slack and CRM notifications, are available on Trial, Professional, Growth and Enterprise. They are not included on Lite.
-- If you move to Lite, quotes and meeting booking stop working, and lead capture and email alerts continue.
+- Lite does not include meeting booking, quotes or Slack and CRM notifications. If you are on Professional or Growth, you must switch these off in the Sales Agent settings before Luran lets you downgrade to Lite. Lead capture and email alerts work on every plan.
 
 Tips
 - Write short qualification questions. Ask for the customer's name, contact and need.

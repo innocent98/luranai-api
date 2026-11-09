@@ -14,6 +14,8 @@ Prices in naira
 
 The yearly price is 10 times the monthly price. That saves about 17 percent.
 
+Team members count everyone with an active account, including you.
+
 What counts as a conversation?
 A conversation is one continuous exchange between a customer and your AI or team, from their first message until they have been quiet for 6 hours. It is not counted per message: one conversation can hold any number of messages, images and replies. If the same customer comes back within 6 hours it is still the same conversation; after 6 hours it is a new one. A conversation handed to a human agent stays one conversation until it is resolved. Conversations are counted per calendar month (UTC) and the count resets on the 1st. WhatsApp follows the same rule per chat.
 
@@ -26,7 +28,7 @@ Conversations per month
 
 Trial
 - The trial starts when you sign up and lasts 30 days. It is free.
-- Trial includes: 100 conversations a month, 2 knowledge sources, 10 MB of knowledge storage, 1 team member, 2 AI actions, 1 WhatsApp number, 25 Offerings items. The plan lists 1 flow, but the limit on steps per flow is 0, so building flows needs Lite or above.
+- Trial includes: 100 conversations a month, 2 knowledge sources, 10 MB of knowledge storage, 1 team member, 2 automation actions, 1 WhatsApp number, 25 Offerings items. The plan lists 1 flow, but the limit on steps per flow is 0, so building flows needs Lite or above.
 - Trial also includes meeting booking and quotes, Slack and CRM notifications, screen recording, and ratings export.
 - Trial does not include: URL knowledge sources, the Analytics dashboard (except Customer Ratings), lookup chains and webhooks.
 - You will get reminder emails before the trial ends. When the trial ends, protected features stop until you subscribe.
@@ -38,7 +40,7 @@ Lite (NGN 15,000 per month)
 - 20 knowledge sources, 50 MB storage, URL sources
 - 3 team members
 - 3 flows, up to 20 steps (nodes) per flow
-- 2 AI actions
+- 2 automation actions
 - Analytics dashboard
 - 1 WhatsApp number
 - Offerings: up to 100 items, 4 photos per item
@@ -49,7 +51,7 @@ Professional (NGN 40,000 per month)
 - 50 knowledge sources, 200 MB storage, URL sources
 - 10 team members
 - 10 flows, up to 50 steps (nodes) per flow
-- 15 AI actions and lookup chains
+- 15 automation actions and lookup chains
 - Webhooks, up to 3 per flow
 - Meeting booking and quotes, Slack and CRM notifications, screen recording, ratings breakdown and CSV export
 - 2 WhatsApp numbers
@@ -60,7 +62,7 @@ Growth (NGN 80,000 per month)
 - 100 knowledge sources, 500 MB storage, URL sources
 - 20 team members
 - 25 flows, up to 100 steps (nodes) per flow
-- 40 AI actions and lookup chains
+- 40 automation actions and lookup chains
 - Webhooks, up to 10 per flow
 - Everything in Professional
 - 5 WhatsApp numbers

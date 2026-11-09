@@ -1,6 +1,6 @@
 Paying in US Dollars and International Billing (Tenant Version)
 
-HOLD BACK: do not upload this file to a live knowledge base until US dollar billing is live in production. Upload it in the same release.
+HOLD BACK: this file lives in docs/hold/usd-knowledge-docs/. Move it into luran-knowledge-docs/ and upload it only when US dollar billing is live in production.
 
 Luran takes payment in two currencies. Customers in Nigeria pay in naira. Customers elsewhere pay in US dollars (USD).
 
