@@ -31,6 +31,7 @@ class PricingPlanCapabilitiesUpdate(BaseModel):
     max_webhooks_per_flow: int | None = None
     max_audit_pages_per_crawl: int | None = None
     max_audits_per_month: int | None = None
+    max_kb_writer_turns_per_month: int | None = None
     can_use_sales_close: bool | None = None
     can_use_crm_notifications: bool | None = None
     can_use_screen_recording: bool | None = None
@@ -99,6 +100,7 @@ class PricingPlanCapabilitiesResponse(BaseModel):
     max_webhooks_per_flow: int | None
     max_audit_pages_per_crawl: int | None
     max_audits_per_month: int | None
+    max_kb_writer_turns_per_month: int | None
     can_use_sales_close: bool
     can_use_crm_notifications: bool
     can_use_screen_recording: bool

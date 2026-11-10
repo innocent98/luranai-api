@@ -630,6 +630,11 @@ class TenantCapabilities(Base, UUIDMixin, TimestampMixin):
         nullable=True,
         comment="Max dashboard audits per calendar month (null = unlimited)",
     )
+    max_kb_writer_turns_per_month: Mapped[int | None] = mapped_column(
+        Integer,
+        nullable=True,
+        comment="Max Knowledge Writer turns per calendar month (null = unlimited)",
+    )
 
     # Override Tracking
     override_flags: Mapped[dict | None] = mapped_column(
