@@ -286,6 +286,14 @@ class Settings(BaseSettings):
     QUOTE_VISITOR_EMAIL_SESSION_CAP_24H: int = 3
     QUOTE_VISITOR_EMAIL_IP_CAP_24H: int = 10
 
+    # Knowledge Writer (AI interview that drafts a knowledge document). The caps are per message,
+    # per request and per tenant per minute; the monthly turn caps live on the plan.
+    KB_WRITER_ENABLED: bool = True
+    KB_WRITER_MAX_MESSAGE_CHARS: int = 2000
+    KB_WRITER_MAX_HISTORY_MESSAGES: int = 60
+    KB_WRITER_MAX_DRAFT_CHARS: int = 20000
+    KB_WRITER_MAX_CALLS_PER_MINUTE: int = 10
+
     # Subscription/trial reminder scheduling
     # Comma-separated day offsets before expiry. Example: "14,7,3,1,0"
     TRIAL_EXPIRY_REMINDER_DAYS: str = "14,7,3,1,0"
