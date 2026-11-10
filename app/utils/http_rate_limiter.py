@@ -8,6 +8,7 @@ from fastapi import HTTPException, Request, status
 
 from app.core.config import settings
 from app.core.logger import log
+from app.utils.kb_writer_errors import RATE_LIMITED, UNAVAILABLE, KbWriterError
 from app.utils.rate_limiter import RedisRateLimiter
 
 # Rate limiters for different endpoint types
@@ -258,6 +259,14 @@ explore_location_rate_limiter = RedisRateLimiter(
     window_seconds=60,
 )
 
+# Knowledge Writer: every call costs model tokens, so a tenant gets a small per-minute budget,
+# keyed by tenant id (never IP), shared by the turn and draft endpoints. Not relaxed in staging.
+kb_writer_rate_limiter = RedisRateLimiter(
+    key_prefix="http_kb_writer",
+    max_calls=settings.KB_WRITER_MAX_CALLS_PER_MINUTE,
+    window_seconds=60,
+)
+
 _last_rate_limiter_error_log_at = 0.0
 
 # The caller's IP for code deep inside a request that has no `Request` (the chat handler's sales
@@ -457,3 +466,21 @@ async def enforce_identifier_limit_nonblocking(limiter: RedisRateLimiter, identi
         if settings.RATE_LIMIT_FAIL_OPEN:
             return
         raise _limiter_unavailable() from None
+
+
+async def enforce_kb_writer_rate_limit(tenant_id: object) -> None:
+    """Take one Knowledge Writer slot for this tenant.
+
+    Raises the flat 429 `kb_writer_rate_limited` when the window is full and, when the limiter is
+    fail-closed (RATE_LIMIT_FAIL_OPEN off) and Redis is down, the flat 502 `kb_writer_unavailable`.
+    """
+    try:
+        await enforce_identifier_limit_nonblocking(kb_writer_rate_limiter, f"tenant:{tenant_id}")
+    except HTTPException as exc:
+        if exc.status_code == status.HTTP_429_TOO_MANY_REQUESTS:
+            raise KbWriterError(RATE_LIMITED, headers=exc.headers) from exc
+        if exc.status_code == status.HTTP_503_SERVICE_UNAVAILABLE:
+            # Redis down with RATE_LIMIT_FAIL_OPEN off: keep the body flat `{code, message}`
+            # instead of the generic `{detail}` 503, so the dashboard has one error shape to read.
+            raise KbWriterError(UNAVAILABLE) from exc
+        raise

@@ -100,6 +100,7 @@ from app.db.models.offering import (
     OfferingStatus,
     TenantOfferingsSettings,
 )
+from app.db.models.kb_writer_usage import KbWriterUsage
 from app.db.models.sales_agent_config import TenantSalesAgentConfig
 from app.db.models.visit_analytics import DailyVisit
 
@@ -236,6 +237,7 @@ __all__ = [
     "OfferingStatus",
     "TenantOfferingsSettings",
     "LeadOfferingInterest",
+    "KbWriterUsage",
     # Sales agent config
     "TenantSalesAgentConfig",
     # Notification log models

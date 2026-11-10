@@ -182,6 +182,9 @@ class TenantCapabilitiesBase(BaseModel):
     max_audits_per_month: int | None = Field(
         None, ge=0, description="Max dashboard audits per month (null = unlimited)"
     )
+    max_kb_writer_turns_per_month: int | None = Field(
+        None, ge=0, description="Max Knowledge Writer turns per month (null = unlimited)"
+    )
     can_use_sales_close: bool = Field(
         default=False, description="Sales meeting booking and quotes (plan-driven)"
     )
@@ -309,6 +312,7 @@ class TenantCapabilitiesUpdate(BaseModel):
     can_use_screen_recording: bool | None = None
     max_audit_pages_per_crawl: int | None = Field(None, ge=0)
     max_audits_per_month: int | None = Field(None, ge=0)
+    max_kb_writer_turns_per_month: int | None = Field(None, ge=0)
     can_use_sales_close: bool | None = None
     can_use_crm_notifications: bool | None = None
     can_export_ratings: bool | None = None

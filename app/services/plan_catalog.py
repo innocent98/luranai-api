@@ -46,6 +46,7 @@ _CAPABILITIES: dict[str, dict[str, Any]] = {
         max_webhooks_per_flow=0,
         max_audit_pages_per_crawl=20,
         max_audits_per_month=2,
+        max_kb_writer_turns_per_month=40,
     ),
     "lite": _plan(
         can_access_analytics=True,
@@ -73,6 +74,7 @@ _CAPABILITIES: dict[str, dict[str, Any]] = {
         max_webhooks_per_flow=0,
         max_audit_pages_per_crawl=100,
         max_audits_per_month=5,
+        max_kb_writer_turns_per_month=100,
     ),
     "professional": _plan(
         can_access_analytics=True,
@@ -100,6 +102,7 @@ _CAPABILITIES: dict[str, dict[str, Any]] = {
         max_webhooks_per_flow=3,
         max_audit_pages_per_crawl=500,
         max_audits_per_month=15,
+        max_kb_writer_turns_per_month=300,
     ),
     "growth": _plan(
         can_access_analytics=True,
@@ -127,6 +130,7 @@ _CAPABILITIES: dict[str, dict[str, Any]] = {
         max_webhooks_per_flow=10,
         max_audit_pages_per_crawl=500,
         max_audits_per_month=30,
+        max_kb_writer_turns_per_month=600,
     ),
     "enterprise": _plan(
         can_access_analytics=True,
@@ -154,6 +158,7 @@ _CAPABILITIES: dict[str, dict[str, Any]] = {
         max_webhooks_per_flow=None,
         max_audit_pages_per_crawl=None,
         max_audits_per_month=None,
+        max_kb_writer_turns_per_month=None,
     ),
 }
 
