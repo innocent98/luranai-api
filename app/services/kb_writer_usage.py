@@ -5,18 +5,34 @@ cannot overshoot the cap. Every change is one SQL statement: there is no read-th
 in here, so two requests racing for the last turn cannot both win.
 
 The period is `conversation_counting.month_start()` (calendar month, UTC): the same month as the
-conversation limits, never a second definition.
+conversation limits, never a second definition. `reserve_turns` returns a `Reservation` that
+carries the exact period it charged; `refund_turns` and `record_tokens` take that reservation, so
+a refund after midnight on the 1st still lands on the month that was charged, never the new one.
 
-Transactions: these functions run their statement on the caller's session and do NOT commit. The
-caller must commit right after `reserve_turns` (before the slow model call), so the reservation is
-visible to other requests and the row lock is not held while the model runs; and must commit the
-refund too. Pass the same `now` to `reserve_turns` and `refund_turns` for one request, so a refund
-after midnight on the 1st still lands on the month that was charged.
+Transaction rules for the caller (the endpoint). These functions run on the caller's session and
+do NOT commit:
+
+1. Validate everything that can reject the request BEFORE reserving (shape, lengths, roles, rate
+   limit, capability), so a rejected request never touches the counter.
+2. Reserve, then `db.commit()` BEFORE the model call. Never hold the transaction across the model
+   call: the reserve statement leaves the tenant's counter row locked until the transaction ends,
+   and every other writer request for that tenant would queue behind the model. The commit also
+   flushes any other dirty ORM state in the session, so keep the session clean at that point.
+3. When `reserve_turns` raises `CapReached`, call `db.rollback()` (or commit) IMMEDIATELY, before
+   building the error response: a refused `ON CONFLICT DO UPDATE ... WHERE <false>` still locks
+   the existing row until the transaction ends.
+4. On model failure, or malformed output after the single retry: `refund_turns(db, tenant_id,
+   reservation)` then `db.commit()`. The retry never reserves again.
+5. On success: `record_tokens(db, tenant_id, reservation, prompt, completion)` then `db.commit()`.
+
+Known accepted gap: a crash between the reserve commit and the refund leaves the turn charged (the
+tenant loses a turn; the cap is never overshot).
 """
 
 from __future__ import annotations
 
-from datetime import datetime
+from dataclasses import dataclass
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from sqlalchemy import text
@@ -79,17 +95,37 @@ class CapReached(Exception):
         self.turns_limit = turns_limit
 
 
+@dataclass(frozen=True)
+class Reservation:
+    """What `reserve_turns` charged: the new total, the exact period, and how many turns."""
+
+    turns_used: int
+    period_start: datetime
+    n: int
+
+
+def _period(now: datetime | None) -> datetime:
+    """`month_start` of `now`, with a timezone-aware `now` converted to naive UTC first.
+
+    The column is `timestamp without time zone`: binding an aware value could shift the period.
+    """
+    if now is not None and now.tzinfo is not None:
+        now = now.astimezone(UTC).replace(tzinfo=None)
+    return month_start(now)
+
+
 def reserve_turns(
     db: Session, tenant_id: UUID, n: int, limit: int | None, now: datetime | None = None
-) -> int:
-    """Atomically add `n` turns to this month's count; return the new total.
+) -> Reservation:
+    """Atomically add `n` turns to this month's count and return the `Reservation`.
 
     `limit=None` is unlimited (still counted). Raises `CapReached` when the whole `n` does not fit
-    under `limit`: the count is left exactly as it was (no partial charge).
+    under `limit`: the count is left exactly as it was (no partial charge). See the module
+    docstring for the commit/rollback rules the caller must follow.
     """
     if n < 1:
         raise ValueError("n must be at least 1")
-    period = month_start(now)
+    period = _period(now)
     new_total = db.execute(
         _RESERVE_SQL,
         {
@@ -103,29 +139,31 @@ def reserve_turns(
     if new_total is None:
         # Only the message needs the current number; the refusal itself was already decided atomically.
         raise CapReached(get_usage(db, tenant_id, now), limit if limit is not None else 0)
-    return new_total
+    return Reservation(turns_used=new_total, period_start=period, n=n)
 
 
-def refund_turns(db: Session, tenant_id: UUID, n: int, now: datetime | None = None) -> None:
-    """Give `n` turns back (never below 0). A month with no row is a no-op."""
-    if n < 1:
-        return
+def refund_turns(db: Session, tenant_id: UUID, reservation: Reservation) -> None:
+    """Give the reservation's turns back to the period it charged (never below 0; no row = no-op)."""
     db.execute(
         _REFUND_SQL,
-        {"tenant_id": str(tenant_id), "period_start": month_start(now), "n": n},
+        {
+            "tenant_id": str(tenant_id),
+            "period_start": reservation.period_start,
+            "n": reservation.n,
+        },
     )
 
 
 def record_tokens(
-    db: Session, tenant_id: UUID, prompt: int, completion: int, now: datetime | None = None
+    db: Session, tenant_id: UUID, reservation: Reservation, prompt: int, completion: int
 ) -> None:
-    """Add model token usage to this month's totals (informational; never charges a turn)."""
+    """Add model token usage to the reservation's period (informational; never charges a turn)."""
     db.execute(
         _TOKENS_SQL,
         {
             "id": str(uuid4()),
             "tenant_id": str(tenant_id),
-            "period_start": month_start(now),
+            "period_start": reservation.period_start,
             "prompt": max(prompt, 0),
             "completion": max(completion, 0),
         },
@@ -135,6 +173,6 @@ def record_tokens(
 def get_usage(db: Session, tenant_id: UUID, now: datetime | None = None) -> int:
     """Turns used this month; 0 when the tenant has no row yet."""
     used = db.execute(
-        _GET_SQL, {"tenant_id": str(tenant_id), "period_start": month_start(now)}
+        _GET_SQL, {"tenant_id": str(tenant_id), "period_start": _period(now)}
     ).scalar_one_or_none()
     return used or 0
