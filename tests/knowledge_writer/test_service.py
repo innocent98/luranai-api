@@ -288,20 +288,61 @@ async def test_tokens_from_a_failed_attempt_are_counted(create):
     assert result.completion_tokens == 50
 
 
-async def test_reply_over_limit_retries_then_unavailable(create):
-    too_long = "x" * (settings.KB_WRITER_MAX_ASSISTANT_MESSAGE_CHARS + 1)
-    create.return_value = _completion(
-        _good(reply=too_long), prompt_tokens=100, completion_tokens=40
+async def test_over_long_reply_is_truncated_at_a_sentence_without_retry_or_error(create):
+    limit = settings.KB_WRITER_MAX_ASSISTANT_MESSAGE_CHARS
+    sentence = "This is one sentence about shoes. "
+    long_reply = sentence * (limit // len(sentence) + 20)  # well over the limit
+    create.return_value = _completion(_good(reply=long_reply))
+
+    result = await run_turn(_req())
+
+    assert create.await_count == 1  # no retry
+    assert len(result.reply) <= limit
+    assert result.reply.endswith("shoes.")  # cut at a sentence boundary
+    assert result.draft  # the rest of the answer is untouched
+    assert result.prompt_tokens == 11
+
+
+async def test_over_long_reply_without_sentence_end_is_cut_at_a_word(create):
+    limit = settings.KB_WRITER_MAX_ASSISTANT_MESSAGE_CHARS
+    long_reply = "shoes and bags and belts " * 400  # no punctuation at all
+    create.return_value = _completion(_good(reply=long_reply))
+
+    result = await run_turn(_req())
+
+    assert create.await_count == 1
+    assert len(result.reply) <= limit
+    assert result.reply.endswith("\u2026")
+    assert result.reply[:-1].split(" ")[-1] in {"shoes", "and", "bags", "belts"}  # whole word
+
+
+async def test_over_long_reply_with_no_spaces_is_hard_cut_within_the_limit(create):
+    limit = settings.KB_WRITER_MAX_ASSISTANT_MESSAGE_CHARS
+    create.return_value = _completion(_good(reply="x" * (limit * 2)))
+
+    result = await run_turn(_req())
+
+    assert create.await_count == 1
+    assert len(result.reply) == limit
+
+
+async def test_truncated_reply_is_accepted_by_the_next_requests_validation(create):
+    from app.schemas.kb_writer import validate_request
+
+    limit = settings.KB_WRITER_MAX_ASSISTANT_MESSAGE_CHARS
+    create.return_value = _completion(_good(reply="Tell me more. " * 1000))
+
+    result = await run_turn(_req())
+
+    follow_up = _req(
+        [
+            {"role": "user", "content": "We sell shoes in Lagos."},
+            {"role": "assistant", "content": result.reply},
+            {"role": "user", "content": "And bags."},
+        ]
     )
-
-    with pytest.raises(KbWriterError) as exc:
-        await run_turn(_req())
-
-    assert exc.value.code == UNAVAILABLE
-    assert create.await_count == 2
-    # Both attempts were billed: the error carries the sum, but it is not in the body.
-    assert (exc.value.prompt_tokens, exc.value.completion_tokens) == (200, 80)
-    assert "prompt_tokens" not in exc.value.body()
+    validate_request(follow_up)  # does not raise: the tenant is never stranded
+    assert len(result.reply) <= limit
 
 
 async def test_reply_at_the_limit_is_accepted(create):
@@ -314,25 +355,42 @@ async def test_reply_at_the_limit_is_accepted(create):
     assert create.await_count == 1
 
 
-async def test_draft_over_limit_retries_then_unavailable(create):
+async def test_draft_over_limit_is_its_own_error_without_retry(create):
     too_long = "x" * (settings.KB_WRITER_MAX_DRAFT_CHARS + 1)
-    create.return_value = _completion(_good(draft=too_long))
+    create.return_value = _completion(
+        _good(draft=too_long), prompt_tokens=100, completion_tokens=40
+    )
+
+    with pytest.raises(KbWriterError) as exc:
+        await run_turn(_req())
+
+    assert exc.value.code == "kb_writer_draft_too_long"
+    assert exc.value.status_code == 422
+    assert "save it or trim it" in exc.value.message
+    assert create.await_count == 1  # one model call: retrying would repeat the same draft
+    assert (exc.value.prompt_tokens, exc.value.completion_tokens) == (100, 40)
+    assert set(exc.value.body()) == {"code", "message"}
+
+
+async def test_draft_at_the_limit_is_accepted(create):
+    at_limit = "x" * settings.KB_WRITER_MAX_DRAFT_CHARS
+    create.return_value = _completion(_good(draft=at_limit))
+
+    result = await run_turn(_req())
+
+    assert len(result.draft) == settings.KB_WRITER_MAX_DRAFT_CHARS
+
+
+async def test_malformed_output_still_retries_once_then_unavailable_with_tokens(create):
+    create.return_value = _completion("not json", prompt_tokens=100, completion_tokens=40)
 
     with pytest.raises(KbWriterError) as exc:
         await run_turn(_req())
 
     assert exc.value.code == UNAVAILABLE
     assert create.await_count == 2
-
-
-async def test_oversized_first_answer_then_valid_succeeds(create):
-    too_long = "x" * (settings.KB_WRITER_MAX_ASSISTANT_MESSAGE_CHARS + 1)
-    create.side_effect = [_completion(_good(reply=too_long)), _completion(_good())]
-
-    result = await run_turn(_req())
-
-    assert result.reply == "Thanks. What do your services cost?"
-    assert create.await_count == 2
+    assert (exc.value.prompt_tokens, exc.value.completion_tokens) == (200, 80)
+    assert "prompt_tokens" not in exc.value.body()
 
 
 def test_prompt_asks_for_short_replies():

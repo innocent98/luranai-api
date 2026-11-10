@@ -80,6 +80,23 @@ def _result() -> WriterResult:
     )
 
 
+@pytest.fixture(autouse=True)
+def _writer_on(monkeypatch):
+    """The kill switch defaults OFF (ships dark), so every test here turns the feature on."""
+    monkeypatch.setattr(settings, "KB_WRITER_ENABLED", True)
+
+
+@pytest.fixture
+def log_lines():
+    """Captured loguru output (the fixed log tags are part of the repair-from-logs contract)."""
+    from loguru import logger
+
+    lines: list[str] = []
+    handler = logger.add(lambda m: lines.append(str(m)), level="WARNING", format="{message}")
+    yield lines
+    logger.remove(handler)
+
+
 @pytest.fixture
 def model(monkeypatch):
     """Replace only the model call; everything else (auth, counter, validation) is real."""
@@ -198,15 +215,22 @@ def test_usage_unlimited_sources_and_turns_are_null(pg_client, db_session):
     assert body["free_source_slots"] is None
 
 
-def test_usage_without_capabilities_row_is_unlimited(pg_client, db_session):
-    tenant = make_tenant(db_session, "trial", with_caps=False)
+def test_usage_without_capabilities_row_falls_back_to_the_plan_value(pg_client, db_session):
+    tenant = make_tenant(db_session, "lite", with_caps=False)
     _, h = make_user(db_session, tenant)
 
     r = pg_client.get(USAGE, headers=h)
 
     assert r.status_code == 200, r.text
-    assert r.json()["turns_limit"] is None
+    assert r.json()["turns_limit"] == 100  # the lite plan's catalog value
     assert r.json()["free_source_slots"] is None
+
+
+def test_usage_without_capabilities_row_on_an_unknown_tier_is_unlimited(pg_client, db_session):
+    tenant = make_tenant(db_session, "custom_deal", with_caps=False)
+    _, h = make_user(db_session, tenant)
+
+    assert pg_client.get(USAGE, headers=h).json()["turns_limit"] is None
 
 
 def test_usage_disabled_flag_false_when_kill_switch_off(
@@ -330,8 +354,21 @@ def test_unlimited_tenant_never_capped(pg_client, db_session, model):
     assert pg_client.post(DRAFT, json=DRAFT_BODY, headers=h).json()["turns_used"] == 10
 
 
-def test_tenant_without_capabilities_row_is_unlimited_but_counted(pg_client, db_session, model):
-    tenant = make_tenant(db_session, "trial", with_caps=False)
+def test_missing_capabilities_row_uses_the_plan_value_not_unlimited(pg_client, db_session, model):
+    tenant = make_tenant(db_session, "lite", with_caps=False)
+    _, h = make_user(db_session, tenant)
+
+    r = pg_client.post(TURN, json=BODY, headers=h)
+
+    assert r.status_code == 200, r.text
+    assert (r.json()["turns_used"], r.json()["turns_limit"]) == (1, 100)
+    assert _used(db_session, tenant.id) == 1
+
+
+def test_missing_capabilities_row_on_an_unknown_tier_is_unlimited_but_counted(
+    pg_client, db_session, model
+):
+    tenant = make_tenant(db_session, "custom_deal", with_caps=False)
     _, h = make_user(db_session, tenant)
 
     r = pg_client.post(TURN, json=BODY, headers=h)
@@ -429,6 +466,7 @@ def test_rate_limit_429_on_eleventh_call_in_a_minute(pg_client, db_session, tena
 
     assert r.status_code == 429, r.text
     assert r.json()["code"] == "kb_writer_rate_limited"
+    assert r.headers["Retry-After"] == "60"  # the rendered 429 tells the browser when to retry
     assert _used(db_session, tenant.id) == 10  # the limited call never reserved
     assert model.await_count == 10
 
@@ -704,6 +742,157 @@ def test_rate_limiter_down_and_fail_closed_gives_the_flat_unavailable_body(
     }
     assert _used(db_session, tenant.id) == 0
     model.assert_not_awaited()
+
+
+# ------------------------------------------------- refund budget, bad output, refund failures
+
+
+def _fail_model(model, *, tokens=(0, 0)):
+    error = KbWriterError(UNAVAILABLE)
+    error.prompt_tokens, error.completion_tokens = tokens
+    model.side_effect = error
+
+
+def test_refund_within_budget_restores_the_turn(pg_client, db_session, tenant, headers, model):
+    _fail_model(model)
+
+    assert pg_client.post(TURN, json=BODY, headers=headers).status_code == 502
+
+    assert _used(db_session, tenant.id) == 0
+
+
+def test_refund_beyond_budget_leaves_the_turn_charged_and_logs_the_tag(
+    pg_client, db_session, tenant, headers, model, monkeypatch, log_lines
+):
+    monkeypatch.setattr(settings, "KB_WRITER_MAX_REFUNDS_PER_DAY", 2)
+    _fail_model(model, tokens=(10, 5))
+
+    for _ in range(2):  # two failures are refunded
+        assert pg_client.post(TURN, json=BODY, headers=headers).status_code == 502
+    assert _used(db_session, tenant.id) == 0
+
+    r = pg_client.post(TURN, json=BODY, headers=headers)  # the third is over the budget
+
+    assert r.status_code == 502  # the tenant still sees the normal error
+    assert r.json()["code"] == "kb_writer_unavailable"
+    assert _used(db_session, tenant.id) == 1  # stays charged
+    assert any("kb_writer_refund_budget_exhausted" in line for line in log_lines)
+    assert any(str(tenant.id) in line for line in log_lines)
+    # Billed tokens are still recorded as telemetry.
+    row = db_session.execute(
+        select(KbWriterUsage).where(KbWriterUsage.tenant_id == tenant.id)
+    ).scalar_one()
+    assert row.prompt_tokens == 30
+
+
+def test_refund_budget_is_per_tenant(pg_client, db_session, tenant, headers, model, monkeypatch):
+    monkeypatch.setattr(settings, "KB_WRITER_MAX_REFUNDS_PER_DAY", 1)
+    other = make_tenant(db_session, "professional")
+    _, other_headers = make_user(db_session, other)
+    _fail_model(model)
+
+    for h, t in ((headers, tenant), (other_headers, other)):
+        assert pg_client.post(TURN, json=BODY, headers=h).status_code == 502
+        assert _used(db_session, t.id) == 0  # each tenant has its own budget
+
+
+def test_redis_down_still_refunds_and_logs(
+    pg_client, db_session, tenant, headers, model, monkeypatch, log_lines
+):
+    from app.services import kb_writer_refund_budget
+
+    def broken(*args, **kwargs):
+        raise ConnectionError("redis down")
+
+    monkeypatch.setattr(kb_writer_refund_budget.aioredis, "from_url", broken)
+    monkeypatch.setattr(settings, "KB_WRITER_MAX_REFUNDS_PER_DAY", 0)  # would block if Redis worked
+    _fail_model(model)
+
+    assert pg_client.post(TURN, json=BODY, headers=headers).status_code == 502
+
+    assert _used(db_session, tenant.id) == 0  # tenant-friendly: refunded
+    assert any("kb_writer_refund_budget_redis_unavailable" in line for line in log_lines)
+
+
+def test_draft_over_limit_is_422_with_one_model_call_and_refunded(
+    pg_client, db_session, tenant, headers, monkeypatch
+):
+    """Through the real `run_turn` (only the OpenAI client is faked): no retry, flat 422."""
+    import json
+    from types import SimpleNamespace
+
+    from app.services import kb_writer_service
+
+    too_long = "x" * (settings.KB_WRITER_MAX_DRAFT_CHARS + 1)
+    content = json.dumps({"reply": "Done.", "draft": too_long, "topics_covered": ["about"]})
+    create = AsyncMock(
+        return_value=SimpleNamespace(
+            choices=[SimpleNamespace(message=SimpleNamespace(content=content))],
+            usage=SimpleNamespace(prompt_tokens=100, completion_tokens=40),
+        )
+    )
+    client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+    monkeypatch.setattr(kb_writer_service.openai, "AsyncOpenAI", lambda **kw: client)
+    monkeypatch.setattr(
+        kb_writer_service, "openai_llm_rate_limiter", SimpleNamespace(acquire=AsyncMock())
+    )
+
+    r = pg_client.post(TURN, json=BODY, headers=headers)
+
+    assert r.status_code == 422, r.text
+    assert r.json() == {
+        "code": "kb_writer_draft_too_long",
+        "message": (
+            "The draft has grown too long for the Knowledge Writer to continue. "
+            "Please save it or trim it, then try again."
+        ),
+    }
+    assert create.await_count == 1  # not retried
+    assert _used(db_session, tenant.id) == 0  # refunded (within the budget)
+    db_session.expire_all()
+    row = db_session.execute(
+        select(KbWriterUsage).where(KbWriterUsage.tenant_id == tenant.id)
+    ).scalar_one()
+    assert (row.prompt_tokens, row.completion_tokens) == (100, 40)
+
+
+def test_refund_failure_is_logged_with_repair_details_and_the_real_error_survives(
+    pg_client, db_session, tenant, headers, model, monkeypatch, log_lines
+):
+    _fail_model(model)
+
+    def broken_refund(*args, **kwargs):
+        raise RuntimeError("db gone")
+
+    monkeypatch.setattr("app.api.v1.endpoints.knowledge_writer.refund_turns", broken_refund)
+
+    r = pg_client.post(TURN, json=BODY, headers=headers)
+
+    assert r.status_code == 502  # the real error, not a 500
+    assert r.json()["code"] == "kb_writer_unavailable"
+    line = next(line for line in log_lines if "kb_writer_refund_failed" in line)
+    assert str(tenant.id) in line
+    assert str(month_start()) in line  # reservation.period_start
+    assert "n=1" in line
+
+
+def test_rollback_failure_inside_the_refund_path_cannot_replace_the_real_error(
+    pg_client, db_session, tenant, headers, model, monkeypatch, log_lines
+):
+    _fail_model(model)
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("connection is dead")
+
+    monkeypatch.setattr("app.api.v1.endpoints.knowledge_writer.refund_turns", broken)
+    monkeypatch.setattr(db_session, "rollback", broken)
+
+    r = pg_client.post(TURN, json=BODY, headers=headers)
+
+    assert r.status_code == 502, r.text  # not a 500 from the dead connection
+    assert r.json()["code"] == "kb_writer_unavailable"
+    assert any("kb_writer_rollback_failed" in line for line in log_lines)
+    assert any("kb_writer_refund_failed" in line for line in log_lines)
 
 
 # ----------------------------------------------------------------------------- save path

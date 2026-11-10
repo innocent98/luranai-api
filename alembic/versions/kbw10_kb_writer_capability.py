@@ -18,9 +18,13 @@ overwrites a value an admin has edited) and reversible (the downgrade drops the 
 The downgrade is LOSSY: it drops every stored cap, including per-tenant admin overrides. The
 column is derived from the plan, so re-running the upgrade restores the plan defaults.
 
-Locking: each ALTER takes ACCESS EXCLUSIVE on its table for milliseconds only (nullable column,
-nothing rewritten). `SET LOCAL lock_timeout = '5s'` makes the migration roll back cleanly instead
-of queueing behind a long transaction and stalling reads.
+Locking: each ALTER takes ACCESS EXCLUSIVE on its table, and the lock is held until the whole
+`alembic upgrade head` run commits, not just for the ALTER: env.py runs the entire upgrade in ONE
+transaction (a nullable column add rewrites nothing, but the lock still lasts that long). Run it
+in a quiet window. `SET LOCAL lock_timeout = '5s'` makes this migration give up and roll back
+cleanly instead of queueing behind a long transaction and stalling reads; because it is
+transaction-local and the transaction is shared, it also applies to every LATER migration in the
+same run.
 """
 
 from collections.abc import Sequence

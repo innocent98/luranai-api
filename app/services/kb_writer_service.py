@@ -8,6 +8,7 @@ below is therefore never charged separately.
 """
 
 import json
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -18,7 +19,7 @@ from app.core.config import settings
 from app.schemas.kb_writer import WriterTurnRequest
 from app.services.kb_writer_prompt import TOPIC_IDS, build_messages
 from app.services.rag_service import build_chat_completion_kwargs
-from app.utils.kb_writer_errors import UNAVAILABLE, KbWriterError
+from app.utils.kb_writer_errors import DRAFT_TOO_LONG, UNAVAILABLE, KbWriterError
 from app.utils.rate_limiter import openai_llm_rate_limiter
 
 # A reasoning model counts its hidden reasoning tokens inside max_completion_tokens, so the budget
@@ -70,6 +71,29 @@ class _BadOutput(Exception):
     """The model answered, but not with the object we asked for."""
 
 
+class _DraftTooLong(Exception):
+    """The model's draft is over the draft limit: not retried (see `_parse`)."""
+
+
+_SENTENCE_END = re.compile(r"[.!?]+[\"')\]]*(?=\s|$)")
+_ELLIPSIS = "\u2026"
+
+
+def _fit_reply(reply: str, limit: int) -> str:
+    """Cut an over-long reply to at most `limit` characters, at a sentence end if one is
+    reasonably far in, else at a word boundary (marked with an ellipsis), else hard."""
+    if len(reply) <= limit:
+        return reply
+    ends = [m.end() for m in _SENTENCE_END.finditer(reply) if m.end() <= limit]
+    if ends and ends[-1] >= limit // 2:
+        return reply[: ends[-1]].rstrip()
+    room = reply[: limit - 1]
+    cut = room.rfind(" ")
+    if cut < limit // 2:  # no usable space (e.g. one very long token): hard cut
+        cut = len(room)
+    return room[:cut].rstrip(" ,;:-") + _ELLIPSIS
+
+
 def _parse(raw: str | None) -> tuple[str, str, list[str]]:
     if not raw or not raw.strip():
         raise _BadOutput("empty content")
@@ -87,12 +111,15 @@ def _parse(raw: str | None) -> tuple[str, str, list[str]]:
     if not isinstance(topics, list) or not all(isinstance(t, str) for t in topics):
         raise _BadOutput("topics_covered missing or not a list of text")
     # The reply becomes assistant history on the next request, and the draft is sent back every
-    # turn: a reply or draft over the request limits would make every later call fail validation
-    # and strand the tenant. Treat it as bad output so the single retry, then the refund, apply.
-    if len(reply) > settings.KB_WRITER_MAX_ASSISTANT_MESSAGE_CHARS:
-        raise _BadOutput("reply too long")
+    # turn, so each must stay within what `validate_request` accepts or every later call would
+    # fail and strand the tenant.
+    # - An over-long reply is cut to the limit (not an error: a tenant could otherwise trigger
+    #   retries on purpose, e.g. by asking for a 6,000 character reply).
+    # - An over-long draft cannot be cut safely (it is the tenant's document) and a retry would
+    #   just repeat it, so it is its own error: no retry, the caller refunds.
+    reply = _fit_reply(reply, settings.KB_WRITER_MAX_ASSISTANT_MESSAGE_CHARS)
     if len(draft) > settings.KB_WRITER_MAX_DRAFT_CHARS:
-        raise _BadOutput("draft too long")
+        raise _DraftTooLong()
     # Unknown ids are dropped, repeats collapsed; the order the model gave is kept.
     known = list(dict.fromkeys(t for t in topics if t in TOPIC_IDS))
     return reply, draft, known
@@ -110,8 +137,10 @@ async def run_turn(req: WriterTurnRequest, *, regenerate: bool = False) -> Write
     """Ask the model for the next reply and the whole current draft.
 
     Tokens from every attempt are summed (a malformed first answer was still billed upstream).
-    Raises `KbWriterError(UNAVAILABLE)` once both attempts have failed; the caller refunds. The
-    error carries the summed `prompt_tokens` / `completion_tokens` of the failed attempts.
+    Raises `KbWriterError(UNAVAILABLE)` once both attempts have failed, or `kb_writer_draft_too_long`
+    at once (no retry) when the model's draft is over the draft limit; the caller refunds either
+    way (within its refund budget). The error carries the summed `prompt_tokens` /
+    `completion_tokens` of the failed attempts. An over-long reply is truncated, not an error.
     """
     messages = build_messages(req, regenerate)
     prompt_tokens = 0
@@ -142,6 +171,16 @@ async def run_turn(req: WriterTurnRequest, *, regenerate: bool = False) -> Write
                 prompt_tokens=prompt_tokens,
                 completion_tokens=completion_tokens,
             )
+        except _DraftTooLong:
+            logger.warning("Knowledge writer draft over the limit (attempt {})", attempt)
+            error = KbWriterError(
+                DRAFT_TOO_LONG,
+                "The draft has grown too long for the Knowledge Writer to continue. "
+                "Please save it or trim it, then try again.",
+            )
+            error.prompt_tokens = prompt_tokens
+            error.completion_tokens = completion_tokens
+            raise error from None
         except _BadOutput as exc:
             # Log the reason only, never the model output or the tenant's text.
             logger.warning(f"Knowledge writer bad output (attempt {attempt}): {exc}")

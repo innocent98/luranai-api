@@ -13,6 +13,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.db.models.kb_writer_usage import KbWriterUsage
 from app.db.models.tenant import Tenant
+from app.services.conversation_counting import month_start
 from app.services.kb_writer_usage import (
     CapReached,
     Reservation,
@@ -80,6 +81,19 @@ def test_refund_restores_and_floors_at_zero(db_session, tenant_id):
     assert get_usage(db_session, tenant_id, NOW) == 0
     ghost = Reservation(turns_used=1, period_start=datetime(2026, 11, 1), n=1)
     refund_turns(db_session, make_tenant(db_session, "lite").id, ghost)  # no row at all: a no-op
+
+
+def test_refund_with_a_non_positive_reservation_is_a_noop(db_session, tenant_id):
+    reserve_turns(db_session, tenant_id, 3, 10, NOW)
+
+    refund_turns(
+        db_session, tenant_id, Reservation(turns_used=3, period_start=month_start(NOW), n=0)
+    )
+    refund_turns(
+        db_session, tenant_id, Reservation(turns_used=3, period_start=month_start(NOW), n=-2)
+    )
+
+    assert get_usage(db_session, tenant_id, NOW) == 3  # a negative n must never ADD turns
 
 
 def test_refund_goes_to_the_reserved_period_after_month_rollover(db_session, tenant_id):

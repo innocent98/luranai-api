@@ -288,7 +288,8 @@ class Settings(BaseSettings):
 
     # Knowledge Writer (AI interview that drafts a knowledge document). The caps are per message,
     # per request and per tenant per minute; the monthly turn caps live on the plan.
-    KB_WRITER_ENABLED: bool = True
+    # Ships dark: staging/prod switch it on in their own env file (spec §8).
+    KB_WRITER_ENABLED: bool = False
     KB_WRITER_MAX_MESSAGE_CHARS: int = 2000
     KB_WRITER_MAX_HISTORY_MESSAGES: int = 60
     KB_WRITER_MAX_DRAFT_CHARS: int = 20000
@@ -297,6 +298,9 @@ class Settings(BaseSettings):
     KB_WRITER_MAX_ASSISTANT_MESSAGE_CHARS: int = 4_000
     KB_WRITER_MAX_PROMPT_CHARS: int = 100_000
     KB_WRITER_MAX_CALLS_PER_MINUTE: int = 10
+    # A failed call refunds its turns, so refunds are budgeted per tenant per UTC day: past this
+    # the failed turn stays charged (otherwise deliberately failing calls would be free model spend).
+    KB_WRITER_MAX_REFUNDS_PER_DAY: int = 20
 
     # Subscription/trial reminder scheduling
     # Comma-separated day offsets before expiry. Example: "14,7,3,1,0"

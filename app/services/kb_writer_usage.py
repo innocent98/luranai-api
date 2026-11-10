@@ -25,6 +25,14 @@ do NOT commit:
    reservation)` then `db.commit()`. The retry never reserves again.
 5. On success: `record_tokens(db, tenant_id, reservation, prompt, completion)` then `db.commit()`.
 
+Refund budget: a failed call refunds its turns, but only within `KB_WRITER_MAX_REFUNDS_PER_DAY`
+refunds per tenant per UTC day (`kb_writer_refund_budget`, counted in Redis). Past the budget the
+failed turn stays CHARGED and `kb_writer_refund_budget_exhausted` is logged; if Redis is down the
+refund goes ahead (tenant-friendly, like the fail-open limiter) and that is logged too. Without
+the budget a tenant could cause failures on purpose and spend model calls for free, bounded only
+by the per-minute rate limit. The refund commit comes first; billed tokens are then recorded in
+a separate transaction, so a token-write failure can never undo a refund.
+
 Known accepted gap: a crash between the reserve commit and the refund leaves the turn charged (the
 tenant loses a turn; the cap is never overshot).
 """
@@ -143,7 +151,12 @@ def reserve_turns(
 
 
 def refund_turns(db: Session, tenant_id: UUID, reservation: Reservation) -> None:
-    """Give the reservation's turns back to the period it charged (never below 0; no row = no-op)."""
+    """Give the reservation's turns back to the period it charged (never below 0; no row = no-op).
+
+    A reservation with `n < 1` (hand-built; `reserve_turns` never makes one) is a no-op.
+    """
+    if reservation.n < 1:
+        return
     db.execute(
         _REFUND_SQL,
         {
