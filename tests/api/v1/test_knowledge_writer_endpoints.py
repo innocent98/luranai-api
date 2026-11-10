@@ -4,6 +4,7 @@ These run on real Postgres (`pg_client` / `db_session`): the turn counter is one
 statement that SQLite cannot reproduce. Only `run_turn` (the model call) is mocked.
 """
 
+import asyncio
 from unittest.mock import AsyncMock
 
 import pytest
@@ -812,6 +813,62 @@ def test_redis_down_still_refunds_and_logs(
 
     assert _used(db_session, tenant.id) == 0  # tenant-friendly: refunded
     assert any("kb_writer_refund_budget_redis_unavailable" in line for line in log_lines)
+
+
+def _call_charged(db_session, tenant):
+    """Drive `_charged_call` directly: a cancellation cannot be raised cleanly through TestClient."""
+    from types import SimpleNamespace
+
+    from app.api.v1.endpoints.knowledge_writer import TURN_COST, _charged_call
+    from app.schemas.kb_writer import WriterTurnRequest
+
+    return _charged_call(
+        WriterTurnRequest(**BODY),
+        user=SimpleNamespace(tenant_id=tenant.id),
+        db=db_session,
+        cost=TURN_COST,
+        regenerate=False,
+        require_last_user=True,
+    )
+
+
+@pytest.mark.parametrize("original", [KbWriterError(UNAVAILABLE), asyncio.CancelledError()])
+async def test_budget_check_cancelled_leaves_the_turn_charged_and_reraises(
+    db_session, tenant, model, monkeypatch, log_lines, original
+):
+    # The failure path: the model call dies (error, or the client went away), then the daily
+    # budget check is itself cancelled. It must NOT fail open into a refund.
+    original.prompt_tokens, original.completion_tokens = 10, 5
+    model.side_effect = original
+    monkeypatch.setattr(
+        "app.api.v1.endpoints.knowledge_writer.refund_allowed",
+        AsyncMock(side_effect=asyncio.CancelledError()),
+    )
+
+    with pytest.raises(asyncio.CancelledError):  # propagates, never swallowed
+        await _call_charged(db_session, tenant)
+
+    assert _used(db_session, tenant.id) == 1  # still charged: unchanged since the reserve
+    line = next(line for line in log_lines if "kb_writer_refund_cancelled" in line)
+    assert str(tenant.id) in line
+    assert not any("kb_writer_refund_budget_exhausted" in line for line in log_lines)
+    row = db_session.execute(
+        select(KbWriterUsage).where(KbWriterUsage.tenant_id == tenant.id)
+    ).scalar_one()
+    assert row.prompt_tokens == 10  # the token-recording commit was not lost
+
+
+async def test_budget_check_redis_error_still_refunds(db_session, tenant, model, monkeypatch):
+    _fail_model(model)
+    monkeypatch.setattr(
+        "app.api.v1.endpoints.knowledge_writer.refund_allowed",
+        AsyncMock(side_effect=ConnectionError("redis down")),
+    )
+
+    with pytest.raises(KbWriterError):  # the real error still reaches the caller
+        await _call_charged(db_session, tenant)
+
+    assert _used(db_session, tenant.id) == 0  # infrastructure error: tenant-friendly refund
 
 
 def test_draft_over_limit_is_422_with_one_model_call_and_refunded(

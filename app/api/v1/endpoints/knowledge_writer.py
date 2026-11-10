@@ -13,8 +13,10 @@ Order inside `/turn` and `/draft`, and why (see the `kb_writer_usage` docstring 
 5. `run_turn`. Any failure after a successful reserve refunds the exact reservation and commits,
    but only within the tenant's refund budget (`KB_WRITER_MAX_REFUNDS_PER_DAY` per UTC day, in
    Redis): past it the failed turn stays charged (`kb_writer_refund_budget_exhausted` is logged);
-   Redis down means refund. Otherwise failing on purpose would be free model spend. Billed tokens
-   of a failed call are recorded in a separate commit after the refund.
+   an infrastructure error (Redis down) means refund; a cancellation does NOT: if the client goes
+   away while the budget check is in flight the turn stays charged (`kb_writer_refund_cancelled`
+   is logged) and the cancellation propagates. Otherwise failing on purpose would be free model
+   spend. Billed tokens of a failed call are recorded in a separate commit after the refund.
    An over-long model reply is truncated (not a failure); an over-long draft fails at once with
    `kb_writer_draft_too_long` (no retry) and is refunded within the budget.
 6. `record_tokens` and commit. Tokens are cost telemetry only; they are never charged to the tenant.
@@ -22,6 +24,7 @@ Order inside `/turn` and `/draft`, and why (see the `kb_writer_usage` docstring 
 Known accepted gap: a crash between the reserve commit and the refund keeps the turn charged.
 """
 
+import asyncio
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
@@ -89,9 +92,9 @@ def _safe_rollback(db: Session) -> None:
 async def _within_refund_budget(tenant_id: UUID) -> bool:
     try:
         return await refund_allowed(tenant_id)
-    except BaseException:  # noqa: BLE001
-        # Includes a cancellation that arrives during the Redis call (client gone): refund anyway,
-        # tenant-friendly; the caller re-raises the original error right after.
+    except Exception:
+        # Infrastructure failure only (Redis down): refund, tenant-friendly. A cancellation is a
+        # BaseException and is deliberately NOT caught here; `_refund` leaves the turn charged.
         return True
 
 
@@ -101,15 +104,24 @@ async def _refund(
     """Give the reserved turns back (within the daily refund budget), THEN record billed tokens.
 
     - Budget: past `KB_WRITER_MAX_REFUNDS_PER_DAY` the failed turn stays CHARGED and
-      `kb_writer_refund_budget_exhausted` is logged; Redis down means refund (see
-      `kb_writer_refund_budget`). Otherwise deliberately failing calls would be free model spend.
+      `kb_writer_refund_budget_exhausted` is logged; an infrastructure error (Redis down) means
+      refund (see `kb_writer_refund_budget`). A cancellation during the check never refunds: the
+      turn stays CHARGED, `kb_writer_refund_cancelled` is logged, the billed tokens are still
+      recorded (sync, so a second cancel cannot interrupt it) and the cancellation is re-raised.
+      Otherwise deliberately failing calls would be free model spend.
     - Two transactions on purpose: a failing token write (telemetry only) must never undo or
       block the refund, so the refund is committed first.
     - Neither failure may hide the real error the caller is about to re-raise: both are logged and
       swallowed. A refund failure is logged with enough to repair it by hand
       (`kb_writer_refund_failed`: tenant, period, turns).
     """
-    if await _within_refund_budget(tenant_id):
+    cancelled: asyncio.CancelledError | None = None
+    try:
+        within_budget = await _within_refund_budget(tenant_id)
+    except asyncio.CancelledError as exc:
+        cancelled, within_budget = exc, False
+        logger.warning("kb_writer_refund_cancelled tenant_id={}: the turn stays charged", tenant_id)
+    if within_budget:
         try:
             refund_turns(db, tenant_id, reservation)
             db.commit()
@@ -121,7 +133,7 @@ async def _refund(
                 reservation.period_start,
                 reservation.n,
             )
-    else:
+    elif cancelled is None:
         logger.warning(
             "kb_writer_refund_budget_exhausted tenant_id={} period_start={} n={}: "
             "the failed turn stays charged",
@@ -136,6 +148,8 @@ async def _refund(
         except Exception:
             _safe_rollback(db)
             logger.exception("Knowledge Writer token recording failed for tenant {}", tenant_id)
+    if cancelled is not None:
+        raise cancelled
 
 
 async def _charged_call(
