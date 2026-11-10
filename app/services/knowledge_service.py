@@ -474,6 +474,29 @@ class KnowledgeService:
 
         return [KnowledgeSourceResponse.model_validate(s) for s in sources]
 
+    def count_live_sources(self, tenant_id: UUID) -> int:
+        """Sources that use up a plan slot (files + URLs combined).
+
+        Counts PROCESSING as well as ACTIVE: an in-flight import/upload will become ACTIVE, so
+        excluding it would let a tenant overshoot the cap while ingestion is pending (e.g. import
+        audit findings, then upload files before the imports finish). Matches
+        AuditService._existing_source_count for the shared cap.
+        """
+        return (
+            self.db.query(KnowledgeSource)
+            .filter(
+                KnowledgeSource.tenant_id == tenant_id,
+                KnowledgeSource.status.in_([SourceStatus.ACTIVE, SourceStatus.PROCESSING]),
+            )
+            .count()
+        )
+
+    def free_source_slots(self, tenant_id: UUID, max_sources: int | None) -> int | None:
+        """Slots left under `max_sources`, floored at 0; `None` when the plan is unlimited."""
+        if max_sources is None:
+            return None
+        return max(max_sources - self.count_live_sources(tenant_id), 0)
+
     def check_knowledge_source_limit(
         self,
         tenant_id: UUID,
@@ -517,19 +540,7 @@ class KnowledgeService:
                 },
             )
 
-        # Count existing sources (files + URLs combined). Count PROCESSING as well
-        # as ACTIVE: an in-flight import/upload will become ACTIVE, so excluding it
-        # here would let a tenant overshoot the cap while ingestion is pending
-        # (e.g. import audit findings, then upload files before the imports finish).
-        # Matches AuditService._existing_source_count for the shared cap.
-        total_sources = (
-            self.db.query(KnowledgeSource)
-            .filter(
-                KnowledgeSource.tenant_id == tenant_id,
-                KnowledgeSource.status.in_([SourceStatus.ACTIVE, SourceStatus.PROCESSING]),
-            )
-            .count()
-        )
+        total_sources = self.count_live_sources(tenant_id)
 
         # Check combined limit
         if capabilities.max_knowledge_sources is not None:
