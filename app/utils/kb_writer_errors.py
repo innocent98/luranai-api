@@ -11,6 +11,8 @@ from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from app.core.config import settings
+
 DISABLED = "kb_writer_disabled"
 CAP_REACHED = "kb_writer_cap_reached"
 INTERVIEW_TOO_LONG = "kb_writer_interview_too_long"
@@ -63,9 +65,6 @@ async def kb_writer_error_handler(request: Request, exc: KbWriterError) -> JSONR
     return JSONResponse(status_code=exc.status_code, content=exc.body(), headers=exc.headers)
 
 
-WRITER_PATH_MARKER = "/knowledge/writer/"
-
-
 async def kb_writer_request_validation_handler(
     request: Request, exc: RequestValidationError
 ) -> JSONResponse:
@@ -74,6 +73,6 @@ async def kb_writer_request_validation_handler(
     Roles and lengths are checked by `validate_request`, so this only catches a body that is not
     shaped like `{messages: [{role, content}], draft}` at all.
     """
-    if WRITER_PATH_MARKER in f"{request.url.path}/":
+    if request.url.path.startswith(f"{settings.API_V1_STR}/knowledge/writer"):
         return await kb_writer_error_handler(request, KbWriterError(INVALID_REQUEST))
     return await request_validation_exception_handler(request, exc)

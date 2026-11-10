@@ -292,6 +292,10 @@ class Settings(BaseSettings):
     KB_WRITER_MAX_MESSAGE_CHARS: int = 2000
     KB_WRITER_MAX_HISTORY_MESSAGES: int = 60
     KB_WRITER_MAX_DRAFT_CHARS: int = 20000
+    # Assistant history is client-supplied (untrusted), so it gets its own per-message cap, and the
+    # whole prompt input (every message plus the draft) has a ceiling to bound cost per call.
+    KB_WRITER_MAX_ASSISTANT_MESSAGE_CHARS: int = 4_000
+    KB_WRITER_MAX_PROMPT_CHARS: int = 100_000
     KB_WRITER_MAX_CALLS_PER_MINUTE: int = 10
 
     # Subscription/trial reminder scheduling

@@ -47,6 +47,8 @@ class WriterUsageResponse(BaseModel):
 def validate_request(req: WriterTurnRequest, *, require_last_user: bool = True) -> None:
     """Reject a request the model must never see. Lengths count characters, not bytes.
 
+    Both modes enforce the per-message caps and the total prompt ceiling.
+
     `/turn` needs the last message to come from the tenant. `/draft` (regenerate) passes
     `require_last_user=False`: after an interview the transcript normally ends with an assistant
     message, but it must still contain at least one tenant message.
@@ -66,14 +68,18 @@ def validate_request(req: WriterTurnRequest, *, require_last_user: bool = True) 
     if any(not m.content.strip() for m in messages):
         raise KbWriterError(INVALID_REQUEST, "Messages cannot be empty.")
     for m in messages:
-        # The cap is on what the tenant types. An earlier assistant reply may be longer, but it
-        # is still untrusted input from the browser, so it is bounded by the draft ceiling.
+        # Assistant history is client-supplied, so it is untrusted: capped per message too, so
+        # one forged assistant message cannot use up the whole prompt budget.
         limit = (
             settings.KB_WRITER_MAX_MESSAGE_CHARS
             if m.role == "user"
-            else settings.KB_WRITER_MAX_DRAFT_CHARS
+            else settings.KB_WRITER_MAX_ASSISTANT_MESSAGE_CHARS
         )
         if len(m.content) > limit:
             raise KbWriterError(MESSAGE_TOO_LONG)
     if len(req.draft) > settings.KB_WRITER_MAX_DRAFT_CHARS:
         raise KbWriterError(DRAFT_TOO_LONG)
+    # Total prompt ceiling: everything the client sends that reaches the model.
+    total = sum(len(m.content) for m in messages) + len(req.draft)
+    if total > settings.KB_WRITER_MAX_PROMPT_CHARS:
+        raise KbWriterError(INTERVIEW_TOO_LONG)
