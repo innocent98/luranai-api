@@ -55,6 +55,10 @@ class KbWriterError(Exception):
         self.status_code = status_code
         self.extra: dict[str, Any] = extra
         self.headers = headers
+        # Model tokens already billed when a call failed (set by `run_turn`). Cost telemetry for
+        # the caller; deliberately not part of `body()`, so they never reach the response.
+        self.prompt_tokens = 0
+        self.completion_tokens = 0
         super().__init__(self.message)
 
     def body(self) -> dict[str, Any]:

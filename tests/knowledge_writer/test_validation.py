@@ -260,3 +260,16 @@ def test_rate_limit_redis_failure_follows_fail_open_setting(monkeypatch):
     monkeypatch.setattr(limiter, "try_acquire", AsyncMock(side_effect=RuntimeError("redis down")))
     monkeypatch.setattr(http_rate_limiter.settings, "RATE_LIMIT_FAIL_OPEN", True)
     asyncio.run(http_rate_limiter.enforce_kb_writer_rate_limit("tenant-a"))
+
+
+def test_rate_limit_redis_failure_fail_closed_is_the_flat_unavailable_error(monkeypatch):
+    limiter = http_rate_limiter.kb_writer_rate_limiter
+    monkeypatch.setattr(limiter, "try_acquire", AsyncMock(side_effect=RuntimeError("redis down")))
+    monkeypatch.setattr(http_rate_limiter.settings, "RATE_LIMIT_FAIL_OPEN", False)
+
+    with pytest.raises(KbWriterError) as exc:
+        asyncio.run(http_rate_limiter.enforce_kb_writer_rate_limit("tenant-a"))
+
+    assert exc.value.code == "kb_writer_unavailable"
+    assert exc.value.status_code == 502
+    assert set(exc.value.body()) == {"code", "message"}

@@ -48,7 +48,7 @@ Errors are flat `{ "code": "...", "message": "..." }` (same rendering as `Knowle
 | `kb_writer_interview_too_long` | 422 | |
 | `kb_writer_message_too_long` | 422 | |
 | `kb_writer_draft_too_long` | 422 | |
-| `kb_writer_invalid_request` | 422 | (bad roles, last message not from user, empty message) |
+| `kb_writer_invalid_request` | 422 | (bad roles, empty message; `/turn` requires the last message from the user, while `/draft` allows an assistant-last transcript but needs at least one user message) |
 | `kb_writer_rate_limited` | 429 | |
 | `kb_writer_unavailable` | 502 | (model failed or malformed after one retry; turn refunded) |
 

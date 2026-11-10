@@ -507,14 +507,13 @@ def test_reservation_is_committed_before_the_model_call_and_tokens_after(
     assert pg_client.post(TURN, json=BODY, headers=headers).status_code == 200
 
     # reserve -> commit, then the model, then record_tokens -> commit. The transaction is never
-    # held open across the model call.
-    assert events[events.index("model") - 1] == "commit"
-    assert events[-1] == "commit"
-    assert events.count("model") == 1
+    # held open across the model call. Exact sequence: with the reserve commit deleted this
+    # would read ["model", "commit"] and fail.
+    assert events == ["commit", "model", "commit"]
 
 
 def test_refund_is_committed_after_a_model_failure(
-    pg_client, db_session, headers, model, monkeypatch
+    pg_client, db_session, tenant, headers, model, monkeypatch
 ):
     events: list[str] = []
     _spy_session(monkeypatch, db_session, events)
@@ -527,8 +526,9 @@ def test_refund_is_committed_after_a_model_failure(
 
     assert pg_client.post(TURN, json=BODY, headers=headers).status_code == 502
 
-    assert events[events.index("model") - 1] == "commit"  # reserve was committed first
-    assert events[-1] == "commit"  # then the refund
+    # reserve commit, the model, then the refund commit; and the refund really landed.
+    assert events == ["commit", "model", "commit"]
+    assert _used(db_session, tenant.id) == 0
 
 
 def test_cap_reached_rolls_back_before_the_error_is_built(
@@ -536,13 +536,127 @@ def test_cap_reached_rolls_back_before_the_error_is_built(
 ):
     _set_limit(db_session, tenant, 1)
     assert pg_client.post(TURN, json=BODY, headers=headers).status_code == 200
+    model.reset_mock()
     events: list[str] = []
     _spy_session(monkeypatch, db_session, events)
 
     assert pg_client.post(TURN, json=BODY, headers=headers).status_code == 403
 
-    assert "rollback" in events
-    assert "model" not in events
+    assert events == ["rollback"]  # rolled back at once, nothing committed, model never called
+    model.assert_not_awaited()
+
+
+@pytest.fixture
+def real_session(pg_engine):
+    """A NON-transactional session: commits are real, so durability and locks are observable.
+
+    Everything a test creates through it is deleted in teardown.
+    """
+    from app.db.models.tenant import Tenant, TenantAIConfig, TenantCapabilities
+    from app.db.models.user import User
+
+    session = sessionmaker(bind=pg_engine)()
+    created: list = []
+    session.created_tenants = created
+    try:
+        yield session
+    finally:
+        session.rollback()
+        for tid in created:
+            session.query(KbWriterUsage).filter_by(tenant_id=tid).delete()
+            session.query(User).filter_by(tenant_id=tid).delete()
+            session.query(TenantCapabilities).filter_by(tenant_id=tid).delete()
+            session.query(TenantAIConfig).filter_by(tenant_id=tid).delete()
+            session.query(Tenant).filter_by(id=tid).delete()
+        session.commit()
+        session.close()
+
+
+def test_reservation_is_durable_and_unlocked_during_the_model_call(
+    pg_engine, real_session, monkeypatch
+):
+    """The savepoint fixtures cannot show this: on real transactions, a second connection must
+    see the reserved turn committed, and be able to lock the counter row without waiting."""
+    from sqlalchemy import text
+
+    tenant = make_tenant(real_session, "professional")
+    tid = tenant.id
+    real_session.created_tenants.append(tid)
+    _, h = make_user(real_session, tenant)
+    seen: dict = {}
+
+    async def fake_model(req, *, regenerate=False):
+        with pg_engine.connect() as other:
+            # NOWAIT: raises at once if the writer's transaction still holds the row lock.
+            seen["turns_used"] = other.execute(
+                text(
+                    "SELECT turns_used FROM kb_writer_usage "
+                    "WHERE tenant_id = CAST(:t AS uuid) FOR UPDATE NOWAIT"
+                ),
+                {"t": str(tid)},
+            ).scalar_one()
+        return _result()
+
+    monkeypatch.setattr("app.api.v1.endpoints.knowledge_writer.run_turn", fake_model)
+
+    def override_get_db():
+        yield real_session
+
+    app.dependency_overrides[get_db] = override_get_db
+    try:
+        with TestClient(app) as client:
+            r = client.post(TURN, json=BODY, headers=h)
+    finally:
+        app.dependency_overrides.clear()
+
+    assert r.status_code == 200, r.text
+    assert seen["turns_used"] == 1  # committed, and not locked, while the model was running
+    assert r.json()["turns_used"] == 1
+
+
+def test_model_failure_still_records_the_billed_tokens(
+    pg_client, db_session, tenant, headers, model
+):
+    error = KbWriterError(UNAVAILABLE)
+    error.prompt_tokens, error.completion_tokens = 200, 50  # two billed, unusable attempts
+    model.side_effect = error
+
+    r = pg_client.post(TURN, json=BODY, headers=headers)
+
+    assert r.status_code == 502
+    assert r.json() == {
+        "code": "kb_writer_unavailable",
+        "message": "The Knowledge Writer could not answer just now. Please try again.",
+    }  # tokens are never serialised
+    db_session.expire_all()
+    row = db_session.execute(
+        select(KbWriterUsage).where(KbWriterUsage.tenant_id == tenant.id)
+    ).scalar_one()
+    assert row.turns_used == 0  # refunded
+    assert (row.prompt_tokens, row.completion_tokens) == (200, 50)  # telemetry kept
+
+
+def test_rate_limiter_down_and_fail_closed_gives_the_flat_unavailable_body(
+    pg_client, db_session, tenant, headers, model, monkeypatch
+):
+    from app.utils import http_rate_limiter
+
+    monkeypatch.setattr(http_rate_limiter.settings, "RATE_LIMIT_FAIL_OPEN", False)
+    monkeypatch.setattr(
+        http_rate_limiter.kb_writer_rate_limiter,
+        "try_acquire",
+        AsyncMock(side_effect=RuntimeError("redis down")),
+    )
+
+    r = pg_client.post(TURN, json=BODY, headers=headers)
+
+    assert r.status_code == 502
+    assert r.json() == {
+        "code": "kb_writer_unavailable",
+        "message": "The Knowledge Writer could not answer just now. Please try again.",
+    }
+    assert _used(db_session, tenant.id) == 0
+    model.assert_not_awaited()
 
 
 # ----------------------------------------------------------------------------- save path

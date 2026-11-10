@@ -286,3 +286,54 @@ async def test_tokens_from_a_failed_attempt_are_counted(create):
 
     assert result.prompt_tokens == 200
     assert result.completion_tokens == 50
+
+
+async def test_reply_over_limit_retries_then_unavailable(create):
+    too_long = "x" * (settings.KB_WRITER_MAX_ASSISTANT_MESSAGE_CHARS + 1)
+    create.return_value = _completion(
+        _good(reply=too_long), prompt_tokens=100, completion_tokens=40
+    )
+
+    with pytest.raises(KbWriterError) as exc:
+        await run_turn(_req())
+
+    assert exc.value.code == UNAVAILABLE
+    assert create.await_count == 2
+    # Both attempts were billed: the error carries the sum, but it is not in the body.
+    assert (exc.value.prompt_tokens, exc.value.completion_tokens) == (200, 80)
+    assert "prompt_tokens" not in exc.value.body()
+
+
+async def test_reply_at_the_limit_is_accepted(create):
+    at_limit = "x" * settings.KB_WRITER_MAX_ASSISTANT_MESSAGE_CHARS
+    create.return_value = _completion(_good(reply=at_limit))
+
+    result = await run_turn(_req())
+
+    assert len(result.reply) == settings.KB_WRITER_MAX_ASSISTANT_MESSAGE_CHARS
+    assert create.await_count == 1
+
+
+async def test_draft_over_limit_retries_then_unavailable(create):
+    too_long = "x" * (settings.KB_WRITER_MAX_DRAFT_CHARS + 1)
+    create.return_value = _completion(_good(draft=too_long))
+
+    with pytest.raises(KbWriterError) as exc:
+        await run_turn(_req())
+
+    assert exc.value.code == UNAVAILABLE
+    assert create.await_count == 2
+
+
+async def test_oversized_first_answer_then_valid_succeeds(create):
+    too_long = "x" * (settings.KB_WRITER_MAX_ASSISTANT_MESSAGE_CHARS + 1)
+    create.side_effect = [_completion(_good(reply=too_long)), _completion(_good())]
+
+    result = await run_turn(_req())
+
+    assert result.reply == "Thanks. What do your services cost?"
+    assert create.await_count == 2
+
+
+def test_prompt_asks_for_short_replies():
+    assert "under about 1,500 characters" in SYSTEM_PROMPT

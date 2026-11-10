@@ -86,6 +86,13 @@ def _parse(raw: str | None) -> tuple[str, str, list[str]]:
         raise _BadOutput("draft missing or not text")
     if not isinstance(topics, list) or not all(isinstance(t, str) for t in topics):
         raise _BadOutput("topics_covered missing or not a list of text")
+    # The reply becomes assistant history on the next request, and the draft is sent back every
+    # turn: a reply or draft over the request limits would make every later call fail validation
+    # and strand the tenant. Treat it as bad output so the single retry, then the refund, apply.
+    if len(reply) > settings.KB_WRITER_MAX_ASSISTANT_MESSAGE_CHARS:
+        raise _BadOutput("reply too long")
+    if len(draft) > settings.KB_WRITER_MAX_DRAFT_CHARS:
+        raise _BadOutput("draft too long")
     # Unknown ids are dropped, repeats collapsed; the order the model gave is kept.
     known = list(dict.fromkeys(t for t in topics if t in TOPIC_IDS))
     return reply, draft, known
@@ -103,7 +110,8 @@ async def run_turn(req: WriterTurnRequest, *, regenerate: bool = False) -> Write
     """Ask the model for the next reply and the whole current draft.
 
     Tokens from every attempt are summed (a malformed first answer was still billed upstream).
-    Raises `KbWriterError(UNAVAILABLE)` once both attempts have failed; the caller refunds.
+    Raises `KbWriterError(UNAVAILABLE)` once both attempts have failed; the caller refunds. The
+    error carries the summed `prompt_tokens` / `completion_tokens` of the failed attempts.
     """
     messages = build_messages(req, regenerate)
     prompt_tokens = 0
@@ -143,4 +151,8 @@ async def run_turn(req: WriterTurnRequest, *, regenerate: bool = False) -> Write
                 f"Knowledge writer model call failed (attempt {attempt}): {type(exc).__name__}"
             )
 
-    raise KbWriterError(UNAVAILABLE)
+    # Both attempts failed: hand the tokens that were still billed to the caller (telemetry).
+    error = KbWriterError(UNAVAILABLE)
+    error.prompt_tokens = prompt_tokens
+    error.completion_tokens = completion_tokens
+    raise error

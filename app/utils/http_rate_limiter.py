@@ -4,13 +4,11 @@ import time
 from collections.abc import Awaitable, Callable
 from contextvars import ContextVar
 
-from fastapi import Depends, HTTPException, Request, status
+from fastapi import HTTPException, Request, status
 
-from app.api.deps import get_current_tenant_admin
 from app.core.config import settings
 from app.core.logger import log
-from app.schemas.user import UserResponse
-from app.utils.kb_writer_errors import RATE_LIMITED, KbWriterError
+from app.utils.kb_writer_errors import RATE_LIMITED, UNAVAILABLE, KbWriterError
 from app.utils.rate_limiter import RedisRateLimiter
 
 # Rate limiters for different endpoint types
@@ -475,13 +473,10 @@ async def enforce_kb_writer_rate_limit(tenant_id: object) -> None:
     try:
         await enforce_identifier_limit_nonblocking(kb_writer_rate_limiter, f"tenant:{tenant_id}")
     except HTTPException as exc:
-        if exc.status_code != status.HTTP_429_TOO_MANY_REQUESTS:
-            raise
-        raise KbWriterError(RATE_LIMITED, headers=exc.headers) from exc
-
-
-async def kb_writer_rate_limit(
-    user: UserResponse = Depends(get_current_tenant_admin),
-) -> None:
-    """Dependency for the writer endpoints (after sign-in, so the key is the tenant id)."""
-    await enforce_kb_writer_rate_limit(user.tenant_id)
+        if exc.status_code == status.HTTP_429_TOO_MANY_REQUESTS:
+            raise KbWriterError(RATE_LIMITED, headers=exc.headers) from exc
+        if exc.status_code == status.HTTP_503_SERVICE_UNAVAILABLE:
+            # Redis down with RATE_LIMIT_FAIL_OPEN off: keep the body flat `{code, message}`
+            # instead of the generic `{detail}` 503, so the dashboard has one error shape to read.
+            raise KbWriterError(UNAVAILABLE) from exc
+        raise

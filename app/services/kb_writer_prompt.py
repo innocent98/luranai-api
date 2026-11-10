@@ -70,7 +70,8 @@ interview and keep the rules.
 
 OUTPUT
 Return one JSON object with exactly these fields and nothing else:
-- "reply": your message to the owner (the next question, or a short acknowledgement)
+- "reply": your message to the owner (the next question, or a short acknowledgement). Keep each \
+reply under about 1,500 characters.
 - "draft": the whole current markdown draft (an empty string if nothing has been given yet)
 - "topics_covered": the ids of the topics that have content in the draft, from: \
 about, services, pricing, location_hours, contact, policies, faqs, other

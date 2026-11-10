@@ -35,6 +35,7 @@ from app.services.conversation_counting import month_start
 from app.services.kb_writer_service import run_turn
 from app.services.kb_writer_usage import (
     CapReached,
+    Reservation,
     get_usage,
     record_tokens,
     refund_turns,
@@ -60,10 +61,17 @@ def _turn_limit(db: Session, tenant_id: UUID) -> int | None:
     return capabilities.max_kb_writer_turns_per_month if capabilities else None
 
 
-def _refund(db: Session, tenant_id: UUID, reservation) -> None:
-    """Give the reserved turns back and commit; a failing refund must not hide the real error."""
+def _refund(
+    db: Session, tenant_id: UUID, reservation: Reservation, prompt: int = 0, completion: int = 0
+) -> None:
+    """Give the reserved turns back and commit; a failing refund must not hide the real error.
+
+    Tokens the model billed before it failed are recorded in the same commit (telemetry only).
+    """
     try:
         refund_turns(db, tenant_id, reservation)
+        if prompt or completion:
+            record_tokens(db, tenant_id, reservation, prompt, completion)
         db.commit()
     except Exception:
         db.rollback()
@@ -97,8 +105,14 @@ async def _charged_call(
 
     try:
         result = await run_turn(req, regenerate=regenerate)
-    except BaseException:  # includes cancellation (client gone): the turn was never delivered
-        _refund(db, tenant_id, reservation)
+    except BaseException as exc:  # includes cancellation (client gone): never delivered
+        _refund(
+            db,
+            tenant_id,
+            reservation,
+            getattr(exc, "prompt_tokens", 0),
+            getattr(exc, "completion_tokens", 0),
+        )
         raise
 
     try:
