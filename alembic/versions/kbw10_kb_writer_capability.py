@@ -50,21 +50,21 @@ def upgrade() -> None:
             op.add_column(table, sa.Column(COLUMN, sa.Integer(), nullable=True))
 
     op.execute(
-        f"""
+        """
         UPDATE subscription_plans SET
-            {COLUMN} = CASE tier
+            max_kb_writer_turns_per_month = CASE tier
                 WHEN 'trial' THEN 40 WHEN 'lite' THEN 100
                 WHEN 'professional' THEN 300 WHEN 'growth' THEN 600 ELSE NULL END
-        WHERE {COLUMN} IS NULL
+        WHERE max_kb_writer_turns_per_month IS NULL
         """
     )
     op.execute(
-        f"""
+        """
         UPDATE tenant_capabilities tc
-        SET {COLUMN} = sp.{COLUMN}
+        SET max_kb_writer_turns_per_month = sp.max_kb_writer_turns_per_month
         FROM tenants t
         JOIN subscription_plans sp ON sp.tier = t.subscription_tier
-        WHERE tc.tenant_id = t.id AND tc.{COLUMN} IS NULL
+        WHERE tc.tenant_id = t.id AND tc.max_kb_writer_turns_per_month IS NULL
         """
     )
 
