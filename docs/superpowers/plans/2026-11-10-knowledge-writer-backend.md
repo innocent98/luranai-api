@@ -107,7 +107,7 @@ Template: `alembic/versions/a2b3c4d5e6f7_add_auditor_capability_columns.py` (add
 ### Task 3: Settings, request validation, errors, rate limit
 
 **Files:**
-- Modify: `app/core/config.py` (`KB_WRITER_ENABLED: bool = True`, `KB_WRITER_MAX_MESSAGE_CHARS: int = 2000`, `KB_WRITER_MAX_HISTORY_MESSAGES: int = 60`, `KB_WRITER_MAX_DRAFT_CHARS: int = 20000`, `KB_WRITER_MAX_CALLS_PER_MINUTE: int = 10`), `app/utils/http_rate_limiter.py` (a `kb_writer_rate_limiter = RedisRateLimiter(key_prefix="http_kb_writer", max_calls=settings.KB_WRITER_MAX_CALLS_PER_MINUTE, window_seconds=60)` plus a dependency keyed by tenant id; follow `upload_rate_limit`)
+- Modify: `app/core/config.py` (`KB_WRITER_ENABLED: bool = False` (ships dark; final review ruling), `KB_WRITER_MAX_MESSAGE_CHARS: int = 2000`, `KB_WRITER_MAX_HISTORY_MESSAGES: int = 60`, `KB_WRITER_MAX_DRAFT_CHARS: int = 20000`, `KB_WRITER_MAX_CALLS_PER_MINUTE: int = 10`), `app/utils/http_rate_limiter.py` (a `kb_writer_rate_limiter = RedisRateLimiter(key_prefix="http_kb_writer", max_calls=settings.KB_WRITER_MAX_CALLS_PER_MINUTE, window_seconds=60)` plus a dependency keyed by tenant id; follow `upload_rate_limit`)
 - Create: `app/schemas/kb_writer.py`, `app/utils/kb_writer_errors.py`
 - Test: `tests/knowledge_writer/test_validation.py`
 
