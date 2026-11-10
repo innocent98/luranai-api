@@ -64,18 +64,26 @@ def _turn_limit(db: Session, tenant_id: UUID) -> int | None:
 def _refund(
     db: Session, tenant_id: UUID, reservation: Reservation, prompt: int = 0, completion: int = 0
 ) -> None:
-    """Give the reserved turns back and commit; a failing refund must not hide the real error.
+    """Give the reserved turns back and commit, THEN record billed tokens separately.
 
-    Tokens the model billed before it failed are recorded in the same commit (telemetry only).
+    Two transactions on purpose: a failing token write (telemetry only) must never undo or block
+    the refund, so the refund is committed first. Neither failure may hide the real error that
+    is being re-raised by the caller: both are logged and swallowed.
     """
     try:
         refund_turns(db, tenant_id, reservation)
-        if prompt or completion:
-            record_tokens(db, tenant_id, reservation, prompt, completion)
         db.commit()
     except Exception:
         db.rollback()
         logger.exception("Knowledge Writer refund failed for tenant {}", tenant_id)
+        return
+    if prompt or completion:
+        try:
+            record_tokens(db, tenant_id, reservation, prompt, completion)
+            db.commit()
+        except Exception:
+            db.rollback()
+            logger.exception("Knowledge Writer token recording failed for tenant {}", tenant_id)
 
 
 async def _charged_call(

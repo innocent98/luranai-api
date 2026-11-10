@@ -469,7 +469,11 @@ async def enforce_identifier_limit_nonblocking(limiter: RedisRateLimiter, identi
 
 
 async def enforce_kb_writer_rate_limit(tenant_id: object) -> None:
-    """Take one Knowledge Writer slot for this tenant, or raise the flat 429 `KbWriterError`."""
+    """Take one Knowledge Writer slot for this tenant.
+
+    Raises the flat 429 `kb_writer_rate_limited` when the window is full and, when the limiter is
+    fail-closed (RATE_LIMIT_FAIL_OPEN off) and Redis is down, the flat 502 `kb_writer_unavailable`.
+    """
     try:
         await enforce_identifier_limit_nonblocking(kb_writer_rate_limiter, f"tenant:{tenant_id}")
     except HTTPException as exc:

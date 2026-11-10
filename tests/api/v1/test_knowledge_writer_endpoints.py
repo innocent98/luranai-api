@@ -526,9 +526,56 @@ def test_refund_is_committed_after_a_model_failure(
 
     assert pg_client.post(TURN, json=BODY, headers=headers).status_code == 502
 
-    # reserve commit, the model, then the refund commit; and the refund really landed.
+    # reserve commit, the model, then the refund commit; and the refund really landed. This
+    # error billed no tokens, so there is no second (token) commit.
     assert events == ["commit", "model", "commit"]
     assert _used(db_session, tenant.id) == 0
+
+
+def test_refund_and_billed_tokens_are_two_separate_commits(
+    pg_client, db_session, tenant, headers, model, monkeypatch
+):
+    events: list[str] = []
+    _spy_session(monkeypatch, db_session, events)
+
+    async def failing_model(req, *, regenerate=False):
+        events.append("model")
+        error = KbWriterError(UNAVAILABLE)
+        error.prompt_tokens, error.completion_tokens = 200, 50
+        raise error
+
+    model.side_effect = failing_model
+
+    assert pg_client.post(TURN, json=BODY, headers=headers).status_code == 502
+
+    # Deliberately two transactions after the model: refund commit first, then the token commit.
+    assert events == ["commit", "model", "commit", "commit"]
+    assert _used(db_session, tenant.id) == 0
+
+
+def test_record_tokens_failure_during_refund_does_not_lose_the_refund(
+    pg_client, db_session, tenant, headers, model, monkeypatch
+):
+    assert pg_client.post(TURN, json=BODY, headers=headers).status_code == 200  # prior usage: 1
+    error = KbWriterError(UNAVAILABLE)
+    error.prompt_tokens, error.completion_tokens = 200, 50
+    model.side_effect = error
+
+    def broken_record_tokens(*args, **kwargs):
+        raise RuntimeError("token write failed")
+
+    monkeypatch.setattr("app.api.v1.endpoints.knowledge_writer.record_tokens", broken_record_tokens)
+
+    r = pg_client.post(DRAFT, json=DRAFT_BODY, headers=headers)  # reserves 3, then fails
+
+    # The original error still reaches the caller, and the telemetry failure did not undo the
+    # refund: usage is back to its prior value.
+    assert r.status_code == 502
+    assert r.json() == {
+        "code": "kb_writer_unavailable",
+        "message": "The Knowledge Writer could not answer just now. Please try again.",
+    }
+    assert _used(db_session, tenant.id) == 1
 
 
 def test_cap_reached_rolls_back_before_the_error_is_built(
