@@ -12,4 +12,4 @@
 
 **Operate / roll back:** revert the commit; the build then fails again on any fresh resolve of playwright >= 1.65 unless playwright is pinned below it.
 
-**Follow-ups:** track `poetry.lock` (or pin `playwright`) so builds stop floating; decide separately.
+**Follow-ups:** ~~track `poetry.lock` so builds stop floating~~ done in `docs/sop/dependency_lock_and_updates.md` (lock committed, monthly Dependabot).

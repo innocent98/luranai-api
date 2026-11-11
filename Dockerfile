@@ -14,7 +14,7 @@ RUN curl -sSL https://install.python-poetry.org | python3 - --version "${POETRY_
     ln -s /opt/poetry/bin/poetry /usr/local/bin/poetry
 
 # Copy dependency files
-COPY pyproject.toml poetry.lock* ./
+COPY pyproject.toml poetry.lock ./
 
 # Install dependencies (no dev dependencies, don't install the app itself as a
 # package — Poetry 2.x would otherwise try to build the root project and fail on
@@ -31,8 +31,9 @@ WORKDIR /app
 # libatomic1: the Node driver bundled with newer playwright wheels (1.65+) links
 # libatomic.so.1, which python:3.11-slim does not ship. Without it `playwright install`
 # cannot even start (exit 127), so `--with-deps` never gets to install its own packages.
-# The playwright pip package is unpinned (>=1.44, no lockfile), so a fresh build floats
-# to the newest wheel: keep this installed before the playwright install step.
+# The playwright pip package is only constrained to >=1.44 in pyproject.toml; poetry.lock
+# pins the exact wheel, but a monthly update can raise it: keep this installed before the
+# playwright install step.
 RUN apt-get update && apt-get install -y \
     libpq-dev \
     libatomic1 \
