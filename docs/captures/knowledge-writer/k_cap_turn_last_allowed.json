@@ -1,0 +1,34 @@
+{
+  "name": "k_cap_turn_last_allowed",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/knowledge/writer/turn",
+    "authenticated": true,
+    "body": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "We teach piano and drums in Lagos."
+        }
+      ],
+      "draft": ""
+    }
+  },
+  "response": {
+    "status_code": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "reply": "Thanks! What piano and drum services or lessons do you offer?",
+      "draft": "## About\nWe teach piano and drums in Lagos.",
+      "topics_covered": [
+        "about"
+      ],
+      "turns_used": 53,
+      "turns_limit": 53
+    }
+  },
+  "elapsed_seconds": 2.38
+}

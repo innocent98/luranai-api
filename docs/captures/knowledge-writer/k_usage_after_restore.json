@@ -1,0 +1,24 @@
+{
+  "name": "k_usage_after_restore",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/knowledge/writer/usage",
+    "authenticated": true,
+    "body": null
+  },
+  "response": {
+    "status_code": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "enabled": true,
+      "turns_used": 53,
+      "turns_limit": 300,
+      "period_start": "2026-11-01T00:00:00",
+      "free_source_slots": 50
+    }
+  },
+  "elapsed_seconds": 0.21
+}

@@ -1,0 +1,24 @@
+{
+  "name": "h_err_interview_too_long",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/knowledge/writer/turn",
+    "authenticated": true,
+    "body": {
+      "messages": "<61 messages alternating user/assistant, content 'x'>",
+      "draft": ""
+    }
+  },
+  "response": {
+    "status_code": 422,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "code": "kb_writer_interview_too_long",
+      "message": "This interview has got too long. Save your draft and start a new one."
+    }
+  },
+  "elapsed_seconds": 0.24
+}

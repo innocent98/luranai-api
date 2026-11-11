@@ -1,0 +1,23 @@
+{
+  "name": "h_err_invalid_malformed_body",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/knowledge/writer/turn",
+    "authenticated": true,
+    "body": {
+      "foo": 1
+    }
+  },
+  "response": {
+    "status_code": 422,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "code": "kb_writer_invalid_request",
+      "message": "That request is not valid."
+    }
+  },
+  "elapsed_seconds": 0.26
+}

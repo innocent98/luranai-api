@@ -1,0 +1,22 @@
+{
+  "name": "k_platform_tenant_caps_before",
+  "note": "Trimmed to the one capability this check changes.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/platform/tenants/<TENANT_ID_PLACEHOLDER>",
+    "authenticated": true,
+    "body": null
+  },
+  "response": {
+    "status_code": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "capabilities": {
+        "max_kb_writer_turns_per_month": 300
+      }
+    }
+  },
+  "elapsed_seconds": 0.26
+}

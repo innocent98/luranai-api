@@ -1,0 +1,31 @@
+{
+  "name": "k_cap_turn_over_cap",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/knowledge/writer/turn",
+    "authenticated": true,
+    "body": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "We teach piano and drums in Lagos."
+        }
+      ],
+      "draft": ""
+    }
+  },
+  "response": {
+    "status_code": 403,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "code": "kb_writer_cap_reached",
+      "message": "You have used all your Knowledge Writer turns for this month.",
+      "turns_used": 53,
+      "turns_limit": 53
+    }
+  },
+  "elapsed_seconds": 0.26
+}

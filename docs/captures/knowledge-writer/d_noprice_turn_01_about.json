@@ -1,0 +1,34 @@
+{
+  "name": "d_noprice_turn_01_about",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/knowledge/writer/turn",
+    "authenticated": true,
+    "body": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "Hello! We are Sunrise Strings Studio, a violin and cello school in Abuja for kids and teens."
+        }
+      ],
+      "draft": ""
+    }
+  },
+  "response": {
+    "status_code": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "reply": "Thanks! I’ve noted that Sunrise Strings Studio is a violin and cello school in Abuja for kids and teens. You can answer in rough sentences, and you can skip any topic that doesn’t apply. What lessons or other services do you offer?",
+      "draft": "## About\nSunrise Strings Studio is a violin and cello school in Abuja for kids and teens.",
+      "topics_covered": [
+        "about"
+      ],
+      "turns_used": 39,
+      "turns_limit": 300
+    }
+  },
+  "elapsed_seconds": 2.7
+}
