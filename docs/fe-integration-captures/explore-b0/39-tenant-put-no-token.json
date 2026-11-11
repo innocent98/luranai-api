@@ -1,0 +1,22 @@
+{
+  "scenario": "tenant-put-no-token",
+  "note": "",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/tenant",
+    "headers": {},
+    "body": {
+      "country_code": "NG"
+    }
+  },
+  "response": {
+    "status": 401,
+    "headers": {
+      "www-authenticate": "Bearer",
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": "Could not validate credentials"
+    }
+  }
+}

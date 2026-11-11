@@ -121,6 +121,9 @@ class SubscriptionPlan(Base, UUIDMixin, TimestampMixin):
     )  # None = unlimited
     max_audit_pages_per_crawl: Mapped[int | None] = mapped_column(Integer, nullable=True)
     max_audits_per_month: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    max_kb_writer_turns_per_month: Mapped[int | None] = mapped_column(
+        Integer, nullable=True
+    )  # None = unlimited
 
     # Marketing
     features: Mapped[list[str]] = mapped_column(

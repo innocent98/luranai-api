@@ -1,0 +1,23 @@
+{
+  "scenario": "geo-gb-no-regions",
+  "note": "A country without regions answers 200 with an empty regions list.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/geo/places?country=GB",
+    "headers": {},
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "cache-control": "public, max-age=86400",
+      "etag": "\"geo-v1\""
+    },
+    "body": {
+      "version": 1,
+      "country": "GB",
+      "regions": []
+    }
+  }
+}

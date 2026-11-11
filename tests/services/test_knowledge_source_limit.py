@@ -73,3 +73,34 @@ def test_inactive_source_does_not_count(db):
 
     # Should NOT raise — the only source is inactive.
     KnowledgeService(db).check_knowledge_source_limit(tid, "file")
+
+
+def test_limit_check_unchanged_after_extracting_the_counting_helper(db):
+    """Below the cap the check passes; at the cap it refuses with the same structured 403."""
+    tid = uuid.uuid4()
+    _cap(db, tid, max_sources=2)
+    _source(db, tid, 0, SourceStatus.ACTIVE)
+    KnowledgeService(db).check_knowledge_source_limit(tid, "file")  # 1 of 2: allowed
+
+    _source(db, tid, 1, SourceStatus.PROCESSING)
+    with pytest.raises(HTTPException) as exc:
+        KnowledgeService(db).check_knowledge_source_limit(tid, "file")  # 2 of 2: refused
+    assert exc.value.status_code == 403
+    assert exc.value.detail["error"] == "knowledge_limit_reached"
+    assert exc.value.detail["current_count"] == 2
+    assert exc.value.detail["limit"] == 2
+
+
+def test_free_source_slots_uses_the_same_count_as_the_limit_check(db):
+    tid = uuid.uuid4()
+    service = KnowledgeService(db)
+    _source(db, tid, 0, SourceStatus.ACTIVE)
+    _source(db, tid, 1, SourceStatus.PROCESSING)
+    _source(db, tid, 2, SourceStatus.INACTIVE)  # does not count
+    _source(db, tid, 3, SourceStatus.FAILED)  # does not count
+
+    assert service.count_live_sources(tid) == 2
+    assert service.free_source_slots(tid, 5) == 3
+    assert service.free_source_slots(tid, 2) == 0
+    assert service.free_source_slots(tid, 1) == 0  # floored, never negative
+    assert service.free_source_slots(tid, None) is None  # unlimited

@@ -170,7 +170,7 @@ tenant earlier in that method — kept for defence in depth.
 ============================================================================
 conversation_sessions (cascades messages + tickets via their own
     ondelete=CASCADE FKs), session_ratings, rating_requests, leads, meetings, quotes,
-    knowledge_sources (cascades knowledge_chunks), tenant_channel_posts,
+    knowledge_sources (cascades knowledge_chunks), kb_writer_usage, tenant_channel_posts,
     customer_business_follows, visitors (cascades visitor_sessions),
     notification_logs, daily_visits, agent_devices, api_keys,
     business_profiles, tenant_sales_agent_config,
@@ -235,6 +235,7 @@ from app.db.models.deletion_request import DeletionRequest
 from app.db.models.email_notification import EmailNotification
 from app.db.models.flow import Flow, FlowExecution
 from app.db.models.job import ProcessingJob
+from app.db.models.kb_writer_usage import KbWriterUsage
 from app.db.models.knowledge import KnowledgeChunk, KnowledgeSource
 from app.db.models.lead import Lead
 from app.db.models.meeting import Meeting
@@ -391,6 +392,8 @@ class AccountPurgeService:
 
         self.db.execute(delete(KnowledgeChunk).where(KnowledgeChunk.tenant_id == tenant_id))
         self.db.execute(delete(KnowledgeSource).where(KnowledgeSource.tenant_id == tenant_id))
+        # Knowledge Writer usage counters (monthly turns/tokens; no PII).
+        self.db.execute(delete(KbWriterUsage).where(KbWriterUsage.tenant_id == tenant_id))
 
         self.db.execute(delete(TenantChannelPost).where(TenantChannelPost.tenant_id == tenant_id))
         self.db.execute(

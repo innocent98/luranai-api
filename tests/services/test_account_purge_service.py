@@ -11,7 +11,7 @@ subset — there is no more such subset); and a PII-free DeletionRequest row
 survives as the minimal proof a purge ran.
 """
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -49,6 +49,7 @@ from app.db.models.deletion_request import DeletionRequest, DeletionRequestedVia
 from app.db.models.email_notification import EmailNotification
 from app.db.models.flow import Flow, FlowTriggerType
 from app.db.models.job import JobType, ProcessingJob
+from app.db.models.kb_writer_usage import KbWriterUsage
 from app.db.models.knowledge import KnowledgeChunk, KnowledgeSource, SourceType
 from app.db.models.lead import Lead
 from app.db.models.meeting import Meeting
@@ -1359,6 +1360,10 @@ def _seed_every_tenant_scoped_table(db_session, tenant: Tenant, agent: User) -> 
         "referral_rewards",
     )
     _add(SignupOrigin(tenant_id=tenant.id, origin_hash="0" * 64), "signup_origins")
+    _add(
+        KbWriterUsage(tenant_id=tenant.id, period_start=datetime(2026, 11, 1), turns_used=1),
+        "kb_writer_usage",
+    )
 
     return seeded
 

@@ -1,0 +1,30 @@
+{
+  "name": "j_err_upload_document_too_short",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/knowledge/upload",
+    "authenticated": true,
+    "body": {
+      "tenant_id": "<TENANT_ID_PLACEHOLDER>",
+      "document_name": "KB Writer eval too short (never created)",
+      "document_text": "Too short.",
+      "source_type": "help_doc",
+      "metadata": {
+        "origin": "knowledge_writer"
+      }
+    }
+  },
+  "response": {
+    "status_code": 422,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "code": "document_too_short",
+      "message": "This document is too short. Add at least 20 characters of text so the AI has something to answer from.",
+      "min_chars": 20
+    }
+  },
+  "elapsed_seconds": 0.34
+}

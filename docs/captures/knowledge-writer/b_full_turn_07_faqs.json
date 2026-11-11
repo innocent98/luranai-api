@@ -1,0 +1,88 @@
+{
+  "name": "b_full_turn_07_faqs",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/knowledge/writer/turn",
+    "authenticated": true,
+    "body": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "Hi! I run Harmony Hills Music Academy, a small music school in Lekki, Lagos. We teach children and adults to play instruments and sing. We started in 2015."
+        },
+        {
+          "role": "assistant",
+          "content": "Thanks! What instruments or singing lessons do you offer, and are there any other services or products?"
+        },
+        {
+          "role": "user",
+          "content": "We offer piano, guitar, drums and voice lessons, one-to-one or in small groups of up to 4 students, plus a monthly open-mic evening for our students."
+        },
+        {
+          "role": "assistant",
+          "content": "Thanks! What are your prices for lessons and the monthly open-mic evening?"
+        },
+        {
+          "role": "user",
+          "content": "Piano, guitar and drums are ₦25,000 per month for four 45-minute lessons. Voice lessons are ₦30,000 per month. Group classes are ₦15,000 per month. The registration fee is ₦5,000, paid once."
+        },
+        {
+          "role": "assistant",
+          "content": "Thanks! Where is the academy located, and what are your opening hours?"
+        },
+        {
+          "role": "user",
+          "content": "We are at 14 Palm Grove Road, Lekki Phase 1, Lagos. We open Monday to Friday from 2pm to 8pm and Saturday from 9am to 4pm. We are closed on Sundays."
+        },
+        {
+          "role": "assistant",
+          "content": "Thanks! What phone number, email address, website, or social media handles can customers use to contact you?"
+        },
+        {
+          "role": "user",
+          "content": "Call or WhatsApp 0800-000-0000, email hello@harmonyhills.example or visit www.harmonyhills.example. Our Instagram is @harmonyhillsmusic."
+        },
+        {
+          "role": "assistant",
+          "content": "Thanks! What policies should customers know about, such as refunds, cancellations, or delivery?"
+        },
+        {
+          "role": "user",
+          "content": "Your first trial lesson is free. A lesson missed with less than 24 hours notice is not refunded but can be rescheduled once a month. Fees are paid at the start of each month and are not refundable after the first lesson."
+        },
+        {
+          "role": "assistant",
+          "content": "Thanks! What questions do customers often ask?"
+        },
+        {
+          "role": "user",
+          "content": "People often ask whether they need their own instrument (no, we lend instruments in class, but we recommend buying one for practice at home) and what ages we teach (from age 5 up to adults)."
+        }
+      ],
+      "draft": "## About\n- Harmony Hills Music Academy is a small music school in Lekki, Lagos.\n- It teaches children and adults to play instruments and sing.\n- It started in 2015.\n\n## Services\n- Piano, guitar, drums and voice lessons are offered one-to-one or in small groups of up to 4 students.\n- A monthly open-mic evening is held for students.\n\n## Pricing\n- Piano, guitar and drums are ₦25,000 per month for four 45-minute lessons.\n- Voice lessons are ₦30,000 per month.\n- Group classes are ₦15,000 per month.\n- The registration fee is ₦5,000, paid once.\n\n## Location and opening hours\n- The academy is at 14 Palm Grove Road, Lekki Phase 1, Lagos.\n- It is open Monday to Friday from 2pm to 8pm and Saturday from 9am to 4pm.\n- It is closed on Sundays.\n\n## Contact\n- Call or WhatsApp 0800-000-0000.\n- Email hello@harmonyhills.example.\n- Visit www.harmonyhills.example.\n- Instagram: @harmonyhillsmusic.\n\n## Policies\n- The first trial lesson is free.\n- A lesson missed with less than 24 hours notice is not refunded but can be rescheduled once a month.\n- Fees are paid at the start of each month and are not refundable after the first lesson."
+    }
+  },
+  "response": {
+    "status_code": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "reply": "Anything else customers often ask that we have not covered?",
+      "draft": "## About\n- Harmony Hills Music Academy is a small music school in Lekki, Lagos.\n- It teaches children and adults to play instruments and sing.\n- It started in 2015.\n\n## Services\n- Piano, guitar, drums and voice lessons are offered one-to-one or in small groups of up to 4 students.\n- A monthly open-mic evening is held for students.\n\n## Pricing\n- Piano, guitar and drums are ₦25,000 per month for four 45-minute lessons.\n- Voice lessons are ₦30,000 per month.\n- Group classes are ₦15,000 per month.\n- The registration fee is ₦5,000, paid once.\n\n## Location and opening hours\n- The academy is at 14 Palm Grove Road, Lekki Phase 1, Lagos.\n- It is open Monday to Friday from 2pm to 8pm and Saturday from 9am to 4pm.\n- It is closed on Sundays.\n\n## Contact\n- Call or WhatsApp 0800-000-0000.\n- Email hello@harmonyhills.example.\n- Visit www.harmonyhills.example.\n- Instagram: @harmonyhillsmusic.\n\n## Policies\n- The first trial lesson is free.\n- A lesson missed with less than 24 hours notice is not refunded but can be rescheduled once a month.\n- Fees are paid at the start of each month and are not refundable after the first lesson.\n\n## FAQs\n- Students do not need to bring their own instrument; instruments are lent in class. The academy recommends buying an instrument for practice at home.\n- Lessons are for students from age 5 up to adults.",
+      "topics_covered": [
+        "about",
+        "services",
+        "pricing",
+        "location_hours",
+        "contact",
+        "policies",
+        "faqs"
+      ],
+      "turns_used": 33,
+      "turns_limit": 300
+    }
+  },
+  "elapsed_seconds": 4.77
+}

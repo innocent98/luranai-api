@@ -1,0 +1,24 @@
+{
+  "scenario": "customer-put-empty-body-noop",
+  "note": "",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/customer/explore/preferences",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {}
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "location": null,
+      "location_choice": "unset",
+      "personalisation_enabled": true
+    }
+  }
+}

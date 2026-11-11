@@ -202,7 +202,8 @@ class VisitorService:
 
         Featured status is suppressed for private tenants — "featured" is a
         public-marketing signal that shouldn't apply when descriptive content
-        is hidden.
+        is hidden. Location (country/region/city/service reach) is omitted in the
+        private branch for the same reason, so it stays None there.
         """
         if not tenant.is_publicly_listed:
             return PublicBusinessDirectoryItem(
@@ -224,6 +225,10 @@ class VisitorService:
             widget_logo_url=tenant.widget_logo_url,
             is_featured=tenant.is_featured,
             category=coerce_tenant_category(tenant.category),
+            country_code=tenant.country_code,
+            region_slug=tenant.region_slug,
+            city_slug=tenant.city_slug,
+            service_reach=tenant.service_reach,
             created_at=tenant.created_at,
         )
 

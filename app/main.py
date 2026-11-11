@@ -1,6 +1,7 @@
 import time
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -13,6 +14,11 @@ from app.services.customer_presence import presence_tracker
 from app.services.entitlements import FeatureNotInPlan
 from app.services.offering_service import OfferingError
 from app.services.whatsapp_service import WhatsAppError
+from app.utils.kb_writer_errors import (
+    KbWriterError,
+    kb_writer_error_handler,
+    kb_writer_request_validation_handler,
+)
 from app.utils.knowledge_failures import KnowledgeError
 
 
@@ -128,6 +134,10 @@ async def feature_not_in_plan_handler(request: Request, exc: FeatureNotInPlan) -
 async def knowledge_error_handler(request: Request, exc: KnowledgeError) -> JSONResponse:
     """Knowledge uploads return the flat `{code, message[, min_chars]}` error body."""
     return JSONResponse(status_code=exc.status_code, content=exc.body())
+
+
+app.add_exception_handler(KbWriterError, kb_writer_error_handler)
+app.add_exception_handler(RequestValidationError, kb_writer_request_validation_handler)
 
 
 # Include API router

@@ -1,0 +1,20 @@
+{
+  "scenario": "geo-if-none-match-304",
+  "note": "Conditional request with the current ETag: empty body, same cache headers.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/geo/countries",
+    "headers": {
+      "If-None-Match": "\"geo-v1\""
+    },
+    "body": null
+  },
+  "response": {
+    "status": 304,
+    "headers": {
+      "cache-control": "public, max-age=86400",
+      "etag": "\"geo-v1\""
+    },
+    "body": null
+  }
+}

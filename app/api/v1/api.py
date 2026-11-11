@@ -18,9 +18,11 @@ from app.api.v1.endpoints import (
     customer_engagement,
     customer_explore,
     flows,
+    geo,
     health,
     jobs,
     knowledge,
+    knowledge_writer,
     leads,
     marketer,
     marketer_auth,
@@ -128,6 +130,9 @@ api_router.include_router(
     prefix="/customer/explore",
     tags=["customer-explore"],
 )
+
+# Public read-only geo taxonomy (countries, regions, cities)
+api_router.include_router(geo.router, prefix="/geo", tags=["geo"])
 
 # User management endpoints (team members)
 api_router.include_router(
@@ -288,6 +293,12 @@ api_router.include_router(
     subscription.router,
     prefix="/subscription",
     tags=["subscription"],
+)
+
+# Knowledge Writer (AI interview that drafts a knowledge document). Registered BEFORE the generic
+# `/knowledge` router so `/knowledge/writer/...` is never matched by a `/knowledge/{...}` path.
+api_router.include_router(
+    knowledge_writer.router, prefix="/knowledge/writer", tags=["knowledge-writer"]
 )
 
 # Knowledge management endpoints

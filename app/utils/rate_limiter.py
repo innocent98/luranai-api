@@ -7,11 +7,27 @@ work across multiple processes and survive application restarts.
 
 import asyncio
 import time
+import uuid
 
 import redis.asyncio as aioredis
 from loguru import logger
 
 from app.core.config import settings
+
+
+# Atomic sliding-window "take a slot if there is one". One round trip, no sleeping:
+# KEYS[1] = zset key; ARGV = now, window_seconds, max_calls, member. Returns 1 when the call was
+# recorded, 0 when the window is full. Because the trim, the count and the add run as one script,
+# concurrent callers can never overshoot max_calls (a separate usage-check + acquire can).
+_TRY_ACQUIRE_LUA = """
+redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', tonumber(ARGV[1]) - tonumber(ARGV[2]))
+if redis.call('ZCARD', KEYS[1]) < tonumber(ARGV[3]) then
+    redis.call('ZADD', KEYS[1], ARGV[1], ARGV[4])
+    redis.call('EXPIRE', KEYS[1], tonumber(ARGV[2]) + 10)
+    return 1
+end
+return 0
+"""
 
 
 class RedisRateLimiter:
@@ -105,6 +121,29 @@ class RedisRateLimiter:
             else:
                 # Shouldn't happen, but just in case
                 await asyncio.sleep(1)
+
+    async def try_acquire(self, identifier: str = "default") -> bool:
+        """Take a slot if the window has room; never sleeps.
+
+        Unlike `acquire` (which blocks until a slot frees up), this returns False immediately
+        when `max_calls` are already recorded in the window, and the check-and-record is a single
+        atomic Redis script, so concurrent callers cannot exceed the limit. Uses the same key and
+        sliding-window layout as `acquire`. Redis errors propagate: the HTTP helper decides
+        whether to fail open.
+        """
+        redis = await self._get_redis()
+        key = f"{self.key_prefix}:{identifier}"
+        now = time.time()
+        allowed = await redis.eval(
+            _TRY_ACQUIRE_LUA,
+            1,
+            key,
+            repr(now),
+            str(self.window_seconds),
+            str(self.max_calls),
+            f"{now!r}:{uuid.uuid4().hex}",
+        )
+        return bool(allowed)
 
     async def get_current_usage(self, identifier: str = "default") -> dict:
         """

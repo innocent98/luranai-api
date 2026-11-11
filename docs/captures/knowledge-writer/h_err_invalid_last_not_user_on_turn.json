@@ -1,0 +1,33 @@
+{
+  "name": "h_err_invalid_last_not_user_on_turn",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/knowledge/writer/turn",
+    "authenticated": true,
+    "body": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "hello"
+        },
+        {
+          "role": "assistant",
+          "content": "Hi, what does your business do?"
+        }
+      ],
+      "draft": ""
+    }
+  },
+  "response": {
+    "status_code": 422,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "code": "kb_writer_invalid_request",
+      "message": "The last message must be from you."
+    }
+  },
+  "elapsed_seconds": 0.32
+}

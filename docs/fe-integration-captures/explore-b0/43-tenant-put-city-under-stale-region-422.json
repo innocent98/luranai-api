@@ -1,0 +1,32 @@
+{
+  "scenario": "tenant-put-city-under-stale-region-422",
+  "note": "A changed child under a stale unchanged parent still fails.",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/tenant",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "city_slug": "ikeja"
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": [
+        {
+          "type": "value_error",
+          "loc": [
+            "body",
+            "city_slug"
+          ],
+          "msg": "Unknown city for this region"
+        }
+      ]
+    }
+  }
+}

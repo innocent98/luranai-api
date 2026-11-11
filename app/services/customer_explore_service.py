@@ -140,6 +140,10 @@ class CustomerExploreService:
                     widget_logo_url=t.widget_logo_url,
                     is_featured=t.is_featured,
                     category=coerce_tenant_category(t.category),
+                    country_code=t.country_code,
+                    region_slug=t.region_slug,
+                    city_slug=t.city_slug,
+                    service_reach=t.service_reach,
                     created_at=t.created_at,
                     relationship=PersonalBusinessRelationship(
                         is_followed=e.is_followed,

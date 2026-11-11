@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import EmailStr, field_validator
+from pydantic import EmailStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -286,6 +286,25 @@ class Settings(BaseSettings):
     QUOTE_VISITOR_EMAIL_SESSION_CAP_24H: int = 3
     QUOTE_VISITOR_EMAIL_IP_CAP_24H: int = 10
 
+    # Knowledge Writer (AI interview that drafts a knowledge document). The caps are per message,
+    # per request and per tenant per minute; the monthly turn caps live on the plan.
+    # Ships dark: staging/prod switch it on in their own env file (spec §8).
+    KB_WRITER_ENABLED: bool = False
+    KB_WRITER_MAX_MESSAGE_CHARS: int = 2000
+    # 62 = the dashboard's free opening message + 30 answers + 30 replies + 1 spare. The interview
+    # itself is capped by USER messages (answers): at most KB_WRITER_MAX_USER_MESSAGES.
+    KB_WRITER_MAX_HISTORY_MESSAGES: int = 62
+    KB_WRITER_MAX_USER_MESSAGES: int = 30
+    KB_WRITER_MAX_DRAFT_CHARS: int = 20000
+    # Assistant history is client-supplied (untrusted), so it gets its own per-message cap, and the
+    # whole prompt input (every message plus the draft) has a ceiling to bound cost per call.
+    KB_WRITER_MAX_ASSISTANT_MESSAGE_CHARS: int = 4_000
+    KB_WRITER_MAX_PROMPT_CHARS: int = 100_000
+    KB_WRITER_MAX_CALLS_PER_MINUTE: int = 10
+    # A failed call refunds its turns, so refunds are budgeted per tenant per UTC day: past this
+    # the failed turn stays charged (otherwise deliberately failing calls would be free model spend).
+    KB_WRITER_MAX_REFUNDS_PER_DAY: int = 20
+
     # Subscription/trial reminder scheduling
     # Comma-separated day offsets before expiry. Example: "14,7,3,1,0"
     TRIAL_EXPIRY_REMINDER_DAYS: str = "14,7,3,1,0"
@@ -381,8 +400,12 @@ class Settings(BaseSettings):
 
     # --- WhatsApp channel (linked-device sidecar) ----------------------------
     # WhatsApp access is plan-driven per tenant (`can_use_whatsapp`); this switch is the
-    # global kill switch (off by default).
-    WHATSAPP_ENABLED: bool = False
+    # global kill switch. On by default (WhatsApp is live in production): set
+    # WHATSAPP_ENABLED=false to switch it off everywhere. One guard keeps local dev/CI quiet: when
+    # the variable is NOT set at all and no sidecar is configured (WHATSAPP_SIDECAR_URL +
+    # WHATSAPP_SIDECAR_TOKEN), the default is not applied and the switch stays off, exactly like
+    # before; see `_whatsapp_default_needs_a_sidecar`. Setting it explicitly always wins.
+    WHATSAPP_ENABLED: bool = True
     WHATSAPP_SIDECAR_URL: str = ""
     WHATSAPP_SIDECAR_TOKEN: str = ""
     WHATSAPP_SIDECAR_TIMEOUT_S: float = 10.0
@@ -478,6 +501,21 @@ class Settings(BaseSettings):
             if host:
                 hosts.add(host.lower())
         return hosts
+
+    @model_validator(mode="after")
+    def _whatsapp_default_needs_a_sidecar(self) -> "Settings":
+        """The `True` default only applies where a sidecar is configured.
+
+        With the variable unset and no sidecar URL/token (local dev, CI, a fresh checkout) there is
+        nothing to talk to, so the switch stays off and nothing reaches for a sidecar that does not
+        exist. An explicit WHATSAPP_ENABLED (true or false) in the environment or .env is never
+        overridden: production and staging set it, and `false` is the kill switch.
+        """
+        if "WHATSAPP_ENABLED" not in self.model_fields_set and not (
+            self.WHATSAPP_SIDECAR_URL and self.WHATSAPP_SIDECAR_TOKEN
+        ):
+            self.WHATSAPP_ENABLED = False
+        return self
 
     model_config = SettingsConfigDict(
         case_sensitive=True,

@@ -1,0 +1,20 @@
+{
+  "name": "h_err_401_unauthenticated_usage",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/knowledge/writer/usage",
+    "authenticated": false,
+    "body": null
+  },
+  "response": {
+    "status_code": 401,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": "Could not validate credentials"
+    }
+  },
+  "elapsed_seconds": 1.01
+}

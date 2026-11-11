@@ -1,0 +1,32 @@
+{
+  "scenario": "customer-get-stale-stored-region",
+  "note": "Setup by SQL: stored region slug 'old-region' is not in the taxonomy; its name resolves to null.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/customer/explore/preferences",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "location": {
+        "country_code": "NG",
+        "country_name": "Nigeria",
+        "region_slug": "old-region",
+        "region_name": null,
+        "city_slug": null,
+        "city_name": null,
+        "source": "user"
+      },
+      "location_choice": "place",
+      "personalisation_enabled": true
+    }
+  }
+}

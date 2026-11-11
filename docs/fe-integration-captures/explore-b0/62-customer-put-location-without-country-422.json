@@ -1,0 +1,38 @@
+{
+  "scenario": "customer-put-location-without-country-422",
+  "note": "",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/customer/explore/preferences",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "location": {
+        "region_slug": "lagos"
+      }
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": [
+        {
+          "type": "missing",
+          "loc": [
+            "body",
+            "location",
+            "country_code"
+          ],
+          "msg": "Field required",
+          "input": {
+            "region_slug": "lagos"
+          }
+        }
+      ]
+    }
+  }
+}

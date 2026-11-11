@@ -99,6 +99,26 @@ class Tenant(Base, UUIDMixin, TimestampMixin):
         nullable=True,
         comment="Industry category for public directory filtering — validated against TenantCategory enum at API boundary",
     )
+    country_code: Mapped[str | None] = mapped_column(
+        String(2),
+        nullable=True,
+        comment="ISO 3166-1 alpha-2 country of the business, for the Explore location filter",
+    )
+    region_slug: Mapped[str | None] = mapped_column(
+        String(40),
+        nullable=True,
+        comment="Slug of the business's region/state (catalogue-validated at the API boundary)",
+    )
+    city_slug: Mapped[str | None] = mapped_column(
+        String(60),
+        nullable=True,
+        comment="Slug of the business's city (catalogue-validated at the API boundary)",
+    )
+    service_reach: Mapped[str | None] = mapped_column(
+        String(16),
+        nullable=True,
+        comment="Where the business serves customers: local | nationwide | worldwide (validated at the API boundary; NULL is treated as nationwide for ranking)",
+    )
     public_slug: Mapped[str | None] = mapped_column(
         String(50),
         unique=True,
@@ -609,6 +629,11 @@ class TenantCapabilities(Base, UUIDMixin, TimestampMixin):
         Integer,
         nullable=True,
         comment="Max dashboard audits per calendar month (null = unlimited)",
+    )
+    max_kb_writer_turns_per_month: Mapped[int | None] = mapped_column(
+        Integer,
+        nullable=True,
+        comment="Max Knowledge Writer turns per calendar month (null = unlimited)",
     )
 
     # Override Tracking

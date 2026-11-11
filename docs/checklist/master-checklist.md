@@ -7,6 +7,8 @@ Snapshot (Activation module): backend (#158) and dashboard (#89) merged to devel
 
 Snapshot (Plan entitlements): backend #159 + dashboard #90 merged and running on staging; Lite Paystack plans edited to 15,000 / 150,000 in staging AND prod by Adebayo (codes unchanged); test-mode Lite checkout on staging and the Growth-override read-only prod check still owed before promotion.
 
+Snapshot (Explore B0, location data backend): built on `feature/explore-b0-location-backend` (2026-11-09), contract `explore-b0-v2`; Tasks 1-10 done and reviewed (db-ops on the migration, Opus on Tasks 7 and 8; live captures 79 + index at `4846c47` and FE guide at `a8b22f4` against the running app; row-level CD run passed); whole-phase checks + PR (Task 11) NOT done; PR not yet opened, nothing merged; migration `explore_b0_location`; prod untouched.
+
 Snapshot (Sidecar on staging): deployed and healthy on staging since 2026-10-28 (CD gate + smoke PASS); prod has NO sidecar yet (the production wiring is built on branch `feature/sidecar-production-deploy`, PR to `develop`, 2026-10-29, nothing run on the VPS; see the "Sidecar on production" section); see `docs/deployment/prod-release-plan-2026-10.md`.
 
 Snapshot (Referral program): backend Tasks 1-10 built and tested on branch `feature/referral-backend` (2026-10-29); PR to `develop` NOT yet opened, whole-branch CI parity still owed (the final Opus review ran and its findings are fixed, 2026-10-29); payouts default to the `manual` provider; dashboard stream, `luran_ref` cookie script, login-page fallback, privacy-policy text and a Paystack test-mode transfer run are NOT done. Counts for this module (2026-10-29): 26 ticked, 23 open (see its section). Prod untouched.
@@ -20,6 +22,8 @@ Snapshot (Sales quote email to the visitor): built on `feature/sales-quote-visit
 Snapshot (Conversation limit numbers): built on `feature/conversation-limit-numbers` (2026-10-29), PR to `develop` open, NOT merged; migration `cl10conversationlimits`; two owner decisions open (Growth prod tenant, the 10,001-24,999 gap); prod untouched.
 
 Snapshot (Conversation counting): built on `feature/conversation-counting-window` (2026-10-29), PR to `develop` open, NOT merged; 6-hour same-conversation window + one shared limit check; no plan numbers changed, no migration; `luran-chat` must adopt a changed `session_id`. Prod untouched.
+
+Snapshot (WhatsApp enabled by default in code): `WHATSAPP_ENABLED` now defaults to true (owner decision 2026-11-09; WhatsApp is live in production since 2026-10-30); unset + no sidecar configured stays off, explicit `false` is still the kill switch; PR to `develop`, NOT merged; SOP `docs/sop/whatsapp_enabled_default_on.md`.
 
 Snapshot (WhatsApp default-on): backend built on `feature/whatsapp-default-on` (2026-10-29), PR to `develop` open, NOT merged; owner reversed the per-tenant grant (WhatsApp is now plan-driven for all tenants, `WHATSAPP_ENABLED` stays the prod kill switch, default false); capacity alert emails `PLATFORM_ALERT_EMAILS`. Dashboard work, production sidecar, `PLATFORM_ALERT_EMAILS` value and the pre-deploy override count are open. Prod untouched.
 
@@ -297,6 +301,12 @@ See the grouped list in `docs/sop/referral_program_backend.md` ("Known gaps / Fo
 - [ ] Refresh-reuse detection and a `password_changed_at` check for marketer tokens
 - [ ] SQL prefilter for the shared-domain sweep when the tenant count grows; periodic `tldextract` bump
 
+## WhatsApp enabled by default in code — BUILT 2026-11-09, PR to `develop`, not merged
+- [x] `WHATSAPP_ENABLED` default flipped to `True` in `app/core/config.py` (kill switch preserved: explicit `false` wins)
+- [x] Guard: variable unset AND no `WHATSAPP_SIDECAR_URL` + `WHATSAPP_SIDECAR_TOKEN` stays off (local dev / CI identical to before)
+- [x] `tests/test_config_whatsapp_default.py` (7 tests); `.env.example` and the docs that stated the old default updated
+- [ ] Owner/lead: check `scripts/prepare_production_whatsapp_env.sh` mode detection (an absent `WHATSAPP_ENABLED` reads as `disabled` there) if the production env line is ever removed
+
 ## WhatsApp default-on (plan-driven access + capacity alert) — BUILT 2026-10-29, PR open to `develop`, not merged; dashboard and prod rollout open
 Docs: SOP `docs/sop/whatsapp_default_on.md`; FE guide `docs/fe-integration-guide-whatsapp-default-on.md`; captures `docs/fe-integration-captures/whatsapp-default-on/`; plan `docs/superpowers/plans/2026-10-29-whatsapp-default-on.md`. Decision change by Adebayo 2026-10-29 (reverses the 2026-10-28 platform grant).
 - [x] `subscription_plans.can_use_whatsapp` (true on all tiers) + catalog + feature string; `can_use_whatsapp` leaves the tenant-only list
@@ -391,6 +401,24 @@ Docs: SOP `docs/sop/knowledge_docs_refresh_2026-11-09.md` (how the files are con
 - [ ] After merge: upload the changed files to the knowledge base (the USD file is not in the folder); move the USD file into the folder and upload it with the dual-currency promotion
 - [ ] Re-run the refresh after the dual-currency promotion and after any plan change
 
+## Explore Phase B0 (location data), backend — BUILT 2026-11-09 (Tasks 1-10); whole-phase checks and PR (Task 11) open; PR not yet opened, not merged
+Why: Explore Phase B ranks businesses by location, and tenants need weeks to fill it in, so the data and endpoints ship first (ranking is B1). Docs: SOP `docs/sop/explore_b0_location.md`; plan `docs/superpowers/plans/2026-11-09-explore-b0-backend.md` (contract `explore-b0-v2`); FE guide `docs/fe-integration-guide-explore-b0.md` and captures `docs/fe-integration-captures/explore-b0/` (Task 9, landed: captures `4846c47`, guide `a8b22f4`). Branch `feature/explore-b0-location-backend`.
+- [x] Task 1: migration `explore_b0_location` + model columns (4 tenant + 7 customer incl. `explore_location_choice`; up/down/up verified on scratch Postgres; db-ops review approved) (`f714e81`, `e074d84`, `d025239`)
+- [x] Task 2: CD pii backfill hardened with `load_only` (regression test; full CD sequence reaches head on a throwaway DB; pre-fix script crashed with `UndefinedColumn`) (`060984a`; the row-level CD run with seeded rows also PASSED: 2 customers, 1 tenant, 1 visitor, 1 tenant user seeded at `145bebe88ecb`, sequence exit 0, head `explore_b0_location`, second run idempotent)
+- [x] Task 3: geo taxonomy data (249 countries, 37 NG states, 75 cities), name accessors, version fingerprint test (`788d919`)
+- [x] Task 4: shared location validation (`resolve_location`, unchanged-value exemption, ancestor-changed extension of D-D) and 422 mapping (`7de7768`)
+- [x] Task 5: `GET /api/v1/geo/countries` and `/geo/places` (ETag, 24 h cache, credentialed-CORS tests) (`169ccbf`)
+- [x] Task 6: tenant location + `service_reach` on `PUT /api/v1/tenant` (`4693ec2`)
+- [x] Task 7: location fields on public directory and personal-businesses (private redacted) + Opus review approved (`23c1730`)
+- [x] Task 8: customer preferences GET/PUT (`location_choice`, display names), personalisation switch (strict boolean), 10/min limiter + Opus review approved (`5f85b45`, `a26d9ef`)
+- [x] Task 9: live captures (79 + index, re-run after the geo sort fix, `4846c47`; `scripts/capture_explore_b0.py` now refuses non-local infrastructure) + `docs/fe-integration-guide-explore-b0.md` (`a8b22f4`); verified against the live app, row-level CD verified
+- [x] Task 10: SOP + checklist + backfill SOP note
+- [ ] Task 11: ruff/black, full suite, Opus phase review, PR open (not merged), CI green on the pushed head (the row-level CD run is done, see Task 2)
+- [ ] Deferred: `DELETE /customer/explore/activity` (B1, S3); customer deletion path check (B1 prerequisite, S12); owner legal review of default-on personalisation (Q6, before B1; the switch is inert until B1 and the FE must not ship its UI in B0); confirm `BACKEND_CORS_ORIGINS` lists the dashboard and preview origins per environment (S16)
+- [x] Customer location writes use a non-blocking atomic limiter (`RedisRateLimiter.try_acquire`; concurrent writes beyond 10/60 s get 429, covered by a real-Redis concurrency test, not a live capture)
+- [ ] Deferred (known gaps, see SOP Follow-ups): the shared blocking `RedisRateLimiter.acquire` / `enforce_identifier_limit` still hangs concurrent requests for the other 11 callers (tenant/admin/internal; follow-up for the lead/owner); `personal-businesses` and public profile lack a `Tenant.status == ACTIVE` filter; `ANALYZE tenants` and `idx_scan` check on `ix_tenants_listed_region` after B1 ranking ships
+- [ ] Deferred (B0 follow-ups): geo responses should send `Vary: Origin` on every 200/304 (today only when an allowed Origin is present, so a shared cache could serve the dashboard a CORS-less copy for 24 h; check whether any CDN fronts the API before fixing); the migration's `SET LOCAL lock_timeout = '5s'` lasts for the whole alembic transaction, so a later migration in the same deploy inherits it and the 'milliseconds' lock note only holds while `explore_b0_location` is the last applied revision; the plan named the branch `feature/explore-b0-backend` and the SOP `explore_b0_location_backend.md`, but it shipped as `feature/explore-b0-location-backend` and `explore_b0_location.md` (the lead's instruction)
+
 ## Backlog / upcoming
 - [ ] Reconcile all earlier modules into this checklist
 - [ ] Referral program: dashboard stream (marketer page + admin screens) is next, against `docs/fe-integration-guide-referral.md`
@@ -415,7 +443,7 @@ Docs: SOP `docs/sop/whatsapp_sidecar_production_deploy.md` (owner actions in ord
 - [ ] PR merged to `develop` (lead), then promoted to `main` (no secrets yet: skip path)
 - [x] Owner: secrets generated, `WHATSAPP_AUTH_MASTER_KEY` backed up, names added with `WHATSAPP_ENABLED=false`, promoted (#181 / #183; prod sidecar up and healthy, dark)
 - [ ] First sidecar deploy in a quiet window (not near 02:00); smoke 7 PASS + 1 SKIP; install snapshot cron
-- [ ] Flip `WHATSAPP_ENABLED=true`: encrypted env PR #187 open (also ceiling 10 + sidecar Redis password); consent/ToS wording approved; WhatsApp is plan-driven default-on, so there is no per-tenant grant: invite pilots on the normal trial and watch the snapshot log; strict smoke after the promotion that carries #186 + #187
+- [x] (live in production 2026-10-30; code default also on since 2026-11-09, see "WhatsApp enabled by default in code") Flip `WHATSAPP_ENABLED=true`: encrypted env PR #187 (also ceiling 10 + sidecar Redis password); consent/ToS wording approved; WhatsApp is plan-driven default-on, so there is no per-tenant grant: invite pilots on the normal trial and watch the snapshot log; strict smoke after the promotion that carries #186 + #187
 - [ ] Not proven anywhere: the new CD steps on a real runner/VPS, live prod Redis/Postgres settings, more than 2 sessions
 
 ## WhatsApp connect requires an active subscription — BUILT 2026-10-30, PR open to `develop`, not merged
