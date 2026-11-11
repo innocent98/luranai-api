@@ -294,9 +294,20 @@ def test_prompt_has_multi_topic_rule_and_restated_edit_rule():
     lowered = SYSTEM_PROMPT.lower()
     assert "several topics" in lowered
     assert "record every fact in the correct topic section" in lowered
-    assert "first topic in the order above that still has no information" in lowered
-    assert "do not alter the text of sections the owner did not mention or edit" in lowered
-    assert "newly gave information about are written or extended" in lowered
+    assert (
+        "first topic in the order above that still has no information and that the owner has "
+        "not skipped" in lowered
+    )
+    assert "keep every section exactly as sent" in lowered
+    assert "add to or correct an existing one" in lowered
+    assert "never reword, reorder, merge or drop anything else" in lowered
+    assert "replaces the old value" in lowered
+    assert "did not mention or edit" not in lowered
+    # The per-request context message states the same rule.
+    context = build_messages(_req(draft="## About\nx"), False, nonce=NONCE)[-1]["content"]
+    assert "Keep every section exactly as sent" in context
+    assert "Never reword, reorder, merge or drop anything else" in context
+    assert "did not mention or edit" not in context
     # The old single-section rule is gone.
     assert "change only the section for the topic just discussed" not in lowered
 
@@ -316,6 +327,42 @@ def test_prompt_has_skip_rule_with_exact_text():
     lowered = SYSTEM_PROMPT.lower()
     assert "skip the topic you are currently asking about" in lowered
     assert "do not touch the draft" in lowered
+    # No loops: a skipped topic is not asked again; word equivalents also skip.
+    assert "never ask again about a topic the owner skipped" in lowered
+    assert "i don't have that" in lowered
+    assert "not applicable" in lowered
+
+
+def test_prompt_scope_allows_interview_questions_and_writing_businesses():
+    lowered = SYSTEM_PROMPT.lower()
+    assert "questions about the interview itself" in lowered
+    assert "are in scope" in lowered
+    assert "answer in one or two sentences, then continue the interview" in lowered
+    assert "sells writing, translation, code, marketing or advice" in lowered
+    assert "is a business fact: record it" in lowered
+    assert "unrelated to building this document" in lowered
+
+
+async def test_parse_strips_echoed_draft_marker_lines_of_this_request(create):
+    draft = (
+        f"{draft_open_marker(NONCE)}\n## About\nOur slogan: <<<DRAFT and DRAFT>>> forever.\n"
+        f"{draft_close_marker(NONCE)}"
+    )
+    create.return_value = _completion(_good(draft=draft))
+
+    result = await run_turn(_req(), nonce=NONCE)
+
+    assert result.draft == "## About\nOur slogan: <<<DRAFT and DRAFT>>> forever."
+
+
+async def test_parse_keeps_other_marker_like_lines(create):
+    # Only THIS request's nonce markers are stripped; owner text and other nonces stay.
+    draft = "## About\n<<<DRAFT-ffffffffffffffff\nDRAFT>>>\nDRAFT-ffffffffffffffff>>>>"
+    create.return_value = _completion(_good(draft=draft))
+
+    result = await run_turn(_req(), nonce=NONCE)
+
+    assert result.draft == draft
 
 
 # --- parsing ----------------------------------------------------------------

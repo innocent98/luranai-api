@@ -12,6 +12,7 @@ from unittest.mock import AsyncMock
 import pytest
 from fastapi.exceptions import RequestValidationError
 
+from app.core.config import settings
 from app.main import app
 from app.schemas.kb_writer import WriterMessage, WriterTurnRequest, validate_request
 from app.utils import http_rate_limiter
@@ -50,7 +51,7 @@ def test_2000_emoji_message_accepted_by_char_count():
     assert _code(_req([_user(emoji + "\U0001f600")])) == "kb_writer_message_too_long"
 
 
-def test_history_over_60_rejected():
+def test_history_over_62_rejected():
     def history(n: int) -> list[dict]:
         out = []
         for i in range(n):
@@ -58,10 +59,45 @@ def test_history_over_60_rejected():
             out.append({"role": role, "content": f"m{i}"})
         return out
 
-    ok = history(59) + [_user("last")]  # 60 messages, ends with user
-    validate_request(_req(ok))
-    too_many = history(60) + [_user("last")]  # 61 messages
+    # The total cap on its own (few user messages): 62 messages pass, 63 do not.
+    just_ok = [{"role": "assistant", "content": "a"}] * 61 + [_user("last")]  # 62 messages
+    validate_request(_req(just_ok))
+    too_many = [{"role": "assistant", "content": "a"}] * 62 + [_user("last")]  # 63 messages
     assert _code(_req(too_many)) == "kb_writer_interview_too_long"
+    assert len(history(61) + [_user("last")]) == 62  # alternating: 31 answers, see next tests
+
+
+def _opening_plus_pairs(pairs: int) -> list[dict]:
+    """The dashboard shape: assistant opening, then `pairs` of user answer + assistant reply."""
+    out = [{"role": "assistant", "content": "Hi! First: what is your business?"}]
+    for i in range(pairs):
+        out.append(_user(f"answer {i}"))
+        out.append({"role": "assistant", "content": f"question {i}"})
+    return out
+
+
+def test_opening_plus_30_pairs_accepted_by_turn_and_draft():
+    # /draft after the 30th answer: opening + 30 x (user, assistant) = 61 messages.
+    msgs = _opening_plus_pairs(30)
+    assert len(msgs) == 61
+    validate_request(_req(msgs), require_last_user=False)
+    # /turn with the 30th answer as the last message: opening + 29 pairs + user = 60 messages.
+    validate_request(_req(_opening_plus_pairs(29) + [_user("answer 29")]))
+
+
+def test_31_user_messages_rejected_as_interview_too_long():
+    msgs = _opening_plus_pairs(30) + [_user("one answer too many")]
+    assert sum(1 for m in msgs if m["role"] == "user") == 31
+    assert len(msgs) <= 62  # inside the history cap, so only the answer count refuses it
+    assert _code(_req(msgs)) == "kb_writer_interview_too_long"
+    with pytest.raises(KbWriterError) as exc:
+        validate_request(_req(msgs), require_last_user=False)
+    assert exc.value.code == "kb_writer_interview_too_long"
+
+
+def test_history_limits_defaults():
+    assert settings.KB_WRITER_MAX_HISTORY_MESSAGES == 62
+    assert settings.KB_WRITER_MAX_USER_MESSAGES == 30
 
 
 def test_draft_over_20000_rejected():

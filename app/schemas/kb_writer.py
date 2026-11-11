@@ -60,6 +60,10 @@ def validate_request(req: WriterTurnRequest, *, require_last_user: bool = True) 
         raise KbWriterError(INTERVIEW_TOO_LONG)
     if any(m.role not in ALLOWED_ROLES for m in messages):
         raise KbWriterError(INVALID_REQUEST, "Messages must come from the user or the assistant.")
+    # The interview is capped at 30 answers (user messages). The history cap above also leaves
+    # room for the dashboard's free assistant opening, which is not an answer.
+    if sum(1 for m in messages if m.role == "user") > settings.KB_WRITER_MAX_USER_MESSAGES:
+        raise KbWriterError(INTERVIEW_TOO_LONG)
     if require_last_user:
         if messages[-1].role != "user":
             raise KbWriterError(INVALID_REQUEST, "The last message must be from you.")

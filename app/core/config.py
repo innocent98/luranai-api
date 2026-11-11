@@ -291,7 +291,10 @@ class Settings(BaseSettings):
     # Ships dark: staging/prod switch it on in their own env file (spec §8).
     KB_WRITER_ENABLED: bool = False
     KB_WRITER_MAX_MESSAGE_CHARS: int = 2000
-    KB_WRITER_MAX_HISTORY_MESSAGES: int = 60
+    # 62 = the dashboard's free opening message + 30 answers + 30 replies + 1 spare. The interview
+    # itself is capped by USER messages (answers): at most KB_WRITER_MAX_USER_MESSAGES.
+    KB_WRITER_MAX_HISTORY_MESSAGES: int = 62
+    KB_WRITER_MAX_USER_MESSAGES: int = 30
     KB_WRITER_MAX_DRAFT_CHARS: int = 20000
     # Assistant history is client-supplied (untrusted), so it gets its own per-message cap, and the
     # whole prompt input (every message plus the draft) has a ceiling to bound cost per call.

@@ -17,7 +17,13 @@ from loguru import logger
 
 from app.core.config import settings
 from app.schemas.kb_writer import WriterTurnRequest
-from app.services.kb_writer_prompt import TOPIC_IDS, build_messages
+from app.services.kb_writer_prompt import (
+    TOPIC_IDS,
+    build_messages,
+    draft_close_marker,
+    draft_open_marker,
+    new_nonce,
+)
 from app.services.rag_service import build_chat_completion_kwargs
 from app.utils.kb_writer_errors import DRAFT_TOO_LONG, UNAVAILABLE, KbWriterError
 from app.utils.rate_limiter import openai_llm_rate_limiter
@@ -94,7 +100,16 @@ def _fit_reply(reply: str, limit: int) -> str:
     return room[:cut].rstrip(" ,;:-") + _ELLIPSIS
 
 
-def _parse(raw: str | None) -> tuple[str, str, list[str]]:
+def _strip_marker_lines(draft: str, nonce: str) -> str:
+    """Drop any line that is exactly this request's draft marker. The model may echo the
+    delimiters it was given; the owner cannot know the nonce, so no owner text is ever lost."""
+    markers = {draft_open_marker(nonce), draft_close_marker(nonce)}
+    lines = draft.split("\n")
+    kept = [ln for ln in lines if ln.strip() not in markers]
+    return draft if len(kept) == len(lines) else "\n".join(kept).strip("\n")
+
+
+def _parse(raw: str | None, nonce: str = "") -> tuple[str, str, list[str]]:
     if not raw or not raw.strip():
         raise _BadOutput("empty content")
     try:
@@ -117,6 +132,8 @@ def _parse(raw: str | None) -> tuple[str, str, list[str]]:
     #   retries on purpose, e.g. by asking for a 6,000 character reply).
     # - An over-long draft cannot be cut safely (it is the tenant's document) and a retry would
     #   just repeat it, so it is its own error: no retry, the caller refunds.
+    if nonce:
+        draft = _strip_marker_lines(draft, nonce)
     reply = _fit_reply(reply, settings.KB_WRITER_MAX_ASSISTANT_MESSAGE_CHARS)
     if len(draft) > settings.KB_WRITER_MAX_DRAFT_CHARS:
         raise _DraftTooLong()
@@ -145,6 +162,7 @@ async def run_turn(
     `completion_tokens` of the failed attempts. An over-long reply is truncated, not an error.
     """
     # One nonce per request: both attempts send the same messages.
+    nonce = nonce or new_nonce()
     messages = build_messages(req, regenerate, nonce)
     prompt_tokens = 0
     completion_tokens = 0
@@ -166,7 +184,7 @@ async def run_turn(
             used_prompt, used_completion = _usage(response)
             prompt_tokens += used_prompt
             completion_tokens += used_completion
-            reply, draft, topics = _parse(response.choices[0].message.content)
+            reply, draft, topics = _parse(response.choices[0].message.content, nonce)
             return WriterResult(
                 reply=reply,
                 draft=draft,
