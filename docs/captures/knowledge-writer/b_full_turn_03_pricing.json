@@ -1,0 +1,52 @@
+{
+  "name": "b_full_turn_03_pricing",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/knowledge/writer/turn",
+    "authenticated": true,
+    "body": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "Hi! I run Harmony Hills Music Academy, a small music school in Lekki, Lagos. We teach children and adults to play instruments and sing. We started in 2015."
+        },
+        {
+          "role": "assistant",
+          "content": "Thanks! What instruments or singing lessons do you offer, and are there any other services or products?"
+        },
+        {
+          "role": "user",
+          "content": "We offer piano, guitar, drums and voice lessons, one-to-one or in small groups of up to 4 students, plus a monthly open-mic evening for our students."
+        },
+        {
+          "role": "assistant",
+          "content": "Thanks! What are your prices for lessons and the monthly open-mic evening?"
+        },
+        {
+          "role": "user",
+          "content": "Piano, guitar and drums are ₦25,000 per month for four 45-minute lessons. Voice lessons are ₦30,000 per month. Group classes are ₦15,000 per month. The registration fee is ₦5,000, paid once."
+        }
+      ],
+      "draft": "## About\n- Harmony Hills Music Academy is a small music school in Lekki, Lagos.\n- It teaches children and adults to play instruments and sing.\n- It started in 2015.\n\n## Services\n- Piano, guitar, drums and voice lessons are offered one-to-one or in small groups of up to 4 students.\n- A monthly open-mic evening is held for students."
+    }
+  },
+  "response": {
+    "status_code": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "reply": "Thanks! Where is the academy located, and what are your opening hours?",
+      "draft": "## About\n- Harmony Hills Music Academy is a small music school in Lekki, Lagos.\n- It teaches children and adults to play instruments and sing.\n- It started in 2015.\n\n## Services\n- Piano, guitar, drums and voice lessons are offered one-to-one or in small groups of up to 4 students.\n- A monthly open-mic evening is held for students.\n\n## Pricing\n- Piano, guitar and drums are ₦25,000 per month for four 45-minute lessons.\n- Voice lessons are ₦30,000 per month.\n- Group classes are ₦15,000 per month.\n- The registration fee is ₦5,000, paid once.",
+      "topics_covered": [
+        "about",
+        "services",
+        "pricing"
+      ],
+      "turns_used": 29,
+      "turns_limit": 300
+    }
+  },
+  "elapsed_seconds": 3.21
+}

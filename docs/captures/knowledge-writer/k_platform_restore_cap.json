@@ -1,0 +1,53 @@
+{
+  "name": "k_platform_restore_cap",
+  "note": "Restore of the original value.",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/platform/tenants/<TENANT_ID_PLACEHOLDER>/capabilities",
+    "authenticated": true,
+    "body": {
+      "max_kb_writer_turns_per_month": 300
+    }
+  },
+  "response": {
+    "status_code": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "can_create_tickets": true,
+      "can_access_analytics": true,
+      "can_upload_knowledge": true,
+      "max_knowledge_mb": 200,
+      "max_conversations_per_month": 5000,
+      "max_knowledge_sources": 50,
+      "can_use_url_sources": true,
+      "max_team_members": 10,
+      "max_automation_actions": 15,
+      "max_automation_executions_per_month": 5000,
+      "can_use_ai_chat_automation": true,
+      "can_use_lookup_chains": true,
+      "can_use_webhooks": true,
+      "max_flows": 10,
+      "max_webhooks_per_flow": 3,
+      "can_use_voice": false,
+      "max_voice_minutes_per_month": null,
+      "can_use_screen_recording": true,
+      "max_audit_pages_per_crawl": 500,
+      "max_audits_per_month": 15,
+      "max_kb_writer_turns_per_month": 300,
+      "can_use_sales_close": true,
+      "can_use_crm_notifications": true,
+      "can_export_ratings": true,
+      "can_use_whatsapp": true,
+      "max_whatsapp_numbers": 2,
+      "max_offerings": 500,
+      "max_offering_images": 8,
+      "id": "<UUID_PLACEHOLDER_6>",
+      "tenant_id": "<TENANT_ID_PLACEHOLDER>",
+      "created_at": "2026-03-30T07:54:47.704889Z",
+      "updated_at": "2026-11-11T09:03:51.546054Z"
+    }
+  },
+  "elapsed_seconds": 0.24
+}

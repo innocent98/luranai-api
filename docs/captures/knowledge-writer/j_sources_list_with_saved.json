@@ -1,0 +1,124 @@
+{
+  "name": "j_sources_list_with_saved",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/knowledge/tenants/<TENANT_ID_PLACEHOLDER>/sources",
+    "authenticated": true,
+    "body": null
+  },
+  "response": {
+    "status_code": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": [
+      {
+        "name": "KB Writer eval sample 5 (5000 chars, safe to delete)",
+        "source_type": "help_doc",
+        "meta": {
+          "origin": "knowledge_writer"
+        },
+        "id": "<UUID_PLACEHOLDER_5>",
+        "tenant_id": "<TENANT_ID_PLACEHOLDER>",
+        "file_url": null,
+        "content_hash": "374110833b7ba24fe7400caa30eb225b20a581c6a57c5474d221f7b752987866",
+        "version": 1,
+        "status": "active",
+        "chunk_count": 27,
+        "uploaded_by": "<USER_ID_PLACEHOLDER>",
+        "source_category": "file",
+        "source_url": null,
+        "file_size_bytes": null,
+        "created_at": "2026-11-11T09:03:38.655349Z",
+        "updated_at": "2026-11-11T09:03:44.579813Z",
+        "failure_reason": null
+      },
+      {
+        "name": "KB Writer eval sample 4 (15000 chars, safe to delete)",
+        "source_type": "help_doc",
+        "meta": {
+          "origin": "knowledge_writer"
+        },
+        "id": "<UUID_PLACEHOLDER_4>",
+        "tenant_id": "<TENANT_ID_PLACEHOLDER>",
+        "file_url": null,
+        "content_hash": "0374990ecfaac150a055643a85230ffdf25494a890b5378a59a967027c79291b",
+        "version": 1,
+        "status": "active",
+        "chunk_count": 80,
+        "uploaded_by": "<USER_ID_PLACEHOLDER>",
+        "source_category": "file",
+        "source_url": null,
+        "file_size_bytes": null,
+        "created_at": "2026-11-11T09:03:21.010615Z",
+        "updated_at": "2026-11-11T09:03:38.210430Z",
+        "failure_reason": null
+      },
+      {
+        "name": "KB Writer eval sample 3 (5000 chars, safe to delete)",
+        "source_type": "help_doc",
+        "meta": {
+          "origin": "knowledge_writer"
+        },
+        "id": "<UUID_PLACEHOLDER_3>",
+        "tenant_id": "<TENANT_ID_PLACEHOLDER>",
+        "file_url": null,
+        "content_hash": "7cd08d180216043dc13d6103ba0c3775efd85b276bd3e51008ea709ffbef84b8",
+        "version": 1,
+        "status": "active",
+        "chunk_count": 27,
+        "uploaded_by": "<USER_ID_PLACEHOLDER>",
+        "source_category": "file",
+        "source_url": null,
+        "file_size_bytes": null,
+        "created_at": "2026-11-11T09:03:14.851217Z",
+        "updated_at": "2026-11-11T09:03:20.581746Z",
+        "failure_reason": null
+      },
+      {
+        "name": "KB Writer eval sample 2 (2000 chars, safe to delete)",
+        "source_type": "help_doc",
+        "meta": {
+          "origin": "knowledge_writer"
+        },
+        "id": "<UUID_PLACEHOLDER_2>",
+        "tenant_id": "<TENANT_ID_PLACEHOLDER>",
+        "file_url": null,
+        "content_hash": "e9ac17a6eb307beabd7a2b0a70348d1f30dbe0540c318fbe34bd341d79bd3cb8",
+        "version": 1,
+        "status": "active",
+        "chunk_count": 11,
+        "uploaded_by": "<USER_ID_PLACEHOLDER>",
+        "source_category": "file",
+        "source_url": null,
+        "file_size_bytes": null,
+        "created_at": "2026-11-11T09:03:11.717306Z",
+        "updated_at": "2026-11-11T09:03:14.364156Z",
+        "failure_reason": null
+      },
+      {
+        "name": "KB Writer eval sample 1 (5000 chars, safe to delete)",
+        "source_type": "help_doc",
+        "meta": {
+          "origin": "knowledge_writer"
+        },
+        "id": "<UUID_PLACEHOLDER_1>",
+        "tenant_id": "<TENANT_ID_PLACEHOLDER>",
+        "file_url": null,
+        "content_hash": "3a4d703859df7d9a53b3c55f239f60d572486a8ba2a65fa41cca9418a46c5359",
+        "version": 1,
+        "status": "active",
+        "chunk_count": 27,
+        "uploaded_by": "<USER_ID_PLACEHOLDER>",
+        "source_category": "file",
+        "source_url": null,
+        "file_size_bytes": null,
+        "created_at": "2026-11-11T09:03:03.428725Z",
+        "updated_at": "2026-11-11T09:03:11.261554Z",
+        "failure_reason": null
+      }
+    ]
+  },
+  "elapsed_seconds": 0.19
+}

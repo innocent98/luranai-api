@@ -1,0 +1,46 @@
+{
+  "name": "j_save_3_5k",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/knowledge/upload",
+    "authenticated": true,
+    "body": {
+      "tenant_id": "<TENANT_ID_PLACEHOLDER>",
+      "document_name": "KB Writer eval sample 3 (5000 chars, safe to delete)",
+      "document_text": "<4988 characters of draft text>",
+      "source_type": "help_doc",
+      "metadata": {
+        "origin": "knowledge_writer"
+      }
+    }
+  },
+  "response": {
+    "status_code": 201,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "name": "KB Writer eval sample 3 (5000 chars, safe to delete)",
+      "source_type": "help_doc",
+      "meta": {
+        "origin": "knowledge_writer"
+      },
+      "id": "<UUID_PLACEHOLDER_3>",
+      "tenant_id": "<TENANT_ID_PLACEHOLDER>",
+      "file_url": null,
+      "content_hash": "7cd08d180216043dc13d6103ba0c3775efd85b276bd3e51008ea709ffbef84b8",
+      "version": 1,
+      "status": "active",
+      "chunk_count": 27,
+      "uploaded_by": "<USER_ID_PLACEHOLDER>",
+      "source_category": "file",
+      "source_url": null,
+      "file_size_bytes": null,
+      "created_at": "2026-11-11T09:03:14.851217Z",
+      "updated_at": "2026-11-11T09:03:20.581746Z",
+      "failure_reason": null
+    }
+  },
+  "elapsed_seconds": 5.97
+}

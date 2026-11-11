@@ -1,0 +1,43 @@
+{
+  "name": "b_full_turn_02_services",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/knowledge/writer/turn",
+    "authenticated": true,
+    "body": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "Hi! I run Harmony Hills Music Academy, a small music school in Lekki, Lagos. We teach children and adults to play instruments and sing. We started in 2015."
+        },
+        {
+          "role": "assistant",
+          "content": "Thanks! What instruments or singing lessons do you offer, and are there any other services or products?"
+        },
+        {
+          "role": "user",
+          "content": "We offer piano, guitar, drums and voice lessons, one-to-one or in small groups of up to 4 students, plus a monthly open-mic evening for our students."
+        }
+      ],
+      "draft": "## About\n- Harmony Hills Music Academy is a small music school in Lekki, Lagos.\n- It teaches children and adults to play instruments and sing.\n- It started in 2015."
+    }
+  },
+  "response": {
+    "status_code": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "reply": "Thanks! What are your prices for lessons and the monthly open-mic evening?",
+      "draft": "## About\n- Harmony Hills Music Academy is a small music school in Lekki, Lagos.\n- It teaches children and adults to play instruments and sing.\n- It started in 2015.\n\n## Services\n- Piano, guitar, drums and voice lessons are offered one-to-one or in small groups of up to 4 students.\n- A monthly open-mic evening is held for students.",
+      "topics_covered": [
+        "about",
+        "services"
+      ],
+      "turns_used": 28,
+      "turns_limit": 300
+    }
+  },
+  "elapsed_seconds": 2.43
+}

@@ -1,0 +1,25 @@
+{
+  "name": "h_err_429_rate_limited",
+  "note": "Request #11 of a 13-request burst of invalid requests (empty messages list). The body and headers are exactly what the server sent.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/knowledge/writer/turn",
+    "authenticated": true,
+    "body": {
+      "messages": [],
+      "draft": ""
+    }
+  },
+  "response": {
+    "status_code": 429,
+    "headers": {
+      "content-type": "application/json",
+      "retry-after": "60"
+    },
+    "body": {
+      "code": "kb_writer_rate_limited",
+      "message": "You are sending messages too quickly. Please wait a moment."
+    }
+  },
+  "elapsed_seconds": 0.25
+}

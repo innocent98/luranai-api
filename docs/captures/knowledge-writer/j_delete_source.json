@@ -1,0 +1,20 @@
+{
+  "name": "j_delete_source",
+  "note": "",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/knowledge/sources/<UUID_PLACEHOLDER_1>",
+    "authenticated": true,
+    "body": null
+  },
+  "response": {
+    "status_code": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "message": "Knowledge source deleted successfully"
+    }
+  },
+  "elapsed_seconds": 0.29
+}

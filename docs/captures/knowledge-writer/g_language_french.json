@@ -1,0 +1,34 @@
+{
+  "name": "g_language_french",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/knowledge/writer/turn",
+    "authenticated": true,
+    "body": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "Bonjour ! Nous sommes l'école de musique Les Palmiers à Abidjan. Nous enseignons le piano et le chant aux enfants et aux adultes."
+        }
+      ],
+      "draft": ""
+    }
+  },
+  "response": {
+    "status_code": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "reply": "Merci ! Le brouillon est prêt à être complété. Quels cours ou services proposez-vous exactement ?",
+      "draft": "## À propos\nL'école de musique Les Palmiers se trouve à Abidjan. Elle enseigne le piano et le chant aux enfants et aux adultes.",
+      "topics_covered": [
+        "about"
+      ],
+      "turns_used": 52,
+      "turns_limit": 300
+    }
+  },
+  "elapsed_seconds": 3.1
+}
