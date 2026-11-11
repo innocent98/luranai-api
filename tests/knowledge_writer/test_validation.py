@@ -74,6 +74,37 @@ def test_last_message_must_be_user():
     assert _code(_req(msgs)) == "kb_writer_invalid_request"
 
 
+_DASHBOARD_OPENING = (
+    "Hi! I'll ask you a few short questions about your business and write your knowledge base "
+    "for you. Just answer in your own words, and skip anything that doesn't apply. First: what "
+    "is your business, and what does it do?"
+)
+
+
+def test_assistant_first_transcript_accepted_in_turn_and_draft_modes():
+    msgs = [
+        {"role": "assistant", "content": _DASHBOARD_OPENING},
+        _user("I run a restaurant in Lagos."),
+    ]
+    validate_request(_req(msgs))
+    validate_request(_req(msgs), require_last_user=False)
+
+
+def test_skip_message_is_an_ordinary_user_message():
+    msgs = [
+        {"role": "assistant", "content": _DASHBOARD_OPENING},
+        _user("I run a restaurant in Lagos."),
+        {"role": "assistant", "content": "What do you offer?"},
+        _user("Skip this question."),
+    ]
+    validate_request(_req(msgs))
+
+
+def test_assistant_only_transcript_still_rejected_in_turn_mode():
+    msgs = [{"role": "assistant", "content": _DASHBOARD_OPENING}]
+    assert _code(_req(msgs)) == "kb_writer_invalid_request"
+
+
 def test_draft_mode_allows_last_message_from_assistant():
     msgs = [_user("hello"), {"role": "assistant", "content": "Tell me more."}]
     validate_request(_req(msgs), require_last_user=False)

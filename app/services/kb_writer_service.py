@@ -133,7 +133,9 @@ def _usage(response: Any) -> tuple[int, int]:
         return 0, 0
 
 
-async def run_turn(req: WriterTurnRequest, *, regenerate: bool = False) -> WriterResult:
+async def run_turn(
+    req: WriterTurnRequest, *, regenerate: bool = False, nonce: str | None = None
+) -> WriterResult:
     """Ask the model for the next reply and the whole current draft.
 
     Tokens from every attempt are summed (a malformed first answer was still billed upstream).
@@ -142,7 +144,8 @@ async def run_turn(req: WriterTurnRequest, *, regenerate: bool = False) -> Write
     way (within its refund budget). The error carries the summed `prompt_tokens` /
     `completion_tokens` of the failed attempts. An over-long reply is truncated, not an error.
     """
-    messages = build_messages(req, regenerate)
+    # One nonce per request: both attempts send the same messages.
+    messages = build_messages(req, regenerate, nonce)
     prompt_tokens = 0
     completion_tokens = 0
 
