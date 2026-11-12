@@ -1292,6 +1292,9 @@ class WorkerSettings:
         expire_attachments,
         sweep_unregistered_videos,
     )
+    from app.workers.explore_events_retention import (  # type: ignore[misc]
+        purge_old_explore_events,
+    )
     from app.workers.offering_cleanup import (  # type: ignore[misc]
         sweep_old_offering_misses,
         sweep_orphan_offering_images,
@@ -1348,6 +1351,7 @@ class WorkerSettings:
         cleanup_orphan_attachments,
         expire_attachments,
         sweep_unregistered_videos,
+        purge_old_explore_events,
         sweep_orphan_offering_images,
         sweep_old_offering_misses,
         check_trial_expiration_3days,
@@ -1460,6 +1464,13 @@ class WorkerSettings:
             sweep_old_offering_misses,
             hour={3},
             minute=50,
+            run_at_startup=False,
+        ),
+        # Purge explore_events older than 90 days (privacy retention) - daily at 4:05 AM UTC
+        cron(
+            purge_old_explore_events,
+            hour=4,
+            minute=5,
             run_at_startup=False,
         ),
         # Check trial expiration reminders (14/7/3/1/0 days) - daily at 9 AM UTC
