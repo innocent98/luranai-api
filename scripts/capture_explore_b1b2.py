@@ -10,6 +10,11 @@ DATABASE_URL / REDIS_URL / ENCRYPTION_KEY / the dummy CI env are read from the e
 
     CAPTURE_API=http://127.0.0.1:8101 python scripts/capture_explore_b1b2.py
 
+STAGING mode (B1 only, HTTP only, no DB/Redis/container; see capture_explore_staging.py):
+    CAPTURE_MODE=staging CAPTURE_API=https://<staging host> CAPTURE_CONFIRM_HOST=<same host> \\
+        python scripts/capture_explore_b1b2.py
+    python scripts/capture_explore_b1b2.py --selftest   # offline guard/env checks, no request
+
 Set CAPTURE_MANAGE_SERVER=0 to skip starting uvicorn (B1 flag-off pass is then skipped).
 Bearer tokens are written as placeholders, emails are *@example.com, passwords are never written.
 Seeding goes through the app's models; customers are logged in through the real
@@ -33,6 +38,20 @@ import httpx
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+# Staging mode and the offline self-check are dispatched before the local guard below, which
+# would (rightly) refuse a staging host. Neither touches the local infrastructure code.
+if "--selftest" in sys.argv:
+    import capture_explore_staging
+
+    capture_explore_staging.selftest()
+    sys.exit(0)
+if os.environ.get("CAPTURE_MODE", "local") == "staging":
+    import capture_explore_staging
+
+    capture_explore_staging.main()
+    sys.exit(0)
 OUT = ROOT / "docs" / "captures" / "explore-b1b2"
 API = os.environ.get("CAPTURE_API", "http://127.0.0.1:8101")
 MANAGE_SERVER = os.environ.get("CAPTURE_MANAGE_SERVER", "1") == "1"
