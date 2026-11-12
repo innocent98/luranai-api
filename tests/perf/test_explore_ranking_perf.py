@@ -298,7 +298,10 @@ def test_ranked_endpoints_p95_under_150ms() -> None:
             lines.extend(r[0] for r in rows)
             lines.append("")
     EVIDENCE.parent.mkdir(parents=True, exist_ok=True)
-    EVIDENCE.write_text("\n".join(lines) + "\n")
+    # Appends: the evidence file keeps earlier measurements (before/after an optimisation).
+    with EVIDENCE.open("a") as fh:
+        fh.write("\n\n##### RUN " + datetime.now(UTC).isoformat(timespec="seconds") + " #####\n")
+        fh.write("\n".join(lines) + "\n")
 
     engine.dispose()
     for name, (_, p95, _) in stats.items():
