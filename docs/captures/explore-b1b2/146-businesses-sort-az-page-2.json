@@ -1,0 +1,51 @@
+{
+  "scenario": "businesses-sort-az-page-2",
+  "note": "Local throwaway DB, placeholder data, slice of scripts/capture_explore_sort.py. Second page of 2: total and total_pages are the same as for every other sort.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/customer/explore/businesses?sort=az&page=2&page_size=2",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "cache-control": "private, max-age=60",
+      "vary": "Cookie, Authorization"
+    },
+    "body": {
+      "businesses": [
+        {
+          "tenant_id": "c56eeff8-e86f-4ff1-80dd-8de8c470d528",
+          "public_slug": "charlie-cafe",
+          "display_name": "Charlie Cafe",
+          "is_private": false,
+          "description": null,
+          "support_headline": null,
+          "support_subheadline": null,
+          "widget_logo_url": null,
+          "is_featured": false,
+          "category": "food_beverage",
+          "country_code": "NG",
+          "region_slug": null,
+          "city_slug": null,
+          "service_reach": null,
+          "created_at": "2026-11-02T21:19:36.599191Z",
+          "support_response_time": null,
+          "is_followed": false,
+          "reasons": [
+            "new"
+          ]
+        }
+      ],
+      "total": 3,
+      "page": 2,
+      "page_size": 2,
+      "total_pages": 2,
+      "ranking_variant": "v1"
+    }
+  }
+}

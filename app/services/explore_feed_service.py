@@ -17,6 +17,7 @@ from app.db.models.explore import ChannelPostReaction
 from app.db.models.tenant import Tenant, TenantStatus
 from app.schemas.explore import TenantCategory
 from app.schemas.explore_feed import (
+    ExploreSort,
     RankedBusinessesResponse,
     RankedBusinessItem,
     RankedChannelPostsResponse,
@@ -62,6 +63,15 @@ def reset_explore_caches() -> None:
     reset_popularity_cache()
 
 
+def sort_rows(rows: list[TenantRow], sort: ExploreSort) -> list[TenantRow]:
+    """Deterministic non-popular order. Tenant id is the final tie-break so pages never skip/dup."""
+    by_id = sorted(rows, key=lambda r: r.id)
+    if sort == "newest":
+        # Stable sort over the id-ordered list: newest first, ties stay in id order.
+        return sorted(by_id, key=lambda r: as_aware(r.created_at), reverse=True)
+    return sorted(by_id, key=lambda r: r.display_name.casefold())
+
+
 def _log_call(endpoint: str, candidates: int, size: int, variant: str, started: float) -> None:
     """One structured line per ranked call so prod latency can be read from logs.
 
@@ -94,6 +104,7 @@ class ExploreFeedService:
         category: TenantCategory | None,
         page: int,
         page_size: int,
+        sort: ExploreSort = "popular",
     ) -> RankedBusinessesResponse:
         started = time.perf_counter()
         now = self._now()
@@ -103,9 +114,15 @@ class ExploreFeedService:
 
         by_id = {r.id: r for r in rows}
         scores: dict[UUID, BusinessScore] = {}
-        if variant == w.VARIANT_HOLDOUT:
-            ordered_ids = [r.id for r in default_order(rows, now)]
+        if sort != "popular":
+            # Explicit sort: same candidates, same total/pagination, only the order changes.
+            # Scores are still built for the page below, so `reasons` describe the viewer's
+            # relationship to each business, not why it sits at this position.
+            ordered_ids = [r.id for r in sort_rows(rows, sort)]
             popularity: dict[UUID, int] = {}
+        elif variant == w.VARIANT_HOLDOUT:
+            ordered_ids = [r.id for r in default_order(rows, now)]
+            popularity = {}
         else:
             popularity = load_popularity(self.db, now, cache=self._cache_popularity)
             aware_now = as_aware(now)
@@ -144,7 +161,7 @@ class ExploreFeedService:
             )
 
         # Full terms and reasons are built for the page only (R16: reasons for both variants).
-        if variant == w.VARIANT_HOLDOUT:
+        if sort != "popular" or variant == w.VARIANT_HOLDOUT:
             popularity = load_popularity(self.db, now, cache=self._cache_popularity)
         for tid in page_ids:
             scores[tid] = score_business(
@@ -434,6 +451,7 @@ class ExploreFeedService:
             city_slug=tenant.city_slug,
             service_reach=tenant.service_reach,
             created_at=tenant.created_at,
+            support_response_time=tenant.support_response_time,
             is_followed=is_followed,
             reasons=list(reasons_for(score, is_followed=is_followed)),
         )

@@ -10,9 +10,14 @@ from app.schemas.customer_engagement import CustomerChannelPostSummary
 from app.schemas.visitor import PublicBusinessDirectoryItem
 
 
+ExploreSort = Literal["popular", "newest", "az"]
+
+
 class RankedBusinessItem(PublicBusinessDirectoryItem):
     """A listed business with the viewer's relationship and the reasons it was ranked here."""
 
+    # Tenant's self-authored reply-time note (Company settings); null when unset.
+    support_response_time: str | None = None
     is_followed: bool = False
     reasons: list[str] = Field(default_factory=list)
 

@@ -1,0 +1,91 @@
+{
+  "scenario": "businesses-sort-az",
+  "note": "Local throwaway DB, placeholder data, slice of scripts/capture_explore_sort.py. Case-insensitive A-Z ('alpha bakes' before 'Bravo Grill'). Bravo Grill has support_response_time set; the other two are null.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/customer/explore/businesses?sort=az",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "cache-control": "private, max-age=60",
+      "vary": "Cookie, Authorization"
+    },
+    "body": {
+      "businesses": [
+        {
+          "tenant_id": "380d5fea-d2fd-4568-9a5a-aeea4e1a3f3d",
+          "public_slug": "alpha-bakes",
+          "display_name": "alpha bakes",
+          "is_private": false,
+          "description": null,
+          "support_headline": null,
+          "support_subheadline": null,
+          "widget_logo_url": null,
+          "is_featured": false,
+          "category": "food_beverage",
+          "country_code": "NG",
+          "region_slug": null,
+          "city_slug": null,
+          "service_reach": null,
+          "created_at": "2026-04-26T21:19:36.596952Z",
+          "support_response_time": null,
+          "is_followed": false,
+          "reasons": []
+        },
+        {
+          "tenant_id": "a5954f42-0c68-4f70-aa81-b9c6b759f813",
+          "public_slug": "bravo-grill",
+          "display_name": "Bravo Grill",
+          "is_private": false,
+          "description": null,
+          "support_headline": null,
+          "support_subheadline": null,
+          "widget_logo_url": null,
+          "is_featured": false,
+          "category": "food_beverage",
+          "country_code": "NG",
+          "region_slug": null,
+          "city_slug": null,
+          "service_reach": null,
+          "created_at": "2026-01-16T21:19:36.512350Z",
+          "support_response_time": "Usually replies within 1 hour",
+          "is_followed": false,
+          "reasons": []
+        },
+        {
+          "tenant_id": "c56eeff8-e86f-4ff1-80dd-8de8c470d528",
+          "public_slug": "charlie-cafe",
+          "display_name": "Charlie Cafe",
+          "is_private": false,
+          "description": null,
+          "support_headline": null,
+          "support_subheadline": null,
+          "widget_logo_url": null,
+          "is_featured": false,
+          "category": "food_beverage",
+          "country_code": "NG",
+          "region_slug": null,
+          "city_slug": null,
+          "service_reach": null,
+          "created_at": "2026-11-02T21:19:36.599191Z",
+          "support_response_time": null,
+          "is_followed": false,
+          "reasons": [
+            "new"
+          ]
+        }
+      ],
+      "total": 3,
+      "page": 1,
+      "page_size": 12,
+      "total_pages": 1,
+      "ranking_variant": "v1"
+    }
+  }
+}
