@@ -185,7 +185,9 @@ def test_duplicate_taps_are_not_deduped(db):
         "subject_id": str(post.id),
         "surface": "explore_posts",
     }
-    ExploreEventsService(db).record(c.id, _req(tap, tap), now=NOW)
+    svc = ExploreEventsService(db)
+    svc.record(c.id, _req(tap), now=NOW)
+    svc.record(c.id, _req(tap), now=NOW)
     assert len(_rows(db, c)) == 2
 
 
@@ -257,6 +259,61 @@ def test_events_land_only_on_the_given_customer(db):
     assert _rows(db, b) == []
 
 
+def _tap(post_id) -> dict:
+    return {
+        "type": "tap",
+        "subject_type": "post",
+        "subject_id": str(post_id),
+        "surface": "explore_posts",
+    }
+
+
+def test_identical_events_in_one_request_collapse(db):
+    c = _customer(db)
+    tenant = _tenant(db)
+    p1, p2 = _post(db, tenant), _post(db, tenant)
+    svc = ExploreEventsService(db)
+    svc.record(c.id, _req(*[_tap(p1.id)] * 50), now=NOW)
+    assert len(_rows(db, c)) == 1
+    svc.record(c.id, _req(_tap(p1.id), _tap(p2.id)), now=NOW)
+    assert len(_rows(db, c)) == 3  # the same tap in a new request is stored again
+
+
+def test_listed_business_without_slug_is_dropped(db):
+    c = _customer(db)
+    t = _tenant(db)
+    t.public_slug = None
+    db.commit()
+    ev = {
+        "type": "tap",
+        "subject_type": "business",
+        "subject_id": str(t.id),
+        "surface": "explore_businesses",
+    }
+    ExploreEventsService(db).record(c.id, _req(ev), now=NOW)
+    assert _rows(db, c) == []
+
+
+def test_fk_race_returns_zero_and_rolls_back(db, monkeypatch):
+    from sqlalchemy.exc import IntegrityError
+
+    c = _customer(db)
+    post = _post(db, _tenant(db))
+    svc = ExploreEventsService(db)
+    real_execute = db.execute
+    rolled_back = []
+
+    def execute(stmt, *a, **k):
+        if getattr(stmt, "is_insert", False):
+            raise IntegrityError("insert", {}, Exception("fk"))
+        return real_execute(stmt, *a, **k)
+
+    monkeypatch.setattr(db, "execute", execute)
+    monkeypatch.setattr(db, "rollback", lambda: rolled_back.append(True))
+    assert svc.record(c.id, _req(_tap(post.id)), now=NOW) == 0
+    assert rolled_back == [True]
+
+
 def test_partial_index_conflict_target_works_on_postgres(db_session):
     """ON CONFLICT must repeat the partial predicate or Postgres cannot infer the unique index."""
     db = db_session
@@ -269,7 +326,8 @@ def test_partial_index_conflict_target_works_on_postgres(db_session):
         "subject_id": str(post.id),
         "surface": "explore_posts",
     }
-    svc.record(c.id, _req(_impression(post.id), _impression(post.id), tap, tap), now=NOW)
+    svc.record(c.id, _req(_impression(post.id), _impression(post.id), tap), now=NOW)
+    svc.record(c.id, _req(tap), now=NOW)
     svc.record(c.id, _req(_impression(post.id)), now=NOW + timedelta(minutes=5))
     kinds = sorted(r.event_type for r in _rows(db, c))
     assert kinds == ["impression", "tap", "tap"]

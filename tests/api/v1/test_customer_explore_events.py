@@ -181,6 +181,10 @@ def _post_ev(**kw) -> dict:
         ),
         (_post_ev(type="share"), "method is required for share events"),
         (_post_ev(method="copy"), "method is only valid for share events"),
+        (
+            {"type": "tap", "subject_type": "page", "surface": "explore_posts"},
+            "page subjects only support visit events",
+        ),
     ],
 )
 def test_matrix_breach_messages(client, signed_in, event, message):

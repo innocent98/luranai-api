@@ -12,6 +12,7 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import Session
 
@@ -64,7 +65,13 @@ class ExploreEventsService:
 
         variant = ranking_variant_for(customer_id)
         rows: list[dict] = []
+        seen: set[tuple] = set()
         for e in payload.events:
+            # One request may not store the same event twice (caps tap/hide/share spam).
+            key = (e.type, e.subject_type, e.subject_id, e.surface, e.method)
+            if key in seen:
+                continue
+            seen.add(key)
             tenant_id = post_id = None
             if e.subject_type == "post":
                 if e.subject_id not in post_tenants:
@@ -107,8 +114,14 @@ class ExploreEventsService:
                 index_where=ExploreEvent.event_type == "impression",
             )
         )
-        self.db.execute(stmt)
-        self.db.commit()
+        try:
+            self.db.execute(stmt)
+            self.db.commit()
+        except IntegrityError:
+            # The subject was deleted between the visibility check and the insert.
+            self.db.rollback()
+            log.info("explore events insert hit an FK violation; batch dropped")
+            return 0
         return len(rows)
 
     def _visible_posts(self, customer_id: UUID, ids: set[UUID | None]) -> dict[UUID, UUID]:
@@ -134,7 +147,8 @@ class ExploreEventsService:
             .where(
                 Tenant.id.in_(wanted),
                 Tenant.status == TenantStatus.ACTIVE,
-                (Tenant.is_publicly_listed.is_(True)) | (CustomerBusinessFollow.id.is_not(None)),
+                ((Tenant.is_publicly_listed.is_(True)) & Tenant.public_slug.is_not(None))
+                | (CustomerBusinessFollow.id.is_not(None)),
             )
         )
         return set(self.db.scalars(stmt))
