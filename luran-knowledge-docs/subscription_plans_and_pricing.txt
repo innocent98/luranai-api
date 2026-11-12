@@ -10,14 +10,14 @@ How much does each plan cost in naira?
 - Lite: NGN 15,000 per month, or NGN 150,000 per year
 - Professional: NGN 40,000 per month, or NGN 400,000 per year
 - Growth: NGN 80,000 per month, or NGN 800,000 per year
-- Enterprise: arranged with our team (contact sales). The public pricing page shows NGN 3,000 per team member per month.
+- Enterprise: contact us. The price is arranged with our team (contact sales).
 
 How much does each plan cost in US dollars?
 - Trial: free for 30 days
 - Lite: USD 15 per month, or USD 150 per year
 - Professional: USD 40 per month, or USD 400 per year
 - Growth: USD 70 per month, or USD 700 per year
-- Enterprise: arranged with our team (contact sales). The public pricing page shows USD 3 per team member per month.
+- Enterprise: contact us. The price is arranged with our team (contact sales).
 
 What each plan includes (limits) is the same in both currencies. Which currency you pay in depends on where you pay from. See the file about USD pricing and international billing, and the billing and payments file.
 
@@ -128,7 +128,7 @@ Enterprise (arranged with our team)
 - Offerings: unlimited items, 8 photos per item
 - Website audits: unlimited, full-site crawl
 - Lookup chains, meeting booking and quotes, Slack and CRM notifications, screen recording, ratings breakdown and CSV export
-- The public pricing page shows Enterprise as NGN 3,000 or USD 3 per team member per month. The yearly price is 10 times the monthly price. Our team prepares an offer for your workspace with the number of members and the billing period, and you pay it from your billing page.
+- Enterprise: contact us for the price. Our team prepares an offer for your workspace with the number of members and the billing period, and you pay it from your billing page.
 - Contact sales at sales@luranai.com, or choose "Contact sales" on the upgrade page.
 
 How are plan limits enforced?

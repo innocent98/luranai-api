@@ -19,7 +19,7 @@ What are the prices in US dollars?
 - Lite: USD 15 per month, or USD 150 per year
 - Professional: USD 40 per month, or USD 400 per year
 - Growth: USD 70 per month, or USD 700 per year
-- Enterprise: arranged with our team. The public pricing page shows USD 3 per team member per month.
+- Enterprise: contact us. The price is arranged with our team.
 
 The yearly price is 10 times the monthly price. That saves USD 30 on Lite, USD 80 on Professional and USD 140 on Growth each year. Choose "Monthly" or "Annual" with the toggle on the upgrade page.
 
@@ -34,10 +34,9 @@ How do I subscribe in US dollars?
 6. When you return to Luran, the "Verifying payment" screen confirms the payment. When it says "Payment successful" your plan is active.
 You also get a confirmation email with the plan, the amount paid, the billing cycle, the next billing date and the payment reference.
 
-Enterprise: priced per team member
-- The public pricing page shows Enterprise at NGN 3,000 or USD 3 per team member per month. The yearly price is 10 times the monthly price.
+Enterprise: contact us
 - Enterprise is arranged with our team. Contact sales at sales@luranai.com, or choose "Contact sales" on the upgrade page.
-- Our team prepares an Enterprise offer for your workspace with the number of members and the billing period. The amount is worked out from those two things.
+- Our team prepares an Enterprise offer for your workspace with the number of members and the billing period. The amount depends on those two things.
 - The offer is valid for 14 days and can be paid once, by card. If it expires, ask our team for a new one.
 - When an offer is ready, Settings > Subscription shows "Pay for your Enterprise plan" with the number of members, the billing period and the amount in your own currency. Choose "Pay now".
 
