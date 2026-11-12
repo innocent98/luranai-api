@@ -196,6 +196,8 @@ class Settings(BaseSettings):
 
     # Explore feed events (impressions/taps). Kill switch, default ON: set false + restart to disable.
     EXPLORE_EVENTS_ENABLED: bool = True
+    # Explore reactions (and later interaction signals). Kill switch, default ON: false disables.
+    EXPLORE_INTERACTIONS_ENABLED: bool = True
 
     # /chat/upload and /chat/video/* historically identified the customer by session_id
     # alone. A supplied user_identifier is always verified; flip this once every customer

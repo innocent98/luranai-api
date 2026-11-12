@@ -10,7 +10,9 @@ from app.api.v1.endpoints import customer_explore
 from app.core.config import settings
 from app.core.security import create_access_token
 from app.db.models.customer_user import CustomerUser
-from app.db.models.explore import ExploreEvent
+from app.db.models.customer_engagement import TenantChannelPost
+from app.db.models.explore import ChannelPostReaction, ExploreEvent
+from app.db.models.tenant import Tenant
 
 BASE = "/api/v1/customer/explore"
 ACTIVITY = f"{BASE}/activity"
@@ -62,6 +64,37 @@ def _seed_events(db, customer_id: uuid.UUID, n: int) -> None:
             )
         )
     db.commit()
+
+
+def _seed_reaction(db, customer_id: uuid.UUID) -> None:
+    tenant = Tenant(
+        name=f"privacy-{uuid.uuid4().hex[:8]}",
+        display_name="Privacy Biz",
+        api_key_hash=uuid.uuid4().hex,
+    )
+    db.add(tenant)
+    db.flush()
+    post = TenantChannelPost(tenant_id=tenant.id, title="Hi", excerpt="s", content="c")
+    db.add(post)
+    db.flush()
+    db.add(
+        ChannelPostReaction(
+            post_id=post.id,
+            tenant_id=tenant.id,
+            customer_user_id=customer_id,
+            reaction_type="love",
+        )
+    )
+    db.commit()
+
+
+def _reaction_count(db, customer_id: uuid.UUID) -> int:
+    db.expire_all()
+    return db.scalar(
+        select(func.count())
+        .select_from(ChannelPostReaction)
+        .where(ChannelPostReaction.customer_user_id == customer_id)
+    )
 
 
 def _count(db, customer_id: uuid.UUID) -> int:
@@ -117,12 +150,13 @@ def test_delete_activity_is_200_with_zero_events_when_nothing_exists(client, sig
 def test_delete_activity_body_says_reactions_were_kept(db, client, signed_in):
     customer_id, headers = signed_in
     _seed_events(db, customer_id, 2)
+    _seed_reaction(db, customer_id)
     resp = client.delete(ACTIVITY, headers=headers)
     assert resp.status_code == 200
     assert resp.json() == CLEARED_BODY
     assert resp.json()["reactions_deleted"] is False
     assert _count(db, customer_id) == 0
-    # The "a seeded reaction survives" assertion is added with the reactions table (Task 11).
+    assert _reaction_count(db, customer_id) == 1
 
 
 def test_delete_activity_works_with_the_events_flag_off(db, client, signed_in, monkeypatch):

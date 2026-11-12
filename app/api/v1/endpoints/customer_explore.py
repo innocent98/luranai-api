@@ -21,7 +21,7 @@ from app.schemas.explore_feed import (
 )
 from app.services.customer_explore_preferences_service import CustomerExplorePreferencesService
 from app.services.customer_explore_service import CustomerExploreService
-from app.services.explore_data_cleanup import delete_customer_explore_data
+from app.services.explore_data_cleanup import delete_customer_explore_events
 from app.services.explore_events_service import ExploreEventsService
 from app.services.explore_feed_service import ExploreFeedService
 from app.utils.geo_http import from_geo_error
@@ -144,9 +144,9 @@ def clear_explore_activity(
 ) -> ExploreActivityClearedResponse:
     """Delete the customer's Explore event history. Events only; never gated by a flag."""
     response.headers["Cache-Control"] = "no-store"
-    counts = delete_customer_explore_data(db, current_customer.id)
+    events = delete_customer_explore_events(db, current_customer.id)
     return ExploreActivityClearedResponse(
-        deleted=ExploreActivityDeleted(events=counts["events"]),
+        deleted=ExploreActivityDeleted(events=events),
         reactions_deleted=False,
         message=(
             "Your Explore activity history was cleared. Your reactions were not removed; "

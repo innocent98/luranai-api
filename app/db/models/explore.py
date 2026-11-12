@@ -3,10 +3,20 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Index, SmallInteger, String, func, text
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    SmallInteger,
+    String,
+    UniqueConstraint,
+    func,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.db.base import Base, UUIDMixin
+from app.db.base import Base, TimestampMixin, UUIDMixin
 
 
 class ExploreEvent(Base, UUIDMixin):
@@ -62,3 +72,36 @@ class ExploreEvent(Base, UUIDMixin):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+
+
+class ChannelPostReaction(Base, UUIDMixin, TimestampMixin):
+    """A customer's single reaction to a channel post.
+
+    One row per (post, customer); changing a reaction updates the row, which is why the unique
+    constraint is the upsert target. ``tenant_id`` is denormalised from the post so tenant purge
+    and tenant-scoped counts need no join.
+    """
+
+    __tablename__ = "channel_post_reactions"
+    __table_args__ = (
+        UniqueConstraint(
+            "post_id", "customer_user_id", name="uq_channel_post_reactions_post_customer"
+        ),
+        CheckConstraint(
+            "reaction_type IN ('upvote','celebrate','love','neutral','downvote')",
+            name="ck_channel_post_reactions_type",
+        ),
+        Index("ix_channel_post_reactions_post_type", "post_id", "reaction_type"),
+        Index("ix_channel_post_reactions_customer_updated", "customer_user_id", "updated_at"),
+    )
+
+    post_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("tenant_channel_posts.id", ondelete="CASCADE"), nullable=False
+    )
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False
+    )
+    customer_user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("customer_users.id", ondelete="CASCADE"), nullable=False
+    )
+    reaction_type: Mapped[str] = mapped_column(String(16), nullable=False)

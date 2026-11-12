@@ -41,7 +41,7 @@ from app.db.models.customer_engagement import (
 from app.db.models.customer_user import CustomerUser
 from app.db.models.deletion_request import DeletionRequest, DeletionRequestedVia, DeletionScope
 from app.db.models.email_notification import EmailNotification
-from app.db.models.explore import ExploreEvent
+from app.db.models.explore import ChannelPostReaction, ExploreEvent
 from app.db.models.business_profile import BusinessProfile, BusinessProfileSource
 from app.db.models.flow import (
     Flow,
@@ -154,6 +154,7 @@ __all__ = [
     "CustomerBusinessFollow",
     "TenantChannelPost",
     "ExploreEvent",
+    "ChannelPostReaction",
     "ChannelPostStatus",
     # Platform admin models
     "PlatformAdmin",
