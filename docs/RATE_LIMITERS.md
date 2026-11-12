@@ -165,6 +165,20 @@ All rate limiters use Redis for distributed rate limiting and are applied at the
 
 ---
 
+### Customer Explore
+
+#### Location Preferences Write
+- **Endpoint:** `PUT /api/v1/customer/explore/preferences`
+- **Rate Limiter:** `explore_location_rate_limiter` via the `explore_location_rate_limit` dependency in `app/api/v1/endpoints/customer_explore.py`, which calls `enforce_identifier_limit_nonblocking`
+- **Limit:** 10 requests per minute
+- **Identifier:** the authenticated customer's id (from the JWT), not the IP
+- **Purpose:** Stop a customer's client from hammering location writes (e.g. a map picker firing on every pan)
+- **Key Prefix:** `http_explore_location`
+- **Non-blocking:** unlike most limiters here, this one never sleeps. It uses `RedisRateLimiter.try_acquire` (`app/utils/rate_limiter.py`), a single atomic Redis script that trims the window, counts and records the call only if fewer than 10 are in the window. Writes beyond 10 per 60 s get a `429` immediately, whether they arrive one after another or concurrently; exactly 10 of a concurrent burst succeed. (`enforce_identifier_limit`, used by the other identifier limiters, checks usage and then calls the blocking `acquire`, so a concurrent burst would sleep inside `acquire` while holding a DB connection; do not use it on endpoints reachable by self-registered accounts.) The 429 body and `Retry-After` come from the shared builder, identical to the other identifier limiters.
+- **Notes:** Authentication runs first, so a 401 never spends budget. Every authenticated write counts, including ones the body validation later rejects with a 422 (malformed JSON is rejected before dependencies run and does not count). Fails open on Redis errors unless `RATE_LIMIT_FAIL_OPEN` is off. Not relaxed in staging or development. `GET /preferences` is not limited.
+
+---
+
 ## Rate Limiter Summary Table
 
 | Category | Rate Limiter | Max Calls | Window | Identifier |
@@ -182,6 +196,7 @@ All rate limiters use Redis for distributed rate limiting and are applied at the
 | **Platform Admin** | `platform_admin_rate_limit` | 60 | 1 min | User |
 | **Platform Analytics** | `platform_analytics_rate_limit` | 100 | 1 min | User |
 | **Webhooks** | `webhook_rate_limit` | 100 | 1 min | IP |
+| **Explore Location Write** | `explore_location_rate_limiter` | 10 | 1 min | Customer |
 
 ---
 

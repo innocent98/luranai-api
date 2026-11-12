@@ -1,0 +1,28 @@
+{
+  "description": "Error: the billing_cycle must equal the offer's (plain string detail).",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/subscription/upgrade/initialize",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer <redacted>"
+    },
+    "body": {
+      "tier": "enterprise",
+      "billing_cycle": "monthly"
+    }
+  },
+  "response": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": "The billing cycle does not match your Enterprise offer."
+    }
+  },
+  "redacted": [
+    "request.header.authorization"
+  ]
+}

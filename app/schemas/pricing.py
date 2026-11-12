@@ -4,7 +4,11 @@ Pricing API Schemas
 Schemas for platform admin pricing management endpoints.
 """
 
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from app.services.billing.money import Currency, normalize_currency
 
 
 class PricingPlanCapabilitiesUpdate(BaseModel):
@@ -27,6 +31,7 @@ class PricingPlanCapabilitiesUpdate(BaseModel):
     max_webhooks_per_flow: int | None = None
     max_audit_pages_per_crawl: int | None = None
     max_audits_per_month: int | None = None
+    max_kb_writer_turns_per_month: int | None = Field(None, ge=0)
     can_use_sales_close: bool | None = None
     can_use_crm_notifications: bool | None = None
     can_use_screen_recording: bool | None = None
@@ -95,6 +100,7 @@ class PricingPlanCapabilitiesResponse(BaseModel):
     max_webhooks_per_flow: int | None
     max_audit_pages_per_crawl: int | None
     max_audits_per_month: int | None
+    max_kb_writer_turns_per_month: int | None
     can_use_sales_close: bool
     can_use_crm_notifications: bool
     can_use_screen_recording: bool
@@ -220,3 +226,30 @@ class TierComparison(BaseModel):
     growth_tier: dict | None = Field(None, description="Growth tier details")
     reason: str | None = Field(None, description="Reason for recommendation")
     note: str | None = Field(None, description="Additional notes")
+
+
+class EnterpriseQuoteRequest(BaseModel):
+    """Quote an Enterprise price by team size (replaces the conversation-based calculator)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    members: int = Field(..., ge=1, description="Team members (seats)")
+    billing_cycle: Literal["monthly", "annual"] = Field(..., description="monthly or annual")
+    currency: Currency = Field(..., description="NGN or USD")
+
+    @field_validator("currency", mode="before")
+    @classmethod
+    def _normalize_currency(cls, value: object) -> object:
+        return normalize_currency(value) or value
+
+
+class EnterpriseQuoteResponse(BaseModel):
+    """Enterprise price. Money fields are integer minor units of `currency` (kobo / cents)."""
+
+    currency: Currency
+    members: int
+    billing_cycle: Literal["monthly", "annual"]
+    per_member_monthly: int = Field(..., description="Per member per month, minor units")
+    monthly_total: int = Field(..., description="members x per_member_monthly, minor units")
+    total: int = Field(..., description="Charged per period: monthly_total, or 10 x for annual")
+    total_display: str = Field(..., description='Formatted `total`, e.g. "$75" or "₦75,000"')

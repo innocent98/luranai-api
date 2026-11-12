@@ -1,0 +1,29 @@
+{
+  "name": "h_err_draft_too_long",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/knowledge/writer/turn",
+    "authenticated": true,
+    "body": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "hello"
+        }
+      ],
+      "draft": "<20001 x 'd'>"
+    }
+  },
+  "response": {
+    "status_code": 422,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "code": "kb_writer_draft_too_long",
+      "message": "The draft is too long. Please shorten it."
+    }
+  },
+  "elapsed_seconds": 1.26
+}

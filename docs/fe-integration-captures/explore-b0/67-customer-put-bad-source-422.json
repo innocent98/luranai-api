@@ -1,0 +1,40 @@
+{
+  "scenario": "customer-put-bad-source-422",
+  "note": "",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/customer/explore/preferences",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "location": {
+        "country_code": "NG",
+        "source": "gps"
+      }
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": [
+        {
+          "type": "literal_error",
+          "loc": [
+            "body",
+            "location",
+            "source"
+          ],
+          "msg": "Input should be 'user' or 'hint'",
+          "input": "gps",
+          "ctx": {
+            "expected": "'user' or 'hint'"
+          }
+        }
+      ]
+    }
+  }
+}

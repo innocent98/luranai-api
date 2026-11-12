@@ -81,7 +81,11 @@ def test_single_head_and_of10_sits_on_wa40():
     scripts = ScriptDirectory.from_config(_cfg())
     assert len(scripts.get_heads()) == 1
     assert scripts.get_revision("of10offerings").down_revision == "qv10quotevisitoremail"
-    assert scripts.get_heads() == ["of10offerings"]
+    # of10 is no longer the head: the dual-currency migration sits directly on top of it, and
+    # the current head descends from both (walk_revisions goes from the head down to the base).
+    assert scripts.get_revision("dc10_dual_currency_billing").down_revision == "of10offerings"
+    chain = [r.revision for r in scripts.walk_revisions()]
+    assert chain.index("dc10_dual_currency_billing") < chain.index("of10offerings")
 
 
 # --- schema ---------------------------------------------------------------------------------

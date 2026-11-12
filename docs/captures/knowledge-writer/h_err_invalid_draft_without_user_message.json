@@ -1,0 +1,29 @@
+{
+  "name": "h_err_invalid_draft_without_user_message",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/knowledge/writer/draft",
+    "authenticated": true,
+    "body": {
+      "messages": [
+        {
+          "role": "assistant",
+          "content": "Hello!"
+        }
+      ],
+      "draft": ""
+    }
+  },
+  "response": {
+    "status_code": 422,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "code": "kb_writer_invalid_request",
+      "message": "Send at least one message from you."
+    }
+  },
+  "elapsed_seconds": 0.32
+}

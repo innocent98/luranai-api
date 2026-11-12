@@ -1,0 +1,42 @@
+{
+  "description": "After settlement: tier enterprise, enterprise_offer null (the offer is paid).",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/subscription/my-subscription",
+    "query": {},
+    "headers": {
+      "authorization": "Bearer <redacted>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "tenant_id": "cedc5ca3-eeaf-4914-9e44-435144d62396",
+      "tenant_name": "placeholder_enterprise_us_inc",
+      "subscription_tier": "enterprise",
+      "subscription_status": "active",
+      "billing_cycle": "annual",
+      "trial_ends_at": null,
+      "subscription_starts_at": "2026-11-09T00:24:36Z",
+      "subscription_ends_at": "2027-11-12T00:24:36Z",
+      "next_billing_date": "2027-11-09T00:24:36Z",
+      "can_upgrade": false,
+      "can_cancel": true,
+      "is_trial": false,
+      "days_until_expiry": 367,
+      "billing_currency": "USD",
+      "billing_provider": "flutterwave",
+      "billing_currency_locked": false,
+      "checkout_available": true,
+      "current_plan_price": null,
+      "enterprise_offer": null
+    }
+  },
+  "redacted": [
+    "request.header.authorization"
+  ]
+}

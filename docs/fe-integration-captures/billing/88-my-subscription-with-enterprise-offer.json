@@ -1,0 +1,49 @@
+{
+  "description": "A tenant with an open offer: enterprise_offer is {offer_id, currency, members, billing_cycle, amount, amount_display} (no provider/status).",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/subscription/my-subscription",
+    "query": {},
+    "headers": {
+      "authorization": "Bearer <redacted>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "tenant_id": "cedc5ca3-eeaf-4914-9e44-435144d62396",
+      "tenant_name": "placeholder_enterprise_us_inc",
+      "subscription_tier": "trial",
+      "subscription_status": "trialing",
+      "billing_cycle": null,
+      "trial_ends_at": "2026-12-09T00:24:28.129630Z",
+      "subscription_starts_at": null,
+      "subscription_ends_at": null,
+      "next_billing_date": null,
+      "can_upgrade": true,
+      "can_cancel": false,
+      "is_trial": true,
+      "days_until_expiry": 29,
+      "billing_currency": "USD",
+      "billing_provider": null,
+      "billing_currency_locked": false,
+      "checkout_available": true,
+      "current_plan_price": null,
+      "enterprise_offer": {
+        "offer_id": "a0c48700-8858-4c9a-89dc-9879b1850632",
+        "currency": "USD",
+        "members": 40,
+        "billing_cycle": "annual",
+        "amount": 120000,
+        "amount_display": "$1,200"
+      }
+    }
+  },
+  "redacted": [
+    "request.header.authorization"
+  ]
+}

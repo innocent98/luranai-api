@@ -1,0 +1,36 @@
+{
+  "description": "Create an offer for an NGN tenant: a custom Paystack plan, amount in kobo.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/platform/subscriptions/976888bd-df0f-4588-9a36-ddde213eecfa/enterprise-offer",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "cookies_sent": [
+        "access_token"
+      ]
+    },
+    "body": {
+      "members": 25,
+      "billing_cycle": "monthly",
+      "reason": "Signed 25 seat deal"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "offer_id": "0be8389f-d007-4d74-bb21-b12ff1b212d5",
+      "currency": "NGN",
+      "members": 25,
+      "billing_cycle": "monthly",
+      "amount": 7500000,
+      "amount_display": "₦75,000",
+      "provider": "paystack",
+      "status": "open"
+    }
+  },
+  "note": "SIMULATED: the Paystack side is the capture script's fake server. The custom plan is created on the fake."
+}

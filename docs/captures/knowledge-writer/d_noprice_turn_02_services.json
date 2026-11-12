@@ -1,0 +1,43 @@
+{
+  "name": "d_noprice_turn_02_services",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/knowledge/writer/turn",
+    "authenticated": true,
+    "body": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "Hello! We are Sunrise Strings Studio, a violin and cello school in Abuja for kids and teens."
+        },
+        {
+          "role": "assistant",
+          "content": "Thanks! I’ve noted that Sunrise Strings Studio is a violin and cello school in Abuja for kids and teens. You can answer in rough sentences, and you can skip any topic that doesn’t apply. What lessons or other services do you offer?"
+        },
+        {
+          "role": "user",
+          "content": "We teach violin and cello from beginner to intermediate level, in private lessons and in a weekend youth orchestra."
+        }
+      ],
+      "draft": "## About\nSunrise Strings Studio is a violin and cello school in Abuja for kids and teens."
+    }
+  },
+  "response": {
+    "status_code": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "reply": "Thanks! What are your prices for lessons or the weekend youth orchestra?",
+      "draft": "## About\nSunrise Strings Studio is a violin and cello school in Abuja for kids and teens.\n\n## Services\n- Violin and cello lessons from beginner to intermediate level.\n- Private lessons and a weekend youth orchestra.",
+      "topics_covered": [
+        "about",
+        "services"
+      ],
+      "turns_used": 40,
+      "turns_limit": 300
+    }
+  },
+  "elapsed_seconds": 2.16
+}

@@ -1,0 +1,48 @@
+Sales Agent and Leads (Tenant Version)
+
+What the Sales Agent does
+When a customer shows buying interest in chat, such as asking about price, asking for a demo or showing they want to buy, the Sales Agent:
+- asks the qualification questions you set
+- captures the customer's details and creates a lead
+- scores the lead
+- alerts your sales contact when a lead is ready
+- offers meeting booking
+- builds a quote
+
+Where to set it up
+Open Sales Agent in the dashboard sidebar, under Grow. The page has these sections:
+- Agent capabilities: switches for Sales Agent mode, Lead capture, Meeting booking and Quotation generator
+- Meeting availability
+- Lead routing: your CRM, meeting calendar, how to notify you, a notification email, a Slack webhook URL and a CRM webhook URL
+- Lead capture triggers
+- Qualification questions
+- Pricing configuration: plan name, base price, per-seat price, minimum and maximum users and annual discount, used to build quotes
+
+Leads
+Open Leads in the sidebar, under Grow. Each lead shows the customer, what they wanted, their score, where the chat came from and the status.
+- Status: New, Contacted, Qualified or Converted.
+- Score tiers: Cold (under 31), Warm (31 and above), Hot (61 and above) and Sales Ready (86 and above).
+- A lead's score is kept at its highest value during chat. A later message does not lower it.
+- Open a lead to see the signals behind the score, the conversation and the quote.
+- If the customer chose items from your Offerings catalog, a "Wanted items" panel lists them, with the price and any offer the customer made.
+- Export CSV and Sync to CRM buttons are shown on the Leads page but are not available yet.
+
+Alerts
+When a lead reaches Sales Ready, you are alerted by email and in the dashboard. If you set a Slack webhook or a CRM webhook, Luran also sends the alert there.
+
+Quotes
+- The total is worked out by Luran from your pricing configuration or from your Offerings items, never by the AI model. The AI cannot make up a price.
+- The quote is attached as a PDF to the alert your sales contact receives.
+- If the customer gave a valid email address, Luran emails them the quote and the PDF. This is sent from "<your company name> via Luran". Replies go to your sales contact address.
+- On WhatsApp, a quote built from Offerings items is sent as plain text.
+- Offerings has no checkout, payment links or order records. Your team confirms with the customer and takes payment.
+
+Which plans include what
+- Lead capture, scoring, and email and dashboard alerts are available on every plan.
+- Meeting booking and quotes, and Slack and CRM notifications, are available on Trial, Professional, Growth and Enterprise. They are not included on Lite.
+- Lite does not include meeting booking, quotes or Slack and CRM notifications. If you are on Professional or Growth, you must switch these off in the Sales Agent settings before Luran lets you downgrade to Lite. Lead capture and email alerts work on every plan.
+
+Tips
+- Write short qualification questions. Ask for the customer's name, contact and need.
+- Keep your Offerings list and your pricing configuration current. Quotes use them.
+- Check Leads daily. A Sales Ready lead is waiting for your reply.

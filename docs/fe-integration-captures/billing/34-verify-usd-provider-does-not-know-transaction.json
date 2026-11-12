@@ -1,0 +1,32 @@
+{
+  "description": "Provider failure on verify: 502 and detail is an OBJECT {code, message}. Here the fake Flutterwave answers 404 for a transaction id it has never seen; any provider error ends in the same body.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/subscription/upgrade/verify",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer <redacted>"
+    },
+    "body": {
+      "reference": "luran_usd_6e6be0a5_f887bd213c7f",
+      "transaction_id": "9001"
+    }
+  },
+  "response": {
+    "status": 502,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": {
+        "code": "provider_error",
+        "message": "Payment provider error"
+      }
+    }
+  },
+  "note": "SIMULATED: the Flutterwave side is the capture script's fake server. The 404 is the fake's invention; the real provider's error shape is unverified, but the app maps every provider failure to this same 502 body.",
+  "redacted": [
+    "request.header.authorization"
+  ]
+}

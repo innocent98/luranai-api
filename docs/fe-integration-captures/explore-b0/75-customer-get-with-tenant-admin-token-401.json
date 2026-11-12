@@ -1,0 +1,22 @@
+{
+  "scenario": "customer-get-with-tenant-admin-token-401",
+  "note": "A tenant-admin bearer token is not a customer credential.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/customer/explore/preferences",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 401,
+    "headers": {
+      "www-authenticate": "Bearer",
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": "Could not validate customer credentials"
+    }
+  }
+}

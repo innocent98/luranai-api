@@ -1,0 +1,36 @@
+{
+  "scenario": "customer-put-country-only",
+  "note": "",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/customer/explore/preferences",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "location": {
+        "country_code": "GB"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "location": {
+        "country_code": "GB",
+        "country_name": "United Kingdom",
+        "region_slug": null,
+        "region_name": null,
+        "city_slug": null,
+        "city_name": null,
+        "source": "user"
+      },
+      "location_choice": "place",
+      "personalisation_enabled": false
+    }
+  }
+}

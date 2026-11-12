@@ -1,0 +1,32 @@
+{
+  "name": "b0_opening_greeting",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/knowledge/writer/turn",
+    "authenticated": true,
+    "body": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "Hi, please help me write my business knowledge document."
+        }
+      ],
+      "draft": ""
+    }
+  },
+  "response": {
+    "status_code": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "reply": "Welcome! You can answer in rough sentences, and you can skip any topic that doesn’t apply. To start, what is your business, and what does it do?",
+      "draft": "",
+      "topics_covered": [],
+      "turns_used": 54,
+      "turns_limit": 300
+    }
+  },
+  "elapsed_seconds": 5.73
+}

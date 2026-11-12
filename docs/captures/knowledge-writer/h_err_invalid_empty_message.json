@@ -1,0 +1,29 @@
+{
+  "name": "h_err_invalid_empty_message",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/knowledge/writer/turn",
+    "authenticated": true,
+    "body": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "   "
+        }
+      ],
+      "draft": ""
+    }
+  },
+  "response": {
+    "status_code": 422,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "code": "kb_writer_invalid_request",
+      "message": "Messages cannot be empty."
+    }
+  },
+  "elapsed_seconds": 0.28
+}

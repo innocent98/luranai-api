@@ -1,0 +1,30 @@
+{
+  "description": "Unknown tenant: 404 tenant_not_found.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/platform/subscriptions/11111111-1111-4111-8111-111111111111/billing-currency",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "cookies_sent": [
+        "access_token"
+      ]
+    },
+    "body": {
+      "currency": "NGN",
+      "reason": "Customer moved to Lagos"
+    }
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": {
+        "code": "tenant_not_found",
+        "message": "Tenant not found"
+      }
+    }
+  }
+}

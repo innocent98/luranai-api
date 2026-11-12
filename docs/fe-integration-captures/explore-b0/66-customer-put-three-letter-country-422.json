@@ -1,0 +1,39 @@
+{
+  "scenario": "customer-put-three-letter-country-422",
+  "note": "",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/customer/explore/preferences",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "location": {
+        "country_code": "NGA"
+      }
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": [
+        {
+          "type": "string_pattern_mismatch",
+          "loc": [
+            "body",
+            "location",
+            "country_code"
+          ],
+          "msg": "String should match pattern '^[A-Za-z]{2}$'",
+          "input": "NGA",
+          "ctx": {
+            "pattern": "^[A-Za-z]{2}$"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "description": "A renewal charge (a tx_ref that is not one of our checkouts) is mapped to the tenant by the payer e-mail and moves the period forward.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/webhooks/flutterwave",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "verif-hash": "placeholder-webhook-hash"
+    },
+    "body": {
+      "event": "charge.completed",
+      "data": {
+        "id": 9021,
+        "tx_ref": "placeholder-renewal-tx-ref",
+        "status": "successful"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "status": "processed"
+    }
+  },
+  "note": "SIMULATED: the Flutterwave side is the capture script's fake server. UNVERIFIED on the sandbox: the real renewal tx_ref shape."
+}

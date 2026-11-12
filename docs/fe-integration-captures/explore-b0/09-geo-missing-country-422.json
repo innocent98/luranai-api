@@ -1,0 +1,29 @@
+{
+  "scenario": "geo-missing-country-422",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/geo/places",
+    "headers": {},
+    "body": null
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": [
+        {
+          "type": "missing",
+          "loc": [
+            "query",
+            "country"
+          ],
+          "msg": "Field required",
+          "input": null
+        }
+      ]
+    }
+  }
+}

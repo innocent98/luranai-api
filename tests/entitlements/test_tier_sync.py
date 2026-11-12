@@ -189,6 +189,43 @@ def test_upgrade_to_enterprise_stores_unlimited_as_null(db_session):
     assert caps.max_automation_actions is None
 
 
+# Knowledge Writer monthly turn cap per plan, written out by hand (Enterprise is unlimited = NULL).
+KB_WRITER_TURNS = {"trial": 40, "lite": 100, "professional": 300, "growth": 600, "enterprise": None}
+
+
+def test_kb_writer_cap_syncs_from_plan(db_session):
+    for tier, cap in KB_WRITER_TURNS.items():
+        tenant = make_tenant(db_session, tier)
+        assert caps_of(db_session, tenant).max_kb_writer_turns_per_month == cap, tier
+
+    tenant = make_tenant(db_session, "lite")
+    SubscriptionService(db_session).upgrade_subscription(tenant.id, "professional")
+    assert caps_of(db_session, tenant).max_kb_writer_turns_per_month == 300
+    SubscriptionService(db_session).upgrade_subscription(tenant.id, "enterprise")
+    assert caps_of(db_session, tenant).max_kb_writer_turns_per_month is None
+
+    # a plan edit reaches the tenant on the next forced sync, and an admin override survives a
+    # routine sync (it is flagged) like every other capability
+    other = make_tenant(db_session, "lite")
+    PlanService(db_session).update_plan("lite", capabilities={"max_kb_writer_turns_per_month": 150})
+    _forced_sync(db_session, other, "lite")
+    assert caps_of(db_session, other).max_kb_writer_turns_per_month == 150
+    TenantService(db_session).update_capabilities(
+        other.id, TenantCapabilitiesUpdate(max_kb_writer_turns_per_month=7)
+    )
+    assert caps_of(db_session, other).max_kb_writer_turns_per_month == 7
+    assert "max_kb_writer_turns_per_month" in caps_of(db_session, other).override_flags
+
+
+def test_negative_kb_writer_cap_rejected(db_session):
+    with pytest.raises(ValueError, match="cannot be negative"):
+        PlanService(db_session).update_plan(
+            "lite", capabilities={"max_kb_writer_turns_per_month": -1}
+        )
+    with pytest.raises(ValueError):  # the tenant-level schema refuses it too (ge=0)
+        TenantCapabilitiesUpdate(max_kb_writer_turns_per_month=-1)
+
+
 def test_upgrade_keeps_a_manual_override_and_downgrade_clears_it(db_session):
     tenant = make_tenant(db_session, "lite")
     TenantService(db_session).update_capabilities(

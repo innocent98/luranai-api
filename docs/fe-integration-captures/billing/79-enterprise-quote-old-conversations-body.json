@@ -1,0 +1,69 @@
+{
+  "description": "The retired {conversations} body is a 422.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/platform/pricing/enterprise/calculate",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "cookies_sent": [
+        "access_token"
+      ]
+    },
+    "body": {
+      "conversations": 50000
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": [
+        {
+          "type": "missing",
+          "loc": [
+            "body",
+            "members"
+          ],
+          "msg": "Field required",
+          "input": {
+            "conversations": 50000
+          }
+        },
+        {
+          "type": "missing",
+          "loc": [
+            "body",
+            "billing_cycle"
+          ],
+          "msg": "Field required",
+          "input": {
+            "conversations": 50000
+          }
+        },
+        {
+          "type": "missing",
+          "loc": [
+            "body",
+            "currency"
+          ],
+          "msg": "Field required",
+          "input": {
+            "conversations": 50000
+          }
+        },
+        {
+          "type": "extra_forbidden",
+          "loc": [
+            "body",
+            "conversations"
+          ],
+          "msg": "Extra inputs are not permitted",
+          "input": 50000
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "description": "After the renewal webhook: subscription_starts_at / subscription_ends_at moved forward.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/subscription/my-subscription",
+    "query": {},
+    "headers": {
+      "authorization": "Bearer <redacted>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "tenant_id": "2e2f785c-9af2-426c-b9c0-4e0e3359f62d",
+      "tenant_name": "placeholder_webhook_inc",
+      "subscription_tier": "professional",
+      "subscription_status": "active",
+      "billing_cycle": "monthly",
+      "trial_ends_at": null,
+      "subscription_starts_at": "2026-11-09T00:24:36Z",
+      "subscription_ends_at": "2026-12-12T00:24:36Z",
+      "next_billing_date": "2026-12-09T00:24:36Z",
+      "can_upgrade": true,
+      "can_cancel": true,
+      "is_trial": false,
+      "days_until_expiry": 32,
+      "billing_currency": "USD",
+      "billing_provider": "flutterwave",
+      "billing_currency_locked": true,
+      "checkout_available": true,
+      "current_plan_price": 4000,
+      "enterprise_offer": null
+    }
+  },
+  "redacted": [
+    "request.header.authorization"
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "description": "Verify settles the smaller plan.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/subscription/upgrade/verify",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer <redacted>"
+    },
+    "body": {
+      "reference": "luran_usd_82f2f54f_f4f310fcfac7",
+      "transaction_id": "9011"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "status": "success",
+      "reference": "luran_usd_82f2f54f_f4f310fcfac7",
+      "amount": 1500,
+      "currency": "USD",
+      "paid_at": "2026-11-09T00:24:35Z",
+      "channel": "card",
+      "customer_email": "dg.placeholder@example.com",
+      "subscription_code": null,
+      "provider": "flutterwave",
+      "tier": "lite",
+      "billing_cycle": "monthly"
+    }
+  },
+  "note": "SIMULATED: the Flutterwave side is the capture script's fake server.",
+  "redacted": [
+    "request.header.authorization"
+  ]
+}

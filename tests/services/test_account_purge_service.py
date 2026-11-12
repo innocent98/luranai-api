@@ -11,7 +11,7 @@ subset — there is no more such subset); and a PII-free DeletionRequest row
 survives as the minimal proof a purge ran.
 """
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -49,6 +49,7 @@ from app.db.models.deletion_request import DeletionRequest, DeletionRequestedVia
 from app.db.models.email_notification import EmailNotification
 from app.db.models.flow import Flow, FlowTriggerType
 from app.db.models.job import JobType, ProcessingJob
+from app.db.models.kb_writer_usage import KbWriterUsage
 from app.db.models.knowledge import KnowledgeChunk, KnowledgeSource, SourceType
 from app.db.models.lead import Lead
 from app.db.models.meeting import Meeting
@@ -64,6 +65,8 @@ from app.db.models.offering import (
     TenantOfferingsSettings,
 )
 from app.db.models.notification_log import NotifChannel, NotificationLog, NotifEvent
+from app.db.models.billing_flag import BillingReviewFlag
+from app.db.models.enterprise_offer import EnterpriseOffer
 from app.db.models.payment import PaymentTransaction
 from app.db.models.promotional_grant import PromotionalGrant
 from app.db.models.quote import Quote
@@ -1152,7 +1155,29 @@ def _seed_every_tenant_scoped_table(db_session, tenant: Tenant, agent: User) -> 
         ),
         "rating_requests",
     )
-    _add(_make_payment_transaction(db_session, tenant), "payment_transactions")
+    payment = _make_payment_transaction(db_session, tenant)
+    _add(payment, "payment_transactions")
+    _add(
+        BillingReviewFlag(
+            tenant_id=tenant.id,
+            payment_id=payment.id,
+            reason="non_ng_card_on_naira",
+            card_country="US",
+        ),
+        "billing_review_flags",
+    )
+    _add(
+        EnterpriseOffer(
+            tenant_id=tenant.id,
+            currency="NGN",
+            members=10,
+            billing_cycle="monthly",
+            amount_minor=3_000_000,
+            provider="paystack",
+            provider_plan_id="PLN_placeholder",
+        ),
+        "enterprise_offers",
+    )
     _add(
         SubscriptionHistory(tenant_id=tenant.id, action="upgrade", changed_by_type="system"),
         "subscription_history",
@@ -1335,6 +1360,10 @@ def _seed_every_tenant_scoped_table(db_session, tenant: Tenant, agent: User) -> 
         "referral_rewards",
     )
     _add(SignupOrigin(tenant_id=tenant.id, origin_hash="0" * 64), "signup_origins")
+    _add(
+        KbWriterUsage(tenant_id=tenant.id, period_start=datetime(2026, 11, 1), turns_used=1),
+        "kb_writer_usage",
+    )
 
     return seeded
 

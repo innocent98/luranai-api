@@ -1,0 +1,30 @@
+{
+  "description": "The tenant already bills in that currency: 400 currency_unchanged.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/platform/subscriptions/7607cd85-9f8f-408e-9d09-49e21d3e9ba8/billing-currency",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "cookies_sent": [
+        "access_token"
+      ]
+    },
+    "body": {
+      "currency": "NGN",
+      "reason": "Customer moved to Lagos"
+    }
+  },
+  "response": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": {
+        "code": "currency_unchanged",
+        "message": "The tenant already bills in this currency."
+      }
+    }
+  }
+}

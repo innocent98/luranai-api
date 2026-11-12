@@ -1,0 +1,28 @@
+{
+  "description": "Error: a reference that does not exist: 404 with a plain string detail.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/subscription/upgrade/verify",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer <redacted>"
+    },
+    "body": {
+      "reference": "luran_usd_unknown_000000000000",
+      "transaction_id": "9001"
+    }
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": "Transaction not found"
+    }
+  },
+  "redacted": [
+    "request.header.authorization"
+  ]
+}

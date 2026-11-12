@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_platform_admin, get_db
 from app.schemas.platform_admin import PlatformAdminResponse
+from app.services.billing.money import Currency
 from app.services.financial_reporting_service import FinancialReportingService
 from app.utils.http_rate_limiter import platform_analytics_rate_limit
 
@@ -21,6 +22,7 @@ router = APIRouter()
 def get_revenue_breakdown(
     start_date: str | None = Query(None, description="Start date (ISO format)"),
     end_date: str | None = Query(None, description="End date (ISO format)"),
+    currency: Currency = Query("NGN", description="Report currency: NGN or USD"),
     db: Session = Depends(get_db),
     current_admin: PlatformAdminResponse = Depends(get_current_platform_admin),
 ):
@@ -40,6 +42,7 @@ def get_revenue_breakdown(
         breakdown = financial_service.get_revenue_breakdown(
             start_date=parsed_start,
             end_date=parsed_end,
+            currency=currency,
         )
 
         return breakdown
@@ -63,6 +66,7 @@ def get_revenue_breakdown(
 )
 def get_payment_analytics(
     days: int = Query(30, ge=1, le=365, description="Days to analyze"),
+    currency: Currency = Query("NGN", description="Report currency: NGN or USD"),
     db: Session = Depends(get_db),
     current_admin: PlatformAdminResponse = Depends(get_current_platform_admin),
 ):
@@ -74,7 +78,7 @@ def get_payment_analytics(
     """
     try:
         financial_service = FinancialReportingService(db)
-        analytics = financial_service.get_payment_analytics(days=days)
+        analytics = financial_service.get_payment_analytics(days=days, currency=currency)
 
         return analytics
 
@@ -92,6 +96,7 @@ def get_payment_analytics(
 )
 def get_subscription_forecast(
     months: int = Query(6, ge=1, le=24, description="Months to forecast"),
+    currency: Currency = Query("NGN", description="Report currency: NGN or USD"),
     db: Session = Depends(get_db),
     current_admin: PlatformAdminResponse = Depends(get_current_platform_admin),
 ):
@@ -103,7 +108,7 @@ def get_subscription_forecast(
     """
     try:
         financial_service = FinancialReportingService(db)
-        forecast = financial_service.get_subscription_forecast(months=months)
+        forecast = financial_service.get_subscription_forecast(months=months, currency=currency)
 
         return forecast
 
@@ -163,6 +168,7 @@ def get_refund_report(
     dependencies=[Depends(platform_analytics_rate_limit)],
 )
 def get_financial_summary(
+    currency: Currency = Query("NGN", description="Report currency: NGN or USD"),
     db: Session = Depends(get_db),
     current_admin: PlatformAdminResponse = Depends(get_current_platform_admin),
 ):
@@ -174,7 +180,7 @@ def get_financial_summary(
     """
     try:
         financial_service = FinancialReportingService(db)
-        summary = financial_service.get_financial_summary()
+        summary = financial_service.get_financial_summary(currency=currency)
 
         return summary
 

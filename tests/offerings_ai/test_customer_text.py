@@ -208,7 +208,7 @@ def _eval_failures(reply, *, raw="", meta=None, user="show me the sneakers"):
 
     case = next(c for c in ev.CASES if c.id == "brw-01")
     res = ev.Result(case)
-    res.turns.append(ev.Turn(user, reply, meta or {}, None, raw))
+    res.turns.append(ev.Turn(user, reply, meta or {}, None, raw=raw))
     ev.run_checks(res, set())
     return [f for f in res.failures if "no_ref_in_customer_text" in f]
 

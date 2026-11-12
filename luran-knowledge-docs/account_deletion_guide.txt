@@ -1,0 +1,30 @@
+Deleting Your Account or Workspace (Tenant Version)
+
+Where to do it
+Open Settings > Delete Account in your dashboard. You can also use the Delete account page on the Luran website, which works by email.
+
+Deleting your own account from the dashboard
+- Choose "Delete account" and confirm.
+- Deletion starts the 30-day grace period straight away. There is no email to confirm first.
+- You are signed out at once, and you cannot sign in while deletion is pending.
+- Luran emails you a link to cancel the deletion. You can cancel at any time before the grace period ends.
+- Once the grace period ends, your account and personal data are deleted for good. They cannot be recovered.
+
+Deleting from the Delete account page on the website
+- Enter your account email. The page always shows the same answer, whether or not the email exists.
+- If the account exists, Luran emails you a verification link. The link is valid for 24 hours.
+- When you open the link, the 30-day grace period starts and you are signed out. Luran emails you a link to cancel.
+
+If you are the last Tenant Admin
+The last Tenant Admin of a workspace cannot delete their own account. You can:
+- transfer ownership first (the Delete Account page links you to Team Members), or
+- delete the entire workspace.
+
+Deleting the entire workspace
+- Only a Tenant Admin can do this.
+- It deletes the workspace for every team member: all conversations, knowledge base entries and settings.
+- It also runs on a 30-day grace period. You can cancel before the grace period ends.
+- After the grace period nothing is kept.
+
+Cancelling a subscription is different
+Cancelling a subscription only stops billing at the end of the paid period. It does not delete your account or your data.

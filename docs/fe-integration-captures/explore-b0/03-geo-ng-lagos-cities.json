@@ -1,0 +1,85 @@
+{
+  "scenario": "geo-ng-lagos-cities",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/geo/places?country=NG&region=lagos",
+    "headers": {},
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "cache-control": "public, max-age=86400",
+      "etag": "\"geo-v1\""
+    },
+    "body": {
+      "version": 1,
+      "country": "NG",
+      "region": "lagos",
+      "cities": [
+        {
+          "slug": "ajah",
+          "name": "Ajah"
+        },
+        {
+          "slug": "apapa",
+          "name": "Apapa"
+        },
+        {
+          "slug": "badagry",
+          "name": "Badagry"
+        },
+        {
+          "slug": "epe",
+          "name": "Epe"
+        },
+        {
+          "slug": "festac-town",
+          "name": "Festac Town"
+        },
+        {
+          "slug": "ikeja",
+          "name": "Ikeja"
+        },
+        {
+          "slug": "ikorodu",
+          "name": "Ikorodu"
+        },
+        {
+          "slug": "ikoyi",
+          "name": "Ikoyi"
+        },
+        {
+          "slug": "lagos-island",
+          "name": "Lagos Island"
+        },
+        {
+          "slug": "lagos-mainland",
+          "name": "Lagos Mainland"
+        },
+        {
+          "slug": "lekki",
+          "name": "Lekki"
+        },
+        {
+          "slug": "ojo",
+          "name": "Ojo"
+        },
+        {
+          "slug": "surulere",
+          "name": "Surulere"
+        },
+        {
+          "slug": "victoria-island",
+          "name": "Victoria Island"
+        },
+        {
+          "slug": "yaba",
+          "name": "Yaba"
+        }
+      ]
+    }
+  }
+}

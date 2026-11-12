@@ -1,0 +1,37 @@
+{
+  "description": "The retired pricing_currency field is rejected: the body forbids unknown fields (422).",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/auth/register-company",
+    "query": {},
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "company_name": "Placeholder Rejected Ltd",
+      "admin_full_name": "Pat Placeholder",
+      "admin_email": "rejected.placeholder@example.com",
+      "signup_country": "NG",
+      "pricing_currency": "NGN"
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": [
+        {
+          "type": "extra_forbidden",
+          "loc": [
+            "body",
+            "pricing_currency"
+          ],
+          "msg": "Extra inputs are not permitted",
+          "input": "NGN"
+        }
+      ]
+    }
+  }
+}

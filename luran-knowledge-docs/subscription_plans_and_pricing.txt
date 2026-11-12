@@ -1,79 +1,87 @@
 Subscription Plans and Limits (Tenant Version)
 
-Current tiers
-- trial
-- lite
-- professional
-- growth
-- enterprise
+This file lists prices in naira (NGN). Plan numbers can change. The Pricing page and Settings > Subscription in your dashboard always show the current values.
 
-Current public pricing references
-- Lite: ₦15,000/month
-- Professional: ₦40,000/month
-- Growth: ₦80,000/month
-- Enterprise: custom pricing (contact sales)
+Plans
+Luran has five plans: Trial, Lite, Professional, Growth and Enterprise.
 
-Trial basics
-- Trial starts at signup.
-- Trial duration is currently 30 days.
-- Trial defaults include:
-  - 100 conversations/month
-  - 2 knowledge sources
-  - 10 MB knowledge storage
-  - 1 team member
-  - 0 flows
-  - no URL knowledge sources
+Prices in naira
+- Trial: free for 30 days
+- Lite: NGN 15,000 per month, or NGN 150,000 per year
+- Professional: NGN 40,000 per month, or NGN 400,000 per year
+- Growth: NGN 80,000 per month, or NGN 800,000 per year
+- Enterprise: arranged with our team (contact sales)
 
-Starter capability examples by tier
+The yearly price is 10 times the monthly price. That saves about 17 percent.
 
-Lite
-- 1,000 conversations/month
-- 20 knowledge sources
-- 50 MB storage
-- 3 team members
-- 2 flows
-- URL sources enabled
-- webhooks not enabled
-- 2 AI actions
-- not included: meeting booking and quotes, Slack and CRM notifications, screen recording, ratings breakdown and CSV export (these start at Professional)
-
-Professional
-- 5,000 conversations/month
-- 50 knowledge sources
-- 200 MB storage
-- 10 team members
-- 10 flows
-- webhooks enabled (up to 3 per flow)
-
-Growth
-- 10,000 conversations/month
-- 50 knowledge sources
-- 500 MB storage
-- 20 team members
-- 25 flows
-- webhooks enabled (up to 10 per flow)
-
-Enterprise
-- conversation, storage, and flow limits are custom/unlimited by plan config
-- webhooks and team limits are custom
+Team members count everyone with an active account, including you.
 
 What counts as a conversation?
-- A conversation is one continuous exchange between a customer and your AI or team, from their first message until they have been quiet for 6 hours. It is not counted per message: one conversation can hold any number of messages, images and replies. If the same customer comes back within 6 hours it is still the same conversation; after 6 hours it is a new one. A conversation handed to a human agent stays one conversation until it is resolved. Conversations are counted per calendar month (UTC) and the count resets on the 1st. WhatsApp follows the same rule per chat.
+A conversation is one continuous exchange between a customer and your AI or team, from their first message until they have been quiet for 6 hours. It is not counted per message: one conversation can hold any number of messages, images and replies. If the same customer comes back within 6 hours it is still the same conversation; after 6 hours it is a new one. A conversation handed to a human agent stays one conversation until it is resolved. Conversations are counted per calendar month (UTC) and the count resets on the 1st. WhatsApp follows the same rule per chat.
+
+Conversations per month
+- Trial: 100
+- Lite: 1,000
+- Professional: 5,000
+- Growth: 10,000
+- Enterprise: custom, from 10,001
+
+Trial
+- The trial starts when you sign up and lasts 30 days. It is free.
+- Trial includes: 100 conversations a month, 2 knowledge sources, 10 MB of knowledge storage, 1 team member, 2 automation actions, 1 WhatsApp number, 25 Offerings items. The plan lists 1 flow, but the limit on steps per flow is 0, so building flows needs Lite or above.
+- Trial also includes meeting booking and quotes, Slack and CRM notifications, screen recording, and ratings export.
+- Trial does not include: URL knowledge sources, the Analytics dashboard (except Customer Ratings), lookup chains and webhooks.
+- You will get reminder emails before the trial ends. When the trial ends, protected features stop until you subscribe.
+
+What each paid plan includes
+
+Lite (NGN 15,000 per month)
+- 1,000 conversations a month
+- 20 knowledge sources, 50 MB storage, URL sources
+- 3 team members
+- 3 flows, up to 20 steps (nodes) per flow
+- 2 automation actions
+- Analytics dashboard
+- 1 WhatsApp number
+- Offerings: up to 100 items, 4 photos per item
+- Not included: meeting booking and quotes, Slack and CRM notifications, screen recording, ratings breakdown and CSV export, lookup chains, webhooks. These start at Professional.
+
+Professional (NGN 40,000 per month)
+- 5,000 conversations a month
+- 50 knowledge sources, 200 MB storage, URL sources
+- 10 team members
+- 10 flows, up to 50 steps (nodes) per flow
+- 15 automation actions and lookup chains
+- Webhooks, up to 3 per flow
+- Meeting booking and quotes, Slack and CRM notifications, screen recording, ratings breakdown and CSV export
+- 2 WhatsApp numbers
+- Offerings: up to 500 items, 8 photos per item
+
+Growth (NGN 80,000 per month)
+- 10,000 conversations a month
+- 100 knowledge sources, 500 MB storage, URL sources
+- 20 team members
+- 25 flows, up to 100 steps (nodes) per flow
+- 40 automation actions and lookup chains
+- Webhooks, up to 10 per flow
+- Everything in Professional
+- 5 WhatsApp numbers
+- Offerings: up to 2,000 items, 8 photos per item
+
+Enterprise (arranged with our team)
+- Custom conversation volume, from 10,001 conversations a month
+- Unlimited knowledge sources, storage, team members, flows and webhooks
+- Offerings: unlimited items, 8 photos per item
+- Custom number of WhatsApp numbers
+- Contact sales at sales@luranai.com
 
 How limits are enforced
-- Limits are checked at runtime. If your plan limit is reached, action is blocked.
-- When the monthly conversation limit is reached, new conversations are refused until the 1st of next month (UTC). Conversations already open or recently active continue, and nothing is deleted. Upgrading the plan raises the limit straight away.
-- Common enforced limits:
-  - monthly conversation quota
-  - knowledge source count
-  - knowledge storage
-  - team member count
-  - flow count
-  - webhook usage (by tier)
+- Limits are checked while you use Luran. If your plan limit is reached, the action is blocked.
+- When the monthly conversation limit is reached, new conversations are refused until the 1st of next month (UTC). Conversations already open or recently active continue, and nothing is deleted. Upgrading the plan raises the limit.
+- Limits that can block an action: monthly conversations, knowledge sources, knowledge storage, team members, flows, webhooks, WhatsApp numbers, Offerings items and photos.
 
-What happens when subscription is inactive
-- If trial expires or subscription becomes inactive, protected features are blocked until reactivation.
+What happens when a subscription is inactive
+If the trial ends, a renewal payment fails, or a subscription is cancelled and its paid period ends, protected features are blocked until you subscribe again. Your dashboard shows the status in Settings > Subscription.
 
 Note
-- Plan details can be updated by platform policy. Always confirm latest values on your in-app Pricing page.
-
+Plan details can be updated by Luran. Confirm the latest values on the Pricing page.

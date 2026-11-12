@@ -1,108 +1,107 @@
 Luran Platform Knowledge (Tenant Version)
 
 What Luran is
-Luran is a customer support platform that combines three support layers:
-- AI answers from your uploaded knowledge base
-- guided flows for repeatable support journeys
-- human agent handoff for complex cases
+Luran is a customer support platform for businesses that talk to customers in chat. It is built for small sellers and service businesses, starting in Nigeria. It brings together:
+- AI answers from your knowledge base
+- an Offerings catalog the AI quotes prices from
+- guided flows for repeatable requests
+- human agents, when a person is needed
+Customers reach you through the chat widget on your website and through your own WhatsApp number. Your team works from the dashboard and from the Luran Agent App on Android.
 
-Your team manages this from dashboard, while your customers interact through the website widget.
+How a customer chat works
+1. A customer opens your widget, or messages your WhatsApp number.
+2. If you have active flows, the customer can be guided through options.
+3. If you chose an AI mode, the AI answers from your knowledge base and your Offerings list.
+4. If a person is needed, the chat is escalated and a ticket is created.
+5. Your agents are alerted. The first agent to take over continues the chat with the full conversation.
 
-How customer support works in Luran
-1. Customer opens your widget.
-2. If you have active customer-facing flows, the customer can be guided through options.
-3. If flow does not resolve the request, AI can continue with knowledge-based answers.
-4. If needed, the conversation is escalated to a human agent.
-5. Agent continues in dashboard with conversation context.
+Who answers first
+You choose in Settings > AI Configuration: AI first, AI with human handoff, or Human only. New workspaces start with Human only, so switch it when your knowledge is ready.
 
 How AI answers are grounded
-- You upload support content (FAQs, guides, policies, docs).
+- You upload support content: FAQs, guides, policies and documents.
 - Luran processes and indexes the content.
-- AI retrieves relevant knowledge and uses it to answer customer questions.
-- If knowledge is missing or weak, AI may ask clarifying questions or move toward escalation.
+- The AI finds the relevant parts and uses them to answer.
+- If the knowledge is missing or weak, the AI asks a clarifying question or moves toward escalation, depending on your settings.
+- Prices and availability for products and services come from your Offerings list.
 
 How flows and AI work together
-- Flows are best for structured, repeatable journeys (for example support menus and troubleshooting paths).
-- AI is best for open-ended questions that are not fully captured in fixed paths.
-- Luran can use both in one customer journey: flow first, AI fallback, then human escalation when needed.
+- Flows suit repeatable requests, such as a support menu, a troubleshooting path or booking questions.
+- The AI suits open questions that a fixed path does not cover.
+- A flow can run first, and if it does not settle the request the AI continues, and then a person if needed.
 
-Typical flow use cases
-- telecom-style support menu (Data / Airtime / Services)
-- billing and payment troubleshooting
-- onboarding and account setup help
-- eligibility checks before escalation
-- structured handoff to human support
+Channels
+- Website widget: add one snippet to your site.
+- WhatsApp: link your own number. The AI replies to customers who message you first. See the WhatsApp file.
+- Luran Agent App: for your team, on Android. iOS coming soon.
+
+Sales
+The Sales Agent can capture leads, score them, offer meeting booking and build quotes. See the Sales Agent file.
 
 Knowledge source lifecycle
-- After upload, source enters `PROCESSING`.
-- When successful, source becomes `ACTIVE`.
-- If processing fails, source becomes `FAILED`.
-- Deleting a source marks it `INACTIVE` and removes it from active retrieval.
+- After upload, a source is Processing.
+- When it succeeds, it becomes Active.
+- If it fails, it becomes Failed.
+- Deleting a source makes it Inactive and removes it from use.
 
-When customers can expect good answers
-- Best results happen when key knowledge is `ACTIVE`.
-- If sources are still processing, answers may be incomplete.
-- Keep high-frequency support topics updated for better response quality.
+When customers get good answers
+- Your key sources are Active.
+- Your Offerings list is current.
+- Sources that are still Processing may give incomplete answers.
+- You keep common questions up to date.
 
-Escalation behavior
-- Escalation can happen through flows or AI support logic.
-- Customer can also request human support directly in conversation.
-- When escalated, a support ticket can be created and agents can reply from dashboard.
+Escalation
+- A chat is escalated by a flow, by the AI, or because the customer asks for a person.
+- When escalated, a ticket is created and agents are alerted.
+- If nobody takes the chat in time, the ticket is marked Missed and stays open.
 
-Widget experience basics
-- You embed one script snippet on your website.
-- Widget uses your tenant settings (greeting, colors, logo, position).
-- Your customer messages are linked to your tenant context.
+Widget basics
+- You add one snippet to your website.
+- The widget uses your settings: greeting, colors, logo and position.
+- Customer messages are tied to your workspace.
 
-Tenant isolation and data scope
-- Your tenant data is separated from other businesses.
-- Knowledge, chat sessions, flows, and support operations are scoped to your tenant.
-- API keys are tenant-scoped.
+Data separation
+Each business's data is kept separate from other businesses. Knowledge, chats, flows and tickets belong to your workspace. API keys belong to one workspace.
 
-API keys and safe usage
-- Public key (`pk_live_...`) is for widget/frontend usage.
-- Secret keys must not be exposed in browser code.
-- Wrong tenantId/key combination causes widget config/auth errors.
+API keys
+- A public key (pk_live_...) is for the widget and website code.
+- A secret key (sk_live_...) must never go in browser code.
+- A wrong tenant ID and key pair causes widget errors.
 
 What counts as a conversation?
 A conversation is one continuous exchange between a customer and your AI or team, from their first message until they have been quiet for 6 hours. It is not counted per message: one conversation can hold any number of messages, images and replies. If the same customer comes back within 6 hours it is still the same conversation; after 6 hours it is a new one. A conversation handed to a human agent stays one conversation until it is resolved. Conversations are counted per calendar month (UTC) and the count resets on the 1st. WhatsApp follows the same rule per chat.
 
-Plan and usage enforcement
-Runtime checks enforce plan capabilities such as:
-- monthly conversations
-- knowledge storage and source count
-- team size
-- flow limits
-- webhook-related limits
+Plans and limits
+Plans are Trial (free for 30 days), Lite, Professional, Growth and Enterprise. Limits are checked while you use Luran: monthly conversations, knowledge sources and storage, team members, flows, webhooks, WhatsApp numbers, and Offerings items and photos. See the pricing file for numbers.
 
-If subscription state is inactive (for example trial expired), protected usage is blocked until reactivated.
+If a subscription is inactive, for example when a trial has ended, protected features are blocked until you subscribe.
 
-Team operations in dashboard
-Tenant admins can:
-- manage knowledge sources
-- configure widget settings
-- build and publish flows
-- monitor support activity
-- manage users/agents and handle escalations
+What a Tenant Admin can do
+- manage knowledge sources and Offerings
+- set AI behavior and who answers first
+- set up the widget and link WhatsApp
+- build and activate flows
+- invite team members and set roles
+- manage the subscription and API keys
 
-Best practices for strong support quality
-- upload accurate, customer-facing documentation
-- prioritize top customer questions first
-- use flows for repetitive processes
-- keep tone and wording consistent with your brand
-- test end-to-end after major changes (knowledge, flows, widget settings)
+Good habits
+- Upload accurate, customer-facing content.
+- Start with the questions customers ask most.
+- Use flows for repeated requests.
+- Keep prices in Offerings, and keep it current.
+- Test the AI, a flow and an escalation after big changes.
 
-Common reasons support quality drops
-- outdated or incomplete knowledge content
-- too many critical journeys left unstructured (no flow)
-- invalid widget tenantId or public key
-- plan limits reached
-- inactive subscription state
+Common reasons quality drops
+- outdated or incomplete knowledge
+- an out-of-date Offerings list
+- a wrong tenant ID or public key in the snippet
+- a plan limit was reached
+- Who answers first is Human only
+- an inactive subscription
 
 Quick success checklist
-1. Upload core FAQs/policies.
-2. Confirm knowledge sources are `ACTIVE`.
-3. Configure greeting and branding.
-4. Add at least one customer-facing flow for frequent requests.
-5. Test AI response, flow path, and escalation path before going live.
-
+1. Upload your core FAQs and policies.
+2. Check that sources are Active.
+3. Set who answers first.
+4. Set your widget greeting and branding, and install the snippet.
+5. Test the AI, a flow and an escalation before you go live.

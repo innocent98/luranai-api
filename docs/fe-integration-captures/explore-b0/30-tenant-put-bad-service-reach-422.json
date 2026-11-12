@@ -1,0 +1,36 @@
+{
+  "scenario": "tenant-put-bad-service-reach-422",
+  "note": "",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/tenant",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "service_reach": "galaxy"
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": [
+        {
+          "type": "enum",
+          "loc": [
+            "body",
+            "service_reach"
+          ],
+          "msg": "Input should be 'local', 'nationwide' or 'worldwide'",
+          "input": "galaxy",
+          "ctx": {
+            "expected": "'local', 'nationwide' or 'worldwide'"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "scenario": "directory-personal-businesses-followed-located",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/customer/explore/personal-businesses",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "cache-control": "private, max-age=120, stale-while-revalidate=300"
+    },
+    "body": {
+      "businesses": [
+        {
+          "public_slug": "acme-a-located",
+          "display_name": "Acme a Co (renamed)",
+          "description": null,
+          "support_headline": null,
+          "support_subheadline": null,
+          "widget_logo_url": null,
+          "is_featured": false,
+          "category": null,
+          "country_code": "NG",
+          "region_slug": "lagos",
+          "city_slug": "ikeja",
+          "service_reach": "local",
+          "created_at": "2026-11-09T16:40:48.719265Z",
+          "relationship": {
+            "is_followed": true,
+            "followed_at": "2026-11-09T16:40:51.993165Z",
+            "last_chat_at": null,
+            "last_activity_at": "2026-11-09T16:40:51.993165Z"
+          }
+        }
+      ]
+    }
+  }
+}

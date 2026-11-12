@@ -58,6 +58,8 @@ from app.db.models.knowledge import (
     SourceStatus,
     SourceType,
 )
+from app.db.models.billing_flag import BillingReviewFlag
+from app.db.models.enterprise_offer import EnterpriseOffer
 from app.db.models.payment import PaymentTransaction
 from app.db.models.platform_admin import PlatformAdmin, PlatformAdminRole
 from app.db.models.platform_email_campaign import (
@@ -98,6 +100,7 @@ from app.db.models.offering import (
     OfferingStatus,
     TenantOfferingsSettings,
 )
+from app.db.models.kb_writer_usage import KbWriterUsage
 from app.db.models.sales_agent_config import TenantSalesAgentConfig
 from app.db.models.visit_analytics import DailyVisit
 
@@ -189,6 +192,8 @@ __all__ = [
     "FeedbackCategory",
     # Payment models
     "PaymentTransaction",
+    "BillingReviewFlag",
+    "EnterpriseOffer",
     # Subscription models
     "SubscriptionHistory",
     "SubscriptionPlan",
@@ -232,6 +237,7 @@ __all__ = [
     "OfferingStatus",
     "TenantOfferingsSettings",
     "LeadOfferingInterest",
+    "KbWriterUsage",
     # Sales agent config
     "TenantSalesAgentConfig",
     # Notification log models

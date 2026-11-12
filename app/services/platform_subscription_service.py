@@ -3,14 +3,16 @@
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import and_, func
+from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
+from app.db.models.billing_flag import BillingReviewFlag
 from app.db.models.email_notification import EmailNotification
 from app.db.models.payment import PaymentTransaction
 from app.db.models.subscription import SubscriptionHistory
 from app.db.models.tenant import Tenant, TenantCapabilities
 from app.schemas.platform_subscription import (
+    BillingFlagResponse,
     PaymentTransactionResponse,
     PricingPlanResponse,
     SubscriptionHistoryResponse,
@@ -21,6 +23,9 @@ from app.schemas.platform_subscription import (
     TrialExtensionResponse,
 )
 from app.utils.datetime import ensure_utc_aware
+from app.services.billing.currency import has_active_paid_subscription
+from app.services.billing.money import Currency, format_money, plan_price_minor, tenant_currency
+from app.services.billing.registry import provider_for_currency
 from app.services.entitlements import apply_plan_to_capabilities
 from app.services.plan_service import PlanService
 from app.services.subscription_service import SubscriptionService
@@ -254,11 +259,13 @@ class PlatformSubscriptionService:
 
         history_responses = [SubscriptionHistoryResponse.model_validate(h) for h in history]
 
-        # Get payment stats
-        payment_stats = (
+        # Payment stats. Money is never summed across currencies: one total per currency.
+        currency_key = func.upper(func.trim(PaymentTransaction.currency))
+        revenue_rows = (
             self.db.query(
-                func.count(PaymentTransaction.id).label("total_payments"),
-                func.coalesce(func.sum(PaymentTransaction.amount), 0).label("total_revenue_kobo"),
+                currency_key,
+                func.count(PaymentTransaction.id),
+                func.coalesce(func.sum(PaymentTransaction.amount), 0),
             )
             .filter(
                 and_(
@@ -266,12 +273,12 @@ class PlatformSubscriptionService:
                     PaymentTransaction.status == "success",
                 )
             )
-            .first()
+            .group_by(currency_key)
+            .all()
         )
-
-        total_payments = payment_stats.total_payments if payment_stats else 0
-        total_revenue_kobo = payment_stats.total_revenue_kobo if payment_stats else 0
-        total_revenue_naira = total_revenue_kobo / 100
+        revenue_by_currency = {str(cur): int(total) for cur, _count, total in revenue_rows}
+        total_payments = sum(int(count) for _cur, count, _total in revenue_rows)
+        total_revenue_naira = revenue_by_currency.get("NGN", 0) / 100
 
         return TenantSubscriptionDetailResponse(
             tenant_id=tenant.id,
@@ -283,9 +290,13 @@ class PlatformSubscriptionService:
             subscription_starts_at=tenant.subscription_starts_at,
             has_overrides=has_overrides,
             override_fields=override_fields,
+            billing_currency=tenant_currency(tenant),
+            billing_provider=tenant.billing_provider,
+            billing_currency_locked=has_active_paid_subscription(tenant, datetime.now(UTC)),
             recent_changes=history_responses,
             total_payments=total_payments,
             total_revenue_naira=total_revenue_naira,
+            revenue_by_currency=revenue_by_currency,
         )
 
     def get_tenants_by_subscription(
@@ -375,6 +386,7 @@ class PlatformSubscriptionService:
                 reference=payment.reference,
                 amount=payment.amount,
                 currency=payment.currency,
+                provider=payment.provider,
                 status=payment.status,
                 tier=payment.tier,
                 billing_cycle=payment.billing_cycle,
@@ -384,6 +396,99 @@ class PlatformSubscriptionService:
             )
             for payment, tenant_name in results
         ]
+
+    def list_billing_flags(self, status: str = "open") -> list[BillingFlagResponse]:
+        """Billing review flags, newest first (platform admin view).
+
+        Never selects the payer e-mail: only the payment reference of the flagged charge.
+
+        Args:
+            status: "open", "resolved" or "all"
+        """
+        query = (
+            self.db.query(
+                BillingReviewFlag,
+                Tenant.name.label("tenant_name"),
+                PaymentTransaction.reference.label("payment_reference"),
+            )
+            .join(Tenant, BillingReviewFlag.tenant_id == Tenant.id)
+            .outerjoin(PaymentTransaction, BillingReviewFlag.payment_id == PaymentTransaction.id)
+        )
+        if status != "all":
+            query = query.filter(BillingReviewFlag.status == status)
+        # Newest = last activity: a resolved flag reopened by a new incident (updated_at moves)
+        # must lead, not sit where it was first created.
+        rows = query.order_by(
+            func.greatest(BillingReviewFlag.created_at, BillingReviewFlag.updated_at).desc(),
+            BillingReviewFlag.id,
+        ).all()
+        return [self._flag_response(flag, name, ref) for flag, name, ref in rows]
+
+    def resolve_billing_flag(
+        self, flag_id: UUID, admin_id: UUID, admin_name: str, resolution: str
+    ) -> BillingFlagResponse:
+        """Close an open billing flag (row-locked, so a double click resolves it once).
+
+        Raises:
+            LookupError: unknown flag
+            ValueError: the flag is already resolved
+        """
+        from app.services.enhanced_audit_service import EnhancedAuditService
+
+        flag = self.db.execute(
+            select(BillingReviewFlag)
+            .where(BillingReviewFlag.id == flag_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        ).scalar_one_or_none()
+        if flag is None:
+            raise LookupError("Billing flag not found")
+        if flag.status != "open":
+            self.db.commit()  # nothing written: release the lock
+            raise ValueError("already resolved")
+        flag.status = "resolved"
+        flag.reviewed_by = admin_id
+        flag.reviewed_at = datetime.now(UTC)
+        flag.resolution = resolution
+        # log_action commits: the resolution and its audit row land together.
+        EnhancedAuditService(self.db).log_action(
+            action_type="billing_flag_resolved",
+            performed_by_type="platform_admin",
+            performed_by_id=admin_id,
+            performed_by_name=admin_name,
+            target_type="billing_review_flag",
+            target_id=flag.id,
+            description="Billing review flag resolved",
+            metadata={"reason": flag.reason},
+            tenant_id=flag.tenant_id,
+        )
+        tenant_name = self.db.scalar(select(Tenant.name).where(Tenant.id == flag.tenant_id))
+        reference = (
+            self.db.scalar(
+                select(PaymentTransaction.reference).where(PaymentTransaction.id == flag.payment_id)
+            )
+            if flag.payment_id
+            else None
+        )
+        return self._flag_response(flag, tenant_name or "", reference)
+
+    @staticmethod
+    def _flag_response(
+        flag: BillingReviewFlag, tenant_name: str, payment_reference: str | None
+    ) -> BillingFlagResponse:
+        return BillingFlagResponse(
+            id=flag.id,
+            tenant_id=flag.tenant_id,
+            tenant_name=tenant_name,
+            reason=flag.reason,
+            card_country=flag.card_country,
+            status=flag.status,
+            payment_reference=payment_reference,
+            created_at=flag.created_at,
+            reviewed_by=flag.reviewed_by,
+            reviewed_at=flag.reviewed_at,
+            resolution=flag.resolution,
+        )
 
     def get_trial_reminder_history(
         self,
@@ -511,9 +616,12 @@ class PlatformSubscriptionService:
             offset=offset,
         )
 
-    def get_pricing_plans(self) -> list[PricingPlanResponse]:
+    def get_pricing_plans(self, currency: Currency = "NGN") -> list[PricingPlanResponse]:
         """
         Get public pricing information for all tiers.
+
+        The legacy ``*_kobo``/``*_naira`` fields always carry NGN; the new
+        ``monthly_price``/``annual_price`` fields are minor units of ``currency``.
 
         Note: Enterprise tier is excluded from public plans (contact-only).
 
@@ -521,6 +629,7 @@ class PlatformSubscriptionService:
             List of pricing plans with capabilities and features
         """
         plans = []
+        checkout_available = provider_for_currency(currency, self.db) is not None
 
         # Get all active plans from database
         db_plans = self.plan_service.get_all_plans(active_only=True)
@@ -535,11 +644,16 @@ class PlatformSubscriptionService:
             monthly_naira = monthly_kobo / 100
             annual_naira = annual_kobo / 100
 
-            # Calculate savings
+            # Calculate savings (legacy NGN, naira)
             annual_equivalent = monthly_naira * 12
             annual_savings = annual_equivalent - annual_naira
+
+            # Requested-currency prices, integer minor units
+            monthly_minor = plan_price_minor(plan, currency, "monthly")
+            annual_minor = plan_price_minor(plan, currency, "annual")
+            savings_minor = monthly_minor * 12 - annual_minor
             annual_discount_pct = (
-                (annual_savings / annual_equivalent * 100) if annual_equivalent > 0 else 0
+                savings_minor * 100 / (monthly_minor * 12) if monthly_minor > 0 else 0
             )
 
             pricing_plan = PricingPlanResponse(
@@ -552,6 +666,13 @@ class PlatformSubscriptionService:
                 annual_price_naira=float(annual_naira),
                 annual_savings_naira=float(annual_savings),
                 annual_discount_percentage=round(annual_discount_pct, 1),
+                currency=currency,
+                monthly_price=monthly_minor,
+                annual_price=annual_minor,
+                monthly_price_display=format_money(monthly_minor, currency),
+                annual_price_display=format_money(annual_minor, currency),
+                annual_savings=savings_minor,
+                checkout_available=checkout_available,
                 capabilities=plan.get_capabilities(),
                 features=list(plan.features or []),
                 is_popular=str(plan.tier) == "professional",  # Mark professional as popular

@@ -1,0 +1,32 @@
+{
+  "description": "A live USD subscription is cancelled at the provider and runs to the period end; the tenant re-subscribes in the new currency. cancelled_subscription true.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/platform/subscriptions/82f2f54f-4b5c-487a-a48d-773165d53822/billing-currency",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "cookies_sent": [
+        "access_token"
+      ]
+    },
+    "body": {
+      "currency": "NGN",
+      "reason": "Customer moved to Lagos"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "tenant_id": "82f2f54f-4b5c-487a-a48d-773165d53822",
+      "billing_currency": "NGN",
+      "billing_currency_locked_at": "2026-11-09T00:24:37.212528Z",
+      "cancelled_subscription": true,
+      "subscription_ends_at": "2026-12-12T00:24:35Z"
+    }
+  },
+  "note": "SIMULATED: the Flutterwave side is the capture script's fake server."
+}

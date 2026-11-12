@@ -1,0 +1,80 @@
+{
+  "description": "Subscription details of a USD tenant: billing_currency_locked, revenue_by_currency (minor units) and total_revenue_naira (NGN payments only).",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/platform/subscriptions/6e6be0a5-90a6-4835-9c33-814dd5915ec4",
+    "query": {},
+    "headers": {
+      "cookies_sent": [
+        "access_token"
+      ]
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "tenant_id": "6e6be0a5-90a6-4835-9c33-814dd5915ec4",
+      "tenant_name": "placeholder_us_inc",
+      "subscription_tier": "professional",
+      "subscription_status": "active",
+      "billing_cycle": "monthly",
+      "trial_ends_at": null,
+      "subscription_starts_at": "2026-11-09T00:24:35Z",
+      "has_overrides": false,
+      "override_fields": [],
+      "billing_currency": "USD",
+      "billing_provider": "flutterwave",
+      "billing_currency_locked": true,
+      "recent_changes": [
+        {
+          "id": "a9414f37-984a-4dd8-899b-7a21925e6761",
+          "tenant_id": "6e6be0a5-90a6-4835-9c33-814dd5915ec4",
+          "action": "cancellation",
+          "previous_tier": "professional",
+          "new_tier": "professional",
+          "previous_status": "active",
+          "new_status": "active",
+          "changed_by_type": "user",
+          "changed_by_name": "us.placeholder@example.com",
+          "reason": "Closing the account",
+          "created_at": "2026-11-09T00:24:35.307434Z"
+        },
+        {
+          "id": "dc2956b0-a888-48e9-9fa3-e50a37939934",
+          "tenant_id": "6e6be0a5-90a6-4835-9c33-814dd5915ec4",
+          "action": "upgrade",
+          "previous_tier": "lite",
+          "new_tier": "professional",
+          "previous_status": "active",
+          "new_status": "active",
+          "changed_by_type": "webhook",
+          "changed_by_name": "Flutterwave checkout",
+          "reason": "Payment successful for professional monthly",
+          "created_at": "2026-11-09T00:24:35.175879Z"
+        },
+        {
+          "id": "9019b95f-9e45-4afe-ae0e-26f2dabfcc40",
+          "tenant_id": "6e6be0a5-90a6-4835-9c33-814dd5915ec4",
+          "action": "upgrade",
+          "previous_tier": "trial",
+          "new_tier": "lite",
+          "previous_status": "trialing",
+          "new_status": "active",
+          "changed_by_type": "webhook",
+          "changed_by_name": "Flutterwave checkout",
+          "reason": "Payment successful for lite monthly",
+          "created_at": "2026-11-09T00:24:35.074971Z"
+        }
+      ],
+      "total_payments": 2,
+      "total_revenue_naira": 0.0,
+      "revenue_by_currency": {
+        "USD": 4501
+      }
+    }
+  }
+}

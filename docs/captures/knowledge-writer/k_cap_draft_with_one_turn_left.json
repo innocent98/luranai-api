@@ -1,0 +1,35 @@
+{
+  "name": "k_cap_draft_with_one_turn_left",
+  "note": "/draft costs 3 with only 1 turn left.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/knowledge/writer/draft",
+    "authenticated": true,
+    "body": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "We teach piano."
+        },
+        {
+          "role": "assistant",
+          "content": "Great."
+        }
+      ],
+      "draft": ""
+    }
+  },
+  "response": {
+    "status_code": 403,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "code": "kb_writer_cap_reached",
+      "message": "You have used all your Knowledge Writer turns for this month.",
+      "turns_used": 52,
+      "turns_limit": 53
+    }
+  },
+  "elapsed_seconds": 0.21
+}

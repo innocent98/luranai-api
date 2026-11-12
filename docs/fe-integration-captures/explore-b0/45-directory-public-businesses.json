@@ -1,0 +1,59 @@
+{
+  "scenario": "directory-public-businesses",
+  "note": "Tenant A is listed with a stored NG/lagos/ikeja/local place; tenant B is private (is_publicly_listed false) with the same stored place, which must not leak.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public/businesses",
+    "headers": {},
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "businesses": [
+        {
+          "tenant_id": "dcfceae6-64b4-43fd-b933-a930b8e42d8a",
+          "public_slug": "acme-a-located",
+          "display_name": "Acme a Co (renamed)",
+          "is_private": false,
+          "description": null,
+          "support_headline": null,
+          "support_subheadline": null,
+          "widget_logo_url": null,
+          "is_featured": false,
+          "category": null,
+          "country_code": "NG",
+          "region_slug": "lagos",
+          "city_slug": "ikeja",
+          "service_reach": "local",
+          "created_at": "2026-11-09T16:40:48.719265Z"
+        },
+        {
+          "tenant_id": "f14b2622-2d4d-4003-bdec-f2ad945c1c43",
+          "public_slug": "acme-b-private",
+          "display_name": "Acme b Co",
+          "is_private": true,
+          "description": null,
+          "support_headline": null,
+          "support_subheadline": null,
+          "widget_logo_url": null,
+          "is_featured": false,
+          "category": null,
+          "country_code": null,
+          "region_slug": null,
+          "city_slug": null,
+          "service_reach": null,
+          "created_at": "2026-11-09T16:40:49.311443Z"
+        }
+      ],
+      "total": 2,
+      "query": null,
+      "page": 1,
+      "page_size": 24,
+      "total_pages": 1
+    }
+  }
+}

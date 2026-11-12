@@ -1,30 +1,30 @@
 CORS Guide (Tenant Version, Custom Integrations Only)
 
-For most tenants using the standard widget snippet, you do not need this.
+If you use the standard Luran widget snippet, you do not need this.
 
 When CORS matters
-- You are building a custom frontend that calls Luran APIs directly.
-- Your frontend domain is different from your API domain.
+- You are building your own website or app that calls Luran's API directly from the browser.
+- Your site is on a different domain from Luran's API.
 
 Typical symptoms
-- Browser shows CORS errors in console.
-- API works in tools like Postman, but fails in browser.
+- The browser console shows CORS errors.
+- The API call works in a tool like Postman but fails in the browser.
 
-What must be configured
-- Your frontend origin must be allowed by platform backend CORS policy.
-- Origin must match exactly (protocol + domain + port if present).
+What has to happen
+- Your site's origin must be on Luran's list of allowed origins. This list is kept by Luran. You cannot change it yourself in the dashboard.
+- To add your origin, contact Luran support with the exact origin.
+- The origin must match exactly: protocol, domain and port if there is one.
 
-Examples
-- `https://app.example.com`
-- `https://www.example.com`
-- `http://localhost:3000` (development)
+Examples of an origin
+- https://app.example.com
+- https://www.example.com
+- http://localhost:3000 (development)
 
 Important notes
-- If you use multiple domains/subdomains, each must be added.
-- After CORS config changes, backend service must be restarted.
+- Each domain and subdomain you use is a separate origin and is added separately.
+- Adding an origin takes a change by Luran. It is not instant.
 
-If you are using the official widget and still seeing issues
-- Confirm widget script loads from CDN.
-- Confirm `tenantId` and public API key are correct.
-- Confirm API key belongs to that tenant.
-- Contact support with browser console and network error details.
+If you use the standard widget and still see problems
+- Check that the widget script loads from cdn.luranai.com.
+- Check that the tenant ID and public API key are correct, and that the key belongs to that tenant.
+- Send support the browser console message and the failing network request.

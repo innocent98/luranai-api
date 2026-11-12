@@ -1,0 +1,29 @@
+{
+  "description": "Error: an active tenant cannot initialise a lower or equal tier (a plain string detail; use the downgrade flow for a lower one).",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/subscription/upgrade/initialize",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer <redacted>"
+    },
+    "body": {
+      "tier": "lite",
+      "billing_cycle": "monthly",
+      "checkout_country": "NG"
+    }
+  },
+  "response": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": "Lower-tier changes must use the downgrade flow. Please use the downgrade page to move to a lower plan."
+    }
+  },
+  "redacted": [
+    "request.header.authorization"
+  ]
+}

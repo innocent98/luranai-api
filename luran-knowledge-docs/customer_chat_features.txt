@@ -1,0 +1,32 @@
+Customer Chat Features: Photos, Screen Recording, Presence and Ratings (Tenant Version)
+
+Photos from customers
+- Customers can send photos in the chat widget. Turn this on or off in Widget > Configuration with the "File uploads" switch.
+- A customer can send up to 3 images in one message. Each image can be up to 10 MB.
+- Each image is checked automatically before it is stored. An image that fails the check is not stored and the customer sees an error.
+- Images are deleted automatically 30 days after upload.
+- On WhatsApp, customers can send photos too. See the WhatsApp file.
+
+Screen recording
+- A customer can attach a short screen recording to a chat message. This helps when they need to show you a problem.
+- A recording can be up to 60 seconds and 50 MB, in webm, mp4 or mov format. A customer can send one recording per message and up to 3 per chat.
+- When a customer sends a recording, the chat goes to your team. The AI does not watch the video. Your agents see a recording player in the chat.
+- Turn it on or off in Widget > Configuration with the "Screen recording" switch.
+- Plans: included on Trial, Professional, Growth and Enterprise. Not included on Lite.
+- Recordings are deleted automatically 30 days after upload.
+
+Customer presence
+Agents can see whether the customer is still there:
+- Active: the chat is open and the customer is looking at it
+- Away: the chat is open but the customer has switched to another tab
+- Offline: the customer has left. The time they were last seen is shown.
+Presence appears in the Support conversation list, conversation details and tickets, and in the Luran Agent App. It is for information only. It does not block you from replying.
+
+Ratings
+- After a team member helps a customer, the customer can rate that team member from 1 to 5 and add a short comment (up to 500 characters).
+- The rating request is sent automatically when an agent resolves a ticket. An agent or Tenant Admin can also use the "Request rating" button in the ticket chat.
+- A request expires after 7 days.
+- On WhatsApp, the customer replies with a number from 1 to 5.
+- Find ratings in Analytics > Customer Ratings. Tenant Admins see all ratings and a score for each agent. Support Agents see only their own. Viewers see none.
+- The score shown is the share of ratings that are 4 or 5.
+- Ratings breakdown and CSV export are not included on Lite.

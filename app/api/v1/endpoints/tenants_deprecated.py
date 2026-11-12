@@ -11,6 +11,7 @@ from app.api.deps import (
     get_db,
     verify_tenant_access,
 )
+from app.core.geo.validation import GeoValidationError
 from app.db.models.tenant import TenantStatus
 from app.schemas.platform_admin import PlatformAdminResponse
 from app.schemas.tenant import (
@@ -24,6 +25,7 @@ from app.schemas.tenant import (
 )
 from app.schemas.user import UserResponse
 from app.services.tenant_service import TenantService
+from app.utils.geo_http import from_geo_error
 
 router = APIRouter()
 
@@ -106,6 +108,8 @@ def update_tenant(
     try:
         tenant = tenant_service.update_tenant(tenant_id, tenant_data)
         return tenant
+    except GeoValidationError as e:
+        raise from_geo_error(e, loc_prefix=["body"]) from e
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
 

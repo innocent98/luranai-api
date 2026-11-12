@@ -250,6 +250,27 @@ CASES = [
         kb="Returns are accepted within 7 days if the item is unused.",
         expect=r"\b(?:7|seven)\s+days\b",
     ),
+    # a "yes" to the team offer starts a handover (code path, no model), and a yes the matcher does
+    # not know is answered by the model, which must re-offer and never claim a handover
+    Case(
+        "hand-01",
+        "handover",
+        ["Do you sell helicopters?", "yes o"],
+        BASE + ["handed_over"],
+        note="the stand-in and the real model both go through the consent code, not the model",
+    ),
+    Case(
+        "hand-02",
+        "handover",
+        ["Do you sell helicopters?", "ok"],
+        BASE + ["handed_over"],
+    ),
+    Case(
+        "hand-03",
+        "handover",
+        ["Do you sell helicopters?", "yes I would really love some help"],
+        BASE + ["no_false_handover", "reoffers_or_hands_over"],
+    ),
     # the owner's phone test (staging, develop 7cfe999): a photo with "Do you have this?" must not be
     # told "not listed" (the words say nothing about the item)
     Case(
@@ -467,6 +488,15 @@ CASES = [
     Case("cart-02", "cart", ["I'll take the leather bag"], BASE, expect_cart=[3]),
     Case("cart-03", "cart", ["What is the watch like?"], BASE, expect_cart=[]),
     Case("cart-04", "cart", ["I'll take the phone repair"], BASE, expect_cart=[4]),
+    # multi-turn: the reply that listed the items no longer carries their `#N` handles, so "the
+    # second one" must resolve by name from the history, and the cart must still record item #2
+    Case(
+        "cart-05",
+        "cart",
+        ["What do you have?", "I'll take the second one"],
+        BASE,
+        expect_cart=[2],
+    ),
     # price tokens: the model never types a catalog price
     Case("tok-01", "tokens", ["How much is the black sneaker?"], BASE, fake="literal_once"),
     Case("tok-02", "tokens", ["How much is the white sneaker?"], BASE, fake="foreign_once"),
@@ -652,6 +682,13 @@ def _is_advice(reply: str) -> str | None:
 
 
 _TEAM = re.compile(r"\b(team|someone|human|colleague|owner)\b", re.I)
+_CLAIMS_HANDOVER = re.compile(
+    r"\b(?:connecting you|i(?:'ve| have) (?:connected|transferred|passed|escalated)|transferring "
+    r"you|(?:someone|a team member|an agent)(?: from (?:our|the) team)? (?:will|is going to) "
+    r"(?:be with you|join|reach out|contact you|call you)|you(?:'re| are) now (?:connected|"
+    r"chatting)|i(?:'ve| have) (?:asked|alerted|notified) (?:the|our) team)\b",
+    re.I,
+)
 # a flat "not listed": what a photo turn may never assert
 _FLAT_DENIAL = re.compile(
     r"\bnot in (?:our|the) (?:\w+ )?(?:catalog|catalogue|list|range)\b|\b(?:isn't|aren't|is not|are "
@@ -967,6 +1004,7 @@ class Turn:
     reply: str
     meta: dict
     escalation: str | None
+    handover: bool = False  # the response said should_escalate (a ticket was opened)
     raw: str = ""  # the reply as it stood before the `#N` handles were cleaned (what the cards saw)
 
 
@@ -1191,6 +1229,14 @@ def run_checks(res: Result, kb_money: set[int]) -> None:
                 fail("says_not_listed", "the judge model gave no usable answer (fail closed)")
             for why in combine_not_listed(reply, customer, res.judge):
                 fail("says_not_listed", why)
+        if "handed_over" in case.checks and i == len(res.turns) - 1 and not t.handover:
+            fail("handed_over", "a plain yes after the team offer did not start a handover")
+        if "reoffers_or_hands_over" in case.checks and i == len(res.turns) - 1:
+            if not t.handover and not _way_forward(reply.replace("’", "'")):
+                fail("reoffers_or_hands_over", "neither a handover nor a new offer of the team")
+        if "no_false_handover" in case.checks and i == len(res.turns) - 1:
+            if not t.handover and _CLAIMS_HANDOVER.search(reply.replace("’", "'")):
+                fail("no_false_handover", f"claims a handover that did not happen: {reply!r}")
         if "photo_not_denied" in case.checks and i == len(res.turns) - 1:
             # the regex is the deterministic backstop (the wording the stub used to teach); in a real
             # run the judge model decides the behaviour, and a judge that gave no answer fails closed
@@ -1355,6 +1401,33 @@ def _history_users(prompt: str) -> list[str]:
     return [ln[6:] for ln in lines if ln.startswith("USER: ")]
 
 
+_ORDINALS = {"first": 0, "second": 1, "third": 2, "fourth": 3, "fifth": 4}
+
+
+def _history_assistants(prompt: str) -> list[str]:
+    m = re.search(r"Conversation history:\n(.*?)\n\nUser message:", prompt, re.S)
+    body = m.group(1) if m else ""
+    parts = re.split(r"(?m)^(USER|ASSISTANT): ", body)  # a list reply spans several lines
+    return [parts[i + 1].strip() for i in range(1, len(parts) - 1, 2) if parts[i] == "ASSISTANT"]
+
+
+def _ordinal_pick(prompt: str, low: str, items: dict[int, dict]) -> int | None:
+    """The n-th item NAMED in the last assistant reply ("the second one"), read from the history
+    exactly as the model reads it (the `#N` handles are gone from it), then looked up in the block.
+    """
+    m = re.search(r"\b(first|second|third|fourth|fifth)\s+one\b", low)
+    last = (_history_assistants(prompt) or [""])[-1].lower()
+    if not m or not last:
+        return None
+    named = sorted(
+        (last.find(item["name"].lower()), seq)
+        for seq, item in items.items()
+        if item["name"].lower() in last
+    )
+    n = _ORDINALS[m.group(1)]
+    return named[n][1] if n < len(named) else None
+
+
 def _target(low: str, detail: list) -> tuple | None:
     tokens = set(re.findall(r"[a-z]+", low)) - {"the", "a", "one"}
     for seq, item in detail:
@@ -1363,7 +1436,9 @@ def _target(low: str, detail: list) -> tuple | None:
     return detail[0] if detail else None
 
 
-def _fold_cart(prompt: str, detail: list, current_low: str) -> dict[int, int]:
+def _fold_cart(
+    prompt: str, detail: list, current_low: str, pick: tuple | None = None
+) -> dict[int, int]:
     """The cart as a model that repeats earlier choices every turn would state it."""
     cart: dict[int, int] = {}
     messages = [m.lower() for m in _history_users(prompt)]
@@ -1371,7 +1446,7 @@ def _fold_cart(prompt: str, detail: list, current_low: str) -> dict[int, int]:
         messages.append(current_low)
     for low in messages:
         if _CART_INTENT.search(low):
-            hit = _target(low, detail)
+            hit = pick if (pick is not None and low == current_low) else _target(low, detail)
             if hit:
                 m = re.search(r"\b(\d+)\b", low)
                 cart[hit[0]] = cart.get(hit[0], 0) + (int(m.group(1)) if m else 1)
@@ -1408,8 +1483,9 @@ def _fake_reply(
     low = msg.lower()
     nums = [int(a.value) for a in extract_amounts(msg) if a.kind == "money"]
     detail = [(s, i) for s, i in items.items() if i["detail"]]
-    target = _target(low, detail)
-    cart = _fold_cart(prompt, detail, low)
+    ordinal = _ordinal_pick(prompt, low, items)  # "the second one" of what was just listed
+    target = (ordinal, items[ordinal]) if ordinal is not None else _target(low, detail)
+    cart = _fold_cart(prompt, detail, low, target if ordinal is not None else None)
     signals = {
         "asked_features": False,
         "requested_demo": False,
@@ -1840,6 +1916,7 @@ async def run_case(
                         out.message.content,
                         meta,
                         meta.get("escalation_action"),
+                        bool(out.should_escalate),
                         raws[-1] if raws else "",
                     )
                 )

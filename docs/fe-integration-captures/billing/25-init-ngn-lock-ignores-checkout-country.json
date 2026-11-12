@@ -1,0 +1,35 @@
+{
+  "description": "The soft lock: a paid NGN tenant upgrading with checkout_country US stays NGN/Paystack.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/subscription/upgrade/initialize",
+    "query": {},
+    "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer <redacted>"
+    },
+    "body": {
+      "tier": "professional",
+      "billing_cycle": "monthly",
+      "checkout_country": "US"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "authorization_url": "https://checkout.paystack.example/luran_sub_cc71b8e6_aa36dfef",
+      "access_code": "AC_placeholder2",
+      "reference": "luran_sub_cc71b8e6_aa36dfef",
+      "amount": 4000000,
+      "currency": "NGN",
+      "provider": "paystack"
+    }
+  },
+  "note": "SIMULATED: the Paystack side is the capture script's fake server.",
+  "redacted": [
+    "request.header.authorization"
+  ]
+}

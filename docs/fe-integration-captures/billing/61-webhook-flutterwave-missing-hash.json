@@ -1,0 +1,27 @@
+{
+  "description": "No verif-hash header at all: the same 401.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/webhooks/flutterwave",
+    "query": {},
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "event": "charge.completed",
+      "data": {
+        "id": 9020
+      }
+    }
+  },
+  "response": {
+    "status": 401,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "error": "Invalid signature"
+    }
+  },
+  "note": "SIMULATED provider event: sent by the capture script with the placeholder verif-hash. The payload shape comes from the code's reading of Flutterwave's docs, not from a captured delivery."
+}

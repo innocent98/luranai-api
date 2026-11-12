@@ -4,16 +4,19 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.db.models.tenant import TenantStatus
-from app.schemas.explore import TenantCategory
+from app.schemas.explore import ServiceReach, TenantCategory
+from app.services.billing.money import normalize_currency
 
 # Mirrors app.services.first_responder.FirstResponder (not imported: app.services
 # imports app.schemas, which would be circular).
 FirstResponder = Literal["ai", "ai_with_handoff", "human"]
 
 CUSTOM_INSTRUCTIONS_MAX_CHARS = 500
+
+SLUG_PATTERN = r"^[a-z0-9]+(-[a-z0-9]+)*$"
 
 
 # Base schemas
@@ -179,6 +182,9 @@ class TenantCapabilitiesBase(BaseModel):
     max_audits_per_month: int | None = Field(
         None, ge=0, description="Max dashboard audits per month (null = unlimited)"
     )
+    max_kb_writer_turns_per_month: int | None = Field(
+        None, ge=0, description="Max Knowledge Writer turns per month (null = unlimited)"
+    )
     can_use_sales_close: bool = Field(
         default=False, description="Sales meeting booking and quotes (plan-driven)"
     )
@@ -238,6 +244,15 @@ class TenantUpdate(BaseModel):
     public_slug: str | None = Field(None, min_length=3, max_length=50)
     status: TenantStatus | None = None
     category: TenantCategory | None = None
+    country_code: str | None = Field(None, pattern=r"^[A-Za-z]{2}$")
+    region_slug: str | None = Field(None, max_length=40, pattern=SLUG_PATTERN)
+    city_slug: str | None = Field(None, max_length=60, pattern=SLUG_PATTERN)
+    service_reach: ServiceReach | None = None
+
+    @field_validator("country_code", mode="before")
+    @classmethod
+    def _normalize_country_code(cls, value: object) -> object:
+        return value.strip().upper() if isinstance(value, str) else value
 
 
 class TenantFeaturedUpdate(BaseModel):
@@ -297,6 +312,7 @@ class TenantCapabilitiesUpdate(BaseModel):
     can_use_screen_recording: bool | None = None
     max_audit_pages_per_crawl: int | None = Field(None, ge=0)
     max_audits_per_month: int | None = Field(None, ge=0)
+    max_kb_writer_turns_per_month: int | None = Field(None, ge=0)
     can_use_sales_close: bool | None = None
     can_use_crm_notifications: bool | None = None
     can_export_ratings: bool | None = None
@@ -344,11 +360,23 @@ class TenantResponse(TenantBase):
     trial_ends_at: datetime | None = None
     subscription_starts_at: datetime | None = None
     subscription_ends_at: datetime | None = None
+    billing_currency: str = "NGN"
+    billing_provider: str | None = None
     created_at: datetime
     updated_at: datetime
     ai_config: TenantAIConfigResponse | None = None
     capabilities: TenantCapabilitiesResponse | None = None
     category: TenantCategory | None = None
+    # Plain strings (not enums) so a later taxonomy change can never 500 a read.
+    country_code: str | None = None
+    region_slug: str | None = None
+    city_slug: str | None = None
+    service_reach: str | None = None
+
+    @field_validator("billing_currency", mode="before")
+    @classmethod
+    def _legacy_currency_is_ngn(cls, value: object) -> str:
+        return normalize_currency(value) or "NGN"  # same rule as tenant_currency()
 
 
 class TenantListResponse(TenantBase):
@@ -362,9 +390,16 @@ class TenantListResponse(TenantBase):
     subscription_status: str
     billing_cycle: str | None = None
     trial_ends_at: datetime | None = None
+    billing_currency: str = "NGN"
+    billing_provider: str | None = None
     created_at: datetime
     updated_at: datetime
     category: TenantCategory | None = None
+
+    @field_validator("billing_currency", mode="before")
+    @classmethod
+    def _legacy_currency_is_ngn(cls, value: object) -> str:
+        return normalize_currency(value) or "NGN"  # same rule as tenant_currency()
 
 
 class CuratedVoiceResponse(BaseModel):

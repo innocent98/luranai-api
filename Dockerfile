@@ -28,8 +28,14 @@ FROM python:3.11-slim
 WORKDIR /app
 
 # Install runtime dependencies
+# libatomic1: the Node driver bundled with newer playwright wheels (1.65+) links
+# libatomic.so.1, which python:3.11-slim does not ship. Without it `playwright install`
+# cannot even start (exit 127), so `--with-deps` never gets to install its own packages.
+# The playwright pip package is unpinned (>=1.44, no lockfile), so a fresh build floats
+# to the newest wheel: keep this installed before the playwright install step.
 RUN apt-get update && apt-get install -y \
     libpq-dev \
+    libatomic1 \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy installed packages from builder
