@@ -8,6 +8,7 @@ from app.db.models.customer_engagement import CustomerBusinessFollow
 from app.db.models.explore import ChannelPostReaction
 from tests.api.v1.test_customer_explore_events import _headers
 from tests.services.test_channel_reaction_service import _customer as _make_customer
+from app.db.models.tenant import TenantStatus
 from tests.services.test_channel_reaction_service import _post, _tenant
 
 CHANNELS = "/api/v1/customer/channels"
@@ -193,3 +194,28 @@ def test_detail_of_an_unfollowed_unlisted_tenant_post_is_404_but_a_follower_stil
     resp = client.get(f"{CHANNELS}/{post.id}", headers=follower.headers)
     assert resp.status_code == 200
     assert resp.json()["engagement"]["share_url"] is None
+
+
+@pytest.mark.parametrize("following_only", ["true", "false"])
+def test_list_hides_non_active_tenants_in_both_branches(db, client, following_only):
+    c = _customer(db)
+    active = _tenant(db)
+    suspended = _tenant(db, status=TenantStatus.SUSPENDED)
+    keep = _post(db, active)
+    _post(db, suspended)
+    _follow(db, c, active)
+    _follow(db, c, suspended)
+    ids = [p["id"] for p in _feed(client, c, following_only=following_only).json()["posts"]]
+    assert ids == [str(keep.id)]
+
+
+def test_list_cursor_unchanged_with_a_suspended_tenant_present(db, client):
+    c = _customer(db)
+    active = _tenant(db)
+    _post(db, _tenant(db, status=TenantStatus.SUSPENDED))
+    for _ in range(3):
+        _post(db, active)
+    body = _feed(client, c, limit=2).json()
+    assert len(body["posts"]) == 2 and body["has_more"] is True
+    body = _feed(client, c, limit=3).json()
+    assert len(body["posts"]) == 3 and body["has_more"] is False

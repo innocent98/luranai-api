@@ -11,7 +11,7 @@ from app.db.models.customer_engagement import (
     CustomerBusinessFollow,
     TenantChannelPost,
 )
-from app.db.models.tenant import Tenant
+from app.db.models.tenant import Tenant, TenantStatus
 from app.db.models.user import UserRole
 from app.schemas.customer_engagement import TenantChannelPostCreate, TenantChannelPostUpdate
 from app.schemas.user import UserResponse
@@ -153,6 +153,7 @@ class CustomerEngagementService:
             .where(
                 TenantChannelPost.status == ChannelPostStatus.PUBLISHED,
                 TenantChannelPost.published_at.is_not(None),
+                Tenant.status == TenantStatus.ACTIVE,
             )
         )
 
