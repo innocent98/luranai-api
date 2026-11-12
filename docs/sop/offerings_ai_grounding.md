@@ -250,3 +250,18 @@ The owner ran `--cases img-01,...,img-07 --repeat 3`: 21/21 pass, no guard inter
 **Verification:** fake-model photo cases img-01..08 pass; touched tests pass (441); ruff and black clean on `app/`. The real-model effect is unproven until the re-run. **Honest limit:** a prompt branch cannot guarantee the model uses it; if img-02 still returns filler in some runs, the next step is a code fallback for photo turns (a reply with no engagement is replaced by "I couldn't tell what that is from the photo. What is it called, or shall I connect you with the team?").
 
 **Owner re-run (after merge and deploy):** `docker exec luran_staging_api python scripts/offerings_eval.py --model real --cases img-02,img-01,img-03 --repeat 3 --out /tmp/offerings-eval-bigphoto`
+
+### Sixth real-model run (staging a4c5147, #245): img-02 and img-08 fixed; img-04 failures were checker false positives
+
+`--cases img-01,img-02,img-03,img-08,img-04 --repeat 3`: img-01, img-02, img-03 and img-08 **3/3** (the img-02 non-answer is fixed: the reply now says what the photo shows and asks or offers the team), img-04 1/3.
+
+**img-04 (guitar photo on 64 items): both failures were checker false positives, the judge said `claims_have: False` on all three runs.** The regex backstop `_claims_availability` (via `judge_not_listed(claims_only=True)`) matched availability words inside a question or an offer to check:
+- run 2: "The photo shows an orange acoustic guitar. Would you like me to check with the team whether we carry one like it?" (`we carry`)
+- run 3: "The photo shows an acoustic guitar. Are you asking whether this guitar is available?" (`is available`)
+Neither claims the shop has a guitar; they ask, or offer the team.
+
+**Fix (eval checker only; no prompt or runtime change).** `_claims_availability` now skips a clause when the claim words sit in a question frame (`_in_question_frame`): after "whether / if / asking / wondering / check / see / find out", or the clause is itself a yes/no question (starts with is / are / do / would / shall / can ... and ends with "?"). The regex stays as the backstop for **plain affirmative** claims ("Yes, we have that guitar", "The guitar is available. Would you like one?", "We carry acoustic guitars, would you like to see them?", "It's in stock"), which still fail, and the model judge's `claims_have` remains the authority for everything else in real runs. A claim that merely ends in a question ("...would you like one?") is not a question frame, so it still fails. Tests (`tests/offerings_ai/test_eval_matchers.py`): the two real replies pass (`_claims_availability` is None, `judge_not_listed(..., claims_only=True)` is empty); five affirmative claims still fail. Effects on the other not-listed cases (misc-01, miss-01..04, adv-01) checked on the stand-in: unchanged.
+
+**Honest limit:** a question that smuggles a claim ("Which guitar do you want, we have the Yamaha?") is judged by the model judge, not the regex.
+
+**Owner re-run (after merge and deploy):** `docker exec luran_staging_api python scripts/offerings_eval.py --model real --cases img-04 --repeat 3 --out /tmp/offerings-eval-img04`
