@@ -12,7 +12,7 @@ from app.schemas.explore import (
     PersonalBusinessesResponse,
     TenantCategory,
 )
-from app.schemas.explore_feed import RankedBusinessesResponse
+from app.schemas.explore_feed import RankedBusinessesResponse, RankedChannelPostsResponse
 from app.services.customer_explore_preferences_service import CustomerExplorePreferencesService
 from app.services.customer_explore_service import CustomerExploreService
 from app.services.explore_feed_service import ExploreFeedService
@@ -56,6 +56,19 @@ def list_ranked_businesses(
     return ExploreFeedService(db).ranked_businesses(
         current_customer.id, q=q, category=category, page=page, page_size=page_size
     )
+
+
+@router.get("/channel-posts", response_model=RankedChannelPostsResponse)
+def list_ranked_channel_posts(
+    response: Response,
+    limit: int = Query(6, ge=1, le=12),
+    current_customer: CustomerUserResponse = Depends(get_current_customer),
+    db: Session = Depends(get_db),
+) -> RankedChannelPostsResponse:
+    """Return recent channel posts ranked for the authenticated customer, with reasons."""
+    response.headers["Cache-Control"] = "private, max-age=60"
+    response.headers["Vary"] = "Cookie, Authorization"
+    return ExploreFeedService(db).ranked_channel_posts(current_customer.id, limit=limit)
 
 
 async def explore_location_rate_limit(

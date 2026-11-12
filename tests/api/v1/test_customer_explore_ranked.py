@@ -133,3 +133,71 @@ def test_reasons_are_known_codes_and_at_most_three(db, client):
     for item in resp.json()["businesses"]:
         assert len(item["reasons"]) <= 3
         assert set(item["reasons"]) <= set(w.REASON_ORDER)
+
+
+POSTS_URL = "/api/v1/customer/explore/channel-posts"
+POST_ITEM_KEYS = {
+    "id",
+    "tenant_id",
+    "business_name",
+    "business_slug",
+    "business_logo_url",
+    "title",
+    "excerpt",
+    "cover_image_url",
+    "cta_label",
+    "cta_url",
+    "is_pinned",
+    "is_following",
+    "published_at",
+    "reasons",
+}
+
+
+def test_channel_posts_requires_token(client):
+    assert client.get(POSTS_URL).status_code == 401
+
+
+def test_channel_posts_shape_exact_keys(db, client):
+    from datetime import timedelta
+
+    from app.db.models.customer_engagement import ChannelPostStatus, TenantChannelPost
+    from app.schemas.customer_engagement import CustomerChannelPostSummary
+
+    assert POST_ITEM_KEYS == set(CustomerChannelPostSummary.model_fields) | {"reasons"}
+    me = _customer(db)
+    t = _tenant(db, "Poster")
+    db.add(
+        TenantChannelPost(
+            tenant_id=t.id,
+            title="A post",
+            excerpt="An excerpt long enough",
+            content="Some content that is long enough to be valid.",
+            status=ChannelPostStatus.PUBLISHED,
+            published_at=datetime.now(UTC) - timedelta(hours=1),
+        )
+    )
+    db.commit()
+    resp = client.get(POSTS_URL, headers=_headers(me))
+    assert resp.status_code == 200
+    body = resp.json()
+    assert set(body) == {"posts", "ranking_variant"}
+    assert set(body["posts"][0]) == POST_ITEM_KEYS
+    assert resp.headers["cache-control"] == "private, max-age=60"
+    vary = {v.strip() for v in resp.headers["vary"].split(",")}
+    assert {"Cookie", "Authorization"} <= vary
+
+
+def test_channel_posts_limit_validation(db, client):
+    h = _headers(_customer(db))
+    assert client.get(POSTS_URL, params={"limit": 0}, headers=h).status_code == 422
+    assert client.get(POSTS_URL, params={"limit": 13}, headers=h).status_code == 422
+    assert client.get(POSTS_URL, params={"limit": 12}, headers=h).status_code == 200
+
+
+def test_channel_posts_empty_shape(db, client):
+    resp = client.get(POSTS_URL, headers=_headers(_customer(db)))
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["posts"] == []
+    assert body["ranking_variant"] in (w.VARIANT_RANKED, w.VARIANT_HOLDOUT)
