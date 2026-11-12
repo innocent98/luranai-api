@@ -13,6 +13,7 @@ from sqlalchemy import String, cast, exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.db.models.customer_engagement import CustomerBusinessFollow, TenantChannelPost
+from app.db.models.explore import ChannelPostReaction
 from app.db.models.tenant import Tenant, TenantStatus
 from app.schemas.explore import TenantCategory
 from app.schemas.explore_feed import (
@@ -23,7 +24,6 @@ from app.schemas.explore_feed import (
 )
 from app.services import explore_ranking_weights as w
 from app.services.channel_post_visibility import visible_posts_select
-from app.db.models.explore import ChannelPostReaction
 from app.services.channel_reaction_service import ChannelReactionService
 from app.services.explore_ranking import (
     BusinessScore,
@@ -33,10 +33,10 @@ from app.services.explore_ranking import (
     fit_points,
     jitter_prefix_day,
     popularity_points,
+    post_score,
     quality_points,
     ranking_variant_for,
     reasons_for,
-    post_score,
     score_business,
     score_total,
     select_diverse_posts,
@@ -49,7 +49,6 @@ from app.services.explore_signals import (
 )
 from app.utils.categories import coerce_tenant_category
 from app.utils.datetime import utcnow_aware
-
 
 # Process-local 60 s cache of the customer-independent candidate list, keyed on category only.
 # Free-text searches (q) are never cached: the key space would be unbounded.

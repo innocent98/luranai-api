@@ -4,13 +4,16 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+from sqlalchemy import event
+
 from app.db.models.explore import ChannelPostReaction
 from app.services import explore_ranking_weights as w
 from app.services.explore_feed_service import ExploreFeedService
 from app.services.explore_ranking import quality_points
 from app.services.explore_signals import (
+    load_post_quality_inputs,
+    reset_popularity_cache,
     load_customer_signals,
-    load_downvoted_post_ids,
     load_popularity,
 )
 from app.utils.datetime import utcnow_aware
@@ -61,7 +64,6 @@ def test_downvote_exclusion_survives_personalisation_off(db):
     bad, good = _post(db, t, age_hours=1), _post(db, t, age_hours=2)
     _react(db, me, bad, "downvote")
     assert _ids(_run(db, me)) == [good.id]
-    assert load_downvoted_post_ids(db, me.id) == frozenset({bad.id})
 
 
 def test_undo_restores_the_post(db):
@@ -152,3 +154,31 @@ def test_old_reactions_outside_the_affinity_window_do_not_count(db):
     r.updated_at = utcnow_aware() - timedelta(days=w.AFFINITY_REACTION_WINDOW_DAYS + 1)
     db.commit()
     assert load_customer_signals(db, me.id, now=utcnow_aware()).reacted_positive == frozenset()
+
+
+def test_post_quality_inputs_are_cached_for_the_ttl_and_reset_clears_them(db):
+    post = _post(db, _tenant(db))
+    post_id = post.id  # read before counting: an expired attribute would issue its own query
+    _react(db, _customer(db), post, "upvote")
+    since = utcnow_aware() - timedelta(days=30)
+    queries: list[str] = []
+    bind = db.get_bind()
+
+    def _count(conn, cursor, statement, parameters, context, executemany):
+        queries.append(statement)
+
+    event.listen(bind, "before_cursor_execute", _count)
+    try:
+        first = load_post_quality_inputs(db, published_since=since, cache=True)
+        used = len(queries)
+        assert used > 0 and first[post_id][0] == 1
+        assert load_post_quality_inputs(db, published_since=since, cache=True) == first
+        assert len(queries) == used  # served from the cache: no query
+        load_post_quality_inputs(db, published_since=since)  # cache=False always queries
+        assert len(queries) > used
+        used = len(queries)
+        reset_popularity_cache()
+        load_post_quality_inputs(db, published_since=since, cache=True)
+        assert len(queries) > used
+    finally:
+        event.remove(bind, "before_cursor_execute", _count)

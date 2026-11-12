@@ -205,24 +205,6 @@ def _query_popularity(db: Session, now: datetime) -> dict[UUID, int]:
     return dict(counts)
 
 
-def load_downvoted_post_ids(db: Session, customer_id: UUID) -> frozenset[UUID]:
-    """Posts this customer downvoted. Never gated by the Personalise switch (R10).
-
-    Indexed by (customer_user_id, updated_at) and bounded by the customer. The feed excludes
-    these in SQL (NOT EXISTS) rather than through this set; it is for callers that need the ids.
-    """
-    return frozenset(
-        db.execute(
-            select(ChannelPostReaction.post_id).where(
-                ChannelPostReaction.customer_user_id == customer_id,
-                ChannelPostReaction.reaction_type == "downvote",
-            )
-        )
-        .scalars()
-        .all()
-    )
-
-
 _QUALITY_CACHE: tuple[float, dict[UUID, tuple[int, int]]] | None = None
 
 
@@ -235,8 +217,22 @@ def load_post_quality_inputs(
     positives are grouped per post over posts published since `published_since`, then follower
     counts are read only for the tenants that have any positives (quality is 0 without them).
     Customer-independent: the same numbers serve every customer. A superset of the visible
-    candidates is fine, because lookups are by post id.
+    candidates is fine, because lookups are by post id. With cache=True (real clock only) the
+    result is reused for 60 seconds per process, keyed on time alone; it holds no per-customer
+    data, and a published_since drift of up to the TTL is harmless.
     """
+    global _QUALITY_CACHE
+    if cache:
+        cached = _QUALITY_CACHE
+        if cached is not None and time.monotonic() - cached[0] < POPULARITY_CACHE_TTL_SECONDS:
+            return cached[1]
+    result = _query_post_quality(db, published_since)
+    if cache:
+        _QUALITY_CACHE = (time.monotonic(), result)
+    return result
+
+
+def _query_post_quality(db: Session, published_since: datetime) -> dict[UUID, tuple[int, int]]:
     rows = db.execute(
         select(ChannelPostReaction.post_id, ChannelPostReaction.tenant_id, func.count())
         .join(TenantChannelPost, TenantChannelPost.id == ChannelPostReaction.post_id)
@@ -265,7 +261,6 @@ _CHUNK = 5000
 
 __all__ = [
     "load_customer_signals",
-    "load_downvoted_post_ids",
     "load_popularity",
     "load_post_quality_inputs",
     "reset_popularity_cache",
