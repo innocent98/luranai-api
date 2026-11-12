@@ -175,3 +175,5 @@ Real responses from the app run LOCALLY from the feature branch (throwaway Postg
 - attribution-unknown-source-200: stored {"source": "unknown", "source_meta": null}
 - attribution-bad-post-id-200: stored {"source": "explore_channel_post", "source_meta": {"page": null, "ranked": null, "reason": null, "post_id": null, "position": 1, "provider": null, "category_filter": null, "search_query_present": null, "channel_connection_id": null}}
 - dark pass: B's DB row on the post is still upvote (the flag hides routes; it does not delete rows).
+
+> Note (2026-11-12): captures 96 and 137 were refreshed after the channels-list active-tenant fix. A fresh live run produced the same bodies apart from regenerated UUIDs and timestamps, so the committed ids were kept and only the suspended tenant post was removed from those two files. Re-derive with CAPTURE_PHASE=b2 (known script bug: resume numbering misreads file numbers above 99).
