@@ -1,0 +1,131 @@
+RESULT: FAILED the p95 < 150 ms budget on both endpoints, before and after the R28 popularity cache.
+Laptop, single Docker Postgres, other local processes running, so absolute numbers are noisy; the
+order of magnitude (hundreds of ms, 3-6x over budget) is what matters.
+
+Measurement 1 (no cache), full seed:   businesses p50=460.4 p95=837.6 max=3040.9 ms
+                                       posts      p50=406.4 p95=725.2 max=2033.2 ms
+Measurement 2 (R28 cache applied):     businesses p50=296.8 p95=939.7 max=3833.7 ms
+                                       posts      p50=571.1 p95=1065.2 max=3537.1 ms
+(Measurement 2 timed 50 distinct customers once each, so only the first businesses call per
+60 s window paid the popularity query; the max is dominated by the first-call cost and by noise.)
+
+Where the time goes (cProfile of one warm call on the seeded DB, customer #500):
+- SQL is not the bottleneck: candidate select 4 ms, popularity union 95 ms, chats 1.7 ms, ratings
+  16 ms, post candidates 13 ms (plans below).
+- businesses (~240-500 ms warm): ~0.30 s in score_business over 9,000 candidates (9000 calls, ~0.27 s
+  cumulative), ~0.10 s fetching rows, ~0.10 s in sum() inside scoring. Pure Python per-tenant cost.
+- posts (~410-700 ms warm): the candidate query returns 13,213 wide rows (width 1860 bytes: full
+  tenant text columns per post), ~0.14 s in the psycopg2 fetch, ~0.2 s in score_business for ~5,600
+  distinct tenants, plus the per-post sort/select.
+- The popularity cache only removes ~95 ms from businesses and nothing from posts (posts never
+  read popularity), so it cannot reach 150 ms. STOPPED per the brief; next options are the lead's.
+
+Seq Scans costing more than a few ms:
+- conversation_sessions (popularity arm): 45.8 ms, filter on created_at, no index led by created_at.
+- customer_business_follows (popularity arm): 7.5 ms (below the "few ms" line, noted).
+- session_ratings (signals): 9.5 ms seq scan on created_at.
+- tenant_channel_posts: 2.9 ms, tenants: 1.6-3.5 ms (small).
+
+Explore B1 ranked endpoints: performance evidence
+Generated 2026-11-12T13:06:50+00:00
+Hardware: developer laptop (macOS-27.0.1-arm64-arm-64bit), Postgres in a local Docker container, default settings, single connection per call. Production numbers will differ.
+Seed scale factor: 1.0 (1.0 = full plan size). Seed time: 73.4s
+Row counts: tenants=10000, customer_users=10001, customer_business_follows=99990, conversation_sessions=500000, session_ratings=100000, tenant_channel_posts=30000
+Customers timed: 50 (incl. heaviest follower and a no-history customer); variants: {'v1': 44, 'default': 6}
+Method: fresh Session per call, 5 discarded warm-ups, ranked_businesses(page_size=12) and ranked_channel_posts(limit=6) through ExploreFeedService.
+
+businesses: p50=296.8ms p95=939.7ms max=3833.7ms (budget p95 < 150ms)
+posts: p50=571.1ms p95=1065.2ms max=3537.1ms (budget p95 < 150ms)
+
+Note: conversation_sessions has no index led by created_at (only (source, created_at)),
+so the sessions arm of the popularity union is the likely scan. See the plans below.
+
+=== EXPLAIN (ANALYZE, BUFFERS): candidate select (tenants) ===
+Seq Scan on tenants  (cost=0.00..329.00 rows=8100 width=79) (actual time=0.090..4.186 rows=9000 loops=1)
+  Filter: ((is_publicly_listed IS TRUE) AND (public_slug IS NOT NULL) AND (status = 'ACTIVE'::tenant_status))
+  Rows Removed by Filter: 1000
+  Buffers: shared hit=204
+Planning Time: 1.459 ms
+Execution Time: 4.695 ms
+
+=== EXPLAIN (ANALYZE, BUFFERS): popularity union (follows + sessions) ===
+(statement not captured)
+=== EXPLAIN (ANALYZE, BUFFERS): signals: chats ===
+HashAggregate  (cost=2388.89..2396.66 rows=777 width=24) (actual time=3.311..3.317 rows=20 loops=1)
+  Group Key: tenant_id
+  Batches: 1  Memory Usage: 49kB
+  Buffers: shared hit=1008
+  ->  Bitmap Heap Scan on conversation_sessions  (cost=28.70..2384.85 rows=808 width=24) (actual time=0.561..3.051 rows=1000 loops=1)
+        Recheck Cond: ((customer_user_id = 'a9f7e979-65d6-cf79-9a52-9102a973b8b9'::uuid) AND (last_message_at >= '2026-05-16 13:06:45.814477+00'::timestamp with time zone))
+        Heap Blocks: exact=1000
+        Buffers: shared hit=1008
+        ->  Bitmap Index Scan on ix_conversation_sessions_customer  (cost=0.00..28.50 rows=808 width=0) (actual time=0.445..0.445 rows=1000 loops=1)
+              Index Cond: ((customer_user_id = 'a9f7e979-65d6-cf79-9a52-9102a973b8b9'::uuid) AND (last_message_at >= '2026-05-16 13:06:45.814477+00'::timestamp with time zone))
+              Buffers: shared hit=8
+Planning Time: 0.658 ms
+Execution Time: 3.582 ms
+
+=== EXPLAIN (ANALYZE, BUFFERS): signals: ratings ===
+GroupAggregate  (cost=6077.14..6080.38 rows=162 width=48) (actual time=46.202..46.256 rows=20 loops=1)
+  Group Key: conversation_sessions.tenant_id
+  Buffers: shared hit=2637
+  ->  Sort  (cost=6077.14..6077.54 rows=162 width=20) (actual time=46.161..46.189 rows=333 loops=1)
+        Sort Key: conversation_sessions.tenant_id
+        Sort Method: quicksort  Memory: 45kB
+        Buffers: shared hit=2637
+        ->  Hash Join  (cost=2990.75..6071.19 rows=162 width=20) (actual time=1.987..45.501 rows=333 loops=1)
+              Hash Cond: (session_ratings.session_id = conversation_sessions.id)
+              Buffers: shared hit=2637
+              ->  Seq Scan on session_ratings  (cost=0.00..2884.00 rows=74837 width=20) (actual time=0.026..35.228 rows=74769 loops=1)
+                    Filter: (created_at >= '2026-05-16 13:06:45.814477+00'::timestamp with time zone)
+                    Rows Removed by Filter: 25231
+                    Buffers: shared hit=1634
+              ->  Hash  (cost=2977.21..2977.21 rows=1083 width=32) (actual time=1.793..1.799 rows=1000 loops=1)
+                    Buckets: 2048  Batches: 1  Memory Usage: 79kB
+                    Buffers: shared hit=1003
+                    ->  Bitmap Heap Scan on conversation_sessions  (cost=16.82..2977.21 rows=1083 width=32) (actual time=0.265..1.591 rows=1000 loops=1)
+                          Recheck Cond: (customer_user_id = 'a9f7e979-65d6-cf79-9a52-9102a973b8b9'::uuid)
+                          Heap Blocks: exact=1000
+                          Buffers: shared hit=1003
+                          ->  Bitmap Index Scan on ix_conversation_sessions_customer_user_id  (cost=0.00..16.54 rows=1083 width=0) (actual time=0.182..0.185 rows=1000 loops=1)
+                                Index Cond: (customer_user_id = 'a9f7e979-65d6-cf79-9a52-9102a973b8b9'::uuid)
+                                Buffers: shared hit=3
+Planning:
+  Buffers: shared hit=17
+Planning Time: 1.304 ms
+Execution Time: 46.399 ms
+
+=== EXPLAIN (ANALYZE, BUFFERS): post candidates ===
+Hash Left Join  (cost=1716.28..2747.57 rows=13040 width=1860) (actual time=9.922..32.790 rows=13158 loops=1)
+  Hash Cond: (tenant_channel_posts.tenant_id = customer_business_follows.tenant_id)
+  Filter: ((tenants.is_publicly_listed IS TRUE) OR (customer_business_follows.id IS NOT NULL))
+  Buffers: shared hit=728
+  ->  Hash Join  (cost=441.50..1438.54 rows=13040 width=1860) (actual time=8.767..27.782 rows=13158 loops=1)
+        Hash Cond: (tenant_channel_posts.tenant_id = tenants.id)
+        Buffers: shared hit=713
+        ->  Seq Scan on tenant_channel_posts  (cost=0.00..959.00 rows=14489 width=1274) (actual time=0.012..9.827 rows=14611 loops=1)
+              Filter: ((published_at IS NOT NULL) AND (published_at >= '2026-10-13 13:06:48.514436+00'::timestamp with time zone) AND (status = 'published'::channel_post_status))
+              Rows Removed by Filter: 15389
+              Buffers: shared hit=509
+        ->  Hash  (cost=329.00..329.00 rows=9000 width=602) (actual time=8.702..8.704 rows=9000 loops=1)
+              Buckets: 16384  Batches: 1  Memory Usage: 1167kB
+              Buffers: shared hit=204
+              ->  Seq Scan on tenants  (cost=0.00..329.00 rows=9000 width=602) (actual time=0.012..3.461 rows=9000 loops=1)
+                    Filter: (status = 'ACTIVE'::tenant_status)
+                    Rows Removed by Filter: 1000
+                    Buffers: shared hit=204
+  ->  Hash  (cost=1262.00..1262.00 rows=1023 width=32) (actual time=1.135..1.136 rows=1000 loops=1)
+        Buckets: 1024  Batches: 1  Memory Usage: 71kB
+        Buffers: shared hit=15
+        ->  Bitmap Heap Scan on customer_business_follows  (cost=16.22..1262.00 rows=1023 width=32) (actual time=0.177..0.401 rows=1000 loops=1)
+              Recheck Cond: (customer_user_id = 'a9f7e979-65d6-cf79-9a52-9102a973b8b9'::uuid)
+              Heap Blocks: exact=13
+              Buffers: shared hit=15
+              ->  Bitmap Index Scan on ix_customer_business_follows_customer_user_id  (cost=0.00..15.96 rows=1023 width=0) (actual time=0.087..0.087 rows=1000 loops=1)
+                    Index Cond: (customer_user_id = 'a9f7e979-65d6-cf79-9a52-9102a973b8b9'::uuid)
+                    Buffers: shared hit=2
+Planning:
+  Buffers: shared hit=24
+Planning Time: 1.128 ms
+Execution Time: 33.765 ms
+
