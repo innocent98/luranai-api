@@ -144,13 +144,13 @@ def logout_admin(request: Request, response: Response, db: Session = Depends(get
 
     from app.api.deps import extract_token, revoke_token
     from app.db.models.refresh_token import RefreshToken
-    from jose import jwt as jose_jwt
+    import jwt
 
     # Revoke current access token's jti
     token = extract_token(request)
     if token:
         try:
-            payload = jose_jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+            payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
             jti = payload.get("jti")
             exp = payload.get("exp", 0)
             if jti:

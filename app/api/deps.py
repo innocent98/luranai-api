@@ -5,7 +5,7 @@ from uuid import UUID
 
 import redis as redis_lib
 from fastapi import Depends, HTTPException, Request, status
-from jose import JWTError, jwt
+import jwt
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -175,7 +175,7 @@ async def get_current_user(
 
         return user
 
-    except JWTError as err:
+    except jwt.PyJWTError as err:
         raise credentials_exception from err
 
 
@@ -219,7 +219,7 @@ async def get_current_customer(
         if not customer or not customer.is_active:
             raise credentials_exception
         return customer
-    except JWTError as err:
+    except jwt.PyJWTError as err:
         raise credentials_exception from err
 
 
@@ -246,7 +246,7 @@ async def get_current_marketer(
 
     try:
         payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
-    except JWTError as err:
+    except jwt.PyJWTError as err:
         raise credentials_exception from err
 
     marketer_id = marketer_id_from_claims(payload)
@@ -429,7 +429,7 @@ async def get_current_user_or_platform_admin(
 
         raise credentials_exception
 
-    except JWTError as err:
+    except jwt.PyJWTError as err:
         raise credentials_exception from err
 
 
@@ -508,7 +508,7 @@ async def get_current_platform_admin(
 
         return admin
 
-    except JWTError as err:
+    except jwt.PyJWTError as err:
         raise credentials_exception from err
 
 

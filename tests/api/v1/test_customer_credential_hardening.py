@@ -313,7 +313,7 @@ def test_media_paths_never_echo_the_credential(client, db, path):
 def _customer_bearer(customer_id) -> dict:
     from datetime import timedelta
 
-    from jose import jwt
+    import jwt
 
     token = jwt.encode(
         {

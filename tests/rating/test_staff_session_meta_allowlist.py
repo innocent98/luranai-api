@@ -10,7 +10,7 @@ from unittest.mock import AsyncMock, patch
 from uuid import UUID, uuid4
 
 from fastapi.testclient import TestClient
-from jose import jwt
+import jwt
 
 from app.api.deps import get_current_platform_admin
 from app.core.config import settings

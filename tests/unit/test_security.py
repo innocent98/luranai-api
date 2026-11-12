@@ -2,11 +2,13 @@
 
 from unittest.mock import MagicMock
 
+import pytest
+
 
 class TestCreateAccessToken:
     def test_includes_jti_claim(self):
         from app.core.security import create_access_token
-        from jose import jwt
+        import jwt
         from app.core.config import settings
 
         token = create_access_token(subject="user-123")
@@ -16,7 +18,7 @@ class TestCreateAccessToken:
 
     def test_jti_unique_per_token(self):
         from app.core.security import create_access_token
-        from jose import jwt
+        import jwt
         from app.core.config import settings
 
         t1 = create_access_token(subject="user-123")
@@ -75,3 +77,90 @@ class TestCookieHelpers:
         clear_auth_cookies(response)
 
         assert response.delete_cookie.call_count == 2
+
+
+class TestJoseTokenCompatibility:
+    """Tokens minted by the old python-jose path must still verify under PyJWT.
+
+    The token below is assembled by hand (base64url + HMAC-SHA256) exactly as
+    python-jose emitted it: compact JSON header ``{"alg":"HS256","typ":"JWT"}``,
+    compact JSON claims, same signing secret. No JWT library is involved in
+    building it, so this proves wire-format compatibility across the swap.
+    """
+
+    @staticmethod
+    def _hand_mint(claims: dict, secret: str, header: dict | None = None) -> str:
+        import base64
+        import hashlib
+        import hmac
+        import json
+
+        def b64(raw: bytes) -> str:
+            return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+
+        hdr = header or {"alg": "HS256", "typ": "JWT"}
+        signing_input = (
+            b64(json.dumps(hdr, separators=(",", ":")).encode())
+            + "."
+            + b64(json.dumps(claims, separators=(",", ":")).encode())
+        )
+        sig = hmac.new(secret.encode(), signing_input.encode(), hashlib.sha256).digest()
+        return signing_input + "." + b64(sig)
+
+    def test_legacy_format_token_decodes(self):
+        import time
+
+        import jwt
+
+        from app.core.config import settings
+
+        claims = {
+            "exp": int(time.time()) + 600,
+            "sub": "user-123",
+            "jti": "legacy-jti-1",
+            "auth_type": "customer",
+        }
+        token = self._hand_mint(claims, settings.SECRET_KEY)
+        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+        assert payload == claims
+
+    def test_new_token_is_plain_hs256_compact_jwt(self):
+        import jwt
+
+        from app.core.config import settings
+        from app.core.security import create_access_token
+
+        token = create_access_token(subject="user-123")
+        assert isinstance(token, str)
+        assert token.count(".") == 2
+        assert jwt.get_unverified_header(token)["alg"] == settings.ALGORITHM
+
+    def test_expired_token_raises_expired_signature_error(self):
+        import time
+
+        import jwt
+
+        from app.core.config import settings
+
+        token = self._hand_mint({"exp": int(time.time()) - 5, "sub": "u"}, settings.SECRET_KEY)
+        with pytest.raises(jwt.ExpiredSignatureError):
+            jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+        # Callers catch the base class; the subclass relationship must hold.
+        assert issubclass(jwt.ExpiredSignatureError, jwt.PyJWTError)
+
+    def test_wrong_secret_garbage_and_alg_none_are_rejected(self):
+        import time
+
+        import jwt
+
+        from app.core.config import settings
+
+        exp = int(time.time()) + 600
+        wrong = self._hand_mint({"exp": exp, "sub": "u"}, "not-the-secret")
+        with pytest.raises(jwt.PyJWTError):
+            jwt.decode(wrong, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+        with pytest.raises(jwt.PyJWTError):
+            jwt.decode("not.a.jwt", settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+        unsigned = self._hand_mint({"exp": exp, "sub": "u"}, "", {"alg": "none", "typ": "JWT"})
+        with pytest.raises(jwt.PyJWTError):
+            jwt.decode(unsigned, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])

@@ -3,8 +3,7 @@
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from jose import JWTError
-from jose import jwt as jose_jwt
+import jwt
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -71,8 +70,8 @@ def _expire_legacy_customer_cookies(response: Response, request: Request) -> Non
     legacy = request.cookies.get("access_token")
     if legacy:
         try:
-            claims = jose_jwt.decode(legacy, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
-        except JWTError:
+            claims = jwt.decode(legacy, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+        except jwt.PyJWTError:
             return
         if claims.get("auth_type") == "customer":
             response.delete_cookie(key="access_token", path="/")
@@ -253,7 +252,7 @@ def logout_customer(request: Request, response: Response, db: Session = Depends(
     token = extract_customer_token(request)
     if token:
         try:
-            payload = jose_jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+            payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
             jti = payload.get("jti")
             exp = payload.get("exp", 0)
             # The legacy cookie fallback can surface a tenant token; never revoke those here.

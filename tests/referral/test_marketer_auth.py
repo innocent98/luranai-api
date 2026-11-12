@@ -11,7 +11,7 @@ from uuid import uuid4
 
 import pytest
 from fastapi import Depends
-from jose import jwt
+import jwt
 from sqlalchemy import select
 
 from app.api.deps import get_current_marketer

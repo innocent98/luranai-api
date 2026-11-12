@@ -14,7 +14,7 @@ import hmac
 from uuid import UUID
 
 from fastapi import HTTPException, Request, status
-from jose import JWTError, jwt
+import jwt
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -50,7 +50,7 @@ def optional_customer(request: Request, db: Session) -> CustomerUser | None:
         if jti and is_token_revoked(jti):
             return None
         customer = db.get(CustomerUser, UUID(str(payload.get("sub"))))
-    except (JWTError, ValueError, TypeError):
+    except (jwt.PyJWTError, ValueError, TypeError):
         return None
     return customer if customer is not None and customer.is_active else None
 

@@ -20,7 +20,7 @@ statistical timing analysis impractical.
 """
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
-from jose import JWTError, jwt
+import jwt
 from loguru import logger
 from sqlalchemy.orm import Session
 
@@ -68,7 +68,7 @@ def _extract_jti(token: str | None) -> str | None:
         return None
     try:
         payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
-    except JWTError:
+    except jwt.PyJWTError:
         return None
     jti = payload.get("jti")
     return str(jti) if jti else None
