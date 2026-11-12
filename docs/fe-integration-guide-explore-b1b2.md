@@ -1,13 +1,12 @@
 # FE integration guide: Explore B1 (ranked lists, events, privacy controls) and B2 (2026-11-12, DRAFT)
 
-> **Captured LOCALLY against the app run from the feature branch (not staging); staging recapture follows after merge.**
+> **Captured LOCALLY against the app run from the feature branches (not staging); staging recapture follows after merge. B1 and B2 were captured in two runs on two branches, see below.**
 
 Audience: the chat client (customer app, the Explore tab). Contract version `explore-b1b2-v1` (with the F4 amendment:
-`DELETE /customer/explore/activity` returns `200` with a JSON body). **This draft covers B1 only.** The B2 section at the
-end is a pending heading.
+`DELETE /customer/explore/activity` returns `200` with a JSON body). **This draft covers B1 (sections 1 to 7) and B2 (the "B2" part at the end, B2.1 to B2.10).**
 
-Every body, status code, error string and header below was copied from a real response of the API running locally from
-the `feature/explore-b1b2-backend` branch (throwaway Postgres at the B1 migration head, a real throwaway Redis so the
+Every body, status code, error string and header below was copied from a real response of the API running locally (B1
+sections: the `feature/explore-b1b2-backend` branch; B2 sections: `feature/explore-b2-backend`, captures [55] to [140], on a fresh database, so ids differ between the two parts) (throwaway Postgres at the B1 migration head, a real throwaway Redis so the
 `429` limiter captures are real, API on `:8101`, LLM never called), captured by `scripts/capture_explore_b1b2.py` into
 `docs/captures/explore-b1b2/`. **`[NN]` is the capture file number** (`docs/captures/explore-b1b2/NN-*.json`; the index
 `00-index.md` also lists the database row counts that were checked directly). Where a response list is shorter than the
@@ -39,8 +38,8 @@ header from these captures. The browser cookie flow on these endpoints was not e
   honoured: when it is `false` the server stores no events for that customer and ranks without their profile. Shapes do
   not change either way.
 * **Dark behind a flag:** events storage is behind `EXPLORE_EVENTS_ENABLED` (default ON). When it is OFF the events
-  endpoint still answers `204` and stores nothing [51]; ranked reads and Clear are unaffected [52] [53]. B2 flags are
-  not part of this draft.
+  endpoint still answers `204` and stores nothing [51]; ranked reads and Clear are unaffected [52] [53]. The B2 flag
+  (`EXPLORE_INTERACTIONS_ENABLED`, default ON) is covered in section B2.7.
 
 ## 2. Endpoints
 
@@ -836,7 +835,7 @@ customer cannot see: events for them are dropped silently.
 * `business_slug` and `business_logo_url` can be `null`; check before building links.
 * The events endpoint returns an empty body (`204`); do not call `.json()` on it.
 * `DELETE /activity` is `200` **with** a body (not `204`). `deleted.events` is a number inside an object.
-* B1 posts have no `engagement` key yet [15]; it arrives with B2 as a sibling of the post fields.
+* B1 posts have no `engagement` key [15]; with B2 it is a sibling of the post fields (section B2.3), `share_url` can be `null`, and the F5 reaction response IS the engagement object (not wrapped).
 
 ## 5. State and polling guidance
 
@@ -855,7 +854,7 @@ customer cannot see: events for them are dropped silently.
 ## 6. UX consequences the FE must surface
 
 1. **Clear my Explore activity deletes events, not reactions.** The `message` in the response says so; show it. Do not
-   write copy that promises reactions are removed. (Reactions arrive in B2.)
+   write copy that promises reactions are removed (reactions are covered in section B2; the B2 captures [106] [107] show they survive).
 2. **Turning Personalise off does not delete past events.** Offer "Clear my Explore activity" next to the switch and say
    so in the copy.
 3. **Stop sending events when Personalise is off** (see section 5), and do not tell the customer the app "stopped
@@ -921,4 +920,729 @@ was edited on either side.
    `429` bodies and `retry-after: 60`, F4 `200` body and idempotent second call, Clear not gated by the flag) matched
    the contract.
 
-## B2 (reactions, engagement, permalink, attribution) — pending
+## B2 (reactions, engagement, permalink, attribution)
+
+Captures [55] to [140]. They were taken on `feature/explore-b2-backend` (B1 plus B2) against a **fresh** scratch database, so
+every id and timestamp in this part is a different placeholder from the ones in the B1 sections above; do not try to match
+ids across the two parts. `CUSTOMER_FRONTEND_URL` was set to the placeholder `https://chat.example.com` on the server, so
+`share_url` values use that host. The model and retrieval were stubbed inside the server process (the LLM was never
+called), so chat reply text is a stub; see section B2.6. Both B2 flags default ON; the dark pass is section B2.7.
+
+### B2.1 What B2 is, in the FE's terms
+
+* **Reactions.** A customer can react to a channel post with one of five types: `upvote`, `celebrate`, `love`, `neutral`,
+  `downvote`. One reaction per customer per post; setting a new one replaces the old one.
+* **`downvote` is private.** Only `upvote`, `celebrate` and `love` are ever counted or returned. A `downvote` (and a
+  `neutral`) is visible **only to the customer who set it**, as their own `my_reaction`. In B2 a downvote also hides that one post
+  from that customer's Explore posts column and nothing else.
+* **`engagement` on every post.** The channel feed, the post detail and the Explore posts column all carry an `engagement`
+  object (counts, the caller's own reaction, a share link).
+* **Public share link.** `GET /api/v1/public/channels/{post_id}` needs no login. It is what a shared `/c/{post_id}` link on the
+  chat app loads, for the preview and the logged-out page.
+* **Attribution.** When a chat starts from a post, the chat client sends `source: "explore_channel_post"` and a `source_meta`
+  object on the first message so the business can see where the chat came from.
+
+### B2.2 Reactions (F5)
+
+Both endpoints need the customer session and share one limiter (60 writes per minute per customer, PUT and DELETE together).
+
+#### `PUT /api/v1/customer/channels/{post_id}/reaction`
+
+Request body `{"type": "upvote" | "celebrate" | "love" | "neutral" | "downvote"}`. Response `200` is **the engagement object
+itself** (not wrapped in anything), with `Content-Type: application/json`, no `Cache-Control`.
+
+Request [55] and response [55] (customer R1, first reaction on a post nobody reacted to):
+
+```json
+{
+  "type": "upvote"
+}
+```
+
+```json
+{
+  "counts": {
+    "upvote": 1,
+    "celebrate": 0,
+    "love": 0
+  },
+  "my_reaction": "upvote",
+  "share_url": "https://chat.example.com/c/0769923d-33e7-4d2b-9728-f6c7377a779b"
+}
+```
+
+The five types, in the order they were sent by the same customer on the same post (each replaced the one before) [55] to [59]:
+
+| type sent | response `counts` | `my_reaction` | capture |
+|---|---|---|---|
+| `upvote` | `{"upvote": 1, "celebrate": 0, "love": 0}` | `"upvote"` | [55] |
+| `celebrate` | `{"upvote": 0, "celebrate": 1, "love": 0}` | `"celebrate"` | [56] |
+| `love` | `{"upvote": 0, "celebrate": 0, "love": 1}` | `"love"` | [57] |
+| `neutral` | `{"upvote": 0, "celebrate": 0, "love": 0}` | `"neutral"` | [58] |
+| `downvote` | `{"upvote": 0, "celebrate": 0, "love": 0}` | `"downvote"` | [59] |
+
+Note [59]: after the `downvote` the counts are all zero **and there is no downvote count anywhere**; the only trace is
+`my_reaction: "downvote"` in this customer's own response.
+
+Replace [60] (`love`) then [61] (`upvote`): love goes 1 to 0, upvote 0 to 1, and the database holds exactly one row for the
+(customer, post) pair:
+
+```json
+{
+  "counts": {
+    "upvote": 1,
+    "celebrate": 0,
+    "love": 0
+  },
+  "my_reaction": "upvote",
+  "share_url": "https://chat.example.com/c/0769923d-33e7-4d2b-9728-f6c7377a779b"
+}
+```
+
+Repeat the identical PUT [62]: `200`, same body, nothing changes:
+
+```json
+{
+  "counts": {
+    "upvote": 1,
+    "celebrate": 0,
+    "love": 0
+  },
+  "my_reaction": "upvote",
+  "share_url": "https://chat.example.com/c/0769923d-33e7-4d2b-9728-f6c7377a779b"
+}
+```
+
+#### `DELETE /api/v1/customer/channels/{post_id}/reaction` (Undo)
+
+No body. `200` with the engagement object, `my_reaction: null` [63]. Idempotent: a second DELETE with nothing left is still `200` [64]:
+
+```json
+{
+  "counts": {
+    "upvote": 0,
+    "celebrate": 0,
+    "love": 0
+  },
+  "my_reaction": null,
+  "share_url": "https://chat.example.com/c/0769923d-33e7-4d2b-9728-f6c7377a779b"
+}
+```
+
+#### Errors on both endpoints
+
+| Status | When | Body | Capture |
+|---|---|---|---|
+| `401` | no session | `{"detail": "Could not validate customer credentials"}`, header `www-authenticate: Bearer` | [65] [66] |
+| `404` | post unknown, **or** its tenant is unlisted and the caller does not follow it, **or** the post is archived, a draft, or its tenant is suspended | `{"detail": "Channel post not found"}` | [67] to [76] |
+| `404` | the whole feature is switched off (section B2.7) | `{"detail": "Not Found"}` | [131] [132] [133] |
+| `422` | malformed `post_id` | native; `loc` is `["path","post_id"]` | [77] |
+| `422` | unknown `type` | `loc` `["body","type"]`, `msg` `Input should be 'upvote', 'celebrate', 'love', 'neutral' or 'downvote'` | [78] |
+| `422` | extra key in the body | `loc` `["body","x"]`, `msg` `Extra inputs are not permitted` | [79] |
+| `422` | `type` missing | `loc` `["body","type"]`, `msg` `Field required` | [80] |
+| `429` | more than 60 writes in 60 s | below | [81] [82] |
+
+**The 404 is identical for every cause** (checked across 10 requests: one distinct body). The FE cannot and must not try to
+tell "does not exist" from "you may not see it" (never a `403`). A rejected request stores nothing (R1 holds no row after the
+422s).
+
+`429` [81] (the 61st write after 30 PUT and 30 DELETE; the first 60 all answered `200`), header `retry-after: 60`; the same
+bucket refuses a DELETE [82]:
+
+```json
+{
+  "detail": {
+    "error": "Rate limit exceeded",
+    "limit": 60,
+    "window_seconds": 60,
+    "retry_after_seconds": 60
+  }
+}
+```
+
+**Trap: Undo after the post became invisible [108] to [112].** A customer reacted `love` to a post of a listed tenant [108]. The
+tenant was then unlisted. A new `PUT` answers `404` [111]. The Undo `DELETE` **removes the customer's reaction row** (database
+reactions for that customer: 1 before, 0 after) **but still answers `404`** [112], because the post is no longer visible:
+
+```json
+{
+  "detail": "Channel post not found"
+}
+```
+
+On a `404` to an Undo, drop the reaction from local state and remove the card; do not retry and do not show an error.
+
+#### A follower of an unlisted tenant
+
+A customer who **follows** an unlisted tenant still sees its posts and can react. `share_url` is `null` because an unlisted
+business has no public link. Detail [83] (customer B):
+
+```json
+{
+  "id": "0061702b-18a5-41e7-94c3-64f2e3a27000",
+  "tenant_id": "6e7d12dc-6569-4d7a-9094-79b7e78c42b8",
+  "business_name": "Quiet Clinic",
+  "business_slug": "quiet-clinic",
+  "business_logo_url": null,
+  "title": "Quiet notice",
+  "excerpt": "Quiet notice: a short preview of the update.",
+  "cover_image_url": null,
+  "cta_label": null,
+  "cta_url": null,
+  "is_pinned": false,
+  "is_following": true,
+  "published_at": "2026-11-12T10:07:04.956606Z",
+  "engagement": {
+    "counts": {
+      "upvote": 0,
+      "celebrate": 0,
+      "love": 0
+    },
+    "my_reaction": null,
+    "share_url": null
+  },
+  "content": "Quiet notice. Full content of the update, long enough to be valid."
+}
+```
+
+PUT [86] by the same customer:
+
+```json
+{
+  "counts": {
+    "upvote": 0,
+    "celebrate": 1,
+    "love": 0
+  },
+  "my_reaction": "celebrate",
+  "share_url": null
+}
+```
+
+A customer who does **not** follow that tenant gets `404 {"detail": "Channel post not found"}` on the detail [84], the same as an
+unknown id [85].
+
+### B2.3 `engagement` on the feeds (F7)
+
+`engagement` is a **sibling key of the post fields**: not inside any `meta`, not wrapped. It has exactly `counts`
+(always `upvote`, `celebrate`, `love`, zeros included), `my_reaction` (`null`, or one of the five types, **the caller's own
+only**) and `share_url` (string or `null`).
+
+**`GET /api/v1/customer/channels`** [95] (customer A, `following_only` default; `has_more` is a sibling of `posts`). The three posts
+are the complete response:
+
+```json
+{
+  "posts": [
+    {
+      "id": "7c6cf2e8-c7e2-4f02-bf51-860db666b39a",
+      "tenant_id": "a8bb3d4e-58b8-458a-89c2-9d8dda7c6ed3",
+      "business_name": "Ife Bakes",
+      "business_slug": "ife-bakes",
+      "business_logo_url": null,
+      "title": "New menu",
+      "excerpt": "New menu: a short preview of the update.",
+      "cover_image_url": null,
+      "cta_label": null,
+      "cta_url": null,
+      "is_pinned": true,
+      "is_following": true,
+      "published_at": "2026-11-11T08:07:04.922491Z",
+      "engagement": {
+        "counts": {
+          "upvote": 0,
+          "celebrate": 0,
+          "love": 0
+        },
+        "my_reaction": null,
+        "share_url": "https://chat.example.com/c/7c6cf2e8-c7e2-4f02-bf51-860db666b39a"
+      }
+    },
+    {
+      "id": "8ed9f30b-b013-4a47-88cd-250372003585",
+      "tenant_id": "a8bb3d4e-58b8-458a-89c2-9d8dda7c6ed3",
+      "business_name": "Ife Bakes",
+      "business_slug": "ife-bakes",
+      "business_logo_url": null,
+      "title": "Weekend special",
+      "excerpt": "Weekend special: a short preview of the update.",
+      "cover_image_url": null,
+      "cta_label": null,
+      "cta_url": null,
+      "is_pinned": false,
+      "is_following": true,
+      "published_at": "2026-11-12T11:07:04.930254Z",
+      "engagement": {
+        "counts": {
+          "upvote": 1,
+          "celebrate": 1,
+          "love": 1
+        },
+        "my_reaction": "downvote",
+        "share_url": "https://chat.example.com/c/8ed9f30b-b013-4a47-88cd-250372003585"
+      }
+    },
+    {
+      "id": "334ac734-b0ac-4200-b73b-991bac5139bc",
+      "tenant_id": "6d5939fa-f8f6-4100-8757-091ebe47a624",
+      "business_name": "Naija Ledger",
+      "business_slug": "naija-ledger",
+      "business_logo_url": null,
+      "title": "Old changelog",
+      "excerpt": "Old changelog: a short preview of the update.",
+      "cover_image_url": null,
+      "cta_label": null,
+      "cta_url": null,
+      "is_pinned": false,
+      "is_following": true,
+      "published_at": "2026-10-03T14:07:04.945043Z",
+      "engagement": {
+        "counts": {
+          "upvote": 0,
+          "celebrate": 0,
+          "love": 0
+        },
+        "my_reaction": null,
+        "share_url": "https://chat.example.com/c/334ac734-b0ac-4200-b73b-991bac5139bc"
+      }
+    }
+  ],
+  "has_more": false
+}
+```
+
+In [95] the caller's own reactions are: [('New menu', None), ('Weekend special', 'downvote'), ('Old changelog', None)]. See B2.4 for the full A/B/third-customer proof.
+
+**`GET /api/v1/customer/channels/{post_id}`** detail [92]: the same key, next to `content`:
+
+```json
+{
+  "id": "8ed9f30b-b013-4a47-88cd-250372003585",
+  "tenant_id": "a8bb3d4e-58b8-458a-89c2-9d8dda7c6ed3",
+  "business_name": "Ife Bakes",
+  "business_slug": "ife-bakes",
+  "business_logo_url": null,
+  "title": "Weekend special",
+  "excerpt": "Weekend special: a short preview of the update.",
+  "cover_image_url": null,
+  "cta_label": null,
+  "cta_url": null,
+  "is_pinned": false,
+  "is_following": true,
+  "published_at": "2026-11-12T11:07:04.930254Z",
+  "engagement": {
+    "counts": {
+      "upvote": 1,
+      "celebrate": 1,
+      "love": 1
+    },
+    "my_reaction": "downvote",
+    "share_url": "https://chat.example.com/c/8ed9f30b-b013-4a47-88cd-250372003585"
+  },
+  "content": "Weekend special. Full content of the update, long enough to be valid."
+}
+```
+
+**`GET /api/v1/customer/explore/channel-posts`** [104] (`limit=2`): `engagement` sits next to `reasons`; `ranking_variant` is a top-level
+sibling of `posts`:
+
+```json
+{
+  "posts": [
+    {
+      "id": "0769923d-33e7-4d2b-9728-f6c7377a779b",
+      "tenant_id": "e2a0c7f7-fcf0-434f-b3cd-52437f0c4143",
+      "business_name": "Ibadan Tailors",
+      "business_slug": "ibadan-tailors",
+      "business_logo_url": null,
+      "title": "Ankara collection",
+      "excerpt": "Ankara collection: a short preview of the update.",
+      "cover_image_url": null,
+      "cta_label": null,
+      "cta_url": null,
+      "is_pinned": false,
+      "is_following": true,
+      "published_at": "2026-11-12T02:07:04.936810Z",
+      "engagement": {
+        "counts": {
+          "upvote": 0,
+          "celebrate": 0,
+          "love": 0
+        },
+        "my_reaction": null,
+        "share_url": "https://chat.example.com/c/0769923d-33e7-4d2b-9728-f6c7377a779b"
+      },
+      "reasons": [
+        "following",
+        "in_your_area"
+      ]
+    },
+    {
+      "id": "0061702b-18a5-41e7-94c3-64f2e3a27000",
+      "tenant_id": "6e7d12dc-6569-4d7a-9094-79b7e78c42b8",
+      "business_name": "Quiet Clinic",
+      "business_slug": "quiet-clinic",
+      "business_logo_url": null,
+      "title": "Quiet notice",
+      "excerpt": "Quiet notice: a short preview of the update.",
+      "cover_image_url": null,
+      "cta_label": null,
+      "cta_url": null,
+      "is_pinned": false,
+      "is_following": true,
+      "published_at": "2026-11-12T10:07:04.956606Z",
+      "engagement": {
+        "counts": {
+          "upvote": 0,
+          "celebrate": 1,
+          "love": 0
+        },
+        "my_reaction": "celebrate",
+        "share_url": null
+      },
+      "reasons": [
+        "following"
+      ]
+    }
+  ],
+  "ranking_variant": "v1"
+}
+```
+
+Cache: the Explore posts column keeps `Cache-Control: private, max-age=60` [87]; `/customer/channels` and its detail carry no `Cache-Control`
+header [92] [95]. A column fetched before a reaction can therefore lag it by up to a minute: **apply the PUT/DELETE response to
+local state** and do not re-fetch to confirm.
+
+**Detail visibility [83] [84] [85]:** `404 {"detail": "Channel post not found"}` for an unknown post and for a post of an unlisted tenant the caller does not follow; `200` for a follower of that tenant.
+
+**Finding (not in the contract): the list is looser than the detail and the reaction rule [96].** `GET /customer/channels?following_only=false&limit=30`
+for customer B returned a post of the **suspended** tenant ("Closed cafe post"), with `share_url: null`, although a reaction on that post
+answers `404` [75] and its permalink answers `404` [118]. The detail of that post was not exercised. Until this is settled, treat a `404` on a reaction as "remove the card".
+
+### B2.4 The privacy proof: downvote is private
+
+One post, five customers. State after the reactions: B `upvote`, E `celebrate`, H `love`, **A `downvote`**, a third customer
+nothing. Reaction responses [88] [89] [90] [91], then each customer reads the same post [92] [93] [94]:
+
+| Viewer | `engagement.counts` | `my_reaction` | Capture |
+|---|---|---|---|
+| B (upvoted) | `{"upvote": 1, "celebrate": 1, "love": 1}` | `"upvote"` | [93] |
+| A (downvoted) | `{"upvote": 1, "celebrate": 1, "love": 1}` | `"downvote"` | [92] |
+| third customer (never reacted) | `{"upvote": 1, "celebrate": 1, "love": 1}` | `null` | [94] |
+
+A's `PUT downvote` response [91]:
+
+```json
+{
+  "counts": {
+    "upvote": 1,
+    "celebrate": 1,
+    "love": 1
+  },
+  "my_reaction": "downvote",
+  "share_url": "https://chat.example.com/c/8ed9f30b-b013-4a47-88cd-250372003585"
+}
+```
+
+Explore posts column (`GET /customer/explore/channel-posts`):
+
+* A before any reaction [87]: ['Weekend special', 'New menu', 'Morning classes', 'Harvest prices', 'Ankara collection', 'Photo contest']; `Weekend special` present: **True**.
+* A after the downvote [97]: ['New menu', 'Morning classes', 'Harvest prices', 'Ankara collection', 'Photo contest']; `Weekend special` present: **False**.
+* B (upvoted) [98]: ['Ankara collection', 'Quiet notice', 'Morning classes', 'Weekend special', 'Harvest prices', 'New menu']; `Weekend special` present: **True**.
+* third customer [99]: ['Weekend special', 'New menu', 'Morning classes', 'Ankara collection', 'Harvest prices', 'Photo contest']; `Weekend special` present: **True**.
+* A after Undo [101]: ['Weekend special', 'New menu', 'Morning classes', 'Harvest prices', 'Ankara collection', 'Photo contest']; `Weekend special` present: **True**.
+* the neutral customer [103]: ['Weekend special', 'New menu', 'Morning classes', 'Ankara collection', 'Harvest prices', 'Photo contest']; `Weekend special` present: **True**.
+
+So a downvote **hides that post from that customer's column only** and the post stays in everyone else's. Undo (`DELETE`) [100] restores
+it for A [101]. The neutral reaction [102] is stored, never counted and never shown to anyone, and the customer's column still holds the
+post [103]. Whether `neutral` has any ranking effect was **not** asserted live (shape only).
+
+Database after the proof: A's row `none` (undone), B's `upvote`, the neutral customer's `neutral`.
+
+### B2.5 Public permalink (F6) and Clear activity
+
+#### `GET /api/v1/public/channels/{post_id}` (no auth)
+
+Request [113]: no token. Response `200`, headers:
+
+```
+content-type: application/json
+cache-control: public, max-age=60
+vary: Origin
+```
+
+```json
+{
+  "id": "8ed9f30b-b013-4a47-88cd-250372003585",
+  "title": "Weekend special",
+  "excerpt": "Weekend special: a short preview of the update.",
+  "cover_image_url": null,
+  "business_name": "Ife Bakes",
+  "business_slug": "ife-bakes",
+  "business_logo_url": null,
+  "published_at": "2026-11-12T11:07:04.930254Z",
+  "counts": {
+    "upvote": 1,
+    "celebrate": 1,
+    "love": 1
+  }
+}
+```
+
+Exact key set: `id`, `title`, `excerpt`, `cover_image_url`, `business_name`, `business_slug`, `business_logo_url`, `published_at`, `counts`.
+There is **no** `tenant_id`, `content`, `my_reaction`, `cta_*`, `engagement` or `share_url`. A token is ignored [114]: the
+body is identical and carries no `my_reaction`.
+
+`Cache-Control: public, max-age=60` is on the `200` **only**; `404`, `422` and `429` carry none [115] [120] [121].
+
+| Status | When | Body | Capture |
+|---|---|---|---|
+| `404` | tenant unlisted, post archived, post draft, tenant suspended, unknown id (one identical body) | `{"detail": "Channel post not found"}` | [115] to [119] |
+| `404` | feature off | `{"detail": "Not Found"}` | [136] |
+| `422` | `post_id` not a uuid | native, `loc` `["path","post_id"]` | [120] |
+| `429` | more than 120 requests in 60 s from one IP | below | [121] |
+
+```json
+{
+  "detail": {
+    "error": "Rate limit exceeded",
+    "limit": 120,
+    "window_seconds": 60,
+    "retry_after_seconds": 60
+  }
+}
+```
+
+(`retry-after: 60`; the first 120 requests after the counter was cleared all answered `200`.)
+
+Unlisting takes effect at the origin at once [109] (`200`) to [110] (`404`). A CDN in front may keep serving the old `200` for up to
+60 s; that was **not exercised** here.
+
+#### Clear my Explore activity leaves reactions (F4)
+
+Customer CLR reacted `upvote` [105], sent one event, then cleared [106]. Direct database check: events 1 to 0, reactions 1 to 1.
+The reaction is still returned afterwards [107]. The body already says so:
+
+```json
+{
+  "deleted": {
+    "events": 1
+  },
+  "reactions_deleted": false,
+  "message": "Your Explore activity history was cleared. Your reactions were not removed; remove a reaction from the post itself."
+}
+```
+
+### B2.6 Chat attribution (F8)
+
+Captured through the real routes with the model, retrieval and automation **stubbed inside the server process**
+(`scripts/capture_stub_server.py`, the same three patches the unit tests use; the OpenAI key was replaced by an invalid
+placeholder). The reply text and `token_breakdown` in these responses come from the stub (note the negative `completion_tokens`: that is a stub artifact, not a
+real value). What is real is the request handling and the stored attribution, read back **directly from
+`conversation_sessions`** (no customer endpoint exposes `source_meta`).
+
+Sent as **top-level** keys of the body, on the first message of a new session only.
+
+Guest, `POST /api/v1/chat/message`, no token [122]. Request body:
+
+```json
+{
+  "message": "Is the weekend special still on?",
+  "tenant_id": "a8bb3d4e-58b8-458a-89c2-9d8dda7c6ed3",
+  "user_identifier": "guest-capture-1",
+  "source": "explore_channel_post",
+  "source_meta": {
+    "post_id": "8ed9f30b-b013-4a47-88cd-250372003585",
+    "position": 2,
+    "ranked": true,
+    "reason": "following"
+  }
+}
+```
+
+Response `200` (trimmed to the keys that matter; the full body is in the capture):
+
+```json
+{
+  "session_id": "5ec98503-ad9e-4018-812d-7dbb1933a5a0",
+  "message": {
+    "role": "assistant",
+    "content": "Here is your answer (stubbed model reply).",
+    "...": "id, session_id, retrieved_chunk_ids, token_count, attachments, reply_to, meta, created_at dropped here"
+  },
+  "user_message_attachments": [],
+  "should_escalate": false,
+  "escalation_reason": null,
+  "ticket_id": null
+}
+```
+
+Stored (direct database read) [122]:
+
+```json
+{
+  "source": "explore_channel_post",
+  "source_meta": {
+    "page": null,
+    "ranked": true,
+    "reason": "following",
+    "post_id": "8ed9f30b-b013-4a47-88cd-250372003585",
+    "position": 2,
+    "provider": null,
+    "category_filter": null,
+    "search_query_present": null,
+    "channel_connection_id": null
+  }
+}
+```
+
+Signed-in customer A, `POST /api/v1/customer/conversations/message`, the path the Explore Message flow uses [124]. Same request keys plus
+`Authorization`; the stored values are identical (`DB` read below):
+
+```json
+{
+  "source": "explore_channel_post",
+  "source_meta": {
+    "page": null,
+    "ranked": true,
+    "reason": "following",
+    "post_id": "8ed9f30b-b013-4a47-88cd-250372003585",
+    "position": 2,
+    "provider": null,
+    "category_filter": null,
+    "search_query_present": null,
+    "channel_connection_id": null
+  }
+}
+```
+
+| Case | Result | Capture |
+|---|---|---|
+| second message in the same session with a different `source` | `200`, the first `source` and `source_meta` stay | [123] |
+| `source` is a list (`["x"]`) | `200`, stored `source: "unknown"`, `source_meta: null` | [125] |
+| `source_meta` is a string (`"abc"`) | `200`, stored `source: "explore_channel_post"`, `source_meta: null` | [126] |
+| `source` is an unknown string (`"from_mars"`) | `200`, stored `source: "unknown"` | [127] |
+| `source_meta.post_id` is not a uuid | `200`, stored `post_id: null`, the other keys kept | [128] |
+
+Traps:
+
+* `source_meta.post_id` is a **string** (uuid text), not a number and not an object.
+* The stored `source_meta` always has the full set of keys (`page`, `ranked`, `reason`, `post_id`, `position`, `provider`,
+  `category_filter`, `search_query_present`, `channel_connection_id`); keys you did not send are `null` [122].
+* Attribution never fails a message: wrong types are stored as `unknown` / `null` and the answer is still `200`.
+* The only existing response that shows `source` is the visitor bootstrap `POST /api/v1/chat/sessions` [129]
+  (`"source": "explore_channel_post"`, **no** `source_meta` key). The customer's conversation list does not show either [130].
+  The staff session endpoints also carry `source`; they need a staff login and were **not exercised**.
+* **Deploy order: the backend ships to production before the chat client sends the new values.** An older backend coerces the unknown
+  source to `unknown` and drops `source_meta` without any error, so attribution is silently lost.
+
+### B2.7 The switched-off (dark) behaviour
+
+The interactions flag `EXPLORE_INTERACTIONS_ENABLED` defaults ON. With it OFF (server restarted with it false) [131] to [139]:
+
+| Request | Result | Capture |
+|---|---|---|
+| `PUT` / `DELETE` reaction | `404 {"detail": "Not Found"}` (not `Channel post not found`) | [131] [132] |
+| `PUT` reaction with no token | `404`, not `401`: the flag check runs first | [133] |
+| `GET /public/channels/{id}` | `404 {"detail": "Not Found"}` | [136] |
+| `PUT` reaction with a body that is valid JSON but invalid | `404` (not `422`) | [135] |
+| `PUT` reaction with a body that is **not JSON at all** | **`422`** `json_invalid` (trap) | [134] |
+| `GET /customer/channels`, detail, Explore column | `200`; `engagement` still present with the real counts and `my_reaction`; **`share_url` is `null` on every post** | [137] [138] [139] |
+
+```json
+{
+  "detail": [
+    {
+      "type": "json_invalid",
+      "loc": [
+        "body",
+        1
+      ],
+      "msg": "JSON decode error",
+      "input": {},
+      "ctx": {
+        "error": "Expecting property name enclosed in double quotes"
+      }
+    }
+  ]
+}
+```
+
+Database check: the reaction rows are untouched while dark. Turning the flag back on restores `share_url` [140].
+
+### B2.8 State and polling guidance
+
+* Apply the `PUT`/`DELETE` response to local state; it is the whole engagement object. Do not re-fetch the post to confirm.
+* The Explore posts column is cacheable privately for 60 s; counts on it can lag a minute. A downvote should remove the card locally
+  at once; do not rely on the next column fetch.
+* Reaction writes are not queued: if a write fails (`429`, `5xx`, network) revert the optimistic state. Never retry in a loop.
+* Permalink data may be CDN-cached up to 60 s.
+* A `404` with `"Not Found"` on a reaction means the feature is switched off: hide the reaction UI for the session. A `404` with
+  `"Channel post not found"` means this post: remove the card.
+
+### B2.9 UX consequences the FE must surface
+
+1. **A downvote collapses the card with an Undo.** Undo is `DELETE .../reaction`. Say nothing that promises "fewer posts from this
+   business": in B2 the server hides **only that post, for that customer** [97] [101]. The tenant-level effect is not built.
+2. **Never show neutral or downvote counts**, and never show anyone else's reaction. `counts` has three keys only; render those.
+   `my_reaction: "downvote"` is for the collapsed state of the owner only.
+3. **Hide the Share button when `share_url` is `null`** (unlisted business [83] [86], the feature switched off [137]). Do not build a link
+   yourself from the post id.
+4. **Hide the Message button when `business_slug` is `null`** (same rule as B1).
+5. **The permalink works logged out.** The chat app must serve `/c/{post_id}` to anonymous visitors, call the public endpoint, and
+   show a calm "not available" page on `404` (one body for every reason; do not say why).
+6. **Escape `title` and `excerpt` before putting them in OG/meta tags** (and escape for HTML text). They are tenant-written text.
+7. **A CDN may keep serving an unlisted permalink for up to 60 s.** Copy should not promise instant removal.
+8. **"Clear my Explore activity" deletes events, not reactions.** Use the response `message` or equivalent copy; offer "remove a
+   reaction from the post itself" [106] [107].
+9. **Send `source` / `source_meta` only after the backend deploy** (B2.6).
+10. **`429` copy, per limiter.** Reactions: "You are reacting too fast, try again in a minute" and revert the optimistic state
+    (60 writes/min shared by PUT and DELETE, `retry-after: 60`) [81]. Permalink: a generic "try again in a minute" page (120/min per IP) [121].
+    Events and Clear keep the B1 copy.
+11. **Undo may answer `404` after the post vanished** [112]: treat as done.
+
+### B2.10 Verification table
+
+| Behaviour | Status | Evidence |
+|---|---|---|
+| PUT for each of the five types; counts never include neutral/downvote | verified live | [55] to [59] |
+| replace love to upvote; PUT twice same; DELETE twice; one DB row | verified live | [60] to [64] |
+| 401 on PUT and DELETE | verified live | [65] [66] |
+| 404 identical body: unknown, unlisted+unfollowed, archived, draft, suspended (PUT and DELETE) | verified live | [67] to [76] |
+| 422 malformed uuid, unknown type, extra key, missing type | verified live | [77] to [80] |
+| 429 after 60 writes (PUT and DELETE share the bucket), `retry-after: 60` | verified live | [81] [82] |
+| DELETE after tenant unlisted removes own row (DB count), response 404 | verified live | [108] to [112] |
+| follower of an unlisted tenant: detail 200, react 200, `share_url` null | verified live | [83] [86] |
+| unfollowed unlisted tenant post: detail 404 | verified live | [84] [85] |
+| engagement on `/customer/channels`, detail, Explore column | verified live | [95] [92] [104] |
+| privacy proof (A/B/third views; column hides for A only; Undo restores) | verified live | [88] to [101] |
+| neutral stored, not counted | verified live (shape) | [102] [103] |
+| neutral has no ranking effect | **not verified live** | n/a |
+| Clear activity leaves reactions (DB count) | verified live | [105] to [107] |
+| permalink 200 exact key set, `Cache-Control` on 200 only | verified live | [113] [115] [120] [121] |
+| permalink 404 identical for unlisted, archived, draft, suspended, unknown | verified live | [115] to [119] |
+| permalink 422; 429 after 120 requests per IP | verified live | [120] [121] |
+| unlisting makes the origin permalink 404 at once | verified live | [109] [110] |
+| CDN behaviour of the permalink | **not verified live** | n/a |
+| attribution: guest and signed-in customer store `source` and `source_meta` (DB read) | verified live (model stubbed) | [122] [124] |
+| attribution with a real model reply | **not verified live** (reply is a stub) | n/a |
+| reused session keeps its source; malformed values still 200 | verified live | [123] [125] to [128] |
+| attribution via the staff session endpoints | **not verified live** (needs staff auth) | n/a |
+| `reason` values other than `following`, `ranked: false` | **not verified live** (unit-tested only) | n/a |
+| dark routes: 404 `Not Found`; malformed JSON 422; engagement kept with `share_url` null | verified live | [131] to [139] |
+| `share_url` null when `CUSTOMER_FRONTEND_URL` is unset | **not verified live** (set on every server run; null seen only for unlisted tenants and the dark pass) | n/a |
+| customer account deletion cascade of reactions | **not verified live** (no deletion path) | n/a |
+| cookie-based auth, Redis fail-open, staging/production behaviour | **not verified live** | n/a |
+
+### B2 contract discrepancies
+
+Real responses compared with F5 to F8 in `docs/superpowers/plans/2026-11-12-explore-b1b2-backend.md`. Nothing was edited on either side.
+
+1. **Undo after the post became invisible answers `404` although it removed the row** [112]. F5 says `DELETE` is idempotent `200`; it is not when the post fails the visibility rule. For the lead to confirm as intended.
+2. **A non-JSON body on a dark `PUT` answers `422`, not `404`** [134]. Valid JSON with a bad value answers `404` [135].
+3. **`GET /customer/channels?following_only=false` lists a suspended tenant's post** [96], while reaction and permalink answer `404` for it [75] [118]. The detail was not exercised.
+4. **Stored `source_meta` carries every `SourceMeta` key, unsent ones as `null`** [122]; F8 only names the new keys.
+5. **No endpoint exposes `source_meta`**; `post_id` survival was proven by a direct database read, not through an API.
+6. **422 bodies**: `type`, `loc`, `msg`, `input`, sometimes `ctx`; no `url` key (same as B1).
+7. **`Vary`** has `Origin` appended (same as B1). The Explore column's `Cache-Control: private, max-age=60` and the permalink's `public, max-age=60` match the contract.
+8. Matched the contract: F5 shapes, status codes, the identical 404, the shared 60/min bucket; F6 key set, 404/422/429, header on 200 only; F7 including `share_url: null` while dark; F8 stored values, reused session, malformed inputs.

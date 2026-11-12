@@ -1,0 +1,22 @@
+{
+  "scenario": "unlist-5-delete-after",
+  "note": "DB reactions for this customer: 1 before, 0 after. The row is removed even though the response is 404 (the post is no longer visible to this customer).",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/customer/channels/aefbc322-167c-4fea-bb04-40c5ef5fc6bf/reaction",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "detail": "Channel post not found"
+    }
+  }
+}

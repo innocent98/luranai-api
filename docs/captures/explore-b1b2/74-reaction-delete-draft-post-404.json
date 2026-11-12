@@ -1,0 +1,22 @@
+{
+  "scenario": "reaction-delete-draft-post-404",
+  "note": "",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/customer/channels/5df4c56a-abfb-4f63-a03e-347f06dfee28/reaction",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "detail": "Channel post not found"
+    }
+  }
+}

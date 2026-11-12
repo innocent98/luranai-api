@@ -1,0 +1,33 @@
+{
+  "scenario": "unlist-2-permalink-before-200",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public/channels/aefbc322-167c-4fea-bb04-40c5ef5fc6bf",
+    "headers": {},
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "cache-control": "public, max-age=60",
+      "vary": "Origin"
+    },
+    "body": {
+      "id": "aefbc322-167c-4fea-bb04-40c5ef5fc6bf",
+      "title": "Temp post",
+      "excerpt": "Temp post: a short preview of the update.",
+      "cover_image_url": null,
+      "business_name": "Temp Cafe",
+      "business_slug": "temp-cafe",
+      "business_logo_url": null,
+      "published_at": "2026-11-12T12:07:10.384580Z",
+      "counts": {
+        "upvote": 0,
+        "celebrate": 0,
+        "love": 1
+      }
+    }
+  }
+}

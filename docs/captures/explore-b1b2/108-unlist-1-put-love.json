@@ -1,0 +1,30 @@
+{
+  "scenario": "unlist-1-put-love",
+  "note": "",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/customer/channels/aefbc322-167c-4fea-bb04-40c5ef5fc6bf/reaction",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "type": "love"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "counts": {
+        "upvote": 0,
+        "celebrate": 0,
+        "love": 1
+      },
+      "my_reaction": "love",
+      "share_url": "https://chat.example.com/c/aefbc322-167c-4fea-bb04-40c5ef5fc6bf"
+    }
+  }
+}

@@ -1,0 +1,96 @@
+{
+  "scenario": "privacy-9-a-channels-list",
+  "note": "GET /customer/channels (following_only default true) as A: engagement sits next to the other post fields.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/customer/channels",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "posts": [
+        {
+          "id": "7c6cf2e8-c7e2-4f02-bf51-860db666b39a",
+          "tenant_id": "a8bb3d4e-58b8-458a-89c2-9d8dda7c6ed3",
+          "business_name": "Ife Bakes",
+          "business_slug": "ife-bakes",
+          "business_logo_url": null,
+          "title": "New menu",
+          "excerpt": "New menu: a short preview of the update.",
+          "cover_image_url": null,
+          "cta_label": null,
+          "cta_url": null,
+          "is_pinned": true,
+          "is_following": true,
+          "published_at": "2026-11-11T08:07:04.922491Z",
+          "engagement": {
+            "counts": {
+              "upvote": 0,
+              "celebrate": 0,
+              "love": 0
+            },
+            "my_reaction": null,
+            "share_url": "https://chat.example.com/c/7c6cf2e8-c7e2-4f02-bf51-860db666b39a"
+          }
+        },
+        {
+          "id": "8ed9f30b-b013-4a47-88cd-250372003585",
+          "tenant_id": "a8bb3d4e-58b8-458a-89c2-9d8dda7c6ed3",
+          "business_name": "Ife Bakes",
+          "business_slug": "ife-bakes",
+          "business_logo_url": null,
+          "title": "Weekend special",
+          "excerpt": "Weekend special: a short preview of the update.",
+          "cover_image_url": null,
+          "cta_label": null,
+          "cta_url": null,
+          "is_pinned": false,
+          "is_following": true,
+          "published_at": "2026-11-12T11:07:04.930254Z",
+          "engagement": {
+            "counts": {
+              "upvote": 1,
+              "celebrate": 1,
+              "love": 1
+            },
+            "my_reaction": "downvote",
+            "share_url": "https://chat.example.com/c/8ed9f30b-b013-4a47-88cd-250372003585"
+          }
+        },
+        {
+          "id": "334ac734-b0ac-4200-b73b-991bac5139bc",
+          "tenant_id": "6d5939fa-f8f6-4100-8757-091ebe47a624",
+          "business_name": "Naija Ledger",
+          "business_slug": "naija-ledger",
+          "business_logo_url": null,
+          "title": "Old changelog",
+          "excerpt": "Old changelog: a short preview of the update.",
+          "cover_image_url": null,
+          "cta_label": null,
+          "cta_url": null,
+          "is_pinned": false,
+          "is_following": true,
+          "published_at": "2026-10-03T14:07:04.945043Z",
+          "engagement": {
+            "counts": {
+              "upvote": 0,
+              "celebrate": 0,
+              "love": 0
+            },
+            "my_reaction": null,
+            "share_url": "https://chat.example.com/c/334ac734-b0ac-4200-b73b-991bac5139bc"
+          }
+        }
+      ],
+      "has_more": false
+    }
+  }
+}

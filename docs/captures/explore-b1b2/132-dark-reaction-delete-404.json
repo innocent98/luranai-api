@@ -1,0 +1,22 @@
+{
+  "scenario": "dark-reaction-delete-404",
+  "note": "",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/customer/channels/8ed9f30b-b013-4a47-88cd-250372003585/reaction",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "detail": "Not Found"
+    }
+  }
+}

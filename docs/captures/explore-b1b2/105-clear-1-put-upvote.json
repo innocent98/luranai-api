@@ -1,0 +1,30 @@
+{
+  "scenario": "clear-1-put-upvote",
+  "note": "",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/customer/channels/48c671ae-0354-45aa-bdc1-46bf7e0e9eb1/reaction",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "type": "upvote"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "counts": {
+        "upvote": 1,
+        "celebrate": 0,
+        "love": 0
+      },
+      "my_reaction": "upvote",
+      "share_url": "https://chat.example.com/c/48c671ae-0354-45aa-bdc1-46bf7e0e9eb1"
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "scenario": "reaction-delete-suspended-tenant-404",
+  "note": "",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/customer/channels/78c432b0-e5d1-4603-8a37-b8fdf75071fd/reaction",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "detail": "Channel post not found"
+    }
+  }
+}

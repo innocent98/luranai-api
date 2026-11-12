@@ -1,0 +1,180 @@
+{
+  "scenario": "privacy-12-b-column",
+  "note": "B upvoted, so nothing is hidden. B's column holds: ['tailor', 'unlisted_follow', 'fit', 'ife_new', 'kano', 'ife_pinned']. 'ife_new' present: True.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/customer/explore/channel-posts",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "cache-control": "private, max-age=60",
+      "vary": "Cookie, Authorization, Origin"
+    },
+    "body": {
+      "posts": [
+        {
+          "id": "0769923d-33e7-4d2b-9728-f6c7377a779b",
+          "tenant_id": "e2a0c7f7-fcf0-434f-b3cd-52437f0c4143",
+          "business_name": "Ibadan Tailors",
+          "business_slug": "ibadan-tailors",
+          "business_logo_url": null,
+          "title": "Ankara collection",
+          "excerpt": "Ankara collection: a short preview of the update.",
+          "cover_image_url": null,
+          "cta_label": null,
+          "cta_url": null,
+          "is_pinned": false,
+          "is_following": true,
+          "published_at": "2026-11-12T02:07:04.936810Z",
+          "engagement": {
+            "counts": {
+              "upvote": 0,
+              "celebrate": 0,
+              "love": 0
+            },
+            "my_reaction": null,
+            "share_url": "https://chat.example.com/c/0769923d-33e7-4d2b-9728-f6c7377a779b"
+          },
+          "reasons": [
+            "following",
+            "in_your_area"
+          ]
+        },
+        {
+          "id": "0061702b-18a5-41e7-94c3-64f2e3a27000",
+          "tenant_id": "6e7d12dc-6569-4d7a-9094-79b7e78c42b8",
+          "business_name": "Quiet Clinic",
+          "business_slug": "quiet-clinic",
+          "business_logo_url": null,
+          "title": "Quiet notice",
+          "excerpt": "Quiet notice: a short preview of the update.",
+          "cover_image_url": null,
+          "cta_label": null,
+          "cta_url": null,
+          "is_pinned": false,
+          "is_following": true,
+          "published_at": "2026-11-12T10:07:04.956606Z",
+          "engagement": {
+            "counts": {
+              "upvote": 0,
+              "celebrate": 1,
+              "love": 0
+            },
+            "my_reaction": "celebrate",
+            "share_url": null
+          },
+          "reasons": [
+            "following"
+          ]
+        },
+        {
+          "id": "48c671ae-0354-45aa-bdc1-46bf7e0e9eb1",
+          "tenant_id": "4c91f29c-c331-4756-9b43-f33380c56964",
+          "business_name": "Lagos Fit Club",
+          "business_slug": "lagos-fit-club",
+          "business_logo_url": null,
+          "title": "Morning classes",
+          "excerpt": "Morning classes: a short preview of the update.",
+          "cover_image_url": null,
+          "cta_label": null,
+          "cta_url": null,
+          "is_pinned": false,
+          "is_following": false,
+          "published_at": "2026-11-12T08:07:04.933973Z",
+          "engagement": {
+            "counts": {
+              "upvote": 0,
+              "celebrate": 0,
+              "love": 0
+            },
+            "my_reaction": null,
+            "share_url": "https://chat.example.com/c/48c671ae-0354-45aa-bdc1-46bf7e0e9eb1"
+          },
+          "reasons": []
+        },
+        {
+          "id": "8ed9f30b-b013-4a47-88cd-250372003585",
+          "tenant_id": "a8bb3d4e-58b8-458a-89c2-9d8dda7c6ed3",
+          "business_name": "Ife Bakes",
+          "business_slug": "ife-bakes",
+          "business_logo_url": null,
+          "title": "Weekend special",
+          "excerpt": "Weekend special: a short preview of the update.",
+          "cover_image_url": null,
+          "cta_label": null,
+          "cta_url": null,
+          "is_pinned": false,
+          "is_following": false,
+          "published_at": "2026-11-12T11:07:04.930254Z",
+          "engagement": {
+            "counts": {
+              "upvote": 1,
+              "celebrate": 1,
+              "love": 1
+            },
+            "my_reaction": "upvote",
+            "share_url": "https://chat.example.com/c/8ed9f30b-b013-4a47-88cd-250372003585"
+          },
+          "reasons": []
+        },
+        {
+          "id": "e7d51804-be68-4cfc-bb1b-0e0bec4f180f",
+          "tenant_id": "abbb2066-e6c7-458e-b4a1-fa8d69fa768e",
+          "business_name": "Kano Grains",
+          "business_slug": "kano-grains",
+          "business_logo_url": null,
+          "title": "Harvest prices",
+          "excerpt": "Harvest prices: a short preview of the update.",
+          "cover_image_url": null,
+          "cta_label": null,
+          "cta_url": null,
+          "is_pinned": false,
+          "is_following": false,
+          "published_at": "2026-11-10T14:07:04.939545Z",
+          "engagement": {
+            "counts": {
+              "upvote": 0,
+              "celebrate": 0,
+              "love": 0
+            },
+            "my_reaction": null,
+            "share_url": "https://chat.example.com/c/e7d51804-be68-4cfc-bb1b-0e0bec4f180f"
+          },
+          "reasons": []
+        },
+        {
+          "id": "7c6cf2e8-c7e2-4f02-bf51-860db666b39a",
+          "tenant_id": "a8bb3d4e-58b8-458a-89c2-9d8dda7c6ed3",
+          "business_name": "Ife Bakes",
+          "business_slug": "ife-bakes",
+          "business_logo_url": null,
+          "title": "New menu",
+          "excerpt": "New menu: a short preview of the update.",
+          "cover_image_url": null,
+          "cta_label": null,
+          "cta_url": null,
+          "is_pinned": true,
+          "is_following": false,
+          "published_at": "2026-11-11T08:07:04.922491Z",
+          "engagement": {
+            "counts": {
+              "upvote": 0,
+              "celebrate": 0,
+              "love": 0
+            },
+            "my_reaction": null,
+            "share_url": "https://chat.example.com/c/7c6cf2e8-c7e2-4f02-bf51-860db666b39a"
+          },
+          "reasons": []
+        }
+      ],
+      "ranking_variant": "v1"
+    }
+  }
+}

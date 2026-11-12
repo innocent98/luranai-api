@@ -1,0 +1,20 @@
+{
+  "scenario": "unlist-3-permalink-after-404",
+  "note": "The tenant was unlisted a moment ago: the link is 404 at once (a CDN may still hold a 200 for up to 60 s).",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public/channels/aefbc322-167c-4fea-bb04-40c5ef5fc6bf",
+    "headers": {},
+    "body": null
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "detail": "Channel post not found"
+    }
+  }
+}

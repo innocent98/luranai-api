@@ -1,0 +1,28 @@
+{
+  "scenario": "privacy-14-a-undo-delete-reaction",
+  "note": "Undo: A removes the downvote.",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/customer/channels/8ed9f30b-b013-4a47-88cd-250372003585/reaction",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "counts": {
+        "upvote": 1,
+        "celebrate": 1,
+        "love": 1
+      },
+      "my_reaction": null,
+      "share_url": "https://chat.example.com/c/8ed9f30b-b013-4a47-88cd-250372003585"
+    }
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "scenario": "attribution-bad-post-id-200",
+  "note": "Stored in conversation_sessions (direct DB read): {\"source\": \"explore_channel_post\", \"source_meta\": {\"page\": null, \"ranked\": null, \"reason\": null, \"post_id\": null, \"position\": 1, \"provider\": null, \"category_filter\": null, \"search_query_present\": null, \"channel_connection_id\": null}}",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/chat/message",
+    "headers": {},
+    "body": {
+      "message": "hello",
+      "tenant_id": "a8bb3d4e-58b8-458a-89c2-9d8dda7c6ed3",
+      "user_identifier": "guest-capture-5",
+      "source": "explore_channel_post",
+      "source_meta": {
+        "post_id": "not-a-uuid",
+        "position": 1
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "session_id": "27161754-3f23-42e7-8566-8a24d36fe5fc",
+      "message": {
+        "role": "assistant",
+        "content": "Hi! Welcome to Ife Bakes. I'm here to help! What can I assist you with today?",
+        "id": "a8e91615-2025-4895-9a22-7e1b6aaa8ef2",
+        "session_id": "27161754-3f23-42e7-8566-8a24d36fe5fc",
+        "retrieved_chunk_ids": null,
+        "token_count": null,
+        "attachments": [],
+        "reply_to": null,
+        "meta": {
+          "auto_welcome": true,
+          "no_flow_available": true
+        },
+        "created_at": "2026-11-12T14:07:12.853856Z"
+      },
+      "user_message_attachments": [],
+      "should_escalate": false,
+      "escalation_reason": null,
+      "ticket_id": null
+    }
+  }
+}

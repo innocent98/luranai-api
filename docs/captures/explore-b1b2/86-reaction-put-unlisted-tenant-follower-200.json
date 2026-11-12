@@ -1,0 +1,30 @@
+{
+  "scenario": "reaction-put-unlisted-tenant-follower-200",
+  "note": "A follower of the unlisted tenant can react; share_url is null (unlisted tenants have no public link).",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/customer/channels/0061702b-18a5-41e7-94c3-64f2e3a27000/reaction",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "type": "celebrate"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "counts": {
+        "upvote": 0,
+        "celebrate": 1,
+        "love": 0
+      },
+      "my_reaction": "celebrate",
+      "share_url": null
+    }
+  }
+}

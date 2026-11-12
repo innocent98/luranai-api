@@ -1,0 +1,22 @@
+{
+  "scenario": "channels-detail-unknown-404",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/customer/channels/9c3ffe1f-d38a-48d1-82b4-d35d9b069b44",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "detail": "Channel post not found"
+    }
+  }
+}

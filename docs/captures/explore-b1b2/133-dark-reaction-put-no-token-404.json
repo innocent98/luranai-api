@@ -1,0 +1,22 @@
+{
+  "scenario": "dark-reaction-put-no-token-404",
+  "note": "The flag check runs before authentication: 404, not 401.",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/customer/channels/8ed9f30b-b013-4a47-88cd-250372003585/reaction",
+    "headers": {},
+    "body": {
+      "type": "love"
+    }
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "detail": "Not Found"
+    }
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "scenario": "attribution-customer-conversations-list-no-source",
+  "note": "The customer's conversation list does not expose source or source_meta.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/customer/conversations",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "conversations": [
+        {
+          "session_id": "3ce7ccd8-7cff-4a8f-8a88-1cbbc761cb13",
+          "tenant_id": "a8bb3d4e-58b8-458a-89c2-9d8dda7c6ed3",
+          "business_name": "Ife Bakes",
+          "business_slug": "ife-bakes",
+          "business_logo_url": null,
+          "status": "active",
+          "last_message_at": "2026-11-12T14:07:12.717476+00:00",
+          "latest_message_preview": "Here is your answer (stubbed model reply).",
+          "has_unread": true
+        }
+      ],
+      "has_more": false
+    }
+  }
+}

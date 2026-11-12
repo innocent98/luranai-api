@@ -1,0 +1,22 @@
+{
+  "scenario": "channels-detail-unlisted-tenant-unfollowed-404",
+  "note": "Customer A does not follow the unlisted tenant: 404, as for an unknown id.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/customer/channels/1be11627-2171-4e9f-8a90-8a2d29502870",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "detail": "Channel post not found"
+    }
+  }
+}

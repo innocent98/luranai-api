@@ -1,0 +1,30 @@
+{
+  "scenario": "reaction-put-neutral",
+  "note": "DB reaction_type stored for this customer and post: neutral.",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/customer/channels/0769923d-33e7-4d2b-9728-f6c7377a779b/reaction",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "type": "neutral"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "counts": {
+        "upvote": 0,
+        "celebrate": 0,
+        "love": 0
+      },
+      "my_reaction": "neutral",
+      "share_url": "https://chat.example.com/c/0769923d-33e7-4d2b-9728-f6c7377a779b"
+    }
+  }
+}

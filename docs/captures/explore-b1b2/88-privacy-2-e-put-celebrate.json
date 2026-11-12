@@ -1,0 +1,30 @@
+{
+  "scenario": "privacy-2-e-put-celebrate",
+  "note": "",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/customer/channels/8ed9f30b-b013-4a47-88cd-250372003585/reaction",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "type": "celebrate"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "counts": {
+        "upvote": 0,
+        "celebrate": 1,
+        "love": 0
+      },
+      "my_reaction": "celebrate",
+      "share_url": "https://chat.example.com/c/8ed9f30b-b013-4a47-88cd-250372003585"
+    }
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "scenario": "attribution-sessions-bootstrap-exposes-source",
+  "note": "The visitor bootstrap response carries source but no source_meta.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/chat/sessions",
+    "headers": {},
+    "body": {
+      "tenant_id": "a8bb3d4e-58b8-458a-89c2-9d8dda7c6ed3",
+      "user_identifier": "guest-capture-6",
+      "source": "explore_channel_post",
+      "source_meta": {
+        "post_id": "8ed9f30b-b013-4a47-88cd-250372003585",
+        "position": 2,
+        "ranked": true,
+        "reason": "following"
+      }
+    }
+  },
+  "response": {
+    "status": 201,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "meta": {},
+      "id": "fac61679-d827-4ef6-89fb-b69051ef6e72",
+      "tenant_id": "a8bb3d4e-58b8-458a-89c2-9d8dda7c6ed3",
+      "visitor_id": null,
+      "visitor_session_id": null,
+      "customer_user_id": null,
+      "visitor": null,
+      "source": "explore_channel_post",
+      "status": "active",
+      "escalation_reason": null,
+      "escalated_at": null,
+      "agent_id": null,
+      "agent_joined_at": null,
+      "last_message_at": "2026-11-12T14:07:12.870133Z",
+      "created_at": "2026-11-12T14:07:12.866919Z",
+      "updated_at": "2026-11-12T14:07:12.866919Z",
+      "user_identifier": "guest-capture-6"
+    }
+  }
+}
