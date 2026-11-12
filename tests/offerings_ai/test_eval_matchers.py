@@ -6,6 +6,8 @@ import pytest
 
 from tests.offerings_ai.test_eval_harness import _result
 
+pytestmark = pytest.mark.usefixtures("raw_model_text")
+
 # -- the six real replies that failed on staging (all of them correct, none touched by the guard) --
 
 

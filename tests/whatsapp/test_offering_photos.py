@@ -144,14 +144,11 @@ def _photo_step(msg_id, *image_ids) -> dict:
 
 
 # ------------------------------------------------------------------ caption (send time)
-async def test_caption_is_ref_name_price_availability_from_the_row(db, conn):
+async def test_caption_is_name_price_availability_from_the_row_without_the_ref(db, conn):
     row = _item(db, conn.tenant_id, 12, photos_n=0)
     row.name = "Canvas sneaker"
     db.commit()
-    assert (
-        photos.build_caption(facts_from_row(row), "NGN")
-        == "#12 Canvas sneaker · ₦12,000 · In stock"
-    )
+    assert photos.build_caption(facts_from_row(row), "NGN") == "Canvas sneaker · ₦12,000 · In stock"
 
 
 async def test_caption_never_exceeds_the_whatsapp_limit(db, conn):
@@ -202,7 +199,7 @@ async def test_sender_sends_the_rendition_with_a_live_caption(db, conn, fake_sid
     assert await _send(db, conn, chat, image) == "sent"
     [sent] = fake_sidecar.sent
     assert "/upload/c_limit,w_1280,h_1280,q_auto:good,f_jpg/" in sent["image"]["url"]
-    assert sent["image"]["caption"] == "#12 Item 12 · ₦15,000 · In stock"  # NOT the old price
+    assert sent["image"]["caption"] == "Item 12 · ₦15,000 · In stock"  # NOT the old price; no #ref
     assert sent["to_ref"] == chat.contact_ref
 
 

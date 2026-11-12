@@ -11,6 +11,8 @@ import pytest
 
 from tests.offerings_ai.test_eval_harness import _result, ev
 
+pytestmark = pytest.mark.usefixtures("raw_model_text")
+
 ERROR_REPLY = (
     "I'm having trouble processing your request. Would you like me to connect you with someone "
     "from our team?"
