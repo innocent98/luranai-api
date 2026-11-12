@@ -1,0 +1,34 @@
+{
+  "scenario": "businesses-sort-bogus-422",
+  "note": "Local throwaway DB, placeholder data, slice of scripts/capture_explore_sort.py. Unknown sort value.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/customer/explore/businesses?sort=bogus",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": [
+        {
+          "type": "literal_error",
+          "loc": [
+            "query",
+            "sort"
+          ],
+          "msg": "Input should be 'popular', 'newest' or 'az'",
+          "input": "bogus",
+          "ctx": {
+            "expected": "'popular', 'newest' or 'az'"
+          }
+        }
+      ]
+    }
+  }
+}

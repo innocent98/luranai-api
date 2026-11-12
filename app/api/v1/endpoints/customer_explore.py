@@ -16,6 +16,7 @@ from app.schemas.explore_feed import (
     ExploreActivityClearedResponse,
     ExploreActivityDeleted,
     ExploreEventsRequest,
+    ExploreSort,
     RankedBusinessesResponse,
     RankedChannelPostsResponse,
 )
@@ -57,6 +58,7 @@ def list_ranked_businesses(
     page: int = Query(1, ge=1),
     page_size: int = Query(12, ge=1, le=50),
     category: TenantCategory | None = Query(None),
+    sort: ExploreSort = Query("popular"),
     current_customer: CustomerUserResponse = Depends(get_current_customer),
     db: Session = Depends(get_db),
 ) -> RankedBusinessesResponse:
@@ -64,7 +66,7 @@ def list_ranked_businesses(
     response.headers["Cache-Control"] = "private, max-age=60"
     response.headers["Vary"] = "Cookie, Authorization"
     return ExploreFeedService(db).ranked_businesses(
-        current_customer.id, q=q, category=category, page=page, page_size=page_size
+        current_customer.id, q=q, category=category, page=page, page_size=page_size, sort=sort
     )
 
 

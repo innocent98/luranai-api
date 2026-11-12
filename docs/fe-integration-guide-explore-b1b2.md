@@ -1878,3 +1878,164 @@ Cursor page request `GET /api/v1/customer/channels?following_only=false&limit=2&
 | walk of all pages visits each post once; more pinned posts than `limit` all on page 1 | verified by tests, not live | n/a |
 | the 20-pinned cap | **not verified live** (constant `MAX_PINNED_ON_FIRST_PAGE`) | n/a |
 | identical-`published_at` skip at a page boundary | **not verified live** (read from the `<` filter) | n/a |
+
+
+## Sort options and reply-time note on `GET /customer/explore/businesses` (2026-11-12, additive)
+
+Captures 144-147, taken locally on `feature/explore-sort-options` against a fresh scratch DB with placeholder data (three tenants, so `total` is 3). Not taken on staging.
+
+**New query param `sort`**: `popular` (default, today's ranked order, identical when omitted), `newest` (tenant `created_at` desc), `az` (display name, case-insensitive, A to Z). Same filters (`q`, `category`), same visibility, same `total`, `total_pages` and pagination for every sort; only the order changes. Ties break on tenant id, so pages never skip or repeat an item for `newest` and `az`.
+
+Request: `GET /api/v1/customer/explore/businesses?sort=newest` (Bearer token, as before). Capture order for `newest` was ['Charlie Cafe', 'alpha bakes', 'Bravo Grill'] [144].
+
+Capture [145] (`sort=az`), full body:
+
+```json
+{
+  "businesses": [
+    {
+      "tenant_id": "380d5fea-d2fd-4568-9a5a-aeea4e1a3f3d",
+      "public_slug": "alpha-bakes",
+      "display_name": "alpha bakes",
+      "is_private": false,
+      "description": null,
+      "support_headline": null,
+      "support_subheadline": null,
+      "widget_logo_url": null,
+      "is_featured": false,
+      "category": "food_beverage",
+      "country_code": "NG",
+      "region_slug": null,
+      "city_slug": null,
+      "service_reach": null,
+      "created_at": "2026-04-26T21:19:36.596952Z",
+      "support_response_time": null,
+      "is_followed": false,
+      "reasons": []
+    },
+    {
+      "tenant_id": "a5954f42-0c68-4f70-aa81-b9c6b759f813",
+      "public_slug": "bravo-grill",
+      "display_name": "Bravo Grill",
+      "is_private": false,
+      "description": null,
+      "support_headline": null,
+      "support_subheadline": null,
+      "widget_logo_url": null,
+      "is_featured": false,
+      "category": "food_beverage",
+      "country_code": "NG",
+      "region_slug": null,
+      "city_slug": null,
+      "service_reach": null,
+      "created_at": "2026-01-16T21:19:36.512350Z",
+      "support_response_time": "Usually replies within 1 hour",
+      "is_followed": false,
+      "reasons": []
+    },
+    {
+      "tenant_id": "c56eeff8-e86f-4ff1-80dd-8de8c470d528",
+      "public_slug": "charlie-cafe",
+      "display_name": "Charlie Cafe",
+      "is_private": false,
+      "description": null,
+      "support_headline": null,
+      "support_subheadline": null,
+      "widget_logo_url": null,
+      "is_featured": false,
+      "category": "food_beverage",
+      "country_code": "NG",
+      "region_slug": null,
+      "city_slug": null,
+      "service_reach": null,
+      "created_at": "2026-11-02T21:19:36.599191Z",
+      "support_response_time": null,
+      "is_followed": false,
+      "reasons": [
+        "new"
+      ]
+    }
+  ],
+  "total": 3,
+  "page": 1,
+  "page_size": 12,
+  "total_pages": 1,
+  "ranking_variant": "v1"
+}
+```
+
+Page 2 with `page_size=2` [146] returns the third business with `total: 3`, `total_pages: 2`:
+
+```json
+{
+  "businesses": [
+    {
+      "tenant_id": "c56eeff8-e86f-4ff1-80dd-8de8c470d528",
+      "public_slug": "charlie-cafe",
+      "display_name": "Charlie Cafe",
+      "is_private": false,
+      "description": null,
+      "support_headline": null,
+      "support_subheadline": null,
+      "widget_logo_url": null,
+      "is_featured": false,
+      "category": "food_beverage",
+      "country_code": "NG",
+      "region_slug": null,
+      "city_slug": null,
+      "service_reach": null,
+      "created_at": "2026-11-02T21:19:36.599191Z",
+      "support_response_time": null,
+      "is_followed": false,
+      "reasons": [
+        "new"
+      ]
+    }
+  ],
+  "total": 3,
+  "page": 2,
+  "page_size": 2,
+  "total_pages": 2,
+  "ranking_variant": "v1"
+}
+```
+
+Unknown value [147], status 422:
+
+```json
+{
+  "detail": [
+    {
+      "type": "literal_error",
+      "loc": [
+        "query",
+        "sort"
+      ],
+      "msg": "Input should be 'popular', 'newest' or 'az'",
+      "input": "bogus",
+      "ctx": {
+        "expected": "'popular', 'newest' or 'az'"
+      }
+    }
+  ]
+}
+```
+
+**New item field `support_response_time`** (`string | null`): the tenant's own free-text note from Company settings (for example the item above, `"Usually replies within 1 hour"`), passed through unchanged. `null` when the tenant has not set it. Display it as written; do not parse it or turn it into a promise. It is present on every item for every sort.
+
+**Behaviour the FE must know (UX consequences):**
+
+- `ranking_variant` is still the viewer's variant (`ranked` or `default`) whatever the sort. It describes the viewer's holdout bucket, not the order of the list. In the capture it is `v1`.
+- `reasons` are still the viewer-relationship chips (following, new, near you, and so on), not an explanation of the position. With `newest` or `az` a chip can sit on an item that is not near the top (in [145] the chip `new` is on the last item). Show or hide chips as design decides, but do not word them as "why it is here".
+- Switching sort changes the order only; keep `q` and `category` when the user changes sort, and reset `page` to 1.
+- `Cache-Control: private, max-age=60` applies per URL, so each sort is cached separately.
+
+| Behaviour | Status | Capture |
+|---|---|---|
+| `sort=newest` order newest first | verified live | [144] |
+| `sort=az` order, case-insensitive (`alpha bakes` before `Bravo Grill`) | verified live | [145] |
+| `total`, `total_pages` same for a sort, page 2 of 2 | verified live | [146] |
+| `sort=bogus` is 422 with the `literal_error` body above | verified live | [147] |
+| `support_response_time` string and null | verified live | [145] |
+| default order unchanged when `sort` is omitted | verified by test (`tests/api/v1/test_customer_explore_ranked.py`), not by a capture | n/a |
+| every sort visits every business once across pages; filters and holdout customers | verified by test, not live | n/a |

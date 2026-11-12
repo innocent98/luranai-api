@@ -147,6 +147,10 @@ Real responses from the app run LOCALLY from the feature branch (throwaway Postg
 | 141 | `141-channels-list-with-content.json` | channels-list-with-content (taken 2026-11-12 on `feature/channels-feed-full-content`, fresh scratch DB; slice, not the full script) |
 | 142 | `142-channels-list-page1-pinned-first.json` | channels-list-page1-pinned-first (2026-11-12, fresh scratch DB, slice)|
 | 143 | `143-channels-list-cursor-page-no-pinned.json` | channels-list-cursor-page-no-pinned (same run as 142) |
+| 144 | `144-businesses-sort-newest.json` | businesses-sort-newest (2026-11-12, `feature/explore-sort-options`, fresh scratch DB; slice via `scripts/capture_explore_sort.py`) |
+| 145 | `145-businesses-sort-az.json` | businesses-sort-az (same run; one item has `support_response_time` set, two are null) |
+| 146 | `146-businesses-sort-az-page-2.json` | businesses-sort-az-page-2 (same run, `page=2&page_size=2`) |
+| 147 | `147-businesses-sort-bogus-422.json` | businesses-sort-bogus-422 (same run) |
 
 ## Notes (DB row counts and limiter statuses)
 
