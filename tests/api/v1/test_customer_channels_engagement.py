@@ -1,5 +1,7 @@
 """engagement object on the channels feed, post detail and the explore column (F7)."""
 
+from datetime import timedelta
+
 import pytest
 from sqlalchemy import event
 
@@ -9,6 +11,7 @@ from app.db.models.explore import ChannelPostReaction
 from tests.api.v1.test_customer_explore_events import _headers
 from tests.services.test_channel_reaction_service import _customer as _make_customer
 from app.db.models.tenant import TenantStatus
+from app.utils.datetime import utcnow_aware
 from tests.services.test_channel_reaction_service import _post, _tenant
 
 CHANNELS = "/api/v1/customer/channels"
@@ -189,6 +192,68 @@ def test_has_more_cursor_behaviour_unchanged(db, client):
     body = _feed(client, c, limit=3).json()
     assert len(body["posts"]) == 3
     assert body["has_more"] is False
+
+
+def _aged_post(db, tenant, hours_ago, *, pinned=False):
+    post = _post(db, tenant)
+    post.published_at = utcnow_aware() - timedelta(hours=hours_ago)
+    post.is_pinned = pinned
+    db.commit()
+    return str(post.id)
+
+
+def _walk(client, customer, limit):
+    """Page the feed with the client rule: cursor = oldest published_at of the NON-pinned items."""
+    pages, before = [], None
+    for _ in range(20):
+        params = {"limit": limit}
+        if before:
+            params["before"] = before
+        body = _feed(client, customer, **params).json()
+        pages.append(body)
+        if not body["has_more"]:
+            return pages
+        before = [p for p in body["posts"] if not p["is_pinned"]][-1]["published_at"]
+    raise AssertionError("pagination did not terminate")
+
+
+def test_pinned_old_post_is_on_page_one_only(db, client):
+    c = _customer(db)
+    tenant = _tenant(db)
+    pinned = _aged_post(db, tenant, 500, pinned=True)
+    for h in (1, 2, 3, 4):
+        _aged_post(db, tenant, h)
+    pages = _walk(client, c, 2)
+    assert len(pages) == 2
+    assert pinned in [p["id"] for p in pages[0]["posts"]]
+    assert pages[0]["posts"][0]["id"] == pinned
+    assert pinned not in [p["id"] for p in pages[1]["posts"]]
+
+
+def test_walking_all_pages_visits_every_post_exactly_once(db, client):
+    c = _customer(db)
+    tenant = _tenant(db)
+    expected = {_aged_post(db, tenant, h, pinned=(h in (7, 40))) for h in range(1, 10)}
+    pages = _walk(client, c, 3)
+    seen = [p["id"] for page in pages for p in page["posts"]]
+    assert len(seen) == len(set(seen))
+    assert set(seen) == expected
+    assert pages[-1]["has_more"] is False
+
+
+def test_more_pinned_than_limit_all_on_page_one_and_pagination_intact(db, client):
+    c = _customer(db)
+    tenant = _tenant(db)
+    pinned = {_aged_post(db, tenant, 100 + h, pinned=True) for h in range(5)}
+    plain = {_aged_post(db, tenant, h) for h in range(1, 6)}
+    pages = _walk(client, c, 2)
+    first = [p["id"] for p in pages[0]["posts"]]
+    assert pinned <= set(first)
+    assert len(first) == 5 + 2
+    seen = [p["id"] for page in pages for p in page["posts"]]
+    assert len(seen) == len(set(seen))
+    assert set(seen) == pinned | plain
+    assert pages[-1]["has_more"] is False
 
 
 def test_detail_of_an_unfollowed_unlisted_tenant_post_is_404_but_a_follower_still_resolves_it(

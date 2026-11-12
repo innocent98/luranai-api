@@ -1733,16 +1733,148 @@ Response `200` (captured, verbatim):
 }
 ```
 
-**Pagination: pinned posts reappear on later pages, so dedupe by `id`.** Observed from the code, **not captured live**: the list
-orders pinned posts first and then `published_at` descending, but the `before` cursor filters on `published_at` only
-(`published_at < before`). A pinned post older than the cursor value is therefore returned again on a later page, ahead of the
-unpinned posts of that page. Clients that append pages must dedupe by `id` (keep the first copy seen).
-This behaviour
-is unchanged by this PR; it is documented here because rendering full posts inline makes a duplicate visible.
+**Pagination: pinned posts are on page 1 only (changed in this PR).** Captures [142] (page 1) and [143] (cursor page), taken
+from a separate fresh scratch database run (so ids differ from [141]), placeholder data, `limit=2`.
+
+- **Page 1 (no `before`):** all pinned posts that match the filters (hard cap **20**), newest first, then up to `limit`
+  non-pinned posts by `published_at` descending. **Page 1 can therefore hold more than `limit` items** (up to 20 + `limit`);
+  do not assume `posts.length <= limit`.
+- **Cursor pages (`before` set):** pinned posts are **excluded entirely**; non-pinned posts with `published_at < before`, at most `limit`.
+- **`has_more`** describes the non-pinned stream only. Pinned posts never use up `limit`.
+- **Cursor rule (what the client sends as `before`):** the `published_at` of the **oldest non-pinned** post on the page just
+  received (the last non-pinned item). Never take it from a pinned item. If a page has no non-pinned item, `has_more` is false.
+- Dedupe by `id` is now a harmless safety net, not a requirement.
+
+Page 1 request `GET /api/v1/customer/channels?following_only=false&limit=2`, response `200` (captured [142], verbatim):
+
+```json
+{
+  "posts": [
+    {
+      "id": "2d4edf2d-37b9-47cc-8e24-e0d08d058861",
+      "tenant_id": "3a0681f0-e953-41bc-8965-5eb961e96255",
+      "business_name": "Acme Bakery",
+      "business_slug": "acme-bakery",
+      "business_logo_url": null,
+      "title": "Weekend opening hours (pinned, oldest)",
+      "excerpt": "Weekend opening hours (pinned, oldest): a short preview of the update.",
+      "cover_image_url": null,
+      "cta_label": null,
+      "cta_url": null,
+      "is_pinned": true,
+      "is_following": false,
+      "published_at": "2026-10-23T00:42:09.597920Z",
+      "engagement": {
+        "counts": {
+          "upvote": 0,
+          "celebrate": 0,
+          "love": 0
+        },
+        "my_reaction": null,
+        "share_url": "https://chat.example.com/c/2d4edf2d-37b9-47cc-8e24-e0d08d058861"
+      },
+      "content": "Weekend opening hours (pinned, oldest). Placeholder full body of the update."
+    },
+    {
+      "id": "48221d1d-bba3-4b0d-92c5-5ff1b31cc7ad",
+      "tenant_id": "3a0681f0-e953-41bc-8965-5eb961e96255",
+      "business_name": "Acme Bakery",
+      "business_slug": "acme-bakery",
+      "business_logo_url": null,
+      "title": "Sourdough menu",
+      "excerpt": "Sourdough menu: a short preview of the update.",
+      "cover_image_url": null,
+      "cta_label": null,
+      "cta_url": null,
+      "is_pinned": false,
+      "is_following": false,
+      "published_at": "2026-11-12T18:42:09.597998Z",
+      "engagement": {
+        "counts": {
+          "upvote": 0,
+          "celebrate": 0,
+          "love": 0
+        },
+        "my_reaction": null,
+        "share_url": "https://chat.example.com/c/48221d1d-bba3-4b0d-92c5-5ff1b31cc7ad"
+      },
+      "content": "Sourdough menu. Placeholder full body of the update."
+    },
+    {
+      "id": "7805de75-7133-4fb2-89bb-69e6d2d113ed",
+      "tenant_id": "3a0681f0-e953-41bc-8965-5eb961e96255",
+      "business_name": "Acme Bakery",
+      "business_slug": "acme-bakery",
+      "business_logo_url": null,
+      "title": "Holiday hours",
+      "excerpt": "Holiday hours: a short preview of the update.",
+      "cover_image_url": null,
+      "cta_label": null,
+      "cta_url": null,
+      "is_pinned": false,
+      "is_following": false,
+      "published_at": "2026-11-12T16:42:09.598018Z",
+      "engagement": {
+        "counts": {
+          "upvote": 0,
+          "celebrate": 0,
+          "love": 0
+        },
+        "my_reaction": null,
+        "share_url": "https://chat.example.com/c/7805de75-7133-4fb2-89bb-69e6d2d113ed"
+      },
+      "content": "Holiday hours. Placeholder full body of the update."
+    }
+  ],
+  "has_more": true
+}
+```
+
+Cursor page request `GET /api/v1/customer/channels?following_only=false&limit=2&before=<published_at of "Holiday hours">`, response
+`200` (captured [143], verbatim). The pinned post is not returned again:
+
+```json
+{
+  "posts": [
+    {
+      "id": "4b54d118-dcf4-48a3-8870-e348e7754298",
+      "tenant_id": "3a0681f0-e953-41bc-8965-5eb961e96255",
+      "business_name": "Acme Bakery",
+      "business_slug": "acme-bakery",
+      "business_logo_url": null,
+      "title": "Loyalty card launch",
+      "excerpt": "Loyalty card launch: a short preview of the update.",
+      "cover_image_url": null,
+      "cta_label": null,
+      "cta_url": null,
+      "is_pinned": false,
+      "is_following": false,
+      "published_at": "2026-11-12T14:42:09.598032Z",
+      "engagement": {
+        "counts": {
+          "upvote": 0,
+          "celebrate": 0,
+          "love": 0
+        },
+        "my_reaction": null,
+        "share_url": "https://chat.example.com/c/4b54d118-dcf4-48a3-8870-e348e7754298"
+      },
+      "content": "Loyalty card launch. Placeholder full body of the update."
+    }
+  ],
+  "has_more": false
+}
+```
+
+**Known follow-up, not fixed:** `before` uses strict `<` on `published_at`, so two non-pinned posts with the identical
+`published_at` that straddle a page boundary can cause the second to be skipped. Timestamps are microsecond-precision, so this is rare.
 
 | Behaviour | Status | Capture |
 |---|---|---|
 | list items carry `content` next to `excerpt`; pinned first | verified live | [141] |
 | `content` equals the stored full text for content longer than the excerpt cap | verified by test (`tests/api/v1/test_customer_channels_engagement.py`), not by the capture (capture content is about 500 characters) | n/a |
 | 20,000-character `content` in a real list response | **not verified live** (limit comes from the tenant create schema) | n/a |
-| pinned post repeated on a later page | **not verified live** (read from `list_customer_feed`) | n/a |
+| pinned posts on page 1 only; page 1 may exceed `limit`; cursor page has none | verified live (limit=2, one pinned post) | [142] [143] |
+| walk of all pages visits each post once; more pinned posts than `limit` all on page 1 | verified by tests, not live | n/a |
+| the 20-pinned cap | **not verified live** (constant `MAX_PINNED_ON_FIRST_PAGE`) | n/a |
+| identical-`published_at` skip at a page boundary | **not verified live** (read from the `<` filter) | n/a |
