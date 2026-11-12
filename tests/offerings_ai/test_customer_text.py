@@ -77,6 +77,13 @@ def test_the_name_always_survives_the_handle(text, expected):
     assert strip_refs(text, NAMES) == expected
 
 
+def test_a_colour_word_before_the_bracket_does_not_hide_a_colour_named_item():
+    names = {8: "Black dress", 3: "Leather belt"}
+    assert strip_refs("This comes in black (#8)", names) == "This comes in black Black dress"
+    assert strip_refs("Try the dress (#8)", names) == "Try the dress"  # the head noun names it
+    assert strip_refs("Try the belt (#3)", names) == "Try the belt"
+
+
 def test_a_number_that_is_a_real_item_is_read_as_that_item():
     """The accepted trade-off, written down: `#N` with N an item of this tenant is the item, even
     in "#1 priority" or "Order #3" (Luran prints no order numbers; amounts carry the naira sign)."""

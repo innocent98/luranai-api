@@ -60,7 +60,11 @@ def _names_it(lead: str, name: str) -> bool:
     last = re.search(r"([^\W\d_]+)\W*$", lead[-(len(name) + _TAIL_SLACK + 1) :])
     return bool(last) and (
         _ends_with_name(lead, name)
-        or last.group(1).lower() in set(re.findall(r"[^\W\d_]{3,}", name.lower()))
+        or (  # the head noun alone ("belt" for "Leather belt"), never a colour or adjective
+            len(name.split()) > 1
+            and last.group(1).lower() == re.findall(r"[^\W\d_]+", name.lower())[-1]
+        )
+        or last.group(1).lower() == name.lower()
     )
 
 
