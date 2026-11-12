@@ -3,11 +3,12 @@
 import uuid
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app.api.v1.endpoints import customer_engagement
 from app.core.config import settings
 from app.db.models.explore import ChannelPostReaction
+from app.db.models.tenant import Tenant
 from tests.services.test_channel_reaction_service import _customer, _post, _tenant
 from tests.api.v1.test_customer_explore_events import _headers
 
@@ -193,3 +194,18 @@ def test_cannot_react_as_another_customer(db, client):
     db.expire_all()
     row = db.scalars(select(ChannelPostReaction)).one()
     assert row.customer_user_id == aid
+
+
+def test_delete_after_unlisting_is_404_and_removes_the_row(db, client):
+    _, h = _cust(db)
+    tenant = _tenant(db)
+    tid = tenant.id
+    pid = _pid(db, tenant)
+    client.put(_url(pid), json={"type": "love"}, headers=h)
+    assert _count(db, pid) == 1
+    db.execute(update(Tenant).where(Tenant.id == tid).values(is_publicly_listed=False))
+    db.commit()
+    resp = client.delete(_url(pid), headers=h)
+    assert resp.status_code == 404
+    assert resp.json() == NOT_FOUND
+    assert _count(db, pid) == 0

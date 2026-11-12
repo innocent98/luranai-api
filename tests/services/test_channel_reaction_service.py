@@ -184,6 +184,72 @@ def test_clear_on_invisible_post_is_not_visible(db):
         ChannelReactionService(db).clear_reaction(c.id, post.id)
 
 
+@pytest.mark.parametrize("how", ["unlist", "suspend", "unfollow"])
+def test_own_reaction_is_removed_even_when_the_post_turns_invisible(db, how):
+    c = _customer(db)
+    cid = c.id
+    tenant = _tenant(db, listed=how != "unfollow")
+    post = _post(db, tenant)
+    pid = post.id
+    follow = None
+    if how == "unfollow":
+        follow = CustomerBusinessFollow(customer_user_id=cid, tenant_id=tenant.id)
+        db.add(follow)
+        db.commit()
+    svc = ChannelReactionService(db)
+    svc.set_reaction(cid, pid, "love")
+    if how == "unlist":
+        tenant.is_publicly_listed = False
+    elif how == "suspend":
+        tenant.status = TenantStatus.SUSPENDED
+    else:
+        db.delete(follow)
+    db.commit()
+    with pytest.raises(PostNotVisible):
+        svc.clear_reaction(cid, pid)
+    assert _rows(db, pid) == []
+
+
+def test_clear_on_unknown_post_deletes_nothing(db):
+    c, post = _customer(db), _post(db)
+    svc = ChannelReactionService(db)
+    svc.set_reaction(c.id, post.id, "love")
+    with pytest.raises(PostNotVisible):
+        svc.clear_reaction(c.id, uuid.uuid4())
+    assert len(_rows(db, post.id)) == 1
+
+
+def test_set_reaction_race_with_post_deletion_is_not_visible(db, monkeypatch):
+    from sqlalchemy.exc import IntegrityError
+
+    c, post = _customer(db), _post(db)
+    cid, pid = c.id, post.id
+    svc = ChannelReactionService(db)
+    real_execute = db.execute
+
+    def boom(stmt, *a, **kw):
+        if getattr(stmt, "is_insert", False):
+            raise IntegrityError("insert", {}, Exception("fk"))
+        return real_execute(stmt, *a, **kw)
+
+    monkeypatch.setattr(db, "execute", boom)
+    with pytest.raises(PostNotVisible):
+        svc.set_reaction(cid, pid, "love")
+    monkeypatch.undo()
+    assert _rows(db, pid) == []
+
+
+def test_set_reaction_with_missing_tenant_lookup_is_not_visible(db, monkeypatch):
+    c, post = _customer(db), _post(db)
+    svc = ChannelReactionService(db)
+    real_scalar = db.scalar
+    monkeypatch.setattr(db, "scalar", lambda *a, **k: None)
+    with pytest.raises(PostNotVisible):
+        svc.set_reaction(c.id, post.id, "love")
+    monkeypatch.setattr(db, "scalar", real_scalar)
+    assert _rows(db, post.id) == []
+
+
 @pytest.mark.parametrize("n", [1, 40])
 def test_engagement_for_many_posts_uses_three_queries(db, n):
     c = _customer(db)

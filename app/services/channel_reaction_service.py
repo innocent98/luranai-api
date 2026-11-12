@@ -12,6 +12,7 @@ from uuid import UUID
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects import postgresql, sqlite
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -52,6 +53,8 @@ class ChannelReactionService:
         tenant_id = self.db.scalar(
             select(TenantChannelPost.tenant_id).where(TenantChannelPost.id == post_id)
         )
+        if tenant_id is None:
+            raise PostNotVisible
         dialect_insert = (
             postgresql.insert if self.db.get_bind().dialect.name == "postgresql" else sqlite.insert
         )
@@ -65,13 +68,19 @@ class ChannelReactionService:
             index_elements=["post_id", "customer_user_id"],
             set_={"reaction_type": stmt.excluded.reaction_type, "updated_at": func.now()},
         )
-        self.db.execute(stmt)
-        self.db.commit()
+        try:
+            self.db.execute(stmt)
+            self.db.commit()
+        except IntegrityError:
+            # The post or customer was deleted between the visibility check and the insert.
+            self.db.rollback()
+            raise PostNotVisible from None
         return self.engagement_for(customer_id, [post_id])[post_id]
 
     def clear_reaction(self, customer_id: UUID, post_id: UUID) -> PostEngagement:
-        if not is_post_visible(self.db, customer_id, post_id):
-            raise PostNotVisible
+        # Remove the caller's own row first, with no visibility check: a reaction must stay
+        # removable after the post turns invisible. Nothing leaks, the row exists only if the
+        # caller created it.
         self.db.execute(
             delete(ChannelPostReaction).where(
                 ChannelPostReaction.post_id == post_id,
@@ -79,12 +88,17 @@ class ChannelReactionService:
             )
         )
         self.db.commit()
+        if not is_post_visible(self.db, customer_id, post_id):
+            raise PostNotVisible
         return self.engagement_for(customer_id, [post_id])[post_id]
 
     def engagement_for(
         self, customer_id: UUID | None, post_ids: Sequence[UUID]
     ) -> dict[UUID, PostEngagement]:
-        """Engagement for many posts in three queries, whatever their number."""
+        """Engagement for many posts in three queries, whatever their number.
+
+        Callers must pass only post ids that already passed the R4 visibility predicate.
+        """
         ids = list(post_ids)
         if not ids:
             return {}
