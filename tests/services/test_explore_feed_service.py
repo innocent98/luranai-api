@@ -307,3 +307,32 @@ def test_place_comes_from_the_customer_row_and_anywhere_means_none(db):
         "ikeja",
     )
     assert load_customer_signals(db, anywhere.id, now=now).place is None
+
+
+def _cached_list(db, customer):
+    # Default clock => the 60 s candidate cache is active (injected `now` bypasses it).
+    return ExploreFeedService(db).ranked_businesses(
+        customer.id, q=None, category=None, page=1, page_size=50
+    )
+
+
+def test_unlisted_tenant_is_dropped_within_the_candidate_cache_ttl(db):
+    me = _customer(db)
+    _tenant(db, "Stays")
+    gone = _tenant(db, "Unlisted Later")
+    assert "Unlisted Later" in _names(_cached_list(db, me))  # warms the cache
+    gone.is_publicly_listed = False
+    db.commit()
+    assert "Unlisted Later" not in _names(_cached_list(db, me))
+
+
+def test_suspended_tenant_is_dropped_within_the_candidate_cache_ttl(db):
+    me = _customer(db)
+    _tenant(db, "Stays")
+    gone = _tenant(db, "Suspended Later")
+    assert "Suspended Later" in _names(_cached_list(db, me))
+    gone.status = TenantStatus.SUSPENDED
+    db.commit()
+    resp = _cached_list(db, me)
+    assert "Suspended Later" not in _names(resp)
+    assert "Stays" in _names(resp)

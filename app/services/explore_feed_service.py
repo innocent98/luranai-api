@@ -130,9 +130,19 @@ class ExploreFeedService:
                 by_id[tid], signals, popularity_points(popularity.get(tid, 0)), now
             )
 
+        # The candidate list can be up to CANDIDATE_CACHE_TTL_SECONDS old, so visibility is
+        # re-checked here: a tenant unlisted or suspended inside the TTL is dropped from the page
+        # (total/total_pages may lag by the TTL; accepted).
         tenants = {
             t.id: t
-            for t in self.db.execute(select(Tenant).where(Tenant.id.in_(page_ids))).scalars()
+            for t in self.db.execute(
+                select(Tenant).where(
+                    Tenant.id.in_(page_ids),
+                    Tenant.is_publicly_listed.is_(True),
+                    Tenant.status == TenantStatus.ACTIVE,
+                    Tenant.public_slug.is_not(None),
+                )
+            ).scalars()
         }
         items = [
             self._build_item(tenants[tid], tid in signals.followed, scores[tid])
@@ -209,11 +219,13 @@ class ExploreFeedService:
         if not ordered:
             return RankedChannelPostsResponse(posts=[], ranking_variant=variant)
 
-        # Heavy post/tenant text is read for the returned posts only.
+        # Heavy post/tenant text is read for the returned posts only, through the shared
+        # visibility predicate again so a post hidden since the candidate read is dropped.
         detail = {
             d.id: d
             for d in self.db.execute(
-                select(
+                visible_posts_select(
+                    customer_id,
                     TenantChannelPost.id,
                     TenantChannelPost.title,
                     TenantChannelPost.excerpt,
@@ -223,9 +235,7 @@ class ExploreFeedService:
                     Tenant.display_name,
                     Tenant.public_slug,
                     Tenant.widget_logo_url,
-                )
-                .join(Tenant, Tenant.id == TenantChannelPost.tenant_id)
-                .where(TenantChannelPost.id.in_([UUID(r.id) for r in ordered]))
+                ).where(TenantChannelPost.id.in_([UUID(r.id) for r in ordered]))
             )
         }
         reasons_by_tenant: dict[str, list[str]] = {}
