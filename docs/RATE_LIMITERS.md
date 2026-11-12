@@ -177,6 +177,16 @@ All rate limiters use Redis for distributed rate limiting and are applied at the
 - **Non-blocking:** unlike most limiters here, this one never sleeps. It uses `RedisRateLimiter.try_acquire` (`app/utils/rate_limiter.py`), a single atomic Redis script that trims the window, counts and records the call only if fewer than 10 are in the window. Writes beyond 10 per 60 s get a `429` immediately, whether they arrive one after another or concurrently; exactly 10 of a concurrent burst succeed. (`enforce_identifier_limit`, used by the other identifier limiters, checks usage and then calls the blocking `acquire`, so a concurrent burst would sleep inside `acquire` while holding a DB connection; do not use it on endpoints reachable by self-registered accounts.) The 429 body and `Retry-After` come from the shared builder, identical to the other identifier limiters.
 - **Notes:** Authentication runs first, so a 401 never spends budget. Every authenticated write counts, including ones the body validation later rejects with a 422 (malformed JSON is rejected before dependencies run and does not count). Fails open on Redis errors unless `RATE_LIMIT_FAIL_OPEN` is off. Not relaxed in staging or development. `GET /preferences` is not limited.
 
+#### Events Batch Write
+- **Endpoint:** `POST /api/v1/customer/explore/events`
+- **Rate Limiter:** `explore_events_rate_limiter` via the `explore_events_rate_limit` dependency in `app/api/v1/endpoints/customer_explore.py`, which calls `enforce_identifier_limit_nonblocking`
+- **Limit:** 30 requests per minute (each request may carry up to 50 events)
+- **Identifier:** the authenticated customer's id (from the JWT), not the IP
+- **Purpose:** Stop a client from flooding the events table
+- **Key Prefix:** `http_explore_events`
+- **Non-blocking:** same mechanism as the location limiter above (atomic `try_acquire`, immediate `429` with `Retry-After: 60`).
+- **Notes:** Authentication runs first, so a 401 never spends budget. Requests the body validation rejects with a 422 still count. Fails open on Redis errors unless `RATE_LIMIT_FAIL_OPEN` is off. Not relaxed in staging or development.
+
 ---
 
 ## Rate Limiter Summary Table
@@ -197,6 +207,7 @@ All rate limiters use Redis for distributed rate limiting and are applied at the
 | **Platform Analytics** | `platform_analytics_rate_limit` | 100 | 1 min | User |
 | **Webhooks** | `webhook_rate_limit` | 100 | 1 min | IP |
 | **Explore Location Write** | `explore_location_rate_limiter` | 10 | 1 min | Customer |
+| **Explore Events Batch** | `explore_events_rate_limiter` | 30 | 1 min | Customer |
 
 ---
 

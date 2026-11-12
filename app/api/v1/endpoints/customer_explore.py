@@ -12,13 +12,19 @@ from app.schemas.explore import (
     PersonalBusinessesResponse,
     TenantCategory,
 )
-from app.schemas.explore_feed import RankedBusinessesResponse, RankedChannelPostsResponse
+from app.schemas.explore_feed import (
+    ExploreEventsRequest,
+    RankedBusinessesResponse,
+    RankedChannelPostsResponse,
+)
 from app.services.customer_explore_preferences_service import CustomerExplorePreferencesService
 from app.services.customer_explore_service import CustomerExploreService
+from app.services.explore_events_service import ExploreEventsService
 from app.services.explore_feed_service import ExploreFeedService
 from app.utils.geo_http import from_geo_error
 from app.utils.http_rate_limiter import (
     enforce_identifier_limit_nonblocking,
+    explore_events_rate_limiter,
     explore_location_rate_limiter,
 )
 
@@ -84,6 +90,30 @@ async def explore_location_rate_limit(
     await enforce_identifier_limit_nonblocking(
         explore_location_rate_limiter, str(current_customer.id)
     )
+
+
+async def explore_events_rate_limit(
+    current_customer: CustomerUserResponse = Depends(get_current_customer),
+) -> None:
+    """30 events requests/min per customer, keyed on the JWT customer id.
+
+    Same shape as `explore_location_rate_limit`: auth first (401 spends nothing), runs before
+    body validation (a 422 batch still counts), non-blocking and atomic.
+    """
+    await enforce_identifier_limit_nonblocking(
+        explore_events_rate_limiter, str(current_customer.id)
+    )
+
+
+@router.post("/events", status_code=204, dependencies=[Depends(explore_events_rate_limit)])
+def record_explore_events(
+    payload: ExploreEventsRequest,
+    current_customer: CustomerUserResponse = Depends(get_current_customer),
+    db: Session = Depends(get_db),
+) -> Response:
+    """Record a batch of Explore events. Always 204: the client cannot tell stored from dropped."""
+    ExploreEventsService(db).record(current_customer.id, payload)
+    return Response(status_code=204)
 
 
 @router.get("/preferences", response_model=ExplorePreferencesResponse)
