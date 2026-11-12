@@ -3,7 +3,10 @@
 The model writes it (the WhatsApp list format puts it at the start of each line), and the guard,
 the cards, the cart and the shown-items memory all key off it. Once the system has used it, the
 final text is cleaned: `strip_refs` removes the handle of a real catalog item and nothing else, so
-"#1 priority", an order number or "#5,000" stay as written.
+a number that is no item of this tenant, "#5,000" and URL fragments stay as written. A `#N` whose N
+IS an item of the tenant is always read as that item ("#1 priority", "Order #3" for a tenant that
+has an item #3 become the item's name): Luran prints no order or ticket numbers, and amounts are
+written with the naira sign, so this is the accepted trade-off.
 
 Only a tenant with a catalog block ever gets here (`clean_customer_text` returns the text itself
 for everyone else, before any scan), and a reply without a `#` is returned as the same object.
@@ -22,11 +25,17 @@ logger = logging.getLogger(__name__)
 
 # the same shape the guard and the card writer read (`#12`, `# 12`), but not inside a URL or an
 # entity (`/page#3`, `&#39;`), and not the start of an amount (`#5,000`, `#2.5`)
-_REF = re.compile(r"(?<![\w/&#])#\s?(\d{1,9})\b(?![,.]\d)")
+# ("3/#4" is two handles; "site/path/#3" is a URL)
+_REF = re.compile(r"(?<![\w&#])(?<![A-Za-z_]/)#\s?(\d{1,9})\b(?![,.]\d)")
 _LIST_HEAD = re.compile(r"^\s*(?:[-*•]\s+|\d{1,2}[.)]\s+)?$")
 _SEPARATORS = re.compile(r"[\s.):\-–—]*")
 _WRAP_OPEN = re.compile(r"\s*[(\[]\s*$")
 _WRAP_CLOSE = re.compile(r"\s*[)\]]")
+# the work per handle is bounded by these, never by the length of the reply (a 50,000-character
+# run of spaces or 20,000 handles must cost linear time)
+_PEEK = 256  # characters read after a handle
+_WRAP_REACH = 64  # characters before a handle searched for an opening bracket
+_TAIL_SLACK = 16  # separators allowed between a name and the handle that follows it
 
 
 def ref_numbers(text: str) -> set[int]:
@@ -39,50 +48,82 @@ def _starts_with_name(rest: str, name: str) -> bool:
 
 
 def _ends_with_name(before: str, name: str) -> bool:
-    """What precedes the handle closes with the item's own whole-word name."""
-    return bool(re.search(rf"(?<!\w){re.escape(name)}[\s\-–—:(\[]*$", before, re.IGNORECASE))
+    """What precedes the handle closes with the item's own whole-word name. Only the tail of the
+    line is looked at (one extra character so the whole-word check sees what is really before it).
+    """
+    tail = before[-(len(name) + _TAIL_SLACK + 1) :]
+    return bool(re.search(rf"(?<!\w){re.escape(name)}[\s\-–—:(\[]*$", tail, re.IGNORECASE))
 
 
 def _says_name(remainder: str, name: str) -> bool:
-    """One of the item's name words opens what follows (a shortened name such as "Watch")."""
-    words = set(re.findall(r"[^\W\d_]{3,}", name.lower()))
-    return any(
-        w in words for w in re.findall(r"[^\W\d_]+", " ".join(remainder.split()[:3]).lower())
-    )
+    """The first word of what follows is one of the item's own name words ("Watch - ok" for
+    "Wrist watch"): the line already says which item it is."""
+    first = re.match(r"[^\W\d_]+", remainder.lstrip()[:_PEEK])
+    return bool(first) and first.group(0).lower() in set(re.findall(r"[^\W\d_]{3,}", name.lower()))
+
+
+def _fill_for_list_head(sep: str, remainder: str, name: str, names: dict[int, str]) -> str:
+    """What replaces a list-prefix handle: the item's name, unless the line already opens with it.
+    "#3 - ₦3,000" must still say which item costs that, so the name goes back in front of whatever
+    followed the handle, never the handle alone deleted."""
+    if not remainder:
+        return name
+    if _says_name(remainder, name) or any(_starts_with_name(remainder, n) for n in names.values()):
+        return ""  # the line names an item itself (even another one: the writer's label stays)
+    if remainder[0] in "/,;&" or _REF.match(remainder):  # a list continues: the joiner comes next
+        return name
+    if sep.strip():  # the writer's own separator ("-", ":", ".") is kept
+        return name + sep
+    first = remainder[0]
+    return name + (" " if not first.isalpha() or first.islower() else " - ")
 
 
 def _strip_line(line: str, names: dict[int, str]) -> str:
     out: list[str] = []
     pos = 0
+    just_named = False  # the last thing written was an item name taking a handle's place
     for m in _REF.finditer(line):
         name = names.get(int(m.group(1)))
         if name is None or m.start() < pos:
             continue
-        head, rest = line[pos : m.start()], line[m.end() :]
-        before = line[: m.start()]
-        opens, closes = _WRAP_OPEN.search(head), _WRAP_CLOSE.match(rest)
+        head = line[pos : m.start()]
+        rest = line[m.end() : m.end() + _PEEK]
+        before = line[max(0, m.start() - len(name) - _TAIL_SLACK - 1) : m.start()]
+        glue = just_named and not head.strip(
+            " \t-–—/,;&(["
+        )  # "#3 #4", "#3-#4", "#3/#4", "(#3)(#4)"
+        joiner = ", " if glue else ""
+        opens = _WRAP_OPEN.search(head, max(0, len(head) - _WRAP_REACH))
+        closes = _WRAP_CLOSE.match(rest)
         if opens and closes:  # "Leather belt (#10)"
-            out.append(head[: opens.start()])
+            lead = head[: opens.start()]
+            if lead.strip() or _starts_with_name(rest[closes.end() :], name):
+                out.append(lead)
+                just_named = False
+            else:  # "(#3)", "(#3)(#4)": nothing names it, so the bracket's name stays
+                out.append(joiner + name)
+                just_named = True
             pos = m.end() + closes.end()
             continue
-        if _LIST_HEAD.match(before):  # "#10 Leather belt - in stock": the list format's prefix
+        if glue:
+            head = ""
+        if _LIST_HEAD.match(line, 0, m.start()):  # "#10 Leather belt - in stock": list prefix
             used = _SEPARATORS.match(rest).end()
-            remainder = rest[used:]
-            fill = ""
-            if not remainder:
-                fill = name
-            elif remainder[0].islower() and not _says_name(remainder, name):
-                fill = f"{name} "  # "#10 is sold out" must still say what is sold out
-            out.append(head + fill)
+            fill = _fill_for_list_head(rest[:used], rest[used:], name, names)
+            out.append(head + joiner + fill)
+            just_named = bool(fill)
             pos = m.end() + used
         elif _starts_with_name(rest, name):  # "Try #10 Leather belt"
             out.append(head)
+            just_named = False
             pos = m.end() + _SEPARATORS.match(rest).end()
         elif _ends_with_name(before, name):  # "Leather belt #10", "Leather belt - #10"
             out.append(re.sub(r"[\s\-–—:(\[]+$", "", head))
+            just_named = False
             pos = m.end()
         else:  # a mention in prose: say what it points at
-            out.append(head + name)
+            out.append(head + joiner + name)
+            just_named = True
             pos = m.end()
     if not out:
         return line

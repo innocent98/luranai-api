@@ -50,6 +50,49 @@ def test_the_handle_of_a_real_item_is_removed(text, expected):
 
 
 @pytest.mark.parametrize(
+    "text, expected",
+    [
+        # the handle goes, the name stays: a price or a symbol never loses the item it belongs to
+        ("#10 — ₦3,000", "Leather belt — ₦3,000"),
+        ("#10: ₦3,000", "Leather belt: ₦3,000"),
+        ("1. #10 — ₦3,000", "1. Leather belt — ₦3,000"),
+        ("#10 - #3,500", "Leather belt - #3,500"),
+        ("#10 ✅ In stock", "Leather belt ✅ In stock"),
+        ("#10 Available in black", "Leather belt - Available in black"),
+        ("#10, #3 and #7 are in stock", "Leather belt, Hat and Wrist watch are in stock"),
+        # adjacent handles each keep their item
+        ("#10 #3 #7", "Leather belt, Hat, Wrist watch"),
+        ("#10-#3", "Leather belt, Hat"),
+        ("#10/#3", "Leather belt, Hat"),
+        ("(#10)(#3)", "Leather belt, Hat"),
+        ("(#10)", "Leather belt"),
+    ],
+)
+def test_the_name_always_survives_the_handle(text, expected):
+    assert strip_refs(text, NAMES) == expected
+
+
+def test_a_number_that_is_a_real_item_is_read_as_that_item():
+    """The accepted trade-off, written down: `#N` with N an item of this tenant is the item, even
+    in "#1 priority" or "Order #3" (Luran prints no order numbers; amounts carry the naira sign)."""
+    assert strip_refs("#3 priority", NAMES) == "Hat priority"
+    assert strip_refs("Order #3 confirmed", NAMES) == "Order Hat confirmed"
+    assert strip_refs("Order #1042 confirmed", NAMES) == "Order #1042 confirmed"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [" " * 50_000 + "#10", "#10 " * 20_000, "(#10)" * 10_000, "-" * 50_000 + "#10", "#" * 50_000],
+)
+def test_the_work_is_linear_in_the_length_of_the_reply(text):
+    import time
+
+    started = time.monotonic()
+    strip_refs(text, NAMES)
+    assert time.monotonic() - started < 3  # measured 0.06 s; the unbounded scans took 14-31 s
+
+
+@pytest.mark.parametrize(
     "text",
     [
         "We're the #1 choice in Lagos!",  # no item #1 here

@@ -40,10 +40,32 @@ class SpyModel(Model):
         fake = super().patch().new
 
         async def spy(_self, prompt, config, **kwargs):
-            self.prompts.append(getattr(prompt, "full_prompt", prompt))
+            text = getattr(prompt, "full_prompt", prompt)
+            self.prompts.append(text)
+            step = list(self.steps[0])
+            if callable(step[1]):  # a model that works the cart out from what it is shown
+                step[1] = step[1](text)
+                self.steps[0] = tuple(step)
             return await fake(_self, prompt, config, **kwargs)
 
         return patch("app.services.rag_service.RAGService.generate_sales_response", new=spy)
+
+
+def nth_named_in_history(n: int, qty: int = 1):
+    """The cart of a model that reads the PROMPT: the n-th item named in the last assistant line of
+    the history (names only, the handles are gone), looked up in the block for its handle."""
+
+    def work_out(prompt: str):
+        text = _history(prompt).split("ASSISTANT:")[-1]
+        block = {
+            name: ref
+            for ref, name in re.findall(r'<offering ref="(#\d+)">([^|·<]+?)\s*(?:\||·)', prompt)
+        }
+        named = sorted((text.find(n), n) for n in block if n in text)
+        assert len(named) > n, f"the history names {len(named)} items, wanted #{n + 1}: {text!r}"
+        return [{"ref": block[named[n][1]], "qty": qty}]
+
+    return work_out
 
 
 def _history(prompt: str) -> str:
@@ -75,7 +97,7 @@ def test_the_second_one_resolves_when_the_stored_listing_has_no_handles(client, 
     tid = _shop(db)
     spy = SpyModel(
         (LISTING, []),
-        ("Noted: Canvas sneaker white. What name should I put down?", _cart((2, 1))),
+        ("Noted: Canvas sneaker white. What name should I put down?", nth_named_in_history(1)),
     )
     r1 = _run(client, db, tid, spy, text="what sneakers do you have?")
     sid = UUID(r1.json()["session_id"])
@@ -100,7 +122,7 @@ def test_a_third_turn_still_adds_to_the_same_cart(client, db):
     tid = _shop(db)
     spy = SpyModel(
         (LISTING, []),
-        ("Noted: Canvas sneaker white. Anything else?", _cart((2, 1))),
+        ("Noted: Canvas sneaker white. Anything else?", nth_named_in_history(1)),
         ("Noted: both sneakers. What name should I put down?", _cart((2, 1), (1, 1))),
     )
     r1 = _run(client, db, tid, spy, text="what sneakers do you have?")
@@ -117,7 +139,7 @@ def test_add_it_resolves_the_one_item_that_was_just_shown(client, db):
     tid = _shop(db)
     spy = SpyModel(
         ("#1 Canvas sneaker black - [[price:#1]] - in stock", []),
-        ("Noted: Canvas sneaker black. What name should I put down?", _cart((1, 1))),
+        ("Noted: Canvas sneaker black. What name should I put down?", nth_named_in_history(0)),
     )
     r1 = _run(client, db, tid, spy, text="how much is the black sneaker?")
     sid = UUID(r1.json()["session_id"])
