@@ -27,12 +27,13 @@ permissions:
   contents: read
 
 jobs:
-  staging-deploy:
-    name: Deploy staging stack
+  # Two develop merges close together queue two staging deploys in CI-finish order, and each
+  # deployed its own triggering commit, so an OLDER commit could land last and roll staging back
+  # (2026-11-12: b9182dd overwrote 6d17b9a). This gate skips a run whose commit is no longer the
+  # tip of develop; the newer commit's own CI -> CD run deploys it.
+  staging-gate:
+    name: Staging gate (latest develop only)
     runs-on: ubuntu-latest
-    concurrency:
-      group: luran-staging-deploy
-      cancel-in-progress: false
     if: >
       (github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'staging') ||
       (github.event_name == 'workflow_run' &&
@@ -40,6 +41,35 @@ jobs:
        github.event.workflow_run.head_branch == 'develop' &&
        github.event.workflow_run.event == 'push' &&
        github.event.workflow_run.head_repository.full_name == github.repository)
+    outputs:
+      deploy: ${{ steps.tip.outputs.deploy }}
+    steps:
+      - name: Deploy only if this commit is still the develop tip
+        id: tip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          TIP=$(gh api "repos/${GITHUB_REPOSITORY}/commits/develop" --jq .sha)
+          if [ "$TIP" = "$RUN_SHA" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipping staging deploy of ${RUN_SHA}: develop is now at ${TIP}; that commit's own run deploys it."
+          fi
+
+  staging-deploy:
+    name: Deploy staging stack
+    runs-on: ubuntu-latest
+    needs: staging-gate
+    concurrency:
+      group: luran-staging-deploy
+      cancel-in-progress: false
+    if: needs.staging-gate.outputs.deploy == 'true'
     environment:
       name: staging
     outputs:
