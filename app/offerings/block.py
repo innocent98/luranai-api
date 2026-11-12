@@ -111,18 +111,19 @@ _REPLACES_RULE_1 = (
 )
 # The model sees only an item's NAME, never its catalog photos, so a photo of something of the same
 # kind ("Wrist watch") looks like a clear match whatever it is. Real-model gate on #212: it confirmed
-# a steel watch as the generic "Wrist watch" 3/3. So a clear photo is confirmed only when the name or
-# description pins the item down; otherwise the reply says it cannot confirm it is the same one,
-# may say the item looks like it, and asks whether that is the one meant or offers the team. Kept
+# a steel watch as the generic "Wrist watch" 3/3. So the note has two parallel branches (staging
+# 2751796: a rule plus "otherwise" leaked the hedge into the belt): a clear photo of an item whose
+# name pins it down gets "looks like it" with stock status and a question; a name that is only a
+# kind gets "I can't confirm it's the same one", no stock or price, and a question or the team. Kept
 # short on purpose: the block is truncated with the longer (partial) note, so each token here costs
 # a catalog item on a long list.
 _CONFIRM_ONLY_IF_PINNED = (
-    "Confirm a listed item, with its stock status, only if the photo clearly shows it and its name "
-    'or description pins it down; a generic name ("Wrist watch") does not. '
+    'Clear photo of a listed item whose name pins it down ("Leather belt"): '
+    "say it looks like it, with its stock status, and ask if it is the one they mean. "
 )
 _NOT_CLEAR = (
-    'Otherwise say "I can\'t confirm it\'s the same one" (not "looks like the one"), '
-    "no stock or price, then ask if it is the one they mean or offer the team. "
+    'Named only by kind ("Wrist watch"): say "I can\'t confirm it\'s the same one", no stock or price, '
+    "then ask if it is the one they mean or offer the team. "
 )
 _IMAGE_PARTIAL = (
     "The customer sent a photo, and not every listed item is shown below, so never say it is not "

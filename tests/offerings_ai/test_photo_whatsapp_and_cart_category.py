@@ -16,7 +16,7 @@ from app.offerings.prompt import channel_formatting
 def test_whatsapp_photo_turn_does_not_ask_for_a_leading_item_line():
     text = channel_formatting("whatsapp", image_turn=True)
     assert text and "then any item as '#ref Name'" in text and "one item per line" not in text
-    assert "first say what you can confirm" in text
+    assert "first say what the photo looks like" in text
 
 
 def test_whatsapp_text_turn_keeps_the_item_line_rule():
@@ -30,11 +30,12 @@ def test_other_channels_ignore_the_photo_flag():
     assert channel_formatting("voice", image_turn=True) == channel_formatting("voice")
 
 
-def test_photo_note_forbids_the_looks_like_the_one_in_your_photo_wording():
+def test_photo_note_hedges_only_a_kind_name_and_confirms_a_specific_one():
     for note in (_IMAGE_PARTIAL, _IMAGE_ALL_LISTED):
         assert "I can't confirm it's the same one" in note
-        assert 'not "looks like the one"' in note
         assert "no stock or price" in note
+        assert '("Leather belt"): say it looks like it, with its stock status' in note
+        assert "I can confirm" not in note.replace("I can't confirm", "")
 
 
 def _eval():
