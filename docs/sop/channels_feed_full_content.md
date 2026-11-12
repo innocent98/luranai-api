@@ -6,7 +6,7 @@
 
 | Item | Reference |
 |---|---|
-| PR (`feature/channels-feed-full-content` to `develop`) | PR: <to be filled when opened>. Not merged by the builder |
+| PR (`feature/channels-feed-full-content` to `develop`) | PR #243. Not merged by the builder |
 | FE contract | `docs/fe-integration-guide-explore-b1b2.md`, section B2.8 |
 | Capture | `docs/captures/explore-b1b2/141-channels-list-with-content.json` |
 
