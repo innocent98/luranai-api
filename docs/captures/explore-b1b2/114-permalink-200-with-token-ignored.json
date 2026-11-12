@@ -3,7 +3,7 @@
   "note": "A token is ignored: no my_reaction, same body.",
   "request": {
     "method": "GET",
-    "path": "/api/v1/public/channels/8ed9f30b-b013-4a47-88cd-250372003585",
+    "path": "/api/v1/public/channels/a485e330-20b3-4452-ab6e-ca2f6857c432",
     "headers": {
       "Authorization": "Bearer <jwt-placeholder>"
     },
@@ -17,14 +17,14 @@
       "vary": "Origin"
     },
     "body": {
-      "id": "8ed9f30b-b013-4a47-88cd-250372003585",
+      "id": "a485e330-20b3-4452-ab6e-ca2f6857c432",
       "title": "Weekend special",
       "excerpt": "Weekend special: a short preview of the update.",
       "cover_image_url": null,
       "business_name": "Ife Bakes",
       "business_slug": "ife-bakes",
       "business_logo_url": null,
-      "published_at": "2026-11-12T11:07:04.930254Z",
+      "published_at": "2026-11-12T11:28:43.598470Z",
       "counts": {
         "upvote": 1,
         "celebrate": 1,

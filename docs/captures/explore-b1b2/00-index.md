@@ -168,12 +168,12 @@ Real responses from the app run LOCALLY from the feature branch (throwaway Postg
 - DELETE after tenant unlisted: DB reactions 1 -> 0.
 - permalink 404 bodies across 5 requests: 1 distinct.
 - permalink limiter: first 120 requests statuses [200].
-- attribution-guest-chat-message: stored {"source": "explore_channel_post", "source_meta": {"page": null, "ranked": true, "reason": "following", "post_id": "8ed9f30b-b013-4a47-88cd-250372003585", "position": 2, "provider": null, "category_filter": null, "search_query_present": null, "channel_connection_id": null}}
-- attribution-customer-a-conversations-message: stored {"source": "explore_channel_post", "source_meta": {"page": null, "ranked": true, "reason": "following", "post_id": "8ed9f30b-b013-4a47-88cd-250372003585", "position": 2, "provider": null, "category_filter": null, "search_query_present": null, "channel_connection_id": null}}
+- attribution-guest-chat-message: stored {"source": "explore_channel_post", "source_meta": {"page": null, "ranked": true, "reason": "following", "post_id": "a485e330-20b3-4452-ab6e-ca2f6857c432", "position": 2, "provider": null, "category_filter": null, "search_query_present": null, "channel_connection_id": null}}
+- attribution-customer-a-conversations-message: stored {"source": "explore_channel_post", "source_meta": {"page": null, "ranked": true, "reason": "following", "post_id": "a485e330-20b3-4452-ab6e-ca2f6857c432", "position": 2, "provider": null, "category_filter": null, "search_query_present": null, "channel_connection_id": null}}
 - attribution-malformed-source-list-200: stored {"source": "unknown", "source_meta": null}
 - attribution-malformed-source-meta-string-200: stored {"source": "explore_channel_post", "source_meta": null}
 - attribution-unknown-source-200: stored {"source": "unknown", "source_meta": null}
 - attribution-bad-post-id-200: stored {"source": "explore_channel_post", "source_meta": {"page": null, "ranked": null, "reason": null, "post_id": null, "position": 1, "provider": null, "category_filter": null, "search_query_present": null, "channel_connection_id": null}}
 - dark pass: B's DB row on the post is still upvote (the flag hides routes; it does not delete rows).
 
-> Note (2026-11-12): captures 96 and 137 were refreshed after the channels-list active-tenant fix. A fresh live run produced the same bodies apart from regenerated UUIDs and timestamps, so the committed ids were kept and only the suspended tenant post was removed from those two files. Re-derive with CAPTURE_PHASE=b2 (known script bug: resume numbering misreads file numbers above 99).
+> B2 captures 55-140 were re-captured live on 2026-11-12 after the channels-list active-tenant fix.

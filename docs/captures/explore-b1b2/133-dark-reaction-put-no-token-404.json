@@ -3,7 +3,7 @@
   "note": "The flag check runs before authentication: 404, not 401.",
   "request": {
     "method": "PUT",
-    "path": "/api/v1/customer/channels/8ed9f30b-b013-4a47-88cd-250372003585/reaction",
+    "path": "/api/v1/customer/channels/a485e330-20b3-4452-ab6e-ca2f6857c432/reaction",
     "headers": {},
     "body": {
       "type": "love"

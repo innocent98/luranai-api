@@ -6,11 +6,11 @@
     "path": "/api/v1/chat/sessions",
     "headers": {},
     "body": {
-      "tenant_id": "a8bb3d4e-58b8-458a-89c2-9d8dda7c6ed3",
+      "tenant_id": "d7e0e21f-2522-4b9a-8757-5086e8288e50",
       "user_identifier": "guest-capture-6",
       "source": "explore_channel_post",
       "source_meta": {
-        "post_id": "8ed9f30b-b013-4a47-88cd-250372003585",
+        "post_id": "a485e330-20b3-4452-ab6e-ca2f6857c432",
         "position": 2,
         "ranked": true,
         "reason": "following"
@@ -25,8 +25,8 @@
     },
     "body": {
       "meta": {},
-      "id": "fac61679-d827-4ef6-89fb-b69051ef6e72",
-      "tenant_id": "a8bb3d4e-58b8-458a-89c2-9d8dda7c6ed3",
+      "id": "e4441d74-9211-4fa3-b32e-075f2d64441e",
+      "tenant_id": "d7e0e21f-2522-4b9a-8757-5086e8288e50",
       "visitor_id": null,
       "visitor_session_id": null,
       "customer_user_id": null,
@@ -37,9 +37,9 @@
       "escalated_at": null,
       "agent_id": null,
       "agent_joined_at": null,
-      "last_message_at": "2026-11-12T14:07:12.870133Z",
-      "created_at": "2026-11-12T14:07:12.866919Z",
-      "updated_at": "2026-11-12T14:07:12.866919Z",
+      "last_message_at": "2026-11-12T14:28:51.843512Z",
+      "created_at": "2026-11-12T14:28:51.840504Z",
+      "updated_at": "2026-11-12T14:28:51.840504Z",
       "user_identifier": "guest-capture-6"
     }
   }

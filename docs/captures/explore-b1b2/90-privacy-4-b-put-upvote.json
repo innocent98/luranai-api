@@ -3,7 +3,7 @@
   "note": "Customer B upvotes the post. Counts now: upvote 1, celebrate 1, love 1.",
   "request": {
     "method": "PUT",
-    "path": "/api/v1/customer/channels/8ed9f30b-b013-4a47-88cd-250372003585/reaction",
+    "path": "/api/v1/customer/channels/a485e330-20b3-4452-ab6e-ca2f6857c432/reaction",
     "headers": {
       "Authorization": "Bearer <jwt-placeholder>"
     },
@@ -24,7 +24,7 @@
         "love": 1
       },
       "my_reaction": "upvote",
-      "share_url": "https://chat.example.com/c/8ed9f30b-b013-4a47-88cd-250372003585"
+      "share_url": "https://chat.example.com/c/a485e330-20b3-4452-ab6e-ca2f6857c432"
     }
   }
 }

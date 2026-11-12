@@ -3,7 +3,7 @@
   "note": "DB reactions for this customer: 1 before, 0 after. The row is removed even though the response is 404 (the post is no longer visible to this customer).",
   "request": {
     "method": "DELETE",
-    "path": "/api/v1/customer/channels/aefbc322-167c-4fea-bb04-40c5ef5fc6bf/reaction",
+    "path": "/api/v1/customer/channels/181bf96f-6656-4a7c-b748-e27c2a6e2403/reaction",
     "headers": {
       "Authorization": "Bearer <jwt-placeholder>"
     },

@@ -3,7 +3,7 @@
   "note": "A follower of the unlisted tenant can react; share_url is null (unlisted tenants have no public link).",
   "request": {
     "method": "PUT",
-    "path": "/api/v1/customer/channels/0061702b-18a5-41e7-94c3-64f2e3a27000/reaction",
+    "path": "/api/v1/customer/channels/f6716a85-6191-4edd-b62c-f7d24f53ebf9/reaction",
     "headers": {
       "Authorization": "Bearer <jwt-placeholder>"
     },

@@ -3,7 +3,7 @@
   "note": "A's own view: my_reaction is downvote; counts have only the three positive keys.",
   "request": {
     "method": "GET",
-    "path": "/api/v1/customer/channels/8ed9f30b-b013-4a47-88cd-250372003585",
+    "path": "/api/v1/customer/channels/a485e330-20b3-4452-ab6e-ca2f6857c432",
     "headers": {
       "Authorization": "Bearer <jwt-placeholder>"
     },
@@ -16,8 +16,8 @@
       "vary": "Origin"
     },
     "body": {
-      "id": "8ed9f30b-b013-4a47-88cd-250372003585",
-      "tenant_id": "a8bb3d4e-58b8-458a-89c2-9d8dda7c6ed3",
+      "id": "a485e330-20b3-4452-ab6e-ca2f6857c432",
+      "tenant_id": "d7e0e21f-2522-4b9a-8757-5086e8288e50",
       "business_name": "Ife Bakes",
       "business_slug": "ife-bakes",
       "business_logo_url": null,
@@ -28,7 +28,7 @@
       "cta_url": null,
       "is_pinned": false,
       "is_following": true,
-      "published_at": "2026-11-12T11:07:04.930254Z",
+      "published_at": "2026-11-12T11:28:43.598470Z",
       "engagement": {
         "counts": {
           "upvote": 1,
@@ -36,7 +36,7 @@
           "love": 1
         },
         "my_reaction": "downvote",
-        "share_url": "https://chat.example.com/c/8ed9f30b-b013-4a47-88cd-250372003585"
+        "share_url": "https://chat.example.com/c/a485e330-20b3-4452-ab6e-ca2f6857c432"
       },
       "content": "Weekend special. Full content of the update, long enough to be valid."
     }

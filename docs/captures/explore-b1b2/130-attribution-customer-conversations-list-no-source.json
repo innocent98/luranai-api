@@ -18,13 +18,13 @@
     "body": {
       "conversations": [
         {
-          "session_id": "3ce7ccd8-7cff-4a8f-8a88-1cbbc761cb13",
-          "tenant_id": "a8bb3d4e-58b8-458a-89c2-9d8dda7c6ed3",
+          "session_id": "21b2afd9-8ec6-4cc1-b74b-03536f85b5f3",
+          "tenant_id": "d7e0e21f-2522-4b9a-8757-5086e8288e50",
           "business_name": "Ife Bakes",
           "business_slug": "ife-bakes",
           "business_logo_url": null,
           "status": "active",
-          "last_message_at": "2026-11-12T14:07:12.717476+00:00",
+          "last_message_at": "2026-11-12T14:28:51.692519+00:00",
           "latest_message_preview": "Here is your answer (stubbed model reply).",
           "has_unread": true
         }

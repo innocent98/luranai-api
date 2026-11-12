@@ -3,7 +3,7 @@
   "note": "",
   "request": {
     "method": "GET",
-    "path": "/api/v1/customer/channels/9c3ffe1f-d38a-48d1-82b4-d35d9b069b44",
+    "path": "/api/v1/customer/channels/4270fe68-d0c0-46f4-8417-e26979e000c9",
     "headers": {
       "Authorization": "Bearer <jwt-placeholder>"
     },

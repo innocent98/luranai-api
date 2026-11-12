@@ -7,7 +7,7 @@
     "headers": {},
     "body": {
       "message": "hello",
-      "tenant_id": "a8bb3d4e-58b8-458a-89c2-9d8dda7c6ed3",
+      "tenant_id": "d7e0e21f-2522-4b9a-8757-5086e8288e50",
       "user_identifier": "guest-capture-2",
       "source": [
         "x"
@@ -21,12 +21,12 @@
       "vary": "Origin"
     },
     "body": {
-      "session_id": "d896e8e3-3bee-413f-8d2f-e28facba6d69",
+      "session_id": "4c03d4cf-f7ce-4faf-8bc5-f0f2388a3385",
       "message": {
         "role": "assistant",
         "content": "Hi! Welcome to Ife Bakes. I'm here to help! What can I assist you with today?",
-        "id": "95666023-4ecd-4b88-83ae-f9218ed2f590",
-        "session_id": "d896e8e3-3bee-413f-8d2f-e28facba6d69",
+        "id": "07c35ab5-e367-4401-a03e-0503240e3459",
+        "session_id": "4c03d4cf-f7ce-4faf-8bc5-f0f2388a3385",
         "retrieved_chunk_ids": null,
         "token_count": null,
         "attachments": [],
@@ -35,7 +35,7 @@
           "auto_welcome": true,
           "no_flow_available": true
         },
-        "created_at": "2026-11-12T14:07:12.753265Z"
+        "created_at": "2026-11-12T14:28:51.731864Z"
       },
       "user_message_attachments": [],
       "should_escalate": false,

@@ -967,7 +967,7 @@ Request [55] and response [55] (customer R1, first reaction on a post nobody rea
     "love": 0
   },
   "my_reaction": "upvote",
-  "share_url": "https://chat.example.com/c/0769923d-33e7-4d2b-9728-f6c7377a779b"
+  "share_url": "https://chat.example.com/c/7420c0f7-dc8e-4dd3-80ac-8a412e406fe5"
 }
 ```
 
@@ -995,7 +995,7 @@ Replace [60] (`love`) then [61] (`upvote`): love goes 1 to 0, upvote 0 to 1, and
     "love": 0
   },
   "my_reaction": "upvote",
-  "share_url": "https://chat.example.com/c/0769923d-33e7-4d2b-9728-f6c7377a779b"
+  "share_url": "https://chat.example.com/c/7420c0f7-dc8e-4dd3-80ac-8a412e406fe5"
 }
 ```
 
@@ -1009,7 +1009,7 @@ Repeat the identical PUT [62]: `200`, same body, nothing changes:
     "love": 0
   },
   "my_reaction": "upvote",
-  "share_url": "https://chat.example.com/c/0769923d-33e7-4d2b-9728-f6c7377a779b"
+  "share_url": "https://chat.example.com/c/7420c0f7-dc8e-4dd3-80ac-8a412e406fe5"
 }
 ```
 
@@ -1025,7 +1025,7 @@ No body. `200` with the engagement object, `my_reaction: null` [63]. Idempotent:
     "love": 0
   },
   "my_reaction": null,
-  "share_url": "https://chat.example.com/c/0769923d-33e7-4d2b-9728-f6c7377a779b"
+  "share_url": "https://chat.example.com/c/7420c0f7-dc8e-4dd3-80ac-8a412e406fe5"
 }
 ```
 
@@ -1079,8 +1079,8 @@ business has no public link. Detail [83] (customer B):
 
 ```json
 {
-  "id": "0061702b-18a5-41e7-94c3-64f2e3a27000",
-  "tenant_id": "6e7d12dc-6569-4d7a-9094-79b7e78c42b8",
+  "id": "f6716a85-6191-4edd-b62c-f7d24f53ebf9",
+  "tenant_id": "b381a0d1-34b3-4a41-9b2c-f64ec78a1392",
   "business_name": "Quiet Clinic",
   "business_slug": "quiet-clinic",
   "business_logo_url": null,
@@ -1091,7 +1091,7 @@ business has no public link. Detail [83] (customer B):
   "cta_url": null,
   "is_pinned": false,
   "is_following": true,
-  "published_at": "2026-11-12T10:07:04.956606Z",
+  "published_at": "2026-11-12T10:28:43.624502Z",
   "engagement": {
     "counts": {
       "upvote": 0,
@@ -1135,8 +1135,8 @@ are the complete response:
 {
   "posts": [
     {
-      "id": "7c6cf2e8-c7e2-4f02-bf51-860db666b39a",
-      "tenant_id": "a8bb3d4e-58b8-458a-89c2-9d8dda7c6ed3",
+      "id": "02251dd1-3e6b-4f93-9f7e-312099bc9900",
+      "tenant_id": "d7e0e21f-2522-4b9a-8757-5086e8288e50",
       "business_name": "Ife Bakes",
       "business_slug": "ife-bakes",
       "business_logo_url": null,
@@ -1147,7 +1147,7 @@ are the complete response:
       "cta_url": null,
       "is_pinned": true,
       "is_following": true,
-      "published_at": "2026-11-11T08:07:04.922491Z",
+      "published_at": "2026-11-11T08:28:43.589902Z",
       "engagement": {
         "counts": {
           "upvote": 0,
@@ -1155,12 +1155,12 @@ are the complete response:
           "love": 0
         },
         "my_reaction": null,
-        "share_url": "https://chat.example.com/c/7c6cf2e8-c7e2-4f02-bf51-860db666b39a"
+        "share_url": "https://chat.example.com/c/02251dd1-3e6b-4f93-9f7e-312099bc9900"
       }
     },
     {
-      "id": "8ed9f30b-b013-4a47-88cd-250372003585",
-      "tenant_id": "a8bb3d4e-58b8-458a-89c2-9d8dda7c6ed3",
+      "id": "a485e330-20b3-4452-ab6e-ca2f6857c432",
+      "tenant_id": "d7e0e21f-2522-4b9a-8757-5086e8288e50",
       "business_name": "Ife Bakes",
       "business_slug": "ife-bakes",
       "business_logo_url": null,
@@ -1171,7 +1171,7 @@ are the complete response:
       "cta_url": null,
       "is_pinned": false,
       "is_following": true,
-      "published_at": "2026-11-12T11:07:04.930254Z",
+      "published_at": "2026-11-12T11:28:43.598470Z",
       "engagement": {
         "counts": {
           "upvote": 1,
@@ -1179,12 +1179,12 @@ are the complete response:
           "love": 1
         },
         "my_reaction": "downvote",
-        "share_url": "https://chat.example.com/c/8ed9f30b-b013-4a47-88cd-250372003585"
+        "share_url": "https://chat.example.com/c/a485e330-20b3-4452-ab6e-ca2f6857c432"
       }
     },
     {
-      "id": "334ac734-b0ac-4200-b73b-991bac5139bc",
-      "tenant_id": "6d5939fa-f8f6-4100-8757-091ebe47a624",
+      "id": "19557ccf-9296-4f78-a5ad-ef7c2f5631e3",
+      "tenant_id": "af751af3-a5b3-4d54-a923-0e0a1eff4cc1",
       "business_name": "Naija Ledger",
       "business_slug": "naija-ledger",
       "business_logo_url": null,
@@ -1195,7 +1195,7 @@ are the complete response:
       "cta_url": null,
       "is_pinned": false,
       "is_following": true,
-      "published_at": "2026-10-03T14:07:04.945043Z",
+      "published_at": "2026-10-03T14:28:43.613187Z",
       "engagement": {
         "counts": {
           "upvote": 0,
@@ -1203,7 +1203,7 @@ are the complete response:
           "love": 0
         },
         "my_reaction": null,
-        "share_url": "https://chat.example.com/c/334ac734-b0ac-4200-b73b-991bac5139bc"
+        "share_url": "https://chat.example.com/c/19557ccf-9296-4f78-a5ad-ef7c2f5631e3"
       }
     }
   ],
@@ -1217,8 +1217,8 @@ In [95] the caller's own reactions are: [('New menu', None), ('Weekend special',
 
 ```json
 {
-  "id": "8ed9f30b-b013-4a47-88cd-250372003585",
-  "tenant_id": "a8bb3d4e-58b8-458a-89c2-9d8dda7c6ed3",
+  "id": "a485e330-20b3-4452-ab6e-ca2f6857c432",
+  "tenant_id": "d7e0e21f-2522-4b9a-8757-5086e8288e50",
   "business_name": "Ife Bakes",
   "business_slug": "ife-bakes",
   "business_logo_url": null,
@@ -1229,7 +1229,7 @@ In [95] the caller's own reactions are: [('New menu', None), ('Weekend special',
   "cta_url": null,
   "is_pinned": false,
   "is_following": true,
-  "published_at": "2026-11-12T11:07:04.930254Z",
+  "published_at": "2026-11-12T11:28:43.598470Z",
   "engagement": {
     "counts": {
       "upvote": 1,
@@ -1237,7 +1237,7 @@ In [95] the caller's own reactions are: [('New menu', None), ('Weekend special',
       "love": 1
     },
     "my_reaction": "downvote",
-    "share_url": "https://chat.example.com/c/8ed9f30b-b013-4a47-88cd-250372003585"
+    "share_url": "https://chat.example.com/c/a485e330-20b3-4452-ab6e-ca2f6857c432"
   },
   "content": "Weekend special. Full content of the update, long enough to be valid."
 }
@@ -1250,8 +1250,8 @@ sibling of `posts`:
 {
   "posts": [
     {
-      "id": "0769923d-33e7-4d2b-9728-f6c7377a779b",
-      "tenant_id": "e2a0c7f7-fcf0-434f-b3cd-52437f0c4143",
+      "id": "7420c0f7-dc8e-4dd3-80ac-8a412e406fe5",
+      "tenant_id": "f8ee2df7-7fdd-43f8-8c04-2c305e9b8553",
       "business_name": "Ibadan Tailors",
       "business_slug": "ibadan-tailors",
       "business_logo_url": null,
@@ -1262,7 +1262,7 @@ sibling of `posts`:
       "cta_url": null,
       "is_pinned": false,
       "is_following": true,
-      "published_at": "2026-11-12T02:07:04.936810Z",
+      "published_at": "2026-11-12T02:28:43.603977Z",
       "engagement": {
         "counts": {
           "upvote": 0,
@@ -1270,7 +1270,7 @@ sibling of `posts`:
           "love": 0
         },
         "my_reaction": null,
-        "share_url": "https://chat.example.com/c/0769923d-33e7-4d2b-9728-f6c7377a779b"
+        "share_url": "https://chat.example.com/c/7420c0f7-dc8e-4dd3-80ac-8a412e406fe5"
       },
       "reasons": [
         "following",
@@ -1278,8 +1278,8 @@ sibling of `posts`:
       ]
     },
     {
-      "id": "0061702b-18a5-41e7-94c3-64f2e3a27000",
-      "tenant_id": "6e7d12dc-6569-4d7a-9094-79b7e78c42b8",
+      "id": "f6716a85-6191-4edd-b62c-f7d24f53ebf9",
+      "tenant_id": "b381a0d1-34b3-4a41-9b2c-f64ec78a1392",
       "business_name": "Quiet Clinic",
       "business_slug": "quiet-clinic",
       "business_logo_url": null,
@@ -1290,7 +1290,7 @@ sibling of `posts`:
       "cta_url": null,
       "is_pinned": false,
       "is_following": true,
-      "published_at": "2026-11-12T10:07:04.956606Z",
+      "published_at": "2026-11-12T10:28:43.624502Z",
       "engagement": {
         "counts": {
           "upvote": 0,
@@ -1340,7 +1340,7 @@ A's `PUT downvote` response [91]:
     "love": 1
   },
   "my_reaction": "downvote",
-  "share_url": "https://chat.example.com/c/8ed9f30b-b013-4a47-88cd-250372003585"
+  "share_url": "https://chat.example.com/c/a485e330-20b3-4452-ab6e-ca2f6857c432"
 }
 ```
 
@@ -1373,14 +1373,14 @@ vary: Origin
 
 ```json
 {
-  "id": "8ed9f30b-b013-4a47-88cd-250372003585",
+  "id": "a485e330-20b3-4452-ab6e-ca2f6857c432",
   "title": "Weekend special",
   "excerpt": "Weekend special: a short preview of the update.",
   "cover_image_url": null,
   "business_name": "Ife Bakes",
   "business_slug": "ife-bakes",
   "business_logo_url": null,
-  "published_at": "2026-11-12T11:07:04.930254Z",
+  "published_at": "2026-11-12T11:28:43.598470Z",
   "counts": {
     "upvote": 1,
     "celebrate": 1,
@@ -1448,11 +1448,11 @@ Guest, `POST /api/v1/chat/message`, no token [122]. Request body:
 ```json
 {
   "message": "Is the weekend special still on?",
-  "tenant_id": "a8bb3d4e-58b8-458a-89c2-9d8dda7c6ed3",
+  "tenant_id": "d7e0e21f-2522-4b9a-8757-5086e8288e50",
   "user_identifier": "guest-capture-1",
   "source": "explore_channel_post",
   "source_meta": {
-    "post_id": "8ed9f30b-b013-4a47-88cd-250372003585",
+    "post_id": "a485e330-20b3-4452-ab6e-ca2f6857c432",
     "position": 2,
     "ranked": true,
     "reason": "following"
@@ -1464,7 +1464,7 @@ Response `200` (trimmed to the keys that matter; the full body is in the capture
 
 ```json
 {
-  "session_id": "5ec98503-ad9e-4018-812d-7dbb1933a5a0",
+  "session_id": "86822a3d-106a-4b18-8093-d6ccd7a8bc63",
   "message": {
     "role": "assistant",
     "content": "Here is your answer (stubbed model reply).",
@@ -1486,7 +1486,7 @@ Stored (direct database read) [122]:
     "page": null,
     "ranked": true,
     "reason": "following",
-    "post_id": "8ed9f30b-b013-4a47-88cd-250372003585",
+    "post_id": "a485e330-20b3-4452-ab6e-ca2f6857c432",
     "position": 2,
     "provider": null,
     "category_filter": null,
@@ -1506,7 +1506,7 @@ Signed-in customer A, `POST /api/v1/customer/conversations/message`, the path th
     "page": null,
     "ranked": true,
     "reason": "following",
-    "post_id": "8ed9f30b-b013-4a47-88cd-250372003585",
+    "post_id": "a485e330-20b3-4452-ab6e-ca2f6857c432",
     "position": 2,
     "provider": null,
     "category_filter": null,

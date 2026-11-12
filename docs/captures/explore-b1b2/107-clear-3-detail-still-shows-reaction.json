@@ -3,7 +3,7 @@
   "note": "",
   "request": {
     "method": "GET",
-    "path": "/api/v1/customer/channels/48c671ae-0354-45aa-bdc1-46bf7e0e9eb1",
+    "path": "/api/v1/customer/channels/005d16a5-032c-4a36-af4e-ba7fe931b2d9",
     "headers": {
       "Authorization": "Bearer <jwt-placeholder>"
     },
@@ -16,8 +16,8 @@
       "vary": "Origin"
     },
     "body": {
-      "id": "48c671ae-0354-45aa-bdc1-46bf7e0e9eb1",
-      "tenant_id": "4c91f29c-c331-4756-9b43-f33380c56964",
+      "id": "005d16a5-032c-4a36-af4e-ba7fe931b2d9",
+      "tenant_id": "ccf503d8-9040-4637-aefb-309341f0fbd3",
       "business_name": "Lagos Fit Club",
       "business_slug": "lagos-fit-club",
       "business_logo_url": null,
@@ -28,7 +28,7 @@
       "cta_url": null,
       "is_pinned": false,
       "is_following": false,
-      "published_at": "2026-11-12T08:07:04.933973Z",
+      "published_at": "2026-11-12T08:28:43.601221Z",
       "engagement": {
         "counts": {
           "upvote": 1,
@@ -36,7 +36,7 @@
           "love": 0
         },
         "my_reaction": "upvote",
-        "share_url": "https://chat.example.com/c/48c671ae-0354-45aa-bdc1-46bf7e0e9eb1"
+        "share_url": "https://chat.example.com/c/005d16a5-032c-4a36-af4e-ba7fe931b2d9"
       },
       "content": "Morning classes. Full content of the update, long enough to be valid."
     }

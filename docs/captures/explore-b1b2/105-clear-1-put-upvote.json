@@ -3,7 +3,7 @@
   "note": "",
   "request": {
     "method": "PUT",
-    "path": "/api/v1/customer/channels/48c671ae-0354-45aa-bdc1-46bf7e0e9eb1/reaction",
+    "path": "/api/v1/customer/channels/005d16a5-032c-4a36-af4e-ba7fe931b2d9/reaction",
     "headers": {
       "Authorization": "Bearer <jwt-placeholder>"
     },
@@ -24,7 +24,7 @@
         "love": 0
       },
       "my_reaction": "upvote",
-      "share_url": "https://chat.example.com/c/48c671ae-0354-45aa-bdc1-46bf7e0e9eb1"
+      "share_url": "https://chat.example.com/c/005d16a5-032c-4a36-af4e-ba7fe931b2d9"
     }
   }
 }

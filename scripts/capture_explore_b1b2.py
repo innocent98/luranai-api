@@ -88,8 +88,14 @@ if PHASE == "all":
         if old.is_file():
             old.unlink()
 _n = {"i": 0}
+B2_FIRST = 55  # first B2 file number; B1 is 01-54 and is never touched by the b2 phase
+LAST_B1_NOTE = "- flag-on-again-events-204:"
 if PHASE == "b2":
-    _n["i"] = max(int(f.name[:2]) for f in OUT.glob("[0-9][0-9]-*.json"))
+    # Re-runnable: drop the previous B2 files, then resume numbering after the last B1 file.
+    for old in OUT.glob("[0-9]*-*.json"):
+        if int(old.name.split("-", 1)[0]) >= B2_FIRST:
+            old.unlink()
+    _n["i"] = max(int(f.name.split("-", 1)[0]) for f in OUT.glob("[0-9]*-*.json"))
 _index: list[tuple[int, str, str]] = []  # (number, filename, scenario)
 _notes: list[str] = []
 _server: dict = {"proc": None}
@@ -1460,6 +1466,23 @@ def write_index():
     if PHASE == "b2":
         old = (OUT / "00-index.md").read_text()
         head, _, notes = old.partition("\n## Notes")
+        # Drop the previous B2 rows and notes so a re-run replaces them instead of appending.
+        head = "\n".join(
+            ln
+            for ln in head.split("\n")
+            if not (
+                ln.startswith("| ")
+                and ln[2:].split(" ", 1)[0].isdigit()
+                and int(ln[2:].split(" ", 1)[0]) >= B2_FIRST
+            )
+        )
+        kept, seen = [], False
+        for ln in notes.split("\n"):
+            if seen:
+                break
+            kept.append(ln)
+            seen = ln.startswith(LAST_B1_NOTE)
+        notes = "\n".join(kept)
         rows = [f"| {n:02d} | `{fname}` | {scenario} |" for n, fname, scenario in _index]
         new_notes = [f"- {n}" for n in _notes]
         (OUT / "00-index.md").write_text(

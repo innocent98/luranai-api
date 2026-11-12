@@ -3,7 +3,7 @@
   "note": "TRAP: while the interactions flag is OFF, a body that is not valid JSON still answers 422 json_invalid instead of 404 (the request body is parsed before the dark route is skipped). A client should not rely on a 422 here.",
   "request": {
     "method": "PUT",
-    "path": "/api/v1/customer/channels/8ed9f30b-b013-4a47-88cd-250372003585/reaction",
+    "path": "/api/v1/customer/channels/a485e330-20b3-4452-ab6e-ca2f6857c432/reaction",
     "headers": {
       "Authorization": "Bearer <jwt-placeholder>",
       "Content-Type": "application/json"
