@@ -82,3 +82,15 @@ class ExploreEventsRequest(BaseModel):
 
     ranking_variant: str | None = Field(None, max_length=16)
     events: list[ExploreEventIn] = Field(..., min_length=1, max_length=50)
+
+
+class ExploreActivityDeleted(BaseModel):
+    events: int
+
+
+class ExploreActivityClearedResponse(BaseModel):
+    """Body of DELETE /customer/explore/activity (contract F4)."""
+
+    deleted: ExploreActivityDeleted
+    reactions_deleted: bool = False
+    message: str

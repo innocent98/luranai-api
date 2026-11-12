@@ -13,17 +13,21 @@ from app.schemas.explore import (
     TenantCategory,
 )
 from app.schemas.explore_feed import (
+    ExploreActivityClearedResponse,
+    ExploreActivityDeleted,
     ExploreEventsRequest,
     RankedBusinessesResponse,
     RankedChannelPostsResponse,
 )
 from app.services.customer_explore_preferences_service import CustomerExplorePreferencesService
 from app.services.customer_explore_service import CustomerExploreService
+from app.services.explore_data_cleanup import delete_customer_explore_data
 from app.services.explore_events_service import ExploreEventsService
 from app.services.explore_feed_service import ExploreFeedService
 from app.utils.geo_http import from_geo_error
 from app.utils.http_rate_limiter import (
     enforce_identifier_limit_nonblocking,
+    explore_activity_rate_limiter,
     explore_events_rate_limiter,
     explore_location_rate_limiter,
 )
@@ -105,6 +109,18 @@ async def explore_events_rate_limit(
     )
 
 
+async def explore_activity_rate_limit(
+    current_customer: CustomerUserResponse = Depends(get_current_customer),
+) -> None:
+    """5 clear-activity requests/min per customer, keyed on the JWT customer id.
+
+    Same shape as `explore_events_rate_limit`: auth first, non-blocking and atomic.
+    """
+    await enforce_identifier_limit_nonblocking(
+        explore_activity_rate_limiter, str(current_customer.id)
+    )
+
+
 @router.post("/events", status_code=204, dependencies=[Depends(explore_events_rate_limit)])
 def record_explore_events(
     payload: ExploreEventsRequest,
@@ -114,6 +130,29 @@ def record_explore_events(
     """Record a batch of Explore events. Always 204: the client cannot tell stored from dropped."""
     ExploreEventsService(db).record(current_customer.id, payload)
     return Response(status_code=204)
+
+
+@router.delete(
+    "/activity",
+    response_model=ExploreActivityClearedResponse,
+    dependencies=[Depends(explore_activity_rate_limit)],
+)
+def clear_explore_activity(
+    response: Response,
+    current_customer: CustomerUserResponse = Depends(get_current_customer),
+    db: Session = Depends(get_db),
+) -> ExploreActivityClearedResponse:
+    """Delete the customer's Explore event history. Events only; never gated by a flag."""
+    response.headers["Cache-Control"] = "no-store"
+    counts = delete_customer_explore_data(db, current_customer.id)
+    return ExploreActivityClearedResponse(
+        deleted=ExploreActivityDeleted(events=counts["events"]),
+        reactions_deleted=False,
+        message=(
+            "Your Explore activity history was cleared. Your reactions were not removed; "
+            "remove a reaction from the post itself."
+        ),
+    )
 
 
 @router.get("/preferences", response_model=ExplorePreferencesResponse)

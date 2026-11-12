@@ -187,6 +187,16 @@ All rate limiters use Redis for distributed rate limiting and are applied at the
 - **Non-blocking:** same mechanism as the location limiter above (atomic `try_acquire`, immediate `429` with `Retry-After: 60`).
 - **Notes:** Authentication runs first, so a 401 never spends budget. Requests the body validation rejects with a 422 still count. Fails open on Redis errors unless `RATE_LIMIT_FAIL_OPEN` is off. Not relaxed in staging or development.
 
+#### Clear My Activity
+- **Endpoint:** `DELETE /api/v1/customer/explore/activity`
+- **Rate Limiter:** `explore_activity_rate_limiter` via the `explore_activity_rate_limit` dependency in `app/api/v1/endpoints/customer_explore.py`, which calls `enforce_identifier_limit_nonblocking`
+- **Limit:** 5 requests per minute
+- **Identifier:** the authenticated customer's id (from the JWT), not the IP
+- **Purpose:** Stop a client from hammering the delete on the events table
+- **Key Prefix:** `http_explore_activity`
+- **Non-blocking:** same mechanism as the location limiter above (atomic `try_acquire`, immediate `429` with `Retry-After: 60`).
+- **Notes:** Authentication runs first, so a 401 never spends budget. Never gated by an Explore flag. Fails open on Redis errors unless `RATE_LIMIT_FAIL_OPEN` is off. Not relaxed in staging or development.
+
 ---
 
 ## Rate Limiter Summary Table
@@ -208,6 +218,7 @@ All rate limiters use Redis for distributed rate limiting and are applied at the
 | **Webhooks** | `webhook_rate_limit` | 100 | 1 min | IP |
 | **Explore Location Write** | `explore_location_rate_limiter` | 10 | 1 min | Customer |
 | **Explore Events Batch** | `explore_events_rate_limiter` | 30 | 1 min | Customer |
+| **Explore Clear Activity** | `explore_activity_rate_limiter` | 5 | 1 min | Customer |
 
 ---
 
