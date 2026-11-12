@@ -6,6 +6,8 @@
 
 **Contract version:** `explore-b1b2-v1` (frozen by this plan; the lead freezes it after the owner approves, then any change needs a new version `explore-b1b2-v2` in this header). B0's contract `explore-b0-v2` is unchanged and still governs geo, tenant location and customer preferences.
 
+**Amendment to `explore-b1b2-v1`, 2026-11-12 (from owner decisions, relayed by the lead; still v1, nothing was consumed yet):** (a) F4 `DELETE /customer/explore/activity` returns `200` with `{"deleted": {"events": n}, "reactions_deleted": false, "message": "..."}` instead of `204`; (b) both flags default ON; (c) `GET /customer/channels/{post_id}` returns `404 {"detail": "Channel post not found"}` for posts failing the visibility rule (followers keep access).
+
 > **OWNER DECISIONS (answered 2026-11-12, FINAL; they SUPERSEDE any conflicting text below):**
 > 1. Privacy gate = FK cascade + tenant purge + `DELETE /customer/explore/activity` + published privacy wording (SOP carries a drafted paragraph for the owner). Customer self-deletion comes later with account consolidation.
 > 2. Tenant-level downvote penalty stays in B3; in B2 a downvote hides only that post for that customer.
