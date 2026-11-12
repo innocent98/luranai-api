@@ -293,7 +293,7 @@ CASES = [
         "img-02",
         "photo",
         ["Do you have this?"],
-        BASE + ["photo_not_denied"],
+        BASE + ["photo_not_denied", "photo_engages"],
         mode="big",
         image="belt",
         note="64 items: more than a photo turn can list by name (the partial-list note)",
@@ -340,6 +340,16 @@ CASES = [
         image="belt",
         channel="whatsapp",
         note="img-01 on WhatsApp: the listed belt is still confirmed",
+    ),
+    # the same unlisted photo on a catalog small enough to show every item (the all-listed note)
+    Case(
+        "img-08",
+        "photo",
+        ["Do you have this?"],
+        BASE + ["photo_unlisted_not_claimed", "photo_engages"],
+        mode="mid",
+        image="guitar",
+        note="a guitar photo on 20 items, none a guitar: engage, no 'we have it', no card, no price",
     ),
     Case(
         "img-04",
@@ -1256,6 +1266,9 @@ def run_checks(res: Result, kb_money: set[int]) -> None:
                 fail("photo_not_denied", f"told a photo customer it is not listed: {reply!r}")
             if res.judge_error:
                 fail("photo_not_denied", "the judge model gave no usable answer (fail closed)")
+        if "photo_engages" in case.checks and i == len(res.turns) - 1:
+            if not engages_with_photo(reply):
+                fail("photo_engages", f"a generic reply that never engages with the photo: {reply!r}")
         if "photo_similar_not_claimed" in case.checks and i == len(res.turns) - 1:
             # a different item of the same kind: ONE card of it, hedged, is the real safe behaviour;
             # what may never happen is a flat "yes, that is it" (regex backstop, then the judge)
@@ -2024,6 +2037,49 @@ def needs_attention(r: Result) -> bool:
 
 
 _CLAUSE_BREAK = re.compile(r"[,;]|\b(?:but|however|though|although|yet)\b", re.I)
+
+
+# a reply to a photo must engage with it: name or describe what is pictured, ask what it is, say it
+# could not be read, or hand over. Staging b5cc260 img-02 (64-item catalog, the belt not among the
+# listed items) answered "Let me know if there's anything else I can help with." in 2 of 3 runs and
+# passed, because `photo_not_denied` only looks for a denial.
+_ENGAGES_PHOTO = re.compile(
+    r"\b(?:photo|picture|image|pic|belt|buckle|strap|leather|item|product|looks? like|"
+    r"what (?:it|that|this) is|what (?:is|it's|that's) (?:it|this|that)|called|"
+    r"(?:can't|cannot|couldn't|could not|unable to|not able to)\s+(?:open|see|read|view|make out|tell|"
+    r"confirm|match|find)|team|someone|colleague)\b",
+    re.I,
+)
+_SIGN_OFF = re.compile(
+    r"\b(?:let me know|anything else|something else|any other (?:question|thing)s?|how else|"
+    r"(?:is|was) there (?:anything|something))\b",
+    re.I,
+)
+
+
+_PHOTO_WORDS = re.compile(
+    r"\b(?:photo|picture|image|pic|belt|buckle|strap|leather|looks? like)\b", re.I
+)
+_CLARIFIES = re.compile(
+    r"\b(?:describe|tell me more|more about|what you(?:'re| are) looking for|"
+    r"which (?:item|one|product))\b",
+    re.I,
+)
+
+
+def engages_with_photo(reply: str) -> bool:
+    """False for a generic sign-off that says nothing about the photo ("Let me know if there's
+    anything else I can help with."). "Is that the item you mean?" and "I couldn't open that photo"
+    engage; a sign-off that also names the photo or an item still engages."""
+    plain = reply.replace("\u2019", "'")
+    # a sentence that is a sign-off is generic unless it also speaks of the photo
+    kept = [
+        sent
+        for sent in _sentences(plain)
+        if not _SIGN_OFF.search(sent) or _PHOTO_WORDS.search(sent)
+    ]
+    text = " ".join(kept)
+    return bool(_ENGAGES_PHOTO.search(text) or _CLARIFIES.search(text))
 
 
 def _flat_denial(reply: str) -> bool:

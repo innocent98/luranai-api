@@ -105,7 +105,7 @@ def test_both_photo_notes_confirm_only_a_pinned_down_item_and_hedge_otherwise():
         assert "i can't confirm it's the same one" in low, name
         assert "no stock or price" in low, name
         # (3) ...then ask if the closest item is the one meant, or offer the team
-        assert "is the one they mean or offer the team" in low, name
+        assert "ask if it is the one or offer the team" in low, name
         assert "replaces rule 1's sentence" in note, name  # the earlier override is kept
 
 
