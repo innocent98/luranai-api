@@ -5,7 +5,9 @@ from __future__ import annotations
 import hashlib
 import math
 from collections.abc import Callable, Mapping, Sequence
+from collections import Counter
 from dataclasses import dataclass
+from functools import cached_property
 from datetime import UTC, date, datetime, timedelta
 from typing import TypeVar
 from uuid import UUID
@@ -16,10 +18,6 @@ from app.services import explore_ranking_weights as w
 def as_aware(dt: datetime) -> datetime:
     """Row datetimes can be naive (UTC by convention); make them comparable."""
     return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt
-
-
-# Deprecated private name kept only so app/services/explore_signals.py (imports it) keeps working.
-_aware = as_aware
 
 
 T = TypeVar("T")
@@ -56,6 +54,15 @@ class CustomerSignals:
     experience_mean: Mapping[UUID, float]
     reacted_positive: frozenset[UUID]  # empty until Task 14
     affinity_category: Mapping[UUID, str | None]  # category of every affinity tenant
+
+    @cached_property
+    def affinity_stats(self) -> tuple[frozenset[UUID], Counter[str | None], int]:
+        """The affinity set, its per-category counts and its size: constant per customer."""
+        affinity = set(self.followed) | set(self.chatted_affinity)
+        if self.personalised:
+            affinity |= set(self.reacted_positive)
+        counts = Counter(self.affinity_category.get(t) for t in affinity)
+        return frozenset(affinity), counts, len(affinity)
 
 
 @dataclass(frozen=True)
@@ -111,14 +118,17 @@ def location_points(place: CustomerPlace | None, tenant: TenantRow) -> float:
 
 
 def category_affinity_points(signals: CustomerSignals, tenant: TenantRow) -> float:
-    affinity = set(signals.followed) | set(signals.chatted_affinity)
-    if signals.personalised:
-        affinity |= set(signals.reacted_positive)
-    affinity.discard(tenant.id)
-    if not affinity or tenant.category is None:
+    if tenant.category is None:
         return 0.0
-    matches = sum(1 for t in affinity if signals.affinity_category.get(t) == tenant.category)
-    return w.CATEGORY_AFFINITY_MAX * matches / len(affinity)
+    affinity, counts, size = signals.affinity_stats
+    matches = counts.get(tenant.category, 0)
+    if tenant.id in affinity:  # a tenant never counts toward its own affinity
+        size -= 1
+        if signals.affinity_category.get(tenant.id) == tenant.category:
+            matches -= 1
+    if size <= 0:
+        return 0.0
+    return w.CATEGORY_AFFINITY_MAX * matches / size
 
 
 def popularity_points(distinct_people: int) -> float:
@@ -166,6 +176,59 @@ def score_business(
         terms,
         total,
         reasons_for(score, is_followed=tenant.id in signals.followed),
+    )
+
+
+def jitter_prefix_day(now: datetime) -> str:
+    return as_aware(now).astimezone(UTC).date().isoformat()
+
+
+def score_total(
+    tenant: TenantRow,
+    signals: CustomerSignals,
+    popularity: float,
+    now: datetime,
+    *,
+    fresh_cutoff: datetime,
+    day_iso: str,
+) -> float:
+    """Just the numeric total of score_business (same float order), for ranking all candidates.
+
+    `now` must already be aware; fresh_cutoff = now - FRESH_TENANT_DAYS; day_iso from
+    jitter_prefix_day(now). Full terms and reasons are built only for the page.
+    """
+    tid = tenant.id
+    rel = min(
+        float(w.RELATIONSHIP_CAP),
+        (float(w.FOLLOWING) if tid in signals.followed else 0.0)
+        + (float(w.CHATTED_RECENTLY) if tid in signals.chatted_recent else 0.0),
+    )
+    unit = (_digest_int(f"{signals.customer_id}:{tid}:{day_iso}") >> 11) / float(1 << 53)
+    return rel + sum(
+        (
+            _experience_points(signals.experience_mean.get(tid)),
+            category_affinity_points(signals, tenant),
+            location_points(signals.place, tenant),
+            popularity,
+            float(w.FRESH_TENANT) if as_aware(tenant.created_at) >= fresh_cutoff else 0.0,
+            float(w.FEATURED) if tenant.is_featured else 0.0,
+            (unit * 2 - 1) * w.JITTER_AMPLITUDE,
+        )
+    )
+
+
+def fit_points(tenant: TenantRow, signals: CustomerSignals) -> float:
+    """Same value as business_fit_points(score_business(...)) without building the score."""
+    tid = tenant.id
+    return (
+        min(
+            float(w.RELATIONSHIP_CAP),
+            (float(w.FOLLOWING) if tid in signals.followed else 0.0)
+            + (float(w.CHATTED_RECENTLY) if tid in signals.chatted_recent else 0.0),
+        )
+        + _experience_points(signals.experience_mean.get(tid))
+        + category_affinity_points(signals, tenant)
+        + location_points(signals.place, tenant)
     )
 
 

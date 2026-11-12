@@ -5,6 +5,7 @@ Every query is bound to one customer or to the 7-day popularity window; none is 
 
 from __future__ import annotations
 
+import time
 from collections import defaultdict
 from datetime import datetime, timedelta
 from uuid import UUID
@@ -18,12 +19,12 @@ from app.db.models.customer_user import CustomerUser
 from app.db.models.review import SessionRating
 from app.db.models.tenant import Tenant
 from app.services import explore_ranking_weights as w
-from app.services.explore_ranking import CustomerPlace, CustomerSignals, _aware
+from app.services.explore_ranking import CustomerPlace, CustomerSignals, as_aware
 
 
 def load_customer_signals(db: Session, customer_id: UUID, *, now: datetime) -> CustomerSignals:
     """Build the signals for one customer: place, follows, chats, ratings, affinity categories."""
-    now = _aware(now)
+    now = as_aware(now)
 
     # Narrow columns only: full_name and email are EncryptedString and are not needed here.
     row = db.execute(
@@ -71,7 +72,7 @@ def load_customer_signals(db: Session, customer_id: UUID, *, now: datetime) -> C
         .group_by(ConversationSession.tenant_id)
     ).all()
     chatted_affinity = frozenset(tid for tid, _ in chat_rows)
-    chatted_recent = frozenset(tid for tid, last in chat_rows if _aware(last) >= recent_since)
+    chatted_recent = frozenset(tid for tid, last in chat_rows if as_aware(last) >= recent_since)
 
     rating_since = now - timedelta(days=w.EXPERIENCE_WINDOW_DAYS)
     experience_mean = {
@@ -111,13 +112,38 @@ def load_customer_signals(db: Session, customer_id: UUID, *, now: datetime) -> C
     )
 
 
-def load_popularity(db: Session, now: datetime) -> dict[UUID, int]:
+# Process-local cache of the popularity map (R28), keyed on a monotonic clock. It is only used
+# when the caller passes cache=True (production clock); tests that inject `now` bypass it.
+POPULARITY_CACHE_TTL_SECONDS = 60.0
+_POPULARITY_CACHE: tuple[float, dict[UUID, int]] | None = None
+
+
+def reset_popularity_cache() -> None:
+    """Drop the cached popularity map (tests and admin tooling)."""
+    global _POPULARITY_CACHE
+    _POPULARITY_CACHE = None
+
+
+def load_popularity(db: Session, now: datetime, *, cache: bool = False) -> dict[UUID, int]:
     """Distinct authenticated customers per tenant over the popularity window.
 
     A person who followed and chatted the same tenant counts once. Anonymous visitor sessions
-    (customer_user_id IS NULL) never count.
+    (customer_user_id IS NULL) never count. With cache=True the result is reused for 60 seconds
+    per process.
     """
-    since = _aware(now) - timedelta(days=w.POPULARITY_WINDOW_DAYS)
+    global _POPULARITY_CACHE
+    if cache:
+        cached = _POPULARITY_CACHE
+        if cached is not None and time.monotonic() - cached[0] < POPULARITY_CACHE_TTL_SECONDS:
+            return cached[1]
+    result = _query_popularity(db, now)
+    if cache:
+        _POPULARITY_CACHE = (time.monotonic(), result)
+    return result
+
+
+def _query_popularity(db: Session, now: datetime) -> dict[UUID, int]:
+    since = as_aware(now) - timedelta(days=w.POPULARITY_WINDOW_DAYS)
     follows = select(
         CustomerBusinessFollow.tenant_id.label("tenant_id"),
         CustomerBusinessFollow.customer_user_id.label("person"),
@@ -138,4 +164,4 @@ def load_popularity(db: Session, now: datetime) -> dict[UUID, int]:
     return dict(counts)
 
 
-__all__ = ["load_customer_signals", "load_popularity"]
+__all__ = ["load_customer_signals", "load_popularity", "reset_popularity_cache"]

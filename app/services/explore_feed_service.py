@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from math import ceil
 from uuid import UUID
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import String, cast, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.db.models.customer_engagement import CustomerBusinessFollow, TenantChannelPost
@@ -25,19 +26,36 @@ from app.services.explore_ranking import (
     BusinessScore,
     TenantRow,
     as_aware,
-    business_fit_points,
     default_order,
-    order_businesses,
+    fit_points,
+    jitter_prefix_day,
     popularity_points,
     ranking_variant_for,
     reasons_for,
     post_score,
     score_business,
+    score_total,
     select_diverse_posts,
 )
-from app.services.explore_signals import load_customer_signals, load_popularity
+from app.services.explore_signals import (
+    load_customer_signals,
+    load_popularity,
+    reset_popularity_cache,
+)
 from app.utils.categories import coerce_tenant_category
 from app.utils.datetime import utcnow_aware
+
+
+# Process-local 60 s cache of the customer-independent candidate list, keyed on category only.
+# Free-text searches (q) are never cached: the key space would be unbounded.
+CANDIDATE_CACHE_TTL_SECONDS = 60.0
+_CANDIDATE_CACHE: dict[str | None, tuple[float, list[TenantRow]]] = {}
+
+
+def reset_explore_caches() -> None:
+    """Drop every process-local Explore cache (tests, admin tooling)."""
+    _CANDIDATE_CACHE.clear()
+    reset_popularity_cache()
 
 
 class ExploreFeedService:
@@ -46,6 +64,8 @@ class ExploreFeedService:
     def __init__(self, db: Session, *, now: Callable[[], datetime] = utcnow_aware) -> None:
         self.db = db
         self._now = now
+        # The popularity cache is for the real clock only; an injected `now` always recomputes.
+        self._cache_popularity = now is utcnow_aware
 
     def ranked_businesses(
         self,
@@ -67,13 +87,26 @@ class ExploreFeedService:
             ordered_ids = [r.id for r in default_order(rows, now)]
             popularity: dict[UUID, int] = {}
         else:
-            popularity = load_popularity(self.db, now)
-            scored = [
-                score_business(r, signals, popularity_points(popularity.get(r.id, 0)), now)
+            popularity = load_popularity(self.db, now, cache=self._cache_popularity)
+            aware_now = as_aware(now)
+            fresh_cutoff = aware_now - timedelta(days=w.FRESH_TENANT_DAYS)
+            day_iso = jitter_prefix_day(aware_now)
+            totals = [
+                (
+                    score_total(
+                        r,
+                        signals,
+                        popularity_points(popularity.get(r.id, 0)),
+                        aware_now,
+                        fresh_cutoff=fresh_cutoff,
+                        day_iso=day_iso,
+                    ),
+                    r,
+                )
                 for r in rows
             ]
-            scores = {s.tenant_id: s for s in scored}
-            ordered_ids = [s.tenant_id for s in order_businesses(scored, by_id)]
+            totals.sort(key=lambda tr: (-tr[0], tr[1].display_name.casefold(), tr[1].id))
+            ordered_ids = [r.id for _, r in totals]
 
         total = len(ordered_ids)
         start = (page - 1) * page_size
@@ -89,13 +122,13 @@ class ExploreFeedService:
                 ranking_variant=variant,
             )
 
+        # Full terms and reasons are built for the page only (R16: reasons for both variants).
         if variant == w.VARIANT_HOLDOUT:
-            # Reasons are informational facts and are returned for both variants (R16).
-            popularity = load_popularity(self.db, now)
-            for tid in page_ids:
-                scores[tid] = score_business(
-                    by_id[tid], signals, popularity_points(popularity.get(tid, 0)), now
-                )
+            popularity = load_popularity(self.db, now, cache=self._cache_popularity)
+        for tid in page_ids:
+            scores[tid] = score_business(
+                by_id[tid], signals, popularity_points(popularity.get(tid, 0)), now
+            )
 
         tenants = {
             t.id: t
@@ -122,101 +155,126 @@ class ExploreFeedService:
         if not rows:
             return RankedChannelPostsResponse(posts=[], ranking_variant=variant)
 
-        reasons_by_tenant: dict[UUID, list[str]] = {}
         signals = load_customer_signals(self.db, customer_id, now=now)
-        fit_scores: dict[UUID, BusinessScore] = {}
-        for r in rows:
-            if r.tenant_id in fit_scores:
-                continue
-            tenant_row = TenantRow(
-                id=r.tenant_id,
-                display_name=r.display_name,
-                category=r.category,
-                country_code=r.country_code,
-                region_slug=r.region_slug,
-                city_slug=r.city_slug,
-                service_reach=r.service_reach,
-                is_featured=bool(r.is_featured),
-                created_at=r.tenant_created_at,
-            )
-            # Popularity is not part of a post's fit (it is not a fit term).
-            fit_scores[r.tenant_id] = score_business(tenant_row, signals, 0.0, now)
-            reasons_by_tenant[r.tenant_id] = list(
-                reasons_for(
-                    _fit_only(fit_scores[r.tenant_id]),
-                    is_followed=r.tenant_id in signals.followed,
-                )
-            )
 
         if variant == w.VARIANT_HOLDOUT:
             ordered = sorted(
                 rows,
-                key=lambda r: (
-                    not r.is_pinned,
-                    -as_aware(r.published_at).timestamp(),
-                    str(r.id),
-                ),
+                key=lambda r: (not r.is_pinned, -as_aware(r.published_at).timestamp(), r.id),
             )[:limit]
         else:
-            scored = [
-                (
-                    post_score(
-                        fit=business_fit_points(fit_scores[r.tenant_id]),
-                        published_at=r.published_at,
-                        is_pinned=bool(r.is_pinned),
-                        quality=0.0,  # Task 14 wires post quality
-                        now=now,
-                    ),
-                    r,
+            # Business fit is the same for every post of a tenant: compute it once per tenant.
+            # Only tenants named in a signal set need a real UUID; the rest (most of ~10k rows)
+            # would miss every lookup anyway, so skip constructing a UUID per tenant.
+            known = {
+                u.hex: u
+                for u in (
+                    signals.followed
+                    | signals.chatted_recent
+                    | signals.chatted_affinity
+                    | signals.reacted_positive
+                    | signals.experience_mean.keys()
+                    | signals.affinity_category.keys()
                 )
-                for r in rows
-            ]
-            scored.sort(
-                key=lambda sr: (-sr[0], -as_aware(sr[1].published_at).timestamp(), str(sr[1].id))
-            )
+            }
+            fit_by_tenant: dict[str, float] = {}
+            scored = []
+            for r in rows:
+                fit = fit_by_tenant.get(r.tenant_id)
+                if fit is None:
+                    tid = known.get(r.tenant_id.replace("-", ""), _UNKNOWN_TENANT)
+                    fit = fit_by_tenant[r.tenant_id] = fit_points(
+                        _tenant_row(r, tenant_id=tid), signals
+                    )
+                published_ts = as_aware(r.published_at).timestamp()
+                scored.append(
+                    (
+                        -post_score(
+                            fit=fit,
+                            published_at=r.published_at,
+                            is_pinned=bool(r.is_pinned),
+                            quality=0.0,  # Task 14 wires post quality
+                            now=now,
+                        ),
+                        -published_ts,
+                        r.id,
+                        r,
+                    )
+                )
+            scored.sort(key=lambda t: t[:3])
             ordered = select_diverse_posts(
-                [r for _, r in scored], limit, tenant_of=lambda r: r.tenant_id
+                [t[3] for t in scored], limit, tenant_of=lambda r: r.tenant_id
             )
 
-        return RankedChannelPostsResponse(
-            posts=[
+        if not ordered:
+            return RankedChannelPostsResponse(posts=[], ranking_variant=variant)
+
+        # Heavy post/tenant text is read for the returned posts only.
+        detail = {
+            d.id: d
+            for d in self.db.execute(
+                select(
+                    TenantChannelPost.id,
+                    TenantChannelPost.title,
+                    TenantChannelPost.excerpt,
+                    TenantChannelPost.cover_image_url,
+                    TenantChannelPost.cta_label,
+                    TenantChannelPost.cta_url,
+                    Tenant.display_name,
+                    Tenant.public_slug,
+                    Tenant.widget_logo_url,
+                )
+                .join(Tenant, Tenant.id == TenantChannelPost.tenant_id)
+                .where(TenantChannelPost.id.in_([UUID(r.id) for r in ordered]))
+            )
+        }
+        reasons_by_tenant: dict[str, list[str]] = {}
+        for r in ordered:
+            if r.tenant_id in reasons_by_tenant or UUID(r.id) not in detail:
+                continue
+            tenant_row = _tenant_row(r, detail[UUID(r.id)].display_name)
+            # Popularity is not part of a post's fit (it is not a fit term).
+            fit_score = score_business(tenant_row, signals, 0.0, now)
+            reasons_by_tenant[r.tenant_id] = list(
+                reasons_for(_fit_only(fit_score), is_followed=tenant_row.id in signals.followed)
+            )
+
+        posts = []
+        for r in ordered:
+            d = detail.get(UUID(r.id))
+            if d is None:
+                continue
+            posts.append(
                 RankedPostItem(
-                    id=r.id,
-                    tenant_id=r.tenant_id,
-                    business_name=r.display_name,
-                    business_slug=r.public_slug,
-                    business_logo_url=r.widget_logo_url,
-                    title=r.title,
-                    excerpt=r.excerpt,
-                    cover_image_url=r.cover_image_url,
-                    cta_label=r.cta_label,
-                    cta_url=r.cta_url,
+                    id=UUID(r.id),
+                    tenant_id=UUID(r.tenant_id),
+                    business_name=d.display_name,
+                    business_slug=d.public_slug,
+                    business_logo_url=d.widget_logo_url,
+                    title=d.title,
+                    excerpt=d.excerpt,
+                    cover_image_url=d.cover_image_url,
+                    cta_label=d.cta_label,
+                    cta_url=d.cta_url,
                     is_pinned=bool(r.is_pinned),
                     is_following=bool(r.is_following),
                     published_at=as_aware(r.published_at),
                     reasons=reasons_by_tenant[r.tenant_id],
                 )
-                for r in ordered
-            ],
-            ranking_variant=variant,
-        )
+            )
+        return RankedChannelPostsResponse(posts=posts, ranking_variant=variant)
 
     def _post_candidates(self, customer_id: UUID, now: datetime):
+        """Narrow columns only: the ranking needs ids, dates and the tenant's fit fields."""
         since = as_aware(now) - timedelta(days=w.POST_MAX_AGE_DAYS)
         stmt = visible_posts_select(
             customer_id,
-            TenantChannelPost.id,
-            TenantChannelPost.tenant_id,
-            TenantChannelPost.title,
-            TenantChannelPost.excerpt,
-            TenantChannelPost.cover_image_url,
-            TenantChannelPost.cta_label,
-            TenantChannelPost.cta_url,
+            # Ids come back as text (no per-row UUID construction over ~10k rows); only the
+            # returned posts are converted back.
+            cast(TenantChannelPost.id, String).label("id"),
+            cast(TenantChannelPost.tenant_id, String).label("tenant_id"),
             TenantChannelPost.is_pinned,
             TenantChannelPost.published_at,
-            Tenant.display_name,
-            Tenant.public_slug,
-            Tenant.widget_logo_url,
             Tenant.category,
             Tenant.country_code,
             Tenant.region_slug,
@@ -229,6 +287,20 @@ class ExploreFeedService:
         return self.db.execute(stmt).all()
 
     def _candidates(self, *, q: str | None, category: TenantCategory | None) -> list[TenantRow]:
+        cacheable = self._cache_popularity and not (q or "").strip()
+        key = category.value if category is not None else None
+        if cacheable:
+            hit = _CANDIDATE_CACHE.get(key)
+            if hit is not None and time.monotonic() - hit[0] < CANDIDATE_CACHE_TTL_SECONDS:
+                return hit[1]
+        rows = self._load_candidates(q=q, category=category)
+        if cacheable:
+            _CANDIDATE_CACHE[key] = (time.monotonic(), rows)
+        return rows
+
+    def _load_candidates(
+        self, *, q: str | None, category: TenantCategory | None
+    ) -> list[TenantRow]:
         filters = [
             Tenant.is_publicly_listed.is_(True),
             Tenant.status == TenantStatus.ACTIVE,
@@ -297,6 +369,26 @@ class ExploreFeedService:
             is_followed=is_followed,
             reasons=list(reasons_for(score, is_followed=is_followed)),
         )
+
+
+# Stands in for a tenant id that appears in none of the customer's signal sets: every lookup
+# against those sets misses, exactly as the real id would.
+_UNKNOWN_TENANT = UUID(int=0)
+
+
+def _tenant_row(r, display_name: str = "", tenant_id: UUID | None = None) -> TenantRow:
+    """A TenantRow from a post-candidate row; display_name is not a ranking input."""
+    return TenantRow(
+        id=tenant_id if tenant_id is not None else UUID(r.tenant_id),
+        display_name=display_name,
+        category=r.category,
+        country_code=r.country_code,
+        region_slug=r.region_slug,
+        city_slug=r.city_slug,
+        service_reach=r.service_reach,
+        is_featured=bool(r.is_featured),
+        created_at=r.tenant_created_at,
+    )
 
 
 def _fit_only(score: BusinessScore) -> BusinessScore:

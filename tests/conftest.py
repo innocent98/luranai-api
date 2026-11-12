@@ -40,6 +40,16 @@ def setup_test_database():
     Base.metadata.drop_all(bind=engine)
 
 
+@pytest.fixture(autouse=True)
+def _reset_explore_popularity_cache():
+    """The 60 s Explore caches are process-local; never let them leak between tests."""
+    from app.services.explore_feed_service import reset_explore_caches
+
+    reset_explore_caches()
+    yield
+    reset_explore_caches()
+
+
 @pytest.fixture(scope="function")
 def db(setup_test_database):
     """Provide a database session for each test."""
