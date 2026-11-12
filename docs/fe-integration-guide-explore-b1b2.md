@@ -1315,9 +1315,9 @@ local state** and do not re-fetch to confirm.
 
 **Detail visibility [83] [84] [85]:** `404 {"detail": "Channel post not found"}` for an unknown post and for a post of an unlisted tenant the caller does not follow; `200` for a follower of that tenant.
 
-**Finding (not in the contract): the list is looser than the detail and the reaction rule [96].** `GET /customer/channels?following_only=false&limit=30`
-for customer B returned a post of the **suspended** tenant ("Closed cafe post"), with `share_url: null`, although a reaction on that post
-answers `404` [75] and its permalink answers `404` [118]. The detail of that post was not exercised. Until this is settled, treat a `404` on a reaction as "remove the card".
+**Fixed after the first capture: the list hides non-active tenants [96] [137].** The first capture of `GET /customer/channels?following_only=false&limit=30`
+returned a post of the **suspended** tenant ("Closed cafe post"). The list now applies the same `ACTIVE` tenant rule in both its modes (`following_only` true and false), so that post is
+absent from [96] and [137] (re-captured; the rest of those files is unchanged). A `404` on a reaction is still best read as "remove the card" (a post can become hidden after the list was fetched).
 
 ### B2.4 The privacy proof: downvote is private
 
@@ -1640,7 +1640,7 @@ Real responses compared with F5 to F8 in `docs/superpowers/plans/2026-11-12-expl
 
 1. **Undo after the post became invisible answers `404` although it removed the row** [112]. F5 says `DELETE` is idempotent `200`; it is not when the post fails the visibility rule. For the lead to confirm as intended.
 2. **A non-JSON body on a dark `PUT` answers `422`, not `404`** [134]. Valid JSON with a bad value answers `404` [135].
-3. **`GET /customer/channels?following_only=false` lists a suspended tenant's post** [96], while reaction and permalink answer `404` for it [75] [118]. The detail was not exercised.
+3. **Resolved:** `GET /customer/channels` listed a suspended tenant's post in the first capture; the list now hides non-active tenants, and [96] and [137] were re-captured without it.
 4. **Stored `source_meta` carries every `SourceMeta` key, unsent ones as `null`** [122]; F8 only names the new keys.
 5. **No endpoint exposes `source_meta`**; `post_id` survival was proven by a direct database read, not through an API.
 6. **422 bodies**: `type`, `loc`, `msg`, `input`, sometimes `ctx`; no `url` key (same as B1).

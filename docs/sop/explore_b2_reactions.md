@@ -149,7 +149,7 @@ This replaces the B1 draft ("Explore activity / Your control / How long we keep 
 - **Permalink CDN edge.** `Cache-Control: public, max-age=60` means a CDN or browser can keep serving a post for up to 60 s after it was unpublished or its tenant unlisted. Accepted (R18); counts on the page can lag a minute too.
 - **Excerpt is raw tenant text.** The FE must HTML-escape `excerpt` and `title` when it writes OG/meta tags (the API does not encode it).
 - **Permalink limiter keys on the connecting address.** `request.client.host`, the same source every other IP limiter in the repo uses. Behind a reverse proxy **without** `uvicorn --proxy-headers` (and a trusted-proxy setting) every visitor shares the proxy's address and therefore **one 120/min budget**, so a busy shared link could 429 everyone. **Ops to confirm** how the production API is launched; no trusted-proxy helper exists in `app/utils` and none was invented.
-- **`list_customer_feed` lacks the ACTIVE tenant filter** (pre-existing, found in review of Task 13). The full channels feed can still show a suspended tenant's posts; engagement is attached to them but reactions on them 404 and `share_url` is `null`. Follow-up: use `visible_posts_select`-style filtering there.
+- **`list_customer_feed` ACTIVE tenant filter: done** (`fix(explore): customer channels list hides non-active tenants`). Both modes (`following_only` true and false) now require `Tenant.status == ACTIVE`, so list and detail agree on suspended tenants; the cursor and `has_more` are unchanged. Captures [96] and [137] re-captured.
 - **Share is `null` for followed unlisted tenants' posts** even for followers (the permalink would 404).
 - **Multi-account gaming of popularity** (spec 5.5) is not mitigated; counts are distinct customers per account.
 - **Redis fail-open:** during an outage the 60/min and 120/min bounds are best-effort.
@@ -167,7 +167,7 @@ This replaces the B1 draft ("Explore activity / Your control / How long we keep 
 | `app/services/channel_reaction_service.py` | `set_reaction`, `clear_reaction`, `engagement_for`, `build_share_url`, `PostNotVisible` |
 | `app/services/channel_permalink_service.py`, `app/api/v1/endpoints/public_channels.py`, `app/api/v1/api.py` | public permalink and its router |
 | `app/api/v1/endpoints/customer_engagement.py` | `PUT`/`DELETE .../reaction`, `engagement` on `GET /customer/channels` and the detail endpoint |
-| `app/services/customer_engagement_service.py` | `get_customer_post` gated by `is_post_visible` (decision 4) |
+| `app/services/customer_engagement_service.py` | `get_customer_post` gated by `is_post_visible` (decision 4); `list_customer_feed` requires an ACTIVE tenant in both modes |
 | `app/services/explore_signals.py`, `app/services/explore_feed_service.py` | reaction affinity, downvote `NOT EXISTS`, quality inputs, popularity third arm, `explore_ranked` log line |
 | `app/services/explore_data_cleanup.py`, `app/services/account_purge_service.py`, `app/api/v1/endpoints/customer_explore.py` | reactions in the cleanup function and tenant purge; Clear activity switched to the events-only function |
 | `app/schemas/explore.py`, `app/schemas/conversation.py`, `app/utils/attribution.py`, `app/api/v1/endpoints/chat.py`, `app/api/v1/endpoints/customer_conversations.py`, `app/services/conversation_service.py` (comment only) | attribution (F-4) |
@@ -232,7 +232,7 @@ If a privacy concern arises: flip both flags off and restart, then decide with t
 - **Owner:** publish the privacy wording (gate G1, draft above); confirm no encrypted env sets either flag false unintentionally; record the attribution **deploy date** in the line above at promotion; flip staging/production as decided.
 - **Ops:** confirm how the production API is launched (`uvicorn --proxy-headers` / trusted proxies) so the permalink limiter's key is the visitor and not the proxy.
 - **FE guide:** B2 sections from staging captures (Task 18). The FE must escape `excerpt`/`title` in OG tags, treat a reaction 404 as "no longer available", hide Share when `share_url` is `null`, never show neutral/downvote counts, and say in copy that Clear does not remove reactions.
-- **`list_customer_feed` ACTIVE filter** (pre-existing; found in Task 13 review) and the F-2 `ACTIVE` filter on `personal-businesses` and the public profile.
+- The F-2 `ACTIVE` filter on `personal-businesses` and the public profile.
 - **Query-count test guard** for `engagement_for` (assert the counter is greater than zero) and the Task 13 minors in the ledger.
 - **B3:** tenant-level `interaction` (downvote) penalty (decision 2), `seen_penalty`, `quality` from impressions, tenant post stats. `tenant_popularity_daily` only if the cache is not enough.
 - **Perf:** production p95 monitoring from the `explore_ranked` log line; planned SQL pre-score fix and index if the threshold fires (B1 SOP).

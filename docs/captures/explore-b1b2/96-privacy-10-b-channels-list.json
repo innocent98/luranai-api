@@ -66,30 +66,6 @@
           }
         },
         {
-          "id": "78c432b0-e5d1-4603-8a37-b8fdf75071fd",
-          "tenant_id": "3d5f463e-3641-4cd5-bc9a-5cf34b55a405",
-          "business_name": "Closed Cafe",
-          "business_slug": "closed-cafe",
-          "business_logo_url": null,
-          "title": "Closed cafe post",
-          "excerpt": "Closed cafe post: a short preview of the update.",
-          "cover_image_url": null,
-          "cta_label": null,
-          "cta_url": null,
-          "is_pinned": false,
-          "is_following": false,
-          "published_at": "2026-11-12T10:07:04.959039Z",
-          "engagement": {
-            "counts": {
-              "upvote": 0,
-              "celebrate": 0,
-              "love": 0
-            },
-            "my_reaction": null,
-            "share_url": null
-          }
-        },
-        {
           "id": "0061702b-18a5-41e7-94c3-64f2e3a27000",
           "tenant_id": "6e7d12dc-6569-4d7a-9094-79b7e78c42b8",
           "business_name": "Quiet Clinic",
