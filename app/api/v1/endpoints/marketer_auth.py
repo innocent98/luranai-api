@@ -8,7 +8,7 @@ token is ever returned in a response body.
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
-from jose import JWTError, jwt
+import jwt
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db, revoke_token
@@ -125,7 +125,7 @@ def logout(request: Request, response: Response, db: Session = Depends(get_db)):
             if jti and marketer_id_from_claims(claims) is not None:
                 remaining = max(int(claims.get("exp", 0) - datetime.now(UTC).timestamp()), 0)
                 revoke_token(jti, remaining)
-        except JWTError:
+        except jwt.PyJWTError:
             pass
 
     raw_refresh = request.cookies.get(MARKETER_REFRESH_COOKIE)

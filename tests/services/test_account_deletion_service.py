@@ -113,11 +113,11 @@ def test_request_self_admin_with_coadmin_creates_grace_request_and_revokes_sessi
     refresh_record = _make_refresh_token(db_session, admin)
 
     access_token = create_access_token(subject=str(admin.id))
-    from jose import jwt as jose_jwt
+    import jwt
 
     from app.core.config import settings
 
-    jti = jose_jwt.decode(access_token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])["jti"]
+    jti = jwt.decode(access_token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])["jti"]
 
     service = AccountDeletionService(db_session)
 

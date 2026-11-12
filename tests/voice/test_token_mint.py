@@ -350,7 +350,7 @@ def _customer_headers(db_session, *, owns_session=None):
     from datetime import UTC, datetime, timedelta
     from uuid import uuid4
 
-    from jose import jwt
+    import jwt
 
     from app.db.models.customer_user import CustomerUser
 

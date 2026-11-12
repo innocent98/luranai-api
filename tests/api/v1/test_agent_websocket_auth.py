@@ -178,7 +178,7 @@ def test_agent_ws_cookie_missing_origin_rejected_4403(agent_ws_env):
 
 
 def test_agent_ws_invalid_cookie_token_allowed_origin_rejected_4003(agent_ws_env):
-    """Trusted Origin but malformed cookie token -> passes Origin gate, JWTError -> 4003."""
+    """Trusted Origin but malformed cookie token -> passes Origin gate, jwt.PyJWTError -> 4003."""
     agent_ws_env.client.cookies.set("access_token", "not-a-real-jwt")
     code = _expect_close(
         agent_ws_env, agent_ws_env.url, headers={"Origin": agent_ws_env.allowed_origin}
@@ -223,7 +223,7 @@ def test_agent_ws_query_token_bypasses_origin_gate(agent_ws_env):
 
 
 def test_agent_ws_invalid_query_token_rejected_4003(agent_ws_env):
-    """Malformed token via the query param -> JWTError -> 4003 (no Origin gate)."""
+    """Malformed token via the query param -> jwt.PyJWTError -> 4003 (no Origin gate)."""
     url = f"{agent_ws_env.url}?token=not-a-real-jwt"
     code = _expect_close(agent_ws_env, url)
     assert code == 4003
