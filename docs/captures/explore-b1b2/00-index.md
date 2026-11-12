@@ -144,6 +144,9 @@ Real responses from the app run LOCALLY from the feature branch (throwaway Postg
 | 138 | `138-dark-channels-detail.json` | dark-channels-detail |
 | 139 | `139-dark-explore-column.json` | dark-explore-column |
 | 140 | `140-flag-on-again-reaction-put-200.json` | flag-on-again-reaction-put-200 |
+| 141 | `141-channels-list-with-content.json` | channels-list-with-content (taken 2026-11-12 on `feature/channels-feed-full-content`, fresh scratch DB; slice, not the full script) |
+| 142 | `142-channels-list-page1-pinned-first.json` | channels-list-page1-pinned-first (2026-11-12, fresh scratch DB, slice)|
+| 143 | `143-channels-list-cursor-page-no-pinned.json` | channels-list-cursor-page-no-pinned (same run as 142) |
 
 ## Notes (DB row counts and limiter statuses)
 

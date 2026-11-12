@@ -1,0 +1,98 @@
+{
+  "scenario": "channels-list-page1-pinned-first",
+  "note": "Page 1 (no before): the pinned post (published 500 h ago) comes first, then limit=2 non-pinned posts; page 1 holds 3 items for limit=2. has_more is true because a third non-pinned post exists. Local throwaway DB, placeholder data.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/customer/channels?following_only=false&limit=2",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "posts": [
+        {
+          "id": "2d4edf2d-37b9-47cc-8e24-e0d08d058861",
+          "tenant_id": "3a0681f0-e953-41bc-8965-5eb961e96255",
+          "business_name": "Acme Bakery",
+          "business_slug": "acme-bakery",
+          "business_logo_url": null,
+          "title": "Weekend opening hours (pinned, oldest)",
+          "excerpt": "Weekend opening hours (pinned, oldest): a short preview of the update.",
+          "cover_image_url": null,
+          "cta_label": null,
+          "cta_url": null,
+          "is_pinned": true,
+          "is_following": false,
+          "published_at": "2026-10-23T00:42:09.597920Z",
+          "engagement": {
+            "counts": {
+              "upvote": 0,
+              "celebrate": 0,
+              "love": 0
+            },
+            "my_reaction": null,
+            "share_url": "https://chat.example.com/c/2d4edf2d-37b9-47cc-8e24-e0d08d058861"
+          },
+          "content": "Weekend opening hours (pinned, oldest). Placeholder full body of the update."
+        },
+        {
+          "id": "48221d1d-bba3-4b0d-92c5-5ff1b31cc7ad",
+          "tenant_id": "3a0681f0-e953-41bc-8965-5eb961e96255",
+          "business_name": "Acme Bakery",
+          "business_slug": "acme-bakery",
+          "business_logo_url": null,
+          "title": "Sourdough menu",
+          "excerpt": "Sourdough menu: a short preview of the update.",
+          "cover_image_url": null,
+          "cta_label": null,
+          "cta_url": null,
+          "is_pinned": false,
+          "is_following": false,
+          "published_at": "2026-11-12T18:42:09.597998Z",
+          "engagement": {
+            "counts": {
+              "upvote": 0,
+              "celebrate": 0,
+              "love": 0
+            },
+            "my_reaction": null,
+            "share_url": "https://chat.example.com/c/48221d1d-bba3-4b0d-92c5-5ff1b31cc7ad"
+          },
+          "content": "Sourdough menu. Placeholder full body of the update."
+        },
+        {
+          "id": "7805de75-7133-4fb2-89bb-69e6d2d113ed",
+          "tenant_id": "3a0681f0-e953-41bc-8965-5eb961e96255",
+          "business_name": "Acme Bakery",
+          "business_slug": "acme-bakery",
+          "business_logo_url": null,
+          "title": "Holiday hours",
+          "excerpt": "Holiday hours: a short preview of the update.",
+          "cover_image_url": null,
+          "cta_label": null,
+          "cta_url": null,
+          "is_pinned": false,
+          "is_following": false,
+          "published_at": "2026-11-12T16:42:09.598018Z",
+          "engagement": {
+            "counts": {
+              "upvote": 0,
+              "celebrate": 0,
+              "love": 0
+            },
+            "my_reaction": null,
+            "share_url": "https://chat.example.com/c/7805de75-7133-4fb2-89bb-69e6d2d113ed"
+          },
+          "content": "Holiday hours. Placeholder full body of the update."
+        }
+      ],
+      "has_more": true
+    }
+  }
+}

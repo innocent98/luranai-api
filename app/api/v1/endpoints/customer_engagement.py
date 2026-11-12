@@ -11,7 +11,6 @@ from app.schemas.customer_auth import CustomerUserResponse
 from app.schemas.channel_engagement import PostEngagement, ReactionIn
 from app.schemas.customer_engagement import (
     CustomerChannelPostDetail,
-    CustomerChannelPostSummary,
     CustomerFollowNotificationsUpdate,
     CustomerFollowResponse,
     CustomerFollowStatusResponse,
@@ -244,7 +243,7 @@ def list_customer_channels(
     )
     return {
         "posts": [
-            CustomerChannelPostSummary(
+            CustomerChannelPostDetail(
                 id=post.id,
                 tenant_id=post.tenant_id,
                 business_name=tenant.display_name,
@@ -252,6 +251,7 @@ def list_customer_channels(
                 business_logo_url=tenant.widget_logo_url,
                 title=post.title,
                 excerpt=post.excerpt,
+                content=post.content,
                 cover_image_url=post.cover_image_url,
                 cta_label=post.cta_label,
                 cta_url=post.cta_url,
