@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta, timezone
 from uuid import UUID
 
 import pytest
@@ -363,5 +363,13 @@ def test_naive_row_datetimes_do_not_crash_scoring():
     assert default_order([tenant(created=naive_created)], NOW)
 
 
-def test_jitter_signature_uses_day():
-    assert isinstance(jitter(CUSTOMER, uid(1), date(2026, 11, 12)), float)
+def test_jitter_day_is_the_utc_day_for_non_utc_now():
+    lagos = timezone(timedelta(hours=1))
+    # 2026-11-13 00:30 in UTC+1 is still 2026-11-12 in UTC.
+    late = datetime(2026, 11, 13, 0, 30, tzinfo=lagos)
+    same_instant_utc = late.astimezone(UTC)
+    t = tenant(1)
+    a = score_business(t, signals(), 0.0, late)
+    b = score_business(t, signals(), 0.0, same_instant_utc)
+    assert a.terms["jitter"] == b.terms["jitter"]
+    assert a.terms["jitter"] == jitter(CUSTOMER, t.id, date(2026, 11, 12))

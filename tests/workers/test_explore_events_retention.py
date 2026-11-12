@@ -58,7 +58,7 @@ async def test_deletes_only_rows_older_than_90_days(db, monkeypatch):
     c = _customer(db)
     now = datetime.now(UTC)
     old = _event(db, c, now - RETENTION - timedelta(seconds=1))
-    edge = _event(db, c, now - RETENTION + timedelta(minutes=1))
+    edge = _event(db, c, now - RETENTION + timedelta(seconds=1))
     new = _event(db, c, now)
     db.commit()
     assert await _run(db, monkeypatch) == 1
@@ -95,15 +95,11 @@ async def test_stops_at_max_batches(db, monkeypatch):
     assert _count(db) == 3
 
 
-async def test_runs_even_with_both_flags_off(db, monkeypatch):
+async def test_runs_even_with_events_flag_off(db, monkeypatch):
     from app.core.config import settings
 
-    # Only EXPLORE_EVENTS_ENABLED exists in Settings today; any other explore flag is
-    # switched off too if present, so the privacy purge is proven flag-independent.
-    for name in [
-        n for n in vars(type(settings)).get("model_fields", {}) if n.startswith("EXPLORE")
-    ]:
-        monkeypatch.setattr(settings, name, False)
+    monkeypatch.setattr(settings, "EXPLORE_EVENTS_ENABLED", False)
+    assert settings.EXPLORE_EVENTS_ENABLED is False
     c = _customer(db)
     _event(db, c, datetime.now(UTC) - RETENTION - timedelta(days=1))
     db.commit()
@@ -113,13 +109,17 @@ async def test_runs_even_with_both_flags_off(db, monkeypatch):
 
 async def test_database_error_is_logged_and_does_not_raise(monkeypatch):
     import app.workers.explore_events_retention as mod
+    from loguru import logger
+
+    messages: list[str] = []
+    sink_id = logger.add(lambda m: messages.append(str(m)), level="ERROR")
 
     class _Boom:
         rolled_back = False
         closed = False
 
         def execute(self, *a, **k):
-            raise RuntimeError("db down")
+            raise RuntimeError("secret-row-data user@example.test")
 
         def rollback(self):
             self.rolled_back = True
@@ -129,8 +129,14 @@ async def test_database_error_is_logged_and_does_not_raise(monkeypatch):
 
     boom = _Boom()
     monkeypatch.setattr(mod, "SessionLocal", lambda: boom)
-    assert await mod.purge_old_explore_events({}) == 0
+    try:
+        assert await mod.purge_old_explore_events({}) == 0
+    finally:
+        logger.remove(sink_id)
     assert boom.rolled_back and boom.closed
+    logged = "".join(messages)
+    assert "RuntimeError" in logged
+    assert "secret-row-data" not in logged and "user@example.test" not in logged
 
 
 def test_job_is_registered_in_functions_and_cron_jobs():

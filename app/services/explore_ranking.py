@@ -13,9 +13,13 @@ from uuid import UUID
 from app.services import explore_ranking_weights as w
 
 
-def _aware(dt: datetime) -> datetime:
+def as_aware(dt: datetime) -> datetime:
     """Row datetimes can be naive (UTC by convention); make them comparable."""
     return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt
+
+
+# Deprecated private name kept only so app/services/explore_signals.py (imports it) keeps working.
+_aware = as_aware
 
 
 T = TypeVar("T")
@@ -82,6 +86,7 @@ def location_points(place: CustomerPlace | None, tenant: TenantRow) -> float:
     if place is None or tenant.country_code is None:
         return 0.0
     reach = tenant.service_reach
+    # Unknown reach (None) is treated like a local tenant with no region: nationwide.
     if reach is None or (reach == "local" and not tenant.region_slug):
         reach = "nationwide"
     same_country = place.country_code == tenant.country_code
@@ -136,8 +141,8 @@ def _experience_points(mean: float | None) -> float:
 def score_business(
     tenant: TenantRow, signals: CustomerSignals, popularity: float, now: datetime
 ) -> BusinessScore:
-    now = _aware(now)
-    is_fresh = now - _aware(tenant.created_at) <= timedelta(days=w.FRESH_TENANT_DAYS)
+    now = as_aware(now)
+    is_fresh = now - as_aware(tenant.created_at) <= timedelta(days=w.FRESH_TENANT_DAYS)
     terms: dict[str, float] = {
         "following": float(w.FOLLOWING) if tenant.id in signals.followed else 0.0,
         "chatted_recently": (
@@ -149,7 +154,7 @@ def score_business(
         "popularity": popularity,
         "fresh_tenant": float(w.FRESH_TENANT) if is_fresh else 0.0,
         "featured": float(w.FEATURED) if tenant.is_featured else 0.0,
-        "jitter": jitter(signals.customer_id, tenant.id, now.date()),
+        "jitter": jitter(signals.customer_id, tenant.id, now.astimezone(UTC).date()),
     }
     relationship = min(float(w.RELATIONSHIP_CAP), terms["following"] + terms["chatted_recently"])
     total = relationship + sum(
@@ -188,13 +193,13 @@ def order_businesses(
 
 
 def default_order(tenants: Sequence[TenantRow], now: datetime) -> list[TenantRow]:
-    now = _aware(now)
+    now = as_aware(now)
     cutoff = now - timedelta(days=w.FRESH_TENANT_DAYS)
     return sorted(
         tenants,
         key=lambda t: (
             not t.is_featured,
-            not (_aware(t.created_at) >= cutoff),
+            not (as_aware(t.created_at) >= cutoff),
             t.display_name.casefold(),
             str(t.id),
         ),
@@ -205,6 +210,7 @@ def reasons_for(score: BusinessScore, *, is_followed: bool) -> tuple[str, ...]:
     t = score.terms
     contributions: dict[str, float] = {}
     if is_followed:
+        # Only reached when is_followed: use the weight if the score term is absent or zero.
         contributions["following"] = t.get("following") or float(w.FOLLOWING)
     if t.get("chatted_recently", 0) > 0:
         contributions["chatted_recently"] = t["chatted_recently"]
@@ -225,7 +231,7 @@ def reasons_for(score: BusinessScore, *, is_followed: bool) -> tuple[str, ...]:
 
 
 def _age_days(published_at: datetime, now: datetime) -> float:
-    return max(0.0, (_aware(now) - _aware(published_at)).total_seconds() / 86400)
+    return max(0.0, (as_aware(now) - as_aware(published_at)).total_seconds() / 86400)
 
 
 def post_is_eligible_age(published_at: datetime, now: datetime) -> bool:

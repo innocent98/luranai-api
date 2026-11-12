@@ -5,10 +5,13 @@ import os
 import subprocess
 import sys
 from datetime import date, timedelta
+from pathlib import Path
 from uuid import UUID
 
 from app.services import explore_ranking_weights as w
 from app.services.explore_ranking import jitter, ranking_variant_for
+
+_REPO_ROOT = Path(__file__).resolve().parents[3]
 
 _SCRIPT = """
 import json
@@ -32,6 +35,7 @@ def _run(seed: str) -> dict:
         text=True,
         check=True,
         timeout=120,
+        cwd=_REPO_ROOT,
     )
     return json.loads(out.stdout.strip().splitlines()[-1])
 

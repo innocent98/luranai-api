@@ -66,7 +66,7 @@ CATALOGUE: list[TenantRow] = [
         "ikeja",
         "nationwide",
         created=NOW - timedelta(days=5),
-    ),  # fmt: skip
+    ),
     _t(12, "Popular Mart", "retail", "NG", "lagos", "ikeja", "nationwide"),
     _t(13, "Lagos Shoes Local", "fashion", "NG", "lagos", "lekki", "local"),
     _t(14, "Ibadan Buka", "food", "NG", "oyo", "ibadan", "local"),

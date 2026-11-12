@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from math import ceil
 from uuid import UUID
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.db.models.customer_engagement import CustomerBusinessFollow, TenantChannelPost
@@ -24,7 +24,7 @@ from app.services.channel_post_visibility import visible_posts_select
 from app.services.explore_ranking import (
     BusinessScore,
     TenantRow,
-    _aware,
+    as_aware,
     business_fit_points,
     default_order,
     order_businesses,
@@ -153,7 +153,7 @@ class ExploreFeedService:
                 rows,
                 key=lambda r: (
                     not r.is_pinned,
-                    -_aware(r.published_at).timestamp(),
+                    -as_aware(r.published_at).timestamp(),
                     str(r.id),
                 ),
             )[:limit]
@@ -172,7 +172,7 @@ class ExploreFeedService:
                 for r in rows
             ]
             scored.sort(
-                key=lambda sr: (-sr[0], -_aware(sr[1].published_at).timestamp(), str(sr[1].id))
+                key=lambda sr: (-sr[0], -as_aware(sr[1].published_at).timestamp(), str(sr[1].id))
             )
             ordered = select_diverse_posts(
                 [r for _, r in scored], limit, tenant_of=lambda r: r.tenant_id
@@ -193,7 +193,7 @@ class ExploreFeedService:
                     cta_url=r.cta_url,
                     is_pinned=bool(r.is_pinned),
                     is_following=bool(r.is_following),
-                    published_at=_aware(r.published_at),
+                    published_at=as_aware(r.published_at),
                     reasons=reasons_by_tenant[r.tenant_id],
                 )
                 for r in ordered
@@ -202,7 +202,7 @@ class ExploreFeedService:
         )
 
     def _post_candidates(self, customer_id: UUID, now: datetime):
-        since = _aware(now) - timedelta(days=w.POST_MAX_AGE_DAYS)
+        since = as_aware(now) - timedelta(days=w.POST_MAX_AGE_DAYS)
         stmt = visible_posts_select(
             customer_id,
             TenantChannelPost.id,
@@ -243,13 +243,9 @@ class ExploreFeedService:
             filters.append(
                 or_(
                     func.lower(Tenant.display_name).like(search),
-                    and_(
-                        or_(
-                            func.lower(func.coalesce(Tenant.description, "")).like(search),
-                            func.lower(func.coalesce(Tenant.support_headline, "")).like(search),
-                            func.lower(func.coalesce(Tenant.support_subheadline, "")).like(search),
-                        ),
-                    ),
+                    func.lower(func.coalesce(Tenant.description, "")).like(search),
+                    func.lower(func.coalesce(Tenant.support_headline, "")).like(search),
+                    func.lower(func.coalesce(Tenant.support_subheadline, "")).like(search),
                 )
             )
         result = self.db.execute(

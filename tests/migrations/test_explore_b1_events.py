@@ -23,6 +23,7 @@ INDEXES = {
     "ix_explore_events_tenant_created",
     "ix_explore_events_post_type",
     "ix_explore_events_created_at",
+    "ix_explore_events_id",
     "uq_explore_events_impression_hour",
 }
 NOT_NULL = {
