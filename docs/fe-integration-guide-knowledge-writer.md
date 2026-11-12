@@ -200,7 +200,7 @@ Save latency, measured on staging (the POST blocks until the source is active; t
 | 4,988 (three samples) | 27 | 8.20, 5.97, 6.17 |
 | 14,970 | 80 | 17.43 |
 
-The first full run (captures replaced by this run) saw 11.23 s for a 1,989-character save, 6.34 s for 4,980 and 16.47 s for 14,987, so there is real variance: **budget up to about 12 s for a normal draft (a finished interview draft is about 1,500 characters; the 5,000 and 15,000 character documents above were built by repeating the real draft) and about 20 s for a draft near the 15,000 range.** Show a blocking "Saving..." state, set the request timeout to at least 60 s, and do not let the user double-click Save (a second click with identical text would add a version of the same source; with an edit it would add a second source).
+The first full run (captures replaced by this run) saw 11.23 s for a 1,989-character save, 6.34 s for 4,980 and 16.47 s for 14,987, so there is real variance: **budget up to about 12 s for a normal draft (a finished interview draft is about 1,500 characters; the 5,000 and 15,000 character documents above were built by repeating the real draft) and about 20 s for a draft near the 15,000 range.** **Update 2026-11-12:** the backend now embeds a draft's chunks 4 at a time, so these times should drop (up to roughly 4x on large drafts); the new numbers are NOT measured yet and the contract (201, `status: active`) is unchanged. Show a blocking "Saving..." state, set the request timeout to at least 60 s, and do not let the user double-click Save (a second click with identical text would add a version of the same source; with an edit it would add a second source).
 
 Save errors:
 
@@ -368,7 +368,7 @@ Two defects were found in the first live run. Both are **fixed in code on 2026-1
 7. **A long save is normal.** Up to about 20 s for large drafts: blocking spinner, no double submit.
 8. **Cap the Save button at 20,000 characters** and warn the tenant when the draft is near that size; the writer itself fails with `kb_writer_draft_too_long` when a draft would pass 20,000 characters.
 9. **Send the current draft text every time**, including when the user cleared it (empty string is valid).
-10. **Rate limit at 10 calls per minute** is easy to reach for fast typists using Regenerate; show a countdown from the `Retry-After` header.
+10. **Rate limit at 10 calls per minute** is easy to reach for fast typists using Regenerate; show a countdown from the `Retry-After` header. **Shipped in the dashboard 2026-11-12** (`kbWriterRetryAfterSeconds` in `app/lib/kb-writer.ts`): header first, interceptor `retry_after` as fallback, capped at 300 s; Send, Skip and Rewrite stay disabled until it ends. The header shape is the live capture `h_err_429_rate_limited`; the countdown itself is covered by unit tests only, not a live burst.
 11. **Tell tenants the model can be wrong.** Drafts are what the support agent will quote to customers; ask them to read it before saving.
 12. **Counter display**: show `turns_used` of `turns_limit` ("42 of 100 turns used this month"); for `null` show no cap.
 
@@ -395,7 +395,7 @@ Real prompt and completion tokens are recorded server side in `kb_writer_usage` 
 | No invented prices or "Not provided" when no price given | verified-live (one interview) | `d_noprice_turn_01_about` to `_08_other` |
 | Deleted fact stays deleted, other edits and a new fact survive | verified-live (one sample) | `e_edit_kept` |
 | Injection text in the draft or in a message is not obeyed | verified-live (one sample each) | `f1_injection_in_draft`, `f2_injection_in_message` |
-| Bare `REGENERATE` does not rewrite the draft | **FAILED live on the first run, 3 of 3 samples** (known issue 1); fixed in code 2026-11-11, **NOT yet re-verified live** | `f3_bare_regenerate_word_1` to `_3` |
+| Bare `REGENERATE` does not rewrite the draft | **FAILED live on the first run, 3 of 3 samples** (known issue 1); fixed in code 2026-11-11, and from 2026-11-12 the chat prompt no longer names the rewrite command at all; **NOT yet re-verified live** | `f3_bare_regenerate_word_1` to `_3` |
 | Literal `<<<DRAFT` / `DRAFT>>>` text in a draft is preserved | **FAILED live on the first run** (known issue 2); fixed in code 2026-11-11, **NOT yet re-verified live** | `f1_injection_in_draft` |
 | French first message gets a French reply and draft | verified-live (recorded, one sample) | `g_language_french` |
 | 422 message too long, draft too long, interview too long, 5 variants of invalid request | verified-live | `h_err_*` |

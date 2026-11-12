@@ -1,5 +1,6 @@
 """Knowledge service for managing documents and knowledge chunks."""
 
+import asyncio
 import hashlib
 import uuid as _uuid
 from typing import Any
@@ -27,6 +28,9 @@ from app.schemas.knowledge import (
     KnowledgeSourceUpdate,
 )
 from app.utils.knowledge_failures import FailureCode, KnowledgeError, check_document_text
+
+# How many chunks of one document are embedded and indexed at the same time (synchronous saves).
+INDEXING_CONCURRENCY = 4
 
 
 class KnowledgeService:
@@ -907,6 +911,11 @@ class KnowledgeService:
             if not qdrant_manager.ensure_collection():
                 raise KnowledgeError(FailureCode.VECTOR_STORE_UNAVAILABLE)
 
+            # Rows first, one by one (the DB session is not shared across tasks), then embed and
+            # index the chunks a few at a time: one after another cost about 1 s per chunk, so a
+            # 15,000 character save took 17 s. All-or-nothing still holds: any failure fails
+            # the source.
+            jobs = []
             for i, chunk_data in enumerate(chunks_data):
                 # The row's vector_id IS the Qdrant point id, so it must be a UUID.
                 vector_id = str(_uuid.uuid4())
@@ -926,17 +935,31 @@ class KnowledgeService:
                         version=source.version,
                     )
                 )
-                failure = await embed_and_store_chunk(
-                    tenant_id=tenant_id,
-                    source_id=source.id,
-                    source_name=document_name,
-                    source_type=source_type.value,
-                    version=source.version,
-                    chunk_id=created_chunk.id,
-                    chunk_index=i,
-                    content=chunk_data["content"],
-                    vector_id=vector_id,
-                )
+                jobs.append((i, chunk_data["content"], vector_id, created_chunk.id))
+
+            gate = asyncio.Semaphore(INDEXING_CONCURRENCY)
+
+            async def _index(job: tuple[int, str, str, UUID]) -> FailureCode | None:
+                i, content, vector_id, chunk_id = job
+                async with gate:
+                    return await embed_and_store_chunk(
+                        tenant_id=tenant_id,
+                        source_id=source.id,
+                        source_name=document_name,
+                        source_type=source_type.value,
+                        version=source.version,
+                        chunk_id=chunk_id,
+                        chunk_index=i,
+                        content=content,
+                        vector_id=vector_id,
+                    )
+
+            # return_exceptions: no task is left running when we raise.
+            outcomes = await asyncio.gather(*(_index(j) for j in jobs), return_exceptions=True)
+            for outcome in outcomes:
+                if isinstance(outcome, BaseException):
+                    raise outcome
+            for failure in outcomes:
                 if failure:
                     # All-or-nothing: a document with missing pieces would answer wrongly.
                     raise KnowledgeError(failure)

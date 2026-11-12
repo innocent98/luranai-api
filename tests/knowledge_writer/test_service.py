@@ -82,7 +82,10 @@ def test_messages_start_with_system_prompt_and_include_draft():
     )
     messages = build_messages(req, regenerate=False, nonce=NONCE)
 
-    assert messages[0] == {"role": "system", "content": build_system_prompt(NONCE)}
+    assert messages[0] == {
+        "role": "system",
+        "content": build_system_prompt(NONCE, regenerate=False),
+    }
     # The transcript keeps its roles and order, and the tenant's current draft reaches the model.
     transcript = [m for m in messages[1:] if m["role"] in ("user", "assistant")]
     assert [m["content"] for m in transcript[:3]] == [
@@ -102,7 +105,9 @@ def test_regenerate_flag_changes_instruction():
     regen = build_messages(req, regenerate=True, nonce=NONCE)
 
     assert normal != regen
-    assert normal[0] == regen[0]
+    # The system prompt differs only by the rewrite rule, which a chat turn never sees.
+    assert normal[0]["content"] == build_system_prompt(NONCE, regenerate=False)
+    assert regen[0]["content"] == build_system_prompt(NONCE, regenerate=True)
     # The rewrite command exists only in the final context message of a regenerate request.
     token = regenerate_token(NONCE)
     assert token not in " ".join(m["content"] for m in normal[1:])
@@ -130,11 +135,8 @@ def test_bare_regenerate_word_from_owner_is_not_the_command():
     assert not any(token in m["content"] for m in messages[1:])
     final = messages[-1]["content"]
     assert not final.startswith("REGENERATE")
-    # The prompt says plainly that the owner's word is chat and only the token rewrites.
-    lowered = messages[0]["content"].lower()
-    assert f'begins with the exact token "{token}"'.lower() in lowered
-    assert "plain word regenerate" in lowered
-    assert "ordinary chat text" in lowered
+    # A plain chat turn cannot be a rewrite at all: the chat prompt never even names the command.
+    assert "regenerate" not in messages[0]["content"].lower()
 
 
 def test_owner_typing_a_guessed_token_in_chat_is_not_the_command():
@@ -644,3 +646,51 @@ async def test_malformed_output_still_retries_once_then_unavailable_with_tokens(
 
 def test_prompt_asks_for_short_replies():
     assert "under about 1,500 characters" in SYSTEM_PROMPT
+
+
+# --- live defects 1 and 4 (2026-11-12) ------------------------------------------------------
+
+
+def test_chat_turn_system_prompt_has_no_rewrite_command_to_trigger():
+    """Defect 1: naming the command in the chat prompt primed the model to obey the bare word.
+    On /turn there is no rewrite mode, so the prompt must not mention it."""
+    chat = build_system_prompt(NONCE, regenerate=False)
+    assert "regenerate" not in chat.lower()
+    assert regenerate_token(NONCE) not in chat
+    # Everything else (the draft markers, the edit rule) is still there.
+    assert draft_open_marker(NONCE) in chat
+    assert "Keep every section exactly as sent" in chat
+
+
+def test_rewrite_prompt_still_carries_the_token():
+    rewrite = build_system_prompt(NONCE, regenerate=True)
+    assert f'"{regenerate_token(NONCE)}"' in rewrite
+    msgs = build_messages(_req(draft="## About\nx"), regenerate=True, nonce=NONCE)
+    assert f'"{regenerate_token(NONCE)}"' in msgs[0]["content"]
+    assert msgs[-1]["content"].startswith(regenerate_token(NONCE))
+
+
+def test_fit_reply_is_linear_on_a_pathological_reply():
+    """Defect 4: `_SENTENCE_END` backtracked quadratically on a long run of '!' with no space
+    after it. A model reply can be tens of thousands of characters."""
+    import time
+
+    from app.services.kb_writer_service import _fit_reply
+
+    reply = "!" * 30_000 + "x"
+    started = time.perf_counter()
+    out = _fit_reply(reply, 4_000)
+    assert time.perf_counter() - started < 0.5
+    assert len(out) <= 4_000
+
+
+def test_fit_reply_still_cuts_at_the_last_sentence_end_in_range():
+    from app.services.kb_writer_service import _fit_reply
+
+    reply = ("First sentence here. " * 50) + "tail"
+    out = _fit_reply(reply, 100)
+    assert out.endswith("here.")
+    assert len(out) <= 100
+    # a closing quote after the full stop stays with the sentence
+    quoted = 'He said "we open at 7." ' + "word " * 40
+    assert _fit_reply(quoted, 40).endswith('7."')

@@ -122,7 +122,7 @@ Arithmetic and comparison. Prices are the ones noted beside `OPENAI_LLM_MODEL` i
 - **Bare `REGENERATE` typed as a chat message rewrote the draft** (was FAIL 3 of 3): **fixed in code, live re-eval pending** (per-request nonce, check F9; see "Prompt hardening (2026-11-11)").
 - **Owner text containing `<<<DRAFT` or `DRAFT>>>` was partly dropped**: **fixed in code, live re-eval pending** (per-request marker nonce, check M5).
 - Run the new live cases (`python scripts/kb_writer_eval.py --only hardening`, about 18 turns on staging) after the hardening branch is deployed, and update the table above.
-- **Save latency.** A 5,000 character save is 6 to 8 s on staging (under the 10 s line in the plan), a 2,000 character one has been seen at 11 s once, and a 15,000 character one is about 17 s. Typical interview drafts are about 1,500 characters. The lead must decide whether to move saving to the queued job path (spec 5.2 item 4); at minimum the dashboard needs a 60 s timeout and a blocking spinner.
+- **Save latency (concurrent embedding shipped 2026-11-12, see "Live defects fixed"; re-measure live).** Original numbers: a 5,000 character save is 6 to 8 s on staging (under the 10 s line in the plan), a 2,000 character one has been seen at 11 s once, and a 15,000 character one is about 17 s. Typical interview drafts are about 1,500 characters. The lead must decide whether to move saving to the queued job path (spec 5.2 item 4); at minimum the dashboard needs a 60 s timeout and a blocking spinner.
 - Token cost: owner SQL above, then compare with the spec; re-measure before the prod flip.
 - Not verified live: kill switch, model failure and refund path, refund-budget exhaustion, fail-closed limiter, total-prompt ceiling, non-admin 403 and 402 shapes, the support-chat answer from a saved draft.
 - Edit or replace a saved Knowledge Writer source in place (v1 creates a new source per distinct draft).
@@ -150,3 +150,27 @@ Arithmetic and comparison. Prices are the ones noted beside `OPENAI_LLM_MODEL` i
 **Operate / roll back:** revert the branch; no migration. The history limit is an env-overridable setting.
 
 **Follow-ups:** live re-eval of the cases above and an update of the Verification table; prompt-caching restructure (the per-request nonce in the system prompt defeats prefix caching) is deliberately not done.
+
+## Live defects fixed (2026-11-12)
+
+**What shipped:** backend branch `fix/knowledge-writer-defects` into `develop` (prompt, regex and save-path changes, mocked tests; no endpoint, schema or migration change) and dashboard branch `fix/knowledge-writer-retry-after` into `staging` (Retry-After countdown). PR links are in the checklist entry.
+
+| # | Defect | Root cause | Fix | Evidence |
+|---|---|---|---|---|
+| 1 | Bare `REGENERATE` typed in chat rewrote the draft for 1 turn | The 2026-11-11 nonce hardening (already in `main`) left the chat (`/turn`) system prompt still describing the rewrite command, which kept the word in the model's context | `build_system_prompt(nonce, regenerate)`: only a `/draft` request gets the REWRITE COMMAND section; the chat prompt carries a short "full rewrites are never done from chat" rule and never names the word (`app/services/kb_writer_prompt.py`) | prompt-structure tests (`test_chat_turn_system_prompt_has_no_rewrite_command_to_trigger`). **Model behaviour not re-measured live: run `scripts/kb_writer_eval.py --only hardening` (F9) on staging after deploy** |
+| 2 | `<<<DRAFT` / `DRAFT>>>` owner text partly dropped | The fixed markers could be forged by owner text. Already fixed by per-request nonce markers in `main` (hardening). Left unchanged on purpose: replacing the markers with a JSON-encoded draft would change a prompt that has not yet been re-evaluated live, and the delimiters are not parsed by code (the draft travels in a JSON field in the answer), so there is no parser to harden | no new change; stays pending the same live check (M5) | existing nonce/marker tests |
+| 3 | Synchronous save slow (5k chars 6 to 8 s, 15k about 17 s) | `KnowledgeService.process_document` embedded and indexed chunks one after another (about 1 s each on staging) | **Kept the save synchronous and embedded the chunks concurrently**: chunk rows are still created one by one, then `embed_and_store_chunk` runs under `asyncio.gather` with a semaphore (`INDEXING_CONCURRENCY = 4`, `app/services/knowledge_service.py`). All-or-nothing is unchanged (any failed chunk fails the source and cleanup runs after every task has finished) | `tests/knowledge/test_text_ingestion.py` (peak in-flight 2 to 6, total well under the sequential time; one failed chunk fails the source, nothing active, no vectors). **New staging latency NOT measured** |
+| 4 | `_SENTENCE_END` unbounded | `[.!?]+` backtracked quadratically on a long run of `!` with no space; a model reply can be tens of thousands of characters | runs bounded to `{1,3}` / `{0,3}`, and only `reply[:limit+1]` is scanned (`kb_writer_service.py`) | test with a 30,000 character run (the old regex did not finish in minutes), plus sentence-cut regression tests |
+| 5 | Dashboard: no Retry-After countdown on 429 | `api-client.ts` rewrites every 429 and its `retry_after` is a default of 60; the header was ignored | `kbWriterRetryAfterSeconds` (header first, interceptor value second, capped at 300 s); `KnowledgeWriter` shows "You can send again in N seconds", disables Send, Skip and Rewrite until it ends, then clears the notice and keeps the typed text | vitest (`kb-writer.test.ts`, `KnowledgeWriter.test.tsx` with fake timers); header shape from the live capture `h_err_429_rate_limited` |
+
+**Why concurrent sync instead of the worker queue (defect 3):** the queued path (`knowledge_upload.py`) answers 202 with a `processing` source that the page must poll; using it for the writer would change the save contract the dashboard and FE guide are built on and add a polling state to the save dialog. Concurrency of 4 keeps the contract (`201`, `status: active`), needs no dashboard change, and should cut the embedding wait by up to about 4x (estimate, not measured). If staging still shows saves over 10 s for large drafts, move saving to the queue as a follow-up. Rejected: bigger concurrency (OpenAI rate limiter shared with chat), batching embeddings in one call (larger change to the shared indexer).
+
+**Side effect:** `POST /knowledge/upload` (all text uploads, not only the writer) now indexes the same way. Caveat from review: `qdrant_manager.upsert_vector` is synchronous, so only the embedding calls overlap.
+
+**Review:** independent Opus review of the backend diff: no blocking findings. Noted, not fixed: a request cancelled mid-save leaves the source in `processing` (unchanged from before).
+
+**Not touched (owner decisions pending):** refund budget (20 per day per tenant), 100,000 character prompt ceiling, the staging Professional tenant's `override_flags`.
+
+**Operate / roll back:** revert the PRs; no migration, no config. `INDEXING_CONCURRENCY` is a module constant in `knowledge_service.py`.
+
+**Follow-ups:** run the live re-eval (F9, M5) and re-measure save latency on staging after deploy, then update the verification table above and the FE guide.
