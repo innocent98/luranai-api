@@ -8,11 +8,13 @@ import unicodedata
 from dataclasses import dataclass
 
 from app.core.geo.countries import COUNTRIES
+from app.core.geo.cities_world import WORLD_CITIES
 from app.core.geo.regions_ng import NG_CITIES, NG_REGIONS
+from app.core.geo.regions_world import WORLD_REGIONS
 
 # Bump whenever countries/regions/cities change (the fingerprint test enforces this);
 # it feeds the ETag of the taxonomy endpoints.
-TAXONOMY_VERSION: int = 1
+TAXONOMY_VERSION: int = 2
 
 _PRIORITY_COUNTRY = "NG"
 
@@ -40,10 +42,18 @@ def _sort_key(name: str) -> tuple[str, str]:
 _COUNTRY_NAMES: dict[str, str] = dict(COUNTRIES)
 
 # country code -> region slug -> name (insertion order is the data order)
-_REGION_NAMES: dict[str, dict[str, str]] = {"NG": dict(NG_REGIONS)}
+# (Nigeria is hand-curated in regions_ng; every other country is generated, see regions_world.)
+_REGION_NAMES: dict[str, dict[str, str]] = {
+    **{code: dict(regions) for code, regions in WORLD_REGIONS.items()},
+    "NG": dict(NG_REGIONS),
+}
 
 # country code -> region slug -> city slug -> name
 _CITY_NAMES: dict[str, dict[str, dict[str, str]]] = {
+    **{
+        code: {region: dict(cities) for region, cities in by_region.items()}
+        for code, by_region in WORLD_CITIES.items()
+    },
     "NG": {region: dict(cities) for region, cities in NG_CITIES.items()},
 }
 

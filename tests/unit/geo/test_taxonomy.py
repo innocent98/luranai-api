@@ -54,7 +54,9 @@ def test_list_countries_ng_first_then_sorted_by_name():
     rest = [c.name for c in countries[1:]]
     assert rest == sorted(rest, key=_folded)
     assert len(countries) == 249
-    assert [c.code for c in countries if c.has_regions] == ["NG"]
+    with_regions = {c.code for c in countries if c.has_regions}
+    assert {"NG", "GH", "US", "GB"} <= with_regions
+    assert "AW" not in with_regions
 
 
 def test_list_countries_folds_diacritics():
@@ -89,14 +91,14 @@ def test_ng_cities_integrity():
 def test_city_exists_is_region_scoped():
     assert city_exists("NG", "lagos", "lagos-island")
     assert not city_exists("NG", "ogun", "lagos-island")
-    assert not city_exists("GB", "lagos", "lagos-island")
+    assert not city_exists("AW", "lagos", "lagos-island")
 
 
 def test_regions_for_countries_without_regions():
-    assert not has_regions("GB")
+    assert not has_regions("AW")
     assert has_regions("NG")
-    assert list_regions("GB") == []
-    assert not region_exists("GB", "lagos")
+    assert list_regions("AW") == []
+    assert not region_exists("AW", "lagos")
     assert region_exists("NG", "lagos")
 
 
