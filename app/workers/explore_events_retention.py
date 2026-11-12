@@ -23,6 +23,8 @@ async def purge_old_explore_events(ctx: dict) -> int:
     """Delete explore_events older than EVENT_RETENTION_DAYS; returns rows deleted."""
     db: Session = SessionLocal()
     deleted = 0
+    last_batch = 0
+    batches = 0
     try:
         cutoff = utcnow_aware() - timedelta(days=EVENT_RETENTION_DAYS)
         for _ in range(MAX_BATCHES):
@@ -36,7 +38,17 @@ async def purge_old_explore_events(ctx: dict) -> int:
             db.commit()
             if not res.rowcount:
                 break
+            batches += 1
+            last_batch = res.rowcount
             deleted += res.rowcount
+        if batches == MAX_BATCHES and last_batch >= BATCH_SIZE:
+            logger.warning(
+                "Explore events retention backlog: {} batches of {} ran and the last was full "
+                "({} rows deleted); more expired rows remain",
+                batches,
+                BATCH_SIZE,
+                deleted,
+            )
         logger.info("Explore events retention: {} rows deleted", deleted)
         return deleted
     except Exception as e:

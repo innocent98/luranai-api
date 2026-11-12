@@ -82,6 +82,13 @@ def load_customer_signals(db: Session, customer_id: UUID, *, now: datetime) -> C
             .join(ConversationSession, ConversationSession.id == SessionRating.session_id)
             .where(
                 ConversationSession.customer_user_id == customer_id,
+                # Semi-join on the customer's own sessions so the plan can start from them
+                # (ix_conversation_sessions_customer_user_id) instead of scanning the ratings.
+                SessionRating.session_id.in_(
+                    select(ConversationSession.id).where(
+                        ConversationSession.customer_user_id == customer_id
+                    )
+                ),
                 SessionRating.created_at >= rating_since,
             )
             .group_by(ConversationSession.tenant_id)

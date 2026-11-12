@@ -161,17 +161,16 @@ class ExploreFeedService:
     def ranked_channel_posts(self, customer_id: UUID, *, limit: int) -> RankedChannelPostsResponse:
         now = self._now()
         variant = ranking_variant_for(customer_id)
-        rows = self._post_candidates(customer_id, now)
+        holdout = variant == w.VARIANT_HOLDOUT
+        rows = self._post_candidates(customer_id, now, holdout_limit=limit if holdout else None)
         if not rows:
             return RankedChannelPostsResponse(posts=[], ranking_variant=variant)
 
         signals = load_customer_signals(self.db, customer_id, now=now)
 
-        if variant == w.VARIANT_HOLDOUT:
-            ordered = sorted(
-                rows,
-                key=lambda r: (not r.is_pinned, -as_aware(r.published_at).timestamp(), r.id),
-            )[:limit]
+        if holdout:
+            # Already ordered and limited in SQL (pinned first, newest first, id).
+            ordered = list(rows)
         else:
             # Business fit is the same for every post of a tenant: compute it once per tenant.
             # Only tenants named in a signal set need a real UUID; the rest (most of ~10k rows)
@@ -274,7 +273,9 @@ class ExploreFeedService:
             )
         return RankedChannelPostsResponse(posts=posts, ranking_variant=variant)
 
-    def _post_candidates(self, customer_id: UUID, now: datetime):
+    def _post_candidates(
+        self, customer_id: UUID, now: datetime, *, holdout_limit: int | None = None
+    ):
         """Narrow columns only: the ranking needs ids, dates and the tenant's fit fields."""
         since = as_aware(now) - timedelta(days=w.POST_MAX_AGE_DAYS)
         stmt = visible_posts_select(
@@ -294,6 +295,13 @@ class ExploreFeedService:
             Tenant.created_at.label("tenant_created_at"),
             CustomerBusinessFollow.id.is_not(None).label("is_following"),
         ).where(TenantChannelPost.published_at >= since)
+        if holdout_limit is not None:
+            # Holdout has no scoring and no diversity cap: same eligibility, top N in SQL.
+            stmt = stmt.order_by(
+                TenantChannelPost.is_pinned.desc(),
+                TenantChannelPost.published_at.desc(),
+                TenantChannelPost.id,
+            ).limit(holdout_limit)
         return self.db.execute(stmt).all()
 
     def _candidates(self, *, q: str | None, category: TenantCategory | None) -> list[TenantRow]:

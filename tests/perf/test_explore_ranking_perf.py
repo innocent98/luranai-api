@@ -154,6 +154,10 @@ def test_ranked_endpoints_p95_under_150ms() -> None:
     from app.services.explore_feed_service import ExploreFeedService
 
     engine = create_engine(PERF_URL)
+    host = engine.url.host or ""
+    dbname = engine.url.database or ""
+    if host not in ("localhost", "127.0.0.1") or not any(m in dbname for m in ("perf", "scratch")):
+        pytest.skip("destructive schema reset: needs a localhost database named *perf*/*scratch*")
     import app.db.models  # noqa: F401  (register every table on Base.metadata)
 
     Base.metadata.drop_all(engine)
@@ -226,6 +230,10 @@ def test_ranked_endpoints_p95_under_150ms() -> None:
     def _capture(conn, cursor, statement, parameters, context, executemany):
         captured.append((statement, parameters))
 
+    # Caches would hide the popularity union and the candidate select from the capture.
+    from app.services.explore_feed_service import reset_explore_caches
+
+    reset_explore_caches()
     event.listen(engine, "before_cursor_execute", _capture)
     run_businesses(heavy)
     run_posts(heavy)
