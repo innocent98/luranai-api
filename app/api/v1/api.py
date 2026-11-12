@@ -32,6 +32,7 @@ from app.api.v1.endpoints import (
     platform_admin_auth,
     public,
     public_auditor,
+    public_channels,
     reviews,
     sales,
     subscription,
@@ -167,6 +168,13 @@ api_router.include_router(
     public_auditor.router,
     prefix="/public",
     tags=["public-auditor"],
+)
+
+# Public channel post permalink (no auth, listed tenants only, off by flag)
+api_router.include_router(
+    public_channels.router,
+    prefix="/public",
+    tags=["public-channels"],
 )
 
 # Platform admin tenant management endpoints

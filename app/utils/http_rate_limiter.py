@@ -283,6 +283,14 @@ explore_reactions_rate_limiter = RedisRateLimiter(
     window_seconds=60,
 )
 
+# Public channel post permalink (GET /public/channels/{post_id}): no auth, so keyed on the
+# client IP. Not relaxed in staging/development.
+public_channel_rate_limiter = RedisRateLimiter(
+    key_prefix="http_public_channel",
+    max_calls=120,
+    window_seconds=60,
+)
+
 # Knowledge Writer: every call costs model tokens, so a tenant gets a small per-minute budget,
 # keyed by tenant id (never IP), shared by the turn and draft endpoints. Not relaxed in staging.
 kb_writer_rate_limiter = RedisRateLimiter(
