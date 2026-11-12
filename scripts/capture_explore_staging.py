@@ -24,6 +24,7 @@ The 429 captures run last and burn the staging limiter budget of customer B for 
 import json
 import os
 import re
+import secrets
 import statistics
 import sys
 import time
@@ -182,7 +183,9 @@ def selftest() -> None:
     mh = missing_env(half)
     assert mh["c_half"] and not env_ok(mh)
     # Names only: a value must never reach the message.
-    secret = "s3cr3t-value-123"
+    secret = "selftest-" + secrets.token_urlsafe(
+        16
+    )  # generated at runtime: no literal secret-shaped string
     msg = format_missing(missing_env({"CAPTURE_CUSTOMER_A_PASSWORD": secret}))
     assert secret not in msg and "CAPTURE_CUSTOMER_A_PASSWORD" not in msg
     assert "CAPTURE_CUSTOMER_A_EMAIL" in msg
