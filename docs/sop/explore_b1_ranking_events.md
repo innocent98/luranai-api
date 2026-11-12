@@ -8,7 +8,7 @@ The backend now serves a per-customer **ranked "More businesses" list** and a **
 
 | Item | Reference |
 |---|---|
-| PR (`feature/explore-b1-backend` to `develop`) | PR: <to be filled when opened>. Never merged by the builder; the owner says "merge #N" |
+| PR (`feature/explore-b1-backend` to `develop`) | PR #236 (https://github.com/innocent98/luranai-api/pull/236). Never merged by the builder; the owner says "merge #N" |
 | Plan (binding, rulings R1-R29, owner decisions 1-7) | `docs/superpowers/plans/2026-11-12-explore-b1b2-backend.md` |
 | Spec | `luran-chat` `docs/superpowers/specs/2026-11-09-explore-phase-b-design.md` (sections 5.2, 5.4-5.6, 6.4-6.6, 7) |
 | FE contract | `docs/fe-integration-guide-explore-b1b2.md` (live staging captures; Task 10, not part of this PR) |
@@ -27,6 +27,9 @@ The backend now serves a per-customer **ranked "More businesses" list** and a **
 | 7 Clear-my-activity, customer cleanup function | `efd7a2c4` |
 | 5 Perf evidence, then optimisation | `ad43bb1d`, `11185ee0`, `b375ba21`, review fix `f45aa01b` (visibility re-check after the candidate cache) |
 | Review cleanups | `42ae93a6` |
+| 9 SOP, checklist, metrics SQL | `1f578aee` |
+| Review fix round (holdout posts limited in SQL, ratings semi-join, retention backlog warning, safer perf harness; `.env.example` flag) | `3d01893e`, `f1467766` |
+| Local captures and draft FE guide | `51b3130c` |
 
 ## Why
 
@@ -57,7 +60,7 @@ To disable event storage: set `EXPLORE_EVENTS_ENABLED=false` in the environment 
 | Tenant purge delete, `delete_customer_explore_data`, FK cascade | **No** |
 | Personalise switch (`PUT /customer/explore/preferences`) | **No** (separate, per-customer) |
 
-`EXPLORE_INTERACTIONS_ENABLED` (reactions, permalink) is B2 and does not exist in this PR.
+`EXPLORE_INTERACTIONS_ENABLED` (reactions, permalink) is B2 and does not exist in this PR; see `docs/sop/explore_b2_reactions.md` (it defaults ON as well).
 
 ## Privacy gate (status, line by line)
 
@@ -76,7 +79,7 @@ To disable event storage: set `EXPLORE_EVENTS_ENABLED=false` in the environment 
 
 ### DRAFT privacy-policy wording (for the owner; legal review before publishing)
 
-> **DRAFT for the owner: legal review before publishing.**
+> **DRAFT for the owner: legal review before publishing.** *(B2 update 2026-11-12: this draft is superseded by the extended version in `docs/sop/explore_b2_reactions.md`, which adds what is stored for reactions, who sees counts, that a downvote is private, and how to remove a reaction. Publish the B2 version if reactions ship with B1.)*
 >
 > **Explore activity.** When you use Explore on Luran, we record which businesses and posts you see and which ones you tap, share, hide, or choose "Message" on. Each record has the time and the business or post it relates to. We use this to order Explore so you see businesses and posts more relevant to you, and to measure which parts of Explore work. We do not record your precise location, and we do not record the contents of your chats.
 >
@@ -93,7 +96,7 @@ To disable event storage: set `EXPLORE_EVENTS_ENABLED=false` in the environment 
 | **Determinism (R22)** | Holdout, jitter and paging use `hashlib` (blake2b), never Python `hash()`. Jitter uses the UTC day, so it reshuffles daily but not per request or per deploy | `hash()` is randomised per process and would re-roll the holdout on each deploy; a test runs two subprocesses with different `PYTHONHASHSEED` |
 | **Holdout (R16)** | 10% of customers (by customer id) get `ranking_variant: default` (Phase A order restricted to the same eligible set). Same layout, same `reasons`; only the order differs. Independent of the Personalise switch | enables a fair v1-vs-default comparison |
 | **Ranked businesses (R3)** | Listed AND `ACTIVE` AND slug present only. `q` search has the directory's semantics (R24). Response adds `page`, `page_size` (R16) | unlisted tenants carry no category or location, so ranking them is meaningless. Alternative rejected: an unranked tail of unlisted tenants |
-| **Ranked posts (R15)** | Eligibility is identical in both variants; `published_at` within 30 days; at most 2 posts per tenant in the whole returned list (`limit` 1..12, default 6); pin boost only for 7 days. One shared SQL predicate `app/services/channel_post_visibility.py` (published, tenant `ACTIVE`, tenant listed OR customer follows it). `quality` is 0 in B1 (reactions arrive in B2) | the predicate is reused by the events service so a client cannot record events on posts it may not see |
+| **Ranked posts (R15)** | Eligibility is identical in both variants; `published_at` within 30 days; at most 2 posts per tenant in the whole returned list (`limit` 1..12, default 6); pin boost only for 7 days. One shared SQL predicate `app/services/channel_post_visibility.py` (published, tenant `ACTIVE`, tenant listed OR customer follows it). `quality` is 0 in B1 (reactions arrive in B2; **the reactions-derived terms are now live on the B2 branch**: own-downvote exclusion, `quality`, reaction affinity (personalised only) and the popularity reaction arm, see `docs/sop/explore_b2_reactions.md`) | the predicate is reused by the events service so a client cannot record events on posts it may not see |
 | **Events write path (R7-R9)** | The server clock and server-computed variant are authoritative: client `occurred_at` and `ranking_variant` are shape-validated but never stored. Unknown or invisible subjects are **dropped silently**; the request is still `204` so the client cannot tell stored from dropped, and no existence is leaked. Impressions are deduped per (customer, subject type, subject, surface, UTC hour) by a partial unique index and `ON CONFLICT DO NOTHING`; taps and other events are unrestricted | in-request identical events collapse to one (caps tap/hide/share spam); a seventh F3 validation message `page subjects only support visit events` was added (matrix gap found by the builder, accepted by the lead, F3 amended in `43e045e0`) |
 | **Personalise off (R10)** | No event is written. Follows, chats, location and popularity still rank (they are explicit actions or global) | one-line change if the owner wants otherwise |
 | **Clear activity (R26, decision 5)** | Deletes events only; `200` with `Cache-Control: no-store` and the body above; idempotent (`events: 0` when none) | reactions have their own removal on the post (B2) |
@@ -176,7 +179,17 @@ Seed (laptop, Docker Postgres, noisy): 10,000 listed tenants, 10,001 customers, 
 
 Root cause was Python, not SQL: scoring about 9,000 candidates and materialising wide post rows (the candidate select was 4 ms; popularity union 95 ms; chats 1.7 ms; ratings 16 ms; posts 13 ms in SQL). Fixes applied: lean numeric totals for all candidates with full terms and reasons for the page only, per-customer category-affinity counts precomputed, narrow post columns with text ids and a second small query for the returned posts, business fit computed once per tenant, and the 60 s popularity and candidate caches (R28 fallback). Ordering unchanged (goldens and personas pass). Cold calls (first after each 60 s expiry) dominate the max.
 
-**Open item:** businesses p95 is marginally above 150 ms (167) and posts about 2.7x over (405) at 10,000 listed tenants. The lead ruled B1 proceeds: the seed is more than 10x production scale (production listed tenants number in the tens to hundreds). Options not applied, each a lead/owner decision: SQL-side pre-limit of candidate posts using a score upper bound (cannot be proven order-safe without one), an index `conversation_sessions(created_at)` (about 50 ms of the cold popularity query), or a `tenant_popularity_daily` snapshot table. Follow-ups: **monitor production p95 of both ranked endpoints** and **measure the real listed-tenant and visible-post counts** before the optimisation options are weighed. Whole-phase Opus query review of the ranking queries is part of the PR review.
+**Lead decision (2026-11-12): the budget is UNMET on the 10k seed and ACCEPTED for B1; PR #236 is not blocked.** The decision, the threshold and the planned fix are in "Decision, threshold to act, planned fix" below. The original open item, for the record: businesses p95 is marginally above 150 ms (167) and posts about 2.7x over (405) at 10,000 listed tenants. The lead ruled B1 proceeds: the seed is more than 10x production scale (production listed tenants number in the tens to hundreds). Options not applied, each a lead/owner decision: SQL-side pre-limit of candidate posts using a score upper bound (cannot be proven order-safe without one), an index `conversation_sessions(created_at)` (about 50 ms of the cold popularity query), or a `tenant_popularity_daily` snapshot table. Follow-ups: **monitor production p95 of both ranked endpoints** and **measure the real listed-tenant and visible-post counts** before the optimisation options are weighed. Whole-phase Opus query review of the ranking queries is part of the PR review.
+
+#### Decision, threshold to act, planned fix (lead, 2026-11-12)
+
+| | |
+|---|---|
+| **Decision** | The p95 < 150 ms budget is **not met** on the 10,000-listed-tenant stress seed (businesses p95 167 ms, posts p95 405 ms) and that is **accepted for B1**. Reason: the seed is more than 10x production scale (production listed tenants are in the tens to hundreds). B2's reaction terms add cost on top (see the B2 SOP, "Performance after reactions"; same acceptance) |
+| **Threshold to act** | Act when **either** the production count of listed tenants reaches about **1,000**, **or** the production p95 of a ranked endpoint exceeds **300 ms**. Read it from the `explore_ranked` structured log line, one per ranked call: `explore_ranked endpoint=<businesses\|channel-posts> candidates=<n> size=<n> variant=<v1\|default> elapsed_ms=<ms>` (counts and timings only, no ids; added in `5859bd5e`). The candidate count in that line is also the live measure of tenant scale |
+| **Planned fix (not built)** | (1) **SQL pre-score with a candidate cap** (for example the top 500) before the Python scoring, so only a bounded set is scored in Python; the cap must compose with the B2 own-downvote `NOT EXISTS`; (2) an index **led by `created_at`** on `conversation_sessions`, created **`CONCURRENTLY`** (outside the alembic transaction; about 50 ms of the cold popularity query). `tenant_popularity_daily` stays a last resort |
+| **Migration now** | **None.** No index or table is added for performance in B1 or B2 |
+| **Done already** | The post candidate select was already narrowed (text ids, narrow columns, a second small query for the returned posts): commit `11185ee0`, verified in Task 14. The holdout posts query is limited in SQL (`3d01893e`). The ranking-latency log line is added (`5859bd5e`) |
 
 ## Operate / roll back
 
@@ -197,10 +210,10 @@ If a privacy concern arises: flip the flag off, then decide with the owner wheth
 
 - **Owner:** publish the privacy wording (gate G1); confirm no encrypted env sets the flag false unintentionally; flip staging/production as decided.
 - **Customer account deletion project** (with account consolidation, owner decision 1): the future purge must call `delete_customer_explore_data`; the FK cascade is the backstop.
-- **Perf:** production p95 monitoring of both ranked endpoints; measure real tenant/post counts; decide on the options above if the budget is missed at real scale.
+- **Perf:** read production p95 of both ranked endpoints from the `explore_ranked` log line and measure real tenant/post counts; apply the planned fix above when the threshold (about 1,000 listed tenants or p95 > 300 ms) is crossed.
 - **B3:** `interaction` (tenant-level downvote penalty, owner decision 2), `seen_penalty`, `quality` from impressions, tenant stats. `tenant_popularity_daily` only if the cache is not enough. Partition `explore_events` if volume grows 10x.
 - **Daily per-customer event cap or anomaly job** (accepted risk above).
-- **Phase A baseline note (B2):** the web-chat attribution fix lands in B2 (Task 16, owner decision 6). The deploy date of that fix is a baseline break for the Phase A source metrics ("% conversations from `explore_*`"); record it in the B2 SOP, not here.
+- **Phase A baseline note (B2):** the web-chat attribution fix lands in B2 (Task 16, owner decision 6). The deploy date of that fix is a baseline break for the Phase A source metrics ("% conversations from `explore_*`"); it is recorded in `docs/sop/explore_b2_reactions.md` ("Deploy date: <fill at promotion>").
 - **FE guide** `docs/fe-integration-guide-explore-b1b2.md` from live staging captures (Task 10).
 - **Deferred minors:** the post candidate select has no SQL cap (revisit if volume grows); `reasons <= 3` cap not directly tested; a page-fetch race can drop an item between pages; F-2 (`personal-businesses` and public profile lack an `ACTIVE` filter) remains.
 - Also from B0: after ranking ships, `ANALYZE tenants` and check `idx_scan` on `ix_tenants_listed_region`.
