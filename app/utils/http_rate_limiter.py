@@ -275,6 +275,14 @@ explore_activity_rate_limiter = RedisRateLimiter(
     window_seconds=60,
 )
 
+# Customer Explore reactions (PUT and DELETE /customer/channels/{post_id}/reaction): one bucket
+# for both verbs, per customer, keyed on the JWT customer id. Not relaxed in staging/development.
+explore_reactions_rate_limiter = RedisRateLimiter(
+    key_prefix="http_explore_reactions",
+    max_calls=60,
+    window_seconds=60,
+)
+
 # Knowledge Writer: every call costs model tokens, so a tenant gets a small per-minute budget,
 # keyed by tenant id (never IP), shared by the turn and draft endpoints. Not relaxed in staging.
 kb_writer_rate_limiter = RedisRateLimiter(
