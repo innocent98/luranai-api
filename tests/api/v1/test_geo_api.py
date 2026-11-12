@@ -6,10 +6,11 @@ import pytest
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.testclient import TestClient
 
+from app.core.geo import taxonomy
 from app.main import app
 
 CACHE_CONTROL = "public, max-age=86400"
-ETAG = '"geo-v1"'
+ETAG = f'"geo-v{taxonomy.TAXONOMY_VERSION}"'
 
 DASHBOARD_ORIGIN = "https://dashboard.example.com"
 PREVIEW_ORIGIN = "https://luran-dashboard-git-branch-team.vercel.app"
@@ -35,12 +36,14 @@ def test_countries_shape_order_and_headers(client):
     _assert_cache_headers(resp)
     body = resp.json()
     assert set(body) == {"version", "countries"}
-    assert body["version"] == 1
+    assert body["version"] == taxonomy.TAXONOMY_VERSION
     countries = body["countries"]
     assert len(countries) == 249
     assert countries[0] == {"code": "NG", "name": "Nigeria", "has_regions": True}
     assert all(set(c) == {"code", "name", "has_regions"} for c in countries)
-    assert [c["code"] for c in countries if c["has_regions"]] == ["NG"]
+    with_regions = {c["code"] for c in countries if c["has_regions"]}
+    assert {"NG", "GH", "US", "GB", "KE", "ZA", "EG", "CA", "RW", "CM"} <= with_regions
+    assert "AW" not in with_regions  # territories have no ISO 3166-2 subdivisions
     rest = [c["name"] for c in countries[1:]]
     assert rest == sorted(rest, key=_folded)
 
@@ -67,7 +70,7 @@ def test_places_regions_for_nigeria(client):
     _assert_cache_headers(resp)
     body = resp.json()
     assert set(body) == {"version", "country", "regions"}
-    assert body["version"] == 1
+    assert body["version"] == taxonomy.TAXONOMY_VERSION
     assert body["country"] == "NG"
     assert len(body["regions"]) == 37
     assert all(set(r) == {"slug", "name"} for r in body["regions"])
@@ -84,10 +87,14 @@ def test_places_country_is_case_insensitive_and_echoes_upper_case(client):
 
 
 def test_places_country_without_regions_is_empty_list(client):
-    resp = client.get("/api/v1/geo/places", params={"country": "GB"})
+    resp = client.get("/api/v1/geo/places", params={"country": "AW"})
     assert resp.status_code == 200
     _assert_cache_headers(resp)
-    assert resp.json() == {"version": 1, "country": "GB", "regions": []}
+    assert resp.json() == {
+        "version": taxonomy.TAXONOMY_VERSION,
+        "country": "AW",
+        "regions": [],
+    }
 
 
 def test_places_cities_for_region(client):
@@ -160,7 +167,7 @@ def test_places_unknown_region_422(client):
 
 
 def test_places_region_on_country_without_regions_422(client):
-    resp = client.get("/api/v1/geo/places", params={"country": "GB", "region": "lagos"})
+    resp = client.get("/api/v1/geo/places", params={"country": "AW", "region": "lagos"})
     assert resp.status_code == 422
     assert resp.json() == {
         "detail": [
@@ -241,3 +248,44 @@ def test_cors_ignores_an_unlisted_origin(cors_client):
         headers={"Origin": origin, "Access-Control-Request-Method": "GET"},
     )
     assert "access-control-allow-origin" not in preflight.headers
+
+
+# --- taxonomy version drives the ETag ------------------------------------------
+
+
+def test_previous_version_etag_no_longer_matches(client):
+    # v1 (Nigeria-only) copies cached by clients must be refreshed, not 304'd.
+    resp = client.get("/api/v1/geo/countries", headers={"If-None-Match": '"geo-v1"'})
+    assert resp.status_code == 200
+    assert resp.headers["etag"] == ETAG != '"geo-v1"'
+
+
+def test_etag_follows_taxonomy_version(client, monkeypatch):
+    monkeypatch.setattr(taxonomy, "TAXONOMY_VERSION", taxonomy.TAXONOMY_VERSION + 1)
+    resp = client.get("/api/v1/geo/countries", headers={"If-None-Match": ETAG})
+    assert resp.status_code == 200
+    assert resp.headers["etag"] == f'"geo-v{taxonomy.TAXONOMY_VERSION}"'
+    assert resp.json()["version"] == taxonomy.TAXONOMY_VERSION
+
+
+# --- expanded taxonomy over HTTP -------------------------------------------------
+
+
+def test_places_new_country_regions_and_cities(client):
+    gh = client.get("/api/v1/geo/places", params={"country": "GH"}).json()
+    assert {"slug": "greater-accra", "name": "Greater Accra"} in gh["regions"]
+    cities = client.get(
+        "/api/v1/geo/places", params={"country": "GH", "region": "greater-accra"}
+    ).json()
+    assert {"slug": "accra", "name": "Accra"} in cities["cities"]
+
+
+def test_payloads_stay_small_and_cities_stay_per_region(client):
+    countries = client.get("/api/v1/geo/countries").content
+    us_regions = client.get("/api/v1/geo/places", params={"country": "US"}).content
+    us_cities = client.get(
+        "/api/v1/geo/places", params={"country": "US", "region": "california"}
+    ).content
+    assert len(countries) < 20_000
+    assert len(us_regions) < 5_000
+    assert len(us_cities) < 40_000

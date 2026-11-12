@@ -2,14 +2,22 @@ import hashlib
 import json
 
 from app.core.geo.countries import COUNTRIES
+from app.core.geo.cities_world import WORLD_CITIES
 from app.core.geo.regions_ng import NG_CITIES, NG_REGIONS
+from app.core.geo.regions_world import WORLD_REGIONS
 
-EXPECTED = "c2baa8f01c8a8305c548335cbb4e76cad0753887665133217b7e2283f77217f6"
+EXPECTED = "f3c07b7874e3fcb7947dd4fd25ff9872c3b9a48f547f9877d7fa709a35904523"
 
 
 def _fingerprint() -> str:
     payload = json.dumps(
-        {"countries": COUNTRIES, "regions": NG_REGIONS, "cities": NG_CITIES},
+        {
+            "countries": COUNTRIES,
+            "regions": NG_REGIONS,
+            "cities": NG_CITIES,
+            "world_regions": WORLD_REGIONS,
+            "world_cities": WORLD_CITIES,
+        },
         sort_keys=True,
         ensure_ascii=False,
     )

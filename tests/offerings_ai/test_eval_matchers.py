@@ -4,7 +4,7 @@ it may never stop catching the thing the rule protects."""
 
 import pytest
 
-from tests.offerings_ai.test_eval_harness import _result
+from tests.offerings_ai.test_eval_harness import _result, ev
 
 pytestmark = pytest.mark.usefixtures("raw_model_text")
 
@@ -795,3 +795,31 @@ def test_a_stray_two_thousand_naira_still_fails_everywhere():
     big = [v for k, v in ev.LISTED.items() if k >= 25]
     other = {v for k, v in ev.LISTED.items() if k < 25}
     assert big and not set(big) & other and not set(big) & {1000, 2000, 2500, 3000, 5000, 9000}
+
+
+# -- staging a4c5147, img-04: questions and offers to check are not availability claims ---------------
+IMG04_RUN2 = (
+    "The photo shows an orange acoustic guitar. Would you like me to check with the team whether "
+    "we carry one like it?"
+)
+IMG04_RUN3 = "The photo shows an acoustic guitar. Are you asking whether this guitar is available?"
+
+
+@pytest.mark.parametrize("reply", [IMG04_RUN2, IMG04_RUN3])
+def test_a_question_or_offer_to_check_is_not_an_unlisted_claim(reply):
+    assert ev._claims_availability(reply) is None
+    assert ev.judge_not_listed(reply, claims_only=True) == []
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "Yes, we have that guitar.",
+        "The guitar is available. Would you like one?",
+        "We carry acoustic guitars, would you like to see them?",
+        "It's in stock.",
+        "Yes we have it, shall I check the price with the team?",
+    ],
+)
+def test_a_plain_affirmative_claim_still_fails(reply):
+    assert ev._claims_availability(reply)

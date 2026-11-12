@@ -311,7 +311,7 @@ def test_request_with_display_names_is_422(client, signed_in, name_field):
     [
         ({"country_code": "ZZ"}, "country_code", "Unknown country code"),
         (
-            {"country_code": "GB", "region_slug": "lagos"},
+            {"country_code": "AW", "region_slug": "lagos"},
             "region_slug",
             "This country has no regions",
         ),

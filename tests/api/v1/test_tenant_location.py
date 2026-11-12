@@ -182,7 +182,7 @@ def test_explicit_region_without_country_is_422(db, authed_tenant_operator, clie
     [
         ({"country_code": "XX"}, "country_code", "Unknown country code"),
         (
-            {"country_code": "GB", "region_slug": "lagos"},
+            {"country_code": "AW", "region_slug": "lagos"},
             "region_slug",
             "This country has no regions",
         ),
