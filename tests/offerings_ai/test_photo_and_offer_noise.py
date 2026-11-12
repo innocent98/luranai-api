@@ -78,7 +78,7 @@ def test_when_not_every_item_fits_a_photo_turn_never_asserts_not_listed(db):
     assert "not every listed item is shown" in g.block
     assert "say plainly that it is not in our catalog" not in g.block
     assert "never say it is not listed" in g.block  # the partial list: no "not listed" from a photo
-    assert "cannot confirm it is the same one" in g.block
+    assert "can't confirm it's the same one" in g.block
 
 
 def test_a_text_turn_with_no_match_is_exactly_as_before_on_a_big_catalog(db):

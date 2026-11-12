@@ -485,7 +485,7 @@ def _ground(
         image_turn=image_turn,
         photos_attached=channel != "voice",  # voice has no way to send a photo
         compact_menu=full and not browse and total > MENU_MAX,
-        formatting=channel_formatting(channel),
+        formatting=channel_formatting(channel, image_turn=image_turn),
     )
     return GroundingResult(
         mode=mode,
