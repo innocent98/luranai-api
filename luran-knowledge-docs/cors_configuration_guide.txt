@@ -1,30 +1,40 @@
-CORS Guide (Tenant Version, Custom Integrations Only)
+CORS and Browser Errors: What They Mean for Your Luran Setup (Tenant Version, Custom Integrations Only)
 
-If you use the standard Luran widget snippet, you do not need this.
+Do I need to do anything about CORS?
+If you use the standard Luran chat widget snippet from Widget > Installation, you do not configure CORS. There is no CORS setting, allowed-domains list or origin field anywhere in the Luran dashboard, and you do not register your website's domain. Paste the snippet and it works the same on any site you add it to.
+This file matters only if you build your own website or app that calls Luran's API directly from the browser, or if you see a CORS error in the browser console and want to know what it means.
 
-When CORS matters
-- You are building your own website or app that calls Luran's API directly from the browser.
-- Your site is on a different domain from Luran's API.
-
-Typical symptoms
-- The browser console shows CORS errors.
-- The API call works in a tool like Postman but fails in the browser.
-
-What has to happen
-- Your site's origin must be on Luran's list of allowed origins. This list is kept by Luran. You cannot change it yourself in the dashboard.
-- To add your origin, contact Luran support with the exact origin.
-- The origin must match exactly: protocol, domain and port if there is one.
-
-Examples of an origin
-- https://app.example.com
+What is CORS in plain words?
+CORS (cross-origin resource sharing) is a browser safety rule. When a web page on one address (an origin) asks a different address to send data, the browser first checks that the other address agrees. If it does not agree, the browser blocks the answer and writes a CORS error in the console, even though the request itself may have reached the server. Tools like Postman do not enforce this rule, which is why a call can work there and fail in a browser.
+An origin is the exact combination of protocol, domain and port. These are three different origins:
 - https://www.example.com
-- http://localhost:3000 (development)
+- https://example.com
+- http://localhost:3000
 
-Important notes
-- Each domain and subdomain you use is a separate origin and is added separately.
-- Adding an origin takes a change by Luran. It is not instant.
+How does Luran handle it?
+- Luran's API keeps one list of allowed origins for the whole platform, set by Luran. It is not per business and you cannot edit it from the dashboard.
+- In production the API answers cross-origin requests only for the methods GET, POST, PUT, DELETE, PATCH and OPTIONS, and only for these request headers: Content-Type, Authorization, X-API-Key and X-Visitor-Id. A request that adds any other custom header is rejected by the browser's preflight check.
+- The real-time connection used for live chat with a signed-in customer or a human agent is also checked against the same list of origins.
+- The widget itself loads from cdn.luranai.com, shows the chat in a window from chat.luranai.com, and calls api.luranai.com. These are Luran's own addresses.
 
-If you use the standard widget and still see problems
-- Check that the widget script loads from cdn.luranai.com.
-- Check that the tenant ID and public API key are correct, and that the key belongs to that tenant.
-- Send support the browser console message and the failing network request.
+What do I do if my own site gets a CORS error?
+1. Check the exact address in the browser's address bar when the error appears. Copy the full origin (protocol, domain, port if any).
+2. Check the error text in the browser console. It names the origin that was blocked and the address that blocked it.
+3. Check you are using a public key (pk_live_) in an X-API-Key header, and that you are not adding extra headers.
+4. If you still need your origin allowed, contact Luran support with the exact origin and the console message. Luran adds origins to the platform list. This is a change made by Luran, so it is not instant.
+Each domain and subdomain you use is a separate origin and has to be added separately, including your own test address such as http://localhost:3000.
+
+If I use the standard widget and still see errors
+- Check the script loads from cdn.luranai.com (browser Network tab).
+- Check the tenant ID and the public key belong to the same workspace (a mismatch gives a 403, not a CORS error).
+- If your site has a Content Security Policy, make sure it allows cdn.luranai.com for scripts, chat.luranai.com for frames and api.luranai.com for requests. A policy error looks different from a CORS error: the console says it "violates the Content Security Policy".
+- Send support the console message and the failing request from the Network tab (without your secret values).
+
+Common mistakes
+- Using http where the site is https, or leaving out www.
+- Trying to fix a CORS error in your own page's code. Only the server that answers the request can allow an origin, so changing your page does not help.
+- Putting a secret key in browser code to get around a problem. Never do that; only the public key belongs in a browser.
+
+What Luran does NOT do
+- Luran does not offer a self-service setting to add your own domains to the allowed list.
+- Luran does not promise a response time for adding an origin.

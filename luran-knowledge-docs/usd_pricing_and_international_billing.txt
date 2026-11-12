@@ -1,0 +1,70 @@
+Paying in US Dollars and International Billing (Tenant Version)
+
+Luran takes payment in two currencies. Customers in Nigeria pay in naira (NGN). Customers elsewhere pay in US dollars (USD). This file explains which currency you get, the US dollar prices, how upgrades, downgrades and cancellations work in US dollars, and what to do if something looks wrong. The naira side of billing is in the billing and payments file, and plan limits are in the pricing file.
+
+Can I pay for Luran from outside Nigeria?
+Yes. If you are outside Nigeria, checkout is in US dollars and the payment is processed by Flutterwave. You pay on Flutterwave's secure payment page, then return to Luran.
+
+Which currency do I pay in?
+- It depends on where you are when you start checkout, not on a setting you choose.
+- Customers in Nigeria pay in naira (NGN). Customers in other countries pay in USD. If your location cannot be worked out, you pay in USD.
+- Check the currency and the amount in the "Confirm upgrade" window before you pay. The upgrade page also shows prices in the currency you will be charged.
+- While you have an active paid plan (Lite, Professional or Growth), your currency stays the same until the paid period ends, including renewals, upgrades and downgrades. This includes a cancelled plan whose paid period has not ended.
+- If you have no active paid plan (on a trial, never paid, or your plan ended), the currency is worked out again the next time you start checkout. For example, a workspace that signed up in Nigeria and subscribes again later from another country is offered USD.
+- Naira payments are processed by Paystack. US dollar payments are processed by Flutterwave.
+- You cannot switch currency yourself while you have a paid plan. If you need a different currency, contact support.
+
+What are the prices in US dollars?
+- Trial: free for 30 days
+- Lite: USD 15 per month, or USD 150 per year
+- Professional: USD 40 per month, or USD 400 per year
+- Growth: USD 70 per month, or USD 700 per year
+- Enterprise: contact us. The price is arranged with our team.
+
+The yearly price is 10 times the monthly price. That saves USD 30 on Lite, USD 80 on Professional and USD 140 on Growth each year. Choose "Monthly" or "Annual" with the toggle on the upgrade page.
+
+What each plan includes (conversations, knowledge sources, WhatsApp numbers and so on) is the same in both currencies. For example, Lite includes 1,000 conversations a month, Professional 5,000 and Growth 10,000. See the pricing file for the full limits.
+
+How do I subscribe in US dollars?
+1. Open Settings > Subscription and choose "Choose a plan" (on a trial) or "Change plan". Only a Tenant Admin can do this.
+2. Pick Monthly or Annual.
+3. Choose "Select plan" on Lite, Professional or Growth.
+4. In "Confirm upgrade", check the plan, the billing cycle and the total in USD, then choose "Proceed to payment".
+5. Pay on the Flutterwave page.
+6. When you return to Luran, the "Verifying payment" screen confirms the payment. When it says "Payment successful" your plan is active.
+You also get a confirmation email with the plan, the amount paid, the billing cycle, the next billing date and the payment reference.
+
+Enterprise: contact us
+- Enterprise is arranged with our team. Contact sales at sales@luranai.com, or choose "Contact sales" on the upgrade page.
+- Our team prepares an Enterprise offer for your workspace with the number of members and the billing period. The amount depends on those two things.
+- The offer is valid for 14 days and can be paid once, by card. If it expires, ask our team for a new one.
+- When an offer is ready, Settings > Subscription shows "Pay for your Enterprise plan" with the number of members, the billing period and the amount in your own currency. Choose "Pay now".
+
+How do I change plan when I pay in US dollars?
+- Upgrade: takes effect straight away. You pay a first charge for the new plan, reduced by credit for the unused part of your old plan. The confirm window shows "Today: <amount>, then <plan price>/month" (or /year) before you continue to payment. The credit is pro-rated, so the exact amount depends on how much of your current period is left; the confirm window shows it. The minimum charge is USD 1.00. Your old plan stops renewing once the new payment is confirmed.
+- Downgrade: takes effect when your current period ends. Renewals stop now, you keep your current plan until then, and you must check out on the smaller plan when the period ends. Nothing is charged automatically. The "Downgrade scheduled" window shows the date and the amount.
+- Cancel: always takes effect at the end of the paid period. Renewals stop and you keep access until the period ends. The status on your Subscription page can still read Active until then.
+- There are no refunds. A downgrade or cancellation does not refund the current period.
+- A downgrade is blocked if your current usage does not fit the smaller plan. The page lists what to reduce first (for example knowledge sources, team members, flows or WhatsApp numbers).
+
+What happens at renewal?
+Paid plans renew each billing period: monthly plans about every 30 days and annual plans every year. Luran emails a reminder before the renewal with the plan, the amount and the date. If a renewal payment fails, your subscription shows Past due and protected features are blocked until a payment succeeds. You also get a "Payment Failed" email.
+
+Are there refunds, and what if a card is declined?
+Refunds are not issued. If a card is declined, check that it has enough funds, has not expired, and is allowed for online payments, then try again. If a payment looks wrong (a charge without a plan change, or a double charge), contact support with the date and the amount.
+
+Will I be charged in the currency I saw?
+The amount and currency on the confirm window are what the checkout uses. If the currency on the payment page is different from the one you expected, stop and check where you are paying from and whether you already have an active paid plan (which keeps its currency). Contact support if it still looks wrong.
+
+Troubleshooting
+- I am outside Nigeria but see naira prices. If you have an active paid plan in naira, your currency stays naira until the paid period ends. Otherwise reload the upgrade page and check again.
+- I am in Nigeria and see US dollars. If you already pay in US dollars with an active plan, the currency stays USD until the period ends. If your location could not be worked out, USD is used. Contact support if you need naira.
+- I see "Contact us" where "Select plan" should be. Card checkout in that currency is not available for your workspace right now. Contact us from that button.
+- I paid but the plan did not change. Wait a few minutes and refresh Settings > Subscription. The screen "Payment pending" means the provider has not confirmed yet, and you can close the page; you will get an email. If the plan still has not changed, contact support with the payment reference.
+- My downgrade did not change my plan today. In US dollars a downgrade takes effect at the end of the period. Your current plan stays active until then.
+
+What Luran does NOT do
+- Luran does not let you choose your currency in a setting.
+- Luran does not refund the current period when you cancel or downgrade.
+- Luran does not charge the smaller plan automatically after a US dollar downgrade. You check out on it when the period ends.
+- Luran does not sell Enterprise from the plan cards. Our team prepares an offer from the number of members and the billing period.

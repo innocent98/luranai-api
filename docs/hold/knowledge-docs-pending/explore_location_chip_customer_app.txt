@@ -1,0 +1,37 @@
+PENDING - do not upload until: the location chip is confirmed working live in the Luran customer app (a signed-in customer sees the location chip in the left menu instead of the old Search box, and the first-visit prompt on Explore).
+
+Choosing Your Location in the Luran Customer App (Tenant Version)
+
+This file explains the location chip in the Luran customer app: how a customer sets the place they are in, what the first-visit prompt says, and how it relates to the business location you set in Settings > Company Profile. It is written for the day the location chip is live.
+
+What is the location chip?
+In the signed-in customer app, the left menu has a location chip near the top. It shows the place the customer chose, such as "Ikeja, Lagos", "Lagos, Nigeria", "Ghana" or "Anywhere". If the customer has not chosen yet, it reads "Set location", or it shows a suggested country with the word "suggested".
+
+How does a customer set their location?
+1. The customer chooses the chip. A window opens (a bottom sheet on a phone).
+2. The customer picks a country, then a state, then a city or area. Each step has a search box. "All of Nigeria" or "All of Lagos" rows choose the larger place only. The country the customer's browser time zone suggests is shown first with a "Suggested" tag.
+3. Or the customer chooses "Anywhere" if they do not want to give a place.
+4. The choice is saved to the customer's account, so it follows them to other devices. Reopening the window shows the current choice.
+
+What does the first-visit prompt say?
+On Explore, a customer who has not chosen a place sees a small prompt: "Pick your state to see nearby businesses". It does not block anything. It disappears once the customer chooses a place or "Anywhere".
+
+What does Luran store?
+- Only a country, state and city or area. No street address, no GPS position and no map coordinates.
+- Luran does not ask the browser for the customer's GPS position and does not look up a place from the customer's network address. The suggested country comes from the browser's time zone setting and is only a suggestion: it is not saved until the customer chooses.
+- A customer can change it any time. Changes are limited to 10 per minute. If a customer changes it too fast, the page says "You're changing this too quickly. Try again in a minute."
+- If a place is no longer valid, the page says "That place isn't valid. Please pick another."
+- If the connection fails while saving, the customer's choice is kept on the device and sent when the connection returns.
+
+How does this relate to my business location?
+You set your own business location in Settings > Company Profile (Country, State or region, City or area, and "Where do you serve customers?"). See the file about the customer app and Explore. The customer's place and your business location are saved so that Luran can later help nearby customers find nearby businesses.
+
+What does the location chip NOT do (today)?
+- It does not hide any business from the customer. Everyone can still find every listed business.
+- It does not change which businesses Explore lists or in what order. Choosing a place does not filter Explore.
+- It does not share the customer's place with you. Businesses do not see a customer's chosen place.
+
+Troubleshooting
+- A customer cannot find their state. Only Nigeria has states and cities today. For other countries only the country can be chosen.
+- The place lists do not load. The customer can choose "Try again".
+- The chip says "Set location". The customer has not chosen a place yet.

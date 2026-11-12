@@ -1,45 +1,114 @@
-Knowledge Upload and Storage Limits
+Knowledge Base: Uploading Files, Web Pages and Drafts, Statuses and Limits (Tenant Version)
 
-How upload works (for Tenant Admins)
-- Open Knowledge Base in the sidebar and choose Upload knowledge.
-- The File upload tab accepts .txt, .md, .pdf and .docx files, up to 10 MB each.
-- Empty files are rejected. A file with no readable text is rejected.
-- The URL scraping tab adds a webpage as a source. It is available from Lite and above, not on Trial.
+Who this is for
+Tenant Admins who add or manage the knowledge the Luran AI answers from. Only Tenant Admins can upload, write or delete knowledge. Other roles cannot change the Knowledge Base.
 
-URL sources
-- Only http and https addresses work. Private and internal addresses are blocked.
-- A page with too little text (under 100 characters) is rejected.
-- Navigation, headers and footers are removed before the page is read.
+What is the Knowledge Base?
+It is the list of sources your AI draws on to answer customers: documents you upload, webpages you add, and documents you write with the AI interview. Luran reads the text, splits it into small pieces ("chunks") and indexes them so the AI can find the right piece for each question. Find it in the sidebar under Build > Knowledge Base.
 
-What happens after you upload
-- Luran accepts the upload and queues it for background processing.
-- The status starts as Processing.
-- Luran reads the text, splits it into chunks and indexes it.
-- When it succeeds, the status becomes Active.
-- If it fails, the status becomes Failed. The page shows the reason as returned. Examples are a document that is too short or a file with no readable text. Upload again after fixing it.
+How do I add knowledge?
+1. In the sidebar open Knowledge Base and choose "Upload knowledge".
+2. Pick a tab:
+- File upload: upload a document.
+- URL scraping: add a webpage (Lite and above).
+- Write with AI: answer questions in a short interview and let the AI draft the document (Tenant Admins only, when it is available to your workspace).
+3. Choose a Source type: FAQ, Help Documentation, Policy, Standard Operating Procedure or Other. It helps Luran label the source when answering.
+4. Submit. The source appears in the list as Processing and becomes Active when ready.
 
-When the AI starts using a file
-The AI uses a source once its status is Active. While a source is Processing, answers can be incomplete.
+Which files can I upload?
+- File types: .txt, .md, .pdf and .docx.
+- Size: up to 10 MB per file.
+- Empty files are rejected ("File is empty").
+- A file larger than 10 MB is rejected ("File too large. Maximum size: 10.0MB").
+- Text must be at least 20 characters long. A shorter document fails with a message asking you to add at least 20 characters of text.
+- A file with no readable text fails. This is usually a scanned PDF or a file that is only images. Luran reads text; it does not read text inside pictures. Upload a text version or paste the text instead.
+- For .docx files Luran reads the normal paragraphs. Text that sits only inside a table may not be read, so put important facts in normal paragraphs.
+- For .pdf files Luran reads the text layer of each page.
+- You can upload 10 files in an hour. If you see an error about too many requests, wait and try again.
+
+How do URL sources work? (Lite and above)
+- Enter the full address of one webpage. Only http and https addresses work. Private and internal addresses are blocked.
+- Luran fetches that single page, removes menus, headers, footers and scripts, and keeps the readable text. Pages that need a login, or whose text only appears after scripts run, may come back empty.
+- A page with fewer than 100 characters of text is rejected ("Insufficient content extracted").
+- Pages bigger than 10 MB are rejected. Redirects are followed up to a small limit.
+- The title is optional; if you leave it empty Luran uses the page title.
+- Luran does not crawl a whole website from one address. Add each important page, or write the content as a document.
+- On Trial, the tab shows "URL sources require an upgraded plan".
+- A page is read once. If the page changes later, delete the old source and add the page again.
+
+What is "Write with AI"?
+A tab next to File upload and URL scraping. The AI asks you short questions about your business (what you sell, prices, hours, policies), you answer in plain words, and it writes a clean draft document on the right. You can edit the draft, then save it to your Knowledge Base like any other source. It never needs a file.
+- Messages: each answer you send uses 1 message of your monthly allowance. Rewriting the draft ("Rewrite draft (uses 3 messages)") uses 3. Saving does not use any.
+- Monthly allowance by plan: Trial 40, Lite 100, Professional 300, Growth 600, Enterprise unlimited. A meter on the tab shows "Messages used this month". The allowance follows the calendar month (UTC).
+- When you have used them all, the page says "You have used all your Knowledge Writer messages. You can still edit and save your draft."
+- Saved drafts count as normal knowledge sources against your source and storage limits.
+- A draft only includes what you tell it. If you do not give a price, it does not invent one.
+- Rewriting replaces changes you made to the draft ("Rewriting replaces any changes you made to the draft"). Starting over clears the chat and the draft.
+- Saving changes the content, so saving an edited draft again creates a new source. Delete the older one from the list if you do not want both.
+See the Knowledge Writer file for a full walk-through.
+
+What happens after I upload?
+1. Luran accepts the upload and queues it for background processing. The status is Processing.
+2. A processing page can show live progress. It says "Processing your document: Luran is chunking and indexing your content. This may take a minute or two." and counts Total, Done and Left. It switches to "Ready for your AI" when finished.
+3. When it succeeds the status becomes Active. The AI uses a source only once it is Active.
+4. If it fails the status becomes Failed. The row shows the reason in plain words, for example:
+- "This document is too short. Add at least 20 characters of text so the AI has something to answer from."
+- "We could not find any readable text in this document. If it is a scanned PDF or an image, upload a text version or paste the text instead."
+- "We could not prepare this document for the AI right now. Please try uploading it again in a few minutes."
+- "We could not save this document to the AI's knowledge store right now. Please try uploading it again in a few minutes."
+Fix the cause, delete the Failed row and upload again. Failed sources do not use up a source slot.
+Large documents take longer. Luran processes them in the background, so you can close the page.
+
+What are the statuses?
+- Processing: being read and indexed. Not used yet.
+- Active: ready. The AI uses it.
+- Failed: could not be prepared. Read the reason, then upload again.
+- Inactive: removed. The AI no longer uses it.
+The list has filters All, Active, Processing and Failed, and a search box.
 
 Limits by plan
-- Trial: 2 knowledge sources, 10 MB
-- Lite: 20 sources, 50 MB
-- Professional: 50 sources, 200 MB
-- Growth: 100 sources, 500 MB
-- Enterprise: unlimited
+- Trial: 2 knowledge sources, 10 MB storage. No URL sources.
+- Lite: 20 sources, 50 MB. URL sources included.
+- Professional: 50 sources, 200 MB.
+- Growth: 100 sources, 500 MB.
+- Enterprise: unlimited, arranged with our team.
+Files and URL sources count toward both limits. Conversations, widget settings and team members do not use knowledge storage. Sources that are Processing or Active count; Failed and deleted ones do not.
 
 If you reach a limit
-The upload is blocked. For storage, you see a storage limit error. Delete old sources you no longer need, or move to a plan with a higher limit.
+- Sources: the upload is blocked with "Knowledge source limit reached (N/limit)."
+- Storage: you see "Storage limit exceeded (used/limit MB)."
+- Delete sources you no longer need (Knowledge Base > bin icon > "Delete"), or upgrade in Settings > Subscription.
+- A Trial cannot add URL sources; upgrade to Lite.
 
-What counts toward the limits
-Uploaded files and URL sources count. Conversations, widget settings and team members do not use knowledge storage.
+How do I delete or check a source?
+- Open the Knowledge Base list and use the bin icon on the row. A box asks you to confirm: "Delete <name>? The AI will no longer use this information. This cannot be undone."
+- Deleting removes the content from search and it stops counting against your limits. Only a Tenant Admin can delete.
+- Click a source to see its details, its chunks, when it was indexed and a search box for chunks.
+- The dashboard has no download of your original file, so keep your own copy.
+- To refresh a source, delete the old one and upload the new version. Uploading exactly the same content again is treated as a new version of the same source.
 
-If you delete a source
-- The source is set to Inactive and no longer used by the AI. Its content is removed from search.
-- Only a Tenant Admin can delete a source.
-- It stops counting toward your active knowledge.
+How do I write knowledge that works?
+- One topic per paragraph. Questions and answers work well (put the question on its own line, then the answer).
+- Put prices, hours, locations and rules in plain sentences.
+- Several focused files work better than one huge mixed file.
+- After uploading, ask the AI a test question that the file should answer.
+- Replace out-of-date sources instead of stacking contradictions.
 
 Other uploads in Luran
 - Offerings photos: JPEG, PNG or WEBP, up to 5 MB each. See the Offerings file.
 - Widget logo: up to 5 MB. See the widget file.
-- Customer photos in chat: up to 10 MB each. See the customer chat features file.
+- Customer photos in chat: up to 10 MB each, 3 per message. See the customer chat file.
+- Screen recordings from customers: up to 60 seconds and 50 MB.
+
+Troubleshooting
+- Stuck on Processing for a long time: refresh the page; very large files take longer; if it ends as Failed, read the reason.
+- The AI does not use my new file: check it is Active (not Processing or Failed), and that "Who answers first" is not Human only.
+- Failed with "no readable text": the file has no text layer. Paste the text into a .txt file.
+- "URL sources require an upgraded plan": Trial plan. Upgrade to Lite.
+- The page content is missing: some pages load their text with scripts that Luran does not run. Copy the text into a document.
+
+What Luran does NOT do
+- Luran does not read text inside images or scanned pages.
+- Luran does not crawl entire websites, and it does not re-read a URL source on a schedule. Re-add the page when it changes.
+- Luran does not offer a way to download your original file back from the dashboard.
+- Luran does not let team members who are not Tenant Admins change the Knowledge Base.

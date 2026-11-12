@@ -1,0 +1,91 @@
+Security, Privacy and Data Handling at Luran: Plain Answers for Tenants
+
+Who this is for
+Business owners and Tenant Admins who want to know, in plain words, what data Luran keeps, who can see it, how it is protected, how long it is kept and how to get it deleted. This file describes how the product works today. For the legal terms read the Privacy Policy (https://www.luranai.com/privacy), the Terms (https://www.luranai.com/terms) and the Security page (https://www.luranai.com/security). If this file and the Privacy Policy ever differ, the Privacy Policy is the authority.
+
+What data does Luran store?
+About you and your team
+- Your name, your work email and your company name and handle, when you register.
+- Your team members' names, emails and roles. Passwords are never stored as text: only a one-way scrambled form is kept.
+- Your plan, subscription status and payment records (amount, status, reference). Card details are typed on the payment provider's own checkout page (a redirect), not on Luran.
+About your business setup
+- The knowledge you upload or write (the text split into chunks), Offerings (items, prices, photos), flows, automation settings, widget and AI settings, API keys (stored in scrambled form; only the first characters are shown later) and Newsletter posts.
+About your customers
+- The conversation: messages from customers, AI replies, agent replies, and tickets.
+- Photos and screen recordings customers send.
+- A name and email only if you turn on the pre-chat questions or the customer gives them.
+- Technical details such as browser type and an anonymous browser identifier so a returning visitor can continue a chat.
+- For WhatsApp customers, the chat messages and photos that come through your linked number.
+- Leads captured by the Sales Agent (name, email, score, quotes) if you use it.
+
+Is my data separate from other businesses?
+Yes. Luran is a multi-tenant platform: every record belongs to one workspace, and each request is checked against the signed-in person's workspace. Your knowledge, conversations, keys and settings are scoped to your workspace and separated from other customers. When the AI looks up your knowledge, it only searches your own sources. This is also how the Privacy Policy describes it.
+
+Who can see my conversations?
+- Your Tenant Admins, in the dashboard (Support > Conversations).
+- Support Agents who are alerted to or take over a chat, in the Luran Agent App. They see the conversation of the chats they handle, and ticket details in the dashboard.
+- Viewers can see tickets and analytics but not the conversation list.
+- The customer sees their own chat.
+- Luran runs the platform and a small number of Luran administrators use platform tools. Luran's public Security page says administrative activity is traceable and that access to sensitive operational records is limited to authorized roles.
+- Other businesses on Luran cannot see your data.
+- Your agents do not see a customer's private browser credentials: the dashboard and app show a label for the customer instead.
+
+Who processes the AI replies?
+Luran uses AI model providers to read a customer's message and your knowledge and write a reply. The Privacy Policy names the providers it uses (OpenAI and Anthropic) and says conversations are sent to them to generate responses. You do not need your own AI account, and there is no setting in the dashboard to use your own provider key. The Privacy Policy states that Luran may use anonymized, aggregated data to improve its models.
+
+How is my data protected?
+- In transit: your dashboard and the chat run over HTTPS. The Security and Privacy pages state TLS 1.3.
+- Sensitive fields are encrypted before they are stored: message text, customers' names and emails, your team members' names and emails, lead names and emails, secrets you give Automation, and payment authorization tokens. The Privacy Policy states encryption at rest (AES-256).
+- Passwords are hashed with bcrypt.
+- Sign-in sessions use secure cookies that the browser's scripts cannot read (HttpOnly), sent only over HTTPS, with a short 15-minute access window that renews automatically for up to 7 days.
+- Sign-in attempts are rate limited (5 attempts per 10 minutes). Changing a password signs out other sessions and sends a "password changed" email.
+- Roles: Tenant Admin, Support Agent and Viewer have different permissions, enforced on Luran's servers and not just hidden in the screen.
+- Web requests that your settings give Luran (URL sources, automation actions) are checked so that they cannot reach private or internal addresses.
+- Photos customers send are checked for harmful content before they are stored, and their hidden camera information is removed.
+- The public widget uses a public key. It cannot read your private data, but treat it as visible to anyone who views your page source.
+
+Cookies and sessions
+- The dashboard sets secure sign-in cookies (an access cookie and a refresh cookie).
+- The customer app uses its own separate customer sign-in cookies, so a customer sign-in and your dashboard sign-in do not interfere.
+- The widget remembers the current conversation in the visitor's browser storage for up to 24 hours, and remembers that the greeting bubble was closed for the browser session.
+- The Privacy Policy lists the cookie types (essential, analytics, preference and a referral cookie that holds only a referral code).
+
+How long does Luran keep my data?
+- Conversations and tickets: kept while your workspace exists. They are deleted when the workspace is deleted (see the account deletion file).
+- Images and screen recordings from customers: deleted automatically 30 days after upload. After that the chat shows an "expired" placeholder. In rare cases a file attached to a ticket that is still open can stay a few days longer (at most 7 days beyond the 30). Only your support team can see recordings.
+- Knowledge, Offerings and settings: kept until you delete them or delete the workspace.
+- System logs and backups: the Privacy Policy says logs are kept for 14 days and backups for 30 days.
+- Deleted accounts: after you ask to delete, there is a 30-day grace period and then the data is permanently deleted. The Privacy Policy says personal data is deleted within 30 days of an account deletion, except where the law requires retention.
+
+How do I delete my data or my account?
+- Settings > Delete Account in your dashboard, or the "Delete account" page on the Luran website (https://www.luranai.com/delete-account). Both give you a 30-day window to change your mind. See the account deletion file for the steps.
+- To remove one knowledge source, delete it from the Knowledge Base. To remove one customer photo or recording, wait for the 30-day expiry or delete the workspace; the dashboard has no button to delete a single photo or recording.
+- For other privacy requests (access, correction, a copy of your data, restriction, opting out of marketing) the Privacy Policy gives the contact address privacy@luranai.com.
+
+What is Luran's position on certifications?
+- Luran does not claim any completed compliance certification in this document. The Privacy Policy lists "SOC 2 Type II compliance (in progress)", which means it is not complete.
+- The Privacy Policy mentions Standard Contractual Clauses for transfers outside the EEA, and that the platform is not intended for children under 13.
+- If your business needs a particular certification or a signed data processing agreement, ask Luran before you rely on the platform for that purpose.
+
+What Luran does NOT do or promise
+- Luran does not sell your personal information (the Privacy Policy says so).
+- Luran does not let other businesses read your data.
+- Luran does not store customer card numbers; payments run on the payment provider's page.
+- Luran does not record audio in screen recordings.
+- Luran does not guarantee that no security incident can ever happen. If you suspect a problem, change your passwords, revoke your API key in Settings > API Keys and contact Luran support.
+- The dashboard has no button that exports all your conversations in one file.
+- Luran does not claim a specific uptime or recovery time in this document.
+- Luran does not promise that the AI's answers are always correct or that it will never say something you did not intend. Keep your knowledge accurate, use Blocked Topics and Escalation Keywords, and review conversations.
+
+What should I do to keep my workspace safe?
+1. Give each team member their own account with the lowest role that works.
+2. Deactivate people when they leave (Team Members > Deactivate).
+3. Use long, unique passwords. Change the temporary password at once.
+4. Only put the public key (pk_live_) in website code. If a key is exposed, revoke it and create a new one.
+5. Do not paste passwords or card numbers into knowledge documents, and remind customers not to share them in chat or in screen recordings.
+6. Tell customers (for example in your own terms) that chats are processed by an AI service and may be seen by your team.
+
+Troubleshooting
+- A customer asks you to delete their chat: the dashboard has no per-customer delete button. Contact Luran with the request.
+- You want a copy of your data: the dashboard has no full export. Use the Ratings CSV export for ratings, and contact Luran about other data.
+- You think someone else has your password: use "Forgot your password", change it in Settings > Password and review Team Members.

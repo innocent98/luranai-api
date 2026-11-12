@@ -1,0 +1,77 @@
+Publishing Updates to Your Followers: the Newsletter Page and Channels (Tenant Version)
+
+This file explains how to publish announcements, product updates and support notices to customers who follow your business on Luran. In your dashboard the page is called Newsletter. Customers see your posts in the Channels part of the Luran customer app. This is a feature for customers who have a Luran customer account and follow you. It is not the same as your chat widget or WhatsApp.
+
+What is a channel?
+Your business has a channel. A channel is a feed of posts that you publish. Customers who follow your business see your published posts in their Channels feed, and can get an email when you publish. It is a one-way feed: you publish and followers read. Use it for announcements, product news, opening-hour changes and support notices.
+
+Where do I find it in my dashboard?
+In the left menu, under Deploy, choose "Newsletter". The page title is "Publish updates your customers" and it says: "Announcements, product updates, and support notices. Followers see published posts in their Luran channels feed."
+
+Who can publish?
+- Tenant Admins and Support Agents can create, edit, publish and archive posts.
+- Viewers cannot manage channel posts.
+- Channels are available on every plan. There is no plan limit on the number of posts.
+
+What does the page show?
+At the top are four numbers:
+- Followers: how many customers follow your business.
+- Drafts: posts you saved but have not published.
+- Published: posts followers can see.
+- Archived: posts you took down.
+On the left is the list of your posts with a title, a short preview, the status (Draft, Published or Archived) and a pin mark for a pinned post. On the right is the editor ("Create channel post" for a new post, "Edit channel post" when you pick one).
+
+How do I publish a post?
+1. Choose "New post" at the top right.
+2. Fill in the form:
+   - Title (3 to 160 characters). Example in the box: "April product update".
+   - Cover image (optional). Choose "Upload" to add a JPEG, PNG, WebP or GIF image of up to 5 MB. Choose the small remove button on the preview to take it off.
+   - Excerpt (8 to 320 characters): "Short preview text for the customer feed." It is also the short text in the email to followers.
+   - Body (20 to 20,000 characters): "Write the full customer-facing update here". The editor supports formatting and lets you add images inside the post.
+   - CTA label and CTA URL (optional): a button on the post, for example "Read more" linking to a page on your site. The CTA label is up to 80 characters and the URL up to 1,000.
+   - "Pin this post so it appears first in the channels feed." Only one post is pinned at a time. Pinning a post un-pins the earlier one.
+3. Choose "Publish now" to publish straight away, or "Save draft" to save it and publish later. You see "Channel post published." or "Draft saved successfully."
+
+How do I publish a draft later, edit or archive a post?
+- Pick the post from the list on the left.
+- "Save changes" saves edits. You see "Channel post updated." Edits to a published post show to followers right away.
+- "Publish" (on a draft or an archived post) publishes it. You see "Post published."
+- "Archive" takes a published or draft post down. You see "Post archived." An archived post no longer shows to customers. You can publish it again later.
+There is no button to delete a post permanently. Archive it instead.
+
+Who sees my posts?
+- Customers who follow your business see your published posts in their Channels feed, pinned post first, then newest first.
+- Customers can also switch the feed to "Explore all", which shows published posts from businesses that appear in the public directory, even when the customer does not follow them yet. If you turn off "Show in public business directory" in Settings > Company Profile, your posts show only to your followers.
+- Drafts and archived posts are never shown to customers.
+- A customer can open a post to read the full update.
+- Your posts are not shown on your website widget or in WhatsApp. They live in the Luran customer app.
+
+Do followers get an email?
+Yes, if they have email updates on for your business. When you publish a post, Luran emails each follower who has email updates on. The email says "New update from <your business name>" and shows the post title, the excerpt and a "Read the full update" button that opens the post. Followers can switch email updates on or off for each business on their Following page. Emails go out when a post is published. Saving edits or archiving does not send an email.
+
+How do customers follow my business?
+Customers follow a business from Explore or from its profile in the Luran customer app. They do not need to follow your channel to chat with you. Share your support link or ask customers to find you in Explore. See the customer app and Explore file for how listing works.
+
+How many followers do I have?
+The Followers number at the top of the Newsletter page. It counts customers who follow your business. It does not tell you who they are.
+
+Tips for good posts
+- Use a clear title and a short excerpt. The excerpt is what followers see first in the feed and in the email.
+- Keep one idea per post.
+- Use the CTA button for one next step, such as a booking page.
+- Pin an important notice, such as a holiday closure, and un-pin it by pinning another post.
+
+Troubleshooting
+- I cannot see the Newsletter page or the buttons. Only Tenant Admins and Support Agents can manage posts.
+- "Save draft" or "Publish now" fails. Check that the title is at least 3 characters, the excerpt at least 8 and the body at least 20 characters.
+- The cover image will not upload. Use a JPEG, PNG, WebP or GIF under 5 MB. The page shows "Failed to upload cover image."
+- A follower says they did not get the email. They may have email updates off for your business, or the email may be in spam. They can check the Following page. Emails are sent when you publish, not when you edit.
+- My post is not showing for customers. Check that its status is Published, not Draft or Archived. A customer who does not follow you sees it only under "Explore all", and only if your business is listed in the public directory.
+- I want to delete a post. Archive it. Archived posts are hidden from customers.
+
+What Luran does NOT do
+- Luran does not send channel posts to WhatsApp or show them in your chat widget.
+- Luran does not let you pick which followers receive a post. Every follower with email updates on gets the email.
+- Luran does not schedule posts for later. You publish when you choose.
+- Luran does not let customers comment on or reply to a channel post. Customers who want to answer start a chat with you.
+- Luran does not delete archived posts.

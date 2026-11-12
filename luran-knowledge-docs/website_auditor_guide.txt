@@ -1,0 +1,105 @@
+Website Auditor: scan your site, see your AI Readiness Score and import answers (Tenant Version)
+
+What is the Website Auditor?
+The Website Auditor reads your public website the way a customer would, works out what a business like yours should publish, and checks how much of it your site actually covers. You get:
+- an AI Readiness Score (0 to 100), made of three parts: Knowledge coverage, Support readiness and Sales conversion ready
+- a projected score: what the score would reach if you filled every gap
+- a ranked list of gaps: questions and topics your visitors will ask that your site does not answer yet
+- a set of proposed knowledge entries taken from your pages (FAQs, policies, product information, pricing, guides, contact details, testimonials), which you can review, edit and import into your Luran knowledge base in one click
+It is there to help you build a good knowledge base fast. You do not have to use it, and you can also upload files or add links yourself.
+
+There are two ways to use it
+1. The free public tool at luranai.com/auditor. No account needed.
+2. The Website Auditor inside your dashboard. In the sidebar, under Grow, open Website Auditor. The page is titled "Website audit".
+
+How does the free public tool work?
+1. Go to the Website Auditor page on the Luran website and paste your website address.
+2. Luran scans up to 10 pages of your website. The page says this usually takes under 2 minutes. It reads public pages only and respects robots.txt.
+3. You see your AI Readiness Score, the three part scores, the projected score and a preview of the gaps.
+4. To get the full report, enter your email and Luran sends it to you ("Get the full report by email"). To import what Luran found, create a free account: your scan resumes automatically and the entries are waiting for you.
+Limits of the public tool:
+- 3 website scans per day for each visitor. The limit resets at midnight UTC. When it is used up the page says "You've used your free scans for today. They reset at midnight UTC." Create a free account to keep auditing.
+- 10 pages per scan.
+- Free audit reports are available for 30 days after they are created.
+- The report email can be sent a limited number of times an hour.
+
+How do I run a scan from my dashboard?
+1. Open Grow > Website Auditor.
+2. Under "New audit", type your Website URL (your main site, a sub-site or a product page). Include https://, for example https://example.com.
+3. Start the audit. The page shows progress: Site discovered and robots.txt checked, Pages crawled and content extracted, Pages classified by topic, Detecting missing content, Calculating AI Readiness Score. A scan usually takes a minute or two.
+4. When it is complete, open it from the audit history to review it.
+Audit history rows show the status: Queued, Crawling, Analyzing, Completed or Failed. A "Blocked" label appears when the site refused the scanner. Use Re-scan to scan the same site again after you change it.
+On the page, Crawl depth, Include blog posts and "Skip pages already in my knowledge base" are shown but switched off: they are not available.
+Only Tenant Admins can run audits from the dashboard.
+
+How many pages and audits does my plan include?
+Pages per scan and audits per month by plan:
+- Trial: up to 20 pages per scan, 2 audits per month
+- Lite: up to 100 pages, 5 audits per month
+- Professional: up to 500 pages, 15 audits per month
+- Growth: up to 500 pages, 30 audits per month
+- Enterprise (arranged with our team): full-site crawl, audits not limited by the plan
+Every scan you start counts toward the month, including re-scans and scans that fail. The count is per calendar month. When you reach the limit the page says "You've reached your audit limit for this billing period. Upgrade your plan to run more audits."
+
+What exactly does a scan do?
+- It starts from the address you entered and finds pages from your sitemap and from the links on your pages, staying on your own site and following links up to 3 levels deep, up to your plan's page limit.
+- It reads robots.txt and skips what your site asks crawlers not to read.
+- It goes gently: about one page per second, and it gives up on a page that takes too long.
+- It reads pages that load their content with JavaScript too (single-page sites), so a modern site usually works.
+- It never reads private addresses or pages behind a login. Only public pages.
+- Luran's AI then groups each page by topic and type, keeps the useful pages and drops pages that are irrelevant or boilerplate.
+- The scores come from comparing what a business like yours should publish with what your pages cover. This is an estimate to guide you, not a guarantee of how your AI will perform.
+
+What do the scores mean?
+- Knowledge coverage: how well your site covers the information customers look for. This counts for 40 percent of the overall score.
+- Support readiness: how well your site covers what customers need when they need help. 35 percent.
+- Sales conversion ready: how well your site gives buyers what they need to decide. 25 percent.
+- Overall AI Readiness Score: the weighted result of the three.
+- Projected score: the estimate of the overall score if you added everything in the gaps list.
+
+How do I use the review page?
+Open a completed audit. The page "Review audit" shows how many entries were extracted and four counts: Entries extracted, Active, Saved and locked ("Kept, not discarded") and Gaps to fix. A link "See readiness report" takes you to the scores.
+- Each entry has a title, a type (FAQ, Policy, Product, Pricing, Guide, Contact, Testimonial or Other) and a status. Entries are ranked by importance.
+- Luran switches on the most important entries up to the room your plan has. The others are saved but locked, and show "Upgrade to activate". They are kept, not discarded.
+- Click Edit on an entry to change its Title, Type or Content. Edited content replaces the extracted version, and the original stays linked to its source page.
+- To free a slot for another entry, lock one that is active.
+- Click "Confirm and go live" (the button reads "Confirm & go live") to import the active entries into your knowledge base. They are processed like other knowledge sources, so your AI starts using them soon after.
+Imported entries count toward your plan's knowledge sources, together with the files and links you uploaded yourself: Trial 2, Lite 20, Professional 50, Growth 100, Enterprise unlimited. If your plan has no room left, you see "Your plan allows N knowledge source(s) total (uploaded files plus audit findings). Remove a source or lock another finding first." An entry whose text is identical to a source you already have is linked to it instead of being added twice.
+
+What is the gaps page?
+Open the gaps page (titled "Missing content") from an audit. It lists questions your visitors will ask that your AI cannot answer yet. Each gap shows why it matters and recommended content to write. When a gap has been asked about by real customers it can show "asked N times in chat". Click "Write it now" to go to the knowledge upload page and add the answer. If no gaps are found the page says "No gaps - your AI has full coverage". Fix the gaps and your readiness score climbs the next time you scan. "Generate outline" is shown but not available.
+
+What if my address redirects?
+Many sites redirect, for example example.com to www.example.com.
+- If the only difference is www or http versus https, Luran follows it silently and scans the real address. The audit shows the address you entered and the one it scanned.
+- If the address redirects to a different site or subdomain (for example example.com to app.example.com), Luran stops and asks first: "This site redirects. You entered X, which redirects to Y. Scan that instead?" Choose "Yes, scan it" to scan Y, or Cancel. Nothing is scanned and no scan is used until you confirm. On the free tool this does not use up one of the 3 daily scans either.
+- A redirect to a private or internal address, or a loop or chain of more than 3 redirects, is refused.
+If you only see a few pages in your report, check that you entered the address your site really lives on.
+
+What are the scan quality states?
+Each scan ends in one of these states, and the report tells you which:
+- OK: Luran read enough of your site to build a full report.
+- Partial scan ("We could only partially read your site"): Luran read some content but not much. The score may be incomplete. You still get a report with a warning. Retry the scan, or add your content yourself. This can happen when a site has very little readable text or shows most of its content in a way Luran could not read.
+- Scan blocked ("This site blocked our scanner"): your site's bot or firewall protection stopped the scanner from reading it. No report is produced. This is on the site's side, not an error in Luran. Ask whoever manages your site's firewall or hosting to allow Luran's scanner, then retry. Meanwhile import content by uploading files or links yourself. Some hosting protection blocks a share of requests at random, so a retry can work.
+- Couldn't reach site ("We couldn't reach your site"): the address did not load, timed out, returned an error or does not exist. Check the address is correct and public, then try again.
+- Something went wrong on our end: Luran hit a problem while reading your site. Wait a moment and retry. If it keeps happening, contact Luran support.
+A scan that stops responding for a long time is ended by Luran and shown as Failed. Run it again; it counts toward your monthly audits.
+A few sites with strong bot protection may be partly or fully blocked, and Luran cannot get around that. If the scanner cannot read your site, the report says so honestly instead of scoring an empty site.
+
+Troubleshooting
+- "Enter a valid URL including https://": the address needs https:// at the start.
+- "Audit could not be started. Check the URL and try again": check the address is correct, public and reachable. Private, local or internal addresses are not allowed.
+- Only 1 to 3 pages found: your address may redirect to another host, your site may block the scanner, or most of your content is behind a login. Try the address your site really lives on (usually the one with www if you see a redirect).
+- "Audit limit reached": you used all the audits your plan allows this month. Upgrade, or wait for the 1st.
+- Scan stuck on Queued: scans wait their turn when several are running. If it stays stuck for a long time, run it again.
+- Import button says there is no room: your plan's knowledge sources are full. Remove a source you no longer need, or lock another entry first, or upgrade.
+- Score is lower than you expected: open the gaps page to see what is missing.
+
+What the Website Auditor does NOT do
+- It does not check your search ranking (SEO), site speed, accessibility, security or design.
+- It does not read pages behind a login, private pages, or content that robots.txt asks crawlers to skip.
+- It does not read your social media pages or your WhatsApp, and it does not look at your Luran knowledge base or conversations when it scores your site. It scores what is on your public website.
+- It does not change your website. It only reads it.
+- It does not guarantee how your AI will answer. The score is an estimate to point you to gaps.
+- It cannot get past a site's firewall that blocks the scanner.
+- It does not run on a schedule. Scan again whenever your site changes.

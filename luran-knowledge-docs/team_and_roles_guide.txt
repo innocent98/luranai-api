@@ -1,0 +1,89 @@
+Team Members and Roles: Invites, Permissions, Passwords, Limits and Availability (Tenant Version)
+
+Who this is for
+Tenant Admins who add people to their Luran workspace, and anyone who wants to know what each role can do.
+
+Where do I manage my team?
+In the sidebar, under Workspace, open Team Members. The page is titled "Team management" ("Manage your team members, their roles, and permissions."). A search box finds people by name or email. The table shows User, Role, Status (Active or Inactive), Last login and Actions. Only Tenant Admins can invite or change people. Everyone else sees a note: "Only Tenant Admins can invite or manage team members."
+
+What roles exist?
+There are three roles for your staff:
+- Tenant Admin: full control of the workspace. The person who registers the workspace is its Tenant Admin.
+- Support Agent: handles customers who need a person. Can be alerted and answer in the Luran Agent App, and can resolve tickets assigned to them.
+- Viewer (shown as "Viewer (Read-only)"): can look but cannot change or reply.
+
+What can each role do?
+Tenant Admin
+- Everything: AI Configuration, Knowledge Base, Offerings, Flows, Automation, Widget, WhatsApp, Sales Agent and Leads, Website Auditor, Newsletter, API Keys, Company Profile, Team Members, Subscription and billing, Analytics for every agent, deleting the account or the workspace.
+- Opens the conversation list and full conversation history in Support > Conversations.
+- Assigns tickets, edits ticket details, resolves any ticket and is the only role that can close a ticket.
+- Receives the supervisor alert when nobody has claimed an escalation after the wait.
+Support Agent
+- Uses the Luran Agent App: gets alerts, takes over chats, replies, sends photos, resolves with a note, sees history and their own ratings.
+- Sees tickets, and resolves tickets assigned to them. A ticket nobody has taken must be taken over first.
+- Sees analytics overview, conversation, ticket and knowledge pages, and their own performance and their own customer ratings. The page with every agent's performance is for Tenant Admins ("Admin access required").
+- Cannot change settings, knowledge, flows, widget, WhatsApp, team or billing, and cannot close tickets.
+Viewer
+- Read-only access to tickets, analytics and the Offerings list.
+- Cannot reply to customers, take over, resolve, change anything or use the Agent App.
+- Sees no customer ratings.
+If you open a page that your role cannot use, you may see a message like "Admin access required" or a permission error. Ask a Tenant Admin.
+Every role sees the same sidebar items. The server decides what each role can open.
+
+How do I invite someone?
+1. Open Team Members and choose "Invite member" (Tenant Admin only).
+2. Enter Email address, Full name and Role: "Support Agent" or "Viewer (Read-only)". The role hint says: "Support Agents can view and respond to conversations. Viewers have read-only access."
+3. Choose "Send invitation". You see "Invitation sent!" and "An invite has been sent to <email>".
+4. The person gets an email, "You've been invited to <your company> on Luran", with the sign-in address and a temporary password.
+5. They sign in and should change that password straight away in Settings > Password. Invited members are not forced to change it at first sign-in, so ask them to do it.
+You can only invite the roles Support Agent and Viewer. The dashboard has no option to invite or promote a second Tenant Admin.
+
+Can I invite someone who already has a Luran account?
+No. An email can only belong to one account. If the email is already in use, the invite fails with a message that the user already exists.
+
+How many people can I invite?
+The team size limit includes you. Active team members (including the Tenant Admin) count against the plan:
+- Trial: 1 team member (just you, so you cannot invite anyone on Trial)
+- Lite: 3 team members
+- Professional: 10 team members
+- Growth: 20 team members
+- Enterprise: arranged with our team
+Example: on Lite you can invite 2 people. When you are at the limit, the invite fails with "Team member limit reached. Your plan allows N active team members. Please upgrade your subscription to invite more users." A deactivated member does not count, so deactivating someone frees a seat. Upgrade in Settings > Subscription.
+
+How do I change someone's name or role?
+Open the row's Edit (pencil) action. You can change Full name and Role (Support Agent or Viewer) and the "Account active" checkbox. Email is shown but cannot be changed. For the Tenant Admin you can change the Full name only: the role field shows "Primary admin role cannot be changed." and "Primary admin account cannot be deactivated."
+
+How do I remove or pause someone's access?
+Use the Deactivate (user-minus) action. Luran asks: "Are you sure you want to deactivate <name>? They will no longer be able to log in." Deactivation stops their sign-in and frees a team seat. To bring them back, edit the person and tick "Account active". The admin cannot be deactivated. There is no permanent delete for a team member in the Team page; that person can ask to delete their own account (see the account deletion file).
+
+What if a team member forgot their password?
+Two ways:
+1. They use "Forgot your password" on the sign-in page and follow the email link.
+2. A Tenant Admin uses the key (Regenerate password) action on the person's row and confirms with "Confirm & regenerate". This cancels the person's current password and shows a new temporary password once, with a Copy button. Copy it right away because it will not be shown again, and send it to the person through a private channel. The dialog also says it is sent to their email, but do not rely on that: share the password yourself. The person must set a new password the next time they sign in ("Set new password", at least 8 characters).
+
+What is the forced password change?
+Two kinds of passwords are temporary: the one emailed to a new workspace owner after email confirmation, and one generated by "Regenerate password". After signing in with either, Luran does not let the person into the dashboard until they choose a new password of their own. Changing a password signs the person out of their other sessions and sends them a "password changed" email.
+
+Agent availability
+Support Agents and Tenant Admins who use the Luran Agent App have an "Available" switch in the app (and Away). When an escalation happens, Luran alerts every Available agent who has the app signed in on a phone. The first to tap "Take Over" gets the chat. Agents marked away are not alerted first. If nobody takes it within 90 seconds, Luran also alerts your Tenant Admins who have the app, even if they are marked away, and the ticket becomes Missed. There is no availability switch in the web dashboard. See the Agent App file.
+
+Tips for setting up your team
+1. Give each person their own account. Do not share one login.
+2. Make most staff Support Agents and use Viewer for managers or accountants who only need to look.
+3. Ask every Support Agent to install the Luran Agent App and allow notifications.
+4. Check Analytics > Agents (Tenant Admin) to see who is handling what.
+5. Deactivate people when they leave.
+
+Troubleshooting
+- "Team member limit reached": your plan's limit is used. Deactivate an inactive person or upgrade.
+- "User with email ... already exists": that email has an account already.
+- A person says they cannot see a page or change a setting: check their role.
+- An invited person never received the email: check spam; confirm the email address; use "Regenerate password" to get a temporary password you can pass on yourself.
+- An agent gets no alerts: check they are Available in the app, signed in, and have allowed notifications.
+- You cannot delete the last Tenant Admin account: see the account deletion file.
+
+What Luran does NOT do
+- Luran does not offer custom roles or per-page permissions. The three roles are fixed.
+- Luran does not let you invite a second Tenant Admin from the dashboard.
+- Luran does not let a Support Agent close tickets or change settings.
+- Luran does not limit how many Viewers or Agents you may have beyond your plan's team size.

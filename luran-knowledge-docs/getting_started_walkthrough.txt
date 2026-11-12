@@ -1,69 +1,127 @@
-Getting Started Walkthrough (Tenant Admin)
+Getting Started With Luran: Sign-Up to Your First AI Answer (Tenant Admin Walkthrough)
 
-Quick setup checklist
-1. Create your account and verify your email.
-2. Upload your first knowledge files.
-3. Let the AI answer first (a setting).
-4. Set up your widget and create a public API key.
-5. Install the widget snippet on your website.
-6. Run a real test conversation.
+Who this is for
+Business owners and Tenant Admins who have just found Luran, or who signed up and are not sure what to do next. It follows the real screens in order: sign up, confirm your email, sign in, set a password, then add knowledge, let the AI answer, put the chat widget on your website and send a test message.
 
-Your dashboard Overview page shows a getting-started checklist with three steps: add knowledge, confirm your widget loads on your website, and send a test message. If the AI is not set to answer yet, a banner tells you why.
+How long does it take?
+The three things that matter are adding knowledge, putting the chat on your website, and sending one test message. The Overview page in your dashboard tracks exactly these three steps for you.
 
-Step 1: Account and trial
-- After you sign up, your workspace and your Tenant Admin account are created.
-- Your free trial starts and lasts 30 days.
-- Verify your email, then sign in to the dashboard.
+How do I create my Luran account?
+1. Open the Luran website and choose the sign-up (register) page. The page is titled "Create your company".
+2. Fill in the form:
+- Company handle: lowercase, no spaces (example shown: acme_corp)
+- Display name: your business name as customers should see it
+- Admin full name
+- Admin email: this is where Luran sends everything, so use an inbox you can open now
+- Referral code (optional)
+3. Choose "Create company account".
+There is no password field. You do not choose a password at sign-up. Luran creates one for you after you confirm your email (see below).
+If the handle or the email is already registered, the page tells you. If the email was registered but never confirmed, Luran resends the confirmation email for you.
+If you try too many times in a row, the page asks you to wait a few seconds and shows a countdown.
 
-Step 2: Upload knowledge
-- Open Knowledge Base in the sidebar and choose Upload knowledge.
-- Upload the files your customers ask about most. Start with FAQs, prices, policies, delivery or booking rules, and how-to steps.
-- Supported files: .txt, .md, .pdf and .docx, up to 10 MB each.
-- On a paid plan you can also add a webpage address (URL scraping). A trial can upload files only.
-- Write it the way a customer would ask: one topic per paragraph.
-- Uploads are processed in the background. The status changes from Processing to Active when the source is ready. If it shows Failed, the page shows the reason and you can upload again.
-- A trial can hold 2 knowledge sources and 10 MB in total.
+How do I confirm my email?
+- After you register, Luran shows a page saying it has sent a verification link to your admin email address. The link is valid for 24 hours.
+- Open the email, click the link, and your company workspace is activated. Your workspace is your own sealed space: your knowledge, settings and conversations are separate from every other business.
+- The page that opens says your email is confirmed and that Luran has sent your login credentials, including a temporary password, to the same inbox. Choose "Sign in to dashboard".
+- If the link is invalid or expired, the page offers "Resend verification email". You can also use the resend link on the sign-up page.
+- If nothing arrives, check your spam folder first.
 
-Step 3: Choose who answers first
-New workspaces start with "Human only". That means your team answers every new chat and the AI does not reply. To let the AI reply:
+How do I sign in for the first time?
+1. Open the sign-in page. The fields are "Email address" and "Password". The button is "Sign in to dashboard".
+2. Use the email you registered with and the temporary password from the second email.
+3. Luran then asks you to set a new password ("Set new password"). Choose one of at least 8 characters, enter it twice, and continue. You cannot reach the dashboard until you do this.
+4. Changing the password signs out any other sessions of yours and sends you a "password changed" email.
+Too many wrong attempts in a short time temporarily blocks sign-in (the page shows "Please wait" and a countdown). If you forget your password, use "Forgot your password" on the sign-in page and open the link in the reset email within a few minutes.
+
+What do I get on the free Trial?
+- Every new workspace starts a free Trial that lasts 30 days. It is 30 days in total, not 30 days a month.
+- Trial limits: 2 knowledge sources, 10 MB of knowledge storage, 100 conversations, 1 team member (you), 1 flow, 2 automation actions, 1 WhatsApp number and up to 25 Offerings items.
+- The Trial also includes meeting booking and quotes, Slack and CRM notifications, screen recording from customers and the ratings breakdown with CSV export.
+- Analytics pages are locked on the Trial, except Customer Ratings. They open when you move to Lite or higher.
+- A conversation is defined like this: A conversation is one continuous exchange between a customer and your AI or team, from their first message until they have been quiet for 6 hours. It is not counted per message: one conversation can hold any number of messages, images and replies. If the same customer comes back within 6 hours it is still the same conversation; after 6 hours it is a new one. A conversation handed to a human agent stays one conversation until it is resolved. Conversations are counted per calendar month (UTC) and the count resets on the 1st. WhatsApp follows the same rule per chat.
+- Luran sends reminder emails as the end of your Trial gets closer. When the Trial ends, the workspace stops working until you pick a paid plan under Settings > Subscription. See the pricing file for current prices.
+
+What will I see on the Overview page?
+After sign-in you land on Overview. The top of the page can show three things:
+1. A blue note about your business category or location if you are listed in the public directory and have not set them. You can set them in Settings > Company Profile. You can dismiss the note.
+2. An amber banner titled "AI is not answering yet" when the AI will stay quiet. It gives the reason and a button:
+- "Add a knowledge source so the AI has something to answer from." Button: Add knowledge.
+- "Your knowledge is still being processed or failed to index." Button: See your sources.
+- "Right now a person answers first, so the AI stays quiet." Buttons: "Let AI answer first" and "Open Settings > AI".
+3. A card titled "Get Luran answering your customers" with a progress bar and three steps. You can hide the card with "Hide". When all three are done it shows "You're live" for a few seconds and then disappears.
+
+The three steps on the card are:
+- Add your knowledge (button "Add knowledge", or "Manage" when done)
+- Put the chat on your site and confirm it loads (buttons "Install the widget" and "Check again")
+- Send yourself a test message (button "Open your support page", or "Preview your widget" if you have no support page address yet; "View inbox" when done)
+
+Step 1: How do I add knowledge?
+1. In the sidebar open Knowledge Base, then choose Upload knowledge. (Or use the "Add knowledge" button on the Overview card.)
+2. The page has these tabs: "File upload", "URL scraping" (Lite and above) and, for Tenant Admins, "Write with AI".
+3. File upload: drop a file or choose one. Supported types are .txt, .md, .pdf and .docx, up to 10 MB each. Pick a Source type (FAQ, Help Documentation, Policy, Standard Operating Procedure or Other) so Luran can label the source.
+4. URL scraping: enter a webpage address and an optional title. Not available on Trial.
+5. Write with AI: an AI interview that asks you questions about your business and drafts a knowledge document that you review and save. It has a monthly allowance of messages (Trial 40, Lite 100, Professional 300, Growth 600, Enterprise unlimited). See the file about the Knowledge Writer for details.
+6. Start with what customers ask most: prices, opening hours, delivery or booking rules, return policy, and how-to steps. Write the way a customer would ask, one topic per paragraph.
+7. After you upload, the source shows Processing and then Active when it is ready. The AI only uses Active sources. If it shows Failed, open it to see the reason and upload again.
+A document needs at least 20 characters of text. See the knowledge upload file for all limits.
+
+Step 2: How do I let the AI answer?
+New workspaces start on "Human only". That means your team answers every chat and the AI stays silent. To change it:
 1. Open Settings > AI Configuration.
-2. In "Who answers first", choose "AI first" or "AI with human handoff".
-3. Save the configuration.
-The banner on your Overview page also has a "Let AI answer first" button.
-- AI first: the AI answers. When it is unsure it follows your Low confidence and No retrieval settings.
-- AI with human handoff: the AI answers, and when it is unsure it passes the chat to your team.
-- Human only: customers are connected to your team immediately.
+2. In the "Who answers first" card choose "AI first" or "AI with human handoff".
+3. Choose "Save configuration".
+Or, on the Overview page, press "Let AI answer first" in the banner. That button switches you to "AI with human handoff": the AI answers and hands over to your team when it needs to.
+Switching back to "Human only" asks you to confirm ("Switch to Human only?"), because the AI will stop replying to all new conversations.
 
-Step 4: Set up the widget
-- Open Widget in the sidebar, then the Configuration tab.
-- Set your primary color, accent color, logo, greeting message and position, and choose whether to show the unread badge.
-- Choose whether customers can upload files (photos) and send screen recordings.
-- Changes apply to the live widget straight away.
-- Create a public API key in Settings > API Keys. It starts with pk_live_.
+Step 3: How do I set how the widget looks?
+1. In the sidebar open Widget. The first tab is "Configuration".
+2. Set Primary color, Accent color, Widget logo, Greeting message (up to 500 characters), Position (Bottom right, Bottom left, Top right, Top left) and "Show unread badge".
+3. Below that you can switch "File uploads" (photos from customers) and "Screen recording" on or off.
+4. A live preview updates as you edit. Choose "Save changes". Changes apply to the live widget straight away.
 
-Step 5: Install the widget snippet
-- Open Widget > Installation and copy the snippet. It already has your tenant ID.
-- Paste it before the closing body tag on your website.
-- Replace YOUR_PUBLIC_API_KEY_HERE with your public key if it was not filled in.
-- Use the public key only, never a secret key (sk_live_).
-Details are in the widget guide.
+Step 4: How do I put the chat on my website?
+1. Open Settings > API Keys and create a key with "Create key". The dashboard creates a public key that starts with pk_live_. Copy it immediately: it is shown once and never again.
+2. Open Widget > Installation. Copy the snippet with "Copy code". It already contains your tenant ID.
+3. Replace YOUR_PUBLIC_API_KEY_HERE with your public key.
+4. Paste the snippet just before the closing body tag on every page where the chat should appear.
+5. Open your site. A round chat button appears in the corner you chose. After a moment a small greeting bubble shows your greeting message.
+6. Back on Overview, choose "Check again". When Luran has seen your widget load on your site, step 2 turns done and shows the site name it loaded on.
+Only the public key (pk_live_) goes in website code. See the widget integration file for the full snippet and troubleshooting.
 
-Step 6: Test end to end
-- Open your website and open the chat button.
-- Confirm your greeting appears.
-- Ask a question your knowledge covers.
-- Test escalation to a human, and reply from the dashboard under Support.
-- Check that your reply appears in the widget.
+Alternative: your hosted support page
+If you do not have a website, or want a link to share, open Settings > Company Profile. In the "Hosted support page" section set a "Support slug" (lowercase letters, numbers and hyphens). Luran shows your "Live support URL". Customers who open it go straight into chat with your assistant. You can copy the link and share it.
 
-Next steps
+Step 5: How do I run a real test?
+1. Open your website (or your support page) and open the chat.
+2. Ask a question your knowledge covers. Check the answer.
+3. Ask something your knowledge does not cover. Check that the AI behaves the way you chose in AI Configuration (clarify, hand over to your team, and so on).
+4. Ask for a person. The chat escalates, and a ticket is created.
+5. In the dashboard open Support > Conversations (the default filter is "Escalated") and open the chat. Take over and reply. Check that your reply appears in the chat window.
+6. Open Support > Tickets to see the ticket. Resolve it when you are done.
+Your first answered conversation completes the third checklist step.
+
+What should I do after the first test?
 - Add Offerings if you sell products or services.
 - Link your WhatsApp number from the WhatsApp page.
-- Invite your team from Team Members.
+- Invite your team from Team Members and choose the right roles.
+- Install the Luran Agent App on the phones of the people who answer customers (Android on Google Play; iPhone coming soon).
+- Add custom instructions in Settings > AI Configuration (the Overview page nudges you with "Improve AI response quality" until you do).
 - Build a flow for your most common requests.
 
-Common issues
-- Wrong tenant ID or API key in the snippet.
-- Knowledge source still Processing, or Failed.
-- Who answers first is still "Human only", so the AI does not reply.
-- A plan limit was reached (knowledge, flows, storage, conversations).
-- Your trial ended or your subscription is inactive.
+Troubleshooting: why is the AI not answering?
+- "Who answers first" is still "Human only". Change it in Settings > AI Configuration.
+- You have no Active knowledge source. Check Knowledge Base for Processing or Failed.
+- The tenant ID or public key in the snippet is wrong, or the snippet is not on the page.
+- You used up your monthly conversations. New conversations are blocked until the 1st of the next month or until you upgrade.
+- Your Trial ended or your subscription is inactive (past due or canceled). Check Settings > Subscription.
+
+Troubleshooting: I never got the confirmation email
+- Check spam and promotions folders.
+- Go to the "verify email sent" page or the sign-up page and use "Resend verification email".
+- Make sure you typed the admin email correctly.
+- The link works for 24 hours, then you need a new one.
+
+What Luran does NOT do at sign-up
+- Luran does not ask for a card to start the Trial.
+- Luran never emails you a permanent password. The temporary password only works until you set your own.
+- Luran does not answer customers on behalf of your business until you switch the AI on: new workspaces start on Human only.

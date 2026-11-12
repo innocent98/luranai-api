@@ -1,0 +1,29 @@
+PENDING, NOT FOR UPLOAD: Voice Chat in the Widget (held back; not available to tenants)
+
+Status
+Voice chat is built and works on staging, but tenant access is deliberately off in production. The platform grant that lets a workspace use voice is off for every tenant (owner decision, no rollout). It is not part of the plan catalog. Do not move this file into luran-knowledge-docs until the owner turns voice on for tenants and the Settings > Voice Chat page shows a working switch.
+
+What a tenant would see once it is on (from the dashboard page source on origin/main and backend SOPs)
+- Settings > Voice Chat (Tenant Admin only). Header: "Voice", "Let visitors switch from typing to talking inside your widget."
+- A switch "Voice chat" ("Let visitors speak to your assistant instead of typing."). When off: "Voice chat is off - your widget currently offers text only."
+- A voice picker ("Choose the voice customers hear when they talk with your assistant."), with "Platform default" and a preview play button.
+- A "Usage" panel with "Minutes used this month" against the workspace's monthly minutes (or "Unlimited").
+- Without the grant, the page says "Voice chat isn't on your plan yet" and that spoken conversation is a plan add-on that is not enabled for the workspace.
+
+Rules that apply (backend gate order)
+1. The platform grant for the workspace.
+2. The tenant's own switch.
+3. The monthly minute cap.
+4. A limit on calls at the same time.
+Voice is refused for workspaces whose Who answers first is "Human only".
+When a call escalates to a person, the chat continues in text and the human takes over.
+
+What a customer sees today (live, deliberately not in the main KB)
+- The chat window may show a "Talk" microphone button for workspaces that are not Human only.
+- Pressing it shows "Voice isn't available here - let's keep going in text." and the conversation continues as text.
+- If voice is temporarily unavailable the customer sees "Voice is having a moment. Let's keep going in text."
+
+Sources
+- Dashboard: app/(dashboard)/dashboard/settings/voice/page.tsx (origin/main)
+- Customer chat: app/components/ChatWindow.tsx, app/lib/voice-errors.ts (luran-chat origin/main)
+- Backend: app/services/voice/gating.py; docs/sop/voice_chat_gating_and_token_mint.md; docs/sop/tenant_voice_settings.md; docs/sop/n3_who_answers_first.md

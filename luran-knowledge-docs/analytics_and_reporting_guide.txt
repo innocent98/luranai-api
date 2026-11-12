@@ -1,0 +1,108 @@
+Analytics and Reporting: What Every Page and Number Means (Tenant Version)
+
+Who this is for
+Tenant Admins and team members who want to see how Luran is performing: how many conversations, how many reach a person, how fast tickets are resolved, how customers rate the help, and how agents are doing.
+
+Where is Analytics, and which plans include it?
+- In the sidebar under Monitor, open Analytics.
+- Analytics comes with Lite and every higher plan. On the Trial the Analytics item shows a small lock and the pages explain "Analytics comes with Lite. See how conversations, tickets and your team are doing, with trends over time."
+- Customer Ratings is the exception: it is open on the Trial too.
+- The Overview page (the dashboard home) also shows a few of the same numbers, and, on Lite and above, the plan card in the sidebar shows conversations used this month against your plan limit.
+- Numbers update from your own data as customers chat. A new workspace shows empty states ("No trend data", "No escalations", and so on) until customers start chatting.
+
+How do I change the time period?
+Most pages have a switch for 7 days, 30 days or 90 days at the top right. The numbers and charts follow it. (On the agents table, the ticket counts for Assigned, In progress and Resolved do not follow the period, but CSAT, Avg and Ratings do.)
+
+Analytics landing page ("Analytics")
+Cards that open detail pages: Conversations ("Detailed conversation analytics"), Tickets ("Ticket performance metrics"), Customer Ratings ("Session feedback and ratings"), Agents ("Agent performance overview"), Knowledge ("Knowledge base usage").
+Numbers on the page:
+- Total conversations: conversations that started in the period.
+- Active conversations: conversations in the period that are still in Active status.
+- Escalation rate: the share of conversations in the period that were handed to a human, as a percentage.
+- Avg confidence: see "Numbers that are not measured yet" below.
+- Total tickets: tickets created in the period.
+- Open tickets: tickets still Open (with how many are unassigned).
+- Avg resolution: the average time from when a ticket was created to when it was resolved, in hours, for tickets resolved.
+- Active agents: the number of people who currently have at least one open or in-progress ticket assigned to them.
+- Conversation trends and Ticket trends: charts of daily volume.
+
+What counts as a conversation?
+A conversation is one continuous exchange between a customer and your AI or team, from their first message until they have been quiet for 6 hours. It is not counted per message: one conversation can hold any number of messages, images and replies. If the same customer comes back within 6 hours it is still the same conversation; after 6 hours it is a new one. A conversation handed to a human agent stays one conversation until it is resolved. Conversations are counted per calendar month (UTC) and the count resets on the 1st. WhatsApp follows the same rule per chat.
+
+What do the conversation statuses mean?
+- Active: the conversation is going on.
+- Escalated: it was handed to your team.
+- Resolved: it ended because a ticket was resolved (by a person, or automatically when a ticket has had no activity for 7 days).
+- Abandoned: an AI-only conversation (no agent joined) where the customer sent nothing for 30 minutes or more. Luran checks this every few minutes. Abandoned does not mean the customer was unhappy: many simply got their answer and left.
+Because of this, the "Resolved by AI" figure on the Overview page counts conversations in Resolved status, which mostly means conversations that went through a ticket. Do not read it as the share the AI answered alone. For that, look at the conversations that did not escalate.
+
+Conversation analytics ("Analytics > Conversations")
+- Total conversations, Escalation rate, Avg confidence and Avg session (average length of a conversation in minutes: from when it started to its last update).
+- Status distribution: how many conversations are Resolved, Active, Escalated and Abandoned.
+- Top escalation reasons: why conversations were routed to your team, with counts. Use this to find knowledge gaps.
+- Session metrics: Avg messages per session, Avg session duration and Total conversations.
+- Confidence distribution: see "Numbers that are not measured yet".
+
+Ticket analytics ("Analytics > Tickets")
+- Total tickets, Open, Resolved, Avg resolution (hours) and Unassigned.
+- Status distribution (Open, In progress, Resolved, Closed, Missed) and Priority distribution (Low, Medium, High, Urgent).
+- Resolution time by priority: the average hours to resolve, per priority.
+- Ticket summary: Tickets created, Tickets resolved and Resolution rate (resolved divided by created, as a percentage).
+
+Agents ("Analytics > Agents", Tenant Admin only)
+- A table with Agent, Email, Assigned (tickets currently assigned), In progress, Resolved (in the period), All-time (total resolved), CSAT, Avg and Ratings. Click a row for that agent.
+- CSAT is the share of that agent's customer ratings that scored 4 or 5, as a percentage. It shows a dash when the agent has no ratings in the period. Avg is the average score. Ratings is how many ratings.
+- A person's detail page shows Tickets assigned, Tickets resolved, In progress, Avg resolution time and Conversations handled (conversations the agent joined in the period).
+- Support Agents can open only their own detail page. Other agents' pages show "Access denied". Viewers see nothing here.
+- Avg response time on these pages is not measured yet and shows 0.
+
+Customer Ratings ("Analytics > Customer Ratings")
+- Who sees what: a Tenant Admin sees every rating (the description reads "Track customer satisfaction and ratings for the AI and for each agent"). A Support Agent sees only ratings left for them. A Viewer sees none.
+- Four numbers: Total ratings, Average score (with CSAT beside it), Highly satisfied (5-star ratings) and Needs attention (2 stars and below).
+- Rating distribution: how many ratings at each score from 1 to 5.
+- A list of ratings with the score, comment, who was rated (the AI or a named agent), how the rating was requested, the ticket and the date.
+- CSAT here means the percentage of ratings that scored 4 or 5.
+- Customers rate from 1 to 5 with an optional comment of up to 500 characters. A rating request goes out when an agent resolves a ticket, when an agent or Tenant Admin presses "Request rating" in a ticket chat (a request expires after 7 days), or after a customer has been quiet for a while. On WhatsApp the customer replies with a number from 1 to 5.
+
+Ratings filters and CSV export
+- Filters: Min score, Max score and Source (Agent requested, Auto on resolve, After resolve prompt, Idle prompt). For Tenant Admins on plans that include the breakdown, also Agent (All agents or a person) and Type (All, Human agents, AI).
+- "Export CSV" downloads the ratings you are looking at as a file named ratings-<date>.csv. Columns: User (Tenant Admins only), Score, Comment, Rated, Source, Ticket, Session ID, Date. The button is disabled when there are no ratings.
+- The Agent and Type filters and the CSV export are one feature: "Ratings breakdown and CSV export". It is included on Trial, Professional, Growth and Enterprise, and not on Lite. On Lite Tenant Admins see an upgrade note in place of those controls; the rest of the ratings page still works.
+- Cells that start with a character such as =, +, - or @ are saved as plain text in the CSV so a spreadsheet will not run them as formulas.
+
+Knowledge analytics ("Analytics > Knowledge")
+- Total chunks: the number of pieces your knowledge is split into. This number is real.
+- Chunks used, Usage rate, Effectiveness, Avg chunks per conversation, Most used knowledge and the recommendations are not measured yet: see below.
+
+Numbers that are not measured yet
+Some figures appear on the pages but are not yet calculated from your data. Please do not use them to judge your AI:
+- Avg confidence (Overview, Analytics and Conversation analytics) shows 0.00, and the Confidence distribution chart shows "No confidence data".
+- On the Knowledge page, Chunks used, Usage rate, Effectiveness, Avg chunks per conversation and Most used knowledge show zero or are empty, and the suggestion cards under Recommendations are generic.
+- Avg response time on an agent's page shows 0.
+To judge quality, use Escalation rate, Top escalation reasons, Customer ratings and your own reading of conversations. Review the Escalated and Abandoned conversations.
+
+Who can see what, in one place
+- Overview and Analytics pages (Conversations, Tickets, Knowledge): Tenant Admins, Support Agents and Viewers on plans that include Analytics.
+- Analytics > Agents (everyone's performance): Tenant Admin only.
+- A single agent's page: that agent or a Tenant Admin.
+- Customer Ratings: Tenant Admin sees all; Support Agent sees own; Viewer sees none.
+
+How to use the numbers (a weekly routine)
+1. Open Analytics with 7 days selected. Note Total conversations and Escalation rate.
+2. Open Conversations and read Top escalation reasons. Fix the top reason with knowledge, a flow or an AI setting.
+3. Open Tickets. Look at Open, Unassigned and Missed. Missed tickets mean alerts were not answered in time.
+4. Open Customer Ratings. Filter Max score to 2 to read the low scores.
+5. Check Agents for the load on each person.
+6. After a change, compare the same period next week.
+
+Troubleshooting
+- Analytics page says "Analytics comes with Lite": you are on Trial. Upgrade in Settings > Subscription.
+- A page shows "Failed to load ...": refresh; if it persists, check your role and your subscription status.
+- A page shows "Admin access required": only a Tenant Admin can open it.
+- Export CSV is missing and an upgrade note shows: your plan is Lite, which does not include the ratings breakdown and export.
+- Avg confidence is 0.00: it is not measured yet (see above).
+- Numbers look different from a billing view: the sidebar usage card counts conversations since the start of the current month against your plan limit, and the analytics pages count by the period you pick.
+
+What Luran does NOT do
+- The dashboard has no scheduled email reports, and the only file export on the analytics pages is the Customer Ratings CSV.
+- Luran does not rank customers or agents beyond the figures on these pages.

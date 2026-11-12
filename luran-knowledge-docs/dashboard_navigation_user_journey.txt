@@ -1,14 +1,20 @@
-Luran Dashboard Navigation Guide (Tenant Version)
+Luran Dashboard Navigation Guide: Every Menu, Page and Settings Tab (Tenant Version)
 
 Who this is for
-Tenant Admins, Support Agents and Viewers who need to find things in the Luran dashboard.
+Tenant Admins, Support Agents and Viewers who need to find things in the Luran dashboard, and to know what each role can and cannot do on each page.
 
-Before you start
-Sign in to your dashboard. Use the left sidebar. The sidebar groups its pages like this:
+How is the dashboard laid out?
+- A left sidebar with five groups of pages, plus Documentation and Support at the bottom.
+- A top bar with a "Docs" link, a notifications bell and your user menu (your name and role; "Settings"; "Sign out"). The search box in the top bar is not an active search yet.
+- On a phone or narrow screen the sidebar becomes a menu you open with the menu button.
+- At the foot of the sidebar a plan card shows your plan name ("Lite plan", for example), and, on Lite and above, a bar of conversations used this month out of your plan limit (with an info icon that explains what a conversation is), and an "Upgrade" link when an upgrade is available.
+- The workspace name at the top of the sidebar opens Settings > Company Profile.
+
+Sidebar, group by group
 
 Monitor
 - Overview
-- Analytics
+- Analytics (shows a small lock on Trial; the page explains "Analytics comes with Lite")
 
 Build
 - Knowledge Base
@@ -30,102 +36,116 @@ Workspace
 - Team Members
 - Settings
 
-At the bottom of the sidebar: Documentation and Support. Your plan and your conversations used this month are shown on the sidebar. Every role sees every item, but some pages are read-only for some roles, and some are locked on lower plans.
+Bottom of the sidebar
+- Documentation
+- Support
+
+Who sees what?
+Every role sees every sidebar item, but the Luran servers decide what each role may open or change. In practice:
+- Tenant Admin: everything. Only Tenant Admins can change settings, knowledge, Offerings, flows, automation, widget, WhatsApp, Sales Agent settings, API keys, team and subscription, and only they open the conversation list and conversation history in Support.
+- Support Agent: handles escalated customers. They see tickets, can resolve tickets assigned to them, and use the Luran Agent App for live chats and alerts. Most configuration pages show an error or are read-only for them.
+- Viewer: read-only. A Viewer can look but cannot change or reply.
+If a page shows "Admin access required", "Only Tenant Admins can ..." or a permission error, you are signed in with a role that cannot use it. Ask a Tenant Admin. See the team and roles file.
 
 Overview
-- Shows a snapshot of your workspace.
-- Shows a getting-started checklist with three steps until you finish them: add knowledge, confirm your widget loads, and send a test message.
-- Shows a banner when the AI is not answering yet, with the reason.
+- A welcome line with your first name and a 7, 30 or 90 day switch.
+- Four numbers for the chosen period: Conversations, Resolved by AI (the share of conversations that ended in Resolved status), Escalation rate (the share routed to a human) and Avg confidence.
+- Charts and lists: Conversation volume, a resolution breakdown, Recent activity (the latest five conversations, with a link "View inbox") and Top escalation reasons.
+- Until your setup is done: the amber "AI is not answering yet" banner and the "Get Luran answering your customers" checklist (add knowledge, put the chat on your site and confirm it loads, send yourself a test message).
+- A nudge "Improve AI response quality" while Custom instructions are empty, with a "Configure AI" button.
+- A note offering to set your business category or location if you appear in the public business directory.
 
 Analytics
-- The landing page links to Conversations, Tickets, Customer Ratings, Agents and Knowledge.
-- Analytics comes with Lite. On Trial it is locked, except Customer Ratings.
-- The Agents page, with performance for every agent, is for Tenant Admins.
+- Landing page: Total conversations, Active conversations, Escalation rate, Avg confidence, Total tickets, Open tickets, Avg resolution and Active agents, plus Conversation trends and Ticket trends charts.
+- Cards that lead to detail pages: Conversations, Tickets, Customer Ratings, Agents, Knowledge.
+- Analytics is on Lite and above. On Trial it is locked, except Customer Ratings.
+- See the analytics file for what every number means.
 
 Knowledge Base
-- The list shows each source with its type, chunks, status and upload date. Filters: All, Active, Processing, Failed.
-- Choose Upload knowledge to add a file (File upload tab) or a webpage (URL scraping tab, Lite and above).
-- Source types you can tag: FAQ, Help Doc, Policy, SOP, Other.
-- Status: Processing means not ready yet. Active means ready. Failed means it needs fixing and a new upload.
-- Your plan limits how many sources and how many MB you can hold.
+- A list of sources with Source, Type, Chunks, Status and Uploaded. Filter: All, Active, Processing, Failed. A search box finds sources by name.
+- Open a source to see its details and chunks. Delete a source with the bin icon (Tenant Admin only).
+- "Upload knowledge" has these tabs: "File upload", "URL scraping" (Lite and above) and "Write with AI" (Tenant Admins only; a monthly allowance of Knowledge Writer messages applies).
+- A processing page shows live progress while Luran reads a file.
+- The list page can also show a "who answers first" card, so you can switch to "AI with human handoff" without leaving the page.
+- Source types: FAQ, Help Documentation, Policy, Standard Operating Procedure, Other.
+- See the file about knowledge uploads and limits.
 
 Offerings
-- Your catalog of products and services that the AI quotes from. Tabs: Today, Not found, Archived.
-- Add item, or Add many at once.
-- See the Offerings file.
+- Your catalog of products and services that the AI quotes from. Tabs: Today, Not found, Archived. "Add item" and "Add many at once". See the Offerings file.
 
 Flows
-- Build fixed paths for repeatable requests. Create a flow or start from a template, then activate it.
-- Your plan limits the number of flows and the steps in each.
+- Fixed step-by-step paths for repeatable requests. Create a flow or start from a template, build the steps, then activate it. Your plan limits the number of flows. See the flows file.
 
 Automation
-- Lets Luran do things in your systems during a chat, by securely calling your APIs. Automation actions per plan: Trial 2, Lite 2, Professional 15, Growth 40.
+- Lets Luran do things in your own systems during a chat by calling your APIs, for example checking an order. Automation actions per plan: Trial 2, Lite 2, Professional 15, Growth 40. Also reachable as Settings > Automation.
 
 Website Auditor
-- Scan your website and see how well it answers customer questions. The number of audits per month depends on your plan: Trial 2, Lite 5, Professional 15, Growth 30.
+- Scans your website and reports how well it can answer customer questions, with gaps to fix. Audits per month: Trial 2, Lite 5, Professional 15, Growth 30.
 
-Leads
-- Prospects the Sales Agent captured, with score, status and quote. See the Sales Agent file.
-
-Sales Agent
-- Settings for lead capture, meeting booking and quotes. See the Sales Agent file.
+Leads and Sales Agent
+- Leads: prospects the Sales Agent captured, with score, status and quote.
+- Sales Agent: settings for lead capture, meeting booking and quotes. See the Sales Agent file.
 
 Widget
 Two tabs:
-- Configuration: primary and accent color, logo, greeting message, position, unread badge, file uploads and screen recording. Changes apply to the live widget straight away.
-- Installation: your install snippet. Copy it and paste it before the closing body tag on your site.
-Use your public API key (pk_live_...) in the snippet.
+- Configuration: Primary color, Accent color, Widget logo, Greeting message, Position, "Show unread badge", "File uploads" and "Screen recording", with a live preview. Changes apply straight away.
+- Installation: your install snippet with a "Copy code" button.
+See the widget file.
 
 WhatsApp
 - Link your own WhatsApp number, switch the AI on or off per number, and manage Contacts Luran ignores. See the WhatsApp file.
 
 Newsletter
-- Publish announcements, product updates and support notices. Followers see published posts in their Luran channels feed.
+- Publish posts to your followers: "New post" with Title, Cover image, Excerpt, the full text and an optional button (CTA label and CTA URL). Save as a draft or "Publish now". Counters show Followers, Drafts, Published and Archived. Followers see published posts in the Channels section of the Luran customer app. Posts can be edited and archived.
 
 Support
 Two tabs:
-- Conversations: filter by status, open a chat, take over a chat that needs a person, reply, resolve.
-- Tickets: filter by status, priority and "Assigned to me". Resolve tickets. Tenant Admins can close them.
+- Conversations ("Agent support"): a list of conversations with a filter All, Escalated, Active, Resolved, Abandoned (the page opens on Escalated), a search by visitor, email or phone, the escalation reason, when it escalated and whether it is Assigned or Unassigned. Open a chat to take over, reply, send photos and resolve. Tenant Admins use this screen.
+- Tickets: a search by ticket, summary or contact, a Status filter (Open, In Progress, Resolved, Missed, Closed), a Priority filter (Low, Medium, High, Urgent) and an "Assigned to me" switch. Resolve tickets; only Tenant Admins can close them.
+See the flows and support team file for the ticket lifecycle.
 
 Team Members
-- Tenant Admins invite people with "Invite member". The role can be Support Agent or Viewer (Read-only).
-- Roles: Tenant Admin (full control), Support Agent (handles chats and tickets), Viewer (read-only).
-- Your plan sets the total number of team members, and you count as one.
+- A table of your people with Role, Status and last login. Tenant Admins use "Invite member" and the row actions (regenerate password, edit, deactivate). Other roles see a note that only Tenant Admins can manage the team. See the team and roles file.
 
-Settings
-Tabs:
-- Company Profile: your workspace details
-- AI Configuration: who answers first, tone and formality, grounding, topics, custom instructions
-- Voice Chat: not available yet
-- Subscription: your plan, status, limits, upgrade, downgrade, cancel and payment history
-- API Keys: create and manage keys for the widget and integrations. Store secret keys safely.
-- Password: change your password
-- Automation: opens the Automation page
-- Delete Account: delete your account or workspace, with a 30-day grace period
+Settings (tabs on the left of the Settings page)
+- Company Profile: your public details. Fields are Display name, Short description, Business category, Long description. A "Location" section has Country, State or region, City or area, and "Where do you serve customers?" (This area, Across your country or Worldwide), so customers looking for a business can find you. "Hosted support content" holds Support headline, Support subheadline, Support hours, Typical response time and Footer note. The "Hosted support page" panel has a Support slug, your Live support URL with a Copy button, and a switch "Show in public business directory". Only Tenant Admins can edit; save with "Save changes".
+- AI Configuration: who answers first, brand voice, knowledge grounding, collecting name and email, topics, escalation keywords, custom instructions. See the AI operations file.
+- Subscription: your plan, status, limits, upgrade, downgrade, cancel and payment history. See the billing file.
+- API Keys: create and revoke the public key used in the widget snippet. A key is shown once.
+- Password: change your password (current password, new password of at least 8 characters, confirm).
+- Automation: opens the Automation page.
+- Delete Account: delete your own account or the whole workspace, with a 30-day grace period. See the deletion file.
+
+Documentation
+- An in-dashboard guide with sections such as Automation Basics, Create Automation, AI Chat Actions, Flows Basics, Build a Flow, Variables, Saved Results, Custom Path Rules, Practical Examples, Troubleshooting and Widget Setup.
+
+Notifications bell
+- Shows in-app notifications, for example when the Sales Agent captures a lead. A badge shows the unread count.
 
 Legal links
-- Privacy: https://www.luranai.com/privacy
+- Privacy Policy: https://www.luranai.com/privacy
 - Terms: https://www.luranai.com/terms
+- Security: https://www.luranai.com/security
 
 Recommended first week
 1. Check Overview for what is missing.
 2. Upload your core knowledge and wait for Active.
-3. In Settings > AI Configuration, set who answers first.
+3. In Settings > AI Configuration set who answers first.
 4. Set up and install the Widget.
-5. Add Offerings, if you sell products or services.
-6. Link WhatsApp, if you use it.
-7. Invite your team with the right roles.
+5. Add Offerings if you sell products or services.
+6. Link WhatsApp if you use it.
+7. Invite your team with the right roles and have them install the Agent App.
 8. Test an in-scope question, a question your knowledge does not cover, and an escalation.
 
 Daily checks
-- Support > Conversations: chats that need a person
-- Support > Tickets: open, in progress and missed tickets
-- Knowledge Base: any Failed source
-- Leads: any Sales Ready lead
+- Support > Tickets: open, in progress and missed tickets.
+- Support > Conversations: chats that need a person.
+- Knowledge Base: any Failed source.
+- Leads: any Sales Ready lead.
 
 If something is blocked
 Blocked actions usually come from one of these:
-- your role
-- a plan limit
-- your subscription status
-Check your role, then Settings > Subscription.
+- your role (ask a Tenant Admin)
+- a plan limit (Settings > Subscription)
+- your subscription status (Trial ended, past due or canceled: Luran blocks most actions until it is fixed)
+Check your role first, then Settings > Subscription.
