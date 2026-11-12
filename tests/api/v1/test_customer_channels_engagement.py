@@ -70,6 +70,18 @@ def test_channels_list_posts_carry_engagement_for_the_token_customer(db, client)
     assert ra["share_url"] == f"https://app.example.com/c/{post.id}"
 
 
+def test_channels_list_items_carry_full_content_and_keep_excerpt(db, client):
+    c = _customer(db)
+    post = _post(db)
+    long_content = "Full body paragraph. " * 60  # well past the 320-char excerpt cap
+    post.content = long_content
+    db.commit()
+    item = _feed(client, c).json()["posts"][0]
+    assert item["content"] == long_content
+    assert len(item["content"]) > 320
+    assert item["excerpt"] == "An excerpt long enough"
+
+
 def test_channel_detail_has_engagement(db, client):
     c = _customer(db)
     post = _post(db)
