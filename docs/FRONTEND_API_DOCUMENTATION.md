@@ -2308,7 +2308,7 @@ source_type: help_doc
 1. File uploaded and validated
 2. Text extracted based on file type:
    - .txt/.md: Direct UTF-8 read
-   - .pdf: PyPDF2 extraction
+   - .pdf: pypdf extraction
    - .docx: python-docx extraction
 3. Job queued in background (async processing)
 4. Chunks created and embedded (rate-limited: 10 requests/minute to Google AI)

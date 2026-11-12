@@ -302,7 +302,7 @@ async def update_my_voice_settings(
     """
     if payload.voice_id is not None and not is_curated_voice_id(payload.voice_id):
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Unknown voice id",
         )
 

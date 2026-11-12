@@ -121,7 +121,7 @@ USER CHATS
 **Supported Formats:**
 - ✅ `.txt` - Plain text files
 - ✅ `.md` - Markdown files
-- ✅ `.pdf` - PDF documents (uses PyPDF2)
+- ✅ `.pdf` - PDF documents (uses pypdf)
 - ✅ `.docx` - Microsoft Word documents (uses python-docx)
 
 **Example Usage:**
@@ -228,7 +228,7 @@ curl -X POST http://localhost:8000/api/v1/knowledge/upload \
         │
         ▼
 2. BACKEND EXTRACTS TEXT
-   import PyPDF2
+   import pypdf
    text = extract_text_from_pdf(file)
    Result: "Q: What is covered? A: ..."
         │

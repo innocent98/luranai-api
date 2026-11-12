@@ -244,7 +244,7 @@ async def screen_image_bytes(content: bytes, content_type: str) -> None:
     Nothing is stored. Raises HTTPException (413 too large, 415 invalid image, 422 image_rejected).
     """
     if len(content) > _CHAT_UPLOAD_MAX_BYTES:
-        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="Image too large")
+        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, detail="Image too large")
 
     is_valid, error = cloudinary_manager.validate_image(content, max_size_mb=_CHAT_UPLOAD_MAX_MB)
     if not is_valid:
@@ -261,7 +261,7 @@ async def screen_image_bytes(content: bytes, content_type: str) -> None:
         allowed, reason = False, "Image could not be verified"
     if not allowed:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail={"code": "image_rejected", "reason": reason},
         )
 
@@ -1440,7 +1440,7 @@ async def _send_message_impl(
         _video_count = sum(1 for a in _linkable if a.kind == AttachmentKind.VIDEO)
         if _video_count > 1:
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail={"code": "too_many_videos", "message": "One recording per message"},
             )
         turn_has_video = _video_count == 1

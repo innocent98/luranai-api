@@ -142,7 +142,7 @@ async def request_account_deletion(
     email = payload.email if payload else None
     if not email:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="email is required",
         )
 
