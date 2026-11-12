@@ -1,6 +1,6 @@
 # python-jose replaced by PyJWT (2026-11-12)
 
-**What shipped:** every JWT encode/decode in `luranai-api` now uses PyJWT 2.15.1 (`pyjwt[crypto]`); `python-jose`, and with it `ecdsa`, `rsa` and `pyasn1`, are gone from `pyproject.toml` and `poetry.lock`. Branch `fix/replace-python-jose-with-pyjwt` -> `develop` (PR reference added when opened).
+**What shipped:** every JWT encode/decode in `luranai-api` now uses PyJWT 2.15.1 (`pyjwt[crypto]`); `python-jose`, and with it `ecdsa`, `rsa` and `pyasn1`, are gone from `pyproject.toml` and `poetry.lock`. Branch `fix/replace-python-jose-with-pyjwt` -> `develop` (PR #239).
 
 **Why:** Trivy flagged `python-jose` 3.5.0 (CVE-2026-85394, critical, no fixed release) and `ecdsa` 0.19.2 (CVE-2024-23342, high, no fix). The alerts were not reachable (every `decode` pins `HS256`), but every sign-in token goes through the library, and the two open alerts were the only criticals left after `dependency_vulnerability_triage_2026_11.md`.
 
