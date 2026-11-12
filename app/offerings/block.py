@@ -121,8 +121,8 @@ _CONFIRM_ONLY_IF_PINNED = (
     'or description pins it down; a generic name ("Wrist watch") does not. '
 )
 _NOT_CLEAR = (
-    'Otherwise say you cannot confirm it is the same one, at most that a listed item "looks like" '
-    "it, then ask if it is the one they mean or offer the team. "
+    'Otherwise say "I can\'t confirm it\'s the same one" (not "looks like the one"), '
+    "no stock or price, then ask if it is the one they mean or offer the team. "
 )
 _IMAGE_PARTIAL = (
     "The customer sent a photo, and not every listed item is shown below, so never say it is not "

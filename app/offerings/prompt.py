@@ -12,7 +12,22 @@ _FORMATTING = {
 }
 
 
-def channel_formatting(channel: str | None) -> str | None:
+# A photo turn on WhatsApp: the one-item-per-line #ref rule pulls the reply into a catalog line that
+# leads with the nearest item and its stock and price, i.e. a confirmation. Real-model gate (img-06,
+# develop 9fc93df): "Wrist watch looks like the one in your photo; it has limited stock and is
+# 25,000". So on a photo turn the reply opens with what it can and cannot confirm and the item
+# line, if any, comes after it.
+_PHOTO_FORMATTING = {
+    "whatsapp": (
+        "Format for WhatsApp: plain text, no markdown, short lines. Photo reply: first say what "
+        "you can confirm, then any item as '#ref Name'."
+    ),
+}
+
+
+def channel_formatting(channel: str | None, image_turn: bool = False) -> str | None:
+    if image_turn and (channel or "") in _PHOTO_FORMATTING:
+        return _PHOTO_FORMATTING[channel or ""]
     return _FORMATTING.get(channel or "")
 
 

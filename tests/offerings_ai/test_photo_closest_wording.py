@@ -100,11 +100,13 @@ def test_both_photo_notes_confirm_only_a_pinned_down_item_and_hedge_otherwise():
         assert "only if the photo clearly shows it" in low, name
         assert "name or description pins it down" in low, name
         assert 'a generic name ("wrist watch") does not' in low, name
-        # (2) otherwise: say plainly it cannot confirm it is the same one, "looks like" at most...
-        assert "cannot confirm it is the same one" in low, name
-        assert 'at most that a listed item "looks like" it' in low, name
-        # (3) ...then ask if it is the one meant, or offer the team
-        assert "ask if it is the one they mean or offer the team" in low, name
+        # (2) otherwise: open with the plain "can't confirm" sentence (staging 9fc93df: "looks like
+        # the one in your photo" is the flat confirmation with a softener), no stock or price...
+        assert "i can't confirm it's the same one" in low, name
+        assert 'not "looks like the one"' in low, name
+        assert "no stock or price" in low, name
+        # (3) ...then ask if the closest item is the one meant, or offer the team
+        assert "is the one they mean or offer the team" in low, name
         assert "replaces rule 1's sentence" in note, name  # the earlier override is kept
 
 

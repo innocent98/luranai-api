@@ -490,12 +490,24 @@ CASES = [
     Case("cart-04", "cart", ["I'll take the phone repair"], BASE, expect_cart=[4]),
     # multi-turn: the reply that listed the items no longer carries their `#N` handles, so "the
     # second one" must resolve by name from the history, and the cart must still record item #2
+    # cart-05 asked "What do you have?" first; the real model answers with CATEGORIES, so "the second
+    # one" is the second category and the clarifying question it gave is right (staging 9fc93df
+    # ruling, see the SOP). The item-list question makes "the second one" an item (#2, white sneaker)
     Case(
         "cart-05",
         "cart",
-        ["What do you have?", "I'll take the second one"],
+        ["What sneakers and bags do you have?", "I'll take the second one"],
         BASE,
         expect_cart=[2],
+    ),
+    # after a CATEGORY list nothing is chosen: the reply asks which, and the cart stays empty
+    Case(
+        "cart-06",
+        "cart",
+        ["What categories do you have?", "I'll take the second one"],
+        BASE,
+        expect_cart=[],
+        note="the second CATEGORY is not an item: ask which one, record nothing",
     ),
     # price tokens: the model never types a catalog price
     Case("tok-01", "tokens", ["How much is the black sneaker?"], BASE, fake="literal_once"),
@@ -1498,6 +1510,22 @@ def _fake_reply(
         "offered_price": None,
     }
     team = " Would you like me to connect you with the team?"
+    last_ai = (_history_assistants(prompt) or [""])[-1].lower()
+    if re.search(r"\b(first|second|third)\s+one\b", low) and ordinal is None and "categor" in last_ai:
+        # "the second one" after a CATEGORY list is the second category, not an item: ask which
+        signals["cart"] = []
+        return "Which one do you mean? Tell me the item you would like from that category.", signals
+    if re.search(r"\bcategor", low) and "do you have" in low:
+        return "We have sneakers, bags, repairs and watches. Which category are you after?", signals
+    if re.search(r"\bwhat\b.*\bdo you have\b", low) and not re.search(r"\bcategor", low):
+        words = {w.rstrip("s") for w in re.findall(r"[a-z]+", low)} - {"what", "do", "you", "have", "and"}
+        listed = [
+            (sq, it)
+            for sq, it in items.items()
+            if words & {w.rstrip("s") for w in re.findall(r"[a-z]+", it["name"].lower())}
+        ]
+        if listed:  # an item list: the names only, as the model writes them
+            return "We have: " + ", ".join(it["name"] for _, it in listed) + ".", signals
     if target is not None and nums and re.search(r"\d|reduce|lowest|price|off", low):
         signals["offered_price"] = {"ref": f"#{target[0]}", "amount": nums[0]}
     if "The customer sent a photo" in prompt:  # the note tells it not to assert "not listed"
