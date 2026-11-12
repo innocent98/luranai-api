@@ -62,6 +62,8 @@ class SessionCreateRequest(BaseModel):
     tenant_id: UUID = Field(..., description="Tenant ID")
     user_identifier: str = Field(..., min_length=1, max_length=255, description="User identifier")
     metadata: dict | None = Field(None, description="Optional session metadata")
+    source: str | None = Field(None, description="Attribution source (analytics only)")
+    source_meta: dict | None = Field(None, description="Attribution context (analytics only)")
 
 
 class MessageRequest(BaseModel):
@@ -84,6 +86,12 @@ class MessageRequest(BaseModel):
         None, description="User identifier (required for new sessions)"
     )
     metadata: dict | None = Field(None, description="Optional metadata for new sessions")
+    source: str | None = Field(
+        None, description="Attribution source for a NEW session (analytics only)"
+    )
+    source_meta: dict | None = Field(
+        None, description="Attribution context for a NEW session (analytics only)"
+    )
 
     @model_validator(mode="after")
     def _require_text_or_attachment(self) -> "MessageRequest":

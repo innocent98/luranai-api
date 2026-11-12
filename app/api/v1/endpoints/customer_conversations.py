@@ -255,6 +255,8 @@ async def send_customer_message(
             session_id=target_session_id,
             tenant_id=payload.tenant_id,
             user_identifier=current_customer.chat_user_key,
+            source=payload.source,
+            source_meta=payload.source_meta,
             metadata={
                 **{k: v for k, v in (payload.metadata or {}).items() if k != "customer_user_id"},
                 "customer_name": current_customer.full_name,

@@ -39,12 +39,13 @@ class TestTenantCategory:
 
 
 class TestConversationSource:
-    def test_all_seven_values_are_defined(self):
+    def test_all_eight_values_are_defined(self):
         expected = {
             "widget",
             "explore_personal",
             "explore_browse",
             "explore_search",
+            "explore_channel_post",
             "direct",
             "whatsapp",
             "unknown",
@@ -118,3 +119,47 @@ class TestPersonalBusinessModels:
         # Should be possible to construct without explicitly passing businesses=[].
         resp = PersonalBusinessesResponse()
         assert resp.businesses == []
+
+
+class TestSourceMetaAttribution:
+    def test_explore_channel_post_is_a_conversation_source(self):
+        from app.utils.attribution import coerce_source
+
+        assert ConversationSource.EXPLORE_CHANNEL_POST.value == "explore_channel_post"
+        assert coerce_source("explore_channel_post") == "explore_channel_post"
+        assert len(ConversationSource.EXPLORE_CHANNEL_POST.value) <= 32
+
+    def test_post_id_is_lower_cased(self):
+        meta = SourceMeta(post_id="0F8FAD5B-D9CB-469F-A165-70867728950E")
+        assert meta.post_id == "0f8fad5b-d9cb-469f-a165-70867728950e"
+
+    @pytest.mark.parametrize("junk", ["not-a-uuid", "", 123, ["x"], {"a": 1}, None])
+    def test_junk_post_id_becomes_none(self, junk):
+        assert SourceMeta(post_id=junk).post_id is None
+
+    def test_reason_accepts_every_known_code(self):
+        from app.services.explore_ranking_weights import REASON_ORDER
+
+        for code in REASON_ORDER:
+            assert SourceMeta(reason=code).reason == code
+
+    @pytest.mark.parametrize("junk", ["made_up", "", 5, None])
+    def test_unknown_reason_becomes_none(self, junk):
+        assert SourceMeta(reason=junk).reason is None
+
+    @pytest.mark.parametrize("value", [True, False, None])
+    def test_ranked_accepts_bool_or_null(self, value):
+        assert SourceMeta(ranked=value).ranked is value
+
+    def test_model_dump_is_json_serialisable(self):
+        import json
+
+        meta = SourceMeta(
+            post_id="0F8FAD5B-D9CB-469F-A165-70867728950E",
+            ranked=True,
+            reason="new",
+            category_filter="retail_ecommerce",
+        )
+        assert json.loads(json.dumps(meta.model_dump()))["post_id"] == (
+            "0f8fad5b-d9cb-469f-a165-70867728950e"
+        )
