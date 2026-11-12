@@ -66,6 +66,11 @@ def test_the_handle_of_a_real_item_is_removed(text, expected):
         ("#10/#3", "Leather belt, Hat"),
         ("(#10)(#3)", "Leather belt, Hat"),
         ("(#10)", "Leather belt"),
+        ("#10 #3 Hat", "Leather belt, Hat"),
+        ("Hat (#3)(#7)", "Hat, Wrist watch"),
+        ("Hat (#3) and (#7)", "Hat and Wrist watch"),
+        ("The best are (#3) and (#7)", "The best are Hat and Wrist watch"),
+        ("Try the belt (#10).", "Try the belt."),
     ],
 )
 def test_the_name_always_survives_the_handle(text, expected):
@@ -102,6 +107,7 @@ def test_the_work_is_linear_in_the_length_of_the_reply(text):
         "Total: #15,000\nDelivery: #2,000",
         "Rated #2.5 stars",
         "See https://shop.example.com/page#3 for more",
+        "See https://shop.example.com/p/12/#3 and 2/#3 or /#3",
         "Quote &#39;this&#39; and &#7;",
         "Tag #fashion and #newarrivals",
         "#12 Canvas sneaker",  # a number that is not an item of this tenant

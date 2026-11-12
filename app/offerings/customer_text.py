@@ -25,8 +25,8 @@ logger = logging.getLogger(__name__)
 
 # the same shape the guard and the card writer read (`#12`, `# 12`), but not inside a URL or an
 # entity (`/page#3`, `&#39;`), and not the start of an amount (`#5,000`, `#2.5`)
-# ("3/#4" is two handles; "site/path/#3" is a URL)
-_REF = re.compile(r"(?<![\w&#])(?<![A-Za-z_]/)#\s?(\d{1,9})\b(?![,.]\d)")
+# ("#3/#4" is two handles; "site/p/12/#3" is a URL)
+_REF = re.compile(r"(?:(?<![\w/&#])|(?<=#\d/)|(?<=#\d\d/)|(?<=#\d\d\d/))#\s?(\d{1,9})\b(?![,.]\d)")
 _LIST_HEAD = re.compile(r"^\s*(?:[-*•]\s+|\d{1,2}[.)]\s+)?$")
 _SEPARATORS = re.compile(r"[\s.):\-–—]*")
 _WRAP_OPEN = re.compile(r"\s*[(\[]\s*$")
@@ -53,6 +53,15 @@ def _ends_with_name(before: str, name: str) -> bool:
     """
     tail = before[-(len(name) + _TAIL_SLACK + 1) :]
     return bool(re.search(rf"(?<!\w){re.escape(name)}[\s\-–—:(\[]*$", tail, re.IGNORECASE))
+
+
+def _names_it(lead: str, name: str) -> bool:
+    """What precedes a bracketed handle ends with the item's name or one of its words ("belt")."""
+    last = re.search(r"([^\W\d_]+)\W*$", lead[-(len(name) + _TAIL_SLACK + 1) :])
+    return bool(last) and (
+        _ends_with_name(lead, name)
+        or last.group(1).lower() in set(re.findall(r"[^\W\d_]{3,}", name.lower()))
+    )
 
 
 def _says_name(remainder: str, name: str) -> bool:
@@ -97,11 +106,15 @@ def _strip_line(line: str, names: dict[int, str]) -> str:
         closes = _WRAP_CLOSE.match(rest)
         if opens and closes:  # "Leather belt (#10)"
             lead = head[: opens.start()]
-            if lead.strip() or _starts_with_name(rest[closes.end() :], name):
-                out.append(lead)
+            if not lead.strip() and next((x[-1] for x in reversed(out) if x), "").isalnum():
+                joiner = ", "  # "Hat (#3)(#4)": the second bracket follows a name
+            if (lead.strip() and _names_it(lead, name)) or _starts_with_name(
+                rest[closes.end() :], name
+            ):
+                out.append(lead)  # "Leather belt (#10)", "the belt (#10)": the text names it
                 just_named = False
-            else:  # "(#3)", "(#3)(#4)": nothing names it, so the bracket's name stays
-                out.append(joiner + name)
+            else:  # "(#3)", "Hat and (#4)", "(#3)(#4)": nothing names it, so the name is written
+                out.append(lead + (" " if lead.strip() else joiner) + name)
                 just_named = True
             pos = m.end() + closes.end()
             continue
@@ -114,7 +127,7 @@ def _strip_line(line: str, names: dict[int, str]) -> str:
             just_named = bool(fill)
             pos = m.end() + used
         elif _starts_with_name(rest, name):  # "Try #10 Leather belt"
-            out.append(head)
+            out.append(head + joiner)
             just_named = False
             pos = m.end() + _SEPARATORS.match(rest).end()
         elif _ends_with_name(before, name):  # "Leather belt #10", "Leather belt - #10"
