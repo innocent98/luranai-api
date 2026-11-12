@@ -58,6 +58,19 @@ class SourceMeta(BaseModel):
     ranked: bool | None = None
     reason: str | None = None
 
+    @field_validator("provider", "channel_connection_id", mode="before")
+    @classmethod
+    def _short_str_or_none(cls, v: object) -> str | None:
+        # Stored in JSONB on every conversation: bound the size of client-supplied text.
+        return v if isinstance(v, str) and len(v) <= 64 else None
+
+    @field_validator("position", "page", mode="before")
+    @classmethod
+    def _bounded_int_or_none(cls, v: object) -> int | None:
+        if isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= 10000:
+            return None
+        return v
+
     @field_validator("post_id", mode="before")
     @classmethod
     def _post_id_uuid_or_none(cls, v: object) -> str | None:

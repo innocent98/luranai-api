@@ -1281,14 +1281,12 @@ async def _send_message_impl(
             enforce_conversation_limit(db, message_data.tenant_id)
 
             # Convert to ConversationSessionCreate
-            # The request's own attribution wins; WhatsApp sets the context var instead.
+            # Per field: the request's value first, else the WhatsApp context var's value.
             attribution = new_session_attribution.get()
-            if message_data.source is not None or message_data.source_meta is not None:
-                new_source = message_data.source
-                new_source_meta = parse_source_meta_lenient(message_data.source_meta)
-            else:
-                new_source = attribution[0] if attribution else None
-                new_source_meta = attribution[1] if attribution else None
+            new_source = message_data.source or (attribution[0] if attribution else None)
+            new_source_meta = parse_source_meta_lenient(message_data.source_meta) or (
+                attribution[1] if attribution else None
+            )
             session_create = ConversationSessionCreate(
                 tenant_id=message_data.tenant_id,
                 user_identifier=message_data.user_identifier,

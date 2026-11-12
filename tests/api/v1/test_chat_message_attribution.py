@@ -200,3 +200,54 @@ def test_visitor_bootstrap_accepts_the_new_keys(client, db: Session):
     row = _row(db, r.json()["id"])
     assert row.source == "explore_channel_post"
     assert row.source_meta["post_id"] == POST_ID
+
+
+def test_wrong_typed_source_fields_never_fail_the_message(client, db: Session):
+    tenant_id = _make_tenant(db)
+    for extra in (
+        {"source": ["x"]},
+        {"source": 5},
+        {"source": "x" * 500},
+        {"source_meta": "abc"},
+        {"source_meta": [1]},
+    ):
+        r = _post(client, tenant_id, **extra)
+        assert r.status_code == 200, (extra, r.text)
+        row = _row(db, r.json()["session_id"])
+        assert row.source == "unknown"
+        assert row.source_meta is None
+
+
+def test_oversize_provider_is_not_stored_and_message_succeeds(client, db: Session):
+    tenant_id = _make_tenant(db)
+    r = _post(
+        client,
+        tenant_id,
+        source="explore_browse",
+        source_meta={"provider": "p" * 10240, "position": 10**9, "page": -1, "ranked": True},
+    )
+    assert r.status_code == 200, r.text
+    row = _row(db, r.json()["session_id"])
+    assert row.source_meta["provider"] is None
+    assert row.source_meta["position"] is None
+    assert row.source_meta["page"] is None
+    assert row.source_meta["ranked"] is True
+
+
+def test_request_cannot_claim_whatsapp_source(client, db: Session):
+    tenant_id = _make_tenant(db)
+    r = _post(client, tenant_id, source="whatsapp", source_meta={"provider": "twilio"})
+    assert r.status_code == 200, r.text
+    assert _row(db, r.json()["session_id"]).source == "unknown"
+
+
+def test_context_var_applies_per_field(client, db: Session):
+    tenant_id = _make_tenant(db)
+    var = MagicMock()
+    var.get.return_value = ("whatsapp", {"provider": "twilio"})
+    with patch("app.api.v1.endpoints.chat.new_session_attribution", var):
+        r = _post(client, tenant_id, source_meta={"position": 3})
+    assert r.status_code == 200, r.text
+    row = _row(db, r.json()["session_id"])
+    assert row.source == "whatsapp"
+    assert row.source_meta["position"] == 3

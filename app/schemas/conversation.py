@@ -1,9 +1,10 @@
 """Conversation Pydantic schemas."""
 
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.db.models.conversation import MessageRole, SessionStatus
 from app.schemas.explore import SourceMeta
@@ -56,14 +57,36 @@ class MessageCreate(MessageBase):
 
 
 # Request schemas
+def _clean_request_source(v: object) -> str | None:
+    """Client-supplied source is analytics-only: wrong types, oversize values and the
+    server-owned "whatsapp" source are dropped rather than rejected."""
+    if not isinstance(v, str) or len(v) > 64 or v == "whatsapp":
+        return None
+    return v
+
+
+def _clean_request_source_meta(v: object) -> dict | None:
+    return v if isinstance(v, dict) else None
+
+
 class SessionCreateRequest(BaseModel):
     """Schema for creating a new conversation session."""
 
     tenant_id: UUID = Field(..., description="Tenant ID")
     user_identifier: str = Field(..., min_length=1, max_length=255, description="User identifier")
     metadata: dict | None = Field(None, description="Optional session metadata")
-    source: str | None = Field(None, description="Attribution source (analytics only)")
-    source_meta: dict | None = Field(None, description="Attribution context (analytics only)")
+    source: Any = Field(None, description="Attribution source (analytics only)")
+    source_meta: Any = Field(None, description="Attribution context (analytics only)")
+
+    @field_validator("source", mode="before")
+    @classmethod
+    def _clean_source(cls, v: object) -> str | None:
+        return _clean_request_source(v)
+
+    @field_validator("source_meta", mode="before")
+    @classmethod
+    def _clean_source_meta(cls, v: object) -> dict | None:
+        return _clean_request_source_meta(v)
 
 
 class MessageRequest(BaseModel):
@@ -86,12 +109,20 @@ class MessageRequest(BaseModel):
         None, description="User identifier (required for new sessions)"
     )
     metadata: dict | None = Field(None, description="Optional metadata for new sessions")
-    source: str | None = Field(
-        None, description="Attribution source for a NEW session (analytics only)"
-    )
-    source_meta: dict | None = Field(
+    source: Any = Field(None, description="Attribution source for a NEW session (analytics only)")
+    source_meta: Any = Field(
         None, description="Attribution context for a NEW session (analytics only)"
     )
+
+    @field_validator("source", mode="before")
+    @classmethod
+    def _clean_source(cls, v: object) -> str | None:
+        return _clean_request_source(v)
+
+    @field_validator("source_meta", mode="before")
+    @classmethod
+    def _clean_source_meta(cls, v: object) -> dict | None:
+        return _clean_request_source_meta(v)
 
     @model_validator(mode="after")
     def _require_text_or_attachment(self) -> "MessageRequest":

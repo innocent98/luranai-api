@@ -43,7 +43,7 @@ from app.utils.staff_redaction import customer_label, redact_staff_session_meta
 voice_channel: ContextVar[bool] = ContextVar("voice_channel", default=False)
 
 # Set by the WhatsApp inbound job around `send_message` so (a) a session created during that
-# turn is written with `source="whatsapp"` + `source_meta` (it is never written otherwise) and
+# turn is written with `source="whatsapp"` + `source_meta` (web requests cannot claim "whatsapp") and
 # (b) the messages it persists are tagged `meta["channel"] == "whatsapp"`.
 new_session_attribution: ContextVar[tuple[str, dict] | None] = ContextVar(
     "new_session_attribution", default=None

@@ -127,3 +127,17 @@ def test_signed_in_malformed_source_meta_does_not_fail_the_message(client, db: S
     row = _row(db, r.json()["session_id"])
     assert row.source == "explore_channel_post"
     assert row.source_meta is None
+
+
+def test_signed_in_wrong_typed_or_spoofed_source_never_fails_the_message(client, db: Session):
+    tenant_id, headers = _setup(db)
+    r = _post(client, tenant_id, headers, source=["x"], source_meta="abc")
+    assert r.status_code == 200, r.text
+    row = _row(db, r.json()["session_id"])
+    assert row.source == "unknown"
+    assert row.source_meta is None
+
+    tenant_id, headers = _setup(db)
+    r = _post(client, tenant_id, headers, source="whatsapp", source_meta=[1])
+    assert r.status_code == 200, r.text
+    assert _row(db, r.json()["session_id"]).source == "unknown"
