@@ -3,6 +3,8 @@
 Legend: `[x]` done and verified, `[ ]` not done. Status per module: DONE / IN PROGRESS / PLANNED.
 **Scope note:** this file was created on 2026-10-27 by the WhatsApp spike. It currently maps the WhatsApp, Activation, Plan entitlements and Referral program modules. Earlier modules (chat, flows, voice, tickets, billing, etc.) are tracked in `docs/sop/` and `docs/superpowers/plans/` and are **not yet reconciled here**; do that in a dedicated pass rather than guessing status.
 
+Snapshot (Dependency vulnerabilities, Trivy on the tracked lock): branch `chore/dependency-security-updates` (2026-11-12), PR to `develop`, NOT merged; pillow 13, starlette 1.10 / fastapi 0.133, python-multipart 0.0.33, cryptography 50, PyPDF2 replaced by pypdf; 78 of 80 alerts cleared (local Trivy on the new lock); `python-jose` (critical, no fix) and `ecdsa` (no fix) remain, proven unreachable, owner decision open (dismiss or PyJWT migration); see `docs/sop/dependency_vulnerability_triage_2026_11.md`. Prod untouched.
+
 Snapshot (Activation module): backend (#158) and dashboard (#89) merged to develop/staging and running on staging 2026-10-28; prod NOT promoted.
 
 Snapshot (Plan entitlements): backend #159 + dashboard #90 merged and running on staging; Lite Paystack plans edited to 15,000 / 150,000 in staging AND prod by Adebayo (codes unchanged); test-mode Lite checkout on staging and the Growth-override read-only prod check still owed before promotion.
