@@ -1,0 +1,169 @@
+Luran Glossary: Words You Will See in Luran (Tenant Version)
+
+How to use this file
+Each entry is a word or label you see in Luran, with a plain meaning and the guide that explains it fully. Entries are in groups, then in rough order of when you meet them.
+
+PEOPLE AND ACCOUNTS
+
+Tenant (workspace, company)
+Your business as it exists in Luran. Everything you set up (knowledge, flows, settings, conversations, keys) belongs to your tenant and is kept separate from other businesses. The person who registers it is its first Tenant Admin. Also called your workspace or company.
+
+Tenant ID
+The identifier of your workspace. It is already filled into the widget snippet on Widget > Installation. See widget_integration_guide.txt.
+
+Tenant Admin
+The role with full control of the workspace: settings, knowledge, billing, team, automation and more. See team_and_roles_guide.txt.
+
+Support Agent
+A team role for people who handle customers who need a person. Support Agents are alerted, take over chats, reply and resolve tickets assigned to them.
+
+Viewer
+A read-only team role (shown as "Viewer (Read-only)"). A Viewer can look but not change or reply.
+
+Customer
+A person who talks to your business: a website visitor using the widget, a WhatsApp contact, or a signed-in user of the Luran customer app.
+
+Luran customer account
+A free account a customer creates to use the Luran customer app (Explore, Messages, Channels, Following). It is separate from a business workspace and from your dashboard login. See customer_app_and_explore_guide.txt.
+
+Marketer
+A partner in the referral program who earns a one-time commission when a company they referred makes its first payment. A marketer account is not a business workspace. See referral_program_guide.txt.
+
+KNOWLEDGE AND AI
+
+Knowledge base
+The collection of content your AI answers from: files you upload, web pages you add, and drafts written with Write with AI. See file_upload_and_storage_limits.txt.
+
+Knowledge source
+One item in your knowledge base (a file, a web page or a written draft). A source is Processing, then Active, or Failed. A deleted source is Inactive.
+
+Processing, Active, Failed, Inactive
+Processing: Luran is reading, splitting and indexing the source. Active: ready, and the AI can use it. Failed: it could not be processed (the page shows the reason). Inactive: deleted, no longer used.
+
+URL scraping
+Adding a web page address as a knowledge source (Lite and above). Luran reads the page once.
+
+Write with AI (Knowledge Writer)
+A tab on the Upload knowledge page where an AI interviewer asks questions about your business and drafts a knowledge document that you review and save. See knowledge_writer_guide.txt.
+
+Message (in Write with AI)
+One answer you send to the interviewer. Plans allow a number of messages per month. A draft rewrite costs 3 messages.
+
+Who answers first
+The setting in Settings > AI Configuration that decides who greets a new conversation: AI first, AI with human handoff, or Human only. New workspaces start with Human only.
+
+Knowledge grounding
+The option that tells the AI to answer factual questions only from your knowledge base.
+
+Clarify, Escalate, Answer, Refuse
+What the AI does when it is unsure or finds nothing relevant: Clarify asks a short question; Escalate hands the customer to a person and creates a ticket; Answer answers anyway; Refuse says it cannot help with that. See ai_support_operations_playbook.txt.
+
+AI Readiness Score
+A 0 to 100 score from the Website Auditor that estimates how ready your public website is to feed a good AI knowledge base. It has three parts: Knowledge coverage, Support readiness and Sales conversion ready. See website_auditor_guide.txt.
+
+Gap
+In the Website Auditor, a question or topic your visitors will ask that your site does not answer yet.
+
+Scan quality
+How well the Website Auditor could read your site: OK, Partial scan, Scan blocked, Couldn't reach site, or Something went wrong on our end.
+
+OFFERINGS AND SALES
+
+Offerings
+Your catalog of products and services, with prices and availability, that the AI quotes from on web chat and WhatsApp. It has no checkout and no order records. See offerings_catalog_guide.txt.
+
+Availability label
+The status you set on an item. Products: In stock, Limited, Sold out, By request. Services: Available, Limited slots, Fully booked, By request.
+
+Sales Agent
+The feature that spots buying interest in chat, asks qualification questions, creates and scores a lead, offers meeting booking and builds a quote. See sales_agent_and_leads_guide.txt.
+
+Lead
+A potential buyer the Sales Agent captured from a chat, with a score from 0 to 100.
+
+Quote
+A price document the Sales Agent builds for a customer. Quotes and meeting booking are not included on Lite.
+
+FLOWS, AUTOMATION AND SUPPORT
+
+Flow
+A fixed conversation path with the same steps every time (a menu, a question list, a troubleshooting path). Built under Build > Flows. See flows_support_team_workflow_guide.txt.
+
+Step (node)
+One block in a flow, such as a message, a question, a condition, an AI reply, an automation action, a Direct API Call or a handover.
+
+Template (flow template)
+A ready-made flow you can start from on the Flows Templates page.
+
+Webhook (in a flow)
+A way for a flow to send data to another system. Webhooks per flow depend on your plan (Professional 3, Growth 10; not on Trial or Lite).
+
+Automation action
+One reusable call to your own API that the AI or a flow can run. See automations_and_ai_actions_guide.txt.
+
+Execution
+One time Luran runs an automation action. Executions are counted per calendar month.
+
+Lookup chain
+A pair of actions: the AI first finds a record, then runs the main action. On Professional, Growth and Enterprise.
+
+Requires approval / Sensitive action
+Settings on an automation action. An action that requires approval does not run on its own; the customer is offered a person. A sensitive action is one flagged for higher-risk matters; Luran switches on approval when you mark an action sensitive.
+
+Escalation
+Handing a chat to a person, by a flow, the AI or the customer's request. It creates a ticket and alerts your team.
+
+Ticket
+The record of an escalated chat. Statuses: Open, In Progress, Missed, Resolved, Closed. See tickets_and_inbox_guide.txt.
+
+Missed
+A ticket status: nobody took the chat in time (90 seconds by default). It can still be taken over.
+
+Take over
+An agent claims an escalated chat so that they, and not the AI, reply. Only one person can take a chat.
+
+Resolve and Close
+Resolve: the agent finishes helping. Close: an admin closes a resolved ticket.
+
+Luran Agent App
+The Android app for your team that rings for escalations, lets agents chat, resolve and see history. iOS is coming soon. See luran_agent_app_guide.txt.
+
+CHANNELS
+
+Widget
+The chat button on your website. See widget_integration_guide.txt.
+
+Public API key (pk_live_...)
+The key that goes in the widget snippet. It is safe in website code. Created under Settings > API Keys.
+
+CORS
+A browser safety rule about which websites may call which servers. Luran manages it for the widget. See cors_configuration_guide.txt.
+
+WhatsApp number
+A WhatsApp number you link to Luran so the AI can reply to customers who message it. Linked with a code, using Linked devices in WhatsApp. See whatsapp_channel_guide.txt.
+
+Contacts Luran ignores
+A list of contacts the AI never answers on a linked number (up to 5,000 per number).
+
+Newsletter (channel)
+The dashboard page under Deploy where you publish posts to your channel. Followers see them in the Luran customer app. See channels_and_posts_for_tenants.txt.
+
+Explore
+The part of the Luran customer app where customers browse businesses that chose to appear in the directory.
+
+Business category and location
+Fields in Settings > Company Profile that describe your business for discovery. See customer_app_and_explore_guide.txt.
+
+PLANS AND BILLING
+
+Plan (Trial, Lite, Professional, Growth, Enterprise)
+Your subscription level. Each sets limits and features. See subscription_plans_and_pricing.txt.
+
+Conversation
+One continuous exchange with a customer, counted per calendar month. The full definition: A conversation is one continuous exchange between a customer and your AI or team, from their first message until they have been quiet for 6 hours. It is not counted per message: one conversation can hold any number of messages, images and replies. If the same customer comes back within 6 hours it is still the same conversation; after 6 hours it is a new one. A conversation handed to a human agent stays one conversation until it is resolved. Conversations are counted per calendar month (UTC) and the count resets on the 1st. WhatsApp follows the same rule per chat.
+
+Paystack and Flutterwave
+The payment providers. Paystack handles naira (NGN) payments and Flutterwave handles US dollar (USD) payments. See billing_and_payments.txt and usd_pricing_and_international_billing.txt.
+
+Grace period (account deletion)
+The 30 days after you request deletion, during which you can cancel. After that your data is deleted for good. See account_deletion_guide.txt.

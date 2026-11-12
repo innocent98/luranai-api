@@ -1,56 +1,113 @@
 Offerings: the catalog your AI quotes from (Tenant Version)
 
-What Offerings is
-Offerings is Luran's catalog of your products and services. You list each item with a price and its availability. Luran's AI answers customers from that list, on web chat and on WhatsApp.
+What is Offerings?
+Offerings is Luran's catalog of your products and services. You list each item with a price and its availability. Luran's AI answers "what do you have?", "how much is it?" and "is it in stock?" from that list, on web chat and on WhatsApp. It is a Luran page in your dashboard: in the sidebar, under Build, open Offerings.
 
-Why use it
-Prices in a knowledge base file can be days old. Offerings is read live, so when you change a price or mark an item sold out, the AI uses the new value on the next message.
+Why use Offerings instead of a knowledge base file?
+Prices in a knowledge base file can be days old. Offerings is read live. When you change a price or mark an item sold out, the AI uses the new value on the next message. A wrong price quoted to a customer is a dispute you may have to honour, so Offerings is built so the AI cannot make up or change a price.
 
-What you can put on each item
-- Name
-- Type: product or service
-- Price: fixed, "from" a price, or on request
-- Availability: for products, in stock, limited or sold out. For services, available, limited slots or fully booked.
-- Quantity, when an item is limited
-- Description, category and keywords
-- Photos, up to your plan's limit per item. Photos can be JPEG, PNG or WEBP, up to 5 MB each.
-- Open to offers: a switch for items where you are willing to hear a lower price
+Who can use it?
+- Offerings is on every plan, including the Trial. Your plan sets how many items you can list and how many photos each item can have (see "Items and photos by plan").
+- Tenant Admins can add, edit, archive and delete items. Team members with the Support Agent or Viewer role can look at the list but not change it. They see a banner saying "You can look at the list. Only account admins can change it."
+- It is built to be updated daily from a phone as well as from a computer.
 
-Daily upkeep
-- Change availability with one tap on the item card.
-- Use the "Everything is still correct today" bar to tell Luran your list is current.
-- Add many items at once by pasting a list (for example "Name - 12000 - in stock") or by uploading a CSV file. Luran shows a preview of every row before anything is saved. If a row has a problem, nothing is imported unless you choose to skip the bad rows.
-- Removing an item archives it by default. An archived item can be brought back. "Delete for good" cannot be undone.
+How do I add an item?
+1. Open Offerings and click "Add item" (or "Add one item" if the list is empty).
+2. Add photos first if you have them (see "Photos").
+3. Choose the Type: Product or Service.
+4. Type the Name (up to 120 characters).
+5. Choose the Price type: Fixed, From, or On request.
+   - Fixed: one price.
+   - From: a starting price. The AI says "from" that price.
+   - On request: no price is stored. The AI says the price is on request and offers to put the customer through to you.
+6. For Fixed or From, type the price. Prices are whole numbers, with no kobo or cents, between 1 and 10,000,000,000. Optionally add a Price note of up to 60 characters, such as "per pair" or "per session".
+7. Choose the availability (see below). If you choose Limited, you can also enter how many are left (for a product, "About how many left"; for a service, "Slots left").
+8. Optionally turn on "Open to offers" (see "Negotiating").
+9. Optionally fill in Description (up to 2,000 characters), Category (up to 60 characters) and "Other names customers use" (comma separated, up to 200 characters, for example "trainers, sneakers").
+10. Save.
+Your AI can only describe what you write in the description, so put the details customers ask about there (size, colour, what is included, how long a service takes).
+Luran gives each item a reference number, shown like #12. It is used in your dashboard, on leads and in the AI's lists. The number is never reused, even if you delete the item. A name cannot start with = + - or @.
 
-How the AI uses your list
-- Prices come from your list through code. The AI does not guess a price.
-- The AI never agrees to a price below the one you listed. For an item that is open to offers, it tells the customer you are open to offers, records the offer on the lead, and hands the chat to you.
-- On web chat, the AI shows item cards with photos.
-- On WhatsApp, the AI can send up to 3 cover photos with a reply. If more than 3 items match, it sends a list with no photos.
-- When a customer asks for something that is not listed, the AI says it is not listed and offers your team.
-- When a customer sends a photo, the AI looks for a listed item that fits, going by your item names and details, not your item photos. When it is not sure, it asks the customer or offers your team.
+What do the availability labels mean?
+For a product: In stock, Limited, Sold out, or By request.
+For a service: Available, Limited slots, Fully booked, or By request.
+The AI will not offer a Sold out or Fully booked item as available.
 
-The Not found list
-Items customers asked for that you have not listed appear on the Not found tab, with how many times they were asked. Use "Add this" to create the item.
+What is the daily upkeep?
+- One tap on an item card cycles its availability: In stock, then Limited, then Sold out (for a service: Available, Limited slots, Fully booked). A strip at the bottom shows what changed with an Undo button.
+- The "Everything is still correct today" bar at the bottom tells Luran your list is current. After you click it the bar says "Confirmed today at <time>". If you have not confirmed for more than 7 days the bar turns amber and says "Last confirmed <date> (N days ago). Customers may be told your list is as of that date." In that case the AI tells customers that the list is as of your last update date.
+- Filters at the top of the list: All, Sold out, Needs photo, a category, and a search box that searches name, keywords and category.
+Doing this for one minute a day keeps the AI's answers true.
 
-Quotes
-With the Sales Agent on, the AI can total fixed-price items into a quote. Quotes are available on Professional and above, and during the free trial. They are not available on Lite.
+How do I add many items at once?
+1. Click "Add many at once".
+2. Choose "Pasted list" or "CSV or spreadsheet".
+3. For a pasted list, type one item per line in the form: name - price - availability. For example "Leather belt - 4500 - in stock", "Tailoring - from 2k" and "Canvas sneaker - 12,000 - sold out". Prices like 12,000, 12000, 12k or "from 5k" all work. Up to 500 lines.
+4. For a CSV file, the first row is the header and must have a "name" column. These columns are also read: kind, price, price_mode, price_note, availability, category, description, keywords, quantity, negotiable, external_ref. Up to 500 rows. A pasted list or file larger than 256 KB is refused: split it into parts.
+5. Choose what happens if an item is already on your list: "Add new items" or "Update existing too". With "Update existing too", items are matched by their reference (external_ref) or, when there is none, by name. Blank cells are left as they are, so a partial list never wipes your descriptions.
+6. Click Preview. Luran shows every row with its status and any problem before anything is saved.
+7. If a row has a problem, nothing is imported unless you choose "Skip N and import the other M". Otherwise fix the rows and preview again.
+8. Click the import button (for example "Add 12 items"). The result shows how many were added, updated and skipped.
+If the import would take you over your plan's item limit, the preview blocks it before anything is saved.
 
-What Offerings does not do
-- No checkout, payment links or order records.
-- No automatic stock updates. Your team confirms with the customer and takes payment.
-- No delivery handling and no item variants.
-- The AI never says an order is placed or reserved.
-- You are responsible for what you list.
+How do photos work?
+- Each item can have photos up to your plan's limit (see below). The first photo is the cover. Use "Make cover" on another photo to change it.
+- Photos can be JPEG, PNG or WEBP, up to 5 MB each. Big photos are shrunk for you in your browser before upload. HEIC and GIF photos are not accepted: on an iPhone, choose "Most Compatible" or pick the photo from the gallery.
+- You can take a photo with the camera or pick one from your gallery. For a new item, photos are saved together with the item.
+- Every photo goes through an automatic safety check. If it cannot be accepted you see "This image can't be accepted. Please try a different one."
+- At the photo limit you see "Your plan allows N photos per item. Remove one to add another." Removing a photo deletes it for good.
+- "Needs photo" in the filter lists items that have no photo yet.
+
+How does the AI use my list?
+- Prices come from your list through code. The AI does not guess a price, and a reply with a price that is not in your list is replaced before the customer sees it.
+- The AI only describes an item with what you wrote on it. It does not invent sizes, colours or features.
+- On web chat, the AI shows item cards with photos, price and availability.
+- On WhatsApp, the AI sends a text reply and, when the reply is about one to three items, the cover photo of each item with a caption showing the name, price and availability read from your list at that moment. If more than 3 items match, it sends a list with no photos. A sold-out item is sent without a photo. Lists on WhatsApp can show item numbers such as #7 next to the names. A quote built from your items is sent as plain text.
+- When a customer asks for something that is not on your list, the AI says it is not listed and offers to connect the customer to your team. If the customer answers yes, a team member is brought in.
+- When a customer sends a photo, the AI looks for a listed item that fits. It goes by your item names and descriptions, not by your item photos. When it is not sure it says it cannot confirm it is the same item, and asks the customer or offers your team.
+- If you have not confirmed your list for more than 7 days, the AI tells customers that the list is as of your last update.
+
+What happens when a customer wants to negotiate the price?
+- The AI never agrees to a price below the one you listed, and it never counters an offer.
+- When a customer offers a lower price, the answer is written by fixed sentences, not by the AI model. For an item with "Open to offers" switched on, the customer is told you are open to offers, their offer is recorded on the lead, and the chat is handed to you. For an item without it, the customer is told the listed price and that a team member will confirm.
+- "Open to offers" means you are willing to hear an offer. It is not a discount the AI can give.
+
+Do I get leads, wanted items and quotes?
+With the Sales Agent switched on (Grow > Sales Agent, with Lead capture on), when a customer chooses items Luran records a lead with a "Wanted items" panel (reference, name, quantity, listed price and any price the customer offered). If Quotes are switched on in the Sales Agent and your plan includes them, Luran totals fixed-price items into a quote. The total is worked out by Luran from your listed prices, never by the AI model. A quote is not built when the selection includes an item with a From price or an On request price, because there is no exact price to add up; your team gives that price. No quote is built while the customer has an offer pending. Quotes are available on the Trial, Professional, Growth and Enterprise plans. They are not available on Lite. Lead capture and wanted items work on every plan. If the Sales Agent is off, the Offerings page tells you "Turn on the Sales Agent to capture wanted items and customers' offers." The AI still answers from your list but no lead is created. See the Sales Agent and Leads guide.
+
+What is the Not found tab?
+The Not found tab lists things customers asked for that were not on your list, with how many times each was asked and when it was last asked. You can look at the last 7, 30 or 90 days. Luran keeps only the words and how often they came up, not who asked, and unseen terms are removed after 90 days. Click "Add this" to create the item (the name is filled in for you), or Dismiss to remove the line. After "Add this" the line stays until you dismiss it.
+
+How do I remove or restore an item?
+- Open the item and click "Remove from my AI's list". This archives the item. The AI stops mentioning it and it stops counting toward your plan. Archived items wait on the Archived tab, where you can open one to bring it back (if you are under your item limit) or delete it for good.
+- "Delete for good" cannot be undone. It also deletes the item's photos.
 
 Items and photos by plan
 - Trial: 25 items, 4 photos per item
 - Lite: 100 items, 4 photos per item
 - Professional: 500 items, 8 photos per item
 - Growth: 2,000 items, 8 photos per item
-- Enterprise: unlimited items, 8 photos per item
+- Enterprise (arranged with our team): unlimited items, 8 photos per item
+Only active items count toward the limit. Archived items do not.
+If you reach your item limit you see "You've used all N items your plan allows. Archive one, or upgrade to add more." You can still edit existing items. You cannot add new ones until you archive some or move to a plan with a higher limit. If you lower your plan, the change is blocked while you have more items or photos than the new plan allows.
 
-If you reach your item limit you can still edit existing items. You cannot add new ones until you archive some or move to a plan with a higher limit. If you lower your plan, the change is blocked while you have more items or photos than the new plan allows.
+What happens if my subscription ends?
+The Offerings page becomes read-only. A banner says either "Your free trial has ended, so your list is read-only" or "Your subscription is not active, so your list is read-only". Your items are kept. Choose a plan to switch it back on and change items.
 
-If your subscription is inactive
-The Offerings page becomes read-only until you subscribe again. Team members with the Support Agent role can view Offerings but not edit it.
+Troubleshooting
+- The AI quotes an old price: check the item's price on the Offerings page. Prices are read live, so a wrong price in the list is the usual cause. Also check knowledge base files: an old price written in a file can still appear in a sentence. Remove prices from knowledge files and keep them in Offerings.
+- The AI says an item is not listed: check the name and the "Other names customers use" field. Customers may use another word for it. Look at the Not found tab to see what they typed.
+- The AI does not mention an item: check it is not archived, and that its availability is not Sold out.
+- A photo will not upload: check it is JPEG, PNG or WEBP and under 5 MB, that the item has not reached the photo limit, and that the safety check accepted it.
+- I cannot add items: you may have reached your item limit, your subscription may be inactive, or you may not be a Tenant Admin.
+- An import did nothing: a bad row stops the whole import unless you choose to skip it. Read the preview.
+- Customers on WhatsApp get no photos: photos are sent only for one to three matching items, only for items that have a photo and are not sold out, and may be skipped when a number is very busy.
+
+What Offerings does NOT do
+- No checkout, payment links or order records.
+- No automatic stock updates. When a customer buys, you or your team must change the availability or quantity. Your team confirms with the customer and takes payment.
+- No delivery handling and no item variants such as sizes or colours as separate stock (list each variant as its own item).
+- The AI never says an order is placed or reserved.
+- The AI does not recognise an item from the look of your photos. It matches by names and descriptions.
+- It does not change a price by itself or give discounts.
+- You are responsible for what you list and for keeping it current.

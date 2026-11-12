@@ -1,46 +1,106 @@
-Billing and Payments in Naira (Tenant Version)
+Billing and Payments (Tenant Version)
 
-This file covers paying for Luran in naira. Prices are in the pricing file.
+This file explains how to pay for Luran: subscribing, upgrading, downgrading, cancelling, the billing history page, renewals, failed payments, and which currency and payment provider you get. Prices and plan limits are in the pricing file. US dollar details are also in the file about USD pricing and international billing.
 
-Who can manage billing
+Who can manage billing?
 Only a Tenant Admin can subscribe, change plan, downgrade or cancel. Team members with the Support Agent or Viewer role cannot.
 
-Where to manage it
-Open Settings > Subscription in your dashboard. You can see your current plan, its status, your next billing date and your plan limits there.
+Where do I manage my subscription?
+Open Settings > Subscription in your dashboard. The page is titled "Subscription & billing". It shows:
+- Your current plan and its status: Active, Trial, Past due, Cancelled or Expired.
+- For a paid plan: the billing cycle (monthly or annual), the price per month or year, and your next billing date.
+- Buttons: "Choose a plan" (on a trial) or "Change plan", "Downgrade", "Cancel subscription" and "View history". A button only shows when it applies to you.
+- Plan capabilities: monthly conversations, knowledge base storage, analytics dashboard and more, plus the definition of a conversation.
 
-How to subscribe or upgrade
+Which currency and payment provider will I get?
+Luran takes payment in two currencies.
+- Customers in Nigeria pay in naira (NGN). Naira payments are processed by Paystack.
+- Customers in other countries pay in US dollars (USD). US dollar payments are processed by Flutterwave.
+- You do not pick the currency in a setting. It depends on where you are when you start checkout. If your location cannot be worked out, you pay in USD.
+- The upgrade page and the confirm step show the price in the currency you will be charged. Check the currency and the amount before you pay.
+- While you have an active paid plan (Lite, Professional or Growth), your currency stays the same until the paid period ends, including renewals, upgrades and downgrades. This includes a cancelled plan whose paid period has not ended.
+- If you have no active paid plan (on a trial, never paid, or your plan ended), the currency is worked out again the next time you start checkout. Someone who signed up in Nigeria and subscribes again later from another country is offered USD, and the other way round.
+- There is no way to switch currency yourself while you have a paid plan. If you need a different currency, contact support.
+
+How do I subscribe or upgrade?
 1. Open Settings > Subscription.
-2. Choose "Choose a plan" (on a trial) or "Change plan".
-3. Pick Monthly or Annual billing. Annual costs 10 times the monthly price.
-4. Pay on the secure payment page. Payments in naira are processed by Paystack.
-5. When the payment succeeds, your plan changes. Your plan limits update to the new plan.
+2. Choose "Choose a plan" (on a trial) or "Change plan". The page "Upgrade your plan" opens.
+3. Pick Monthly or Annual with the toggle at the top ("Monthly" or "Annual", marked "save 17%"). The page opens on Annual. Annual costs 10 times the monthly price.
+4. Choose "Select plan" on Lite, Professional or Growth. Professional is marked "Most popular". Your current plan shows "Current plan".
+5. The "Confirm upgrade" window shows the plan, the billing cycle and the total. Choose "Proceed to payment". The window says you will be redirected to Paystack (naira) or Flutterwave (US dollars) to pay securely.
+6. Pay on the provider's page.
+7. You return to Luran and the page "Verifying payment" confirms the payment. When it says "Payment successful", your plan changes and your limits update to the new plan. You are sent back to Settings > Subscription after a few seconds.
 
-Enterprise is not bought from this page. Choose "Contact sales" or write to sales@luranai.com.
+Enterprise is not bought from the plan cards. Choose "Contact sales" or write to sales@luranai.com. If our team has prepared an Enterprise offer for your workspace, Settings > Subscription shows a card titled "Pay for your Enterprise plan" with the number of members, the billing period and the amount, and a "Pay now" button. See the Enterprise section below.
+
+What if I upgrade in the middle of a paid period?
+- In US dollars: an upgrade takes effect straight away. The first payment is reduced by credit for the unused part of your old plan. If the first payment is different from the plan price, the confirm window shows "Today: <amount>, then <plan price>/month" (or /year) and a "Continue to payment" button. The minimum charge is USD 1.00. Your old plan stops renewing once the new payment is confirmed.
+- In naira: the confirm window shows the plan price as the total. Your plan and limits change when the payment is confirmed.
+
+What do the payment result screens mean?
+- "Payment successful": your plan has changed. A confirmation email follows.
+- "Payment pending": the provider has not confirmed the payment yet. You can safely close the page. Luran emails you once your payment is confirmed.
+- "Payment failed": the payment did not go through. Choose "Try again" to return to the upgrade page. If you were charged, contact support and give the date and amount.
+
+What emails does Luran send about billing?
+- A confirmation email after a payment, with the plan, the amount paid, the billing cycle, the next billing date and the payment reference. Keep it as your receipt.
+- A renewal reminder email before a paid plan auto-renews. It shows the plan, the amount and the renewal date. Reminders are sent about 7, 3 and 1 days before renewal.
+- A "Payment Failed" email if a renewal payment does not go through.
+- During the trial, reminder emails before the trial ends.
+Billing emails go to the workspace admin.
+
+Where is my payment history and my receipt?
+Settings > Subscription has a "View history" button. The page "Billing history" is a chronological record of subscription changes: upgrades, downgrades, cancellations and similar changes, with the date, the plan before and after, the status change and the reason when there is one. It is not a list of invoices and it does not show amounts. Use the confirmation email as your receipt, and your provider's own payment emails if you received them.
 
 Trial
-Your trial is free and lasts 30 days. You cannot cancel a trial. It ends by itself. Subscribe before it ends to keep your features. Luran sends reminder emails before the trial ends.
+Your trial is free and lasts 30 days. You cannot cancel a trial. It ends by itself. Subscribe before it ends to keep your features. Luran sends reminder emails before the trial ends. When the trial ends, protected features stop until you subscribe.
 
-Renewals
-Paid plans renew every billing period (about 30 days for monthly plans, one year for annual plans). If a renewal payment fails, your subscription shows Past due and protected features are blocked until a payment succeeds.
+How do renewals work?
+Paid plans renew every billing period (about 30 days for monthly plans, one year for annual plans). Your next billing date is shown on Settings > Subscription. If a renewal payment fails, your subscription shows Past due and protected features are blocked until a payment succeeds.
 
-Downgrading
-1. Open Settings > Subscription and choose Downgrade.
-2. Pick a lower plan.
-3. Luran checks that your current usage fits the smaller plan. If it does not, the downgrade is blocked and the page lists what to reduce first. It can be knowledge sources, storage, team members, URL knowledge sources, flows, automation actions, meeting booking and quotes, Slack and CRM notifications, WhatsApp numbers, or Offerings items or photos. If you are over your conversation limit this month you only get a warning.
-When it applies: a downgrade in naira takes effect immediately. Your plan and its limits change at once, and the lower price applies from your next renewal. The current billing period is not refunded.
+How do I downgrade?
+1. Open Settings > Subscription and choose "Downgrade". (It shows when there is a lower paid plan to move to. It does not show on a trial.)
+2. Pick a lower plan and choose "Downgrade to this plan".
+3. The "Confirm downgrade" window shows your current plan, the new plan, the new price and a list of what you will lose. Choose "Confirm downgrade".
+4. Luran checks that your current usage fits the smaller plan. If it does not, the downgrade is blocked and the page shows "What needs to be reduced" with what you have now and what the smaller plan allows. It can be flows, automation actions, knowledge sources, storage, team members, URL knowledge sources, meeting booking and quotes, Slack and CRM notifications, WhatsApp numbers, or Offerings items or photos. Reduce those, then try again. Going down to Lite also needs meeting booking, quotes and Slack and CRM notifications to be switched off. If you are over your conversation limit this month you only get a warning.
 
-Cancelling
-1. Open Settings > Subscription and choose Cancel subscription.
-2. You can say why you are cancelling (this is optional), then confirm.
-Your subscription stays active until the end of the billing period. No refund is issued.
+When does a downgrade take effect?
+- In naira: immediately. Your plan and its limits change at once. The lower price applies from your next renewal. The current billing period is not refunded.
+- In US dollars: at the end of the current billing period. You keep your current plan until then. When the period ends you must check out on the smaller plan to keep your subscription. Nothing is charged automatically. The "Downgrade scheduled" window tells you the amount and the date. No refund.
 
-Payment history
-Settings > Subscription has a "View history" button.
+How do I cancel my subscription?
+1. Open Settings > Subscription and choose "Cancel subscription". It shows for an active paid plan. On a trial the page says trials expire automatically and do not need cancelling.
+2. You can say why you are cancelling (this is optional), then choose "Cancel subscription" and confirm with "Yes, cancel". "Keep subscription" goes back.
+3. Your subscription stays active until the end of the billing period and the page shows that date. No refund is issued.
+In US dollars, renewals stop right away but the status on your Subscription page can still read Active until the paid period ends. After a cancellation, Settings > Subscription shows a "Subscription updated" message.
+Cancelling a subscription does not delete your account or your data. Protected features are blocked after the paid period ends until you subscribe again. See the account deletion guide to delete your workspace.
 
-If a payment problem blocks your account
-- Check the status shown in Settings > Subscription.
-- Check that your payment method has enough funds and is allowed for online payments.
-- If the page still shows Past due after a successful payment, contact support.
+What about refunds?
+Luran does not issue refunds. A downgrade or cancellation does not refund the current period. If a payment looks wrong (a double charge, or a charge without a plan change), contact support with the date and amount.
+
+How does Enterprise billing work?
+Enterprise is arranged with our team. The public pricing page shows NGN 3,000 or USD 3 per team member per month, and the yearly price is 10 times the monthly price. Our team prepares an offer for your workspace with the number of members and the billing period. The amount comes from those two things. The offer is valid for 14 days and can be paid once, by card. You pay it from Settings > Subscription ("Pay for your Enterprise plan", then "Pay now") in your own currency. If the offer has expired, ask our team for a new one. Contact sales at sales@luranai.com.
+
+What if I was given free access?
+Luran sometimes adds free days of a paid plan to a workspace, with no card needed. You get a "Welcome back to Luran" email saying how many days and which plan, and the date the access ends. Before it ends you get an email that it is ending soon, and when it ends you get a final email. Your data, integrations and configuration are kept. To keep full access, subscribe to a plan before the access ends. There is no promo code box in the dashboard. Free access is applied to the workspace by Luran.
+
+Troubleshooting
+- I paid but my plan did not change. Wait a few minutes and refresh Settings > Subscription. If the page showed "Payment pending", the provider has not confirmed yet and you will get an email when it does. If it still shows the old plan after that, contact support with the payment reference from your payment email.
+- The page says Past due. A renewal payment failed. Check that your card has enough funds, has not expired, and is allowed for online payments, then start a new payment from Settings > Subscription (or contact support if you cannot). Protected features are blocked until a payment succeeds. If it still shows Past due after a successful payment, contact support.
+- I see "Contact us" instead of "Select plan". Card checkout in that currency is not available for your workspace right now. The message reads "Card checkout in this currency is not available yet. Please contact us." Contact us from that button.
+- "This payment does not match the checkout. You have not been upgraded; contact support if you were charged." The amount or currency paid did not match the checkout that was started. Contact support with the date and amount.
+- "Your subscription changed while we processed this request. Please review it and try again." Another change happened at the same moment. Reload Settings > Subscription, check your plan, and try again.
+- "We could not complete your upgrade. Please try again or contact support." Try again; if it repeats, contact support.
+- The price is in the wrong currency. The currency follows where you are when you start checkout, unless you already have an active paid plan. Check the amount and currency in the confirm window before you pay.
+- I cannot see Change plan or Cancel subscription. Each button shows only when it applies (for example, Cancel subscription needs an active paid plan, and Growth is the highest plan you can buy yourself). Support Agents and Viewers may see the buttons, but only a Tenant Admin can complete a subscribe, change, downgrade or cancel; for anyone else the action is refused. Ask your Tenant Admin, or contact sales for more volume.
+- A downgrade is blocked. Read "What needs to be reduced" and lower those items first.
+
+What Luran does NOT do
+- Luran does not refund the current period when you cancel or downgrade.
+- Luran does not let you choose your currency in a setting or switch it while you have a paid plan.
+- Luran does not charge per message. Plans count conversations.
+- Luran does not list invoices with amounts on the Billing history page. That page records subscription changes.
+- Luran does not charge the smaller plan automatically after a USD downgrade. You check out on it when the period ends.
 
 Account deletion is separate
 Cancelling a subscription does not delete your account. See the account deletion guide.

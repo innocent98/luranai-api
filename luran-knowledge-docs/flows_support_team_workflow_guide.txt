@@ -1,93 +1,92 @@
-Flows, Support Operations and Team Workflow Guide (Tenant Version)
+Flows, templates, team roles and how the pieces fit together (Tenant Version)
 
 Purpose
-This guide explains how to run support in Luran using flows, the Support queues, tickets and team roles.
+This guide explains Flows in Luran: what they are, how to build and activate one, how customers reach a flow, how to read executions and analytics, the limits on each plan, and how flows fit with the AI, your team and the Support inbox. For chats that need a person (takeover, tickets, Missed), see the Tickets and Inbox guide. For actions in your own systems, see the Automation guide.
 
-Part A: Flows
+What is a flow?
+A flow is a fixed path for a repeatable customer request. Use a flow when you want the same steps every time: a menu, a troubleshooting path, a booking question list, a lead qualification, a refund request. A flow can send messages, ask questions with buttons, collect typed answers, branch on what it collected, search your knowledge base, write an AI reply, run an automation action in your system, call an API directly, hand over to a person, and end.
+The AI answers open questions from your knowledge. A flow handles the requests where you want control. They work together: flows for repeatable requests, the AI for open questions, people for exceptions.
 
-What flows are for
-A flow is a fixed path for a repeatable customer request. Use a flow when you want the same steps every time, such as a menu, a troubleshooting path or a booking question list.
+Where do I find flows?
+In the dashboard sidebar, under Build, open Flows. The page says "Automated conversation workflows with branching logic, knowledge lookups, and external integrations." With no flows yet you see "Get started with Flow Automation" and two options: "Start with a template" ("Browse pre-built templates for lead qualification, support routing, and onboarding") and "Create custom flow" ("Build from scratch with full control over triggers, nodes, and branching logic"). Once you have flows you can search them and filter by status. Each flow shows its trigger (for example Manual or Keyword).
 
-Common flow uses
-- onboarding and setup help
-- billing issue triage
-- account access help
-- service request questions
-- preparing a handover to your team
+How do I create a flow from scratch?
+1. Open Build > Flows and click "Create custom flow".
+2. In the "Create Custom Flow" window enter a Flow Name (at least 3 characters) and a Description (at least 10 characters).
+3. Optionally set a Router Label (the display name customers see in the start menu), a Router Description, and tick "Hide this flow from start menu" if you do not want it listed.
+4. Click "Create Flow". Luran creates the flow as a draft with two starter steps (a welcome message and an end message) and opens the builder.
+5. Build the steps (see below), then save. The builder shows "Unsaved changes", "All changes saved" or "Save failed".
+6. Test it, then activate it.
 
-Create a flow
-1. Open Flows from the sidebar (under Build).
-2. Create a flow, or start from a template.
-3. Add and connect steps to match your process.
-4. Test the main paths.
-5. Activate the flow when it is ready for customers.
+How do I create a flow from a template?
+1. Open Build > Flows and click "Start with a template", or open the Templates page.
+2. Browse by category. Each template shows its trigger and how many steps it has.
+3. Open one to see "Flow metrics", "Template info", "Setup steps" and "Flow structure" before you use it.
+4. Click "Use Template", enter a flow name and confirm. The new flow is a draft that you must activate yourself.
+Some templates need a higher plan. If yours does not include it you see a message like "This template requires professional tier or higher... Please upgrade your subscription." The template list includes starters such as Welcome and Lead Qualification, FAQ Handler, Billing Inquiry, Feature Request, Customer Feedback and Upgrade Inquiry (Lite and above) and Product Demo Request, Bug Report, Appointment Booking and Refund Request (Professional and above). The Templates page shows exactly what is available to you. Always read through a template and edit it to match your business before you activate it. A template flow counts toward your flow limit.
 
-Flow states
-- Draft: work in progress
-- Active: available to customers
-- Paused: switched off for now
-- Archived: retired
+What steps can a flow have?
+In the builder the palette groups steps as Input, Logic, Actions and End.
+- Message: show a message and continue ("Send a clear message to your customer").
+- Question: ask a multiple-choice question with buttons and route by the answer. Save the choice with "Save selected answer as".
+- Text Input: ask the customer to type something and save it ("Save typed answer as"). You can validate the format, for example an email address, and set a message for invalid input.
+- Condition: route a customer down different paths based on what was collected, with a default path.
+- Knowledge Lookup: search your knowledge base and save the result ("Pull relevant answers from your knowledge base").
+- AI Reply: generate a contextual AI response at this step, optionally using a knowledge lookup.
+- Automation Action: run one of your reusable automation actions from the Automation page (see the Automation guide). Routes: Success, Failure, and Approval Required.
+- Direct API Call: call an external endpoint directly from the flow. Method POST, GET, PUT or PATCH, a URL, a timeout and an error step. It is available on Professional and above.
+- Escalate to Team: hand off to a human teammate. Luran creates a ticket in Support > Tickets and alerts your team. You can set the message to the customer and the reason.
+- End Conversation: close the flow with a final message.
+Every step needs to lead somewhere. Luran checks the flow when you save and refuses a flow where a Question, Condition or other step has no next step, or where a step points to a step that does not exist, with a readable message. The builder works best on a desktop or laptop screen. On a phone it says "Desktop only".
 
-Check before you activate
-- every choice is clear to the customer
-- there is a way to reach a person where needed
-- there are no dead ends
-- the wording matches your tone
+How do variables work in flows?
+A variable is a named value saved by an earlier step. Later steps can show it in a message with double curly braces, for example "Thanks {{customer_name}}". Choose short names such as customer_order_number. Built-in variables include the current user message, the conversation session ID and the current timestamp. If a variable was never saved, the placeholder stays as plain text in the message, so check the name matches exactly. A stored automation result looks like { status_code, success, data }, so read a field as {{order_result.data.status}}.
+
+How do customers reach a flow?
+- Start menu: when a customer opens your web chat and you have active flows that are not hidden, the chat first shows "How can we help you today? Please choose an option:" with a button for each flow (using its Router Label, or the flow name) and a "Get Instant Help" button that opens a chat with the AI assistant. Tick "Hide this flow from start menu" for a flow you do not want listed.
+- Keyword: a flow that has trigger keywords (some templates do) starts when the customer's message contains one of its keywords as a whole word. Keywords are shown on the flow but cannot be edited on the flow page.
+A flow only runs when it is active and your plan allows it. In "Human only" mode (Settings > AI Configuration > who answers first) flows are skipped and your team is alerted straight away.
+
+How do I activate, pause or delete a flow?
+- Activate: click Activate and confirm: "This flow will start running immediately and will be triggered by matching messages." A flow starts as a draft. Luran refuses to activate a flow whose Automation Action step points to an action that no longer exists.
+- Deactivate: "The flow will no longer run in conversations. You can reactivate it anytime."
+- Delete: permanent: "The flow and its execution history will be permanently deleted." Cannot be undone.
+Flow states: Draft (work in progress), Active (available to customers), Paused (switched off for now), Archived (retired). Archived flows do not count toward your plan's flow limit.
+Check before you activate: every choice is clear to the customer, there is a way to reach a person where needed, there are no dead ends, and the wording matches your tone.
+
+How do I see how a flow is doing?
+- Execution history (open a flow, then Executions): every time the flow ran, newest first. Filter by status (All, Completed, Failed, Running, Pending, Cancelled). Open one to see Timing, Status, Collected data and Result data. "This flow hasn't been triggered yet" means it has not run since activation.
+- Analytics (open a flow, then Analytics): Total executions, Success rate, Avg completion time, Last execution, and a breakdown of outcomes.
+Use these to find where customers drop off, then edit the flow.
 
 Flow limits by plan
-- Trial: the plan shows 1 flow, but the limit on steps per flow is 0, so a Trial flow cannot hold steps. Flows work from Lite.
-- Lite: 3 flows, up to 20 steps (nodes) per flow
-- Professional: 10 flows, up to 50 steps per flow
-- Growth: 25 flows, up to 100 steps per flow
-- Enterprise: unlimited
-Webhooks inside flows: Professional up to 3 per flow, Growth up to 10 per flow, Enterprise unlimited. Not on Trial or Lite.
-If you cannot create a flow, check your flow count against your plan, your subscription status and your role.
+- Trial: 1 flow
+- Lite: 3 flows
+- Professional: 10 flows
+- Growth: 25 flows
+- Enterprise (arranged with our team): not limited by the plan
+Direct API Call steps (webhooks) per flow: Professional up to 3, Growth up to 10, Enterprise not limited. Not available on Trial or Lite.
+Automation actions: Trial 2, Lite 2, Professional 15, Growth 40, Enterprise not limited.
+When you reach the flow limit you see "Flow limit reached for your current plan." and an "Upgrade your plan" link. At the limit you cannot create flows, but you can edit existing ones; archive or delete one to free a slot. If your subscription is cancelled or expired you see "Subscription is cancelled or expired. Renew to create flows." If you cannot create a flow, check your flow count against your plan, your subscription status and your role. Lowering your plan is blocked while you have more flows than the new plan allows.
 
-Automation and automation actions
-Automation (under Build) lets Luran do things in your systems during a conversation, such as looking up an order or creating a record, by securely calling your APIs. Automation actions per plan: Trial 2, Lite 2, Professional 15, Growth 40.
-
-Part B: Support operations
-
-Open Support in the sidebar. It has two tabs: Conversations and Tickets.
-
-Conversations
-1. Filter the list by status.
-2. Open a conversation.
-3. Take over a chat that needs a human and reply to the customer.
-4. Resolve the chat when it is done.
-You can see whether the customer is Active, Away or Offline.
-Only one person can take over a chat. If another agent has already taken it, you cannot.
-
-Tickets
-When the AI escalates a chat, a ticket is created for it.
-Ticket statuses: Open, In Progress, Resolved, Closed, and Missed. A ticket becomes Missed when nobody takes the chat in time. The customer gets a notice. A Missed ticket can still be taken over.
-Priority levels: low, medium, high, urgent.
-- Filter tickets by status, priority and "Assigned to me".
-- A Support Agent can resolve only the tickets assigned to them. A Tenant Admin can resolve any ticket.
-- Only a Tenant Admin can close a ticket.
-- Add a resolution note when you resolve. It is optional.
-- When an agent resolves a ticket, the customer is asked to rate the help they got.
-
-Part C: Roles
+Who can do what? (team roles)
 Luran has three roles.
-- Tenant Admin: full control. Invites and manages team members, sets AI, widget and subscription settings, closes tickets.
+- Tenant Admin: full control. Invites and manages team members, builds flows and automations, sets AI, widget and subscription settings, closes tickets.
 - Support Agent: takes over chats and works tickets assigned to them.
 - Viewer: read-only.
-Only a Tenant Admin can invite people, and only as Support Agent or Viewer. Open Team Members, choose Invite member, enter the email and name, pick the role and send the invitation.
-Your plan sets how many team members you can have in total, and you count as one: Trial 1, Lite 3, Professional 10, Growth 20, Enterprise unlimited. You can invite that number minus the people who already have an active account, so a new Lite workspace can invite 2 more. If invitations fail, check your limit and your subscription status.
+Only a Tenant Admin can invite people, and only as Support Agent or Viewer. Open Team Members, choose Invite member, enter the email and name, pick the role and send the invitation. Your plan sets how many team members you can have in total, and you count as one: Trial 1, Lite 3, Professional 10, Growth 20, Enterprise not limited. You can invite that number minus the people who already have an active account, so a new Lite workspace can invite 2 more. If invitations fail, check your limit and your subscription status.
+Flows, Automation and Sales Agent settings are for Tenant Admins.
 
-Part D: AI, flows and people together
-A good order is:
+How do flows, the AI and my team work together?
 1. Flows handle repeatable requests.
-2. The AI answers open questions from your knowledge.
+2. The AI answers open questions from your knowledge base and Offerings list.
 3. People handle exceptions and anything the AI cannot answer.
 You choose who answers first in Settings > AI Configuration: AI first, AI with human handoff, or Human only.
+When a chat needs a person, agents with the Luran Agent App get a full-screen alert on their phone, the first to tap takes over, and if nobody takes it in time the ticket becomes Missed. Email alerts also go out.
 
-When a chat needs a person
-Agents with the Luran Agent App are alerted full-screen on their phone. The first agent to tap takes over. If nobody takes it in time, the ticket is marked Missed. Email alerts also go out.
-
-Part E: Where to find things
-- Flows: Flows
+Where do I find things?
+- Flows and templates: Build > Flows
+- Automation actions and keys: Build > Automation
 - Chats that need a person: Support > Conversations
 - Cases: Support > Tickets
 - Invite staff: Team Members
@@ -95,9 +94,25 @@ Part E: Where to find things
 - Chat appearance: Widget > Configuration
 - Results: Analytics
 
-Part F: Weekly routine
+A weekly routine
 1. Review chats that were escalated or missed.
 2. Look at unresolved tickets.
 3. Note questions that repeat.
 4. Add knowledge for them, or build a flow.
-5. Check ratings in Analytics > Customer Ratings.
+5. Check flow analytics for flows that fail or lose customers.
+6. Check ratings in Analytics > Customer Ratings.
+
+Troubleshooting
+- My flow does not start: it must be active, and either listed in the start menu (not hidden) or have a keyword the customer used. Check that "Who answers first" is not "Human only".
+- Customers see the start menu but my flow is missing: it is a draft, paused, archived or hidden.
+- I cannot activate a flow: an Automation Action step may point to an action that was deleted. Open the step and choose an existing action.
+- I cannot save a flow: read the message. A step usually has no next step or points to a missing step. A flow with more Direct API Call steps than your plan allows is refused.
+- A message shows {{name}} as text: an earlier step did not save a variable with that exact name.
+- The Automation Action step shows no actions: go to Build > Automation, edit the action and turn on "Available in Flows". The action must also be active.
+- A step loops: make sure every Question option and Condition has its own next step.
+
+What flows do NOT do
+- They do not run on a schedule or start by themselves without a customer message.
+- They do not change a flow's keywords from the dashboard page.
+- They do not answer from outside your knowledge, Offerings list and the actions you set up.
+- They do not edit themselves: nothing changes in a live flow until you save and the flow is active.

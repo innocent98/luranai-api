@@ -1,48 +1,119 @@
-Sales Agent and Leads (Tenant Version)
+Sales Agent and Leads: capturing, scoring and following up buyers (Tenant Version)
 
-What the Sales Agent does
-When a customer shows buying interest in chat, such as asking about price, asking for a demo or showing they want to buy, the Sales Agent:
-- asks the qualification questions you set
-- captures the customer's details and creates a lead
-- scores the lead
-- alerts your sales contact when a lead is ready
-- offers meeting booking
-- builds a quote
+What does the Sales Agent do?
+When a customer shows buying interest in chat, such as asking about price, asking for a demo or saying they want to buy, the Sales Agent can:
+- ask the qualification questions you set, one at a time
+- collect the customer's name, email and company in the conversation, not as a form
+- create a lead and score it
+- alert your sales contact when the lead is ready
+- offer meeting booking in the chat
+- build a quote
+Support conversations are never interrupted: the Sales Agent only steps in when the customer's message looks like buying interest. The Sales Agent works on the web chat widget and the hosted chat page. On WhatsApp it captures leads and can build quotes from your Offerings items (sent as plain text), but the in-chat meeting picker is a web chat feature.
 
-Where to set it up
-Open Sales Agent in the dashboard sidebar, under Grow. The page has these sections:
-- Agent capabilities: switches for Sales Agent mode, Lead capture, Meeting booking and Quotation generator
-- Meeting availability
-- Lead routing: your CRM, meeting calendar, how to notify you, a notification email, a Slack webhook URL and a CRM webhook URL
-- Lead capture triggers
-- Qualification questions
-- Pricing configuration: plan name, base price, per-seat price, minimum and maximum users and annual discount, used to build quotes
+Who can use it?
+Sales Agent settings and the Leads pages are for Tenant Admins. In the sidebar, under Grow, you find Website Auditor, Leads and Sales Agent.
 
-Leads
-Open Leads in the sidebar, under Grow. Each lead shows the customer, what they wanted, their score, where the chat came from and the status.
-- Status: New, Contacted, Qualified or Converted.
-- Score tiers: Cold (under 31), Warm (31 and above), Hot (61 and above) and Sales Ready (86 and above).
-- A lead's score is kept at its highest value during chat. A later message does not lower it.
-- Open a lead to see the signals behind the score, the conversation and the quote.
-- If the customer chose items from your Offerings catalog, a "Wanted items" panel lists them, with the price and any offer the customer made.
-- Export CSV and Sync to CRM buttons are shown on the Leads page but are not available yet.
+How do I switch the Sales Agent on?
+1. In the sidebar, under Grow, open Sales Agent. The page title is "Sales agent" and a pill at the top shows "Agent active" or "Agent off".
+2. In "Agent capabilities", switch on "Enable Sales Agent mode". It is off by default for a new workspace. The text says it detects buying intent on every message and triggers the flows below.
+3. Keep "Lead capture" on. It asks qualifying questions and collects name, email and company conversationally. It is on by default.
+4. Optionally switch on "Meeting booking" and "Quotation generator" (see "Which plans include what").
+5. Set the other sections below (routing, triggers, questions, pricing) and click "Save changes". The page confirms with "Sales Agent configuration saved." "Discard" throws away unsaved changes.
+The Sales Agent only works when both "Enable Sales Agent mode" and "Lead capture" are on.
 
-Alerts
-When a lead reaches Sales Ready, you are alerted by email and in the dashboard. If you set a Slack webhook or a CRM webhook, Luran also sends the alert there.
+What are the sections of the Sales Agent page?
+- Agent capabilities: the four switches above: Enable Sales Agent mode, Lead capture, Meeting booking, Quotation generator.
+- Meeting availability: shown when Meeting booking is on.
+- Lead routing: CRM integration, Meeting calendar, Notify via (Email, Slack, In-app, CRM), Notification email, Slack webhook URL, CRM webhook URL.
+- Lead capture triggers: which kinds of message start the lead flow.
+- Qualification questions.
+- Pricing configuration: shown when the Quotation generator is on.
 
-Quotes
-- The total is worked out by Luran from your pricing configuration or from your Offerings items, never by the AI model. The AI cannot make up a price.
-- The quote is attached as a PDF to the alert your sales contact receives.
-- If the customer gave a valid email address, Luran emails them the quote and the PDF. This is sent from "<your company name> via Luran". Replies go to your sales contact address.
-- On WhatsApp, a quote built from Offerings items is sent as plain text.
-- Offerings has no checkout, payment links or order records. Your team confirms with the customer and takes payment.
+Which messages trigger the lead flow?
+In "Lead capture triggers" you choose the kinds of message that start the lead flow: Pricing inquiry ("How much does this cost?"), Demo request ("Can I see a walkthrough?"), Enterprise prospect ("We have 500 staff..."), Product demo request (counts as a demo request) and Lead qualification (counts as purchase intent). Luran classifies every message, so a casual mention of price on a support question does not usually start the lead flow. A new workspace starts with Pricing inquiry, Demo request, Enterprise prospect and purchase intent switched on.
 
-Which plans include what
-- Lead capture, scoring, and email and dashboard alerts are available on every plan.
-- Meeting booking and quotes, and Slack and CRM notifications, are available on Trial, Professional, Growth and Enterprise. They are not included on Lite.
-- Lite does not include meeting booking, quotes or Slack and CRM notifications. If you are on Professional or Growth, you must switch these off in the Sales Agent settings before Luran lets you downgrade to Lite. Lead capture and email alerts work on every plan.
+What are qualification questions?
+Questions the AI asks conversationally, one at a time, before it asks for contact details. A new workspace starts with three: "How large is your team?", "What problem are you trying to solve?" and "What is your expected timeline to get started?". Type a question and press Enter or click "Add question" to add one. Remove a question you do not need. Keep them short and ask for the customer's name, contact and need.
 
-Tips
-- Write short qualification questions. Ask for the customer's name, contact and need.
-- Keep your Offerings list and your pricing configuration current. Quotes use them.
-- Check Leads daily. A Sales Ready lead is waiting for your reply.
+How do I set meeting availability?
+Switch on "Meeting booking", then in "Meeting availability" set:
+- Days available (Mon to Sun; at least one)
+- Start time and End time (the end must be after the start)
+- Slot length: 15, 30 or 60 minutes
+- Buffer between meetings: No buffer, 15 min or 30 min
+- Time zone (your browser's zone is offered first)
+A new workspace starts with Monday to Friday, 09:00 to 17:00, 30-minute slots, a 15-minute buffer and the UTC time zone, so set your own time zone. When a customer wants to book, the chat shows open slots and the customer books without leaving the conversation. A slot that is in the past, outside your hours or already taken cannot be booked. A booked slot, plus its buffer, is removed from the list. The customer gets a confirmation email and you get an alert. The booked meeting shows on the lead's page under Meeting.
+Meeting calendar sync (Google Calendar, Outlook, Calendly) is not available: the Meeting calendar field is switched off. Meetings use the availability window you set.
+
+How do alerts work?
+Under Lead routing, "Notify via" has four switches: Email, Slack, In-app and CRM. A new workspace starts with Email on and the others off.
+- Email: goes to the Notification email you enter. If you leave it empty it goes to the first Tenant Admin of your workspace.
+- In-app: shows in the notification bell in the dashboard.
+- Slack: paste a Slack Incoming Webhook URL ("Create an Incoming Webhook in Slack and paste its URL"). Leave it blank to disable Slack posts. The post links to the lead in your dashboard.
+- CRM: paste a webhook URL. HubSpot, Salesforce, Pipedrive and Zoho CRM do not accept Luran's format directly: connect them through Zapier or Make. Create a "Catch Hook", paste its URL, then map the lead fields in Zapier or Make to your CRM. Leads that reach Sales Ready are sent to that URL as a POST with the lead's details: id, name, email, company, team size, industry, intent, score, status, source, campaign (UTM) data and created time, and the customer's wanted items when there are any. If the CRM replies with an id, Luran saves it on the lead.
+Alerts are sent when:
+- a lead reaches Sales Ready (score 86 or more), once per lead
+- a quote is created
+- a meeting is booked
+- a customer asks for items from your Offerings list ("New item request")
+Email alerts include the customer's name, email, phone (when known), company, the channel, the quote total and lines, and a link to the lead in your dashboard.
+If a Slack or CRM delivery fails: a temporary problem (server error or no answer) is retried; a permanent refusal (for example a wrong URL) is not retried. Webhook addresses that point to private or internal networks are blocked.
+
+How are leads scored?
+Each lead gets a score from 0 to 100 from signals in the conversation. Each fired signal adds its weight:
+- Provided email: 20
+- Mentioned company name: 10
+- Team size over 50: 15
+- Enterprise or corporate (for example the company or industry looks like a bank, corporate or group): 20
+- Asked about specific features: 10
+- Requested a demo: 15
+- Mentioned a competitor: 10
+- Said "ready to buy": 25
+- Came from a paid ad (UTM): 5
+- Chose items from the catalog: 15 (shown only when it happened)
+- Made a price offer: 5 (shown only when it happened)
+The score is capped at 100. A lead's score is kept at its highest value during the chat: a later message does not lower it.
+Score tiers: Cold (under 31), Warm (31 and above), Hot (61 and above) and Sales Ready (86 and above).
+
+How do I use the Leads page?
+In the sidebar, under Grow, open Leads. Each row shows Lead, Intent, Score, Source, Status and Captured. At the top four cards show New this week, Avg lead score, Sales-ready (score 86+) and Pipeline value (from quotes sent).
+- Filter by status: All, New, Contacted, Qualified, Converted.
+- Filter by intent: All intents, Pricing Inquiry, Demo Request, Qualification.
+- Sort by Score (high), Score (low), Newest first or Oldest first.
+- Source shows where the chat happened: the website widget, the hosted chat page or WhatsApp.
+- Click a lead to open it. The lead page shows the conversation, the Wanted items panel (when the customer chose items from your Offerings list, with price and any offer the customer made), the quote, the Lead score with each signal that fired, Captured details (full name, email, company, team size, industry, intent), Source and journey (landing page, campaign, channel, first seen), Meeting, CRM delivery status and Status.
+- Status moves forward one step at a time with the button on the lead: New, Contacted, Qualified, Converted ("Mark as contacted", "Mark as qualified", "Mark as converted").
+- The Export CSV and Sync to CRM buttons on the Leads page are shown but not available. To get leads into a CRM, use the CRM webhook above.
+Check Leads daily. A Sales Ready lead is waiting for your reply.
+
+How do quotes work?
+1. Switch on "Quotation generator" (available on plans that include it).
+2. Set the "Annual discount (0-100%)" and add at least one pricing tier. For each tier set Plan name, Base price, Per-seat overage, Min users and Max users, then click "Save tier". Prices in this form are in naira. A base price of 0 means "Custom / contact sales". Max users must not be lower than Min users.
+3. When a customer asks for a price, the AI collects what it needs, such as team size and the plan they are interested in.
+4. Luran works out the total itself: the base price of the matching tier, plus the per-seat price for every user above the tier's Max users, minus the annual discount. The AI model never supplies a price, so it cannot make one up.
+5. The quote shows in the chat. If the customer gave a valid email address, Luran emails them the quote and the PDF automatically, from "<your company name> via Luran". The email has a generic greeting and the reply goes to your sales contact address. The AI cannot promise an email by itself: only Luran confirms it, and in the chat it says the quote was sent to a masked address or that it could not be sent just now. This customer email is sent for web chat and the hosted chat page. It is not sent for WhatsApp. A daily limit protects against abuse, so after many quote emails the customer still sees the quote in chat but no email is sent.
+6. The quote total and lines, with a PDF attached, go to your sales contact in the alert email.
+7. If the customer chose items from your Offerings list, the quote is built from your listed prices instead (see the Offerings guide). On WhatsApp this quote is sent as plain text. Quotes are not built while a customer's price offer is pending, or when a chosen item has a From price or no price.
+Offerings has no checkout, payment links or order records: your team confirms with the customer and takes payment.
+
+Which plans include what?
+- Lead capture, scoring, and email and in-app alerts are available on every plan.
+- Meeting booking and quotes, and Slack and CRM notifications, are available on Trial, Professional, Growth and Enterprise. They are not included on Lite. On Lite these switches are locked on the page with an upgrade nudge; saving a Lite workspace with them turned on is refused.
+- Downgrading to Lite: if you are on Professional or Growth and want to downgrade to Lite, you must first switch off Meeting booking, the Quotation generator and Slack and CRM notifications in the Sales Agent settings. If these were left on, Lite behaves as if they were off: no quote cards, no meeting picker and no Slack or CRM posts, while lead capture, scoring and email and in-app alerts keep working.
+
+Troubleshooting
+- No leads appear: check that "Enable Sales Agent mode" and "Lead capture" are both on, and that the message types you expect are switched on under "Lead capture triggers". A casual question does not start the lead flow.
+- No email alerts: check "Email" is switched on under Notify via, check the Notification email for typing mistakes, and check spam. If it is empty, alerts go to the first Tenant Admin.
+- No Slack or CRM alerts: your plan may not include them; the channel must be switched on and the URL pasted; the URL must be a public address. The lead page shows the CRM delivery status: Delivered, Delivery failed or Not pushed to a CRM.
+- No quote or meeting picker: check your plan includes them (not Lite), the switch is on, and for quotes that at least one tier exists and matches the team size.
+- Meeting booking says a slot is unavailable: the slot was just taken or is outside your hours. Pick another slot.
+- Lead score looks low: open the lead and read the Lead score panel to see which signals fired.
+- Save fails with a plan message: Meeting booking, quotes, Slack and CRM need a plan that includes them.
+
+What the Sales Agent does NOT do
+- It does not take payment, send invoices or place orders.
+- It does not set a price by itself, give discounts or agree to a price lower than your listed price. It never agrees to a lower price.
+- It does not sync to Google Calendar, Outlook or Calendly.
+- It does not send customers marketing messages.
+- It does not export leads to CSV from the dashboard yet.
+- It does not message leads first: it only talks to people who start a chat.

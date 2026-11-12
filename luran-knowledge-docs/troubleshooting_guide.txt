@@ -1,0 +1,137 @@
+Luran Troubleshooting Guide: Symptom, Likely Cause, What to Do (Tenant Version)
+
+How to use this file
+Find the symptom you see. Each entry gives the likely cause and the first thing to try, then names the guide with the full detail. If nothing here helps, contact Luran through the Contact page on the Luran website (https://www.luranai.com/contact), and tell us what you did, what you expected and what you saw (and a screenshot if you can).
+
+THE AI IS NOT ANSWERING
+
+Why does the AI not reply in my chat?
+- Who answers first is Human only. New workspaces start there. Open Settings > AI Configuration and choose AI first or AI with human handoff. The banner "AI is not answering yet" on Overview, Widget and Knowledge says which cause applies, and its button "Let AI answer first" switches you to AI with human handoff.
+- You have no Active knowledge source. Open Knowledge Base and check for sources that are Processing or Failed.
+- You reached your monthly conversation limit, or your Trial or subscription ended. Check Settings > Subscription.
+Detail: ai_support_operations_playbook.txt, getting_started_walkthrough.txt.
+
+Why are the answers wrong, weak or generic?
+- Your knowledge is missing, out of date or not written the way customers ask. Add or update sources and make sure the key ones are Active.
+- Prices and availability should live in Offerings, not only in a document. Keep Offerings current.
+- Sources still Processing may give incomplete answers.
+- Turn on Knowledge grounding in Settings > AI Configuration so the AI answers factual questions only from your knowledge.
+- Use the Website Auditor gaps page to find questions your content does not answer yet.
+Detail: ai_support_operations_playbook.txt, website_auditor_guide.txt.
+
+Why does the AI say it will connect me to a person when I did not expect it?
+Low confidence and No retrieval are set to Escalate, which AI with human handoff does automatically. An automation action that requires approval also offers a person. A customer who asks for a person is always handed over.
+
+THE WIDGET
+
+Why does the chat button not appear on my website?
+- Wrong, missing or space-padded tenant ID or public key. Copy the snippet again from Widget > Installation.
+- The key does not start with pk_live_ (the widget stops and logs "Invalid API key format").
+- The first script did not load: an ad blocker or your site's Content Security Policy may be stopping cdn.luranai.com. The two script tags must stay in order.
+- The snippet is only on some pages. It must be on every page where you want the chat.
+- The snippet runs twice. Remove the duplicate.
+- In the browser's Network tab, the widget configuration request shows 401 (key not valid), 403 (key belongs to another workspace) or 404 (tenant ID wrong).
+Detail: widget_integration_guide.txt.
+
+The chat opens but nothing happens when I type
+Check Who answers first, your knowledge sources, your plan limits and your subscription status, as above.
+
+I changed the widget colors or greeting but the site did not change
+Changes apply to the live widget without re-pasting the snippet. Reload the page or open it in a private window. If it still looks old, confirm you saved the change in Widget > Configuration.
+
+I get a CORS error in my browser console
+The Luran widget is handled for you. A CORS error usually means a custom integration on your own site. See cors_configuration_guide.txt.
+
+KNOWLEDGE BASE
+
+My upload shows Failed
+Open the source to see the reason. Common causes are an empty or unreadable file, a file over 10 MB, an unsupported type (only .txt, .md, .pdf and .docx), a web page that could not be read, or a plan limit. Detail: file_upload_and_storage_limits.txt.
+
+My upload is stuck on Processing
+Large files take longer. Wait a few minutes and refresh the page. If a source stays Processing for a long time, delete it and upload it again.
+
+I cannot add a URL source
+URL scraping is available on Lite and above, not on Trial.
+
+I cannot find "Write with AI"
+It is a tab on the Upload knowledge page ("File upload", "URL scraping", "Write with AI"). Only a Tenant Admin sees it, and your subscription must be active. See knowledge_writer_guide.txt.
+
+Write with AI says I have no messages left
+Your monthly allowance is used up (Trial 40, Lite 100, Professional 300, Growth 600, Enterprise not limited by the plan). It resets monthly. A draft rewrite costs 3 messages. You can still save the draft you have, or upload a file instead.
+
+PLAN LIMITS
+
+I see a limit message when I try to add something
+Limits depend on your plan: knowledge sources and storage, team members, flows, webhooks, automation actions, WhatsApp numbers, Offerings items and photos, audits. Delete what you do not need, or upgrade. See subscription_plans_and_pricing.txt.
+
+New conversations are refused
+You reached your monthly conversation limit. The count resets on the 1st (UTC). See subscription_plans_and_pricing.txt for the definition of a conversation and the limits.
+
+I cannot see Analytics
+Analytics is locked on the Trial (except Customer Ratings). It opens on Lite and above. See analytics_and_reporting_guide.txt.
+
+WHATSAPP
+
+My number does not link
+Check the number status on the WhatsApp page: Waiting for code (get a new code and enter it on your phone), Connecting, Connected, Reconnecting or Unlinked (click "Connect again"). Your subscription must be active to link a number. Detail: whatsapp_channel_guide.txt.
+
+The AI does not reply on WhatsApp
+- The AI is switched off for that number.
+- You replied from your own phone: the AI pauses on that chat for two hours.
+- The contact is on Contacts Luran ignores.
+- The customer sent something Luran cannot read (voice notes, video, documents, stickers). It reads text and photos.
+- The number is Unlinked or Reconnecting.
+- Your subscription is inactive or your conversation limit is reached.
+Detail: whatsapp_channel_guide.txt.
+
+OFFERINGS, SALES AND AUTOMATION
+
+The AI quotes the wrong price or offers an item that is gone
+Update the item in Offerings and set its availability label. The AI does not offer a Sold out or Fully booked item as available. Detail: offerings_catalog_guide.txt.
+
+I do not get lead alerts
+Alerts depend on the Notify via switches on the Sales Agent page. Only Email is on by default. Quotes and meeting booking are not on Lite. Detail: sales_agent_and_leads_guide.txt.
+
+An automation action does not run
+Look at the Activity tab under Build > Automation for the message. Typical ones are "Action is not active.", "Action requires approval before execution.", an address that is not safe, "Monthly automation execution limit reached." or the provider's own error such as "Provider returned HTTP 500". Detail: automations_and_ai_actions_guide.txt.
+
+WEBSITE AUDITOR
+
+My scan says "This site blocked our scanner" or found only a few pages
+Your site's firewall or bot protection stopped the scanner, or your address redirects to another host (try the version with www if you see a redirect), or most content is behind a login. Ask whoever manages your hosting to allow the scanner, then retry. Detail: website_auditor_guide.txt.
+
+"Audit limit reached"
+You used the audits your plan allows this month (Trial 2, Lite 5, Professional 15, Growth 30). It resets on the 1st.
+
+SUPPORT INBOX AND TEAM
+
+Nobody took the chat and the ticket is Missed
+Make sure each agent has the Luran Agent App and is set to Available. A Missed ticket can still be taken over. Detail: tickets_and_inbox_guide.txt, luran_agent_app_guide.txt.
+
+I cannot invite a team member
+Only a Tenant Admin can invite, and your plan sets the total number of team members (Trial 1, Lite 3, Professional 10, Growth 20). Detail: team_and_roles_guide.txt.
+
+A team member forgot their password
+Use "Forgot your password" on the sign-in page, or a Tenant Admin can regenerate the password from the Team page and share it with them. See team_and_roles_guide.txt.
+
+BILLING
+
+I paid but my plan did not change
+Wait a few minutes and refresh Settings > Subscription. If the page showed "Payment pending", Luran emails you when the provider confirms. If it still shows the old plan, contact support with the payment reference. Detail: billing_and_payments.txt.
+
+My subscription shows Past due
+A renewal payment failed. Check your card has funds, has not expired and allows online payments, then pay again from Settings > Subscription. Protected features are blocked until a payment succeeds.
+
+The price is in the wrong currency
+The currency follows where you are when you start checkout, unless you already have an active paid plan. Check the amount and currency in the confirm window before you pay. See usd_pricing_and_international_billing.txt.
+
+I cannot see the billing buttons
+Only a Tenant Admin can complete billing actions (subscribe, change plan, downgrade or cancel). Other roles may see a button, but the action is refused for them, so ask your Tenant Admin. Each button also appears only when it applies: for example, Cancel needs an active paid plan, and Growth is the highest plan you can buy yourself.
+
+ACCOUNT
+
+I did not get the verification or password email
+Check your spam folder. Use "Resend verification email" on the sign-up or verification page, or "Forgot your password" on the sign-in page. The verification link is valid for 24 hours.
+
+I want to delete my account
+Settings > Delete Account starts a 30-day grace period you can cancel. See account_deletion_guide.txt.

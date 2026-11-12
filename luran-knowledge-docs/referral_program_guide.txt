@@ -1,0 +1,86 @@
+Luran Referral Program for Marketers (Guide)
+
+This file explains the Luran referral program: who it is for, how a marketer gets an account, how the referral link works, how much is earned, when it is paid and what the marketer portal shows. It also tells a business owner what happens if they sign up through someone's referral link.
+
+What is the Luran referral program?
+Luran works with marketers, influencers and other partners who introduce businesses to Luran. A marketer gets a personal referral link. When a company signs up through that link and later makes its first payment to Luran, the marketer earns a one-time commission. Luran pays only after Luran has received the company's money.
+
+Who can join?
+The program is by invitation. A marketer cannot sign up by themselves. Luran's team creates the marketer's account. If you want to take part, contact Luran through the Contact page on the website.
+A marketer is a separate kind of account. A marketer account is not a business workspace and it cannot see any business's conversations, customers, knowledge base or settings.
+
+How does a marketer get an account?
+1. Luran creates the account with the marketer's name, email address, a personal referral code and the bank account where commissions are paid.
+2. The marketer receives an invitation email with a link to set a password. The link is valid for 7 days and works once.
+3. On the "Set password" page the marketer chooses a password of 8 to 100 characters and confirms it.
+4. The marketer then signs in on the normal Luran login page, with the same email and password boxes everyone uses. After sign-in the marketer lands on their own portal at /marketer.
+If the invitation link has expired, an invitation cannot be sent again. Use "Forgot password" on the login page with the same email address. The reset link is valid for 60 minutes. If there is still a problem, contact Luran.
+
+How does the referral link work?
+- The marketer's link looks like https://luranai.com/register?ref=<code>, where the code is the marketer's personal referral code. The code is 3 to 32 characters (lowercase letters, numbers and hyphens) and is chosen when the account is created. It cannot be changed later.
+- When a visitor opens a referral link, Luran keeps the referral code in a small cookie named luran_ref for 30 days. The cookie holds only the referral code and no personal data.
+- If a visitor opens links from more than one marketer, the first valid link wins. A later link does not replace it.
+- On the sign-up page there is an optional "Referral code" box. It is filled in automatically from the link or the cookie. A person can also type a code by hand.
+- The company is credited to the marketer when it registers with the code. If the code is unknown, mistyped or belongs to a suspended marketer, sign-up still works normally and nobody is credited. The company never sees an error.
+- Only the first referral counts for a company. A company is credited to one marketer once.
+
+How much does a marketer earn?
+- NGN 5,000 per referred company, one time. It is paid when the referred company makes its first successful payment to Luran for a paid plan.
+- Nothing is earned from the company's later payments, renewals or upgrades.
+- The first payment must happen within 90 days of the company signing up. After that window closes the referral earns nothing.
+- It does not matter whether the company pays in naira or in US dollars. The reward is the same NGN 5,000.
+- Luran can change the reward amount, the waiting period and the 90-day window for future rewards. The numbers above are the current values.
+
+When is the commission paid?
+1. A reward is created when the referred company's first payment is confirmed. It starts as Pending.
+2. Each reward waits 7 days before it can be paid. After that it becomes Payable.
+3. Payable rewards are grouped into a payout batch on the 1st and the 15th of every month.
+4. Luran's team reviews the batch and approves it. No money moves until the batch is approved.
+5. The money is sent to the bank account the marketer gave Luran. The marketer sees the payment in "Payout history".
+Luran may hold a reward for review if something about the referral looks wrong (see the rules below). A held reward looks like a Pending reward in the marketer's portal.
+
+What are the rules?
+- A marketer cannot earn from their own sign-ups. A company registered with the marketer's own email address, or with an email address on the same company domain as the marketer's (other than common free webmail), earns nothing.
+- One company counts once. Luran does not reward the same company twice, and repeat sign-ups from the same business are checked.
+- Luran may hold or cancel a reward if it finds the same business signing up several times, or other signs of misuse. Luran decides.
+- If the referred company asks for a payment to be reversed or disputes it with its bank, the reward can be held.
+- A suspended marketer does not earn new rewards, and rewards that were not yet paid are held.
+- There are no refunds at Luran, and a commission that has been paid is not taken back.
+- Commissions can only be earned for companies that pay Luran. A company on the free trial earns nothing until it pays.
+
+What does the marketer portal show?
+Open /marketer after signing in. The page greets the marketer and shows:
+- Referral link: the marketer's link with a "Copy" button.
+- Totals: "Referred companies" (how many signed up through the link), "Converted" (how many have paid) and "Conversion rate".
+- Earnings: "This month earned", "Pending", "Payable" and "Total paid", in naira.
+- "Your referrals": a table with the company name, a masked email address (for example a***@d***.com), the date they joined and a status.
+   - Signed up: the company is still on its trial. The row can say how many trial days are left, and whether it has uploaded a knowledge base or installed the widget.
+   - Converted: the company has paid and a reward exists, with the date.
+   - Not converted: the trial ended without payment, the 90-day window closed, or the reward was cancelled. This status does not tell the marketer which of these happened.
+- "Payout history": the date, the amount and the batch of each payout.
+The portal never shows a company's plan, what it paid, its conversations, its team or its settings, and never shows the full email address.
+
+Can a marketer see my business's data?
+No. A marketer sees only the company name and a masked version of the email address of the companies they referred, whether the company is still on trial or has paid, and whether a knowledge base has been uploaded and the widget installed. Nothing else.
+
+I am a business owner. What happens if I sign up through a referral link?
+Nothing changes for you. Your price, your plan, your trial and your data are the same as for any other company. The link only tells Luran which marketer to credit if you later pay. The referral cookie lasts 30 days and holds only the code. You can leave the "Referral code" box empty.
+
+Can my business refer other businesses?
+The referral program is for marketers whose accounts Luran creates. There is no referral link in the business dashboard. If you would like to refer other businesses, contact Luran.
+
+Troubleshooting
+- I cannot sign in to the portal. Sign in on the normal login page with the email and password you set. If you never set a password, use the invitation link, or "Forgot password" if it expired. If the email or password is wrong, the login page shows the same message it shows for anyone.
+- The invitation link does not work. It lasts 7 days and works once. Use "Forgot password" on the login page with the email address Luran has for you.
+- A company signed up but is not in my list. The company must register through your link or enter your code in the "Referral code" box. If it opened another marketer's link first, that marketer is credited.
+- My reward is still Pending. Rewards wait 7 days after the company's first payment. Rewards that are held for review also look Pending.
+- A company I referred paid, but I see Not converted. The company paid after the 90-day window, the reward was cancelled after review, or the reward has not been created yet. Contact Luran with the company name.
+- I have not received my payout. Payouts are prepared on the 1st and 15th and need approval before they are sent. Check "Payout history". If it is more than a few days after the payout date, contact Luran.
+
+What Luran does NOT do
+- Luran does not let anyone sign up as a marketer without an invitation.
+- Luran does not pay commission on trials or on a company's later payments.
+- Luran does not show marketers a company's plan, payment amounts or conversations.
+- Luran does not pay for self-referrals or repeat sign-ups of the same business.
+- Luran does not take back a commission that has been paid, and does not issue refunds.
+- Luran does not promise an exact payout day. Payouts follow the 1st and 15th batches and Luran's approval.

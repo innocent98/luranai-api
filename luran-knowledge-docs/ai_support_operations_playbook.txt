@@ -1,89 +1,122 @@
-Luran AI Support Operations Playbook (Tenant Version)
+Luran AI Support Operations Playbook: Settings > AI Configuration, Escalation and Improving Answers (Tenant Version)
 
-Purpose
-This guide explains how to run a good support assistant in Luran. It is for support leaders, Tenant Admins and day-to-day operators.
+Who this is for
+Business owners, Tenant Admins and support leads who run the Luran assistant day to day: choosing who answers first, tuning the AI, deciding when a human steps in, and improving answers over time.
 
-What the assistant does
-Your Luran assistant supports your customers about your business and your services. It:
-- answers in-scope questions from your knowledge base (and from your Offerings list, if you use it)
+What does the Luran assistant do?
+Your assistant supports your customers about your business. It:
+- answers in-scope questions from your knowledge base (and from your Offerings catalog, if you use it)
 - asks a short clarifying question when details are missing
 - does not invent policies, prices, timelines or commitments
 - offers a human when it cannot help
-- stays professional and short, with no emojis
+- stays professional and concise, and does not use emojis
 - politely declines requests outside your support scope
+- is told your company's Display name and short description (Settings > Company Profile), so keep those accurate
 
-Who answers first
-In Settings > AI Configuration, "Who answers first" has three options:
-- AI first: the AI answers. When it is unsure, your Low confidence and No retrieval settings decide what happens.
-- AI with human handoff: the AI answers, and when it is unsure it passes the chat to your team.
-- Human only: customers are connected to your team immediately, and the AI does not reply.
-New workspaces start with Human only. Switch to AI first or AI with human handoff when your knowledge is ready. Switching to Human only asks you to confirm, because the AI will stop replying to all new conversations.
+Who answers first?
+In Settings > AI Configuration, the "Who answers first" card ("Choose who greets your customers when a new conversation starts") has three options:
+- AI first: "Luran's AI answers using your knowledge base. Fine-tune how it behaves below." When the AI is unsure, your Low confidence and No retrieval settings decide what happens.
+- AI with human handoff: "AI answers what it knows and offers your team whenever it can't." Luran sets Low confidence and No retrieval to Escalate for you. Those two fields show as Escalate and cannot be edited while this mode is on.
+- Human only: "Every conversation goes straight to your team. The AI never replies." Flows do not run either.
+New workspaces start on Human only. A workspace with no Active knowledge source stays quiet on purpose, so customers are not left with an AI that has nothing to say. Switch to AI first or AI with human handoff when your knowledge is ready. Switching to Human only asks you to confirm ("Switch to Human only?"), because the AI will stop replying to all new conversations.
+When Human only is on, the customer sees "Hi! Welcome to <your company>. Send us a message and someone from our team will reply." and, on their first message, "Thanks for reaching out - connecting you with someone from our team now." Make sure your agents have the Luran Agent App so they get alerted.
+The banner "AI is not answering yet" on Overview, Widget and Knowledge pages tells you which of three things is stopping the AI: no knowledge source, knowledge still processing or failed, or a person answers first. Its button "Let AI answer first" switches you to AI with human handoff.
 
-AI settings (Settings > AI Configuration)
-1) Brand voice
-- Tone: professional, friendly or casual
-- Formality: formal, balanced or casual
+What can I set? (Settings > AI Configuration, Tenant Admin only)
+Only a Tenant Admin can change AI settings. Save with "Save configuration".
 
-2) Knowledge grounding
-- Grounding mode: Strict (stays closest to your knowledge), Balanced (the default) or Flexible
-- Low confidence: what the AI does when it is not sure. Options: Answer, Clarify, Escalate, Refuse. The default is Clarify.
-- No retrieval: what the AI does when it finds nothing in your knowledge. Same options. The default is Clarify.
-With AI with human handoff, both are set to Escalate.
+1. Brand voice
+- Tone: professional, friendly or casual.
+- Formality: formal, balanced or casual.
+- Greeting style (Warm, Neutral, Enthusiastic) is shown on the page, but it does not currently change the AI's replies. Set your visitor greeting in Widget > Configuration > Greeting message instead.
 
-3) Collecting details
-- Collect name before chat starts
-- Collect email before chat starts
-- Require name before escalation
-- Require email before escalation
+2. Safety and behavior
+- Knowledge grounding: "Require all answers to be based strictly on your uploaded knowledge base." When on, the AI answers factual questions only from the information you provided.
+- Advanced (click to expand):
+  - Grounding mode: Strict (stays closest to your knowledge), Balanced (the default) or Flexible.
+  - Low confidence: what the AI does when it is not sure. Options: Answer, Clarify, Escalate, Refuse. The default is Clarify.
+  - No retrieval: what the AI does when it finds nothing relevant in your knowledge. Same options, default Clarify.
+  - With AI with human handoff, both are fixed to Escalate.
+- Clarify means the AI asks a short question. Escalate hands the customer to a person and creates a ticket. Refuse says it cannot help with that. Answer lets the AI reply with its best attempt.
 
-4) Topic controls
-- Allowed Topics: what the assistant should focus on
-- Blocked Topics: what it should not discuss
-- Escalation Keywords: words or phrases that send the chat to a person. Matching ignores upper and lower case.
+3. Collecting details
+- Collect name before chat starts: a short pre-chat step asks for the customer's name before the first message.
+- Collect email before chat starts: the same for email.
+- Require name before escalation: ask for the name before handing to a human.
+- Require email before escalation: ask for the email before connecting to a human, and include it in escalation notifications.
+If you turn on a "before chat starts" option, the matching "before escalation" option turns off, because you already have it.
 
-5) Custom instructions
-- Add rules in your own words. The limit is 500 characters.
-- Keep them short and specific.
+4. Topics and guidelines
+- Allowed Topics: topics the AI is explicitly allowed to discuss. By default all topics are allowed. "Restrict to specific topics" lets you list them; "Reset to Allow All Topics" undoes it.
+- Blocked Topics: topics the AI will politely refuse to discuss.
+- Escalation Keywords: words that immediately trigger a handoff to a human agent. Matching ignores upper and lower case.
+
+5. Custom instructions
+- Add rules in your own words. The limit is 500 characters. The text is added to the instructions the AI follows. A counter shows your length.
+- You can click an example to start from it. Keep instructions short and specific.
 Example: "Support customers about orders, delivery and returns for this shop. Do not guess prices or policies. If information is missing, ask one question, then offer our team. Keep replies short."
+Custom instructions guide tone and rules. They are not a place to store facts such as prices: put those in knowledge or Offerings.
 
-Only a Tenant Admin can change AI settings.
+The "Customer journey" panel on the page shows, step by step, what your customers will go through given your settings.
 
-Knowledge that affects answer quality
-- Supported sources: .txt, .md, .pdf, .docx files up to 10 MB each, and webpage URLs on Lite and above.
-- Status: Processing (being prepared), Active (ready), Failed (could not be prepared), Inactive (removed).
-- If your most important sources are not Active, expect weaker answers.
-- Write knowledge the way a customer would ask: one topic per paragraph.
-- Keep your Offerings list current. It is read live.
+How long can answers be?
+Each plan has a ceiling on how long an AI answer can be (maximum response length): Trial 450, Lite 800, Professional 1,200 and Growth 1,400 (the unit is tokens, roughly three quarters of a word each). Enterprise has a custom ceiling. A new workspace starts at 450. The dashboard has no control to change the answer length. If you need longer answers than you are getting on a higher plan, contact Luran support and ask for it to be reviewed. In practice the assistant keeps replies short and direct anyway.
 
-Escalation and handoff
+Do I need my own AI account or API key?
+No. Luran provides the AI, and there is no place in the dashboard to enter an AI provider key. The only API key you create in Settings > API Keys is the public key for your website widget. Luran's Privacy Policy lists the AI providers it uses to generate responses.
+
+What knowledge affects answer quality?
+- Supported sources: .txt, .md, .pdf and .docx files up to 10 MB each, webpage URLs (Lite and above) and drafts written with the Knowledge Writer.
+- Status: Processing (being prepared), Active (ready), Failed (could not be prepared). Deleted sources stop being used.
+- If your most important sources are not Active, expect weaker answers or silence.
+- Write the way a customer asks: one topic per paragraph, with the prices, hours and rules spelled out.
+- Keep your Offerings catalog current. The AI reads it live.
+- Short documents work: the minimum is 20 characters. A very long mixed document works less well than several focused ones.
+
+What happens when the AI cannot help?
 1. The customer asks a question.
-2. The AI tries to answer, if you chose an AI mode.
-3. If a person is needed, the chat is escalated and a ticket is created.
-4. Agents are alerted. They can use the Luran Agent App on Android, the dashboard, or email alerts.
-5. The first agent to take over continues the chat with the full conversation.
-6. If nobody takes it in time, the ticket becomes Missed, the customer gets a notice, and the ticket stays open for takeover.
+2. The AI tries to answer (if you chose an AI mode).
+3. If a person is needed (low confidence or nothing found with Escalate set, an escalation keyword, the customer asks for a person, a required name or email, a screen recording), the chat is escalated and a ticket is created.
+4. Agents are alerted: available agents with the Luran Agent App get a full-screen alert on their phone. Email alerts also go out.
+5. The first agent to take over continues the chat with the whole conversation visible.
+6. If nobody takes it within 90 seconds, Luran rings your Tenant Admins who have the app (even if marked unavailable), tells the available agents that they missed it, and the ticket becomes Missed.
+7. The customer then sees "Our team couldn't get to you right now. We'll reply right here as soon as we can." The ticket stays open, and anyone can still take it over later.
+When a customer sends a screen recording, the chat goes straight to your team and the AI does not watch the video. The customer sees "Thanks - a member of our team will watch your recording and reply here."
 
 Tickets
-Statuses: Open, In Progress, Resolved, Closed, Missed. Priorities: low, medium, high, urgent. A Support Agent resolves tickets assigned to them. A Tenant Admin can resolve any ticket and is the only one who can close a ticket.
+Statuses: Open, In Progress, Resolved, Closed, Missed. Priorities: Low, Medium, High, Urgent. A Support Agent resolves tickets assigned to them. A Tenant Admin can resolve any ticket and is the only one who can close a ticket.
 
 Ratings
-After an agent resolves a ticket, the customer is asked to rate the help from 1 to 5. See Analytics > Customer Ratings to review them.
+When an agent resolves a ticket, the customer is asked to rate the help from 1 to 5. A customer idle for a few minutes also gets a rating prompt. See Analytics > Customer Ratings.
 
-A simple monthly routine
-1. Review low-rated conversations.
-2. Note questions that repeat.
-3. Add or update knowledge for them.
-4. Build a flow for repetitive requests.
-5. Adjust the AI settings.
-6. Test with real customer-style questions.
+How do I improve answers over time?
+1. Open Analytics > Conversations and look at Top escalation reasons.
+2. Open Analytics > Customer Ratings and read low scores (use the Max score filter).
+3. Note the questions that repeat or went unanswered.
+4. Add or update knowledge for them, or use Write with AI to draft it.
+5. Build a flow for repetitive requests.
+6. Adjust the AI settings (grounding mode, topics, custom instructions).
+7. Test with real customer-style questions after every change.
 
 Before you go live
 1. Your key sources are Active.
 2. "Who answers first" is set the way you want.
 3. Custom instructions are within 500 characters.
-4. Escalation works end to end: ask for a person and reply from the dashboard or the app.
-5. Your team members have the right roles.
+4. Escalation works end to end: ask for a person, get the alert on a phone, reply, and resolve.
+5. Your team members have the right roles and the Agent App.
 6. You tested an in-scope question, a question your knowledge does not cover, a request outside your scope, and a request that needs a person.
 
+Troubleshooting
+- The AI is silent: check "Who answers first", then Active sources, then your plan and subscription status.
+- The AI refuses too often: loosen Grounding mode to Balanced or Flexible, check Blocked Topics and the Low confidence setting.
+- The AI makes things up: switch Grounding mode to Strict, turn on Knowledge grounding, add the missing facts to knowledge, and add a custom instruction such as "If you do not know, say so and offer our team."
+- Every conversation escalates: you may be on AI with human handoff with thin knowledge, or have an escalation keyword that is too common.
+- Agents do not get alerts: see the Agent App file (availability, notification permission, device silent mode).
+
 Plan limits
-Monthly conversations, knowledge storage and sources, team size, flows and other limits depend on your plan. If a limit is reached, the related action is blocked until you reduce usage or change plan. See the pricing file.
+Monthly conversations, knowledge storage and sources, team size, flows and other limits depend on your plan. If you reach a limit, the related action is blocked until you reduce usage or change plan. See the pricing file. A conversation is defined like this: A conversation is one continuous exchange between a customer and your AI or team, from their first message until they have been quiet for 6 hours. It is not counted per message: one conversation can hold any number of messages, images and replies. If the same customer comes back within 6 hours it is still the same conversation; after 6 hours it is a new one. A conversation handed to a human agent stays one conversation until it is resolved. Conversations are counted per calendar month (UTC) and the count resets on the 1st. WhatsApp follows the same rule per chat.
+
+What Luran does NOT do
+- Luran does not let the AI take actions in your systems unless you set up Automation actions.
+- The AI does not watch customer screen recordings.
+- Luran does not guarantee that the AI is always right. Review conversations, keep knowledge current and use the escalation settings to protect important topics such as prices, refunds and legal matters.
