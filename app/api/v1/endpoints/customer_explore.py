@@ -1,6 +1,6 @@
 """Customer-facing explore endpoints."""
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_customer, get_db
@@ -10,9 +10,12 @@ from app.schemas.explore import (
     ExplorePreferencesResponse,
     ExplorePreferencesUpdate,
     PersonalBusinessesResponse,
+    TenantCategory,
 )
+from app.schemas.explore_feed import RankedBusinessesResponse
 from app.services.customer_explore_preferences_service import CustomerExplorePreferencesService
 from app.services.customer_explore_service import CustomerExploreService
+from app.services.explore_feed_service import ExploreFeedService
 from app.utils.geo_http import from_geo_error
 from app.utils.http_rate_limiter import (
     enforce_identifier_limit_nonblocking,
@@ -35,6 +38,24 @@ def list_personal_businesses(
     response.headers["Cache-Control"] = "private, max-age=120, stale-while-revalidate=300"
     service = CustomerExploreService(db)
     return service.get_personal_businesses(customer_user_id=current_customer.id)
+
+
+@router.get("/businesses", response_model=RankedBusinessesResponse)
+def list_ranked_businesses(
+    response: Response,
+    q: str | None = Query(None, max_length=120),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(12, ge=1, le=50),
+    category: TenantCategory | None = Query(None),
+    current_customer: CustomerUserResponse = Depends(get_current_customer),
+    db: Session = Depends(get_db),
+) -> RankedBusinessesResponse:
+    """Return listed businesses ranked for the authenticated customer, with reasons."""
+    response.headers["Cache-Control"] = "private, max-age=60"
+    response.headers["Vary"] = "Cookie, Authorization"
+    return ExploreFeedService(db).ranked_businesses(
+        current_customer.id, q=q, category=category, page=page, page_size=page_size
+    )
 
 
 async def explore_location_rate_limit(
