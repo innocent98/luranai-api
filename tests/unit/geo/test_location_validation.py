@@ -47,7 +47,7 @@ def test_region_without_country():
 def test_region_for_country_without_regions():
     _fails(
         Location(),
-        {"country_code": "GB", "region_slug": "lagos"},
+        {"country_code": "AW", "region_slug": "lagos"},
         "region_slug",
         "This country has no regions",
     )
@@ -143,7 +143,7 @@ def test_resent_region_under_changed_country_is_revalidated():
     # The region value is unchanged, but its country changed, so it must be checked again.
     _fails(
         NG_LAGOS_IKEJA,
-        {"country_code": "GB", "region_slug": "lagos"},
+        {"country_code": "AW", "region_slug": "lagos"},
         "region_slug",
         "This country has no regions",
     )

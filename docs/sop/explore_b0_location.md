@@ -2,7 +2,7 @@
 
 ## What shipped
 
-The backend now serves a static, versioned geo taxonomy (all ISO countries; Nigeria also has 37 states/FCT and 75 cities/areas), lets a **tenant** save its location and service reach on the existing tenant settings endpoint, and lets a **customer** save a coarse location plus the "Personalise Explore" switch. Nothing is ranked yet (ranking is B1). Contract version `explore-b0-v2`.
+The backend now serves a static, versioned geo taxonomy (all ISO countries; Nigeria also has 37 states/FCT and 75 cities/areas; **expanded to states for 199 more countries and cities for nine in `docs/sop/geo_taxonomy_expansion.md`, 2026-11-12**), lets a **tenant** save its location and service reach on the existing tenant settings endpoint, and lets a **customer** save a coarse location plus the "Personalise Explore" switch. Nothing is ranked yet (ranking is B1). Contract version `explore-b0-v2`.
 
 | Item | Reference |
 |---|---|

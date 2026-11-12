@@ -13,6 +13,12 @@ Placeholders: bearer tokens are `<jwt-placeholder>`; every id, slug (`b0-a-61286
 timestamp comes from a scratch database and is a **placeholder**, never real data; emails are `*@example.com`.
 Anything that could **not** be exercised live is marked **not verified live** inline and in section 7.
 
+> **Update 2026-11-12, taxonomy `version` 2 (ETag `"geo-v2"`).** Regions now exist for 199 more countries and cities for
+> 9 of them. Read section **2.2a** first. The geo captures `[01]` to `[10]` below were taken at `version` 1 (Nigeria
+> only), so wherever they show `"version": 1`, `"geo-v1"`, `has_regions: true` only for `NG`, or `GB` with no regions,
+> that is the **old** state; the shapes are unchanged. The `version` 2 captures are in
+> `docs/fe-integration-captures/explore-b0-geo-expansion/` and are cited as **[G1] to [G10]** in 2.2a.
+
 ## 1. What B0 is, in the FE's terms
 
 B0 ships **location data only**. Nothing is ranked or personalised yet.
@@ -84,7 +90,8 @@ Body [01] (249 countries; first three and last item shown, the full list is in t
 
 * Nigeria is first; the rest follow in the order returned (sorted by name with diacritics folded: `Åland Islands` is
   third, between Afghanistan and Albania [01]). **Render the list in the order returned; do not re-sort.**
-* `has_regions` is `true` only for `NG` in the captured list [01]. `has_regions: false` means the region and city
+* `has_regions` is `true` only for `NG` in the **version 1** capture [01]; at `version` 2 it is `true` for 200
+  countries (2.2a). `has_regions: false` means the region and city
   selects must not be shown for that country (see 2.2, `regions: []`).
 
 ### 2.2 `GET /api/v1/geo/places` (C1)
@@ -136,7 +143,8 @@ Body [01] (249 countries; first three and last item shown, the full list is in t
 }
 ```
 
-**A country without regions** answers `200` with an empty list, not an error, `GET /api/v1/geo/places?country=GB` [04]:
+**A country without regions** answers `200` with an empty list, not an error. `[04]` was captured with `GB` at
+`version` 1; `GB` now has regions, so use a territory such as `AW` (2.2a, [G7]) to see this. The `version` 1 body:
 
 <!-- cap 04 response -->
 ```json
@@ -165,7 +173,67 @@ etag: "geo-v1"
 ```
 
 The ETag is **the same for every geo response** (countries [01], regions [02], cities [03], GB [04] all carry
-`"geo-v1"`): it versions the whole taxonomy, not one list. Caching guidance is in section 5.
+`"geo-v1"`, now `"geo-v2"`): it versions the whole taxonomy, not one list. Caching guidance is in section 5.
+
+### 2.2a Taxonomy `version` 2: states for every country, cities for ten (2026-11-12)
+
+Same two endpoints, same response shapes. Nothing in the frontend has to change: both pickers already show the region
+and city selects when, and only when, the countries list says `has_regions: true`. What changed is the data.
+
+Bodies below are copied from a locally running app (`uvicorn`, no database call; the geo endpoints are static data),
+files in `docs/fe-integration-captures/explore-b0-geo-expansion/`.
+
+| Fact | Evidence |
+|---|---|
+| `version` is `2`, ETag is `"geo-v2"` on every geo response | [G1] `countries.json` + `countries.headers.txt` |
+| 249 countries, Nigeria first, **200 with `has_regions: true`** (199 new + `NG`); the other 49 are territories (Aruba, Puerto Rico, Hong Kong, ...) with no ISO subdivisions and stay `false` | [G1] |
+| Cities exist for `NG` (curated, unchanged) and `GH` `KE` `ZA` `EG` `GB` `US` `CA` `RW` `CM` only | [G4] [G5] [G6]; other countries answer `cities: []` for a valid region |
+| Response sizes, uncompressed: countries 13,383 B; US regions 2,046 B; GH regions 644 B; Greater Accra cities 768 B; California cities 18,944 B (452 cities); England cities (the largest list, 747 cities) 30,249 B | [G1] [G3] [G2] [G4] [G5] [G6] |
+
+Capture legend (files in `explore-b0-geo-expansion/`): G1 `countries`, G2 `places-gh-regions`, G3 `places-us-regions`, G4
+`places-gh-greater-accra-cities`, G5 `places-us-california-cities`, G6 `places-gb-england-cities`, G7 `places-aw-no-regions`, G8
+`places-aw-region-422`, G9 `places-gh-unknown-region-422`, G10 `countries-stale-v1-etag` and `countries-current-etag`.
+
+Request `GET /api/v1/geo/places?country=GH` [G2], headers `cache-control: public, max-age=86400`, `etag: "geo-v2"`
+(16 regions; first three shown, full list in the capture):
+
+```json
+{"version":2,"country":"GH","regions":[{"slug":"ahafo","name":"Ahafo"},{"slug":"ashanti","name":"Ashanti"},{"slug":"bono","name":"Bono"},"…"]}
+```
+
+`GET /api/v1/geo/places?country=US` [G3] returns 51 regions (50 states plus `district-of-columbia`), e.g.
+`{"slug":"alabama","name":"Alabama"}`, `{"slug":"alaska","name":"Alaska"}`.
+
+`GET /api/v1/geo/places?country=GH&region=greater-accra` [G4] (19 cities; first three shown):
+
+```json
+{"version":2,"country":"GH","region":"greater-accra","cities":[{"slug":"accra","name":"Accra"},{"slug":"adenta","name":"Adenta"},"…"]}
+```
+
+A country with no regions: `GET /api/v1/geo/places?country=AW` [G7] answers `200`
+`{"version":2,"country":"AW","regions":[]}`; adding a `region` is `422` [G8]
+`{"detail":[{"type":"value_error","loc":["query","region"],"msg":"This country has no regions"}]}`.
+A Nigerian slug under another country is `422` [G9] (`GH` + `region=lagos`):
+`{"detail":[{"type":"value_error","loc":["query","region"],"msg":"Unknown region for this country"}]}`.
+
+Conditional requests [G10]: `If-None-Match: "geo-v1"` (a copy cached before this release) returns **`200` with the full
+body** and `etag: "geo-v2"`; `If-None-Match: "geo-v2"` returns `304` with the same two cache headers.
+
+Traps and UX consequences:
+
+1. **Stale `has_regions: false` for up to 24 h.** The countries list is `max-age=86400`, so a browser that cached `v1`
+   may keep showing "State and city options are not available for Ghana yet" for up to a day after release. Do not add
+   workarounds; it self-heals. Do not persist the countries list in `localStorage` beyond the HTTP cache.
+2. **A region can have no cities.** Outside the ten city countries, and for a few small regions inside them,
+   `cities` is `[]`. Treat the city select as optional: show it empty/disabled or hide it, never block saving on it.
+   A region with no cities is still a valid location (country + region).
+3. **Region names are ISO English/romanised names.** Most are what people say ("Greater Accra", "California"). Some
+   countries show ISO romanisation or an administrative suffix (China: "Yunnan Sheng"; Belgium: "Bruxelles-Capitale,
+   Région de"; Saudi Arabia: "Ar Riyāḑ"). Render `name` as given.
+4. **Locations saved before this release stay valid.** Nigerian slugs are frozen. A tenant or customer saved with a
+   country only is unaffected.
+5. **Long lists**: Slovenia has 212 regions and England 747 cities. Use a searchable select, not a plain `<select>`, if
+   you are not already.
 
 ### 2.3 CORS on the geo endpoints
 
@@ -935,16 +1003,16 @@ retry in a loop. The behaviour of the limiter when Redis is down (fail-open) was
 15. **CORS: an unlisted origin still sees `access-control-allow-credentials: true`** and a preflight gets `400`
     `Disallowed CORS origin`; the browser blocks it anyway because there is no `access-control-allow-origin`
     [15] [16].
-16. **`has_regions` is `true` only for Nigeria** in the captured list [01]. Countries without regions must still be
-    selectable as a country-only place [52] [20].
+16. **`has_regions` is `true` for 200 countries at `version` 2** (it was Nigeria only at `version` 1 [01]). Countries
+    without regions (49 territories) must still be selectable as a country-only place [52] [20].
 
 ## 5. State and caching guidance
 
 * **Fetch the taxonomy once and cache it; never hard-code a place list.** `GET /geo/countries` is `Cache-Control:
   public, max-age=86400` with `ETag: "geo-v1"` [01]. Let the browser HTTP cache do the work: the same URL revalidates
   with `If-None-Match: "geo-v1"` and gets an empty `304` [10]. If you keep your own in-memory cache, key it by the
-  ETag and by the `version` field (`1` in every captured body). What a changed ETag or `version` looks like was **not
-  exercised** (only one taxonomy version exists), so treat any different `etag` as "refetch everything".
+  ETag and by the `version` field (`1` in the original captures, `2` now). A changed ETag is verified live: an old
+  `If-None-Match: "geo-v1"` gets a full `200` with `"geo-v2"` [G10]. Treat any different `etag` as "refetch everything".
 * **Load regions and cities lazily**, only when the user picks a country that has regions
   (`GET /geo/places?country=NG` [02]) and then a region (`&region=lagos` [03]). The ETag is the same for all of them.
 * **Dependent selects reset on change.** When the country changes, clear the region and city selects; when the region
@@ -1002,7 +1070,8 @@ retry in a loop. The behaviour of the limiter when Redis is down (fail-open) was
 
 | Behaviour | Status |
 |---|---|
-| Geo countries: shape, 249 items, Nigeria first, `Åland Islands` third, `has_regions` only for `NG`, cache headers, ETag | **verified live** [01] |
+| Taxonomy `version` 2: ETag `"geo-v2"`, 200 `has_regions: true`, GH/US regions, GH cities, AW empty regions, `422`s, v1-ETag refresh, 304 on v2 ETag, payload sizes | **verified live** [G1] to [G10] (`explore-b0-geo-expansion/`) |
+| Geo countries (version 1 capture): shape, 249 items, Nigeria first, `Åland Islands` third, `has_regions` only for `NG`, cache headers, ETag | **verified live** [01] |
 | Geo regions (NG, 37), cities (NG/lagos, 15), GB empty `regions`, lowercase country echoed upper-case | **verified live** [02] [03] [04] [05] |
 | Geo `422`s (unknown country, unknown region, region on GB, missing country) | **verified live** [06] [07] [08] [09] |
 | `If-None-Match` gives `304`, empty body, same cache headers | **verified live** [10] |
