@@ -75,7 +75,7 @@ def _raise_for(exc: Exception) -> NoReturn:
         http_status = status.HTTP_400_BAD_REQUEST
     else:  # ValueError from the service's own validation (the schema normally catches it first)
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail={"code": "invalid_input", "message": str(exc)},
         ) from exc
     raise HTTPException(
@@ -147,7 +147,7 @@ async def _limited_super_admin(
 
 def _raise_bank(exc: banks.BankLookupError, *, list_request: bool = False) -> NoReturn:
     if isinstance(exc, banks.AccountNotResolved):
-        http_status = status.HTTP_422_UNPROCESSABLE_ENTITY
+        http_status = status.HTTP_422_UNPROCESSABLE_CONTENT
     else:
         http_status = status.HTTP_503_SERVICE_UNAVAILABLE
     message = _BANK_MESSAGES[exc.code]

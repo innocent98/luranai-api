@@ -292,7 +292,7 @@ async def create_enterprise_offer(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=_TENANT_NOT_FOUND) from e
     except MembersTooLargeError as e:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=_MEMBERS_TOO_LARGE
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=_MEMBERS_TOO_LARGE
         ) from e
     except OfferUnavailableError as e:
         raise HTTPException(

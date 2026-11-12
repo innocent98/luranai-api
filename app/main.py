@@ -84,6 +84,9 @@ app = FastAPI(
     openapi_url=f"{settings.API_V1_STR}/openapi.json" if _enable_docs else None,
     docs_url=f"{settings.API_V1_STR}/docs" if _enable_docs else None,
     redoc_url=f"{settings.API_V1_STR}/redoc" if _enable_docs else None,
+    # FastAPI >= 0.132 rejects a JSON body sent without `Content-Type: application/json` (422).
+    # Keep the previous lenient behaviour so no widget / app client changes with the upgrade.
+    strict_content_type=False,
 )
 
 # CORS middleware - environment-based configuration

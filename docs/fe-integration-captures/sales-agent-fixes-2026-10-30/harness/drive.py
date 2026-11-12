@@ -415,11 +415,11 @@ def main() -> int:
             pdf_ok = part.content[:5] == b"%PDF-"
             import io as _io
 
-            import PyPDF2
+            import pypdf
 
-            _text = "\n".join(pg.extract_text() or "" for pg in PyPDF2.PdfReader(_io.BytesIO(part.content)).pages)
+            _text = "\n".join(pg.extract_text() or "" for pg in pypdf.PdfReader(_io.BytesIO(part.content)).pages)
             _fonts = []
-            for pg in PyPDF2.PdfReader(_io.BytesIO(part.content)).pages:
+            for pg in pypdf.PdfReader(_io.BytesIO(part.content)).pages:
                 for f in pg["/Resources"].get_object()["/Font"].get_object().values():
                     _fonts.append(str(f.get_object()["/BaseFont"]))
             check("FIX 1: quote PDF text has the naira sign (no black box) and the total",
