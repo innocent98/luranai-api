@@ -96,14 +96,13 @@ def test_both_photo_notes_confirm_only_a_pinned_down_item_and_hedge_otherwise():
         # ...but not with a literal "Yes, we have this", which a SOLD OUT item would invite and the
         # availability guard (guard.py `_AVAILABLE`) would then have to catch
         assert "we have this" not in low, name
-        # (1) only when the photo clearly shows it AND the item's own name or description pins it down
-        assert "only if the photo clearly shows it" in low, name
-        assert "name or description pins it down" in low, name
-        assert 'a generic name ("wrist watch") does not' in low, name
-        # (2) otherwise: open with the plain "can't confirm" sentence (staging 9fc93df: "looks like
-        # the one in your photo" is the flat confirmation with a softener), no stock or price...
+        # (1) a name that pins the item down ("Leather belt") is confirmed as "looks like it", with
+        # its stock status (staging 2751796: the hedge must not leak into a distinctive match)
+        assert 'whose name pins it down ("leather belt"): say it looks like it' in low, name
+        # (2) a name that is only a kind ("Wrist watch"): the plain "can't confirm" sentence (staging
+        # 9fc93df: "looks like the one in your photo" is the flat confirmation with a softener)
+        assert 'named only by kind ("wrist watch")' in low, name
         assert "i can't confirm it's the same one" in low, name
-        assert 'not "looks like the one"' in low, name
         assert "no stock or price" in low, name
         # (3) ...then ask if the closest item is the one meant, or offer the team
         assert "is the one they mean or offer the team" in low, name
@@ -116,7 +115,7 @@ def test_the_notes_do_not_contradict_themselves():
     for name, note in NOTES.items():
         low = note.lower()
         assert "cannot confirm from a photo" not in low, name
-        assert "confirm a listed item" in low and low.count("confirm a listed item") == 1, name
+        assert low.count("with its stock status") == 1, name
         assert "yes, " not in low, name
 
 

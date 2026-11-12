@@ -20,7 +20,7 @@ _FORMATTING = {
 _PHOTO_FORMATTING = {
     "whatsapp": (
         "Format for WhatsApp: plain text, no markdown, short lines. Photo reply: first say what "
-        "you can confirm, then any item as '#ref Name'."
+        "the photo looks like, then any item as '#ref Name'."
     ),
 }
 

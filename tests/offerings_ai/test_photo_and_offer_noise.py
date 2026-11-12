@@ -62,7 +62,7 @@ def test_a_photo_turn_on_a_20_item_catalog_shows_every_listed_item(db):
 def test_with_every_item_visible_a_photo_turn_may_be_matched_or_declined_honestly(db):
     g = _ground(db, _catalog(db, 20), "Do you have this?", image_turn=True)
     assert "the customer sent a photo" in g.block.lower()
-    assert "only if the photo clearly shows it" in g.block
+    assert "whose name pins it down" in g.block
     assert (
         "not in our catalog" not in g.block.split("Listed items:")[0].split("sent a photo")[1][:50]
     )
