@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import hashlib
 import math
-from collections.abc import Callable, Mapping, Sequence
 from collections import Counter
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from functools import cached_property
 from datetime import UTC, date, datetime, timedelta
+from functools import cached_property
 from typing import TypeVar
 from uuid import UUID
 
@@ -52,7 +52,7 @@ class CustomerSignals:
     chatted_recent: frozenset[UUID]
     chatted_affinity: frozenset[UUID]
     experience_mean: Mapping[UUID, float]
-    reacted_positive: frozenset[UUID]  # empty until Task 14
+    reacted_positive: frozenset[UUID]
     affinity_category: Mapping[UUID, str | None]  # category of every affinity tenant
 
     @cached_property

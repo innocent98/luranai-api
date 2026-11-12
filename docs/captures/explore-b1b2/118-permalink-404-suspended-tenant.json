@@ -1,0 +1,20 @@
+{
+  "scenario": "permalink-404-suspended-tenant",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public/channels/73722e8c-86ed-4260-a744-c91379e0e901",
+    "headers": {},
+    "body": null
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "detail": "Channel post not found"
+    }
+  }
+}

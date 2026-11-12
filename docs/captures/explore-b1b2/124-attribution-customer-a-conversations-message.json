@@ -1,0 +1,64 @@
+{
+  "scenario": "attribution-customer-a-conversations-message",
+  "note": "Signed-in customer A, the path the Explore Message flow uses. Stored in conversation_sessions (direct DB read): {\"source\": \"explore_channel_post\", \"source_meta\": {\"page\": null, \"ranked\": true, \"reason\": \"following\", \"post_id\": \"a485e330-20b3-4452-ab6e-ca2f6857c432\", \"position\": 2, \"provider\": null, \"category_filter\": null, \"search_query_present\": null, \"channel_connection_id\": null}}",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/customer/conversations/message",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "message": "Is the weekend special still on?",
+      "tenant_id": "d7e0e21f-2522-4b9a-8757-5086e8288e50",
+      "source": "explore_channel_post",
+      "source_meta": {
+        "post_id": "a485e330-20b3-4452-ab6e-ca2f6857c432",
+        "position": 2,
+        "ranked": true,
+        "reason": "following"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "session_id": "21b2afd9-8ec6-4cc1-b74b-03536f85b5f3",
+      "message": {
+        "role": "assistant",
+        "content": "Here is your answer (stubbed model reply).",
+        "id": "ba8e95b0-f9a0-487a-9313-cb5b26739e12",
+        "session_id": "21b2afd9-8ec6-4cc1-b74b-03536f85b5f3",
+        "retrieved_chunk_ids": [],
+        "token_count": 30,
+        "attachments": [],
+        "reply_to": null,
+        "meta": {
+          "chunks_used": 0,
+          "avg_similarity": 0.0,
+          "retrieval_hit": false,
+          "escalation_action": "no_escalation",
+          "response_quality": {
+            "is_substantial": true,
+            "has_uncertainty": false,
+            "word_count": 7,
+            "char_count": 42
+          },
+          "token_breakdown": {
+            "prompt_tokens": 160,
+            "completion_tokens": -130,
+            "total_tokens": 30
+          }
+        },
+        "created_at": "2026-11-12T14:28:51.693878Z"
+      },
+      "user_message_attachments": [],
+      "should_escalate": false,
+      "escalation_reason": null,
+      "ticket_id": null
+    }
+  }
+}

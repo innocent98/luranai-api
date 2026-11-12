@@ -164,6 +164,7 @@ from app.services.tenant_service import TenantService
 from app.services.voice import turn_signal
 from app.services.ticket_service import TicketService
 from app.services.visitor_service import VisitorService
+from app.utils.attribution import parse_source_meta_lenient
 from app.utils.datetime import ensure_utc_aware, utcnow_aware, utcnow_naive
 from app.utils.email import send_ticket_escalation_email
 from app.services.image_moderation import moderate_image
@@ -1012,6 +1013,8 @@ async def create_session(
         visitor_id=visitor_id,
         visitor_session_id=visitor_session_id,
         meta=_without_customer_user_id(session_data.metadata),
+        source=session_data.source,
+        source_meta=parse_source_meta_lenient(session_data.source_meta),
     )
 
     session = conversation_service.create_session(session_create)
@@ -1278,7 +1281,12 @@ async def _send_message_impl(
             enforce_conversation_limit(db, message_data.tenant_id)
 
             # Convert to ConversationSessionCreate
+            # Per field: the request's value first, else the WhatsApp context var's value.
             attribution = new_session_attribution.get()
+            new_source = message_data.source or (attribution[0] if attribution else None)
+            new_source_meta = parse_source_meta_lenient(message_data.source_meta) or (
+                attribution[1] if attribution else None
+            )
             session_create = ConversationSessionCreate(
                 tenant_id=message_data.tenant_id,
                 user_identifier=message_data.user_identifier,
@@ -1286,8 +1294,8 @@ async def _send_message_impl(
                 visitor_session_id=visitor_session_id,
                 customer_user_id=customer_user_id,
                 meta=_without_customer_user_id(message_data.metadata),
-                source=attribution[0] if attribution else None,
-                source_meta=attribution[1] if attribution else None,
+                source=new_source,
+                source_meta=new_source_meta,
             )
             session = conversation_service.create_session(session_create)
             session_id = session.id

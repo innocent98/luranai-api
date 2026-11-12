@@ -1,0 +1,20 @@
+{
+  "scenario": "permalink-404-unlisted-tenant",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public/channels/e7984cd0-3b77-401d-8ddc-cd56ca0320ef",
+    "headers": {},
+    "body": null
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "detail": "Channel post not found"
+    }
+  }
+}

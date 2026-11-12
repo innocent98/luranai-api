@@ -1,0 +1,24 @@
+{
+  "scenario": "dark-reaction-put-404",
+  "note": "Server restarted with EXPLORE_INTERACTIONS_ENABLED=false. The route is gone: plain Not Found.",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/customer/channels/a485e330-20b3-4452-ab6e-ca2f6857c432/reaction",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "type": "love"
+    }
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "detail": "Not Found"
+    }
+  }
+}

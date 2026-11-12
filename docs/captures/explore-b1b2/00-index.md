@@ -58,6 +58,92 @@ Real responses from the app run LOCALLY from the feature branch (throwaway Postg
 | 52 | `52-flag-off-activity-delete-200.json` | flag-off-activity-delete-200 |
 | 53 | `53-flag-off-businesses-still-200.json` | flag-off-businesses-still-200 |
 | 54 | `54-flag-on-again-events-204.json` | flag-on-again-events-204 |
+| 55 | `55-reaction-put-upvote.json` | reaction-put-upvote |
+| 56 | `56-reaction-put-celebrate.json` | reaction-put-celebrate |
+| 57 | `57-reaction-put-love.json` | reaction-put-love |
+| 58 | `58-reaction-put-neutral.json` | reaction-put-neutral |
+| 59 | `59-reaction-put-downvote.json` | reaction-put-downvote |
+| 60 | `60-reaction-replace-1-put-love.json` | reaction-replace-1-put-love |
+| 61 | `61-reaction-replace-2-put-upvote.json` | reaction-replace-2-put-upvote |
+| 62 | `62-reaction-put-same-twice.json` | reaction-put-same-twice |
+| 63 | `63-reaction-delete.json` | reaction-delete |
+| 64 | `64-reaction-delete-twice.json` | reaction-delete-twice |
+| 65 | `65-reaction-put-no-token-401.json` | reaction-put-no-token-401 |
+| 66 | `66-reaction-delete-no-token-401.json` | reaction-delete-no-token-401 |
+| 67 | `67-reaction-put-unknown-post-404.json` | reaction-put-unknown-post-404 |
+| 68 | `68-reaction-delete-unknown-post-404.json` | reaction-delete-unknown-post-404 |
+| 69 | `69-reaction-put-unlisted-tenant-unfollowed-404.json` | reaction-put-unlisted-tenant-unfollowed-404 |
+| 70 | `70-reaction-delete-unlisted-tenant-unfollowed-404.json` | reaction-delete-unlisted-tenant-unfollowed-404 |
+| 71 | `71-reaction-put-archived-post-404.json` | reaction-put-archived-post-404 |
+| 72 | `72-reaction-delete-archived-post-404.json` | reaction-delete-archived-post-404 |
+| 73 | `73-reaction-put-draft-post-404.json` | reaction-put-draft-post-404 |
+| 74 | `74-reaction-delete-draft-post-404.json` | reaction-delete-draft-post-404 |
+| 75 | `75-reaction-put-suspended-tenant-404.json` | reaction-put-suspended-tenant-404 |
+| 76 | `76-reaction-delete-suspended-tenant-404.json` | reaction-delete-suspended-tenant-404 |
+| 77 | `77-reaction-put-malformed-uuid-422.json` | reaction-put-malformed-uuid-422 |
+| 78 | `78-reaction-put-422-unknown-type.json` | reaction-put-422-unknown-type |
+| 79 | `79-reaction-put-422-extra-key.json` | reaction-put-422-extra-key |
+| 80 | `80-reaction-put-422-missing-type.json` | reaction-put-422-missing-type |
+| 81 | `81-reaction-61st-put-429.json` | reaction-61st-put-429 |
+| 82 | `82-reaction-62nd-delete-429.json` | reaction-62nd-delete-429 |
+| 83 | `83-channels-detail-unlisted-tenant-follower-200.json` | channels-detail-unlisted-tenant-follower-200 |
+| 84 | `84-channels-detail-unlisted-tenant-unfollowed-404.json` | channels-detail-unlisted-tenant-unfollowed-404 |
+| 85 | `85-channels-detail-unknown-404.json` | channels-detail-unknown-404 |
+| 86 | `86-reaction-put-unlisted-tenant-follower-200.json` | reaction-put-unlisted-tenant-follower-200 |
+| 87 | `87-privacy-1-a-column-before.json` | privacy-1-a-column-before |
+| 88 | `88-privacy-2-e-put-celebrate.json` | privacy-2-e-put-celebrate |
+| 89 | `89-privacy-3-holdout-put-love.json` | privacy-3-holdout-put-love |
+| 90 | `90-privacy-4-b-put-upvote.json` | privacy-4-b-put-upvote |
+| 91 | `91-privacy-5-a-put-downvote.json` | privacy-5-a-put-downvote |
+| 92 | `92-privacy-6-a-detail.json` | privacy-6-a-detail |
+| 93 | `93-privacy-7-b-detail.json` | privacy-7-b-detail |
+| 94 | `94-privacy-8-third-detail.json` | privacy-8-third-detail |
+| 95 | `95-privacy-9-a-channels-list.json` | privacy-9-a-channels-list |
+| 96 | `96-privacy-10-b-channels-list.json` | privacy-10-b-channels-list |
+| 97 | `97-privacy-11-a-column-after-downvote.json` | privacy-11-a-column-after-downvote |
+| 98 | `98-privacy-12-b-column.json` | privacy-12-b-column |
+| 99 | `99-privacy-13-third-column.json` | privacy-13-third-column |
+| 100 | `100-privacy-14-a-undo-delete-reaction.json` | privacy-14-a-undo-delete-reaction |
+| 101 | `101-privacy-15-a-column-after-undo.json` | privacy-15-a-column-after-undo |
+| 102 | `102-privacy-16-neutral-put.json` | privacy-16-neutral-put |
+| 103 | `103-privacy-17-neutral-customer-column.json` | privacy-17-neutral-customer-column |
+| 104 | `104-privacy-18-posts-column-engagement-sibling.json` | privacy-18-posts-column-engagement-sibling |
+| 105 | `105-clear-1-put-upvote.json` | clear-1-put-upvote |
+| 106 | `106-clear-2-delete-activity.json` | clear-2-delete-activity |
+| 107 | `107-clear-3-detail-still-shows-reaction.json` | clear-3-detail-still-shows-reaction |
+| 108 | `108-unlist-1-put-love.json` | unlist-1-put-love |
+| 109 | `109-unlist-2-permalink-before-200.json` | unlist-2-permalink-before-200 |
+| 110 | `110-unlist-3-permalink-after-404.json` | unlist-3-permalink-after-404 |
+| 111 | `111-unlist-4-put-after-404.json` | unlist-4-put-after-404 |
+| 112 | `112-unlist-5-delete-after.json` | unlist-5-delete-after |
+| 113 | `113-permalink-200.json` | permalink-200 |
+| 114 | `114-permalink-200-with-token-ignored.json` | permalink-200-with-token-ignored |
+| 115 | `115-permalink-404-unlisted-tenant.json` | permalink-404-unlisted-tenant |
+| 116 | `116-permalink-404-archived.json` | permalink-404-archived |
+| 117 | `117-permalink-404-draft.json` | permalink-404-draft |
+| 118 | `118-permalink-404-suspended-tenant.json` | permalink-404-suspended-tenant |
+| 119 | `119-permalink-404-unknown.json` | permalink-404-unknown |
+| 120 | `120-permalink-422-malformed-uuid.json` | permalink-422-malformed-uuid |
+| 121 | `121-permalink-121st-request-429.json` | permalink-121st-request-429 |
+| 122 | `122-attribution-guest-chat-message.json` | attribution-guest-chat-message |
+| 123 | `123-attribution-guest-reused-session-keeps-source.json` | attribution-guest-reused-session-keeps-source |
+| 124 | `124-attribution-customer-a-conversations-message.json` | attribution-customer-a-conversations-message |
+| 125 | `125-attribution-malformed-source-list-200.json` | attribution-malformed-source-list-200 |
+| 126 | `126-attribution-malformed-source-meta-string-200.json` | attribution-malformed-source-meta-string-200 |
+| 127 | `127-attribution-unknown-source-200.json` | attribution-unknown-source-200 |
+| 128 | `128-attribution-bad-post-id-200.json` | attribution-bad-post-id-200 |
+| 129 | `129-attribution-sessions-bootstrap-exposes-source.json` | attribution-sessions-bootstrap-exposes-source |
+| 130 | `130-attribution-customer-conversations-list-no-source.json` | attribution-customer-conversations-list-no-source |
+| 131 | `131-dark-reaction-put-404.json` | dark-reaction-put-404 |
+| 132 | `132-dark-reaction-delete-404.json` | dark-reaction-delete-404 |
+| 133 | `133-dark-reaction-put-no-token-404.json` | dark-reaction-put-no-token-404 |
+| 134 | `134-dark-reaction-put-malformed-json-422.json` | dark-reaction-put-malformed-json-422 |
+| 135 | `135-dark-reaction-put-wrong-type-404.json` | dark-reaction-put-wrong-type-404 |
+| 136 | `136-dark-permalink-404.json` | dark-permalink-404 |
+| 137 | `137-dark-channels-list.json` | dark-channels-list |
+| 138 | `138-dark-channels-detail.json` | dark-channels-detail |
+| 139 | `139-dark-explore-column.json` | dark-explore-column |
+| 140 | `140-flag-on-again-reaction-put-200.json` | flag-on-again-reaction-put-200 |
 
 ## Notes (DB row counts and limiter statuses)
 
@@ -72,3 +158,22 @@ Real responses from the app run LOCALLY from the feature branch (throwaway Postg
 - flag-off pass: customer had 1 stored event(s) while the flag was ON.
 - flag-off-events-204: DB rows 1 -> 1.
 - flag-on-again-events-204: DB rows for that customer now 1.
+- reaction replace: rows for (customer, post) after 5+2 PUTs = 1 (unique).
+- reaction 404 bodies across 10 requests: 1 distinct body/bodies.
+- R1 reaction rows after the 422s: 0 (nothing stored).
+- reaction limiter: first 60 mixed PUT/DELETE statuses [200].
+- follow of an unlisted tenant via the API answered 201.
+- privacy proof DB: A's row now None; B's upvote; neutral customer's neutral.
+- Clear activity: events 1 -> 0, reactions 1 -> 1.
+- DELETE after tenant unlisted: DB reactions 1 -> 0.
+- permalink 404 bodies across 5 requests: 1 distinct.
+- permalink limiter: first 120 requests statuses [200].
+- attribution-guest-chat-message: stored {"source": "explore_channel_post", "source_meta": {"page": null, "ranked": true, "reason": "following", "post_id": "a485e330-20b3-4452-ab6e-ca2f6857c432", "position": 2, "provider": null, "category_filter": null, "search_query_present": null, "channel_connection_id": null}}
+- attribution-customer-a-conversations-message: stored {"source": "explore_channel_post", "source_meta": {"page": null, "ranked": true, "reason": "following", "post_id": "a485e330-20b3-4452-ab6e-ca2f6857c432", "position": 2, "provider": null, "category_filter": null, "search_query_present": null, "channel_connection_id": null}}
+- attribution-malformed-source-list-200: stored {"source": "unknown", "source_meta": null}
+- attribution-malformed-source-meta-string-200: stored {"source": "explore_channel_post", "source_meta": null}
+- attribution-unknown-source-200: stored {"source": "unknown", "source_meta": null}
+- attribution-bad-post-id-200: stored {"source": "explore_channel_post", "source_meta": {"page": null, "ranked": null, "reason": null, "post_id": null, "position": 1, "provider": null, "category_filter": null, "search_query_present": null, "channel_connection_id": null}}
+- dark pass: B's DB row on the post is still upvote (the flag hides routes; it does not delete rows).
+
+> B2 captures 55-140 were re-captured live on 2026-11-12 after the channels-list active-tenant fix.

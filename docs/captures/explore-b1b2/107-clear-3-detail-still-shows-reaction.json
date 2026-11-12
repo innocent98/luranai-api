@@ -1,0 +1,44 @@
+{
+  "scenario": "clear-3-detail-still-shows-reaction",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/customer/channels/005d16a5-032c-4a36-af4e-ba7fe931b2d9",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "id": "005d16a5-032c-4a36-af4e-ba7fe931b2d9",
+      "tenant_id": "ccf503d8-9040-4637-aefb-309341f0fbd3",
+      "business_name": "Lagos Fit Club",
+      "business_slug": "lagos-fit-club",
+      "business_logo_url": null,
+      "title": "Morning classes",
+      "excerpt": "Morning classes: a short preview of the update.",
+      "cover_image_url": null,
+      "cta_label": null,
+      "cta_url": null,
+      "is_pinned": false,
+      "is_following": false,
+      "published_at": "2026-11-12T08:28:43.601221Z",
+      "engagement": {
+        "counts": {
+          "upvote": 1,
+          "celebrate": 0,
+          "love": 0
+        },
+        "my_reaction": "upvote",
+        "share_url": "https://chat.example.com/c/005d16a5-032c-4a36-af4e-ba7fe931b2d9"
+      },
+      "content": "Morning classes. Full content of the update, long enough to be valid."
+    }
+  }
+}

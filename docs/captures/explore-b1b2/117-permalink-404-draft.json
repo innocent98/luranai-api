@@ -1,0 +1,20 @@
+{
+  "scenario": "permalink-404-draft",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public/channels/4034ca17-28cb-464b-a8b5-b69820d6ad55",
+    "headers": {},
+    "body": null
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "detail": "Channel post not found"
+    }
+  }
+}

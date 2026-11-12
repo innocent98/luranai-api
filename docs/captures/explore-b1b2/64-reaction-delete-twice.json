@@ -1,0 +1,28 @@
+{
+  "scenario": "reaction-delete-twice",
+  "note": "Second DELETE with no reaction left: still 200. DB reaction row: None.",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/customer/channels/7420c0f7-dc8e-4dd3-80ac-8a412e406fe5/reaction",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "counts": {
+        "upvote": 0,
+        "celebrate": 0,
+        "love": 0
+      },
+      "my_reaction": null,
+      "share_url": "https://chat.example.com/c/7420c0f7-dc8e-4dd3-80ac-8a412e406fe5"
+    }
+  }
+}

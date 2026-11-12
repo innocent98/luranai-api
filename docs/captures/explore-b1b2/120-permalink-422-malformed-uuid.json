@@ -1,0 +1,33 @@
+{
+  "scenario": "permalink-422-malformed-uuid",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public/channels/not-a-uuid",
+    "headers": {},
+    "body": null
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "detail": [
+        {
+          "type": "uuid_parsing",
+          "loc": [
+            "path",
+            "post_id"
+          ],
+          "msg": "Input should be a valid UUID, invalid character: found `n` at 0",
+          "input": "not-a-uuid",
+          "ctx": {
+            "error": "invalid character: found `n` at 0"
+          }
+        }
+      ]
+    }
+  }
+}

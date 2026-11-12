@@ -1,0 +1,37 @@
+{
+  "scenario": "reaction-put-422-unknown-type",
+  "note": "",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/customer/channels/7420c0f7-dc8e-4dd3-80ac-8a412e406fe5/reaction",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "type": "like"
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "detail": [
+        {
+          "type": "literal_error",
+          "loc": [
+            "body",
+            "type"
+          ],
+          "msg": "Input should be 'upvote', 'celebrate', 'love', 'neutral' or 'downvote'",
+          "input": "like",
+          "ctx": {
+            "expected": "'upvote', 'celebrate', 'love', 'neutral' or 'downvote'"
+          }
+        }
+      ]
+    }
+  }
+}

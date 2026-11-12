@@ -1,0 +1,24 @@
+{
+  "scenario": "dark-reaction-put-wrong-type-404",
+  "note": "Same dark route with a body that is valid JSON but fails validation: 404 Not Found, not 422. Only a body that is not JSON at all reaches 422 (see the previous capture).",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/customer/channels/a485e330-20b3-4452-ab6e-ca2f6857c432/reaction",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "type": "like"
+    }
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "detail": "Not Found"
+    }
+  }
+}

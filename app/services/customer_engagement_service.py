@@ -11,10 +11,11 @@ from app.db.models.customer_engagement import (
     CustomerBusinessFollow,
     TenantChannelPost,
 )
-from app.db.models.tenant import Tenant
+from app.db.models.tenant import Tenant, TenantStatus
 from app.db.models.user import UserRole
 from app.schemas.customer_engagement import TenantChannelPostCreate, TenantChannelPostUpdate
 from app.schemas.user import UserResponse
+from app.services.channel_post_visibility import is_post_visible
 
 
 class CustomerEngagementService:
@@ -152,6 +153,7 @@ class CustomerEngagementService:
             .where(
                 TenantChannelPost.status == ChannelPostStatus.PUBLISHED,
                 TenantChannelPost.published_at.is_not(None),
+                Tenant.status == TenantStatus.ACTIVE,
             )
         )
 
@@ -190,6 +192,9 @@ class CustomerEngagementService:
         customer_user_id: UUID,
         post_id: UUID,
     ) -> tuple[TenantChannelPost, Tenant, bool] | None:
+        # Same visibility rule as the Explore column and reactions: listed-and-active, or followed.
+        if not is_post_visible(self.db, customer_user_id, post_id):
+            return None
         row = self.db.execute(
             select(
                 TenantChannelPost,

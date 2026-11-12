@@ -1,0 +1,30 @@
+{
+  "scenario": "reaction-61st-put-429",
+  "note": "Fresh customer: 30 PUT and 30 DELETE alternated first, statuses [200]; the 61st write inside 60 s is refused.",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/customer/channels/7420c0f7-dc8e-4dd3-80ac-8a412e406fe5/reaction",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "type": "love"
+    }
+  },
+  "response": {
+    "status": 429,
+    "headers": {
+      "retry-after": "60",
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "detail": {
+        "error": "Rate limit exceeded",
+        "limit": 60,
+        "window_seconds": 60,
+        "retry_after_seconds": 60
+      }
+    }
+  }
+}

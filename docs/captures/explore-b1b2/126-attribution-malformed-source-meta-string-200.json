@@ -1,0 +1,45 @@
+{
+  "scenario": "attribution-malformed-source-meta-string-200",
+  "note": "Stored in conversation_sessions (direct DB read): {\"source\": \"explore_channel_post\", \"source_meta\": null}",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/chat/message",
+    "headers": {},
+    "body": {
+      "message": "hello",
+      "tenant_id": "d7e0e21f-2522-4b9a-8757-5086e8288e50",
+      "user_identifier": "guest-capture-3",
+      "source": "explore_channel_post",
+      "source_meta": "abc"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "session_id": "b2d75712-6443-4a1d-9dba-e942986b98c0",
+      "message": {
+        "role": "assistant",
+        "content": "Hi! Welcome to Ife Bakes. I'm here to help! What can I assist you with today?",
+        "id": "e10a15e9-4e5d-44b5-babe-4c5d9cd91044",
+        "session_id": "b2d75712-6443-4a1d-9dba-e942986b98c0",
+        "retrieved_chunk_ids": null,
+        "token_count": null,
+        "attachments": [],
+        "reply_to": null,
+        "meta": {
+          "auto_welcome": true,
+          "no_flow_available": true
+        },
+        "created_at": "2026-11-12T14:28:51.766636Z"
+      },
+      "user_message_attachments": [],
+      "should_escalate": false,
+      "escalation_reason": null,
+      "ticket_id": null
+    }
+  }
+}

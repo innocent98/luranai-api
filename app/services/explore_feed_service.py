@@ -8,10 +8,12 @@ from datetime import datetime, timedelta
 from math import ceil
 from uuid import UUID
 
-from sqlalchemy import String, cast, func, or_, select
+from loguru import logger
+from sqlalchemy import String, cast, exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.db.models.customer_engagement import CustomerBusinessFollow, TenantChannelPost
+from app.db.models.explore import ChannelPostReaction
 from app.db.models.tenant import Tenant, TenantStatus
 from app.schemas.explore import TenantCategory
 from app.schemas.explore_feed import (
@@ -22,6 +24,7 @@ from app.schemas.explore_feed import (
 )
 from app.services import explore_ranking_weights as w
 from app.services.channel_post_visibility import visible_posts_select
+from app.services.channel_reaction_service import ChannelReactionService
 from app.services.explore_ranking import (
     BusinessScore,
     TenantRow,
@@ -30,9 +33,10 @@ from app.services.explore_ranking import (
     fit_points,
     jitter_prefix_day,
     popularity_points,
+    post_score,
+    quality_points,
     ranking_variant_for,
     reasons_for,
-    post_score,
     score_business,
     score_total,
     select_diverse_posts,
@@ -40,11 +44,11 @@ from app.services.explore_ranking import (
 from app.services.explore_signals import (
     load_customer_signals,
     load_popularity,
+    load_post_quality_inputs,
     reset_popularity_cache,
 )
 from app.utils.categories import coerce_tenant_category
 from app.utils.datetime import utcnow_aware
-
 
 # Process-local 60 s cache of the customer-independent candidate list, keyed on category only.
 # Free-text searches (q) are never cached: the key space would be unbounded.
@@ -56,6 +60,21 @@ def reset_explore_caches() -> None:
     """Drop every process-local Explore cache (tests, admin tooling)."""
     _CANDIDATE_CACHE.clear()
     reset_popularity_cache()
+
+
+def _log_call(endpoint: str, candidates: int, size: int, variant: str, started: float) -> None:
+    """One structured line per ranked call so prod latency can be read from logs.
+
+    Counts and timings only: no customer, tenant or post ids.
+    """
+    logger.info(
+        "explore_ranked endpoint={} candidates={} size={} variant={} elapsed_ms={}",
+        endpoint,
+        candidates,
+        size,
+        variant,
+        round((time.perf_counter() - started) * 1000, 1),
+    )
 
 
 class ExploreFeedService:
@@ -76,6 +95,7 @@ class ExploreFeedService:
         page: int,
         page_size: int,
     ) -> RankedBusinessesResponse:
+        started = time.perf_counter()
         now = self._now()
         rows = self._candidates(q=q, category=category)
         signals = load_customer_signals(self.db, customer_id, now=now)
@@ -113,6 +133,7 @@ class ExploreFeedService:
         page_ids = ordered_ids[start : start + page_size]
 
         if not page_ids:
+            _log_call("businesses", len(rows), page_size, variant, started)
             return RankedBusinessesResponse(
                 businesses=[],
                 total=total,
@@ -149,6 +170,7 @@ class ExploreFeedService:
             for tid in page_ids
             if tid in tenants
         ]
+        _log_call("businesses", len(rows), page_size, variant, started)
         return RankedBusinessesResponse(
             businesses=items,
             total=total,
@@ -159,11 +181,13 @@ class ExploreFeedService:
         )
 
     def ranked_channel_posts(self, customer_id: UUID, *, limit: int) -> RankedChannelPostsResponse:
+        started = time.perf_counter()
         now = self._now()
         variant = ranking_variant_for(customer_id)
         holdout = variant == w.VARIANT_HOLDOUT
         rows = self._post_candidates(customer_id, now, holdout_limit=limit if holdout else None)
         if not rows:
+            _log_call("channel_posts", 0, limit, variant, started)
             return RankedChannelPostsResponse(posts=[], ranking_variant=variant)
 
         signals = load_customer_signals(self.db, customer_id, now=now)
@@ -186,6 +210,16 @@ class ExploreFeedService:
                     | signals.affinity_category.keys()
                 )
             }
+            # Per-post quality (R12): customer-independent, loaded once for the post window and
+            # keyed by hex so the ~10k candidate rows need no UUID construction.
+            quality_inputs = {
+                pid.hex: v
+                for pid, v in load_post_quality_inputs(
+                    self.db,
+                    published_since=as_aware(now) - timedelta(days=w.POST_MAX_AGE_DAYS),
+                    cache=self._cache_popularity,
+                ).items()
+            }
             fit_by_tenant: dict[str, float] = {}
             scored = []
             for r in rows:
@@ -196,13 +230,14 @@ class ExploreFeedService:
                         _tenant_row(r, tenant_id=tid), signals
                     )
                 published_ts = as_aware(r.published_at).timestamp()
+                positives, followers = quality_inputs.get(r.id.replace("-", ""), (0, 0))
                 scored.append(
                     (
                         -post_score(
                             fit=fit,
                             published_at=r.published_at,
                             is_pinned=bool(r.is_pinned),
-                            quality=0.0,  # Task 14 wires post quality
+                            quality=quality_points(positives, followers),
                             now=now,
                         ),
                         -published_ts,
@@ -216,6 +251,7 @@ class ExploreFeedService:
             )
 
         if not ordered:
+            _log_call("channel_posts", len(rows), limit, variant, started)
             return RankedChannelPostsResponse(posts=[], ranking_variant=variant)
 
         # Heavy post/tenant text is read for the returned posts only, through the shared
@@ -248,6 +284,9 @@ class ExploreFeedService:
                 reasons_for(_fit_only(fit_score), is_followed=tenant_row.id in signals.followed)
             )
 
+        engagement = ChannelReactionService(self.db).engagement_for(
+            customer_id, [UUID(r.id) for r in ordered if UUID(r.id) in detail]
+        )
         posts = []
         for r in ordered:
             d = detail.get(UUID(r.id))
@@ -269,8 +308,10 @@ class ExploreFeedService:
                     is_following=bool(r.is_following),
                     published_at=as_aware(r.published_at),
                     reasons=reasons_by_tenant[r.tenant_id],
+                    engagement=engagement[UUID(r.id)],
                 )
             )
+        _log_call("channel_posts", len(rows), limit, variant, started)
         return RankedChannelPostsResponse(posts=posts, ranking_variant=variant)
 
     def _post_candidates(
@@ -294,7 +335,16 @@ class ExploreFeedService:
             Tenant.is_featured,
             Tenant.created_at.label("tenant_created_at"),
             CustomerBusinessFollow.id.is_not(None).label("is_following"),
-        ).where(TenantChannelPost.published_at >= since)
+        ).where(
+            TenantChannelPost.published_at >= since,
+            # The customer's own downvote hides that one post (R10/R11), in both variants and
+            # whatever the Personalise switch says. Indexed by (post_id, customer) uniqueness.
+            ~exists().where(
+                ChannelPostReaction.post_id == TenantChannelPost.id,
+                ChannelPostReaction.customer_user_id == customer_id,
+                ChannelPostReaction.reaction_type == "downvote",
+            ),
+        )
         if holdout_limit is not None:
             # Holdout has no scoring and no diversity cap: same eligibility, top N in SQL.
             stmt = stmt.order_by(

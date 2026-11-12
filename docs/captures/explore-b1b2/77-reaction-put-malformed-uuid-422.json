@@ -1,0 +1,37 @@
+{
+  "scenario": "reaction-put-malformed-uuid-422",
+  "note": "",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/customer/channels/not-a-uuid/reaction",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "type": "love"
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "detail": [
+        {
+          "type": "uuid_parsing",
+          "loc": [
+            "path",
+            "post_id"
+          ],
+          "msg": "Input should be a valid UUID, invalid character: found `n` at 0",
+          "input": "not-a-uuid",
+          "ctx": {
+            "error": "invalid character: found `n` at 0"
+          }
+        }
+      ]
+    }
+  }
+}

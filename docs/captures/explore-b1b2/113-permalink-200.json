@@ -1,0 +1,33 @@
+{
+  "scenario": "permalink-200",
+  "note": "No token. Reactions at this point: upvote 1, celebrate 1, love 1 (A's downvote undone, neutral not counted).",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public/channels/a485e330-20b3-4452-ab6e-ca2f6857c432",
+    "headers": {},
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "cache-control": "public, max-age=60",
+      "vary": "Origin"
+    },
+    "body": {
+      "id": "a485e330-20b3-4452-ab6e-ca2f6857c432",
+      "title": "Weekend special",
+      "excerpt": "Weekend special: a short preview of the update.",
+      "cover_image_url": null,
+      "business_name": "Ife Bakes",
+      "business_slug": "ife-bakes",
+      "business_logo_url": null,
+      "published_at": "2026-11-12T11:28:43.598470Z",
+      "counts": {
+        "upvote": 1,
+        "celebrate": 1,
+        "love": 1
+      }
+    }
+  }
+}

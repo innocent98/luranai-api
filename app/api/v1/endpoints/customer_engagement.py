@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_customer, get_db
 from app.schemas.customer_auth import CustomerUserResponse
+from app.schemas.channel_engagement import PostEngagement, ReactionIn
 from app.schemas.customer_engagement import (
     CustomerChannelPostDetail,
     CustomerChannelPostSummary,
@@ -15,7 +16,13 @@ from app.schemas.customer_engagement import (
     CustomerFollowResponse,
     CustomerFollowStatusResponse,
 )
+from app.services.channel_reaction_service import ChannelReactionService, PostNotVisible
 from app.services.customer_engagement_service import CustomerEngagementService
+from app.utils.explore_flags import require_interactions_enabled
+from app.utils.http_rate_limiter import (
+    enforce_identifier_limit_nonblocking,
+    explore_reactions_rate_limiter,
+)
 
 router = APIRouter()
 
@@ -31,6 +38,64 @@ def _require_published_at(value: datetime | None) -> datetime:
     if value is None:
         raise RuntimeError("Published channel post is missing published_at timestamp")
     return value
+
+
+async def explore_reactions_rate_limit(
+    current_customer: CustomerUserResponse = Depends(get_current_customer),
+) -> None:
+    """60 reaction writes/min per customer (PUT and DELETE share it), keyed on the JWT id.
+
+    Runs after the flag dependency (a dark route spends no budget) and after authentication
+    (a 401 spends none either). Non-blocking and atomic.
+    """
+    await enforce_identifier_limit_nonblocking(
+        explore_reactions_rate_limiter, str(current_customer.id)
+    )
+
+
+_REACTION_DEPENDENCIES = [
+    Depends(require_interactions_enabled),
+    Depends(explore_reactions_rate_limit),
+]
+
+
+@router.put(
+    "/channels/{post_id}/reaction",
+    response_model=PostEngagement,
+    status_code=status.HTTP_200_OK,
+    dependencies=_REACTION_DEPENDENCIES,
+)
+def put_channel_post_reaction(
+    post_id: UUID,
+    body: ReactionIn,
+    db: Session = Depends(get_db),
+    current_customer: CustomerUserResponse = Depends(get_current_customer),
+):
+    try:
+        return ChannelReactionService(db).set_reaction(current_customer.id, post_id, body.type)
+    except PostNotVisible:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Channel post not found"
+        ) from None
+
+
+@router.delete(
+    "/channels/{post_id}/reaction",
+    response_model=PostEngagement,
+    status_code=status.HTTP_200_OK,
+    dependencies=_REACTION_DEPENDENCIES,
+)
+def delete_channel_post_reaction(
+    post_id: UUID,
+    db: Session = Depends(get_db),
+    current_customer: CustomerUserResponse = Depends(get_current_customer),
+):
+    try:
+        return ChannelReactionService(db).clear_reaction(current_customer.id, post_id)
+    except PostNotVisible:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Channel post not found"
+        ) from None
 
 
 @router.get("/follows", response_model=list[CustomerFollowResponse], status_code=status.HTTP_200_OK)
@@ -174,6 +239,9 @@ def list_customer_channels(
         before=before,
         search=search,
     )
+    engagement = ChannelReactionService(db).engagement_for(
+        current_customer.id, [post.id for post, _, _ in rows]
+    )
     return {
         "posts": [
             CustomerChannelPostSummary(
@@ -191,6 +259,7 @@ def list_customer_channels(
                 is_following=is_following,
                 # Service guarantees published_at IS NOT NULL for PUBLISHED posts.
                 published_at=_require_published_at(post.published_at),
+                engagement=engagement[post.id],
             )
             for post, tenant, is_following in rows
         ],
@@ -214,6 +283,7 @@ def get_customer_channel_detail(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Channel post not found")
 
     post, tenant, is_following = row
+    engagement = ChannelReactionService(db).engagement_for(current_customer.id, [post.id])
     return CustomerChannelPostDetail(
         id=post.id,
         tenant_id=post.tenant_id,
@@ -230,4 +300,5 @@ def get_customer_channel_detail(
         is_following=is_following,
         # Service guarantees published_at IS NOT NULL for PUBLISHED posts.
         published_at=_require_published_at(post.published_at),
+        engagement=engagement[post.id],
     )
