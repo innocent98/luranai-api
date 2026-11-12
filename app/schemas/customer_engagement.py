@@ -6,6 +6,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.db.models.customer_engagement import ChannelPostStatus
+from app.schemas.channel_engagement import PostEngagement
 
 
 class CustomerFollowStatusResponse(BaseModel):
@@ -50,6 +51,7 @@ class CustomerChannelPostSummary(BaseModel):
     is_pinned: bool = False
     is_following: bool = False
     published_at: datetime
+    engagement: PostEngagement | None = None
 
 
 class CustomerChannelPostDetail(CustomerChannelPostSummary):

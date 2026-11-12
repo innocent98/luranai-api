@@ -239,6 +239,9 @@ def list_customer_channels(
         before=before,
         search=search,
     )
+    engagement = ChannelReactionService(db).engagement_for(
+        current_customer.id, [post.id for post, _, _ in rows]
+    )
     return {
         "posts": [
             CustomerChannelPostSummary(
@@ -256,6 +259,7 @@ def list_customer_channels(
                 is_following=is_following,
                 # Service guarantees published_at IS NOT NULL for PUBLISHED posts.
                 published_at=_require_published_at(post.published_at),
+                engagement=engagement[post.id],
             )
             for post, tenant, is_following in rows
         ],
@@ -279,6 +283,7 @@ def get_customer_channel_detail(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Channel post not found")
 
     post, tenant, is_following = row
+    engagement = ChannelReactionService(db).engagement_for(current_customer.id, [post.id])
     return CustomerChannelPostDetail(
         id=post.id,
         tenant_id=post.tenant_id,
@@ -295,4 +300,5 @@ def get_customer_channel_detail(
         is_following=is_following,
         # Service guarantees published_at IS NOT NULL for PUBLISHED posts.
         published_at=_require_published_at(post.published_at),
+        engagement=engagement[post.id],
     )

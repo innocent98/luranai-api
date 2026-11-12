@@ -22,6 +22,7 @@ from app.schemas.explore_feed import (
 )
 from app.services import explore_ranking_weights as w
 from app.services.channel_post_visibility import visible_posts_select
+from app.services.channel_reaction_service import ChannelReactionService
 from app.services.explore_ranking import (
     BusinessScore,
     TenantRow,
@@ -248,6 +249,9 @@ class ExploreFeedService:
                 reasons_for(_fit_only(fit_score), is_followed=tenant_row.id in signals.followed)
             )
 
+        engagement = ChannelReactionService(self.db).engagement_for(
+            customer_id, [UUID(r.id) for r in ordered if UUID(r.id) in detail]
+        )
         posts = []
         for r in ordered:
             d = detail.get(UUID(r.id))
@@ -269,6 +273,7 @@ class ExploreFeedService:
                     is_following=bool(r.is_following),
                     published_at=as_aware(r.published_at),
                     reasons=reasons_by_tenant[r.tenant_id],
+                    engagement=engagement[UUID(r.id)],
                 )
             )
         return RankedChannelPostsResponse(posts=posts, ranking_variant=variant)

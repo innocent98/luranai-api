@@ -151,6 +151,7 @@ POST_ITEM_KEYS = {
     "is_following",
     "published_at",
     "reasons",
+    "engagement",
 }
 
 
