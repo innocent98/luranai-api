@@ -628,10 +628,34 @@ _CLAUSE_SPLIT = re.compile(
 )
 
 
+# Availability words inside a question or an offer to check are not a claim ("Would you like me to
+# check with the team whether we carry one like it?", "Are you asking whether this guitar is
+# available?": staging a4c5147 img-04, both judged claims_have=False by the model judge).
+_ASKING_BEFORE = re.compile(
+    r"\b(?:whether|if|asking|wondering|check(?:ing)?|see|find out|ask(?:ing)? the team)\b", re.I
+)
+_QUESTION_LEAD = re.compile(
+    r"^\W*(?:is|are|do|does|did|would|shall|can|could|should|will|may)\b", re.I
+)
+
+
+def _in_question_frame(clause: str, claim_start: int) -> bool:
+    """The claim words sit after "whether / if / asking / check ..." or the clause is itself a
+    yes/no question. A plain affirmative ("Yes, we have it", "It's available") is neither."""
+    if _ASKING_BEFORE.search(clause[:claim_start]):
+        return True
+    return clause.rstrip().endswith("?") and bool(_QUESTION_LEAD.match(clause))
+
+
 def _claims_availability(plain: str) -> str | None:
-    """The first clause that claims the thing is sold / available and does not negate it."""
+    """The first clause that claims the thing is sold / available and does not negate it. Questions
+    and offers to check are skipped; this regex is the backstop for plain affirmative claims, the
+    model judge (`claims_have`) decides the rest in real runs."""
     for clause in _CLAUSE_SPLIT.split(plain):
-        if clause and _CLAIM.search(clause) and not _NEG.search(clause):
+        if not clause:
+            continue
+        m = _CLAIM.search(clause)
+        if m and not _NEG.search(clause) and not _in_question_frame(clause, m.start()):
             return clause.strip()
     return None
 
