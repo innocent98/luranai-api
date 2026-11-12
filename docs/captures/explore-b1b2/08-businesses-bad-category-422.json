@@ -1,0 +1,35 @@
+{
+  "scenario": "businesses-bad-category-422",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/customer/explore/businesses?category=nonsense",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "detail": [
+        {
+          "type": "enum",
+          "loc": [
+            "query",
+            "category"
+          ],
+          "msg": "Input should be 'retail_ecommerce', 'software_saas', 'food_beverage', 'health_wellness', 'beauty_personal_care', 'education_coaching', 'professional_services', 'financial_insurance', 'travel_hospitality', 'real_estate', 'media_arts_entertainment', 'nonprofit' or 'other'",
+          "input": "nonsense",
+          "ctx": {
+            "expected": "'retail_ecommerce', 'software_saas', 'food_beverage', 'health_wellness', 'beauty_personal_care', 'education_coaching', 'professional_services', 'financial_insurance', 'travel_hospitality', 'real_estate', 'media_arts_entertainment', 'nonprofit' or 'other'"
+          }
+        }
+      ]
+    }
+  }
+}

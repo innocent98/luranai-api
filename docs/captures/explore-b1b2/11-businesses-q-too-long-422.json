@@ -1,0 +1,35 @@
+{
+  "scenario": "businesses-q-too-long-422",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/customer/explore/businesses?q=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "detail": [
+        {
+          "type": "string_too_long",
+          "loc": [
+            "query",
+            "q"
+          ],
+          "msg": "String should have at most 120 characters",
+          "input": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "ctx": {
+            "max_length": 120
+          }
+        }
+      ]
+    }
+  }
+}

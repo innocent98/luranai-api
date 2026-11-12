@@ -1,0 +1,29 @@
+{
+  "scenario": "flag-on-again-events-204",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/customer/explore/events",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "events": [
+        {
+          "type": "impression",
+          "subject_type": "post",
+          "surface": "explore_posts",
+          "position": 0,
+          "subject_id": "7e8dfabf-0451-4e95-b643-4d302f6a341b"
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 204,
+    "headers": {
+      "vary": "Origin"
+    },
+    "body": null
+  }
+}

@@ -1,0 +1,82 @@
+{
+  "persona": "brand_new_no_place",
+  "now": "2026-11-12T12:00:00+00:00",
+  "order": [
+    {
+      "key": "Featured Salon",
+      "total": 8.3,
+      "reasons": [
+        "featured"
+      ]
+    },
+    {
+      "key": "Popular Mart",
+      "total": 7.3,
+      "reasons": [
+        "popular_now"
+      ]
+    },
+    {
+      "key": "Fresh Studio",
+      "total": 5.3,
+      "reasons": [
+        "new"
+      ]
+    },
+    {
+      "key": "Global Design",
+      "total": 2.5,
+      "reasons": []
+    },
+    {
+      "key": "Kano Grill",
+      "total": 1.9,
+      "reasons": []
+    },
+    {
+      "key": "Lagos Shoes Online",
+      "total": 1.7,
+      "reasons": []
+    },
+    {
+      "key": "Ibadan Buka",
+      "total": 1.5,
+      "reasons": []
+    },
+    {
+      "key": "Kano Fabrics",
+      "total": 0.6,
+      "reasons": []
+    },
+    {
+      "key": "Ibadan Gadgets",
+      "total": 0.3,
+      "reasons": []
+    },
+    {
+      "key": "Accra Cafe",
+      "total": -0.1,
+      "reasons": []
+    },
+    {
+      "key": "Lagos Bakery",
+      "total": -1.4,
+      "reasons": []
+    },
+    {
+      "key": "Ibadan Suya",
+      "total": -1.7,
+      "reasons": []
+    },
+    {
+      "key": "Lagos Shoes Local",
+      "total": -1.8,
+      "reasons": []
+    },
+    {
+      "key": "Lagos Tailor",
+      "total": -2.5,
+      "reasons": []
+    }
+  ]
+}

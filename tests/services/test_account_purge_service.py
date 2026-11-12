@@ -47,6 +47,7 @@ from app.db.models.customer_engagement import CustomerBusinessFollow, TenantChan
 from app.db.models.customer_user import CustomerUser
 from app.db.models.deletion_request import DeletionRequest, DeletionRequestedVia, DeletionScope
 from app.db.models.email_notification import EmailNotification
+from app.db.models.explore import ExploreEvent
 from app.db.models.flow import Flow, FlowTriggerType
 from app.db.models.job import JobType, ProcessingJob
 from app.db.models.kb_writer_usage import KbWriterUsage
@@ -1254,6 +1255,19 @@ def _seed_every_tenant_scoped_table(db_session, tenant: Tenant, agent: User) -> 
     _add(
         CustomerBusinessFollow(customer_user_id=customer.id, tenant_id=tenant.id),
         "customer_business_follows",
+    )
+    _add(
+        ExploreEvent(
+            customer_user_id=customer.id,
+            tenant_id=tenant.id,
+            event_type="impression",
+            subject_type="business",
+            subject_id=tenant.id,
+            surface="explore",
+            ranking_variant="control",
+            occurred_hour=utcnow_aware().replace(minute=0, second=0, microsecond=0),
+        ),
+        "explore_events",
     )
     _add(
         NotificationLog(

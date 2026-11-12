@@ -170,7 +170,8 @@ tenant earlier in that method — kept for defence in depth.
 ============================================================================
 conversation_sessions (cascades messages + tickets via their own
     ondelete=CASCADE FKs), session_ratings, rating_requests, leads, meetings, quotes,
-    knowledge_sources (cascades knowledge_chunks), kb_writer_usage, tenant_channel_posts,
+    knowledge_sources (cascades knowledge_chunks), kb_writer_usage, explore_events (added with
+    explore_b1_events; the completeness guard now covers it), tenant_channel_posts,
     customer_business_follows, visitors (cascades visitor_sessions),
     notification_logs, daily_visits, agent_devices, api_keys,
     business_profiles, tenant_sales_agent_config,
@@ -233,6 +234,7 @@ from app.db.models.conversation import ConversationSession, MessageAttachment, T
 from app.db.models.customer_engagement import CustomerBusinessFollow, TenantChannelPost
 from app.db.models.deletion_request import DeletionRequest
 from app.db.models.email_notification import EmailNotification
+from app.db.models.explore import ExploreEvent
 from app.db.models.flow import Flow, FlowExecution
 from app.db.models.job import ProcessingJob
 from app.db.models.kb_writer_usage import KbWriterUsage
@@ -395,6 +397,9 @@ class AccountPurgeService:
         # Knowledge Writer usage counters (monthly turns/tokens; no PII).
         self.db.execute(delete(KbWriterUsage).where(KbWriterUsage.tenant_id == tenant_id))
 
+        # Explore events reference the posts below; page events (NULL tenant_id) belong to the
+        # customer and go with the customer row.
+        self.db.execute(delete(ExploreEvent).where(ExploreEvent.tenant_id == tenant_id))
         self.db.execute(delete(TenantChannelPost).where(TenantChannelPost.tenant_id == tenant_id))
         self.db.execute(
             delete(CustomerBusinessFollow).where(CustomerBusinessFollow.tenant_id == tenant_id)

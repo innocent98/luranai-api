@@ -1,0 +1,29 @@
+{
+  "scenario": "events-no-token-401",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/customer/explore/events",
+    "headers": {},
+    "body": {
+      "events": [
+        {
+          "type": "visit",
+          "subject_type": "page",
+          "surface": "explore_businesses"
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 401,
+    "headers": {
+      "www-authenticate": "Bearer",
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "detail": "Could not validate customer credentials"
+    }
+  }
+}

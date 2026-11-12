@@ -1,0 +1,48 @@
+{
+  "scenario": "events-422-subject-id-required",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/customer/explore/events",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "events": [
+        {
+          "type": "impression",
+          "subject_type": "post",
+          "surface": "explore_posts"
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "detail": [
+        {
+          "type": "value_error",
+          "loc": [
+            "body",
+            "events",
+            0
+          ],
+          "msg": "Value error, subject_id is required for post and business subjects",
+          "input": {
+            "type": "impression",
+            "subject_type": "post",
+            "surface": "explore_posts"
+          },
+          "ctx": {
+            "error": {}
+          }
+        }
+      ]
+    }
+  }
+}

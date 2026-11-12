@@ -1,0 +1,52 @@
+{
+  "scenario": "events-422-share-must-use-post",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/customer/explore/events",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "events": [
+        {
+          "type": "share",
+          "subject_type": "business",
+          "surface": "explore_posts",
+          "method": "copy",
+          "subject_id": "476be230-4471-4d3d-985d-4b6d7c642699"
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "detail": [
+        {
+          "type": "value_error",
+          "loc": [
+            "body",
+            "events",
+            0
+          ],
+          "msg": "Value error, share events must use the post subject",
+          "input": {
+            "type": "share",
+            "subject_type": "business",
+            "surface": "explore_posts",
+            "method": "copy",
+            "subject_id": "476be230-4471-4d3d-985d-4b6d7c642699"
+          },
+          "ctx": {
+            "error": {}
+          }
+        }
+      ]
+    }
+  }
+}

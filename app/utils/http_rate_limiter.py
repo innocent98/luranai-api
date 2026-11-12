@@ -259,6 +259,22 @@ explore_location_rate_limiter = RedisRateLimiter(
     window_seconds=60,
 )
 
+# Customer Explore events batches (POST /customer/explore/events): per customer, keyed on the JWT
+# customer id. Not relaxed in staging/development.
+explore_events_rate_limiter = RedisRateLimiter(
+    key_prefix="http_explore_events",
+    max_calls=30,
+    window_seconds=60,
+)
+
+# Customer Explore "Clear my activity" (DELETE /customer/explore/activity): per customer, keyed on
+# the JWT customer id. Not relaxed in staging/development.
+explore_activity_rate_limiter = RedisRateLimiter(
+    key_prefix="http_explore_activity",
+    max_calls=5,
+    window_seconds=60,
+)
+
 # Knowledge Writer: every call costs model tokens, so a tenant gets a small per-minute budget,
 # keyed by tenant id (never IP), shared by the turn and draft endpoints. Not relaxed in staging.
 kb_writer_rate_limiter = RedisRateLimiter(

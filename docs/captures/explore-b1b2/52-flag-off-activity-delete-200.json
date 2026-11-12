@@ -1,0 +1,27 @@
+{
+  "scenario": "flag-off-activity-delete-200",
+  "note": "Clear is never gated by the flag: it deleted the 1 row(s) stored while the flag was ON. DB rows after: 0.",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/customer/explore/activity",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "vary": "Origin"
+    },
+    "body": {
+      "deleted": {
+        "events": 1
+      },
+      "reactions_deleted": false,
+      "message": "Your Explore activity history was cleared. Your reactions were not removed; remove a reaction from the post itself."
+    }
+  }
+}

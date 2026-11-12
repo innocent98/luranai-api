@@ -1,0 +1,24 @@
+{
+  "scenario": "posts-empty-column",
+  "note": "Captured before any channel post was seeded: nothing eligible. Before B2 nothing else hides a post from one customer, so an empty column only happens when no listed ACTIVE tenant has a published post in the last 30 days.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/customer/explore/channel-posts",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "cache-control": "private, max-age=60",
+      "vary": "Cookie, Authorization, Origin"
+    },
+    "body": {
+      "posts": [],
+      "ranking_variant": "v1"
+    }
+  }
+}

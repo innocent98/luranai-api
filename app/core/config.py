@@ -190,8 +190,12 @@ class Settings(BaseSettings):
     # Chat attachment retention (screen recording spec SR-D5) + video limits (SR-D10)
     ATTACHMENT_RETENTION_DAYS: int = 30
     ATTACHMENT_RETENTION_ENABLED: bool = True
+
     SCREEN_RECORDING_MAX_SECONDS: int = 60
     SCREEN_RECORDING_MAX_BYTES: int = 52_428_800
+
+    # Explore feed events (impressions/taps). Kill switch, default ON: set false + restart to disable.
+    EXPLORE_EVENTS_ENABLED: bool = True
 
     # /chat/upload and /chat/video/* historically identified the customer by session_id
     # alone. A supplied user_identifier is always verified; flip this once every customer

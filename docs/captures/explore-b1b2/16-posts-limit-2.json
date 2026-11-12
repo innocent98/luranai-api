@@ -1,0 +1,63 @@
+{
+  "scenario": "posts-limit-2",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/customer/explore/channel-posts?limit=2",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "cache-control": "private, max-age=60",
+      "vary": "Cookie, Authorization, Origin"
+    },
+    "body": {
+      "posts": [
+        {
+          "id": "3da6fab2-aff6-4f1a-844c-58b06d78a367",
+          "tenant_id": "476be230-4471-4d3d-985d-4b6d7c642699",
+          "business_name": "Ife Bakes",
+          "business_slug": "ife-bakes",
+          "business_logo_url": null,
+          "title": "Weekend special",
+          "excerpt": "Weekend special: a short preview of the update.",
+          "cover_image_url": null,
+          "cta_label": null,
+          "cta_url": null,
+          "is_pinned": false,
+          "is_following": true,
+          "published_at": "2026-11-12T10:26:21.971929Z",
+          "reasons": [
+            "following",
+            "in_your_area"
+          ]
+        },
+        {
+          "id": "7e8dfabf-0451-4e95-b643-4d302f6a341b",
+          "tenant_id": "476be230-4471-4d3d-985d-4b6d7c642699",
+          "business_name": "Ife Bakes",
+          "business_slug": "ife-bakes",
+          "business_logo_url": null,
+          "title": "New menu",
+          "excerpt": "New menu: a short preview of the update.",
+          "cover_image_url": null,
+          "cta_label": null,
+          "cta_url": null,
+          "is_pinned": true,
+          "is_following": true,
+          "published_at": "2026-11-11T07:26:21.962565Z",
+          "reasons": [
+            "following",
+            "in_your_area"
+          ]
+        }
+      ],
+      "ranking_variant": "v1"
+    }
+  }
+}

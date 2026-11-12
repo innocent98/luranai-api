@@ -1,0 +1,65 @@
+{
+  "scenario": "events-422-51-events",
+  "note": "Trimmed for the capture: the server echoes all 51 events in detail[0].input; only the first 2 are kept here. Request trimmed the same way: 51 identical events were sent.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/customer/explore/events",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "events": [
+        {
+          "type": "tap",
+          "subject_type": "post",
+          "surface": "explore_posts",
+          "subject_id": "3da6fab2-aff6-4f1a-844c-58b06d78a367"
+        },
+        {
+          "type": "tap",
+          "subject_type": "post",
+          "surface": "explore_posts",
+          "subject_id": "3da6fab2-aff6-4f1a-844c-58b06d78a367"
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "detail": [
+        {
+          "type": "too_long",
+          "loc": [
+            "body",
+            "events"
+          ],
+          "msg": "List should have at most 50 items after validation, not 51",
+          "input": [
+            {
+              "type": "tap",
+              "subject_type": "post",
+              "surface": "explore_posts",
+              "subject_id": "3da6fab2-aff6-4f1a-844c-58b06d78a367"
+            },
+            {
+              "type": "tap",
+              "subject_type": "post",
+              "surface": "explore_posts",
+              "subject_id": "3da6fab2-aff6-4f1a-844c-58b06d78a367"
+            }
+          ],
+          "ctx": {
+            "field_type": "List",
+            "max_length": 50,
+            "actual_length": 51
+          }
+        }
+      ]
+    }
+  }
+}
