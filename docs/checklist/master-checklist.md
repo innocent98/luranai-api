@@ -437,7 +437,7 @@ Why: B0 shipped the location data; B1 ranks the Explore lists and records consen
 - [x] Task 7: `DELETE /customer/explore/activity` (200 body, events only) + `delete_customer_explore_data` + Personalise switch honoured (`efd7a2c4`; Opus review)
 - [x] Task 8: 90-day retention job, daily 04:05 UTC, not flag-gated (`365319d8`)
 - [x] Task 9: SOP, checklist, metrics SQL (verified on synthetic data) (`1f578aee`), Opus whole-phase review (no Critical; fix round `3d01893e`), PR #236 opened to `develop` (2026-11-12)
-- [ ] Task 10: staging captures + FE guide `docs/fe-integration-guide-explore-b1b2.md` (pending: runs after #236 is merged and live on staging; local draft captures exist at `51b3130c`)
+- [x] Task 10: FE guide `docs/fe-integration-guide-explore-b1b2.md` from LOCAL captures; staging capture run SKIPPED by the owner (2026-11-12), staging verified by click-through; staging-mode script committed (`417faf6d`) for later
 - [ ] Deferred: owner publishes the privacy wording (gate G1, draft in the SOP); owner confirms no encrypted env sets `EXPLORE_EVENTS_ENABLED=false`; customer account deletion project (with account consolidation; the future purge must call `delete_customer_explore_data`); B3 (`interaction`, `seen_penalty`, tenant stats, `quality` from impressions); per-customer daily event cap (accepted risk); partition `explore_events` if volume grows 10x; web-chat attribution fix is B2 Task 16 (deploy date recorded as a Phase A baseline break in the B2 SOP); `ANALYZE tenants` and check `ix_tenants_listed_region` `idx_scan` after ranking ships
 
 ## Explore Phase B2 (reactions + engagement + permalink + attribution), backend — BUILT on `feature/explore-b2-backend` 2026-11-12 (Tasks 11-16 done and reviewed); Task 17 close-out in progress; Task 18 pending; PR <to be filled when opened>, stacked on B1 #236, NOT merged
@@ -450,7 +450,7 @@ Why: B1 ranked and measured Explore; B2 lets customers react to posts, share the
 - [x] Task 15: `GET /public/channels/{post_id}` permalink (listed and ACTIVE tenants only, allow-list body, 120/min/IP) (`6d149981`; Opus review APPROVE)
 - [x] Task 16: attribution `explore_channel_post` + `post_id`/`ranked`/`reason`; web chat now stores `source`/`source_meta` on all three entry points (F-4) (`88ae7931`, fix round `f3883017`)
 - [~] Task 17: SOP + checklist (written) — then fast checks and the named B2 test files, Opus whole-phase review, push and PR to `develop`
-- [ ] Task 18: staging captures + FE guide B2 sections (after B2 is merged and live on staging)
+- [x] Task 18: FE guide B2 sections from LOCAL captures; staging capture run SKIPPED by the owner (2026-11-12)
 - [ ] Deferred: owner publishes the privacy wording (gate G1; extended draft in the B2 SOP); owner confirms no encrypted env sets either flag false; **record the attribution deploy date in the B2 SOP at promotion (Phase A baseline break; earlier web conversations are unattributed)**; deploy backend before the chat app sends `explore_channel_post`; ops confirms `uvicorn --proxy-headers` so the permalink IP limiter keys on the visitor; customer account deletion project (future purge must call `delete_customer_explore_data`); B3 (`interaction` downvote penalty, `seen_penalty`, `quality` from impressions, tenant post stats); production p95 monitoring and the threshold-triggered perf fix; per-customer daily event cap
 
 ## Backlog / upcoming

@@ -1,6 +1,8 @@
 # FE integration guide: Explore B1 (ranked lists, events, privacy controls) and B2 (2026-11-12, DRAFT)
 
-> **Captured LOCALLY against the app run from the feature branches (not staging); staging recapture follows after merge. B1 and B2 were captured in two runs on two branches, see below.**
+> **Captured LOCALLY against the app run from the feature branches (not staging). B1 and B2 were captured in two runs on two branches, see below.**
+>
+> **Verification basis (owner decision 2026-11-12): every body in this guide is a LOCAL capture from the #236 / #237 code. No staging captures were taken (Tasks 10 and 18 were skipped by the owner). Staging-only behaviour is verified by the owner clicking through the app on staging, not by captures. Staging has `CUSTOMER_FRONTEND_URL` set, so `share_url` is populated there (no local capture shows that environment). The staging-mode capture script (`scripts/capture_explore_staging.py`) stays committed for later.**
 
 Audience: the chat client (customer app, the Explore tab). Contract version `explore-b1b2-v1` (with the F4 amendment:
 `DELETE /customer/explore/activity` returns `200` with a JSON body). **This draft covers B1 (sections 1 to 7) and B2 (the "B2" part at the end, B2.1 to B2.10).**
@@ -870,6 +872,8 @@ customer cannot see: events for them are dropped silently.
 
 ## 7. Verification table
 
+All statuses below refer to LOCAL captures; none were taken on staging (see the verification basis at the top). "verified live" means verified against the app running locally.
+
 | Behaviour | Status | Evidence |
 |---|---|---|
 | businesses default, `q`, `category`, `page=2`, page past the end | verified live | [02] [03] [04] [05] [06] |
@@ -1602,6 +1606,8 @@ Database check: the reaction rows are untouched while dark. Turning the flag bac
 11. **Undo may answer `404` after the post vanished** [112]: treat as done.
 
 ### B2.10 Verification table
+
+All statuses below refer to LOCAL captures; none were taken on staging (see the verification basis at the top). "verified live" means verified against the app running locally.
 
 | Behaviour | Status | Evidence |
 |---|---|---|

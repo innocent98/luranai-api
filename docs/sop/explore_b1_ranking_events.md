@@ -11,7 +11,7 @@ The backend now serves a per-customer **ranked "More businesses" list** and a **
 | PR (`feature/explore-b1-backend` to `develop`) | PR #236 (https://github.com/innocent98/luranai-api/pull/236). Never merged by the builder; the owner says "merge #N" |
 | Plan (binding, rulings R1-R29, owner decisions 1-7) | `docs/superpowers/plans/2026-11-12-explore-b1b2-backend.md` |
 | Spec | `luran-chat` `docs/superpowers/specs/2026-11-09-explore-phase-b-design.md` (sections 5.2, 5.4-5.6, 6.4-6.6, 7) |
-| FE contract | `docs/fe-integration-guide-explore-b1b2.md` (live staging captures; Task 10, not part of this PR) |
+| FE contract | `docs/fe-integration-guide-explore-b1b2.md` (local captures; the owner skipped the staging capture runs) |
 | Perf evidence | `docs/sop/evidence/explore_b1_perf.txt` |
 | Build ledger and per-task reports | `.superpowers/sdd/2026-11-12-explore-b1b2-backend/` |
 
@@ -164,7 +164,7 @@ To disable event storage: set `EXPLORE_EVENTS_ENABLED=false` in the environment 
 | Reviews | Task 1 migration: `database-ops-engineer` review clean. Tasks 2, 3, 4, 8: reviews clean. Tasks 6 and 7: **Opus** review, no consent, visibility or identity hole; fix round `1cde2eef`. Whole-phase Opus review (Task 9 Step 4) is recorded on the PR, not here |
 | Lint | `poetry run ruff check app/` and `poetry run black --check app/` |
 | Local runs | Per the hard rule only the named B1 test files were run locally; the full suite is CI's. Real-Redis tests in `test_customer_explore_preferences.py` fail locally without Redis on 6379 (CI has it) |
-| Live captures and FE guide | Task 10, against staging; not yet done at the time of writing |
+| Live captures and FE guide | Local captures only (owner skipped Task 10 staging runs, 2026-11-12); staging behaviour is verified by the owner clicking through the app |
 | **Not exercised live** | The 90-day delete and the 04:05 cron firing (verify on staging the day after deploy by reading the worker log for `Explore events retention: N rows deleted`); deletion on customer account deletion (no such path exists; covered by Postgres tests); the Redis fail-open path |
 
 ### Performance (the p95 < 150 ms budget is NOT met on the stress seed)
@@ -214,7 +214,7 @@ If a privacy concern arises: flip the flag off, then decide with the owner wheth
 - **B3:** `interaction` (tenant-level downvote penalty, owner decision 2), `seen_penalty`, `quality` from impressions, tenant stats. `tenant_popularity_daily` only if the cache is not enough. Partition `explore_events` if volume grows 10x.
 - **Daily per-customer event cap or anomaly job** (accepted risk above).
 - **Phase A baseline note (B2):** the web-chat attribution fix lands in B2 (Task 16, owner decision 6). The deploy date of that fix is a baseline break for the Phase A source metrics ("% conversations from `explore_*`"); it is recorded in `docs/sop/explore_b2_reactions.md` ("Deploy date: <fill at promotion>").
-- **FE guide** `docs/fe-integration-guide-explore-b1b2.md` from live staging captures (Task 10).
+- **FE guide** `docs/fe-integration-guide-explore-b1b2.md` is based on local captures; staging-mode capture script `scripts/capture_explore_staging.py` (417faf6d) is committed for a later run if wanted (needs owner-exported test logins, see its header).
 - **Deferred minors:** the post candidate select has no SQL cap (revisit if volume grows); `reasons <= 3` cap not directly tested; a page-fetch race can drop an item between pages; F-2 (`personal-businesses` and public profile lack an `ACTIVE` filter) remains.
 - Also from B0: after ranking ships, `ANALYZE tenants` and check `idx_scan` on `ix_tenants_listed_region`.
 
