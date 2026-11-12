@@ -1,0 +1,29 @@
+{
+  "scenario": "events-personalisation-off-204",
+  "note": "Customer with Personalise OFF. 204, DB rows for that customer 0 before, 0 after (nothing stored).",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/customer/explore/events",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "events": [
+        {
+          "type": "impression",
+          "subject_type": "post",
+          "surface": "explore_posts",
+          "position": 0,
+          "subject_id": "3da6fab2-aff6-4f1a-844c-58b06d78a367"
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 204,
+    "headers": {
+      "vary": "Origin"
+    },
+    "body": null
+  }
+}

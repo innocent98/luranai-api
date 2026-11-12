@@ -1,0 +1,43 @@
+{
+  "scenario": "events-duplicate-impression-204",
+  "note": "Three identical impressions (same customer, post, surface, UTC hour) in one batch. DB rows for A: 4 before, 5 after, so 1 stored. The response is 204 either way.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/customer/explore/events",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "events": [
+        {
+          "type": "impression",
+          "subject_type": "post",
+          "surface": "explore_posts",
+          "position": 0,
+          "subject_id": "7e8dfabf-0451-4e95-b643-4d302f6a341b"
+        },
+        {
+          "type": "impression",
+          "subject_type": "post",
+          "surface": "explore_posts",
+          "position": 0,
+          "subject_id": "7e8dfabf-0451-4e95-b643-4d302f6a341b"
+        },
+        {
+          "type": "impression",
+          "subject_type": "post",
+          "surface": "explore_posts",
+          "position": 5,
+          "subject_id": "7e8dfabf-0451-4e95-b643-4d302f6a341b"
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 204,
+    "headers": {
+      "vary": "Origin"
+    },
+    "body": null
+  }
+}

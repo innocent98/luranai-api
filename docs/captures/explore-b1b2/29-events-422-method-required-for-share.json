@@ -1,0 +1,50 @@
+{
+  "scenario": "events-422-method-required-for-share",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/customer/explore/events",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "events": [
+        {
+          "type": "share",
+          "subject_type": "post",
+          "surface": "explore_posts",
+          "subject_id": "3da6fab2-aff6-4f1a-844c-58b06d78a367"
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "detail": [
+        {
+          "type": "value_error",
+          "loc": [
+            "body",
+            "events",
+            0
+          ],
+          "msg": "Value error, method is required for share events",
+          "input": {
+            "type": "share",
+            "subject_type": "post",
+            "surface": "explore_posts",
+            "subject_id": "3da6fab2-aff6-4f1a-844c-58b06d78a367"
+          },
+          "ctx": {
+            "error": {}
+          }
+        }
+      ]
+    }
+  }
+}

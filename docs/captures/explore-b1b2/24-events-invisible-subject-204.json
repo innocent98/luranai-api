@@ -1,0 +1,29 @@
+{
+  "scenario": "events-invisible-subject-204",
+  "note": "Impression on a post of an unlisted tenant: 204, DB rows for A 5 before, 5 after (nothing stored; the client cannot tell).",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/customer/explore/events",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "events": [
+        {
+          "type": "impression",
+          "subject_type": "post",
+          "surface": "explore_posts",
+          "position": 0,
+          "subject_id": "1fa69e58-b68f-4098-b921-3e682cb3d39c"
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 204,
+    "headers": {
+      "vary": "Origin"
+    },
+    "body": null
+  }
+}

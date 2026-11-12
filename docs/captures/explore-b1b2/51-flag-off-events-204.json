@@ -1,0 +1,34 @@
+{
+  "scenario": "flag-off-events-204",
+  "note": "Server restarted with EXPLORE_EVENTS_ENABLED=false. 204 as always; DB rows for this customer 1 before, 1 after (nothing stored; the client cannot tell).",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/customer/explore/events",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "events": [
+        {
+          "type": "impression",
+          "subject_type": "post",
+          "surface": "explore_posts",
+          "position": 0,
+          "subject_id": "7e8dfabf-0451-4e95-b643-4d302f6a341b"
+        },
+        {
+          "type": "visit",
+          "subject_type": "page",
+          "surface": "explore_businesses"
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 204,
+    "headers": {
+      "vary": "Origin"
+    },
+    "body": null
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "scenario": "events-422-page-only-visit",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/customer/explore/events",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "events": [
+        {
+          "type": "impression",
+          "subject_type": "page",
+          "surface": "explore_businesses"
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "detail": [
+        {
+          "type": "value_error",
+          "loc": [
+            "body",
+            "events",
+            0
+          ],
+          "msg": "Value error, page subjects only support visit events",
+          "input": {
+            "type": "impression",
+            "subject_type": "page",
+            "surface": "explore_businesses"
+          },
+          "ctx": {
+            "error": {}
+          }
+        }
+      ]
+    }
+  }
+}

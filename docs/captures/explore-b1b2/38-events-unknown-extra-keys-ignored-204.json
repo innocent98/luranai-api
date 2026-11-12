@@ -1,0 +1,30 @@
+{
+  "scenario": "events-unknown-extra-keys-ignored-204",
+  "note": "Unknown keys are ignored at the batch level and per event.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/customer/explore/events",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "future": 1,
+      "events": [
+        {
+          "type": "tap",
+          "subject_type": "post",
+          "surface": "explore_posts",
+          "subject_id": "3da6fab2-aff6-4f1a-844c-58b06d78a367",
+          "surprise": "ignored"
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 204,
+    "headers": {
+      "vary": "Origin"
+    },
+    "body": null
+  }
+}

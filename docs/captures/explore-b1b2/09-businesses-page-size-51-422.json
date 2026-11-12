@@ -1,0 +1,35 @@
+{
+  "scenario": "businesses-page-size-51-422",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/customer/explore/businesses?page_size=51",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "detail": [
+        {
+          "type": "less_than_equal",
+          "loc": [
+            "query",
+            "page_size"
+          ],
+          "msg": "Input should be less than or equal to 50",
+          "input": "51",
+          "ctx": {
+            "le": 50
+          }
+        }
+      ]
+    }
+  }
+}
