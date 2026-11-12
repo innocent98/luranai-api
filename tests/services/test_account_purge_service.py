@@ -47,6 +47,7 @@ from app.db.models.customer_engagement import CustomerBusinessFollow, TenantChan
 from app.db.models.customer_user import CustomerUser
 from app.db.models.deletion_request import DeletionRequest, DeletionRequestedVia, DeletionScope
 from app.db.models.email_notification import EmailNotification
+from app.db.models.explore import ChannelPostReaction, ExploreEvent
 from app.db.models.flow import Flow, FlowTriggerType
 from app.db.models.job import JobType, ProcessingJob
 from app.db.models.kb_writer_usage import KbWriterUsage
@@ -1238,12 +1239,10 @@ def _seed_every_tenant_scoped_table(db_session, tenant: Tenant, agent: User) -> 
     _add(TenantAutomationConfig(tenant_id=tenant.id), "tenant_automation_configs")
     flow = Flow(tenant_id=tenant.id, name="Welcome", trigger_type=FlowTriggerType.MANUAL)
     _add(flow, "flows")
-    _add(
-        TenantChannelPost(
-            tenant_id=tenant.id, title="Update", excerpt="short", content="long form content"
-        ),
-        "tenant_channel_posts",
+    post = TenantChannelPost(
+        tenant_id=tenant.id, title="Update", excerpt="short", content="long form content"
     )
+    _add(post, "tenant_channel_posts")
     customer = CustomerUser(
         full_name="Test Customer",
         email=f"customer-{uuid4().hex[:8]}@example.com",
@@ -1254,6 +1253,28 @@ def _seed_every_tenant_scoped_table(db_session, tenant: Tenant, agent: User) -> 
     _add(
         CustomerBusinessFollow(customer_user_id=customer.id, tenant_id=tenant.id),
         "customer_business_follows",
+    )
+    _add(
+        ExploreEvent(
+            customer_user_id=customer.id,
+            tenant_id=tenant.id,
+            event_type="impression",
+            subject_type="business",
+            subject_id=tenant.id,
+            surface="explore",
+            ranking_variant="control",
+            occurred_hour=utcnow_aware().replace(minute=0, second=0, microsecond=0),
+        ),
+        "explore_events",
+    )
+    _add(
+        ChannelPostReaction(
+            post_id=post.id,
+            tenant_id=tenant.id,
+            customer_user_id=customer.id,
+            reaction_type="love",
+        ),
+        "channel_post_reactions",
     )
     _add(
         NotificationLog(

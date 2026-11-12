@@ -347,7 +347,7 @@ def test_tenant_deletion_requires_explicit_confirm(pg_client, db_session):
 
 
 def test_tenant_deletion_succeeds_and_blacklists_caller_jti(pg_client, db_session):
-    from jose import jwt as jose_jwt
+    import jwt
 
     from app.api.deps import is_token_revoked
     from app.core.config import settings
@@ -356,7 +356,7 @@ def test_tenant_deletion_succeeds_and_blacklists_caller_jti(pg_client, db_sessio
     admin = _make_user(db_session, tenant, role=UserRole.TENANT_ADMIN)
     db_session.commit()
     token = _token_for(admin)
-    jti = jose_jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])["jti"]
+    jti = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])["jti"]
 
     with patch(_CONFIRM_EMAIL_PATCH, return_value=True) as mock_email:
         resp = pg_client.post(

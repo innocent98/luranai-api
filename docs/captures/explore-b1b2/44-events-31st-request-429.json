@@ -1,0 +1,36 @@
+{
+  "scenario": "events-31st-request-429",
+  "note": "Fresh customer, request number 31 inside 60 s. The first 30 answered [204] (30 x 204).",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/customer/explore/events",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "events": [
+        {
+          "type": "visit",
+          "subject_type": "page",
+          "surface": "explore_businesses"
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 429,
+    "headers": {
+      "retry-after": "60",
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "detail": {
+        "error": "Rate limit exceeded",
+        "limit": 30,
+        "window_seconds": 60,
+        "retry_after_seconds": 60
+      }
+    }
+  }
+}

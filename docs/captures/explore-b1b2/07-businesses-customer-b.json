@@ -1,0 +1,150 @@
+{
+  "scenario": "businesses-customer-b",
+  "note": "Customer B (Ibadan, follows Ibadan Tailors): same endpoint, different order/reasons.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/customer/explore/businesses",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "cache-control": "private, max-age=60",
+      "vary": "Cookie, Authorization, Origin"
+    },
+    "body": {
+      "businesses": [
+        {
+          "tenant_id": "195453ec-54cf-4fa1-aab5-f5c6642ac94c",
+          "public_slug": "ibadan-tailors",
+          "display_name": "Ibadan Tailors",
+          "is_private": false,
+          "description": null,
+          "support_headline": null,
+          "support_subheadline": null,
+          "widget_logo_url": null,
+          "is_featured": false,
+          "category": "retail_ecommerce",
+          "country_code": "NG",
+          "region_slug": "oyo",
+          "city_slug": "ibadan",
+          "service_reach": "local",
+          "created_at": "2026-04-26T13:26:17.325588Z",
+          "is_followed": true,
+          "reasons": [
+            "following",
+            "in_your_area"
+          ]
+        },
+        {
+          "tenant_id": "12a4b1ff-2130-461f-a369-63afbab6f354",
+          "public_slug": "naija-ledger",
+          "display_name": "Naija Ledger",
+          "is_private": false,
+          "description": null,
+          "support_headline": null,
+          "support_subheadline": null,
+          "widget_logo_url": null,
+          "is_featured": false,
+          "category": "software_saas",
+          "country_code": "NG",
+          "region_slug": null,
+          "city_slug": null,
+          "service_reach": "nationwide",
+          "created_at": "2026-11-12T13:26:17.476617Z",
+          "is_followed": false,
+          "reasons": [
+            "new"
+          ]
+        },
+        {
+          "tenant_id": "2bf0fead-4582-45ed-a57d-09d9cbe65eb6",
+          "public_slug": "kano-grains",
+          "display_name": "Kano Grains",
+          "is_private": false,
+          "description": null,
+          "support_headline": null,
+          "support_subheadline": null,
+          "widget_logo_url": null,
+          "is_featured": false,
+          "category": "food_beverage",
+          "country_code": "NG",
+          "region_slug": "kano",
+          "city_slug": "kano-city",
+          "service_reach": "nationwide",
+          "created_at": "2026-04-26T13:26:17.325588Z",
+          "is_followed": false,
+          "reasons": []
+        },
+        {
+          "tenant_id": "39fe3b8e-9aba-4003-b6ba-fa0dc7b4ad57",
+          "public_slug": "global-pixels",
+          "display_name": "Global Pixels",
+          "is_private": false,
+          "description": null,
+          "support_headline": null,
+          "support_subheadline": null,
+          "widget_logo_url": null,
+          "is_featured": false,
+          "category": "media_arts_entertainment",
+          "country_code": "GB",
+          "region_slug": null,
+          "city_slug": null,
+          "service_reach": "worldwide",
+          "created_at": "2026-04-26T13:26:17.325588Z",
+          "is_followed": false,
+          "reasons": []
+        },
+        {
+          "tenant_id": "476be230-4471-4d3d-985d-4b6d7c642699",
+          "public_slug": "ife-bakes",
+          "display_name": "Ife Bakes",
+          "is_private": false,
+          "description": "Fresh pastries baked in Ikeja.",
+          "support_headline": null,
+          "support_subheadline": null,
+          "widget_logo_url": null,
+          "is_featured": true,
+          "category": "food_beverage",
+          "country_code": "NG",
+          "region_slug": "lagos",
+          "city_slug": "ikeja",
+          "service_reach": "local",
+          "created_at": "2026-04-26T13:26:17.325588Z",
+          "is_followed": false,
+          "reasons": [
+            "featured"
+          ]
+        },
+        {
+          "tenant_id": "7158dfc2-3525-407b-95f9-ab4b48645483",
+          "public_slug": "lagos-fit-club",
+          "display_name": "Lagos Fit Club",
+          "is_private": false,
+          "description": null,
+          "support_headline": null,
+          "support_subheadline": null,
+          "widget_logo_url": null,
+          "is_featured": false,
+          "category": "health_wellness",
+          "country_code": "NG",
+          "region_slug": "lagos",
+          "city_slug": null,
+          "service_reach": "local",
+          "created_at": "2026-04-26T13:26:17.325588Z",
+          "is_followed": false,
+          "reasons": []
+        }
+      ],
+      "total": 6,
+      "page": 1,
+      "page_size": 12,
+      "total_pages": 1,
+      "ranking_variant": "v1"
+    }
+  }
+}

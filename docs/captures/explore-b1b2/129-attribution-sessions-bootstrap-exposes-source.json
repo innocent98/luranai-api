@@ -1,0 +1,46 @@
+{
+  "scenario": "attribution-sessions-bootstrap-exposes-source",
+  "note": "The visitor bootstrap response carries source but no source_meta.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/chat/sessions",
+    "headers": {},
+    "body": {
+      "tenant_id": "d7e0e21f-2522-4b9a-8757-5086e8288e50",
+      "user_identifier": "guest-capture-6",
+      "source": "explore_channel_post",
+      "source_meta": {
+        "post_id": "a485e330-20b3-4452-ab6e-ca2f6857c432",
+        "position": 2,
+        "ranked": true,
+        "reason": "following"
+      }
+    }
+  },
+  "response": {
+    "status": 201,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "meta": {},
+      "id": "e4441d74-9211-4fa3-b32e-075f2d64441e",
+      "tenant_id": "d7e0e21f-2522-4b9a-8757-5086e8288e50",
+      "visitor_id": null,
+      "visitor_session_id": null,
+      "customer_user_id": null,
+      "visitor": null,
+      "source": "explore_channel_post",
+      "status": "active",
+      "escalation_reason": null,
+      "escalated_at": null,
+      "agent_id": null,
+      "agent_joined_at": null,
+      "last_message_at": "2026-11-12T14:28:51.843512Z",
+      "created_at": "2026-11-12T14:28:51.840504Z",
+      "updated_at": "2026-11-12T14:28:51.840504Z",
+      "user_identifier": "guest-capture-6"
+    }
+  }
+}

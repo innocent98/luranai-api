@@ -164,7 +164,7 @@ def unlock_suspended_account_from_body(
     account_id = str(payload.get("account_id", "")).strip()
     if not account_id:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="account_id is required",
         )
     return unlock_suspended_account(

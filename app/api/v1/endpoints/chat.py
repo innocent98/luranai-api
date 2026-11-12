@@ -76,6 +76,7 @@ from app.offerings.cart import (
     has_pending_offer,
     resolve_cart,
 )
+from app.offerings.customer_text import clean_customer_text
 from app.offerings.grounding import GroundingResult
 from app.offerings.guard_flow import guard_reply
 from app.offerings.offer_turn import ASK_TEAM, HANDOVER_LINE, compose_offer_turn, is_offer_turn
@@ -163,6 +164,7 @@ from app.services.tenant_service import TenantService
 from app.services.voice import turn_signal
 from app.services.ticket_service import TicketService
 from app.services.visitor_service import VisitorService
+from app.utils.attribution import parse_source_meta_lenient
 from app.utils.datetime import ensure_utc_aware, utcnow_aware, utcnow_naive
 from app.utils.email import send_ticket_escalation_email
 from app.services.image_moderation import moderate_image
@@ -244,7 +246,7 @@ async def screen_image_bytes(content: bytes, content_type: str) -> None:
     Nothing is stored. Raises HTTPException (413 too large, 415 invalid image, 422 image_rejected).
     """
     if len(content) > _CHAT_UPLOAD_MAX_BYTES:
-        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="Image too large")
+        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, detail="Image too large")
 
     is_valid, error = cloudinary_manager.validate_image(content, max_size_mb=_CHAT_UPLOAD_MAX_MB)
     if not is_valid:
@@ -261,7 +263,7 @@ async def screen_image_bytes(content: bytes, content_type: str) -> None:
         allowed, reason = False, "Image could not be verified"
     if not allowed:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail={"code": "image_rejected", "reason": reason},
         )
 
@@ -1011,6 +1013,8 @@ async def create_session(
         visitor_id=visitor_id,
         visitor_session_id=visitor_session_id,
         meta=_without_customer_user_id(session_data.metadata),
+        source=session_data.source,
+        source_meta=parse_source_meta_lenient(session_data.source_meta),
     )
 
     session = conversation_service.create_session(session_create)
@@ -1277,7 +1281,12 @@ async def _send_message_impl(
             enforce_conversation_limit(db, message_data.tenant_id)
 
             # Convert to ConversationSessionCreate
+            # Per field: the request's value first, else the WhatsApp context var's value.
             attribution = new_session_attribution.get()
+            new_source = message_data.source or (attribution[0] if attribution else None)
+            new_source_meta = parse_source_meta_lenient(message_data.source_meta) or (
+                attribution[1] if attribution else None
+            )
             session_create = ConversationSessionCreate(
                 tenant_id=message_data.tenant_id,
                 user_identifier=message_data.user_identifier,
@@ -1285,8 +1294,8 @@ async def _send_message_impl(
                 visitor_session_id=visitor_session_id,
                 customer_user_id=customer_user_id,
                 meta=_without_customer_user_id(message_data.metadata),
-                source=attribution[0] if attribution else None,
-                source_meta=attribution[1] if attribution else None,
+                source=new_source,
+                source_meta=new_source_meta,
             )
             session = conversation_service.create_session(session_create)
             session_id = session.id
@@ -1440,7 +1449,7 @@ async def _send_message_impl(
         _video_count = sum(1 for a in _linkable if a.kind == AttachmentKind.VIDEO)
         if _video_count > 1:
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail={"code": "too_many_videos", "message": "One recording per message"},
             )
         turn_has_video = _video_count == 1
@@ -3437,6 +3446,8 @@ async def _send_message_impl(
             visitor_message=message_data.message,
         )
         ai_response_text = _turn_reply.text
+        # the `#12` handle served the guard, the cards and the cart; the customer never reads it
+        ai_response_text = clean_customer_text(db, session.tenant_id, _offerings, ai_response_text)
         if _new_quote is not None and isinstance(_message_meta.get("quote"), dict):
             _message_meta["quote"].update(_turn_reply.card_fields)  # card: sent / may offer
         elif _turn_reply.outcome is not None and _turn_reply.outcome.masked:

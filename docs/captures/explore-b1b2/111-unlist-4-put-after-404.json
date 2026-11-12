@@ -1,0 +1,24 @@
+{
+  "scenario": "unlist-4-put-after-404",
+  "note": "",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/customer/channels/181bf96f-6656-4a7c-b748-e27c2a6e2403/reaction",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "type": "celebrate"
+    }
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "detail": "Channel post not found"
+    }
+  }
+}

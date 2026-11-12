@@ -1,0 +1,50 @@
+{
+  "scenario": "events-valid-batch-204",
+  "note": "Direct DB count of explore_events rows for customer A: 0 before, 4 after (4 events sent, all 4 stored).",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/customer/explore/events",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "ranking_variant": "v1",
+      "events": [
+        {
+          "type": "impression",
+          "subject_type": "post",
+          "surface": "explore_posts",
+          "position": 2,
+          "occurred_at": "2026-11-12T12:00:00Z",
+          "subject_id": "3da6fab2-aff6-4f1a-844c-58b06d78a367"
+        },
+        {
+          "type": "share",
+          "subject_type": "post",
+          "surface": "post_detail",
+          "method": "copy",
+          "subject_id": "3da6fab2-aff6-4f1a-844c-58b06d78a367"
+        },
+        {
+          "type": "visit",
+          "subject_type": "page",
+          "surface": "explore_businesses"
+        },
+        {
+          "type": "tap",
+          "subject_type": "business",
+          "surface": "explore_businesses",
+          "position": 1,
+          "subject_id": "195453ec-54cf-4fa1-aab5-f5c6642ac94c"
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 204,
+    "headers": {
+      "vary": "Origin"
+    },
+    "body": null
+  }
+}

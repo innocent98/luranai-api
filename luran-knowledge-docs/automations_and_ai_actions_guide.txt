@@ -1,0 +1,142 @@
+Automation: let Luran act in your own systems during a chat (Tenant Version)
+
+What is Automation?
+Automation lets Luran do things in your own systems while it talks to a customer: look up an order, check an account, create a support ticket, book an appointment. You describe one reusable "action" (an API call to your own system). Luran then runs that action when it is needed, from the AI chat or from a flow, and tells the customer the result.
+An automation action is one reusable HTTP call. It usually sends your API a few details (for example an order number) and gets a structured answer back. Luran's AI cannot do anything in your systems except through actions you created and switched on.
+Where to find it: in the dashboard sidebar, under Build, open Automation. (The older Settings > Automation address opens this same page.) The page has four tabs: Setup, Your Automation, API Keys and Activity. A Docs button at the top opens the in-app documentation.
+Only Tenant Admins can create, edit or approve automation actions. Other team members see a note that Automation configuration is restricted to Tenant Admins.
+
+How is Automation different from Flows and from the knowledge base?
+- The knowledge base holds written answers. Automation fetches or changes live data in your systems.
+- A flow is a fixed conversation path (ask, branch, call, reply). An automation action is one reusable tool. A flow can use an action in an "Automation Action" step, and the AI chat can also use an action directly. See the Flows guide.
+- The Offerings catalog is read by Luran directly for prices and stock, so you do not need an automation for that.
+
+What does my plan include?
+Automation actions you can create, and automation runs you can use per month (a run is one time Luran calls one of your actions):
+- Trial: 2 automation actions, 100 automation executions a month
+- Lite: 2 actions, 500 executions a month
+- Professional: 15 actions, 5,000 executions a month
+- Growth: 40 actions, 25,000 executions a month
+- Enterprise (arranged with our team): not limited by the plan
+AI chat automation (the AI using your actions in chat) is available on every plan. Lookup chains (the AI finding a record first, then running the main action) are available on Professional, Growth and Enterprise, not on Trial or Lite.
+The page shows how many actions you have used. When you are close to the limit (80 percent) it says "You're using N of M automation actions on your current plan." At the limit it says "You've reached your automation action limit" and "Your current plan includes up to N automation actions. Delete an unused action or upgrade to add more." Deleting an action frees a slot. If your subscription is cancelled or expired you cannot create new actions until you renew.
+When the monthly execution limit is reached, new runs are blocked. The AI tells the customer "this business has reached its monthly automation limit." Executions are counted per calendar month (UTC) and the count resets on the 1st. Upgrade to raise it.
+
+How do I create an automation action?
+1. Open Build > Automation > Setup. The setup has three steps: Use Case, Request Setup, Review.
+2. Use Case: pick a ready-made use case, or "Custom Action". The ready-made ones fill in sensible defaults that you can edit before saving: Track Order, Check Account Status, Unlock Suspended Account, Create Support Ticket, Check Appointment Slots, Create Appointment Booking.
+3. Automation details: give it a Name your team will recognise (for example "Check Order Status"), an Action ID (the internal name, like check_order_status; Luran fills it from the name), an optional Description and a Timeout in seconds (default 20; allowed 1 to 120).
+4. Request Setup: choose the Method (GET, POST, PUT or PATCH), type the Endpoint URL (the main endpoint only, like https://api.example.com/orders) and choose the Auth Type: none, bearer token or API key header. Optional extra Headers can be sent with every request.
+5. Customer details to collect: add each detail Luran should ask the customer for, such as "Order number" or "Customer email", and choose where it is sent in your API request. For a GET action it goes in the URL path or the query string. For POST, PUT and PATCH it goes in the request body. The page shows a "Generated request" preview of exactly what Luran will build.
+6. Review: choose "Available in AI Chat", "Available in Flows", "Requires approval" and "Sensitive action" (see below), then click "Save Automation".
+7. Your new action shows in the "Your Automation" tab. Use Deactivate or Activate to pause it, Edit to change it and Delete to remove it. An action has the status active, inactive or archived: only active actions can run.
+
+What do "Available in AI Chat" and "Available in Flows" do?
+- Available in AI Chat: the AI may use this action in a normal chat when it fits what the customer asks. Turn it on only after you have tested the action.
+- Available in Flows: makes the action selectable in the Automation Action step of the flow builder. It does not add it to any flow by itself.
+Both are off for a new action. The action must also be active.
+
+How do API keys work?
+Use the API Keys tab ("Connected API Keys") to save credentials once and reuse them. Enter:
+- Service Name: the service the key belongs to, such as stripe, shopify or your CRM. It is just a label.
+- Key Name: a friendly name you pick when attaching the key, in lowercase with underscores, for example support_api_token.
+- Secret Value: paste the actual credential. It is stored encrypted and is never shown again in plain text; the list shows only that a key exists.
+Then in the action choose "Bearer Token" or "API Key Header" and pick the saved key. Luran matches the service name and key name together when the action runs. For the API key header you also enter the Header Name your API expects (default X-API-Key). Use saved keys for anything real. A raw token typed directly into an action is part of that action's settings, so keep raw values for temporary tests. You can delete a saved key from the same tab.
+Important: a key in your API Keys tab for automation is not the same as the widget keys under Settings > API Keys that start with pk_live. Never put a secret key in website code.
+
+What does the AI do with an action in chat?
+When an action is active and "Available in AI Chat" is on, the AI chat can:
+1. Recognise from the customer's message that the action fits (for example "where is my order?").
+2. Ask for any missing customer detail, one at a time, in plain language ("Please share the order number").
+3. Check the details look right (for example an email must look like an email) and ask again if not.
+4. Run your API, then answer the customer in your brand voice using the result. If your API returned a status, the AI says it.
+5. The customer can say "cancel", "stop" or "never mind" to stop. The AI replies "No problem. I have cancelled that automation request."
+If the call fails, the AI says it could not complete the request from the connected service, or that the connected service took too long to respond, or that it could not find a matching record with the details provided. It does not make up a result.
+
+What are lookup chains?
+Sometimes your main action needs a record ID the customer does not know (for example an account ID) but the customer knows their email. Under "Use another automation to find a record before this action runs" in the action's settings you choose:
+- the record type the main action needs (Account record ID, Order record ID, Booking record ID, Ticket record ID, Customer record ID, or a custom internal field),
+- the Lookup automation to run first (it must be active and available in AI chat),
+- the "Customer detail to collect first" (for example Customer email), and optionally additional customer details.
+Luran asks the customer for the detail, runs the lookup action, takes the record ID from the answer and then runs the main action. If the lookup finds nothing it says "I could not find a matching ... from the details provided. Please check the information and try again." Lookup chains need Professional or above.
+
+What are approvals and sensitive actions?
+- Requires approval: the action will not run on its own. In AI chat, the customer is told "This request needs approval from the support team before I can complete it. Would you like me to connect you with someone from the team?" and the chat can be handed to a person. In a flow, the step follows its Approval route.
+- Sensitive action: flag for higher-risk actions involving security, billing or personal data. Turning it on switches "Requires approval" on automatically.
+- Approving: open the Activity tab. A held request shows the buttons Approve and Reject (Tenant Admins only). Approve runs the request in your system with the same details. Reject stops it. A request can be approved or rejected once. Approving does not send a message to the customer by itself: your team tells the customer the outcome. A flow that was waiting does not restart by itself either.
+Use approval for things like unlocking an account, refunds or changing personal data.
+
+How do I see what happened? (Activity)
+The Activity tab ("Activity Log") lists the most recent automation runs: status, which action, when, and what triggered it (flow step, AI chat or a manual test). Statuses:
+- succeeded: your API answered successfully
+- failed: your API answered with an error, or the call could not be made
+- timed_out: your API took longer than the action's timeout
+- blocked_policy: Luran did not call your API: the action is inactive or not allowed in flows, it needs approval, the address is not safe, or the monthly limit was reached
+- running and queued: in progress
+A failed or blocked run shows a message such as "Provider returned HTTP 500", "Action is not active.", "Action requires approval before execution." or "Monthly automation execution limit reached."
+
+What counts as success, and does Luran retry?
+- A run succeeds when your API answers with an HTTP success code (200 to 299).
+- By default Luran makes one attempt and does not retry. The dashboard does not have settings for retries or a custom success rule; actions you create here use these defaults.
+- For POST, PUT and PATCH, Luran sends an Idempotency-Key header with a unique value for each request. The same key is reused if a request is re-run after an approval, so your system can ignore a duplicate. If a run with the same key already succeeded, Luran does not send it again.
+- Luran does not follow redirects. Use the final address of your endpoint.
+- Responses larger than 5 MB are refused.
+
+What security rules protect my systems and my customers?
+- Only http and https addresses are allowed, and Luran refuses addresses that point to local or private networks and internal services. A refused address shows in Activity as a blocked_policy run with an error message about the address. Use a public https address.
+- Luran checks the address and connects to exactly the address it checked, so a changed DNS answer cannot redirect the call to an internal system.
+- Credentials sent to your API are hidden in the Activity log (shown as ***).
+- Saved keys are encrypted and cannot be read back.
+- The AI can use only actions you made active and switched on; it never invents API calls.
+- Only Tenant Admins can create actions, keys and approvals.
+- Customer details are collected in chat before the call. Do not collect payment card numbers or passwords through an action.
+
+Worked examples (using the ready-made use cases)
+Example 1: Track an order in AI chat
+1. Build > Automation > Setup > Track Order. Method GET, Auth Type bearer. Endpoint URL https://api.example.com/orders (replace with your own address).
+2. The customer detail "Order number" is sent in the URL path, so Luran requests https://api.example.com/orders/{{order_reference}}.
+3. API Keys tab: add a key (Service Name shop, Key Name shop_api_token, your token as the Secret Value). Back in the action choose that saved key.
+4. In the Review step switch on "Available in AI Chat" and save.
+5. A customer asks "where is my order?". The AI asks for the order number, calls your API and replies with the status your API returned.
+Example 2: Check an account by email
+Use "Check Account Status": GET, with "Customer email" sent in the query string, so the request is https://api.example.com/accounts/status?customer_email={{customer_email}}. Switch on Available in AI Chat. A customer who cannot log in gives their email and the AI tells them whether the account is active, limited or suspended, using what your API returns.
+Example 3: Unlock a suspended account with approval
+Use "Unlock Suspended Account": POST, with "Customer email" and "Reason for unlock" sent in the request body. The template already switches on Sensitive action and Requires approval. When a customer asks to be unlocked the AI collects the two details and, because approval is required, offers to connect them to your team. You open the Activity tab, check the request and click Approve, which runs the unlock in your system. Your team then confirms to the customer.
+Example 4: Create a support ticket in your own helpdesk
+Use "Create Support Ticket": POST, with "Customer email", "Issue title" and "Issue details" sent in the body. The AI collects the three details and your API creates the ticket. This creates a record in your own system, not in Luran's Support > Tickets.
+Example 5: Book an appointment in a flow
+1. Create two actions: "Check Appointment Slots" (GET, "Preferred date" in the query string) and "Create Appointment Booking" (POST, with "Customer email", "Preferred date" and "Preferred time" in the body). Switch on "Available in Flows" for both.
+2. Build a flow: a Collect Input step asks for the date and saves it as appointment_date; an Automation Action step runs Check Appointment Slots; a Question or Collect Input step asks for the time; a second Automation Action step runs Create Appointment Booking; an End Conversation step confirms.
+3. In each Automation Action step use "Store result as" (for example slot_result) and "Send flow data into this action" if the flow saved a value under a different name than the action expects. Route the Success, Failure and Approval paths to suitable next steps.
+Example 6: Order tracking in a flow with saved values
+Step 1 a Collect Input asks for the order number and saves it as customer_order_number. Step 2 an Automation Action runs Track Order Status; Send flow data maps customer_order_number to order_reference; "Save returned values for later steps" saves "Returned status" as final_order_status and "Returned ETA date" as final_eta_date. Step 3 an End Conversation says "Your order is {{final_order_status}} and the ETA is {{final_eta_date}}."
+
+How do flows use actions?
+In the flow builder add an "Automation Action" step ("Run a reusable automation action from the Automation page") and pick one action from the list. Only actions that are active and have "Available in Flows" on appear. The step has:
+- Store result as: the name later steps use. The stored value looks like { status_code, success, data }, so a later message reads a field as {{order_lookup_result.data.status}}.
+- Send flow data into this action: which saved flow value goes into which action field.
+- Save returned values for later steps: save specific parts of the answer under simple names. Presets include Success result, Returned status, Returned ETA date, Returned order ID, Returned account ID, Returned booking ID, Returned ticket ID and Returned error detail. A custom path must be a simple dot path such as normalized.data.status or response.detail. Array positions like items[0].status and JSONPath filters are not supported.
+- Three routes: Success, Failure (a timeout also follows Failure) and Approval Required (also used when the action is blocked by policy). If a needed route is missing, the flow stops with an error and the chat is handed to your team.
+A flow's Direct API Call step also calls an API, without the saved key and approval features of an automation action. It is available on Professional and above. Prefer Automation Action for anything you reuse.
+
+Troubleshooting
+- The action does not appear in the flow step: it must be active and have Available in Flows on.
+- The AI does not use the action in chat: it must be active, Available in AI Chat must be on, your plan must include AI chat automation, and the customer's message must fit the action's name and description. Write a clear name and description.
+- The AI asks for the wrong details: check "Customer details to collect" and their names.
+- Run shows blocked_policy: read the message in Activity: not active, needs approval, unsafe address or monthly limit.
+- Run shows failed with "Provider returned HTTP 401" or 403: the key or token is wrong or expired. Save the key again in the API Keys tab.
+- Run shows failed with "Provider returned HTTP 404": the endpoint address or the record does not exist.
+- Run shows timed_out: your API is slow. Raise the Timeout (up to 120 seconds) or speed up your API.
+- Blank values in a flow message: an earlier step did not save that exact variable name.
+- "You've reached your automation action limit": delete an unused action or upgrade.
+- Cannot create an action: check you are a Tenant Admin and your subscription is active.
+
+What Automation does NOT do
+- It does not run anything on a schedule or on its own. Actions run only during a chat, from the AI or a flow step.
+- It does not read or write your database directly. It calls an HTTP address you provide.
+- It does not support DELETE requests.
+- It does not call private, local or internal addresses.
+- It does not retry failed calls by default and does not have a test button or retry button in the dashboard.
+- It does not tell a customer about an approval outcome by itself.
+- It does not keep running a flow that waited for approval.
+- It cannot make an AI answer from data it did not get from your API.

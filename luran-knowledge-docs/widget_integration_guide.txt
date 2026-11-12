@@ -1,61 +1,108 @@
-Luran Widget Integration Guide (Tenant Version)
+Luran Chat Widget: Install, Settings and Troubleshooting (Tenant Version)
 
-What you need before install
-- Your tenant ID. It is already filled in on the Widget > Installation page.
-- A public API key. It starts with pk_live_. Create one in Settings > API Keys.
+What is the Luran chat widget?
+The widget is the chat button that appears on your website. Visitors click it, ask questions, and get answers from your Luran AI, or from your team when a person is needed. You install it once by pasting two small script tags on your pages. After that you control how it looks and behaves from the dashboard, and changes apply to the live widget straight away without touching your website again.
 
+What do I need before I install it?
+- Your tenant ID. It is already filled into the snippet on Widget > Installation.
+- A public API key. It starts with pk_live_. Create one in Settings > API Keys with "Create key". The dashboard creates a public key for you. The key is shown once, so copy it immediately.
+- Edit access to your website's pages (or a place in your site builder where you can add custom code before the closing body tag).
 Important:
-- Use the public key only in website code.
-- Never put a secret key (sk_live_) in website code.
+- Use the public key (pk_live_) only in website code.
+- Never put any other secret in website code.
+- The widget refuses to start if the key does not begin with pk_live_.
 
-Quick install
-Open Widget > Installation in your dashboard and copy the snippet. It looks like this. Paste it before the closing body tag on your website:
+How do I install the widget?
+1. In the sidebar open Widget, then the Installation tab.
+2. Choose "Copy code". The snippet looks like this:
 
 <!-- Luran Widget Integration -->
 <script src="https://cdn.luranai.com/widget/v1/widget.js"></script>
 <script>
   Luran.init({
     tenantId: 'YOUR_TENANT_ID',
-    apiKey: 'YOUR_PUBLIC_API_KEY_HERE'
+    apiKey: 'YOUR_PUBLIC_API_KEY_HERE'  // Get from API Keys page
   });
 </script>
 <!-- End Luran Widget -->
 
-The first script tag has no async or defer, so the Luran object exists when the second script runs. The Installation page shows the snippet for HTML, React, Next.js, Vue, Angular, Svelte and WordPress. If you use a framework, copy the version for it.
+In your copy, YOUR_TENANT_ID is already replaced with your real tenant ID.
+3. Replace YOUR_PUBLIC_API_KEY_HERE with your public key, keeping the quotes.
+4. Paste the snippet just before the closing body tag on every page where the chat should appear.
+5. Open the page. A round chat button appears in the corner you chose. After a moment, a small bubble shows your greeting message. It fades after a few seconds, and if the visitor closes it, it stays hidden for the rest of that browser session.
+The first script tag has no async or defer on purpose. That way the Luran object exists when the second script runs. Keep the two tags in this order.
 
-What happens after install
-1. The widget reads your tenant ID and public key.
-2. It loads your widget settings.
-3. It shows the floating chat button on your website.
-4. When a customer opens it, the chat starts with your settings.
+Is there a different snippet for React, Next.js, WordPress or Shopify?
+No. The Installation page shows one snippet, and lists the platforms it is meant to work with (HTML, React, Next.js, Vue, Angular, Svelte, WordPress). It says it works with any platform. The same two script tags go in whichever place your platform lets you add custom code at the end of every page: a footer or "custom code" field in a site builder, or the main page template in a framework. Luran does not provide platform-specific plugins or step-by-step guides per platform. Two things to keep in mind:
+- The snippet must run once per page load. If you start it a second time, Luran ignores the second call and writes a warning in the browser console.
+- The page must be able to load a script from cdn.luranai.com. If your site uses a Content Security Policy, it must allow that script, and also allow the chat window (chat.luranai.com) as a frame and the Luran API (api.luranai.com) for requests.
+Older installs that set window.luranSettings before loading the script keep working too.
 
-What you can set in Widget > Configuration
-- Primary color and accent color
-- Widget logo: JPEG, PNG, GIF or WebP, up to 5 MB. Square works best.
-- Greeting message, up to 500 characters
-- Position: bottom right, bottom left, top right or top left
+What happens after install?
+1. The loader reads your tenant ID and public key.
+2. It fetches your widget settings (colors, logo, greeting, position, which options are on).
+3. It shows the floating chat button.
+4. When a visitor opens it, the chat window loads inside your page. On phones and narrow screens the chat opens full screen.
+5. The visitor's current conversation is remembered in their browser for up to 24 hours, so closing and reopening the chat on the same device continues it.
+The widget also tells Luran which website it loaded on (the website name only), so the Overview checklist can confirm your install.
+
+What can I change in Widget > Configuration?
+Appearance
+- Primary color and Accent color (hex colors)
+- Widget logo: JPEG, PNG, GIF or WebP, up to 5 MB, square works best. "Upload logo" and "Remove".
+Content and behavior
+- Greeting message, up to 500 characters (the placeholder is "Hi there! How can we help?"). If you leave it empty, visitors see "Hi! How can we help you today?"
+- Position: Bottom right, Bottom left, Top right or Top left
 - Show unread badge
-- File uploads: lets customers send photos. Images are deleted 30 days after upload.
+- File uploads: lets customers send photos in chat. Images are deleted 30 days after upload.
 - Screen recording: lets customers send a screen recording. Recordings are deleted 30 days after upload. Not included on Lite.
-Changes apply to the live widget straight away. A live preview shows your changes as you edit.
+A "Live preview" shows your changes as you edit. Choose "Save changes". The page also tells you whether the widget opens with a short pre-chat card. That card appears when you turn on "Collect name before chat starts" or "Collect email before chat starts" in Settings > AI Configuration.
+Your business name (Display name) shown in the chat comes from Settings > Company Profile.
+Only a Tenant Admin can open or change the widget settings and installation page.
 
-How to test quickly
-1. Publish the snippet on a page.
-2. Open the page in your browser.
-3. Confirm the floating chat button appears.
-4. Open the chat and send a test message.
-5. Open Support > Conversations in your dashboard and confirm the chat is there.
+Can I open the chat from my own button?
+Yes. After the loader has started, these functions are available on the page: Luran.open(), Luran.close(), Luran.toggle(), Luran.isOpen(), Luran.isInitialized() and Luran.destroy() (which removes the widget). For example, a "Chat with us" link can call Luran.open().
 
-Common issues and fixes
-- Widget not showing:
-  - the tenant ID or public key is missing or wrong
-  - the script did not load (check the browser console and network tab)
-- The widget settings request fails:
-  - 401: the API key is not valid
-  - 403: the API key belongs to a different tenant
-  - 404: the tenant ID is wrong
-- The chat opens but the AI does not reply:
-  - Who answers first may still be "Human only". Change it in Settings > AI Configuration.
-  - your knowledge sources may still be Processing, or you have none that are Active
-- The AI gives weak answers:
-  - add or update knowledge, and check that your key sources are Active
+What is the hosted support page?
+If a visitor should reach you without the widget, Settings > Company Profile has a "Hosted support page" section. Set a "Support slug" and Luran gives you a live support URL you can share. It opens directly into chat, or into the pre-chat step if you turned on name or email collection. You can also add Support headline, Support subheadline, Support hours, Typical response time and a Footer note.
+
+How do I test it?
+1. Publish the snippet on a page and open the page in a private window.
+2. Confirm the chat button appears and your greeting shows.
+3. Open the chat and send a test message.
+4. Go to Overview. Choose "Check again" on the checklist. It should confirm the widget loaded on your site.
+5. Open Support > Conversations to see the chat (Tenant Admins).
+The Overview checklist cannot confirm a widget that only loaded on a local test address; it tells you to add the snippet to your live site as well.
+
+Troubleshooting: the widget does not appear
+- The tenant ID or the public key is wrong, missing or has a stray space. Copy the snippet again from Widget > Installation.
+- The key does not start with pk_live_. The widget logs "Invalid API key format" in the browser console and stops.
+- The first script did not load. Open the browser's developer tools and check the Console and Network tabs for cdn.luranai.com/widget/v1/widget.js. A blocker, a Content Security Policy or an ad blocker can stop it.
+- You put the second script above the first. The order matters.
+- The snippet is on some pages only. It must be on every page where you want the chat.
+- The settings request failed. In the Network tab look at the request to the widget config:
+  - 401: the API key is not valid (typed wrongly or revoked).
+  - 403: the key belongs to a different workspace than the tenant ID.
+  - 404: the tenant ID is wrong.
+- The console says the widget is already initialized. The snippet runs twice on the page. Remove the duplicate.
+
+Troubleshooting: the chat opens but the AI does not reply
+- "Who answers first" may still be "Human only". Change it in Settings > AI Configuration.
+- You may have no Active knowledge source. Check Knowledge Base for Processing or Failed.
+- You may have reached your monthly conversation limit, or your Trial or subscription may have ended. Check Settings > Subscription.
+
+Troubleshooting: answers are weak
+- Add or update knowledge, make sure your key sources are Active, and write them the way customers ask. See the AI operations file.
+
+Troubleshooting: screen recording or photos do not work
+- Check the switches in Widget > Configuration. Screen recording is not available on Lite.
+- The recording needs the browser's permission to share a screen. If your site restricts such permissions in the page that holds the widget, recording will not start.
+- On a phone, customers can upload a video from their device instead.
+
+Troubleshooting: the greeting bubble does not show
+- The bubble appears about 2.5 seconds after the page loads and hides after 8 seconds. It does not show if the visitor already closed it in this browser session. If you leave the greeting empty, the bubble shows "Hi! How can we help you today?".
+
+What Luran does NOT do
+- Luran does not install the widget for you, and it has no platform plugin. You paste the snippet.
+- Luran does not let you restrict which domains may load your widget. Anyone with your public key and tenant ID can load it, so rotate the key (revoke it in Settings > API Keys and create a new one) if you see it used where you did not intend.
+- Changing the widget in the dashboard does not require re-pasting the snippet.

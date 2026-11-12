@@ -1,0 +1,86 @@
+Write with AI: Knowledge Writer Guide (Tenant Version)
+
+This file explains "Write with AI", the Knowledge Writer. It is an AI interviewer that asks you short questions about your business and writes a knowledge document for you. You review the draft, edit it, and save it to your knowledge base. It is for tenants who do not have a document to upload yet.
+
+What is Write with AI?
+Write with AI is a third tab on the Upload knowledge page, next to "File upload" and "URL scraping". You chat with an AI interviewer about your business. As you answer, a draft knowledge document builds up beside the chat. When the draft looks right you save it. It is saved as a normal knowledge source and Luran's AI uses it to answer your customers, like any file you upload.
+
+Who can use it?
+- Only a Tenant Admin sees the "Write with AI" tab. Support Agents and Viewers do not.
+- It is available on every plan, including the Trial. How much you can use it depends on your plan (see the message limits below).
+- The tab is shown to Tenant Admins whose subscription is active. If the feature is paused, the tab still shows and says that Knowledge Writer is not available right now. If you do not see the tab, check that you are signed in as a Tenant Admin, and that your subscription is active.
+
+How do I open it?
+1. In the dashboard, open Knowledge Base.
+2. Choose "Upload knowledge". The page has three tabs: "File upload", "URL scraping" and "Write with AI".
+3. Choose "Write with AI".
+You can also reach it from the Knowledge Base page when you have no sources yet: the empty state offers "Upload knowledge" and "Write with AI".
+
+How does the interview work?
+- The assistant starts with a greeting that is free: "what is your business, and what does it do?"
+- Answer in your own words, in the message box. The box shows an example for the topic being asked about. You can answer one question at a time, or tell the assistant everything about your business in one message and let it sort the details out.
+- After each answer the assistant replies with the next question and the draft on the right updates.
+- A progress strip shows the topics: About your business, Services or products, Pricing, Location and hours, Contact, Policies, FAQs and Other. A topic is ticked when it is covered. The topic being asked about now has a "Now" marker.
+- Choose "Skip this question" if a topic does not apply. The topic is marked "Skipped" and the assistant moves on. A skip is sent as a normal message and counts as one message.
+- When all topics are covered or skipped, the page says "Your draft is ready. Check it on the right, then press Save."
+- A chat can hold up to 30 of your answers. After that the page says "This chat is long enough. Save your draft or start over." Save the draft, then start a new chat for anything else.
+- Each of your messages can be up to 2,000 characters.
+
+Does the AI make things up?
+It is built not to. The assistant writes only facts you gave it. If you never mention a price, the draft has no price. A topic you did not cover is left out, and the draft does not say "Not provided". Still, an AI can make mistakes, so read the whole draft before you save it. Fix anything wrong in the draft box. What you type in the draft box is kept, and the assistant builds on your edits in later answers.
+
+How do I review and edit the draft?
+- The draft is on the right, in a box labelled "Draft". It is plain text with headings for each topic. You can click in it and edit, delete or add anything.
+- Your edits are kept as you keep chatting. The assistant adds to the draft from your latest answer and keeps what you changed.
+- "Rewrite draft (uses 3 messages)" asks the assistant to rewrite the whole draft from the conversation. A confirmation says "Rewriting replaces any changes you made to the draft." Use it only if the draft has gone wrong. It costs 3 messages.
+- The draft can be up to 20,000 characters.
+
+How do I save it?
+1. When the draft looks right, choose "Save".
+2. In the save window, give it a Title (up to 500 characters; the default is "Business information") and choose a Source type: FAQ, Help Documentation, Policy, Standard Operating Procedure or Other.
+3. Choose "Save". When it works you see "Saved to your knowledge base."
+The draft goes through the normal knowledge upload, so it becomes a knowledge source in your Knowledge Base list with the title you chose. It counts as one knowledge source against your plan and uses a little of your knowledge storage, like any other source. Saving never uses up your message allowance, and you can still save when your messages for the month are used up.
+A saved draft is a new source. If you save an edited version later, the earlier one stays in the list. Delete the older source from the Knowledge Base list so your AI does not use two versions.
+The draft must have some real content. A draft of only a few characters is rejected.
+
+How many messages do I get?
+The page shows "N of M messages used this month". Each message you send to the interviewer uses 1 message. A draft rewrite uses 3 messages. The opening greeting is free. The allowance resets each calendar month (UTC), like conversations.
+- Trial: 40 messages a month
+- Lite: 100 messages a month
+- Professional: 300 messages a month
+- Growth: 600 messages a month
+- Enterprise: unlimited
+A plan upgrade raises your limit straight away. When you reach the limit, the page says "You have used all your Knowledge Writer messages. You can still edit and save your draft." You can keep editing and saving. To keep chatting, wait for the 1st of the next month or upgrade your plan. A rewrite needs 3 messages left.
+If a message fails because of a problem on our side, it is normally not counted, but this is not guaranteed. If a reply does not arrive, check the message counter before you try again.
+
+How long does a save take?
+Saving a draft processes it into your knowledge base, so a long draft can take several seconds to save, and a very long draft longer. Do not press Save twice. If the page says "Saving is taking longer than usual. Check your Knowledge Base list before saving again.", look in the Knowledge Base list first. If the source is there, it saved.
+
+Will I lose my chat if I leave?
+The chat and the draft are kept in your browser tab while you work, so a page refresh in the same tab normally brings them back, and switching between the three tabs keeps them. They are not saved on Luran's side until you press Save. If you close the tab or press "Start over" they are gone. Start over asks first: "This clears the conversation and the draft. Anything you have not saved will be lost." Save your draft before you leave.
+
+Which languages work?
+Write in the language you want the document in. In testing, a first message in French gave a French reply and a French draft.
+
+Does my customer-facing AI use it straight away?
+A saved draft is a normal knowledge source, handled like an uploaded file. Check its status in the Knowledge Base list. See the file about file upload and storage limits for how sources are listed and deleted.
+
+Troubleshooting
+- I do not see "Write with AI". Only a Tenant Admin sees it. The tab also needs your subscription to be active.
+- "Knowledge Writer is not available right now. You can still add knowledge by uploading a file or adding a link." The feature is paused for the moment. Upload a file or add a URL instead and try again later.
+- "You have used all your Knowledge Writer messages for this period. Upgrade your plan to keep going, or save what you have so far." You reached your monthly message limit. Save your draft, then wait until the 1st or upgrade.
+- "You are sending messages quickly. Wait a few seconds and try again." Writer messages are limited to 10 per minute. Wait a moment.
+- "That message is too long." Keep each message under 2,000 characters.
+- "The draft is too long. Trim it a little and try again." Keep the draft under 20,000 characters.
+- "We could not get a reply just now. Please try again. Check the message counter in case this attempt was counted." A temporary problem. Try again.
+- "Your knowledge base is full. Delete a source or upgrade your plan, then save again." You have reached your plan's knowledge source limit. Delete a source you no longer need or upgrade.
+- "You are out of knowledge storage. Delete a source or upgrade, then save again." Your knowledge storage is full. Delete a source or upgrade.
+- "We could not save your draft. It is still here, so you can try again." Your draft is kept on the page. Try Save again.
+- The draft has a mistake. Edit it in the Draft box before saving.
+
+What Write with AI does NOT do
+- It does not invent facts. If you do not tell it a price, hours or a policy, the draft will not have one.
+- It does not save anything until you press Save.
+- It does not update an earlier saved source. Each save is a new source.
+- It does not use your customers' conversations. It only uses what you type in this chat.
+- It does not replace checking the draft. You are responsible for what you save.

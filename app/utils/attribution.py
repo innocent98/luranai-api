@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pydantic import ValidationError
+
 from app.schemas.explore import ConversationSource, SourceMeta
 
 
@@ -32,3 +34,16 @@ def normalize_source_meta(raw: dict | SourceMeta | None) -> dict | None:
     if isinstance(raw, SourceMeta):
         return raw.model_dump(exclude_none=False)
     return SourceMeta.model_validate(raw).model_dump(exclude_none=False)
+
+
+def parse_source_meta_lenient(raw: object) -> SourceMeta | None:
+    """Parse client-supplied source_meta; anything malformed becomes None, never raises.
+
+    Attribution is analytics-only and must never fail a chat message.
+    """
+    if not isinstance(raw, dict):
+        return None
+    try:
+        return SourceMeta.model_validate(raw)
+    except ValidationError:
+        return None

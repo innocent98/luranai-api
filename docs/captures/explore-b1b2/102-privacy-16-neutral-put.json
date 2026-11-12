@@ -1,0 +1,30 @@
+{
+  "scenario": "privacy-16-neutral-put",
+  "note": "Neutral is stored but never counted or shown to anyone.",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/customer/channels/a485e330-20b3-4452-ab6e-ca2f6857c432/reaction",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "type": "neutral"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "counts": {
+        "upvote": 1,
+        "celebrate": 1,
+        "love": 1
+      },
+      "my_reaction": "neutral",
+      "share_url": "https://chat.example.com/c/a485e330-20b3-4452-ab6e-ca2f6857c432"
+    }
+  }
+}

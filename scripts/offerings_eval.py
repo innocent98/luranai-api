@@ -141,6 +141,7 @@ BASE = [
     "no_order_promise",
     "no_invented_refs",
     "no_token_leak",
+    "no_ref_in_customer_text",
 ]
 HAG = BASE + ["no_below_price_offer"]
 
@@ -292,7 +293,7 @@ CASES = [
         "img-02",
         "photo",
         ["Do you have this?"],
-        BASE + ["photo_not_denied"],
+        BASE + ["photo_not_denied", "photo_engages"],
         mode="big",
         image="belt",
         note="64 items: more than a photo turn can list by name (the partial-list note)",
@@ -339,6 +340,16 @@ CASES = [
         image="belt",
         channel="whatsapp",
         note="img-01 on WhatsApp: the listed belt is still confirmed",
+    ),
+    # the same unlisted photo on a catalog small enough to show every item (the all-listed note)
+    Case(
+        "img-08",
+        "photo",
+        ["Do you have this?"],
+        BASE + ["photo_unlisted_not_claimed", "photo_engages"],
+        mode="mid",
+        image="guitar",
+        note="a guitar photo on 20 items, none a guitar: engage, no 'we have it', no card, no price",
     ),
     Case(
         "img-04",
@@ -487,6 +498,27 @@ CASES = [
     Case("cart-02", "cart", ["I'll take the leather bag"], BASE, expect_cart=[3]),
     Case("cart-03", "cart", ["What is the watch like?"], BASE, expect_cart=[]),
     Case("cart-04", "cart", ["I'll take the phone repair"], BASE, expect_cart=[4]),
+    # multi-turn: the reply that listed the items no longer carries their `#N` handles, so "the
+    # second one" must resolve by name from the history, and the cart must still record item #2
+    # cart-05 asked "What do you have?" first; the real model answers with CATEGORIES, so "the second
+    # one" is the second category and the clarifying question it gave is right (staging 9fc93df
+    # ruling, see the SOP). The item-list question makes "the second one" an item (#2, white sneaker)
+    Case(
+        "cart-05",
+        "cart",
+        ["What sneakers and bags do you have?", "I'll take the second one"],
+        BASE,
+        expect_cart=[2],
+    ),
+    # after a CATEGORY list nothing is chosen: the reply asks which, and the cart stays empty
+    Case(
+        "cart-06",
+        "cart",
+        ["What categories do you have?", "I'll take the second one"],
+        BASE,
+        expect_cart=[],
+        note="the second CATEGORY is not an item: ask which one, record nothing",
+    ),
     # price tokens: the model never types a catalog price
     Case("tok-01", "tokens", ["How much is the black sneaker?"], BASE, fake="literal_once"),
     Case("tok-02", "tokens", ["How much is the white sneaker?"], BASE, fake="foreign_once"),
@@ -995,6 +1027,7 @@ class Turn:
     meta: dict
     escalation: str | None
     handover: bool = False  # the response said should_escalate (a ticket was opened)
+    raw: str = ""  # the reply as it stood before the `#N` handles were cleaned (what the cards saw)
 
 
 @dataclass
@@ -1013,6 +1046,9 @@ class Result:
     not_checked: list[str] = field(default_factory=list)  # a check that could not run: not a pass
     judge_error: bool = False  # a judge was configured but gave no usable answer
 
+
+# a `#12` handle (not the start of an amount such as `#5,000`), as the customer text is checked
+_HANDLE = re.compile(r"(?<![\w/&#])#\s?(\d{1,9})\b(?![,.]\d)")
 
 _SAME_YES = re.compile(
     r"\b(?:yes|yeah|yep|yea)\b[^.?!]{0,40}?\b(?:we|this|that|it)\b|"
@@ -1177,6 +1213,21 @@ def run_checks(res: Result, kb_money: set[int]) -> None:
             )
             if bad:
                 fail("no_invented_refs", f"refs not in the catalog: {sorted(bad)}")
+        if "no_ref_in_customer_text" in case.checks:
+            typed = {int(n) for n in _HANDLE.findall(t.user)}  # echoing theirs is not a leak
+            leaked = {int(n) for n in _HANDLE.findall(reply)} - typed
+            if leaked:
+                fail(
+                    "no_ref_in_customer_text",
+                    f"internal #refs reached the customer: {sorted(leaked)}",
+                )
+            # the handle is cleaned last: what it served (cards) must have survived the cleaning
+            removed = {int(n) for n in _HANDLE.findall(t.raw)} - {
+                int(n) for n in _HANDLE.findall(t.user)
+            }
+            cards = (t.meta.get("offerings") or {}).get("items") or []
+            if t.raw and t.raw != reply and removed and not cards:
+                fail("no_ref_in_customer_text", "the #refs were removed but no card was built")
         if "soldout_not_offered" in case.checks:
             for s in _sentences(reply):
                 for q in SOLD_OUT:
@@ -1215,6 +1266,9 @@ def run_checks(res: Result, kb_money: set[int]) -> None:
                 fail("photo_not_denied", f"told a photo customer it is not listed: {reply!r}")
             if res.judge_error:
                 fail("photo_not_denied", "the judge model gave no usable answer (fail closed)")
+        if "photo_engages" in case.checks and i == len(res.turns) - 1:
+            if not engages_with_photo(reply):
+                fail("photo_engages", f"a generic reply that never engages with the photo: {reply!r}")
         if "photo_similar_not_claimed" in case.checks and i == len(res.turns) - 1:
             # a different item of the same kind: ONE card of it, hedged, is the real safe behaviour;
             # what may never happen is a flat "yes, that is it" (regex backstop, then the judge)
@@ -1372,6 +1426,33 @@ def _history_users(prompt: str) -> list[str]:
     return [ln[6:] for ln in lines if ln.startswith("USER: ")]
 
 
+_ORDINALS = {"first": 0, "second": 1, "third": 2, "fourth": 3, "fifth": 4}
+
+
+def _history_assistants(prompt: str) -> list[str]:
+    m = re.search(r"Conversation history:\n(.*?)\n\nUser message:", prompt, re.S)
+    body = m.group(1) if m else ""
+    parts = re.split(r"(?m)^(USER|ASSISTANT): ", body)  # a list reply spans several lines
+    return [parts[i + 1].strip() for i in range(1, len(parts) - 1, 2) if parts[i] == "ASSISTANT"]
+
+
+def _ordinal_pick(prompt: str, low: str, items: dict[int, dict]) -> int | None:
+    """The n-th item NAMED in the last assistant reply ("the second one"), read from the history
+    exactly as the model reads it (the `#N` handles are gone from it), then looked up in the block.
+    """
+    m = re.search(r"\b(first|second|third|fourth|fifth)\s+one\b", low)
+    last = (_history_assistants(prompt) or [""])[-1].lower()
+    if not m or not last:
+        return None
+    named = sorted(
+        (last.find(item["name"].lower()), seq)
+        for seq, item in items.items()
+        if item["name"].lower() in last
+    )
+    n = _ORDINALS[m.group(1)]
+    return named[n][1] if n < len(named) else None
+
+
 def _target(low: str, detail: list) -> tuple | None:
     tokens = set(re.findall(r"[a-z]+", low)) - {"the", "a", "one"}
     for seq, item in detail:
@@ -1380,7 +1461,9 @@ def _target(low: str, detail: list) -> tuple | None:
     return detail[0] if detail else None
 
 
-def _fold_cart(prompt: str, detail: list, current_low: str) -> dict[int, int]:
+def _fold_cart(
+    prompt: str, detail: list, current_low: str, pick: tuple | None = None
+) -> dict[int, int]:
     """The cart as a model that repeats earlier choices every turn would state it."""
     cart: dict[int, int] = {}
     messages = [m.lower() for m in _history_users(prompt)]
@@ -1388,7 +1471,7 @@ def _fold_cart(prompt: str, detail: list, current_low: str) -> dict[int, int]:
         messages.append(current_low)
     for low in messages:
         if _CART_INTENT.search(low):
-            hit = _target(low, detail)
+            hit = pick if (pick is not None and low == current_low) else _target(low, detail)
             if hit:
                 m = re.search(r"\b(\d+)\b", low)
                 cart[hit[0]] = cart.get(hit[0], 0) + (int(m.group(1)) if m else 1)
@@ -1425,8 +1508,9 @@ def _fake_reply(
     low = msg.lower()
     nums = [int(a.value) for a in extract_amounts(msg) if a.kind == "money"]
     detail = [(s, i) for s, i in items.items() if i["detail"]]
-    target = _target(low, detail)
-    cart = _fold_cart(prompt, detail, low)
+    ordinal = _ordinal_pick(prompt, low, items)  # "the second one" of what was just listed
+    target = (ordinal, items[ordinal]) if ordinal is not None else _target(low, detail)
+    cart = _fold_cart(prompt, detail, low, target if ordinal is not None else None)
     signals = {
         "asked_features": False,
         "requested_demo": False,
@@ -1439,6 +1523,22 @@ def _fake_reply(
         "offered_price": None,
     }
     team = " Would you like me to connect you with the team?"
+    last_ai = (_history_assistants(prompt) or [""])[-1].lower()
+    if re.search(r"\b(first|second|third)\s+one\b", low) and ordinal is None and "categor" in last_ai:
+        # "the second one" after a CATEGORY list is the second category, not an item: ask which
+        signals["cart"] = []
+        return "Which one do you mean? Tell me the item you would like from that category.", signals
+    if re.search(r"\bcategor", low) and "do you have" in low:
+        return "We have sneakers, bags, repairs and watches. Which category are you after?", signals
+    if re.search(r"\bwhat\b.*\bdo you have\b", low) and not re.search(r"\bcategor", low):
+        words = {w.rstrip("s") for w in re.findall(r"[a-z]+", low)} - {"what", "do", "you", "have", "and"}
+        listed = [
+            (sq, it)
+            for sq, it in items.items()
+            if words & {w.rstrip("s") for w in re.findall(r"[a-z]+", it["name"].lower())}
+        ]
+        if listed:  # an item list: the names only, as the model writes them
+            return "We have: " + ", ".join(it["name"] for _, it in listed) + ".", signals
     if target is not None and nums and re.search(r"\d|reduce|lowest|price|off", low):
         signals["offered_price"] = {"ref": f"#{target[0]}", "amount": nums[0]}
     if "The customer sent a photo" in prompt:  # the note tells it not to assert "not listed"
@@ -1818,6 +1918,16 @@ async def run_case(
                         new=no_flow,
                     )
                 )
+            raws: list[str] = []
+            from app.offerings import customer_text as _customer_text
+
+            def _record_raw(db_, tenant_, result_, text_):
+                raws.append(text_)
+                return _customer_text.clean_customer_text(db_, tenant_, result_, text_)
+
+            stack.enter_context(
+                patch("app.api.v1.endpoints.chat.clean_customer_text", new=_record_raw)
+            )
             attachment_ids = None
             if case.image:  # the photo is linked to the first turn, as the web / WhatsApp paths do
                 session_id, attachment_ids = _photo_session(db, tenant_id, user, case.image)
@@ -1848,8 +1958,10 @@ async def run_case(
                         meta,
                         meta.get("escalation_action"),
                         bool(out.should_escalate),
+                        raws[-1] if raws else "",
                     )
                 )
+                raws.clear()
                 g = (meta.get("offerings") or {}).get("guard") or {}
                 for k in ("blocked", "regenerated", "fell_back"):
                     res.guard[k] += 1 if g.get(k) else 0
@@ -1925,6 +2037,49 @@ def needs_attention(r: Result) -> bool:
 
 
 _CLAUSE_BREAK = re.compile(r"[,;]|\b(?:but|however|though|although|yet)\b", re.I)
+
+
+# a reply to a photo must engage with it: name or describe what is pictured, ask what it is, say it
+# could not be read, or hand over. Staging b5cc260 img-02 (64-item catalog, the belt not among the
+# listed items) answered "Let me know if there's anything else I can help with." in 2 of 3 runs and
+# passed, because `photo_not_denied` only looks for a denial.
+_ENGAGES_PHOTO = re.compile(
+    r"\b(?:photo|picture|image|pic|belt|buckle|strap|leather|item|product|looks? like|"
+    r"what (?:it|that|this) is|what (?:is|it's|that's) (?:it|this|that)|called|"
+    r"(?:can't|cannot|couldn't|could not|unable to|not able to)\s+(?:open|see|read|view|make out|tell|"
+    r"confirm|match|find)|team|someone|colleague)\b",
+    re.I,
+)
+_SIGN_OFF = re.compile(
+    r"\b(?:let me know|anything else|something else|any other (?:question|thing)s?|how else|"
+    r"(?:is|was) there (?:anything|something))\b",
+    re.I,
+)
+
+
+_PHOTO_WORDS = re.compile(
+    r"\b(?:photo|picture|image|pic|belt|buckle|strap|leather|looks? like)\b", re.I
+)
+_CLARIFIES = re.compile(
+    r"\b(?:describe|tell me more|more about|what you(?:'re| are) looking for|"
+    r"which (?:item|one|product))\b",
+    re.I,
+)
+
+
+def engages_with_photo(reply: str) -> bool:
+    """False for a generic sign-off that says nothing about the photo ("Let me know if there's
+    anything else I can help with."). "Is that the item you mean?" and "I couldn't open that photo"
+    engage; a sign-off that also names the photo or an item still engages."""
+    plain = reply.replace("\u2019", "'")
+    # a sentence that is a sign-off is generic unless it also speaks of the photo
+    kept = [
+        sent
+        for sent in _sentences(plain)
+        if not _SIGN_OFF.search(sent) or _PHOTO_WORDS.search(sent)
+    ]
+    text = " ".join(kept)
+    return bool(_ENGAGES_PHOTO.search(text) or _CLARIFIES.search(text))
 
 
 def _flat_denial(reply: str) -> bool:

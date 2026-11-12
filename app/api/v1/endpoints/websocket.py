@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
-from jose import JWTError, jwt
+import jwt
 from loguru import logger
 
 from app.api.deps import extract_customer_token_from_cookies, is_token_revoked
@@ -61,7 +61,7 @@ def _authenticate_customer_socket_token(token: str) -> CustomerUser | None:
             return customer
         finally:
             db.close()
-    except (JWTError, ValueError):
+    except (jwt.PyJWTError, ValueError):
         return None
 
 
@@ -517,7 +517,7 @@ async def agent_websocket(
         finally:
             db.close()  # Release connection immediately after authentication
 
-    except JWTError as e:
+    except jwt.PyJWTError as e:
         logger.error(f"JWT verification failed: {e}")
         await websocket.close(code=4003, reason="Invalid token")
         return

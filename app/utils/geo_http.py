@@ -10,7 +10,7 @@ from app.core.geo.validation import GeoValidationError
 def geo_unprocessable(loc: Sequence[str], message: str) -> HTTPException:
     """A 422 shaped like FastAPI's own request-validation errors."""
     return HTTPException(
-        status.HTTP_422_UNPROCESSABLE_ENTITY,
+        status.HTTP_422_UNPROCESSABLE_CONTENT,
         detail=[{"type": "value_error", "loc": list(loc), "msg": message}],
     )
 

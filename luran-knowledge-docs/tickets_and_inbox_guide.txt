@@ -1,0 +1,98 @@
+Support inbox and tickets: handing chats to your team (Tenant Version)
+
+Purpose
+This guide explains how a customer chat reaches your team, how to take over and resolve it, what each ticket status means, who can do what, how to search tickets, and what to do when a chat is Missed. It covers the Support area of the dashboard and the Luran Agent App alerts.
+
+What is the Support area?
+In the dashboard sidebar, at the bottom, open Support. It has two tabs: Conversations and Tickets. The page is titled "Agent support": "Manage escalated customer conversations and support tickets."
+- Conversations: chats that were handed to your team (escalated). Open one to read it and reply.
+- Tickets: one case for each escalated chat, with a number, status, priority and notes.
+
+When does a chat go to my team?
+A chat is escalated to a person when:
+- Your AI is set to "Human only" under Settings > AI Configuration. Customers are connected to your team immediately, and the AI never replies. The customer sees "Thanks for reaching out - connecting you with someone from our team now."
+- The AI cannot answer and your settings say to hand off. With "AI with human handoff" the AI answers what it knows and offers your team whenever it cannot find an answer or is unsure.
+- The customer asks for a person, or the AI offers "Would you like me to connect you with someone from our team?" and the customer says yes.
+- The customer's message contains one of your Escalation Keywords (Settings > AI Configuration). These words hand the chat to a person at once. They are not case sensitive.
+- The customer sends a screen recording. It goes to your team and the AI does not answer it. The customer sees "Thanks - a member of our team will watch your recording and reply here."
+- A flow reaches an Escalate to Team step.
+- An automation action that needs approval is requested in chat, and the customer accepts the offer to talk to your team.
+- A customer offers a lower price on an Offerings item that is open to offers.
+- If you require the customer's name or email before escalation (Settings > AI Configuration: Require name before escalation, Require email before escalation), the AI asks for it first and then hands the chat over.
+For each escalation Luran creates a ticket and alerts your team.
+
+How does my team get alerted?
+- Agents with the Luran Agent App get a full-screen alert on their phone. The first agent to tap Take Over gets the chat, and the alert stops for everyone else. If nobody takes it in time, a second alert goes to supervisors (Tenant Admins) once.
+- Email alerts also go out.
+- In the web dashboard, the chat appears under Support > Conversations.
+Make sure every agent installs the Luran Agent App and is set to available, or they will not be rung. The Android app is on Google Play; the iOS app is coming soon.
+
+What happens if nobody takes the chat? (Missed)
+If nobody takes the chat within the wait (90 seconds by default), the ticket becomes Missed. The customer gets a message in the chat: "Our team couldn't get to you right now. We'll reply right here as soon as we can." A Missed ticket can still be taken over: when an agent takes it over its status moves to In Progress. The Missed notice is sent in every mode. Review Missed tickets each day.
+
+How do I take over a chat?
+1. Open Support > Conversations. Filter with the buttons All, Escalated, Active, Resolved or Abandoned (the list opens on Escalated). Search by visitor, email or phone.
+2. Open a conversation. It shows the Escalation Reason, the customer's details, the assigned agent, the associated ticket and whether the customer is Active, Away or Offline.
+3. Click "Take Over Conversation". Only one person can take over a chat. If another agent already has it you see "Another agent already took this over" and cannot take it.
+4. The chat now shows "You can now chat with the customer". Until you take over, the message box is locked: "You must take over this conversation to send messages."
+5. Type your reply (Enter sends, Shift+Enter makes a new line). Use the attach button to send an image. To answer a specific earlier message, use "Reply to this message"; the customer sees what you are replying to.
+6. The customer sees "<your name> joined the conversation". On WhatsApp they see "You're now chatting with <first name>."
+7. While you own the chat the AI does not reply.
+If the connection drops the page shows "Disconnected, reconnecting..."; your messages still go out once it reconnects.
+Taking over chats is for Tenant Admins and Support Agents. The Viewer role is read-only. The Conversations list in the web dashboard loads for Tenant Admins; Support Agents do most of their chat work in the Luran Agent App and see their tickets under Support > Tickets.
+
+How do I finish a chat?
+- Resolve: click Resolve in the bar above the chat (or on the ticket). A Support Agent can resolve only tickets assigned to them. A Tenant Admin can resolve any ticket. You may add a resolution note. In the chat window the note is optional; on the ticket page it needs at least 10 characters. You can resolve an Open, In Progress or Missed ticket.
+- When an assigned agent resolves a ticket, the customer is asked to rate the help they got (see "Ratings").
+- Close: only a Tenant Admin can close a ticket, and only after it is Resolved. Click Close, then Confirm close ("Close this ticket for good?").
+
+What are the ticket statuses?
+- Open: new, nobody has it yet.
+- In Progress: an agent has taken it over or it was assigned.
+- Missed: nobody took it in time. It can still be taken over.
+- Resolved: the agent finished helping.
+- Closed: an admin closed it after it was resolved.
+Priority levels: Low, Medium, High, Urgent. Tickets are numbered like TKT-2026-0042: the year and a running number. The number is never reused.
+
+How do I work with tickets?
+Open Support > Tickets.
+- Filter by status (All Status, Open, In Progress, Resolved, Missed, Closed), by priority (All Priority, Low, Medium, High, Urgent), and tick "Assigned to me".
+- Search with the box ("Search by ticket, summary, or contact..."). Search is not case sensitive and matches part of the ticket number, the summary and the customer's name, email and phone. Type at least 2 characters; shorter text is ignored and you see the full list. Searching "0042" finds that ticket number.
+- Open a ticket to see the Ticket Number, Summary, Assigned To, a Timeline (Created, Assigned, Resolved, Closed), Visitor Identity, Resolution Notes and a "View Conversation" link.
+- Assign (Tenant Admin only): "Assign Ticket" has a Quick Assign option for yourself and a list of team members ("Or assign to other agent"). You cannot assign a resolved or closed ticket.
+- Create a ticket by hand: "Create Support Ticket" lets you choose an escalated conversation, write a summary of at least 10 characters, set the priority and optionally assign it to yourself. If that conversation already has an open, In Progress or Missed ticket, Luran shows that existing ticket instead of creating a second one.
+
+Who can do what?
+- Tenant Admin: everything, including assigning, resolving any ticket, closing, inviting people and changing AI settings.
+- Support Agent: takes over chats, replies, and resolves the tickets assigned to them.
+- Viewer: read-only.
+Only a Tenant Admin can invite people, and only as Support Agent or Viewer. Your plan sets how many team members you can have in total: Trial 1, Lite 3, Professional 10, Growth 20, Enterprise not limited by the plan.
+
+Ratings
+When an assigned agent resolves a ticket, the customer is asked "How was your chat with <first name>?" on a scale of 1 to 5 with an optional comment of up to 500 characters. You can also click "Request rating" in the chat while the ticket is In Progress or was resolved less than 24 hours ago. A rating request is valid for 7 days. A customer who already rated this agent in the chat is not asked again. On WhatsApp the customer replies with a number from 1 to 5 and gets "Thanks! We've recorded your N/5." Tenant Admins see all ratings; a Support Agent sees only their own. See Analytics > Customer Ratings. The ratings breakdown and CSV export are available on Trial, Professional, Growth and Enterprise, not on Lite.
+
+Who answers first?
+Choose under Settings > AI Configuration:
+- AI first: the AI answers from your knowledge base.
+- AI with human handoff: the AI answers what it knows and offers your team whenever it cannot.
+- Human only: the AI never replies; customers go to your team straight away, and flows are skipped. New workspaces start on Human only until you switch the AI on.
+
+Do customers on WhatsApp use the same inbox?
+Yes. Chats from your linked WhatsApp number that need a person appear in the same Support area and the Agent App, and your team can reply, send photos and resolve. See the WhatsApp guide.
+
+Troubleshooting
+- A chat is escalated but nobody was alerted: check agents have the Luran Agent App installed, are signed in and set to available. Email alerts also go out; check spam.
+- I cannot take over: another agent already has the chat, or it is Resolved or Closed, or your role is the read-only Viewer role.
+- I cannot type a reply: take over the conversation first.
+- I cannot resolve a ticket: a Support Agent can resolve only tickets assigned to them. Take it over or ask an admin.
+- I cannot close a ticket: only Tenant Admins can close, and only Resolved tickets.
+- A ticket shows Missed: take it over to start helping. The customer was told you will reply there.
+- Ticket search shows everything: your search had fewer than 2 characters.
+- Create ticket shows another ticket: the conversation already had one; use it.
+- Many tickets every day: look at what customers ask and add that to your knowledge base, an Offerings item or a flow so the AI can answer it.
+
+What Luran does NOT do
+- It does not close or resolve a ticket on its own for chats a person owns.
+- It does not alert agents who are not signed in to the Agent App or who set themselves unavailable.
+- It does not let a Support Agent close tickets or assign tickets.
+- It does not send customers a rating request for chats the AI handled alone.

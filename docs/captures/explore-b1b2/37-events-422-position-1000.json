@@ -1,0 +1,47 @@
+{
+  "scenario": "events-422-position-1000",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/customer/explore/events",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "events": [
+        {
+          "type": "tap",
+          "subject_type": "post",
+          "surface": "explore_posts",
+          "position": 1000,
+          "subject_id": "3da6fab2-aff6-4f1a-844c-58b06d78a367"
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "detail": [
+        {
+          "type": "less_than_equal",
+          "loc": [
+            "body",
+            "events",
+            0,
+            "position"
+          ],
+          "msg": "Input should be less than or equal to 999",
+          "input": 1000,
+          "ctx": {
+            "le": 999
+          }
+        }
+      ]
+    }
+  }
+}

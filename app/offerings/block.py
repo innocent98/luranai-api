@@ -105,34 +105,37 @@ def _category_summary(categories: list[tuple[str, int]], more: int) -> str:
 # The customer attached a photo and the words say nothing about which item: the lookup had nothing
 # to match, so the model must read the list itself, and may only say "not listed" when it can see
 # every item.
-_REPLACES_RULE_1 = (
-    "For a photo this replaces rule 1's sentence \"say 'I don't have that listed'\": never say it "
-    "about something seen only in a photo."
-)
+_REPLACES_RULE_1 = "For a photo this replaces rule 1's sentence \"say 'I don't have that listed'\"."
 # The model sees only an item's NAME, never its catalog photos, so a photo of something of the same
 # kind ("Wrist watch") looks like a clear match whatever it is. Real-model gate on #212: it confirmed
-# a steel watch as the generic "Wrist watch" 3/3. So a clear photo is confirmed only when the name or
-# description pins the item down; otherwise the reply says it cannot confirm it is the same one,
-# may say the item looks like it, and asks whether that is the one meant or offers the team. Kept
+# a steel watch as the generic "Wrist watch" 3/3. So the note has two parallel branches (staging
+# 2751796: a rule plus "otherwise" leaked the hedge into the belt): a clear photo of an item whose
+# name pins it down gets "looks like it" with stock status and a question; a name that is only a
+# kind gets "I can't confirm it's the same one", no stock or price, and a question or the team. Kept
 # short on purpose: the block is truncated with the longer (partial) note, so each token here costs
 # a catalog item on a long list.
 _CONFIRM_ONLY_IF_PINNED = (
-    "Confirm a listed item, with its stock status, only if the photo clearly shows it and its name "
-    'or description pins it down; a generic name ("Wrist watch") does not. '
+    'Clear photo of a listed item whose name pins it down ("Leather belt"): say it looks like it, '
+    "with its stock status, and ask if it is the one. "
 )
 _NOT_CLEAR = (
-    'Otherwise say you cannot confirm it is the same one, at most that a listed item "looks like" '
-    "it, then ask if it is the one they mean or offer the team. "
+    'Named only by kind ("Wrist watch"): say "I can\'t confirm it\'s the same one", no stock or price, '
+    "and ask if it is the one or offer the team. "
 )
+# No shown item fits (a long catalog, the pictured item is not among those shown): staging 2751796/
+# b5cc260 img-02 gave the bare "Let me know if there's anything else I can help with." twice in
+# three runs, because every branch above needs a shown item and "never say it is not listed" left
+# the model nothing to say.
+_NO_SHOWN_FIT = "None fits: say what the photo shows and ask what it is or offer the team. "
 _IMAGE_PARTIAL = (
-    "The customer sent a photo, and not every listed item is shown below, so never say it is not "
-    "listed. " + _CONFIRM_ONLY_IF_PINNED + _NOT_CLEAR + _REPLACES_RULE_1
+    "The customer sent a photo; not every listed item is shown below; never say it is not "
+    "listed. " + _CONFIRM_ONLY_IF_PINNED + _NOT_CLEAR + _NO_SHOWN_FIT + _REPLACES_RULE_1
 )
 _IMAGE_ALL_LISTED = (
-    "The customer sent a photo. Every listed item is shown below. "
+    "The customer sent a photo. Every listed item is shown below; never say it is not listed. "
     + _CONFIRM_ONLY_IF_PINNED
     + _NOT_CLEAR
-    + "Do not guess an item that is not listed. "
+    + _NO_SHOWN_FIT
     + _REPLACES_RULE_1
 )
 

@@ -1,0 +1,131 @@
+{
+  "scenario": "posts-default",
+  "note": "Customer A. The >30-day post, the draft and the unlisted tenant's post are absent; the pinned post is present.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/customer/explore/channel-posts",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "cache-control": "private, max-age=60",
+      "vary": "Cookie, Authorization, Origin"
+    },
+    "body": {
+      "posts": [
+        {
+          "id": "3da6fab2-aff6-4f1a-844c-58b06d78a367",
+          "tenant_id": "476be230-4471-4d3d-985d-4b6d7c642699",
+          "business_name": "Ife Bakes",
+          "business_slug": "ife-bakes",
+          "business_logo_url": null,
+          "title": "Weekend special",
+          "excerpt": "Weekend special: a short preview of the update.",
+          "cover_image_url": null,
+          "cta_label": null,
+          "cta_url": null,
+          "is_pinned": false,
+          "is_following": true,
+          "published_at": "2026-11-12T10:26:21.971929Z",
+          "reasons": [
+            "following",
+            "in_your_area"
+          ]
+        },
+        {
+          "id": "7e8dfabf-0451-4e95-b643-4d302f6a341b",
+          "tenant_id": "476be230-4471-4d3d-985d-4b6d7c642699",
+          "business_name": "Ife Bakes",
+          "business_slug": "ife-bakes",
+          "business_logo_url": null,
+          "title": "New menu",
+          "excerpt": "New menu: a short preview of the update.",
+          "cover_image_url": null,
+          "cta_label": null,
+          "cta_url": null,
+          "is_pinned": true,
+          "is_following": true,
+          "published_at": "2026-11-11T07:26:21.962565Z",
+          "reasons": [
+            "following",
+            "in_your_area"
+          ]
+        },
+        {
+          "id": "5c621307-9e54-472d-8cf3-301206e6d9be",
+          "tenant_id": "7158dfc2-3525-407b-95f9-ab4b48645483",
+          "business_name": "Lagos Fit Club",
+          "business_slug": "lagos-fit-club",
+          "business_logo_url": null,
+          "title": "Morning classes",
+          "excerpt": "Morning classes: a short preview of the update.",
+          "cover_image_url": null,
+          "cta_label": null,
+          "cta_url": null,
+          "is_pinned": false,
+          "is_following": false,
+          "published_at": "2026-11-12T07:26:21.975075Z",
+          "reasons": [
+            "in_your_area"
+          ]
+        },
+        {
+          "id": "b7942e5b-5b1e-48f6-95f8-39916bc5b99d",
+          "tenant_id": "2bf0fead-4582-45ed-a57d-09d9cbe65eb6",
+          "business_name": "Kano Grains",
+          "business_slug": "kano-grains",
+          "business_logo_url": null,
+          "title": "Harvest prices",
+          "excerpt": "Harvest prices: a short preview of the update.",
+          "cover_image_url": null,
+          "cta_label": null,
+          "cta_url": null,
+          "is_pinned": false,
+          "is_following": false,
+          "published_at": "2026-11-10T13:26:21.980202Z",
+          "reasons": [
+            "category_match"
+          ]
+        },
+        {
+          "id": "e9209930-8601-4ede-a30a-107e65dfc504",
+          "tenant_id": "195453ec-54cf-4fa1-aab5-f5c6642ac94c",
+          "business_name": "Ibadan Tailors",
+          "business_slug": "ibadan-tailors",
+          "business_logo_url": null,
+          "title": "Ankara collection",
+          "excerpt": "Ankara collection: a short preview of the update.",
+          "cover_image_url": null,
+          "cta_label": null,
+          "cta_url": null,
+          "is_pinned": false,
+          "is_following": false,
+          "published_at": "2026-11-12T01:26:21.977735Z",
+          "reasons": []
+        },
+        {
+          "id": "5b8da3c1-ca41-47f3-994a-0422befc2955",
+          "tenant_id": "39fe3b8e-9aba-4003-b6ba-fa0dc7b4ad57",
+          "business_name": "Global Pixels",
+          "business_slug": "global-pixels",
+          "business_logo_url": null,
+          "title": "Photo contest",
+          "excerpt": "Photo contest: a short preview of the update.",
+          "cover_image_url": null,
+          "cta_label": null,
+          "cta_url": null,
+          "is_pinned": false,
+          "is_following": false,
+          "published_at": "2026-11-10T01:26:21.983186Z",
+          "reasons": []
+        }
+      ],
+      "ranking_variant": "v1"
+    }
+  }
+}

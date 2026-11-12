@@ -1,0 +1,23 @@
+{
+  "scenario": "reaction-put-no-token-401",
+  "note": "",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/customer/channels/7420c0f7-dc8e-4dd3-80ac-8a412e406fe5/reaction",
+    "headers": {},
+    "body": {
+      "type": "love"
+    }
+  },
+  "response": {
+    "status": 401,
+    "headers": {
+      "www-authenticate": "Bearer",
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "detail": "Could not validate customer credentials"
+    }
+  }
+}

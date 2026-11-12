@@ -81,7 +81,8 @@ class _DraftTooLong(Exception):
     """The model's draft is over the draft limit: not retried (see `_parse`)."""
 
 
-_SENTENCE_END = re.compile(r"[.!?]+[\"')\]]*(?=\s|$)")
+# Bounded runs: an unbounded `[.!?]+` backtracks quadratically on a long run of "!" (defect 4).
+_SENTENCE_END = re.compile(r"[.!?]{1,3}[\"')\]]{0,3}(?=\s|$)")
 _ELLIPSIS = "\u2026"
 
 
@@ -90,7 +91,8 @@ def _fit_reply(reply: str, limit: int) -> str:
     reasonably far in, else at a word boundary (marked with an ellipsis), else hard."""
     if len(reply) <= limit:
         return reply
-    ends = [m.end() for m in _SENTENCE_END.finditer(reply) if m.end() <= limit]
+    # Scan only the part that can matter (one extra character for the look-ahead).
+    ends = [m.end() for m in _SENTENCE_END.finditer(reply[: limit + 1]) if m.end() <= limit]
     if ends and ends[-1] >= limit // 2:
         return reply[: ends[-1]].rstrip()
     room = reply[: limit - 1]

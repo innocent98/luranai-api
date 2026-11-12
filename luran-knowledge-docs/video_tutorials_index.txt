@@ -1,0 +1,58 @@
+Luran Video Tutorials (Official YouTube Guides)
+
+What this file is
+Luran has eight official video guides on its YouTube channel, "Luran AI". This file lists each one with its exact title, its link, and the written guide in this knowledge base that covers the same topic. The written guides are the source for steps, limits and plan differences. Use a video to watch a setup being done on screen; use the written guide to look up a specific setting, limit or error.
+
+Which video should I watch first?
+Start with the first video (setting up Luran AI). It covers the basics that every other feature depends on. After that, pick the video for the feature you are setting up.
+
+The eight guides
+
+1. How to Set Up Luran AI | AI Configuration, API Keys & Widget Installation
+   Link: https://youtu.be/e31K40YiV-c
+   Written guides on the same topic: getting_started_walkthrough.txt, ai_support_operations_playbook.txt, widget_integration_guide.txt
+
+2. How to Configure Luran AI Automations | Keys, AI Chat Flows, Lookup Chains & Approvals
+   Link: https://youtu.be/4ananl5yuzE
+   Written guide on the same topic: automations_and_ai_actions_guide.txt
+
+3. How to Build and Run Automated Flows with Luran AI | Step-by-Step Guide
+   Link: https://youtu.be/Z0Be69kEshQ
+   Written guide on the same topic: flows_support_team_workflow_guide.txt
+
+4. How to Configure Luran AI Offerings | Catalog Setup & Live Chat Grounding
+   Link: https://youtu.be/dDZ9JedMY24
+   Written guide on the same topic: offerings_catalog_guide.txt
+
+5. How to Set Up Luran AI Sales Agent | Lead Capture, Meeting Booking & Pipeline
+   Link: https://youtu.be/-2880cTib_E
+   Written guide on the same topic: sales_agent_and_leads_guide.txt
+
+6. How to Connect WhatsApp to Luran AI | AI Auto-Replies & Exclusion List Setup
+   Link: https://youtu.be/SqR3_tsVSCA
+   Written guide on the same topic: whatsapp_channel_guide.txt
+
+7. How to Manage Luran AI Customer Support | Inbox, Escalations & Human Takeover
+   Link: https://youtu.be/kQUC-bs8C_Q
+   Written guides on the same topic: flows_support_team_workflow_guide.txt, ai_support_operations_playbook.txt, luran_agent_app_guide.txt
+
+8. How to Run a Complete Website Audit with Luran AI | Step-by-Step Demo
+   Link: https://youtu.be/vVPUrivf4tI
+   Written guide on the same topic: website_auditor_guide.txt
+
+Quick finder by goal
+- I want to get my first answers working and put the chat on my website: video 1.
+- I want Luran to look up an order or call another system: video 2.
+- I want a step-by-step process that runs in a chat: video 3.
+- I want Luran to talk about my products or services accurately: video 4.
+- I want to capture leads and book meetings: video 5.
+- I want customers to reach me on WhatsApp: video 6.
+- I want to handle chats that need a person: video 7.
+- I want to run a complete website audit: video 8.
+
+Questions this file answers
+- Does Luran have video tutorials? Yes, eight, on the "Luran AI" YouTube channel.
+- Where is the video on setting up the widget? Video 1, with widget_integration_guide.txt as the written version.
+- Where is the video on WhatsApp? Video 6.
+- Is there a video on the website auditor? Video 8.
+- Are the videos kept in step with the product? The product changes over time. If a video and a written guide differ, follow the written guide, which is kept current with the live product.

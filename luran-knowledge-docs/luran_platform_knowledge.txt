@@ -1,42 +1,59 @@
-Luran Platform Knowledge (Tenant Version)
+Luran Platform Knowledge: What Luran Is and How the Pieces Fit Together (Tenant Version)
 
 What Luran is
-Luran is a customer support platform for businesses that talk to customers in chat. It is built for small sellers and service businesses, starting in Nigeria. It brings together:
+Luran is a customer support platform for businesses that talk to customers in chat. It is built for small sellers and service businesses, starting in Nigeria, and it is available to businesses elsewhere too (US dollar billing). It brings together:
 - AI answers from your knowledge base
-- an Offerings catalog the AI quotes prices from
-- guided flows for repeatable requests
-- human agents, when a person is needed
-Customers reach you through the chat widget on your website and through your own WhatsApp number. Your team works from the dashboard and from the Luran Agent App on Android.
+- an Offerings catalog the AI quotes prices and availability from
+- flows: guided, fixed paths for repeatable requests
+- automation actions: reusable calls to your own systems that the AI or a flow can use
+- a Sales Agent that captures and scores leads, books meetings and builds quotes
+- human agents, when a person is needed, in the dashboard and in the Luran Agent App on Android
+- a Website Auditor that scans your site and proposes knowledge entries
+- a Newsletter page (channel posts) and a customer app where customers follow businesses
+
+Which channels do customers use?
+- The chat widget on your website. You add one snippet to your site.
+- Your own WhatsApp number. The AI replies to customers who message you first.
+- The Luran customer app: customers with a free Luran customer account can browse businesses in Explore, follow them, keep their conversations in one inbox and read channel posts.
+- A hosted support page, for customers who do not use your website.
+Your team works from the dashboard and from the Luran Agent App (Android on Google Play; iOS coming soon).
 
 How a customer chat works
 1. A customer opens your widget, or messages your WhatsApp number.
 2. If you have active flows, the customer can be guided through options.
-3. If you chose an AI mode, the AI answers from your knowledge base and your Offerings list.
+3. If you chose an AI mode, the AI answers from your knowledge base and your Offerings list. If you set up automation actions, the AI can use them.
 4. If a person is needed, the chat is escalated and a ticket is created.
 5. Your agents are alerted. The first agent to take over continues the chat with the full conversation.
+6. When the agent resolves the chat, the customer is asked to rate it from 1 to 5.
 
 Who answers first
-You choose in Settings > AI Configuration: AI first, AI with human handoff, or Human only. New workspaces start with Human only, so switch it when your knowledge is ready.
+You choose in Settings > AI Configuration: AI first, AI with human handoff, or Human only. New workspaces start with Human only, so switch it when your knowledge is ready. With Human only the AI never replies and flows do not run.
 
 How AI answers are grounded
-- You upload support content: FAQs, guides, policies and documents.
-- Luran processes and indexes the content.
+- You add support content: upload files, add web pages (Lite and above), or use Write with AI to have an AI interviewer draft a document from your answers.
+- Luran processes and indexes the content. A source is Processing, then Active, or Failed.
 - The AI finds the relevant parts and uses them to answer.
 - If the knowledge is missing or weak, the AI asks a clarifying question or moves toward escalation, depending on your settings.
 - Prices and availability for products and services come from your Offerings list.
+- The AI does not invent policies, prices, timelines or commitments.
 
-How flows and AI work together
-- Flows suit repeatable requests, such as a support menu, a troubleshooting path or booking questions.
-- The AI suits open questions that a fixed path does not cover.
-- A flow can run first, and if it does not settle the request the AI continues, and then a person if needed.
+Knowledge, Offerings, flows and automation: which one do I use?
+- Knowledge base: written answers (policies, FAQs, how-tos).
+- Offerings: items with prices and availability that the AI quotes from.
+- Flows: a fixed path with the same steps every time (a menu, a troubleshooting path, a question list).
+- Automation: live data or an action in your own system (an order status lookup, an account unlock).
+- Use the AI for open questions that a fixed path does not cover. A flow can run first, and if it does not settle the request the AI continues, and then a person if needed.
 
-Channels
-- Website widget: add one snippet to your site.
-- WhatsApp: link your own number. The AI replies to customers who message you first. See the WhatsApp file.
-- Luran Agent App: for your team, on Android. iOS coming soon.
+Escalation
+- A chat is escalated by a flow, by the AI, or because the customer asks for a person.
+- When escalated, a ticket is created and agents are alerted.
+- If nobody takes the chat in time (90 seconds by default), the ticket is marked Missed and stays open. A Missed ticket can still be taken over.
 
 Sales
-The Sales Agent can capture leads, score them, offer meeting booking and build quotes. See the Sales Agent file.
+The Sales Agent can capture leads, score them, offer meeting booking and build quotes. Quotes and meeting booking are not included on Lite. See sales_agent_and_leads_guide.txt.
+
+Website Auditor
+Scan your website to get an AI Readiness Score, a ranked list of gaps and proposed knowledge entries to import. A free public tool is at luranai.com/auditor, and the dashboard version is under Grow > Website Auditor. See website_auditor_guide.txt.
 
 Knowledge source lifecycle
 - After upload, a source is Processing.
@@ -47,42 +64,42 @@ Knowledge source lifecycle
 When customers get good answers
 - Your key sources are Active.
 - Your Offerings list is current.
-- Sources that are still Processing may give incomplete answers.
+- Sources still Processing may give incomplete answers.
 - You keep common questions up to date.
-
-Escalation
-- A chat is escalated by a flow, by the AI, or because the customer asks for a person.
-- When escalated, a ticket is created and agents are alerted.
-- If nobody takes the chat in time, the ticket is marked Missed and stays open.
 
 Widget basics
 - You add one snippet to your website.
-- The widget uses your settings: greeting, colors, logo and position.
+- The widget uses your settings: greeting, colors, logo and position. Changes apply to the live widget without touching your website again.
 - Customer messages are tied to your workspace.
 
 Data separation
-Each business's data is kept separate from other businesses. Knowledge, chats, flows and tickets belong to your workspace. API keys belong to one workspace.
+Each business's data is kept separate from other businesses. Knowledge, chats, flows, tickets and keys belong to your workspace. See security_privacy_and_data_handling.txt.
 
 API keys
-- A public key (pk_live_...) is for the widget and website code.
-- A secret key (sk_live_...) must never go in browser code.
+- A public key (pk_live_...) is for the widget and website code. You create it in Settings > API Keys.
+- Never put any other secret in browser code.
 - A wrong tenant ID and key pair causes widget errors.
+- Automation actions that call your API use their own keys, set under Build > Automation.
 
 What counts as a conversation?
 A conversation is one continuous exchange between a customer and your AI or team, from their first message until they have been quiet for 6 hours. It is not counted per message: one conversation can hold any number of messages, images and replies. If the same customer comes back within 6 hours it is still the same conversation; after 6 hours it is a new one. A conversation handed to a human agent stays one conversation until it is resolved. Conversations are counted per calendar month (UTC) and the count resets on the 1st. WhatsApp follows the same rule per chat.
 
 Plans and limits
-Plans are Trial (free for 30 days), Lite, Professional, Growth and Enterprise. Limits are checked while you use Luran: monthly conversations, knowledge sources and storage, team members, flows, webhooks, WhatsApp numbers, and Offerings items and photos. See the pricing file for numbers.
-
+Plans are Trial (free for 30 days), Lite, Professional, Growth and Enterprise. Limits are checked while you use Luran: monthly conversations, knowledge sources and storage, team members, flows, webhooks, automation actions and executions, WhatsApp numbers, Offerings items and photos, website audits, and Write with AI messages. See subscription_plans_and_pricing.txt for the numbers.
+You can pay in naira (Paystack) or in US dollars (Flutterwave). See billing_and_payments.txt.
 If a subscription is inactive, for example when a trial has ended, protected features are blocked until you subscribe.
 
 What a Tenant Admin can do
-- manage knowledge sources and Offerings
+- manage knowledge sources, Write with AI and Offerings
 - set AI behavior and who answers first
 - set up the widget and link WhatsApp
-- build and activate flows
+- build and activate flows and create automation actions
+- set up the Sales Agent and run website audits
+- publish Newsletter posts
 - invite team members and set roles
 - manage the subscription and API keys
+- set the company profile, including business category and location for Explore
+See team_and_roles_guide.txt for what Support Agents and Viewers can do.
 
 Good habits
 - Upload accurate, customer-facing content.
@@ -100,8 +117,11 @@ Common reasons quality drops
 - an inactive subscription
 
 Quick success checklist
-1. Upload your core FAQs and policies.
+1. Add your core FAQs and policies (upload, or use Write with AI).
 2. Check that sources are Active.
 3. Set who answers first.
 4. Set your widget greeting and branding, and install the snippet.
 5. Test the AI, a flow and an escalation before you go live.
+
+Where to read more
+The README_index.txt file lists every guide in this knowledge base and the questions each one answers.

@@ -1,0 +1,35 @@
+{
+  "scenario": "posts-limit-13-422",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/customer/explore/channel-posts?limit=13",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "detail": [
+        {
+          "type": "less_than_equal",
+          "loc": [
+            "query",
+            "limit"
+          ],
+          "msg": "Input should be less than or equal to 12",
+          "input": "13",
+          "ctx": {
+            "le": 12
+          }
+        }
+      ]
+    }
+  }
+}

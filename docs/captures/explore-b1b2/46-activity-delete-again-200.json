@@ -1,0 +1,27 @@
+{
+  "scenario": "activity-delete-again-200",
+  "note": "Second call: nothing left, still 200 with events 0.",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/customer/explore/activity",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "vary": "Origin"
+    },
+    "body": {
+      "deleted": {
+        "events": 0
+      },
+      "reactions_deleted": false,
+      "message": "Your Explore activity history was cleared. Your reactions were not removed; remove a reaction from the post itself."
+    }
+  }
+}

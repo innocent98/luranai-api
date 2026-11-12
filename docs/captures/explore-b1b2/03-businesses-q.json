@@ -1,0 +1,50 @@
+{
+  "scenario": "businesses-q",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/customer/explore/businesses?q=lagos",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "cache-control": "private, max-age=60",
+      "vary": "Cookie, Authorization, Origin"
+    },
+    "body": {
+      "businesses": [
+        {
+          "tenant_id": "7158dfc2-3525-407b-95f9-ab4b48645483",
+          "public_slug": "lagos-fit-club",
+          "display_name": "Lagos Fit Club",
+          "is_private": false,
+          "description": null,
+          "support_headline": null,
+          "support_subheadline": null,
+          "widget_logo_url": null,
+          "is_featured": false,
+          "category": "health_wellness",
+          "country_code": "NG",
+          "region_slug": "lagos",
+          "city_slug": null,
+          "service_reach": "local",
+          "created_at": "2026-04-26T13:26:17.325588Z",
+          "is_followed": false,
+          "reasons": [
+            "in_your_area"
+          ]
+        }
+      ],
+      "total": 1,
+      "page": 1,
+      "page_size": 12,
+      "total_pages": 1,
+      "ranking_variant": "v1"
+    }
+  }
+}

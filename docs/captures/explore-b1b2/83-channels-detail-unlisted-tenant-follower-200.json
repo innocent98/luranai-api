@@ -1,0 +1,44 @@
+{
+  "scenario": "channels-detail-unlisted-tenant-follower-200",
+  "note": "Customer B follows an UNLISTED tenant: the post stays readable and engagement.share_url is null.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/customer/channels/f6716a85-6191-4edd-b62c-f7d24f53ebf9",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "id": "f6716a85-6191-4edd-b62c-f7d24f53ebf9",
+      "tenant_id": "b381a0d1-34b3-4a41-9b2c-f64ec78a1392",
+      "business_name": "Quiet Clinic",
+      "business_slug": "quiet-clinic",
+      "business_logo_url": null,
+      "title": "Quiet notice",
+      "excerpt": "Quiet notice: a short preview of the update.",
+      "cover_image_url": null,
+      "cta_label": null,
+      "cta_url": null,
+      "is_pinned": false,
+      "is_following": true,
+      "published_at": "2026-11-12T10:28:43.624502Z",
+      "engagement": {
+        "counts": {
+          "upvote": 0,
+          "celebrate": 0,
+          "love": 0
+        },
+        "my_reaction": null,
+        "share_url": null
+      },
+      "content": "Quiet notice. Full content of the update, long enough to be valid."
+    }
+  }
+}

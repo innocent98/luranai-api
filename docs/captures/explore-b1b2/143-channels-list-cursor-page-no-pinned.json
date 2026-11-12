@@ -1,0 +1,48 @@
+{
+  "scenario": "channels-list-cursor-page-no-pinned",
+  "note": "Cursor page: before = oldest published_at among the NON-pinned posts of page 1. The pinned post is not returned again. has_more false: last page.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/customer/channels?following_only=false&limit=2&before=2026-11-12T16:42:09.598018Z",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "posts": [
+        {
+          "id": "4b54d118-dcf4-48a3-8870-e348e7754298",
+          "tenant_id": "3a0681f0-e953-41bc-8965-5eb961e96255",
+          "business_name": "Acme Bakery",
+          "business_slug": "acme-bakery",
+          "business_logo_url": null,
+          "title": "Loyalty card launch",
+          "excerpt": "Loyalty card launch: a short preview of the update.",
+          "cover_image_url": null,
+          "cta_label": null,
+          "cta_url": null,
+          "is_pinned": false,
+          "is_following": false,
+          "published_at": "2026-11-12T14:42:09.598032Z",
+          "engagement": {
+            "counts": {
+              "upvote": 0,
+              "celebrate": 0,
+              "love": 0
+            },
+            "my_reaction": null,
+            "share_url": "https://chat.example.com/c/4b54d118-dcf4-48a3-8870-e348e7754298"
+          },
+          "content": "Loyalty card launch. Placeholder full body of the update."
+        }
+      ],
+      "has_more": false
+    }
+  }
+}

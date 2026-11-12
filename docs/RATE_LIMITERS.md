@@ -177,6 +177,46 @@ All rate limiters use Redis for distributed rate limiting and are applied at the
 - **Non-blocking:** unlike most limiters here, this one never sleeps. It uses `RedisRateLimiter.try_acquire` (`app/utils/rate_limiter.py`), a single atomic Redis script that trims the window, counts and records the call only if fewer than 10 are in the window. Writes beyond 10 per 60 s get a `429` immediately, whether they arrive one after another or concurrently; exactly 10 of a concurrent burst succeed. (`enforce_identifier_limit`, used by the other identifier limiters, checks usage and then calls the blocking `acquire`, so a concurrent burst would sleep inside `acquire` while holding a DB connection; do not use it on endpoints reachable by self-registered accounts.) The 429 body and `Retry-After` come from the shared builder, identical to the other identifier limiters.
 - **Notes:** Authentication runs first, so a 401 never spends budget. Every authenticated write counts, including ones the body validation later rejects with a 422 (malformed JSON is rejected before dependencies run and does not count). Fails open on Redis errors unless `RATE_LIMIT_FAIL_OPEN` is off. Not relaxed in staging or development. `GET /preferences` is not limited.
 
+#### Events Batch Write
+- **Endpoint:** `POST /api/v1/customer/explore/events`
+- **Rate Limiter:** `explore_events_rate_limiter` via the `explore_events_rate_limit` dependency in `app/api/v1/endpoints/customer_explore.py`, which calls `enforce_identifier_limit_nonblocking`
+- **Limit:** 30 requests per minute (each request may carry up to 50 events)
+- **Identifier:** the authenticated customer's id (from the JWT), not the IP
+- **Purpose:** Stop a client from flooding the events table
+- **Key Prefix:** `http_explore_events`
+- **Non-blocking:** same mechanism as the location limiter above (atomic `try_acquire`, immediate `429` with `Retry-After: 60`).
+- **Notes:** Authentication runs first, so a 401 never spends budget. Requests the body validation rejects with a 422 still count. Fails open on Redis errors unless `RATE_LIMIT_FAIL_OPEN` is off. Not relaxed in staging or development.
+
+#### Clear My Activity
+- **Endpoint:** `DELETE /api/v1/customer/explore/activity`
+- **Rate Limiter:** `explore_activity_rate_limiter` via the `explore_activity_rate_limit` dependency in `app/api/v1/endpoints/customer_explore.py`, which calls `enforce_identifier_limit_nonblocking`
+- **Limit:** 5 requests per minute
+- **Identifier:** the authenticated customer's id (from the JWT), not the IP
+- **Purpose:** Stop a client from hammering the delete on the events table
+- **Key Prefix:** `http_explore_activity`
+- **Non-blocking:** same mechanism as the location limiter above (atomic `try_acquire`, immediate `429` with `Retry-After: 60`).
+- **Notes:** Authentication runs first, so a 401 never spends budget. Never gated by an Explore flag. Fails open on Redis errors unless `RATE_LIMIT_FAIL_OPEN` is off. Not relaxed in staging or development.
+
+#### Post Reactions
+- **Endpoints:** `PUT` and `DELETE /api/v1/customer/channels/{post_id}/reaction`
+- **Rate Limiter:** `explore_reactions_rate_limiter` via the `explore_reactions_rate_limit` dependency in `app/api/v1/endpoints/customer_engagement.py`, which calls `enforce_identifier_limit_nonblocking`
+- **Limit:** 60 requests per minute, one bucket shared by PUT and DELETE
+- **Identifier:** the authenticated customer's id (from the JWT), not the IP
+- **Purpose:** Stop a client from flooding the reactions table by toggling
+- **Key Prefix:** `http_explore_reactions`
+- **Non-blocking:** same mechanism as the location limiter above (atomic `try_acquire`, immediate `429` with `Retry-After: 60`).
+- **Notes:** The `EXPLORE_INTERACTIONS_ENABLED` flag dependency runs first, so a dark route is a plain 404 that spends no budget; authentication runs next, so a 401 spends none either. Fails open on Redis errors unless `RATE_LIMIT_FAIL_OPEN` is off. Not relaxed in staging or development.
+
+#### Public Channel Post Permalink
+- **Endpoint:** `GET /api/v1/public/channels/{post_id}` (no auth)
+- **Rate Limiter:** `public_channel_rate_limiter` via the `public_channel_rate_limit` dependency in `app/api/v1/endpoints/public_channels.py`, which calls `enforce_identifier_limit_nonblocking`
+- **Limit:** 120 requests per minute
+- **Identifier:** the client IP (`request.client.host`; the repo has no trusted-proxy helper, so `X-Forwarded-For` is not read)
+- **Purpose:** Stop a scraper from enumerating post ids through the public link
+- **Key Prefix:** `http_public_channel`
+- **Non-blocking:** atomic `try_acquire`, immediate `429` with `Retry-After: 60`.
+- **Notes:** The `EXPLORE_INTERACTIONS_ENABLED` flag dependency runs first, so a dark route is a plain 404 that spends no budget. Fails open on Redis errors unless `RATE_LIMIT_FAIL_OPEN` is off. Not relaxed in staging or development.
+
 ---
 
 ## Rate Limiter Summary Table
@@ -197,6 +237,10 @@ All rate limiters use Redis for distributed rate limiting and are applied at the
 | **Platform Analytics** | `platform_analytics_rate_limit` | 100 | 1 min | User |
 | **Webhooks** | `webhook_rate_limit` | 100 | 1 min | IP |
 | **Explore Location Write** | `explore_location_rate_limiter` | 10 | 1 min | Customer |
+| **Explore Events Batch** | `explore_events_rate_limiter` | 30 | 1 min | Customer |
+| **Explore Clear Activity** | `explore_activity_rate_limiter` | 5 | 1 min | Customer |
+| **Explore Post Reactions** | `explore_reactions_rate_limiter` | 60 | 1 min | Customer |
+| **Public Channel Permalink** | `public_channel_rate_limiter` | 120 | 1 min | IP |
 
 ---
 

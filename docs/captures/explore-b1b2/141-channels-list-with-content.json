@@ -1,0 +1,73 @@
+{
+  "scenario": "channels-list-with-content",
+  "note": "Each list item carries the full content next to the 320-char-max excerpt. Pinned post first, then published_at desc. Local throwaway DB, placeholder data.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/customer/channels?following_only=false&limit=2",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "posts": [
+        {
+          "id": "4e54da54-c1ea-4c81-8b13-8720f37e94d0",
+          "tenant_id": "a2600ff5-46dc-4075-b0e6-7b549c5f03a1",
+          "business_name": "Acme Bakery",
+          "business_slug": "acme-bakery",
+          "business_logo_url": null,
+          "title": "Weekend opening hours",
+          "excerpt": "Weekend opening hours: a short preview of the update.",
+          "cover_image_url": null,
+          "cta_label": null,
+          "cta_url": null,
+          "is_pinned": true,
+          "is_following": false,
+          "published_at": "2026-11-12T15:37:37.094372Z",
+          "engagement": {
+            "counts": {
+              "upvote": 0,
+              "celebrate": 0,
+              "love": 0
+            },
+            "my_reaction": null,
+            "share_url": "https://chat.example.com/c/4e54da54-c1ea-4c81-8b13-8720f37e94d0"
+          },
+          "content": "Weekend opening hours. Full update body paragraph, placeholder text for the capture. Full update body paragraph, placeholder text for the capture. Full update body paragraph, placeholder text for the capture. Full update body paragraph, placeholder text for the capture. Full update body paragraph, placeholder text for the capture. Full update body paragraph, placeholder text for the capture. Full update body paragraph, placeholder text for the capture. Full update body paragraph, placeholder text for the capture."
+        },
+        {
+          "id": "2f1caace-d720-4cbf-8c17-a621ae94ba24",
+          "tenant_id": "a2600ff5-46dc-4075-b0e6-7b549c5f03a1",
+          "business_name": "Acme Bakery",
+          "business_slug": "acme-bakery",
+          "business_logo_url": null,
+          "title": "New sourdough menu",
+          "excerpt": "New sourdough menu: a short preview of the update.",
+          "cover_image_url": null,
+          "cta_label": null,
+          "cta_url": null,
+          "is_pinned": false,
+          "is_following": false,
+          "published_at": "2026-11-12T18:37:37.094459Z",
+          "engagement": {
+            "counts": {
+              "upvote": 0,
+              "celebrate": 0,
+              "love": 0
+            },
+            "my_reaction": null,
+            "share_url": "https://chat.example.com/c/2f1caace-d720-4cbf-8c17-a621ae94ba24"
+          },
+          "content": "New sourdough menu. Full update body paragraph, placeholder text for the capture. Full update body paragraph, placeholder text for the capture. Full update body paragraph, placeholder text for the capture. Full update body paragraph, placeholder text for the capture. Full update body paragraph, placeholder text for the capture. Full update body paragraph, placeholder text for the capture. Full update body paragraph, placeholder text for the capture. Full update body paragraph, placeholder text for the capture."
+        }
+      ],
+      "has_more": false
+    }
+  }
+}

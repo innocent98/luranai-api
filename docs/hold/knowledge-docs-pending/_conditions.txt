@@ -1,0 +1,11 @@
+Pending files written by writer C (plans, billing, USD, referral, customer app, channels, Knowledge Writer)
+
+explore_location_chip_customer_app.txt
+  Condition: the Explore location chip is confirmed working live in the Luran customer app in production.
+  Exactly what must be confirmed: (1) luran-chat production has the build flag NEXT_PUBLIC_EXPLORE_B_LOCATION set to 1 or true (the chip, the first-visit prompt and the location window are mounted only when it is on; with it off the old "Search Luran" box shows and no preferences request is made); (2) a signed-in customer, in a real browser on the production customer app, sees the location chip in the left menu, can pick Nigeria > a state > a city, and the choice survives a reload (backend GET and PUT of /customer/explore/preferences).
+  Where checked: luran-chat origin/main contains the feature (PRs #47 and #48 merged to stage; #49 merged stage into main on 2026-11-12 12:07 +0100); SOP in luran-chat docs/sop/explore_b0_location_chip.md (flag name, copy, limits, "Not verified" list: real backend, physical phone); backend origin/main has the location API (docs/sop/explore_b0_location.md, docs/fe-integration-guide-explore-b0.md). The production flag value and the live chip could not be confirmed from code; the build flag is set in the Vercel project environment.
+  Note: the tenant side (Settings > Company Profile location fields and the "Show up first for customers near you" banner) IS live and is documented in customer_app_and_explore_guide.txt in the main folder. The file says location does not yet change the order of Explore.
+
+Not written (not built, so no file): Explore ranking and personalisation, channel reactions or shares, message-share on posts (planned B1 and B2 only). The "Personalise Explore" switch exists in the API but does nothing yet.
+
+Left out on purpose (live code, owner decision not to roll out): voice chat (tenant grants are off). Not described anywhere in the main set (the visible Talk button and Voice Chat tab are deliberately not mentioned there either).

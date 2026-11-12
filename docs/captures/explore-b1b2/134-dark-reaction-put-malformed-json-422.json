@@ -1,0 +1,36 @@
+{
+  "scenario": "dark-reaction-put-malformed-json-422",
+  "note": "TRAP: while the interactions flag is OFF, a body that is not valid JSON still answers 422 json_invalid instead of 404 (the request body is parsed before the dark route is skipped). A client should not rely on a 422 here.",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/customer/channels/a485e330-20b3-4452-ab6e-ca2f6857c432/reaction",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>",
+      "Content-Type": "application/json"
+    },
+    "body": "{not json"
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "detail": [
+        {
+          "type": "json_invalid",
+          "loc": [
+            "body",
+            1
+          ],
+          "msg": "JSON decode error",
+          "input": {},
+          "ctx": {
+            "error": "Expecting property name enclosed in double quotes"
+          }
+        }
+      ]
+    }
+  }
+}

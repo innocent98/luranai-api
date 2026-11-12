@@ -43,14 +43,14 @@ def test_render_single_line_quote(db_session):
 import io
 import logging
 
-import PyPDF2
+import pypdf
 import pytest
 
 from app.services import quote_pdf_service
 
 
 def _pdf_text(data: bytes) -> str:
-    reader = PyPDF2.PdfReader(io.BytesIO(data))
+    reader = pypdf.PdfReader(io.BytesIO(data))
     return "\n".join(page.extract_text() or "" for page in reader.pages)
 
 
@@ -60,7 +60,7 @@ def _fonts(page):
 
 
 def _pdf_font_names(data: bytes) -> set[str]:
-    reader = PyPDF2.PdfReader(io.BytesIO(data))
+    reader = pypdf.PdfReader(io.BytesIO(data))
     names: set[str] = set()
     for page in reader.pages:
         for font in _fonts(page):
@@ -69,7 +69,7 @@ def _pdf_font_names(data: bytes) -> set[str]:
 
 
 def _embedded_font_files(data: bytes) -> int:
-    reader = PyPDF2.PdfReader(io.BytesIO(data))
+    reader = pypdf.PdfReader(io.BytesIO(data))
     count = 0
     for page in reader.pages:
         for font in _fonts(page):

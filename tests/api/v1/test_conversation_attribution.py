@@ -47,6 +47,9 @@ def test_valid_source_persists(db, tenant):
         "page": None,
         "channel_connection_id": None,
         "provider": None,
+        "post_id": None,
+        "ranked": None,
+        "reason": None,
     }
 
 

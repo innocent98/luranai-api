@@ -293,3 +293,77 @@ async def test_root_cause_invalid_point_id_even_when_collection_exists(
         tenant_id=user.tenant_id, document_text=LONG_DOC, document_name="orders"
     )
     assert vector_count(vector_store) == source.chunk_count >= 1
+
+
+# --- Knowledge Writer live defect 3 (2026-11-12): slow synchronous save ---------------------
+
+
+def _long_doc(paragraphs: int = 30) -> str:
+    return "\n\n".join(
+        f"Section {i}\n"
+        + " ".join(f"fact{i}_{j} about our shop and its services" for j in range(12))
+        for i in range(paragraphs)
+    )
+
+
+async def test_chunks_are_embedded_concurrently_but_boundedly(db, vector_store, monkeypatch):
+    """Chunks were embedded one after another (about 1 s each on staging, so a 15,000
+    character save took 17 s). They must overlap, with a small cap on how many."""
+    import asyncio
+    import time
+
+    from app.utils.embedding import embedding_service
+    from tests.knowledge.vector_fixtures import fake_vector
+
+    in_flight = 0
+    peak = 0
+
+    async def slow_embed(text, use_rate_limit=True):
+        nonlocal in_flight, peak
+        in_flight += 1
+        peak = max(peak, in_flight)
+        await asyncio.sleep(0.05)
+        in_flight -= 1
+        return fake_vector(text)
+
+    monkeypatch.setattr(embedding_service, "generate_embedding", slow_embed)
+    user, _ = _make_tenant_user(db)
+    started = time.perf_counter()
+    source = await KnowledgeService(db).process_document(
+        tenant_id=user.tenant_id, document_text=_long_doc(), document_name="long"
+    )
+    elapsed = time.perf_counter() - started
+
+    chunks = _chunks(db, source.id)
+    assert len(chunks) >= 8
+    assert 2 <= peak <= 6
+    assert elapsed < len(chunks) * 0.05 * 0.7  # well under the sequential total
+    assert vector_count(vector_store) == len(chunks)
+    assert source.status == SourceStatus.ACTIVE
+
+
+async def test_one_failed_chunk_fails_the_whole_source_when_embedding_runs_concurrently(
+    db, vector_store, monkeypatch
+):
+    import asyncio
+
+    from app.utils.embedding import embedding_service
+    from tests.knowledge.vector_fixtures import fake_vector
+
+    async def flaky(text, use_rate_limit=True):
+        await asyncio.sleep(0.01)
+        return None if "fact7_" in text else fake_vector(text)
+
+    monkeypatch.setattr(embedding_service, "generate_embedding", flaky)
+    user, _ = _make_tenant_user(db)
+    with pytest.raises(KnowledgeError) as exc:
+        await KnowledgeService(db).process_document(
+            tenant_id=user.tenant_id, document_text=_long_doc(), document_name="long"
+        )
+    assert exc.value.code == "embedding_failed"
+    src = db.execute(
+        select(KnowledgeSource).where(KnowledgeSource.tenant_id == user.tenant_id)
+    ).scalar_one()
+    assert src.status == SourceStatus.FAILED
+    assert not any(c.is_active for c in _chunks(db, src.id))  # nothing half-indexed
+    assert vector_count(vector_store) == 0

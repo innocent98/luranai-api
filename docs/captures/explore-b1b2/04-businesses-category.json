@@ -1,0 +1,73 @@
+{
+  "scenario": "businesses-category",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/customer/explore/businesses?category=food_beverage",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "cache-control": "private, max-age=60",
+      "vary": "Cookie, Authorization, Origin"
+    },
+    "body": {
+      "businesses": [
+        {
+          "tenant_id": "476be230-4471-4d3d-985d-4b6d7c642699",
+          "public_slug": "ife-bakes",
+          "display_name": "Ife Bakes",
+          "is_private": false,
+          "description": "Fresh pastries baked in Ikeja.",
+          "support_headline": null,
+          "support_subheadline": null,
+          "widget_logo_url": null,
+          "is_featured": true,
+          "category": "food_beverage",
+          "country_code": "NG",
+          "region_slug": "lagos",
+          "city_slug": "ikeja",
+          "service_reach": "local",
+          "created_at": "2026-04-26T13:26:17.325588Z",
+          "is_followed": true,
+          "reasons": [
+            "following",
+            "in_your_area",
+            "featured"
+          ]
+        },
+        {
+          "tenant_id": "2bf0fead-4582-45ed-a57d-09d9cbe65eb6",
+          "public_slug": "kano-grains",
+          "display_name": "Kano Grains",
+          "is_private": false,
+          "description": null,
+          "support_headline": null,
+          "support_subheadline": null,
+          "widget_logo_url": null,
+          "is_featured": false,
+          "category": "food_beverage",
+          "country_code": "NG",
+          "region_slug": "kano",
+          "city_slug": "kano-city",
+          "service_reach": "nationwide",
+          "created_at": "2026-04-26T13:26:17.325588Z",
+          "is_followed": false,
+          "reasons": [
+            "category_match"
+          ]
+        }
+      ],
+      "total": 2,
+      "page": 1,
+      "page_size": 12,
+      "total_pages": 1,
+      "ranking_variant": "v1"
+    }
+  }
+}

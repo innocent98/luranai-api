@@ -1,0 +1,27 @@
+{
+  "scenario": "clear-2-delete-activity",
+  "note": "DB for this customer: events 1 -> 0, reactions 1 -> 1 (reactions are not deleted).",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/customer/explore/activity",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "vary": "Origin"
+    },
+    "body": {
+      "deleted": {
+        "events": 1
+      },
+      "reactions_deleted": false,
+      "message": "Your Explore activity history was cleared. Your reactions were not removed; remove a reaction from the post itself."
+    }
+  }
+}

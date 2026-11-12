@@ -1,19 +1,33 @@
-Subscription Plans and Limits (Tenant Version)
+Subscription Plans, Prices and Limits (Tenant Version)
 
-This file lists prices in naira (NGN). Plan numbers can change. The Pricing page and Settings > Subscription in your dashboard always show the current values.
+This file lists every Luran plan with its prices in naira (NGN) and US dollars (USD) and every limit and feature that differs between plans. Plan numbers can change. The Pricing page on the Luran website and Settings > Subscription in your dashboard always show the current values.
 
-Plans
-Luran has five plans: Trial, Lite, Professional, Growth and Enterprise.
+What plans does Luran have?
+Luran has five plans: Trial, Lite, Professional, Growth and Enterprise. Trial is free for 30 days. Lite, Professional and Growth are paid plans you can buy yourself in the dashboard. Enterprise is arranged with our team.
 
-Prices in naira
+How much does each plan cost in naira?
 - Trial: free for 30 days
 - Lite: NGN 15,000 per month, or NGN 150,000 per year
 - Professional: NGN 40,000 per month, or NGN 400,000 per year
 - Growth: NGN 80,000 per month, or NGN 800,000 per year
-- Enterprise: arranged with our team (contact sales)
+- Enterprise: contact us. The price is arranged with our team (contact sales).
 
-The yearly price is 10 times the monthly price. That saves about 17 percent.
+How much does each plan cost in US dollars?
+- Trial: free for 30 days
+- Lite: USD 15 per month, or USD 150 per year
+- Professional: USD 40 per month, or USD 400 per year
+- Growth: USD 70 per month, or USD 700 per year
+- Enterprise: contact us. The price is arranged with our team (contact sales).
 
+What each plan includes (limits) is the same in both currencies. Which currency you pay in depends on where you pay from. See the file about USD pricing and international billing, and the billing and payments file.
+
+How much do I save by paying yearly?
+The yearly price is 10 times the monthly price, so you pay for 10 months and get 12. That saves about 17 percent (the Annual option in the dashboard is marked "save 17%").
+- Lite: save NGN 30,000 or USD 30 a year
+- Professional: save NGN 80,000 or USD 80 a year
+- Growth: save NGN 160,000 or USD 140 a year
+
+Who is a team member?
 Team members count everyone with an active account, including you.
 
 What counts as a conversation?
@@ -26,62 +40,119 @@ Conversations per month
 - Growth: 10,000
 - Enterprise: custom, from 10,001
 
+Limits at a glance (Trial / Lite / Professional / Growth)
+- Conversations per month: 100 / 1,000 / 5,000 / 10,000
+- Knowledge sources: 2 / 20 / 50 / 100
+- Knowledge storage: 10 MB / 50 MB / 200 MB / 500 MB
+- Team members: 1 / 3 / 10 / 20
+- Flows: 1 / 3 / 10 / 25
+- Steps (nodes) per flow, plan limit: 0 / 20 / 50 / 100
+- Automation actions: 2 / 2 / 15 / 40
+- Automation executions per month: 100 / 500 / 5,000 / 25,000
+- Webhooks per flow: not included / not included / 3 / 10
+- WhatsApp numbers: 1 / 1 / 2 / 5
+- Offerings items: 25 / 100 / 500 / 2,000
+- Photos per Offerings item: 4 / 4 / 8 / 8
+- Website audits per month: 2 / 5 / 15 / 30
+- Pages scanned per audit (crawl): 20 / 100 / 500 / 500
+
+Features at a glance (Trial / Lite / Professional / Growth)
+- AI chat automation (AI actions): yes / yes / yes / yes
+- URL knowledge sources (URL scraping): no / yes / yes / yes
+- Analytics dashboard: no / yes / yes / yes
+- Lookup chains: no / no / yes / yes
+- Webhooks: no / no / yes / yes
+- Meeting booking and quotes (Sales Agent close): yes / no / yes / yes
+- Slack and CRM notifications: yes / no / yes / yes
+- Screen recording: yes / no / yes / yes
+- Ratings breakdown and CSV export: yes / no / yes / yes
+- WhatsApp channel: yes / yes / yes / yes
+- Offerings catalog: yes / yes / yes / yes
+- Support: email support / full support / full support / full support
+
+The Trial includes meeting booking and quotes, Slack and CRM notifications, screen recording and ratings export for as long as the trial lasts. They are not part of Lite. They come back at Professional and above.
+
 Trial
 - The trial starts when you sign up and lasts 30 days. It is free.
-- Trial includes: 100 conversations a month, 2 knowledge sources, 10 MB of knowledge storage, 1 team member, 2 automation actions, 1 WhatsApp number, 25 Offerings items. The plan lists 1 flow, but the limit on steps per flow is 0, so building flows needs Lite or above.
+- Trial includes: 100 conversations a month, 2 knowledge sources, 10 MB of knowledge storage, 1 team member, 2 automation actions (100 executions a month), 1 WhatsApp number, 25 Offerings items with 4 photos each, 2 website audits a month of up to 20 pages, the AI support widget and email support. The Trial lists 1 flow.
 - Trial also includes meeting booking and quotes, Slack and CRM notifications, screen recording, and ratings export.
 - Trial does not include: URL knowledge sources, the Analytics dashboard (except Customer Ratings), lookup chains and webhooks.
 - You will get reminder emails before the trial ends. When the trial ends, protected features stop until you subscribe.
 
-What each paid plan includes
-
-Lite (NGN 15,000 per month)
+Lite (NGN 15,000 or USD 15 per month)
 - 1,000 conversations a month
 - 20 knowledge sources, 50 MB storage, URL sources
 - 3 team members
-- 3 flows, up to 20 steps (nodes) per flow
-- 2 automation actions
+- 3 flows
+- 2 automation actions, 500 executions a month
 - Analytics dashboard
 - 1 WhatsApp number
 - Offerings: up to 100 items, 4 photos per item
+- Website audits: 5 a month, up to 100 pages each
+- Full support
 - Not included: meeting booking and quotes, Slack and CRM notifications, screen recording, ratings breakdown and CSV export, lookup chains, webhooks. These start at Professional.
 
-Professional (NGN 40,000 per month)
+Professional (NGN 40,000 or USD 40 per month)
 - 5,000 conversations a month
 - 50 knowledge sources, 200 MB storage, URL sources
 - 10 team members
-- 10 flows, up to 50 steps (nodes) per flow
-- 15 automation actions and lookup chains
+- 10 flows
+- 15 automation actions, 5,000 executions a month, and lookup chains
 - Webhooks, up to 3 per flow
 - Meeting booking and quotes, Slack and CRM notifications, screen recording, ratings breakdown and CSV export
+- Analytics dashboard
 - 2 WhatsApp numbers
 - Offerings: up to 500 items, 8 photos per item
+- Website audits: 15 a month, up to 500 pages each
+- Full support
+- Shown as "Most popular" on the upgrade page
 
-Growth (NGN 80,000 per month)
+Growth (NGN 80,000 or USD 70 per month)
 - 10,000 conversations a month
 - 100 knowledge sources, 500 MB storage, URL sources
 - 20 team members
-- 25 flows, up to 100 steps (nodes) per flow
-- 40 automation actions and lookup chains
+- 25 flows
+- 40 automation actions, 25,000 executions a month, and lookup chains
 - Webhooks, up to 10 per flow
 - Everything in Professional
 - 5 WhatsApp numbers
 - Offerings: up to 2,000 items, 8 photos per item
+- Website audits: 30 a month, up to 500 pages each
+- Full support
 
 Enterprise (arranged with our team)
 - Custom conversation volume, from 10,001 conversations a month
-- Unlimited knowledge sources, storage, team members, flows and webhooks
-- Offerings: unlimited items, 8 photos per item
+- Unlimited knowledge sources, storage, team members, flows and automation actions
+- Custom automation executions per month and custom webhook limits
 - Custom number of WhatsApp numbers
-- Contact sales at sales@luranai.com
+- Offerings: unlimited items, 8 photos per item
+- Website audits: unlimited, full-site crawl
+- Lookup chains, meeting booking and quotes, Slack and CRM notifications, screen recording, ratings breakdown and CSV export
+- Enterprise: contact us for the price. Our team prepares an offer for your workspace with the number of members and the billing period, and you pay it from your billing page.
+- Contact sales at sales@luranai.com, or choose "Contact sales" on the upgrade page.
 
-How limits are enforced
-- Limits are checked while you use Luran. If your plan limit is reached, the action is blocked.
+How are plan limits enforced?
+- Limits are checked while you use Luran. If your plan limit is reached, the action is blocked and you are asked to upgrade.
 - When the monthly conversation limit is reached, new conversations are refused until the 1st of next month (UTC). Conversations already open or recently active continue, and nothing is deleted. Upgrading the plan raises the limit.
-- Limits that can block an action: monthly conversations, knowledge sources, knowledge storage, team members, flows, webhooks, WhatsApp numbers, Offerings items and photos.
+- Limits that can block an action: monthly conversations, knowledge sources, knowledge storage, team members, flows, webhooks, WhatsApp numbers, Offerings items and photos, and website audits.
+- A feature that your plan does not include (for example webhooks on Lite) cannot be turned on until you move to a plan that has it.
 
-What happens when a subscription is inactive
-If the trial ends, a renewal payment fails, or a subscription is cancelled and its paid period ends, protected features are blocked until you subscribe again. Your dashboard shows the status in Settings > Subscription.
+Where do I see my plan and limits?
+Open Settings > Subscription. The page shows your current plan, its status (Active, Trial, Past due, Cancelled or Expired), the billing cycle, the price, the next billing date and your plan capabilities (monthly conversations, knowledge base storage, analytics dashboard and more). Choose "Choose a plan" (on a trial) or "Change plan" to compare plans and buy.
+
+What happens when a subscription is inactive?
+If the trial ends, a renewal payment fails, or a subscription is cancelled and its paid period ends, protected features are blocked until you subscribe again. Your dashboard shows the status in Settings > Subscription. Your data is not deleted when this happens.
+
+Can I pay in naira or in US dollars?
+Both. Customers in Nigeria pay in naira through Paystack. Customers elsewhere pay in US dollars through Flutterwave. You do not choose the currency in a setting. See the billing and payments file.
+
+Do I get a refund if I cancel or downgrade?
+No. Cancelling or downgrading does not refund the current billing period.
+
+What Luran does not do
+- Luran does not bill per message. Plans count conversations (see the definition above), not messages.
+- Luran does not offer a free plan beyond the 30-day Trial.
+- Luran does not accept a promo code on the pricing or upgrade page. Any free access Luran grants to a workspace is applied to the workspace by Luran.
 
 Note
 Plan details can be updated by Luran. Confirm the latest values on the Pricing page.

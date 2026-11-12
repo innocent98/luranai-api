@@ -11,10 +11,16 @@ from app.db.models.customer_engagement import (
     CustomerBusinessFollow,
     TenantChannelPost,
 )
-from app.db.models.tenant import Tenant
+from app.db.models.tenant import Tenant, TenantStatus
 from app.db.models.user import UserRole
 from app.schemas.customer_engagement import TenantChannelPostCreate, TenantChannelPostUpdate
 from app.schemas.user import UserResponse
+from app.services.channel_post_visibility import is_post_visible
+
+
+# Hard cap on pinned posts returned with the first page (no cursor); page 1 may therefore hold
+# up to MAX_PINNED_ON_FIRST_PAGE + limit items.
+MAX_PINNED_ON_FIRST_PAGE = 20
 
 
 class CustomerEngagementService:
@@ -152,6 +158,7 @@ class CustomerEngagementService:
             .where(
                 TenantChannelPost.status == ChannelPostStatus.PUBLISHED,
                 TenantChannelPost.published_at.is_not(None),
+                Tenant.status == TenantStatus.ACTIVE,
             )
         )
 
@@ -165,23 +172,34 @@ class CustomerEngagementService:
                 or_(Tenant.is_publicly_listed.is_(True), CustomerBusinessFollow.id.is_not(None))
             )
 
-        if before:
-            stmt = stmt.where(TenantChannelPost.published_at < before)
-
         if search and search.strip():
             search_term = f"%{search.strip().lower()}%"
             stmt = stmt.where(func.lower(Tenant.display_name).like(search_term))
 
+        # Pinned posts are served on the first page only. The cursor is the oldest published_at of
+        # the NON-pinned posts on the page, so a pinned post can never be addressed by it; showing
+        # pinned posts on cursor pages would repeat them on every page.
+        pinned_rows: list = []
+        if before is None:
+            pinned_rows = self.db.execute(
+                stmt.where(TenantChannelPost.is_pinned.is_(True))
+                .order_by(desc(TenantChannelPost.published_at))
+                .limit(MAX_PINNED_ON_FIRST_PAGE)
+            ).all()
+        else:
+            stmt = stmt.where(TenantChannelPost.published_at < before)
+
+        # has_more is computed on the non-pinned stream only; pinned posts do not use up `limit`.
         rows = self.db.execute(
-            stmt.order_by(
-                desc(TenantChannelPost.is_pinned),
-                desc(TenantChannelPost.published_at),
-            ).limit(limit + 1)
+            stmt.where(TenantChannelPost.is_pinned.is_(False))
+            .order_by(desc(TenantChannelPost.published_at))
+            .limit(limit + 1)
         ).all()
 
         has_more = len(rows) > limit
         if has_more:
             rows = rows[:limit]
+        rows = [*pinned_rows, *rows]
 
         return [(row[0], row[1], bool(row[2])) for row in rows], has_more
 
@@ -190,6 +208,9 @@ class CustomerEngagementService:
         customer_user_id: UUID,
         post_id: UUID,
     ) -> tuple[TenantChannelPost, Tenant, bool] | None:
+        # Same visibility rule as the Explore column and reactions: listed-and-active, or followed.
+        if not is_post_visible(self.db, customer_user_id, post_id):
+            return None
         row = self.db.execute(
             select(
                 TenantChannelPost,

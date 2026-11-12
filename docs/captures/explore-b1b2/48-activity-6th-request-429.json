@@ -1,0 +1,28 @@
+{
+  "scenario": "activity-6th-request-429",
+  "note": "Fresh customer, request number 6 inside 60 s. The first 5 answered [200].",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/customer/explore/activity",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 429,
+    "headers": {
+      "retry-after": "60",
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "detail": {
+        "error": "Rate limit exceeded",
+        "limit": 5,
+        "window_seconds": 60,
+        "retry_after_seconds": 60
+      }
+    }
+  }
+}

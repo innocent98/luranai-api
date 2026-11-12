@@ -1,0 +1,76 @@
+Luran Customer App, Explore and Your Business Listing (Tenant Version)
+
+This file explains the part of Luran your customers see when they use a Luran customer account: the signed-in customer app, the Explore directory, following a business, and how your business appears there. It also explains the business category and business location settings in your dashboard that help customers find you.
+
+What is the Luran customer app?
+Besides the chat widget on your website and your WhatsApp number, customers can use Luran as a signed-in customer. A customer creates a free Luran customer account (this is separate from a business workspace and from your dashboard login) and then has these places in the left menu:
+- Explore: browse businesses that have chosen to appear in Luran's directory.
+- Messages: the customer's conversations with businesses, kept in one inbox so they can continue a conversation later.
+- Channels: updates published by businesses the customer follows (and updates from listed businesses). See the channels file for how you publish.
+- Following: the businesses the customer follows, with a switch for email updates.
+- Profile: the customer's name and avatar.
+- Settings: password and account security.
+Your own dashboard is not part of the customer app. Customers cannot see your dashboard, your knowledge base or your team.
+
+How does a customer sign up and sign in?
+- A customer opens the sign-up page and creates an account with a full name, an email address and a password of at least 8 characters. The page says creating an account is free.
+- Luran sends a verification email. The link is good for 24 hours. If it does not arrive, the customer can ask for a new link on the "Resend verification" page (limited to five sends an hour).
+- To sign in, the customer enters their email and password and chooses "Sign in".
+- If a customer forgets their password, they choose the forgot password link and "Send reset link". The reset link expires in 15 minutes and works once. Changing or resetting the password ends the customer's other sessions.
+- The "Continue with Google" and "Continue with Apple" buttons are shown as coming soon and do not work yet.
+- A customer's session stays active in the browser and refreshes itself. If it expires, the customer is asked to sign in again.
+Customers who only use your chat widget or WhatsApp do not need a Luran customer account. The account is for the customer app.
+
+How does Explore work for customers?
+- Explore lists businesses that chose to appear in the directory, 12 per page.
+- A customer can search by name, category or website, and filter by category.
+- A "Featured" row at the top shows highlighted businesses. Luran chooses which businesses are featured. You cannot buy or turn on featured status yourself.
+- From a business card, a customer can follow the business or open its profile. The profile is where they start a chat or follow the business.
+- A business profile shows the business name, a short description, support hours and notes, a "Follow" button and a way to start a chat. Chats continue in the customer's Messages inbox.
+- A business that chose not to be listed does not appear in Explore. Customers who have your direct support link can still chat with you.
+
+How do I appear in Explore?
+New workspaces are listed in the public directory by default. You can change this and improve how you appear in Settings > Company Profile.
+1. Open Settings > Company Profile. Only a Tenant Admin can change these settings.
+2. Under Company profile, fill in "Display name", "Short description" (up to 100 characters) and "Long description" (up to 3,000 characters).
+3. Choose a "Business category". The hint says it helps customers discover your business by industry on the Luran network. The categories are: Retail & E-commerce, Software & SaaS, Food & Beverage, Health & Wellness, Beauty & Personal Care, Education & Coaching, Professional Services, Financial & Insurance, Travel & Hospitality, Real Estate, Media, Arts & Entertainment, Non-profit and Other.
+4. Use the switch "Show in public business directory" to be listed or not. When it is on, "Your business can appear in Luran's public directory, helping customers discover you." When it is off, "Customers can still use your direct support link; this business won't appear in the public directory."
+5. Choose "Save changes". You see "Company details saved".
+Your business then appears in Explore.
+
+How do I set my business location?
+Your business location is part of the Company profile.
+1. Open Settings > Company Profile and find the Location section ("Location" heading).
+2. Choose your "Country". If your country has states, choose "State or region", then "City or area". Nigeria has states and cities. For other countries only the country is available for now, and the page says "State and city options are not available for <country> yet. Your country is enough."
+3. Under "Where do you serve customers?" choose one: "This area", "Across <your country>" or "Worldwide". The choice needs a country first.
+4. Choose "Save changes".
+- If you list your business in the directory but have not set a location, the dashboard shows a banner "Show up first for customers near you" with an "Add your location" button. You can dismiss the banner.
+- Only a Tenant Admin can change the location.
+- The page says "Customers near you see your business first. Everyone else can still find you." Today your location is saved on your profile, and it does not hide your business from anyone and does not change how Explore orders businesses. Never enter an address you do not want to be public. Only a country, state, city or area is saved. No street address or map coordinates are stored.
+- If you change the country, the state and city are cleared. If you change the state, the city is cleared.
+
+What can customers do with a business they follow?
+- Follow a business from Explore or from its profile, and unfollow any time.
+- See its published channel updates in Channels. The "Following" page lists the businesses a customer follows with the latest update for each.
+- Choose per business whether Luran emails them when the business publishes: the Following page shows "Email updates on" or "Email updates off" for each business.
+- Message the business from the Following page.
+The notification switches on the Profile page are not connected to anything yet. Use the per-business switch on the Following page.
+
+How do customer messages reach me?
+When a customer starts a chat with your business in the customer app, it reaches your team like any other chat: the AI answers first or your team answers, depending on your setup. You see it under Support > Conversations. A customer who is signed in keeps the thread in their Messages inbox and can continue it later. See the other files for who answers first, escalation, photos and ratings.
+
+Troubleshooting
+- My business does not appear in Explore. Check Settings > Company Profile: "Show in public business directory" must be on. Check that your category is set. Search by your exact display name to find it.
+- I cannot save the location. Only a Tenant Admin can edit Company Profile settings. Pick a country first. Pick a state before a city.
+- The location lists do not load. Choose "Try again". The lists are loaded from Luran and need a connection.
+- A customer cannot verify their email. The link lasts 24 hours. They can ask for a new link on the "Resend verification" page. After five requests in an hour they must wait.
+- A customer says they did not get the password reset email. The link is sent to the email on the account and expires in 15 minutes. Check spam. They can request it again after 30 seconds.
+- A customer asks about Google or Apple sign-in. These are coming soon and are not available yet.
+
+What Luran does NOT do
+- Luran does not let you buy placement or featured status in Explore.
+- Luran does not store a street address or map coordinates for your business or customers.
+- Luran does not currently use your location to change the order of businesses in Explore. The location is saved on your profile.
+- Luran does not show private businesses (listing switched off) in Explore.
+- Luran does not let a customer see your dashboard, knowledge base or team.
+- Luran does not offer Google or Apple sign-in for customers yet.

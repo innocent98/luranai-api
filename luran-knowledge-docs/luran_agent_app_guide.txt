@@ -1,32 +1,99 @@
-Luran Agent App (Tenant Version)
+Luran Agent App: Alerts, Taking Over Chats, Resolving and History (Tenant Version)
 
-What it is
-The Luran Agent App is for the people on your team who answer customers. It alerts you when a chat needs a human, and lets you chat live and resolve the chat from your phone.
+What is the Luran Agent App?
+The Luran Agent App is a phone app for the people on your team who answer customers. It alerts you when a chat needs a human, lets you take over and chat live, and lets you resolve the chat from your phone. The dashboard is for managing your workspace; the app is for being alerted and replying quickly when you are away from a computer.
 
-Where to get it
+Where do I get it?
 - Android: the Luran Agent App is on Google Play: https://play.google.com/store/apps/details?id=com.luranai.agent
 - iPhone: iOS coming soon.
 
-What the app does
-- Alerts you full-screen when a chat needs a human. Silent mode and Do Not Disturb settings on your phone can still block alerts, so check your phone settings.
-- The first agent to tap the alert takes over the chat.
-- Chat live with the customer, with typing indicators.
-- Send photos, up to 3 per message.
-- Quote-reply to a specific message.
-- See whether the customer is present, so you know if they are still there.
-- Resolve the chat with a note.
-- Missed chats: if nobody takes a chat, you get a missed-chat summary.
-- History: past chats are kept, and you can search them.
-- Ratings: see how customers rated chats you handled.
-- Availability: switch yourself available or unavailable.
+Who can use it?
+Tenant Admins and Support Agents. Viewers cannot use the app. Sign in with the same email and password as the dashboard. Your workspace's plan does not change this; the Trial's single seat (the admin) can use it too.
 
-Which chats it covers
-Chats from your website widget and from your linked WhatsApp number. On WhatsApp, the customer sees "You're now chatting with <name>" when you take over. A photo you send in the app reaches the customer on WhatsApp as a photo.
+How do I sign in?
+1. Open the app. The sign-in screen says "Welcome to Luran" and "Sign in to receive alerts for your business."
+2. Enter your Email and Password and tap "Log In". (Hint text shows the form agent@company.com.)
+3. If you forgot your password tap "Forgot your password?", enter your email and choose "Send reset link". It says "Check your email".
+4. If you were given a temporary password, set your own password in the web dashboard first (it asks you to, or use Settings > Password). The app does not ask you to change it, but it uses the same account.
+5. The first time, a "Stay in the loop" screen asks you to allow notifications. Without notifications you will not receive alerts. If you skip it, you can allow it later in your phone's settings ("Open Settings").
+To sign out, open Settings in the app and tap "Log Out". This also removes that phone from receiving alerts.
 
-Using the dashboard instead
-Agents can also take over and answer chats from the dashboard, under Support. The app is for being alerted and replying quickly when you are away from a computer.
+What does the app look like?
+Three tabs at the bottom: Alerts, History and Settings.
+- Alerts: your recent escalations ("RECENT ESCALATIONS", or "No escalations in the last 24 hours") and an "Available" switch at the top.
+- History: your past tickets.
+- Settings: alert sound, vibration, a test alert, your ratings and log out.
+
+How do alerts work?
+1. A customer needs a human (the AI handed over, the customer asked for a person, or you chose Human only mode). A ticket is created.
+2. Luran alerts every agent who is Available and signed in on a phone. The alert rings full screen: "A customer needs your help", with who escalated ("Escalated by Luran AI"), the Customer, the Reason and how long they have been Waiting.
+3. Tap "Take Over" to take the chat. The first agent to tap wins. Everyone else's alert stops.
+4. If someone else got there first, you see "Already handled by <name>".
+5. If you swipe the alert away, the app asks "Are you sure?" and says "Other agents can still take this over." Choose "Dismiss Anyway" to dismiss.
+6. If nobody takes it within 90 seconds, Luran alerts your Tenant Admins who have the app (even if they are marked away), tells the available agents that they missed it, and the ticket becomes Missed. The customer sees a message that your team couldn't get to them and that you will reply there as soon as you can.
+The app always respects the phone's silent mode and Do Not Disturb. Luran does not override them, so check your phone's sound, notification and Do Not Disturb settings. There is no feature that rings through silent mode.
+
+What is "Available"?
+The "Available" switch on the Alerts tab tells Luran whether to ring you first. When you are available, you get the full-screen alert for each new escalation. When you switch to away, you are not rung first. Tenant Admins who have the app still receive the later supervisor alert if nobody takes a chat in time. The web dashboard has no availability switch; set it here.
+
+How do I chat with a customer?
+After you tap "Take Over" (or "Take over" on a missed escalation) the chat opens. A notice says "You've taken over this conversation from Luran AI." and the header shows "Assigned to you". You can see the whole earlier conversation.
+- Type in the box ("Type a message...") and send.
+- You can see "Customer is typing..." and a notice when the customer leaves ("Customer left") or comes back ("Customer is back").
+- A presence indicator shows whether the customer is Active, Away or Offline.
+- Send photos with the attach button: take a photo or pick from the photo library. Up to 3 images per message, each up to 10 MB. If camera access is off the app says so and offers "Open Settings" or your photo library.
+- Quote a message: swipe a message to the right, or long-press it, to reply to that specific message.
+- Customer photos and screen recordings appear in the chat; tap a recording to play it.
+- "Request rating" asks the customer to rate you; it then shows "Rating requested" and later "Rated <score>/5".
+- If the connection drops the app says "Connection lost. You may be missing new messages."
+- The chat covers customers from your website widget and from WhatsApp. On WhatsApp the customer sees "You're now chatting with <your name>" when you take over, and photos you send arrive as photos.
+
+How do I resolve and close a chat?
+1. In the chat, tap "Resolve".
+2. Write a Resolution note ("What did you do to resolve this?"). It is required. The screen also shows the ticket, the customer and how long it has been open.
+3. Tap the button:
+- Support Agents: "Resolve" (or "Resolve ticket"). This resolves the ticket.
+- Tenant Admins: "Resolve & close". This resolves and closes the ticket. Only Tenant Admins can close tickets. If closing fails after resolving, the app shows "Retry close".
+4. The confirmation shows "Ticket resolved" (or "Ticket resolved & closed"), who resolved it and the time to resolve. From there tap "Next escalation" or "Back to alerts".
+5. Resolving a ticket automatically asks the customer to rate the help.
+A Support Agent can only resolve tickets assigned to them. A ticket nobody has taken must be taken over first.
+
+What if I missed a chat?
+- Missed escalations show in your list as "Missed escalation". Open one to see "You missed this escalation" with a summary.
+- Tap "Take over" to claim it, or "Rejoin conversation" if you were already on it. If another agent has taken it, you see "Being handled by <name>" and a read-only view.
+- A missed ticket stays open until somebody takes it.
+
+How do I find old chats? (History)
+- The History tab lists your tickets. Search by ticket, customer, email or phone ("Search ticket, customer, email or phone") and filter with "Assigned to me", "In Progress" and "Resolved".
+- Open one to see a conversation summary, the customer rating and the latest 50 messages, read only. "Load more" fetches older tickets.
+
+Where do I see my ratings?
+Settings > "My ratings" shows your average and the list of ratings from the last 30 days, with customer comments ("No comment" when none). It says "No ratings yet" until customers rate you.
+
+What can I change in app Settings?
+- Alert sound and Vibration.
+- Background alerts (Android): a prompt to let Luran run in the background so alerts stay reliable. Some phone makers pause apps to save battery, so the app asks you to exempt it ("Allow").
+- Test alert: rings once so you can check your sound and vibration. It follows the phone's silent and Do Not Disturb rules.
+- "Wait before next agent": a read-only line that shows 90 seconds, the time Luran waits before alerting your Tenant Admins.
+- My ratings and Log Out.
 
 If you do not get alerts
-- Check that you are signed in to the app and that your availability is switched on.
-- Check that the app is allowed to show notifications on your phone.
-- Check that your phone is not in silent mode or Do Not Disturb.
+1. Make sure you are signed in on that phone and the switch on the Alerts tab says Available.
+2. Allow notifications for Luran in the phone's settings.
+3. Turn off the phone's silent mode and Do Not Disturb, or check they allow Luran.
+4. On Android, allow background activity and exempt Luran from battery optimisation (Settings > Background alerts).
+5. Use "Test alert" in the app's Settings to check.
+6. Make sure your role is Tenant Admin or Support Agent and your account is active (Team Members).
+7. Check your workspace's subscription is active (Settings > Subscription).
+8. Log out and sign back in to register the phone again.
+
+Using the dashboard instead
+Tenant Admins can also take over and answer chats from the dashboard under Support. Support Agents work mainly in the app: the dashboard's Support > Conversations list is a Tenant Admin screen. Agents can see tickets in the dashboard and resolve tickets assigned to them.
+
+What the app does NOT do
+- It does not ring through silent mode or Do Not Disturb.
+- It does not run on iPhone yet: iOS coming soon.
+- It does not let a Support Agent close tickets, change settings or manage the team.
+- It does not let Viewers sign in.
+- It does not show chats from before you were assigned, except in History for tickets assigned to you.
+- It does not choose an escalation order: every available agent is alerted at once, and the first to tap wins.

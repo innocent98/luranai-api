@@ -3,8 +3,11 @@
 from datetime import datetime
 from enum import Enum
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
+
+from app.services.explore_ranking_weights import REASON_ORDER
 
 
 class TenantCategory(str, Enum):
@@ -34,6 +37,7 @@ class ConversationSource(str, Enum):
     EXPLORE_PERSONAL = "explore_personal"
     EXPLORE_BROWSE = "explore_browse"
     EXPLORE_SEARCH = "explore_search"
+    EXPLORE_CHANNEL_POST = "explore_channel_post"
     DIRECT = "direct"
     WHATSAPP = "whatsapp"
     UNKNOWN = "unknown"
@@ -50,6 +54,37 @@ class SourceMeta(BaseModel):
     page: int | None = None
     channel_connection_id: str | None = None
     provider: str | None = None
+    post_id: str | None = None
+    ranked: bool | None = None
+    reason: str | None = None
+
+    @field_validator("provider", "channel_connection_id", mode="before")
+    @classmethod
+    def _short_str_or_none(cls, v: object) -> str | None:
+        # Stored in JSONB on every conversation: bound the size of client-supplied text.
+        return v if isinstance(v, str) and len(v) <= 64 else None
+
+    @field_validator("position", "page", mode="before")
+    @classmethod
+    def _bounded_int_or_none(cls, v: object) -> int | None:
+        if isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= 10000:
+            return None
+        return v
+
+    @field_validator("post_id", mode="before")
+    @classmethod
+    def _post_id_uuid_or_none(cls, v: object) -> str | None:
+        if not isinstance(v, str):
+            return None
+        try:
+            return str(UUID(v))
+        except ValueError:
+            return None
+
+    @field_validator("reason", mode="before")
+    @classmethod
+    def _reason_known_or_none(cls, v: object) -> str | None:
+        return v if isinstance(v, str) and v in REASON_ORDER else None
 
 
 class PersonalBusinessRelationship(BaseModel):

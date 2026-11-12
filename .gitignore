@@ -59,8 +59,7 @@ venv.bak/
 
 info.txt
 
-# Poetry
-poetry.lock
+# Poetry (poetry.lock is tracked on purpose: reproducible builds)
 
 # IDEs
 .vscode/

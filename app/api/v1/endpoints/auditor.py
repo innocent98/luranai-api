@@ -304,7 +304,7 @@ def edit_entry(
             return _err(
                 "INVALID_KIND",
                 f"'{payload.kind}' is not a valid entry kind.",
-                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
             )
     if payload.content is not None:
         entry.content = payload.content
@@ -317,7 +317,7 @@ def edit_entry(
             return _err(
                 "INVALID_STATUS",
                 f"'{payload.status}' is not a valid entry status.",
-                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
             )
         # Guard: activating a non-ACTIVE entry must not exceed the plan limit.
         # Audit findings share the tenant-global max_knowledge_sources cap with

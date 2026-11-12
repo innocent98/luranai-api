@@ -1,7 +1,7 @@
 """FCM HTTP v1 transport for Agent Caller escalation pushes.
 
 Mints an OAuth2 access token from the Firebase service-account JSON using the
-JWT-bearer grant (signed with python-jose, already a project dependency) and
+JWT-bearer grant (signed with PyJWT, already a project dependency) and
 sends one message per device token. Per-token delivery failures never raise —
 they come back on the FCMResult so the caller can log and prune.
 
@@ -17,7 +17,7 @@ import time
 from dataclasses import dataclass
 
 import httpx
-from jose import jwt
+import jwt
 
 from app.core.config import settings
 from app.db.models.agent_device import DevicePlatform

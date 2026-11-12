@@ -1,32 +1,76 @@
-Customer Chat Features: Photos, Screen Recording, Presence and Ratings (Tenant Version)
+What Your Customers See: Chat Widget Features (Photos, Screen Recording, Presence, Ratings, Quotes and More) - Tenant Version
+
+Who this is for
+Business owners, Tenant Admins and support staff who want to know exactly what a visitor can do in the Luran chat on a website or support page, what the visitor sees, and which of those features they can switch on or off.
+
+Where can customers chat with my business?
+- On your website, through the chat widget (the floating chat button).
+- On your hosted support page: a link you share, set in Settings > Company Profile > "Hosted support page" (the live support URL looks like chat.luranai.com/b/<your-slug>).
+- On WhatsApp, if you linked a number (see the WhatsApp file).
+- In the Luran customer app (chat.luranai.com), for people who create a customer account. They find businesses under Explore, continue chats under Messages, read your Newsletter posts under Channels, and manage their profile under Profile and Settings, and see the businesses they follow under Following. Your business shows up there as a profile with its own chat.
+Website visitors do not need an account. Returning visitors continue their conversation on the same browser for up to 24 hours (widget) or from the same browser on the hosted page.
+
+What does the visitor see when the chat opens?
+- Your logo, your colors and your greeting message (Widget > Configuration).
+- If you turned on "Collect name before chat starts" or "Collect email before chat starts" (Settings > AI Configuration), a short card first: "Tell us your name to get started" or "One quick detail before chat", with a "Continue to chat" button. A name or email is only asked for if you enabled it.
+- A message box ("Type your message...") with a send button, an attach-image button and, when allowed, a record button.
+- A "Minimize chat" button and a mute or unmute button for notification sounds.
+- On phones the chat opens full screen.
+
+How does the visitor know a human joined?
+When an agent takes over, the chat header shows "Agent connected" and a notice says so. Typing indicators show when the agent or the AI is writing. If nobody takes the chat in time, the visitor sees "Our team couldn't get to you right now. We'll reply right here as soon as we can."
 
 Photos from customers
-- Customers can send photos in the chat widget. Turn this on or off in Widget > Configuration with the "File uploads" switch.
-- A customer can send up to 3 images in one message. Each image can be up to 10 MB.
-- Each image is checked automatically before it is stored. An image that fails the check is not stored and the customer sees an error.
-- Images are deleted automatically 30 days after upload.
-- On WhatsApp, customers can send photos too. See the WhatsApp file.
+- A customer can attach photos in the chat. You can turn this on or off with the "File uploads" switch in Widget > Configuration.
+- Up to 3 images per message, each up to 10 MB.
+- Each image is checked automatically for harmful content before it is stored. An image that fails the check is not stored and the customer sees an error.
+- Images are saved without their hidden camera information (such as location) and resized to a sensible size.
+- The AI can look at the photo and reply about what it shows. Human agents see the photos too, and agents can send photos back. A photo an agent sends in the Agent App reaches the customer on WhatsApp as a photo.
+- Images are deleted automatically 30 days after upload. After that, the chat shows an "expired" placeholder where the image was.
+- On WhatsApp customers can send photos too (see the WhatsApp file).
 
 Screen recording
-- A customer can attach a short screen recording to a chat message. This helps when they need to show you a problem.
-- A recording can be up to 60 seconds and 50 MB, in webm, mp4 or mov format. A customer can send one recording per message and up to 3 per chat.
-- When a customer sends a recording, the chat goes to your team. The AI does not watch the video. Your agents see a recording player in the chat.
-- Turn it on or off in Widget > Configuration with the "Screen recording" switch.
-- Plans: included on Trial, Professional, Growth and Enterprise. Not included on Lite.
+- A customer can send a short screen recording to show a problem. They choose "Share a screen recording" (on a computer they pick a tab, window or screen; on a phone they record using the phone's own screen recording and upload the video).
+- Before it starts, a screen tells the customer what happens: anything visible is recorded, close passwords and private information first, there is no audio, the maximum is 60 seconds, it is kept for 30 days and it is seen only by your support team. It also says: "Your recording goes to a person on the team, not the AI."
+- A recording is up to 60 seconds and 50 MB, in webm, mp4 or mov. One recording per message and up to 3 per chat.
+- When a customer sends a recording, the chat goes to your team. The AI does not watch the video. The customer sees "Thanks - a member of our team will watch your recording and reply here."
+- Your agents see a recording player in the chat, in the dashboard and in the Agent App.
+- Turn it on or off with the "Screen recording" switch in Widget > Configuration.
+- Plans: Trial, Professional, Growth and Enterprise. Not included on Lite.
 - Recordings are deleted automatically 30 days after upload.
 
-Customer presence
+Quoting a message (reply to)
+Customers and agents can reply to a specific earlier message. The reply shows a small quote of the message it answers, so long chats stay clear. You can quote text, images and videos but not system notices. A quote stays readable even if the original is later removed ("Original message unavailable"). You cannot quote in a conversation that is already resolved. When a customer quotes a message, the AI sees the quote for that reply.
+
+Customer presence (what your agents see)
 Agents can see whether the customer is still there:
 - Active: the chat is open and the customer is looking at it
 - Away: the chat is open but the customer has switched to another tab
 - Offline: the customer has left. The time they were last seen is shown.
-Presence appears in the Support conversation list, conversation details and tickets, and in the Luran Agent App. It is for information only. It does not block you from replying.
+Presence appears in conversation lists and details, in tickets and in the Luran Agent App. It is information only and never blocks you from replying. Agents also see short notices when a customer leaves or comes back.
 
 Ratings
-- After a team member helps a customer, the customer can rate that team member from 1 to 5 and add a short comment (up to 500 characters).
-- The rating request is sent automatically when an agent resolves a ticket. An agent or Tenant Admin can also use the "Request rating" button in the ticket chat.
-- A request expires after 7 days.
-- On WhatsApp, the customer replies with a number from 1 to 5.
-- Find ratings in Analytics > Customer Ratings. Tenant Admins see all ratings and a score for each agent. Support Agents see only their own. Viewers see none.
-- The score shown is the share of ratings that are 4 or 5.
-- Ratings breakdown and CSV export are not included on Lite.
+- After an agent resolves a ticket, the customer is asked "How was your chat with <agent name>?" and picks a score from 1 to 5 (Very Poor, Poor, Average, Good, Excellent) with an optional comment of up to 500 characters ("Tell us more about your experience..."). After sending they see "Thank you for your feedback!"
+- An agent or Tenant Admin can also use the "Request rating" button in the ticket chat. A request expires after 7 days.
+- If a customer goes quiet for a few minutes, the chat first says "If you still need help with your question, I'm here to assist you..." and later may offer an overall rating of the conversation.
+- On WhatsApp the customer replies with a number from 1 to 5.
+- Find ratings in Analytics > Customer Ratings. Tenant Admins see every rating and a score for each agent. Support Agents see only their own. Viewers see none.
+- The ratings breakdown and CSV export are not included on Lite.
+
+Quotes and meetings in chat
+If you use the Sales Agent, a visitor may see a quote card in the chat (and receive the quote by email if they gave an email address) and can book a meeting from a time picker. See the Sales Agent file. Quotes and meeting booking are included on Trial, Professional, Growth and Enterprise, and not on Lite.
+
+What if the conversation ends?
+When a ticket is resolved the chat shows "This conversation has ended. Thanks for chatting with us." If the same customer comes back within 6 hours it is still the same conversation; after 6 hours it starts a new one.
+
+Troubleshooting
+- Photos do not upload: check the "File uploads" switch; check the size (10 MB each, 3 per message); an image that fails the safety check is refused.
+- No record button: check the "Screen recording" switch and your plan (not on Lite). On a phone the customer uploads a video instead.
+- The AI ignored a recording: by design, recordings go to a person.
+- The customer says the chat forgot them: the widget remembers a chat in the same browser for up to 24 hours; a different browser or device starts fresh.
+
+What Luran does NOT do
+- Luran does not keep customer images or recordings for longer than 30 days.
+- Luran does not record audio in screen recordings.
+- Luran does not show your team's availability or reply times to customers unless you add them as text in Settings > Company Profile (Support hours, Typical response time).
+- Presence never blocks you; a customer who looks Away or Offline can still be answered.

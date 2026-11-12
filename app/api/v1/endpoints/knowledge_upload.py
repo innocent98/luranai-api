@@ -73,9 +73,9 @@ def extract_text_from_file(file: UploadFile) -> str:
     # PDF files
     elif filename.endswith(".pdf"):
         try:
-            import PyPDF2
+            import pypdf
 
-            pdf_reader = PyPDF2.PdfReader(io.BytesIO(file.file.read()))
+            pdf_reader = pypdf.PdfReader(io.BytesIO(file.file.read()))
             text_parts = []
             for page in pdf_reader.pages:
                 text_parts.append(page.extract_text())
@@ -83,7 +83,7 @@ def extract_text_from_file(file: UploadFile) -> str:
         except ImportError as err:
             raise HTTPException(
                 status_code=status.HTTP_501_NOT_IMPLEMENTED,
-                detail="PDF support not installed. Install PyPDF2: pip install PyPDF2",
+                detail="PDF support not installed. Install pypdf: pip install pypdf",
             ) from err
         except Exception as e:
             raise HTTPException(
@@ -180,7 +180,7 @@ async def upload_knowledge_file(
 
     if file_size > MAX_FILE_SIZE:
         raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
             detail=f"File too large. Maximum size: {MAX_FILE_SIZE / 1024 / 1024}MB",
         )
 

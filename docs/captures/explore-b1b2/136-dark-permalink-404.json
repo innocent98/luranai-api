@@ -1,0 +1,20 @@
+{
+  "scenario": "dark-permalink-404",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public/channels/a485e330-20b3-4452-ab6e-ca2f6857c432",
+    "headers": {},
+    "body": null
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "detail": "Not Found"
+    }
+  }
+}

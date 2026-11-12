@@ -6,6 +6,8 @@
 
 **What was NOT real in the live run (read this before trusting the wording of any reply):** the language model was a **deterministic stand-in** (`tests/fakes/live_stub_offerings.py`, built on `scripts/offerings_eval.py`). It reads the catalog block the real code injected and answers from it, and it types a literal price on cue ("exact price" questions) so the guard shows up. So the **shape** of every response, the guard, the cart, the quote, the lead and the alerts are real; the **wording** of replies is not what a real model says. Cloudinary and image moderation were stand-ins (photo URLs are made up). Voice, strict (fail-closed) mode and the WhatsApp photo/quote-text messages were not run live (see section 11). `token_breakdown` numbers in these captures come from the stand-in and are meaningless (a negative `completion_tokens` is a stand-in artefact); ignore them.
 
+> **CHANGE (branch `fix/offerings-strip-ref-from-customer-text`, after these captures; SOP `docs/sop/offerings_strip_ref_from_customer_text.md`): the `#N` item number no longer appears in the reply text.** Every reply body, WhatsApp `text` and WhatsApp photo caption quoted in this guide was captured BEFORE this change and still shows `#1 Canvas sneaker black - ...`; today the same line reads `Canvas sneaker black - ...` and the caption reads `Canvas sneaker · ₦12,000 · In stock`. `meta.offerings.items[].ref` (`"#12"`), the cards and `meta.offerings` are unchanged. The stored `message.content` is the cleaned text (what the customer read). **Not re-captured live**: this note comes from the unit and end-to-end tests of that branch, not from a capture; re-capture before relying on exact wording.
+
 ## 1. What the feature is, in the FE's terms
 
 When a tenant has at least one **active** item and has not switched the catalog off, the AI answers "what do you have / how much / is it in stock" from the catalog, read live from the database, on every channel (web widget, hosted page, WhatsApp, voice). The chat response then carries **cards** to render (`meta.offerings`). When a customer chooses items, the backend (not the model) writes a **lead with wanted items**, may attach a **quote card** (`meta.quote`), and alerts the owner. Prices are never trusted from the model: a code guard checks every reply and replaces a reply that states a price that is not in the catalog.
@@ -566,6 +568,7 @@ Catalog **photos** and the **quote as a second text message** on WhatsApp belong
 |---|---|
 | Shape of `meta.offerings` (browse, detail with photos, none) | **Live** (captures 01, 02, 04), model stand-in |
 | `cover_url` is the 400 px rendition | **Live** (capture 02; a first run showed the stored original, fixed and re-captured) |
+| `#N` item numbers removed from the reply text, stored content and WhatsApp photo caption; cards keep `ref` | Unit + end-to-end tests and the stand-in eval only (**not a live capture**); real-model behaviour not verified until the owner's gate run |
 | Token resolution: the customer sees live `price_text`, no token in any response | **Live** (every capture with a price; 25) with the stand-in. The real model's habit of writing tokens: **not verified** (staging eval) |
 | Guard regeneration and code fallback, `guard` flags, `message.meta.escalation_action: offer_escalation` | **Live** with a stand-in that types a literal price on cue (25, 26). Behaviour against the real model: **not verified** (the eval gate on staging does that) |
 | Lead `source` follows the channel (whatsapp, voice, hosted_page) **only for tenants with catalog items**; every other sales tenant keeps `chat_widget` as before | Unit test (`test_a_tenant_without_a_catalog_keeps_todays_lead_source_on_whatsapp`) |
@@ -591,6 +594,7 @@ Catalog **photos** and the **quote as a second text message** on WhatsApp belong
 
 ## 12. UX consequences the FE must surface
 
+- **The item number (`#12`) is internal.** It is never in a reply, in the stored text or in a WhatsApp caption. Show `items[].ref` only where the owner sees item numbers (the dashboard), not to the customer.
 - **Cards are snapshots.** Show "as of <time>" when `shown_at` is older than an hour; never refresh a price client-side.
 - **Prices in a reply are always the live database price, written by code.** Never try to parse a price out of reply text or expect a token in it; use `meta.offerings.items[].price_text` for cards.
 - **A reply can come from the database, not the model** (guard fallback). Show it like any reply; the offer of the team that ends it is real and the next "yes" opens the existing consent flow.

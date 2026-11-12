@@ -1,0 +1,80 @@
+{
+  "scenario": "dark-explore-column",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/customer/explore/channel-posts?limit=2",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "cache-control": "private, max-age=60",
+      "vary": "Cookie, Authorization, Origin"
+    },
+    "body": {
+      "posts": [
+        {
+          "id": "7420c0f7-dc8e-4dd3-80ac-8a412e406fe5",
+          "tenant_id": "f8ee2df7-7fdd-43f8-8c04-2c305e9b8553",
+          "business_name": "Ibadan Tailors",
+          "business_slug": "ibadan-tailors",
+          "business_logo_url": null,
+          "title": "Ankara collection",
+          "excerpt": "Ankara collection: a short preview of the update.",
+          "cover_image_url": null,
+          "cta_label": null,
+          "cta_url": null,
+          "is_pinned": false,
+          "is_following": true,
+          "published_at": "2026-11-12T02:28:43.603977Z",
+          "engagement": {
+            "counts": {
+              "upvote": 0,
+              "celebrate": 0,
+              "love": 0
+            },
+            "my_reaction": null,
+            "share_url": null
+          },
+          "reasons": [
+            "following",
+            "in_your_area"
+          ]
+        },
+        {
+          "id": "f6716a85-6191-4edd-b62c-f7d24f53ebf9",
+          "tenant_id": "b381a0d1-34b3-4a41-9b2c-f64ec78a1392",
+          "business_name": "Quiet Clinic",
+          "business_slug": "quiet-clinic",
+          "business_logo_url": null,
+          "title": "Quiet notice",
+          "excerpt": "Quiet notice: a short preview of the update.",
+          "cover_image_url": null,
+          "cta_label": null,
+          "cta_url": null,
+          "is_pinned": false,
+          "is_following": true,
+          "published_at": "2026-11-12T10:28:43.624502Z",
+          "engagement": {
+            "counts": {
+              "upvote": 0,
+              "celebrate": 1,
+              "love": 0
+            },
+            "my_reaction": "celebrate",
+            "share_url": null
+          },
+          "reasons": [
+            "following"
+          ]
+        }
+      ],
+      "ranking_variant": "v1"
+    }
+  }
+}

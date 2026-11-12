@@ -1,55 +1,127 @@
-Luran on WhatsApp (Tenant Version)
+Luran on WhatsApp: linking your number, pausing the AI, ignored contacts, photos, ratings and limits (Tenant Version)
 
-What it is
-Luran lets you link your own WhatsApp number. Luran's AI then replies to customers who message that number. It answers from your knowledge base and from your Offerings list. When a person is needed, it passes the chat to your team.
+What is Luran on WhatsApp?
+Luran lets you link your own WhatsApp number. Luran's AI then replies to customers who message that number. It answers from your knowledge base and from your Offerings list. When a person is needed, it passes the chat to your team. WhatsApp is one of the channels Luran supports, next to the website chat widget.
 
-Which number it uses
-Your own number. You do not get a new number from Luran.
+Which number does it use?
+Your own number. You do not get a new number from Luran. Use an active number that your business really uses; an established number works best. Your phone and WhatsApp Web keep working as normal next to the AI.
 
-How to link your number
-1. Open the WhatsApp page in your dashboard.
-2. Enter your WhatsApp number.
-3. Luran shows an 8-character code.
-4. On your phone, open WhatsApp and go to Settings > Linked devices.
-5. Tap Link a device, then choose "Link with phone number instead".
-6. Enter the code.
+Is WhatsApp included in my plan?
+Yes. WhatsApp is available on every plan, including the free Trial. Your plan sets how many WhatsApp numbers you can link:
+- Trial: 1 number
+- Lite: 1 number
+- Professional: 2 numbers
+- Growth: 5 numbers
+- Enterprise: a custom number, arranged with our team
+You do not need to ask for WhatsApp to be switched on. If you cannot see it, check the section "Why can I not connect?" below.
 
-To link a number your subscription must be active. If your trial has ended or your subscription has lapsed, linking a number is blocked until you subscribe again. You can still see your numbers and delete one while your subscription is inactive.
+How do I connect my number?
+1. In the dashboard sidebar, under Deploy, open WhatsApp.
+2. Read the short "Before you connect" panel.
+3. Under "Connect a number", pick the country code and type the number the way you would dial it (for example 801 234 5678). The page shows "Will be linked as +..." so you can check it. If your country is not in the list, choose "Other (type the full number)" and type the full number with the + sign.
+4. Optionally add a Label (up to 60 characters, for example "Support line"). Only you see it. It helps if you connect more than one number.
+5. Read the terms shown on the page and tick the box to accept them. You cannot continue without it.
+6. Click "Get pairing code".
+7. Luran shows an 8-character code and a countdown. The page says to keep it open until WhatsApp says the device is linked.
+8. On the phone that has this number, open WhatsApp and go to Settings > Linked devices.
+9. Tap "Link a device", then choose "Link with phone number instead".
+10. Type the code into WhatsApp.
+11. The page shows "Code accepted. Finishing the link" and then the number's card with the status Connected. This can take a few seconds.
+The whole thing takes about a minute.
 
-Who the AI replies to
+What if the code runs out or I miss it?
+The code only works for a short time and the page shows how long is left. If it expires, or you left the page, click "Get a new code". A new code replaces the old one. If a number shows "Waiting for code" and the old code is no longer on screen, click "Get a new code" on its card.
+
+What do the number statuses mean?
+- Waiting for code: the number is added but not linked yet. Get a new code and enter it on your phone.
+- Connecting: Luran is finishing the link. This takes a few seconds.
+- Connected: the number is live. Luran answers customers who message it.
+- Reconnecting: WhatsApp dropped the connection and Luran is reconnecting. This usually clears up by itself. There is nothing to do.
+- Unlinked: the device was removed from Linked devices, or WhatsApp ended the session. Luran is no longer answering on this number. Your past conversations are kept. Click "Connect again" to link it again with a new code.
+
+Can I add more than one number?
+Yes, up to your plan's number. When you are under the limit, an "Add another number" button appears at the top of the WhatsApp page, together with a pill that shows how many numbers you have used. When you have used them all, the page says "You've used all N WhatsApp numbers on your plan." To add more numbers, upgrade your plan. Each number has its own card, its own AI switch and its own list of ignored contacts. A phone number can be linked to one Luran workspace only. If it is already linked to another workspace, you must disconnect it there first.
+
+Who does the AI reply to?
 - It replies to customers who message your number first.
-- It does not send broadcast or bulk messages. It does not message customers first.
-- It reads text messages and customer photos. It does not read other kinds of message (voice notes, video, documents, stickers). The customer is told that Luran can read text messages and images, and your team can see that something arrived.
+- It never messages customers first. It does not send broadcast or bulk messages and it is not a marketing tool.
+- It does not answer in group chats.
+- It reads text messages and photos. For anything else (voice notes, video, documents, stickers) it sends a short note asking the customer to type their question, and your team can see that something arrived.
 
-What the AI says
-- It answers from your knowledge base and your Offerings list.
-- When a customer sends a photo, the AI reads the photo and looks for a listed item that fits, going by your item names and details, not your item photos. When it is not sure, it asks the customer or offers your team.
+What does the AI say?
+- It answers from your knowledge base and your Offerings list. See the Offerings guide for how prices and availability are used.
+- When a customer sends a photo, the AI reads the photo and looks for a listed item that fits. It goes by your item names and details, not your item photos. When it is not sure, it asks the customer or offers your team.
+- When the AI cannot answer, or the customer asks for a person, the chat is passed to your team (see "Handing a chat to your team").
 
-Switching the AI off
-You can switch the AI off for any linked number from the dashboard, whenever you like.
+Can customers send me photos on WhatsApp?
+Yes. The AI reads them. If the photo cannot be opened, or is too large, the customer gets a short message asking them to send it again or send a smaller one. If a photo cannot be accepted, the customer is asked to send a different one. Photos follow the File uploads setting under Widget > Configuration. If you turned file uploads off for your widget, customers cannot send photos on WhatsApp either, and the customer is asked to type instead. Customer images are deleted automatically 30 days after upload.
 
-When you reply yourself
-When you type a reply from your phone, the AI pauses on that chat for two hours. This lets you talk to the customer without the AI joining in.
+Can Luran send photos of my products on WhatsApp?
+Yes, from your Offerings list. When a reply is about one to three listed items, Luran follows the reply with the cover photo of each item, with a caption showing the name, price and availability read from your list at that moment. If more than 3 items match, Luran sends a list with no photos. Sold-out items are sent without a photo. WhatsApp limits how fast a number can send, so when a number is very busy a photo may be skipped. The text reply is never skipped for that reason. If the customer builds a quote from your Offerings items, it is sent as plain text.
 
-Contacts Luran ignores
-You can add contacts, such as friends and family, to Contacts Luran ignores. The list holds up to 5,000 contacts per linked number. Luran stops answering a contact on the list once it recognises the number.
+How do I switch the AI off for a number?
+On the number's card, use the switch "AI replies on this number". When it is off, Luran is not answering on that number. Messages still arrive and your team can see them, and you can reply from your phone. Switch it on again whenever you like.
 
-Handing a chat to your team
-When a person is needed, the chat goes to your team. When a team member takes over, the customer sees: "You're now chatting with <name>." Team members can reply from the dashboard or from the Luran Agent App. They can send photos to the customer on WhatsApp.
+What happens when I reply from my own phone?
+When you type a reply from your phone or WhatsApp Web, the AI pauses on that chat for two hours. This lets you talk to the customer without the AI joining in. After the two hours the AI can answer that customer again. Luran only keeps the text of your replies when that customer had already chatted with the AI. For a contact who never messaged the AI, only the pause is kept and none of your text is copied into Luran.
 
-Ratings on WhatsApp
-When your team member resolves a chat they handled, Luran asks the customer to rate it from 1 to 5. The customer replies with a number. This is not sent for chats the AI handled alone.
+Which contacts does Luran ignore?
+Open the number's card and look at "Contacts Luran ignores". Add family, friends and anyone else who messages that number but should never get an AI reply. A contact on this list is ignored completely:
+- no reply from the AI
+- no conversation, and nothing saved or shown in your inbox, so they do not count toward your monthly conversations either
+- a message you send to a listed contact from the Luran dashboard is not delivered
+They can still message you, and you read those on your phone.
+How to add contacts:
+1. Add one contact at a time with "Phone number" (with the country code, for example +234 801 234 5678) and an optional Label that only you see, then click "Add contact".
+2. Or add many at once: paste one contact per line (for example "+234 801 234 5678, Mum") and click "Add contacts". Every number needs its country code. A number starting with 0 and no country code cannot be matched.
+Rules to know:
+- The list holds up to 5,000 contacts per linked number.
+- One list per number, matched by phone number. If the same person also messages your other numbers, add them there too.
+- You cannot add the number that is connected to Luran.
+- A number that is already on the list is refused as a duplicate.
+- To remove someone, remove them from the list. They are treated like any other customer from their next message.
+- Adding someone who has already chatted with Luran stops new messages, but their old conversation stays in your inbox until you delete it.
+- Known limit: WhatsApp sometimes identifies a contact only by an internal id and does not give Luran their phone number on the first message. In that case the first message from a listed contact can still be answered like a customer's. After that, once a message carries their number, Luran ignores them. Adding your personal contacts right after you connect keeps this to a minimum. Luran asks you to do this as the last step of linking.
 
-Conversations and plan limits
-- WhatsApp is available on every plan.
-- The number of WhatsApp numbers depends on your plan: Trial 1, Lite 1, Professional 2, Growth 5, Enterprise custom.
-- WhatsApp chats count towards your plan's monthly conversations. On WhatsApp, a conversation follows the same rule as everywhere else, per chat. See "What counts as a conversation?" in the pricing file.
+How does a chat get handed to my team?
+When a person is needed, the chat goes to your team and a ticket is created. Team members can reply from the dashboard (Support > Conversations) or from the Luran Agent App, and can send photos to the customer on WhatsApp. When a team member takes over, the customer sees: "You're now chatting with <first name>." While a person owns the chat, the AI does not reply and photos or messages from the customer are shown to your team only.
 
-A note on WhatsApp itself
-WhatsApp can change its policies, restrict access, or disconnect a linked device. If a linked number is disconnected, link it again from the WhatsApp page. See the Terms of Service on the Luran website.
+Are WhatsApp customers asked to rate the chat?
+Yes, when your team member resolves a chat they handled. Luran asks the customer to rate it from 1 to 5. The customer replies with a number (for example 5, 5/5 or 5 stars) and Luran answers "Thanks! We've recorded your 5/5." The rating is recorded against the agent and the ticket, like a rating from the website widget. It is not sent for chats the AI handled alone. There is no skip option and WhatsApp ratings do not collect a written comment.
 
-If a number will not link
-- Check that your subscription is active.
-- Check that you have not reached your plan's number of WhatsApp numbers.
-- If you see a message that WhatsApp is temporarily at capacity, try again later.
-- Generate a new code from the WhatsApp page and enter it again on your phone.
+What counts toward my plan's conversations?
+WhatsApp chats count toward your plan's monthly conversations. This is the definition: A conversation is one continuous exchange between a customer and your AI or team, from their first message until they have been quiet for 6 hours. It is not counted per message: one conversation can hold any number of messages, images and replies. If the same customer comes back within 6 hours it is still the same conversation; after 6 hours it is a new one. A conversation handed to a human agent stays one conversation until it is resolved. Conversations are counted per calendar month (UTC) and the count resets on the 1st. WhatsApp follows the same rule per chat.
+Ignored contacts are not counted. When you reach your monthly limit, new conversations are refused until the 1st of next month (UTC), so the AI does not answer a brand-new chat. Conversations already open or recently active continue, and nothing is deleted. Upgrade your plan to raise the limit.
+
+Why can I not connect? (troubleshooting)
+- "Your trial has ended" or "Your subscription is not active": linking a number needs an active subscription. If your trial ended, or your subscription ended, was canceled or is past due, linking is blocked until you subscribe again. While your subscription is inactive the WhatsApp page shows only this message with an "Upgrade to connect WhatsApp" or "Choose a plan" button. Your numbers, chats and ignored contacts are kept and come back when you subscribe. If you need a number disconnected before then, contact Luran through the Contact page on the Luran website. Already-linked numbers stay linked, but the AI does not answer on them while the subscription is inactive.
+- "You have reached the number of WhatsApp numbers your account allows": you used all numbers on your plan. Disconnect one you no longer need, or upgrade.
+- "That number is already linked to a Luran workspace": use a different number, or disconnect it from the other workspace first.
+- "That doesn't look like a valid WhatsApp number": check the country code and the digits.
+- "Please accept the terms to continue": tick the terms box.
+- "WhatsApp connections are at capacity right now, please try again later": this is temporary on our side, not a problem with your plan or your number. Try again later. You do not need to upgrade.
+- "WhatsApp is not available on your account yet": Luran has switched WhatsApp off for your account. Contact us and we will look at it.
+- Code does not work: get a new code from the WhatsApp page and enter it again. Make sure you are using the phone that really has this number, and choose "Link with phone number instead" in WhatsApp.
+
+Why is the AI not replying on WhatsApp?
+Check these in order:
+1. The number's status is Connected (not Unlinked or Waiting for code).
+2. "AI replies on this number" is on.
+3. You did not reply from your phone in the last two hours (the AI is paused on that chat).
+4. The contact is not on "Contacts Luran ignores".
+5. The chat was not already handed to a team member (the AI stays quiet while a person owns the chat).
+6. Your subscription is active and you have not reached your monthly conversations limit.
+7. The customer sent a voice note, video, document or sticker. Luran asks them to type instead.
+8. Your plan or knowledge base has something to answer from: see the AI support operations playbook.
+
+How do I disconnect a number?
+On the number's card (status Connected), click "Disconnect" and confirm. Luran logs out of that number and stops answering on it. Your past conversations are kept. You can connect it again later with a new code. You can also remove the linked device in WhatsApp under Settings > Linked devices. Disconnecting frees one of your plan's WhatsApp numbers.
+
+What Luran does NOT do on WhatsApp
+- It does not start conversations, send broadcasts or send marketing messages.
+- It does not answer in group chats.
+- It does not read voice notes, video, documents or stickers.
+- It does not give you a new WhatsApp number.
+- It does not take payment or place orders on WhatsApp. Offerings has no checkout; your team confirms with the customer.
+- It cannot promise that WhatsApp will keep a linked device connected. WhatsApp can change its policies, restrict access or disconnect a linked device. If that happens the number shows Unlinked on the WhatsApp page right away; connect it again with a new code. See the Terms of Service on the Luran website.
+- Enterprise WhatsApp numbers are not unlimited; the number is arranged with our team.

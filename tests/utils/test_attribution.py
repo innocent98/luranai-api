@@ -44,3 +44,25 @@ class TestNormalizeSourceMeta:
         result = normalize_source_meta(meta)
         assert result is not None
         assert result["position"] == 5
+
+
+class TestParseSourceMetaLenient:
+    def test_valid_dict_returns_source_meta(self):
+        from app.utils.attribution import parse_source_meta_lenient
+
+        result = parse_source_meta_lenient({"position": 3, "reason": "new"})
+        assert result is not None
+        assert result.position == 3
+        assert result.reason == "new"
+
+    def test_bad_category_filter_returns_none(self):
+        from app.utils.attribution import parse_source_meta_lenient
+
+        assert parse_source_meta_lenient({"category_filter": "nope"}) is None
+
+    def test_non_dict_returns_none(self):
+        from app.utils.attribution import parse_source_meta_lenient
+
+        assert parse_source_meta_lenient(["a"]) is None
+        assert parse_source_meta_lenient("position") is None
+        assert parse_source_meta_lenient(None) is None
