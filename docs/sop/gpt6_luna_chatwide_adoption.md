@@ -100,3 +100,13 @@ Unaffected (separate model seams): embeddings (`OPENAI_EMBEDDING_MODEL`), the au
   unchanged — the swap is transparent to the frontend.
 - [ ] Consider measuring `reasoning_effort="none"` for plain chat if lower latency is wanted;
   keep tool-routing on `none` regardless.
+
+## 2026-11-13: reasoning headroom on top of the reply cap
+
+**What shipped:** branch `fix/offerings-photo-closing-question`. `build_chat_completion_kwargs` (`app/services/rag_service.py`) now sends `max_completion_tokens = max_tokens + REASONING_HEADROOM[effort]` for reasoning models (none 0, low 1,024, medium 2,048, high 4,096, xhigh 8,192). Calls with tools force effort `none`, so they get no headroom.
+**Why:** on luna, hidden reasoning counts inside `max_completion_tokens`. With a tenant's reply cap of 250, a turn where the model reasoned longer spent all 250 tokens reasoning: `finish_reason=length`, empty content, and the customer saw the fallback "Let me know if there's anything else I can help with." Measured with the real model on 2026-11-13 (offerings eval img-02, a photo plus a 64-item catalog): 1 of 8 runs had reasoning=250 of cap=250. It can hit any chat reply; long prompts and photos make it more likely.
+**Behaviour change (accepted):** for reasoning models, a tenant's `max_response_tokens` (plan-gated: 450/800/1,200/1,400/1,600) and the automation reply cap (220) are now advisory for the VISIBLE reply: the API can return up to cap + headroom. Nothing trims the reply afterwards; the prompt asks for concise replies, and real replies run 20-50 tokens. Before, the hard cap showed up as empty replies. Follow-up if visible length ever matters: a prompt line with a word limit derived from `max_tokens` (needs its own full eval).
+**Observability:** `_call_openai_raw` logs `OpenAI reply empty: finish_reason=length model=... cap=... reasoning_tokens=...` when it still happens (reasoning beyond the headroom).
+**Cost:** only produced tokens are billed; the headroom costs nothing unless used, and then it replaces a wasted empty call.
+**Verification:** `tests/test_llm_kwargs_builder.py` (each effort level, none/tools = no headroom, more effort never gets less room, classic models unchanged); real-model offerings eval locally (scratch Postgres + Redis, `gpt-6-luna`, effort low): 8 photo cases x5 = 40/40, img-02 5/5 (was 1/4), plus a full eval run. Independent Opus review: APPROVE WITH FIXES (this SOP, the warning log, the KB writer comment), all applied.
+**Roll back:** revert the merge commit; or set `OPENAI_REASONING_EFFORT=none` to drop the headroom and the reasoning together.

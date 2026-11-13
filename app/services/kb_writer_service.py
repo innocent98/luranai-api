@@ -37,6 +37,8 @@ from app.utils.rate_limiter import openai_llm_rate_limiter
 #   - Reasoning at effort "low" (settings.OPENAI_REASONING_EFFORT): a few thousand tokens.
 # 10,000 + 500 + ~5,500 headroom = 16,000. Hitting the ceiling would truncate the JSON, which is
 # retried once and then reported as unavailable, so too small is worse than a little generous.
+# build_chat_completion_kwargs adds REASONING_HEADROOM on top (1,024 at "low"), so the request
+# sends 17,024; the figure here is the draft budget the code relies on.
 MAX_COMPLETION_TOKENS = 16_000
 
 # One retry on any failure (API exception, empty or invalid JSON, missing or ill-typed fields).

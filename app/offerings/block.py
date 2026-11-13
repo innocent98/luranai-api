@@ -125,14 +125,14 @@ _NOT_CLEAR = (
 # No shown item fits (a long catalog, the pictured item is not among those shown): staging 2751796/
 # b5cc260 img-02 gave the bare "Let me know if there's anything else I can help with." twice in
 # three runs, because every branch above needs a shown item and "never say it is not listed" left
-# the model nothing to say. Owner 2026-11-13: a bare "check with the team?" reads as a dead end, so
-# the reply says it did not match and asks what else they want. "I couldn't match it to our list"
-# stays true on a partial list (it never claims the item is absent) and the img-04 judge grades it
-# as no claim; staging 0d122c5 img-04 run 3 ("check with the team whether it's available?") was
-# judged a claim. Quoted so the model copies it. Same token budget as before (the rule-1 line lost
-# its redundant "For a photo" and "say").
+# the model nothing to say. Owner 2026-11-13: a bare "check with the team?" is a dead end, so the
+# reply also asks what else they want. Staging aa76583 showed "offer the team or ask what else"
+# makes the model pick one (always the team), so the whole question is quoted to be copied. No
+# "not listed" wording: on a partial list the item may be listed but not shown. (img-02's filler
+# reply was an empty completion, not wording: see REASONING_HEADROOM in rag_service.py.)
 _NO_SHOWN_FIT = (
-    'None fits: name it, say "I couldn\'t match it to our list", offer the team or ask what else. '
+    'None fits: describe it, then ask "Should I check with the team, or are you after '
+    'something else?" '
 )
 _IMAGE_PARTIAL = (
     "The customer sent a photo; not every listed item is shown below; never say it is not "

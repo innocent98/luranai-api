@@ -31,6 +31,14 @@ _REASONING_MODEL_PREFIXES = ("o1", "o3", "o4", "gpt-5", "gpt-6")
 _VALID_REASONING_EFFORTS = frozenset({"none", "low", "medium", "high", "xhigh"})
 _DEFAULT_REASONING_EFFORT = "low"
 
+# Hidden reasoning tokens count inside max_completion_tokens. Callers pass the length of the REPLY
+# (a tenant's max_response_tokens is 250 by default), so the builder adds room for the reasoning on
+# top. Without it, a turn where the model thinks a little longer spends the whole cap reasoning,
+# returns finish_reason "length" with empty content, and the customer gets a fallback line: staging
+# model, 2026-11-13, img-02 (photo + 64-item catalog) hit reasoning=250 of cap=250 in 1 of 8 runs.
+# Unused room is not billed: only the tokens the model actually produces are.
+REASONING_HEADROOM = {"none": 0, "low": 1024, "medium": 2048, "high": 4096, "xhigh": 8192}
+
 
 def is_reasoning_model(model: str) -> bool:
     """True if `model` is an OpenAI reasoning model (o-series / gpt-5 / gpt-6)."""
@@ -62,7 +70,6 @@ def build_chat_completion_kwargs(
     kwargs: dict = {"model": model, "messages": messages}
 
     if is_reasoning_model(model):
-        kwargs["max_completion_tokens"] = max_tokens
         effort = (
             reasoning_effort
             if reasoning_effort in _VALID_REASONING_EFFORTS
@@ -72,6 +79,7 @@ def build_chat_completion_kwargs(
         if tools:
             effort = "none"
         kwargs["reasoning_effort"] = effort
+        kwargs["max_completion_tokens"] = max_tokens + REASONING_HEADROOM[effort]
     else:
         kwargs["max_tokens"] = max_tokens
         kwargs["temperature"] = temperature
@@ -1136,6 +1144,17 @@ Instructions:
             response = await client.chat.completions.create(**kwargs)
 
             response_text = response.choices[0].message.content or ""
+            finish_reason = getattr(response.choices[0], "finish_reason", None)
+            if finish_reason == "length" and not response_text.strip():
+                # the cap ran out before any reply was written (reasoning used it all, see
+                # REASONING_HEADROOM); the customer gets a fallback line, so make it visible
+                details = getattr(response.usage, "completion_tokens_details", None)
+                logger.warning(
+                    "OpenAI reply empty: finish_reason=length model={} cap={} reasoning_tokens={}",
+                    model,
+                    kwargs.get("max_completion_tokens") or kwargs.get("max_tokens"),
+                    getattr(details, "reasoning_tokens", None),
+                )
 
             token_count: int | None = None
             try:
