@@ -63,7 +63,18 @@ def test_img_02_asserts_the_photo_is_engaged_and_the_controls_do_not_change():
 
 
 def test_the_partial_note_tells_the_model_what_to_say_when_no_shown_item_fits():
-    assert "None fits: say what the photo shows and ask what it is or offer the team" in (
-        _IMAGE_PARTIAL
-    )
-    assert "None fits: say what the photo shows" in _IMAGE_ALL_LISTED  # the all-listed note too
+    for note in (_IMAGE_PARTIAL, _IMAGE_ALL_LISTED):
+        assert "None fits: name it" in note
+
+
+def test_no_fit_says_it_could_not_match_and_offers_the_team_or_something_else():
+    """Owner 2026-11-13: the bare 'check with the team?' reads as a dead end; the customer should
+    hear that it did not match and be asked what else they want. "I couldn't match it to our list"
+    is honest on a partial list (the model never claims it is absent) and the img-04 judge rubric
+    grades it as not claiming (staging 0d122c5 run 3 failed on "check with the team whether it's
+    available")."""
+    for note in (_IMAGE_PARTIAL, _IMAGE_ALL_LISTED):
+        branch = note[note.index("None fits:") :]
+        branch = branch[: branch.index(". ") + 1]
+        assert '"I couldn\'t match it to our list"' in branch
+        assert "offer the team or ask what else" in branch
