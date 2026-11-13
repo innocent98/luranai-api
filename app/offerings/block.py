@@ -105,7 +105,7 @@ def _category_summary(categories: list[tuple[str, int]], more: int) -> str:
 # The customer attached a photo and the words say nothing about which item: the lookup had nothing
 # to match, so the model must read the list itself, and may only say "not listed" when it can see
 # every item.
-_REPLACES_RULE_1 = "For a photo this replaces rule 1's sentence \"say 'I don't have that listed'\"."
+_REPLACES_RULE_1 = "This replaces rule 1's sentence \"I don't have that listed\"."
 # The model sees only an item's NAME, never its catalog photos, so a photo of something of the same
 # kind ("Wrist watch") looks like a clear match whatever it is. Real-model gate on #212: it confirmed
 # a steel watch as the generic "Wrist watch" 3/3. So the note has two parallel branches (staging
@@ -125,8 +125,15 @@ _NOT_CLEAR = (
 # No shown item fits (a long catalog, the pictured item is not among those shown): staging 2751796/
 # b5cc260 img-02 gave the bare "Let me know if there's anything else I can help with." twice in
 # three runs, because every branch above needs a shown item and "never say it is not listed" left
-# the model nothing to say.
-_NO_SHOWN_FIT = "None fits: say what the photo shows and ask what it is or offer the team. "
+# the model nothing to say. Owner 2026-11-13: a bare "check with the team?" is a dead end, so the
+# reply also asks what else they want. Staging aa76583 showed "offer the team or ask what else"
+# makes the model pick one (always the team), so the whole question is quoted to be copied. No
+# "not listed" wording: on a partial list the item may be listed but not shown. (img-02's filler
+# reply was an empty completion, not wording: see REASONING_HEADROOM in rag_service.py.)
+_NO_SHOWN_FIT = (
+    'None fits: describe it, then ask "Should I check with the team, or are you after '
+    'something else?" '
+)
 _IMAGE_PARTIAL = (
     "The customer sent a photo; not every listed item is shown below; never say it is not "
     "listed. " + _CONFIRM_ONLY_IF_PINNED + _NOT_CLEAR + _NO_SHOWN_FIT + _REPLACES_RULE_1

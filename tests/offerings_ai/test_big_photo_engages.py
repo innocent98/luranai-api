@@ -63,7 +63,18 @@ def test_img_02_asserts_the_photo_is_engaged_and_the_controls_do_not_change():
 
 
 def test_the_partial_note_tells_the_model_what_to_say_when_no_shown_item_fits():
-    assert "None fits: say what the photo shows and ask what it is or offer the team" in (
-        _IMAGE_PARTIAL
-    )
-    assert "None fits: say what the photo shows" in _IMAGE_ALL_LISTED  # the all-listed note too
+    for note in (_IMAGE_PARTIAL, _IMAGE_ALL_LISTED):
+        assert "None fits: describe it" in note
+
+
+def test_no_fit_quotes_one_closing_question_with_the_team_and_something_else():
+    """Owner 2026-11-13: a bare "check with the team?" is a dead end; ask what else they want too.
+    Staging aa76583 showed the model picks ONE of "offer the team or ask what else" (always the
+    team), so the note quotes the whole question for the model to copy. It says nothing about
+    "not listed": on a partial list the item may be listed but not shown (img-02 run 2 told a
+    customer a listed belt did not match)."""
+    question = '"Should I check with the team, or are you after something else?"'
+    for note in (_IMAGE_PARTIAL, _IMAGE_ALL_LISTED):
+        branch = note[note.index("None fits:") :]
+        assert branch.startswith("None fits: describe it, then ask " + question)
+        assert "couldn't match" not in branch.lower()

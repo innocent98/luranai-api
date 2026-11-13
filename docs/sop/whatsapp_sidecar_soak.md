@@ -155,3 +155,17 @@ Things to look at by hand: `cg_slab_reclaimable_b` over the hold (the API health
 - Add the key discovery as a sidecar `GET /sessions` (list) if the log grep proves awkward; today `/health` cannot list keys.
 - A second run after the Baileys version bump, since memory per session is a property of the library version.
 - If the product does not accept 9.5 MiB attachments, record the real ceiling in `whatsapp_sidecar.md` "Images".
+
+## Fix: flaky `synthetic run walks every step` test, 2026-11-13
+
+**What shipped.** `whatsapp-sidecar/scripts/soak-synthetic.mjs` now waits for two collector samples after flipping the step to `storm` and before it shuts the manager down. Branch `fix/sidecar-soak-synthetic-flake` -> `develop`.
+
+**Symptom.** CI job "WhatsApp Sidecar" failed intermittently on `test/soak-synthetic.test.mjs:20` (`assert.equal(report.storm.expected, 2)`, actual `0`). Seen on PR #253 (run 43435295484) and the develop push of `9173a65` (run 43441613365); both green on re-run. Reproduced locally at 9 failures in 30 runs.
+
+**Root cause.** A race in the harness, not in the code under test. `runLoop` reads the step label *before* it probes and stamps the row *after* the probe returns. When the script set `step = 'storm'` and called `mgr.shutdown()`, the sample already in flight was still labelled `hold` but probed the now-empty manager and recorded 0 sessions. `analyze()` takes the last non-ignored row before the first `storm` row as the pre-outage baseline, so it picked that row and computed `expected = 0`. Whether it happened depended on whether a probe straddled the step flip.
+
+**Fix.** After flipping to `storm`, `await until(() => samples >= flipped + 2)` before shutdown. The first completion may be the stale in-flight one; the second started after the flip, so it is labelled `storm` and probed the intact manager. Every row labelled `hold` is therefore a true pre-outage row. Rejected: a fixed sleep (still a race on a slow runner) and changing `analyze()` (the real collector has the same one-sample label skew, but the analyzer's contract is fine; the harness was the one breaking it).
+
+**Verification.** Same one-file loop (`node --test --test-name-pattern="synthetic run walks" test/soak-synthetic.test.mjs`): before 9/30 failed, after 0/40 failed; whole file passes. Full suites left to CI.
+
+**Follow-up.** None required. If the real collector is ever used across a restart and the first `storm` row looks off, the same label-before-probe skew applies (one sample, already tolerated there).

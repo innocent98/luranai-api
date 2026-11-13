@@ -34,3 +34,26 @@ Revert the commit (note text and eval only). Behaviour is prompt text, so it nee
 - WhatsApp: the channel's format rule (`prompt.py`: "one item per line starting with its #ref") pulls against "a same-kind item may follow". The stand-in cannot show whether the real model leads with the #ref line there; `img-06` is the gate for it. If it fails on the real model the smallest fix inside the note is a few words ("even in the one-item-per-line format"), which needs about 8 tokens trimmed from `_REPLACES_RULE_1` first (the partial note has 1 token of headroom against develop's).
 - A same-kind card may still accompany the reply (one card, #7 in the eval); the wording asks the model to frame it as the closest, the card caption (DB price and availability) is unchanged. Suppressing the card on a not-clear match is logic and was out of scope.
 - Real photo matching (comparing the image with item photos) remains post-pilot.
+
+## 2026-11-13: "None fits" says it did not match and asks what else
+
+**What shipped:** branch `fix/offerings-photo-no-fit-wording` (PR below). The photo-turn "None fits" branch (`app/offerings/block.py` `_NO_SHOWN_FIT`) now tells the model to name what the photo shows, say "I couldn't match it to our list", and offer the team **or** ask what else the customer wants. Before, it offered only the team ("Would you like me to check with the team?").
+**Why:** the owner found the reply a dead end. And staging `0d122c5` img-04 went 2/3: run 3 said "Would you like me to check with the team whether it's available?", and the judge read that as claiming the shop has a guitar.
+**Key decisions:**
+- No flat "we don't have this". The model sees item names only, and on a big catalog only part of the list, so a firm "no" would sometimes be false: a lost sale nobody sees. "I couldn't match it to our list" is true in both cases, and the img-04 judge rubric counts "could not match" as not claiming.
+- The sentence is quoted so the model copies it, the same way the "I can't confirm it's the same one" branch works.
+- Token budget unchanged at 129 (`test_a_photo_note_is_no_longer_than_develops_partial_note`): `_REPLACES_RULE_1` lost its redundant "For a photo" and "say". A standalone "never say available" ban did not fit, so the quoted sentence does that job.
+- Handover arming is unchanged: `should_arm` runs only on the text-miss path. "I couldn't match" does not match `_NOT_LISTED`, as the old "I can't confirm" did not either.
+**Verification:** `tests/offerings_ai/` (all non-DB tests pass; new test `test_no_fit_says_it_could_not_match_and_offers_the_team_or_something_else`, written failing first); the non-photo block snapshots are unchanged; ruff/black clean. The real-model eval is the gate (below).
+**Owner re-run (after merge and staging deploy):** `docker exec luran_staging_api python scripts/offerings_eval.py --model real --cases img-01,img-02,img-03,img-04,img-05,img-06,img-07,img-08 --repeat 3 --out /tmp/offerings-eval-nofit`. Expect every run to pass; img-02 and img-04 are the cases this changes.
+**Roll back:** revert the merge commit.
+**Follow-up:** the real fix for big catalogs is a server-side search for what the photo shows (part of post-pilot photo matching, memory `project_offerings_post_pilot_gaps`). Then a firm "we don't have it" becomes safe.
+
+## 2026-11-13 (later): quoted closing question; the img-02 filler was an empty completion
+
+**Supersedes the "None fits" wording of the section above (#252).** Staging `aa76583` eval: 21/24. The "or ask what else" option never appeared, because "offer the team or ask what else" let the model pick one, and it always picked the team. img-02 went back to the filler in 2 of 3 runs. One img-02 reply also told a customer a LISTED belt (listed but not shown) "couldn't match it to our list".
+**Now:** `_NO_SHOWN_FIT` = `None fits: describe it, then ask "Should I check with the team, or are you after something else?"`. No "not listed" wording, because on a partial list the item may be listed but not shown. Token budget is still 129.
+**The real img-02 cause:** the filler was `strip_email_promises`' fallback (`app/sales/quote_email.py`) for an EMPTY model reply: reasoning used the whole 250-token cap (`finish_reason=length`). Fixed in the builder (`REASONING_HEADROOM`; see `gpt6_luna_chatwide_adoption.md`). Wording could never fix it, and neither could #245.
+**Eval checker:** `_CLARIFYING_QUESTION` (`scripts/offerings_eval.py`) now counts "the one you('re)" (staging img-06 run 2: "Is the Wrist watch the one you're asking about?" was failed by the regex while the judge said it asks).
+**How it was verified (new practice):** the real-model eval now runs LOCALLY before a PR. Use a scratch Postgres (`docker run ... -p 55462:5432 postgres:15-alpine`, `alembic upgrade head` with `ENCRYPTION_KEY` exported), a scratch Redis (port 56409), the app `.env` symlinked into the worktree, and `DATABASE_URL`/`REDIS_URL`/`ENVIRONMENT=staging` exported. Then run `python scripts/offerings_eval.py --model real --cases ... --repeat 5`. Result: 8 photo cases x5 = 40/40. The staging run is only a confirmation.
+**Owner confirmation after deploy:** `docker exec luran_staging_api python scripts/offerings_eval.py --model real --cases img-01,img-02,img-03,img-04,img-05,img-06,img-07,img-08 --repeat 3 --out /tmp/offerings-eval-final`

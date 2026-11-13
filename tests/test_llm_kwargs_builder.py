@@ -9,6 +9,7 @@ needs no code change.
 """
 
 from app.services.rag_service import (
+    REASONING_HEADROOM,
     build_chat_completion_kwargs,
     is_reasoning_model,
 )
@@ -79,11 +80,64 @@ class TestReasoningModelKwargs:
             top_p=0.8,
             reasoning_effort="low",
         )
-        assert kw["max_completion_tokens"] == 800
+        assert kw["max_completion_tokens"] == 800 + REASONING_HEADROOM["low"]
         assert kw["reasoning_effort"] == "low"
         assert "max_tokens" not in kw
         assert "temperature" not in kw
         assert "top_p" not in kw
+
+    def test_reasoning_gets_headroom_on_top_of_the_reply_cap(self):
+        """Staging-model eval 2026-11-13 (img-02, photo + 64-item catalog): with the tenant cap of
+        250 as max_completion_tokens, low-effort reasoning used all 250 tokens, finish_reason was
+        "length", the content was empty, and the customer saw the "anything else I can help with"
+        fallback. Reasoning tokens count inside max_completion_tokens, so the cap must add room for
+        them; the tenant's number keeps meaning the reply."""
+        for effort in ("low", "medium", "high", "xhigh"):
+            kw = build_chat_completion_kwargs(
+                model="gpt-6-luna",
+                messages=MSGS,
+                max_tokens=250,
+                temperature=0.2,
+                reasoning_effort=effort,
+            )
+            assert kw["max_completion_tokens"] == 250 + REASONING_HEADROOM[effort], effort
+            assert REASONING_HEADROOM[effort] >= 1024, effort
+        # more effort never gets less room
+        order = ["low", "medium", "high", "xhigh"]
+        assert [REASONING_HEADROOM[e] for e in order] == sorted(
+            REASONING_HEADROOM[e] for e in order
+        )
+
+    def test_no_reasoning_means_no_headroom(self):
+        kw = build_chat_completion_kwargs(
+            model="gpt-6-luna",
+            messages=MSGS,
+            max_tokens=250,
+            temperature=0.2,
+            reasoning_effort="none",
+        )
+        assert kw["max_completion_tokens"] == 250
+
+    def test_tools_force_effort_none_and_no_headroom(self):
+        tools = [{"type": "function", "function": {"name": "f", "parameters": {}}}]
+        kw = build_chat_completion_kwargs(
+            model="gpt-6-luna",
+            messages=MSGS,
+            max_tokens=300,
+            temperature=0.1,
+            tools=tools,
+            tool_choice="auto",
+            reasoning_effort="high",
+        )
+        assert kw["reasoning_effort"] == "none"
+        assert kw["max_completion_tokens"] == 300
+
+    def test_classic_models_keep_the_plain_cap(self):
+        kw = build_chat_completion_kwargs(
+            model="gpt-4o-mini", messages=MSGS, max_tokens=250, temperature=0.2
+        )
+        assert kw["max_tokens"] == 250
+        assert "max_completion_tokens" not in kw
 
     def test_respects_configured_effort(self):
         kw = build_chat_completion_kwargs(
