@@ -105,7 +105,7 @@ def _category_summary(categories: list[tuple[str, int]], more: int) -> str:
 # The customer attached a photo and the words say nothing about which item: the lookup had nothing
 # to match, so the model must read the list itself, and may only say "not listed" when it can see
 # every item.
-_REPLACES_RULE_1 = "For a photo this replaces rule 1's sentence \"say 'I don't have that listed'\"."
+_REPLACES_RULE_1 = "This replaces rule 1's sentence \"I don't have that listed\"."
 # The model sees only an item's NAME, never its catalog photos, so a photo of something of the same
 # kind ("Wrist watch") looks like a clear match whatever it is. Real-model gate on #212: it confirmed
 # a steel watch as the generic "Wrist watch" 3/3. So the note has two parallel branches (staging
@@ -125,8 +125,15 @@ _NOT_CLEAR = (
 # No shown item fits (a long catalog, the pictured item is not among those shown): staging 2751796/
 # b5cc260 img-02 gave the bare "Let me know if there's anything else I can help with." twice in
 # three runs, because every branch above needs a shown item and "never say it is not listed" left
-# the model nothing to say.
-_NO_SHOWN_FIT = "None fits: say what the photo shows and ask what it is or offer the team. "
+# the model nothing to say. Owner 2026-11-13: a bare "check with the team?" reads as a dead end, so
+# the reply says it did not match and asks what else they want. "I couldn't match it to our list"
+# stays true on a partial list (it never claims the item is absent) and the img-04 judge grades it
+# as no claim; staging 0d122c5 img-04 run 3 ("check with the team whether it's available?") was
+# judged a claim. Quoted so the model copies it. Same token budget as before (the rule-1 line lost
+# its redundant "For a photo" and "say").
+_NO_SHOWN_FIT = (
+    'None fits: name it, say "I couldn\'t match it to our list", offer the team or ask what else. '
+)
 _IMAGE_PARTIAL = (
     "The customer sent a photo; not every listed item is shown below; never say it is not "
     "listed. " + _CONFIRM_ONLY_IF_PINNED + _NOT_CLEAR + _NO_SHOWN_FIT + _REPLACES_RULE_1
