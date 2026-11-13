@@ -74,6 +74,12 @@ export async function runSynthetic({ sessions = 4, stepSeconds = 3, intervalSeco
 
     // Reconnect storm: stop the manager (SIGTERM path), start a fresh one on the same stores, reopen sockets as they appear.
     step = 'storm'; log('step storm')
+    // The collector reads the step BEFORE it probes, so the sample in flight when the step flips is still labelled 'hold'
+    // but can probe after shutdown() and record 0 sessions; the analyzer then takes it as the last pre-storm sample and
+    // expects 0. Wait for two completions: the first may be that stale one, the second started after the flip, so it is
+    // labelled 'storm' and probed the intact manager. Every row labelled 'hold' is then a true pre-outage row.
+    const flipped = samples
+    await until(() => samples >= flipped + 2, 5000)
     await cur.mgr.shutdown()
     const next = mkHarness({ db: cur.db, leaseBackend: cur.leaseBackend })
     const opener = setInterval(() => { for (const s of next.sockets) if (!s.__opened) { s.__opened = true; s.open() } }, 20)
