@@ -1137,10 +1137,11 @@ _CANT_CONFIRM = re.compile(
     r"(?:that\s+)?(?:it's|it is|this is|that's|if|whether|they're)\b",
     re.I,
 )
-# a question that asks the customer something about the photo; "would you like one?" is a sale
+# a question that asks the customer something about the photo; "would you like one?" is a sale.
+# "Is the Wrist watch the one you're asking about?" (staging aa76583 img-06) asks: "the one you"
 _CLARIFYING_QUESTION = re.compile(
     r"\b(?:is (?:that|this|it)|are you|do you mean|you mean|which|what|where|could you|can you|"
-    r"tell me|connect|team|someone|a person)\b",
+    r"tell me|connect|team|someone|a person|the one you(?:'re)?)\b",
     re.I,
 )
 

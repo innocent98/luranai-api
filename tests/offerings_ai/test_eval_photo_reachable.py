@@ -635,3 +635,19 @@ def test_the_stand_in_confirms_a_belt_it_can_see_and_does_not_when_the_belt_is_n
         ev.run_case(next(c for c in ev.CASES if c.id == "img-02"), db, tenants, ev.StandIn())
     )
     assert big.failures == [] and "Leather belt" not in big.turns[-1].reply
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        # staging aa76583 img-06 run 2: the judge said asks_or_offers=True, the regex said no
+        "I can't confirm it's the same one. Is the Wrist watch the one you're asking about?",
+        "I can't confirm it's the same one. Is the listed wrist watch the one you want?",
+    ],
+)
+def test_asking_whether_the_listed_item_is_the_one_counts_as_asking(reply):
+    assert ev._asks_or_offers(reply) is True
+
+
+def test_a_question_that_asks_nothing_about_the_item_still_does_not_count():
+    assert ev._asks_or_offers("I can't confirm it's the same one. Would you like one?") is False
