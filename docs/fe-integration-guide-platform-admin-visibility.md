@@ -10,7 +10,7 @@ Backend branch: `feature/admin-visibility` (PR to `develop`). SOP: `docs/sop/pla
 
 ## 1. What this is
 
-The platform admin (super-admin dashboard) could not see how many AI conversations the platform or a tenant produces, which tenant has which capability, or how full WhatsApp is. Four read-only endpoints answer that. They never write anything.
+The platform admin (super-admin dashboard) could not see how many AI conversations the platform or a tenant produces, which tenant has which capability, or how full WhatsApp is. Four read-only endpoints answer that. They never write anything. A fifth endpoint (section 6) is the one write: it clears a tenant's manual capability overrides.
 
 **"A conversation" is one conversation session** (the same definition as the existing `GET /platform/analytics/usage` numbers).
 
@@ -406,9 +406,140 @@ Field notes:
 * `daily` and `by_source` have the same meaning as in section 2, scoped to one tenant.
 * **Nesting trap:** the items in `whatsapp_connections` here have **no** `tenant_id` or `tenant_name` (the tenant is the URL). The same item in `GET /platform/analytics/whatsapp` **does** have them (see section 3). Do not share a type that requires them.
 * `whatsapp_connections` is newest first, at most 200, never contains phone numbers.
-* An unknown tenant id answers 404 `"Tenant not found"` (section 6).
+* An unknown tenant id answers 404 `"Tenant not found"` (section 7).
 
-## 6. Errors the FE must handle
+## 6. `POST /platform/tenants/{tenant_id}/capabilities/reset-overrides`
+
+Backend branch: `feature/admin-reset-overrides` (PR to `develop`). SOP: `docs/sop/platform_admin_reset_overrides.md`. Captures `12` to `21` in `docs/captures/platform-admin-visibility/`, taken 2026-11-15 against the real app (uvicorn, `ENVIRONMENT=test`) on a scratch Postgres, tenant "Example Tenant Charlie" (lite plan, id `00000000-0000-4000-8000-000000000a03`, a fake seed id).
+
+### What it is, in the FE's terms
+Saving a capability in Manage Companies pins that field to the admin's value (a "manual override"): from then on a plan change no longer reaches the tenant for that field. This endpoint **un-pins** fields so the tenant follows its plan again. The cleared fields get the tenant's **current** plan values back immediately, and later plan changes flow to them.
+
+* Auth: `SUPER_ADMIN` platform-admin JWT only (same as `PUT /tenants/{id}/capabilities`). Rate limit: the shared `/platform/tenants` limiter, 60 per minute per admin (from the code, **NOT LIVE**).
+* Request body `{"fields": ["max_team_members", ...] | null}`. `null`, `{}` or no body at all means "reset every override" (all three give the same result; no body and `{}` are covered by automated tests, `null` is live in capture `15`). A list resets only those keys. An empty list resets nothing. Unknown extra keys in the body are rejected with 422.
+* Valid field names are the capability keys of `PUT /tenants/{id}/capabilities` (the keys in `capabilities` below, minus `id`, `tenant_id`, `created_at`, `updated_at`).
+* Response always 200 with the same four keys. It is idempotent: a tenant with nothing to clear answers `cleared: []`.
+
+### Response fields (and the nesting traps)
+
+| Field | Meaning |
+|---|---|
+| `tenant_id` | string |
+| `cleared` | the keys whose override was actually removed by this call (a key you named that was not overridden is **not** listed) |
+| `override_fields` | the keys that are **still** overridden, sorted. Same meaning and ordering as `override_fields` on `GET /tenants/insights` rows |
+| `capabilities` | the stored capabilities row **after** the reset, same shape as the `PUT` response. It has its own `tenant_id` and no `override_fields` |
+
+Traps: `tenant_id` appears at the top level **and** inside `capabilities`. `override_fields` is only at the top level here, while on insights it sits next to `capabilities` in the row. Write `capabilities` straight into the insights cache for that tenant and set that row's `override_fields` from the top-level `override_fields`.
+
+### Reset one field (`14_reset_subset`, HTTP 200)
+Request: `{"fields": ["max_team_members"]}`. The tenant had been pinned to `max_team_members: 77`, `max_flows: 88`, `can_use_webhooks: true` by `PUT` (capture `12_setup_put_overrides`; WhatsApp was already pinned off). After the reset `max_team_members` is back to the lite plan value 3 and the other pins stay.
+```json
+{
+    "tenant_id": "00000000-0000-4000-8000-000000000a03",
+    "cleared": [
+        "max_team_members"
+    ],
+    "override_fields": [
+        "can_use_webhooks",
+        "can_use_whatsapp",
+        "max_flows"
+    ],
+    "capabilities": {
+        // ... (the remaining capability fields and ids, same as in the PUT response)
+        "max_team_members": 3,
+        "can_use_webhooks": true,
+        "max_flows": 88,
+        "can_use_whatsapp": false,
+        "tenant_id": "00000000-0000-4000-8000-000000000a03",
+        "updated_at": "2026-11-15T20:44:40.238896Z"
+    }
+}
+```
+
+### Reset everything (`15_reset_all`, HTTP 200)
+Request: `{"fields": null}`. The two remaining ordinary pins are cleared (`max_flows` 88 back to 3, `can_use_webhooks` true back to false). **`can_use_whatsapp` is deliberately NOT cleared**, see the UX note below.
+```json
+{
+    "tenant_id": "00000000-0000-4000-8000-000000000a03",
+    "cleared": [
+        "can_use_webhooks",
+        "max_flows"
+    ],
+    "override_fields": [
+        "can_use_whatsapp"
+    ],
+    "capabilities": {
+        // ... (the remaining capability fields and ids, same as in the PUT response)
+        "max_team_members": 3,
+        "can_use_webhooks": false,
+        "max_flows": 3,
+        "can_use_whatsapp": false,
+        "tenant_id": "00000000-0000-4000-8000-000000000a03",
+        "updated_at": "2026-11-15T20:44:40.270201Z"
+    }
+}
+```
+
+### Reset the WhatsApp revocation by naming it (`16_reset_named_revoked_field`, HTTP 200)
+Request: `{"fields": ["can_use_whatsapp"]}`. `can_use_whatsapp` goes from false (revoked) back to the plan value true and `override_fields` is now empty.
+```json
+{
+    "tenant_id": "00000000-0000-4000-8000-000000000a03",
+    "cleared": [
+        "can_use_whatsapp"
+    ],
+    "override_fields": [],
+    "capabilities": {
+        // ... (the remaining capability fields and ids, same as in the PUT response)
+        "max_team_members": 3,
+        "can_use_webhooks": false,
+        "max_flows": 3,
+        "can_use_whatsapp": true,
+        "tenant_id": "00000000-0000-4000-8000-000000000a03",
+        "updated_at": "2026-11-15T20:44:40.286648Z"
+    }
+}
+```
+
+### Nothing to reset (`17_reset_clean_noop`, HTTP 200)
+Request `{"fields": null}` on the now-clean tenant: still 200, `cleared` is `[]`, `override_fields` is `[]`, `capabilities` unchanged. No audit row is written. Safe to call twice (double click).
+```json
+{
+    "tenant_id": "00000000-0000-4000-8000-000000000a03",
+    "cleared": [],
+    "override_fields": [],
+    "capabilities": {
+        // ... (the remaining capability fields and ids, same as in the PUT response)
+        "max_team_members": 3,
+        "can_use_webhooks": false,
+        "max_flows": 3,
+        "can_use_whatsapp": true,
+        "tenant_id": "00000000-0000-4000-8000-000000000a03",
+        "updated_at": "2026-11-15T20:44:40.286648Z"
+    }
+}
+```
+
+### Errors (all verbatim, `detail` is always a plain string here)
+
+| Case | Status | Body | Capture |
+|---|---|---|---|
+| A field name that is not a capability | HTTP 422 | `{"detail": "Unknown capability field(s): not_a_field"}` | `18_err_reset_unknown_field_422` |
+| Unknown tenant | HTTP 404 | `{"detail": "Tenant not found"}` | `19_err_reset_tenant_404` |
+| No token | HTTP 401 | `{"detail": "Could not validate credentials"}` | `20_err_reset_no_token_401` |
+| `ADMIN` (not `SUPER_ADMIN`) | HTTP 403 | `{"detail": "Not enough permissions. Super admin access required."}` | `21_err_reset_plain_admin_403` |
+
+* The 422 lists **every** unknown name, sorted and comma-separated (`Unknown capability field(s): a, b`); with `["max_team_members", "not_a_field"]` only `not_a_field` is named (live). Nothing is changed when any name is unknown. A non-UUID tenant id gives FastAPI's validation **array** 422 (see section 7), not this string.
+* **NOT LIVE, shapes from the code and automated tests:** a tenant with no capabilities row answers 404 `{"detail": "Capabilities not found for tenant"}`; an audit or commit failure answers 500 `{"detail": "The overrides were not reset. Try again."}` (nothing is changed); a tenant-user token is rejected like a missing token; 429 as in section 7.
+
+### UX consequences the FE must surface
+* **A reset changes what the tenant can do right away.** Lowering a pinned limit or switching a pinned feature off to the plan value takes effect immediately for that tenant. The confirm dialog must say so ("this tenant goes back to the Lite plan values for these fields").
+* **"Reset all" can leave `can_use_whatsapp` in `override_fields`.** If an admin switched WhatsApp **off** for a tenant (a revocation, for example for abuse), a bulk reset keeps it off so one click cannot switch it back on. After a bulk reset, trust `override_fields` from the response; if `can_use_whatsapp` is still listed, keep its "Reset to plan" button and explain it is an intentional switch-off that has to be cleared on its own (call with `fields: ["can_use_whatsapp"]`).
+* **A promotional grant wins.** While a tenant has an active grant, the plan values restored are the granted tier's, not the tenant's own tier, exactly as the gates resolve it (automated test). When the grant ends, the existing expiry job reverts values as it already does.
+* Do not render `cleared: []` as an error: it means there was nothing to clear.
+* After success, replace the tenant's cached capabilities and `override_fields` with the response, then refetch the list/insights if other columns depend on them.
+
+## 7. Errors the FE must handle
 
 Every error here is a FastAPI `detail`, not the `{success:false,error:...}` envelope used by the tenant-facing routes. Bodies below are verbatim captures (long ones trimmed).
 
@@ -466,11 +597,11 @@ Every error here is a FastAPI `detail`, not the `{success:false,error:...}` enve
 * **500 (NOT LIVE):** an unexpected server failure returns a generic sentence and never exception text. Exact strings, from the route code and the automated test `test_service_failure_returns_a_generic_detail`: `{"detail": "Could not load conversation analytics. Please try again."}`, `"Could not load WhatsApp analytics. Please try again."`, `"Could not load tenant insights. Please try again."`, `"Could not load tenant activity. Please try again."`. Show a retry.
 * **429 (NOT LIVE):** these routes sit behind the platform rate limiters (same ones as the existing platform routes). The 429 body was not exercised; handle 429 generically with a retry after a pause. The limits are 100 requests per minute (analytics) and 60 per minute (tenants routes, shared with the tenant list and edits) per admin, so do not fire one `/activity` call per table row.
 
-## 7. Polling and caching guidance
+## 8. Polling and caching guidance
 
 None of these endpoints is real-time. Fetch on page open and on an explicit refresh. If the Platform Overview auto-refreshes, 60 seconds is plenty for the WhatsApp card (connection state changes come from the sidecar) and 5 minutes for conversation numbers. `insights` runs a fixed handful of GROUP BY queries for all tenants, so one call per page load is fine; do not call it once per row.
 
-## 8. Verification table
+## 9. Verification table
 
 | Behaviour | Verified |
 |---|---|
@@ -490,3 +621,11 @@ None of these endpoints is real-time. Fetch on page open and on an explicit refr
 | Tenant-token 401 | automated test only (**NOT LIVE**) |
 | 500 generic details, 429 body | **NOT LIVE** (500 by automated test; 429 not exercised) |
 | More than 200 connections / 1000 tenants truncation | **NOT LIVE** (caps are in the code, not seeded) |
+| `POST .../capabilities/reset-overrides`: reset one field, reset all (`fields: null`), reset a named WhatsApp revocation, clean-tenant no-op | live (captures `14` to `17`) + automated tests |
+| Reset: bulk reset keeps a revoked `can_use_whatsapp` in `override_fields` | live (`15`) + automated test |
+| Reset: 422 unknown field, 404 tenant, 401, 403 bodies | live (`18` to `21`) |
+| Reset: omitted body and `{}` mean "all" | automated test only (**NOT LIVE**) |
+| Reset: plan change after a reset flows to cleared fields and not to still-pinned ones | automated test only (**NOT LIVE**) |
+| Reset: active promotional grant decides the restored values | automated test only (**NOT LIVE**) |
+| Reset: audit row written once per effective reset, none for a no-op | automated test only (**NOT LIVE**; the audit log is not exposed in these captures) |
+| Reset: 404 `Capabilities not found for tenant`, 500 body, tenant-token 401, 429 | **NOT LIVE** (from code; 404/401 also by automated test) |

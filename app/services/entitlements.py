@@ -293,16 +293,19 @@ class Entitlements:
         }
 
 
+def effective_tier(db: Session, tenant: Tenant) -> str:
+    """The tier whose plan values the tenant resolves with: an active grant's tier, else its own."""
+    grant_tier = _grant_tier(db, tenant.id)
+    return grant_tier if grant_tier in TIER_ORDER else str(tenant.subscription_tier)
+
+
 def get_entitlements(tenant: Tenant, db: Session | None = None) -> Entitlements:
     """Resolve what `tenant` may use. The only function gates should ask."""
     db = db or object_session(tenant)
     if db is None:
         raise RuntimeError("get_entitlements needs a session (tenant is detached)")
 
-    tier = str(tenant.subscription_tier)
-    grant_tier = _grant_tier(db, tenant.id)
-    if grant_tier in TIER_ORDER:
-        tier = grant_tier
+    tier = effective_tier(db, tenant)
 
     plan_values = _tier_values(db, tier)
     caps = db.execute(
@@ -446,6 +449,41 @@ def apply_plan_to_capabilities(
         # New dict: SQLAlchemy does not track in-place mutation of a JSON column.
         capabilities.override_flags = {k: v for k, v in existing_flags.items() if k not in cleared}
     return written
+
+
+def restore_plan_values(
+    db: Session, tenant: Tenant, capabilities: TenantCapabilities, fields: list[str]
+) -> list[str]:
+    """Drop the manual override on `fields` and put the tenant's current plan values back.
+
+    The plan is the one `get_entitlements` resolves with (`effective_tier`: an active promotional
+    grant's tier wins), so the stored row matches what the gates already decide. The write goes
+    through `apply_plan_to_capabilities`; the flags go first so the field is no longer protected
+    (nor read as an admin revocation) when it is written. A field the plan does not carry
+    (not mirrored from a plan) just loses its flag and keeps its stored value. Returns the fields
+    whose flag was removed, in the order given. The caller commits.
+    """
+    flags = capabilities.override_flags or {}
+    cleared = [f for f in dict.fromkeys(fields) if flags.get(f)]
+    if not cleared:
+        return []
+    capabilities.override_flags = {k: v for k, v in flags.items() if k not in cleared}
+    tier = effective_tier(db, tenant)
+    plan = _tier_values(db, tier) or plan_capabilities(tier)
+    apply_plan_to_capabilities(
+        capabilities,
+        {f: plan[f] for f in cleared if f in plan},
+        respect_overrides=True,
+    )
+    return cleared
+
+
+def revoked_override_fields(capabilities: TenantCapabilities) -> list[str]:
+    """Overridden `REVOCATION_FIELDS` currently switched off: an admin's safety action."""
+    flags = capabilities.override_flags or {}
+    return [
+        f for f in sorted(REVOCATION_FIELDS) if flags.get(f) and getattr(capabilities, f) is False
+    ]
 
 
 def new_tenant_capabilities(

@@ -13,6 +13,8 @@ Real responses from the four endpoints, taken 2026-11-15 against the FastAPI app
 | `06`, `07`, `08`, `09`, `11` | error cases (404, 422, 401, 403, 422) |
 | `10_plain_admin_conversations_ok` | an `ADMIN` (not `SUPER_ADMIN`) platform admin on an analytics route |
 
+| `12` to `21` | `reset-overrides` (2026-11-15, same seed, tenant `...a03`): `12` PUT that creates overrides, `13` insights before the reset, `14` reset one field, `15` reset all, `16` reset the named WhatsApp revocation, `17` clean no-op, `18` to `21` errors (422, 404, 401, 403) |
+
 All ids are fake (`00000000-0000-4000-8000-...`); names are `Example Tenant ...`.
 The server ran with `WHATSAPP_ENABLED=true` and `WHATSAPP_MAX_CONNECTIONS=8` (code default is 3).
 
@@ -24,3 +26,7 @@ The server ran with `WHATSAPP_ENABLED=true` and `WHATSAPP_MAX_CONNECTIONS=8` (co
 4. Call each endpoint with `curl -H "Authorization: Bearer $(cat <dir>/super.tok)" <url>` (the `plain.tok` token for files `09` and `10`, no header for `08`) and pretty-print with `python -m json.tool`.
 
 Counts depend on the seed day (conversations are seeded relative to "today").
+
+### Reset-overrides captures (12 to 21)
+
+Run in this order on a freshly seeded database (the calls change the tenant): `PUT /api/v1/platform/tenants/<a03>/capabilities` with `{"max_team_members":77,"max_flows":88,"can_use_webhooks":true}`, then `POST /api/v1/platform/tenants/<a03>/capabilities/reset-overrides` with the bodies shown in the guide. `ENCRYPTION_KEY` must be set (any throwaway Fernet key) for the seed script.

@@ -14,6 +14,7 @@ from app.schemas.explore import ServiceReach
 from app.schemas.tenant import (
     TenantAIConfigResponse,
     TenantAIConfigUpdate,
+    TenantCapabilitiesResetResponse,
     TenantCapabilitiesResponse,
     TenantCapabilitiesUpdate,
     TenantCreate,
@@ -26,7 +27,12 @@ from app.services.first_responder import (
     apply_first_responder_preset,
     count_active_knowledge_sources,
 )
-from app.services.entitlements import new_tenant_capabilities
+from app.services.enhanced_audit_service import EnhancedAuditService
+from app.services.entitlements import (
+    new_tenant_capabilities,
+    restore_plan_values,
+    revoked_override_fields,
+)
 from app.services.plan_service import PlanService
 from app.utils.slugs import (
     PUBLIC_SLUG_MAX_LENGTH,
@@ -36,6 +42,18 @@ from app.utils.slugs import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+class UnknownCapabilityFieldsError(ValueError):
+    """A reset named capability keys that do not exist."""
+
+    def __init__(self, fields: list[str]):
+        self.fields = fields
+        super().__init__("Unknown capability field(s): " + ", ".join(fields))
+
+
+class CapabilityResetNotSavedError(RuntimeError):
+    """The reset could not be written together with its audit record."""
 
 
 class TenantService:
@@ -506,6 +524,82 @@ class TenantService:
         self.db.refresh(capabilities)
 
         return TenantCapabilitiesResponse.model_validate(capabilities)
+
+    def reset_capability_overrides(
+        self,
+        tenant_id: UUID,
+        fields: list[str] | None,
+        *,
+        admin_id: UUID | None,
+        admin_email: str | None,
+    ) -> TenantCapabilitiesResetResponse:
+        """Clear manual overrides so the tenant follows its plan values again.
+
+        `fields=None` clears every override except a revoked `REVOCATION_FIELDS` flag (an admin
+        switching a tenant off for abuse is not undone by a bulk reset; name the field to clear
+        it). A named list clears just those keys. The plan values come from the same resolution
+        `get_entitlements` uses, so an active promotional grant keeps winning. Resetting a clean
+        tenant is a no-op that writes no audit row.
+
+        Raises:
+            UnknownCapabilityFieldsError: a requested key is not a capability field.
+            ValueError: the tenant or its capabilities row does not exist.
+            CapabilityResetNotSavedError: the reset or its audit row failed to commit.
+        """
+        if fields is not None:
+            known = set(TenantCapabilitiesUpdate.model_fields)
+            unknown = sorted(set(fields) - known)
+            if unknown:
+                raise UnknownCapabilityFieldsError(unknown)
+
+        tenant = self.db.get(Tenant, tenant_id)
+        if tenant is None:
+            raise ValueError("Tenant not found")
+        capabilities = self.db.execute(
+            select(TenantCapabilities).where(TenantCapabilities.tenant_id == tenant_id)
+        ).scalar_one_or_none()
+        if capabilities is None:
+            raise ValueError("Capabilities not found for tenant")
+
+        if fields is None:
+            kept = set(revoked_override_fields(capabilities))
+            targets = [k for k, v in (capabilities.override_flags or {}).items() if v]
+            targets = [k for k in targets if k not in kept]
+        else:
+            targets = fields
+
+        cleared = restore_plan_values(self.db, tenant, capabilities, targets)
+
+        try:
+            if cleared:
+                # log_action commits: the reset and its audit row land together.
+                EnhancedAuditService(self.db).log_action(
+                    action_type="reset_capability_overrides",
+                    performed_by_type="platform_admin",
+                    performed_by_id=admin_id,
+                    performed_by_name=admin_email,
+                    target_type="tenant_capabilities",
+                    target_id=capabilities.id,
+                    description=f"Reset {len(cleared)} capability override(s) to plan values",
+                    severity="medium",
+                    metadata={"cleared": cleared, "scope": "all" if fields is None else "fields"},
+                    tenant_id=tenant_id,
+                )
+            else:
+                self.db.commit()
+        except Exception as exc:
+            self.db.rollback()
+            logger.exception("Capability override reset failed for tenant %s", tenant_id)
+            raise CapabilityResetNotSavedError from exc
+
+        self.db.refresh(capabilities)
+        remaining = sorted(k for k, v in (capabilities.override_flags or {}).items() if v)
+        return TenantCapabilitiesResetResponse(
+            tenant_id=str(tenant_id),
+            cleared=cleared,
+            override_fields=remaining,
+            capabilities=TenantCapabilitiesResponse.model_validate(capabilities),
+        )
 
     def verify_api_key(self, name: str, api_key: str) -> UUID | None:
         """
