@@ -226,10 +226,11 @@ def get_ai_flow_comparison(
         metrics = analytics_service.get_ai_flow_comparison_metrics(days=days)
         return metrics
     except Exception as e:
+        logger.exception("AI/Flow comparison analytics failed: {}", type(e).__name__)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to fetch AI/Flow comparison metrics: {str(e)}",
-        ) from e
+            detail="Failed to fetch AI/Flow comparison metrics",
+        ) from None
 
 
 @router.get(

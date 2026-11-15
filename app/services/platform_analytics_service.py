@@ -1,10 +1,10 @@
 """Platform-wide analytics service for admin dashboards."""
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from loguru import logger
-from sqlalchemy import String, and_, cast, distinct, func, or_, select
+from sqlalchemy import and_, distinct, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.db.models.conversation import (
@@ -483,35 +483,71 @@ class PlatformAnalyticsService:
 
             end_date = datetime.utcnow()
             start_date = end_date - timedelta(days=days)
-            flow_flag_expr = func.lower(
-                func.replace(
-                    func.coalesce(cast(Message.meta["flow_triggered"], String), ""),
-                    '"',
-                    "",
-                )
-            )
 
-            # Interaction counts from assistant messages.
-            ai_interactions_query = select(func.count(Message.id)).where(
-                and_(
-                    Message.role == MessageRole.ASSISTANT,
-                    Message.created_at >= start_date,
-                    or_(
-                        Message.meta.is_(None),
-                        flow_flag_expr != "true",
-                    ),
-                )
-            )
-            ai_interactions = int(self.db.execute(ai_interactions_query).scalar() or 0)
+            def _is_flow_reply(meta: Any) -> bool:
+                if not isinstance(meta, dict):
+                    return False
+                flag = meta.get("flow_triggered")
+                return flag is True or (isinstance(flag, str) and flag.strip().lower() == "true")
 
-            flow_interactions_query = select(func.count(Message.id)).where(
-                and_(
-                    Message.role == MessageRole.ASSISTANT,
-                    Message.created_at >= start_date,
-                    flow_flag_expr == "true",
+            # Message.meta is an EncryptedJSON column (Fernet ciphertext in a TEXT column), so
+            # the flow flag can be neither indexed nor filtered in SQL. Load the assistant
+            # replies once (the column type decrypts meta) and classify them in Python.
+            reply_rows = self.db.execute(
+                select(
+                    Message.session_id,
+                    Message.created_at,
+                    Message.meta,
+                    Tenant.id,
+                    Tenant.name,
                 )
-            )
-            flow_interactions = int(self.db.execute(flow_interactions_query).scalar() or 0)
+                .select_from(Message)
+                .join(ConversationSession, Message.session_id == ConversationSession.id)
+                .join(Tenant, ConversationSession.tenant_id == Tenant.id)
+                .where(
+                    and_(
+                        Message.role == MessageRole.ASSISTANT,
+                        Message.created_at >= start_date,
+                    )
+                )
+            ).all()
+
+            ai_interactions = 0
+            flow_interactions = 0
+            ai_reply_session_ids: set[Any] = set()
+            # (session_id, created_at, meta) of every non-flow assistant reply.
+            ai_meta_rows: list[tuple[Any, datetime, Any]] = []
+            trend_map: dict[str, dict[str, int]] = {}
+            tenant_map: dict[str, dict[str, Any]] = {}
+            for session_id, created_at, meta, tenant_id, tenant_name in reply_rows:
+                is_flow = _is_flow_reply(meta)
+                bucket = "flow_interactions" if is_flow else "ai_interactions"
+                if is_flow:
+                    flow_interactions += 1
+                else:
+                    ai_interactions += 1
+                    ai_reply_session_ids.add(session_id)
+                    ai_meta_rows.append((session_id, created_at, meta))
+
+                day = created_at.astimezone(UTC).date() if created_at.tzinfo else created_at.date()
+                day_counts = trend_map.setdefault(
+                    day.isoformat(), {"ai_interactions": 0, "flow_interactions": 0}
+                )
+                day_counts[bucket] += 1
+
+                tkey = str(tenant_id)
+                tenant_counts = tenant_map.setdefault(
+                    tkey,
+                    {
+                        "tenant_id": tkey,
+                        "tenant_name": tenant_name,
+                        "ai_interactions": 0,
+                        "flow_interactions": 0,
+                        "total_interactions": 0,
+                    },
+                )
+                tenant_counts[bucket] += 1
+                tenant_counts["total_interactions"] += 1
 
             # Flow execution performance.
             flow_exec_total = int(
@@ -546,66 +582,40 @@ class PlatformAnalyticsService:
             )
 
             # Session classification for escalation comparison.
-            flow_session_subquery = (
-                select(FlowExecution.session_id.label("session_id"))
-                .where(FlowExecution.created_at >= start_date)
-                .distinct()
-                .subquery()
+            flow_session_ids: set[Any] = set(
+                self.db.execute(
+                    select(FlowExecution.session_id)
+                    .where(FlowExecution.created_at >= start_date)
+                    .distinct()
+                ).scalars()
             )
-            ai_session_subquery = (
-                select(Message.session_id.label("session_id"))
-                .where(
-                    and_(
-                        Message.role == MessageRole.ASSISTANT,
-                        Message.created_at >= start_date,
-                        or_(
-                            Message.meta.is_(None),
-                            flow_flag_expr != "true",
-                        ),
-                        ~Message.session_id.in_(select(flow_session_subquery.c.session_id)),
-                    )
+            ai_session_ids = ai_reply_session_ids - flow_session_ids
+
+            ticket_session_ids = list(
+                self.db.execute(
+                    select(Ticket.session_id).where(Ticket.created_at >= start_date)
+                ).scalars()
+            )
+            flow_escalations = sum(1 for sid in ticket_session_ids if sid in flow_session_ids)
+            ai_escalations = sum(1 for sid in ticket_session_ids if sid in ai_session_ids)
+
+            ai_sessions_total = len(ai_session_ids)
+            ai_session_id_list = list(ai_session_ids)
+            ai_sessions_resolved = 0
+            for offset in range(0, len(ai_session_id_list), 1000):
+                ai_sessions_resolved += int(
+                    self.db.execute(
+                        select(func.count(ConversationSession.id)).where(
+                            and_(
+                                ConversationSession.id.in_(
+                                    ai_session_id_list[offset : offset + 1000]
+                                ),
+                                ConversationSession.status == SessionStatus.RESOLVED,
+                            )
+                        )
+                    ).scalar()
+                    or 0
                 )
-                .distinct()
-                .subquery()
-            )
-
-            flow_escalations = int(
-                self.db.execute(
-                    select(func.count(Ticket.id)).where(
-                        and_(
-                            Ticket.created_at >= start_date,
-                            Ticket.session_id.in_(select(flow_session_subquery.c.session_id)),
-                        )
-                    )
-                ).scalar()
-                or 0
-            )
-            ai_escalations = int(
-                self.db.execute(
-                    select(func.count(Ticket.id)).where(
-                        and_(
-                            Ticket.created_at >= start_date,
-                            Ticket.session_id.in_(select(ai_session_subquery.c.session_id)),
-                        )
-                    )
-                ).scalar()
-                or 0
-            )
-
-            ai_sessions_total = int(
-                self.db.execute(select(func.count()).select_from(ai_session_subquery)).scalar() or 0
-            )
-            ai_sessions_resolved = int(
-                self.db.execute(
-                    select(func.count(ConversationSession.id)).where(
-                        and_(
-                            ConversationSession.id.in_(select(ai_session_subquery.c.session_id)),
-                            ConversationSession.status == SessionStatus.RESOLVED,
-                        )
-                    )
-                ).scalar()
-                or 0
-            )
 
             ai_resolution_rate = (
                 (ai_sessions_resolved / ai_sessions_total * 100) if ai_sessions_total > 0 else 0
@@ -617,33 +627,6 @@ class PlatformAnalyticsService:
                 (flow_exec_failed / flow_exec_total * 100) if flow_exec_total > 0 else 0
             )
 
-            # Daily AI vs Flow interaction trend.
-            daily_rows = self.db.execute(
-                select(
-                    func.date(Message.created_at).label("day"),
-                    flow_flag_expr.label("flow_flag"),
-                    func.count(Message.id).label("count"),
-                )
-                .where(
-                    and_(
-                        Message.role == MessageRole.ASSISTANT,
-                        Message.created_at >= start_date,
-                    )
-                )
-                .group_by(func.date(Message.created_at), flow_flag_expr)
-                .order_by(func.date(Message.created_at).asc())
-            ).all()
-
-            trend_map: dict[str, dict[str, int]] = {}
-            for day, flow_flag, count in daily_rows:
-                day_key = day.isoformat() if hasattr(day, "isoformat") else str(day)
-                if day_key not in trend_map:
-                    trend_map[day_key] = {"ai_interactions": 0, "flow_interactions": 0}
-                if flow_flag == "true":
-                    trend_map[day_key]["flow_interactions"] += int(count or 0)
-                else:
-                    trend_map[day_key]["ai_interactions"] += int(count or 0)
-
             daily_trend = [
                 {
                     "date": day_key,
@@ -654,44 +637,6 @@ class PlatformAnalyticsService:
             ]
 
             # Top tenants by interaction volume (AI + Flow).
-            tenant_rows = self.db.execute(
-                select(
-                    Tenant.id,
-                    Tenant.name,
-                    flow_flag_expr.label("flow_flag"),
-                    func.count(Message.id).label("count"),
-                )
-                .select_from(Message)
-                .join(ConversationSession, Message.session_id == ConversationSession.id)
-                .join(Tenant, ConversationSession.tenant_id == Tenant.id)
-                .where(
-                    and_(
-                        Message.role == MessageRole.ASSISTANT,
-                        Message.created_at >= start_date,
-                    )
-                )
-                .group_by(Tenant.id, Tenant.name, flow_flag_expr)
-            ).all()
-
-            tenant_map: dict[str, dict[str, Any]] = {}
-            for tenant_id, tenant_name, flow_flag, count in tenant_rows:
-                tkey = str(tenant_id)
-                if tkey not in tenant_map:
-                    tenant_map[tkey] = {
-                        "tenant_id": tkey,
-                        "tenant_name": tenant_name,
-                        "ai_interactions": 0,
-                        "flow_interactions": 0,
-                        "total_interactions": 0,
-                    }
-                if flow_flag == "true":
-                    tenant_map[tkey]["flow_interactions"] += int(count or 0)
-                else:
-                    tenant_map[tkey]["ai_interactions"] += int(count or 0)
-                tenant_map[tkey]["total_interactions"] = (
-                    tenant_map[tkey]["ai_interactions"] + tenant_map[tkey]["flow_interactions"]
-                )
-
             top_tenants = sorted(
                 tenant_map.values(), key=lambda row: row["total_interactions"], reverse=True
             )[:10]
@@ -702,18 +647,6 @@ class PlatformAnalyticsService:
                 )
 
             # AI/RAG quality counters from assistant message metadata.
-            ai_meta_rows = self.db.execute(
-                select(Message.session_id, Message.created_at, Message.meta).where(
-                    and_(
-                        Message.role == MessageRole.ASSISTANT,
-                        Message.created_at >= start_date,
-                        or_(
-                            Message.meta.is_(None),
-                            flow_flag_expr != "true",
-                        ),
-                    )
-                )
-            ).all()
             ai_meta = [row[2] for row in ai_meta_rows if isinstance(row[2], dict)]
             hit_count = sum(1 for meta in ai_meta if meta.get("retrieval_hit") is True)
             hit_rate = (hit_count / len(ai_meta) * 100) if ai_meta else 0.0
