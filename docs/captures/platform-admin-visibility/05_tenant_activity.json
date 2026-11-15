@@ -1,0 +1,191 @@
+{
+    "tenant_id": "00000000-0000-4000-8000-000000000a01",
+    "days": 30,
+    "total": 11,
+    "daily": [
+        {
+            "date": "2026-10-17",
+            "count": 0
+        },
+        {
+            "date": "2026-10-18",
+            "count": 0
+        },
+        {
+            "date": "2026-10-19",
+            "count": 0
+        },
+        {
+            "date": "2026-10-20",
+            "count": 1
+        },
+        {
+            "date": "2026-10-21",
+            "count": 0
+        },
+        {
+            "date": "2026-10-22",
+            "count": 0
+        },
+        {
+            "date": "2026-10-23",
+            "count": 0
+        },
+        {
+            "date": "2026-10-24",
+            "count": 0
+        },
+        {
+            "date": "2026-10-25",
+            "count": 0
+        },
+        {
+            "date": "2026-10-26",
+            "count": 1
+        },
+        {
+            "date": "2026-10-27",
+            "count": 0
+        },
+        {
+            "date": "2026-10-28",
+            "count": 0
+        },
+        {
+            "date": "2026-10-29",
+            "count": 0
+        },
+        {
+            "date": "2026-10-30",
+            "count": 0
+        },
+        {
+            "date": "2026-10-31",
+            "count": 0
+        },
+        {
+            "date": "2026-11-01",
+            "count": 0
+        },
+        {
+            "date": "2026-11-02",
+            "count": 0
+        },
+        {
+            "date": "2026-11-03",
+            "count": 1
+        },
+        {
+            "date": "2026-11-04",
+            "count": 0
+        },
+        {
+            "date": "2026-11-05",
+            "count": 0
+        },
+        {
+            "date": "2026-11-06",
+            "count": 1
+        },
+        {
+            "date": "2026-11-07",
+            "count": 0
+        },
+        {
+            "date": "2026-11-08",
+            "count": 0
+        },
+        {
+            "date": "2026-11-09",
+            "count": 0
+        },
+        {
+            "date": "2026-11-10",
+            "count": 1
+        },
+        {
+            "date": "2026-11-11",
+            "count": 0
+        },
+        {
+            "date": "2026-11-12",
+            "count": 1
+        },
+        {
+            "date": "2026-11-13",
+            "count": 2
+        },
+        {
+            "date": "2026-11-14",
+            "count": 1
+        },
+        {
+            "date": "2026-11-15",
+            "count": 2
+        }
+    ],
+    "by_source": [
+        {
+            "source": "widget",
+            "count": 6
+        },
+        {
+            "source": "whatsapp",
+            "count": 2
+        },
+        {
+            "source": "explore_browse",
+            "count": 1
+        },
+        {
+            "source": "explore_search",
+            "count": 1
+        },
+        {
+            "source": "unknown",
+            "count": 1
+        }
+    ],
+    "whatsapp_connections": [
+        {
+            "connection_id": "00000000-0000-4000-8000-000000000e04",
+            "label": null,
+            "status": "failed",
+            "ai_enabled": true,
+            "last_connected_at": null,
+            "last_disconnect_at": "2026-11-15T17:40:21.469071Z",
+            "last_disconnect_reason": "sidecar_error",
+            "created_at": "2026-11-15T17:40:21.469073Z"
+        },
+        {
+            "connection_id": "00000000-0000-4000-8000-000000000e03",
+            "label": "Second shop",
+            "status": "awaiting_pair",
+            "ai_enabled": true,
+            "last_connected_at": null,
+            "last_disconnect_at": null,
+            "last_disconnect_reason": null,
+            "created_at": "2026-11-15T17:30:21.468638Z"
+        },
+        {
+            "connection_id": "00000000-0000-4000-8000-000000000e02",
+            "label": "Support line",
+            "status": "connected",
+            "ai_enabled": true,
+            "last_connected_at": "2026-11-15T09:25:21.468139Z",
+            "last_disconnect_at": null,
+            "last_disconnect_reason": null,
+            "created_at": "2026-11-15T09:30:21.468142Z"
+        },
+        {
+            "connection_id": "00000000-0000-4000-8000-000000000e01",
+            "label": "Sales line",
+            "status": "connected",
+            "ai_enabled": true,
+            "last_connected_at": "2026-11-15T07:45:21.464668Z",
+            "last_disconnect_at": null,
+            "last_disconnect_reason": null,
+            "created_at": "2026-11-15T07:50:21.464671Z"
+        }
+    ]
+}

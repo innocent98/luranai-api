@@ -3,11 +3,17 @@
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from loguru import logger
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_platform_admin, get_db
 from app.schemas.platform_admin import PlatformAdminResponse
+from app.schemas.platform_visibility import (
+    ConversationAnalyticsResponse,
+    WhatsAppAnalyticsResponse,
+)
 from app.services.platform_analytics_service import PlatformAnalyticsService
+from app.services.platform_visibility_service import PlatformVisibilityService
 from app.utils.http_rate_limiter import platform_analytics_rate_limit
 
 router = APIRouter()
@@ -223,4 +229,47 @@ def get_ai_flow_comparison(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to fetch AI/Flow comparison metrics: {str(e)}",
+        ) from e
+
+
+@router.get(
+    "/conversations",
+    response_model=ConversationAnalyticsResponse,
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(platform_analytics_rate_limit)],
+)
+def get_conversation_analytics(
+    days: int = Query(30, ge=1, le=365, description="Window length in UTC calendar days"),
+    db: Session = Depends(get_db),
+    current_admin: PlatformAdminResponse = Depends(get_current_platform_admin),
+):
+    """AI conversations (conversation sessions) across the platform over a window."""
+    try:
+        return PlatformVisibilityService(db).conversation_analytics(days)
+    except Exception as e:
+        logger.exception("platform conversation analytics failed: {}", type(e).__name__)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Could not load conversation analytics. Please try again.",
+        ) from e
+
+
+@router.get(
+    "/whatsapp",
+    response_model=WhatsAppAnalyticsResponse,
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(platform_analytics_rate_limit)],
+)
+def get_whatsapp_analytics(
+    db: Session = Depends(get_db),
+    current_admin: PlatformAdminResponse = Depends(get_current_platform_admin),
+):
+    """WhatsApp connections against platform capacity, with per-status counts."""
+    try:
+        return PlatformVisibilityService(db).whatsapp_analytics()
+    except Exception as e:
+        logger.exception("platform whatsapp analytics failed: {}", type(e).__name__)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Could not load WhatsApp analytics. Please try again.",
         ) from e

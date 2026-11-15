@@ -103,6 +103,9 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=allowed_methods,
     allow_headers=allowed_headers,
+    # Browsers hide every response header except the CORS-safelisted ones from JavaScript unless it is
+    # listed here, so without this the dashboard cannot read the wait time on a 429.
+    expose_headers=["Retry-After"],
     max_age=600,
 )
 

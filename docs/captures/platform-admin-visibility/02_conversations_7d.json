@@ -1,0 +1,73 @@
+{
+    "days": 7,
+    "generated_at": "2026-11-15T17:51:28.201570Z",
+    "total": 9,
+    "previous_period_total": 2,
+    "change_pct": 350.0,
+    "totals": {
+        "last_7d": 9,
+        "last_30d": 14,
+        "last_90d": 19,
+        "all_time": 19
+    },
+    "by_source": [
+        {
+            "source": "widget",
+            "count": 5
+        },
+        {
+            "source": "whatsapp",
+            "count": 2
+        },
+        {
+            "source": "direct",
+            "count": 1
+        },
+        {
+            "source": "explore_browse",
+            "count": 1
+        }
+    ],
+    "daily": [
+        {
+            "date": "2026-11-09",
+            "count": 0
+        },
+        {
+            "date": "2026-11-10",
+            "count": 1
+        },
+        {
+            "date": "2026-11-11",
+            "count": 1
+        },
+        {
+            "date": "2026-11-12",
+            "count": 1
+        },
+        {
+            "date": "2026-11-13",
+            "count": 2
+        },
+        {
+            "date": "2026-11-14",
+            "count": 2
+        },
+        {
+            "date": "2026-11-15",
+            "count": 2
+        }
+    ],
+    "top_tenants": [
+        {
+            "tenant_id": "00000000-0000-4000-8000-000000000a01",
+            "tenant_name": "Example Tenant Alpha",
+            "count": 7
+        },
+        {
+            "tenant_id": "00000000-0000-4000-8000-000000000a02",
+            "tenant_name": "Example Tenant Bravo",
+            "count": 2
+        }
+    ]
+}

@@ -3,6 +3,7 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from loguru import logger
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_super_admin, get_db
@@ -16,7 +17,12 @@ from app.schemas.tenant import (
     TenantListResponse,
     TenantResponse,
 )
+from app.schemas.platform_visibility import TenantActivityResponse, TenantInsightRow
 from app.services.platform_subscription_service import PlatformSubscriptionService
+from app.services.platform_visibility_service import (
+    PlatformVisibilityService,
+    TenantNotFoundError,
+)
 from app.services.tenant_service import TenantService
 from app.utils.http_rate_limiter import platform_admin_rate_limit
 
@@ -102,6 +108,31 @@ def list_all_tenants(
 
 
 @router.get(
+    "/insights",
+    response_model=list[TenantInsightRow],
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(platform_admin_rate_limit)],
+)
+def get_tenant_insights(
+    days: int = Query(30, ge=1, le=365, description="Window for conversations_in_window"),
+    db: Session = Depends(get_db),
+    current_admin: PlatformAdminResponse = Depends(get_current_super_admin),
+):
+    """Per-tenant conversation counts, WhatsApp usage, rollups and capabilities.
+
+    Declared before `/{tenant_id}` so the literal path is not read as a tenant id.
+    """
+    try:
+        return PlatformVisibilityService(db).tenant_insights(days)
+    except Exception as e:
+        logger.exception("platform tenant insights failed: {}", type(e).__name__)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Could not load tenant insights. Please try again.",
+        ) from e
+
+
+@router.get(
     "/{tenant_id}",
     response_model=TenantResponse,
     status_code=status.HTTP_200_OK,
@@ -133,6 +164,31 @@ def get_tenant_by_id(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not found")
 
     return tenant
+
+
+@router.get(
+    "/{tenant_id}/activity",
+    response_model=TenantActivityResponse,
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(platform_admin_rate_limit)],
+)
+def get_tenant_activity(
+    tenant_id: UUID,
+    days: int = Query(30, ge=1, le=365, description="Window length in UTC calendar days"),
+    db: Session = Depends(get_db),
+    current_admin: PlatformAdminResponse = Depends(get_current_super_admin),
+):
+    """One tenant's conversation activity and WhatsApp connections (platform admin only)."""
+    try:
+        return PlatformVisibilityService(db).tenant_activity(tenant_id, days)
+    except TenantNotFoundError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not found") from e
+    except Exception as e:
+        logger.exception("platform tenant activity failed: {}", type(e).__name__)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Could not load tenant activity. Please try again.",
+        ) from e
 
 
 @router.delete(
