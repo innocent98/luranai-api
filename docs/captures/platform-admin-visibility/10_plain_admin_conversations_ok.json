@@ -1,0 +1,36 @@
+{
+    "days": 1,
+    "generated_at": "2026-11-15T17:51:29.614040Z",
+    "total": 2,
+    "previous_period_total": 2,
+    "change_pct": 0.0,
+    "totals": {
+        "last_7d": 9,
+        "last_30d": 14,
+        "last_90d": 19,
+        "all_time": 19
+    },
+    "by_source": [
+        {
+            "source": "whatsapp",
+            "count": 1
+        },
+        {
+            "source": "widget",
+            "count": 1
+        }
+    ],
+    "daily": [
+        {
+            "date": "2026-11-15",
+            "count": 2
+        }
+    ],
+    "top_tenants": [
+        {
+            "tenant_id": "00000000-0000-4000-8000-000000000a01",
+            "tenant_name": "Example Tenant Alpha",
+            "count": 2
+        }
+    ]
+}

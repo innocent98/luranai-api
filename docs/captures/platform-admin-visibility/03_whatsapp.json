@@ -1,0 +1,95 @@
+{
+    "generated_at": "2026-11-15T17:51:28.385736Z",
+    "capacity": {
+        "max_connections": 8,
+        "live": 4,
+        "connected": 3,
+        "utilization_pct": 50.0,
+        "alert_percent": 80,
+        "enabled": true
+    },
+    "by_status": {
+        "connected": 3,
+        "awaiting_pair": 1,
+        "connecting": 0,
+        "reconnecting": 0,
+        "logged_out": 1,
+        "failed": 1
+    },
+    "tenants_with_access": 2,
+    "tenants_connected": 2,
+    "connections": [
+        {
+            "connection_id": "00000000-0000-4000-8000-000000000e04",
+            "label": null,
+            "status": "failed",
+            "ai_enabled": true,
+            "last_connected_at": null,
+            "last_disconnect_at": "2026-11-15T17:40:21.469071Z",
+            "last_disconnect_reason": "sidecar_error",
+            "created_at": "2026-11-15T17:40:21.469073Z",
+            "tenant_id": "00000000-0000-4000-8000-000000000a01",
+            "tenant_name": "Example Tenant Alpha"
+        },
+        {
+            "connection_id": "00000000-0000-4000-8000-000000000e03",
+            "label": "Second shop",
+            "status": "awaiting_pair",
+            "ai_enabled": true,
+            "last_connected_at": null,
+            "last_disconnect_at": null,
+            "last_disconnect_reason": null,
+            "created_at": "2026-11-15T17:30:21.468638Z",
+            "tenant_id": "00000000-0000-4000-8000-000000000a01",
+            "tenant_name": "Example Tenant Alpha"
+        },
+        {
+            "connection_id": "00000000-0000-4000-8000-000000000e06",
+            "label": "Old number",
+            "status": "logged_out",
+            "ai_enabled": true,
+            "last_connected_at": "2026-11-15T15:45:21.469871Z",
+            "last_disconnect_at": "2026-11-15T15:50:21.469873Z",
+            "last_disconnect_reason": "logged_out",
+            "created_at": "2026-11-15T15:50:21.469874Z",
+            "tenant_id": "00000000-0000-4000-8000-000000000a02",
+            "tenant_name": "Example Tenant Bravo"
+        },
+        {
+            "connection_id": "00000000-0000-4000-8000-000000000e05",
+            "label": "Main number",
+            "status": "connected",
+            "ai_enabled": true,
+            "last_connected_at": "2026-11-15T12:45:21.469468Z",
+            "last_disconnect_at": null,
+            "last_disconnect_reason": null,
+            "created_at": "2026-11-15T12:50:21.469470Z",
+            "tenant_id": "00000000-0000-4000-8000-000000000a02",
+            "tenant_name": "Example Tenant Bravo"
+        },
+        {
+            "connection_id": "00000000-0000-4000-8000-000000000e02",
+            "label": "Support line",
+            "status": "connected",
+            "ai_enabled": true,
+            "last_connected_at": "2026-11-15T09:25:21.468139Z",
+            "last_disconnect_at": null,
+            "last_disconnect_reason": null,
+            "created_at": "2026-11-15T09:30:21.468142Z",
+            "tenant_id": "00000000-0000-4000-8000-000000000a01",
+            "tenant_name": "Example Tenant Alpha"
+        },
+        {
+            "connection_id": "00000000-0000-4000-8000-000000000e01",
+            "label": "Sales line",
+            "status": "connected",
+            "ai_enabled": true,
+            "last_connected_at": "2026-11-15T07:45:21.464668Z",
+            "last_disconnect_at": null,
+            "last_disconnect_reason": null,
+            "created_at": "2026-11-15T07:50:21.464671Z",
+            "tenant_id": "00000000-0000-4000-8000-000000000a01",
+            "tenant_name": "Example Tenant Alpha"
+        }
+    ]
+}
