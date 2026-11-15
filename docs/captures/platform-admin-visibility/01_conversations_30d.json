@@ -1,0 +1,173 @@
+{
+    "days": 30,
+    "generated_at": "2026-11-15T17:51:28.017887Z",
+    "total": 14,
+    "previous_period_total": 4,
+    "change_pct": 250.0,
+    "totals": {
+        "last_7d": 9,
+        "last_30d": 14,
+        "last_90d": 19,
+        "all_time": 19
+    },
+    "by_source": [
+        {
+            "source": "widget",
+            "count": 8
+        },
+        {
+            "source": "whatsapp",
+            "count": 2
+        },
+        {
+            "source": "direct",
+            "count": 1
+        },
+        {
+            "source": "explore_browse",
+            "count": 1
+        },
+        {
+            "source": "explore_search",
+            "count": 1
+        },
+        {
+            "source": "unknown",
+            "count": 1
+        }
+    ],
+    "daily": [
+        {
+            "date": "2026-10-17",
+            "count": 0
+        },
+        {
+            "date": "2026-10-18",
+            "count": 0
+        },
+        {
+            "date": "2026-10-19",
+            "count": 0
+        },
+        {
+            "date": "2026-10-20",
+            "count": 1
+        },
+        {
+            "date": "2026-10-21",
+            "count": 0
+        },
+        {
+            "date": "2026-10-22",
+            "count": 0
+        },
+        {
+            "date": "2026-10-23",
+            "count": 0
+        },
+        {
+            "date": "2026-10-24",
+            "count": 0
+        },
+        {
+            "date": "2026-10-25",
+            "count": 0
+        },
+        {
+            "date": "2026-10-26",
+            "count": 1
+        },
+        {
+            "date": "2026-10-27",
+            "count": 0
+        },
+        {
+            "date": "2026-10-28",
+            "count": 0
+        },
+        {
+            "date": "2026-10-29",
+            "count": 0
+        },
+        {
+            "date": "2026-10-30",
+            "count": 0
+        },
+        {
+            "date": "2026-10-31",
+            "count": 1
+        },
+        {
+            "date": "2026-11-01",
+            "count": 0
+        },
+        {
+            "date": "2026-11-02",
+            "count": 0
+        },
+        {
+            "date": "2026-11-03",
+            "count": 1
+        },
+        {
+            "date": "2026-11-04",
+            "count": 0
+        },
+        {
+            "date": "2026-11-05",
+            "count": 0
+        },
+        {
+            "date": "2026-11-06",
+            "count": 1
+        },
+        {
+            "date": "2026-11-07",
+            "count": 0
+        },
+        {
+            "date": "2026-11-08",
+            "count": 0
+        },
+        {
+            "date": "2026-11-09",
+            "count": 0
+        },
+        {
+            "date": "2026-11-10",
+            "count": 1
+        },
+        {
+            "date": "2026-11-11",
+            "count": 1
+        },
+        {
+            "date": "2026-11-12",
+            "count": 1
+        },
+        {
+            "date": "2026-11-13",
+            "count": 2
+        },
+        {
+            "date": "2026-11-14",
+            "count": 2
+        },
+        {
+            "date": "2026-11-15",
+            "count": 2
+        }
+    ],
+    "top_tenants": [
+        {
+            "tenant_id": "00000000-0000-4000-8000-000000000a01",
+            "tenant_name": "Example Tenant Alpha",
+            "count": 11
+        },
+        {
+            "tenant_id": "00000000-0000-4000-8000-000000000a02",
+            "tenant_name": "Example Tenant Bravo",
+            "count": 3
+        }
+    ]
+}
