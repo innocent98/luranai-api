@@ -346,6 +346,26 @@ class TenantCapabilitiesResponse(TenantCapabilitiesBase):
     updated_at: datetime
 
 
+class TenantCapabilitiesResetRequest(BaseModel):
+    """Clear manual capability overrides so the tenant follows its plan again."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    fields: list[str] | None = Field(
+        default=None,
+        description="Capability keys to reset. Null or omitted resets every override.",
+    )
+
+
+class TenantCapabilitiesResetResponse(BaseModel):
+    """What a reset cleared, what is still overridden, and the capabilities afterwards."""
+
+    tenant_id: str
+    cleared: list[str]
+    override_fields: list[str]
+    capabilities: TenantCapabilitiesResponse
+
+
 class TenantResponse(TenantBase):
     """Schema for tenant response."""
 

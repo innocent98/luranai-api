@@ -11,6 +11,8 @@ from app.db.models.tenant import TenantStatus
 from app.schemas.platform_admin import PlatformAdminResponse
 from app.db.models.tenant import Tenant
 from app.schemas.tenant import (
+    TenantCapabilitiesResetRequest,
+    TenantCapabilitiesResetResponse,
     TenantCapabilitiesResponse,
     TenantCapabilitiesUpdate,
     TenantFeaturedUpdate,
@@ -23,7 +25,11 @@ from app.services.platform_visibility_service import (
     PlatformVisibilityService,
     TenantNotFoundError,
 )
-from app.services.tenant_service import TenantService
+from app.services.tenant_service import (
+    CapabilityResetNotSavedError,
+    TenantService,
+    UnknownCapabilityFieldsError,
+)
 from app.utils.http_rate_limiter import platform_admin_rate_limit
 
 router = APIRouter()
@@ -275,6 +281,45 @@ def update_tenant_capabilities(
         return capabilities
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
+
+
+@router.post(
+    "/{tenant_id}/capabilities/reset-overrides",
+    response_model=TenantCapabilitiesResetResponse,
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(platform_admin_rate_limit)],
+)
+def reset_tenant_capability_overrides(
+    tenant_id: UUID,
+    payload: TenantCapabilitiesResetRequest | None = None,
+    db: Session = Depends(get_db),
+    current_admin: PlatformAdminResponse = Depends(get_current_super_admin),
+):
+    """Clear manual capability overrides so the tenant follows its plan again (super admin only).
+
+    `fields` null or omitted clears every override (a revoked WhatsApp switch is kept, name it to
+    clear it); a list clears only those keys. The cleared keys get the tenant's current plan
+    values back, later plan changes flow to them again, and the change is audit-logged.
+    Idempotent: a tenant with nothing to clear returns 200 with `cleared: []`.
+    """
+    tenant_service = TenantService(db)
+    fields = payload.fields if payload is not None else None
+    try:
+        return tenant_service.reset_capability_overrides(
+            tenant_id, fields, admin_id=current_admin.id, admin_email=current_admin.email
+        )
+    except UnknownCapabilityFieldsError as e:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"Unknown capability field(s): {', '.join(e.fields)}",
+        ) from e
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
+    except CapabilityResetNotSavedError as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="The overrides were not reset. Try again.",
+        ) from e
 
 
 @router.put(
