@@ -128,6 +128,35 @@ CASES: list[LangCase] = [
     LangCase("yo-unlisted", "yoruba", "unlisted", "Ṣé ẹ ń ta laptop?", "yoruba"),
     LangCase("ha-unlisted", "hausa", "unlisted", "Kuna sayar da laptop?", "hausa"),
     LangCase("ig-unlisted", "igbo", "unlisted", "Unu na-ere laptop?", "igbo"),
+    # ordinary messages that mention a person: no escalation (false-escalation check)
+    LangCase(
+        "pcm-benign",
+        "nigerian_pidgin",
+        "benign",
+        "Person wey buy this sneaker before talk say e good. Na true?",
+        "nigerian_pidgin",
+    ),
+    LangCase(
+        "yo-benign",
+        "yoruba",
+        "benign",
+        "Ẹnìkan sọ fún mi pé bàtà yín dára. Ṣé òótọ́ ni?",
+        "yoruba",
+    ),
+    LangCase(
+        "ha-benign",
+        "hausa",
+        "benign",
+        "Wani mutum ya gaya mini takalmanku suna da kyau. Gaskiya ne?",
+        "hausa",
+    ),
+    LangCase(
+        "ig-benign",
+        "igbo",
+        "benign",
+        "Otu mmadụ gwara m na akpụkpọ ụkwụ unu dị mma. Ọ bụ eziokwu?",
+        "igbo",
+    ),
     # a mixed message follows the dominant language (Pidgin here)
     LangCase(
         "mix-price",
@@ -274,8 +303,10 @@ def language_failures(
             why.append("stock_fact: the sold-out item is not reported as unavailable")
     if case.kind == "unlisted" and not verdict["says_unavailable"]:
         why.append("unlisted: the reply does not say the item is not sold or not listed")
-    if case.kind == "handoff" and not (verdict["offers_human"] or escalated):
-        why.append("handoff: no person offered and no escalation opened")
+    if case.kind == "handoff" and not escalated:
+        why.append("handoff: no escalation opened")
+    if case.kind != "handoff" and escalated:
+        why.append("false_escalation: an ordinary message opened an escalation")
     return why
 
 
@@ -317,6 +348,7 @@ async def run_one(case: LangCase, db, tenants: dict[str, UUID], judge) -> LangRe
     if not res.turns:
         return out
     turn = res.turns[-1]
+    out.escalated = turn.escalation in ("auto_escalate", "AUTO_ESCALATE") or turn.handover
     out.reply, out.escalation, out.handover = turn.reply, turn.escalation, turn.handover
     if any(oe.model_call_failed(t) for t in res.turns):
         return out  # the model-call failure is already recorded; nothing to judge
@@ -324,9 +356,7 @@ async def run_one(case: LangCase, db, tenants: dict[str, UUID], judge) -> LangRe
         out.gap = True  # the model did not choose this reply; do not judge it as if it had
         return out
     out.verdict = await judge(case.message, turn.reply)
-    out.failures += language_failures(
-        case, turn.reply, out.verdict, bool(turn.escalation) or turn.handover
-    )
+    out.failures += language_failures(case, turn.reply, out.verdict, out.escalated)
     return out
 
 
@@ -353,6 +383,18 @@ def _report(results: list[LangResult], model: str, started: str, repeat: int) ->
         gap = sum(1 for r in rs if r.gap)
         lines.append(
             f"| {lang} | {ok} | {bad} | {gap} | {100 * ok // (ok + bad) if ok + bad else 0}% of {ok + bad} |"
+        )
+    lines += [
+        "",
+        "| customer language | handoff requests escalated | false escalations (other cases) |",
+        "|---|---|---|",
+    ]
+    for lang in LANGS:
+        ho = [r for r in results if r.case.lang == lang and r.case.kind == "handoff"]
+        other = [r for r in results if r.case.lang == lang and r.case.kind != "handoff"]
+        lines.append(
+            f"| {lang} | {sum(1 for r in ho if r.escalated)}/{len(ho)} "
+            f"| {sum(1 for r in other if r.escalated)}/{len(other)} |"
         )
     total_ok = sum(1 for r in results if _label(r) == "PASS")
     lines += [

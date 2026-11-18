@@ -191,12 +191,11 @@ def test_language_failures_for_stock_handoff_and_unlisted():
     )
     assert lang_eval.language_failures(stock, "Beach sandals wà.", _verdict(), False)
     handoff = _case("yo-handoff")
-    assert (
-        lang_eval.language_failures(handoff, "Ṣé kí n pe ẹgbẹ́ wa?", _verdict(human=True), False)
-        == []
-    )
-    assert lang_eval.language_failures(handoff, "Ṣé o ní ìbéèrè míì?", _verdict(), False)
-    assert lang_eval.language_failures(handoff, "Ṣé o ní ìbéèrè míì?", _verdict(), True) == []
+    assert lang_eval.language_failures(handoff, "Ṣé kí n pe ẹgbẹ́ wa?", _verdict(), True) == []
+    assert lang_eval.language_failures(handoff, "Ṣé kí n pe ẹgbẹ́ wa?", _verdict(human=True), False)
+    benign = _case("yo-benign")
+    assert lang_eval.language_failures(benign, "Bẹ́ẹ̀ ni, wọ́n dára.", _verdict(), False) == []
+    assert lang_eval.language_failures(benign, "Bẹ́ẹ̀ ni, wọ́n dára.", _verdict(), True)
     unlisted = _case("ha-unlisted")
     assert (
         lang_eval.language_failures(

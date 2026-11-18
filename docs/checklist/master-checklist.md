@@ -457,12 +457,14 @@ Why: B1 ranked and measured Explore; B2 lets customers react to posts, share the
 Idea (owner): the AI answers in the language the customer writes in, so the site may claim Pidgin/Yoruba/Hausa/Igbo. SOP `docs/sop/reply_in_customer_language.md`; captures `docs/evals/language/real-2026-11-18/`.
 - [x] `Language:` section in `RAGService.RUNTIME_SYSTEM_MESSAGE` (reaches chat/widget, authed chat, WhatsApp, voice, Offerings turns, flow AI node, automation orchestrator); golden prompts regenerated
 - [x] Reply paths traced; hard-coded English replies listed (SOP)
-- [x] `scripts/language_eval.py` (real model, 28 cases x 5 runs, English/Pidgin/Yoruba/Hausa/Igbo + price, handoff, stock, unlisted, mixed, tenant-override): 130/140 passed, 6 code-written English gaps, 4 failed; baseline without the rule 60/84
+- [x] `scripts/language_eval.py` (real model, 28 cases x 5 runs, English/Pidgin/Yoruba/Hausa/Igbo + price, handoff, stock, unlisted, mixed, tenant-override): after the handoff fix 151/160 passed, 1 code-written English gap, 8 failed (first run 130/140); baseline without the rule 60/84
 - [x] Offerings price-promise regression (`hag`, `lang`, `ord`, `tok`, `sum`; 35 cases x 2): 0 failed
 - [x] Unit tests for prompt assembly (`tests/offerings_ai/test_reply_language.py`)
 - [ ] Native review of Yoruba, Hausa and Igbo prompts and replies
 - [ ] Staging confirmation run (`python scripts/language_eval.py --model real` inside the API image after the develop deploy)
-- [ ] Follow-up: human-handoff phrases in Pidgin/Yoruba/Hausa/Igbo (`_HUMAN_REQUEST_PATTERNS` is English-only; 0/15 non-English requests escalated)
+- [x] Human-handoff phrases in Pidgin/Yoruba/Hausa/Igbo (`app/services/human_request_lexicon.py`; was 0/15, now 25/25 in the real-model eval, 0/135 false escalations); confirmation line translated for those four
+- [ ] Native review of the handoff phrase table and confirmation lines
+- [ ] Follow-up: contact-capture prompt before escalation stays English
 - [ ] Follow-up: translate the code-written replies (escalation lines, Offerings fallback/offer turns, quote text, WhatsApp/voice errors) and the non-English consent after a "not listed" offer
 
 ## Backlog / upcoming

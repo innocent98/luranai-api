@@ -14,6 +14,7 @@ from app.core.config import settings
 from app.db.models.tenant import TenantAIConfig
 from app.schemas.conversation import MessageResponse
 from app.schemas.knowledge import KnowledgeChunkResponse
+from app.services.human_request_lexicon import human_request_language
 from app.utils.rate_limiter import openai_llm_rate_limiter
 from app.utils.token_counter import count_tokens
 
@@ -738,13 +739,17 @@ Instructions:
 
     @classmethod
     def _matches_human_request(cls, query_lower: str) -> bool:
-        return any(p in query_lower for p in cls._HUMAN_REQUEST_PATTERNS)
+        return any(p in query_lower for p in cls._HUMAN_REQUEST_PATTERNS) or bool(
+            human_request_language(query_lower)
+        )
 
     @classmethod
     def is_explicit_human_request(cls, user_query: str) -> bool:
         """True when `should_escalate` would AUTO_ESCALATE on the explicit "talk to a
         human" patterns alone (same satisfaction short-circuit, no tenant keywords)."""
         query_lower = user_query.lower().strip()
+        if human_request_language(query_lower):  # not an English closing: "okwu" holds "ok"
+            return True
         if cls._is_satisfaction_closing(query_lower):
             return False
         return cls._matches_human_request(query_lower)
@@ -775,8 +780,9 @@ Instructions:
 
         query_lower = user_query.lower().strip()
 
-        # Scenario 1: User satisfaction/closing (NO ESCALATION)
-        if self._is_satisfaction_closing(query_lower):
+        # Scenario 1: User satisfaction/closing (NO ESCALATION). A Pidgin/Yoruba/Hausa/Igbo request
+        # for a human is checked first: the English closing words are substrings there ("okwu").
+        if not human_request_language(query_lower) and self._is_satisfaction_closing(query_lower):
             logger.info("Detected satisfaction/closing statement, no escalation")
             return EscalationDecision(
                 action=EscalationAction.NO_ESCALATION,
