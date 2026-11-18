@@ -161,7 +161,11 @@ class Settings(BaseSettings):
     OPENAI_LLM_MODEL: str = "gpt-6-luna"  # reasoning model; $0.10/1M in, $0.50/1M out
     # reasoning_effort for gpt-6/reasoning models: none|low|medium|high|xhigh.
     # Ignored for non-reasoning models (e.g. gpt-4o-mini). Tool-routing forces "none".
-    OPENAI_REASONING_EFFORT: str = "low"
+    # "medium" since 2026-11-18: at "low" the model does not choose a reply language for a one-line
+    # answer (docs/sop/reply_in_customer_language.md). Costs about +27% per chat call.
+    OPENAI_REASONING_EFFORT: str = "medium"
+    # The knowledge writer keeps "low": its 16,000-token ceiling is sized for low reasoning.
+    KB_WRITER_REASONING_EFFORT: str = "low"
 
     EMBEDDING_DIMENSION: int = 1536  # text-embedding-3-small produces 1536-dim vectors
 

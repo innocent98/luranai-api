@@ -467,6 +467,19 @@ Idea (owner): the AI answers in the language the customer writes in, so the site
 - [ ] Follow-up: contact-capture prompt before escalation stays English
 - [ ] Follow-up: translate the code-written replies (escalation lines, Offerings fallback/offer turns, quote text, WhatsApp/voice errors) and the non-English consent after a "not listed" offer
 
+### International languages (S2, branch `feature/international-reply-languages`)
+- [x] Language rule covers Spanish, French, Portuguese (BR + PT), Chinese, Arabic, Swahili, German (two prompt sentences added; SOP section "International languages")
+- [x] Handoff phrase table + confirmation lines for the seven languages (60/60 escalated, 0/285 false escalations)
+- [x] Price format decision: Latin digits and `₦12,000` in every language; eval fails reformatted digits
+- [x] Real-model eval 70 cases x 5: >=90% language pass for Spanish, French, Portuguese, Arabic, German; Chinese 85%, Swahili 80% (price answers naming an English item)
+- [x] Hindi (+Hinglish), Indonesian, Russian, Japanese, Turkish added: Japanese 90%, Turkish 100% verified; Hindi 87%, Russian 85%, Indonesian 75% not claimable
+- [x] Owner decision 2026-11-19 (supersedes the next line): `medium` is the code default; all 17 languages 100% at the default (485 runs, handoff 5/5, 0 false escalations); `KB_WRITER_REASONING_EFFORT` stays `low`
+- [ ] OWNER: set `OPENAI_REASONING_EFFORT=medium` (or remove the line) in `.env.staging.enc` and `.env.production.enc` (pinned `low` since a69d31f), and check the VPS server-side `.env`
+- [x] (superseded) Owner decision: ship at `low`; claimable at `low` = English, Pidgin, Yoruba, Hausa, Spanish, French, Portuguese, Arabic, Turkish, German (10); Japanese and Igbo (82%/81% at low) join Chinese, Hindi, Russian, Indonesian, Swahili in the needs-`medium` group; medium costs ~+27% per call (+0.5 s median latency)
+- [x] Chinese, Hindi, Russian, Indonesian, Swahili price answers: root cause = reasoning effort `low`; with `OPENAI_REASONING_EFFORT=medium` all reach 97-100% over 10 runs (setting change needed on staging/prod; owner decision)
+- [ ] Cross-language catalog lookup (local item wording -> English item names)
+- [ ] Native review of the new phrases and lines
+
 ## Backlog / upcoming
 - [ ] Reconcile all earlier modules into this checklist
 - [ ] Referral program: dashboard stream (marketer page + admin screens) is next, against `docs/fe-integration-guide-referral.md`

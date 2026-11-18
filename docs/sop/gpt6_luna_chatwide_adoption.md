@@ -110,3 +110,6 @@ Unaffected (separate model seams): embeddings (`OPENAI_EMBEDDING_MODEL`), the au
 **Cost:** only produced tokens are billed; the headroom costs nothing unless used, and then it replaces a wasted empty call.
 **Verification:** `tests/test_llm_kwargs_builder.py` (each effort level, none/tools = no headroom, more effort never gets less room, classic models unchanged); real-model offerings eval locally (scratch Postgres + Redis, `gpt-6-luna`, effort low): 8 photo cases x5 = 40/40, img-02 5/5 (was 1/4), plus a full eval run. Independent Opus review: APPROVE WITH FIXES (this SOP, the warning log, the KB writer comment), all applied.
 **Roll back:** revert the merge commit; or set `OPENAI_REASONING_EFFORT=none` to drop the headroom and the reasoning together.
+
+## Update 2026-11-19: chat default is now `medium`
+`OPENAI_REASONING_EFFORT` defaults to `medium` (config, `_DEFAULT_REASONING_EFFORT`, `.env.example`) for the language work (`docs/sop/reply_in_customer_language.md`). The knowledge writer has its own `KB_WRITER_REASONING_EFFORT` (default `low`). The encrypted `.env.staging.enc` / `.env.production.enc` still pin `low` from commit `a69d31f` and must be updated by the owner.

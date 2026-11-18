@@ -399,7 +399,7 @@ async def test_call_uses_shared_client_style_and_settings(create):
     assert "knowledge document" in system["content"]
     # gpt-6-luna is a reasoning model: it takes max_completion_tokens + reasoning_effort.
     assert kwargs["max_completion_tokens"] >= 10_000
-    assert kwargs["reasoning_effort"] == settings.OPENAI_REASONING_EFFORT
+    assert kwargs["reasoning_effort"] == settings.KB_WRITER_REASONING_EFFORT == "low"
 
 
 async def test_regenerate_passes_through_to_messages(create):

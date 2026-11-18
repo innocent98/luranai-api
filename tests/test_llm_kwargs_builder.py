@@ -149,7 +149,7 @@ class TestReasoningModelKwargs:
         )
         assert kw["reasoning_effort"] == "medium"
 
-    def test_invalid_effort_falls_back_to_low(self):
+    def test_invalid_effort_falls_back_to_the_default(self):
         kw = build_chat_completion_kwargs(
             model="gpt-6-luna",
             messages=MSGS,
@@ -157,7 +157,7 @@ class TestReasoningModelKwargs:
             temperature=0.2,
             reasoning_effort="minimal",  # not supported by luna
         )
-        assert kw["reasoning_effort"] == "low"
+        assert kw["reasoning_effort"] == "medium"  # _DEFAULT_REASONING_EFFORT
 
     def test_tools_force_effort_none(self):
         tools = [{"type": "function", "function": {"name": "f", "parameters": {}}}]
@@ -198,3 +198,25 @@ class TestReasoningModelKwargs:
         )
         assert "tools" not in kw
         assert "tool_choice" not in kw
+
+
+class TestChatDefaultEffort:
+    """Chat replies run at "medium": at "low" the model drops into the wrong language on short
+    answers (docs/sop/reply_in_customer_language.md). The knowledge writer keeps its own "low"."""
+
+    def test_chat_default_is_medium_and_matches_the_builder_default(self):
+        from app.core.config import Settings
+        from app.services.rag_service import _DEFAULT_REASONING_EFFORT
+
+        assert Settings.model_fields["OPENAI_REASONING_EFFORT"].default == "medium"
+        assert _DEFAULT_REASONING_EFFORT == "medium"
+        kw = build_chat_completion_kwargs(
+            model="gpt-6-luna", messages=MSGS, max_tokens=800, temperature=0.2
+        )
+        assert kw["reasoning_effort"] == "medium"
+        assert kw["max_completion_tokens"] == 800 + 2048  # REASONING_HEADROOM["medium"]
+
+    def test_knowledge_writer_keeps_low(self):
+        from app.core.config import Settings
+
+        assert Settings.model_fields["KB_WRITER_REASONING_EFFORT"].default == "low"

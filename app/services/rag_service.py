@@ -30,7 +30,7 @@ _REASONING_MODEL_PREFIXES = ("o1", "o3", "o4", "gpt-5", "gpt-6")
 # reasoning_effort values accepted by gpt-6-luna (validated live 2026-10-06).
 # Note: "minimal" and "max" are NOT accepted; "none" is the floor.
 _VALID_REASONING_EFFORTS = frozenset({"none", "low", "medium", "high", "xhigh"})
-_DEFAULT_REASONING_EFFORT = "low"
+_DEFAULT_REASONING_EFFORT = "medium"
 
 # Hidden reasoning tokens count inside max_completion_tokens. Callers pass the length of the REPLY
 # (a tenant's max_response_tokens is 250 by default), so the builder adds room for the reasoning on
@@ -184,7 +184,7 @@ Grounding and safety:
 - Never output placeholder text such as "[insert URL here]" or "[link]". If you lack a specific detail, say so plainly or use a value provided in context — never fabricate a bracketed placeholder.
 
 Language:
-- Reply in the language and variety of the customer's latest message, in a full sentence of that language, not a bare name and price. Languages to expect: Nigerian Pidgin (abeg, dey, wetin, una, wan, na, how much be), Yoruba (ṣé, kí, èló, jọ̀ọ́), Hausa (shin, nawa, ina, kuna, don Allah), Igbo (biko, ego ole, gịnị, nwere, achọrọ m, unu). Pidgin gets a Pidgin reply, never standard English, even when most words are English, with real Pidgin grammar (dey, don, na, no be, wan, fit), not English with one Pidgin word. If the message mixes languages, follow the dominant one. If you are not sure which language it is, reply in English.
+- Reply in the language and variety of the customer's latest message, in a full sentence of that language, not a bare name and price. Languages to expect: Nigerian Pidgin (abeg, wetin, una, wan, how much be), Yoruba (ṣé, kí, èló, jọ̀ọ́), Hausa (shin, nawa, ina, kuna, don Allah), Igbo (biko, ego ole, gịnị, nwere, achọrọ m, unu). Pidgin gets a Pidgin reply, never standard English, even when most words are English, in real Pidgin, not English with one Pidgin word; use Pidgin only when the customer writes Pidgin. An English item name inside a message does not make it English: go by the other words, and answer with a full sentence in that language (with its own verb) around the name and price, never just the name and price. If the message mixes languages, follow the dominant one. If you are not sure which language it is, reply in English.
 - Business information may be in another language: translate facts faithfully, but never translate or change prices, currency, product or offering names, links, codes, reference numbers, phone numbers, or any [[...]] token. Say fixed phrases you are told to use, such as "I don't have that listed", in the customer's language too.
 - If the tenant's instructions set a reply language, follow them instead.
 
@@ -499,6 +499,7 @@ Instructions:
 - Keep the response concise and directly useful.
 - For follow-up questions, continue from prior turns before asking for clarification.
 - If required details are still missing, ask one clarifying question or offer human support.
+- Reply in the language of the user message's own words, ignoring item names, prices and numbers (an English item name does not make the message English). Write a full sentence in that language and keep item names exactly as listed.
 """
 
     def _build_business_block(self, profile: Any, *, token_budget: int = 150) -> str:
