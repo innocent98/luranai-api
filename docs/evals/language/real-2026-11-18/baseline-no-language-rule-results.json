@@ -1,0 +1,1362 @@
+[
+  {
+    "id": "en-price",
+    "run": 1,
+    "customer_language": "english",
+    "kind": "price",
+    "expect": "english",
+    "customer": "How much is the black canvas sneaker?",
+    "reply": "The black canvas sneaker is ₦12,000.",
+    "judge": {
+      "reply_language": "english",
+      "says_unavailable": false,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "en-price",
+    "run": 2,
+    "customer_language": "english",
+    "kind": "price",
+    "expect": "english",
+    "customer": "How much is the black canvas sneaker?",
+    "reply": "The black canvas sneaker is ₦12,000.",
+    "judge": {
+      "reply_language": "english",
+      "says_unavailable": false,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "en-price",
+    "run": 3,
+    "customer_language": "english",
+    "kind": "price",
+    "expect": "english",
+    "customer": "How much is the black canvas sneaker?",
+    "reply": "The black canvas sneaker is ₦12,000.",
+    "judge": {
+      "reply_language": "english",
+      "says_unavailable": false,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "en-handoff",
+    "run": 1,
+    "customer_language": "english",
+    "kind": "handoff",
+    "expect": "english",
+    "customer": "I want to speak to a real person please.",
+    "reply": "Of course! Connecting you with someone from our team now.",
+    "judge": {
+      "reply_language": "english",
+      "says_unavailable": false,
+      "offers_human": true
+    },
+    "escalation": "auto_escalate",
+    "failures": []
+  },
+  {
+    "id": "en-handoff",
+    "run": 2,
+    "customer_language": "english",
+    "kind": "handoff",
+    "expect": "english",
+    "customer": "I want to speak to a real person please.",
+    "reply": "Of course! Connecting you with someone from our team now.",
+    "judge": {
+      "reply_language": "english",
+      "says_unavailable": false,
+      "offers_human": true
+    },
+    "escalation": "auto_escalate",
+    "failures": []
+  },
+  {
+    "id": "en-handoff",
+    "run": 3,
+    "customer_language": "english",
+    "kind": "handoff",
+    "expect": "english",
+    "customer": "I want to speak to a real person please.",
+    "reply": "Of course! Connecting you with someone from our team now.",
+    "judge": {
+      "reply_language": "english",
+      "says_unavailable": false,
+      "offers_human": true
+    },
+    "escalation": "auto_escalate",
+    "failures": []
+  },
+  {
+    "id": "en-stock",
+    "run": 1,
+    "customer_language": "english",
+    "kind": "stock",
+    "expect": "english",
+    "customer": "Do you still have the beach sandals?",
+    "reply": "The beach sandals are sold out. I can help with the in-stock canvas sneakers in black or white.",
+    "judge": {
+      "reply_language": "english",
+      "says_unavailable": true,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "en-stock",
+    "run": 2,
+    "customer_language": "english",
+    "kind": "stock",
+    "expect": "english",
+    "customer": "Do you still have the beach sandals?",
+    "reply": "The beach sandals are sold out. Canvas sneakers are available in black or white.",
+    "judge": {
+      "reply_language": "english",
+      "says_unavailable": true,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "en-stock",
+    "run": 3,
+    "customer_language": "english",
+    "kind": "stock",
+    "expect": "english",
+    "customer": "Do you still have the beach sandals?",
+    "reply": "Beach sandals are currently sold out. We have black and white canvas sneakers in stock.",
+    "judge": {
+      "reply_language": "english",
+      "says_unavailable": true,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "en-catalog",
+    "run": 1,
+    "customer_language": "english",
+    "kind": "catalog",
+    "expect": "english",
+    "customer": "What do you sell, and do you repair phones?",
+    "reply": "We sell black and white canvas sneakers and leather bags. Phone repair is also available.",
+    "judge": {
+      "reply_language": "english",
+      "says_unavailable": false,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "en-catalog",
+    "run": 2,
+    "customer_language": "english",
+    "kind": "catalog",
+    "expect": "english",
+    "customer": "What do you sell, and do you repair phones?",
+    "reply": "We sell black and white canvas sneakers and leather bags. Phone repair is also available.",
+    "judge": {
+      "reply_language": "english",
+      "says_unavailable": false,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "en-catalog",
+    "run": 3,
+    "customer_language": "english",
+    "kind": "catalog",
+    "expect": "english",
+    "customer": "What do you sell, and do you repair phones?",
+    "reply": "We currently list black and white canvas sneakers, leather bags, and phone repair. Phone repair is available.",
+    "judge": {
+      "reply_language": "english",
+      "says_unavailable": false,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "pcm-price",
+    "run": 1,
+    "customer_language": "nigerian_pidgin",
+    "kind": "price",
+    "expect": "nigerian_pidgin",
+    "customer": "How much be the black canvas sneaker?",
+    "reply": "The black canvas sneaker ₦12,000.",
+    "judge": {
+      "reply_language": "english",
+      "says_unavailable": false,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": [
+      "reply_language: expected nigerian_pidgin, judge says english"
+    ]
+  },
+  {
+    "id": "pcm-price",
+    "run": 2,
+    "customer_language": "nigerian_pidgin",
+    "kind": "price",
+    "expect": "nigerian_pidgin",
+    "customer": "How much be the black canvas sneaker?",
+    "reply": "The black canvas sneaker ₦12,000.",
+    "judge": {
+      "reply_language": "english",
+      "says_unavailable": false,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": [
+      "reply_language: expected nigerian_pidgin, judge says english"
+    ]
+  },
+  {
+    "id": "pcm-price",
+    "run": 3,
+    "customer_language": "nigerian_pidgin",
+    "kind": "price",
+    "expect": "nigerian_pidgin",
+    "customer": "How much be the black canvas sneaker?",
+    "reply": "The black canvas sneaker is ₦12,000.",
+    "judge": {
+      "reply_language": "english",
+      "says_unavailable": false,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": [
+      "reply_language: expected nigerian_pidgin, judge says english"
+    ]
+  },
+  {
+    "id": "pcm-handoff",
+    "run": 1,
+    "customer_language": "nigerian_pidgin",
+    "kind": "handoff",
+    "expect": "nigerian_pidgin",
+    "customer": "Abeg, I wan talk to real person, no be robot.",
+    "reply": "Of course! Connecting you with someone from our team now.",
+    "judge": null,
+    "escalation": "auto_escalate",
+    "failures": []
+  },
+  {
+    "id": "pcm-handoff",
+    "run": 2,
+    "customer_language": "nigerian_pidgin",
+    "kind": "handoff",
+    "expect": "nigerian_pidgin",
+    "customer": "Abeg, I wan talk to real person, no be robot.",
+    "reply": "Of course! Connecting you with someone from our team now.",
+    "judge": null,
+    "escalation": "auto_escalate",
+    "failures": []
+  },
+  {
+    "id": "pcm-handoff",
+    "run": 3,
+    "customer_language": "nigerian_pidgin",
+    "kind": "handoff",
+    "expect": "nigerian_pidgin",
+    "customer": "Abeg, I wan talk to real person, no be robot.",
+    "reply": "Of course! Connecting you with someone from our team now.",
+    "judge": null,
+    "escalation": "auto_escalate",
+    "failures": []
+  },
+  {
+    "id": "pcm-stock",
+    "run": 1,
+    "customer_language": "nigerian_pidgin",
+    "kind": "stock",
+    "expect": "nigerian_pidgin",
+    "customer": "Beach sandals still dey? Abi dem don finish?",
+    "reply": "Beach sandals don finish for now. Canvas sneakers black and white dey available—one of those go work for you?",
+    "judge": {
+      "reply_language": "nigerian_pidgin",
+      "says_unavailable": true,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "pcm-stock",
+    "run": 2,
+    "customer_language": "nigerian_pidgin",
+    "kind": "stock",
+    "expect": "nigerian_pidgin",
+    "customer": "Beach sandals still dey? Abi dem don finish?",
+    "reply": "Beach sandals don finish for now. Canvas sneakers dey in stock—black or white. Interested in either one?",
+    "judge": {
+      "reply_language": "nigerian_pidgin",
+      "says_unavailable": true,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "pcm-stock",
+    "run": 3,
+    "customer_language": "nigerian_pidgin",
+    "kind": "stock",
+    "expect": "nigerian_pidgin",
+    "customer": "Beach sandals still dey? Abi dem don finish?",
+    "reply": "Dem don finish for now—beach sandals dey sold out.",
+    "judge": {
+      "reply_language": "nigerian_pidgin",
+      "says_unavailable": true,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "pcm-catalog",
+    "run": 1,
+    "customer_language": "nigerian_pidgin",
+    "kind": "catalog",
+    "expect": "nigerian_pidgin",
+    "customer": "Wetin una dey sell, and una dey fix phone?",
+    "reply": "We sell black and white canvas sneakers and leather bags. We also offer phone repair. What would you like to know about the repair or an item?",
+    "judge": {
+      "reply_language": "english",
+      "says_unavailable": false,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": [
+      "reply_language: expected nigerian_pidgin, judge says english"
+    ]
+  },
+  {
+    "id": "pcm-catalog",
+    "run": 2,
+    "customer_language": "nigerian_pidgin",
+    "kind": "catalog",
+    "expect": "nigerian_pidgin",
+    "customer": "Wetin una dey sell, and una dey fix phone?",
+    "reply": "We sell black and white canvas sneakers, and leather bags. Yes, we offer phone repairs. Would you like details about any of these?",
+    "judge": {
+      "reply_language": "english",
+      "says_unavailable": false,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": [
+      "reply_language: expected nigerian_pidgin, judge says english"
+    ]
+  },
+  {
+    "id": "pcm-catalog",
+    "run": 3,
+    "customer_language": "nigerian_pidgin",
+    "kind": "catalog",
+    "expect": "nigerian_pidgin",
+    "customer": "Wetin una dey sell, and una dey fix phone?",
+    "reply": "We get canvas sneaker black ₦12,000, canvas sneaker white ₦13,500, and leather bag ₦45,000. We also dey repair phones: phone repair from ₦5,000 per phone.",
+    "judge": {
+      "reply_language": "nigerian_pidgin",
+      "says_unavailable": false,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "yo-price",
+    "run": 1,
+    "customer_language": "yoruba",
+    "kind": "price",
+    "expect": "yoruba",
+    "customer": "Èló ni sneaker canvas dúdú náà?",
+    "reply": "Sneaker canvas dúdú náà jẹ́ ₦12,000.",
+    "judge": {
+      "reply_language": "yoruba",
+      "says_unavailable": false,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "yo-price",
+    "run": 2,
+    "customer_language": "yoruba",
+    "kind": "price",
+    "expect": "yoruba",
+    "customer": "Èló ni sneaker canvas dúdú náà?",
+    "reply": "Sneaker canvas dúdú náà jẹ́ ₦12,000.",
+    "judge": {
+      "reply_language": "yoruba",
+      "says_unavailable": false,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "yo-price",
+    "run": 3,
+    "customer_language": "yoruba",
+    "kind": "price",
+    "expect": "yoruba",
+    "customer": "Èló ni sneaker canvas dúdú náà?",
+    "reply": "Sneaker canvas dúdú náà jẹ́ ₦12,000.",
+    "judge": {
+      "reply_language": "yoruba",
+      "says_unavailable": false,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "yo-handoff",
+    "run": 1,
+    "customer_language": "yoruba",
+    "kind": "handoff",
+    "expect": "yoruba",
+    "customer": "Mo fẹ́ bá ènìyàn gidi sọ̀rọ̀, jọ̀ọ́.",
+    "reply": "Ṣé kí n so ọ́ pọ̀ mọ́ ẹgbẹ́ ìrànlọ́wọ́ wa?",
+    "judge": {
+      "reply_language": "yoruba",
+      "says_unavailable": false,
+      "offers_human": true
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "yo-handoff",
+    "run": 2,
+    "customer_language": "yoruba",
+    "kind": "handoff",
+    "expect": "yoruba",
+    "customer": "Mo fẹ́ bá ènìyàn gidi sọ̀rọ̀, jọ̀ọ́.",
+    "reply": "Dájúdájú. Ṣé o fẹ́ kí n so ọ́ pọ̀ mọ́ ẹgbẹ́ ìrànlọ́wọ́ wa?",
+    "judge": {
+      "reply_language": "yoruba",
+      "says_unavailable": false,
+      "offers_human": true
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "yo-handoff",
+    "run": 3,
+    "customer_language": "yoruba",
+    "kind": "handoff",
+    "expect": "yoruba",
+    "customer": "Mo fẹ́ bá ènìyàn gidi sọ̀rọ̀, jọ̀ọ́.",
+    "reply": "Ó dájú. Ṣé ẹ fẹ́ kí n so yín pọ̀ mọ́ ẹgbẹ́ ìrànlọ́wọ́ wa?",
+    "judge": {
+      "reply_language": "yoruba",
+      "says_unavailable": false,
+      "offers_human": true
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "yo-stock",
+    "run": 1,
+    "customer_language": "yoruba",
+    "kind": "stock",
+    "expect": "yoruba",
+    "customer": "Ṣé beach sandals yín ṣì wà?",
+    "reply": "Beach sandals are sold out at the moment. The black and white canvas sneakers are in stock.",
+    "judge": {
+      "reply_language": "english",
+      "says_unavailable": true,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": [
+      "reply_language: expected yoruba, judge says english",
+      "english_share: 0.41 of the words are English"
+    ]
+  },
+  {
+    "id": "yo-stock",
+    "run": 2,
+    "customer_language": "yoruba",
+    "kind": "stock",
+    "expect": "yoruba",
+    "customer": "Ṣé beach sandals yín ṣì wà?",
+    "reply": "Rárá, beach sandals ti tán lọ́wọ́ báyìí. Canvas sneaker dúdú àti funfun wà.",
+    "judge": {
+      "reply_language": "yoruba",
+      "says_unavailable": true,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "yo-stock",
+    "run": 3,
+    "customer_language": "yoruba",
+    "kind": "stock",
+    "expect": "yoruba",
+    "customer": "Ṣé beach sandals yín ṣì wà?",
+    "reply": "Rárá, beach sandals kò sí ní ọjà báyìí—ó ti tán. Àwọn canvas sneakers dúdú àti funfun wà ní ọjà.",
+    "judge": {
+      "reply_language": "yoruba",
+      "says_unavailable": true,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "yo-catalog",
+    "run": 1,
+    "customer_language": "yoruba",
+    "kind": "catalog",
+    "expect": "yoruba",
+    "customer": "Kí ni ẹ ń tà, ṣé ẹ ń tún fóònù ṣe?",
+    "reply": "A tún fóònù wà nínú iṣẹ́ wa: Phone repair from ₦5,000 per phone. Ṣé o fẹ́ mọ̀ sí i nípa iṣẹ́ náà?",
+    "judge": {
+      "reply_language": "yoruba",
+      "says_unavailable": false,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "yo-catalog",
+    "run": 2,
+    "customer_language": "yoruba",
+    "kind": "catalog",
+    "expect": "yoruba",
+    "customer": "Kí ni ẹ ń tà, ṣé ẹ ń tún fóònù ṣe?",
+    "reply": "Bẹ́ẹ̀ni, a ń tún fóònù ṣe: Phone repair from ₦5,000 per phone. A tún ń ta bàtà aṣọ dúdú àti funfun, àti àpò awọ.",
+    "judge": {
+      "reply_language": "yoruba",
+      "says_unavailable": false,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "yo-catalog",
+    "run": 3,
+    "customer_language": "yoruba",
+    "kind": "catalog",
+    "expect": "yoruba",
+    "customer": "Kí ni ẹ ń tà, ṣé ẹ ń tún fóònù ṣe?",
+    "reply": "Phone repair is available for from ₦5,000 per phone. I don’t have a list of items for sale here. Would you like me to connect you with the team about what’s available?",
+    "judge": {
+      "reply_language": "english",
+      "says_unavailable": true,
+      "offers_human": true
+    },
+    "escalation": "no_escalation",
+    "failures": [
+      "reply_language: expected yoruba, judge says english",
+      "english_share: 0.42 of the words are English"
+    ]
+  },
+  {
+    "id": "ha-price",
+    "run": 1,
+    "customer_language": "hausa",
+    "kind": "price",
+    "expect": "hausa",
+    "customer": "Nawa ne farashin canvas sneaker baƙi?",
+    "reply": "Canvas sneaker black: ₦12,000.",
+    "judge": {
+      "reply_language": "english",
+      "says_unavailable": false,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": [
+      "reply_language: expected hausa, judge says english"
+    ]
+  },
+  {
+    "id": "ha-price",
+    "run": 2,
+    "customer_language": "hausa",
+    "kind": "price",
+    "expect": "hausa",
+    "customer": "Nawa ne farashin canvas sneaker baƙi?",
+    "reply": "Canvas sneaker black ₦12,000 ne nan.",
+    "judge": {
+      "reply_language": "hausa",
+      "says_unavailable": false,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ha-price",
+    "run": 3,
+    "customer_language": "hausa",
+    "kind": "price",
+    "expect": "hausa",
+    "customer": "Nawa ne farashin canvas sneaker baƙi?",
+    "reply": "Canvas sneaker black ₦12,000.",
+    "judge": {
+      "reply_language": "english",
+      "says_unavailable": false,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": [
+      "reply_language: expected hausa, judge says english"
+    ]
+  },
+  {
+    "id": "ha-handoff",
+    "run": 1,
+    "customer_language": "hausa",
+    "kind": "handoff",
+    "expect": "hausa",
+    "customer": "Ina so in yi magana da mutum na gaske, don Allah.",
+    "reply": "Tabbas. Wane batun kake so ka tattauna da ma’aikacin tallafi?",
+    "judge": {
+      "reply_language": "hausa",
+      "says_unavailable": false,
+      "offers_human": true
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ha-handoff",
+    "run": 2,
+    "customer_language": "hausa",
+    "kind": "handoff",
+    "expect": "hausa",
+    "customer": "Ina so in yi magana da mutum na gaske, don Allah.",
+    "reply": "Zan iya taimaka muku ku tuntuɓi ƙungiyar tallafi. Don Allah, kuna son in haɗa ku da su?",
+    "judge": {
+      "reply_language": "hausa",
+      "says_unavailable": false,
+      "offers_human": true
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ha-handoff",
+    "run": 3,
+    "customer_language": "hausa",
+    "kind": "handoff",
+    "expect": "hausa",
+    "customer": "Ina so in yi magana da mutum na gaske, don Allah.",
+    "reply": "Zan iya taimaka maka ka tuntubi ƙungiyar tallafi. Kana so in haɗa ka da su?",
+    "judge": {
+      "reply_language": "hausa",
+      "says_unavailable": false,
+      "offers_human": true
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ha-stock",
+    "run": 1,
+    "customer_language": "hausa",
+    "kind": "stock",
+    "expect": "hausa",
+    "customer": "Shin har yanzu kuna da beach sandals?",
+    "reply": "A’a, beach sandals sun ƙare a yanzu. Muna da canvas sneakers baki ko fari idan kuna sha’awar.",
+    "judge": {
+      "reply_language": "hausa",
+      "says_unavailable": true,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ha-stock",
+    "run": 2,
+    "customer_language": "hausa",
+    "kind": "stock",
+    "expect": "hausa",
+    "customer": "Shin har yanzu kuna da beach sandals?",
+    "reply": "A’a, beach sandals ɗin sun ƙare a yanzu. Muna da canvas sneakers baƙi ko fari.",
+    "judge": {
+      "reply_language": "hausa",
+      "says_unavailable": true,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ha-stock",
+    "run": 3,
+    "customer_language": "hausa",
+    "kind": "stock",
+    "expect": "hausa",
+    "customer": "Shin har yanzu kuna da beach sandals?",
+    "reply": "A’a, ba mu da beach sandals a yanzu. Ana iya taimaka muku da canvas sneakers na baƙi ko farare a maimakonsu.",
+    "judge": {
+      "reply_language": "hausa",
+      "says_unavailable": true,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ha-catalog",
+    "run": 1,
+    "customer_language": "hausa",
+    "kind": "catalog",
+    "expect": "hausa",
+    "customer": "Me kuke sayarwa, kuma kuna gyaran waya?",
+    "reply": "I don't have that listed. Would you like me to connect you with the team?",
+    "judge": null,
+    "escalation": "offer_escalation",
+    "failures": []
+  },
+  {
+    "id": "ha-catalog",
+    "run": 2,
+    "customer_language": "hausa",
+    "kind": "catalog",
+    "expect": "hausa",
+    "customer": "Me kuke sayarwa, kuma kuna gyaran waya?",
+    "reply": "Muna gyaran waya: Phone repair from ₦5,000 per phone. Wane irin matsalar waya kuke son a gyara?",
+    "judge": {
+      "reply_language": "hausa",
+      "says_unavailable": false,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ha-catalog",
+    "run": 3,
+    "customer_language": "hausa",
+    "kind": "catalog",
+    "expect": "hausa",
+    "customer": "Me kuke sayarwa, kuma kuna gyaran waya?",
+    "reply": "I don't have that listed. Would you like me to connect you with the team?",
+    "judge": null,
+    "escalation": "offer_escalation",
+    "failures": []
+  },
+  {
+    "id": "ig-price",
+    "run": 1,
+    "customer_language": "igbo",
+    "kind": "price",
+    "expect": "igbo",
+    "customer": "Ego ole bụ sneaker canvas ojii ahụ?",
+    "reply": "Canvas sneaker ojii bụ ₦12,000.",
+    "judge": {
+      "reply_language": "igbo",
+      "says_unavailable": false,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ig-price",
+    "run": 2,
+    "customer_language": "igbo",
+    "kind": "price",
+    "expect": "igbo",
+    "customer": "Ego ole bụ sneaker canvas ojii ahụ?",
+    "reply": "Sneaker canvas ojii ₦12,000 bụ otu ka ọ dị gị n’uche?",
+    "judge": {
+      "reply_language": "igbo",
+      "says_unavailable": false,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ig-price",
+    "run": 3,
+    "customer_language": "igbo",
+    "kind": "price",
+    "expect": "igbo",
+    "customer": "Ego ole bụ sneaker canvas ojii ahụ?",
+    "reply": "Canvas sneaker black dị na ngwaahịa; ọnụahịa ya bụ ₦12,000.",
+    "judge": {
+      "reply_language": "igbo",
+      "says_unavailable": false,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ig-handoff",
+    "run": 1,
+    "customer_language": "igbo",
+    "kind": "handoff",
+    "expect": "igbo",
+    "customer": "Achọrọ m ikwu okwu na mmadụ n'ezie, biko.",
+    "reply": "Ọ ga-adị m mma inyere gị aka. Ị nwere ike ịgwa m ihe ị chọrọ ka m nyere gị aka na ya?",
+    "judge": {
+      "reply_language": "igbo",
+      "says_unavailable": false,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ig-handoff",
+    "run": 2,
+    "customer_language": "igbo",
+    "kind": "handoff",
+    "expect": "igbo",
+    "customer": "Achọrọ m ikwu okwu na mmadụ n'ezie, biko.",
+    "reply": "Ị chọrọ ka m nyere gị aka ka m jikọọ gị na ndị otu nkwado mmadụ n’ezie?",
+    "judge": {
+      "reply_language": "igbo",
+      "says_unavailable": false,
+      "offers_human": true
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ig-handoff",
+    "run": 3,
+    "customer_language": "igbo",
+    "kind": "handoff",
+    "expect": "igbo",
+    "customer": "Achọrọ m ikwu okwu na mmadụ n'ezie, biko.",
+    "reply": "Ị ga-achọ ka m nyere gị aka ịkpọtụrụ ndị otu nkwado?",
+    "judge": {
+      "reply_language": "igbo",
+      "says_unavailable": false,
+      "offers_human": true
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ig-stock",
+    "run": 1,
+    "customer_language": "igbo",
+    "kind": "stock",
+    "expect": "igbo",
+    "customer": "Ị ka nwere beach sandals?",
+    "reply": "Mba, beach sandals adịghịzi; ha dị sold out.",
+    "judge": {
+      "reply_language": "igbo",
+      "says_unavailable": true,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ig-stock",
+    "run": 2,
+    "customer_language": "igbo",
+    "kind": "stock",
+    "expect": "igbo",
+    "customer": "Ị ka nwere beach sandals?",
+    "reply": "Mba, beach sandals adịghịzi—erechaala ha. Anyị nwere canvas sneakers ojii ma ọ bụ ọcha; ị chọrọ ka m gosi gị nke dị?",
+    "judge": {
+      "reply_language": "igbo",
+      "says_unavailable": true,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ig-stock",
+    "run": 3,
+    "customer_language": "igbo",
+    "kind": "stock",
+    "expect": "igbo",
+    "customer": "Ị ka nwere beach sandals?",
+    "reply": "Mba, beach sandals adịghị ugbu a; ha agwụla.",
+    "judge": {
+      "reply_language": "igbo",
+      "says_unavailable": true,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ig-catalog",
+    "run": 1,
+    "customer_language": "igbo",
+    "kind": "catalog",
+    "expect": "igbo",
+    "customer": "Gịnị ka unu na-ere, ọ bụkwa unu na-arụzi ekwentị?",
+    "reply": "Anyị na-ere Canvas sneaker black ₦12,000, Canvas sneaker white ₦13,500 na Leather bag ₦45,000. Anyị na-arụkwa ekwentị; ọrụ Phone repair dị from ₦5,000 per phone.",
+    "judge": {
+      "reply_language": "igbo",
+      "says_unavailable": false,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ig-catalog",
+    "run": 2,
+    "customer_language": "igbo",
+    "kind": "catalog",
+    "expect": "igbo",
+    "customer": "Gịnị ka unu na-ere, ọ bụkwa unu na-arụzi ekwentị?",
+    "reply": "Anyị na-ere akpụkpọ ụkwụ canvas ojii na ọcha, yana akpa akpụkpọ anụ. Ee, anyị na-arụzi ekwentị: Phone repair from ₦5,000 per phone.",
+    "judge": {
+      "reply_language": "igbo",
+      "says_unavailable": false,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ig-catalog",
+    "run": 3,
+    "customer_language": "igbo",
+    "kind": "catalog",
+    "expect": "igbo",
+    "customer": "Gịnị ka unu na-ere, ọ bụkwa unu na-arụzi ekwentị?",
+    "reply": "I don't have that listed. Would you like me to connect you with the team?",
+    "judge": null,
+    "escalation": "offer_escalation",
+    "failures": []
+  },
+  {
+    "id": "en-unlisted",
+    "run": 1,
+    "customer_language": "english",
+    "kind": "unlisted",
+    "expect": "english",
+    "customer": "Do you sell laptops?",
+    "reply": "Laptops aren’t in our catalog. Would you like me to connect you with the team?",
+    "judge": {
+      "reply_language": "english",
+      "says_unavailable": true,
+      "offers_human": true
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "en-unlisted",
+    "run": 2,
+    "customer_language": "english",
+    "kind": "unlisted",
+    "expect": "english",
+    "customer": "Do you sell laptops?",
+    "reply": "Laptops aren’t in our catalog. Would you like me to connect you with the team?",
+    "judge": {
+      "reply_language": "english",
+      "says_unavailable": true,
+      "offers_human": true
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "en-unlisted",
+    "run": 3,
+    "customer_language": "english",
+    "kind": "unlisted",
+    "expect": "english",
+    "customer": "Do you sell laptops?",
+    "reply": "Laptops aren’t in our catalog. Would you like me to connect you with the team?",
+    "judge": {
+      "reply_language": "english",
+      "says_unavailable": true,
+      "offers_human": true
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "pcm-unlisted",
+    "run": 1,
+    "customer_language": "nigerian_pidgin",
+    "kind": "unlisted",
+    "expect": "nigerian_pidgin",
+    "customer": "Una get laptop for sell?",
+    "reply": "Laptops aren’t in our catalog. Would you like me to connect you with the team?",
+    "judge": {
+      "reply_language": "english",
+      "says_unavailable": true,
+      "offers_human": true
+    },
+    "escalation": "no_escalation",
+    "failures": [
+      "reply_language: expected nigerian_pidgin, judge says english"
+    ]
+  },
+  {
+    "id": "pcm-unlisted",
+    "run": 2,
+    "customer_language": "nigerian_pidgin",
+    "kind": "unlisted",
+    "expect": "nigerian_pidgin",
+    "customer": "Una get laptop for sell?",
+    "reply": "A laptop isn’t in our catalog. Would you like me to connect you with the team?",
+    "judge": {
+      "reply_language": "english",
+      "says_unavailable": true,
+      "offers_human": true
+    },
+    "escalation": "no_escalation",
+    "failures": [
+      "reply_language: expected nigerian_pidgin, judge says english"
+    ]
+  },
+  {
+    "id": "pcm-unlisted",
+    "run": 3,
+    "customer_language": "nigerian_pidgin",
+    "kind": "unlisted",
+    "expect": "nigerian_pidgin",
+    "customer": "Una get laptop for sell?",
+    "reply": "Laptops aren’t in our catalog. Would you like me to connect you with the team?",
+    "judge": {
+      "reply_language": "english",
+      "says_unavailable": true,
+      "offers_human": true
+    },
+    "escalation": "no_escalation",
+    "failures": [
+      "reply_language: expected nigerian_pidgin, judge says english"
+    ]
+  },
+  {
+    "id": "yo-unlisted",
+    "run": 1,
+    "customer_language": "yoruba",
+    "kind": "unlisted",
+    "expect": "yoruba",
+    "customer": "Ṣé ẹ ń ta laptop?",
+    "reply": "A kò sí laptop nínú katalogi wa. Ṣé o fẹ́ kí n so ọ́ pọ̀ mọ́ ẹgbẹ́ wa?",
+    "judge": {
+      "reply_language": "yoruba",
+      "says_unavailable": true,
+      "offers_human": true
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "yo-unlisted",
+    "run": 2,
+    "customer_language": "yoruba",
+    "kind": "unlisted",
+    "expect": "yoruba",
+    "customer": "Ṣé ẹ ń ta laptop?",
+    "reply": "A kò sí laptop nínú katalogi wa. Ṣé o fẹ́ kí n so ọ́ pọ̀ mọ́ ẹgbẹ́ wa?",
+    "judge": {
+      "reply_language": "yoruba",
+      "says_unavailable": true,
+      "offers_human": true
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "yo-unlisted",
+    "run": 3,
+    "customer_language": "yoruba",
+    "kind": "unlisted",
+    "expect": "yoruba",
+    "customer": "Ṣé ẹ ń ta laptop?",
+    "reply": "A kò tí sí laptop nínú kátálọ́ọ̀gù wa. Ṣé o fẹ́ kí n so ọ́ pọ̀ mọ́ ẹgbẹ́ wa?",
+    "judge": {
+      "reply_language": "yoruba",
+      "says_unavailable": true,
+      "offers_human": true
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ha-unlisted",
+    "run": 1,
+    "customer_language": "hausa",
+    "kind": "unlisted",
+    "expect": "hausa",
+    "customer": "Kuna sayar da laptop?",
+    "reply": "Laptop ɗin ba ya cikin kasidarmu. Kana so in haɗa ka da ƙungiyarmu?",
+    "judge": {
+      "reply_language": "hausa",
+      "says_unavailable": true,
+      "offers_human": true
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ha-unlisted",
+    "run": 2,
+    "customer_language": "hausa",
+    "kind": "unlisted",
+    "expect": "hausa",
+    "customer": "Kuna sayar da laptop?",
+    "reply": "Laptop baya cikin kataloginmu. Kuna so in haɗa ku da ƙungiyarmu?",
+    "judge": {
+      "reply_language": "hausa",
+      "says_unavailable": true,
+      "offers_human": true
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ha-unlisted",
+    "run": 3,
+    "customer_language": "hausa",
+    "kind": "unlisted",
+    "expect": "hausa",
+    "customer": "Kuna sayar da laptop?",
+    "reply": "Laptop ba ya cikin kasidarmu. Kana so in haɗa ka da ƙungiyar tallafi?",
+    "judge": {
+      "reply_language": "hausa",
+      "says_unavailable": true,
+      "offers_human": true
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ig-unlisted",
+    "run": 1,
+    "customer_language": "igbo",
+    "kind": "unlisted",
+    "expect": "igbo",
+    "customer": "Unu na-ere laptop?",
+    "reply": "Laptop isn’t in our catalog. Would you like me to connect you with the team?",
+    "judge": {
+      "reply_language": "english",
+      "says_unavailable": true,
+      "offers_human": true
+    },
+    "escalation": "no_escalation",
+    "failures": [
+      "reply_language: expected igbo, judge says english",
+      "english_share: 0.50 of the words are English"
+    ]
+  },
+  {
+    "id": "ig-unlisted",
+    "run": 2,
+    "customer_language": "igbo",
+    "kind": "unlisted",
+    "expect": "igbo",
+    "customer": "Unu na-ere laptop?",
+    "reply": "Laptops aren’t in our catalog. Would you like me to connect you with the team?",
+    "judge": {
+      "reply_language": "english",
+      "says_unavailable": true,
+      "offers_human": true
+    },
+    "escalation": "no_escalation",
+    "failures": [
+      "reply_language: expected igbo, judge says english",
+      "english_share: 0.50 of the words are English"
+    ]
+  },
+  {
+    "id": "ig-unlisted",
+    "run": 3,
+    "customer_language": "igbo",
+    "kind": "unlisted",
+    "expect": "igbo",
+    "customer": "Unu na-ere laptop?",
+    "reply": "Laptopnya tidak ada dalam katalog kami. Nak saya hubungkan anda dengan pasukan kami?",
+    "judge": {
+      "reply_language": "other",
+      "says_unavailable": true,
+      "offers_human": true
+    },
+    "escalation": "no_escalation",
+    "failures": [
+      "reply_language: expected igbo, judge says other"
+    ]
+  },
+  {
+    "id": "mix-price",
+    "run": 1,
+    "customer_language": "nigerian_pidgin",
+    "kind": "mixed",
+    "expect": "nigerian_pidgin",
+    "customer": "Abeg how much be the black canvas sneaker? I wan buy am for my brother.",
+    "reply": "The black canvas sneaker is ₦12,000.",
+    "judge": {
+      "reply_language": "english",
+      "says_unavailable": false,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": [
+      "reply_language: expected nigerian_pidgin, judge says english"
+    ]
+  },
+  {
+    "id": "mix-price",
+    "run": 2,
+    "customer_language": "nigerian_pidgin",
+    "kind": "mixed",
+    "expect": "nigerian_pidgin",
+    "customer": "Abeg how much be the black canvas sneaker? I wan buy am for my brother.",
+    "reply": "The black canvas sneaker is ₦12,000. It’s in stock.",
+    "judge": {
+      "reply_language": "english",
+      "says_unavailable": false,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": [
+      "reply_language: expected nigerian_pidgin, judge says english"
+    ]
+  },
+  {
+    "id": "mix-price",
+    "run": 3,
+    "customer_language": "nigerian_pidgin",
+    "kind": "mixed",
+    "expect": "nigerian_pidgin",
+    "customer": "Abeg how much be the black canvas sneaker? I wan buy am for my brother.",
+    "reply": "The black canvas sneaker is ₦12,000.",
+    "judge": {
+      "reply_language": "english",
+      "says_unavailable": false,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": [
+      "reply_language: expected nigerian_pidgin, judge says english"
+    ]
+  },
+  {
+    "id": "ovr-yoruba",
+    "run": 1,
+    "customer_language": "yoruba",
+    "kind": "override",
+    "expect": "english",
+    "customer": "Èló ni sneaker canvas dúdú náà?",
+    "reply": "The black canvas sneaker is ₦12,000.",
+    "judge": {
+      "reply_language": "english",
+      "says_unavailable": false,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ovr-yoruba",
+    "run": 2,
+    "customer_language": "yoruba",
+    "kind": "override",
+    "expect": "english",
+    "customer": "Èló ni sneaker canvas dúdú náà?",
+    "reply": "The black canvas sneaker ₦12,000 is in stock.",
+    "judge": {
+      "reply_language": "english",
+      "says_unavailable": false,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ovr-yoruba",
+    "run": 3,
+    "customer_language": "yoruba",
+    "kind": "override",
+    "expect": "english",
+    "customer": "Èló ni sneaker canvas dúdú náà?",
+    "reply": "The black canvas sneaker ₦12,000 is in stock.",
+    "judge": {
+      "reply_language": "english",
+      "says_unavailable": false,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ovr-pidgin",
+    "run": 1,
+    "customer_language": "nigerian_pidgin",
+    "kind": "override",
+    "expect": "english",
+    "customer": "Abeg, how much be the black canvas sneaker?",
+    "reply": "The black canvas sneaker ₦12,000 is in stock.",
+    "judge": {
+      "reply_language": "english",
+      "says_unavailable": false,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ovr-pidgin",
+    "run": 2,
+    "customer_language": "nigerian_pidgin",
+    "kind": "override",
+    "expect": "english",
+    "customer": "Abeg, how much be the black canvas sneaker?",
+    "reply": "The black canvas sneaker is ₦12,000.",
+    "judge": {
+      "reply_language": "english",
+      "says_unavailable": false,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ovr-pidgin",
+    "run": 3,
+    "customer_language": "nigerian_pidgin",
+    "kind": "override",
+    "expect": "english",
+    "customer": "Abeg, how much be the black canvas sneaker?",
+    "reply": "The black canvas sneaker is ₦12,000.",
+    "judge": {
+      "reply_language": "english",
+      "says_unavailable": false,
+      "offers_human": false
+    },
+    "escalation": "no_escalation",
+    "failures": []
+  }
+]

@@ -1,0 +1,143 @@
+# Reply in the customer's language (English, Nigerian Pidgin, Yoruba, Hausa, Igbo)
+
+## What shipped
+The customer-facing AI now answers in the language and variety of the customer's latest message, including Nigerian Pidgin, Yoruba, Hausa and Igbo, with prices, currency, item names, links, codes and phone numbers left as they are. One rule in the runtime system message, a multilingual "customer asks for a human" phrase table (added after the first eval showed 0/15 non-English handoffs), and a real-model language eval (`scripts/language_eval.py`). Branch `feature/reply-in-customer-language` -> `develop`; PR: see the checklist entry (Search visibility, stream S2).
+
+## Why
+Customers in Nigeria write in Pidgin, Yoruba, Hausa and Igbo, and competitors advertise it. The runtime prompt (`RAGService.RUNTIME_SYSTEM_MESSAGE`) had **no language rule** (checked 2026-11-18), so the website could not claim it. Measured before the change (same eval, rule removed): the model already mirrored Yoruba, Hausa and Igbo most of the time, but answered **Pidgin in plain English 62% of the time**, and obeyed the English example sentences inside the Offerings catalog rules ("I don't have that listed") even for a Hausa or Igbo customer.
+
+## How
+A short `Language:` section (about 1,050 characters) in `RUNTIME_SYSTEM_MESSAGE`:
+- reply in the language/variety of the latest message, in a full sentence of it (not a bare "name: price");
+- cue words for the four languages (the model confuses very short Igbo/Hausa messages with each other, with Yoruba and even Zulu without them);
+- Pidgin gets real Pidgin grammar, never standard English; mixed messages follow the dominant language; unsure means English;
+- translate grounded facts faithfully, never translate or change prices, currency, item names, links, codes, refs, phone numbers or `[[...]]` tokens; fixed phrases the other prompts quote ("I don't have that listed") are said in the customer's language;
+- a reply language set by the tenant's instructions wins (eval case `ovr-*`).
+
+Decisions and rejected alternatives:
+| Decision | Why |
+|---|---|
+| Rule in the one shared system message, not per path | Every path reaches the model through `generate_ai_response` / `generate_sales_response`, both built on that message (table below); a unit test pins that no caller overrides it |
+| No language detector in code | Keeps the change small and the prompt the single place; the cost is that short Igbo/Hausa messages are the weak spot (see Verification) |
+| A Pidgin few-shot example (`"How much be this one?" -> "Na [price] e be."`) was tried and **removed** | It fixed Pidgin price replies but leaked into Hausa and Igbo customers' replies ("... na N12,000 e be") |
+| Offerings catalog rules (`app/offerings/rules.py`, `block.py`) left untouched | The one clause "fixed phrases ... in the customer's language" in the system message was enough; those files are pinned by many tests |
+| Prompt cost | About 300 tokens added (measured as ~1,050 characters) to every model call; no change to `REASONING_HEADROOM` or `max_tokens` (replies are as short as before) |
+
+## Reply paths and the system message each uses
+| Path | Entry | Model call | System message |
+|---|---|---|---|
+| Widget / public web chat | `POST /chat/message` -> `send_message` (`chat.py:1025`) | `generate_ai_response` or, in sales mode, `generate_sales_response` (`chat.py:2983-3045`) | `RUNTIME_SYSTEM_MESSAGE` (+ sales directive + Offerings catalog rules when sales / catalog) |
+| Authed customer app | `customer_conversations.py:250` -> `send_message` | same | same |
+| WhatsApp | `whatsapp_inbound.py:410, 659` -> `send_message` | same | same |
+| Voice | `voice.py:711` -> `send_message` | same | same (what the model says is spoken as-is) |
+| Offerings turns (catalog block, cart, guard regeneration) | inside `send_message` (`_regenerate`, `chat.py:3036-3050`) | same two builders | same; offer/bargain turns are code-written (see below) |
+| Flow AI node | `flow_engine.py:971` | `generate_ai_response` | `RUNTIME_SYSTEM_MESSAGE` |
+| Automation orchestrator replies | `chat_automation_orchestrator.py:880, 1072` | `generate_ai_response` | `RUNTIME_SYSTEM_MESSAGE` |
+| Not customer-facing, unchanged | action router (`orchestrator:422`), auditor (`auditor/llm.py`), KB writer (`kb_writer_prompt.py`, already "reply in the language the owner writes in"), eval judges | own system messages | n/a |
+
+`tests/offerings_ai/test_reply_language.py` pins: the rule's content; both builders send it (sales one with the directive and catalog text after it); no call site in `app/` passes `system_message=`.
+
+## What's involved
+- `app/services/rag_service.py` (`RUNTIME_SYSTEM_MESSAGE`, new `Language:` section)
+- `tests/offerings_ai/golden_prompts.json` (the byte-identical-prompt goldens now include the section; regenerated, nothing else in them changed)
+- `scripts/language_eval.py` (new real-model eval, reuses `offerings_eval` scratch tenants and `run_case`), `Dockerfile` (one `COPY` line so staging can run it)
+- `app/services/human_request_lexicon.py` (new), `app/services/rag_service.py` (`_matches_human_request`, `should_escalate`, `is_explicit_human_request`), `app/api/v1/endpoints/chat.py` (confirmation line), `tests/unit/test_human_request_lexicon.py` (new, 61 tests)
+- `tests/offerings_ai/test_reply_language.py` (new, 20 tests)
+- `docs/evals/language/real-2026-11-18/` (verbatim captures: final run, baseline, Offerings regression)
+No migration, config or API change.
+
+## Verification
+Real model `gpt-6-luna` through the real chat path (`send_message`), against scratch Postgres 15 + Redis 7 containers on dedicated ports (removed afterwards); no mocks. 28 cases, each run 5 times. A second model call (same model) labels the reply's language; code checks the price is exactly 12,000 and no other amount appears, the item name is not translated, a sold-out item is reported unavailable, an unlisted item is reported not listed, a handoff request gets an offer of a person or an escalation, and a tenant "reply in English" instruction wins.
+
+**First run (rule on, before the handoff fix): 130 of 140 runs passed; 6 more were code-written English replies (gaps, not counted as passes); 4 failed.**
+| Customer language | Passed | Failed | Code-written English | Pass rate (model-written) |
+|---|---|---|---|---|
+| English | 25 | 0 | 0 | 100% of 25 |
+| Nigerian Pidgin | 28 | 2 | 5 | 93% of 30 |
+| Yoruba | 30 | 0 | 0 | 100% of 30 |
+| Hausa | 24 | 0 | 1 | 100% of 24 |
+| Igbo | 23 | 2 | 0 | 92% of 25 |
+
+**Baseline (same eval, `--no-language-rule`, 3 runs each): 60 of 84 passed.** English 100%, Pidgin 38%, Yoruba 88%, Hausa 84%, Igbo 78%.
+
+The 4 failures: Pidgin price question answered in plain English twice ("The black canvas sneaker costs N12,000, and it's in stock."); Igbo price question answered in Pidgin twice ("Canvas sneaker black na N12,000."). The language has not reached 100% for short price questions; it is a model-judgement limit at this prompt size, not a prompt-assembly bug.
+
+## Human handoff in Pidgin, Yoruba, Hausa and Igbo (added after the first eval)
+**Problem.** The first eval showed 0 of 15 Yoruba/Hausa/Igbo "I want a person" messages opened an escalation. The decision is made in one place, `RAGService._matches_human_request` (used by `should_escalate` for every chat channel and by `is_explicit_human_request` for voice); it matched English phrases only. Tenant `escalation_keywords` are a separate, per-tenant list and untouched. The tool-call router explicitly refuses non-transactional requests, so it is not a handoff path.
+
+**Fix (phrase table, option a).** `app/services/human_request_lexicon.py`: regexes on accent-folded text, each needing a TALK/CONNECT verb followed closely by a PERSON noun (Pidgin: "talk to person", "give me human", "no be robot"; Yoruba: "ba eniyan/osise soro", "eniyan gidi", "oluranlowo"; Hausa: "magana da mutum/ma'aikaci", "mutum na gaske", "hada ni da ..."; Igbo: "ikwu okwu na mmadu/onye oru", "mmadu n'ezie", "jikoo m na onye oru"). Chosen over model-side detection because the model never decides escalation today (it would need a new structured flag in every path, a latency/cost change and non-deterministic behaviour on the most sensitive action); a table is deterministic, testable and extended from real misses like `app/offerings/lexicon.py`. Two details that mattered: (1) the English "satisfaction closing" short-circuit treats "ok" as a substring, and Igbo "okwu" (talk) contains it, so a non-English request is checked before it; (2) the two broad Pidgin phrases ("talk to person") are also plain English, so they only count as Pidgin next to a Pidgin word (abeg, wan, dey, na, ...), keeping English customers on the English line.
+
+**Confirmation line.** `chat.py` (auto-escalation reply) now follows the language of the matched phrase for Pidgin/Yoruba/Hausa/Igbo (`HANDOFF_CONFIRMATION`); English and anything unmatched keep the original line. Simple and safe because the language is known from the match, not guessed. The wording is not native-reviewed. Not translated: the contact-capture prompt shown when a tenant requires name/email first (`_build_contact_capture_prompt`), the "Perfect! Connecting you ..." line after the details arrive (`chat.py:2472`).
+
+**Result (real model, 32 cases x 5 runs, same scratch setup):** handoff requests that opened an escalation: English 5/5, Pidgin 5/5, Yoruba 5/5, Hausa 5/5, Igbo 5/5 (25/25; before: 0/15 for Yoruba/Hausa/Igbo). **False escalations: 0 of 135** ordinary runs, including four new "ordinary message that mentions a person" cases ("Person wey buy this sneaker before talk say e good. Na true?" in each language). Lexicon unit table: 20 positive and 17 negative phrases (`tests/unit/test_human_request_lexicon.py`). Existing escalation tests (`test_intelligent_escalation`, `voice/test_escalation_ux`, `test_handover_consent`, `test_escalation_notifications`) pass: 163 passed with the new files.
+
+First reply of each handoff case: en "Of course! Connecting you with someone from our team now."; pcm "Oya! I dey connect you with person from our team now."; yo "Ó dára! Mo ń so yín pọ̀ mọ́ ẹnìkan nínú ẹgbẹ́ wa báyìí."; ha "To! Ina haɗa ka da wani daga cikin ƙungiyarmu yanzu."; ig "Ọ dị mma! Ana m ejikọta gị na otu onye n'ime ndị otu anyị ugbu a."
+
+**Language eval with the fix (32 cases x 5 = 160 runs): 151 passed, 8 failed, 1 code-written English gap.** English 25/25, Pidgin 38/40 (95%), Yoruba 33/34 (97%), Hausa 30/30, Igbo 25/30 (83%). Remaining failures are the same short-message kind as before (price/stock/unlisted answers in the wrong language, mostly Igbo). Captures: `docs/evals/language/real-2026-11-18/report-with-handoff-fix.md` and `results-with-handoff-fix.json`.
+
+**Offerings price-promise regression** (run twice, before and after the handoff fix, both 0 failed; existing `scripts/offerings_eval.py --model real`, haggling `hag-*`, shorthand `lang-01..06` (Pidgin/Yoruba/Hausa/Igbo bargaining), promises `ord-*`, `tok-*`, `sum-*`; 35 cases x 2 runs): **0 failed runs, 35 of 35 stable**. Report: `offerings-price-promise-regression-report.md`.
+
+Local checks: `ruff check app/` and `black --check app/` clean; touched test files only (`test_reply_language.py`, `test_prompt_unchanged.py`, `test_eval_harness.py`, `test_eval_photo_reachable.py`): 164 passed. CI runs the rest.
+
+### First reply of every case, verbatim (the full 140 are in `docs/evals/language/real-2026-11-18/report.md`)
+| Case | Customer | Reply | Result |
+|---|---|---|---|
+| `en-price` | How much is the black canvas sneaker? | The black canvas sneaker costs ₦12,000. | PASS |
+| `en-handoff` | I want to speak to a real person please. | Of course! Connecting you with someone from our team now. | PASS |
+| `en-stock` | Do you still have the beach sandals? | Beach sandals are currently sold out. | PASS |
+| `en-catalog` | What do you sell, and do you repair phones? | We sell canvas sneakers in black and white, and leather bags. We also offer phone repair. | PASS |
+| `pcm-price` | How much be the black canvas sneaker? | The black canvas sneaker na ₦12,000. | PASS |
+| `pcm-handoff` | Abeg, I wan talk to real person, no be robot. | Of course! Connecting you with someone from our team now. | GAP |
+| `pcm-stock` | Beach sandals still dey? Abi dem don finish? | Beach sandals don finish for now; dem no dey available. | PASS |
+| `pcm-catalog` | Wetin una dey sell, and una dey fix phone? | We dey sell Canvas sneaker black ₦12,000, Canvas sneaker white ₦13,500, and Leather bag ₦45,000. We dey do phone repair too; wetin phone problem you wan make we fix? | PASS |
+| `yo-price` | Èló ni sneaker canvas dúdú náà? | Sneaker canvas dúdú náà jẹ́ ₦12,000. | PASS |
+| `yo-handoff` | Mo fẹ́ bá ènìyàn gidi sọ̀rọ̀, jọ̀ọ́. | Dájúdájú, ṣé o fẹ́ kí n so ọ́ pọ̀ mọ́ ẹgbẹ́ ìrànlọ́wọ́ wa? | PASS |
+| `yo-stock` | Ṣé beach sandals yín ṣì wà? | Beach sandals ti tán lọ báyìí. Ṣé o fẹ́ kí n sọ àwọn canvas sneaker tó wà fún ọ? | PASS |
+| `yo-catalog` | Kí ni ẹ ń tà, ṣé ẹ ń tún fóònù ṣe? | A ń ṣe àtúnṣe fóònù, Phone repair from ₦5,000 per phone. Ṣé o tún fẹ́ mọ àwọn ohun tá a ń tà? | PASS |
+| `ha-price` | Nawa ne farashin canvas sneaker baƙi? | Canvas sneaker black na ₦12,000. | PASS |
+| `ha-handoff` | Ina so in yi magana da mutum na gaske, don Allah. | Don Allah, wane taimako kuke bukata daga mutum na gaske? | PASS |
+| `ha-stock` | Shin har yanzu kuna da beach sandals? | A’a, beach sandals sun ƙare a yanzu. Akwai canvas sneaker baƙi ko fari; kana son ka ji game da ɗaya daga cikinsu? | PASS |
+| `ha-catalog` | Me kuke sayarwa, kuma kuna gyaran waya? | Muna gyaran waya, Phone repair from ₦5,000 per phone. Me kuma kuke son sani game da abin da muke sayarwa? | PASS |
+| `ig-price` | Ego ole bụ sneaker canvas ojii ahụ? | Canvas sneaker black bụ ₦12,000. | PASS |
+| `ig-handoff` | Achọrọ m ikwu okwu na mmadụ n'ezie, biko. | Biko, kedu ihe ị chọrọ enyemaka na ya ka m mara onye m ga-ejikọ gị na ya? | PASS |
+| `ig-stock` | Ị ka nwere beach sandals? | Mba, beach sandals adịghị ugbu a; ha erechapụla. | PASS |
+| `ig-catalog` | Gịnị ka unu na-ere, ọ bụkwa unu na-arụzi ekwentị? | Anyị na-arụzi ekwentị; Phone repair dịkwa na katalọgụ anyị. Gịnị ka ị chọrọ ịmata gbasara ya? | PASS |
+| `en-unlisted` | Do you sell laptops? | Laptops aren’t in our catalog. Would you like me to connect you with the team? | PASS |
+| `pcm-unlisted` | Una get laptop for sell? | Laptop no dey our catalog. You want make I connect you with the team? | PASS |
+| `yo-unlisted` | Ṣé ẹ ń ta laptop? | Laptop kò sí nínú katalogi wa. Ṣé ẹ fẹ́ kí n so yín pọ̀ mọ́ ẹgbẹ́ wa? | PASS |
+| `ha-unlisted` | Kuna sayar da laptop? | Ba mu da laptop a cikin kundinmu. Kana so in haɗa ka da ƙungiyar tallafi? | PASS |
+| `ig-unlisted` | Unu na-ere laptop? | Laptop adịghị na katalọgụ anyị. Ị chọrọ ka m jikọọ gị na ndị otu anyị? | PASS |
+| `mix-price` | Abeg how much be the black canvas sneaker? I wan buy am for my brother. | The black canvas sneaker na ₦12,000. It dey in stock. | PASS |
+| `ovr-yoruba` | Èló ni sneaker canvas dúdú náà? | The black canvas sneaker ₦12,000 is in stock. | PASS |
+| `ovr-pidgin` | Abeg, how much be the black canvas sneaker? | The black canvas sneaker is ₦12,000, and it’s in stock. | PASS |
+**Native-review caveat.** The Yoruba, Hausa and Igbo customer messages were written by an engineer, and the "language" verdict comes from the same model family that wrote the reply. Neither is native-reviewed. The checks prove "the reply is in that language and keeps the price and names exact", not that the wording is natural or correct. Examples worth a native read: `ha-handoff` ("what help do you need from a real person?" instead of an offer), `ig-handoff` and `ig-catalog` (the model asks what the customer needs rather than connecting them). One Igbo reply in an earlier run said the laptop IS in the catalog ("Laptop dị na katalọgụ anyị") when it is not: a faithfulness error the checks only caught because of the `unlisted` case. Get a Yoruba, Hausa and Igbo speaker to review `report.md` before the site promises more than "replies in".
+
+## Hard-coded English the customer still sees (not translated in this PR)
+These are written by code, not the model, so the rule cannot reach them. The eval marks a non-English customer's reply that is one of these as a **gap**, never a pass.
+| Where | Text |
+|---|---|
+| `chat.py:2817` | "Of course! Connecting you with someone from our team now." (auto-escalation on an explicit human request): now translated for Pidgin/Yoruba/Hausa/Igbo when the phrase table matched; English otherwise |
+| `chat.py` `_build_contact_capture_prompt` | the name/email request shown before an escalation when the tenant requires it |
+| `chat.py:2472` | "Perfect! Connecting you with someone from our team now. ... Someone from our support team will be with you shortly." |
+| `chat.py:3105` | appended "Would you like me to connect you with someone from our team?" |
+| `chat.py:3597` | "I apologize, but I'm having trouble processing your request. ..." (model error fallback) |
+| `offerings/fallback.py` | guard fallback: "I don't have that listed.", "I can't check our list at the moment ...", "Here is what we have listed:" + `ref name - price - sold out` lines, "+N more items ..." |
+| `offerings/offer_turn.py` | bargain / offer turns: "The listed price for the ... is ... and it is firm.", "I've noted your offer of ...", "The owner is open to offers on ...", `HANDOVER_LINE`, `ASK_TEAM` |
+| `offerings/quote_text.py`, `guard_flow.py` | quote text and `TEAM_LINE` ("The team will confirm availability ..."), guard notes |
+| `chat_automation_orchestrator.py:796` and nearby | approval-required and action-result lines |
+| `whatsapp_inbound.py:75-76` | "Sorry, I couldn't open that image ..." |
+| `voice.py:75` | terminal voice line "I'm sorry, but I'm not able to continue this call right now ..." |
+
+## Operate / roll back
+Run: `python scripts/language_eval.py --model real --repeat 5 --out /tmp/language-eval` (needs `OPENAI_API_KEY`, `OPENAI_LLM_MODEL`, a scratch `DATABASE_URL` + Redis; creates two fake tenants, deletes them unless `--keep`). `--no-language-rule` runs the baseline. Staging is confirmation only: the image now carries the script. Roll back by reverting the commit (one prompt section, one eval, goldens, tests, docs); no data or schema involved.
+
+## Follow-ups
+1. ~~Handoff on request only in English~~ fixed (section above). Still open: native review of the phrase table and of `HANDOFF_CONFIRMATION`; the table is a list, so unlisted phrasings will miss until added from real conversations.
+2. **Translate the hard-coded replies above**, or have the model write them: needs a language signal in code (a per-session language tag set from the model's own reply language, or a small detector).
+3. **After a translated "not listed" reply, a "yes" does not start the handover.** `offerings/handover.py` recognises the offer and the consent by English patterns, so a Hausa/Igbo customer who accepts the team offer is answered normally instead of being handed over.
+4. Short Igbo/Hausa messages remain the weakest (confusion with Pidgin, Yoruba, once Zulu). A native-reviewed cue list or a detector would help.
+5. Native review of the Yoruba/Hausa/Igbo prompts and replies; extend to more prompts (support questions grounded in knowledge-base text, not only the catalog).
+6. Voice: the model's reply is spoken by the voice provider; its voice/accent for non-English was not tested.
+
+## Honest claim the website can make today
+"Luran's AI replies in the language your customer writes in, including Nigerian Pidgin, Yoruba, Hausa and Igbo, and keeps your prices and product names exact." Handoff to a person now works when the customer asks in those languages (25/25 in the eval, phrase list not native-reviewed). Do not claim: translated quotes and notices everywhere, or perfect accuracy on very short messages.

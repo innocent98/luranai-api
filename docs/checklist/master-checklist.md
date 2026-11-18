@@ -453,6 +453,20 @@ Why: B1 ranked and measured Explore; B2 lets customers react to posts, share the
 - [x] Task 18: FE guide B2 sections from LOCAL captures; staging capture run SKIPPED by the owner (2026-11-12)
 - [ ] Deferred: owner publishes the privacy wording (gate G1; extended draft in the B2 SOP); owner confirms no encrypted env sets either flag false; **record the attribution deploy date in the B2 SOP at promotion (Phase A baseline break; earlier web conversations are unattributed)**; deploy backend before the chat app sends `explore_channel_post`; ops confirms `uvicorn --proxy-headers` so the permalink IP limiter keys on the visitor; customer account deletion project (future purge must call `delete_customer_explore_data`); B3 (`interaction` downvote penalty, `seen_penalty`, `quality` from impressions, tenant post stats); production p95 monitoring and the threshold-triggered perf fix; per-customer daily event cap
 
+## Reply in the customer's language (English, Pidgin, Yoruba, Hausa, Igbo) — BUILT 2026-11-18 on `feature/reply-in-customer-language`, PR to `develop` open, not merged (Search visibility stream S2)
+Idea (owner): the AI answers in the language the customer writes in, so the site may claim Pidgin/Yoruba/Hausa/Igbo. SOP `docs/sop/reply_in_customer_language.md`; captures `docs/evals/language/real-2026-11-18/`.
+- [x] `Language:` section in `RAGService.RUNTIME_SYSTEM_MESSAGE` (reaches chat/widget, authed chat, WhatsApp, voice, Offerings turns, flow AI node, automation orchestrator); golden prompts regenerated
+- [x] Reply paths traced; hard-coded English replies listed (SOP)
+- [x] `scripts/language_eval.py` (real model, 28 cases x 5 runs, English/Pidgin/Yoruba/Hausa/Igbo + price, handoff, stock, unlisted, mixed, tenant-override): after the handoff fix 151/160 passed, 1 code-written English gap, 8 failed (first run 130/140); baseline without the rule 60/84
+- [x] Offerings price-promise regression (`hag`, `lang`, `ord`, `tok`, `sum`; 35 cases x 2): 0 failed
+- [x] Unit tests for prompt assembly (`tests/offerings_ai/test_reply_language.py`)
+- [ ] Native review of Yoruba, Hausa and Igbo prompts and replies
+- [ ] Staging confirmation run (`python scripts/language_eval.py --model real` inside the API image after the develop deploy)
+- [x] Human-handoff phrases in Pidgin/Yoruba/Hausa/Igbo (`app/services/human_request_lexicon.py`; was 0/15, now 25/25 in the real-model eval, 0/135 false escalations); confirmation line translated for those four
+- [ ] Native review of the handoff phrase table and confirmation lines
+- [ ] Follow-up: contact-capture prompt before escalation stays English
+- [ ] Follow-up: translate the code-written replies (escalation lines, Offerings fallback/offer turns, quote text, WhatsApp/voice errors) and the non-English consent after a "not listed" offer
+
 ## Backlog / upcoming
 - [ ] Reconcile all earlier modules into this checklist
 - [ ] Referral program: dashboard stream (marketer page + admin screens) is next, against `docs/fe-integration-guide-referral.md`
