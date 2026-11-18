@@ -25,6 +25,7 @@ _EXTRA = {
     "'": "",
     "`": "",
     "ß": "ss",
+    "ı": "i",
     "ى": "ي",
     "ـ": "",  # German sharp s; Arabic alef maqsura; tatweel
 }
@@ -173,6 +174,67 @@ HUMAN_REQUEST: list[tuple[str, str]] = [
         "arabic",
         r"(?:موظف|ممثل|وكيل)\s+(?:خدمه|خدمة)\s+(?:العملاء|الزبائن)|خدمه\s+العملاء|خدمة\s+العملاء",
     ),
+    # Hindi, Devanagari (no \\b: vowel signs are not word characters; "मुझे असली इंसान से बात करनी है")
+    (
+        "hindi",
+        r"(?:इंसान|इनसान|व्यक्ति|आदमी|एजेंट|प्रतिनिधि|कर्मचारी|कस्टमर\s*केयर|ग्राहक\s*सेवा|मनुष्य)"
+        r"(?:\s*\S+){0,3}?\s*(?:से|को)(?:\s*\S+){0,3}?\s*(?:बात|संपर्क|मिल|कनेक्ट|जुड़)",
+    ),
+    ("hindi", r"(?:असली|सच्चे|वास्तविक)\s+(?:इंसान|इनसान|व्यक्ति|आदमी)"),
+    ("hindi", r"(?:बात|संपर्क|कनेक्ट)\s*(?:\S+\s*){0,3}?(?:इंसान|एजेंट|प्रतिनिधि|कर्मचारी|कस्टमर\s*केयर)"),
+    # Hinglish, Hindi in Latin script ("mujhe insaan se baat karni hai")
+    (
+        "hinglish",
+        r"\b(?:insaan|insan|aadmi|admi|banda|vyakti|agent|representative|human|manushya|customer\s+care)\b"
+        r"(?:\W+\w+){0,3}?\W+(?:se|ko)\b(?:\W+\w+){0,3}?\W+(?:baat|baatcheet|connect|milna|milwa\w*|jod\w*)",
+    ),
+    (
+        "hinglish",
+        r"\b(?:baat|baatcheet|connect|jod\w*)\b(?:\W+\w+){0,4}?\W+(?:insaan|insan|aadmi|agent|human|"
+        r"representative|customer\s+care)\b",
+    ),
+    ("hinglish", r"\b(?:asli|sachche?)\s+(?:insaan|insan|aadmi)\b"),
+    # Indonesian ("saya ingin bicara dengan orang sungguhan")
+    (
+        "indonesian",
+        rf"\b(?:bicara|berbicara|bercakap|ngobrol|hubungi|menghubungi|hubungkan|sambungkan|berkomunikasi)\b{_GAP}"
+        r"(?:dengan|sama|ke|pada|kepada)\b(?:\W+\w+){0,2}?\W+(?:orang|manusia|agen|staf|petugas|staff|"
+        r"karyawan|cs|customer\s+service|operator|manajer|seseorang)\b",
+    ),
+    ("indonesian", r"\b(?:manusia|orang)\s+(?:asli|sungguhan|nyata)\b|\blayanan\s+pelanggan\b"),
+    # Russian ("я хочу поговорить с живым человеком", "соедините меня с оператором")
+    (
+        "russian",
+        rf"\b(?:поговорить|говорить|связаться|соедин\w*|переключ\w*|позвать|пообщаться|общаться|переведите|перевест\w*)\b{_GAP}"
+        r"(?:с|со|на)?\W*(?:\w+\W+){0,2}?(?:человек\w*|оператор\w*|сотрудник\w*|менеджер\w*|консультант\w*|"
+        r"агент\w*|специалист\w*|живым|живого|живой)",
+    ),
+    (
+        "russian",
+        r"\b(?:живой|живого|живым|настоящий|настоящего|настоящим)\s+(?:человек\w*|оператор\w*|сотрудник\w*)",
+    ),
+    # Japanese (no spaces; a request needs "want to talk / connect me", not just a staff noun)
+    (
+        "japanese",
+        r"(?:人間|オペレーター|担当者|スタッフ|係員|責任者|カスタマーサポート|サポート担当|本物の人|実在の人|有人)"
+        r"(?:の?(?:スタッフ|担当者|オペレーター))?(?:と|に|へ|を)?.{0,6}?"
+        r"(?:話したい|話せ|話をしたい|話がしたい|話させ|つないで|繋いで|つなげ|繋げ|つなぐ|連絡したい|取り次|お願い)",
+    ),
+    (
+        "japanese",
+        r"(?:話|つな|繋).{0,8}(?:人間|オペレーター|担当者)(?:に|と|へ).{0,4}(?:したい|お願い|ください|いただ)",
+    ),
+    # Turkish ("gerçek bir insanla konuşmak istiyorum", "beni temsilciye bağlayın")
+    (
+        "turkish",
+        r"\b(?:insan|temsilci|yetkili|operator|gorevli|canli\s+destek|musteri\s+hizmetleri)\w*\b"
+        r"(?:\W+\w+){0,3}?\W+(?:konus|gorus|baglay|bagla|aktar|ulas|iletisim)\w*",
+    ),
+    (
+        "turkish",
+        r"\b(?:konus|gorus|baglay|aktar|ulas)\w*\b(?:\W+\w+){0,3}?\W+(?:gercek\s+)?(?:bir\s+)?"
+        r"(?:insan|temsilci|yetkili|operator|gorevli|canli\s+destek|musteri\s+hizmetleri)\w*",
+    ),
 ]
 
 
@@ -209,6 +271,12 @@ HANDOFF_CONFIRMATION = {
     "swahili": "Sawa! Ninakuunganisha sasa na mtu kutoka timu yetu.",
     "chinese": "好的！正在为您转接我们团队的真人客服。",
     "arabic": "بالتأكيد! سأقوم بتوصيلك الآن بأحد أعضاء فريقنا.",
+    "hindi": "ज़रूर! मैं अभी आपको हमारी टीम के एक व्यक्ति से जोड़ रहा हूँ।",
+    "hinglish": "Zaroor! Main abhi aapko hamari team ke ek insaan se jod raha hoon.",
+    "indonesian": "Baik! Saya hubungkan Anda sekarang dengan salah satu anggota tim kami.",
+    "russian": "Конечно! Сейчас соединяю вас с сотрудником нашей команды.",
+    "japanese": "かしこまりました。ただいま担当スタッフにおつなぎします。",
+    "turkish": "Elbette! Sizi şimdi ekibimizden biriyle bağlıyorum.",
 }
 
 _PT_BR_WORDS = re.compile(r"\b(?:voce|voces|pra|tenis|atendente|quero)\b")

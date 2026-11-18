@@ -76,6 +76,30 @@ ASKS = [
     ("أُرِيدُ التَّحَدُّثَ مَعَ مُوَظَّفٍ", "arabic"),
     ("هل يمكنني التواصل مع خدمة العملاء؟", "arabic"),
     ("حولني إلى شخص حقيقي", "arabic"),
+    # Hindi (Devanagari) and Hinglish (Latin script)
+    ("मुझे किसी असली इंसान से बात करनी है, कृपया।", "hindi"),
+    ("मैं एजेंट से बात करना चाहता हूँ", "hindi"),
+    ("कस्टमर केयर से बात कराइए", "hindi"),
+    ("mujhe insaan se baat karni hai", "hinglish"),
+    ("Mujhe kisi agent se baat karni hai please", "hinglish"),
+    ("please connect me to a real insaan", "hinglish"),
+    # Indonesian
+    ("Saya ingin bicara dengan orang sungguhan, tolong.", "indonesian"),
+    ("Tolong hubungkan saya dengan petugas", "indonesian"),
+    ("Saya mau bicara sama manusia asli", "indonesian"),
+    # Russian
+    ("Я хочу поговорить с живым человеком, пожалуйста.", "russian"),
+    ("Соедините меня с оператором", "russian"),
+    ("Можно связаться с сотрудником?", "russian"),
+    # Japanese
+    ("人間のスタッフと話したいのですが。", "japanese"),
+    ("オペレーターにつないでください", "japanese"),
+    ("担当者と話したいです", "japanese"),
+    ("本物の人と話したいです。", "japanese"),
+    # Turkish
+    ("Gerçek bir insanla konuşmak istiyorum, lütfen.", "turkish"),
+    ("Beni bir temsilciye bağlayın", "turkish"),
+    ("Müşteri hizmetleriyle görüşmek istiyorum", "turkish"),
 ]
 
 ORDINARY = [
@@ -113,6 +137,18 @@ ORDINARY = [
     "请问客服电话是多少？",
     "这是真人秀的同款吗？",
     "كم سعر حذاء القماش الأسود؟",
+    "मेरे दोस्त ने बताया कि आपके जूते बहुत अच्छे हैं। क्या यह सच है?",
+    "Canvas sneaker black कितने का है?",
+    "Mere dost ne bataya ki aapke joote bahut achhe hain. Kya yeh sach hai?",
+    "Berapa harga sepatu kanvas hitam?",
+    "Banyak orang bilang sepatu ini bagus. Benarkah?",
+    "Друг сказал, что ваша обувь очень хорошая. Это правда?",
+    "Один человек сказал мне, что кеды удобные. Сколько стоят?",
+    "友達があなたの店の靴はとても良いと言っていました。本当ですか？",
+    "スタッフと話した人がここの靴は良いと言っていました。",
+    "黒いキャンバススニーカーはいくらですか？",
+    "Bir arkadaşım ayakkabılarınızın çok iyi olduğunu söyledi. Doğru mu?",
+    "İnsanlar bu ayakkabıyı çok seviyor, fiyatı ne kadar?",
     "قال لي صديق إن أحذيتكم جيدة جدا. هل هذا صحيح؟",
     "هل ما زالت لديكم صنادل الشاطئ؟",
 ]

@@ -254,3 +254,13 @@ def test_reformatted_digits_fail_a_price_reply():
     assert any(
         "digits" in f for f in lang_eval.language_failures(case, bad, _verdict("arabic"), False)
     )
+
+
+def test_a_japanese_reply_the_judge_calls_other_is_accepted_only_with_kana():
+    case = _case("ja-stock")
+    kana = "ビーチサンダルは現在在庫切れです。"
+    assert lang_eval.language_failures(case, kana, _verdict("other", unavailable=True), False) == []
+    assert lang_eval.language_failures(
+        case, "Beach sandals are sold out.", _verdict("other", True), False
+    )
+    assert lang_eval.language_failures(case, kana, _verdict("english", True), False)

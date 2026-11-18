@@ -472,7 +472,8 @@ Idea (owner): the AI answers in the language the customer writes in, so the site
 - [x] Handoff phrase table + confirmation lines for the seven languages (60/60 escalated, 0/285 false escalations)
 - [x] Price format decision: Latin digits and `₦12,000` in every language; eval fails reformatted digits
 - [x] Real-model eval 70 cases x 5: >=90% language pass for Spanish, French, Portuguese, Arabic, German; Chinese 85%, Swahili 80% (price answers naming an English item)
-- [ ] Chinese and Swahili price answers to >=90%
+- [x] Hindi (+Hinglish), Indonesian, Russian, Japanese, Turkish added: Japanese 90%, Turkish 100% verified; Hindi 87%, Russian 85%, Indonesian 75% not claimable
+- [ ] Chinese, Hindi, Russian, Indonesian, Swahili price answers to >=90% (English-named item price question)
 - [ ] Cross-language catalog lookup (local item wording -> English item names)
 - [ ] Native review of the new phrases and lines
 
