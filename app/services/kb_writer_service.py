@@ -1,7 +1,7 @@
 """Knowledge Writer: one stateless model call per request.
 
 The call shape is the one `RAGService._call_openai_raw` uses (rate limiter, `openai.AsyncOpenAI`,
-`build_chat_completion_kwargs`, `settings.OPENAI_LLM_MODEL`, `settings.OPENAI_REASONING_EFFORT`);
+`build_chat_completion_kwargs`, `settings.OPENAI_LLM_MODEL`, `settings.KB_WRITER_REASONING_EFFORT`);
 there is no second client style. Nothing is stored here and nothing touches the usage counter:
 the endpoint reserves turns before calling `run_turn` and refunds if it raises. The single retry
 below is therefore never charged separately.
@@ -34,7 +34,8 @@ from app.utils.rate_limiter import openai_llm_rate_limiter
 #     the whole draft every turn. Worst case is non-Latin or heavily accented text at about two
 #     characters per token: 20,000 / 2 = 10,000 tokens, plus JSON escaping of newlines and quotes.
 #   - The reply is a short question or acknowledgement: well under 500 tokens.
-#   - Reasoning at effort "low" (settings.OPENAI_REASONING_EFFORT): a few thousand tokens.
+#   - Reasoning at effort "low" (settings.KB_WRITER_REASONING_EFFORT, kept at low when the chat
+#     default moved to medium): a few thousand tokens.
 # 10,000 + 500 + ~5,500 headroom = 16,000. Hitting the ceiling would truncate the JSON, which is
 # retried once and then reported as unavailable, so too small is worse than a little generous.
 # build_chat_completion_kwargs adds REASONING_HEADROOM on top (1,024 at "low"), so the request
@@ -182,7 +183,7 @@ async def run_turn(
                 temperature=0.2,
                 top_p=0.8,
                 response_format=_RESPONSE_FORMAT,
-                reasoning_effort=settings.OPENAI_REASONING_EFFORT,
+                reasoning_effort=settings.KB_WRITER_REASONING_EFFORT,
             )
             response = await client.chat.completions.create(**kwargs)
             used_prompt, used_completion = _usage(response)

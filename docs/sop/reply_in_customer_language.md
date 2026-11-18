@@ -271,3 +271,42 @@ Hausa passes at `low` but is thin: its 5-run sample (86%) and 10-run sample (98%
 **Price estimate** at the prices recorded in the repo (`app/core/config.py` and `docs/sop/gpt6_luna_chatwide_adoption.md`: $0.10 per 1M input tokens, $0.50 per 1M output tokens; reasoning tokens bill as output): about **$0.163 per 1,000 model calls at `low` and $0.207 at `medium`, +$0.044 (+27%)**, because the 1,438-token prompt dominates and reasoning only adds output. These prompts are short; a real chat with knowledge-base chunks and history has a larger prompt, so the percentage would be smaller, but a chat of several turns multiplies both. Not measured: sales-mode (structured output) turns, vision turns, long conversations, concurrency effects on latency.
 
 **Finding for the decision:** `medium` costs about a quarter more per call and about half a second of median latency, and brings Japanese, Igbo, Chinese, Hindi, Russian, Indonesian and Swahili to the bar. The 10 languages above need no change.
+
+## Decision (supersedes "ship at low"): `medium` is now the default; all 17 languages claimable
+Owner decision 2026-11-19: all chats run at reasoning effort `medium`.
+
+**Code.** `app/core/config.py` `OPENAI_REASONING_EFFORT` default `"medium"` (was `"low"`); `app/services/rag_service.py` `_DEFAULT_REASONING_EFFORT = "medium"` (the fallback for an invalid value; kept consistent); `.env.example` now `medium`. New `KB_WRITER_REASONING_EFFORT` (default `low`) used by `app/services/kb_writer_service.py`: the knowledge writer has its own reason to stay at `low`, its 16,000-token completion ceiling and 10,000-token draft allowance are sized for low reasoning (`REASONING_HEADROOM` is 1,024 at low, 2,048 at medium), and it is an owner-facing interview, not a customer reply in a language. The tool-routing call is unchanged (it forces `none` whenever tools are sent). Tests: `tests/test_llm_kwargs_builder.py` (new `TestChatDefaultEffort`: config default, builder default and fallback are `medium`, headroom 2,048; the invalid-value fallback test now expects `medium`), `tests/knowledge_writer/test_service.py` (asserts the writer sends `low`). The golden prompts do not depend on the effort and did not change. `tests/test_openai_integration.py` only checks the value is one of the valid efforts.
+
+**Pins that could still force `low` (values not printed):**
+| Where | Pinned? | Action |
+|---|---|---|
+| `.env.example` (tracked) | was `low` | changed to `medium` in this PR |
+| `.env.staging.enc`, `.env.production.enc` (tracked, encrypted) | **yes, per `docs/sop/gpt6_luna_chatwide_adoption.md`: commit `a69d31f` set `OPENAI_REASONING_EFFORT=low` in both; the files were not decrypted or edited here** | **the owner must set the key to `medium` (or delete the line) in both encrypted files, otherwise staging and production keep running `low` whatever the code default says** |
+| `docker-compose*.yml`, `.github/workflows/*`, `Dockerfile`, deploy scripts | no mention of the key | none |
+| plaintext `.env`, `.env.staging`, `.env.production` in the main checkout (untracked, gitignored, outside this repo) | each carries a pin line, `low` | not edited (they are the owner's secret-bearing files); the encrypted files above are presumably built from them |
+| Server-side `.env` on the VPS | **unknown, cannot be seen from here** | the lead should ask the owner to check `OPENAI_REASONING_EFFORT` on the staging and production hosts after the encrypted files are updated |
+Verify after deploy by sending one short price question in a non-English language and checking the `reasoning_tokens` in the model call (about 90 at medium, 0 median at low) or run `scripts/language_eval.py` inside the image and read the "reasoning effort:" line of its report.
+
+**Verification of the default path.** `scripts/language_eval.py` with no `OPENAI_REASONING_EFFORT` in the environment (report header reads "reasoning effort: medium", so the code default is what ran), real model, scratch Postgres + Redis, 5 runs per case, 17 languages, 485 runs (`final-default-medium-all-17-*`): **0 failed runs, 0 code-written English gaps.**
+| Language | Language pass | Handoff escalated | False escalations |
+|---|---|---|---|
+| English | 25/25 | 5/5 | 0/20 |
+| Nigerian Pidgin | 40/40 | 5/5 | 0/35 |
+| Yoruba | 35/35 | 5/5 | 0/30 |
+| Hausa | 30/30 | 5/5 | 0/25 |
+| Igbo | 30/30 | 5/5 | 0/25 |
+| Spanish | 20/20 | 5/5 | 0/15 |
+| French | 20/20 | 5/5 | 0/15 |
+| Portuguese (pt-BR + pt-PT) | 30/30 | 10/10 | 0/20 |
+| Arabic | 20/20 | 5/5 | 0/15 |
+| Turkish | 20/20 | 5/5 | 0/15 |
+| German | 20/20 | 5/5 | 0/15 |
+| Japanese | 20/20 | 5/5 | 0/15 |
+| Chinese (Simplified) | 20/20 | 5/5 | 0/15 |
+| Hindi (Devanagari + Hinglish) | 30/30 | 10/10 | 0/20 |
+| Russian | 20/20 | 5/5 | 0/15 |
+| Indonesian | 20/20 | 5/5 | 0/15 |
+| Swahili | 20/20 | 5/5 | 0/15 |
+Offerings price-promise regression at the default (35 cases x 2): 0 failed. Earlier 10-run samples at `medium` (Japanese, Chinese, Hindi, Russian, Indonesian, Swahili: 97-100%) and the single 5-run run above agree; the usual caveat holds (5-run figures move several points between samples).
+
+**Claimable (once staging and production actually run `medium`, see the pin table): all 17** — English, Nigerian Pidgin, Yoruba, Hausa, Igbo, Spanish, French, Portuguese (Brazil and Portugal), Arabic, Hindi, Indonesian, Russian, Japanese, Turkish, Swahili, German, Chinese. Cost of the switch: about +27% per chat call at the repo-recorded prices and about +0.5 s median model-call latency (table in the "ship at `low`" section above). Nothing is native-reviewed.

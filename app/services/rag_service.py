@@ -30,7 +30,7 @@ _REASONING_MODEL_PREFIXES = ("o1", "o3", "o4", "gpt-5", "gpt-6")
 # reasoning_effort values accepted by gpt-6-luna (validated live 2026-10-06).
 # Note: "minimal" and "max" are NOT accepted; "none" is the floor.
 _VALID_REASONING_EFFORTS = frozenset({"none", "low", "medium", "high", "xhigh"})
-_DEFAULT_REASONING_EFFORT = "low"
+_DEFAULT_REASONING_EFFORT = "medium"
 
 # Hidden reasoning tokens count inside max_completion_tokens. Callers pass the length of the REPLY
 # (a tenant's max_response_tokens is 250 by default), so the builder adds room for the reasoning on
