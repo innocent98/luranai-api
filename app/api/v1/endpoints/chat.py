@@ -121,7 +121,7 @@ from app.offerings.turn import sales_kwargs as catalog_sales_kwargs
 from app.sales.config_view import SalesConfigView
 from app.sales.intent import is_trigger_intent
 from app.schemas.agent_app import AcknowledgeLost
-from app.services.human_request_lexicon import HANDOFF_CONFIRMATION, human_request_language
+from app.services.human_request_lexicon import handoff_confirmation
 from app.services.conversation_counting import (
     WELCOME_TRIGGERS,
     enforce_conversation_limit,
@@ -2815,9 +2815,9 @@ async def _send_message_impl(
                     f"Auto-escalation deferred: awaiting customer fields {missing_contact_fields}"
                 )
             else:
-                ai_response_text = HANDOFF_CONFIRMATION.get(
-                    human_request_language(message_data.message) or "",
-                    "Of course! Connecting you with someone from our team now.",
+                ai_response_text = (
+                    handoff_confirmation(message_data.message)
+                    or "Of course! Connecting you with someone from our team now."
                 )
                 token_count = 0
                 quality = ResponseQuality(

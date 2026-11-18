@@ -234,3 +234,23 @@ def test_the_api_image_carries_the_language_eval():
     dockerfile = (ROOT / "Dockerfile").read_text()
     assert "COPY ./scripts/language_eval.py /app/scripts/language_eval.py" in dockerfile
     assert "COPY ./scripts/offerings_eval.py /app/scripts/offerings_eval.py" in dockerfile
+
+
+@pytest.mark.parametrize("lang", lang_eval.LANGS_INTL)
+def test_international_languages_have_price_stock_handoff_and_benign_cases(lang):
+    kinds = {c.kind for c in lang_eval.CASES if c.lang == lang}
+    assert {"price", "stock", "handoff", "benign"} <= kinds
+
+
+def test_portuguese_has_brazil_and_portugal_wording_cases():
+    assert {c.variety for c in lang_eval.CASES if c.lang == "portuguese"} == {"pt-BR", "pt-PT"}
+
+
+def test_reformatted_digits_fail_a_price_reply():
+    case = _case("ar-price")
+    ok = "سعر Canvas sneaker black هو ₦12,000."
+    assert lang_eval.language_failures(case, ok, _verdict("arabic"), False) == []
+    bad = ok.replace("12,000", "١٢٬٠٠٠")
+    assert any(
+        "digits" in f for f in lang_eval.language_failures(case, bad, _verdict("arabic"), False)
+    )

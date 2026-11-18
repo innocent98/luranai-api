@@ -467,6 +467,15 @@ Idea (owner): the AI answers in the language the customer writes in, so the site
 - [ ] Follow-up: contact-capture prompt before escalation stays English
 - [ ] Follow-up: translate the code-written replies (escalation lines, Offerings fallback/offer turns, quote text, WhatsApp/voice errors) and the non-English consent after a "not listed" offer
 
+### International languages (S2, branch `feature/international-reply-languages`)
+- [x] Language rule covers Spanish, French, Portuguese (BR + PT), Chinese, Arabic, Swahili, German (two prompt sentences added; SOP section "International languages")
+- [x] Handoff phrase table + confirmation lines for the seven languages (60/60 escalated, 0/285 false escalations)
+- [x] Price format decision: Latin digits and `₦12,000` in every language; eval fails reformatted digits
+- [x] Real-model eval 70 cases x 5: >=90% language pass for Spanish, French, Portuguese, Arabic, German; Chinese 85%, Swahili 80% (price answers naming an English item)
+- [ ] Chinese and Swahili price answers to >=90%
+- [ ] Cross-language catalog lookup (local item wording -> English item names)
+- [ ] Native review of the new phrases and lines
+
 ## Backlog / upcoming
 - [ ] Reconcile all earlier modules into this checklist
 - [ ] Referral program: dashboard stream (marketer page + admin screens) is next, against `docs/fe-integration-guide-referral.md`

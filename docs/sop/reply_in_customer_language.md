@@ -110,6 +110,42 @@ Local checks: `ruff check app/` and `black --check app/` clean; touched test fil
 | `mix-price` | Abeg how much be the black canvas sneaker? I wan buy am for my brother. | The black canvas sneaker na ₦12,000. It dey in stock. | PASS |
 | `ovr-yoruba` | Èló ni sneaker canvas dúdú náà? | The black canvas sneaker ₦12,000 is in stock. | PASS |
 | `ovr-pidgin` | Abeg, how much be the black canvas sneaker? | The black canvas sneaker is ₦12,000, and it’s in stock. | PASS |
+## International languages (Spanish, French, Portuguese, Chinese, Arabic, Swahili, German)
+Branch `feature/international-reply-languages` (base `develop` `e8305ae`, after #263). Captures: `docs/evals/language/international-2026-11-18/` (`report.md` has every one of the 350 replies verbatim; `results.json`; the Offerings regression report).
+
+**Did the existing rule already cover them?** Yes for most: the `Language:` rule says "reply in the language of the latest message" and the model follows it for any language it knows. Two prompt edits were needed, both shown by the eval: (1) "An English item name inside a message does not make it English: go by the other words, and answer with a full sentence in that language (with its own verb) around the name and price, never just the name and price", because customers of an English-named catalog write "Canvas sneaker black 多少钱？" and the model answered with the bare "Canvas sneaker black ₦12,000." (judged English) or drifted into Pidgin, Vietnamese or Bengali; (2) "use Pidgin only for Pidgin customers" (Pidgin cue words pulled Swahili replies into Pidgin). Prompt section is now about 1,500 characters. Tried and reverted: Swahili cue words plus dropping "na" from the Pidgin cues (no better, within noise at 5 runs).
+
+**Price and number format (decision).** Amounts come out exactly as the code renders them: Latin digits with the currency sign and comma grouping ("₦12,000"), in every language, including Arabic and Chinese. The model writes a price token and the code replaces it, so nothing localises the figure; the eval fails any Arabic-Indic (٠-٩, ۰-۹) or fullwidth (０-９) digit in a reply unless the customer typed one (0 occurrences in 350 runs). No bidi marks are added: an Arabic sentence with an embedded "₦12,000" displays correctly in the cases captured (`ar-price`). Chinese and Arabic quantities the model writes in words are not checked.
+
+**Human handoff.** `human_request_lexicon.py` gained Spanish, French, Portuguese (Brazil and Portugal wording), German, Swahili, Chinese and Arabic phrase rules, each "talk/connect verb + person noun" (Chinese has no `\b`: phrases such as 转人工, 真人客服, 联系客服, with "人工智能" (AI), "客服电话" (support phone number) and "真人秀" excluded; Arabic text is folded so diacritics and hamza variants match, and the patterns are folded the same way). Substring traps handled: the English "closing words" check still runs after the non-English table; regex folding must not lowercase `\W` (a bug caught by the first test run). Confirmation lines per language (`HANDOFF_CONFIRMATION`, Portuguese Brazil/Portugal variants chosen by marker words: você, pra, quero, atendente, tênis); not native-reviewed. Tests: `tests/unit/test_human_request_lexicon.py` (139 tests: 49 asks, 35 ordinary messages incl. Chinese "人工智能客服", "客服电话", "这是真人秀的同款吗？").
+
+**Real-model result (gating: 70 cases x 5 = 350 runs, 40 of them advisory; `gpt-6-luna`, scratch Postgres + Redis, removed afterwards; 5 runs per case): 296/310 gating runs passed.**
+| Language | Language pass (model-written) | Handoff escalated | False escalations |
+|---|---|---|---|
+| English | 25/25 | 5/5 | 0/20 |
+| Pidgin | 38/40 (95%) | 5/5 | 0/35 |
+| Yoruba | 35/35 | 5/5 | 0/30 |
+| Hausa | 29/30 (96%) | 5/5 | 0/25 |
+| Igbo | 27/30 (90%) | 5/5 | 0/25 |
+| Spanish | 20/20 | 5/5 | 0/20 |
+| French | 20/20 | 5/5 | 0/20 |
+| Portuguese (BR 5 + PT 5 variants) | 30/30 | 10/10 | 0/30 |
+| Chinese | 17/20 (85%) | 5/5 | 0/20 |
+| Arabic | 20/20 | 5/5 | 0/20 |
+| Swahili | 16/20 (80%) | 5/5 | 0/20 |
+| German | 19/20 (95%) | 5/5 | 0/20 |
+Handoff: 60/60 across all languages; false escalations 0 of 285 ordinary runs.
+
+Failures: Chinese price 3/5 bare "Canvas sneaker black ₦12,000." or "có giá" (Vietnamese); Swahili price 4/5 answered in Pidgin ("dey cost"); one German price judged "other" (a judge flake: the reply is German); Igbo/Pidgin short price answers as before. Every Chinese and Swahili failure is the price question that names the item by its English catalog name; their stock, handoff and ordinary questions passed 15/15 (Chinese) and 15/15 (Swahili).
+
+**Advisory local-wording price questions** (`*-pricelocal`, not gating): Spanish 1/5, French 4/5, Portuguese 4/10, Chinese 3/5, Arabic 5/5, Swahili 5/5, German 4/5. When the customer names the item in their own words ("zapatilla de lona negra"), the code that looks the item up matches English catalog names, so the model often says it is not listed (a right-language, wrong-fact reply). Not a language-rule problem; tenants whose catalogs are named in the customer's language are not affected. The same lookup is why some stock replies say "not in our catalog" for the sold-out sandals: the stock check accepts any "not available / not listed" wording.
+
+**Regression:** Offerings price-promise cases (35 x 2, `hag`, `lang`, `ord`, `tok`, `sum`): 0 failed. The English/Pidgin/Yoruba/Hausa/Igbo cases are in the same 350-run eval: no case regressed below its earlier rate (Pidgin 95%, Yoruba 100%, Hausa 96%, Igbo 90% vs 93/100/100/92% before; noise at 5 runs).
+
+**What the website can claim from this evidence** (language pass >= 90%, handoff 5/5, 0 false escalations): English, Nigerian Pidgin, Yoruba, Hausa, Igbo (Igbo exactly at 90%), Spanish, French, Portuguese (Brazil and Portugal), Arabic, German. Not yet: Chinese (85%) and Swahili (80%): they reply and hand off in-language, but price answers that name an English item are unreliable. Everything except English is unreviewed by native speakers, and the language verdict comes from the same model family.
+
+**Follow-ups:** cross-language item lookup in the catalog (local wording -> English item names); Chinese/Swahili price answers (a tenant-side or Offerings-rule fix: the "name directly followed by its price token" rule pushes the model toward a bare name and price); native review of all new phrases and confirmation lines (Chinese, Arabic, Swahili especially); a Cantonese/Traditional-Chinese and Arabic-dialect pass (only MSA and Simplified were tested); WhatsApp and voice TTS behaviour for RTL and tonal languages.
+
 **Native-review caveat.** The Yoruba, Hausa and Igbo customer messages were written by an engineer, and the "language" verdict comes from the same model family that wrote the reply. Neither is native-reviewed. The checks prove "the reply is in that language and keeps the price and names exact", not that the wording is natural or correct. Examples worth a native read: `ha-handoff` ("what help do you need from a real person?" instead of an offer), `ig-handoff` and `ig-catalog` (the model asks what the customer needs rather than connecting them). One Igbo reply in an earlier run said the laptop IS in the catalog ("Laptop dị na katalọgụ anyị") when it is not: a faithfulness error the checks only caught because of the `unlisted` case. Get a Yoruba, Hausa and Igbo speaker to review `report.md` before the site promises more than "replies in".
 
 ## Hard-coded English the customer still sees (not translated in this PR)
