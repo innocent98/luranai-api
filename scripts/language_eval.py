@@ -637,10 +637,16 @@ def _label(r: LangResult) -> str:
     return "GAP" if r.gap else ("PASS" if not r.failures else "FAIL")
 
 
+def _effort() -> str:
+    from app.core.config import settings
+
+    return settings.OPENAI_REASONING_EFFORT
+
+
 def _report(results: list[LangResult], model: str, started: str, repeat: int) -> str:
     lines = [
         "# Language eval (real model)",
-        f"model env: {model}; started {started}; repeat {repeat}",
+        f"model env: {model}; reasoning effort: {_effort()}; started {started}; repeat {repeat}",
         "",
         "| customer language | passed | failed | code-written English (gap) | model-written pass rate |",
         "|---|---|---|---|---|",

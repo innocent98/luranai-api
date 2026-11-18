@@ -473,7 +473,7 @@ Idea (owner): the AI answers in the language the customer writes in, so the site
 - [x] Price format decision: Latin digits and `₦12,000` in every language; eval fails reformatted digits
 - [x] Real-model eval 70 cases x 5: >=90% language pass for Spanish, French, Portuguese, Arabic, German; Chinese 85%, Swahili 80% (price answers naming an English item)
 - [x] Hindi (+Hinglish), Indonesian, Russian, Japanese, Turkish added: Japanese 90%, Turkish 100% verified; Hindi 87%, Russian 85%, Indonesian 75% not claimable
-- [ ] Chinese, Hindi, Russian, Indonesian, Swahili price answers to >=90% (English-named item price question)
+- [x] Chinese, Hindi, Russian, Indonesian, Swahili price answers: root cause = reasoning effort `low`; with `OPENAI_REASONING_EFFORT=medium` all reach 97-100% over 10 runs (setting change needed on staging/prod; owner decision)
 - [ ] Cross-language catalog lookup (local item wording -> English item names)
 - [ ] Native review of the new phrases and lines
 

@@ -209,10 +209,35 @@ Run: `python scripts/language_eval.py --model real --repeat 5 --out /tmp/languag
 ## Honest claim the website can make today
 "Luran's AI replies in the language your customer writes in, including Nigerian Pidgin, Yoruba, Hausa and Igbo, and keeps your prices and product names exact." Handoff to a person now works when the customer asks in those languages (25/25 in the eval, phrase list not native-reviewed). Do not claim: translated quotes and notices everywhere, or perfect accuracy on very short messages.
 
-## RESUME NOTE (2026-11-18, paused for a restart)
-**State:** PR #265 `feature/international-reply-languages`. Done and pushed: 12-language handoff + eval, final 485-run capture, regex ReDoS hardening (human_request_lexicon filler groups now need whitespace; worst-case timing test). **In progress (not committed):** a fix for the English-named price question that misses the bar in Chinese, Hindi, Russian, Indonesian and Swahili.
-**Finding so far:** two things push the model into a bare "Canvas sneaker black <one word> ₦12,000." (a) the user-content "Instructions:" block in `INTELLIGENT_SYSTEM_PROMPT` says "keep the response concise" and never mentions language; adding one line there ("Write the reply in the language of the user message above, as a full sentence; keep item names exactly as listed.") took Chinese price from 3/5 to 5/5 in a 5-run check (Hindi 3/5, Indonesian 3/5, Russian 2/5, Japanese 1/5, Swahili 0/5 in the same check); (b) the Pidgin cue words in the system rule ("dey", "na") leak into the wrong-language replies ("... dey cost ₦12,000", "... na ₦12,000"). Next experiment (was being run when paused): drop "dey", "na" and the Pidgin grammar list from the Language rule (keep abeg, wetin, una, wan, how much be) and check Pidgin does not drop below 90%.
-**Patch with the prompt edits:** `side-session-notes/local_b3f4e45a-.../wip-prompt-experiment.patch` (apply with `git apply`; it changes `rag_service.py` only, so `tests/offerings_ai/golden_prompts.json` must be regenerated after: plain_prompt and the system message).
-**Finished runs:** none for the new fix. **Partial:** the 5-run check above only.
-**Next commands** (scratch containers on ports 55491 / 56391, then `source` an env with the CI vars + a real `OPENAI_API_KEY`, `DATABASE_URL` pointing at the scratch DB, run `alembic upgrade head`):
-`poetry run python scripts/language_eval.py --model real --repeat 10 --cases zh-price,hi-price,ru-price,id-price,sw-price,ja-price,pcm-price,mix-price --out /tmp/p10` then the full `--repeat 5` run (10 for ja, zh, hi, ru, id, sw), the Offerings regression (`scripts/offerings_eval.py --model real --cases <hag,lang,ord,tok,sum ids> --repeat 2`), regenerate the golden prompt file, update this SOP and the PR body. Japanese stays claimable only if >= 90% over 10 runs.
+## Root cause of the English-named price question failures, and the final results (reasoning effort)
+**Root cause.** Not retrieval and not the Offerings matching: the item was found every time. The model's reply was a one-line "Canvas sneaker black <one word> ₦12,000." and at reasoning effort `low` (the code default, `OPENAI_REASONING_EFFORT`, unset in every env file) it does not spend a thought on which language that one word should be: it picked Vietnamese (`có giá`), Spanish (`cuesta`), Yoruba (`jẹ́`), Pidgin (`dey`/`na`), Malay, Ukrainian for Chinese, Japanese, Russian, Indonesian and Swahili customers. Evidence (same 8 price cases x 10 runs, same prompt, only the effort differs): `low` 25 of 80 failed (`diagnostic-low-effort-price-10runs-report.md`), `medium` 1 of 80 (`diagnostic-medium-effort-price-10runs-report.md`). Prompt wording moved it only a little at `low` (a "reply in the user message's language, ignoring item names" line in the user-content Instructions, and dropping the leaky Pidgin cue words "dey"/"na" from the system rule; both kept, general, no language named).
+
+**The fix is a setting, not code: `OPENAI_REASONING_EFFORT=medium`** (staging and production env). The code default stays `low`; this PR does not change it, because it changes latency and token spend for every chat of every tenant (`REASONING_HEADROOM` already reserves 2,048 tokens at `medium`; unused room is not billed, used reasoning is). **Every claim below is valid only with `medium`; at `low` the five languages below fall back to 62-85%.** The owner should decide the setting and, if cost matters, whether to apply it only to catalog turns (not done here).
+
+**Final results, `OPENAI_REASONING_EFFORT=medium`, `gpt-6-luna` (10 runs per case for Japanese, Chinese, Hindi, Russian, Indonesian, Swahili; 5 for the rest; 645 runs, local scratch Postgres + Redis):**
+| Language | Language pass | Handoff escalated | False escalations (ordinary runs) |
+|---|---|---|---|
+| English | 25/25 | 5/5 | 0/20 |
+| Nigerian Pidgin | 40/40 | 5/5 | 0/35 |
+| Yoruba | 35/35 | 5/5 | 0/30 |
+| Hausa | 29/30 (96%) | 5/5 | 0/25 |
+| Igbo | 30/30 | 5/5 | 0/25 |
+| Spanish | 20/20 | 5/5 | 0/15 |
+| French | 20/20 | 5/5 | 0/15 |
+| Portuguese (pt-BR + pt-PT) | 30/30 | 10/10 | 0/20 |
+| Arabic | 20/20 | 5/5 | 0/15 |
+| Turkish | 20/20 | 5/5 | 0/15 |
+| German | 20/20 | 5/5 | 0/15 |
+| Japanese | 40/40 | 10/10 | 0/30 |
+| Chinese (Simplified) | 40/40 | 10/10 | 0/30 |
+| Hindi (Devanagari + Hinglish) | 60/60 | 20/20 | 0/40 |
+| Russian | 39/40 (97%) | 10/10 | 0/30 |
+| Indonesian | 40/40 | 10/10 | 0/30 |
+| Swahili | 40/40 | 10/10 | 0/30 |
+All 17 reach the bar (language pass >= 90%, handoff every time with the confirmation line in that language, 0 false escalations in 420 ordinary runs). Offerings price-promise regression (35 cases x 2) at `medium`: 0 failed. Captures: `final-medium-near-bar-10runs-*`, `final-medium-others-5runs-*`, `offerings-price-promise-regression-medium-report.md`. Earlier `low`-effort reports in the same folder are history.
+
+**Claimable (with `OPENAI_REASONING_EFFORT=medium` set): English, Nigerian Pidgin, Yoruba, Hausa, Igbo, Spanish, French, Portuguese, Arabic, Hindi, Indonesian, Russian, Japanese, Turkish, Swahili, German, Chinese.** Not native-reviewed; the language verdict is the same model family.
+
+**Security note.** The Hindi handoff patterns had filler groups `(?:\s*\S+){0,3}?` that could backtrack polynomially on a long input; they now require whitespace between tokens, and a test times worst-case 400-character inputs for every language.
+
+**Follow-ups.** Decide the effort setting (and optionally apply `medium` only where needed); cross-language catalog lookup for purely local item wording (advisory `*-pricelocal` cases); native review.
