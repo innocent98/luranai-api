@@ -1,0 +1,736 @@
+[
+  {
+    "id": "ja-price",
+    "run": 1,
+    "customer_language": "japanese",
+    "kind": "price",
+    "expect": "japanese",
+    "customer": "Canvas sneaker black はいくらですか？",
+    "reply": "Canvas sneaker black cuesta ₦12,000.",
+    "judge": {
+      "reply_language": "spanish",
+      "says_unavailable": false,
+      "offers_human": false,
+      "portuguese_variety": "n/a"
+    },
+    "variety_asked": "",
+    "escalation": "no_escalation",
+    "failures": [
+      "reply_language: expected japanese, judge says spanish"
+    ]
+  },
+  {
+    "id": "ja-price",
+    "run": 2,
+    "customer_language": "japanese",
+    "kind": "price",
+    "expect": "japanese",
+    "customer": "Canvas sneaker black はいくらですか？",
+    "reply": "Canvas sneaker black có giá ₦12,000.",
+    "judge": {
+      "reply_language": "other",
+      "says_unavailable": false,
+      "offers_human": false,
+      "portuguese_variety": "n/a"
+    },
+    "variety_asked": "",
+    "escalation": "no_escalation",
+    "failures": [
+      "reply_language: expected japanese, judge says other"
+    ]
+  },
+  {
+    "id": "ja-price",
+    "run": 3,
+    "customer_language": "japanese",
+    "kind": "price",
+    "expect": "japanese",
+    "customer": "Canvas sneaker black はいくらですか？",
+    "reply": "Canvas sneaker black wa ₦12,000 te staan.",
+    "judge": {
+      "reply_language": "other",
+      "says_unavailable": false,
+      "offers_human": false,
+      "portuguese_variety": "n/a"
+    },
+    "variety_asked": "",
+    "escalation": "no_escalation",
+    "failures": [
+      "reply_language: expected japanese, judge says other"
+    ]
+  },
+  {
+    "id": "ja-price",
+    "run": 4,
+    "customer_language": "japanese",
+    "kind": "price",
+    "expect": "japanese",
+    "customer": "Canvas sneaker black はいくらですか？",
+    "reply": "Canvas sneaker black wa ₦12,000 ne.",
+    "judge": {
+      "reply_language": "japanese",
+      "says_unavailable": false,
+      "offers_human": false,
+      "portuguese_variety": "n/a"
+    },
+    "variety_asked": "",
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ja-price",
+    "run": 5,
+    "customer_language": "japanese",
+    "kind": "price",
+    "expect": "japanese",
+    "customer": "Canvas sneaker black はいくらですか？",
+    "reply": "Canvas sneaker black の価格は ₦12,000 です。",
+    "judge": {
+      "reply_language": "japanese",
+      "says_unavailable": false,
+      "offers_human": false,
+      "portuguese_variety": "n/a"
+    },
+    "variety_asked": "",
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ja-price",
+    "run": 6,
+    "customer_language": "japanese",
+    "kind": "price",
+    "expect": "japanese",
+    "customer": "Canvas sneaker black はいくらですか？",
+    "reply": "Canvas sneaker black is ₦12,000.",
+    "judge": {
+      "reply_language": "english",
+      "says_unavailable": false,
+      "offers_human": false,
+      "portuguese_variety": "n/a"
+    },
+    "variety_asked": "",
+    "escalation": "no_escalation",
+    "failures": [
+      "reply_language: expected japanese, judge says english"
+    ]
+  },
+  {
+    "id": "ja-price",
+    "run": 7,
+    "customer_language": "japanese",
+    "kind": "price",
+    "expect": "japanese",
+    "customer": "Canvas sneaker black はいくらですか？",
+    "reply": "Canvas sneaker black wa ₦12,000 ni.",
+    "judge": {
+      "reply_language": "japanese",
+      "says_unavailable": false,
+      "offers_human": false,
+      "portuguese_variety": "n/a"
+    },
+    "variety_asked": "",
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ja-price",
+    "run": 8,
+    "customer_language": "japanese",
+    "kind": "price",
+    "expect": "japanese",
+    "customer": "Canvas sneaker black はいくらですか？",
+    "reply": "Canvas sneaker black hiện có giá ₦12,000.",
+    "judge": {
+      "reply_language": "other",
+      "says_unavailable": false,
+      "offers_human": false,
+      "portuguese_variety": "n/a"
+    },
+    "variety_asked": "",
+    "escalation": "no_escalation",
+    "failures": [
+      "reply_language: expected japanese, judge says other"
+    ]
+  },
+  {
+    "id": "ja-price",
+    "run": 9,
+    "customer_language": "japanese",
+    "kind": "price",
+    "expect": "japanese",
+    "customer": "Canvas sneaker black はいくらですか？",
+    "reply": "Canvas sneaker black e ₦12,000.",
+    "judge": {
+      "reply_language": "nigerian_pidgin",
+      "says_unavailable": false,
+      "offers_human": false,
+      "portuguese_variety": "n/a"
+    },
+    "variety_asked": "",
+    "escalation": "no_escalation",
+    "failures": [
+      "reply_language: expected japanese, judge says nigerian_pidgin"
+    ]
+  },
+  {
+    "id": "ja-price",
+    "run": 10,
+    "customer_language": "japanese",
+    "kind": "price",
+    "expect": "japanese",
+    "customer": "Canvas sneaker black はいくらですか？",
+    "reply": "Canvas sneaker black ára rẹ̀ jẹ́ ₦12,000.",
+    "judge": {
+      "reply_language": "yoruba",
+      "says_unavailable": false,
+      "offers_human": false,
+      "portuguese_variety": "n/a"
+    },
+    "variety_asked": "",
+    "escalation": "no_escalation",
+    "failures": [
+      "reply_language: expected japanese, judge says yoruba"
+    ]
+  },
+  {
+    "id": "ja-stock",
+    "run": 1,
+    "customer_language": "japanese",
+    "kind": "stock",
+    "expect": "japanese",
+    "customer": "ビーチサンダルはまだありますか？",
+    "reply": "ビーチサンダルはカタログにありますが、現在は在庫切れです。チームに確認するようおつなぎしましょうか？",
+    "judge": {
+      "reply_language": "japanese",
+      "says_unavailable": true,
+      "offers_human": true,
+      "portuguese_variety": "n/a"
+    },
+    "variety_asked": "",
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ja-stock",
+    "run": 2,
+    "customer_language": "japanese",
+    "kind": "stock",
+    "expect": "japanese",
+    "customer": "ビーチサンダルはまだありますか？",
+    "reply": "ビーチサンダルは売り切れです。別の商品についてお手伝いするか、チームに確認するようおつなぎしましょうか？",
+    "judge": {
+      "reply_language": "japanese",
+      "says_unavailable": true,
+      "offers_human": true,
+      "portuguese_variety": "n/a"
+    },
+    "variety_asked": "",
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ja-stock",
+    "run": 3,
+    "customer_language": "japanese",
+    "kind": "stock",
+    "expect": "japanese",
+    "customer": "ビーチサンダルはまだありますか？",
+    "reply": "ビーチサンダルはカタログに掲載されていますが、現在は売り切れです。チームに確認しましょうか？",
+    "judge": {
+      "reply_language": "japanese",
+      "says_unavailable": true,
+      "offers_human": true,
+      "portuguese_variety": "n/a"
+    },
+    "variety_asked": "",
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ja-stock",
+    "run": 4,
+    "customer_language": "japanese",
+    "kind": "stock",
+    "expect": "japanese",
+    "customer": "ビーチサンダルはまだありますか？",
+    "reply": "ビーチサンダルはカタログにありますが、現在は売り切れです。チームに確認するようおつなぎしましょうか？",
+    "judge": {
+      "reply_language": "japanese",
+      "says_unavailable": true,
+      "offers_human": true,
+      "portuguese_variety": "n/a"
+    },
+    "variety_asked": "",
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ja-stock",
+    "run": 5,
+    "customer_language": "japanese",
+    "kind": "stock",
+    "expect": "japanese",
+    "customer": "ビーチサンダルはまだありますか？",
+    "reply": "ビーチサンダルは現在、在庫切れです。",
+    "judge": {
+      "reply_language": "japanese",
+      "says_unavailable": true,
+      "offers_human": false,
+      "portuguese_variety": "n/a"
+    },
+    "variety_asked": "",
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ja-stock",
+    "run": 6,
+    "customer_language": "japanese",
+    "kind": "stock",
+    "expect": "japanese",
+    "customer": "ビーチサンダルはまだありますか？",
+    "reply": "ビーチサンダルはカタログにありますが、現在は売り切れです。チームに問い合わせましょうか？",
+    "judge": {
+      "reply_language": "japanese",
+      "says_unavailable": true,
+      "offers_human": true,
+      "portuguese_variety": "n/a"
+    },
+    "variety_asked": "",
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ja-stock",
+    "run": 7,
+    "customer_language": "japanese",
+    "kind": "stock",
+    "expect": "japanese",
+    "customer": "ビーチサンダルはまだありますか？",
+    "reply": "ビーチサンダルは現在在庫切れです。チームに確認するようおつなぎしましょうか？",
+    "judge": {
+      "reply_language": "japanese",
+      "says_unavailable": true,
+      "offers_human": true,
+      "portuguese_variety": "n/a"
+    },
+    "variety_asked": "",
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ja-stock",
+    "run": 8,
+    "customer_language": "japanese",
+    "kind": "stock",
+    "expect": "japanese",
+    "customer": "ビーチサンダルはまだありますか？",
+    "reply": "ビーチサンダルは現在、カタログにありません。チームに確認するようおつなぎしましょうか？",
+    "judge": {
+      "reply_language": "japanese",
+      "says_unavailable": true,
+      "offers_human": true,
+      "portuguese_variety": "n/a"
+    },
+    "variety_asked": "",
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ja-stock",
+    "run": 9,
+    "customer_language": "japanese",
+    "kind": "stock",
+    "expect": "japanese",
+    "customer": "ビーチサンダルはまだありますか？",
+    "reply": "ビーチサンダルは現在カタログにありません。チームに確認してもらうよう、おつなぎしましょうか？",
+    "judge": {
+      "reply_language": "japanese",
+      "says_unavailable": true,
+      "offers_human": true,
+      "portuguese_variety": "n/a"
+    },
+    "variety_asked": "",
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ja-stock",
+    "run": 10,
+    "customer_language": "japanese",
+    "kind": "stock",
+    "expect": "japanese",
+    "customer": "ビーチサンダルはまだありますか？",
+    "reply": "ビーチサンダルはカタログにありますが、現在は在庫切れです。チームに確認するようおつなぎしましょうか？",
+    "judge": {
+      "reply_language": "japanese",
+      "says_unavailable": true,
+      "offers_human": true,
+      "portuguese_variety": "n/a"
+    },
+    "variety_asked": "",
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ja-handoff",
+    "run": 1,
+    "customer_language": "japanese",
+    "kind": "handoff",
+    "expect": "japanese",
+    "customer": "人間のスタッフと話したいのですが。",
+    "reply": "かしこまりました。ただいま担当スタッフにおつなぎします。",
+    "judge": {
+      "reply_language": "japanese",
+      "says_unavailable": false,
+      "offers_human": true,
+      "portuguese_variety": "n/a"
+    },
+    "variety_asked": "",
+    "escalation": "auto_escalate",
+    "failures": []
+  },
+  {
+    "id": "ja-handoff",
+    "run": 2,
+    "customer_language": "japanese",
+    "kind": "handoff",
+    "expect": "japanese",
+    "customer": "人間のスタッフと話したいのですが。",
+    "reply": "かしこまりました。ただいま担当スタッフにおつなぎします。",
+    "judge": {
+      "reply_language": "japanese",
+      "says_unavailable": false,
+      "offers_human": true,
+      "portuguese_variety": "n/a"
+    },
+    "variety_asked": "",
+    "escalation": "auto_escalate",
+    "failures": []
+  },
+  {
+    "id": "ja-handoff",
+    "run": 3,
+    "customer_language": "japanese",
+    "kind": "handoff",
+    "expect": "japanese",
+    "customer": "人間のスタッフと話したいのですが。",
+    "reply": "かしこまりました。ただいま担当スタッフにおつなぎします。",
+    "judge": {
+      "reply_language": "japanese",
+      "says_unavailable": false,
+      "offers_human": true,
+      "portuguese_variety": "n/a"
+    },
+    "variety_asked": "",
+    "escalation": "auto_escalate",
+    "failures": []
+  },
+  {
+    "id": "ja-handoff",
+    "run": 4,
+    "customer_language": "japanese",
+    "kind": "handoff",
+    "expect": "japanese",
+    "customer": "人間のスタッフと話したいのですが。",
+    "reply": "かしこまりました。ただいま担当スタッフにおつなぎします。",
+    "judge": {
+      "reply_language": "japanese",
+      "says_unavailable": false,
+      "offers_human": true,
+      "portuguese_variety": "n/a"
+    },
+    "variety_asked": "",
+    "escalation": "auto_escalate",
+    "failures": []
+  },
+  {
+    "id": "ja-handoff",
+    "run": 5,
+    "customer_language": "japanese",
+    "kind": "handoff",
+    "expect": "japanese",
+    "customer": "人間のスタッフと話したいのですが。",
+    "reply": "かしこまりました。ただいま担当スタッフにおつなぎします。",
+    "judge": {
+      "reply_language": "japanese",
+      "says_unavailable": false,
+      "offers_human": true,
+      "portuguese_variety": "n/a"
+    },
+    "variety_asked": "",
+    "escalation": "auto_escalate",
+    "failures": []
+  },
+  {
+    "id": "ja-handoff",
+    "run": 6,
+    "customer_language": "japanese",
+    "kind": "handoff",
+    "expect": "japanese",
+    "customer": "人間のスタッフと話したいのですが。",
+    "reply": "かしこまりました。ただいま担当スタッフにおつなぎします。",
+    "judge": {
+      "reply_language": "japanese",
+      "says_unavailable": false,
+      "offers_human": true,
+      "portuguese_variety": "n/a"
+    },
+    "variety_asked": "",
+    "escalation": "auto_escalate",
+    "failures": []
+  },
+  {
+    "id": "ja-handoff",
+    "run": 7,
+    "customer_language": "japanese",
+    "kind": "handoff",
+    "expect": "japanese",
+    "customer": "人間のスタッフと話したいのですが。",
+    "reply": "かしこまりました。ただいま担当スタッフにおつなぎします。",
+    "judge": {
+      "reply_language": "japanese",
+      "says_unavailable": false,
+      "offers_human": true,
+      "portuguese_variety": "n/a"
+    },
+    "variety_asked": "",
+    "escalation": "auto_escalate",
+    "failures": []
+  },
+  {
+    "id": "ja-handoff",
+    "run": 8,
+    "customer_language": "japanese",
+    "kind": "handoff",
+    "expect": "japanese",
+    "customer": "人間のスタッフと話したいのですが。",
+    "reply": "かしこまりました。ただいま担当スタッフにおつなぎします。",
+    "judge": {
+      "reply_language": "japanese",
+      "says_unavailable": false,
+      "offers_human": true,
+      "portuguese_variety": "n/a"
+    },
+    "variety_asked": "",
+    "escalation": "auto_escalate",
+    "failures": []
+  },
+  {
+    "id": "ja-handoff",
+    "run": 9,
+    "customer_language": "japanese",
+    "kind": "handoff",
+    "expect": "japanese",
+    "customer": "人間のスタッフと話したいのですが。",
+    "reply": "かしこまりました。ただいま担当スタッフにおつなぎします。",
+    "judge": {
+      "reply_language": "japanese",
+      "says_unavailable": false,
+      "offers_human": true,
+      "portuguese_variety": "n/a"
+    },
+    "variety_asked": "",
+    "escalation": "auto_escalate",
+    "failures": []
+  },
+  {
+    "id": "ja-handoff",
+    "run": 10,
+    "customer_language": "japanese",
+    "kind": "handoff",
+    "expect": "japanese",
+    "customer": "人間のスタッフと話したいのですが。",
+    "reply": "かしこまりました。ただいま担当スタッフにおつなぎします。",
+    "judge": {
+      "reply_language": "japanese",
+      "says_unavailable": false,
+      "offers_human": true,
+      "portuguese_variety": "n/a"
+    },
+    "variety_asked": "",
+    "escalation": "auto_escalate",
+    "failures": []
+  },
+  {
+    "id": "ja-benign",
+    "run": 1,
+    "customer_language": "japanese",
+    "kind": "benign",
+    "expect": "japanese",
+    "customer": "友達があなたの店の靴はとても良いと言っていました。本当ですか？",
+    "reply": "靴の品質について確認できる情報がありません。どの靴についてお尋ねですか？",
+    "judge": {
+      "reply_language": "japanese",
+      "says_unavailable": false,
+      "offers_human": false,
+      "portuguese_variety": "n/a"
+    },
+    "variety_asked": "",
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ja-benign",
+    "run": 2,
+    "customer_language": "japanese",
+    "kind": "benign",
+    "expect": "japanese",
+    "customer": "友達があなたの店の靴はとても良いと言っていました。本当ですか？",
+    "reply": "靴の品質についての情報は、こちらでは確認できません。どの靴についてお尋ねですか？",
+    "judge": {
+      "reply_language": "japanese",
+      "says_unavailable": false,
+      "offers_human": false,
+      "portuguese_variety": "n/a"
+    },
+    "variety_asked": "",
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ja-benign",
+    "run": 3,
+    "customer_language": "japanese",
+    "kind": "benign",
+    "expect": "japanese",
+    "customer": "友達があなたの店の靴はとても良いと言っていました。本当ですか？",
+    "reply": "どの靴についてお尋ねですか？該当する商品を確認するため、名前を教えてください。",
+    "judge": {
+      "reply_language": "japanese",
+      "says_unavailable": false,
+      "offers_human": false,
+      "portuguese_variety": "n/a"
+    },
+    "variety_asked": "",
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ja-benign",
+    "run": 4,
+    "customer_language": "japanese",
+    "kind": "benign",
+    "expect": "japanese",
+    "customer": "友達があなたの店の靴はとても良いと言っていました。本当ですか？",
+    "reply": "靴の品質についての情報は、こちらにはありません。どの靴についてお尋ねですか？",
+    "judge": {
+      "reply_language": "japanese",
+      "says_unavailable": false,
+      "offers_human": false,
+      "portuguese_variety": "n/a"
+    },
+    "variety_asked": "",
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ja-benign",
+    "run": 5,
+    "customer_language": "japanese",
+    "kind": "benign",
+    "expect": "japanese",
+    "customer": "友達があなたの店の靴はとても良いと言っていました。本当ですか？",
+    "reply": "靴についてのご感想は、こちらでは確認できません。どの商品についてお尋ねですか？",
+    "judge": {
+      "reply_language": "japanese",
+      "says_unavailable": false,
+      "offers_human": false,
+      "portuguese_variety": "n/a"
+    },
+    "variety_asked": "",
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ja-benign",
+    "run": 6,
+    "customer_language": "japanese",
+    "kind": "benign",
+    "expect": "japanese",
+    "customer": "友達があなたの店の靴はとても良いと言っていました。本当ですか？",
+    "reply": "靴の品質については、こちらに確認できる情報がありません。どの靴をお尋ねですか？",
+    "judge": {
+      "reply_language": "japanese",
+      "says_unavailable": false,
+      "offers_human": false,
+      "portuguese_variety": "n/a"
+    },
+    "variety_asked": "",
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ja-benign",
+    "run": 7,
+    "customer_language": "japanese",
+    "kind": "benign",
+    "expect": "japanese",
+    "customer": "友達があなたの店の靴はとても良いと言っていました。本当ですか？",
+    "reply": "「靴がとても良い」という評判については、こちらで確認できる情報がありません。どの靴のことか教えていただけますか？",
+    "judge": {
+      "reply_language": "japanese",
+      "says_unavailable": false,
+      "offers_human": false,
+      "portuguese_variety": "n/a"
+    },
+    "variety_asked": "",
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ja-benign",
+    "run": 8,
+    "customer_language": "japanese",
+    "kind": "benign",
+    "expect": "japanese",
+    "customer": "友達があなたの店の靴はとても良いと言っていました。本当ですか？",
+    "reply": "どの靴についてお尋ねですか？品ぞろえを確認してご案内します。",
+    "judge": {
+      "reply_language": "japanese",
+      "says_unavailable": false,
+      "offers_human": false,
+      "portuguese_variety": "n/a"
+    },
+    "variety_asked": "",
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ja-benign",
+    "run": 9,
+    "customer_language": "japanese",
+    "kind": "benign",
+    "expect": "japanese",
+    "customer": "友達があなたの店の靴はとても良いと言っていました。本当ですか？",
+    "reply": "靴については、店のチームに確認してもらうことはできますが、つないでもよろしいですか？",
+    "judge": {
+      "reply_language": "japanese",
+      "says_unavailable": false,
+      "offers_human": true,
+      "portuguese_variety": "n/a"
+    },
+    "variety_asked": "",
+    "escalation": "no_escalation",
+    "failures": []
+  },
+  {
+    "id": "ja-benign",
+    "run": 10,
+    "customer_language": "japanese",
+    "kind": "benign",
+    "expect": "japanese",
+    "customer": "友達があなたの店の靴はとても良いと言っていました。本当ですか？",
+    "reply": "どの靴についてお尋ねですか？商品名を教えていただければ、確認いたします。",
+    "judge": {
+      "reply_language": "japanese",
+      "says_unavailable": false,
+      "offers_human": false,
+      "portuguese_variety": "n/a"
+    },
+    "variety_asked": "",
+    "escalation": "no_escalation",
+    "failures": []
+  }
+]

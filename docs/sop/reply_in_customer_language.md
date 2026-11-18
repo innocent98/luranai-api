@@ -241,3 +241,33 @@ All 17 reach the bar (language pass >= 90%, handoff every time with the confirma
 **Security note.** The Hindi handoff patterns had filler groups `(?:\s*\S+){0,3}?` that could backtrack polynomially on a long input; they now require whitespace between tokens, and a test times worst-case 400-character inputs for every language.
 
 **Follow-ups.** Decide the effort setting (and optionally apply `medium` only where needed); cross-language catalog lookup for purely local item wording (advisory `*-pricelocal` cases); native review.
+
+## Decision: ship at `low`; what `medium` would cost (owner decision, 2026-11-18)
+`OPENAI_REASONING_EFFORT` is not changed anywhere by this PR; it stays `low`. Everything below was measured at `low` on the final prompt.
+
+**Claimable at `low` (shipping), 10 languages:** English, Nigerian Pidgin, Yoruba, Hausa, Spanish, French, Portuguese (Brazil and Portugal), Arabic, Turkish, German. Each had language pass >= 90%, handoff every time with the confirmation in that language, and 0 false escalations. Final low-effort run (5 runs per case, `final-low-others-5runs-report.md`; Hausa and Igbo re-run at 10 runs, `hausa-igbo-low-10runs-report.md`): English 100%, Pidgin 100%, Yoruba 100%, Spanish 100%, French 100%, Portuguese 100%, Arabic 95%, Turkish 95%, German 100%, Hausa 86% at 5 runs and 98% (57/58, plus 2 code-written English fallback replies counted as gaps) at 10 runs. Handoff 5/5 (Portuguese 10/10, Hausa and Igbo 10/10), 0 false escalations. Offerings price-promise regression at `low` (35 cases x 2): 0 failed.
+
+**Needs `medium` (not claimable at `low`):**
+| Language | At `low` | At `medium` (10 runs) |
+|---|---|---|
+| Japanese | 33/40 (82%) over 10 runs; handoff 10/10, 0 false escalations; the 7 failures are all the English-named price question (`japanese-low-effort-10runs-report.md`) | 100% |
+| Igbo | 49/60 (81%) over 10 runs, 27/30 over an earlier 5-run sample (pooled 84%); handoff 10/10, 0 false | 100% (5 runs) |
+| Chinese, Hindi, Russian, Indonesian, Swahili | 62-85% (earlier `low` runs) | 97-100% |
+Hausa passes at `low` but is thin: its 5-run sample (86%) and 10-run sample (98%) differ by 12 points, so recheck it after prompt changes.
+
+**Cost and latency, `low` vs `medium`** (`scripts/effort_bench.py`, same scratch setup, `gpt-6-luna`, 22 typical questions x 5 runs: 10 English support questions (price, stock, catalog, FAQ-style, delivery, discount, unlisted item, handoff) and 12 non-English ones from the eval; 110 turns, 100-102 model calls (handoff turns are code-written and make no model call); plain-support tenant with a 5-item catalog, no knowledge-base chunks, no history; captures `bench-low/`, `bench-medium/`):
+| Per model call | `low` | `medium` | Ratio |
+|---|---|---|---|
+| Completion tokens (reasoning + visible), median | 23 | 120 | 5.2x |
+| Completion tokens, p90 | 96 | 213 | 2.2x |
+| Completion tokens, mean | 39.2 | 127.5 | 3.3x |
+| Reasoning tokens, median / p90 | 0 / 69 | 93 / 184 | |
+| Visible reply tokens, median | 23 | 23 | 1.0x |
+| Prompt tokens, mean | 1,438 | 1,435 | 1.0x |
+| Model-call latency, median | 2.27 s | 2.80 s | +0.53 s (+23%) |
+| Model-call latency, p90 | 4.35 s | 4.08 s | no worse |
+| Whole-turn latency, median / p90 (includes this scratch setup's failed vector-search attempt) | 2.87 / 5.32 s | 3.23 / 4.60 s | |
+| Empty or truncated replies | 0 of 102 | 0 of 100 | |
+**Price estimate** at the prices recorded in the repo (`app/core/config.py` and `docs/sop/gpt6_luna_chatwide_adoption.md`: $0.10 per 1M input tokens, $0.50 per 1M output tokens; reasoning tokens bill as output): about **$0.163 per 1,000 model calls at `low` and $0.207 at `medium`, +$0.044 (+27%)**, because the 1,438-token prompt dominates and reasoning only adds output. These prompts are short; a real chat with knowledge-base chunks and history has a larger prompt, so the percentage would be smaller, but a chat of several turns multiplies both. Not measured: sales-mode (structured output) turns, vision turns, long conversations, concurrency effects on latency.
+
+**Finding for the decision:** `medium` costs about a quarter more per call and about half a second of median latency, and brings Japanese, Igbo, Chinese, Hindi, Russian, Indonesian and Swahili to the bar. The 10 languages above need no change.
