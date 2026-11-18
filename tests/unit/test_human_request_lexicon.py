@@ -207,3 +207,25 @@ def test_portuguese_confirmation_follows_brazil_or_portugal_wording():
 def test_english_and_unmatched_text_get_no_translated_line():
     assert handoff_confirmation("I want to speak to a real person please.") is None
     assert handoff_confirmation("How much is it?") is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "इंसान" + " क" * 190,
+        "बात" + "क" * 395,
+        "इंसान " + "क" * 390,
+        "talk " + "a " * 190,
+        "hablar " + "con " * 95,
+        "话" * 400,
+        "つ" * 400,
+        "مع " * 130,
+    ],
+)
+def test_worst_case_inputs_are_fast(text):
+    # the folded text is capped at 400 characters; no pattern may backtrack badly on it
+    import time
+
+    start = time.perf_counter()
+    human_request_language(text)
+    assert time.perf_counter() - start < 0.5
