@@ -14,6 +14,7 @@ from app.core.config import settings
 from app.db.models.tenant import TenantAIConfig
 from app.schemas.conversation import MessageResponse
 from app.schemas.knowledge import KnowledgeChunkResponse
+from app.services.human_request_lexicon import human_request_language
 from app.utils.rate_limiter import openai_llm_rate_limiter
 from app.utils.token_counter import count_tokens
 
@@ -181,6 +182,11 @@ Grounding and safety:
 - Do not invent policies, pricing, timelines, account details, or commitments.
 - If information is missing, ask a concise clarifying question or offer human escalation.
 - Never output placeholder text such as "[insert URL here]" or "[link]". If you lack a specific detail, say so plainly or use a value provided in context — never fabricate a bracketed placeholder.
+
+Language:
+- Reply in the language and variety of the customer's latest message, in a full sentence of that language, not a bare name and price. Languages to expect: Nigerian Pidgin (abeg, dey, wetin, una, wan, na, how much be), Yoruba (ṣé, kí, èló, jọ̀ọ́), Hausa (shin, nawa, ina, kuna, don Allah), Igbo (biko, ego ole, gịnị, nwere, achọrọ m, unu). Pidgin gets a Pidgin reply, never standard English, even when most words are English, with real Pidgin grammar (dey, don, na, no be, wan, fit), not English with one Pidgin word. If the message mixes languages, follow the dominant one. If you are not sure which language it is, reply in English.
+- Business information may be in another language: translate facts faithfully, but never translate or change prices, currency, product or offering names, links, codes, reference numbers, phone numbers, or any [[...]] token. Say fixed phrases you are told to use, such as "I don't have that listed", in the customer's language too.
+- If the tenant's instructions set a reply language, follow them instead.
 
 Style:
 - Clear, concise, professional, and natural.
@@ -733,13 +739,17 @@ Instructions:
 
     @classmethod
     def _matches_human_request(cls, query_lower: str) -> bool:
-        return any(p in query_lower for p in cls._HUMAN_REQUEST_PATTERNS)
+        return any(p in query_lower for p in cls._HUMAN_REQUEST_PATTERNS) or bool(
+            human_request_language(query_lower)
+        )
 
     @classmethod
     def is_explicit_human_request(cls, user_query: str) -> bool:
         """True when `should_escalate` would AUTO_ESCALATE on the explicit "talk to a
         human" patterns alone (same satisfaction short-circuit, no tenant keywords)."""
         query_lower = user_query.lower().strip()
+        if human_request_language(query_lower):  # not an English closing: "okwu" holds "ok"
+            return True
         if cls._is_satisfaction_closing(query_lower):
             return False
         return cls._matches_human_request(query_lower)
@@ -770,8 +780,9 @@ Instructions:
 
         query_lower = user_query.lower().strip()
 
-        # Scenario 1: User satisfaction/closing (NO ESCALATION)
-        if self._is_satisfaction_closing(query_lower):
+        # Scenario 1: User satisfaction/closing (NO ESCALATION). A Pidgin/Yoruba/Hausa/Igbo request
+        # for a human is checked first: the English closing words are substrings there ("okwu").
+        if not human_request_language(query_lower) and self._is_satisfaction_closing(query_lower):
             logger.info("Detected satisfaction/closing statement, no escalation")
             return EscalationDecision(
                 action=EscalationAction.NO_ESCALATION,
