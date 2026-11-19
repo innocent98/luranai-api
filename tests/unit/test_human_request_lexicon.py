@@ -9,6 +9,7 @@ import pytest
 from app.db.models.conversation import EscalationAction
 from app.services.human_request_lexicon import (
     HANDOFF_CONFIRMATION,
+    handoff_confirmation,
     fold,
     human_request_language,
 )
@@ -39,6 +40,66 @@ ASKS = [
     ("Biko jikọọ m na onye ọrụ", "igbo"),
     ("achoro m ikwu okwu na onye oru", "igbo"),
     ("Ọ bụ mmadụ n'ezie ka m chọrọ", "igbo"),
+    # Spanish
+    ("Quiero hablar con una persona real, por favor.", "spanish"),
+    ("¿Me pueden pasar con un agente humano?", "spanish"),
+    ("necesito hablar con alguien", "spanish"),
+    ("Por favor, conéctame con un asesor", "spanish"),
+    # French
+    ("Je voudrais parler à une vraie personne, s'il vous plaît.", "french"),
+    ("Pouvez-vous me passer un conseiller ?", "french"),
+    ("je veux parler avec un humain", "french"),
+    ("Mettez-moi en relation avec le service client", "french"),
+    # Portuguese (Brazil, Portugal)
+    ("Quero falar com uma pessoa de verdade, por favor.", "portuguese"),
+    ("Gostaria de falar com um assistente humano, por favor.", "portuguese"),
+    ("Pode transferir-me para um atendente?", "portuguese"),
+    ("Preciso de falar com uma pessoa a sério", "portuguese"),
+    # German
+    ("Ich möchte bitte mit einem echten Menschen sprechen.", "german"),
+    ("Verbinden Sie mich mit einem Mitarbeiter", "german"),
+    ("kann ich mit jemandem sprechen?", "german"),
+    ("Ich will einen menschlichen Mitarbeiter", "german"),
+    # Swahili
+    ("Nataka kuzungumza na mtu halisi, tafadhali.", "swahili"),
+    ("Naomba kuwasiliana na mhudumu", "swahili"),
+    ("Nahitaji huduma kwa wateja", "swahili"),
+    # Chinese (no spaces)
+    ("我想和真人客服说话。", "chinese"),
+    ("转人工", "chinese"),
+    ("请帮我转接人工客服", "chinese"),
+    ("我要跟工作人员沟通", "chinese"),
+    ("我想联系客服", "chinese"),
+    # Arabic, with and without diacritics
+    ("أريد التحدث مع شخص حقيقي من فضلك.", "arabic"),
+    ("اريد التحدث مع موظف", "arabic"),
+    ("أُرِيدُ التَّحَدُّثَ مَعَ مُوَظَّفٍ", "arabic"),
+    ("هل يمكنني التواصل مع خدمة العملاء؟", "arabic"),
+    ("حولني إلى شخص حقيقي", "arabic"),
+    # Hindi (Devanagari) and Hinglish (Latin script)
+    ("मुझे किसी असली इंसान से बात करनी है, कृपया।", "hindi"),
+    ("मैं एजेंट से बात करना चाहता हूँ", "hindi"),
+    ("कस्टमर केयर से बात कराइए", "hindi"),
+    ("mujhe insaan se baat karni hai", "hinglish"),
+    ("Mujhe kisi agent se baat karni hai please", "hinglish"),
+    ("please connect me to a real insaan", "hinglish"),
+    # Indonesian
+    ("Saya ingin bicara dengan orang sungguhan, tolong.", "indonesian"),
+    ("Tolong hubungkan saya dengan petugas", "indonesian"),
+    ("Saya mau bicara sama manusia asli", "indonesian"),
+    # Russian
+    ("Я хочу поговорить с живым человеком, пожалуйста.", "russian"),
+    ("Соедините меня с оператором", "russian"),
+    ("Можно связаться с сотрудником?", "russian"),
+    # Japanese
+    ("人間のスタッフと話したいのですが。", "japanese"),
+    ("オペレーターにつないでください", "japanese"),
+    ("担当者と話したいです", "japanese"),
+    ("本物の人と話したいです。", "japanese"),
+    # Turkish
+    ("Gerçek bir insanla konuşmak istiyorum, lütfen.", "turkish"),
+    ("Beni bir temsilciye bağlayın", "turkish"),
+    ("Müşteri hizmetleriyle görüşmek istiyorum", "turkish"),
 ]
 
 ORDINARY = [
@@ -59,6 +120,37 @@ ORDINARY = [
     "Ị ka nwere beach sandals?",
     "Beach sandals still dey? Abi dem don finish?",
     "ok thanks",
+    # international ordinary messages
+    "¿Cuánto cuesta la zapatilla de lona negra?",
+    "Un amigo me dijo que sus zapatillas son muy buenas. ¿Es verdad?",
+    "Combien coûte la basket en toile noire ?",
+    "Un ami m'a dit que vos baskets sont très bien. C'est vrai ?",
+    "Quanto custa o tênis de lona preto?",
+    "Um amigo disse que o tênis de vocês é muito bom. É verdade?",
+    "Wie viel kostet der schwarze Canvas-Sneaker?",
+    "Ein Freund sagte, Ihre Schuhe seien sehr gut. Stimmt das?",
+    "Viatu vya turubai vyeusi ni bei gani?",
+    "Rafiki yangu alisema viatu vyenu ni vizuri sana. Ni kweli?",
+    "黑色帆布鞋多少钱？",
+    "朋友说你们的鞋子很好，是真的吗？",
+    "你们的人工智能客服怎么样？",
+    "请问客服电话是多少？",
+    "这是真人秀的同款吗？",
+    "كم سعر حذاء القماش الأسود؟",
+    "मेरे दोस्त ने बताया कि आपके जूते बहुत अच्छे हैं। क्या यह सच है?",
+    "Canvas sneaker black कितने का है?",
+    "Mere dost ne bataya ki aapke joote bahut achhe hain. Kya yeh sach hai?",
+    "Berapa harga sepatu kanvas hitam?",
+    "Banyak orang bilang sepatu ini bagus. Benarkah?",
+    "Друг сказал, что ваша обувь очень хорошая. Это правда?",
+    "Один человек сказал мне, что кеды удобные. Сколько стоят?",
+    "友達があなたの店の靴はとても良いと言っていました。本当ですか？",
+    "スタッフと話した人がここの靴は良いと言っていました。",
+    "黒いキャンバススニーカーはいくらですか？",
+    "Bir arkadaşım ayakkabılarınızın çok iyi olduğunu söyledi. Doğru mu?",
+    "İnsanlar bu ayakkabıyı çok seviyor, fiyatı ne kadar?",
+    "قال لي صديق إن أحذيتكم جيدة جدا. هل هذا صحيح؟",
+    "هل ما زالت لديكم صنادل الشاطئ؟",
 ]
 
 
@@ -97,5 +189,43 @@ def test_fold_removes_accents_dots_and_apostrophes():
 
 
 def test_every_language_has_a_confirmation_line():
-    assert set(HANDOFF_CONFIRMATION) == {"pidgin", "yoruba", "hausa", "igbo"}
+    langs = {lang for _, lang in ASKS}
+    assert langs <= set(HANDOFF_CONFIRMATION)
     assert all(HANDOFF_CONFIRMATION.values())
+    for text, _ in ASKS:
+        assert handoff_confirmation(text) or human_request_language(text) is None
+
+
+def test_portuguese_confirmation_follows_brazil_or_portugal_wording():
+    br = handoff_confirmation("Quero falar com uma pessoa de verdade, por favor.")
+    pt = handoff_confirmation("Gostaria de falar com um assistente humano, por favor.")
+    assert br == HANDOFF_CONFIRMATION["portuguese"]
+    assert pt == HANDOFF_CONFIRMATION["portuguese_pt"]
+    assert br != pt
+
+
+def test_english_and_unmatched_text_get_no_translated_line():
+    assert handoff_confirmation("I want to speak to a real person please.") is None
+    assert handoff_confirmation("How much is it?") is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "इंसान" + " क" * 190,
+        "बात" + "क" * 395,
+        "इंसान " + "क" * 390,
+        "talk " + "a " * 190,
+        "hablar " + "con " * 95,
+        "话" * 400,
+        "つ" * 400,
+        "مع " * 130,
+    ],
+)
+def test_worst_case_inputs_are_fast(text):
+    # the folded text is capped at 400 characters; no pattern may backtrack badly on it
+    import time
+
+    start = time.perf_counter()
+    human_request_language(text)
+    assert time.perf_counter() - start < 0.5
