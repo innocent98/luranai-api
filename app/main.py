@@ -9,6 +9,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from app.api.v1.api import api_router
 from app.core.config import settings
 from app.core.logger import log
+from app.core.public_cors import PublicWidgetCORSMiddleware
 from app.core.websocket import connection_manager
 from app.services.customer_presence import presence_tracker
 from app.services.entitlements import FeatureNotInPlan
@@ -114,6 +115,11 @@ app.add_middleware(SecurityHeadersMiddleware)
 
 # Logging middleware
 app.add_middleware(LoggingMiddleware)
+
+# Public widget routes run on customers' own websites, so they accept any origin (no credentials).
+# Added LAST so it is the outermost middleware: it must answer the preflight before CORSMiddleware
+# rejects an origin that is not in BACKEND_CORS_ORIGINS. See app/core/public_cors.py.
+app.add_middleware(PublicWidgetCORSMiddleware)
 
 
 @app.exception_handler(WhatsAppError)
