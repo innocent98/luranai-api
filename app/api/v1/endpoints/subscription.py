@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_tenant_admin, get_current_user, get_db
 from app.core.config import settings
+from app.db.models.tenant import Tenant
 from app.schemas.payment import (
     PaymentInitializeRequest,
     PaymentInitializeResponse,
@@ -27,7 +28,11 @@ from app.services.billing import checkout
 from app.services.billing.providers.base import InvalidReferenceError, ProviderError
 from app.services.plan_catalog import NO_PAID_SUBSCRIPTION_TIERS
 from app.services.platform_subscription_service import PlatformSubscriptionService
-from app.services.subscription_service import SubscriptionChangedError, SubscriptionService
+from app.services.subscription_service import (
+    SubscriptionChangedError,
+    SubscriptionService,
+    settle_ended_trial,
+)
 from app.utils.http_rate_limiter import (
     payment_rate_limit,
     subscription_rate_limit,
@@ -322,6 +327,13 @@ async def get_my_subscription(
         HTTPException 404: Tenant not found
         HTTPException 500: Server error
     """
+    # One of the dashboard's first calls after login: settle an ended trial onto Free before
+    # reading, so the page never shows a lapsed trial (Free tier spec §3). Outside the try so a
+    # missing Free plan row fails loudly instead of reading as "tenant not found".
+    tenant = db.get(Tenant, current_user.tenant_id)
+    if tenant is not None:
+        settle_ended_trial(db, tenant)
+
     subscription_service = SubscriptionService(db)
 
     try:

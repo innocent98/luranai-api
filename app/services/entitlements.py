@@ -33,7 +33,12 @@ from sqlalchemy.orm import Session, object_session
 from app.core.config import settings
 from app.db.models.subscription_plan import PLAN_ONLY_CAPABILITY_FIELDS, SubscriptionPlan
 from app.db.models.tenant import Tenant, TenantCapabilities
-from app.services.plan_catalog import TIER_ORDER, plan_capabilities
+from app.services.plan_catalog import (
+    NO_PAID_SUBSCRIPTION_TIERS,
+    TIER_ORDER,
+    plan_capabilities,
+    upgrade_tier_for,
+)
 from app.utils.datetime import ensure_utc_aware
 
 # Display names for the gate message when the plan row cannot be read.
@@ -369,7 +374,10 @@ def require_feature(db: Session, tenant_id: UUID, key: str) -> Entitlements:
 
 
 def min_tier_for(db: Session, key: str) -> str | None:
-    """Lowest tier from which `key` stays included for every higher tier.
+    """Lowest tier from which `key` stays included for every higher tier, as a tier the user can
+    act on: the Free floor, or a tier that can be bought. When the scan lands on a tier that is
+    neither (Trial: not for sale), the next purchasable tier up is reported instead, so a Free
+    tenant is pointed at Lite for AI actions, never at "Trial".
 
     None when the feature is a platform grant only (no plan column), e.g. voice.
     """
@@ -392,6 +400,10 @@ def min_tier_for(db: Session, key: str) -> str | None:
         if not tier_includes(tier):
             break
         result = tier
+    if result in NO_PAID_SUBSCRIPTION_TIERS and result != TIER_ORDER[0]:
+        # Every tier above `result` includes the feature (the scan above), so the next
+        # purchasable one does too.
+        return upgrade_tier_for(result)
     return result
 
 

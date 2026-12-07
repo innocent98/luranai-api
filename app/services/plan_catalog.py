@@ -243,28 +243,49 @@ def _limit(value: int | None, singular: str, plural: str | None = None, unit: st
 
 
 def build_feature_strings(tier: str, caps: dict[str, Any]) -> list[str]:
-    """Display strings for a plan, generated from its capability values."""
-    features = [
-        _limit(caps["max_knowledge_sources"], "knowledge source", "knowledge sources"),
+    """Display strings for a plan, generated from its capability values.
+
+    A count of 0 is left out rather than advertised ("0 flows" reads as a defect on a pricing
+    page); the plan simply does not list that allowance. None still reads "Unlimited ...".
+    """
+    # (value, line) pairs: a line is listed only when its allowance is not 0.
+    counts: list[tuple[int | None, str]] = [
         (
-            "Unlimited storage"
-            if caps["max_knowledge_mb"] is None
-            else f"{caps['max_knowledge_mb']}MB storage"
+            caps["max_knowledge_sources"],
+            _limit(caps["max_knowledge_sources"], "knowledge source", "knowledge sources"),
         ),
         (
-            "Unlimited conversations/month"
-            if caps["max_conversations_per_month"] is None
-            else f"{caps['max_conversations_per_month']:,} conversations/month"
+            caps["max_knowledge_mb"],
+            (
+                "Unlimited storage"
+                if caps["max_knowledge_mb"] is None
+                else f"{caps['max_knowledge_mb']}MB storage"
+            ),
         ),
-        _limit(caps["max_team_members"], "team member", "team members"),
-        _limit(caps["max_flows"], "flow", "flows"),
-        _limit(caps["max_automation_actions"], "automation action", "automation actions"),
         (
-            "Unlimited automation executions/month"
-            if caps["max_automation_executions_per_month"] is None
-            else f"{caps['max_automation_executions_per_month']:,} automation executions/month"
+            caps["max_conversations_per_month"],
+            (
+                "Unlimited conversations/month"
+                if caps["max_conversations_per_month"] is None
+                else f"{caps['max_conversations_per_month']:,} conversations/month"
+            ),
+        ),
+        (caps["max_team_members"], _limit(caps["max_team_members"], "team member", "team members")),
+        (caps["max_flows"], _limit(caps["max_flows"], "flow", "flows")),
+        (
+            caps["max_automation_actions"],
+            _limit(caps["max_automation_actions"], "automation action", "automation actions"),
+        ),
+        (
+            caps["max_automation_executions_per_month"],
+            (
+                "Unlimited automation executions/month"
+                if caps["max_automation_executions_per_month"] is None
+                else f"{caps['max_automation_executions_per_month']:,} automation executions/month"
+            ),
         ),
     ]
+    features = [line for value, line in counts if value != 0]
     if caps["can_use_ai_chat_automation"]:
         features.append("AI chat automation")
     if caps["can_use_lookup_chains"]:

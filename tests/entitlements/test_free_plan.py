@@ -83,7 +83,10 @@ def test_free_feature_strings_are_generated_from_its_values():
     assert row["features"] == features
     assert "50 conversations/month" in features
     assert "2 knowledge sources" in features
-    assert "0 automation actions" in features
+    # A 0 allowance is not advertised as "0 flows" etc.: the count line is left out.
+    for zero in ("0 flows", "0 automation actions", "0 automation executions/month"):
+        assert zero not in features, zero
+    assert not any(line.startswith("0 ") for line in features)
     assert "WhatsApp (beta): 1 number" in features
     assert "Offerings: up to 10 items" in features
     for gated in (
@@ -140,6 +143,35 @@ def test_free_gated_feature_names_the_real_upgrade_tier(db_session):
     assert body["message"] == (
         "Your plan does not include meeting booking and quotes. Upgrade to Professional to use it."
     )
+
+
+def test_free_ai_actions_point_at_lite_not_the_unbuyable_trial(db_session):
+    tenant = make_tenant(db_session, "free")
+    entry = get_entitlements(tenant, db_session).to_response()["features"]["ai_actions"]
+    assert entry == {"enabled": False, "limit": 0, "used": 0, "min_tier": "lite"}
+    with pytest.raises(FeatureNotInPlan) as caught:
+        require_feature(db_session, tenant.id, "ai_actions")
+    body = caught.value.body()
+    assert body["min_tier"] == "lite"
+    assert body["message"] == "Your plan does not include AI actions. Upgrade to Lite to use it."
+
+
+def test_min_tier_never_names_a_tier_that_cannot_be_bought(db_session):
+    from app.services.entitlements import FEATURES, min_tier_for
+    from app.services.plan_catalog import NO_PAID_SUBSCRIPTION_TIERS
+
+    for key in FEATURES:
+        tier = min_tier_for(db_session, key)
+        # The floor (Free) is allowed: it gets the "Your account does not include" copy.
+        assert tier is None or tier == TIER_ORDER[0] or tier not in NO_PAID_SUBSCRIPTION_TIERS, (
+            key,
+            tier,
+        )
+
+
+def test_zero_count_lines_are_left_out_for_every_tier():
+    for row in build_plan_rows():
+        assert not any(line.startswith("0 ") for line in row["features"]), row["tier"]
 
 
 # --- Gate copy: never tell a user to "upgrade to Free". ---

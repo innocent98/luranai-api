@@ -368,6 +368,76 @@ def test_settle_does_nothing_for_a_running_trial(db_session, monkeypatch):
     assert commits == []
 
 
+# --------------------------------------------------------------------------- dashboard reads
+# The dashboard's first calls after login are entitlements and my-subscription. An ended trial
+# must already read as Free there, not as a lapsed trial with every feature off (Task 6 live run).
+
+ENTITLEMENTS = "/api/v1/tenant/entitlements"
+MY_SUBSCRIPTION = "/api/v1/subscription/my-subscription"
+
+
+def _ended_trial_with_login(db, stored: bool):
+    from tests.entitlements.helpers import make_user
+
+    tenant = _expired_trial(db, days_ago=2)
+    if stored:
+        tenant.subscription_status = "trial_expired"
+        db.commit()
+    _, headers = make_user(db, tenant)
+    return tenant, headers
+
+
+@pytest.mark.parametrize("stored", [False, True], ids=["trialing_past_end", "trial_expired"])
+def test_entitlements_read_first_moves_an_ended_trial_to_free(pg_client, db_session, stored):
+    tenant, headers = _ended_trial_with_login(db_session, stored)
+
+    r = pg_client.get(ENTITLEMENTS, headers=headers)
+
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert (body["tier"], body["subscription_status"]) == ("free", "active")
+    features = body["features"]
+    assert features["whatsapp"]["enabled"] is True and features["whatsapp"]["limit"] == 1
+    assert features["offerings"]["enabled"] is True and features["offerings"]["limit"] == 10
+    assert features["ai_actions"]["enabled"] is False and features["ai_actions"]["limit"] == 0
+    assert features["sales_close"] == {"enabled": False, "min_tier": "professional"}
+    _assert_on_free(db_session, tenant)
+    assert [e.action for e in _history(db_session, tenant)] == ["trial_to_free"]
+
+
+@pytest.mark.parametrize("stored", [False, True], ids=["trialing_past_end", "trial_expired"])
+def test_my_subscription_read_first_moves_an_ended_trial_to_free(pg_client, db_session, stored):
+    tenant, headers = _ended_trial_with_login(db_session, stored)
+
+    r = pg_client.get(MY_SUBSCRIPTION, headers=headers)
+
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert (body["subscription_tier"], body["subscription_status"]) == ("free", "active")
+    assert body["is_trial"] is False
+    assert body["days_until_expiry"] is None
+    _assert_on_free(db_session, tenant)
+    assert [e.action for e in _history(db_session, tenant)] == ["trial_to_free"]
+
+
+def test_dashboard_reads_leave_a_running_trial_alone(pg_client, db_session):
+    from tests.entitlements.helpers import make_user
+
+    tenant = make_tenant(db_session, "trial")
+    tenant.trial_ends_at = datetime.now(UTC) + timedelta(days=5)
+    db_session.commit()
+    _, headers = make_user(db_session, tenant)
+
+    assert pg_client.get(ENTITLEMENTS, headers=headers).json()["tier"] == "trial"
+    body = pg_client.get(MY_SUBSCRIPTION, headers=headers).json()
+    assert (body["subscription_tier"], body["subscription_status"], body["is_trial"]) == (
+        "trial",
+        "trialing",
+        True,
+    )
+    assert _history(db_session, tenant) == []
+
+
 # --------------------------------------------------------------------------- reminder copy
 
 

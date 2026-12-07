@@ -1,5 +1,7 @@
 """GET /api/v1/tenant/entitlements: contract body, any tenant user, own tenant only."""
 
+import pytest
+
 from app.core.config import settings
 from app.db.models.user import UserRole
 from app.services.promotional_grant_service import PromotionalGrantService
@@ -29,7 +31,7 @@ def test_lite_admin_gets_the_contract_body(pg_client, db_session, monkeypatch):
             "lookup_chains": {"enabled": False, "min_tier": "professional"},
             "webhooks": {"enabled": False, "min_tier": "professional"},
             "analytics": {"enabled": True, "min_tier": "lite"},
-            "ai_actions": {"enabled": True, "limit": 2, "used": 0, "min_tier": "trial"},
+            "ai_actions": {"enabled": True, "limit": 2, "used": 0, "min_tier": "lite"},
             "whatsapp": {
                 "enabled": True,
                 "limit": 1,
@@ -148,13 +150,28 @@ def test_usage_counts_reflect_the_tenants_rows(pg_client, db_session):
 
 
 def test_still_readable_when_the_trial_has_expired(pg_client, db_session):
-    """The dashboard needs it to render the upgrade state: no 402 here."""
+    """No 402 here. Since the Free tier an ended trial is settled onto Free by this read itself
+    (tests/services/test_trial_to_free.py covers the move in full)."""
     tenant = make_tenant(db_session, "trial")
     tenant.subscription_status = "trial_expired"
     db_session.commit()
     _, headers = make_user(db_session, tenant)
     r = pg_client.get(URL, headers=headers)
-    assert r.status_code == 200 and r.json()["subscription_status"] == "trial_expired"
+    assert r.status_code == 200, r.text
+    assert (r.json()["tier"], r.json()["subscription_status"]) == ("free", "active")
+    assert r.json()["features"]["whatsapp"]["enabled"] is True
+
+
+@pytest.mark.parametrize("status", ["canceled", "past_due"])
+def test_still_readable_when_a_paid_plan_has_lapsed(pg_client, db_session, status):
+    """The dashboard needs it to render the upgrade state: no 402 here."""
+    tenant = make_tenant(db_session, "lite")
+    tenant.subscription_status = status
+    db_session.commit()
+    _, headers = make_user(db_session, tenant)
+    r = pg_client.get(URL, headers=headers)
+    assert r.status_code == 200 and r.json()["subscription_status"] == status
+    assert r.json()["tier"] == "lite"
     # A lapsed account keeps its tier but none of the features (no free use of routes that
     # have no 402 check of their own).
     assert not any(f["enabled"] for f in r.json()["features"].values())

@@ -196,7 +196,7 @@ def test_min_tier_is_the_lowest_tier_from_which_the_feature_stays_included(db_se
         "lookup_chains": "professional",
         "webhooks": "professional",
         "analytics": "lite",
-        "ai_actions": "trial",  # Free has 0 actions, so Trial stays the floor
+        "ai_actions": "lite",  # Free has 0 actions; Trial has them but is not for sale
         "whatsapp": "free",
         "voice": None,
         "offerings": "free",
@@ -229,7 +229,7 @@ def test_response_shape_matches_the_contract(db_session, monkeypatch):
     assert features["sales_close"] == {"enabled": False, "min_tier": "professional"}
     assert features["analytics"] == {"enabled": True, "min_tier": "lite"}
     assert features["voice"] == {"enabled": False, "min_tier": None}
-    assert features["ai_actions"] == {"enabled": True, "limit": 2, "used": 0, "min_tier": "trial"}
+    assert features["ai_actions"] == {"enabled": True, "limit": 2, "used": 0, "min_tier": "lite"}
     assert features["whatsapp"] == {
         "enabled": True,
         "limit": 1,
