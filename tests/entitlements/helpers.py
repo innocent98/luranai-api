@@ -8,7 +8,8 @@ from app.db.models.user import User, UserRole
 from app.services.entitlements import new_tenant_capabilities
 
 # The tier matrix from the contract (docs/specs/2026-10-28-entitlements-contract.md), written out
-# by hand so a wrong plan row cannot hide behind a test that reads the same catalog.
+# by hand so a wrong plan row cannot hide behind a test that reads the same catalog. The "free"
+# entries come from the Free tier spec (docs/superpowers/specs/2026-12-07-free-tier-design.md).
 SALES_CLOSE = {
     "free": False,
     "trial": True,

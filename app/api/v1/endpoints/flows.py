@@ -31,7 +31,7 @@ from app.schemas.user import UserResponse
 router = APIRouter()
 
 RESERVED_SYSTEM_KEYWORDS = {"start"}
-TIER_ORDER = {"trial": 0, "lite": 1, "professional": 2, "growth": 3, "enterprise": 4}
+TIER_ORDER = {"free": 0, "trial": 1, "lite": 2, "professional": 3, "growth": 4, "enterprise": 5}
 
 
 def _status_for_flow_value_error(message: str) -> int:

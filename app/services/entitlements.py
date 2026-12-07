@@ -397,7 +397,10 @@ def min_tier_for(db: Session, key: str) -> str | None:
 
 def _gate_message(key: str, min_tier: str | None) -> str:
     label = FEATURES[key].label
-    if min_tier is None:
+    # No tier to point at: the feature is off for this account only (a platform grant it lacks,
+    # or an admin switch-off on a tier that normally includes it). Telling the user to "upgrade
+    # to Free" would be nonsense, so the lowest tier gets the same no-upgrade copy.
+    if min_tier is None or min_tier == TIER_ORDER[0]:
         return f"Your account does not include {label}."
     return f"Your plan does not include {label}. Upgrade to {_TIER_NAMES.get(min_tier, min_tier)} to use it."
 

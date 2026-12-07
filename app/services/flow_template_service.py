@@ -15,11 +15,12 @@ class FlowTemplateService:
 
     # Tier hierarchy for tier comparison
     TIER_ORDER = {
-        "trial": 0,
-        "lite": 1,
-        "professional": 2,
-        "growth": 3,
-        "enterprise": 4,
+        "free": 0,
+        "trial": 1,
+        "lite": 2,
+        "professional": 3,
+        "growth": 4,
+        "enterprise": 5,
     }
 
     def __init__(self, db: Session):
