@@ -2,7 +2,7 @@
 
 **What shipped:** a permanent **Free** plan below Trial: ₦0/$0, no expiry, 50 conversations a month (web and WhatsApp combined), and the same answer quality as other plans. When a 30-day Trial ends, the tenant now **moves to Free instead of being locked out**. This also applies to tenants already stored as `trial_expired`: the migration backfills them, and any one it misses self-heals on its next request.
 
-Branch: local `adebayo/free-tier-acc212`, pushed as `feature/free-tier`, PR to `develop`. **Not merged. No staging or prod deploy in this change.**
+Branch: local `adebayo/free-tier-acc212`, pushed as `feature/free-tier`, draft PR [#270](https://github.com/innocent98/luranai-api/pull/270) to `develop`. **Not merged. No staging or prod deploy in this change.**
 
 | Commit | What |
 |---|---|
@@ -18,7 +18,10 @@ Branch: local `adebayo/free-tier-acc212`, pushed as `feature/free-tier`, PR to `
 | `e9853d54` | Live capture script and 33 captures |
 | `7edcb5ac` | FE guide, SOP, checklist |
 | `68a02624` | (Task 6b) Entitlements and my-subscription settle an ended trial before reading; `min_tier` never names Trial; no `0 …` feature lines |
-| (this commit) | (Task 6b) Re-capture (32 files) and guide/SOP/checklist updates |
+| `e97077a5` | (Task 6b) Re-capture (32 files) and guide/SOP/checklist updates |
+| `5e7b5542` | kbw10 backfill migration test scoped to the tiers it froze |
+| `57ec5fae` | (final fix wave) The real-commit sweep test is scoped to its own tenants and cannot leak rows; chained `is` split |
+| (this commit) | (final fix wave) FE guide: a trial ending mid-session, the cap right after the move; SOP follow-ups; checklist PR status |
 
 Spec: `docs/superpowers/specs/2026-12-07-free-tier-design.md`. Plan: `docs/superpowers/plans/2026-12-07-free-tier.md`. Ledger and rulings: `.superpowers/sdd/2026-12-07-free-tier/progress.md`. FE guide: `docs/fe-integration-guide-free-tier.md`.
 
@@ -54,6 +57,8 @@ Spec: `docs/superpowers/specs/2026-12-07-free-tier-design.md`. Plan: `docs/super
 - **Purchasable `min_tier` (Task 6b).** `min_tier_for` (`app/services/entitlements.py:376`) still finds the lowest tier from which a feature stays included, but if that is a no-paid tier above the floor (Trial), it reports `upgrade_tier_for(result)` instead (`:406`): the next tier that can be bought, which the scan guarantees includes the feature. `ai_actions` therefore reports `"lite"` on every tier (was `"trial"`), and its 403 copy says "Upgrade to Lite". The floor is unchanged: Free features still report `"free"` with the "Your account does not include …" copy.
 - **No zero-count feature lines (Task 6b).** `build_feature_strings` (`plan_catalog.py:245`) builds (value, line) pairs for the count lines and drops a line when its value is `0` (`:288`). Only Free has zeros: its `"0 flows"`, `"0 automation actions"` and `"0 automation executions/month"` are gone; every other tier's strings are byte-identical (diffed before/after). `fr10_free_tier`'s frozen Free `features` was updated to match (fr10 is not deployed yet).
 - **Cap copy (Task 5).** The `402 conversation_limit_reached` gains `subscription_tier` and `upgrade_tier` (`upgrade_tier_for`, `plan_catalog.py:29`: the next tier up, skipping the tiers you cannot buy, and `null` at the top). `message` is unchanged.
+- **Consequence: Free's cap can bite at the moment of the move.** Conversations are counted per calendar month (UTC), and the move does not reset the count. A trial that ends mid-month with 51 to 100 conversations already counted (Trial's cap is 100) is at or over Free's 50 at once, so every **new** web or WhatsApp conversation gets `402 conversation_limit_reached` until the 1st. Open conversations continue. No code change: the FE guide §7 item 5 tells the dashboard to show "X of 50 this month" on the trial-end screen. Whether to reset or grace the count at the move is an open owner decision (Follow-ups).
+- **Consequence: a trial can end while the dashboard is open.** The startup entitlements read ran before the trial ended, so an endpoint without the subscription check (e.g. `POST /offerings`) can still read the account as lapsed and answer `403 feature_not_in_plan` with `min_tier: "free"` (capture `21`). The FE guide §4.7 tells the FE to re-fetch entitlements once (which settles) and retry once.
 - **Migration `fr10_free_tier`** (`alembic/versions/fr10_free_tier.py`, down_revision `explore_b2_reactions`):
   - `INSERT ... ON CONFLICT (tier) DO NOTHING` for the Free row;
   - `backfill_trial_expired` (`:187`) mirrors the helper and writes history with `changed_by_name='Free tier launch'`;
@@ -108,6 +113,7 @@ No new env vars. No new endpoints. No provider (Paystack/Flutterwave) plan work:
   - the 15-file tier-dependent extra set: 465 passed at `14884bea`;
   - the T5 bounded set: 318 passed;
   - the 6b bounded set (`tests/entitlements/`, `test_trial_to_free.py`, `test_free_tier_billing.py`, `test_plans_endpoint.py`, migration tests fr10/pf10/cl10/wa30/of10/ent10): 363 passed, plus the 7 my-subscription tests in `test_enterprise.py`.
+  - the final fix wave: `test_trial_to_free.py` + `test_plan_parity.py`: 46 passed. The scoped sweep test was proven three ways: a committed decoy expired trial outside the test stayed `trial`/`trialing`; it goes red when the sweep commits once after the loop (the failure undoes the earlier tenant) and when the loop stops at the broken tenant; a simulated setup failure left 0 rows behind.
   Mutation checks (T5) showed the automation gate, the renewal filter and the forecast filter tests go red when their guard is removed. `ruff check app/` and `black --check app/` are clean at every commit.
 - **Migration round trip** on scratch Postgres (T4): one head; upgrade moved 3 `trial_expired` tenants and left `canceled`/`past_due` alone; the tenant without caps was named in the WARNING; downgrade removed the row and warned about 3 tenants on `free`; re-upgrade was idempotent.
 - **Live captures** (`scripts/capture_free_tier.py`, re-run in Task 6b: 32 files in `docs/fe-integration-captures/free-tier/`), run against the real API on a throwaway Postgres migrated to `fr10_free_tier` and seeded. They show:
@@ -145,6 +151,10 @@ No new env vars. No new endpoints. No provider (Paystack/Flutterwave) plan work:
 - [ ] Free-specific abuse limits beyond the conversation cap, if abuse shows up.
 - [ ] Dashboard + widget stream (`luran-dashboard`, `luran-widget`, `luran-chat`): Free pricing column, the "you're on Free now" trial-end screen, Free upgrade copy on the 402, no upgrade copy for visitors. Built against `docs/fe-integration-guide-free-tier.md`.
 
+**Open product decision (owner):**
+- [ ] **Reset or grace the monthly conversation count at the Trial → Free move?** Today a trial ending mid-month with 51 to 100 conversations counted is at Free's cap at once, and new conversations 402 until the 1st (see How, "Consequence"). Options: keep it (documented for the FE, guide §7 item 5), reset the count at the move, or give a grace allowance for the rest of that month. Owner decision; no code changed.
+- [ ] Related: confirm the dashboard has a source for this month's **used** conversation count on Free. Entitlements has no conversation field and analytics is locked on Free (capture `05`), so the "X of 50" line in guide §7 item 5 may have nothing to read.
+
 **From the ledger (rulings, notes and deferred minors):**
 - [ ] `promotional_grant_service` revert (synthetic `trial_expired` at grant end, ~line 83) is unchanged. A grant-ended tenant reads lapsed until its next request self-heals it to Free.
 - [ ] Analytics: `trial_expired`-based outcomes in `platform_analytics_service` go to about 0 after this ships. Use `trial_to_free` history rows instead. Cohort retention counts ex-trial Free tenants as retained. The "active", "converted" and "upgrades" counts include Free tenants (the status reuse, spec Decision 4).
@@ -154,14 +164,16 @@ No new env vars. No new endpoints. No provider (Paystack/Flutterwave) plan work:
 - [ ] T3 minor: the chat.py `tenant_response` shows a stale tier on the first request after the transition (cosmetic).
 - [ ] T3 minor: the `trial_expiring.html` title "Expiring Soon" and the button "Upgrade Now and Keep Your Data" slightly contradict the Free copy.
 - [x] T3 minor: the FE loses the `trial_expired` 402 shape. Done: it is documented in the FE guide §4.8.
-- [ ] T3 minor: `test_one_broken_tenant_does_not_stop_the_sweep...`: if its setup fails before the `try`, committed rows can leak into the shared CI DB.
+- [x] T3 minor: `test_one_broken_tenant_does_not_stop_the_sweep...` could leak committed rows if setup failed, and it ran the real sweep over **every** expired trial committed in `DATABASE_URL` (dangerous on a dev DB). Done in the final fix wave (`57ec5fae`): the sweep's selection query is scoped to the test's own tenant ids by a session subclass in the test (no production parameter), the `try/finally` opens before setup, and every tenant the setup session flushes is tracked for cleanup.
 - [ ] T3 minor: `settle_ended_trial` re-raises without a rollback when the Free row or caps are missing (misconfig only). Websocket/WhatsApp then raise instead of blocking cleanly.
+- [ ] Final review minor: in WhatsApp inbound, settle runs (`_plan_blocks_conversation`, `app/services/whatsapp_inbound.py:276`) after `_record_message_id` has committed the dedupe row (`:323-325`). If settle raises (Free row or caps missing, a misconfiguration), the message is at risk. The review's concern was that the arq retry then sees a duplicate and drops it. On re-reading at the fix wave, every settle call in `handle_inbound` sits inside the `try` whose `except` calls `_forget_message_id` (`:431-434`), which rolls back and deletes the dedupe row before re-raising, so the retry is **not** skipped as a duplicate. The remaining risk: with a lasting misconfiguration every retry fails the same way, and once arq stops retrying the message is never stored or answered. Deploy order (Operate step 1) prevents it; worth a test that pins the forget-on-settle-failure path.
+- [ ] Final review minor: the platform-admin **extend trial** action (`POST /platform/subscriptions/{tenant_id}/trial/extend`, `app/services/platform_subscription_service.py:174`) now returns **400 "Can only extend trial tier subscriptions"** (string from the code, not a live capture) for an ex-trial tenant, because it is on tier `free`. Workaround: an admin override to tier `trial` first, then extend. Decide whether extend should accept an ex-trial Free tenant (one with `trial_ends_at` set and a `trial_to_free` history row).
 - [ ] T3 minor (pre-existing): chat.py creates and counts a session before the 402 subscription check.
 - [x] 3b minor: the downgrade endpoint's status codes changed from 500 to 402/404 for non-active paid tenants and a missing tenant. Done: documented in the FE guide §6.3.
 - [x] 3b → T5 carried: direct tests for the forecast MRR filter and the worker renewal query. Done in T5.
 - [ ] T4 minor: the backfill holds `FOR UPDATE` on all `trial_expired` tenants until the upgrade commits. Count them before deploy (Operate step 2).
 - [ ] T4 minor: `SET LOCAL lock_timeout 5s` spans the whole alembic run (Operate step 3).
-- [ ] T4 minor: split the chained `is` at `tests/entitlements/test_plan_parity.py:400`.
+- [x] T4 minor: split the chained `is` in `tests/entitlements/test_plan_parity.py` (it was at `:252`). Done in the final fix wave (`57ec5fae`).
 - [ ] T5 minor: the 402 `subscription_tier` is the stored tier, not `effective_tier()` (gap after a promo grant ends).
 - [ ] T5 minor: `conversation_counting.conversation_limit()` duplicates the cap query of the new join.
 
@@ -169,5 +181,5 @@ No new env vars. No new endpoints. No provider (Paystack/Flutterwave) plan work:
 - [x] Entitlements and my-subscription did not run the move. Fixed in Task 6b (`68a02624`, see How). The FE "call another endpoint first, then re-fetch" workaround is removed from the guide.
 - [x] `ai_actions.min_tier` was `"trial"` (not for sale). Fixed in Task 6b: it is `"lite"`. The FE "map Trial to Lite" workaround is removed.
 - [x] Free's generated feature strings advertised `"0 …"` allowances. Fixed in Task 6b: zero lines are omitted; fr10's frozen copy matches.
-- [ ] `POST /offerings` (no subscription dependency) still treats an unsettled ended trial as lapsed if it is the very first request (`403 "Your account does not include the offerings catalog."`, capture `21`). The dashboard's startup read of entitlements/my-subscription settles first, so in practice it cannot be hit from the dashboard; any other route without the subscription check has the same narrow window.
+- [ ] `POST /offerings` (no subscription dependency) still treats an unsettled ended trial as lapsed (`403 "Your account does not include the offerings catalog."`, capture `21`). The dashboard's startup read of entitlements/my-subscription settles an already-ended trial, but a trial that ends **while the dashboard is open** reaches this window on the next such call. Any other route without the subscription check has the same window. Handled on the FE side: guide §4.7 (on a 403 with `min_tier: "free"`, re-fetch entitlements once, then retry once). A backend fix would settle in those routes too.
 - [ ] `days_until_expiry` reads `-2` for a trial that ended about 24 h earlier (pre-existing rounding).

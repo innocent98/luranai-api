@@ -175,7 +175,7 @@ legacy stored trial_expired ──(same triggers)──► free / active    (sel
 canceled / past_due          ── unchanged: still 402 subscription_inactive / renew flow
 ```
 
-**The dashboard's first calls settle the trial themselves.** Entitlements and my-subscription both run the trial→Free move before they read, so the first thing the FE sees after the trial ends is already the Free state. There is no lapsed-trial window to handle on the dashboard, and no need to call another endpoint first.
+**The dashboard's first calls settle the trial themselves.** Entitlements and my-subscription both run the trial→Free move before they read, so a dashboard **loaded after** the trial ends sees the Free state from its first call, with no need to call another endpoint first. A dashboard **already open** when the trial ends can still hit the lapsed-trial window on an endpoint that does not settle: handle that as in 4.7.
 
 ### 4.1 Before: an ended trial that nothing has touched yet
 
@@ -348,7 +348,17 @@ Tenant G had the old stored status `trial_expired`. Its first request, `GET /sub
 ```
 _(from `21-offerings-create-not-yet-moved-403.json`; status 403. After the entitlements read moved it, the same request returns 201: `23-offerings-create-free-201.json`.)_
 
-**FE instruction:** load entitlements (or my-subscription) at startup, before rendering controls that create things. Both settle the trial, so after that first load this window cannot occur. No other workaround is needed.
+**The window is not only the first request.** A trial can end while a dashboard session is already open (the page was loaded before `trial_ends_at`, and the owner keeps working past it). The startup entitlements read ran while the trial was still running, so nothing has settled the tenant yet. The next call to an endpoint that does not settle, such as `POST /api/v1/offerings`, returns the 403 above with `"min_tier": "free"`, even though the account is about to be on Free with offerings included.
+
+_(Capture `21` is a stored `trial_expired` account, tenant B. A `trialing` account whose `trial_ends_at` passed mid-session is read as lapsed by the same gate, but that exact case was **not captured separately**.)_
+
+**FE instruction:**
+1. Load entitlements (or my-subscription) at startup, before rendering controls that create things. Both settle an already-ended trial.
+2. On **any** `403 feature_not_in_plan` whose `min_tier` is `"free"`, re-fetch `GET /api/v1/tenant/entitlements` **once**. That read settles the trial (4.2). Re-render from the fresh body. If the feature now reads `"enabled": true`, retry the original request **once**.
+3. Only if the feature still reads `"enabled": false` after that re-fetch, show the "Contact support" lock (section 3, first trap row). Do not loop: one re-fetch and one retry per failed request.
+4. If the fresh body shows `"tier": "free"` for a tenant that was on Trial when the page loaded, show the trial-end screen (section 7, item 1) now; do not wait for the next page load.
+
+This recovery sequence is the captured order for tenant B: the 403 (`21`), then the entitlements read that moved it to Free (`22`), then the same create returning 201 (`23`).
 
 ### 4.8 What the FE loses: the `trial_expired` 402
 
@@ -503,14 +513,19 @@ This capture proves one thing: a Free tenant is **not** currency-locked, so the 
    * Meeting booking, quotes, Slack/CRM, screen recording and the ratings breakdown are off.
    * The website widget and WhatsApp **keep answering**.
    * The knowledge base and data stay.
-2. **Never lock a Free tenant out.** Free is a working plan. Remove any "account locked" redirect keyed on the old 402 `trial_expired`, or on `tier === "trial" && expired`. Entitlements and my-subscription already return the Free state for an ended trial (4.2, 4.3), so there is nothing to wait for or re-fetch.
+2. **Never lock a Free tenant out.** Free is a working plan. Remove any "account locked" redirect keyed on the old 402 `trial_expired`, or on `tier === "trial" && expired`. Entitlements and my-subscription already return the Free state for an ended trial (4.2, 4.3), so a fresh page load has nothing to wait for. The one exception is a trial that ends **while the dashboard is open**: a `403` with `"min_tier": "free"` means "re-fetch entitlements once, then retry" (4.7), not "locked".
 3. **403 vs 402 routing stays separate.**
    * `403 feature_not_in_plan` (flat body, `code` at the top level): an **inline** lock on that control, with "Available on {min_tier}". `min_tier` is always a tier the user can buy, except `"free"` or `null`: for those, say "Contact support".
    * `402 conversation_limit_reached` (body under `detail`): the **cap/upgrade** flow in the dashboard. Use `upgrade_tier` for the CTA. When it is `null`, say "contact us".
 4. **Never tell a website visitor to upgrade.** The widget, `luran-chat` and WhatsApp see the same 402. A visitor is not the business owner. In the widget, show a neutral "This chat isn't available right now; please try again later or contact the business another way", or use the ticket/contact path. Do **not** show `upgrade_tier`, prices or "upgrade" copy there. The backend left `message` tier-free for exactly this reason. `upgrade_tier` is for the dashboard only.
-5. **Owner-side cap notice on Free.** In the dashboard, when usage reaches 50 of 50, say: "New conversations are paused until the 1st (UTC). Open conversations continue. Upgrade to Lite for 1,000 a month." Read both numbers from the plans endpoint. The usage meter on Free should show the 50 limit from entitlements or capabilities.
-6. **Billing page on Free.** No Cancel button (`can_cancel: false`). No next billing date. No "₦0/month" price line; render "Free". No "Downgrade" option. Show only the upgrade options above Free.
-7. **Pricing page.** Show the Free column first, with no checkout button (section 2). Its `features` list has no `0 …` lines; render it as given.
+5. **The cap can bite the moment the trial ends.** Conversations are counted per calendar month (UTC), and the count is **not** reset when the tenant moves from Trial (100 a month) to Free (50 a month). A trial that ends mid-month with 51 to 100 conversations already counted is at or over Free's 50 at once. Every **new** website or WhatsApp conversation then gets the `402 conversation_limit_reached` (section 5, capture `17`) until the 1st (UTC). Open conversations continue. What the FE does:
+   * On the trial-end / "You're on the Free plan now" screen (item 1), show **"You've used X of 50 conversations this month on Free."** When X is at or above 50, add the item 6 paused-until-the-1st notice and the Lite upgrade CTA on that same screen, so the owner is not surprised by visitors being turned away.
+   * Read the limit (50) from the plans endpoint (section 2) or the capabilities the dashboard already loads, never hard-coded. _(The capabilities read, `GET /api/v1/tenant/capabilities`, was **not captured** in this guide; its `max_conversations_per_month` field name comes from the schema. The stored value after the move is 50: `06`, a database read.)_ **Not captured in this guide:** an endpoint that returns this month's **used** count to a Free tenant. Entitlements (`05`) has no conversation field, and analytics is locked on Free (`"analytics": {"enabled": false, "min_tier": "lite"}` in `05`). Use the count source the dashboard's usage meter already reads; if it has none on Free, show the 50 limit without X and raise it with the backend (SOP follow-up).
+   * A `402` here goes to the **cap/upgrade** flow in the dashboard (item 3) and to the neutral visitor message in the widget and WhatsApp (item 4). It is not a trial lock and not a 403.
+   * In that 402, `current_count` can be **above** `limit` for such a tenant. Do not assume they are equal. _(Capture `17` shows `"current_count": 50, "limit": 50`; a tenant moved to Free with more than 50 already counted was **not captured**.)_
+6. **Owner-side cap notice on Free.** In the dashboard, when usage reaches 50 of 50 (or is above it, see item 5), say: "New conversations are paused until the 1st (UTC). Open conversations continue. Upgrade to Lite for 1,000 a month." Read both numbers from the plans endpoint. The usage meter on Free should show the 50 limit from capabilities (entitlements has no conversation field: capture `05`).
+7. **Billing page on Free.** No Cancel button (`can_cancel: false`). No next billing date. No "₦0/month" price line; render "Free". No "Downgrade" option. Show only the upgrade options above Free.
+8. **Pricing page.** Show the Free column first, with no checkout button (section 2). Its `features` list has no `0 …` lines; render it as given.
 
 ## 8. Verification table
 
@@ -523,6 +538,8 @@ This capture proves one thing: a Free tenant is **not** currency-locked, so the 
 | Staff request as the FIRST call after trial end returns 200 (no 402) and moves the tenant | **verified live** (`25`) |
 | Stored `trial_expired` self-heals to Free on entitlements and on my-subscription | **verified live** (`22`, `24`) |
 | Offerings create as the very first request on an unsettled account returns 403 with floor copy; 201 after the move | **verified live** (`21`, `23`) |
+| Recovery: 403 `min_tier "free"` → re-fetch entitlements (moves to Free) → retry returns 201 | **verified live** as a sequence for a stored `trial_expired` account (`21`, `22`, `23`). A trial that ends mid-session (`trialing` past its end) was **not captured separately**. |
+| Trial ending mid-month with more than 50 counted is at Free's cap at once (count not reset at the move) | **NOT LIVE**: from the counting rule (per calendar month, no reset at the move). The 402 shape is capture `17`; a `current_count` above `limit` was not captured. |
 | my-subscription on Free: `can_upgrade` true, `can_cancel` false, price/next billing null | **verified live** (`07`, `19`, `24`) |
 | Gated sales config saves return 403 on Free; ungated save 200 | **verified live** (`09`, `10`, `11`) |
 | Cancel on Free returns 400 | **verified live** (`12`, `13`) |
