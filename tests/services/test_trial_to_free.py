@@ -204,37 +204,66 @@ async def test_one_broken_tenant_does_not_stop_the_sweep_or_undo_earlier_ones(
     pg_engine, monkeypatch
 ):
     """Real commits and rollbacks (not the savepoint test session, whose rollback would wipe the
-    whole test): the sweep rolls back after the broken tenant, and the tenant committed before it
-    stays on Free."""
+    whole test): the sweep rolls back after the broken tenant, keeps going to the next one, and
+    the tenant committed before it stays on Free.
+
+    The sweep is scoped to this test's own tenants: its selection query gets an extra
+    `Tenant.id IN (...)` filter, so other expired trials committed in the database are never
+    touched. Every tenant the setup session flushes is tracked from the first flush, and the
+    cleanup sits in a `finally` opened before setup, so a failed setup cannot leak rows."""
     import app.workers.document_processor as worker
+    from sqlalchemy import Select, event
     from sqlalchemy.orm import Session
 
     from app.db.models.tenant import TenantAIConfig
 
+    ids: list = []
+
+    class _ScopedSweepSession(Session):
+        """Adds `Tenant.id IN ids` to the sweep's selection query (`SELECT tenants.id ...`)."""
+
+        def execute(self, statement, *args, **kwargs):
+            if isinstance(statement, Select) and [c.key for c in statement.selected_columns] == [
+                "id"
+            ]:
+                if statement.get_final_froms() == [Tenant.__table__]:
+                    statement = statement.where(Tenant.id.in_(ids))
+            return super().execute(statement, *args, **kwargs)
+
     setup = Session(pg_engine)
-    good = _expired_trial(setup, days_ago=3)  # oldest trial end: the sweep reaches it first
-    broken = _expired_trial(setup, days_ago=1)
-    setup.execute(delete(TenantCapabilities).where(TenantCapabilities.tenant_id == broken.id))
-    setup.commit()
-    ids = [good.id, broken.id]
-    monkeypatch.setattr(worker, "SessionLocal", lambda: Session(pg_engine))
+
+    @event.listens_for(setup, "after_flush")
+    def _track_tenants(session, _ctx):
+        ids.extend(obj.id for obj in session.new if isinstance(obj, Tenant))
+
     try:
+        # Trial end dates order the sweep: before, then broken, then after.
+        before = _expired_trial(setup, days_ago=3)
+        broken = _expired_trial(setup, days_ago=2)
+        after = _expired_trial(setup, days_ago=1)
+        setup.execute(delete(TenantCapabilities).where(TenantCapabilities.tenant_id == broken.id))
+        setup.commit()
+        assert set(ids) == {before.id, broken.id, after.id}
+        monkeypatch.setattr(worker, "SessionLocal", lambda: _ScopedSweepSession(pg_engine))
+
         result = await worker.expire_lapsed_trials({})
 
-        assert result["status"] == "partial" and result["failed"] >= 1
+        assert result == {"status": "partial", "transitioned": 2, "failed": 1}
         check = Session(pg_engine)
         try:
-            _assert_on_free(check, good)
+            _assert_on_free(check, before)  # not undone by the later failure
+            _assert_on_free(check, after)  # the sweep kept going past the broken tenant
             row = check.get(Tenant, broken.id)
             assert (row.subscription_tier, row.subscription_status) == ("trial", "trialing")
         finally:
             check.close()
     finally:
         setup.rollback()
-        for model in (SubscriptionHistory, TenantCapabilities, TenantAIConfig):
-            setup.execute(delete(model).where(model.tenant_id.in_(ids)))
-        setup.execute(delete(Tenant).where(Tenant.id.in_(ids)))
-        setup.commit()
+        if ids:
+            for model in (SubscriptionHistory, TenantCapabilities, TenantAIConfig):
+                setup.execute(delete(model).where(model.tenant_id.in_(ids)))
+            setup.execute(delete(Tenant).where(Tenant.id.in_(ids)))
+            setup.commit()
         setup.close()
 
 

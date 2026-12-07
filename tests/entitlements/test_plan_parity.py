@@ -249,7 +249,8 @@ def test_wa30_froze_the_whatsapp_flag_and_feature_lines_of_the_catalog():
     assert set(wa30.TIERS) | {"free"} == set(rows) == set(frozen)
     for tier, row in rows.items():
         flag, line = frozen[tier]
-        assert row["can_use_whatsapp"] is flag is True, tier
+        assert flag is True, tier
+        assert row["can_use_whatsapp"] is flag, tier
         assert line in row["features"], tier
         assert not any("on request" in f for f in row["features"]), tier
     assert "WhatsApp (beta): 1 number" in fr10.FREE_PLAN["features"]
