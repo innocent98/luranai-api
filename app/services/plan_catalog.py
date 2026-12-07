@@ -26,6 +26,18 @@ TIER_RANK: Mapping[str, int] = MappingProxyType({tier: i for i, tier in enumerat
 NO_PAID_SUBSCRIPTION_TIERS: frozenset[str] = frozenset({"free", "trial"})
 
 
+def upgrade_tier_for(tier: str | None) -> str | None:
+    """The next tier up that can be bought (Trial is skipped: it is not for sale), so Free points
+    at "lite". None at the top tier or for a tier outside the catalog."""
+    rank = TIER_RANK.get(str(tier or "").lower())
+    if rank is None:
+        return None
+    return next(
+        (t for t in TIER_ORDER[rank + 1 :] if t not in NO_PAID_SUBSCRIPTION_TIERS),
+        None,
+    )
+
+
 def _plan(**kwargs: Any) -> dict[str, Any]:
     return kwargs
 

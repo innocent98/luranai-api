@@ -314,6 +314,8 @@ def test_create_session_endpoint_is_gated_with_the_same_402(client, db):
         "current_count": 1,
         "limit": 1,
         "resets_at": cc.conversation_usage(db, tenant.id).resets_at.isoformat(),
+        "subscription_tier": "trial",
+        "upgrade_tier": "lite",
     }
 
 
