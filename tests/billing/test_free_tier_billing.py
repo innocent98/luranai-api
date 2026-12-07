@@ -496,3 +496,70 @@ def test_revenue_metrics_do_not_count_free_as_a_paying_tier(db_session):
     _free_tenant(db_session, billing_cycle="monthly", billing_currency="NGN")
     metrics = PlatformAnalyticsService(db_session).get_revenue_metrics()
     assert "free" not in metrics["revenue_by_tier"]
+
+
+def test_forecast_mrr_counts_a_paid_tenant_but_not_a_free_one(db_session):
+    """Forecast MRR filter (`FinancialReportingService.get_subscription_forecast`): an active
+    monthly Free tenant adds nothing, an active monthly Lite tenant adds the Lite price."""
+    from app.db.models.subscription_plan import SubscriptionPlan
+    from app.services.financial_reporting_service import FinancialReportingService
+
+    def mrr() -> float:
+        return FinancialReportingService(db_session).get_subscription_forecast(currency="NGN")[
+            "current_mrr"
+        ]
+
+    def plan(tier: str) -> SubscriptionPlan:
+        return db_session.execute(
+            select(SubscriptionPlan).where(SubscriptionPlan.tier == tier)
+        ).scalar_one()
+
+    # The Free row is ₦0, so its price alone would hide a broken tier filter. Price it inside this
+    # (rolled-back) transaction so only the filter can keep a Free tenant out of MRR.
+    plan("free").monthly_price_kobo = 999_900
+    db_session.commit()
+
+    baseline = mrr()  # whatever else the shared database holds
+    _free_tenant(db_session, billing_cycle="monthly", billing_currency="NGN")
+    assert mrr() == baseline
+
+    _free_tenant(
+        db_session, subscription_tier="lite", billing_cycle="monthly", billing_currency="NGN"
+    )
+    assert mrr() == pytest.approx(baseline + plan("lite").monthly_price_kobo / 100)
+
+
+class _NoCloseSession:
+    """The worker closes its session; keep the shared test session open."""
+
+    def __init__(self, session):
+        self._session = session
+
+    def close(self):
+        pass
+
+    def __getattr__(self, name):
+        return getattr(self._session, name)
+
+
+async def test_renewal_reminder_sweep_skips_free_and_still_checks_paid(db_session, monkeypatch):
+    """Worker renewal query (`check_subscription_renewal_reminders`): only paid tenants are
+    candidates, so a Free tenant with a leftover cycle is never even estimated."""
+    import app.workers.document_processor as worker
+
+    free = _free_tenant(db_session, billing_cycle="monthly")
+    paid = _free_tenant(db_session, subscription_tier="lite", billing_cycle="monthly")
+    estimated: set = set()
+
+    async def fake_estimate(self, tenant_id):
+        estimated.add(tenant_id)
+        return None  # no renewal date: nothing is sent
+
+    monkeypatch.setattr(worker, "SessionLocal", lambda: _NoCloseSession(db_session))
+    monkeypatch.setattr(EmailNotificationService, "estimate_next_renewal_at", fake_estimate)
+
+    result = await worker.check_subscription_renewal_reminders({})
+
+    assert result["status"] == "success"
+    assert paid.id in estimated
+    assert free.id not in estimated
