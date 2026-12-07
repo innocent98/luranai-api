@@ -1,0 +1,16 @@
+{
+  "scenario": "db-before-trial-ended-still-trialing",
+  "note": "Trial end date is now in the past; nothing has touched the tenant yet.",
+  "db_state": {
+    "subscription_tier": "trial",
+    "subscription_status": "trialing",
+    "trial_ends_at_is_set": true,
+    "subscription_ends_at": null,
+    "max_conversations_per_month": 100,
+    "can_use_ai_chat_automation": true,
+    "can_use_sales_close": true,
+    "can_use_whatsapp": true,
+    "max_kb_writer_turns_per_month": 40,
+    "subscription_history_actions": []
+  }
+}

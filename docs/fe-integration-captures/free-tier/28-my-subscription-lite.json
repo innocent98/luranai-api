@@ -1,0 +1,37 @@
+{
+  "scenario": "my-subscription-lite",
+  "note": "Paid Lite tenant, for comparison with Free.",
+  "request": {
+    "method": "GET",
+    "path": "/subscription/my-subscription",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "content_type": "application/json",
+    "body": {
+      "tenant_id": "<tenant-D-id>",
+      "tenant_name": "demo_bakery_d_c4da11",
+      "subscription_tier": "lite",
+      "subscription_status": "active",
+      "billing_cycle": "monthly",
+      "trial_ends_at": "2027-01-06T21:06:49.065832Z",
+      "subscription_starts_at": null,
+      "subscription_ends_at": null,
+      "next_billing_date": null,
+      "can_upgrade": true,
+      "can_cancel": true,
+      "is_trial": false,
+      "days_until_expiry": null,
+      "billing_currency": "USD",
+      "billing_provider": null,
+      "billing_currency_locked": true,
+      "checkout_available": false,
+      "current_plan_price": 1500,
+      "enterprise_offer": null
+    }
+  }
+}

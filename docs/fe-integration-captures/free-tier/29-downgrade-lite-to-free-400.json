@@ -1,0 +1,21 @@
+{
+  "scenario": "downgrade-lite-to-free-400",
+  "note": "A paid tenant cannot self-serve onto Free.",
+  "request": {
+    "method": "POST",
+    "path": "/subscription/downgrade",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "tier": "free"
+    }
+  },
+  "response": {
+    "status": 400,
+    "content_type": "application/json",
+    "body": {
+      "detail": "Free and Trial are not downgrade targets. Choose a paid plan, or cancel your subscription."
+    }
+  }
+}

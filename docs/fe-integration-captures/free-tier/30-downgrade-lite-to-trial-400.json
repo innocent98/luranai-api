@@ -1,0 +1,21 @@
+{
+  "scenario": "downgrade-lite-to-trial-400",
+  "note": "Nor onto Trial.",
+  "request": {
+    "method": "POST",
+    "path": "/subscription/downgrade",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "tier": "trial"
+    }
+  },
+  "response": {
+    "status": 400,
+    "content_type": "application/json",
+    "body": {
+      "detail": "Free and Trial are not downgrade targets. Choose a paid plan, or cancel your subscription."
+    }
+  }
+}

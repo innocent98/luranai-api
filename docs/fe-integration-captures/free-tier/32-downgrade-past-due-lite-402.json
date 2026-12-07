@@ -1,0 +1,21 @@
+{
+  "scenario": "downgrade-past-due-lite-402",
+  "note": "Paid tier but not active: 402 (status code is part of the 3b fix).",
+  "request": {
+    "method": "POST",
+    "path": "/subscription/downgrade",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "tier": "free"
+    }
+  },
+  "response": {
+    "status": 402,
+    "content_type": "application/json",
+    "body": {
+      "detail": "Subscription past_due. Cannot downgrade inactive subscriptions."
+    }
+  }
+}

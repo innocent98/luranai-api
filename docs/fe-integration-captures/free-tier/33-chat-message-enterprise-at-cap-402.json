@@ -1,0 +1,30 @@
+{
+  "scenario": "chat-message-enterprise-at-cap-402",
+  "note": "Top tier with an admin-set cap: upgrade_tier is present and null.",
+  "request": {
+    "method": "POST",
+    "path": "/chat/message",
+    "headers": {},
+    "body": {
+      "message": "Hello",
+      "tenant_id": "<tenant-E-id>",
+      "user_identifier": "visitor-enterprise-at-cap"
+    }
+  },
+  "response": {
+    "status": 402,
+    "content_type": "application/json",
+    "body": {
+      "detail": {
+        "error": "conversation_limit_reached",
+        "message": "Monthly conversation limit of 1 reached.",
+        "definition": "A conversation is one continuous exchange between a customer and your AI or team, from their first message until they have been quiet for 6 hours. It is not counted per message: one conversation can hold any number of messages, images and replies. If the same customer comes back within 6 hours it is still the same conversation; after 6 hours it is a new one. A conversation handed to a human agent stays one conversation until it is resolved. Conversations are counted per calendar month (UTC) and the count resets on the 1st. WhatsApp follows the same rule per chat.",
+        "current_count": 1,
+        "limit": 1,
+        "resets_at": "2027-01-01T00:00:00",
+        "subscription_tier": "enterprise",
+        "upgrade_tier": null
+      }
+    }
+  }
+}

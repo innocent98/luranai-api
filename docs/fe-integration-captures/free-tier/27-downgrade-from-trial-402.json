@@ -1,0 +1,21 @@
+{
+  "scenario": "downgrade-from-trial-402",
+  "note": "Trial tenant: 402 (this used to surface as 500).",
+  "request": {
+    "method": "POST",
+    "path": "/subscription/downgrade",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "tier": "lite"
+    }
+  },
+  "response": {
+    "status": 402,
+    "content_type": "application/json",
+    "body": {
+      "detail": "Cannot downgrade from trial. Please upgrade first."
+    }
+  }
+}
