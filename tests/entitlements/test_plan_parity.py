@@ -202,6 +202,8 @@ def test_latest_plan_migration_froze_the_same_numbers_as_the_catalog():
     cl10 = _load(_CL_MIGRATION, "cl10")
     of10 = _load(_OF_MIGRATION, "of10")
     rows = {r["tier"]: r for r in build_plan_rows()}
+    # Only ent10's tiers are compared here: free is frozen in the Free-tier migration (added in
+    # Task 4)
     for tier, (sales, crm, recording, ratings, whatsapp) in mod.GATES.items():
         row = rows[tier]
         assert (
@@ -234,6 +236,9 @@ def test_latest_plan_migration_froze_the_same_numbers_as_the_catalog():
 def test_wa30_froze_the_whatsapp_flag_and_feature_lines_of_the_catalog():
     wa30 = _load(_WA_MIGRATION, "wa30")
     rows = {r["tier"]: r for r in build_plan_rows()}
+    # free is frozen in the Free-tier migration (added in Task 4)
+    free = rows.pop("free")
+    assert free["can_use_whatsapp"] is True
     assert set(wa30.TIERS) == set(rows) == set(wa30.WHATSAPP_FEATURE)
     for tier, row in rows.items():
         assert row["can_use_whatsapp"] is True, tier

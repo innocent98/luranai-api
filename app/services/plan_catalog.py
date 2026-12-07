@@ -11,7 +11,7 @@ Matrix source: docs/superpowers/specs/2026-10-27-pricing-and-entitlements-design
 from typing import Any
 
 # Lowest to highest. The entitlements resolver and the "minimum tier" hints use this order.
-TIER_ORDER: tuple[str, ...] = ("trial", "lite", "professional", "growth", "enterprise")
+TIER_ORDER: tuple[str, ...] = ("free", "trial", "lite", "professional", "growth", "enterprise")
 
 
 def _plan(**kwargs: Any) -> dict[str, Any]:
@@ -20,6 +20,36 @@ def _plan(**kwargs: Any) -> dict[str, Any]:
 
 # Capability values only. Marketing fields (display name, price, extras) follow in PLAN_CATALOG.
 _CAPABILITIES: dict[str, dict[str, Any]] = {
+    # Free (spec 2026-12-07-free-tier-design.md §1): Trial minus the Sales Agent and the premium
+    # gates, with conversations halved. Answer quality (tokens) stays the same as Trial.
+    "free": _plan(
+        can_access_analytics=False,
+        max_knowledge_sources=2,
+        can_use_url_sources=False,
+        max_knowledge_mb=10,
+        max_conversations_per_month=50,
+        max_team_members=1,
+        max_response_tokens=450,
+        max_automation_actions=0,
+        max_automation_executions_per_month=0,
+        can_use_ai_chat_automation=False,
+        can_use_lookup_chains=False,
+        can_use_sales_close=False,
+        can_use_crm_notifications=False,
+        can_use_screen_recording=False,
+        can_export_ratings=False,
+        can_use_whatsapp=True,
+        max_whatsapp_numbers=1,
+        max_offerings=10,
+        max_offering_images=4,
+        max_flows=0,
+        max_nodes_per_flow=0,
+        can_use_webhooks=False,
+        max_webhooks_per_flow=0,
+        max_audit_pages_per_crawl=10,
+        max_audits_per_month=1,
+        max_kb_writer_turns_per_month=20,
+    ),
     "trial": _plan(
         can_access_analytics=False,
         max_knowledge_sources=2,
@@ -164,6 +194,7 @@ _CAPABILITIES: dict[str, dict[str, Any]] = {
 
 # Marketing copy that is not derived from a capability value.
 _EXTRAS: dict[str, dict[str, Any]] = {
+    "free": {"support": ["AI support widget", "Community support"]},
     "trial": {"support": ["AI support widget", "Email support"]},
     "lite": {"support": ["Full support"]},
     "professional": {"support": ["Full support"]},
@@ -254,6 +285,15 @@ ENTERPRISE_NGN_KOBO_PER_MEMBER_MONTH = 300_000
 ENTERPRISE_USD_CENTS_PER_MEMBER_MONTH = 300
 
 _IDENTITY: dict[str, dict[str, Any]] = {
+    "free": {
+        "display_name": "Free",
+        "description": "Free forever: core AI support on your website and WhatsApp.",
+        "monthly_price_kobo": 0,
+        "annual_price_kobo": 0,
+        "monthly_price_usd_cents": 0,
+        "annual_price_usd_cents": 0,
+        "sort_order": -1,  # below Trial (0) without renumbering the existing rows
+    },
     "trial": {
         "display_name": "Trial",
         "description": "Try Luran with core AI support and starter limits.",

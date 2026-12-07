@@ -38,6 +38,7 @@ from app.utils.datetime import ensure_utc_aware
 
 # Display names for the gate message when the plan row cannot be read.
 _TIER_NAMES = {
+    "free": "Free",
     "trial": "Trial",
     "lite": "Lite",
     "professional": "Professional",

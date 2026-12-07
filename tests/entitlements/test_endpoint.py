@@ -34,11 +34,11 @@ def test_lite_admin_gets_the_contract_body(pg_client, db_session, monkeypatch):
                 "enabled": True,
                 "limit": 1,
                 "used": 0,
-                "min_tier": "trial",
+                "min_tier": "free",
                 "platform_available": False,
             },
             "voice": {"enabled": False, "min_tier": None},
-            "offerings": {"enabled": True, "limit": 100, "used": 0, "min_tier": "trial"},
+            "offerings": {"enabled": True, "limit": 100, "used": 0, "min_tier": "free"},
         },
     }
 
@@ -55,7 +55,7 @@ def test_whatsapp_entry_reports_the_kill_switch_without_changing_enabled(
             "enabled": True,
             "limit": 2,
             "used": 0,
-            "min_tier": "trial",
+            "min_tier": "free",
             "platform_available": switch,
         }
         assert all(
@@ -69,7 +69,7 @@ def test_whatsapp_entry_for_an_admin_override_off(pg_client, db_session):
     tenant = make_tenant(db_session, "professional", whatsapp_override=False)
     _, headers = make_user(db_session, tenant)
     entry = pg_client.get(URL, headers=headers).json()["features"]["whatsapp"]
-    assert entry["enabled"] is False and entry["limit"] == 2 and entry["min_tier"] == "trial"
+    assert entry["enabled"] is False and entry["limit"] == 2 and entry["min_tier"] == "free"
 
 
 def test_any_tenant_role_can_read_it(pg_client, db_session):
