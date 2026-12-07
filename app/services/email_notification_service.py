@@ -26,6 +26,16 @@ from app.services.billing.money import (
 )
 from app.services.conversation_counting import monthly_conversation_count_stmt
 from app.services.email_service import email_service
+from app.services.plan_catalog import plan_capabilities
+
+
+def _free_plan_summary() -> dict[str, Any]:
+    """What the trial-reminder e-mail says about the Free plan an ended trial drops to."""
+    caps = plan_capabilities("free")
+    return {
+        "conversations": caps["max_conversations_per_month"],
+        "whatsapp": bool(caps["can_use_whatsapp"]),
+    }
 
 
 class EmailNotificationService:
@@ -349,10 +359,16 @@ class EmailNotificationService:
                 "app_url": settings.FRONTEND_URL,
                 "doc_url": settings.FRONTEND_DOC_URL,
                 "current_year": datetime.now().year,
+                # Where the tenant lands when the trial ends (Free tier spec §3), read from the
+                # plan catalog so the copy follows the enforced caps.
+                "free_plan": _free_plan_summary(),
             }
 
             if days_remaining <= 0:
-                subject = f"Your Luran free trial expires today - {tenant.display_name}"
+                subject = (
+                    "Your Luran free trial ends today: you'll move to the Free plan"
+                    f" - {tenant.display_name}"
+                )
             elif days_remaining == 1:
                 subject = f"Your Luran free trial expires in 1 day - {tenant.display_name}"
             else:

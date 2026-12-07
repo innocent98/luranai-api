@@ -4,7 +4,7 @@
 
 {% block content %}
 {% if days_remaining <= 0 %}
-<h1>Your Trial Expires Today</h1>
+<h1>Your Trial Ends Today</h1>
 {% elif days_remaining == 1 %}
 <h1>Your Trial Expires in 1 Day</h1>
 {% else %}
@@ -13,10 +13,20 @@
 
 <p>Hi {{ admin_name }},</p>
 
+{% if days_remaining <= 0 %}
+<p>
+    Your free trial for <strong>{{ company_name }}</strong> ends today. After that you'll move to
+    the <strong>Free plan</strong>: {{ free_plan.conversations }} conversations a month on your
+    website{% if free_plan.whatsapp %} and WhatsApp{% endif %}, so your AI assistant keeps answering
+    your customers. Upgrade to keep the Sales Agent, AI actions, CRM notifications and screen
+    recording.
+</p>
+{% else %}
 <p>
     Your free trial for <strong>{{ company_name }}</strong> will expire on
-    <strong>{{ expiry_date }}</strong>. Don't lose access to your AI-powered customer support!
+    <strong>{{ expiry_date }}</strong>. Upgrade to keep everything your trial includes.
 </p>
+{% endif %}
 
 {% if usage_summary %}
 <div class="info">
@@ -82,11 +92,11 @@
 </p>
 
 <div class="warning">
-    <strong>⚠️ What happens if you don't upgrade:</strong>
+    <strong>What happens if you don't upgrade:</strong>
     <ul style="margin: 8px 0 0 0; padding-left: 20px;">
-        <li>Your AI assistant will stop responding to customers</li>
-        <li>Team members will lose access</li>
-        <li>Your knowledge base and conversation history will be archived</li>
+        <li>Your account moves to the Free plan when the trial ends: {{ free_plan.conversations }} conversations a month on your website{% if free_plan.whatsapp %} and WhatsApp{% endif %}</li>
+        <li>Your AI assistant keeps answering customers, and your knowledge base and conversation history stay in place</li>
+        <li>The Sales Agent, AI actions, CRM notifications and screen recording switch off until you upgrade</li>
     </ul>
 </div>
 

@@ -31,6 +31,80 @@ _PROVIDER_NOT_FOUND_NOTICE = (
 )
 
 
+# Where an ended trial lands (Free tier spec 2026-12-07 §3). Free is an ordinary, non-lapsed plan,
+# so it reuses "active". This constant is the only place that status choice is made: a dedicated
+# "free" status later is a one-line change here (plus LAPSED_STATUSES staying clear of it).
+FREE_TIER = "free"
+FREE_TIER_STATUS = "active"
+TRIAL_STATUSES = frozenset({"trialing", "trial"})
+
+
+def trial_has_ended(tenant: Tenant, now: datetime | None = None) -> bool:
+    """True when the tenant is still on a trial status but its trial end date has passed."""
+    if tenant.subscription_status not in TRIAL_STATUSES:
+        return False
+    ends = ensure_utc_aware(tenant.trial_ends_at)
+    return ends is not None and (now or datetime.now(UTC)) > ends
+
+
+def move_tenant_to_free(db: Session, tenant: Tenant, *, now: datetime | None = None) -> bool:
+    """Drop a tenant whose trial has ended onto the permanent Free plan.
+
+    Sets tier "free" with `FREE_TIER_STATUS`, clears `subscription_ends_at` (so `is_lapsed` cannot
+    read a stale end date), syncs the stored capabilities to the Free plan row and records a
+    `trial_to_free` history entry. `trial_ends_at` is kept as history: analytics and the win-back
+    cohort read it, and nothing treats it as lapsed once the status is no longer a trial status.
+
+    Capabilities are written with `respect_overrides=False`: Trial -> Free is a downgrade, so a
+    limit a platform admin raised by hand during the trial must not carry onto a free plan.
+
+    Locks the tenant row and re-reads it first, so concurrent requests on the first visit after
+    expiry move it once, and a tenant that upgraded (or whose trial was extended) in the meantime
+    is left alone. Eligible: a trial status past `trial_ends_at`, or a stored `trial_expired`.
+
+    Returns True when the tenant was moved, False when there was nothing to do. Raises ValueError,
+    before changing anything, if the Free plan row or the tenant's capabilities row is missing.
+    Flushes but never commits: the caller owns the transaction.
+    """
+    db.refresh(tenant, with_for_update=True)
+    if tenant.subscription_status != "trial_expired" and not trial_has_ended(tenant, now):
+        return False
+
+    config = PlanService(db).get_plan_config(FREE_TIER)
+    capabilities = (
+        db.query(TenantCapabilities).filter(TenantCapabilities.tenant_id == tenant.id).first()
+    )
+    if capabilities is None:
+        raise ValueError(f"Capabilities not found for tenant {tenant.id}")
+
+    previous_tier, previous_status = tenant.subscription_tier, tenant.subscription_status
+    tenant.subscription_tier = FREE_TIER
+    tenant.subscription_status = FREE_TIER_STATUS
+    tenant.subscription_ends_at = None
+    apply_plan_to_capabilities(capabilities, config, respect_overrides=False)
+    db.add(
+        SubscriptionHistory(
+            tenant_id=tenant.id,
+            action="trial_to_free",
+            previous_tier=previous_tier,
+            new_tier=FREE_TIER,
+            previous_status=previous_status,
+            new_status=FREE_TIER_STATUS,
+            changed_by_type="system",
+            changed_by_name="Trial expiry",
+            reason="Trial ended; moved to the Free plan",
+            event_metadata={
+                "trial_ends_at": (
+                    tenant.trial_ends_at.isoformat() if tenant.trial_ends_at else None
+                )
+            },
+        )
+    )
+    db.flush()
+    logger.info("Tenant {} trial ended; moved to the Free plan", tenant.id)
+    return True
+
+
 class SubscriptionChangedError(Exception):
     """The tenant's subscription changed while a USD cancel/downgrade was talking to the
     provider (e.g. a checkout settled). Nothing was written; the caller answers 409."""

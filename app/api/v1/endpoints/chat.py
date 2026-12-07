@@ -137,6 +137,7 @@ from app.services.conversation_service import (
 from app.services.chat_automation_orchestrator import ChatAutomationOrchestrator
 from app.services.entitlements import tenant_has
 from app.services.screen_recording.gating import screen_recording_allowed
+from app.services.subscription_service import move_tenant_to_free, trial_has_ended
 from app.services.first_responder import (
     FIRST_RESPONDER_HUMAN,
     HUMAN_FIRST_REASON,
@@ -166,7 +167,7 @@ from app.services.voice import turn_signal
 from app.services.ticket_service import TicketService
 from app.services.visitor_service import VisitorService
 from app.utils.attribution import parse_source_meta_lenient
-from app.utils.datetime import ensure_utc_aware, utcnow_aware, utcnow_naive
+from app.utils.datetime import utcnow_naive
 from app.utils.email import send_ticket_escalation_email
 from app.services.image_moderation import moderate_image
 from app.utils.cloudinary_client import cloudinary_manager
@@ -1337,24 +1338,10 @@ async def _send_message_impl(
     # Check subscription status (trial expiration, etc.)
     tenant_model = tenant_service.get_tenant(session.tenant_id)
     if tenant_model:
-        # Check trial expiration
-        if tenant_model.subscription_status in {"trialing", "trial"}:
-            now = utcnow_aware()
-            trial_ends_at = ensure_utc_aware(tenant_model.trial_ends_at)
-            if trial_ends_at and now > trial_ends_at:
-                # Auto-update status
-                tenant_model.subscription_status = "trial_expired"
-                db.commit()
-
-                raise HTTPException(
-                    status_code=402,  # Payment Required
-                    detail={
-                        "error": "trial_expired",
-                        "message": "Your 30-day trial has expired. Please upgrade to continue using Luran.",
-                        "trial_ended": trial_ends_at.isoformat(),
-                        "upgrade_url": "/dashboard/upgrade",
-                    },
-                )
+        # An ended trial drops to the permanent Free plan (Free tier spec §3); the customer's
+        # message is still answered, now on the Free caps.
+        if trial_has_ended(tenant_model) and move_tenant_to_free(db, tenant_model):
+            db.commit()
 
         # Check subscription status
         if tenant_model.subscription_status in ["trial_expired", "canceled", "past_due"]:
