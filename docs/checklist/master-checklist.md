@@ -3,7 +3,7 @@
 Legend: `[x]` done and verified, `[ ]` not done. Status per module: DONE / IN PROGRESS / PLANNED.
 **Scope note:** this file was created on 2026-10-27 by the WhatsApp spike. It currently maps the WhatsApp, Activation, Plan entitlements and Referral program modules. Earlier modules (chat, flows, voice, tickets, billing, etc.) are tracked in `docs/sop/` and `docs/superpowers/plans/` and are **not yet reconciled here**; do that in a dedicated pass rather than guessing status.
 
-Snapshot (Free tier, 2026-12-07): backend Tasks 1-6 + 3b built and reviewed on local `adebayo/free-tier-acc212` (push as `feature/free-tier`, PR to `develop`), PR NOT opened, nothing merged; permanent Free plan (₦0, 50 conversations/month, web + WhatsApp), ended trials drop to Free instead of locking, migration `fr10_free_tier` (insert + backfill `trial_expired`); FE guide `docs/fe-integration-guide-free-tier.md` from 33 live captures; dashboard/widget stream not started. Prod and staging untouched.
+Snapshot (Free tier, 2026-12-07): backend Tasks 1-6 + 3b + 6b built and reviewed on local `adebayo/free-tier-acc212` (push as `feature/free-tier`, PR to `develop`), PR NOT opened, nothing merged; permanent Free plan (₦0, 50 conversations/month, web + WhatsApp), ended trials drop to Free instead of locking, migration `fr10_free_tier` (insert + backfill `trial_expired`); FE guide `docs/fe-integration-guide-free-tier.md` from 32 live captures (re-captured after 6b); dashboard/widget stream not started. Prod and staging untouched.
 
 Snapshot (Dependency vulnerabilities, Trivy on the tracked lock): branch `chore/dependency-security-updates` (2026-11-12), PR to `develop`, NOT merged; pillow 13, starlette 1.10 / fastapi 0.133, python-multipart 0.0.33, cryptography 50, PyPDF2 replaced by pypdf; 78 of 80 alerts cleared (local Trivy on the new lock); `python-jose` (critical, no fix) and `ecdsa` (no fix) remain, proven unreachable, owner decision open (dismiss or PyJWT migration); see `docs/sop/dependency_vulnerability_triage_2026_11.md`. Prod untouched.
 
@@ -516,6 +516,12 @@ Docs: spec `docs/superpowers/specs/2026-12-07-free-tier-design.md`; plan `docs/s
 ### Task 6: shipping docs (`e9853d54` + docs commit)
 - [x] Live captures (33) against the running app; FE guide; entitlements + conversation-counting guides updated (plus dated notes in the WhatsApp connect-gate and Knowledge Writer guides); SOP; this section
 
+### Task 6b: fixes from the live capture (`68a02624` + docs commit, 2026-12-07)
+- [x] `GET /tenant/entitlements` and `GET /subscription/my-subscription` settle an ended trial (trialing past end, or stored `trial_expired`) before reading → Free / active on the dashboard's first call
+- [x] `min_tier` never names Trial: a no-paid tier above the floor reports the next purchasable tier (`ai_actions` → `lite`); floor copy unchanged
+- [x] `build_feature_strings` omits `0` count lines (Free loses `0 flows` / `0 automation actions` / `0 automation executions/month`; other tiers byte-identical); fr10 frozen copy updated
+- [x] Re-captured live (32 files, entitlements/my-subscription as FIRST call after trial end); FE guide workarounds removed; SOP + other guides updated
+
 ### Delivery
 - [ ] PR opened to `develop` (branch `feature/free-tier`)
 - [ ] CI green on the pushed head
@@ -526,9 +532,10 @@ Docs: spec `docs/superpowers/specs/2026-12-07-free-tier-design.md`; plan `docs/s
 
 ### Deferred follow-ups (Free tier)
 - [ ] Spec follow-ups: ticket fallback at the cap; paid cancellation lands on Free; "start Free, skip trial" signup; Free abuse limits if needed
-- [ ] Entitlements / my-subscription do not run the trial→Free move (an ended trial reads lapsed until a subscription-checked request); `POST /offerings` 403s in that window
-- [ ] `ai_actions.min_tier` is `"trial"` on Free (not purchasable); make `min_tier_for` skip no-paid tiers
-- [ ] Free feature strings include `0 flows` / `0 automation actions` / `0 automation executions/month`
+- [x] ~~Entitlements / my-subscription do not run the trial→Free move~~ fixed in 6b (`68a02624`)
+- [x] ~~`ai_actions.min_tier` is `"trial"` on Free~~ fixed in 6b (`lite`)
+- [x] ~~Free feature strings include `0 …` lines~~ fixed in 6b
+- [ ] Routes without the subscription check (e.g. `POST /offerings`) still read an unsettled ended trial as lapsed if they are the very first request (403 floor copy); dashboard startup read settles first
 - [ ] `promotional_grant_service` revert still writes `trial_expired` (self-heals on next access)
 - [ ] Analytics + email audiences keyed on `trial_expired` / `active` drift (use `trial_to_free` history; Free counted as active/converted)
 - [ ] Admin override paid → Free does not stop provider renewals; currency override and `subscription.create` backstop edge cases

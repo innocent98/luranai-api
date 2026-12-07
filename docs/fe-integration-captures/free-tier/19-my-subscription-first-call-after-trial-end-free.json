@@ -1,6 +1,6 @@
 {
-  "scenario": "my-subscription-lite",
-  "note": "Paid Lite tenant, for comparison with Free.",
+  "scenario": "my-subscription-first-call-after-trial-end-free",
+  "note": "FIRST request after the trial ended (status still trialing): my-subscription settles the ended trial itself and reads Free / active (no is_trial, no negative countdown).",
   "request": {
     "method": "GET",
     "path": "/subscription/my-subscription",
@@ -13,24 +13,24 @@
     "status": 200,
     "content_type": "application/json",
     "body": {
-      "tenant_id": "<tenant-D-id>",
-      "tenant_name": "demo_bakery_d_c4da11",
-      "subscription_tier": "lite",
+      "tenant_id": "<tenant-F-id>",
+      "tenant_name": "demo_bakery_f_e1eca4",
+      "subscription_tier": "free",
       "subscription_status": "active",
-      "billing_cycle": "monthly",
-      "trial_ends_at": "2027-01-06T21:06:49.065832Z",
+      "billing_cycle": null,
+      "trial_ends_at": "2026-12-06T21:20:32.166943Z",
       "subscription_starts_at": null,
       "subscription_ends_at": null,
       "next_billing_date": null,
       "can_upgrade": true,
-      "can_cancel": true,
+      "can_cancel": false,
       "is_trial": false,
       "days_until_expiry": null,
       "billing_currency": "USD",
       "billing_provider": null,
-      "billing_currency_locked": true,
+      "billing_currency_locked": false,
       "checkout_available": false,
-      "current_plan_price": 1500,
+      "current_plan_price": null,
       "enterprise_offer": null
     }
   }

@@ -1,0 +1,18 @@
+{
+  "scenario": "db-after-moved-to-free",
+  "note": "AFTER that one entitlements read: tier free, status active, subscription_ends_at cleared, trial_ends_at kept, caps synced to the Free plan, one trial_to_free history row.",
+  "db_state": {
+    "subscription_tier": "free",
+    "subscription_status": "active",
+    "trial_ends_at_is_set": true,
+    "subscription_ends_at": null,
+    "max_conversations_per_month": 50,
+    "can_use_ai_chat_automation": false,
+    "can_use_sales_close": false,
+    "can_use_whatsapp": true,
+    "max_kb_writer_turns_per_month": 20,
+    "subscription_history_actions": [
+      "trial_to_free"
+    ]
+  }
+}

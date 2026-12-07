@@ -2,9 +2,9 @@
 
 Backend branch: `feature/free-tier` (local `adebayo/free-tier-acc212`), PR to `develop`, not merged. SOP: `docs/sop/free_tier.md`. Spec: `docs/superpowers/specs/2026-12-07-free-tier-design.md`.
 
-**Every body below is copied from `docs/fe-integration-captures/free-tier/` (one file per call).** They were captured by `scripts/capture_free_tier.py` on 2026-12-07 against the real API (uvicorn on 127.0.0.1:8597) and a throwaway Postgres, migrated to head (`fr10_free_tier`) and seeded. Nothing was stubbed in the app. The script only set up state in the local database: it activated users, put a trial end date in the past, set a paid tier, seeded counted conversations and set a capability override. **The trial-to-Free move itself was done by the running app, not by the script.**
+**Every body below is copied from `docs/fe-integration-captures/free-tier/` (one file per call).** They were captured by `scripts/capture_free_tier.py` on 2026-12-07 (re-captured after the Task 6b fixes) against the real API (uvicorn on 127.0.0.1:8597) and a throwaway Postgres, migrated to head (`fr10_free_tier`) and seeded. Nothing was stubbed in the app. The script only set up state in the local database: it activated users, put a trial end date in the past, set a paid tier, seeded counted conversations and set a capability override. **The trial-to-Free move itself was done by the running app, not by the script.**
 
-Placeholders: `<tenant-A-id>` and `<admin-A>@example.com` stand for throwaway local tenant ids and emails, and `Bearer <jwt-placeholder>` stands for the token. Other UUIDs in the captures are throwaway local values. Anything that could not be exercised live is marked **NOT LIVE** where it appears.
+Placeholders: `<tenant-A-id>` (and B to H) and `<admin-A>@example.com` stand for throwaway local tenant ids and emails, and `Bearer <jwt-placeholder>` stands for the token. Other UUIDs in the captures are throwaway local values. Anything that could not be exercised live is marked **NOT LIVE** where it appears.
 
 ## 1. What Free is, in the FE's terms
 
@@ -68,9 +68,6 @@ Free is the **first** row (`sort_order` -1). Its `features` strings are generate
     "10MB storage",
     "50 conversations/month",
     "1 team member",
-    "0 flows",
-    "0 automation actions",
-    "0 automation executions/month",
     "WhatsApp (beta): 1 number",
     "Offerings: up to 10 items",
     "AI support widget",
@@ -86,11 +83,11 @@ With `?currency=USD` the Free row is the same except `"currency": "USD"`, `"mont
 Pricing-page instructions:
 * **Render a Free column, lowest and first, from this row.** Do not hard-code its numbers.
 * **`checkout_available` is about the currency, not the plan.** It means "a payment provider is configured for this currency": the Free row reads `true` in NGN and `false` in USD, the same values as Lite in the same response. **Never show a Buy or Checkout button on the Free column.** Its call to action is "Start free" (signup, which starts the Trial) or nothing.
-* **Three generated strings read badly on a pricing page:** `"0 flows"`, `"0 automation actions"` and `"0 automation executions/month"`. Either hide feature strings that start with `"0 "` on the Free column, or render them as "not included". (Backend follow-up: generate no `0` lines. See the SOP.)
+* **No `"0 …"` lines.** A plan whose allowance is 0 simply has no line for it (Free has no flows, automation actions or automation executions, so those three lines are absent). Render `features` as given; there is nothing to filter. If the pricing table needs a "not included" row, derive it from `capabilities` (e.g. `max_flows === 0`), not from the strings.
 
 ## 3. `GET /api/v1/tenant/entitlements` on Free
 
-Auth: any tenant user. Same endpoint and shape as before (`docs/fe-integration-guide-entitlements.md`). Free tenant (this is tenant A after the app moved it to Free, see section 4):
+Auth: any tenant user. Same endpoint and shape as before (`docs/fe-integration-guide-entitlements.md`). Free tenant (this is tenant A: this very call was its first request after the trial ended, and it moved the tenant to Free, see section 4):
 ```json
 {
   "tier": "free",
@@ -126,7 +123,7 @@ Auth: any tenant user. Same endpoint and shape as before (`docs/fe-integration-g
     },
     "ai_actions": {
       "enabled": false,
-      "min_tier": "trial",
+      "min_tier": "lite",
       "limit": 0,
       "used": 0
     },
@@ -150,14 +147,14 @@ Auth: any tenant user. Same endpoint and shape as before (`docs/fe-integration-g
   }
 }
 ```
-_(from `09-entitlements-free.json`; status 200. `platform_available: false` is the local environment's WhatsApp kill switch, not something Free does.)_
+_(from `05-entitlements-first-call-after-trial-end-free.json`; status 200. `platform_available: false` is the local environment's WhatsApp kill switch, not something Free does.)_
 
 ### Field-nesting traps (read these)
 
 | Trap | What the capture shows | What the FE does |
 |---|---|---|
 | **`min_tier: "free"` is new** | `whatsapp` and `offerings` now report `"min_tier": "free"` on **every** tier. Trial shows the same in `03-entitlements-trial-running.json`; it used to be `"trial"`. | Never render "Available on Free" or "Upgrade to Free". If `min_tier` is `"free"` and `enabled` is `false`, the feature is off **for this account** (an admin switch-off, or a lapsed account). Show "Contact support", as you would for `min_tier: null`. |
-| **`ai_actions.min_tier` is `"trial"` on Free** | `"ai_actions": {"enabled": false, "min_tier": "trial", "limit": 0, "used": 0}`. Trial is the lowest tier that includes actions, but **Trial cannot be bought.** | Do not say "Upgrade to Trial". Treat `min_tier: "trial"` as **Lite**, the lowest plan you can buy (Lite also has 2 actions). The 402 `upgrade_tier` already skips Trial (section 5). **Backend did not change this; it is a known gap, see the SOP.** |
+| **`min_tier` is never `"trial"`** | `"ai_actions": {"enabled": false, "min_tier": "lite", "limit": 0, "used": 0}`. Trial includes actions but **cannot be bought**, so the backend reports the lowest plan you can buy that has them. It is a resolver rule, so it holds on every tier (captured here for Free only; paid tiers are covered by `tests/entitlements/test_endpoint.py`). | Render `min_tier` as given: "Available on Lite". `min_tier` is only ever `"free"` (the floor, see the row above), a purchasable tier, or `null`. |
 | `subscription_status` on Free is `"active"` | Free reuses the `active` status. `tier` is what tells Free apart from a paid plan. | Decide "Free" from `tier === "free"`, never from the status. Do not show "Active subscription" or billing UI for Free. |
 | `limit: 0` vs absent | `ai_actions.limit` is `0` on Free (present, not null). `null` still means unlimited. | `limit === 0` means "none included". Lock it; do not show a meter. |
 
@@ -167,9 +164,9 @@ _(from `09-entitlements-free.json`; status 200. `platform_available: false` is t
 trialing (trial_ends_at in the future)
    │ trial_ends_at passes
    ▼
-trialing, trial_ends_at in the past   ← "ended but not yet moved": reads as LAPSED (see 4.1)
-   │ first of: any staff request through the subscription check (e.g. GET /knowledge/writer/usage,
-   │           POST /tickets, POST /knowledge/upload, POST /users, POST /whatsapp/connections),
+trialing, trial_ends_at in the past   ← nothing has touched the tenant yet (DB state only)
+   │ first of: GET /tenant/entitlements, GET /subscription/my-subscription,
+   │           any staff request through the subscription check (e.g. GET /knowledge/writer/usage),
    │           a widget/WhatsApp/websocket conversation, or the daily sweep (09:05)
    ▼
 free / active                        ← permanent; leaves only by checkout (upgrade)
@@ -178,9 +175,11 @@ legacy stored trial_expired ──(same triggers)──► free / active    (sel
 canceled / past_due          ── unchanged: still 402 subscription_inactive / renew flow
 ```
 
-### 4.1 Before the move: an ended trial that nothing has touched yet
+**The dashboard's first calls settle the trial themselves.** Entitlements and my-subscription both run the trial→Free move before they read, so the first thing the FE sees after the trial ends is already the Free state. There is no lapsed-trial window to handle on the dashboard, and no need to call another endpoint first.
 
-The database state of tenant A after its `trial_ends_at` was put one day in the past:
+### 4.1 Before: an ended trial that nothing has touched yet
+
+The database state of tenant A after its `trial_ends_at` was put one day in the past (no request has run since):
 ```json
 {
   "subscription_tier": "trial",
@@ -197,44 +196,45 @@ The database state of tenant A after its `trial_ends_at` was put one day in the 
 ```
 _(from `04-db-before-trial-ended-still-trialing.json`, read from the database, not an HTTP response)_
 
-**`GET /tenant/entitlements` does NOT run the move.** In this window it still says `trial` / `trialing`, and **every feature is `enabled: false`**, because the resolver treats a trial past its date as lapsed. That includes `whatsapp` and `offerings`, which Free has:
+### 4.2 The move: entitlements as the first call
+
+Tenant A's first request after that is `GET /api/v1/tenant/entitlements`. It returns the **Free** body shown in section 3 (`"tier": "free"`, `"subscription_status": "active"`, WhatsApp and offerings on) _(from `05-entitlements-first-call-after-trial-end-free.json`; status 200)_. Database state right after that one read:
 ```json
 {
-  "tier": "trial",
-  "subscription_status": "trialing",
-  "features": {
-    "sales_close": { "enabled": false, "min_tier": "professional" },
-    "crm_notifications": { "enabled": false, "min_tier": "professional" },
-    "screen_recording": { "enabled": false, "min_tier": "professional" },
-    "ratings_export": { "enabled": false, "min_tier": "professional" },
-    "lookup_chains": { "enabled": false, "min_tier": "professional" },
-    "webhooks": { "enabled": false, "min_tier": "professional" },
-    "analytics": { "enabled": false, "min_tier": "lite" },
-    "ai_actions": { "enabled": false, "min_tier": "trial", "limit": 2, "used": 0 },
-    "whatsapp": { "enabled": false, "min_tier": "free", "limit": 1, "used": 0, "platform_available": false },
-    "voice": { "enabled": false, "min_tier": null },
-    "offerings": { "enabled": false, "min_tier": "free", "limit": 25, "used": 0 }
-  }
+  "subscription_tier": "free",
+  "subscription_status": "active",
+  "trial_ends_at_is_set": true,
+  "subscription_ends_at": null,
+  "max_conversations_per_month": 50,
+  "can_use_ai_chat_automation": false,
+  "can_use_sales_close": false,
+  "can_use_whatsapp": true,
+  "max_kb_writer_turns_per_month": 20,
+  "subscription_history_actions": [
+    "trial_to_free"
+  ]
 }
 ```
-_(from `05-entitlements-trial-ended-before-any-staff-request.json`; status 200. Objects collapsed onto one line each; values are verbatim.)_
+_(from `06-db-after-moved-to-free.json`, read from the database)_
 
-`GET /subscription/my-subscription` does not run the move either:
+### 4.3 The move: my-subscription as the first call
+
+Tenant F, the same setup (trial ended, status still `trialing`, nothing touched it). Its first request is `GET /api/v1/subscription/my-subscription`:
 ```json
 {
-  "tenant_id": "<tenant-A-id>",
-  "tenant_name": "demo_bakery_a_a0790a",
-  "subscription_tier": "trial",
-  "subscription_status": "trialing",
+  "tenant_id": "<tenant-F-id>",
+  "tenant_name": "demo_bakery_f_e1eca4",
+  "subscription_tier": "free",
+  "subscription_status": "active",
   "billing_cycle": null,
-  "trial_ends_at": "2026-12-06T21:06:46.644179Z",
+  "trial_ends_at": "2026-12-06T21:20:32.166943Z",
   "subscription_starts_at": null,
   "subscription_ends_at": null,
   "next_billing_date": null,
   "can_upgrade": true,
   "can_cancel": false,
-  "is_trial": true,
-  "days_until_expiry": -2,
+  "is_trial": false,
+  "days_until_expiry": null,
   "billing_currency": "USD",
   "billing_provider": null,
   "billing_currency_locked": false,
@@ -243,9 +243,91 @@ _(from `05-entitlements-trial-ended-before-any-staff-request.json`; status 200. 
   "enterprise_offer": null
 }
 ```
-_(from `06-my-subscription-trial-ended-before-any-staff-request.json`; status 200. The trial ended about 24 hours earlier, and `days_until_expiry` reads `-2`.)_
+_(from `19-my-subscription-first-call-after-trial-end-free.json`; status 200. No `is_trial: true`, no negative `days_until_expiry`. The database shows the same move as tenant A: `20-db-after-my-subscription-moved-to-free.json`.)_
 
-**Endpoints without the subscription check do not run the move.** On these, the ended trial is treated as lapsed. Example: creating an offering with a legacy stored `trial_expired` status:
+### 4.4 The move: a staff request as the first call (unchanged path)
+
+Tenant H, the same setup. Its first request is `GET /api/v1/knowledge/writer/usage`, which goes through the subscription check. It returns **200** (before the Free tier it returned `402 trial_expired`). The tenant is moved inside this request, so `turns_limit` is already Free's 20 (Trial's was 40):
+```json
+{
+  "enabled": false,
+  "turns_used": 0,
+  "turns_limit": 20,
+  "period_start": "2026-12-01T00:00:00",
+  "free_source_slots": 2
+}
+```
+_(from `25-staff-endpoint-first-call-after-trial-end-200.json`; status 200. `enabled: false` is the local KB-writer kill switch, not Free.)_
+
+### 4.5 After the move
+
+`GET /api/v1/subscription/my-subscription` (tenant A, already on Free):
+```json
+{
+  "tenant_id": "<tenant-A-id>",
+  "tenant_name": "demo_bakery_a_8b3ad6",
+  "subscription_tier": "free",
+  "subscription_status": "active",
+  "billing_cycle": null,
+  "trial_ends_at": "2026-12-06T21:20:30.954932Z",
+  "subscription_starts_at": null,
+  "subscription_ends_at": null,
+  "next_billing_date": null,
+  "can_upgrade": true,
+  "can_cancel": false,
+  "is_trial": false,
+  "days_until_expiry": null,
+  "billing_currency": "USD",
+  "billing_provider": null,
+  "billing_currency_locked": false,
+  "checkout_available": false,
+  "current_plan_price": null,
+  "enterprise_offer": null
+}
+```
+_(from `07-my-subscription-free.json`; status 200)_
+
+| Field on Free | Value | Note |
+|---|---|---|
+| `can_upgrade` | `true` | Show the upgrade path. |
+| `can_cancel` | `false` | **Hide the Cancel button.** It used to be `true` for this case. |
+| `next_billing_date` | `null` | No billing on Free. |
+| `current_plan_price` | `null` | The same as Trial. Do not render "₦0 / month" from this field; render "Free". |
+| `is_trial` / `days_until_expiry` | `false` / `null` | No countdown on Free. |
+| `trial_ends_at` | still set | **Kept as history.** Do not use it to decide anything on Free. Branch on `subscription_tier`. |
+| `billing_currency`, `checkout_available` | `"USD"`, `false` here | These follow the buyer's country and the configured providers, not Free. Locally there is no USD provider. Free is **not** currency-locked (`billing_currency_locked: false`). |
+
+For comparison, a paid Lite tenant shows `"can_cancel": true` and `"current_plan_price": 1500` (`27-my-subscription-lite.json`; that tenant was set up in the DB with `billing_cycle` monthly but no `subscription_starts_at`, which is why its `next_billing_date` is `null` too).
+
+`GET /api/v1/subscription/history` records the move:
+```json
+[
+  {
+    "id": "19f71d6e-57ea-475c-ab5c-3bde30de0245",
+    "tenant_id": "<tenant-A-id>",
+    "action": "trial_to_free",
+    "previous_tier": "trial",
+    "new_tier": "free",
+    "previous_status": "trialing",
+    "new_status": "active",
+    "changed_by_type": "system",
+    "changed_by_name": "Trial expiry",
+    "reason": "Trial ended; moved to the Free plan",
+    "created_at": "2026-12-07T21:20:30.965167Z"
+  }
+]
+```
+_(from `08-subscription-history-free.json`; status 200; `id` is a throwaway local UUID)_
+
+Rows written by the migration backfill (tenants that were already `trial_expired` on deploy) carry `"changed_by_name": "Free tier launch"` and the reason `"Free tier launch backfill: trial had ended; moved to the Free plan"`. **NOT LIVE**: this comes from the migration code and its scratch-DB round trip (Task 4 report). It is not an HTTP capture.
+
+### 4.6 Legacy stored `trial_expired` self-heals
+
+Tenant G had the old stored status `trial_expired`. Its first request, `GET /subscription/my-subscription`, already returns `"subscription_tier": "free"`, `"subscription_status": "active"`, `"is_trial": false`, `"days_until_expiry": null` _(from `24-my-subscription-first-call-stored-trial-expired-free.json`; status 200)_. Entitlements does the same (tenant B, `22-entitlements-stored-trial-expired-free.json`: the section 3 body).
+
+### 4.7 The one remaining window: endpoints that do not settle
+
+**Endpoints without the subscription check do not run the move.** If one of them is the very first request after the trial ended, it treats the trial as lapsed. Tenant B (stored `trial_expired`) creating an offering before any other request:
 `POST /api/v1/offerings`
 ```json
 {
@@ -264,128 +346,15 @@ _(from `06-my-subscription-trial-ended-before-any-staff-request.json`; status 20
   "message": "Your account does not include the offerings catalog."
 }
 ```
-_(from `23-offerings-create-not-yet-moved-403.json`; status 403. After the move, the same request returns 201: `26-offerings-create-free-201.json`.)_
+_(from `21-offerings-create-not-yet-moved-403.json`; status 403. After the entitlements read moved it, the same request returns 201: `23-offerings-create-free-201.json`.)_
 
-**FE instruction for this window:** if `tier === "trial"` and either `subscription_status === "trial_expired"` or (`is_trial` and `days_until_expiry < 0`), **do not show a lockout or an upgrade wall**. The tenant is about to land on Free. Make one request that runs the move: `GET /api/v1/knowledge/writer/usage` (tenant admin) is a cheap read that does it. Then **re-fetch entitlements and my-subscription** and render the Free state. The bootstrap that runs after login is the natural place for this.
+**FE instruction:** load entitlements (or my-subscription) at startup, before rendering controls that create things. Both settle the trial, so after that first load this window cannot occur. No other workaround is needed.
 
-### 4.2 The move: the first request through the subscription check
-
-`GET /api/v1/knowledge/writer/usage` on the ended trial now returns **200** (before this change it returned `402 trial_expired`). The tenant is moved inside this request, so `turns_limit` is already Free's 20 (Trial's was 40):
-```json
-{
-  "enabled": false,
-  "turns_used": 0,
-  "turns_limit": 20,
-  "period_start": "2026-12-01T00:00:00",
-  "free_source_slots": 2
-}
-```
-_(from `07-staff-endpoint-after-trial-end-200.json`; status 200. `enabled: false` is the local KB-writer kill switch, not Free.)_
-
-Database state right after:
-```json
-{
-  "subscription_tier": "free",
-  "subscription_status": "active",
-  "trial_ends_at_is_set": true,
-  "subscription_ends_at": null,
-  "max_conversations_per_month": 50,
-  "can_use_ai_chat_automation": false,
-  "can_use_sales_close": false,
-  "can_use_whatsapp": true,
-  "max_kb_writer_turns_per_month": 20,
-  "subscription_history_actions": [
-    "trial_to_free"
-  ]
-}
-```
-_(from `08-db-after-moved-to-free.json`, read from the database)_
-
-### 4.3 After the move
-
-Entitlements: the Free body in section 3 (`09-entitlements-free.json`).
-
-`GET /api/v1/subscription/my-subscription`:
-```json
-{
-  "tenant_id": "<tenant-A-id>",
-  "tenant_name": "demo_bakery_a_a0790a",
-  "subscription_tier": "free",
-  "subscription_status": "active",
-  "billing_cycle": null,
-  "trial_ends_at": "2026-12-06T21:06:46.644179Z",
-  "subscription_starts_at": null,
-  "subscription_ends_at": null,
-  "next_billing_date": null,
-  "can_upgrade": true,
-  "can_cancel": false,
-  "is_trial": false,
-  "days_until_expiry": null,
-  "billing_currency": "USD",
-  "billing_provider": null,
-  "billing_currency_locked": false,
-  "checkout_available": false,
-  "current_plan_price": null,
-  "enterprise_offer": null
-}
-```
-_(from `10-my-subscription-free.json`; status 200)_
-
-| Field on Free | Value | Note |
-|---|---|---|
-| `can_upgrade` | `true` | Show the upgrade path. |
-| `can_cancel` | `false` | **Hide the Cancel button.** It used to be `true` for this case. |
-| `next_billing_date` | `null` | No billing on Free. |
-| `current_plan_price` | `null` | The same as Trial. Do not render "₦0 / month" from this field; render "Free". |
-| `is_trial` / `days_until_expiry` | `false` / `null` | No countdown on Free. |
-| `trial_ends_at` | still set | **Kept as history.** Do not use it to decide anything on Free. Branch on `subscription_tier`. |
-| `billing_currency`, `checkout_available` | `"USD"`, `false` here | These follow the buyer's country and the configured providers, not Free. Locally there is no USD provider. Free is **not** currency-locked (`billing_currency_locked: false`). |
-
-For comparison, a paid Lite tenant shows `"can_cancel": true` and `"current_plan_price": 1500` (`28-my-subscription-lite.json`; that tenant was set up in the DB with `billing_cycle` monthly but no `subscription_starts_at`, which is why its `next_billing_date` is `null` too).
-
-`GET /api/v1/subscription/history` records the move:
-```json
-[
-  {
-    "id": "a36bc87d-06ad-47d6-a14d-fbfd7d8f4cb2",
-    "tenant_id": "<tenant-A-id>",
-    "action": "trial_to_free",
-    "previous_tier": "trial",
-    "new_tier": "free",
-    "previous_status": "trialing",
-    "new_status": "active",
-    "changed_by_type": "system",
-    "changed_by_name": "Trial expiry",
-    "reason": "Trial ended; moved to the Free plan",
-    "created_at": "2026-12-07T21:06:46.697603Z"
-  }
-]
-```
-_(from `11-subscription-history-free.json`; status 200; `id` is a throwaway local UUID)_
-
-Rows written by the migration backfill (tenants that were already `trial_expired` on deploy) carry `"changed_by_name": "Free tier launch"` and the reason `"Free tier launch backfill: trial had ended; moved to the Free plan"`. **NOT LIVE**: this comes from the migration code and its scratch-DB round trip (Task 4 report). It is not an HTTP capture.
-
-### 4.4 Legacy stored `trial_expired` self-heals
-
-Tenant B had the old stored status `trial_expired`. Before (`22-entitlements-stored-trial-expired-before.json`): `"tier": "trial"`, `"subscription_status": "trial_expired"`, every feature `enabled: false`. A staff request then returns **200**. It used to return `402 subscription_inactive`:
-```json
-{
-  "enabled": false,
-  "turns_used": 0,
-  "turns_limit": 20,
-  "period_start": "2026-12-01T00:00:00",
-  "free_source_slots": 2
-}
-```
-_(from `24-staff-endpoint-stored-trial-expired-200.json`; status 200)_
-
-After: `"tier": "free"`, `"subscription_status": "active"`, the same features as section 3 (`25-entitlements-stored-trial-expired-after.json`).
-
-### 4.5 What the FE loses: the `trial_expired` 402
+### 4.8 What the FE loses: the `trial_expired` 402
 
 These responses are **no longer produced** for an ended trial. Remove the code that waits for them, or keep it only as dead-safe handling:
 * `402 {"detail": {"error": "trial_expired", "message": "Your 30-day trial has expired. Please upgrade to continue using Luran.", ...}}`. **NOT LIVE now, because it can no longer happen.** The shape comes from the pre-change `app/api/deps.py` (base commit `48dfe387`) and the live capture in `docs/fe-integration-guide-whatsapp-connect-subscription-gate.md`.
-* `402 subscription_inactive` with `"status": "trial_expired"`: a stored `trial_expired` now self-heals (4.4).
+* `402 subscription_inactive` with `"status": "trial_expired"`: a stored `trial_expired` now self-heals (4.6).
 
 These are **still produced**: `402 subscription_inactive` for `canceled` and `past_due`, and `402 subscription_expired` for an `active` subscription whose `subscription_ends_at` has passed. Keep the renew/billing flow for those.
 
@@ -414,15 +383,15 @@ Tenant A, 50 conversations already counted this month, a **new** visitor's first
   }
 }
 ```
-_(from `20-chat-message-free-at-cap-402.json`; status 402. `POST /api/v1/chat/sessions` returns the identical body: `21-chat-create-session-free-at-cap-402.json`.)_
+_(from `17-chat-message-free-at-cap-402.json`; status 402. `POST /api/v1/chat/sessions` returns the identical body: `18-chat-create-session-free-at-cap-402.json`.)_
 
 The two new fields are **additive**. Every other key and the `message` text are unchanged:
 
 | Tenant | `subscription_tier` | `upgrade_tier` | Capture |
 |---|---|---|---|
-| Free | `"free"` | `"lite"` | `20`, `21` |
-| Lite (admin-held cap of 2) | `"lite"` | `"professional"` | `29-chat-message-lite-at-cap-402.json` |
-| Enterprise (admin-set cap of 1) | `"enterprise"` | **`null`** (key present) | `33-chat-message-enterprise-at-cap-402.json` |
+| Free | `"free"` | `"lite"` | `17`, `18` |
+| Lite (admin-held cap of 2) | `"lite"` | `"professional"` | `30-chat-message-lite-at-cap-402.json` |
+| Enterprise (admin-set cap of 1) | `"enterprise"` | **`null`** (key present) | `32-chat-message-enterprise-at-cap-402.json` |
 
 Enterprise body, to show the present-but-null field:
 ```json
@@ -439,7 +408,7 @@ Enterprise body, to show the present-but-null field:
   }
 }
 ```
-_(from `33-chat-message-enterprise-at-cap-402.json`; status 402)_
+_(from `32-chat-message-enterprise-at-cap-402.json`; status 402)_
 
 Rules:
 * **`upgrade_tier` is never `"trial"`** (Trial cannot be bought). From Trial it is `"lite"`. That is backend logic (`upgrade_tier_for`), proven by tests; no trial-at-cap capture was taken.
@@ -460,7 +429,7 @@ Rules:
   "message": "Your plan does not include meeting booking and quotes. Upgrade to Professional to use it."
 }
 ```
-_(from `12-sales-config-free-enable-booking-403.json`; status 403)_
+_(from `09-sales-config-free-enable-booking-403.json`; status 403)_
 
 `PATCH /api/v1/sales/config` `{"slack_webhook_url": "https://hooks.slack.com/services/T000/B000/placeholder"}`:
 ```json
@@ -471,11 +440,11 @@ _(from `12-sales-config-free-enable-booking-403.json`; status 403)_
   "message": "Your plan does not include Slack and CRM notifications. Upgrade to Professional to use it."
 }
 ```
-_(from `13-sales-config-free-enable-slack-403.json`; status 403)_
+_(from `10-sales-config-free-enable-slack-403.json`; status 403)_
 
-Ungated fields still save on Free (`{"notification_email": "sales@example.com"}` returns 200 with the full config: `14-sales-config-free-ungated-save-200.json`).
+Ungated fields still save on Free (`{"notification_email": "sales@example.com"}` returns 200 with the full config: `11-sales-config-free-ungated-save-200.json`).
 
-When `min_tier` is the floor (`"free"`), the copy has no upgrade wording: `"Your account does not include the offerings catalog."` (section 4.1, capture `23`).
+When `min_tier` is the floor (`"free"`), the copy has no upgrade wording: `"Your account does not include the offerings catalog."` (section 4.7, capture `21`).
 
 ### 6.2 Cancel on Free: 400
 
@@ -485,17 +454,17 @@ When `min_tier` is the floor (`"free"`), the copy has no upgrade wording: `"Your
   "detail": "You are on the Free plan. There is no paid subscription to cancel."
 }
 ```
-_(from `15-cancel-free-400.json`; status 400. `{"immediate": false}` gives the same body: `16-cancel-free-end-of-period-400.json`.)_
+_(from `12-cancel-free-400.json`; status 400. `{"immediate": false}` gives the same body: `13-cancel-free-end-of-period-400.json`.)_
 
 ### 6.3 Downgrade
 
 | Who | Request | Status | Body | Capture |
 |---|---|---|---|---|
-| Free tenant | `{"tier": "lite"}` | **402** | `{"detail": "You are on the Free plan, the lowest plan. Upgrade to change plans."}` | `17-downgrade-from-free-402.json` |
-| Running Trial tenant | `{"tier": "lite"}` | **402** (was surfacing as **500**) | `{"detail": "Cannot downgrade from trial. Please upgrade first."}` | `27-downgrade-from-trial-402.json` |
-| Paid Lite, active | `{"tier": "free"}` | **400** | `{"detail": "Free and Trial are not downgrade targets. Choose a paid plan, or cancel your subscription."}` | `29-downgrade-lite-to-free-400.json` |
-| Paid Lite, active | `{"tier": "trial"}` | **400** | `{"detail": "Free and Trial are not downgrade targets. Choose a paid plan, or cancel your subscription."}` | `30-downgrade-lite-to-trial-400.json` |
-| Paid Lite, `past_due` | `{"tier": "free"}` | **402** (was surfacing as **500**) | `{"detail": "Subscription past_due. Cannot downgrade inactive subscriptions."}` | `32-downgrade-past-due-lite-402.json` |
+| Free tenant | `{"tier": "lite"}` | **402** | `{"detail": "You are on the Free plan, the lowest plan. Upgrade to change plans."}` | `14-downgrade-from-free-402.json` |
+| Running Trial tenant | `{"tier": "lite"}` | **402** (was surfacing as **500**) | `{"detail": "Cannot downgrade from trial. Please upgrade first."}` | `26-downgrade-from-trial-402.json` |
+| Paid Lite, active | `{"tier": "free"}` | **400** | `{"detail": "Free and Trial are not downgrade targets. Choose a paid plan, or cancel your subscription."}` | `28-downgrade-lite-to-free-400.json` |
+| Paid Lite, active | `{"tier": "trial"}` | **400** | `{"detail": "Free and Trial are not downgrade targets. Choose a paid plan, or cancel your subscription."}` | `29-downgrade-lite-to-trial-400.json` |
+| Paid Lite, `past_due` | `{"tier": "free"}` | **402** (was surfacing as **500**) | `{"detail": "Subscription past_due. Cannot downgrade inactive subscriptions."}` | `31-downgrade-past-due-lite-402.json` |
 
 The "was 500" rows: before Task 3b, a catch-all in the endpoint turned its own 402 and 404 guards into `500 "Failed to downgrade subscription: 402: ..."` (Task 3b report). The "was" status comes from that report and the old code; it is not a capture.
 
@@ -509,7 +478,7 @@ The "was 500" rows: before Task 3b, a catch-all in the endpoint turned its own 4
   "detail": "Invalid tier. Choose 'lite', 'professional', or 'growth'. For Enterprise, contact sales."
 }
 ```
-_(from `18-checkout-initialize-tier-free-400.json`; status 400. Rejected before any provider is chosen.)_
+_(from `15-checkout-initialize-tier-free-400.json`; status 400. Rejected before any provider is chosen.)_
 
 Free → Lite with a US buyer, `{"tier": "lite", "billing_cycle": "monthly", "checkout_country": "US"}`:
 ```json
@@ -520,7 +489,7 @@ Free → Lite with a US buyer, `{"tier": "lite", "billing_cycle": "monthly", "ch
   }
 }
 ```
-_(from `19-checkout-initialize-free-to-lite-usd-503.json`; status 503)_
+_(from `16-checkout-initialize-free-to-lite-usd-503.json`; status 503)_
 
 This capture proves one thing: a Free tenant is **not** currency-locked, so the buyer's country chose USD. The 503 is only there because no USD provider is configured locally. **It is not the success path.**
 
@@ -534,32 +503,34 @@ This capture proves one thing: a Free tenant is **not** currency-locked, so the 
    * Meeting booking, quotes, Slack/CRM, screen recording and the ratings breakdown are off.
    * The website widget and WhatsApp **keep answering**.
    * The knowledge base and data stay.
-2. **Never lock a Free tenant out.** Free is a working plan. Remove any "account locked" redirect keyed on the old 402 `trial_expired`, or on `tier === "trial" && expired`. Run the move first (4.1).
+2. **Never lock a Free tenant out.** Free is a working plan. Remove any "account locked" redirect keyed on the old 402 `trial_expired`, or on `tier === "trial" && expired`. Entitlements and my-subscription already return the Free state for an ended trial (4.2, 4.3), so there is nothing to wait for or re-fetch.
 3. **403 vs 402 routing stays separate.**
-   * `403 feature_not_in_plan` (flat body, `code` at the top level): an **inline** lock on that control, with "Available on {min_tier}". Map `"trial"` to Lite. For `"free"` or `null`, say "Contact support".
+   * `403 feature_not_in_plan` (flat body, `code` at the top level): an **inline** lock on that control, with "Available on {min_tier}". `min_tier` is always a tier the user can buy, except `"free"` or `null`: for those, say "Contact support".
    * `402 conversation_limit_reached` (body under `detail`): the **cap/upgrade** flow in the dashboard. Use `upgrade_tier` for the CTA. When it is `null`, say "contact us".
 4. **Never tell a website visitor to upgrade.** The widget, `luran-chat` and WhatsApp see the same 402. A visitor is not the business owner. In the widget, show a neutral "This chat isn't available right now; please try again later or contact the business another way", or use the ticket/contact path. Do **not** show `upgrade_tier`, prices or "upgrade" copy there. The backend left `message` tier-free for exactly this reason. `upgrade_tier` is for the dashboard only.
 5. **Owner-side cap notice on Free.** In the dashboard, when usage reaches 50 of 50, say: "New conversations are paused until the 1st (UTC). Open conversations continue. Upgrade to Lite for 1,000 a month." Read both numbers from the plans endpoint. The usage meter on Free should show the 50 limit from entitlements or capabilities.
 6. **Billing page on Free.** No Cancel button (`can_cancel: false`). No next billing date. No "₦0/month" price line; render "Free". No "Downgrade" option. Show only the upgrade options above Free.
-7. **Pricing page.** Show the Free column first, with no checkout button (section 2) and the `0 …` feature lines hidden.
+7. **Pricing page.** Show the Free column first, with no checkout button (section 2). Its `features` list has no `0 …` lines; render it as given.
 
 ## 8. Verification table
 
 | Behaviour | Status |
 |---|---|
-| Public plans list Free first with generated feature strings (NGN and USD) | **verified live** (`01`, `02`) |
-| Entitlements on Free: `min_tier "free"` on whatsapp/offerings, gated features at their real `min_tier`, `ai_actions` limit 0 | **verified live** (`09`, `25`) |
-| Ended trial before the move: entitlements and my-subscription unchanged, everything reads lapsed | **verified live** (`05`, `06`) |
-| Staff request after trial end returns 200 (no 402), tenant moved to free/active, caps synced, history row written | **verified live** (`07`, `08`, `11`) |
-| Stored `trial_expired` self-heals to Free on a staff request | **verified live** (`22`, `24`, `25`) |
-| Offerings create on a not-yet-moved account returns 403 with floor copy; 201 after the move | **verified live** (`23`, `26`) |
-| my-subscription on Free: `can_upgrade` true, `can_cancel` false, price/next billing null | **verified live** (`10`) |
-| Gated sales config saves return 403 on Free; ungated save 200 | **verified live** (`12`, `13`, `14`) |
-| Cancel on Free returns 400 | **verified live** (`15`, `16`) |
-| Downgrade: Free 402, Trial 402, paid→free/trial 400, past_due 402 | **verified live** (`17`, `27`, `29`, `30`, `32`) |
-| 402 at 50 on Free with `subscription_tier`/`upgrade_tier` (`/chat/message` and `/chat/sessions`) | **verified live** (`20`, `21`) |
-| `upgrade_tier` professional for Lite; present-but-null for Enterprise | **verified live** (`29`, `33`) |
-| Checkout rejects tier `free`; Free is not currency-locked (country picks USD) | **verified live** (`18`, `19`) |
+| Public plans list Free first with generated feature strings, no `0 …` lines (NGN and USD) | **verified live** (`01`, `02`) |
+| Entitlements on Free: `min_tier "free"` on whatsapp/offerings, gated features at their real `min_tier`, `ai_actions` limit 0 with `min_tier "lite"` (never `"trial"`) | **verified live** (`05`, `22`) |
+| Entitlements as the FIRST call after a trial ended settles it: free/active, caps synced, history row | **verified live** (`04`, `05`, `06`, `08`) |
+| my-subscription as the FIRST call after a trial ended settles it: free/active, `is_trial` false, `days_until_expiry` null | **verified live** (`19`, `20`) |
+| Staff request as the FIRST call after trial end returns 200 (no 402) and moves the tenant | **verified live** (`25`) |
+| Stored `trial_expired` self-heals to Free on entitlements and on my-subscription | **verified live** (`22`, `24`) |
+| Offerings create as the very first request on an unsettled account returns 403 with floor copy; 201 after the move | **verified live** (`21`, `23`) |
+| my-subscription on Free: `can_upgrade` true, `can_cancel` false, price/next billing null | **verified live** (`07`, `19`, `24`) |
+| Gated sales config saves return 403 on Free; ungated save 200 | **verified live** (`09`, `10`, `11`) |
+| Cancel on Free returns 400 | **verified live** (`12`, `13`) |
+| Downgrade: Free 402, Trial 402, paid→free/trial 400, past_due 402 | **verified live** (`14`, `26`, `28`, `29`, `31`) |
+| 402 at 50 on Free with `subscription_tier`/`upgrade_tier` (`/chat/message` and `/chat/sessions`) | **verified live** (`17`, `18`) |
+| `upgrade_tier` professional for Lite; present-but-null for Enterprise | **verified live** (`30`, `32`) |
+| Checkout rejects tier `free`; Free is not currency-locked (country picks USD) | **verified live** (`15`, `16`) |
+| `min_tier` never names Trial on paid tiers (e.g. Lite `ai_actions` → `"lite"`) | tests only (`tests/entitlements/test_endpoint.py`, `tests/entitlements/test_free_plan.py`) |
 | Successful Free → Lite checkout and verify (Paystack / Flutterwave) | **NOT LIVE** (would reach a real provider). Tests only: `tests/billing/test_free_tier_billing.py` |
 | Widget/WhatsApp/websocket conversation moves an ended trial to Free | **NOT LIVE**: needs a real LLM reply, a sidecar or a websocket client. Tests only: `tests/services/test_trial_to_free.py` |
 | Daily 09:05 sweep moves ended trials | **NOT LIVE** (worker timer). Tests only: `tests/services/test_trial_to_free.py` |

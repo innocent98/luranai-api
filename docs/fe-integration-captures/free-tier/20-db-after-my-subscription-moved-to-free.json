@@ -1,6 +1,6 @@
 {
-  "scenario": "db-after-moved-to-free",
-  "note": "AFTER: tier free, status active, subscription_ends_at cleared, trial_ends_at kept, caps synced to the Free plan, one trial_to_free history row.",
+  "scenario": "db-after-my-subscription-moved-to-free",
+  "note": "AFTER that one my-subscription read: the same move as tenant A.",
   "db_state": {
     "subscription_tier": "free",
     "subscription_status": "active",

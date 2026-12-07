@@ -1,6 +1,6 @@
 {
-  "scenario": "entitlements-stored-trial-expired-after",
-  "note": "AFTER: Free.",
+  "scenario": "entitlements-stored-trial-expired-free",
+  "note": "Next request is entitlements: it settles the stored trial_expired and reads Free / active.",
   "request": {
     "method": "GET",
     "path": "/tenant/entitlements",
@@ -46,7 +46,7 @@
         },
         "ai_actions": {
           "enabled": false,
-          "min_tier": "trial",
+          "min_tier": "lite",
           "limit": 0,
           "used": 0
         },

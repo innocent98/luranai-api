@@ -1,6 +1,6 @@
 {
   "scenario": "offerings-create-not-yet-moved-403",
-  "note": "BEFORE: POST /offerings has no subscription dependency, so it does not run the move. The lapsed account hits the offerings gate, whose min_tier is the floor (free).",
+  "note": "FIRST request is POST /offerings, which has no subscription dependency and does not settle: a legacy stored trial_expired account is still read as lapsed and hits the offerings gate, whose min_tier is the floor (free).",
   "request": {
     "method": "POST",
     "path": "/offerings",

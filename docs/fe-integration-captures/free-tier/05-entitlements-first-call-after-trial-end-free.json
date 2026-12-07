@@ -1,6 +1,6 @@
 {
-  "scenario": "entitlements-free",
-  "note": "AFTER: the same tenant on Free.",
+  "scenario": "entitlements-first-call-after-trial-end-free",
+  "note": "FIRST request after the trial ended (status still trialing): entitlements settles the ended trial itself, so the dashboard's first call already reads Free / active.",
   "request": {
     "method": "GET",
     "path": "/tenant/entitlements",
@@ -46,7 +46,7 @@
         },
         "ai_actions": {
           "enabled": false,
-          "min_tier": "trial",
+          "min_tier": "lite",
           "limit": 0,
           "used": 0
         },

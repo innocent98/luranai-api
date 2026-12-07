@@ -13,7 +13,8 @@ Prerequisites (local, throwaway infrastructure only; never point this at staging
 It registers throwaway tenants with @example.com addresses and activates them directly in the local
 database. Trial end dates, statuses and paid tiers are set there too (no Paystack/Flutterwave call is
 ever made). The trial -> Free move itself is NOT done by this script: it is done by the running app
-on the first staff request after the trial end date, exactly as in production.
+on the first request after the trial end date that settles it (entitlements, my-subscription, any
+subscription-checked staff request, a conversation), exactly as in production.
 
 Written files replace: the Authorization header with `Bearer <jwt-placeholder>`, every tenant id
 with `<tenant-X-id>`, and every registered email with `<admin-X>@example.com`.
@@ -340,43 +341,22 @@ def main() -> int:
         a_id,
     )
     cap.call(
-        "entitlements-trial-ended-before-any-staff-request",
-        "BEFORE: trial ended, status still trialing. Entitlements does not run the move.",
+        "entitlements-first-call-after-trial-end-free",
+        "FIRST request after the trial ended (status still trialing): entitlements settles the "
+        "ended trial itself, so the dashboard's first call already reads Free / active.",
         "GET",
         "/tenant/entitlements",
-        token=a,
-    )
-    cap.call(
-        "my-subscription-trial-ended-before-any-staff-request",
-        "BEFORE: my-subscription does not run the move either.",
-        "GET",
-        "/subscription/my-subscription",
-        token=a,
-    )
-    cap.call(
-        "staff-endpoint-after-trial-end-200",
-        "First request through verify_subscription_active after the trial ended: 200 (was 402 "
-        "trial_expired). The tenant is moved to Free inside this request; turns_limit is Free's.",
-        "GET",
-        "/knowledge/writer/usage",
         token=a,
     )
     write_db_state(
         "db-after-moved-to-free",
-        "AFTER: tier free, status active, subscription_ends_at cleared, trial_ends_at kept, "
-        "caps synced to the Free plan, one trial_to_free history row.",
+        "AFTER that one entitlements read: tier free, status active, subscription_ends_at cleared, "
+        "trial_ends_at kept, caps synced to the Free plan, one trial_to_free history row.",
         a_id,
     )
     cap.call(
-        "entitlements-free",
-        "AFTER: the same tenant on Free.",
-        "GET",
-        "/tenant/entitlements",
-        token=a,
-    )
-    cap.call(
         "my-subscription-free",
-        "AFTER: my-subscription on Free.",
+        "AFTER: my-subscription on Free (tenant A, already moved).",
         "GET",
         "/subscription/my-subscription",
         token=a,
@@ -479,37 +459,41 @@ def main() -> int:
         json_body={"tenant_id": a_id, "user_identifier": "visitor-new-at-cap-2"},
     )
 
+    print("== tenant F: trial ends; my-subscription is the FIRST call")
+    f_id, f_email = register(cap, "F")
+    f = login(cap, f_email)
+    db_end_trial(f_id)
+    cap.call(
+        "my-subscription-first-call-after-trial-end-free",
+        "FIRST request after the trial ended (status still trialing): my-subscription settles the "
+        "ended trial itself and reads Free / active (no is_trial, no negative countdown).",
+        "GET",
+        "/subscription/my-subscription",
+        token=f,
+    )
+    write_db_state(
+        "db-after-my-subscription-moved-to-free",
+        "AFTER that one my-subscription read: the same move as tenant A.",
+        f_id,
+    )
+
     print("== tenant B: stored trial_expired self-heals to Free")
     b_id, b_email = register(cap, "B")
     b = login(cap, b_email)
     db_end_trial(b_id, status="trial_expired")
     cap.call(
-        "entitlements-stored-trial-expired-before",
-        "BEFORE: a legacy stored trial_expired status (left by the old code or missed by the "
-        "migration backfill).",
-        "GET",
-        "/tenant/entitlements",
-        token=b,
-    )
-    cap.call(
         "offerings-create-not-yet-moved-403",
-        "BEFORE: POST /offerings has no subscription dependency, so it does not run the move. The "
-        "lapsed account hits the offerings gate, whose min_tier is the floor (free).",
+        "FIRST request is POST /offerings, which has no subscription dependency and does not "
+        "settle: a legacy stored trial_expired account is still read as lapsed and hits the "
+        "offerings gate, whose min_tier is the floor (free).",
         "POST",
         "/offerings",
         token=b,
         json_body=OFFERING,
     )
     cap.call(
-        "staff-endpoint-stored-trial-expired-200",
-        "Was 402 subscription_inactive; now the tenant self-heals to Free and gets 200.",
-        "GET",
-        "/knowledge/writer/usage",
-        token=b,
-    )
-    cap.call(
-        "entitlements-stored-trial-expired-after",
-        "AFTER: Free.",
+        "entitlements-stored-trial-expired-free",
+        "Next request is entitlements: it settles the stored trial_expired and reads Free / active.",
         "GET",
         "/tenant/entitlements",
         token=b,
@@ -521,6 +505,32 @@ def main() -> int:
         "/offerings",
         token=b,
         json_body=OFFERING,
+    )
+
+    print("== tenant G: stored trial_expired; my-subscription is the FIRST call")
+    g_id, g_email = register(cap, "G")
+    g = login(cap, g_email)
+    db_end_trial(g_id, status="trial_expired")
+    cap.call(
+        "my-subscription-first-call-stored-trial-expired-free",
+        "FIRST request on a legacy stored trial_expired: my-subscription settles it to Free.",
+        "GET",
+        "/subscription/my-subscription",
+        token=g,
+    )
+
+    print("== tenant H: trial ends; a staff endpoint is the FIRST call (path unchanged)")
+    h_id, h_email = register(cap, "H")
+    h = login(cap, h_email)
+    db_end_trial(h_id)
+    cap.call(
+        "staff-endpoint-first-call-after-trial-end-200",
+        "FIRST request after the trial ended goes through verify_subscription_active: 200 (was "
+        "402 trial_expired before the Free tier). The tenant is moved inside this request; "
+        "turns_limit is Free's.",
+        "GET",
+        "/knowledge/writer/usage",
+        token=h,
     )
 
     print("== tenant C: running trial cannot downgrade (status code fix)")

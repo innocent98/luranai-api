@@ -46,7 +46,7 @@
         },
         "ai_actions": {
           "enabled": true,
-          "min_tier": "trial",
+          "min_tier": "lite",
           "limit": 2,
           "used": 0
         },

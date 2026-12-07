@@ -7,9 +7,10 @@ Contract this implements: the 2026-10-28 entitlements contract (matrix + `GET /t
 
 > **2026-12-07, Free tier (read `docs/fe-integration-guide-free-tier.md` first).** A permanent **Free** plan now sits below Trial, and an ended trial drops to it instead of locking. Here is what changed in this guide's shapes. Every item comes from live captures in `docs/fe-integration-captures/free-tier/`:
 > * **`min_tier` floor is now `"free"`.** `whatsapp` and `offerings` report `"min_tier": "free"` on every tier, Trial included. A running Trial tenant shows `"whatsapp": {"enabled": true, "min_tier": "free", "limit": 1, "used": 0, "platform_available": false}` and `"offerings": {"enabled": true, "min_tier": "free", "limit": 25, "used": 0}` (`free-tier/03-entitlements-trial-running.json`). The older captures in this guide show `"trial"` there; read them as `"free"`.
-> * **Gate copy at the floor has no upgrade wording.** When `min_tier` is the lowest tier, the 403 `message` is `"Your account does not include {label}."`, e.g. `{"code": "feature_not_in_plan", "feature": "offerings", "min_tier": "free", "message": "Your account does not include the offerings catalog."}` (`free-tier/23-offerings-create-not-yet-moved-403.json`, status 403). Never render "Upgrade to Free".
-> * **`tier` can be `"free"`** with `"subscription_status": "active"`. The full Free body is `free-tier/09-entitlements-free.json`, quoted in the Free-tier guide §3. On Free, `ai_actions` is `{"enabled": false, "min_tier": "trial", "limit": 0, "used": 0}`. Trial cannot be bought, so present `min_tier: "trial"` as Lite.
-> * **Trap 5 below changed:** an ended trial, or a stored `trial_expired`, is no longer a permanent lapse. The first request through the subscription check moves it to Free (Free-tier guide §4).
+> * **Gate copy at the floor has no upgrade wording.** When `min_tier` is the lowest tier, the 403 `message` is `"Your account does not include {label}."`, e.g. `{"code": "feature_not_in_plan", "feature": "offerings", "min_tier": "free", "message": "Your account does not include the offerings catalog."}` (`free-tier/21-offerings-create-not-yet-moved-403.json`, status 403). Never render "Upgrade to Free".
+> * **`tier` can be `"free"`** with `"subscription_status": "active"`. The full Free body is `free-tier/05-entitlements-first-call-after-trial-end-free.json`, quoted in the Free-tier guide §3. On Free, `ai_actions` is `{"enabled": false, "min_tier": "lite", "limit": 0, "used": 0}`.
+> * **`min_tier` is never `"trial"` any more** (Task 6b). Trial cannot be bought, so when Trial is the lowest tier with a feature the backend reports the next tier you can buy (`ai_actions` → `"lite"`). The older captures in this guide show `"ai_actions": {..., "min_tier": "trial"}`; read them as `"lite"`. Live for Free (capture above); for paid tiers it is covered by `tests/entitlements/test_endpoint.py` (Lite reads `"lite"`), not re-captured.
+> * **Trap 5 below changed:** an ended trial, or a stored `trial_expired`, is no longer a lapse. This endpoint moves it to Free itself when it is the first call (`free-tier/05`, `22`), as does my-subscription and any request through the subscription check (Free-tier guide §4).
 
 ## 1. What this is
 
@@ -33,7 +34,7 @@ The matrix (what each tier includes; the endpoint is the source of truth, do not
 | `whatsapp` numbers (plan-driven since 2026-10-29, no grant needed) | 1 | 1 | 1 | 2 | 5 | unlimited |
 | `voice` | platform grant only, never from a plan ||||||
 
-(The Free column comes from `free-tier/09-entitlements-free.json` and the Free row of `free-tier/01-public-plans-ngn.json`.)
+(The Free column comes from `free-tier/05-entitlements-first-call-after-trial-end-free.json` and the Free row of `free-tier/01-public-plans-ngn.json`.)
 
 Never gated (no lock, no check): human handoff, tickets, agent app, image upload, rating **collection**, lead capture/scoring/email notice, the web widget. Lite is 15,000 naira/month (`monthly_price_kobo` 1500000), annual 15000000 kobo.
 
@@ -381,7 +382,7 @@ _(from `28-entitlements-trial-expired.json`; status 200)_
 ### Field rules
 
 * `features.<key>.enabled`: use this to decide lock vs unlock.
-* `features.<key>.min_tier`: lowest tier from which the feature stays included; show it in the upgrade prompt ("Available on Professional"). `null` means a platform grant only (voice): never show an upgrade prompt, show "contact support" if you show anything. **Since 2026-12-07:** `"free"` (the floor) is treated the same as `null` (never "Available on Free"). `"trial"` should be presented as Lite, because Trial is not for sale.
+* `features.<key>.min_tier`: lowest tier from which the feature stays included; show it in the upgrade prompt ("Available on Professional"). `null` means a platform grant only (voice): never show an upgrade prompt, show "contact support" if you show anything. **Since 2026-12-07:** `"free"` (the floor) is treated the same as `null` (never "Available on Free"). `min_tier` is never `"trial"` (Trial is not for sale; the backend names the next purchasable tier, e.g. `"lite"`), so render any other value as given.
 * `ai_actions` and `whatsapp` have `limit` (**`null` = unlimited**, never 0) and `used`. A feature object for a flag-only feature has **no** `limit`/`used` keys at all (absent, not null).
 * Field order inside an object is not guaranteed.
 
@@ -391,7 +392,7 @@ _(from `28-entitlements-trial-expired.json`; status 200)_
 2. **Trial shows features as enabled with `min_tier: "professional"`.** The trial includes the sales features, Slack/CRM, recording and ratings export so a trial user can try them; `min_tier` says where they stay after the trial. Show "included in your trial; keep it with Professional", not a lock.
 3. **`analytics` is off on Trial** and the Analytics page answers 403 `"Analytics access not enabled for this tenant"` (a different, older error shape, see section 4). Use `analytics.enabled` to lock the sidebar item.
 4. **Overrides can exceed the tier.** Lite + override: `sales_close.enabled` is `true` while `min_tier` stays `professional`. Never derive `enabled` from `tier`.
-5. **Lapsed accounts have nothing enabled.** **(2026-12-07: `trial_expired`, and a `trialing` tenant past its `trial_ends_at`, still read like this, but only until the first request through the subscription check moves them to Free. That request answers 200, not 402. See `docs/fe-integration-guide-free-tier.md` §4. Do not show an upgrade wall for them. Run the move and re-fetch.)** When `subscription_status` is `trial_expired`, `canceled` or `past_due` (the same statuses the API answers 402 for) every feature reads `enabled: false` whatever the tier, so routes without their own 402 check (ratings, sales config, the public meeting picker) cannot be used for free. Show the upgrade/renew view from `subscription_status`, not a per-feature lock.
+5. **Lapsed accounts have nothing enabled.** **(2026-12-07: `trial_expired`, and a `trialing` tenant past its `trial_ends_at`, no longer read like this here. This endpoint moves them to Free before it reads, so the response is already `"tier": "free"`, `"subscription_status": "active"` with Free's features (`free-tier/05`, `22`). See `docs/fe-integration-guide-free-tier.md` §4. The rule below still holds for `canceled` and `past_due`.)** When `subscription_status` is `trial_expired`, `canceled` or `past_due` (the same statuses the API answers 402 for) every feature reads `enabled: false` whatever the tier, so routes without their own 402 check (ratings, sales config, the public meeting picker) cannot be used for free. Show the upgrade/renew view from `subscription_status`, not a per-feature lock.
 6. A promotional grant changes `tier` in this response to the granted tier for its duration (and back afterwards; once a grant's end date has passed it stops counting immediately, before the nightly expiry job reverts the tenant). Re-fetch when a grant starts or ends.
 
 ## 3. The gate error (HTTP 403, new gates only)
@@ -856,6 +857,7 @@ _(from `01-public-plans.json`, status 200)_
 | WhatsApp `connection_limit` from the plan (Lite 1, Professional 2, Enterprise unlimited) | automated tests with the fake sidecar only; **NOT LIVE** |
 | Downgrade `whatsapp_numbers` violation | automated test only; **NOT LIVE** |
 | Promotional grant changes `tier`/features in the response | automated tests only; the capture script does not create grants |
-| (2026-12-07) Free tenant body; `min_tier "free"` on whatsapp/offerings; floor gate copy `"Your account does not include {label}."` | live (`free-tier/03`, `09`, `23`) |
-| (2026-12-07) Ended trial / stored `trial_expired` moves to Free on a staff request (no 402) | live (`free-tier/05`-`08`, `22`-`25`) |
+| (2026-12-07) Free tenant body; `min_tier "free"` on whatsapp/offerings; `ai_actions.min_tier "lite"`; floor gate copy `"Your account does not include {label}."` | live (`free-tier/03`, `05`, `21`) |
+| (2026-12-07, Task 6b) Ended trial / stored `trial_expired` moves to Free when this endpoint is the first call (also my-subscription and staff requests) | live (`free-tier/04`-`06`, `19`, `20`, `22`, `24`, `25`) |
+| (Task 6b) `min_tier` never `"trial"` on paid tiers (Lite `ai_actions` → `"lite"`) | tests only (`tests/entitlements/test_endpoint.py`); older captures in this guide predate it |
 | Paystack charges the new Lite amount | **NOT LIVE**, not exercised; see the SOP owner-action list |

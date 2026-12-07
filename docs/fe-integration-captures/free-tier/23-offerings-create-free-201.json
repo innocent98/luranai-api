@@ -20,7 +20,7 @@
     "content_type": "application/json",
     "body": {
       "data": {
-        "id": "1621cb19-ccc9-4658-82a4-596946434054",
+        "id": "96e1aefb-a862-4624-83a5-b0a587b55034",
         "seq": 1,
         "ref": "#1",
         "kind": "product",
@@ -39,10 +39,10 @@
         "images": [],
         "photo_count": 0,
         "cover_url": null,
-        "availability_changed_at": "2026-12-07T21:06:47.995619+00:00",
+        "availability_changed_at": "2026-12-07T21:20:33.264622+00:00",
         "archived_at": null,
-        "created_at": "2026-12-07T21:06:47.995619+00:00",
-        "updated_at": "2026-12-07T21:06:47.995619+00:00"
+        "created_at": "2026-12-07T21:20:33.264622+00:00",
+        "updated_at": "2026-12-07T21:20:33.264622+00:00"
       }
     }
   }
