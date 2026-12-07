@@ -756,6 +756,7 @@ async def check_subscription_renewal_reminders(ctx: dict) -> dict:
 
     from app.db.models.tenant import Tenant
     from app.services.email_notification_service import EmailNotificationService
+    from app.services.plan_catalog import NO_PAID_SUBSCRIPTION_TIERS
 
     reminder_windows_days = sorted(settings.get_subscription_renewal_reminder_days(), reverse=True)
 
@@ -774,7 +775,7 @@ async def check_subscription_renewal_reminders(ctx: dict) -> dict:
         base_query = select(Tenant).where(
             and_(
                 Tenant.subscription_status == "active",
-                Tenant.subscription_tier != "trial",
+                Tenant.subscription_tier.notin_(NO_PAID_SUBSCRIPTION_TIERS),
                 Tenant.billing_cycle.isnot(None),
             )
         )

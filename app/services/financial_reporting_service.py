@@ -17,6 +17,7 @@ from app.services.billing.reporting import (
     success_payments_in,
     tenant_in_currency,
 )
+from app.services.plan_catalog import NO_PAID_SUBSCRIPTION_TIERS
 from app.services.plan_service import PlanService
 
 
@@ -295,7 +296,7 @@ class FinancialReportingService:
                 .where(
                     and_(
                         Tenant.subscription_status == "active",
-                        Tenant.subscription_tier != "trial",
+                        Tenant.subscription_tier.notin_(NO_PAID_SUBSCRIPTION_TIERS),
                         tenant_in_currency(currency),
                     )
                 )

@@ -17,6 +17,7 @@ from app.api.deps import (
 from app.db.models.flow import Flow, FlowExecution, FlowExecutionStatus, FlowStatus, FlowTriggerType
 from app.db.models.tenant import Tenant
 from app.services.flow_service import FlowService
+from app.services.plan_catalog import TIER_RANK
 from app.schemas.flow import (
     FlowCreate,
     FlowDetailResponse,
@@ -31,7 +32,7 @@ from app.schemas.user import UserResponse
 router = APIRouter()
 
 RESERVED_SYSTEM_KEYWORDS = {"start"}
-TIER_ORDER = {"free": 0, "trial": 1, "lite": 2, "professional": 3, "growth": 4, "enterprise": 5}
+TIER_ORDER = TIER_RANK  # built from plan_catalog.TIER_ORDER (Free is the floor)
 
 
 def _status_for_flow_value_error(message: str) -> int:

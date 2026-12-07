@@ -8,10 +8,22 @@ so what the pricing page says is what the code enforces.
 Matrix source: docs/superpowers/specs/2026-10-27-pricing-and-entitlements-design.md.
 """
 
+from collections.abc import Mapping
+from types import MappingProxyType
 from typing import Any
 
 # Lowest to highest. The entitlements resolver and the "minimum tier" hints use this order.
 TIER_ORDER: tuple[str, ...] = ("free", "trial", "lite", "professional", "growth", "enterprise")
+
+# Rank of each tier (0 = Free, the floor). Every tier-rank map in the app is built from this, so
+# none can drift from TIER_ORDER. Read-only: callers share it.
+TIER_RANK: Mapping[str, int] = MappingProxyType({tier: i for i, tier in enumerate(TIER_ORDER)})
+
+# Tiers that never hold a paid subscription: Free (permanent, ₦0) and the time-boxed Trial.
+# Billing reads both alike: nothing to cancel or downgrade, no upgrade credit, no currency soft
+# lock, never counted as a paying customer. Code about the trial's time box (expiry, reminders,
+# extensions) checks "trial" on its own instead.
+NO_PAID_SUBSCRIPTION_TIERS: frozenset[str] = frozenset({"free", "trial"})
 
 
 def _plan(**kwargs: Any) -> dict[str, Any]:

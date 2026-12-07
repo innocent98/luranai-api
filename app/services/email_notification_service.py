@@ -26,7 +26,7 @@ from app.services.billing.money import (
 )
 from app.services.conversation_counting import monthly_conversation_count_stmt
 from app.services.email_service import email_service
-from app.services.plan_catalog import plan_capabilities
+from app.services.plan_catalog import NO_PAID_SUBSCRIPTION_TIERS, plan_capabilities
 
 
 def _free_plan_summary() -> dict[str, Any]:
@@ -275,7 +275,7 @@ class EmailNotificationService:
         if (
             not tenant
             or tenant.subscription_status != "active"
-            or tenant.subscription_tier == "trial"
+            or tenant.subscription_tier in NO_PAID_SUBSCRIPTION_TIERS
         ):
             return None
 
@@ -681,7 +681,10 @@ class EmailNotificationService:
             if not tenant:
                 logger.warning(f"Tenant {tenant_id} not found")
                 return False
-            if tenant.subscription_status != "active" or tenant.subscription_tier == "trial":
+            if (
+                tenant.subscription_status != "active"
+                or tenant.subscription_tier in NO_PAID_SUBSCRIPTION_TIERS
+            ):
                 logger.info(
                     f"Skipping renewal reminder: tenant {tenant_id} is not on active paid plan"
                 )

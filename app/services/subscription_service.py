@@ -20,11 +20,17 @@ from app.services.billing.provider_status import is_subscription_stopped
 from app.services.billing.providers.base import ProviderError
 from app.services.billing.registry import provider_for_currency
 from app.services.entitlements import apply_plan_to_capabilities
+from app.services.plan_catalog import NO_PAID_SUBSCRIPTION_TIERS, TIER_RANK
 from app.services.plan_service import PlanService
 from app.utils.datetime import ensure_utc_aware
 
 _NEUTRAL_ACTOR_NAME = "Account owner"
 _USD_DOWNGRADE_TARGETS = ("lite", "professional", "growth")
+_CANCEL_TRIAL_ERROR = "Cannot cancel trial subscription. Trial will expire automatically."
+_CANCEL_FREE_ERROR = "You are on the Free plan. There is no paid subscription to cancel."
+_DOWNGRADE_TO_NO_PAID_ERROR = (
+    "Free and Trial are not downgrade targets. Choose a paid plan, or cancel your subscription."
+)
 _PROVIDER_NOT_FOUND_NOTICE = (
     "We could not find your subscription with our payment provider. If you are still being "
     "charged, please contact support so renewals can be stopped."
@@ -254,6 +260,8 @@ class SubscriptionService:
 
         now = datetime.now(UTC)
         is_trial = tenant.subscription_tier == "trial"
+        # Free and Trial hold no paid subscription: no next bill, nothing to cancel, no plan price.
+        no_paid = tenant.subscription_tier in NO_PAID_SUBSCRIPTION_TIERS
         trial_ends_at = ensure_utc_aware(tenant.trial_ends_at)
         subscription_ends_at = ensure_utc_aware(tenant.subscription_ends_at)
 
@@ -266,7 +274,7 @@ class SubscriptionService:
 
         # Calculate next billing date (for active subscriptions)
         next_billing_date = None
-        if tenant.subscription_status == "active" and not is_trial:
+        if tenant.subscription_status == "active" and not no_paid:
             if tenant.subscription_starts_at and tenant.billing_cycle:
                 if tenant.billing_cycle == "monthly":
                     next_billing_date = tenant.subscription_starts_at + timedelta(days=30)
@@ -274,16 +282,12 @@ class SubscriptionService:
                     next_billing_date = tenant.subscription_starts_at + timedelta(days=365)
 
         # Determine if user can upgrade or cancel
-        can_upgrade = is_trial or tenant.subscription_tier in ["lite", "professional"]
-        can_cancel = (
-            tenant.subscription_status == "active"
-            and not is_trial
-            and tenant.subscription_tier != "trial"
-        )
+        can_upgrade = no_paid or tenant.subscription_tier in ["lite", "professional"]
+        can_cancel = tenant.subscription_status == "active" and not no_paid
 
         currency = tenant_currency(tenant)
         current_plan_price: int | None = None
-        if tenant.subscription_tier not in ("trial", "enterprise"):
+        if not no_paid and tenant.subscription_tier != "enterprise":
             plan = (
                 self.db.query(SubscriptionPlan)
                 .filter(SubscriptionPlan.tier == tenant.subscription_tier)
@@ -346,11 +350,7 @@ class SubscriptionService:
         if not tenant:
             raise ValueError("Tenant not found")
 
-        if tenant.subscription_tier == "trial":
-            raise ValueError("Cannot cancel trial subscription. Trial will expire automatically.")
-
-        if tenant.subscription_status in ["canceled", "trial_expired"]:
-            raise ValueError("Subscription is already canceled")
+        self._ensure_cancellable(tenant)
 
         # Store previous state
         previous_status = tenant.subscription_status
@@ -426,8 +426,14 @@ class SubscriptionService:
 
     @staticmethod
     def _ensure_cancellable(tenant: Tenant) -> None:
+        """Raise ValueError when there is no paid subscription to cancel.
+
+        Free must never be cancelled: it would drop the tenant into ``canceled`` (a lockout).
+        """
         if tenant.subscription_tier == "trial":
-            raise ValueError("Cannot cancel trial subscription. Trial will expire automatically.")
+            raise ValueError(_CANCEL_TRIAL_ERROR)
+        if tenant.subscription_tier in NO_PAID_SUBSCRIPTION_TIERS:
+            raise ValueError(_CANCEL_FREE_ERROR)
         if tenant.subscription_status in ["canceled", "trial_expired"]:
             raise ValueError("Subscription is already canceled")
 
@@ -767,8 +773,13 @@ class SubscriptionService:
         if not self.plan_service.validate_tier(new_tier):
             raise ValueError(f"Invalid tier: {new_tier}")
 
+        # Landing a paid tenant on Free or Trial would leave its provider subscription renewing at
+        # the old price; a paid cancellation landing on Free is a follow-up (Free tier spec).
+        if new_tier in NO_PAID_SUBSCRIPTION_TIERS:
+            raise ValueError(_DOWNGRADE_TO_NO_PAID_ERROR)
+
         # 3. Validate downgrade direction (not upgrade)
-        tier_order = {"trial": 0, "lite": 1, "professional": 2, "growth": 3, "enterprise": 4}
+        tier_order = TIER_RANK
         if tier_order.get(new_tier, -1) >= tier_order.get(current_tier, -1):
             raise ValueError("Use upgrade endpoint for tier increases")
 

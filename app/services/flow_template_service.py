@@ -8,20 +8,14 @@ from sqlalchemy.orm import Session
 from app.db.models.flow import Flow, FlowStatus, FlowTemplate, FlowTriggerType
 from app.db.models.tenant import Tenant
 from app.schemas.flow import FlowResponse, FlowTemplateResponse
+from app.services.plan_catalog import TIER_RANK
 
 
 class FlowTemplateService:
     """Service for flow template management and instantiation."""
 
-    # Tier hierarchy for tier comparison
-    TIER_ORDER = {
-        "free": 0,
-        "trial": 1,
-        "lite": 2,
-        "professional": 3,
-        "growth": 4,
-        "enterprise": 5,
-    }
+    # Tier hierarchy for tier comparison, built from plan_catalog.TIER_ORDER (Free is the floor)
+    TIER_ORDER = TIER_RANK
 
     def __init__(self, db: Session):
         """

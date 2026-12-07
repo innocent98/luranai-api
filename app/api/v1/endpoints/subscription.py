@@ -25,6 +25,7 @@ from app.schemas.subscription import (
 from app.schemas.user import UserResponse
 from app.services.billing import checkout
 from app.services.billing.providers.base import InvalidReferenceError, ProviderError
+from app.services.plan_catalog import NO_PAID_SUBSCRIPTION_TIERS
 from app.services.platform_subscription_service import PlatformSubscriptionService
 from app.services.subscription_service import SubscriptionChangedError, SubscriptionService
 from app.utils.http_rate_limiter import (
@@ -557,10 +558,14 @@ async def downgrade_subscription(
         if not tenant:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not found")
 
-        if tenant.subscription_tier == "trial":
+        if tenant.subscription_tier in NO_PAID_SUBSCRIPTION_TIERS:
             raise HTTPException(
                 status_code=status.HTTP_402_PAYMENT_REQUIRED,
-                detail="Cannot downgrade from trial. Please upgrade first.",
+                detail=(
+                    "Cannot downgrade from trial. Please upgrade first."
+                    if tenant.subscription_tier == "trial"
+                    else "You are on the Free plan, the lowest plan. Upgrade to change plans."
+                ),
             )
 
         if tenant.subscription_status not in ["active"]:
@@ -595,6 +600,9 @@ async def downgrade_subscription(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=_SUBSCRIPTION_CHANGED
         ) from e
+
+    except HTTPException:
+        raise  # the 402/404 guards above keep their own status (they used to surface as 500)
 
     except Exception as e:
         logger.error(f"Error downgrading subscription: {e}")
