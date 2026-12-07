@@ -137,7 +137,7 @@ from app.services.conversation_service import (
 from app.services.chat_automation_orchestrator import ChatAutomationOrchestrator
 from app.services.entitlements import tenant_has
 from app.services.screen_recording.gating import screen_recording_allowed
-from app.services.subscription_service import move_tenant_to_free, trial_has_ended
+from app.services.subscription_service import settle_ended_trial
 from app.services.first_responder import (
     FIRST_RESPONDER_HUMAN,
     HUMAN_FIRST_REASON,
@@ -1338,10 +1338,9 @@ async def _send_message_impl(
     # Check subscription status (trial expiration, etc.)
     tenant_model = tenant_service.get_tenant(session.tenant_id)
     if tenant_model:
-        # An ended trial drops to the permanent Free plan (Free tier spec §3); the customer's
-        # message is still answered, now on the Free caps.
-        if trial_has_ended(tenant_model) and move_tenant_to_free(db, tenant_model):
-            db.commit()
+        # An ended trial (or a stored `trial_expired`) drops to the permanent Free plan (Free
+        # tier spec §3); the customer's message is still answered, now on the Free caps.
+        settle_ended_trial(db, tenant_model)
 
         # Check subscription status
         if tenant_model.subscription_status in ["trial_expired", "canceled", "past_due"]:

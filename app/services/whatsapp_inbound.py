@@ -262,17 +262,20 @@ def _ensure_session(
 
 def _plan_blocks_conversation(db: Session, conn: WhatsAppConnection, *, new_session: bool) -> bool:
     """The plan checks `send_message` applies before it will talk to a customer, for the paths
-    that persist without going through it: an inactive subscription / expired trial blocks every
-    message, and the monthly conversation cap blocks creating a NEW conversation. Read-only."""
+    that persist without going through it: an inactive subscription blocks every message, and the
+    monthly conversation cap blocks creating a NEW conversation.
+
+    An ended trial (or a stored `trial_expired`) is not a block: like `send_message`, this moves
+    the tenant to the Free plan (Free tier spec §3; the one write here, committed) and the message
+    is then judged against the Free caps."""
+    from app.services.subscription_service import settle_ended_trial
+
     tenant = db.get(Tenant, conn.tenant_id)
     if tenant is None:
         return True
+    settle_ended_trial(db, tenant)
     if tenant.subscription_status in {"trial_expired", "canceled", "past_due"}:
         return True
-    if tenant.subscription_status in {"trialing", "trial"}:
-        ends = ensure_utc_aware(tenant.trial_ends_at)
-        if ends is not None and utcnow_aware() > ends:
-            return True
     if not new_session:
         return False
     return conversation_limit_reached(db, conn.tenant_id)

@@ -295,13 +295,14 @@ async def verify_subscription_active(
     Verify tenant has active subscription.
 
     Checks:
-    - A trial past its end date drops to the Free plan and the request carries on
+    - A trial past its end date (or a stored trial_expired) drops to the Free plan and the
+      request carries on
     - Subscription is active (not canceled/past_due)
 
     Raises:
         HTTPException 402: Subscription inactive or expired
     """
-    from app.services.subscription_service import move_tenant_to_free, trial_has_ended
+    from app.services.subscription_service import settle_ended_trial
     from app.services.tenant_service import TenantService
 
     tenant_service = TenantService(db)
@@ -310,10 +311,9 @@ async def verify_subscription_active(
     if not tenant:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not found")
 
-    # An ended trial is not a lockout: the tenant moves to the permanent Free plan (Free tier
-    # spec §3) and keeps working on its caps.
-    if trial_has_ended(tenant) and move_tenant_to_free(db, tenant):
-        db.commit()
+    # An ended trial (or a stored `trial_expired`) is not a lockout: the tenant moves to the
+    # permanent Free plan (Free tier spec §3) and keeps working on its caps.
+    settle_ended_trial(db, tenant)
 
     # Check active subscription expiration (for end-of-period cancellations)
     if tenant.subscription_status == "active":

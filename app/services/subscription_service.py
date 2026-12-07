@@ -47,6 +47,26 @@ def trial_has_ended(tenant: Tenant, now: datetime | None = None) -> bool:
     return ends is not None and (now or datetime.now(UTC)) > ends
 
 
+def free_landing_due(tenant: Tenant, now: datetime | None = None) -> bool:
+    """True when the tenant should be on Free: a trial past its end date, or a stored
+    `trial_expired` (the pre-Free lockout status, which the lazy paths self-heal)."""
+    return tenant.subscription_status == "trial_expired" or trial_has_ended(tenant, now)
+
+
+def settle_ended_trial(db: Session, tenant: Tenant) -> bool:
+    """The lazy check every request path runs (staff API, chat, websocket, WhatsApp inbound).
+
+    When `free_landing_due`, moves the tenant to Free and commits. It commits even when
+    `move_tenant_to_free` returns False (another request won the race): that ends the row lock
+    instead of holding it for the rest of the request. Returns whether this call moved it.
+    """
+    if not free_landing_due(tenant):
+        return False
+    moved = move_tenant_to_free(db, tenant)
+    db.commit()
+    return moved
+
+
 def move_tenant_to_free(db: Session, tenant: Tenant, *, now: datetime | None = None) -> bool:
     """Drop a tenant whose trial has ended onto the permanent Free plan.
 
@@ -67,7 +87,7 @@ def move_tenant_to_free(db: Session, tenant: Tenant, *, now: datetime | None = N
     Flushes but never commits: the caller owns the transaction.
     """
     db.refresh(tenant, with_for_update=True)
-    if tenant.subscription_status != "trial_expired" and not trial_has_ended(tenant, now):
+    if not free_landing_due(tenant, now):
         return False
 
     config = PlanService(db).get_plan_config(FREE_TIER)

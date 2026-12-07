@@ -200,21 +200,172 @@ async def test_daily_sweep_moves_expired_trials_to_free_and_leaves_running_ones(
     assert [h.action for h in _history(db_session, expired)] == ["trial_to_free"]
 
 
-async def test_one_broken_tenant_does_not_stop_the_sweep(db_session, monkeypatch):
+async def test_one_broken_tenant_does_not_stop_the_sweep_or_undo_earlier_ones(
+    pg_engine, monkeypatch
+):
+    """Real commits and rollbacks (not the savepoint test session, whose rollback would wipe the
+    whole test): the sweep rolls back after the broken tenant, and the tenant committed before it
+    stays on Free."""
     import app.workers.document_processor as worker
+    from sqlalchemy.orm import Session
 
-    monkeypatch.setattr(worker, "SessionLocal", lambda: _NoCloseSession(db_session))
-    broken = _expired_trial(db_session, days_ago=2)
-    db_session.execute(delete(TenantCapabilities).where(TenantCapabilities.tenant_id == broken.id))
-    good = _expired_trial(db_session, days_ago=2)
+    from app.db.models.tenant import TenantAIConfig
+
+    setup = Session(pg_engine)
+    good = _expired_trial(setup, days_ago=3)  # oldest trial end: the sweep reaches it first
+    broken = _expired_trial(setup, days_ago=1)
+    setup.execute(delete(TenantCapabilities).where(TenantCapabilities.tenant_id == broken.id))
+    setup.commit()
+    ids = [good.id, broken.id]
+    monkeypatch.setattr(worker, "SessionLocal", lambda: Session(pg_engine))
+    try:
+        result = await worker.expire_lapsed_trials({})
+
+        assert result["status"] == "partial" and result["failed"] >= 1
+        check = Session(pg_engine)
+        try:
+            _assert_on_free(check, good)
+            row = check.get(Tenant, broken.id)
+            assert (row.subscription_tier, row.subscription_status) == ("trial", "trialing")
+        finally:
+            check.close()
+    finally:
+        setup.rollback()
+        for model in (SubscriptionHistory, TenantCapabilities, TenantAIConfig):
+            setup.execute(delete(model).where(model.tenant_id.in_(ids)))
+        setup.execute(delete(Tenant).where(Tenant.id.in_(ids)))
+        setup.commit()
+        setup.close()
+
+
+# --------------------------------------------------------------------------- fix round 1
+
+
+async def test_staff_api_dependency_self_heals_a_stored_trial_expired(db_session):
+    from app.api.deps import verify_subscription_active
+
+    tenant = _expired_trial(db_session)
+    tenant.subscription_status = "trial_expired"
     db_session.commit()
 
-    result = await worker.expire_lapsed_trials({})
+    result = await verify_subscription_active(
+        current_user=SimpleNamespace(tenant_id=tenant.id), db=db_session
+    )
 
-    assert result["status"] == "partial" and result["failed"] >= 1
-    _assert_on_free(db_session, good)
-    row = db_session.get(Tenant, broken.id)
-    assert (row.subscription_tier, row.subscription_status) == ("trial", "trialing")
+    assert result.id == tenant.id
+    _assert_on_free(db_session, tenant)
+
+
+@pytest.mark.parametrize("lapsed", ["canceled", "past_due"])
+async def test_staff_api_dependency_still_402s_a_billing_lapse(db_session, lapsed):
+    from fastapi import HTTPException
+
+    from app.api.deps import verify_subscription_active
+
+    tenant = make_tenant(db_session, "lite")
+    tenant.subscription_status = lapsed
+    db_session.commit()
+
+    with pytest.raises(HTTPException) as exc:
+        await verify_subscription_active(
+            current_user=SimpleNamespace(tenant_id=tenant.id), db=db_session
+        )
+    assert exc.value.status_code == 402
+    assert exc.value.detail["error"] == "subscription_inactive"
+    assert db_session.get(Tenant, tenant.id).subscription_tier == "lite"
+
+
+async def test_chat_self_heals_a_stored_trial_expired(db_session, llm):  # noqa: F811
+    from app.api.v1.endpoints.chat import send_message
+    from app.schemas.conversation import MessageRequest
+
+    tenant = _expired_trial(db_session)
+    tenant.subscription_status = "trial_expired"
+    db_session.commit()
+
+    response = await send_message(
+        MessageRequest(message="Hello", tenant_id=tenant.id, user_identifier="anon-2"),
+        db_session,
+    )
+
+    assert response.session_id is not None
+    _assert_on_free(db_session, tenant)
+
+
+@pytest.mark.parametrize("stored", ["trialing", "trial_expired"])
+def test_websocket_guard_moves_an_ended_trial_to_free_and_lets_it_through(db_session, stored):
+    from app.api.v1.endpoints.websocket import _is_subscription_inactive
+
+    tenant = _expired_trial(db_session)
+    tenant.subscription_status = stored
+    db_session.commit()
+
+    assert _is_subscription_inactive(db_session, db_session.get(Tenant, tenant.id)) is False
+    _assert_on_free(db_session, tenant)
+
+
+@pytest.mark.parametrize("lapsed", ["canceled", "past_due"])
+def test_websocket_guard_still_blocks_a_billing_lapse(db_session, lapsed):
+    from app.api.v1.endpoints.websocket import _is_subscription_inactive
+
+    tenant = make_tenant(db_session, "lite")
+    tenant.subscription_status = lapsed
+    db_session.commit()
+
+    assert _is_subscription_inactive(db_session, db_session.get(Tenant, tenant.id)) is True
+
+
+@pytest.mark.parametrize("stored", ["trialing", "trial_expired"])
+def test_whatsapp_inbound_guard_moves_an_ended_trial_to_free_and_lets_it_through(
+    db_session, stored
+):
+    from app.services.whatsapp_inbound import _plan_blocks_conversation
+
+    tenant = _expired_trial(db_session)
+    tenant.subscription_status = stored
+    db_session.commit()
+    conn = SimpleNamespace(tenant_id=tenant.id)
+
+    assert _plan_blocks_conversation(db_session, conn, new_session=True) is False
+    _assert_on_free(db_session, tenant)
+
+
+@pytest.mark.parametrize("lapsed", ["canceled", "past_due"])
+def test_whatsapp_inbound_guard_still_blocks_a_billing_lapse(db_session, lapsed):
+    from app.services.whatsapp_inbound import _plan_blocks_conversation
+
+    tenant = make_tenant(db_session, "lite")
+    tenant.subscription_status = lapsed
+    db_session.commit()
+    conn = SimpleNamespace(tenant_id=tenant.id)
+
+    assert _plan_blocks_conversation(db_session, conn, new_session=False) is True
+    assert db_session.get(Tenant, tenant.id).subscription_tier == "lite"
+
+
+def test_settle_releases_the_row_lock_when_the_race_was_lost(db_session, monkeypatch):
+    import app.services.subscription_service as svc
+
+    tenant = _expired_trial(db_session)
+    monkeypatch.setattr(svc, "move_tenant_to_free", lambda db, t: False)
+    commits: list[int] = []
+    monkeypatch.setattr(db_session, "commit", lambda: commits.append(1))
+
+    assert svc.settle_ended_trial(db_session, tenant) is False
+    assert commits == [1]
+
+
+def test_settle_does_nothing_for_a_running_trial(db_session, monkeypatch):
+    import app.services.subscription_service as svc
+
+    running = make_tenant(db_session, "trial")
+    running.trial_ends_at = datetime.now(UTC) + timedelta(days=3)
+    db_session.commit()
+    commits: list[int] = []
+    monkeypatch.setattr(db_session, "commit", lambda: commits.append(1))
+
+    assert svc.settle_ended_trial(db_session, running) is False
+    assert commits == []
 
 
 # --------------------------------------------------------------------------- reminder copy

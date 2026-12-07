@@ -623,11 +623,13 @@ async def expire_lapsed_trials(ctx: dict) -> dict:
         now = datetime.now(UTC)
         tenant_ids = (
             db.execute(
-                select(Tenant.id).where(
+                select(Tenant.id)
+                .where(
                     Tenant.subscription_status.in_(sorted(TRIAL_STATUSES)),
                     Tenant.trial_ends_at.is_not(None),
                     Tenant.trial_ends_at < now,
                 )
+                .order_by(Tenant.trial_ends_at)
             )
             .scalars()
             .all()
@@ -642,6 +644,9 @@ async def expire_lapsed_trials(ctx: dict) -> dict:
                 db.commit()
                 transitioned += int(moved)
             except Exception as e:
+                # Clears a failed commit too (no PendingRollbackError for the next tenant). Every
+                # earlier tenant was committed before this one started, so nothing else is undone.
+                db.rollback()
                 failed += 1
                 logger.error(
                     f"expire_lapsed_trials: could not move tenant {tenant_id} to Free: {e}"
