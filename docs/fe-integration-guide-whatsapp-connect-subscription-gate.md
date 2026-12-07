@@ -2,6 +2,8 @@
 
 Every body below is copied from `docs/fe-integration-captures/whatsapp-connect-subscription-gate/` (a real response of the app, captured in-process with the test client and the fake sidecar, 2026-10-30). Placeholder values: ids and the `FAKE####` pairing code are fake.
 
+> **2026-12-07, Free tier: the `trial_expired` rows below no longer happen.** An ended trial (status `trialing` past `trial_ends_at`) and a stored `trial_expired` are now moved to the Free plan by the same subscription check (`verify_subscription_active`), and the request carries on. Free includes WhatsApp (1 number), so connect proceeds. Proof on this check: `docs/fe-integration-captures/free-tier/07` (an ended trial gets 200) and `24` (a stored `trial_expired` gets 200), both on `GET /knowledge/writer/usage`. Connect itself was **not re-captured live**; `tests/whatsapp/test_connections_api.py` (both states return 201 and the tenant is free/active) covers it. `canceled` and `past_due` still get `subscription_inactive` as shown. See `docs/fe-integration-guide-free-tier.md` §4.
+
 ## 1. What changed
 `POST /api/v1/whatsapp/connections` and `POST /api/v1/whatsapp/connections/{id}/pairing-code` now answer **402** when the tenant's trial has expired or its subscription is not active. Before, they answered 201/200 and the number took a platform slot while the AI stayed silent. Listing, reading, patching and deleting connections still work for a lapsed tenant. The 402 is checked **after** the admin check (a non-admin still gets 403) and **before** the WhatsApp rules (consent, number limit, capacity).
 
