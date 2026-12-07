@@ -29,6 +29,7 @@ _CL_MIGRATION = _MIGRATION.replace(
     "ent10_plan_entitlements.py", "cl10_conversation_limit_numbers.py"
 )
 _OF_MIGRATION = _MIGRATION.replace("ent10_plan_entitlements.py", "of10_offerings.py")
+_FR_MIGRATION = _MIGRATION.replace("ent10_plan_entitlements.py", "fr10_free_tier.py")
 
 
 def _load(path: str, name: str):
@@ -196,14 +197,16 @@ def test_latest_plan_migration_froze_the_same_numbers_as_the_catalog():
     flag, and cl10 swapped the conversations line, so ent10's strings are compared after those
     two swaps, and of10 added the one "Offerings" element, which is taken out of the catalog row
     here (its own frozen numbers are checked in tests/migrations/test_of10_offerings.py).
+    The Free row did not exist before fr10, which froze the whole row (compared below).
     """
     mod = _load(_MIGRATION, "ent10")
     wa30 = _load(_WA_MIGRATION, "wa30")
     cl10 = _load(_CL_MIGRATION, "cl10")
     of10 = _load(_OF_MIGRATION, "of10")
+    fr10 = _load(_FR_MIGRATION, "fr10")
     rows = {r["tier"]: r for r in build_plan_rows()}
-    # Only ent10's tiers are compared here: free is frozen in the Free-tier migration (added in
-    # Task 4)
+    assert set(mod.GATES) | {"free"} == set(rows) == set(TIER_ORDER)
+    assert fr10.FREE_PLAN == rows["free"]
     for tier, (sales, crm, recording, ratings, whatsapp) in mod.GATES.items():
         row = rows[tier]
         assert (
@@ -235,13 +238,20 @@ def test_latest_plan_migration_froze_the_same_numbers_as_the_catalog():
 
 def test_wa30_froze_the_whatsapp_flag_and_feature_lines_of_the_catalog():
     wa30 = _load(_WA_MIGRATION, "wa30")
+    fr10 = _load(_FR_MIGRATION, "fr10")
     rows = {r["tier"]: r for r in build_plan_rows()}
-    # free is frozen in the Free-tier migration (added in Task 4)
-    free = rows.pop("free")
-    assert free["can_use_whatsapp"] is True
-    assert set(wa30.TIERS) == set(rows) == set(wa30.WHATSAPP_FEATURE)
+    # wa30 predates Free: it covers every tier but "free", and fr10 froze Free's flag and line.
+    frozen = {
+        **{tier: (True, new) for tier, (_, new) in wa30.WHATSAPP_FEATURE.items()},
+        "free": (fr10.FREE_PLAN["can_use_whatsapp"], "WhatsApp (beta): 1 number"),
+    }
+    assert set(wa30.TIERS) == set(wa30.WHATSAPP_FEATURE)
+    assert set(wa30.TIERS) | {"free"} == set(rows) == set(frozen)
     for tier, row in rows.items():
-        assert row["can_use_whatsapp"] is True, tier
-        old, new = wa30.WHATSAPP_FEATURE[tier]
-        assert new in row["features"] and old not in row["features"], tier
+        flag, line = frozen[tier]
+        assert row["can_use_whatsapp"] is flag is True, tier
+        assert line in row["features"], tier
+        assert not any("on request" in f for f in row["features"]), tier
+    assert "WhatsApp (beta): 1 number" in fr10.FREE_PLAN["features"]
+    for tier, (old, new) in wa30.WHATSAPP_FEATURE.items():
         assert old == new.replace("(beta)", "(beta, on request)"), tier
