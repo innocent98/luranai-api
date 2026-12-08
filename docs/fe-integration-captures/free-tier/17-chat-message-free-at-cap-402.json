@@ -1,0 +1,30 @@
+{
+  "scenario": "chat-message-free-at-cap-402",
+  "note": "50 conversations already counted this month; a NEW visitor's first message is refused.",
+  "request": {
+    "method": "POST",
+    "path": "/chat/message",
+    "headers": {},
+    "body": {
+      "message": "Hello, are you open today?",
+      "tenant_id": "<tenant-A-id>",
+      "user_identifier": "visitor-new-at-cap"
+    }
+  },
+  "response": {
+    "status": 402,
+    "content_type": "application/json",
+    "body": {
+      "detail": {
+        "error": "conversation_limit_reached",
+        "message": "Monthly conversation limit of 50 reached.",
+        "definition": "A conversation is one continuous exchange between a customer and your AI or team, from their first message until they have been quiet for 6 hours. It is not counted per message: one conversation can hold any number of messages, images and replies. If the same customer comes back within 6 hours it is still the same conversation; after 6 hours it is a new one. A conversation handed to a human agent stays one conversation until it is resolved. Conversations are counted per calendar month (UTC) and the count resets on the 1st. WhatsApp follows the same rule per chat.",
+        "current_count": 50,
+        "limit": 50,
+        "resets_at": "2027-01-01T00:00:00",
+        "subscription_tier": "free",
+        "upgrade_tier": "lite"
+      }
+    }
+  }
+}

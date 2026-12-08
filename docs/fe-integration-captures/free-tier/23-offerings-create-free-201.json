@@ -1,0 +1,49 @@
+{
+  "scenario": "offerings-create-free-201",
+  "note": "AFTER: the same create succeeds on Free (limit 10).",
+  "request": {
+    "method": "POST",
+    "path": "/offerings",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "kind": "product",
+      "name": "Sourdough loaf",
+      "price_mode": "fixed",
+      "price": 3500,
+      "availability": "in_stock"
+    }
+  },
+  "response": {
+    "status": 201,
+    "content_type": "application/json",
+    "body": {
+      "data": {
+        "id": "96e1aefb-a862-4624-83a5-b0a587b55034",
+        "seq": 1,
+        "ref": "#1",
+        "kind": "product",
+        "name": "Sourdough loaf",
+        "description": null,
+        "category": null,
+        "keywords": null,
+        "price_mode": "fixed",
+        "price": 3500,
+        "price_note": null,
+        "availability": "in_stock",
+        "quantity": null,
+        "negotiable": false,
+        "status": "active",
+        "external_ref": null,
+        "images": [],
+        "photo_count": 0,
+        "cover_url": null,
+        "availability_changed_at": "2026-12-07T21:20:33.264622+00:00",
+        "archived_at": null,
+        "created_at": "2026-12-07T21:20:33.264622+00:00",
+        "updated_at": "2026-12-07T21:20:33.264622+00:00"
+      }
+    }
+  }
+}

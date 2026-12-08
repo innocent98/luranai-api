@@ -13,12 +13,16 @@ from sqlalchemy import inspect, text
 
 from app.db.models.subscription_plan import SubscriptionPlan
 from app.db.models.tenant import TenantCapabilities
-from tests.entitlements.helpers import TIERS, make_tenant
+from tests.entitlements.helpers import TIERS as ALL_TIERS
+from tests.entitlements.helpers import make_tenant
 from tests.migrations.test_wa10_whatsapp_channel import (  # noqa: F401  (fixtures + helper)
     _cfg,
     keep_logging,
     scratch_db,
 )
+
+# The tiers that existed when this migration ran (Free arrived later, in fr10_free_tier).
+TIERS = tuple(t for t in ALL_TIERS if t != "free")
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 _MIGRATION = os.path.join(_ROOT, "alembic", "versions", "wa30_whatsapp_default_on.py")
@@ -280,7 +284,8 @@ def test_feature_rewrite_is_the_catalog_string(db_session):
     from app.services.plan_catalog import build_plan_rows
 
     for row in build_plan_rows():
-        assert mod.WHATSAPP_FEATURE[row["tier"]][1] in row["features"]
+        if row["tier"] in TIERS:
+            assert mod.WHATSAPP_FEATURE[row["tier"]][1] in row["features"]
 
 
 # --- downgrade data step --------------------------------------------------------------------

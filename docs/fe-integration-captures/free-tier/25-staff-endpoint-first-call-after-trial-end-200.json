@@ -1,0 +1,23 @@
+{
+  "scenario": "staff-endpoint-first-call-after-trial-end-200",
+  "note": "FIRST request after the trial ended goes through verify_subscription_active: 200 (was 402 trial_expired before the Free tier). The tenant is moved inside this request; turns_limit is Free's.",
+  "request": {
+    "method": "GET",
+    "path": "/knowledge/writer/usage",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "content_type": "application/json",
+    "body": {
+      "enabled": false,
+      "turns_used": 0,
+      "turns_limit": 20,
+      "period_start": "2026-12-01T00:00:00",
+      "free_source_slots": 2
+    }
+  }
+}

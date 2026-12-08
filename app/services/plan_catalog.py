@@ -8,10 +8,34 @@ so what the pricing page says is what the code enforces.
 Matrix source: docs/superpowers/specs/2026-10-27-pricing-and-entitlements-design.md.
 """
 
+from collections.abc import Mapping
+from types import MappingProxyType
 from typing import Any
 
 # Lowest to highest. The entitlements resolver and the "minimum tier" hints use this order.
-TIER_ORDER: tuple[str, ...] = ("trial", "lite", "professional", "growth", "enterprise")
+TIER_ORDER: tuple[str, ...] = ("free", "trial", "lite", "professional", "growth", "enterprise")
+
+# Rank of each tier (0 = Free, the floor). Every tier-rank map in the app is built from this, so
+# none can drift from TIER_ORDER. Read-only: callers share it.
+TIER_RANK: Mapping[str, int] = MappingProxyType({tier: i for i, tier in enumerate(TIER_ORDER)})
+
+# Tiers that never hold a paid subscription: Free (permanent, ₦0) and the time-boxed Trial.
+# Billing reads both alike: nothing to cancel or downgrade, no upgrade credit, no currency soft
+# lock, never counted as a paying customer. Code about the trial's time box (expiry, reminders,
+# extensions) checks "trial" on its own instead.
+NO_PAID_SUBSCRIPTION_TIERS: frozenset[str] = frozenset({"free", "trial"})
+
+
+def upgrade_tier_for(tier: str | None) -> str | None:
+    """The next tier up that can be bought (Trial is skipped: it is not for sale), so Free points
+    at "lite". None at the top tier or for a tier outside the catalog."""
+    rank = TIER_RANK.get(str(tier or "").lower())
+    if rank is None:
+        return None
+    return next(
+        (t for t in TIER_ORDER[rank + 1 :] if t not in NO_PAID_SUBSCRIPTION_TIERS),
+        None,
+    )
 
 
 def _plan(**kwargs: Any) -> dict[str, Any]:
@@ -20,6 +44,36 @@ def _plan(**kwargs: Any) -> dict[str, Any]:
 
 # Capability values only. Marketing fields (display name, price, extras) follow in PLAN_CATALOG.
 _CAPABILITIES: dict[str, dict[str, Any]] = {
+    # Free (spec 2026-12-07-free-tier-design.md §1): Trial minus the Sales Agent and the premium
+    # gates, with conversations halved. Answer quality (tokens) stays the same as Trial.
+    "free": _plan(
+        can_access_analytics=False,
+        max_knowledge_sources=2,
+        can_use_url_sources=False,
+        max_knowledge_mb=10,
+        max_conversations_per_month=50,
+        max_team_members=1,
+        max_response_tokens=450,
+        max_automation_actions=0,
+        max_automation_executions_per_month=0,
+        can_use_ai_chat_automation=False,
+        can_use_lookup_chains=False,
+        can_use_sales_close=False,
+        can_use_crm_notifications=False,
+        can_use_screen_recording=False,
+        can_export_ratings=False,
+        can_use_whatsapp=True,
+        max_whatsapp_numbers=1,
+        max_offerings=10,
+        max_offering_images=4,
+        max_flows=0,
+        max_nodes_per_flow=0,
+        can_use_webhooks=False,
+        max_webhooks_per_flow=0,
+        max_audit_pages_per_crawl=10,
+        max_audits_per_month=1,
+        max_kb_writer_turns_per_month=20,
+    ),
     "trial": _plan(
         can_access_analytics=False,
         max_knowledge_sources=2,
@@ -164,6 +218,7 @@ _CAPABILITIES: dict[str, dict[str, Any]] = {
 
 # Marketing copy that is not derived from a capability value.
 _EXTRAS: dict[str, dict[str, Any]] = {
+    "free": {"support": ["AI support widget", "Community support"]},
     "trial": {"support": ["AI support widget", "Email support"]},
     "lite": {"support": ["Full support"]},
     "professional": {"support": ["Full support"]},
@@ -188,28 +243,49 @@ def _limit(value: int | None, singular: str, plural: str | None = None, unit: st
 
 
 def build_feature_strings(tier: str, caps: dict[str, Any]) -> list[str]:
-    """Display strings for a plan, generated from its capability values."""
-    features = [
-        _limit(caps["max_knowledge_sources"], "knowledge source", "knowledge sources"),
+    """Display strings for a plan, generated from its capability values.
+
+    A count of 0 is left out rather than advertised ("0 flows" reads as a defect on a pricing
+    page); the plan simply does not list that allowance. None still reads "Unlimited ...".
+    """
+    # (value, line) pairs: a line is listed only when its allowance is not 0.
+    counts: list[tuple[int | None, str]] = [
         (
-            "Unlimited storage"
-            if caps["max_knowledge_mb"] is None
-            else f"{caps['max_knowledge_mb']}MB storage"
+            caps["max_knowledge_sources"],
+            _limit(caps["max_knowledge_sources"], "knowledge source", "knowledge sources"),
         ),
         (
-            "Unlimited conversations/month"
-            if caps["max_conversations_per_month"] is None
-            else f"{caps['max_conversations_per_month']:,} conversations/month"
+            caps["max_knowledge_mb"],
+            (
+                "Unlimited storage"
+                if caps["max_knowledge_mb"] is None
+                else f"{caps['max_knowledge_mb']}MB storage"
+            ),
         ),
-        _limit(caps["max_team_members"], "team member", "team members"),
-        _limit(caps["max_flows"], "flow", "flows"),
-        _limit(caps["max_automation_actions"], "automation action", "automation actions"),
         (
-            "Unlimited automation executions/month"
-            if caps["max_automation_executions_per_month"] is None
-            else f"{caps['max_automation_executions_per_month']:,} automation executions/month"
+            caps["max_conversations_per_month"],
+            (
+                "Unlimited conversations/month"
+                if caps["max_conversations_per_month"] is None
+                else f"{caps['max_conversations_per_month']:,} conversations/month"
+            ),
+        ),
+        (caps["max_team_members"], _limit(caps["max_team_members"], "team member", "team members")),
+        (caps["max_flows"], _limit(caps["max_flows"], "flow", "flows")),
+        (
+            caps["max_automation_actions"],
+            _limit(caps["max_automation_actions"], "automation action", "automation actions"),
+        ),
+        (
+            caps["max_automation_executions_per_month"],
+            (
+                "Unlimited automation executions/month"
+                if caps["max_automation_executions_per_month"] is None
+                else f"{caps['max_automation_executions_per_month']:,} automation executions/month"
+            ),
         ),
     ]
+    features = [line for value, line in counts if value != 0]
     if caps["can_use_ai_chat_automation"]:
         features.append("AI chat automation")
     if caps["can_use_lookup_chains"]:
@@ -254,6 +330,15 @@ ENTERPRISE_NGN_KOBO_PER_MEMBER_MONTH = 300_000
 ENTERPRISE_USD_CENTS_PER_MEMBER_MONTH = 300
 
 _IDENTITY: dict[str, dict[str, Any]] = {
+    "free": {
+        "display_name": "Free",
+        "description": "Free forever: core AI support on your website and WhatsApp.",
+        "monthly_price_kobo": 0,
+        "annual_price_kobo": 0,
+        "monthly_price_usd_cents": 0,
+        "annual_price_usd_cents": 0,
+        "sort_order": -1,  # below Trial (0) without renumbering the existing rows
+    },
     "trial": {
         "display_name": "Trial",
         "description": "Try Luran with core AI support and starter limits.",

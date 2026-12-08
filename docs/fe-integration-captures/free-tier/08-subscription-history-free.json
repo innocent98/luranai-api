@@ -1,0 +1,31 @@
+{
+  "scenario": "subscription-history-free",
+  "note": "History shows the system move.",
+  "request": {
+    "method": "GET",
+    "path": "/subscription/history",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "content_type": "application/json",
+    "body": [
+      {
+        "id": "19f71d6e-57ea-475c-ab5c-3bde30de0245",
+        "tenant_id": "<tenant-A-id>",
+        "action": "trial_to_free",
+        "previous_tier": "trial",
+        "new_tier": "free",
+        "previous_status": "trialing",
+        "new_status": "active",
+        "changed_by_type": "system",
+        "changed_by_name": "Trial expiry",
+        "reason": "Trial ended; moved to the Free plan",
+        "created_at": "2026-12-07T21:20:30.965167Z"
+      }
+    ]
+  }
+}

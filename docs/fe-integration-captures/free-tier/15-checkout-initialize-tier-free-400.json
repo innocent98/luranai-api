@@ -1,0 +1,23 @@
+{
+  "scenario": "checkout-initialize-tier-free-400",
+  "note": "Free cannot be bought: rejected by the tier check, before any provider is chosen.",
+  "request": {
+    "method": "POST",
+    "path": "/subscription/upgrade/initialize",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "tier": "free",
+      "billing_cycle": "monthly",
+      "checkout_country": "US"
+    }
+  },
+  "response": {
+    "status": 400,
+    "content_type": "application/json",
+    "body": {
+      "detail": "Invalid tier. Choose 'lite', 'professional', or 'growth'. For Enterprise, contact sales."
+    }
+  }
+}

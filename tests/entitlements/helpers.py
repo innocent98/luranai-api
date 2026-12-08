@@ -8,25 +8,42 @@ from app.db.models.user import User, UserRole
 from app.services.entitlements import new_tenant_capabilities
 
 # The tier matrix from the contract (docs/specs/2026-10-28-entitlements-contract.md), written out
-# by hand so a wrong plan row cannot hide behind a test that reads the same catalog.
+# by hand so a wrong plan row cannot hide behind a test that reads the same catalog. The "free"
+# entries come from the Free tier spec (docs/superpowers/specs/2026-12-07-free-tier-design.md).
 SALES_CLOSE = {
+    "free": False,
     "trial": True,
     "lite": False,
     "professional": True,
     "growth": True,
     "enterprise": True,
 }
-ANALYTICS = {"trial": False, "lite": True, "professional": True, "growth": True, "enterprise": True}
+ANALYTICS = {
+    "free": False,
+    "trial": False,
+    "lite": True,
+    "professional": True,
+    "growth": True,
+    "enterprise": True,
+}
 LOOKUP_AND_WEBHOOKS = {
+    "free": False,
     "trial": False,
     "lite": False,
     "professional": True,
     "growth": True,
     "enterprise": True,
 }
-AI_ACTIONS = {"trial": 2, "lite": 2, "professional": 15, "growth": 40, "enterprise": None}
-WHATSAPP = {"trial": 1, "lite": 1, "professional": 2, "growth": 5, "enterprise": None}
-TIERS = ("trial", "lite", "professional", "growth", "enterprise")
+AI_ACTIONS = {
+    "free": 0,
+    "trial": 2,
+    "lite": 2,
+    "professional": 15,
+    "growth": 40,
+    "enterprise": None,
+}
+WHATSAPP = {"free": 1, "trial": 1, "lite": 1, "professional": 2, "growth": 5, "enterprise": None}
+TIERS = ("free", "trial", "lite", "professional", "growth", "enterprise")
 
 
 def make_tenant(

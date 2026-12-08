@@ -21,6 +21,7 @@ from app.db.models.subscription import SubscriptionHistory
 from app.db.models.tenant import Tenant
 from app.services.billing.money import SUPPORTED_CURRENCIES, plan_price_minor
 from app.services.billing.reporting import tenant_row_currency
+from app.services.plan_catalog import NO_PAID_SUBSCRIPTION_TIERS
 from app.services.visit_analytics_service import VisitAnalyticsService
 
 
@@ -70,7 +71,8 @@ class PlatformAnalyticsService:
                 )
                 .where(
                     and_(
-                        Tenant.subscription_status == "active", Tenant.subscription_tier != "trial"
+                        Tenant.subscription_status == "active",
+                        Tenant.subscription_tier.notin_(NO_PAID_SUBSCRIPTION_TIERS),
                     )
                 )
                 .group_by(Tenant.subscription_tier, Tenant.billing_cycle, Tenant.billing_currency)

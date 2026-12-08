@@ -16,7 +16,7 @@ _Note = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, ma
 class TenantSubscriptionOverrideRequest(BaseModel):
     """Request to manually override a tenant's subscription by platform admin."""
 
-    tier: Literal["trial", "lite", "growth", "professional", "enterprise"] = Field(
+    tier: Literal["free", "trial", "lite", "growth", "professional", "enterprise"] = Field(
         ..., description="New subscription tier to assign"
     )
     billing_cycle: Literal["monthly", "annual"] | None = Field(

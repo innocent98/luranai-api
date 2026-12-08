@@ -91,6 +91,9 @@ def test_upgrade_adds_columns_and_backfills_plans(scratch_db):
         assert col["nullable"] == Base.metadata.tables[table].columns[COLUMN].nullable, table
     with scratch_db.connect() as conn:
         rows = dict(conn.execute(text(f"SELECT tier, {COLUMN} FROM subscription_plans")).all())
+    # Free arrived later (fr10_free_tier) and owns its own backfill; compare only the tiers kbw10
+    # froze. A missing expected tier still fails, since the dict would then differ from EXPECTED.
+    rows = {tier: value for tier, value in rows.items() if tier in EXPECTED}
     assert rows == EXPECTED
 
 

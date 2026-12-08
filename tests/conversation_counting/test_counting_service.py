@@ -133,12 +133,55 @@ def test_enforce_raises_the_402_body_clients_already_parse(db, tenant):
         "current_count",
         "limit",
         "resets_at",
+        "subscription_tier",
+        "upgrade_tier",
     }
     assert detail["definition"] == cc.conversation_definition()
     assert detail["error"] == "conversation_limit_reached"
     assert detail["message"] == "Monthly conversation limit of 2 reached."
     assert detail["current_count"] == 2 and detail["limit"] == 2
     assert datetime.fromisoformat(detail["resets_at"]).day == 1
+    # Additive upgrade hint (Free tier spec §5): the current tier and the next one to buy.
+    assert (detail["subscription_tier"], detail["upgrade_tier"]) == ("trial", "lite")
+
+
+def _set_tier(db, tenant, tier):
+    from app.db.models.tenant import Tenant
+
+    db.get(Tenant, tenant.id).subscription_tier = tier
+    db.commit()
+
+
+@pytest.mark.parametrize(
+    ("tier", "upgrade"),
+    [
+        ("free", "lite"),  # Trial is not something to buy: Free points at the first paid plan
+        ("lite", "professional"),
+        ("growth", "enterprise"),
+        ("enterprise", None),  # the top tier (here with an admin-set cap) has nothing above it
+    ],
+)
+def test_402_names_the_current_tier_and_the_next_paid_tier(db, tenant, tier, upgrade):
+    seed_session(db, tenant.id)
+    _set_limit(db, tenant, 1)
+    _set_tier(db, tenant, tier)
+    with pytest.raises(HTTPException) as exc:
+        cc.enforce_conversation_limit(db, tenant.id)
+    detail = exc.value.detail
+    assert detail["subscription_tier"] == tier
+    assert detail["upgrade_tier"] == upgrade
+    # The visitor-facing text is unchanged: no tier names leak into the message.
+    assert detail["message"] == "Monthly conversation limit of 1 reached."
+
+
+def test_upgrade_tier_is_none_for_a_tier_outside_the_catalog(db, tenant):
+    seed_session(db, tenant.id)
+    _set_limit(db, tenant, 1)
+    _set_tier(db, tenant, "legacy_custom")
+    with pytest.raises(HTTPException) as exc:
+        cc.enforce_conversation_limit(db, tenant.id)
+    assert exc.value.detail["subscription_tier"] == "legacy_custom"
+    assert exc.value.detail["upgrade_tier"] is None
 
 
 def test_enforce_passes_under_the_cap_and_when_unlimited(db, tenant):

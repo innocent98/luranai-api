@@ -1,0 +1,37 @@
+{
+  "scenario": "my-subscription-free",
+  "note": "AFTER: my-subscription on Free (tenant A, already moved).",
+  "request": {
+    "method": "GET",
+    "path": "/subscription/my-subscription",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "content_type": "application/json",
+    "body": {
+      "tenant_id": "<tenant-A-id>",
+      "tenant_name": "demo_bakery_a_8b3ad6",
+      "subscription_tier": "free",
+      "subscription_status": "active",
+      "billing_cycle": null,
+      "trial_ends_at": "2026-12-06T21:20:30.954932Z",
+      "subscription_starts_at": null,
+      "subscription_ends_at": null,
+      "next_billing_date": null,
+      "can_upgrade": true,
+      "can_cancel": false,
+      "is_trial": false,
+      "days_until_expiry": null,
+      "billing_currency": "USD",
+      "billing_provider": null,
+      "billing_currency_locked": false,
+      "checkout_available": false,
+      "current_plan_price": null,
+      "enterprise_offer": null
+    }
+  }
+}

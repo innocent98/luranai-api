@@ -38,6 +38,7 @@ from app.services.billing.upgrade_credit import (
     unused_credit_minor,
     void_other_credited_pending,
 )
+from app.services.plan_catalog import TIER_RANK
 from app.services.plan_service import PlanService
 from app.services.referral import notifications as referral_notifications
 from app.services.webhook_handler_service import WebhookHandlerService
@@ -46,7 +47,7 @@ from app.utils.datetime import ensure_utc_aware
 PREVIOUS_SUBSCRIPTION_FLAG = "previous_subscription_not_cancelled"
 PREVIOUS_SUBSCRIPTION_UNCHANGED_FLAG = "previous_subscription_unchanged"
 PAID_TIERS = ("lite", "professional", "growth")
-_TIER_RANK = {"trial": 0, "lite": 1, "professional": 2, "growth": 3, "enterprise": 4}
+_TIER_RANK = TIER_RANK  # Free is the floor: it may buy any paid tier
 # A lapsed tenant may buy any paid tier again. Paystack/NGN keeps today's rule except for
 # canceled/expired (a recorded, deliberate relaxation); the Flutterwave path also relaxes
 # past_due.

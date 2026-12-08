@@ -3,6 +3,8 @@
 Legend: `[x]` done and verified, `[ ]` not done. Status per module: DONE / IN PROGRESS / PLANNED.
 **Scope note:** this file was created on 2026-10-27 by the WhatsApp spike. It currently maps the WhatsApp, Activation, Plan entitlements and Referral program modules. Earlier modules (chat, flows, voice, tickets, billing, etc.) are tracked in `docs/sop/` and `docs/superpowers/plans/` and are **not yet reconciled here**; do that in a dedicated pass rather than guessing status.
 
+Snapshot (Free tier, 2026-12-07): backend Tasks 1-6 + 3b + 6b built and reviewed on local `adebayo/free-tier-acc212` (pushed as `feature/free-tier`), draft PR [#270](https://github.com/innocent98/luranai-api/pull/270) open to `develop`, CI green not yet confirmed, nothing merged; final whole-branch review fix wave done (2026-12-07); permanent Free plan (₦0, 50 conversations/month, web + WhatsApp), ended trials drop to Free instead of locking, migration `fr10_free_tier` (insert + backfill `trial_expired`); FE guide `docs/fe-integration-guide-free-tier.md` from 32 live captures (re-captured after 6b); dashboard/widget stream not started. Prod and staging untouched.
+
 Snapshot (Dependency vulnerabilities, Trivy on the tracked lock): branch `chore/dependency-security-updates` (2026-11-12), PR to `develop`, NOT merged; pillow 13, starlette 1.10 / fastapi 0.133, python-multipart 0.0.33, cryptography 50, PyPDF2 replaced by pypdf; 78 of 80 alerts cleared (local Trivy on the new lock); `python-jose` (critical, no fix) and `ecdsa` (no fix) remain, proven unreachable, owner decision open (dismiss or PyJWT migration); see `docs/sop/dependency_vulnerability_triage_2026_11.md`. Prod untouched.
 
 Snapshot (Activation module): backend (#158) and dashboard (#89) merged to develop/staging and running on staging 2026-10-28; prod NOT promoted.
@@ -479,6 +481,77 @@ Idea (owner): the AI answers in the language the customer writes in, so the site
 - [x] Chinese, Hindi, Russian, Indonesian, Swahili price answers: root cause = reasoning effort `low`; with `OPENAI_REASONING_EFFORT=medium` all reach 97-100% over 10 runs (setting change needed on staging/prod; owner decision)
 - [ ] Cross-language catalog lookup (local item wording -> English item names)
 - [ ] Native review of the new phrases and lines
+
+## Free tier (permanent ₦0 plan; trial end drops to Free) — BUILT 2026-12-07 on local `adebayo/free-tier-acc212` (pushed as `feature/free-tier`), draft PR #270 open to `develop`, not merged; prod/staging untouched
+Docs: spec `docs/superpowers/specs/2026-12-07-free-tier-design.md`; plan `docs/superpowers/plans/2026-12-07-free-tier.md`; SOP `docs/sop/free_tier.md`; FE guide `docs/fe-integration-guide-free-tier.md`; captures `docs/fe-integration-captures/free-tier/` (`scripts/capture_free_tier.py`); ledger `.superpowers/sdd/2026-12-07-free-tier/progress.md`.
+
+### Task 1: Free plan row + resolver name (`c9a682ff`)
+- [x] `_CAPABILITIES/_IDENTITY/_EXTRAS["free"]` in `plan_catalog.py` (spec §1 verbatim; `max_team_members` 1, `sort_order` -1 by ruling); `TIER_ORDER` starts with `free`; generated feature strings
+- [x] `_TIER_NAMES["free"]`; `min_tier` for whatsapp/offerings is now `"free"`
+
+### Task 2: entitlements resolve Free (`18f80fe8`)
+- [x] Free resolves to its plan, non-lapsed; gated features show their real `min_tier`
+- [x] Gate copy at the floor: "Your account does not include {label}." (no "Upgrade to Free")
+- [x] `free` added to the flow tier maps and the platform override schema
+
+### Task 3: expired trial drops to Free (`4e0993f7`, fix round `8639389a`)
+- [x] `move_tenant_to_free` / `settle_ended_trial` (status `active`, `subscription_ends_at` cleared, `trial_ends_at` kept, caps synced with downgrade semantics, `trial_to_free` history)
+- [x] Wired at `verify_subscription_active`, chat, websocket, WhatsApp inbound and the daily sweep (per-tenant savepoint, `partial` on failure); no 402 for an ended trial
+- [x] Stored `trial_expired` self-heals to Free on access; `canceled`/`past_due` still 402
+- [x] Day-0 reminder email + template copy ("you'll move to the Free plan")
+
+### Task 3b: Free is a no-paid-subscription tier in billing (`9810427c`)
+- [x] `TIER_RANK` + `NO_PAID_SUBSCRIPTION_TIERS`; no currency soft lock, full-price checkout with no credit/provider cancel, `can_cancel` false / `can_upgrade` true, cancel 400
+- [x] Excluded from renewal reminders, forecast MRR, revenue by tier, paying-customer audiences; admin override to Free needs no billing cycle
+- [x] Self-service downgrade into Free/Trial rejected 400; downgrade endpoint's own 402/404 no longer surface as 500
+
+### Task 4: migration `fr10_free_tier` (`683c2c23`, test scope fix `14884bea`)
+- [x] Inserts the Free row (frozen copy, parity-tested), backfills `trial_expired` → Free with history; idempotent; downgrade removes the row only
+- [x] Round trip on scratch Postgres (one head; upgrade/downgrade/upgrade)
+
+### Task 5: behaviour gates + 402 copy fields (`fad75445`, `ffa94999`)
+- [x] 402 `conversation_limit_reached` gains `subscription_tier` / `upgrade_tier` (additive; `message` unchanged)
+- [x] Tests: KB answer with automation off, 51st conversation 402, `sales_close` 403, WhatsApp shares the 50
+
+### Task 6: shipping docs (`e9853d54` + docs commit)
+- [x] Live captures (33) against the running app; FE guide; entitlements + conversation-counting guides updated (plus dated notes in the WhatsApp connect-gate and Knowledge Writer guides); SOP; this section
+
+### Task 6b: fixes from the live capture (`68a02624` + docs commit, 2026-12-07)
+- [x] `GET /tenant/entitlements` and `GET /subscription/my-subscription` settle an ended trial (trialing past end, or stored `trial_expired`) before reading → Free / active on the dashboard's first call
+- [x] `min_tier` never names Trial: a no-paid tier above the floor reports the next purchasable tier (`ai_actions` → `lite`); floor copy unchanged
+- [x] `build_feature_strings` omits `0` count lines (Free loses `0 flows` / `0 automation actions` / `0 automation executions/month`; other tiers byte-identical); fr10 frozen copy updated
+- [x] Re-captured live (32 files, entitlements/my-subscription as FIRST call after trial end); FE guide workarounds removed; SOP + other guides updated
+
+### Final review fix wave (`57ec5fae` + docs commit, 2026-12-07)
+- [x] Real-commit sweep test scoped to its own tenants (no longer sweeps every expired trial in `DATABASE_URL`); `try/finally` before setup; chained `is` split
+- [x] FE guide: a trial ending while the dashboard is open (403 `min_tier "free"` → re-fetch entitlements once, retry once, §4.7); Free's cap biting right after the move (§7 item 5)
+- [x] SOP: cap-at-move consequence + open owner decision; admin extend-trial 400 on ex-trial tenants; WhatsApp settle-after-dedupe note
+
+### Delivery
+- [x] PR opened to `develop` (branch `feature/free-tier`): draft [#270](https://github.com/innocent98/luranai-api/pull/270)
+- [ ] CI green on the pushed head
+- [ ] Merged (lead, after Adebayo's "merge")
+- [ ] Dashboard/widget FE stream (`luran-dashboard` pricing column + "you're on Free now" screen; `luran-widget`/`luran-chat` neutral visitor copy on the 402) against the FE guide
+- [ ] Staging deploy (Tasks 3 + 4 in one release; read the fr10 WARNING lines)
+- [ ] Prod deploy (count `trial_expired` tenants and caps rows first; see SOP Operate)
+
+### Deferred follow-ups (Free tier)
+- [ ] Spec follow-ups: ticket fallback at the cap; paid cancellation lands on Free; "start Free, skip trial" signup; Free abuse limits if needed
+- [x] ~~Entitlements / my-subscription do not run the trial→Free move~~ fixed in 6b (`68a02624`)
+- [x] ~~`ai_actions.min_tier` is `"trial"` on Free~~ fixed in 6b (`lite`)
+- [x] ~~Free feature strings include `0 …` lines~~ fixed in 6b
+- [ ] Routes without the subscription check (e.g. `POST /offerings`) still read an unsettled ended trial as lapsed (403 floor copy): on the very first request, or when the trial ends while the dashboard is open; FE re-fetches entitlements once and retries (guide §4.7)
+- [ ] OWNER decision: reset or grace the monthly conversation count at the Trial → Free move? (a trial ending mid-month with 51-100 counted is at Free's 50 at once; documented for the FE, guide §7 item 5); confirm the dashboard has a used-count source on Free
+- [ ] Admin "extend trial" returns 400 for an ex-trial tenant (tier `free`); workaround: override to `trial` first
+- [ ] WhatsApp inbound: settle runs after the dedupe row is committed; on a lasting misconfig every arq retry fails and the message is lost once retries stop (the retry is not dropped as a duplicate: `_forget_message_id`)
+- [ ] `promotional_grant_service` revert still writes `trial_expired` (self-heals on next access)
+- [ ] Analytics + email audiences keyed on `trial_expired` / `active` drift (use `trial_to_free` history; Free counted as active/converted)
+- [ ] Admin override paid → Free does not stop provider renewals; currency override and `subscription.create` backstop edge cases
+- [ ] Missing caps row → 500 on staff/chat (was 402); `settle_ended_trial` re-raises without rollback on misconfig
+- [ ] chat.py stale `tenant_response` tier on first post-move request; `trial_expiring.html` title/button copy
+- [x] ~~Sweep test can leak committed rows if its setup fails; split chained `is` in `test_plan_parity.py`~~ fixed in the final fix wave (`57ec5fae`)
+- [ ] 402 `subscription_tier` is the stored tier, not `effective_tier()`; `conversation_limit()` duplicates the new join's cap query
+- [ ] Pre-existing: chat.py creates and counts a session before the 402 subscription check; `days_until_expiry` rounding (-2 one day after)
 
 ## Backlog / upcoming
 - [ ] Reconcile all earlier modules into this checklist

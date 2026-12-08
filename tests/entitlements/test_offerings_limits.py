@@ -17,8 +17,15 @@ from app.services.entitlements import FEATURES, get_entitlements
 from app.services.subscription_validation_service import SubscriptionValidationService
 from tests.entitlements.helpers import TIERS, caps_of, make_tenant, make_user
 
-OFFERINGS = {"trial": 25, "lite": 100, "professional": 500, "growth": 2000, "enterprise": None}
-PHOTOS = {"trial": 4, "lite": 4, "professional": 8, "growth": 8, "enterprise": 8}
+OFFERINGS = {
+    "free": 10,
+    "trial": 25,
+    "lite": 100,
+    "professional": 500,
+    "growth": 2000,
+    "enterprise": None,
+}
+PHOTOS = {"free": 4, "trial": 4, "lite": 4, "professional": 8, "growth": 8, "enterprise": 8}
 
 
 def _items(db, tenant, n, *, status=OfferingStatus.ACTIVE, start=1):
@@ -99,7 +106,7 @@ def test_entitlements_endpoint_reports_limit_and_used(db_session, pg_client):
     entry = r.json()["features"]["offerings"]
     assert entry["enabled"] is True
     assert entry["limit"] == 25 and entry["used"] == 2
-    assert entry["min_tier"] == "trial"
+    assert entry["min_tier"] == "free"  # Free is the floor and includes offerings
 
 
 # --- downgrade guard ------------------------------------------------------------------------

@@ -509,7 +509,7 @@ def _connection_count(db) -> int:
     return len(db.execute(select(WhatsAppConnection.id)).all())
 
 
-@pytest.mark.parametrize("lapsed", ["trial_expired", "canceled", "past_due"])
+@pytest.mark.parametrize("lapsed", ["canceled", "past_due"])
 def test_lapsed_status_cannot_create_a_connection(client, db, wa_settings, fake_sidecar, lapsed):
     tenant = make_tenant(db)
     _set_subscription(db, tenant, lapsed)
@@ -522,17 +522,28 @@ def test_lapsed_status_cannot_create_a_connection(client, db, wa_settings, fake_
     assert _connection_count(db) == 0 and fake_sidecar.sessions == {}
 
 
-def test_trial_past_its_end_date_cannot_create_a_connection(client, db, wa_settings, fake_sidecar):
+@pytest.mark.parametrize("stored", ["trialing", "trial_expired"])
+def test_trial_past_its_end_date_drops_to_free_and_can_still_connect(
+    client, db, wa_settings, fake_sidecar, stored
+):
+    """Free tier spec §3: an ended trial (or a stored trial_expired) is no longer a lockout. The
+    tenant moves to the Free plan (one WhatsApp number) and the request carries on."""
     from datetime import UTC, datetime, timedelta
 
+    from app.db.models.tenant import Tenant
+    from scripts.seed_data import create_subscription_plans
+
+    create_subscription_plans(db)
     tenant = make_tenant(db)
     ended = datetime.now(UTC) - timedelta(days=1)
-    _set_subscription(db, tenant, "trialing", trial_ends_at=ended)
+    _set_subscription(db, tenant, stored, trial_ends_at=ended)
     login_admin(tenant)
     r = _create(client)
-    assert r.status_code == 402, r.text
-    assert r.json()["detail"]["error"] == "trial_expired"
-    assert _connection_count(db) == 0 and fake_sidecar.sessions == {}
+    assert r.status_code == 201, r.text
+    db.expire_all()
+    row = db.get(Tenant, tenant.id)
+    assert (row.subscription_tier, row.subscription_status) == ("free", "active")
+    assert _connection_count(db) == 1
 
 
 def test_active_subscription_past_its_end_date_cannot_create_a_connection(
@@ -555,7 +566,7 @@ def test_lapsed_tenant_cannot_mint_a_new_pairing_code(client, db, wa_settings, f
     tenant = make_tenant(db)
     login_admin(tenant)
     cid = _create(client).json()["id"]
-    _set_subscription(db, tenant, "trial_expired")
+    _set_subscription(db, tenant, "canceled")
     r = client.post(f"/api/v1/whatsapp/connections/{cid}/pairing-code")
     assert r.status_code == 402, r.text
     assert r.json()["detail"]["error"] == "subscription_inactive"

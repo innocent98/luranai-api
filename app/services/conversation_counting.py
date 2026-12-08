@@ -21,7 +21,8 @@ from sqlalchemy.sql.elements import ColumnElement
 
 from app.core.config import settings
 from app.db.models.conversation import ConversationSession, SessionStatus
-from app.db.models.tenant import TenantCapabilities
+from app.db.models.tenant import Tenant, TenantCapabilities
+from app.services.plan_catalog import upgrade_tier_for
 from app.utils.datetime import utcnow_naive
 
 # Greetings the widget sends when it opens. They never reopen a resolved conversation.
@@ -143,13 +144,18 @@ class ConversationUsage:
     count: int
     limit: int
     resets_at: datetime
+    subscription_tier: str | None = None
 
     @property
     def reached(self) -> bool:
         return self.count >= self.limit
 
     def detail(self) -> dict[str, object]:
-        """The 402 body the widget and API clients already receive."""
+        """The 402 body the widget and API clients already receive.
+
+        `subscription_tier` / `upgrade_tier` were added for the Free tier's upgrade copy (spec
+        §5); they are additive. `message` stays tier-free because it can reach website visitors.
+        """
         return {
             "error": "conversation_limit_reached",
             "message": f"Monthly conversation limit of {self.limit} reached.",
@@ -157,6 +163,8 @@ class ConversationUsage:
             "current_count": self.count,
             "limit": self.limit,
             "resets_at": self.resets_at.isoformat(),
+            "subscription_tier": self.subscription_tier,
+            "upgrade_tier": upgrade_tier_for(self.subscription_tier),
         }
 
 
@@ -164,14 +172,20 @@ def conversation_usage(
     db: Session, tenant_id: UUID, *, now: datetime | None = None
 ) -> ConversationUsage | None:
     """Usage against the cap, or None when the tenant has no cap."""
-    limit = conversation_limit(db, tenant_id)
-    if limit is None:
+    row = db.execute(
+        select(TenantCapabilities.max_conversations_per_month, Tenant.subscription_tier)
+        .join(Tenant, Tenant.id == TenantCapabilities.tenant_id)
+        .where(TenantCapabilities.tenant_id == tenant_id)
+    ).one_or_none()
+    if row is None or row[0] is None:
         return None
+    limit, tier = row
     start = month_start(now)
     return ConversationUsage(
         count=count_conversations_this_month(db, tenant_id, now=now),
         limit=limit,
         resets_at=(start + timedelta(days=32)).replace(day=1),
+        subscription_tier=tier,
     )
 
 

@@ -25,6 +25,7 @@ from app.schemas.user import UserResponse
 from app.services.entitlements import get_entitlements
 from app.services.first_responder import default_first_responder
 from app.services.onboarding_service import get_onboarding_status
+from app.services.subscription_service import settle_ended_trial
 from app.services.tenant_service import TenantService
 from app.services.voice.metering import VoiceMeter
 from app.services.voice.voices import CURATED_VOICES, is_curated_voice_id
@@ -48,6 +49,9 @@ def get_my_entitlements(
     tenant = db.get(Tenant, current_user.tenant_id)
     if tenant is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not found")
+    # This is one of the dashboard's first calls after login: an ended trial must already read as
+    # Free here, not as a lapsed trial with every feature off (Free tier spec §3).
+    settle_ended_trial(db, tenant)
     return get_entitlements(tenant, db).to_response()
 
 

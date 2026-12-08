@@ -34,7 +34,7 @@ def test_plan_defaults_match_the_contract_matrix(db_session, tier):
     assert ent.enabled("webhooks") is LOOKUP_AND_WEBHOOKS[tier]
     assert ent.limit("ai_actions") == AI_ACTIONS[tier]
     assert ent.limit("whatsapp") == WHATSAPP[tier]
-    assert ent.enabled("ai_actions") is True
+    assert ent.enabled("ai_actions") is (AI_ACTIONS[tier] != 0)  # Free has no Sales Agent
     assert ent.enabled("whatsapp") is True  # on by plan, no grant needed
     assert ent.value("can_use_whatsapp") is True
     assert ent.enabled("voice") is False  # platform grant only, never from a plan
@@ -196,10 +196,10 @@ def test_min_tier_is_the_lowest_tier_from_which_the_feature_stays_included(db_se
         "lookup_chains": "professional",
         "webhooks": "professional",
         "analytics": "lite",
-        "ai_actions": "trial",
-        "whatsapp": "trial",
+        "ai_actions": "lite",  # Free has 0 actions; Trial has them but is not for sale
+        "whatsapp": "free",
         "voice": None,
-        "offerings": "trial",
+        "offerings": "free",
     }
     assert {key: min_tier_for(db_session, key) for key in FEATURES} == expected
 
@@ -229,12 +229,12 @@ def test_response_shape_matches_the_contract(db_session, monkeypatch):
     assert features["sales_close"] == {"enabled": False, "min_tier": "professional"}
     assert features["analytics"] == {"enabled": True, "min_tier": "lite"}
     assert features["voice"] == {"enabled": False, "min_tier": None}
-    assert features["ai_actions"] == {"enabled": True, "limit": 2, "used": 0, "min_tier": "trial"}
+    assert features["ai_actions"] == {"enabled": True, "limit": 2, "used": 0, "min_tier": "lite"}
     assert features["whatsapp"] == {
         "enabled": True,
         "limit": 1,
         "used": 0,
-        "min_tier": "trial",
+        "min_tier": "free",
         "platform_available": False,  # the global kill switch, not folded into `enabled`
     }
     assert all("platform_available" not in v for k, v in features.items() if k != "whatsapp")
