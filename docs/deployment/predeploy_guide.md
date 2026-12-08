@@ -11,20 +11,12 @@ docker compose build api
 # 2. Restart api so it uses the new image
 docker compose up -d api
 
-# 3. Run the full CD migration+backfill sequence
-docker compose exec api alembic upgrade 145bebe88ecb
-docker compose exec api python /app/scripts/backfill_encrypt_secrets.py
-docker compose exec api python /app/scripts/backfill_encrypt_payments.py
-docker compose exec api python /app/scripts/backfill_encrypt_messages.py
-docker compose exec api python /app/scripts/backfill_encrypt_pii.py
-docker compose exec api alembic upgrade 3d8e2fa91c07
-docker compose exec api python /app/scripts/backfill_encrypt_user_admin.py
+# 3. Run the same steps CD runs (migrations, then the staging seeds)
 docker compose exec api alembic upgrade head
 docker compose exec api python /app/scripts/seed_data.py
 docker compose exec api python /app/scripts/seed_staging_e2e.py
 
-# 4. Run it ALL AGAIN (idempotency check — CD will re-run on every deploy)
-docker compose exec api python /app/scripts/backfill_encrypt_user_admin.py
+# 4. Run the seeds AGAIN (idempotency check — CD re-runs them on every staging deploy)
 docker compose exec api python /app/scripts/seed_staging_e2e.py
 
 # 5. Smoke test login with a seeded user
@@ -39,7 +31,11 @@ If all steps succeed, push. If anything fails, fix locally first.
 
 ---
 
-## Why three `alembic upgrade` calls instead of one?
+## The encryption backfills (history; no longer run on deploy)
+
+Since PR "CD cleanup" (2026-12-08, `docs/sop/cd_drop_oneoff_backfills.md`), CD runs only `alembic upgrade head`. The multi-phase sequence below is kept for one case: **restoring a database dump taken before `4f2a9b6c5d13`** (pre-encryption). The exact commands are in that SOP's runbook. Everything after this heading explains why the phases exist.
+
+### Why three `alembic upgrade` calls instead of one (for a pre-encryption DB)?
 
 Because **NOT NULL constraint migrations depend on data being backfilled first**.
 
@@ -54,47 +50,17 @@ The migration chain has this structure:
        ↓
   3d8e2fa91c07          ← adds encryption for users + platform_admins + nullable hashes
        ↓
-  4f2a9b6c5d13 (head)   ← tightens users/platform_admins.email_hash to NOT NULL
+  4f2a9b6c5d13          ← tightens users/platform_admins.email_hash to NOT NULL
 ```
 
 If we ran `alembic upgrade head` straight through, we'd hit `2c7f9a1b4d8e` (NOT NULL) before the backfill populated the hash columns — fail. Same for `4f2a9b6c5d13`. The three-phase block breaks the chain at each safe checkpoint, runs the backfill, then continues.
 
-## Do these commands always run on every deploy? What's the long-term plan?
+### Do these commands run on every deploy?
 
-**Yes, they run every deploy — but after the first successful deploy, they're essentially free no-ops.**
+**No, not since 2026-12-08.** They ran on every deploy from the April 2026 rollout until then. Each run re-encrypted every covered row, and they compiled against an intermediate schema, which crashed a deploy once (`docs/sop/cd_backfill_load_only.md`). Every environment is past `4f2a9b6c5d13`, and the app encrypts on write, so CD now runs only `alembic upgrade head` (proof and runbook: `docs/sop/cd_drop_oneoff_backfills.md`). A new migration you add is picked up by `alembic upgrade head` automatically.
 
-Here's what each line does on subsequent deploys (after the DB is already at head):
-
-| Line | First deploy | Every deploy after |
-|------|--------------|--------------------|
-| `alembic upgrade 145bebe88ecb` | Applies the migration | No-op (already past — ~1s) |
-| `backfill_encrypt_secrets.py` | Encrypts plaintext rows | Re-encrypts already-encrypted rows with same key (~seconds) |
-| `backfill_encrypt_payments.py` | Same | Same |
-| `backfill_encrypt_messages.py` | Same | Same (scales with message count) |
-| `backfill_encrypt_pii.py` | Same | Same |
-| `alembic upgrade 3d8e2fa91c07` | Applies the migration | No-op |
-| `backfill_encrypt_user_admin.py` | Encrypts users + admins | Re-encrypts (~seconds) |
-| `alembic upgrade head` | Applies remaining migrations (NOT NULL tighten) | No-op; or applies any NEW migration you add later |
-| `seed_data.py` / `seed_staging_e2e.py` | Seeds data | Idempotent — skips existing rows |
-
-### Adding new migrations later
-
-Any new migration you write goes in `alembic/versions/` and is picked up by `alembic upgrade head` automatically. You don't need to change the CD script.
-
-### When you can simplify
-
-Once production is confirmed fully encrypted (verified with `psql` + `gAAAAA` prefix check) AND `ENCRYPTION_MIGRATION_MODE=false` is set in production `.env`, you can optionally collapse the block back to a single call per deploy:
-
-```bash
-docker compose -f docker-compose.prod.yml run --rm api alembic upgrade head
-docker compose -f docker-compose.prod.yml run --rm api python /app/scripts/seed_data.py
-```
-
-This saves ~10-30 seconds per deploy. Don't simplify before then — you'd lose the re-encryption safety net if any plaintext data somehow appears (e.g., from a rollback or manual SQL insert).
-
-**Keep the backfill scripts in the repo** even after simplification. They're reference tooling for:
-- Key rotation (rerun to re-encrypt under a new key)
-- Disaster recovery (restore from backup, re-encrypt)
+**The backfill scripts stay in the repo and the image** on purpose. They're reference tooling for:
+- Disaster recovery (restore a pre-encryption backup, then the runbook in `docs/sop/cd_drop_oneoff_backfills.md`)
 - Adding encryption to new columns in the future
 
 ---
@@ -152,4 +118,4 @@ SQL
 
 4. **`workflow_run` uses the default branch's CD workflow file.** Changes to `cd.yml` on `develop` don't take effect for auto-triggered staging deploys until merged to `main`. For early testing, use `workflow_dispatch` ("Run workflow" button on GitHub Actions) to run the current branch's workflow file.
 
-5. **Never rotate `ENCRYPTION_KEY` without setting `ENCRYPTION_KEY_PREVIOUS`.** Existing ciphertext becomes unrecoverable. Always save the current key before rotating.
+5. **Never rotate `ENCRYPTION_KEY` without setting `ENCRYPTION_KEY_PREVIOUS`.** Existing ciphertext becomes unrecoverable. Always save the current key before rotating. After rotating, rows stay under the old key until you re-encrypt them with **`scripts/rotate_encryption_key.py`**: set the new key plus `ENCRYPTION_KEY_PREVIOUS`, deploy, recreate **every** app container (`api` and `worker`), then `--dry-run`, then the rotate pass, then `--verify`, which must exit 0. Let the Redis WhatsApp queue drain. Only then remove `ENCRYPTION_KEY_PREVIOUS`, and keep the old key with any backup taken before the rotation. The five `backfill_encrypt_*.py` scripts are **not** a rotation tool: they miss 9 tables (leads, marketers, WhatsApp, attachments…), and those would become unreadable. Full runbook: `docs/sop/cd_drop_oneoff_backfills.md`.

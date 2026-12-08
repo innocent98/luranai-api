@@ -7,6 +7,8 @@ Snapshot (Free tier, 2026-12-08): **LIVE IN PROD.** Backend [#270](https://githu
 
 Snapshot (Dependency bumps, 2026-12-08): the safe part of Dependabot #269 (20 of 24 bumps; openai 3.60, fastapi 0.165, black 26 + an 18-file reformat), PR [#271](https://github.com/innocent98/luranai-api/pull/271) merged to `develop` and in prod with #272 (2026-12-08); #269 closed as superseded; held back: bcrypt 5 + passlib 1.9 (password-hashing migration), ruff 0.17 (UP042 on 62 `(str, Enum)`), sqlalchemy 2.1 (test-harness breaks); see `docs/sop/dependency_bumps_2026_12.md`.
 
+Snapshot (CD cleanup, 2026-12-08): staging and prod deploys run only `alembic upgrade head`; the five one-off encryption backfills are no longer re-run on every deploy (scripts kept for a pre-encryption restore runbook); branch `chore/cd-drop-oneoff-backfills`, PR to `develop` open, NOT merged; see `docs/sop/cd_drop_oneoff_backfills.md`. Prod untouched.
+
 Snapshot (Dependency vulnerabilities, Trivy on the tracked lock): branch `chore/dependency-security-updates` (2026-11-12), PR to `develop`, NOT merged; pillow 13, starlette 1.10 / fastapi 0.133, python-multipart 0.0.33, cryptography 50, PyPDF2 replaced by pypdf; 78 of 80 alerts cleared (local Trivy on the new lock); `python-jose` (critical, no fix) and `ecdsa` (no fix) remain, proven unreachable, owner decision open (dismiss or PyJWT migration); see `docs/sop/dependency_vulnerability_triage_2026_11.md`. Prod untouched.
 
 Snapshot (Activation module): backend (#158) and dashboard (#89) merged to develop/staging and running on staging 2026-10-28; prod NOT promoted.
@@ -572,6 +574,25 @@ SOP: `docs/sop/dependency_bumps_2026_12.md` (routine process: `docs/sop/dependen
 - [ ] ruff 0.17: migrate the 62 `(str, Enum)` classes to `StrEnum` (check `str()`/f-string output) or ignore `UP042`
 - [ ] SQLAlchemy 2.1: normalise the raw `DATABASE_URL` in `tests/conftest.py` (psycopg v3 default) and fix `create_type=False` on `platform_admin_role` for the test `create_all`; then the full suite
 - [ ] Optional: Dependabot `ignore` entries for these until they land, so the monthly PR is not red for known reasons
+
+## CD cleanup: drop the one-off encryption backfills from deploys — BUILT 2026-12-08, PR to `develop` open, not merged
+SOP: `docs/sop/cd_drop_oneoff_backfills.md`.
+
+- [x] Proved every environment is past `4f2a9b6c5d13` (one head `fr10_free_tier`; prod run 48091380489 intermediate upgrades were no-ops) and that the app encrypts and hashes every covered column on write
+- [x] `cd.yml` staging + prod blocks: 7-command multi-phase block replaced by `alembic upgrade head` (same shape in both)
+- [x] Scratch Postgres 15: empty DB reaches head; pre-encryption row aborts at `2c7f9a1b4d8e` and rolls back; the manual runbook then reaches head with ciphertext + hash
+- [x] Docs: pre-deploy guide, workflows README, `cd_backfill_load_only.md`, `explore_b0_location.md`
+- [x] Independent Opus review of the `cd.yml` diff: no blocker; guard-scope wording fixed
+- [x] Key rotation (lead hold on #274): `scripts/rotate_encryption_key.py` discovers all 32 encrypted columns / 17 tables from `Base.metadata`, keyset batches, raw-token compare-and-swap, `--dry-run` / `--verify`; Dockerfile COPY; runbook + gotcha 5 fixed (the backfills are not a rotation tool); `tests/scripts/test_rotate_encryption_key.py`
+- [x] Independent Opus review of the rotation script + tests: no data-loss path, no discovery gap; runbook (recreate all containers, drain the Redis queue, keep the old key with backups), progress output, exit codes and tests fixed; 11 passed
+- [ ] CI green on the PR head, then merge (lead, after Adebayo's "merge")
+- [ ] First staging and prod deploys after merge show no `Backfilled …` lines and reach head
+
+### Deferred follow-ups (CD cleanup)
+- [ ] `payment_transactions.paystack_data` is plaintext JSON written and read by billing/referral code (pre-existing); decide on encrypting it
+- [ ] `payment_transactions.paystack_data_encrypted` is now written by nothing: drop it or write it from the app
+- [ ] Align `ENCRYPTION_MIGRATION_MODE` defaults (`config.py` True vs `encryption.py` env default false)
+- [ ] `load_only` on the `ActionSecret`, `Visitor`, `VisitorSession` selects in the backfills (restore runbook robustness)
 
 ## Backlog / upcoming
 - [ ] Reconcile all earlier modules into this checklist

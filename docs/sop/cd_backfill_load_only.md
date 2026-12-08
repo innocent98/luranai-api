@@ -1,5 +1,7 @@
 # CD backfill crashed on a column added by a later migration
 
+> **Update 2026-12-08:** CD no longer runs the encryption backfills; each deploy runs only `alembic upgrade head` (`docs/sop/cd_drop_oneoff_backfills.md`). The deploy-crash risk described below is gone. The `load_only` rule still applies to the manual restore runbook in that SOP, which runs these scripts at the same intermediate revisions.
+
 **What shipped:** `scripts/backfill_encrypt_payments.py` now selects only the columns it uses (`load_only`), so the staging/prod deploy no longer crashes on a database that is not at head yet. Regression test: `tests/migrations/test_backfill_payments_columns.py`. Found when the dual-currency billing PR (#217, migration `dc10`) first deployed to staging.
 
 ## Why
@@ -15,7 +17,7 @@ CD runs, in order: `alembic upgrade 145bebe88ecb`, the encryption backfills, `al
 Scratch Postgres 17 at `of10offerings`: the develop version of the script fails with the exact CI error, the fixed version passes. The full CD sequence (all five backfills and the three upgrades) then reaches `dc10_dual_currency_billing (head)`. The regression test fails when the script is reverted and passes with the fix. `ruff`/`black` clean on `app/`.
 
 ## Operate / roll back
-Pure script change; revert the commit to roll back. The rule for any future migration that adds a column: any backfill that runs before `alembic upgrade head` must use `load_only`.
+Pure script change; revert the commit to roll back. The rule for any future migration that adds a column: any backfill that runs before `alembic upgrade head` must use `load_only`. Since 2026-12-08 that means the manual restore runbook only, not CD.
 
 ## Follow-ups
 The empty scratch DB did not exercise real row data; the next staging deploy does. Each new column on a table a backfill reads needs the same care.
