@@ -5,6 +5,8 @@ Legend: `[x]` done and verified, `[ ]` not done. Status per module: DONE / IN PR
 
 Snapshot (Free tier, 2026-12-07): backend Tasks 1-6 + 3b + 6b built and reviewed on local `adebayo/free-tier-acc212` (pushed as `feature/free-tier`), draft PR [#270](https://github.com/innocent98/luranai-api/pull/270) open to `develop`, CI green not yet confirmed, nothing merged; final whole-branch review fix wave done (2026-12-07); permanent Free plan (₦0, 50 conversations/month, web + WhatsApp), ended trials drop to Free instead of locking, migration `fr10_free_tier` (insert + backfill `trial_expired`); FE guide `docs/fe-integration-guide-free-tier.md` from 32 live captures (re-captured after 6b); dashboard/widget stream not started. Prod and staging untouched.
 
+Snapshot (Dependency bumps, 2026-12-08): the safe part of Dependabot #269 (20 of 24 bumps; openai 3.60, fastapi 0.165, black 26 + an 18-file reformat) on `chore/deps-safe-bumps`, PR to `develop` open, NOT merged; #269 closed as superseded; held back: bcrypt 5 + passlib 1.9 (password-hashing migration), ruff 0.17 (UP042 on 62 `(str, Enum)`), sqlalchemy 2.1 (test-harness breaks); see `docs/sop/dependency_bumps_2026_12.md`. Prod untouched.
+
 Snapshot (Dependency vulnerabilities, Trivy on the tracked lock): branch `chore/dependency-security-updates` (2026-11-12), PR to `develop`, NOT merged; pillow 13, starlette 1.10 / fastapi 0.133, python-multipart 0.0.33, cryptography 50, PyPDF2 replaced by pypdf; 78 of 80 alerts cleared (local Trivy on the new lock); `python-jose` (critical, no fix) and `ecdsa` (no fix) remain, proven unreachable, owner decision open (dismiss or PyJWT migration); see `docs/sop/dependency_vulnerability_triage_2026_11.md`. Prod untouched.
 
 Snapshot (Activation module): backend (#158) and dashboard (#89) merged to develop/staging and running on staging 2026-10-28; prod NOT promoted.
@@ -552,6 +554,21 @@ Docs: spec `docs/superpowers/specs/2026-12-07-free-tier-design.md`; plan `docs/s
 - [x] ~~Sweep test can leak committed rows if its setup fails; split chained `is` in `test_plan_parity.py`~~ fixed in the final fix wave (`57ec5fae`)
 - [ ] 402 `subscription_tier` is the stored tier, not `effective_tier()`; `conversation_limit()` duplicates the new join's cap query
 - [ ] Pre-existing: chat.py creates and counts a session before the 402 subscription check; `days_until_expiry` rounding (-2 one day after)
+
+## Dependency updates (Dependabot, monthly) — safe Dec-2026 subset BUILT 2026-12-08, PR to `develop` open, not merged; prod untouched
+SOP: `docs/sop/dependency_bumps_2026_12.md` (routine process: `docs/sop/dependency_lock_and_updates.md`).
+
+- [x] Safe subset of #269: 20 bumps at #269's exact versions; lock differs from #269 only in bcrypt, passlib, ruff, sqlalchemy
+- [x] `black` 26 reformat of `app/` (18 files, formatting only)
+- [x] `bcrypt` capped `<4.1` and `sqlalchemy` kept `<2.1` in `pyproject.toml`, with comments pointing at the SOP
+- [x] Local: ruff + black clean; bounded Postgres tests (auth/security, DB/migrations, OpenAI SDK users) 319 passed, SQLite flow job 14 passed
+- [ ] CI green on the PR head, then merge (owner)
+
+### Deferred follow-ups (Dependencies)
+- [ ] Password hashing off passlib 1.7.4 → bcrypt ≥ 5 (passlib 1.9.x from its new maintainer, or `pwdlib`/direct `bcrypt`); auth, needs a security-critical review; stored bcrypt hashes stay valid; bcrypt 5 raises on passwords > 72 bytes
+- [ ] ruff 0.17: migrate the 62 `(str, Enum)` classes to `StrEnum` (check `str()`/f-string output) or ignore `UP042`
+- [ ] SQLAlchemy 2.1: normalise the raw `DATABASE_URL` in `tests/conftest.py` (psycopg v3 default) and fix `create_type=False` on `platform_admin_role` for the test `create_all`; then the full suite
+- [ ] Optional: Dependabot `ignore` entries for these until they land, so the monthly PR is not red for known reasons
 
 ## Backlog / upcoming
 - [ ] Reconcile all earlier modules into this checklist
