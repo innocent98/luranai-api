@@ -3,9 +3,11 @@
 Legend: `[x]` done and verified, `[ ]` not done. Status per module: DONE / IN PROGRESS / PLANNED.
 **Scope note:** this file was created on 2026-10-27 by the WhatsApp spike. It currently maps the WhatsApp, Activation, Plan entitlements and Referral program modules. Earlier modules (chat, flows, voice, tickets, billing, etc.) are tracked in `docs/sop/` and `docs/superpowers/plans/` and are **not yet reconciled here**; do that in a dedicated pass rather than guessing status.
 
-Snapshot (Free tier, 2026-12-07): backend Tasks 1-6 + 3b + 6b built and reviewed on local `adebayo/free-tier-acc212` (pushed as `feature/free-tier`), draft PR [#270](https://github.com/innocent98/luranai-api/pull/270) open to `develop`, CI green not yet confirmed, nothing merged; final whole-branch review fix wave done (2026-12-07); permanent Free plan (₦0, 50 conversations/month, web + WhatsApp), ended trials drop to Free instead of locking, migration `fr10_free_tier` (insert + backfill `trial_expired`); FE guide `docs/fe-integration-guide-free-tier.md` from 32 live captures (re-captured after 6b); dashboard/widget stream not started. Prod and staging untouched.
+Snapshot (Free tier, 2026-12-08): **LIVE IN PROD.** Backend [#270](https://github.com/innocent98/luranai-api/pull/270) merged to `develop`, promoted in [#272](https://github.com/innocent98/luranai-api/pull/272) (`main` = `80ba195a`); prod CD run `48091380489` green, `fr10_free_tier` ran and moved **14** `trial_expired` tenants to Free (staging: 1), no fr10 WARNING; prod `GET /api/v1/subscription/plans` lists Free first with the agreed caps (50 conversations/month, 450 tokens, 2 sources / 10 MB, 1 WhatsApp number). Dashboard [luran-dashboard#172](https://github.com/innocent98/luran-dashboard/pull/172) → staging, promoted in [luran-dashboard#173](https://github.com/innocent98/luran-dashboard/pull/173) (`main` = `0016001e`), Vercel prod green, www.luranai.com/pricing shows the Free card. Remaining: widget/chat 402 copy polish and the deferred follow-ups below.
 
-Snapshot (Dependency bumps, 2026-12-08): the safe part of Dependabot #269 (20 of 24 bumps; openai 3.60, fastapi 0.165, black 26 + an 18-file reformat) on `chore/deps-safe-bumps`, PR [#271](https://github.com/innocent98/luranai-api/pull/271) to `develop` open, NOT merged; #269 closed as superseded; held back: bcrypt 5 + passlib 1.9 (password-hashing migration), ruff 0.17 (UP042 on 62 `(str, Enum)`), sqlalchemy 2.1 (test-harness breaks); see `docs/sop/dependency_bumps_2026_12.md`. Prod untouched.
+Snapshot (Dependency bumps, 2026-12-08): the safe part of Dependabot #269 (20 of 24 bumps; openai 3.60, fastapi 0.165, black 26 + an 18-file reformat), PR [#271](https://github.com/innocent98/luranai-api/pull/271) merged to `develop` and in prod with #272 (2026-12-08); #269 closed as superseded; held back: bcrypt 5 + passlib 1.9 (password-hashing migration), ruff 0.17 (UP042 on 62 `(str, Enum)`), sqlalchemy 2.1 (test-harness breaks); see `docs/sop/dependency_bumps_2026_12.md`.
+
+Snapshot (CD cleanup, 2026-12-08): staging and prod deploys run only `alembic upgrade head`; the five one-off encryption backfills are no longer re-run on every deploy (scripts kept for a pre-encryption restore runbook); branch `chore/cd-drop-oneoff-backfills`, PR to `develop` open, NOT merged; see `docs/sop/cd_drop_oneoff_backfills.md`. Prod untouched.
 
 Snapshot (Dependency vulnerabilities, Trivy on the tracked lock): branch `chore/dependency-security-updates` (2026-11-12), PR to `develop`, NOT merged; pillow 13, starlette 1.10 / fastapi 0.133, python-multipart 0.0.33, cryptography 50, PyPDF2 replaced by pypdf; 78 of 80 alerts cleared (local Trivy on the new lock); `python-jose` (critical, no fix) and `ecdsa` (no fix) remain, proven unreachable, owner decision open (dismiss or PyJWT migration); see `docs/sop/dependency_vulnerability_triage_2026_11.md`. Prod untouched.
 
@@ -484,7 +486,7 @@ Idea (owner): the AI answers in the language the customer writes in, so the site
 - [ ] Cross-language catalog lookup (local item wording -> English item names)
 - [ ] Native review of the new phrases and lines
 
-## Free tier (permanent ₦0 plan; trial end drops to Free) — BUILT 2026-12-07 on local `adebayo/free-tier-acc212` (pushed as `feature/free-tier`), draft PR #270 open to `develop`, not merged; prod/staging untouched
+## Free tier (permanent ₦0 plan; trial end drops to Free) — DONE, live in prod 2026-12-08 (backend #270 → #272 `80ba195a`; dashboard #172 → #173 `0016001e`)
 Docs: spec `docs/superpowers/specs/2026-12-07-free-tier-design.md`; plan `docs/superpowers/plans/2026-12-07-free-tier.md`; SOP `docs/sop/free_tier.md`; FE guide `docs/fe-integration-guide-free-tier.md`; captures `docs/fe-integration-captures/free-tier/` (`scripts/capture_free_tier.py`); ledger `.superpowers/sdd/2026-12-07-free-tier/progress.md`.
 
 ### Task 1: Free plan row + resolver name (`c9a682ff`)
@@ -531,11 +533,13 @@ Docs: spec `docs/superpowers/specs/2026-12-07-free-tier-design.md`; plan `docs/s
 
 ### Delivery
 - [x] PR opened to `develop` (branch `feature/free-tier`): draft [#270](https://github.com/innocent98/luranai-api/pull/270)
-- [ ] CI green on the pushed head
-- [ ] Merged (lead, after Adebayo's "merge")
-- [ ] Dashboard/widget FE stream (`luran-dashboard` pricing column + "you're on Free now" screen; `luran-widget`/`luran-chat` neutral visitor copy on the 402) against the FE guide
-- [ ] Staging deploy (Tasks 3 + 4 in one release; read the fr10 WARNING lines)
-- [ ] Prod deploy (count `trial_expired` tenants and caps rows first; see SOP Operate)
+- [x] CI green on the pushed head
+- [x] Merged to `develop` (#270), with the safe deps bumps (#271)
+- [x] Dashboard FE stream: pricing Free column + "you're on Free now" screen ([luran-dashboard#172](https://github.com/innocent98/luran-dashboard/pull/172) → staging, 2026-12-08)
+- [ ] Widget/chat (`luran-widget`/`luran-chat`): 402 upgrade-copy polish for visitors (small follow-up)
+- [x] Staging deploy (`develop` `07576b50`): fr10 moved 1 `trial_expired` tenant, smoke green (2026-12-08)
+- [x] Prod deploy: backend [#272](https://github.com/innocent98/luranai-api/pull/272) (`main` `80ba195a`, CD run `48091380489` green, API healthy; fr10 moved 14 `trial_expired` tenants, no WARNING line); dashboard [luran-dashboard#173](https://github.com/innocent98/luran-dashboard/pull/173) (`main` `0016001e`, Vercel prod green) — 2026-12-08
+- [x] Post-deploy check: prod `GET /api/v1/subscription/plans` (NGN + USD) lists `free` first, ₦0/$0, caps per spec D4; www.luranai.com/pricing shows the Free card (2026-12-08)
 
 ### Deferred follow-ups (Free tier)
 - [ ] Spec follow-ups: ticket fallback at the cap; paid cancellation lands on Free; "start Free, skip trial" signup; Free abuse limits if needed
@@ -570,6 +574,25 @@ SOP: `docs/sop/dependency_bumps_2026_12.md` (routine process: `docs/sop/dependen
 - [ ] ruff 0.17: migrate the 62 `(str, Enum)` classes to `StrEnum` (check `str()`/f-string output) or ignore `UP042`
 - [ ] SQLAlchemy 2.1: normalise the raw `DATABASE_URL` in `tests/conftest.py` (psycopg v3 default) and fix `create_type=False` on `platform_admin_role` for the test `create_all`; then the full suite
 - [ ] Optional: Dependabot `ignore` entries for these until they land, so the monthly PR is not red for known reasons
+
+## CD cleanup: drop the one-off encryption backfills from deploys — BUILT 2026-12-08, PR to `develop` open, not merged
+SOP: `docs/sop/cd_drop_oneoff_backfills.md`.
+
+- [x] Proved every environment is past `4f2a9b6c5d13` (one head `fr10_free_tier`; prod run 48091380489 intermediate upgrades were no-ops) and that the app encrypts and hashes every covered column on write
+- [x] `cd.yml` staging + prod blocks: 7-command multi-phase block replaced by `alembic upgrade head` (same shape in both)
+- [x] Scratch Postgres 15: empty DB reaches head; pre-encryption row aborts at `2c7f9a1b4d8e` and rolls back; the manual runbook then reaches head with ciphertext + hash
+- [x] Docs: pre-deploy guide, workflows README, `cd_backfill_load_only.md`, `explore_b0_location.md`
+- [x] Independent Opus review of the `cd.yml` diff: no blocker; guard-scope wording fixed
+- [x] Key rotation (lead hold on #274): `scripts/rotate_encryption_key.py` discovers all 32 encrypted columns / 17 tables from `Base.metadata`, keyset batches, raw-token compare-and-swap, `--dry-run` / `--verify`; Dockerfile COPY; runbook + gotcha 5 fixed (the backfills are not a rotation tool); `tests/scripts/test_rotate_encryption_key.py`
+- [x] Independent Opus review of the rotation script + tests: no data-loss path, no discovery gap; runbook (recreate all containers, drain the Redis queue, keep the old key with backups), progress output, exit codes and tests fixed; 11 passed
+- [ ] CI green on the PR head, then merge (lead, after Adebayo's "merge")
+- [ ] First staging and prod deploys after merge show no `Backfilled …` lines and reach head
+
+### Deferred follow-ups (CD cleanup)
+- [ ] `payment_transactions.paystack_data` is plaintext JSON written and read by billing/referral code (pre-existing); decide on encrypting it
+- [ ] `payment_transactions.paystack_data_encrypted` is now written by nothing: drop it or write it from the app
+- [ ] Align `ENCRYPTION_MIGRATION_MODE` defaults (`config.py` True vs `encryption.py` env default false)
+- [ ] `load_only` on the `ActionSecret`, `Visitor`, `VisitorSession` selects in the backfills (restore runbook robustness)
 
 ## Backlog / upcoming
 - [ ] Reconcile all earlier modules into this checklist
