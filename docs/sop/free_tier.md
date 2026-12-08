@@ -2,7 +2,7 @@
 
 **What shipped:** a permanent **Free** plan below Trial: ₦0/$0, no expiry, 50 conversations a month (web and WhatsApp combined), and the same answer quality as other plans. When a 30-day Trial ends, the tenant now **moves to Free instead of being locked out**. This also applies to tenants already stored as `trial_expired`: the migration backfills them, and any one it misses self-heals on its next request.
 
-Branch: local `adebayo/free-tier-acc212`, pushed as `feature/free-tier`, draft PR [#270](https://github.com/innocent98/luranai-api/pull/270) to `develop`. **Not merged. No staging or prod deploy in this change.**
+Branch: `feature/free-tier`, PR [#270](https://github.com/innocent98/luranai-api/pull/270) merged to `develop`, promoted to `main` in [#272](https://github.com/innocent98/luranai-api/pull/272) (`80ba195a`). **Live in prod since 2026-12-08** (see "Rollout result" under Operate).
 
 | Commit | What |
 |---|---|
@@ -129,7 +129,15 @@ No new env vars. No new endpoints. No provider (Paystack/Flutterwave) plan work:
 - **Not live:** the successful Paystack/Flutterwave checkout from Free, the websocket/WhatsApp/chat lazy move, the daily sweep, and the base-Q&A answer (needs an LLM). All are covered by tests. See the FE guide's verification table.
 
 ## Operate / roll back
-**There is no deploy in this change.** When it is deployed:
+**Rollout result (2026-12-08):**
+
+| Env | Release | fr10 result | Check |
+|---|---|---|---|
+| Staging | `develop` `07576b50` | moved 1 `trial_expired` tenant | post-deploy smoke green |
+| Prod | `main` `80ba195a` (#272), CD run `48091380489` | moved **14** `trial_expired` tenants; no `WARNING:` line (every one had a caps row) | API healthy; `GET /api/v1/subscription/plans` lists `free` first (₦0/$0, 50 conversations/month, 450 tokens, 2 sources / 10 MB, 1 WhatsApp number) |
+| Dashboard prod | `luran-dashboard` `main` `0016001e` (#173) | n/a | Vercel prod green; www.luranai.com/pricing shows the Free card |
+
+The runbook below is kept for reference and for any rollback.
 1. **Tasks 3 and 4 ship together, in one release.** The transition helper raises `ValueError` when the Free plan row is missing. Without the migration, every ended trial would get a 500 on staff and chat routes, and the sweep would report `partial`.
 2. **Before deploy, count the prod tenants that are `trial_expired`, and check that each has a capabilities row** (read-only):
    `SELECT count(*) FILTER (WHERE c.id IS NULL) AS no_caps, count(*) AS total FROM tenants t LEFT JOIN tenant_capabilities c ON c.tenant_id = t.id WHERE t.subscription_status = 'trial_expired';`
@@ -149,7 +157,8 @@ No new env vars. No new endpoints. No provider (Paystack/Flutterwave) plan work:
 - [ ] Paid cancellation lands on Free (retention) rather than `canceled`. Until then, no self-service paid → Free path exists.
 - [ ] A "start Free, skip the trial" signup entry.
 - [ ] Free-specific abuse limits beyond the conversation cap, if abuse shows up.
-- [ ] Dashboard + widget stream (`luran-dashboard`, `luran-widget`, `luran-chat`): Free pricing column, the "you're on Free now" trial-end screen, Free upgrade copy on the 402, no upgrade copy for visitors. Built against `docs/fe-integration-guide-free-tier.md`.
+- [x] Dashboard stream (`luran-dashboard` #172/#173, live 2026-12-08): Free pricing column, the "you're on Free now" trial-end screen, Free upgrade copy on the 402.
+- [ ] Widget/chat (`luran-widget`, `luran-chat`): polish the 402 copy so visitors see no upgrade copy. Built against `docs/fe-integration-guide-free-tier.md`.
 
 **Open product decision (owner):**
 - [ ] **Reset or grace the monthly conversation count at the Trial → Free move?** Today a trial ending mid-month with 51 to 100 conversations counted is at Free's cap at once, and new conversations 402 until the 1st (see How, "Consequence"). Options: keep it (documented for the FE, guide §7 item 5), reset the count at the move, or give a grace allowance for the rest of that month. Owner decision; no code changed.
