@@ -560,6 +560,7 @@ SOP: `docs/sop/dependency_bumps_2026_12.md` (routine process: `docs/sop/dependen
 
 - [x] Safe subset of #269: 20 bumps at #269's exact versions; lock differs from #269 only in bcrypt, passlib, ruff, sqlalchemy
 - [x] `black` 26 reformat of `app/` (18 files, formatting only)
+- [x] FastAPI 0.165 nests included routers in `app.routes`: 3 route-introspection tests moved to `fastapi.routing.iter_route_contexts` (CI run 48066146616 had exactly these 3 failures)
 - [x] `bcrypt` capped `<4.1` and `sqlalchemy` kept `<2.1` in `pyproject.toml`, with comments pointing at the SOP
 - [x] Local: ruff + black clean; bounded Postgres tests (auth/security, DB/migrations, OpenAI SDK users) 319 passed, SQLite flow job 14 passed
 - [ ] CI green on the PR head, then merge (owner)

@@ -818,7 +818,10 @@ def test_prepare_endpoint_with_nothing_payable_is_200_with_a_null_batch_and_no_a
 
 
 def test_prepare_route_is_not_shadowed_by_the_batch_id_routes(pg_client, auth):
-    paths = [r.path for r in pg_client.app.routes if hasattr(r, "path")]
+    from fastapi.routing import iter_route_contexts
+
+    # Effective routes in match order (FastAPI >= 0.16x nests included routers in app.routes).
+    paths = [r.path for r in iter_route_contexts(pg_client.app.routes) if r.path]
     prepare = f"{BASE}/batches/prepare"
     by_id = f"{BASE}/batches/{{batch_id:uuid}}"
     assert prepare in paths

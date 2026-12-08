@@ -292,12 +292,14 @@ def test_override_denied_changes_nothing(pg_client, db_session, ps, staff_token)
 
 
 def test_new_routes_declare_the_rate_limit():
-    from fastapi.routing import APIRoute
+    from fastapi.routing import iter_route_contexts
 
     wanted = {"/billing-currency", "/billing-flags", "/resolve"}
     seen = 0
-    for route in app.routes:
-        if not isinstance(route, APIRoute) or "/platform/subscriptions" not in route.path:
+    # FastAPI >= 0.16x keeps included routers as one node in app.routes; iter_route_contexts
+    # walks the effective (flattened) routes, with include-level dependencies applied.
+    for route in iter_route_contexts(app.routes):
+        if getattr(route, "dependant", None) is None or "/platform/subscriptions" not in route.path:
             continue
         if any(route.path.endswith(w) for w in wanted):
             seen += 1
