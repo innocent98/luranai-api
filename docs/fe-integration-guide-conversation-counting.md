@@ -35,6 +35,18 @@ Status 402, body (identical on `/chat/message`, `/chat/sessions`, and the stale-
 ```json
 {"detail":{"error":"conversation_limit_reached","message":"Monthly conversation limit of 2 reached.","definition":"A conversation is one continuous exchange between a customer and your AI or team, from their first message until they have been quiet for 6 hours. It is not counted per message: one conversation can hold any number of messages, images and replies. If the same customer comes back within 6 hours it is still the same conversation; after 6 hours it is a new one. A conversation handed to a human agent stays one conversation until it is resolved. Conversations are counted per calendar month (UTC) and the count resets on the 1st. WhatsApp follows the same rule per chat.","current_count":2,"limit":2,"resets_at":"2026-11-01T00:00:00"}}
 ```
+> **2026-12-07, two additive fields: `subscription_tier` and `upgrade_tier`.** The body above predates them. Every 402 `conversation_limit_reached` now also carries the tenant's stored tier and the next tier it can buy. Captured live (`docs/fe-integration-captures/free-tier/17-chat-message-free-at-cap-402.json`, status 402, `POST /api/v1/chat/message` from a new visitor on a Free tenant at 50/50; `POST /chat/sessions` gives the identical body, capture `18`):
+> ```json
+> {"detail":{"error":"conversation_limit_reached","message":"Monthly conversation limit of 50 reached.","definition":"A conversation is one continuous exchange between a customer and your AI or team, from their first message until they have been quiet for 6 hours. It is not counted per message: one conversation can hold any number of messages, images and replies. If the same customer comes back within 6 hours it is still the same conversation; after 6 hours it is a new one. A conversation handed to a human agent stays one conversation until it is resolved. Conversations are counted per calendar month (UTC) and the count resets on the 1st. WhatsApp follows the same rule per chat.","current_count":50,"limit":50,"resets_at":"2027-01-01T00:00:00","subscription_tier":"free","upgrade_tier":"lite"}}
+> ```
+> | Tenant | `subscription_tier` | `upgrade_tier` | Capture |
+> |---|---|---|---|
+> | Free | `"free"` | `"lite"` | `free-tier/17`, `18` |
+> | Lite | `"lite"` | `"professional"` | `free-tier/30` |
+> | Enterprise | `"enterprise"` | `null` (**key present, value null**: no plan above) | `free-tier/32` |
+>
+> `upgrade_tier` never names Trial (from Trial it is `"lite"`; tests only, not captured). `message` and every other key are unchanged. **`message` stays tier-free on purpose:** the widget and WhatsApp show this 402 to website visitors, who must never be told to upgrade. Use `upgrade_tier` in the dashboard only. Details: `docs/fe-integration-guide-free-tier.md` §5.
+
 `definition` (added 2026-10-29, additive) is the owner's plain-words meaning of "conversation"; show it with the limit message so nobody reads the limit as a message count. It uses the 6-hour setting (`CONVERSATION_REUSE_WINDOW_HOURS`); the other fields are unchanged. `resets_at` is a naive UTC ISO string (no `Z`); treat it as UTC. It is the same shape the widget already handled on
 `/chat/message`.
 
@@ -58,3 +70,4 @@ Status 402, body (identical on `/chat/message`, `/chat/sessions`, and the stale-
 | Continuing inside the window at the cap returns 200 (capture 08) | verified live |
 | Authed customer window, WhatsApp window, voice mint 402 | verified by automated tests only (`tests/conversation_counting/`, `tests/voice/test_token_mint.py`, `tests/whatsapp/`), not captured live |
 | Real widget behaviour with a changed `session_id` | **not verified** (widget not changed in this PR) |
+| (2026-12-07) `subscription_tier` / `upgrade_tier` on the 402 (Free→lite, Lite→professional, Enterprise→null) | verified live (`free-tier/17`, `18`, `30`, `32`) |

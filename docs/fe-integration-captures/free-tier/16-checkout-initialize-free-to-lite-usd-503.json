@@ -1,0 +1,26 @@
+{
+  "scenario": "checkout-initialize-free-to-lite-usd-503",
+  "note": "Free -> Lite with a US buyer: Free is not soft-locked to a currency (no active paid subscription), so the country decides USD. No USD provider is configured locally, so the request stops with 503 before any provider call. Not the success path.",
+  "request": {
+    "method": "POST",
+    "path": "/subscription/upgrade/initialize",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "tier": "lite",
+      "billing_cycle": "monthly",
+      "checkout_country": "US"
+    }
+  },
+  "response": {
+    "status": 503,
+    "content_type": "application/json",
+    "body": {
+      "detail": {
+        "code": "checkout_unavailable",
+        "message": "Card checkout in this currency is not available yet. Please contact us."
+      }
+    }
+  }
+}

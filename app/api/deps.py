@@ -295,12 +295,14 @@ async def verify_subscription_active(
     Verify tenant has active subscription.
 
     Checks:
-    - Trial hasn't expired
+    - A trial past its end date (or a stored trial_expired) drops to the Free plan and the
+      request carries on
     - Subscription is active (not canceled/past_due)
 
     Raises:
-        HTTPException 402: Trial expired or subscription inactive
+        HTTPException 402: Subscription inactive or expired
     """
+    from app.services.subscription_service import settle_ended_trial
     from app.services.tenant_service import TenantService
 
     tenant_service = TenantService(db)
@@ -309,25 +311,9 @@ async def verify_subscription_active(
     if not tenant:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not found")
 
-    # Check trial expiration
-    if tenant.subscription_status in {"trialing", "trial"}:
-        now = datetime.now(UTC)
-        trial_ends_at = ensure_utc_aware(tenant.trial_ends_at)
-        if trial_ends_at and now > trial_ends_at:
-            # Auto-update status
-            tenant.subscription_status = "trial_expired"
-            db.commit()
-
-            raise HTTPException(
-                status_code=402,  # Payment Required
-                detail={
-                    "error": "trial_expired",
-                    "message": "Your 30-day trial has expired. Please upgrade to continue using Luran.",
-                    "trial_ended": trial_ends_at.isoformat(),
-                    "upgrade_url": "/dashboard/upgrade",
-                    "subscription_tier": tenant.subscription_tier,
-                },
-            )
+    # An ended trial (or a stored `trial_expired`) is not a lockout: the tenant moves to the
+    # permanent Free plan (Free tier spec §3) and keeps working on its caps.
+    settle_ended_trial(db, tenant)
 
     # Check active subscription expiration (for end-of-period cancellations)
     if tenant.subscription_status == "active":

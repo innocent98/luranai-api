@@ -17,7 +17,6 @@ from loguru import logger
 from sqlalchemy import Text
 from sqlalchemy.types import TypeDecorator
 
-
 _fernet_cache: MultiFernet | None = None
 _fernet_cache_keys: tuple[str, str] = ("", "")
 

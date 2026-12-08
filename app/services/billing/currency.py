@@ -15,12 +15,14 @@ from app.services.billing import registry
 from app.services.billing.money import Currency, tenant_currency
 from app.services.billing.provider_status import is_subscription_stopped
 from app.services.billing.providers.base import ProviderError
+from app.services.plan_catalog import NO_PAID_SUBSCRIPTION_TIERS
 from app.utils.datetime import ensure_utc_aware
 
 if TYPE_CHECKING:
     from app.db.models.tenant import Tenant
 
-_NO_PAID_TIERS = {"trial", "enterprise"}
+# Enterprise is billed per offer, outside the self-serve soft lock.
+_NO_PAID_TIERS = NO_PAID_SUBSCRIPTION_TIERS | {"enterprise"}
 _NO_PAID_STATUSES = {"trialing", "trial_expired"}
 _OPEN_ENDED_STATUSES = {"active", "past_due", "expiring"}
 # A Paystack subscription code. Anything else (a stale Flutterwave numeric id left after a
@@ -33,7 +35,7 @@ def _is_paystack_subscription_code(value: object) -> bool:
 
 
 def has_active_paid_subscription(tenant: "Tenant", now: datetime) -> bool:
-    """True while the tenant holds a paid (non-trial, non-enterprise) subscription period."""
+    """True while the tenant holds a paid (not Free, Trial or Enterprise) subscription period."""
     if tenant.subscription_tier in _NO_PAID_TIERS:
         return False
     if tenant.subscription_status in _NO_PAID_STATUSES:

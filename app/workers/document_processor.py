@@ -600,39 +600,67 @@ async def check_trial_expiration_3days(ctx: dict) -> dict:
 
 
 async def expire_lapsed_trials(ctx: dict) -> dict:
-    """Transition tenants from `trialing` to `trial_expired` once their trial ends.
+    """Move tenants whose trial has ended from `trialing` onto the permanent Free plan.
 
-    Until this runs, the only path that flips the status is the lazy check in
-    `get_current_user` (deps.py) and the chat endpoint — meaning tenants who
-    never log back in after trial expiry stay `trialing` forever, which breaks
-    cohort filters, analytics, and the promotional-grants win-back wizard.
+    Until this runs, the only paths that move a lapsed trial are the lazy checks in
+    `verify_subscription_active` (deps.py) and the chat endpoint, so a tenant who never comes back
+    after its trial ends would stay `trialing` forever, which breaks cohort filters and analytics.
+
+    Each tenant goes through `move_tenant_to_free` (tier "free", active status, capabilities synced
+    to the Free plan, a history entry) in its own savepoint and is committed on its own, so one
+    broken tenant (say, a missing capabilities row) is logged and skipped without blocking the
+    rest. Returns `{"status", "transitioned", "failed"}`; status is "partial" when any failed.
 
     Scheduled: Daily at 9:05 AM UTC (just after the reminder run).
     """
-    from sqlalchemy import update
+    from sqlalchemy import select
 
     from app.db.models.tenant import Tenant
+    from app.services.subscription_service import TRIAL_STATUSES, move_tenant_to_free
 
     db = SessionLocal()
     try:
         now = datetime.now(UTC)
-        stmt = (
-            update(Tenant)
-            .where(
-                Tenant.subscription_status.in_(["trialing", "trial"]),
-                Tenant.trial_ends_at.is_not(None),
-                Tenant.trial_ends_at < now,
+        tenant_ids = (
+            db.execute(
+                select(Tenant.id)
+                .where(
+                    Tenant.subscription_status.in_(sorted(TRIAL_STATUSES)),
+                    Tenant.trial_ends_at.is_not(None),
+                    Tenant.trial_ends_at < now,
+                )
+                .order_by(Tenant.trial_ends_at)
             )
-            .values(subscription_status="trial_expired", updated_at=now)
+            .scalars()
+            .all()
         )
-        result = db.execute(stmt)
-        db.commit()
-        transitioned = result.rowcount  # type: ignore[attr-defined]
+        transitioned = failed = 0
+        for tenant_id in tenant_ids:
+            try:
+                # A savepoint per tenant: a failure undoes only that tenant's changes.
+                with db.begin_nested():
+                    tenant = db.get(Tenant, tenant_id)
+                    moved = tenant is not None and move_tenant_to_free(db, tenant, now=now)
+                db.commit()
+                transitioned += int(moved)
+            except Exception as e:
+                # Clears a failed commit too (no PendingRollbackError for the next tenant). Every
+                # earlier tenant was committed before this one started, so nothing else is undone.
+                db.rollback()
+                failed += 1
+                logger.error(
+                    f"expire_lapsed_trials: could not move tenant {tenant_id} to Free: {e}"
+                )
         logger.info(
-            "expire_lapsed_trials: transitioned {} tenants to trial_expired",
+            "expire_lapsed_trials: moved {} tenants to the Free plan ({} failed)",
             transitioned,
+            failed,
         )
-        return {"status": "success", "transitioned": transitioned}
+        return {
+            "status": "partial" if failed else "success",
+            "transitioned": transitioned,
+            "failed": failed,
+        }
     except Exception as e:
         db.rollback()
         logger.error(f"Error in expire_lapsed_trials: {e}")
@@ -728,6 +756,7 @@ async def check_subscription_renewal_reminders(ctx: dict) -> dict:
 
     from app.db.models.tenant import Tenant
     from app.services.email_notification_service import EmailNotificationService
+    from app.services.plan_catalog import NO_PAID_SUBSCRIPTION_TIERS
 
     reminder_windows_days = sorted(settings.get_subscription_renewal_reminder_days(), reverse=True)
 
@@ -746,7 +775,7 @@ async def check_subscription_renewal_reminders(ctx: dict) -> dict:
         base_query = select(Tenant).where(
             and_(
                 Tenant.subscription_status == "active",
-                Tenant.subscription_tier != "trial",
+                Tenant.subscription_tier.notin_(NO_PAID_SUBSCRIPTION_TIERS),
                 Tenant.billing_cycle.isnot(None),
             )
         )
@@ -1480,7 +1509,7 @@ class WorkerSettings:
             minute=0,
             run_at_startup=False,
         ),
-        # Transition expired trials from `trialing` to `trial_expired` - daily at 9:05 AM UTC
+        # Move expired trials from `trialing` to the Free plan - daily at 9:05 AM UTC
         cron(
             expire_lapsed_trials,
             hour=9,

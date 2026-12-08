@@ -11,12 +11,16 @@ from app.db.base import Base
 from app.db.models.subscription_plan import SubscriptionPlan
 from app.db.models.tenant import TenantCapabilities
 from app.services.plan_catalog import build_plan_rows
-from tests.entitlements.helpers import TIERS, make_tenant
+from tests.entitlements.helpers import TIERS as ALL_TIERS
+from tests.entitlements.helpers import make_tenant
 from tests.migrations.test_wa10_whatsapp_channel import (  # noqa: F401  (fixtures + helper)
     _cfg,
     keep_logging,
     scratch_db,
 )
+
+# The tiers that existed when this migration ran (Free arrived later, in fr10_free_tier).
+TIERS = tuple(t for t in ALL_TIERS if t != "free")
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 _MIGRATION = os.path.join(_ROOT, "alembic", "versions", "of10_offerings.py")
@@ -164,7 +168,7 @@ def test_upgrade_is_idempotent_over_tables_built_from_the_models(scratch_db):
 
 def test_frozen_numbers_match_the_catalog():
     mod = _load()
-    rows = {r["tier"]: r for r in build_plan_rows()}
+    rows = {r["tier"]: r for r in build_plan_rows() if r["tier"] in TIERS}
     assert set(mod.LIMITS) == set(rows) == set(TIERS)
     for tier, (items, photos) in mod.LIMITS.items():
         assert (rows[tier]["max_offerings"], rows[tier]["max_offering_images"]) == (items, photos)

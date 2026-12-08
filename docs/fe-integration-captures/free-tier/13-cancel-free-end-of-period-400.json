@@ -1,0 +1,21 @@
+{
+  "scenario": "cancel-free-end-of-period-400",
+  "note": "Same, end-of-period variant.",
+  "request": {
+    "method": "POST",
+    "path": "/subscription/cancel",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "immediate": false
+    }
+  },
+  "response": {
+    "status": 400,
+    "content_type": "application/json",
+    "body": {
+      "detail": "You are on the Free plan. There is no paid subscription to cancel."
+    }
+  }
+}

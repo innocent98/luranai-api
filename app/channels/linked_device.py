@@ -32,7 +32,6 @@ from app.channels.base import (
 )
 from app.core.config import settings
 
-
 # The id comes from a signed webhook, but it is interpolated into a URL path: pin its shape.
 _MEDIA_ID = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 _MEDIA_CHUNK = 64 * 1024

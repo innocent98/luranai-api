@@ -34,7 +34,6 @@ from app.services.action_success import SuccessConditionError, evaluate_success_
 from app.utils.network_security import resolve_and_validate_host
 from app.utils.pinned_http import aread_capped, build_pinned_request
 
-
 # Upper bound on a tenant action's buffered response body (wire and decoded).
 ACTION_RESPONSE_MAX_BYTES = 5 * 1024 * 1024
 

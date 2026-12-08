@@ -25,6 +25,7 @@ from app.schemas.platform_email_campaign import (
     PlatformEmailRecipientResponse,
 )
 from app.services.email_service import email_service
+from app.services.plan_catalog import NO_PAID_SUBSCRIPTION_TIERS
 
 
 @dataclass
@@ -122,7 +123,8 @@ class PlatformEmailCampaignService:
             query = query.filter(Tenant.subscription_status.in_(subscription_statuses))
 
         if exclude_trial:
-            query = query.filter(Tenant.subscription_tier != "trial")
+            # Paying customers only: Free is no more a paid plan than Trial is.
+            query = query.filter(Tenant.subscription_tier.notin_(NO_PAID_SUBSCRIPTION_TIERS))
 
         tenant_admins = query.order_by(Tenant.display_name.asc(), User.email.asc()).all()
 

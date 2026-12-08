@@ -16,7 +16,6 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.services.plan_service import PlanService
 
-
 # Paystack: lowercase letters, digits, "-" and "_"; at least 16 characters; we cap at 100.
 _TRANSFER_REFERENCE_RE = re.compile(r"^[a-z0-9_-]{16,100}$")
 _TRANSFER_TIMEOUT = httpx.Timeout(connect=5.0, read=30.0, write=10.0, pool=5.0)

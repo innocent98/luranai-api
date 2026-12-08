@@ -18,6 +18,7 @@ from app.services.billing.currency import (
     cancel_previous_paystack_subscription,
     confirm_billing_currency,
 )
+from app.services.plan_catalog import NO_PAID_SUBSCRIPTION_TIERS
 from app.services.referral import notifications as referral_notifications
 from app.services.referral import payouts as referral_payouts
 from app.services.referral import rewards as referral_rewards
@@ -582,7 +583,8 @@ class WebhookHandlerService:
 
         # Also ensure tenant subscription is upgraded (in case charge.success didn't trigger it)
         tenant = self.db.query(Tenant).filter(Tenant.id == transaction.tenant_id).first()
-        if tenant and tenant.subscription_tier == "trial":
+        # Free and Trial hold no paid subscription: a paid one created for them is the upgrade.
+        if tenant and tenant.subscription_tier in NO_PAID_SUBSCRIPTION_TIERS:
             try:
                 logger.info(f"Upgrading tenant {tenant.id} via subscription.create event")
                 self.subscription_service.upgrade_subscription(

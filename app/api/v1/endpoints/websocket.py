@@ -6,6 +6,7 @@ from uuid import UUID
 from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
 import jwt
 from loguru import logger
+from sqlalchemy.orm import Session
 
 from app.api.deps import extract_customer_token_from_cookies, is_token_revoked
 from app.core.config import settings
@@ -18,23 +19,22 @@ from app.db.session import SessionLocal
 from app.services.conversation_service import ConversationService, attachment_frames
 from app.services.customer_presence import persist_last_seen_factory, presence_tracker
 from app.services.reply_to import ReplySnapshot, ReplyToError, frame_reply_to, resolve_reply_to
-from app.utils.datetime import ensure_utc_aware
+from app.services.subscription_service import settle_ended_trial
 from app.utils.staff_redaction import staff_customer_label
 
 router = APIRouter()
 
 
-def _is_subscription_inactive(tenant: Tenant | None) -> bool:
-    """Return True when tenant subscription should block chat/support activity."""
+def _is_subscription_inactive(db: Session, tenant: Tenant | None) -> bool:
+    """Return True when tenant subscription should block chat/support activity.
+
+    An ended trial (or a stored `trial_expired`) is not a block: the tenant moves to the Free plan
+    here (Free tier spec §3, commits) and the conversation carries on. Billing lapses still block.
+    """
     if not tenant:
         return True
 
-    if tenant.subscription_status in {"trialing", "trial"}:
-        now = datetime.now(UTC)
-        trial_ends_at = ensure_utc_aware(tenant.trial_ends_at)
-        if trial_ends_at and now > trial_ends_at:
-            return True
-
+    settle_ended_trial(db, tenant)
     return tenant.subscription_status in {"trial_expired", "canceled", "past_due"}
 
 
@@ -119,7 +119,7 @@ async def customer_websocket(
             return
 
         tenant = db.query(Tenant).filter(Tenant.id == session.tenant_id).first()
-        if _is_subscription_inactive(tenant):
+        if _is_subscription_inactive(db, tenant):
             await websocket.close(code=4003, reason="Subscription inactive")
             return
         agent_facing_label = staff_customer_label(db, session_id, session.visitor_id)
@@ -187,7 +187,7 @@ async def customer_websocket(
                         if active_session
                         else None
                     )
-                    if _is_subscription_inactive(tenant):
+                    if _is_subscription_inactive(db, tenant):
                         await websocket.close(code=4003, reason="Subscription inactive")
                         return
 
@@ -307,7 +307,7 @@ async def authenticated_customer_websocket(
             return
 
         tenant = db.query(Tenant).filter(Tenant.id == session.tenant_id).first()
-        if _is_subscription_inactive(tenant):
+        if _is_subscription_inactive(db, tenant):
             await websocket.close(code=4003, reason="Subscription inactive")
             return
         agent_facing_label = staff_customer_label(db, session_id, session.visitor_id)
@@ -369,7 +369,7 @@ async def authenticated_customer_websocket(
                         if active_session
                         else None
                     )
-                    if _is_subscription_inactive(tenant):
+                    if _is_subscription_inactive(db, tenant):
                         await websocket.close(code=4003, reason="Subscription inactive")
                         return
 
@@ -541,7 +541,7 @@ async def agent_websocket(
             return
 
         tenant = db.query(Tenant).filter(Tenant.id == session.tenant_id).first()
-        if _is_subscription_inactive(tenant):
+        if _is_subscription_inactive(db, tenant):
             await websocket.close(code=4003, reason="Subscription inactive")
             return
         customer_display_label = staff_customer_label(db, session_id, session.visitor_id)
@@ -619,7 +619,7 @@ async def agent_websocket(
                         if active_session
                         else None
                     )
-                    if _is_subscription_inactive(tenant):
+                    if _is_subscription_inactive(db, tenant):
                         await websocket.close(code=4003, reason="Subscription inactive")
                         return
 

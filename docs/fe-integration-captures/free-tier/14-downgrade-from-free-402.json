@@ -1,0 +1,21 @@
+{
+  "scenario": "downgrade-from-free-402",
+  "note": "Free is the lowest plan: downgrade is refused with 402.",
+  "request": {
+    "method": "POST",
+    "path": "/subscription/downgrade",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "tier": "lite"
+    }
+  },
+  "response": {
+    "status": 402,
+    "content_type": "application/json",
+    "body": {
+      "detail": "You are on the Free plan, the lowest plan. Upgrade to change plans."
+    }
+  }
+}

@@ -71,12 +71,34 @@ def test_text_upload_refused_when_uploads_are_disabled(client, db, vector_store,
     assert _post(client, token, user.tenant_id).status_code == 403
 
 
-def test_text_upload_refused_after_trial_expiry(client, db, vector_store, fake_embeddings):
+def test_text_upload_after_trial_expiry_continues_on_the_free_plan(
+    client, db, vector_store, fake_embeddings
+):
+    """Free tier spec §3: an ended trial drops to Free instead of answering 402, and the upload
+    is then judged against the Free plan's caps."""
+    from scripts.seed_data import create_subscription_plans
+
+    create_subscription_plans(db)
     user, token = _make_tenant_user(db)
     tid = user.tenant_id
     _caps(db, tid, max_knowledge_sources=5)
     t = db.get(Tenant, tid)
     t.trial_ends_at = datetime.now(UTC) - timedelta(days=1)
+    db.commit()
+    r = _post(client, token, tid)
+    assert r.status_code == 201, r.text
+    db.expire_all()
+    t = db.get(Tenant, tid)
+    assert (t.subscription_tier, t.subscription_status) == ("free", "active")
+    assert vector_count(vector_store) > 0
+
+
+def test_text_upload_refused_for_a_lapsed_subscription(client, db, vector_store, fake_embeddings):
+    """The 402 guard itself is unchanged for a real billing lapse."""
+    user, token = _make_tenant_user(db)
+    tid = user.tenant_id
+    _caps(db, tid, max_knowledge_sources=5)
+    db.get(Tenant, tid).subscription_status = "canceled"
     db.commit()
     r = _post(client, token, tid)
     assert r.status_code == 402, r.text

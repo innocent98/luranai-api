@@ -1,0 +1,28 @@
+{
+  "scenario": "offerings-create-not-yet-moved-403",
+  "note": "FIRST request is POST /offerings, which has no subscription dependency and does not settle: a legacy stored trial_expired account is still read as lapsed and hits the offerings gate, whose min_tier is the floor (free).",
+  "request": {
+    "method": "POST",
+    "path": "/offerings",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "kind": "product",
+      "name": "Sourdough loaf",
+      "price_mode": "fixed",
+      "price": 3500,
+      "availability": "in_stock"
+    }
+  },
+  "response": {
+    "status": 403,
+    "content_type": "application/json",
+    "body": {
+      "code": "feature_not_in_plan",
+      "feature": "offerings",
+      "min_tier": "free",
+      "message": "Your account does not include the offerings catalog."
+    }
+  }
+}

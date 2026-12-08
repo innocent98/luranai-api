@@ -34,7 +34,6 @@ from app.services.rating_read_service import csat_percent_expr, enrich_ratings
 from app.services.rating_request_service import hash_token
 from app.utils.datetime import ensure_utc_aware, utcnow_aware
 
-
 _RESOLUTION_META_SOURCES = ("agent_resolved", "ticket_closed")
 
 

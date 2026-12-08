@@ -27,8 +27,9 @@ from app.services.billing.currency import has_active_paid_subscription
 from app.services.billing.money import Currency, format_money, plan_price_minor, tenant_currency
 from app.services.billing.registry import provider_for_currency
 from app.services.entitlements import apply_plan_to_capabilities
+from app.services.plan_catalog import NO_PAID_SUBSCRIPTION_TIERS
 from app.services.plan_service import PlanService
-from app.services.subscription_service import SubscriptionService
+from app.services.subscription_service import FREE_TIER, FREE_TIER_STATUS, SubscriptionService
 
 
 class PlatformSubscriptionService:
@@ -56,7 +57,7 @@ class PlatformSubscriptionService:
         Args:
             tenant_id: Tenant UUID
             tier: New tier to assign
-            billing_cycle: Billing cycle (null for trial)
+            billing_cycle: Billing cycle (null for free and trial)
             reason: Reason for override (audit trail)
             admin_id: Platform admin ID making the change
             admin_name: Platform admin name
@@ -75,10 +76,10 @@ class PlatformSubscriptionService:
         if not self.plan_service.validate_tier(tier):
             raise ValueError(f"Invalid tier: {tier}")
 
-        # Validate billing cycle
-        if tier != "trial" and not billing_cycle:
+        # Validate billing cycle. Free and Trial are not billed, so they take none.
+        if tier not in NO_PAID_SUBSCRIPTION_TIERS and not billing_cycle:
             raise ValueError("Billing cycle required for paid tiers")
-        if tier == "trial":
+        if tier in NO_PAID_SUBSCRIPTION_TIERS:
             billing_cycle = None
 
         # Store previous state
@@ -90,7 +91,13 @@ class PlatformSubscriptionService:
         tenant.subscription_status = "active" if tier != "trial" else "trialing"
         tenant.billing_cycle = billing_cycle
 
-        if tier != "trial":
+        if tier == FREE_TIER:
+            # As `move_tenant_to_free` leaves a tenant: the Free status and no end date (a past
+            # paid end date would read as lapsed). Not a paid start, so subscription_starts_at
+            # and trial_ends_at (history) are left as they are.
+            tenant.subscription_status = FREE_TIER_STATUS
+            tenant.subscription_ends_at = None
+        elif tier != "trial":
             tenant.subscription_starts_at = datetime.now(UTC)
             tenant.trial_ends_at = None
         else:
