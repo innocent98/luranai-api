@@ -1,6 +1,6 @@
 # Dependency bumps, December 2026 (the safe part of Dependabot #269)
 
-**What shipped:** 20 of the 24 package bumps Dependabot proposed in #269 (`chore(deps)`, monthly group), applied to `develop` on branch `chore/deps-safe-bumps`. PR: _(added once it is open)_. It supersedes #269, which is closed. Four bumps are held back on purpose (see below). There is one code change, a `black` 26 reformat of 18 files (formatting only).
+**What shipped:** 20 of the 24 package bumps Dependabot proposed in #269 (`chore(deps)`, monthly group), applied to `develop` on branch `chore/deps-safe-bumps`. PR: [#271](https://github.com/innocent98/luranai-api/pull/271). It supersedes #269, which is closed. Four bumps are held back on purpose (see below). There is one code change, a `black` 26 reformat of 18 files (formatting only).
 
 **Why:** #269 failed CI for two separate reasons, and a third break turned up while this subset was being tested:
 
