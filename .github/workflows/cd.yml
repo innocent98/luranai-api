@@ -170,16 +170,14 @@ jobs:
               fi
               sleep 2
             done
-            # Multi-phase migration: each encryption-expansion migration is paired
-            # with its backfill, then the follow-up NOT NULL constraint. All
-            # backfills are idempotent — safe on re-runs.
-            docker compose -f docker-compose.prod.yml run --rm api alembic upgrade 145bebe88ecb
-            docker compose -f docker-compose.prod.yml run --rm api python /app/scripts/backfill_encrypt_secrets.py
-            docker compose -f docker-compose.prod.yml run --rm api python /app/scripts/backfill_encrypt_payments.py
-            docker compose -f docker-compose.prod.yml run --rm api python /app/scripts/backfill_encrypt_messages.py
-            docker compose -f docker-compose.prod.yml run --rm api python /app/scripts/backfill_encrypt_pii.py
-            docker compose -f docker-compose.prod.yml run --rm api alembic upgrade 3d8e2fa91c07
-            docker compose -f docker-compose.prod.yml run --rm api python /app/scripts/backfill_encrypt_user_admin.py
+            # Schema migrations only. The one-off encryption backfills
+            # (scripts/backfill_encrypt_*.py) are NOT run on deploy: every
+            # environment is past 4f2a9b6c5d13 and the app encrypts on write.
+            # Restoring a pre-encryption dump needs the manual multi-phase
+            # sequence in docs/sop/cd_drop_oneoff_backfills.md. Run here on such
+            # a dump, this step aborts at the email_hash NOT NULL guards
+            # (2c7f9a1b4d8e / 4f2a9b6c5d13, which fire when customer_users,
+            # users or platform_admins hold rows) and rolls back, before `up -d`.
             docker compose -f docker-compose.prod.yml run --rm api alembic upgrade head
             docker compose -f docker-compose.prod.yml run --rm api python /app/scripts/seed_data.py
             docker compose -f docker-compose.prod.yml run --rm api python /app/scripts/seed_staging_e2e.py
@@ -643,15 +641,14 @@ jobs:
               fi
               sleep 2
             done
-            # Multi-phase migration: each encryption-expansion migration is paired
-            # with its backfill, then the follow-up NOT NULL constraint.
-            docker compose -f docker-compose.prod.yml run --rm api alembic upgrade 145bebe88ecb
-            docker compose -f docker-compose.prod.yml run --rm api python /app/scripts/backfill_encrypt_secrets.py
-            docker compose -f docker-compose.prod.yml run --rm api python /app/scripts/backfill_encrypt_payments.py
-            docker compose -f docker-compose.prod.yml run --rm api python /app/scripts/backfill_encrypt_messages.py
-            docker compose -f docker-compose.prod.yml run --rm api python /app/scripts/backfill_encrypt_pii.py
-            docker compose -f docker-compose.prod.yml run --rm api alembic upgrade 3d8e2fa91c07
-            docker compose -f docker-compose.prod.yml run --rm api python /app/scripts/backfill_encrypt_user_admin.py
+            # Schema migrations only. The one-off encryption backfills
+            # (scripts/backfill_encrypt_*.py) are NOT run on deploy: every
+            # environment is past 4f2a9b6c5d13 and the app encrypts on write.
+            # Restoring a pre-encryption dump needs the manual multi-phase
+            # sequence in docs/sop/cd_drop_oneoff_backfills.md. Run here on such
+            # a dump, this step aborts at the email_hash NOT NULL guards
+            # (2c7f9a1b4d8e / 4f2a9b6c5d13, which fire when customer_users,
+            # users or platform_admins hold rows) and rolls back, before `up -d`.
             docker compose -f docker-compose.prod.yml run --rm api alembic upgrade head
             docker compose -f docker-compose.prod.yml up -d
             HEALTH_URL="http://localhost:${{ secrets.API_PORT || 8000 }}/api/v1/health"

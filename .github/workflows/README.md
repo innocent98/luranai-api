@@ -199,6 +199,8 @@ docker compose -f docker-compose.prod.yml exec api alembic upgrade head
 
 For first-time staging bootstrap, do the same from `/opt/luran-staging` after the workflow copies the files there.
 
+CD itself runs only `alembic upgrade head` before `up -d` (no data backfills). Restoring a database dump taken before the April 2026 encryption migrations (`4f2a9b6c5d13`) needs the manual multi-phase sequence in `docs/sop/cd_drop_oneoff_backfills.md`.
+
 ### 5. Enable Workflows
 
 - Push to `main` branch triggers automatic deployment
