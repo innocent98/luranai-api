@@ -580,7 +580,9 @@ SOP: `docs/sop/cd_drop_oneoff_backfills.md`.
 - [x] `cd.yml` staging + prod blocks: 7-command multi-phase block replaced by `alembic upgrade head` (same shape in both)
 - [x] Scratch Postgres 15: empty DB reaches head; pre-encryption row aborts at `2c7f9a1b4d8e` and rolls back; the manual runbook then reaches head with ciphertext + hash
 - [x] Docs: pre-deploy guide, workflows README, `cd_backfill_load_only.md`, `explore_b0_location.md`
-- [x] Independent Opus review of the `cd.yml` diff: no blocker; key-rotation runbook + guard-scope wording fixed
+- [x] Independent Opus review of the `cd.yml` diff: no blocker; guard-scope wording fixed
+- [x] Key rotation (lead hold on #274): `scripts/rotate_encryption_key.py` discovers all 32 encrypted columns / 17 tables from `Base.metadata`, keyset batches, raw-token compare-and-swap, `--dry-run` / `--verify`; Dockerfile COPY; runbook + gotcha 5 fixed (the backfills are not a rotation tool); `tests/scripts/test_rotate_encryption_key.py`
+- [x] Independent Opus review of the rotation script + tests: no data-loss path, no discovery gap; runbook (recreate all containers, drain the Redis queue, keep the old key with backups), progress output, exit codes and tests fixed; 11 passed
 - [ ] CI green on the PR head, then merge (lead, after Adebayo's "merge")
 - [ ] First staging and prod deploys after merge show no `Backfilled …` lines and reach head
 

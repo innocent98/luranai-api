@@ -1,6 +1,6 @@
 # CD no longer re-runs the one-off encryption backfills
 
-**What shipped:** the staging and production deploy jobs in `.github/workflows/cd.yml` now run one `alembic upgrade head` instead of the old multi-phase block (`upgrade 145bebe88ecb` → 4 backfills → `upgrade 3d8e2fa91c07` → 1 backfill → `upgrade head`). The five `scripts/backfill_encrypt_*.py` scripts, their Dockerfile `COPY` lines and their tests stay, as manual tooling for the restore runbook below. Branch `chore/cd-drop-oneoff-backfills`, PR to `develop` (link in the checklist entry "CD cleanup").
+**What shipped:** the staging and production deploy jobs in `.github/workflows/cd.yml` now run one `alembic upgrade head` instead of the old multi-phase block (`upgrade 145bebe88ecb` → 4 backfills → `upgrade 3d8e2fa91c07` → 1 backfill → `upgrade head`). The five `scripts/backfill_encrypt_*.py` scripts, their Dockerfile `COPY` lines and their tests stay, as manual tooling for the pre-encryption restore runbook below. Key rotation gets its own tool, `scripts/rotate_encryption_key.py`, which covers every encrypted column (32 in 17 tables, found from the models), with its own runbook below. Branch `chore/cd-drop-oneoff-backfills`, PR to `develop` (link in the checklist entry "CD cleanup").
 
 ## Why
 
@@ -46,7 +46,7 @@ These counts are the full table sizes, not "rows that needed work". At this size
 | Filter the scripts to not-yet-encrypted rows | Rejected. Each script still runs on every deploy and still scans every table. Telling ciphertext from plaintext needs a decrypt attempt per row. The intermediate-revision trap stays |
 | A manual `workflow_dispatch` "re-encrypt" job | Rejected for now. It adds a prod-writing job for an event that needs a hand-run restore anyway (you restore the dump by hand on the VPS, then run the sequence there) |
 
-The scripts are kept, not deleted. Uses: restoring a pre-April-2026 dump, key rotation (re-run under the new key with `ENCRYPTION_KEY_PREVIOUS` set), and a pattern for encrypting a new column. Their regression tests (`tests/migrations/test_backfill_payments_columns.py`, `tests/migrations/test_backfill_pii_columns.py`) stay too.
+The scripts are kept, not deleted, for one job: restoring a pre-April-2026 (pre-encryption) dump. They are **not** a key-rotation tool, because they cover only 8 models. Rotation uses `scripts/rotate_encryption_key.py` (below). Their regression tests (`tests/migrations/test_backfill_payments_columns.py`, `tests/migrations/test_backfill_pii_columns.py`) stay too.
 
 ## What's involved
 
@@ -56,7 +56,9 @@ The scripts are kept, not deleted. Uses: restoring a pre-April-2026 dump, key ro
 | `docs/deployment/predeploy_guide.md` | local pre-deploy sequence matches CD; "every deploy" table replaced by a pointer here |
 | `.github/workflows/README.md` | "Initial Deployment" notes the old-dump case |
 | `docs/sop/cd_backfill_load_only.md`, `docs/sop/explore_b0_location.md` | marked: CD no longer runs the backfills |
-| `scripts/backfill_encrypt_*.py`, `Dockerfile` (`COPY` lines 73-77) | unchanged, kept on purpose |
+| `scripts/backfill_encrypt_*.py`, `Dockerfile` (`COPY` lines 73-77) | unchanged, kept on purpose (pre-encryption restore only) |
+| `scripts/rotate_encryption_key.py` (new), `Dockerfile` (`COPY` line 78) | key rotation over every encrypted column (runbook below) |
+| `tests/scripts/test_rotate_encryption_key.py` (new) | Postgres tests of the rotation |
 
 ## Fresh environment / disaster-recovery runbook
 
@@ -85,7 +87,32 @@ $R alembic upgrade head
 - **Known limit:** the backfills run against the schema of revision `145bebe88ecb` / `3d8e2fa91c07`, but they compile against today's models. `messages`, `payment_transactions`, `customer_users`, `users` and `platform_admins` use `load_only` and are safe. `action_secrets`, `visitors` and `visitor_sessions` still use a bare `select(Model)`. If a later migration has added a column to one of those three tables, that script crashes with `UndefinedColumn`. Fix it with `load_only` first (pattern: `docs/sop/cd_backfill_load_only.md`). On 2026-12-08 the full sequence passed against today's head.
 - If you skip the phases and run `alembic upgrade head` on such a dump, the migration stops at `2c7f9a1b4d8e` (or `4f2a9b6c5d13`) with the `RuntimeError` above and rolls back. That is the guard. Don't remove it. **It only fires when `customer_users`, `users` or `platform_admins` hold rows.** `action_secrets`, `payment_transactions` and `messages` have no NULL guard. A pre-encryption dump with none of those user rows would pass `upgrade head` and keep any plaintext secrets, payments or messages. Any real dump has a platform admin, so treat this as theory. It is still why the runbook, not CD, is the restore path.
 
-**Key rotation (behaviour change).** Before this change, every deploy re-encrypted all covered rows under the current `ENCRYPTION_KEY`, so a rotation finished itself on the next deploy. Now rows stay under the old key, readable through `ENCRYPTION_KEY_PREVIOUS` (`MultiFernet`, `app/core/encryption.py:24`), until someone re-encrypts them. After rotating, run the five scripts by hand with both keys set: the same `$R python /app/scripts/backfill_encrypt_*.py` lines as above. Migration mode is not needed for this. Only then remove `ENCRYPTION_KEY_PREVIOUS`, or the rows left under the old key become unreadable. This is also written into gotcha 5 of `docs/deployment/predeploy_guide.md`.
+## Key rotation runbook (`scripts/rotate_encryption_key.py`)
+
+**The five backfill scripts are NOT a rotation tool.** They cover 8 models (ActionSecret, Message, CustomerUser, PaymentTransaction, PlatformAdmin, User, Visitor, VisitorSession). The app has 32 encrypted columns in 17 tables. Nine tables are outside those scripts: `audit_reports`, `leads`, `marketers`, `message_attachments`, `session_ratings`, `tenant_sales_agent_config`, `whatsapp_chats`, `whatsapp_connections` and `whatsapp_contact_exclusions`. So is `messages.reply_to_snapshot`. The old per-deploy CD re-run never covered them either. If you dropped the old key after re-running the backfills, those columns would raise in `decrypt_field`.
+
+`scripts/rotate_encryption_key.py` finds every `EncryptedString` / `EncryptedJSON` column from `Base.metadata` (every module under `app/db/models/`), so a new encrypted column is covered without edits. It works like this:
+- It walks each table by primary key (keyset batches) and reads the raw token as `Text`, so the column type never decrypts it.
+- It re-wraps old-key tokens with `MultiFernet([new, old]).rotate()`, which keeps the plaintext.
+- It writes back with a Core `UPDATE ... WHERE pk = … AND col = <the token it read>`. A value the app changed in between is skipped (counted as `raced`).
+- It leaves `updated_at` untouched and commits per batch.
+- It skips NULLs. Any value that is not a valid token under either key is listed with its table, column and primary key. It is never rewritten, and the run exits 3. Exit codes: 0 clean, 2 refused or bad arguments (nothing ran), 3 not clean, 1 crash.
+
+Steps:
+
+1. Generate a new key: `python /app/scripts/generate_encryption_key.py`. Store the current key somewhere safe.
+2. In the environment's `.env` (re-encrypt `.env.<env>.enc`): set `ENCRYPTION_KEY=<new>` and `ENCRYPTION_KEY_PREVIOUS=<old>`. Keep `ENCRYPTION_MIGRATION_MODE=false`. Deploy. The app now writes under the new key and still reads old-key values.
+3. **Make sure every app container runs the new config before the rotate pass**: `api`, `worker`, and any other service that loads the app `.env`. Run `docker compose -f docker-compose.prod.yml up -d --force-recreate api worker` and check in `docker compose ps` that both started after the `.env` change. A process still holding only the old key cannot read re-wrapped values. With migration mode on, it would even pass the raw token through as text and could re-save it double-encrypted.
+4. `$R python /app/scripts/rotate_encryption_key.py --dry-run`: counts per column, writes nothing. Any `invalid` value (not a token under either key, e.g. leftover plaintext) must be investigated first. Exit 3 means "not clean".
+5. `$R python /app/scripts/rotate_encryption_key.py`: the rotate pass. It prints progress per batch and per table and commits per batch. A crash (exit 1) or a re-run is safe: values already under the new key are skipped. It updates row by row, so on a large `messages` table run it off-peak and `VACUUM (ANALYZE) messages;` afterwards (each rewrite leaves a dead row). `platform_admins` and `session_ratings` have an `updated_at` trigger, which still bumps on rotation; every other table keeps `updated_at`.
+6. `$R python /app/scripts/rotate_encryption_key.py --verify` **must exit 0**: every non-null value in Postgres decrypts with the new key alone.
+7. **Postgres is not the only place with old-key tokens.** WhatsApp job payloads in Redis are sealed with `encrypt_field` (`app/services/whatsapp_enqueue.py`) and read with `try_decrypt_field`. A job queued before step 3 that is still waiting or retrying (up to 30 × 10 s) would send the raw token as message text once the old key is gone. Wait at least 10 minutes after step 3, then check the queue is empty: `docker compose -f docker-compose.prod.yml exec redis redis-cli ZCARD arq:queue` should return 0 (add `-a "$REDIS_PASSWORD"` if Redis has a password).
+8. Only then remove `ENCRYPTION_KEY_PREVIOUS` and deploy again (recreate `api` and `worker` again).
+9. **Keep the old key with the backups.** Every database dump taken before step 5 is encrypted under the old key. Store the old key next to the backup retention and destroy it only when the last such dump expires. To restore one later, set it as `ENCRYPTION_KEY_PREVIOUS` and run steps 4-6 again.
+
+(`R` here is `docker compose -f docker-compose.prod.yml run --rm api`, without migration mode.)
+
+Before 2026-12-08 every deploy re-encrypted the backfill-covered rows, so a rotation partly finished itself on the next deploy. It never covered the 9 tables above. Readable old-key rows rely on `ENCRYPTION_KEY_PREVIOUS` (`MultiFernet`, `app/core/encryption.py:24`) until the rotate pass and `--verify` are done. This is also gotcha 5 in `docs/deployment/predeploy_guide.md`.
 
 ## Verification
 
@@ -97,7 +124,10 @@ $R alembic upgrade head
 | Scratch, pre-encryption row → `upgrade head` | exit 1, `RuntimeError` at `2c7f9a1b4d8e`, rolled back to `b3f1a2c4d5e6` |
 | Scratch, same DB → runbook | exit 0, head reached, email ciphertext + hash present |
 | `actionlint .github/workflows/cd.yml` | same 2 info-level SC2086 notes as `origin/develop` (line 93, untouched step); none new |
-| Independent Opus review of the `cd.yml` diff | no blocker, and no way for this change to leave new data unencrypted or a hash NULL. Fixed: key-rotation runbook (should-fix), guard-scope wording in the `cd.yml` comment and here (nit). Noted: strict-mode alarm (below) |
+| Independent Opus review of the `cd.yml` diff | no blocker, and no way for this change to leave new data unencrypted or a hash NULL. Fixed: guard-scope wording in the `cd.yml` comment and here (nit). Noted: strict-mode alarm (below). Its rotation should-fix led to the rotation script below |
+| `tests/scripts/test_rotate_encryption_key.py` (Postgres 15) | 11 passed: discovery matches every Encrypted* column on every mapper (32 / 17 tables) and covers tables outside the backfills; old-key rows on `leads`, `marketers` and a composite-PK table rotate with plaintext and `updated_at` kept; `--verify` fails before and passes after; NULLs untouched; second run writes nothing; dry run writes nothing; a value under no key exits 3, is listed and is not rewritten; a real app write between the read and the swap survives; the keyset page boundary splits rows sharing the first composite key column; the CLI goes verify (3) → rotate (0) → verify (0) with progress lines; refusal without a distinct previous key. A deliberate bug (writing the token back through the column type) fails 3 tests |
+| Independent Opus review of the rotation script + tests | no data-loss or corruption path, no discovery gap. Fixed: runbook now recreates every app container before rotating, drains the Redis WhatsApp queue and keeps the old key with pre-rotation backups (should-fix); progress output per batch and table, plus distinct exit codes (should-fix / nit); the `updated_at` claim corrected for the two trigger tables (nit); tests strengthened (real concurrent write, composite page boundary, CLI exit codes) |
+| `rotate_encryption_key.py` CLI on the fully migrated scratch DB | 32 columns found; `--dry-run` / `--verify` exit 0 on empty tables; rotate without `ENCRYPTION_KEY_PREVIOUS` refused (exit 2) |
 
 Not verified here: the next real staging/prod deploy (CD runs only after merge), and the current `ENCRYPTION_MIGRATION_MODE` value in the prod `.env` (it is encrypted in the repo; checking it was not needed for this change).
 

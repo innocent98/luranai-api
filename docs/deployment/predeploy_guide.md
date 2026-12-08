@@ -60,7 +60,6 @@ If we ran `alembic upgrade head` straight through, we'd hit `2c7f9a1b4d8e` (NOT 
 **No, not since 2026-12-08.** They ran on every deploy from the April 2026 rollout until then. Each run re-encrypted every covered row, and they compiled against an intermediate schema, which crashed a deploy once (`docs/sop/cd_backfill_load_only.md`). Every environment is past `4f2a9b6c5d13`, and the app encrypts on write, so CD now runs only `alembic upgrade head` (proof and runbook: `docs/sop/cd_drop_oneoff_backfills.md`). A new migration you add is picked up by `alembic upgrade head` automatically.
 
 **The backfill scripts stay in the repo and the image** on purpose. They're reference tooling for:
-- Key rotation (rerun to re-encrypt under a new key)
 - Disaster recovery (restore a pre-encryption backup, then the runbook in `docs/sop/cd_drop_oneoff_backfills.md`)
 - Adding encryption to new columns in the future
 
@@ -119,4 +118,4 @@ SQL
 
 4. **`workflow_run` uses the default branch's CD workflow file.** Changes to `cd.yml` on `develop` don't take effect for auto-triggered staging deploys until merged to `main`. For early testing, use `workflow_dispatch` ("Run workflow" button on GitHub Actions) to run the current branch's workflow file.
 
-5. **Never rotate `ENCRYPTION_KEY` without setting `ENCRYPTION_KEY_PREVIOUS`.** Existing ciphertext becomes unrecoverable. Always save the current key before rotating. **Deploys no longer re-encrypt anything** (since 2026-12-08, `docs/sop/cd_drop_oneoff_backfills.md`): after rotating, rows stay under the old key until you run the five `backfill_encrypt_*.py` scripts by hand with both keys set. Only then is it safe to remove `ENCRYPTION_KEY_PREVIOUS`.
+5. **Never rotate `ENCRYPTION_KEY` without setting `ENCRYPTION_KEY_PREVIOUS`.** Existing ciphertext becomes unrecoverable. Always save the current key before rotating. After rotating, rows stay under the old key until you re-encrypt them with **`scripts/rotate_encryption_key.py`**: set the new key plus `ENCRYPTION_KEY_PREVIOUS`, deploy, recreate **every** app container (`api` and `worker`), then `--dry-run`, then the rotate pass, then `--verify`, which must exit 0. Let the Redis WhatsApp queue drain. Only then remove `ENCRYPTION_KEY_PREVIOUS`, and keep the old key with any backup taken before the rotation. The five `backfill_encrypt_*.py` scripts are **not** a rotation tool: they miss 9 tables (leads, marketers, WhatsApp, attachments…), and those would become unreadable. Full runbook: `docs/sop/cd_drop_oneoff_backfills.md`.
