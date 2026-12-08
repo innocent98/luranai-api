@@ -9,7 +9,6 @@ from xhtml2pdf import pisa
 from app.sales.pricing import _currency_symbol
 from app.services.email_service import EmailService
 
-
 logger = logging.getLogger(__name__)
 
 # The PDF's built-in Helvetica has no naira sign (U+20A6) and prints a black square for it, so the

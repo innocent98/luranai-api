@@ -13,7 +13,7 @@ from uuid import uuid4
 
 import httpx
 import pytest
-from fastapi.routing import APIRoute
+from fastapi.routing import iter_route_contexts
 from loguru import logger
 from passlib.context import CryptContext
 from sqlalchemy import select
@@ -918,8 +918,12 @@ def test_offer_routes_declare_the_admin_rate_limit_and_super_admin_dependency():
     from app.api.deps import get_current_super_admin
 
     seen = 0
-    for route in app.routes:
-        if isinstance(route, APIRoute) and route.path.endswith("/{tenant_id}/enterprise-offer"):
+    # FastAPI >= 0.16x keeps included routers as one node in app.routes; iter_route_contexts
+    # walks the effective (flattened) routes, with include-level dependencies applied.
+    for route in iter_route_contexts(app.routes):
+        if getattr(route, "dependant", None) is not None and route.path.endswith(
+            "/{tenant_id}/enterprise-offer"
+        ):
             deps = [d.call for d in route.dependant.dependencies]
             assert platform_admin_rate_limit in deps and get_current_super_admin in deps
             seen += 1

@@ -17,7 +17,6 @@ from app.schemas.customer_engagement import TenantChannelPostCreate, TenantChann
 from app.schemas.user import UserResponse
 from app.services.channel_post_visibility import is_post_visible
 
-
 # Hard cap on pinned posts returned with the first page (no cursor); page 1 may therefore hold
 # up to MAX_PINNED_ON_FIRST_PAGE + limit items.
 MAX_PINNED_ON_FIRST_PAGE = 20

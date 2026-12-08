@@ -28,7 +28,6 @@ from app.schemas.ticket import (
 from app.schemas.visitor import VisitorIdentitySummary
 from app.utils.datetime import utcnow_naive
 
-
 MIN_SEARCH_LEN = 2
 _LIKE_ESCAPE = "\\"
 

@@ -28,7 +28,6 @@ from app.services.referral.notifications import send_queued_conversion_notices
 from app.services.referral.payouts import prepare_batch
 from app.services.referral.rewards import promote_pending, reconcile_missing_rewards
 
-
 # prepare_batch locks rewards and then takes a key-share lock on the marketer (through the payout
 # item insert); a concurrent `suspend` locks the marketer and then the rewards, so Postgres can
 # abort one of them as a deadlock victim. The cron only fires again on the next 1st/15th, so the
