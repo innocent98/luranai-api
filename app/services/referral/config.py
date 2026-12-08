@@ -9,7 +9,6 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.db.models.referral import ReferralConfig
 
-
 CONFIG_KEYS = ("reward_kobo", "hold_days", "commission_window_days")
 
 

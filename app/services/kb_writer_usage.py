@@ -51,8 +51,7 @@ from app.services.conversation_counting import month_start
 # The INSERT arm is guarded too (INSERT ... SELECT ... WHERE): ON CONFLICT's WHERE only guards the
 # UPDATE arm, so without it a first reservation of 3 against a limit of 2 would insert a row.
 # `:limit IS NULL` means unlimited. A refused reservation matches no row and returns nothing.
-_RESERVE_SQL = text(
-    """
+_RESERVE_SQL = text("""
     INSERT INTO kb_writer_usage (id, tenant_id, period_start, turns_used, prompt_tokens,
                                  completion_tokens)
     SELECT CAST(:id AS uuid), CAST(:tenant_id AS uuid), :period_start, CAST(:n AS integer), 0, 0
@@ -62,19 +61,15 @@ _RESERVE_SQL = text(
     WHERE CAST(:limit AS integer) IS NULL
        OR kb_writer_usage.turns_used + CAST(:n AS integer) <= CAST(:limit AS integer)
     RETURNING turns_used
-    """
-)
+    """)
 
-_REFUND_SQL = text(
-    """
+_REFUND_SQL = text("""
     UPDATE kb_writer_usage
     SET turns_used = GREATEST(turns_used - CAST(:n AS integer), 0), updated_at = now()
     WHERE tenant_id = CAST(:tenant_id AS uuid) AND period_start = :period_start
-    """
-)
+    """)
 
-_TOKENS_SQL = text(
-    """
+_TOKENS_SQL = text("""
     INSERT INTO kb_writer_usage (id, tenant_id, period_start, turns_used, prompt_tokens,
                                  completion_tokens)
     VALUES (CAST(:id AS uuid), CAST(:tenant_id AS uuid), :period_start, 0,
@@ -83,15 +78,12 @@ _TOKENS_SQL = text(
     SET prompt_tokens = kb_writer_usage.prompt_tokens + CAST(:prompt AS bigint),
         completion_tokens = kb_writer_usage.completion_tokens + CAST(:completion AS bigint),
         updated_at = now()
-    """
-)
+    """)
 
-_GET_SQL = text(
-    """
+_GET_SQL = text("""
     SELECT turns_used FROM kb_writer_usage
     WHERE tenant_id = CAST(:tenant_id AS uuid) AND period_start = :period_start
-    """
-)
+    """)
 
 
 class CapReached(Exception):

@@ -37,7 +37,6 @@ from app.utils.datetime import utcnow_naive
 from app.schemas.presence import CustomerPresence
 from app.utils.staff_redaction import customer_label, redact_staff_session_meta
 
-
 # Set for the duration of a voice turn so the messages it persists are marked
 # `meta["channel"] == "voice"` (transcript lines are not quotable, spec N2-D2).
 voice_channel: ContextVar[bool] = ContextVar("voice_channel", default=False)

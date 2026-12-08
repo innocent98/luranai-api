@@ -11,7 +11,6 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, TimestampMixin, UUIDMixin
 
-
 # Columns that describe the plan itself, not a tenant capability.
 PLAN_META_FIELDS = frozenset(
     {

@@ -9,7 +9,6 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.schemas.customer_engagement import CustomerChannelPostSummary
 from app.schemas.visitor import PublicBusinessDirectoryItem
 
-
 ExploreSort = Literal["popular", "newest", "az"]
 
 

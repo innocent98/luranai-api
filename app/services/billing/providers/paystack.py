@@ -20,7 +20,6 @@ from app.services.billing.providers.base import (
 from app.services.paystack_service import PaystackService
 from app.utils.datetime import parse_iso_datetime
 
-
 _TIMEOUT = httpx.Timeout(connect=5, read=30, write=10, pool=5)
 _ERROR_MESSAGE = "Payment provider error"
 _PLAN_CODE = re.compile(r"[A-Za-z0-9_]{1,100}")

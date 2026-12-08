@@ -54,9 +54,7 @@ def reset_promotional_grants(
     # Remove churned test tenants seeded by create-churned-tenant; the
     # tenant_capabilities FK cascades on delete.
     db.execute(text("DELETE FROM tenants WHERE name LIKE 'churned\\_%' ESCAPE '\\'"))
-    db.execute(
-        text(
-            """
+    db.execute(text("""
             UPDATE auto_signup_grant_config
             SET enabled = FALSE,
                 campaign_code = NULL,
@@ -67,9 +65,7 @@ def reset_promotional_grants(
                 updated_by_admin_id = NULL,
                 updated_by_admin_name = NULL,
                 updated_at = NOW()
-            """
-        )
-    )
+            """))
     db.commit()
 
 

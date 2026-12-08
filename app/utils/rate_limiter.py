@@ -14,7 +14,6 @@ from loguru import logger
 
 from app.core.config import settings
 
-
 # Atomic sliding-window "take a slot if there is one". One round trip, no sleeping:
 # KEYS[1] = zset key; ARGV = now, window_seconds, max_calls, member. Returns 1 when the call was
 # recorded, 0 when the window is full. Because the trim, the count and the add run as one script,
