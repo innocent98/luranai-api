@@ -1,6 +1,6 @@
 # Luran Site Builder — build plan (2026-12-18)
 
-Design: `docs/superpowers/specs/2026-12-18-site-builder-design.md` (read first). Status: **DRAFT, awaiting approval.**
+Design: `docs/superpowers/specs/2026-12-18-site-builder-design.md` (read first). Status: **APPROVED by Adebayo 2026-12-18 ("get started asap, aggressively"); Phases 0, 1, 2 and the Phase 3 harness started the same day.**
 Every phase ends in a **gate**: evidence committed, not a claim. A phase is not "mostly done"; it passes its gate or it is not done.
 Estimates are calendar working days with 2 to 3 parallel build sessions and are **estimates, not commitments**; the spike shows the
 core is tractable, while hosting, domains, security and quality tuning are where schedules slip.
@@ -90,6 +90,7 @@ Repo `luran-dashboard`; builds against the Phase 1 guide.
 - [ ] Publish pipeline: immutable version, SEO regeneration, smoke checks, atomic pointer swap, one-click rollback
 - [ ] Monitoring: uptime for renderer, error rates, cost dashboard per tenant, alerts; runbook SOPs
 - [ ] Backups and restore drill for site tables; takedown drill
+- [ ] Submit the sites domain to the Public Suffix List (so browsers isolate cookies between tenants' sub-domains) and verify it is accepted before GA
 - [ ] Staging and prod deployment wiring (CD), env encryption, no secrets in the renderer
 
 **Gate G6:** staged domain add, publish, rollback and takedown drills done and recorded; restore drill done; runbooks written; prod renderer healthy behind monitoring.
@@ -135,6 +136,22 @@ its pipeline after G2. Each stream session gets a full brief (worktree, branch, 
 | O9 | Paystack checkout approach (Release 2) | subaccounts; confirm platform terms, dispute and refund responsibilities with Paystack first |
 | O10 | Privacy and NDPA handling, tenant data-processing terms | get a lawyer's review of the generated privacy text and terms before GA |
 | O11 | Design partners | choose 5 to 10 existing Luran tenants across the launch industries |
+
+## Decisions recorded 2026-12-18 (Adebayo)
+
+O2 Vercel for Release 1, pending the Phase 0 limits and cost check. O3 `luran-sites` pushed to a private repo (done: `innocent98/luran-sites`). O4 CI unblocked
+by making the API repo temporarily public (**must be set back to private**; the private `luran-sites` repo has the same billing dependency). O5 yes, Anthropic key to be
+added by Adebayo to local and server env (never pasted in chat). O6 as recommended. O7 six launch blueprints, rubric-gated. O8 uploads, offerings photos and our illustration
+set at launch. O9 subaccounts, verify terms first. O10 and O11 are Adebayo's actions (lawyer review; pick 5 to 10 design-partner tenants). O1 open: Adebayo to choose and buy the domain.
+Member logins stay out of scope (the AI says so and offers the nearest supported feature).
+
+## Streams started 2026-12-18
+
+| Stream | Phase | Where | Session |
+|---|---|---|---|
+| RENDER | P0 contract freeze, then P2 | `luran-sites` | site-renderer |
+| BE | P0 benchmark/rubric, then P1 | backend worktree, branch `feature/site-builder-core` | site-generator |
+| QA | P3 harness and resource measurement | `luran-sites` (`src/qa/**`) | site-edit-loop |
 
 ## Risks
 
