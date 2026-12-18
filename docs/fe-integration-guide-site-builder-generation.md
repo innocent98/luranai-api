@@ -899,7 +899,7 @@ HTTP 200
 2. **A new generation replaces the draft.** The previous draft stays in the version list (restorable). If the owner has edited the draft by hand, say so before they press *Generate* again.
 3. **A failed generation is free**; say so ("This did not use one of your generations").
 4. **`claims_not_grounded` is the owner's lever.** The message tells them to add the missing details. Link it to the brief form.
-5. **The meter moves at start, not at the end** (queued counts). If the job fails the number goes back. Refresh `GET /sites/usage` after every terminal state.
+5. **The meter moves at start, not at the end** (queued counts). If the job fails the number goes back. **What counts:** one generation is one charge, however many internal repair or quality rounds it needed; direct (non-AI) edits will never count (B3); only generations and AI chat edits do. Refresh `GET /sites/usage` after every terminal state.
 6. **Blueprint choice:** `auto` is a good default. When the user picks one, send its id; do not invent ids.
 7. **A repeated bad brief is throttled** (`too_many_failed_generations`): tell the owner to check their details or contact support, and when it resets.
 8. **Publishing is rate-limited** (20 a minute per user): `429 rate_limited` with `Retry-After`. First publish of the generated draft, then the 21st within a minute:

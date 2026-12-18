@@ -44,10 +44,21 @@ B1 gave durable storage, plan gates and the ledger, but nothing wrote a site. Th
 * Post-push security reviews on this branch fixed: link default-deny and tel/mailto grounding, failed-job cap bypass by inducing other failure codes, spend lost on crash or when a job was closed under the run, TOCTOU on the one-generation-per-site check.
 
 ## Operate / roll back
-* Ships dark. To run it: deploy the `site_worker` service, set `SITE_BUILDER_ENABLED=true`, make sure `OPENAI_API_KEY` and `SITES_BASE_DOMAIN` are set. Model per task: `SITE_BUILDER_GENERATE_MODEL` (empty = `OPENAI_LLM_MODEL`). **GA is blocked on B5** (brand blocklist, verified e-mail, publish QA).
+* Ships dark. To run it: deploy the `site_worker` service, set `SITE_BUILDER_ENABLED=true`, make sure `OPENAI_API_KEY` and `SITES_BASE_DOMAIN` are set. Model per task: `SITE_BUILDER_GENERATE_MODEL` (empty = `OPENAI_LLM_MODEL`). **GA is blocked on B5** (brand blocklist, publish QA, and the account-state audit: confirm unverified users cannot become active).
 * Kill: `SITE_BUILDER_ENABLED=false` (every route 503). Stop only generation: stop `site_worker`; queued jobs wait, and the reaper closes jobs older than 24 h as failed (free).
 * A wedged queue: jobs stay `queued`; the reaper frees them after 24 h. Watch `site_generation_jobs` for `failed` rates by `error_code` and `cost_usd` by tenant (`usage.cost_by_tenant`).
 * Roll back: revert the branch; no migration. Existing versions stay valid (the validator accepts the B1 envelope's specs after migration).
+
+## What counts against the monthly allowance
+| Action | Counts? |
+|---|---|
+| A generation (one `site_generation_jobs` row of kind `generate`) | **Yes**, one generation, from queued until it fails |
+| The validate and lint repair rounds inside that generation (up to `SITE_BUILDER_MAX_REPAIRS`), the schema fallback and the stall retry | **No extra charge**: they are part of the same job and the same ledger row; only its token cost grows (recorded, never billed to the tenant) |
+| A failed or cancelled generation | No (free) |
+| AI chat edits (B3, kind `edit`) | Yes, one edit each |
+| Direct (non-AI) edits through the ops endpoint (B3) | **No**: they create no job row, so they never reach the meter. Only generations and AI chat edits count. (Code today: only `SiteJobKind.GENERATE/EDIT` rows are counted in `usage.count_jobs`; B3 must keep direct edits job-free.) |
+
+The Anthropic provider key is an optional setting (`ANTHROPIC_API_KEY`, default absent). Absent means the Anthropic provider is disabled (selecting it fails the job with `provider_unavailable`); nothing crashes and the key is never logged.
 
 ## Follow-ups
 * **Design-quality scoring** of the 20 benchmark sites by two raters on the real renderer (rubric gates: blueprint mean >= 3.8, 80% publishable). Needs the RENDER stream's renderer and screenshots.

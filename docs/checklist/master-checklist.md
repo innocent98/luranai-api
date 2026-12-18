@@ -691,12 +691,12 @@ Docs: SOP `docs/sop/site_builder_core.md`; FE guide `docs/fe-integration-guide-s
 - [x] Opus security review of PR #278 fixed on the branch (tombstone, unlimited fallback, slug-check limit and leak, unique-violation match, Cloudinary after commit)
 - [ ] PR merged to `develop` (lead)
 - [ ] Confirm the assumed monthly numbers (Trial preview-only, 3 / 30 generations and edits on Free, 10 / 30 / 100 on paid tiers)
-- [ ] **GA BLOCKER** (B5): verified-e-mail gate on publish (needs a verified flag on users)
+- [ ] **B5 audit**: Account-state audit (B5, no new verification flow): login already requires a verified e-mail (`is_active` is the verified flag; company registration creates the admin inactive and `auth_service.authenticate_user` refuses login until verified). Confirm no path creates an active user without verification (team invites, platform-admin-created users, e-mail change, social or other signup) and that a deactivated user cannot publish and their sites stop being served; report any gap to the lead with file:line
 - [ ] Endpoints for domains and assets (B4/Phase 6) and reports (B5); staff suspend/restore (B5); custom-domain hostnames get the same retirement hold as slugs
 - [x] (B2) `publish()`, `create_version` and `restore` run the full vendored contract validator (publish and restore migrate older specs first)
 - [x] (B2) publish rate limit (20/min per user); failed jobs count toward a monthly cap (10) so induced failures cannot burn tokens
 - [ ] **B4**: a site whose tenant lost `can_publish_site` stops being served after a configurable grace period (default 14 days, Adebayo decides the final value); unpublish on lapse reversible on re-upgrade
-- [ ] **GA BLOCKER, hard gate before `SITE_BUILDER_ENABLED` can be true (B5)**: fuzzy brand blocklist (substring, leetspeak, homoglyph: `mypaypal`, `paypa1`, `gtbankng` pass today), verified-email gate, publish QA gate
+- [ ] **GA BLOCKER, hard gate before `SITE_BUILDER_ENABLED` can be true (B5)**: fuzzy brand blocklist (substring, leetspeak, homoglyph: `mypaypal`, `paypa1`, `gtbankng` pass today), publish QA gate (plus the account-state audit above)
 - [ ] Extend `GET /tenant/entitlements` with the builder features when the dashboard needs them
 
 
@@ -712,5 +712,6 @@ Docs: SOP `docs/sop/site_builder_generation.md`; FE guide `docs/fe-integration-g
 - [x] Frozen 20-brief benchmark: 20/20 generated, 20/20 clean on the machine-checkable automatic fails, $0.0029 a site, p50 21 s, p95 38 s
 - [ ] **Design-quality scoring** of the 20 benchmark sites (two raters, real renderer, rubric thresholds: blueprint mean >= 3.8, 80% publishable) — needs RENDER stream screenshots
 - [ ] Re-sync the contract from the `contract-v1` tag once it exists
+- [ ] **B4 inputs from the renderer** (luran-sites PR #5): machine-readable public-API schemas `schema/public-api-*.schema.json` and the executable mock `src/api/mock-server.ts` are the reference for statuses, error codes and ETag/304; `GET /public/sites/{siteId}/hosts` is required (the renderer's revalidate maps `site:`/`bound:` tags to hosts); preview JWT EdDSA, header `typ: luran-preview`, claims iss/aud/sub/ver/iat/exp(<=30 min)/jti; a published-but-invalid spec makes the renderer answer 503, so published specs must pass `parseSiteSpec`; additive contract field `testimonials.liveReviews?` (re-sync the contract)
 - [ ] Deploy `site_worker` before `SITE_BUILDER_ENABLED` is ever true; confirm `OPENAI_API_KEY` is in its environment
-- [ ] Anthropic client behind the slot (needs the SDK and `ANTHROPIC_API_KEY`)
+- [ ] Anthropic client behind the slot (needs the SDK; `ANTHROPIC_API_KEY` is already an optional setting, absent = provider disabled, never logged)

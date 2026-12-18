@@ -1217,7 +1217,7 @@ Treat `site_builder_disabled` as "hide the Website entry in the navigation", not
 
 ## 9. Not available in B1 (do not build against)
 
-AI edit endpoints (generation is available since B2: see `docs/fe-integration-guide-site-builder-generation.md`), preview links, custom domains, image upload, abuse reporting, the public read API used by the renderer, suspend/restore by staff, publish gate for verified e-mail (no verified flag exists on users yet; planned for the abuse stream).
+AI edit endpoints (generation is available since B2: see `docs/fe-integration-guide-site-builder-generation.md`), preview links, custom domains, image upload, abuse reporting, the public read API used by the renderer, suspend/restore by staff, a separate verified-e-mail gate (not needed: every signed-in user has already verified their e-mail, since login requires it).
 
 ## 10. Verification table
 
