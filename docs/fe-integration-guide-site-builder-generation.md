@@ -526,6 +526,8 @@ All flat `{code, message, ...}` unless noted. Switch on `code`.
 |---|---|---|---|
 | No / malformed `Idempotency-Key` | 422 | `idempotency_key_required` | `02` |
 | Brief fails validation | 422 | `invalid_brief` (+ `errors[]` of `{code, path, message}`, at most 25) | `03`, `04` |
+| A brief image (photo, logo, offering picture) is hosted outside Luran's media library | 422 | `invalid_brief` with an error `image_host_not_allowed` at `images[i]`, `brand.logoUrl` or `offerings[i].imageUrl` (**NOT LIVE**: added after the captures; shape from `tests/site_builder/test_review_fixes.py`) | none |
+| The feature was switched off or the plan lapsed while the job waited | job ends `canceled` with `error.code` `feature_disabled` or `plan_changed`; it does not count against the allowance (**NOT LIVE**, tests only) | none |
 | Unknown blueprint | 422 | `unknown_blueprint` (+ `allowed[]`) | `05` |
 | Not a tenant admin | 403 | `{"detail": ...}` (framework shape) | `06` |
 | Site missing or another tenant's | 404 | `site_not_found` | `07` |
@@ -962,3 +964,5 @@ Only the first publish call is captured; calls 2 to 20 returned 200 and are not 
 | `queue_unavailable` 503 | **NOT LIVE** (needs Redis down; tested) |
 | `job_not_found` 404 | **NOT LIVE** (tested) |
 | Timings and cost | measured on 20 real briefs (`docs/site-builder/benchmark-runs/2026-12-18-gpt-6-luna-b2/summary.md`): median 21 s, p95 38 s, about $0.003 a site |
+
+**Update after the security review:** owners' offers and claims are now grounded only by the business description, offerings, FAQs and opening hours, not by the free-form message or by customer reviews. If the owner says "we offer free delivery" only in their message, the draft is refused with `claims_not_grounded`; tell them to add it to the business description or an FAQ. Brief images must be uploaded to Luran's media library (see `image_host_not_allowed` above).

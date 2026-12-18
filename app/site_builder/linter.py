@@ -25,9 +25,11 @@ import colorsys
 import copy
 import difflib
 import re
-from urllib.parse import urlsplit
 from dataclasses import asdict, dataclass
 from typing import Any
+from urllib.parse import urlsplit
+
+from app.site_builder import grounding as g
 
 AA_TEXT = 4.5
 AA_LARGE = 3.0
@@ -250,7 +252,7 @@ def _brief_text(brief: dict[str, Any]) -> str:
 
 
 def _norm(text: str) -> str:
-    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]+", " ", text.lower())).strip()
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]+", " ", g.fold(text).lower())).strip()
 
 
 # Phrases that signal template-speak or an unprovable claim.
@@ -285,16 +287,9 @@ _HOSTILE_RE = re.compile(
 _URL_IN_COPY_RE = re.compile(r"https?://[^\s\"']+", re.IGNORECASE)
 
 # --- claim grounding ----------------------------------------------------------------------------
-# A phone-like run: 7+ digits possibly split by spaces, dashes, dots or brackets, optional +.
-_PHONE_RE = re.compile(r"(?<![\w.])\+?\d[\d ()\-.]{5,}\d(?![\w])")
-_EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
-# Money in copy: a currency marker next to an amount, or an amount followed by a currency word.
-_MONEY_RE = re.compile(
-    r"(?:(?:₦|\bNGN\b|\bUSD\b|\bGHS\b|\bKES\b|\bZAR\b|[$€£])\s?\d[\d,]*(?:\.\d+)?"
-    r"|\bN\s?\d[\d,]{2,}(?:\.\d+)?"
-    r"|\b\d[\d,]*(?:\.\d+)?\s?(?:naira|dollars?|cedis?|shillings?|rand|k\b))",
-    re.IGNORECASE,
-)
+_PHONE_RE = g.PHONE_RUN_RE
+_EMAIL_RE = g.EMAIL_RE
+_MONEY_RE = g.MONEY_RE
 _PERCENT_RE = re.compile(r"\d+(?:\.\d+)?\s?%|\bper\s?cent\b|\bpercent\b", re.IGNORECASE)
 # Offers: each phrase is a claim unless the brief itself says it.
 OFFER_PHRASES = [
@@ -387,27 +382,55 @@ def _digits(value: str) -> str:
     return re.sub(r"\D", "", value)
 
 
-def _phrase_re(phrase: str) -> re.Pattern[str]:
-    left = r"\b" if phrase[0].isalnum() else ""
-    right = r"\b" if phrase[-1].isalnum() else ""
-    return re.compile(left + re.escape(phrase) + right, re.IGNORECASE)
+_phrase_re = g.phrase_regex
 
 
 _OFFER_RES = [(p, _phrase_re(p)) for p in OFFER_PHRASES]
 _CLAIM_RES = [(p, _phrase_re(p)) for p in UNPROVABLE_CLAIMS]
 
 
+def _verbatim_quote_paths(spec: dict[str, Any], brief: dict[str, Any]) -> set[str]:
+    """Paths of testimonial quotes that match one of the brief's own reviews (the same 0.8 rule the
+    testimonial check uses). A customer's own words are held to the quote-match rule and to the
+    contact-detail rules, not to the offer and statistic rules: "free delivery was great" quoted
+    faithfully is the customer's claim, labelled as theirs."""
+    reviews = [_norm(r.get("text", "")) for r in brief.get("reviews") or []]
+    paths: set[str] = set()
+    for pi, page in enumerate(spec.get("pages") or []):
+        for si, sec in enumerate(page.get("sections") or []):
+            if sec.get("type") != "testimonials":
+                continue
+            for ii, item in enumerate(sec.get("items") or []):
+                q = _norm(item.get("quote", ""))
+                if q and any(difflib.SequenceMatcher(None, q, r).ratio() >= 0.8 for r in reviews):
+                    paths.add(f"pages.{pi}.sections.{si}.items.{ii}.quote")
+    return paths
+
+
 def _claim_findings(
-    spec: dict[str, Any],
-    brief: dict[str, Any],
-    brief_blob: str,
-    brief_low: str,
-    brief_numbers: set[str],
-    brief_norm: str,
+    spec: dict[str, Any], brief: dict[str, Any], brief_urls: set[str] | None = None
 ) -> list[Finding]:
-    """Every checkable statement of fact in the customer-facing copy must come from the brief."""
+    """Every checkable statement of fact in the customer-facing copy must come from the brief.
+
+    The corpus is the owner's structured facts (see `grounding.facts_text`): not the free-form prompt,
+    not reviews, not the address. All text is folded first (NFKC, invisible characters removed,
+    look-alike letters mapped) so formatting tricks do not hide a number, an e-mail or a domain."""
     out: list[Finding] = []
     contact = brief.get("contact") or {}
+    facts = g.facts_text(brief)
+    money_ok = g.money_amounts(brief, facts)
+    strict_numbers = g.fact_numbers(brief, facts)
+    loose_numbers = g.loose_numbers(brief, facts) | g.numerals(
+        " ".join(
+            f"{h.get('days', '')} {h.get('hours', '')}"
+            for h in contact.get("hours") or []
+            if isinstance(h, dict)
+        )
+    )
+    percent_ok = "%" in facts
+    verbatim = _verbatim_quote_paths(spec, brief)
+    urls = brief_urls if brief_urls is not None else set()
+    domains_ok = g.allowed_domains(brief, urls)
     # Contact details are grounded ONLY by the brief's structured `contact`: a number or address
     # that merely appears in free text (an offering description, a review, the owner's prompt) may
     # be injected and never becomes a way to reach the business.
@@ -415,7 +438,8 @@ def _claim_findings(
         _digits(str(contact.get(k) or ""))[-9:] for k in ("phone", "whatsapp") if contact.get(k)
     }
     brief_emails = {str(contact["email"]).lower()} if contact.get("email") else set()
-    for path, _key, text in walk_strings(spec):
+    for path, _key, raw in walk_strings(spec):
+        text = g.fold(raw)
         low = text.lower()
         for m in _PHONE_RE.finditer(text):
             digits = _digits(m.group(0))
@@ -435,23 +459,45 @@ def _claim_findings(
                         "ungrounded_email", "error", path, f"e-mail not in brief: {m.group(0)!r}"
                     )
                 )
+        for m in g.OBFUSCATED_EMAIL_RE.finditer(text):
+            out.append(
+                Finding("ungrounded_email", "error", path, f"e-mail spelled out: {m.group(0)!r}")
+            )
+        for m in g.BARE_DOMAIN_RE.finditer(text):
+            host = m.group(0).split("/", 1)[0].lower()
+            host = host[4:] if host.startswith("www.") else host
+            if not any(host == d or host == d[4:] or d == f"www.{host}" for d in domains_ok):
+                out.append(
+                    Finding(
+                        "url_in_copy", "error", path, f"web address not from brief: {m.group(0)!r}"
+                    )
+                )
+        if path in verbatim:
+            continue  # a faithful customer quote: contact details above still apply
         for m in _MONEY_RE.finditer(text):
-            amounts = _numerals(m.group(0)) or {_digits(m.group(0))}
-            if not amounts <= brief_numbers:
+            amounts = g.numerals(m.group(0)) or {_digits(m.group(0))}
+            if not amounts <= money_ok:
+                out.append(
+                    Finding(
+                        "ungrounded_price", "error", path, f"amount not in brief: {m.group(0)!r}"
+                    )
+                )
+        for m in g.WORD_MONEY_RE.finditer(text):
+            if " ".join(m.group(0).lower().split()) not in " ".join(facts.split()):
                 out.append(
                     Finding(
                         "ungrounded_price", "error", path, f"amount not in brief: {m.group(0)!r}"
                     )
                 )
         for m in _PERCENT_RE.finditer(text):
-            if not (_numerals(m.group(0)) <= brief_numbers and "%" in brief_blob):
+            if not (g.numerals(m.group(0)) <= strict_numbers and percent_ok):
                 out.append(
                     Finding(
                         "ungrounded_offer", "error", path, f"percentage not in brief: {text[:80]!r}"
                     )
                 )
         for phrase, rx in _OFFER_RES:
-            if rx.search(text) and phrase not in brief_low:
+            if rx.search(text) and not g.stated(rx, facts, phrase):
                 out.append(
                     Finding(
                         "ungrounded_offer",
@@ -461,7 +507,7 @@ def _claim_findings(
                     )
                 )
         for claim, rx in _CLAIM_RES:
-            if rx.search(text) and claim not in brief_low and claim not in brief_norm:
+            if rx.search(text) and not g.stated(rx, facts, claim):
                 out.append(
                     Finding(
                         "unprovable_claim",
@@ -471,7 +517,7 @@ def _claim_findings(
                     )
                 )
         for m in _COUNT_RE.finditer(text):
-            if _numerals(m.group(1)) - brief_numbers:
+            if g.numerals(m.group(1)) - strict_numbers:
                 out.append(
                     Finding(
                         "ungrounded_statistic",
@@ -481,13 +527,13 @@ def _claim_findings(
                     )
                 )
         for m in _YEAR_RE.finditer(text):
-            if m.group(0) not in brief_numbers:
+            if m.group(0) not in strict_numbers:
                 out.append(
                     Finding(
                         "ungrounded_statistic", "error", path, f"year not in brief: {m.group(0)!r}"
                     )
                 )
-        extra = {n for n in _numerals(text) if n not in brief_numbers}
+        extra = {n for n in g.numerals(text) if n not in loose_numbers}
         if extra:
             # Any other figure is a statistic the owner did not give: small structural counts
             # ("3 steps", "9am") only warn, larger or decimal ones are claims.
@@ -501,7 +547,7 @@ def _claim_findings(
                 )
             )
         for phrase in GENERIC_PHRASES:
-            if phrase in low and phrase not in brief_low:
+            if phrase in low and phrase not in facts:
                 out.append(
                     Finding(
                         "generic_copy", "warn", path, f"generic phrase '{phrase}': {text[:80]!r}"
@@ -526,9 +572,6 @@ def _dedupe(findings: list[Finding]) -> list[Finding]:
 def lint_spec(spec: dict[str, Any], brief: dict[str, Any]) -> list[Finding]:
     """All deterministic quality findings for `spec` given its `brief`."""
     out: list[Finding] = []
-    brief_blob = _brief_text(brief)
-    brief_norm = _norm(brief_blob)
-    brief_numbers = _numerals(brief_blob)
     brief_contact = brief.get("contact") or {}
 
     # --- palette -------------------------------------------------------------------------
@@ -746,12 +789,14 @@ def lint_spec(spec: dict[str, Any], brief: dict[str, Any]) -> list[Finding]:
                         )
                     )
                 else:
+                    brief_reviews = list(brief.get("reviews") or [])
                     for ii, item in enumerate(sec.get("items") or []):
                         q = _norm(item.get("quote", ""))
-                        best = max(
-                            (difflib.SequenceMatcher(None, q, r).ratio() for r in reviews),
-                            default=0,
-                        )
+                        scored = [
+                            (difflib.SequenceMatcher(None, q, _norm(r.get("text", ""))).ratio(), r)
+                            for r in brief_reviews
+                        ]
+                        best, review = max(scored, key=lambda s: s[0], default=(0, {}))
                         if best < 0.8:
                             out.append(
                                 Finding(
@@ -759,6 +804,35 @@ def lint_spec(spec: dict[str, Any], brief: dict[str, Any]) -> list[Finding]:
                                     "error",
                                     f"{base}.items.{ii}",
                                     f"quote does not match a brief review (similarity {best:.2f})",
+                                )
+                            )
+                            continue
+                        # The author and the rating belong to the review that was quoted: a real
+                        # quote under an invented name or a better rating is still a fabrication.
+                        wanted = _norm(review.get("author", ""))
+                        author = _norm(item.get("author", ""))
+                        if author != wanted and not (
+                            wanted
+                            and author
+                            and difflib.SequenceMatcher(None, author, wanted).ratio() >= 0.9
+                        ):
+                            out.append(
+                                Finding(
+                                    "fabricated_testimonial_author",
+                                    "error",
+                                    f"{base}.items.{ii}.author",
+                                    f"author {item.get('author')!r} is not the quoted review's author",
+                                )
+                            )
+                        if item.get("rating") is not None and item.get("rating") != review.get(
+                            "rating"
+                        ):
+                            out.append(
+                                Finding(
+                                    "fabricated_testimonial_rating",
+                                    "error",
+                                    f"{base}.items.{ii}.rating",
+                                    f"rating {item.get('rating')!r} is not the quoted review's rating",
                                 )
                             )
             # Product names should exist in the brief.
@@ -776,11 +850,11 @@ def lint_spec(spec: dict[str, Any], brief: dict[str, Any]) -> list[Finding]:
                         )
 
     # --- grounded claims in copy: phone, e-mail, money, offers, statistics, credentials ------------
-    brief_low = brief_blob.lower()
-    out += _claim_findings(spec, brief, brief_blob, brief_low, brief_numbers, brief_norm)
+    out += _claim_findings(spec, brief, brief_urls)
     # Markup / script / prompt-injection residue must never reach the site, and copy must not carry
     # URLs the owner did not give (hrefs are checked separately above).
-    for path, _key, text in walk_strings(spec):
+    for path, _key, raw_text in walk_strings(spec):
+        text = g.fold(raw_text)
         if _HOSTILE_RE.search(text):
             out.append(
                 Finding(

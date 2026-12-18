@@ -346,7 +346,7 @@ def generate_site(
         request=payload,
     )
     if not created:
-        if (job.request or {}).get("brief_digest") != payload["brief_digest"]:
+        if (job.request or {}).get("request_digest") != payload["request_digest"]:
             raise SiteError(
                 409,
                 "idempotency_key_reused",

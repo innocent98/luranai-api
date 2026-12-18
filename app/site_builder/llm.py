@@ -39,11 +39,15 @@ class ModelCallError(Exception):
         status: int | None = None,
         schema_rejected: bool = False,
         retryable: bool = False,
+        timed_out: bool = False,
     ):
         super().__init__(message)
         self.status = status
         self.schema_rejected = schema_rejected
         self.retryable = retryable
+        # The request was sent and the provider may have kept generating (and billing) after we
+        # stopped waiting; a refused connection, by contrast, cost nothing.
+        self.timed_out = timed_out
 
 
 class ProviderUnavailable(ModelCallError):
@@ -167,6 +171,10 @@ class OpenAIClient:
                 w in text.lower() for w in ("schema", "response_format", "strict")
             )
             raise ModelCallError(text[:600], status=400, schema_rejected=rejected) from exc
+        except self._openai.APITimeoutError as exc:
+            raise ModelCallError(
+                str(exc)[:600], status=None, retryable=True, timed_out=True
+            ) from exc
         except self._openai.APIError as exc:
             status = getattr(exc, "status_code", None)
             raise ModelCallError(

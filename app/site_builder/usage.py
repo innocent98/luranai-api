@@ -67,6 +67,7 @@ TENANT_CAUSED_FAILURES = ("claims_not_grounded", "invalid_output")
 # crafted brief could be what caused it: these count too (a platform incident is a handful a month,
 # well under the cap).
 RAN_THEN_DIED = ("internal_error", "worker_lost")
+MODEL_FAILURES = ("model_error", "timed_out")
 
 
 def count_failed_jobs(
@@ -91,6 +92,10 @@ def count_failed_jobs(
                 or_(
                     SiteGenerationJob.error_code.in_(TENANT_CAUSED_FAILURES),
                     SiteGenerationJob.error_code.in_(RAN_THEN_DIED)
+                    & (SiteGenerationJob.attempts > 0),
+                    # A provider timeout or error after the call started may have been billed even
+                    # though no usage came back.
+                    SiteGenerationJob.error_code.in_(MODEL_FAILURES)
                     & (SiteGenerationJob.attempts > 0),
                     SiteGenerationJob.cost_usd > 0,
                     SiteGenerationJob.input_tokens > 0,

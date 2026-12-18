@@ -78,10 +78,24 @@ class CostMeter:
     usd: float = 0.0
     unknown_models: set[str] = field(default_factory=set)
     calls: int = 0
+    estimated_calls: int = 0  # calls that failed without a usage report (a timeout): see below
 
     def record(self, model: str, usage: Usage) -> None:
         self.usage.add(usage)
         self.calls += 1
+        cost = cost_usd(model, usage)
+        if cost is None:
+            self.unknown_models.add(model)
+        else:
+            self.usd += cost
+
+    def record_estimate(self, model: str, input_tokens: int, max_output_tokens: int) -> None:
+        """A call that timed out may still have been generated and billed in full, and the provider
+        reports no usage for it. Record the worst case (the prompt we sent, the whole output budget)
+        so the job's cost, the failed-job cap and the cost report do not treat it as free."""
+        usage = Usage(input_tokens=input_tokens, output_tokens=max_output_tokens)
+        self.usage.add(usage)
+        self.estimated_calls += 1
         cost = cost_usd(model, usage)
         if cost is None:
             self.unknown_models.add(model)
