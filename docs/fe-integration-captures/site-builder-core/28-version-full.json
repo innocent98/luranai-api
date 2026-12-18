@@ -1,0 +1,48 @@
+{
+  "scenario": "version-full",
+  "note": "The only response that carries `spec`. Note the platform stamped `slug`.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/6140529c-90b9-428f-9661-5cb338b5cbed/versions/cd6ba27a-35a3-46a1-8604-4d2b6cdf6efb",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "id": "cd6ba27a-35a3-46a1-8604-4d2b6cdf6efb",
+        "version_no": 1,
+        "author_type": "ai",
+        "author_user_id": null,
+        "source": "generate",
+        "parent_version_id": null,
+        "note": null,
+        "summary": "Generated Kitchen v1",
+        "schema_version": 1,
+        "spec_bytes": 166,
+        "is_draft": false,
+        "is_published": false,
+        "created_at": "2026-12-18T18:40:30.105045+01:00",
+        "spec": {
+          "meta": {
+            "name": "Kitchen v1",
+            "locale": "en",
+            "currency": "NGN"
+          },
+          "slug": "mama-nkechis-kitchen",
+          "pages": [
+            {
+              "id": "home",
+              "slug": "",
+              "title": "Home",
+              "sections": []
+            }
+          ],
+          "version": 1
+        }
+      }
+    }
+  }
+}

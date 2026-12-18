@@ -1,0 +1,19 @@
+{
+  "scenario": "kill-switch-off-create",
+  "note": "Same API, flag off.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites",
+    "headers": {},
+    "body": {
+      "name": "x"
+    }
+  },
+  "response": {
+    "status": 503,
+    "body": {
+      "code": "site_builder_disabled",
+      "message": "The website builder is not available yet."
+    }
+  }
+}

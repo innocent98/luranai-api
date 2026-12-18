@@ -1,0 +1,31 @@
+{
+  "scenario": "create-extra-field",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "name": "x",
+      "tenant_id": "9d8d0097-1010-4cf7-a037-32f4fda180f8"
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "detail": [
+        {
+          "type": "extra_forbidden",
+          "loc": [
+            "body",
+            "tenant_id"
+          ],
+          "msg": "Extra inputs are not permitted",
+          "input": "9d8d0097-1010-4cf7-a037-32f4fda180f8"
+        }
+      ]
+    }
+  }
+}

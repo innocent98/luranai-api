@@ -1,0 +1,16 @@
+{
+  "scenario": "kill-switch-off-list",
+  "note": "API started with SITE_BUILDER_ENABLED=false. No token needed to see it.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites",
+    "headers": {}
+  },
+  "response": {
+    "status": 503,
+    "body": {
+      "code": "site_builder_disabled",
+      "message": "The website builder is not available yet."
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "scenario": "delete-published",
+  "note": "",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/sites/6140529c-90b9-428f-9661-5cb338b5cbed",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "code": "site_published",
+      "message": "Unpublish the site before deleting it."
+    }
+  }
+}

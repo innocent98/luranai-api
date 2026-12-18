@@ -1,0 +1,23 @@
+{
+  "scenario": "create-slug-reserved",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "name": "x",
+      "slug": "admin"
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "code": "slug_invalid",
+      "message": "That address is not available.",
+      "reason": "reserved"
+    }
+  }
+}

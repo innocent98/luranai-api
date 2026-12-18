@@ -1,0 +1,26 @@
+{
+  "scenario": "slug-check-reserved",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/slug-check?slug=admin",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "slug": "admin",
+        "available": false,
+        "reason": "reserved",
+        "suggestions": [
+          "admin-site",
+          "admin-site-2",
+          "admin-site-3"
+        ]
+      }
+    }
+  }
+}

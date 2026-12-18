@@ -1,0 +1,20 @@
+{
+  "scenario": "free-publish",
+  "note": "Free may generate and preview one draft but cannot publish.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/854b5ed7-0bea-4794-8269-3e13b7bcd519/publish",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "code": "feature_not_in_plan",
+      "feature": "site_publish",
+      "min_tier": "lite",
+      "message": "Your plan does not include publishing a website. Upgrade to Lite to use it."
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "scenario": "usage-free",
+  "note": "Free: one draft, cannot publish.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/usage",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "tier": "free",
+        "sites": {
+          "enabled": true,
+          "limit": 1,
+          "used": 0
+        },
+        "generations": {
+          "enabled": true,
+          "limit": 3,
+          "used": 0
+        },
+        "edits": {
+          "enabled": true,
+          "limit": 30,
+          "used": 0
+        },
+        "can_publish": false,
+        "can_use_custom_domain": false,
+        "can_export": false,
+        "resets_at": "2027-01-01T00:00:00+00:00"
+      }
+    }
+  }
+}

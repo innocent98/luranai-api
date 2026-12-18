@@ -1,0 +1,21 @@
+{
+  "scenario": "create-empty-name",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "name": " "
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "code": "name_invalid",
+      "message": "A site name must be 1 to 120 characters."
+    }
+  }
+}

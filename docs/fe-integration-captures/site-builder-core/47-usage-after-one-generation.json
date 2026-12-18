@@ -1,0 +1,38 @@
+{
+  "scenario": "usage-after-one-generation",
+  "note": "One succeeded generation job was written to the ledger with the same functions the generator will use (B2).",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/usage",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "tier": "professional",
+        "sites": {
+          "enabled": true,
+          "limit": 3,
+          "used": 3
+        },
+        "generations": {
+          "enabled": true,
+          "limit": 30,
+          "used": 1
+        },
+        "edits": {
+          "enabled": true,
+          "limit": 1000,
+          "used": 0
+        },
+        "can_publish": true,
+        "can_use_custom_domain": true,
+        "can_export": false,
+        "resets_at": "2027-01-01T00:00:00+00:00"
+      }
+    }
+  }
+}

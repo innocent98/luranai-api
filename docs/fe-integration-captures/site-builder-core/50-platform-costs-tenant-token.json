@@ -1,0 +1,17 @@
+{
+  "scenario": "platform-costs-tenant-token",
+  "note": "A tenant token is not a platform admin.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/platform/site-builder/costs",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 401,
+    "body": {
+      "detail": "Could not validate credentials"
+    }
+  }
+}

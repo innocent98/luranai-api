@@ -1,0 +1,26 @@
+{
+  "scenario": "slug-check-invalid",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/slug-check?slug=-bad--slug",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "slug": "-bad--slug",
+        "available": false,
+        "reason": "invalid_characters",
+        "suggestions": [
+          "bad-slug",
+          "bad-slug-2",
+          "bad-slug-3"
+        ]
+      }
+    }
+  }
+}

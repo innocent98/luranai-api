@@ -1,0 +1,30 @@
+{
+  "scenario": "create-unknown-blueprint",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "name": "x",
+      "blueprint": "pizza"
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "code": "blueprint_invalid",
+      "message": "Unknown blueprint.",
+      "allowed": [
+        "retail_store",
+        "restaurant",
+        "salon_services",
+        "professional_services",
+        "education_training",
+        "real_estate_agency"
+      ]
+    }
+  }
+}

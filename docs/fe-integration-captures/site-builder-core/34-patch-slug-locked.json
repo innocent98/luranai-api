@@ -1,0 +1,21 @@
+{
+  "scenario": "patch-slug-locked",
+  "note": "",
+  "request": {
+    "method": "PATCH",
+    "path": "/api/v1/sites/6140529c-90b9-428f-9661-5cb338b5cbed",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "slug": "other-name"
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "code": "slug_locked",
+      "message": "The address of a site that has been published cannot change."
+    }
+  }
+}

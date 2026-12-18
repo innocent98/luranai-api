@@ -678,3 +678,18 @@ Docs: plan `docs/superpowers/plans/2026-10-30-sidecar-redis-isolation.md`; SOP `
 - [ ] Agent app: the live takeover screen shows no earlier Luran-AI turns (by design: the WebSocket replay carries only customer and human-agent turns); give agents the AI context (Flutter release)
 - [ ] Re-confirm the staging API memory floor (768m) after `cd.yml` reaches `main`: automatic deploys use main's workflow file, so the floor only applied to the manual dispatch run
 
+
+## Site Builder, core backend (B1) — BUILT 2026-12-18, PR open to `develop` (nests under the "Site Builder" module that PR #277 adds)
+Docs: SOP `docs/sop/site_builder_core.md`; FE guide `docs/fe-integration-guide-site-builder-core.md` (53 live captures). Branch `feature/site-builder-core`. Ships dark: `SITE_BUILDER_ENABLED=false`.
+- [x] Migrations `sb10` (six tables, immutability trigger) and `sb20` (six capability columns, backfill respecting overrides); single head; real up/down/up on a scratch Postgres
+- [x] Immutable version store, draft and published pointers, restore-as-new-version, publish/unpublish, retention of 100 versions
+- [x] Plan entitlements (Free preview-only via `can_publish_site`, Lite 1 / Professional 3 / Growth 10 sites, monthly generation and edit allowances), plan catalog, parity tests
+- [x] Credits ledger (`site_generation_jobs`): idempotency key, failed jobs free, advisory-locked limit check, per-tenant cost metric and platform cost view
+- [x] Slug allocation: reserved words, brand tokens, platform-wide unique, locked after first publish, suggestions
+- [x] Tenant API `/api/v1/sites` with cross-tenant 404 tests on every endpoint; kill switch
+- [x] Account purge covers the six tables (completeness guard extended)
+- [ ] PR merged to `develop` (lead) after the Opus review of the publish path and tenant isolation
+- [ ] Confirm the assumed monthly numbers (Trial preview-only, 3 / 30 generations and edits on Free, 10 / 30 / 100 on paid tiers)
+- [ ] Verified-e-mail gate on publish (needs a verified flag on users; B5)
+- [ ] Endpoints for domains, assets and reports (later phases); staff suspend/restore (B5)
+- [ ] Extend `GET /tenant/entitlements` with the builder features when the dashboard needs them

@@ -1,0 +1,36 @@
+{
+  "scenario": "versions-page",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/6140529c-90b9-428f-9661-5cb338b5cbed/versions?limit=1",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "id": "6f7a8465-947e-43c7-a0b7-bc9d746dc680",
+          "version_no": 2,
+          "author_type": "ai",
+          "author_user_id": null,
+          "source": "generate",
+          "parent_version_id": "cd6ba27a-35a3-46a1-8604-4d2b6cdf6efb",
+          "note": null,
+          "summary": "Generated Kitchen v2",
+          "schema_version": 1,
+          "spec_bytes": 166,
+          "is_draft": true,
+          "is_published": false,
+          "created_at": "2026-12-18T18:40:30.111160+01:00"
+        }
+      ],
+      "meta": {
+        "next_before": 2
+      }
+    }
+  }
+}
