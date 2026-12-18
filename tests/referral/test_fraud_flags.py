@@ -96,10 +96,9 @@ def _url_source(db, tenant, url) -> None:
     db.flush()
 
 
-def _payment(db, tenant, *, signature="SIG_fake_a", status="success", data="default", legacy=False):
+def _payment(db, tenant, *, signature="SIG_fake_a", status="success", data="default"):
     """Stored as the webhook does: the ``data`` object of a charge.success event goes through
-    ``record_provider_payload`` (keyed fingerprint, no readable payload). ``legacy=True`` stores
-    it the way the app did before: plaintext in ``paystack_data``, not yet migrated."""
+    ``record_provider_payload`` (keyed fingerprint, no readable payload)."""
     if data == "default":
         data = {
             "reference": f"ref_{uuid4().hex[:10]}",
@@ -123,10 +122,7 @@ def _payment(db, tenant, *, signature="SIG_fake_a", status="success", data="defa
         tier="lite",
         billing_cycle="monthly",
     )
-    if legacy:
-        row.paystack_data = data
-    else:
-        record_provider_payload(row, data)
+    record_provider_payload(row, data)
     db.add(row)
     db.flush()
 
@@ -307,22 +303,9 @@ def test_the_check_reads_the_hash_not_the_payload(db):
     _payment(db, a, signature="SIG_fake_same")
     _payment(db, b, signature="SIG_fake_same")
     rows = db.query(PaymentTransaction).filter(PaymentTransaction.tenant_id.in_([a.id, b.id]))
-    assert all(r.paystack_data is None and r.card_fingerprint_hash for r in rows)
+    assert all(r.card_fingerprint_hash for r in rows)
     assert all("SIG_fake_same" not in r.card_fingerprint_hash for r in rows)
     assert evaluate_flags(db, a.id) == ["shared_card"]
-
-
-def test_unmigrated_legacy_rows_still_count_and_mix_with_migrated_ones(db):
-    marketer = _marketer(db)
-    a, b, c = _tenant(db), _tenant(db), _tenant(db)
-    for tenant in (a, b, c):
-        _attribute(db, tenant, marketer)
-    _payment(db, a, signature="SIG_fake_same", legacy=True)  # not migrated yet
-    _payment(db, b, signature="SIG_fake_same")  # new storage
-    _payment(db, c, signature="SIG_fake_other", legacy=True)
-    assert evaluate_flags(db, a.id) == ["shared_card"]
-    assert evaluate_flags(db, b.id) == ["shared_card"]
-    assert evaluate_flags(db, c.id) == []
 
 
 def test_changing_the_fingerprint_key_stops_old_hashes_matching(db, monkeypatch):
@@ -359,8 +342,6 @@ def test_payload_without_signature_or_authorization_is_skipped_silently(db):
     for payload in odd_payloads:
         _payment(db, a, data=payload)
         _payment(db, b, data=payload)
-        _payment(db, a, data=payload, legacy=True)
-        _payment(db, b, data=payload, legacy=True)
     assert evaluate_flags(db, a.id) == []
     assert evaluate_flags(db, b.id) == []
 

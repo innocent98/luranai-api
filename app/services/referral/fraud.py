@@ -15,14 +15,12 @@ from dataclasses import dataclass
 from datetime import timedelta
 from uuid import UUID
 
-from loguru import logger
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db.models.payment import PaymentTransaction
 from app.db.models.referral import ReferralAttribution, SignupOrigin
 from app.db.models.tenant import Tenant
-from app.services.billing.payment_data import payload_fingerprint
 from app.services.referral.domains import tenant_domain_sources
 
 SHARED_DOMAIN = "shared_domain"
@@ -88,30 +86,16 @@ def shared_domain_tenants(db: Session, tenant_id: UUID) -> list[SharedDomainMatc
 
 
 def _card_fingerprints(rows) -> set[str]:
-    """Card fingerprints of the given ``(card_fingerprint_hash, paystack_data)`` rows.
-
-    The stored keyed hash is what counts. A row ``scripts/migrate_paystack_data.py`` has not
-    reached yet still has the payload in the legacy plaintext column: its fingerprint is
-    derived from that, so the check works before, during and after the migration.
-    """
-    fingerprints: set[str] = set()
-    for stored, legacy_payload in rows:
-        try:
-            fingerprint = stored or payload_fingerprint(legacy_payload)
-        except Exception:  # noqa: BLE001 - one bad row must not hide the others
-            logger.warning("fraud flags: unreadable payment fingerprint; skipping it")
-            continue
-        if fingerprint:
-            fingerprints.add(fingerprint)
-    return fingerprints
+    """The stored card fingerprints (keyed hashes) of the given one-column rows, NULLs skipped."""
+    return {fingerprint for (fingerprint,) in rows if fingerprint}
 
 
 def _shares_card(db: Session, tenant_id: UUID, marketer_id: UUID) -> bool:
     """Same card on a successful payment of another tenant of the same marketer."""
-    columns = (PaymentTransaction.card_fingerprint_hash, PaymentTransaction.paystack_data)
+    fingerprint = PaymentTransaction.card_fingerprint_hash
     mine = _card_fingerprints(
         db.execute(
-            select(*columns).where(
+            select(fingerprint).where(
                 PaymentTransaction.tenant_id == tenant_id,
                 PaymentTransaction.status == "success",
             )
@@ -121,7 +105,7 @@ def _shares_card(db: Session, tenant_id: UUID, marketer_id: UUID) -> bool:
         return False
     theirs = _card_fingerprints(
         db.execute(
-            select(*columns)
+            select(fingerprint)
             .join(
                 ReferralAttribution, ReferralAttribution.tenant_id == PaymentTransaction.tenant_id
             )
