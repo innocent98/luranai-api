@@ -74,7 +74,11 @@ async def deliver_site_revalidation(
     )
     if not all_tags or not revalidate.enabled():
         return "skipped"
-    delivered, status = await revalidate.post_tags(all_tags)
+    delivered, status = True, None
+    for part in revalidate.chunks(all_tags):  # the contract takes at most 50 tags per request
+        delivered, status = await revalidate.post_tags(part)
+        if not delivered:
+            break
     if delivered:
         return "delivered"
     attempt = int(ctx.get("job_try", 1))

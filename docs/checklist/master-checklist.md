@@ -738,7 +738,7 @@ Docs: SOP `docs/sop/site_builder_public_api.md`; FE guide `docs/fe-integration-g
 - [x] Signed expiring preview tokens (EdDSA, 15 min default, 30 max) via `POST /sites/{id}/preview-token`, tenant-scoped, path-validated
 - [x] Purges to the renderer (publish, unpublish, address change, delete, offering change, lapse transitions) with Bearer secret and ~5 min retry, via the Site Builder worker
 - [x] Plan lapse: 14-day grace then `suspended`/`plan_lapsed`, reversible on re-upgrade, `plan_lapse` on the tenant site payload; 10-minute sweep
-- [x] Migration `sb21_site_public_api` (3 nullable columns), round trip tested
+- [x] Migration `sb21_site_public_api` (4 nullable columns), round trip tested
 - [x] Contract: public-api schemas vendored and every response validated against them
 - [ ] **Opus review** of preview tokens, the publish path and the public read path (lead)
 - [ ] PR merged to `develop` (lead)

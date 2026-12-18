@@ -43,31 +43,62 @@ def enabled() -> bool:
     )
 
 
+MAX_TOTAL_TAGS = 2000  # a sanity ceiling for one job (40 requests); beyond it the cut is logged
+
+
 def clean_tags(tags: list[str]) -> list[str]:
+    """Valid, de-duplicated tags (order kept). Not cut to 50: delivery sends them in chunks."""
     seen: dict[str, None] = {}
     for tag in tags:
         if TAG_RE.match(tag):
             seen[tag] = None
-    return list(seen)[:MAX_TAGS]
+    out = list(seen)
+    if len(out) > MAX_TOTAL_TAGS:
+        logger.error("renderer purge cut from {} to {} tags", len(out), MAX_TOTAL_TAGS)
+        out = out[:MAX_TOTAL_TAGS]
+    return out
 
+
+def chunks(tags: list[str], size: int = MAX_TAGS) -> list[list[str]]:
+    """The contract takes 1 to 50 tags per request."""
+    return [tags[i : i + size] for i in range(0, len(tags), size)]
+
+
+ENQUEUE_TIMEOUT_S = 5.0  # a stuck Redis must not pile purges up on the dispatcher
+MAX_PENDING = 1000  # purges waiting for the dispatcher; beyond this they are dropped and logged
 
 _pool = None  # one arq connection pool, owned by the dispatcher thread's loop
+_pool_lock: asyncio.Lock | None = None
 
 
 async def _get_pool():
-    global _pool
-    if _pool is None:
-        from arq import create_pool
-        from arq.connections import RedisSettings
+    """The shared pool, created once (a lock stops concurrent purges each opening their own)."""
+    global _pool, _pool_lock
+    if _pool is not None:
+        return _pool
+    if _pool_lock is None:
+        _pool_lock = asyncio.Lock()
+    async with _pool_lock:
+        if _pool is None:
+            from arq import create_pool
+            from arq.connections import RedisSettings
 
-        _pool = await create_pool(
-            RedisSettings.from_dsn(settings.REDIS_URL),
-            default_queue_name=settings.SITE_BUILDER_QUEUE_NAME,
-        )
+            _pool = await create_pool(
+                RedisSettings.from_dsn(settings.REDIS_URL),
+                default_queue_name=settings.SITE_BUILDER_QUEUE_NAME,
+            )
     return _pool
 
 
 async def _enqueue(tags: list[str], tenant_ids: list[str], status_tenant_ids: list[str]) -> None:
+    await asyncio.wait_for(
+        _enqueue_once(tags, tenant_ids, status_tenant_ids), timeout=ENQUEUE_TIMEOUT_S
+    )
+
+
+async def _enqueue_once(
+    tags: list[str], tenant_ids: list[str], status_tenant_ids: list[str]
+) -> None:
     global _pool
     for attempt in (1, 2):
         pool = await _get_pool()
@@ -110,7 +141,14 @@ def _dispatcher_loop() -> asyncio.AbstractEventLoop:
         return _loop
 
 
+_pending = 0
+_pending_lock = threading.Lock()
+
+
 def _log_loss(future, tag_count: int) -> None:
+    global _pending
+    with _pending_lock:
+        _pending = max(0, _pending - 1)
     exc = future.exception()
     if exc is not None:
         logger.error(
@@ -123,6 +161,16 @@ def _log_loss(future, tag_count: int) -> None:
 def _run(tags: list[str], tenant_ids: list[str], status_tenant_ids: list[str]):
     """Hand the purge to the dispatcher thread and return at once (safe on any thread, including
     the event loop's). A failure is logged by a callback, never raised into the request."""
+    global _pending
+    with _pending_lock:
+        if _pending >= MAX_PENDING:
+            logger.error(
+                "DROPPED a renderer purge ({} tags): {} are already waiting for Redis",
+                len(tags),
+                _pending,
+            )
+            return None
+        _pending += 1
     future = asyncio.run_coroutine_threadsafe(
         _enqueue(tags, tenant_ids, status_tenant_ids), _dispatcher_loop()
     )

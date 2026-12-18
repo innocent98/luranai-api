@@ -136,8 +136,10 @@ def test_tags_are_validated_deduplicated_and_capped():
     bad = ["", "site:", "site:a b", "host:UPPER.com", "other:x", "site:" + "a" * 65, "host:x/y"]
     assert revalidate.clean_tags(good + good + bad) == good
     many = [f"site:{i}" for i in range(80)]
-    assert len(revalidate.clean_tags(many)) == 50
-    assert_valid("public-api-revalidate", {"tags": revalidate.clean_tags(many)})
+    assert len(revalidate.clean_tags(many)) == 80  # nothing is cut silently; delivery chunks
+    assert [len(c) for c in revalidate.chunks(revalidate.clean_tags(many))] == [50, 30]
+    for chunk in revalidate.chunks(revalidate.clean_tags(many)):
+        assert_valid("public-api-revalidate", {"tags": chunk})
     assert_valid("public-api-revalidate", {"tags": good})
 
 

@@ -19,6 +19,20 @@ from app.services.api_key_service import APIKeyService
 router = APIRouter()
 
 
+def _refuse_site_key(db: Session, key_id: UUID, tenant_id: UUID) -> None:
+    """A chat key minted for a website is managed with the site (publish, unpublish, takedown). The
+    owner cannot rename, switch or delete it here: that would let a suspended site's key be turned
+    back on, or hide it from the takedown."""
+    from app.site_builder.chatkey import owning_site
+
+    site = owning_site(db, key_id)
+    if site is not None and site.tenant_id == tenant_id:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This key belongs to a website and is managed with it.",
+        )
+
+
 @router.post(
     "",
     response_model=APIKeyCreateResponse,
@@ -156,6 +170,7 @@ def update_api_key(
         HTTPException: 404 if not found
         HTTPException: 403 if not tenant admin
     """
+    _refuse_site_key(db, key_id, current_user.tenant_id)
     api_key_service = APIKeyService(db)
     key = api_key_service.update_api_key(
         key_id=key_id,
@@ -196,6 +211,7 @@ def delete_api_key(
         HTTPException: 404 if not found
         HTTPException: 403 if not tenant admin
     """
+    _refuse_site_key(db, key_id, current_user.tenant_id)
     api_key_service = APIKeyService(db)
     deleted = api_key_service.delete_api_key(
         key_id=key_id,

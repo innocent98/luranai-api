@@ -12,7 +12,7 @@ from tests.migrations.test_wa10_whatsapp_channel import (  # noqa: F401  (fixtur
 )
 
 PRIOR = "sb20_site_builder_entitlements"
-NEW = ("plan_lapsed_at", "plan_offline_notified_at", "chat_public_key")
+NEW = ("plan_lapsed_at", "plan_offline_notified_at", "chat_public_key", "chat_key_id")
 
 
 def _cols(engine):

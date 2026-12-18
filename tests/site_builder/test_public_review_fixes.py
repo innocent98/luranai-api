@@ -16,7 +16,7 @@ from app.db.models.site import DomainKind, DomainStatus, Site, SiteDomain, SiteS
 from app.db.models.tenant import Tenant, TenantStatus
 from app.site_builder import hosts, lapse, revalidate
 from app.utils import http_rate_limiter as rl
-from tests.site_builder.conftest import URL, create_site
+from tests.site_builder.conftest import URL, create_site, new_tenant
 from tests.site_builder.public_helpers import (  # noqa: F401  (autouse fixture)
     KEY,
     add_draft,
@@ -434,3 +434,269 @@ def test_only_a_super_admin_may_take_a_site_down(pg_client, db_session):
         )
         assert r.status_code == 403, r.text
     assert by_host(pg_client, host_of(site)).json()["state"] == "published"
+
+
+# =============================================================================================
+# Second Opus pass on #283 (head c3e52477)
+# =============================================================================================
+
+KEYS = "/api/v1/api-keys"
+
+
+def _site_key(db, site):
+    db.expire_all()
+    row = db.get(Site, site["id"])
+    key = db.get(APIKey, row.chat_key_id)
+    assert key is not None
+    return row, key
+
+
+# --- M1: a tenant cannot switch, rename or delete a website's chat key --------------------------------------
+
+
+def test_the_site_stores_the_id_of_its_chat_key(pg_client, db_session):
+    _, _, _, site = published_site(pg_client, db_session)
+    row, key = _site_key(db_session, site)
+    assert row.chat_public_key.startswith("pk_live_") and key.is_active is True
+
+
+def test_the_owner_cannot_switch_a_suspended_sites_key_back_on(
+    pg_client, db_session, super_admin_token
+):
+    _, _, headers, site = published_site(pg_client, db_session)
+    pg_client.post(
+        f"{ADMIN}/{site['id']}/suspend",
+        json={"reason": "Phishing page"},
+        headers=_admin(super_admin_token),
+    )
+    _, key = _site_key(db_session, site)
+    assert key.is_active is False
+    r = pg_client.patch(f"{KEYS}/{key.id}", json={"is_active": True}, headers=headers)
+    assert r.status_code == 409
+    assert _site_key(db_session, site)[1].is_active is False
+
+
+def test_the_owner_cannot_rename_or_delete_a_websites_key(pg_client, db_session):
+    _, _, headers, site = published_site(pg_client, db_session)
+    _, key = _site_key(db_session, site)
+    assert (
+        pg_client.patch(f"{KEYS}/{key.id}", json={"name": "mine"}, headers=headers).status_code
+        == 409
+    )
+    assert pg_client.delete(f"{KEYS}/{key.id}", headers=headers).status_code == 409
+    assert _site_key(db_session, site)[1].name.startswith("Website chat (")
+
+
+def test_other_keys_of_the_tenant_can_still_be_managed(pg_client, db_session):
+    from app.db.models.api_key import APIKeyType
+
+    tenant, _, headers, _site = published_site(pg_client, db_session)
+    other = APIKey(
+        tenant_id=tenant.id,
+        key_type=APIKeyType.PUBLIC,
+        key_prefix="pk_live_abcdefg...",
+        key_hash="x",
+        name="Store widget",
+        is_active=True,
+    )
+    db_session.add(other)
+    db_session.commit()
+    assert (
+        pg_client.patch(
+            f"{KEYS}/{other.id}", json={"is_active": False}, headers=headers
+        ).status_code
+        == 200
+    )
+    assert pg_client.delete(f"{KEYS}/{other.id}", headers=headers).status_code == 200
+
+
+def test_the_key_is_found_by_id_even_if_its_name_was_changed(
+    pg_client, db_session, super_admin_token
+):
+    _, _, _, site = published_site(pg_client, db_session)
+    _, key = _site_key(db_session, site)
+    key.name = "totally unrelated"
+    db_session.commit()
+    pg_client.post(
+        f"{ADMIN}/{site['id']}/suspend",
+        json={"reason": "Phishing page"},
+        headers=_admin(super_admin_token),
+    )
+    assert _site_key(db_session, site)[1].is_active is False
+
+
+def test_a_deleted_key_row_is_replaced_at_the_next_publish(pg_client, db_session):
+    tenant, _, headers, site = published_site(pg_client, db_session)
+    old = db_session.get(Site, site["id"]).chat_public_key
+    _, key = _site_key(db_session, site)
+    db_session.delete(key)  # staff or an account purge removed it
+    db_session.commit()
+    pg_client.post(f"{URL}/{site['id']}/unpublish", headers=headers)
+    assert pg_client.post(f"{URL}/{site['id']}/publish", headers=headers).status_code == 200
+    row, new_key = _site_key(db_session, site)
+    assert row.chat_public_key != old and new_key.is_active is True
+
+
+def _verify(db, full_key):
+    from app.services.api_key_service import APIKeyService
+
+    return APIKeyService(db).verify_api_key(full_key)
+
+
+def test_widget_auth_refuses_a_site_key_unless_the_site_is_published_and_the_tenant_active(
+    pg_client, db_session
+):
+    tenant, _, headers, site = published_site(pg_client, db_session)
+    full_key = db_session.get(Site, site["id"]).chat_public_key
+    assert _verify(db_session, full_key) is not None  # live site: the widget works
+    # force the key ON while the site is not live (what a tenant tampering would try)
+    pg_client.post(f"{URL}/{site['id']}/unpublish", headers=headers)
+    _, key = _site_key(db_session, site)
+    key.is_active = True
+    db_session.commit()
+    assert _verify(db_session, full_key) is None
+    # published again, but the account is suspended
+    pg_client.post(f"{URL}/{site['id']}/publish", headers=headers)
+    db_session.get(Tenant, tenant.id).status = TenantStatus.SUSPENDED
+    db_session.commit()
+    assert _verify(db_session, full_key) is None
+    db_session.get(Tenant, tenant.id).status = TenantStatus.ACTIVE
+    db_session.commit()
+    assert _verify(db_session, full_key) is not None
+
+
+def test_widget_auth_is_unchanged_for_keys_that_belong_to_no_site(db_session):
+    from app.db.models.api_key import APIKeyType
+    from app.services.api_key_service import APIKeyService
+
+    tenant, *_ = new_tenant(db_session)
+    full, prefix, hashed = APIKeyService(db_session)._generate_api_key(APIKeyType.PUBLIC)
+    db_session.add(
+        APIKey(
+            tenant_id=tenant.id,
+            key_type=APIKeyType.PUBLIC,
+            key_prefix=prefix,
+            key_hash=hashed,
+            name="Store widget",
+            is_active=True,
+        )
+    )
+    db_session.commit()
+    assert _verify(db_session, full) is not None
+
+
+# --- L2: nothing switches a key on for an account that is not active -----------------------------------------
+
+
+def test_publishing_or_unsuspending_never_revives_the_key_of_an_inactive_account(
+    pg_client, db_session, super_admin_token
+):
+    from app.site_builder.chatkey import set_chat_key_active
+
+    tenant, _, _, site = published_site(pg_client, db_session)
+    pg_client.post(
+        f"{ADMIN}/{site['id']}/suspend",
+        json={"reason": "Phishing page"},
+        headers=_admin(super_admin_token),
+    )
+    db_session.get(Tenant, tenant.id).status = TenantStatus.SUSPENDED
+    db_session.commit()
+    pg_client.post(
+        f"{ADMIN}/{site['id']}/unsuspend",
+        json={"reason": "Appeal"},
+        headers=_admin(super_admin_token),
+    )
+    assert _site_key(db_session, site)[1].is_active is False
+    set_chat_key_active(db_session, db_session.get(Site, site["id"]), True)
+    assert _site_key(db_session, site)[1].is_active is False
+    db_session.get(Tenant, tenant.id).status = TenantStatus.ACTIVE
+    db_session.commit()
+    set_chat_key_active(db_session, db_session.get(Site, site["id"]), True)
+    assert _site_key(db_session, site)[1].is_active is True
+
+
+# --- L3: more than 50 tags go out in several requests ------------------------------------------------------
+
+
+def test_delivery_sends_all_tags_in_chunks_of_at_most_50(monkeypatch):
+    from app.workers import site_builder as worker
+
+    monkeypatch.setattr(settings, "SITE_RENDERER_REVALIDATE_URL", "http://renderer.test/x")
+    monkeypatch.setattr(settings, "SITE_RENDERER_REVALIDATE_SECRET", "s3cret")
+    posted = []
+
+    async def fake_post(tags):
+        posted.append(list(tags))
+        return True, 200
+
+    monkeypatch.setattr(revalidate, "post_tags", fake_post)
+    monkeypatch.setattr(worker, "_bound_tags_sync", lambda *a: [f"bound:s{i}" for i in range(120)])
+    out = asyncio.run(worker.deliver_site_revalidation({"job_try": 1}, ["site:a"], ["t"]))
+    assert out == "delivered"
+    assert [len(p) for p in posted] == [50, 50, 21]
+    assert sum(posted, []).count("site:a") == 1 and len(set(sum(posted, []))) == 121
+
+
+def test_a_failing_chunk_fails_the_job_so_it_is_retried(monkeypatch):
+    from arq import Retry
+
+    from app.workers import site_builder as worker
+
+    monkeypatch.setattr(settings, "SITE_RENDERER_REVALIDATE_URL", "http://renderer.test/x")
+    monkeypatch.setattr(settings, "SITE_RENDERER_REVALIDATE_SECRET", "s3cret")
+    calls = []
+
+    async def second_fails(tags):
+        calls.append(1)
+        return (len(calls) == 1), (200 if len(calls) == 1 else 503)
+
+    monkeypatch.setattr(revalidate, "post_tags", second_fails)
+    monkeypatch.setattr(worker, "_bound_tags_sync", lambda *a: [f"bound:s{i}" for i in range(80)])
+    with pytest.raises(Retry):
+        asyncio.run(worker.deliver_site_revalidation({"job_try": 1}, [], ["t"]))
+
+
+# --- L5: one pool, a timeout, and a bound on waiting purges -------------------------------------------------
+
+
+def test_concurrent_purges_share_one_pool(monkeypatch):
+    import arq
+
+    made = []
+
+    async def slow_pool(*a, **kw):
+        made.append(1)
+        await asyncio.sleep(0.05)
+        return object()
+
+    monkeypatch.setattr(arq, "create_pool", slow_pool)
+    monkeypatch.setattr(revalidate, "_pool", None)
+    monkeypatch.setattr(revalidate, "_pool_lock", None)
+
+    async def many():
+        return await asyncio.gather(*[revalidate._get_pool() for _ in range(6)])
+
+    pools = asyncio.run(many())
+    assert len(made) == 1 and len({id(p) for p in pools}) == 1
+
+
+def test_an_enqueue_that_hangs_is_cut_off(monkeypatch):
+    async def hang(*a):
+        await asyncio.sleep(30)
+
+    monkeypatch.setattr(revalidate, "_enqueue_once", hang)
+    monkeypatch.setattr(revalidate, "ENQUEUE_TIMEOUT_S", 0.1)
+    with pytest.raises(asyncio.TimeoutError):
+        asyncio.run(revalidate._enqueue(["site:a"], [], []))
+
+
+def test_purges_beyond_the_bound_are_dropped_and_logged(monkeypatch):
+    monkeypatch.setattr(revalidate, "_pending", revalidate.MAX_PENDING)
+    seen = []
+    sink = logger.add(lambda m: seen.append(m.record["message"]), level="ERROR")
+    try:
+        assert revalidate._run(["site:a"], [], []) is None
+    finally:
+        logger.remove(sink)
+        monkeypatch.setattr(revalidate, "_pending", 0)
+    assert any("DROPPED a renderer purge" in m for m in seen)

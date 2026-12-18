@@ -34,6 +34,16 @@ B1 and B2 can build and publish a site, but nothing could serve it. The renderer
 | L9 | A deleted or unpublished site kept a working chat key | unpublish, delete and suspend switch the `api_keys` row off; publish and unsuspend switch the same key back on |
 | L10 | Slug enumeration through `unpublished` | **Not changed, on purpose:** the contract (`public-api-by-host` schema) requires `versionId`/`schemaVersion` and distinguishes `unpublished` (the renderer shows "coming soon") from 404; only holders of the renderer key (a 32+ character secret, limited per address) can ask, and the renderer key can already read any version. Reopen if the renderer can live without that state |
 
+### Second pass (head c3e52477)
+| # | Finding | Fix |
+|---|---|---|
+| M1 | A tenant could switch a suspended site's chat key back on, or rename it so takedown could not find it (the key was found by name) | `sites.chat_key_id` (FK `api_keys`, ON DELETE SET NULL, indexed; added to sb21, no backfill needed because the key columns are new in that migration). Switching goes by id; `PATCH`/`DELETE /api-keys/{id}` on a site key answer 409; `verify_api_key` (the widget's one choke point) refuses a site key unless the site is published and the tenant active; a missing key row is re-minted at the next publish |
+| L2 | Unsuspend and publish enabled a key without checking the tenant | enabling needs an ACTIVE tenant; documented that publish and unsuspend re-enable a key the owner turned off |
+| L3 | Over 25 sites silently cut to 50 tags | tags are no longer cut; delivery sends chunks of at most 50, one job; any failing chunk retries the job (a ceiling of 2000 tags is logged) |
+| L4 | 429 instead of 401 for a wrong key | documented (FE guide) with the trusted-proxy note; luran-sites `docs/public-api.md` is the renderer team's file |
+| L5 | Pool creation race, no timeout, unbounded queue | creation under a lock, enqueue under `asyncio.wait_for` (5 s), at most 1000 purges waiting (the rest dropped and logged) |
+| I6 | A deactivated tenant answers reason `abuse` | **Left as is:** `public-api.md` line 78 allows exactly `abuse`, `plan_lapsed`, `owner_paused` ("only these three are ever sent"), so a distinct `inactive` reason would break the contract. `abuse` means the renderer answers 410 (neutral takedown page); an `INACTIVE` tenant is a staff soft-delete, so that is the intended outcome |
+
 ## What's involved
 | Area | Where |
 |---|---|
@@ -42,7 +52,7 @@ B1 and B2 can build and publish a site, but nothing could serve it. The renderer
 | Preview | `app/site_builder/preview.py`; `POST /api/v1/sites/{id}/preview-token` in `app/api/v1/endpoints/sites.py` |
 | Lapse | `app/site_builder/lapse.py`; `plan_lapse` in the tenant site payload (`SiteService.site_dict`) |
 | Purges | `app/site_builder/revalidate.py`; hooks in publish/unpublish/patch/delete; worker job `deliver_site_revalidation` and cron `sweep_site_plan_lapses` in `app/workers/site_builder.py` |
-| Migration | `alembic/versions/sb21_site_public_api.py`: three NULLABLE columns on `sites` (`plan_lapsed_at`, `plan_offline_notified_at`, `chat_public_key`) |
+| Migration | `alembic/versions/sb21_site_public_api.py`: four NULLABLE columns on `sites` (`plan_lapsed_at`, `plan_offline_notified_at`, `chat_public_key`, `chat_key_id`) |
 | Contract | `scripts/sync_site_contract.py` now also vendors `schema/public-api-*.schema.json`; tests validate every response against them |
 | Config | `SITE_RENDERER_KEYS`, `SITE_RENDERER_RATE_PER_MINUTE`, `SITE_RENDERER_REVALIDATE_URL`, `SITE_RENDERER_REVALIDATE_SECRET`, `SITE_PREVIEW_PRIVATE_KEY`, `SITE_PREVIEW_KEY_ID`, `SITE_PREVIEW_TTL_SECONDS`, `SITE_PLAN_GRACE_DAYS` (all in `app/core/config.py`) |
 

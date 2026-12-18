@@ -145,6 +145,12 @@ class APIKeyService:
                     logger.warning(f"API key {key_record.id} has expired")
                     return None
 
+                # A website's chat key only works while that site is live and its account active.
+                from app.site_builder.chatkey import key_is_servable
+
+                if not key_is_servable(self.db, key_record):
+                    return None
+
                 # Update last used timestamp
                 key_record.last_used_at = datetime.utcnow()
                 self.db.commit()
