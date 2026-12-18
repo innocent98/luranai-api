@@ -102,6 +102,27 @@ def count_failed_jobs(
     )
 
 
+def count_declined_jobs(
+    db: Session, tenant_id: UUID, kind: SiteJobKind, now: datetime | None = None
+) -> int:
+    """Jobs this month that were answered without changing the site (unsupported, clarify, no
+    change). They are free, so a cap stops them being a way to spend model tokens at will."""
+    start, end = month_bounds(now)
+    return int(
+        db.execute(
+            select(func.count())
+            .select_from(SiteGenerationJob)
+            .where(
+                SiteGenerationJob.tenant_id == tenant_id,
+                SiteGenerationJob.kind == kind,
+                SiteGenerationJob.status == SiteJobStatus.CANCELED,
+                SiteGenerationJob.created_at >= start,
+                SiteGenerationJob.created_at < end,
+            )
+        ).scalar_one()
+    )
+
+
 def active_generation(db: Session, tenant_id: UUID, site_id: UUID) -> SiteGenerationJob | None:
     """A generation of this site that is still queued or running."""
     return (

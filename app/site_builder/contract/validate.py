@@ -56,6 +56,10 @@ def brief_schema() -> dict[str, Any]:
     return copy.deepcopy(_load("brief.schema.json"))
 
 
+def edit_ops_schema() -> dict[str, Any]:
+    return copy.deepcopy(_load("edit-ops.schema.json"))
+
+
 def _utf16_len(value: str) -> int:
     """JavaScript `.length`: the contract's lengths count UTF-16 code units, not code points."""
     return len(value.encode("utf-16-le")) // 2
@@ -76,6 +80,7 @@ _TYPE_CHECKS = {
     "boolean": lambda v: isinstance(v, bool),
     "array": lambda v: isinstance(v, list),
     "object": lambda v: isinstance(v, dict),
+    "null": lambda v: v is None,
 }
 
 
@@ -122,11 +127,20 @@ def _walk(value: Any, schema: dict[str, Any], path: str, out: list[ContractError
                 return _walk(value, branch, path, out)
         return fail("invalid_value", f"unknown `{disc}`", _join(path, disc))
 
-    if "anyOf" in schema:  # only used for number literals (`columns`: 2 | 3 | 4)
-        allowed = [b["const"] for b in schema["anyOf"] if "const" in b]
-        if value not in allowed or isinstance(value, bool):
-            return fail("invalid_value", f"must be one of {allowed}")
-        return
+    if "anyOf" in schema:
+        branches = schema["anyOf"]
+        if all("const" in b for b in branches):  # number literals (`columns`: 2 | 3 | 4)
+            allowed = [b["const"] for b in branches]
+            if value not in allowed or isinstance(value, bool):
+                return fail("invalid_value", f"must be one of {allowed}")
+            return
+        # Nullable values in the edit ops (`afterSectionId`: id | null): valid when ANY branch is.
+        for branch in branches:
+            attempt: list[ContractError] = []
+            _walk(value, branch, path, attempt)
+            if not attempt:
+                return
+        return fail("invalid_value", "matches none of the allowed forms")
 
     if "const" in schema:
         if value != schema["const"] or type(value) is not type(schema["const"]):

@@ -29,6 +29,7 @@ from app.services.entitlements import Entitlements
 from app.site_builder import slugs
 from app.site_builder.cleanup import queue_asset_deletions
 from app.site_builder.errors import SiteError, site_not_found, version_not_found
+from app.site_builder.contract import LATEST_SCHEMA_VERSION
 from app.site_builder.spec_check import migrated_spec, spec_errors, spec_size
 from app.site_builder.usage import count_sites
 
@@ -367,6 +368,33 @@ class SiteService:
             source=VersionSource.RESTORE,
             note=f"Restored from version {target.version_no}",
         )
+
+    def move_draft(
+        self, tenant_id: UUID, site_id: UUID, target_id: UUID, *, expected_current: UUID
+    ) -> Site:
+        """Point the draft at an existing version of this site (undo and redo). No version is
+        written: history stays as it was. `expected_current` makes it safe against a concurrent
+        edit: the move happens only if the draft is still the version the caller saw."""
+        site = self.get(tenant_id, site_id, for_update=True)
+        if site.draft_version_id != expected_current:
+            raise SiteError(
+                409,
+                "stale_draft",
+                "The site changed since you loaded it. Reload and try again.",
+                current_version_id=str(site.draft_version_id) if site.draft_version_id else None,
+            )
+        target = self.get_version(tenant_id, site_id, target_id)
+        _spec, errors = migrated_spec(target.spec)
+        if errors or int(target.schema_version) != LATEST_SCHEMA_VERSION:
+            raise SiteError(
+                422,
+                "version_not_restorable",
+                "That version no longer meets the current site rules.",
+                errors=errors,
+            )
+        site.draft_version_id = target.id
+        self.db.flush()
+        return site
 
     # --- publish -----------------------------------------------------------------------------
 

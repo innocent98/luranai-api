@@ -331,6 +331,16 @@ class Settings(BaseSettings):
     # One model call may take at most this long (no automatic retry: a retry could double the spend).
     # The generator stops starting calls early enough that the last one ends before the job timeout.
     SITE_BUILDER_CALL_TIMEOUT_S: int = 150
+    # AI chat edits (B3) run inside the request, so they get a short budget of their own.
+    SITE_BUILDER_EDIT_MODEL: str = ""  # empty = the generate model
+    SITE_BUILDER_EDIT_EFFORT: str = "low"
+    SITE_BUILDER_EDIT_MAX_OUTPUT_TOKENS: int = 6000
+    SITE_BUILDER_EDIT_CALL_TIMEOUT_S: int = 45
+    SITE_BUILDER_EDIT_MAX_REPAIRS: int = 1
+    # Edits that spent tokens without changing the site: failed (the model's ops could not be applied)
+    # and declined (unsupported, clarify, no change). Both are free for the tenant, so both are capped.
+    SITE_BUILDER_MONTHLY_FAILED_EDITS_CAP: int = 30
+    SITE_BUILDER_MONTHLY_DECLINED_EDITS_CAP: int = 200
     ANTHROPIC_API_KEY: str | None = None
 
     # Knowledge Writer (AI interview that drafts a knowledge document). The caps are per message,
