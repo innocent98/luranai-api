@@ -30,32 +30,46 @@ TABLE = "payment_transactions"
 INDEX = "ix_payment_transactions_card_fingerprint_hash"
 
 
+def _columns(inspector: sa.Inspector) -> set[str]:
+    return {c["name"] for c in inspector.get_columns(TABLE)}
+
+
 def upgrade() -> None:
-    op.add_column(
-        TABLE,
-        sa.Column(
-            "billing_meta",
-            sa.JSON(none_as_null=True),
-            nullable=True,
-            comment="Internal billing bookkeeping, keys limited to BILLING_META_KEYS (no PII)",
-        ),
-    )
-    op.add_column(
-        TABLE,
-        sa.Column(
-            "card_fingerprint_hash",
-            sa.String(length=64),
-            nullable=True,
-            comment="Keyed HMAC-SHA256 of the card signature, for same-card fraud checks",
-        ),
-    )
-    op.create_index(INDEX, TABLE, ["card_fingerprint_hash"])
+    # Idempotent: tests (and a dev DB) build tables from the models before running migrations.
+    inspector = sa.inspect(op.get_bind())
+    existing = _columns(inspector)
+    if "billing_meta" not in existing:
+        op.add_column(
+            TABLE,
+            sa.Column(
+                "billing_meta",
+                sa.JSON(none_as_null=True),
+                nullable=True,
+                comment="Internal billing bookkeeping, keys limited to BILLING_META_KEYS (no PII)",
+            ),
+        )
+    if "card_fingerprint_hash" not in existing:
+        op.add_column(
+            TABLE,
+            sa.Column(
+                "card_fingerprint_hash",
+                sa.String(length=64),
+                nullable=True,
+                comment="Keyed HMAC-SHA256 of the card signature, for same-card fraud checks",
+            ),
+        )
+    if INDEX not in {i["name"] for i in inspector.get_indexes(TABLE)}:
+        op.create_index(INDEX, TABLE, ["card_fingerprint_hash"])
 
 
 def downgrade() -> None:
     # Data in these two columns is derived from paystack_data, which this revision leaves in
     # place, so dropping them loses nothing until scripts/migrate_paystack_data.py has cleared
     # that column. After it ran, a downgrade drops the only home of the bookkeeping keys.
-    op.drop_index(INDEX, table_name=TABLE)
-    op.drop_column(TABLE, "card_fingerprint_hash")
-    op.drop_column(TABLE, "billing_meta")
+    inspector = sa.inspect(op.get_bind())
+    existing = _columns(inspector)
+    if INDEX in {i["name"] for i in inspector.get_indexes(TABLE)}:
+        op.drop_index(INDEX, table_name=TABLE)
+    for column in ("card_fingerprint_hash", "billing_meta"):
+        if column in existing:
+            op.drop_column(TABLE, column)
