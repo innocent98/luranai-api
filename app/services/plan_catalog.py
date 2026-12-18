@@ -42,6 +42,11 @@ def _plan(**kwargs: Any) -> dict[str, Any]:
     return kwargs
 
 
+# Site Builder numbers (2026-12-18, owner decision O6): Free and Trial generate and preview one draft
+# but cannot publish; Lite 1 site, Professional 3, Growth 10. The monthly allowances are generous
+# (an edit costs about $0.0005, a generation about $0.0035): they exist for abuse control, not margin.
+# `can_export_site` is off everywhere until code export ships (Release 2).
+
 # Capability values only. Marketing fields (display name, price, extras) follow in PLAN_CATALOG.
 _CAPABILITIES: dict[str, dict[str, Any]] = {
     # Free (spec 2026-12-07-free-tier-design.md §1): Trial minus the Sales Agent and the premium
@@ -73,6 +78,12 @@ _CAPABILITIES: dict[str, dict[str, Any]] = {
         max_audit_pages_per_crawl=10,
         max_audits_per_month=1,
         max_kb_writer_turns_per_month=20,
+        max_sites=1,
+        max_site_generations_per_month=3,
+        max_site_edits_per_month=30,
+        can_publish_site=False,
+        can_use_custom_domain=False,
+        can_export_site=False,
     ),
     "trial": _plan(
         can_access_analytics=False,
@@ -101,6 +112,12 @@ _CAPABILITIES: dict[str, dict[str, Any]] = {
         max_audit_pages_per_crawl=20,
         max_audits_per_month=2,
         max_kb_writer_turns_per_month=40,
+        max_sites=1,
+        max_site_generations_per_month=5,
+        max_site_edits_per_month=60,
+        can_publish_site=False,
+        can_use_custom_domain=False,
+        can_export_site=False,
     ),
     "lite": _plan(
         can_access_analytics=True,
@@ -129,6 +146,12 @@ _CAPABILITIES: dict[str, dict[str, Any]] = {
         max_audit_pages_per_crawl=100,
         max_audits_per_month=5,
         max_kb_writer_turns_per_month=100,
+        max_sites=1,
+        max_site_generations_per_month=10,
+        max_site_edits_per_month=300,
+        can_publish_site=True,
+        can_use_custom_domain=False,
+        can_export_site=False,
     ),
     "professional": _plan(
         can_access_analytics=True,
@@ -157,6 +180,12 @@ _CAPABILITIES: dict[str, dict[str, Any]] = {
         max_audit_pages_per_crawl=500,
         max_audits_per_month=15,
         max_kb_writer_turns_per_month=300,
+        max_sites=3,
+        max_site_generations_per_month=30,
+        max_site_edits_per_month=1000,
+        can_publish_site=True,
+        can_use_custom_domain=True,
+        can_export_site=False,
     ),
     "growth": _plan(
         can_access_analytics=True,
@@ -185,6 +214,12 @@ _CAPABILITIES: dict[str, dict[str, Any]] = {
         max_audit_pages_per_crawl=500,
         max_audits_per_month=30,
         max_kb_writer_turns_per_month=600,
+        max_sites=10,
+        max_site_generations_per_month=100,
+        max_site_edits_per_month=3000,
+        can_publish_site=True,
+        can_use_custom_domain=True,
+        can_export_site=False,
     ),
     "enterprise": _plan(
         can_access_analytics=True,
@@ -213,6 +248,12 @@ _CAPABILITIES: dict[str, dict[str, Any]] = {
         max_audit_pages_per_crawl=None,
         max_audits_per_month=None,
         max_kb_writer_turns_per_month=None,
+        max_sites=None,
+        max_site_generations_per_month=None,
+        max_site_edits_per_month=None,
+        can_publish_site=True,
+        can_use_custom_domain=True,
+        can_export_site=False,
     ),
 }
 

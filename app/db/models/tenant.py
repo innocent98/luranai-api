@@ -635,6 +635,42 @@ class TenantCapabilities(Base, UUIDMixin, TimestampMixin):
         nullable=True,
         comment="Max Knowledge Writer turns per calendar month (null = unlimited)",
     )
+    max_sites: Mapped[int | None] = mapped_column(
+        Integer,
+        nullable=True,
+        comment="Sites the tenant may keep (any status); plan-driven, null = unlimited",
+    )
+    max_site_generations_per_month: Mapped[int | None] = mapped_column(
+        Integer,
+        nullable=True,
+        comment="AI site generations per calendar month; plan-driven, null = unlimited",
+    )
+    max_site_edits_per_month: Mapped[int | None] = mapped_column(
+        Integer,
+        nullable=True,
+        comment="AI site edits per calendar month; plan-driven, null = unlimited",
+    )
+    can_publish_site: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        nullable=False,
+        server_default="false",
+        comment="May publish a site to the public internet (plan-driven)",
+    )
+    can_use_custom_domain: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        nullable=False,
+        server_default="false",
+        comment="May attach a custom domain to a site (plan-driven)",
+    )
+    can_export_site: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        nullable=False,
+        server_default="false",
+        comment="May export a site as static code (plan-driven; Release 2)",
+    )
 
     # Override Tracking
     override_flags: Mapped[dict | None] = mapped_column(

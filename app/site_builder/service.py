@@ -1,0 +1,455 @@
+"""Site CRUD, immutable versions, restore and the draft / published pointers.
+
+The one writer of `site_versions` is `SiteService.create_version`: generation, editing, restore and
+publishing all go through it, so every stored spec has the same envelope check, the site's own slug
+stamped on it, a monotonically increasing version number and a parent. Everything is scoped to one
+tenant: a site that belongs to someone else is answered exactly like a site that does not exist.
+"""
+
+import copy
+from datetime import UTC, datetime
+from uuid import UUID
+
+from loguru import logger
+from sqlalchemy import delete, func, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, defer
+
+from app.core.config import settings
+from app.db.models.site import (
+    AssetSource,
+    Site,
+    SiteAsset,
+    SiteStatus,
+    SiteVersion,
+    VersionAuthor,
+    VersionSource,
+)
+from app.services.entitlements import Entitlements
+from app.services.offering_media import destroy_assets
+from app.site_builder import slugs
+from app.site_builder.errors import SiteError, site_not_found, version_not_found
+from app.site_builder.spec_check import spec_errors, spec_size
+from app.site_builder.usage import count_sites
+
+# The six launch blueprints (design decision O7). A site records which one generated it.
+KNOWN_BLUEPRINTS = (
+    "retail_store",
+    "restaurant",
+    "salon_services",
+    "professional_services",
+    "education_training",
+    "real_estate_agency",
+)
+MAX_VERSIONS_PER_SITE = 100  # the oldest unpinned versions are pruned past this
+DEFAULT_VERSION_PAGE = 30
+MAX_VERSION_PAGE = 100
+
+
+def _lock_tenant(db: Session, tenant_id: UUID, scope: str) -> None:
+    from app.site_builder.ledger import lock_tenant
+
+    lock_tenant(db, tenant_id, scope)
+
+
+def public_url(site: Site) -> str | None:
+    base = (settings.SITES_BASE_DOMAIN or "").strip().strip(".")
+    if not base or site.status != SiteStatus.PUBLISHED:
+        return None
+    return f"https://{site.slug}.{base}"
+
+
+class SiteService:
+    def __init__(self, db: Session) -> None:
+        self.db = db
+
+    # --- reads -------------------------------------------------------------------------------
+
+    def get(self, tenant_id: UUID, site_id: UUID, *, for_update: bool = False) -> Site:
+        stmt = select(Site).where(Site.id == site_id, Site.tenant_id == tenant_id)
+        if for_update:
+            stmt = stmt.with_for_update()
+        site = self.db.execute(stmt).scalar_one_or_none()
+        if site is None:
+            raise site_not_found()
+        return site
+
+    def list_sites(self, tenant_id: UUID, status: SiteStatus | None = None) -> list[Site]:
+        stmt = select(Site).where(Site.tenant_id == tenant_id).order_by(Site.created_at, Site.id)
+        if status is not None:
+            stmt = stmt.where(Site.status == status)
+        return list(self.db.execute(stmt).scalars())
+
+    def slug_check(self, slug: str) -> dict:
+        slug = (slug or "").strip().lower()
+        reason = slugs.validate_slug(slug)
+        if reason is None and slugs.is_taken(self.db, slug):
+            reason = "taken"
+        out: dict = {"slug": slug, "available": reason is None, "reason": reason}
+        if reason is not None:
+            out["suggestions"] = slugs.suggestions(self.db, slug)
+        return out
+
+    def version_numbers(self, ids: set[UUID | None]) -> dict[UUID, int]:
+        ids = {i for i in ids if i is not None}
+        if not ids:
+            return {}
+        rows = self.db.execute(
+            select(SiteVersion.id, SiteVersion.version_no).where(SiteVersion.id.in_(ids))
+        ).all()
+        return {r[0]: r[1] for r in rows}
+
+    # --- site lifecycle ----------------------------------------------------------------------
+
+    def create(
+        self,
+        tenant_id: UUID,
+        user_id: UUID | None,
+        entitlements: Entitlements,
+        *,
+        name: str,
+        slug: str | None = None,
+        blueprint: str | None = None,
+    ) -> Site:
+        name = (name or "").strip()
+        if not 1 <= len(name) <= 120:
+            raise SiteError(422, "name_invalid", "A site name must be 1 to 120 characters.")
+        if blueprint is not None and blueprint not in KNOWN_BLUEPRINTS:
+            raise SiteError(
+                422, "blueprint_invalid", "Unknown blueprint.", allowed=KNOWN_BLUEPRINTS
+            )
+
+        entitlements.require("sites")  # lapsed account, or a plan with 0 sites
+        _lock_tenant(self.db, tenant_id, "sites")
+        limit = entitlements.limit("sites")
+        used = count_sites(self.db, tenant_id)
+        if limit is not None and used >= limit:
+            raise SiteError(
+                403,
+                "site_limit_reached",
+                "You have reached the number of websites your plan includes.",
+                limit=limit,
+                used=used,
+            )
+
+        for attempt in range(4):
+            chosen = slugs.allocate_slug(self.db, slug, name)
+            site = Site(
+                tenant_id=tenant_id,
+                name=name,
+                slug=chosen,
+                status=SiteStatus.DRAFT,
+                blueprint=blueprint,
+                created_by_user_id=user_id,
+            )
+            try:
+                with self.db.begin_nested():
+                    self.db.add(site)
+                    self.db.flush()
+                return site
+            except IntegrityError as exc:
+                if not slugs.is_unique_violation(exc):
+                    raise
+                if slug is not None:  # an explicit address someone else just took
+                    raise SiteError(
+                        409,
+                        "slug_taken",
+                        "That address is already in use.",
+                        suggestions=slugs.suggestions(self.db, chosen),
+                    ) from exc
+                logger.info("site slug race on {}; retrying (attempt {})", chosen, attempt + 1)
+        raise SiteError(409, "slug_taken", "Could not allocate an address; please try again.")
+
+    def update(
+        self, tenant_id: UUID, site_id: UUID, *, name: str | None = None, slug: str | None = None
+    ) -> Site:
+        site = self.get(tenant_id, site_id, for_update=True)
+        if name is not None:
+            name = name.strip()
+            if not 1 <= len(name) <= 120:
+                raise SiteError(422, "name_invalid", "A site name must be 1 to 120 characters.")
+            site.name = name
+        if slug is not None and slug.strip().lower() != site.slug:
+            if site.status == SiteStatus.SUSPENDED:
+                raise SiteError(409, "site_suspended", "This site is suspended.")
+            if site.published_at is not None:
+                # A published address is in links, search results and QR codes; it is not renamed.
+                raise SiteError(
+                    409,
+                    "slug_locked",
+                    "The address of a site that has been published cannot change.",
+                )
+            new = slugs.allocate_slug(self.db, slug, site.name)
+            site.slug = new
+            try:
+                with self.db.begin_nested():
+                    self.db.flush()
+            except IntegrityError as exc:
+                raise SiteError(
+                    409,
+                    "slug_taken",
+                    "That address is already in use.",
+                    suggestions=slugs.suggestions(self.db, new),
+                ) from exc
+        self.db.flush()
+        return site
+
+    def delete(self, tenant_id: UUID, site_id: UUID) -> None:
+        site = self.get(tenant_id, site_id, for_update=True)
+        if site.status == SiteStatus.PUBLISHED:
+            raise SiteError(409, "site_published", "Unpublish the site before deleting it.")
+        if site.status == SiteStatus.SUSPENDED:
+            raise SiteError(409, "site_suspended", "A suspended site cannot be deleted.")
+        uploads = (
+            self.db.execute(
+                select(SiteAsset.cloudinary_public_id).where(
+                    SiteAsset.site_id == site.id,
+                    SiteAsset.source == AssetSource.UPLOAD,
+                    SiteAsset.cloudinary_public_id.is_not(None),
+                )
+            )
+            .scalars()
+            .all()
+        )
+        # Both pointers first: the cascade then removes versions without touching live pointers.
+        site.draft_version_id = None
+        site.published_version_id = None
+        self.db.flush()
+        self.db.execute(delete(Site).where(Site.id == site.id, Site.tenant_id == tenant_id))
+        self.db.flush()
+        if uploads:
+            destroy_assets([u for u in uploads if u])
+
+    # --- versions ----------------------------------------------------------------------------
+
+    def create_version(
+        self,
+        tenant_id: UUID,
+        site_id: UUID,
+        spec: dict,
+        *,
+        author_type: VersionAuthor,
+        source: VersionSource,
+        author_user_id: UUID | None = None,
+        note: str | None = None,
+        summary: str | None = None,
+        parent_version_id: UUID | None = None,
+        make_draft: bool = True,
+    ) -> SiteVersion:
+        """Store a new immutable version and (by default) make it the draft head."""
+        site = self.get(tenant_id, site_id, for_update=True)
+        spec = copy.deepcopy(spec) if isinstance(spec, dict) else spec
+        errors = spec_errors(spec)
+        if errors:
+            raise SiteError(422, "invalid_spec", "The site content is not valid.", errors=errors)
+        spec["slug"] = site.slug  # the platform, not the model, owns the address
+
+        site.last_version_no = (site.last_version_no or 0) + 1
+        version = SiteVersion(
+            site_id=site.id,
+            tenant_id=tenant_id,
+            version_no=site.last_version_no,
+            spec=spec,
+            schema_version=int(spec["version"]),
+            spec_bytes=spec_size(spec),
+            author_type=author_type,
+            author_user_id=author_user_id,
+            source=source,
+            parent_version_id=(
+                parent_version_id if parent_version_id is not None else site.draft_version_id
+            ),
+            note=note[:240] if note else None,
+            summary=summary,
+        )
+        self.db.add(version)
+        self.db.flush()
+        if make_draft:
+            site.draft_version_id = version.id
+        self.db.flush()
+        self._prune(site)
+        return version
+
+    def _prune(self, site: Site) -> None:
+        """Keep the newest MAX_VERSIONS_PER_SITE versions; the draft and published heads are never pruned."""
+        total = int(
+            self.db.execute(
+                select(func.count()).select_from(SiteVersion).where(SiteVersion.site_id == site.id)
+            ).scalar_one()
+        )
+        excess = total - MAX_VERSIONS_PER_SITE
+        if excess <= 0:
+            return
+        pinned = {site.draft_version_id, site.published_version_id} - {None}
+        victims = (
+            self.db.execute(
+                select(SiteVersion.id)
+                .where(
+                    SiteVersion.site_id == site.id, SiteVersion.id.not_in(pinned or {UUID(int=0)})
+                )
+                .order_by(SiteVersion.version_no)
+                .limit(excess)
+            )
+            .scalars()
+            .all()
+        )
+        if victims:
+            self.db.execute(delete(SiteVersion).where(SiteVersion.id.in_(victims)))
+            self.db.flush()
+
+    def list_versions(
+        self,
+        tenant_id: UUID,
+        site_id: UUID,
+        *,
+        limit: int = DEFAULT_VERSION_PAGE,
+        before: int | None = None,
+    ) -> tuple[list[SiteVersion], int | None]:
+        site = self.get(tenant_id, site_id)
+        limit = max(1, min(limit, MAX_VERSION_PAGE))
+        stmt = (
+            select(SiteVersion)
+            .options(defer(SiteVersion.spec))
+            .where(SiteVersion.site_id == site.id, SiteVersion.tenant_id == tenant_id)
+            .order_by(SiteVersion.version_no.desc())
+            .limit(limit + 1)
+        )
+        if before is not None:
+            stmt = stmt.where(SiteVersion.version_no < before)
+        rows = list(self.db.execute(stmt).scalars())
+        next_before = rows[limit - 1].version_no if len(rows) > limit else None
+        return rows[:limit], next_before
+
+    def get_version(self, tenant_id: UUID, site_id: UUID, version_id: UUID) -> SiteVersion:
+        site = self.get(tenant_id, site_id)
+        version = self.db.execute(
+            select(SiteVersion).where(
+                SiteVersion.id == version_id,
+                SiteVersion.site_id == site.id,
+                SiteVersion.tenant_id == tenant_id,
+            )
+        ).scalar_one_or_none()
+        if version is None:
+            raise version_not_found()
+        return version
+
+    def restore(
+        self, tenant_id: UUID, site_id: UUID, version_id: UUID, user_id: UUID | None
+    ) -> SiteVersion:
+        """Make an old version the draft again by writing a new version that copies its spec."""
+        site = self.get(tenant_id, site_id, for_update=True)
+        target = self.get_version(tenant_id, site_id, version_id)
+        if target.id == site.draft_version_id:
+            raise SiteError(409, "already_current", "That version is already the current draft.")
+        return self.create_version(
+            tenant_id,
+            site_id,
+            target.spec,
+            author_type=VersionAuthor.USER,
+            author_user_id=user_id,
+            source=VersionSource.RESTORE,
+            note=f"Restored from version {target.version_no}",
+        )
+
+    # --- publish -----------------------------------------------------------------------------
+
+    def publish(self, tenant_id: UUID, site_id: UUID, entitlements: Entitlements) -> Site:
+        """Point the public site at the current draft. Atomic: any failure leaves the live site alone."""
+        site = self.get(tenant_id, site_id, for_update=True)
+        if site.status == SiteStatus.SUSPENDED:
+            raise SiteError(
+                403, "site_suspended", "This site is suspended and cannot be published."
+            )
+        entitlements.require("site_publish")
+        if site.draft_version_id is None:
+            raise SiteError(409, "no_draft_version", "There is nothing to publish yet.")
+        draft = self.db.get(SiteVersion, site.draft_version_id)
+        if draft is None or draft.site_id != site.id:  # pragma: no cover - FK guarantees it
+            raise SiteError(409, "no_draft_version", "There is nothing to publish yet.")
+        errors = spec_errors(draft.spec)
+        if errors:
+            raise SiteError(422, "invalid_spec", "The site content is not valid.", errors=errors)
+        if draft.spec.get("slug") != site.slug:
+            # The address was changed after this draft was written: stamp it on a new version
+            # (history stays immutable) and publish that one.
+            draft = self.create_version(
+                tenant_id,
+                site_id,
+                draft.spec,
+                author_type=VersionAuthor.SYSTEM,
+                source=VersionSource.DIRECT,
+                note="Address updated before publishing",
+            )
+        if site.status == SiteStatus.PUBLISHED and site.published_version_id == draft.id:
+            return site  # already live with exactly this version
+        site.published_version_id = draft.id
+        site.status = SiteStatus.PUBLISHED
+        site.published_at = datetime.now(UTC)
+        self.db.flush()
+        return site
+
+    def unpublish(self, tenant_id: UUID, site_id: UUID) -> Site:
+        site = self.get(tenant_id, site_id, for_update=True)
+        if site.status != SiteStatus.PUBLISHED:
+            raise SiteError(409, "not_published", "This site is not published.")
+        site.status = SiteStatus.DRAFT
+        site.published_version_id = None
+        self.db.flush()
+        return site
+
+    # --- serialisation -----------------------------------------------------------------------
+
+    def site_dict(self, site: Site, numbers: dict[UUID, int] | None = None) -> dict:
+        numbers = (
+            numbers
+            if numbers is not None
+            else self.version_numbers({site.draft_version_id, site.published_version_id})
+        )
+        return {
+            "id": str(site.id),
+            "name": site.name,
+            "slug": site.slug,
+            "status": site.status.value,
+            "blueprint": site.blueprint,
+            "draft_version_id": str(site.draft_version_id) if site.draft_version_id else None,
+            "draft_version_no": (
+                numbers.get(site.draft_version_id) if site.draft_version_id else None
+            ),
+            "published_version_id": (
+                str(site.published_version_id) if site.published_version_id else None
+            ),
+            "published_version_no": (
+                numbers.get(site.published_version_id) if site.published_version_id else None
+            ),
+            "has_unpublished_changes": bool(
+                site.status == SiteStatus.PUBLISHED
+                and site.draft_version_id != site.published_version_id
+            ),
+            "public_url": public_url(site),
+            "published_at": site.published_at.isoformat() if site.published_at else None,
+            "suspended_at": site.suspended_at.isoformat() if site.suspended_at else None,
+            "suspended_reason": site.suspended_reason,
+            "created_at": site.created_at.isoformat() if site.created_at else None,
+            "updated_at": site.updated_at.isoformat() if site.updated_at else None,
+        }
+
+    def version_dict(self, version: SiteVersion, site: Site, *, with_spec: bool = False) -> dict:
+        out = {
+            "id": str(version.id),
+            "version_no": version.version_no,
+            "author_type": version.author_type.value,
+            "author_user_id": str(version.author_user_id) if version.author_user_id else None,
+            "source": version.source.value,
+            "parent_version_id": (
+                str(version.parent_version_id) if version.parent_version_id else None
+            ),
+            "note": version.note,
+            "summary": version.summary,
+            "schema_version": version.schema_version,
+            "spec_bytes": version.spec_bytes,
+            "is_draft": version.id == site.draft_version_id,
+            "is_published": version.id == site.published_version_id,
+            "created_at": version.created_at.isoformat() if version.created_at else None,
+        }
+        if with_spec:
+            out["spec"] = version.spec
+        return out

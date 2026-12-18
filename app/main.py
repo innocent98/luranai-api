@@ -14,6 +14,7 @@ from app.core.websocket import connection_manager
 from app.services.customer_presence import presence_tracker
 from app.services.entitlements import FeatureNotInPlan
 from app.services.offering_service import OfferingError
+from app.site_builder.errors import SiteError
 from app.services.whatsapp_service import WhatsAppError
 from app.utils.kb_writer_errors import (
     KbWriterError,
@@ -133,6 +134,12 @@ async def whatsapp_error_handler(request: Request, exc: WhatsAppError) -> JSONRe
 @app.exception_handler(OfferingError)
 async def offering_error_handler(request: Request, exc: OfferingError) -> JSONResponse:
     """Offerings endpoints return the flat `{code, message[, ...]}` error body."""
+    return JSONResponse(status_code=exc.status_code, content=exc.body())
+
+
+@app.exception_handler(SiteError)
+async def site_error_handler(request: Request, exc: SiteError) -> JSONResponse:
+    """Site Builder endpoints return the flat `{code, message[, ...]}` error body."""
     return JSONResponse(status_code=exc.status_code, content=exc.body())
 
 

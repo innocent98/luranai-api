@@ -35,6 +35,7 @@ from app.api.v1.endpoints import (
     public_channels,
     reviews,
     sales,
+    sites,
     subscription,
     tenant,
     tenant_channels,
@@ -56,6 +57,7 @@ from app.api.v1.endpoints.platform import pricing as platform_pricing
 from app.api.v1.endpoints.platform import promotional_grants as platform_promotional_grants
 from app.api.v1.endpoints.platform import referrals as platform_referrals
 from app.api.v1.endpoints.platform import reviews as platform_reviews
+from app.api.v1.endpoints.platform import site_builder as platform_site_builder
 from app.api.v1.endpoints.platform import subscriptions as platform_subscriptions
 from app.api.v1.endpoints.platform import tenants as platform_tenants
 from app.api.v1.endpoints.platform import test_fixtures as platform_test_fixtures
@@ -356,6 +358,14 @@ api_router.include_router(sales.router, prefix="/sales", tags=["sales"])
 
 # Offerings catalog (products and services the AI sells from)
 api_router.include_router(offerings.router, prefix="/offerings", tags=["offerings"])
+
+# Site Builder (tenant API; ships dark behind SITE_BUILDER_ENABLED)
+api_router.include_router(sites.router, prefix="/sites", tags=["sites"])
+api_router.include_router(
+    platform_site_builder.router,
+    prefix="/platform/site-builder",
+    tags=["platform-site-builder"],
+)
 
 # In-app notifications read API (Stage 3 Slice 5c)
 api_router.include_router(notifications.router, prefix="/notifications", tags=["notifications"])

@@ -296,6 +296,13 @@ class Settings(BaseSettings):
     QUOTE_VISITOR_EMAIL_SESSION_CAP_24H: int = 3
     QUOTE_VISITOR_EMAIL_IP_CAP_24H: int = 10
 
+    # Site Builder (docs/superpowers/specs/2026-12-18-site-builder-design.md). Ships dark: the
+    # tenant API answers 503 `site_builder_disabled` until staging/prod switch it on in their env
+    # file; switching it off again is the kill switch. `SITES_BASE_DOMAIN` is the registrable domain
+    # sites are served from (decision O1, not bought yet); empty = no public URL is reported.
+    SITE_BUILDER_ENABLED: bool = False
+    SITES_BASE_DOMAIN: str = ""
+
     # Knowledge Writer (AI interview that drafts a knowledge document). The caps are per message,
     # per request and per tenant per minute; the monthly turn caps live on the plan.
     # Ships dark: staging/prod switch it on in their own env file (spec §8).

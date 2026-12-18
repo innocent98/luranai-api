@@ -124,6 +124,22 @@ class SubscriptionPlan(Base, UUIDMixin, TimestampMixin):
         Integer, nullable=True
     )  # None = unlimited
 
+    # Site Builder (2026-12-18). `max_sites` counts sites of any status (a Free draft is a site);
+    # the monthly numbers count generate / edit jobs that did not fail. None = unlimited.
+    max_sites: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    max_site_generations_per_month: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    max_site_edits_per_month: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Free and Trial generate and preview a draft but cannot put a site on the public internet.
+    can_publish_site: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    can_use_custom_domain: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    can_export_site: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+
     # Marketing
     features: Mapped[list[str]] = mapped_column(
         JSON, nullable=False, default=list

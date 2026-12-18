@@ -101,6 +101,24 @@ from app.db.models.offering import (
     OfferingStatus,
     TenantOfferingsSettings,
 )
+from app.db.models.site import (
+    AssetSource,
+    DomainKind,
+    DomainStatus,
+    SiteJobKind,
+    SiteJobStatus,
+    ReportReason,
+    ReportStatus,
+    Site,
+    SiteAsset,
+    SiteDomain,
+    SiteGenerationJob,
+    SiteReport,
+    SiteStatus,
+    SiteVersion,
+    VersionAuthor,
+    VersionSource,
+)
 from app.db.models.kb_writer_usage import KbWriterUsage
 from app.db.models.sales_agent_config import TenantSalesAgentConfig
 from app.db.models.visit_analytics import DailyVisit
@@ -265,4 +283,21 @@ __all__ = [
     "DeletionRequest",
     "DeletionScope",
     "DeletionRequestedVia",
+    # Site Builder
+    "Site",
+    "SiteStatus",
+    "SiteVersion",
+    "SiteDomain",
+    "SiteAsset",
+    "SiteGenerationJob",
+    "SiteReport",
+    "VersionAuthor",
+    "VersionSource",
+    "SiteJobKind",
+    "SiteJobStatus",
+    "DomainKind",
+    "DomainStatus",
+    "AssetSource",
+    "ReportReason",
+    "ReportStatus",
 ]
