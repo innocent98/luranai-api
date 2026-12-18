@@ -618,10 +618,13 @@ SOP: `docs/sop/paystack_data_encryption.md`. Found by the 2026-12-18 prod encryp
 - [x] Same-card fraud check uses `card_fingerprint_hash` (HMAC, optional `CARD_FINGERPRINT_KEY`); parity tests (same card flagged, different not, legacy + new storage)
 - [x] `scripts/migrate_paystack_data.py` (`--dry-run`, `--verify`, batched, resumable, per-row round-trip check, no payload values in output); 16 tests; rehearsed on a scratch DB
 - [x] `rotate_encryption_key.py` covers the encrypted columns (auto-discovered); test pins it
-- [ ] CI green on the PR head; Opus review of the payments/PII diff (requested); merge (lead, after Adebayo's "merge")
+- [x] Opus review round 1 fixed: bookkeeping dual-written into `paystack_data` (non-PII mirror) so rollback and mixed-version deploys are safe; `CARD_FINGERPRINT_KEY` required outside dev/test; script recount + default batch 100; `id` and `gateway_response` added to the encrypted copy's allowed keys
+- [ ] **Deploy prerequisite (Adebayo): add `CARD_FINGERPRINT_KEY` (64 hex chars, `openssl rand -hex 32`, different per environment, never changed) to the staging and prod env files BEFORE this deploys; api/worker will not start without it**
+- [ ] CI green on the PR head; merge (lead, after Adebayo's "merge")
 - [ ] Staging: test-mode payment shows NULL `paystack_data`, token in `paystack_data_encrypted`, hash set; rehearse the script
 - [ ] Prod: deploy, then `migrate_paystack_data.py` dry-run, run, `--verify` (commands in the SOP); `rotate_encryption_key.py --verify` still exit 0
-- [ ] PR 2: drop `paystack_data` and the read fallbacks (stacked, after soak)
+- [ ] PR 2: drop `paystack_data`, the mirror and the read fallbacks (stacked, after soak; needs every container on the PR 1 image)
+- [ ] Follow-ups: `payment_transactions.customer_email` / `customer_code` are plaintext PII columns; `logger.error(f"... {e}")` in `webhooks.py` and `webhook_handler_service.py` may log payload text
 
 ## Backlog / upcoming
 - [ ] Reconcile all earlier modules into this checklist

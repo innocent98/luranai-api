@@ -20,15 +20,22 @@ Safety:
     * Rows are walked by primary key (keyset), a batch per transaction. Cleared rows no longer
       match, so a re-run or a crashed run resumes where it stopped and a second run writes nothing.
     * ``updated_at`` is kept as it was: this is not an edit of the payment.
+    * A payload made only of billing_meta keys (offer id, upgrade credit, out-of-order flag) holds
+      no PII and is the rollback mirror of billing_meta (see the model): it is kept, billing_meta
+      is filled from it. Every other payload is provider data and is cleared.
+    * After the pass a recount of the table runs (the id walk can miss a row written behind it);
+      anything left makes the run exit 3. ALWAYS follow with --verify.
     * Payload values are never printed or logged. Output is counts and row ids only.
     * A JSON ``null`` left by older code in paystack_data is normalised to SQL NULL.
 
 Modes:
     (default)   migrate and clear.
     --dry-run   classify and count only; writes nothing.
-    --verify    read-only. Exit 0 only if no plaintext payload is left, every billing_meta uses
-                whitelisted keys only, and every encrypted copy decrypts and holds only
-                allowed keys.
+    --verify    read-only. Exit 0 only if no provider payload is left in paystack_data, every
+                billing_meta uses whitelisted keys only, and every encrypted copy decrypts and
+                holds only allowed keys. It proves "nothing readable left"; it does NOT prove the
+                data moved. The movement evidence is the per-row read-back during the run and
+                the counts it prints: keep them.
 
 Exit codes: 0 done / clean; 2 refused (bad arguments or ENCRYPTION_KEY missing); 3 rows left or
 failed (listed); 1 crash (the exception class only is printed).
@@ -73,6 +80,7 @@ class Report:
     encrypted_written: int = 0
     fingerprint_written: int = 0
     cleared: int = 0  # plaintext set to NULL
+    kept_mirror: int = 0  # bookkeeping-only payloads (no PII): left as the rollback mirror
     raced: int = 0  # the app changed the row in between: left for a re-run
     failed: dict[str, list[uuid.UUID]] = field(default_factory=dict)
 
@@ -132,7 +140,7 @@ def _plan(row) -> dict:
 
     Raises ValueError("<why>") for a row that cannot be migrated safely (never carries data).
     """
-    from app.db.models.payment import validate_billing_meta
+    from app.db.models.payment import BILLING_META_KEYS, validate_billing_meta
     from app.services.billing.payment_data import (
         legacy_billing_meta,
         payload_fingerprint,
@@ -165,6 +173,9 @@ def _plan(row) -> dict:
     fingerprint_target = payload_fingerprint(payload) or row.card_fingerprint_hash
 
     return {
+        # A payload of bookkeeping keys only is the non-PII rollback mirror of billing_meta
+        # (see the model): it stays. Anything else is provider data: it is cleared.
+        "clear": bool(set(payload) - BILLING_META_KEYS),
         "meta": meta_target,
         "meta_changed": meta_target != existing_meta,
         "enc": enc_target,
@@ -187,7 +198,8 @@ def migrate_batch(conn: sa.Connection, table: sa.Table, rows, mode: str, report:
             report.meta_written += plan["meta_changed"]
             report.encrypted_written += plan["enc_changed"]
             report.fingerprint_written += plan["fingerprint_changed"]
-            report.cleared += 1
+            report.cleared += plan["clear"]
+            report.kept_mirror += not plan["clear"]
             continue
 
         values: dict = {}
@@ -211,13 +223,14 @@ def migrate_batch(conn: sa.Connection, table: sa.Table, rows, mode: str, report:
                     if n != 1:
                         raise _NoRoundTrip("raced")
                     _read_back(conn, table, row.id, plan)
-                n = conn.execute(
-                    sa.update(table)
-                    .where(c.id == row.id, unchanged)
-                    .values(_keep_onupdate(table, {"paystack_data": sa.null()}))
-                ).rowcount
-                if n != 1:
-                    raise _NoRoundTrip("raced")
+                if plan["clear"]:
+                    n = conn.execute(
+                        sa.update(table)
+                        .where(c.id == row.id, unchanged)
+                        .values(_keep_onupdate(table, {"paystack_data": sa.null()}))
+                    ).rowcount
+                    if n != 1:
+                        raise _NoRoundTrip("raced")
         except _NoRoundTrip as exc:
             if str(exc) == "raced":
                 report.raced += 1
@@ -231,7 +244,8 @@ def migrate_batch(conn: sa.Connection, table: sa.Table, rows, mode: str, report:
         report.meta_written += plan["meta_changed"]
         report.encrypted_written += plan["enc_changed"]
         report.fingerprint_written += plan["fingerprint_changed"]
-        report.cleared += 1
+        report.cleared += plan["clear"]
+        report.kept_mirror += not plan["clear"]
 
 
 def _read_back(conn: sa.Connection, table: sa.Table, row_id: uuid.UUID, plan: dict) -> None:
@@ -254,7 +268,7 @@ def process(
     engine: Engine,
     table: sa.Table,
     mode: str,
-    batch_size: int = 500,
+    batch_size: int = 100,
     out: TextIO | None = None,
 ) -> Report:
     c = table.c
@@ -294,10 +308,27 @@ def process(
         last = rows[-1].id
         if out is not None:
             print(f"  {report.scanned} rows scanned", file=out, flush=True)
+    if mode == MIGRATE:
+        # The walk is by id: a plaintext row written behind the cursor would be missed. Count
+        # what is really left, from the table, not from what this pass did.
+        report.plaintext_left = verify(engine, table, batch_size).plaintext_left
     return report
 
 
-def verify(engine: Engine, table: sa.Table, batch_size: int = 500) -> Report:
+def _holds_provider_data(payload_text: str | None) -> bool:
+    """True for a stored payload that is more than the non-PII billing_meta mirror."""
+    from app.db.models.payment import BILLING_META_KEYS
+
+    if payload_text is None or payload_text == "null":
+        return False
+    try:
+        payload = json.loads(payload_text)
+    except ValueError:
+        return True
+    return not isinstance(payload, dict) or bool(set(payload) - BILLING_META_KEYS)
+
+
+def verify(engine: Engine, table: sa.Table, batch_size: int = 100) -> Report:
     from app.db.models.payment import BILLING_META_KEYS, PAYSTACK_DATA_ALLOWED_KEYS
 
     c = table.c
@@ -320,7 +351,7 @@ def verify(engine: Engine, table: sa.Table, batch_size: int = 500) -> Report:
             rows = conn.execute(stmt).all()
         for r in rows:
             report.scanned += 1
-            if r.payload_text is not None and r.payload_text != "null":
+            if _holds_provider_data(r.payload_text):
                 report.plaintext_left += 1
                 report.fail("plaintext_left", r.id)
             if r.billing_meta is not None and (
@@ -355,10 +386,16 @@ def print_report(report: Report, mode: str, out: TextIO) -> None:
             f"encrypted copy: {report.encrypted_written}  "
             f"card fingerprint: {report.fingerprint_written}\n"
             f"{verb}clear plaintext: {report.cleared}  "
+            f"kept as non-PII mirror: {report.kept_mirror}  "
             f"changed by the app meanwhile (re-run): {report.raced}  "
             f"failed: {report.failed_total}",
             file=out,
         )
+        if mode == MIGRATE:
+            print(
+                f"plaintext payloads still left after the pass (recount): {report.plaintext_left}",
+                file=out,
+            )
     for why, ids in sorted(report.failed.items()):
         print(f"{why} ({len(ids)}), plaintext kept; first ids:", file=out)
         for row_id in ids[:MAX_LISTED]:
@@ -370,7 +407,7 @@ def print_report(report: Report, mode: str, out: TextIO) -> None:
 def exit_code(report: Report, mode: str) -> int:
     if report.failed_total:
         return EXIT_NOT_CLEAN
-    if mode == MIGRATE and report.raced:
+    if mode == MIGRATE and (report.raced or report.plaintext_left):
         return EXIT_NOT_CLEAN  # something is still writing plaintext: re-run
     return EXIT_OK
 
@@ -382,7 +419,7 @@ def main(argv: Sequence[str] | None = None, out: TextIO = sys.stdout) -> int:
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--dry-run", action="store_true", help="count only, write nothing")
     group.add_argument("--verify", action="store_true", help="read-only: is any plaintext left?")
-    parser.add_argument("--batch-size", type=int, default=500)
+    parser.add_argument("--batch-size", type=int, default=100)
     args = parser.parse_args(argv)
     mode = VERIFY if args.verify else DRY_RUN if args.dry_run else MIGRATE
 

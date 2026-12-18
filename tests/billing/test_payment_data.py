@@ -39,6 +39,8 @@ CHARGE = {
     "reference": "ref_placeholder",
     "amount": 5000000,
     "currency": "NGN",
+    "gateway_response": "Successful",
+    "fees": 7500,
     "channel": "card",
     "paid_at": "2026-12-01T12:00:00.000Z",
     "ip_address": "203.0.113.9",
@@ -136,6 +138,9 @@ def test_record_stores_only_the_stripped_copy_the_hash_and_no_plaintext():
     stored = json.loads(row.paystack_data_encrypted)
     assert set(stored) <= PAYSTACK_DATA_ALLOWED_KEYS
     assert stored["reference"] == "ref_placeholder" and stored["amount"] == 5000000
+    # kept for support and disputes: Paystack's transaction id and the gateway outcome text
+    assert stored["id"] == 4099260516 and stored["gateway_response"] == "Successful"
+    assert "fees" not in stored  # not needed: the amount is on the row
     blob = json.dumps(stored)
     for pii in ("buyer@example.com", "CUS_placeholder", "203.0.113.9", "4081", "SIG_placeholder"):
         assert pii not in blob
@@ -195,6 +200,87 @@ def test_readers_work_on_a_legacy_row_and_on_a_new_row():
         assert enterprise.has_offer(row)
         assert enterprise.pending_plan_id(row) == "PLN_x"
     assert not enterprise.has_offer(_row(paystack_data=CHARGE))
+
+
+# ---- rollback / mixed-version compatibility (expand, then contract in the stacked PR) -----------
+# Old code reads bookkeeping from ``paystack_data`` only. A row written by this release must
+# look the same to it, so a revert or an old container sees the same flags.
+
+
+def _old_view(row: PaymentTransaction) -> SimpleNamespace:
+    """What the previous release's readers get: the legacy column, no billing_meta."""
+    return SimpleNamespace(billing_meta=None, paystack_data=row.paystack_data)
+
+
+def _tenant_ns(**over):
+    base = {
+        "subscription_starts_at": NOW - timedelta(days=3),
+        "provider_subscription_id": "4242",
+        "subscription_status": "active",
+        "billing_provider": "flutterwave",
+    }
+    return SimpleNamespace(**(base | over))
+
+
+def test_rollback_compat_upgrade_credit_checkout_is_still_guarded_for_old_code():
+    tenant = _tenant_ns()
+    row = _row(billing_meta=upgrade_credit.credit_metadata(750, tenant, NOW))
+    old = _old_view(row)
+    assert upgrade_credit.has_credit(old)  # void_other_credited_pending still sees it
+    assert upgrade_credit.credit_is_valid(old, tenant, NOW) is True
+    # the guard still bites: the subscription moved on, so old code refuses the stale credit
+    assert (
+        upgrade_credit.credit_is_valid(old, _tenant_ns(provider_subscription_id="9"), NOW) is False
+    )
+
+
+def test_rollback_compat_enterprise_offer_row_is_still_an_offer_for_old_code():
+    meta = {"offer_id": str(uuid4()), "provider_plan_id": "PLN_x"}
+    old = _old_view(_row(billing_meta=meta))
+    assert enterprise.has_offer(old)  # offer_refusal / mark_offer_paid still run
+    assert enterprise.pending_plan_id(old) == "PLN_x"
+    assert old.paystack_data == meta
+
+
+def test_rollback_compat_out_of_order_flag_is_still_filtered_by_old_sql(db_session):
+    from sqlalchemy import func, select
+
+    tenant = Tenant(name=f"t-{uuid4().hex[:8]}", display_name="Compat", api_key_hash="dummy")
+    db_session.add(tenant)
+    db_session.flush()
+    for ref, meta in (("ooo", {"out_of_order": True}), ("normal", None)):
+        row = _row(billing_meta=meta)
+        row.tenant_id, row.reference = tenant.id, f"{ref}_{uuid4().hex[:6]}"
+        db_session.add(row)
+    db_session.flush()
+    old_filter = func.coalesce(PaymentTransaction.paystack_data["out_of_order"].as_boolean(), False)
+    flagged = db_session.scalars(
+        select(PaymentTransaction.reference).where(
+            PaymentTransaction.tenant_id == tenant.id, old_filter.is_(True)
+        )
+    ).all()
+    assert [r.split("_")[0] for r in flagged] == ["ooo"]
+
+
+def test_the_mirror_only_ever_holds_whitelisted_keys_and_follows_billing_meta():
+    row = _row(billing_meta={"out_of_order": True})
+    assert row.paystack_data == {"out_of_order": True}
+    assert set(row.paystack_data) <= BILLING_META_KEYS
+    set_billing_meta(row, None)
+    assert row.paystack_data is None
+    row.billing_meta = {"offer_id": "o"}
+    row.billing_meta = None
+    assert row.paystack_data is None  # cleared with it, never stale
+    with pytest.raises(ValueError):
+        row.billing_meta = {"customer": {"email": "a@example.com"}}  # refused before any mirror
+
+
+def test_settling_a_paystack_row_clears_the_mirror_and_keeps_no_payload():
+    row = _row(billing_meta={"upgrade_credit_minor": 5})
+    assert row.paystack_data == {"upgrade_credit_minor": 5}
+    record_provider_payload(row, CHARGE)  # what old code's event-replace did to the column
+    assert row.paystack_data is None
+    assert row.billing_meta == {"upgrade_credit_minor": 5}
 
 
 # ---- the Paystack downgrade write path -------------------------------------------------------

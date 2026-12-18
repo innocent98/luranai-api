@@ -17,6 +17,8 @@ if TYPE_CHECKING:
 
 PAYSTACK_DATA_ALLOWED_KEYS = frozenset(
     {
+        "id",  # Paystack's transaction id: what support quotes to Paystack in a dispute
+        "gateway_response",  # the issuer/gateway outcome text ("Successful", "Declined"): support
         "reference",
         "amount",
         "currency",
@@ -189,9 +191,9 @@ class PaymentTransaction(Base):
         JSON(none_as_null=True),
         nullable=True,
         comment=(
-            "DEPRECATED, no longer written: the old plaintext copy of the provider payload and "
-            "bookkeeping keys. Cleared by scripts/migrate_paystack_data.py; dropped in a later "
-            "release. Readers fall back to it only until that script has run."
+            "DEPRECATED. Holds only a mirror of billing_meta (non-PII flags) for rollback "
+            "compatibility; never a provider payload. Old payloads are cleared by "
+            "scripts/migrate_paystack_data.py; the column is dropped in a later release."
         ),
     )
     paystack_data_encrypted: Mapped[str | None] = mapped_column(
@@ -236,7 +238,12 @@ class PaymentTransaction(Base):
 
     @validates("billing_meta")
     def _validate_billing_meta(self, _key: str, value: dict | None) -> dict | None:
-        return validate_billing_meta(value)
+        checked = validate_billing_meta(value)
+        # Expand/contract (removed by pay02 together with the column): the same non-PII flags are
+        # mirrored into the legacy ``paystack_data`` so an older api/worker container, or a
+        # rolled-back release, still finds them. Only whitelisted keys ever get here.
+        self.paystack_data = dict(checked) if checked else None
+        return checked
 
 
 # Add to Tenant model's relationships

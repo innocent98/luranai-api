@@ -162,13 +162,16 @@ def test_migrates_every_kind_of_row_and_clears_the_plaintext(seeded):
     assert _row(e, t, ids["json_null"]).plain is None
     # An existing billing_meta wins over the legacy key; the other legacy keys come across.
     assert _row(e, t, ids["merge"]).billing_meta == {**OFFER, "out_of_order": False}
-    for kind in ("offer", "credit", "out_of_order", "merge"):
-        assert _row(e, t, ids[kind]).plain is None
+    # Bookkeeping-only payloads hold no PII: kept as the rollback mirror, billing_meta filled.
+    assert json.loads(_row(e, t, ids["offer"]).plain) == OFFER
+    assert json.loads(_row(e, t, ids["credit"]).plain) == CREDIT
+    assert json.loads(_row(e, t, ids["merge"]).plain) == {**OFFER, "out_of_order": True}
 
     untouched = _row(e, t, ids["new_style"])  # SQL NULL plaintext: not a candidate
     assert untouched.billing_meta == CREDIT and untouched.card_fingerprint_hash == "f" * 64
 
-    assert report.scanned == 7 and report.cleared == 6  # 6 moved + 1 JSON null
+    assert report.scanned == 7 and report.cleared == 2  # charge + backfilled; 1 JSON null
+    assert report.kept_mirror == 4
     assert report.json_null_cleared == 1 and report.failed_total == 0
     assert mig.exit_code(report, mig.MIGRATE) == 0
 
@@ -196,7 +199,8 @@ def test_second_run_writes_nothing_and_resumes_cleanly(seeded):
     _run(e, t)
     snapshot = {k: tuple(_row(e, t, v)) for k, v in ids.items()}
     report, _ = _run(e, t)
-    assert report.scanned == 0 and report.cleared == 0
+    assert report.cleared == 0 and report.kept_mirror == 4  # only the mirrors are scanned again
+    assert report.meta_written == report.encrypted_written == report.fingerprint_written == 0
     assert {k: tuple(_row(e, t, v)) for k, v in ids.items()} == snapshot
 
 
@@ -205,18 +209,16 @@ def test_dry_run_counts_and_writes_nothing(seeded):
     before = {k: tuple(_row(e, t, v)) for k, v in ids.items()}
     report, out = _run(e, t, mig.DRY_RUN)
     assert {k: tuple(_row(e, t, v)) for k, v in ids.items()} == before
-    assert report.scanned == 7 and report.cleared == 6 and report.json_null_cleared == 1
+    assert report.scanned == 7 and report.cleared == 2 and report.json_null_cleared == 1
     assert report.encrypted_written == 1 and report.fingerprint_written == 2
     assert report.meta_written == 4
-    assert "would clear plaintext: 6" in out
+    assert "would clear plaintext: 2" in out
 
 
 def test_verify_fails_while_plaintext_is_left_and_passes_after(seeded):
     e, t, ids = seeded
     report = mig.verify(e, t, 2)
-    assert (
-        report.plaintext_left == 7 and mig.exit_code(report, mig.VERIFY) == 3 or report.failed_total
-    )
+    assert report.plaintext_left == 2 and mig.exit_code(report, mig.VERIFY) == 3
     _run(e, t)
     report = mig.verify(e, t, 2)
     assert (report.plaintext_left, report.bad_meta, report.bad_encrypted) == (0, 0, 0)
@@ -250,7 +252,7 @@ def test_a_row_that_cannot_be_migrated_keeps_its_plaintext_and_fails_the_run(pg_
             .where(t.c.id == bad_token)
             .values(paystack_data_encrypted=sa.literal("not-a-token", sa.Text))
         )
-    good = _seed(e, t, OFFER)
+    good = _seed(e, t, {"reference": "g_placeholder", "customer": {"email": "other@example.com"}})
 
     report, out = _run(e, t)
 
@@ -281,7 +283,7 @@ def test_a_row_that_does_not_round_trip_is_rolled_back_and_keeps_its_plaintext(s
     assert charge.plain is not None  # plaintext kept
     assert charge.paystack_data_encrypted is None and charge.card_fingerprint_hash is None
     assert report.failed["did_not_round_trip"] == [ids["charge"]]
-    assert _row(e, t, ids["offer"]).plain is None
+    assert _row(e, t, ids["backfilled"]).plain is None
     assert mig.exit_code(report, mig.MIGRATE) == 3
 
 
@@ -292,7 +294,7 @@ def test_a_row_the_app_changed_meanwhile_is_left_alone_and_reported(seeded, monk
 
     def plan_then_app_writes(row):
         plan = real_plan(row)
-        if row.id == ids["offer"]:  # the app writes between our read and our update
+        if row.id == ids["backfilled"]:  # the app writes between our read and our update
             with e.begin() as conn:
                 conn.execute(sa.update(t).where(t.c.id == row.id).values(paystack_data=newer))
         return plan
@@ -300,13 +302,13 @@ def test_a_row_the_app_changed_meanwhile_is_left_alone_and_reported(seeded, monk
     monkeypatch.setattr(mig, "_plan", plan_then_app_writes)
     report, _ = _run(e, t)
 
-    offer = _row(e, t, ids["offer"])
-    assert json.loads(offer.plain) == newer  # the app's value survives
-    assert offer.billing_meta is None  # nothing from the stale read was written
+    raced = _row(e, t, ids["backfilled"])
+    assert json.loads(raced.plain) == newer  # the app's value survives
+    assert raced.card_fingerprint_hash is None  # nothing from the stale read was written
     assert report.raced == 1 and mig.exit_code(report, mig.MIGRATE) == 3
     monkeypatch.setattr(mig, "_plan", real_plan)
     report, _ = _run(e, t)  # the re-run picks it up
-    assert report.raced == 0 and _row(e, t, ids["offer"]).plain is None
+    assert report.raced == 0 and _row(e, t, ids["backfilled"]).plain is None
 
 
 def test_a_database_error_on_one_row_fails_that_row_only_and_leaks_no_values(seeded, monkeypatch):
@@ -323,7 +325,7 @@ def test_a_database_error_on_one_row_fails_that_row_only_and_leaks_no_values(see
 
     assert report.failed == {"database_error_IntegrityError": [ids["charge"]]}
     assert _row(e, t, ids["charge"]).plain is not None  # savepoint rolled back, plaintext kept
-    assert _row(e, t, ids["offer"]).plain is None  # the rest still migrated
+    assert _row(e, t, ids["backfilled"]).plain is None  # the rest still migrated
     assert mig.exit_code(report, mig.MIGRATE) == 3
     assert "buyer@example.com" not in out
 
@@ -340,7 +342,7 @@ def test_a_crash_prints_the_class_only_never_the_message(monkeypatch):
 
 def test_batches_walk_every_row_with_a_tiny_batch_size(pg_engine, scratch):
     e, t = pg_engine, scratch
-    ids = [_seed(e, t, {**OFFER, "provider_plan_id": f"PLN_{i}"}) for i in range(7)]
+    ids = [_seed(e, t, {**CHARGE, "reference": f"ref_{i}"}) for i in range(7)]
     report, _ = _run(e, t, batch_size=2)
     assert report.cleared == 7
     assert all(_row(e, t, i).plain is None for i in ids)
@@ -364,3 +366,36 @@ def test_the_mirror_matches_the_real_columns_the_script_relies_on():
     assert isinstance(cols.paystack_data_encrypted.type, EncryptedString)
     assert cols.paystack_data.type.none_as_null and cols.billing_meta.type.none_as_null
     assert encrypt_field("x")  # the key is configured for this test session
+
+
+def test_a_plaintext_row_written_behind_the_cursor_fails_the_run(seeded, monkeypatch):
+    """The walk is by id; the final recount from the table catches what it missed."""
+    e, t, ids = seeded
+    real = mig.migrate_batch
+    calls = []
+
+    def batch_then_late_write(conn, table, rows, mode, report):
+        real(conn, table, rows, mode, report)
+        if not calls:  # the app writes a row whose id sorts before the cursor
+            calls.append(1)
+            with e.begin() as other:
+                other.execute(
+                    sa.insert(t).values(id=uuid.UUID(int=1), paystack_data=CHARGE, updated_at=STAMP)
+                )
+
+    monkeypatch.setattr(mig, "migrate_batch", batch_then_late_write)
+    report, out = _run(e, t)
+
+    assert report.plaintext_left == 1 and mig.exit_code(report, mig.MIGRATE) == 3
+    assert "recount): 1" in out
+    monkeypatch.setattr(mig, "migrate_batch", real)
+    report, _ = _run(e, t)  # the re-run picks it up
+    assert report.plaintext_left == 0 and mig.exit_code(report, mig.MIGRATE) == 0
+
+
+def test_verify_treats_the_bookkeeping_mirror_as_clean_and_a_payload_as_not(pg_engine, scratch):
+    e, t = pg_engine, scratch
+    _seed(e, t, OFFER, billing_meta=OFFER)
+    assert mig.verify(e, t).plaintext_left == 0
+    _seed(e, t, {**OFFER, "customer": {"email": "x@example.com"}})
+    assert mig.verify(e, t).plaintext_left == 1

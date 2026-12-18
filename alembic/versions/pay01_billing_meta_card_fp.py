@@ -12,7 +12,8 @@ readable JSON, and also internal bookkeeping (offer id, upgrade credit, out-of-o
   fraud check), so the signature itself need not be kept.
 
 Existing rows are moved by ``scripts/migrate_paystack_data.py`` (batched, resumable, dry-run and
-verify modes), which then sets ``paystack_data`` to NULL. Run it after this migration and after
+verify modes), which then clears the provider payload from ``paystack_data`` (bookkeeping-only
+payloads stay as a non-PII mirror for rollback). Run it after this migration and after
 every app container runs the new code. The plaintext column is dropped by a later migration.
 """
 
@@ -63,9 +64,11 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    # Data in these two columns is derived from paystack_data, which this revision leaves in
-    # place, so dropping them loses nothing until scripts/migrate_paystack_data.py has cleared
-    # that column. After it ran, a downgrade drops the only home of the bookkeeping keys.
+    # What a downgrade loses. billing_meta: nothing (pending rows mirror it in paystack_data).
+    # card_fingerprint_hash: it is derived from card signatures that are not stored anywhere
+    # else, so once the app has settled a payment or scripts/migrate_paystack_data.py has run, it
+    # cannot be rebuilt and same-card fraud flags go blind for those rows. Revert the code, not
+    # this migration, after that. See docs/sop/paystack_data_encryption.md ("Roll back").
     inspector = sa.inspect(op.get_bind())
     existing = _columns(inspector)
     if INDEX in {i["name"] for i in inspector.get_indexes(TABLE)}:

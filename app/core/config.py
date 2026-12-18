@@ -19,6 +19,10 @@ def normalize_postgres_driver(url: str) -> str:
     return url
 
 
+# Environments that never serve real payments: they may derive the card-fingerprint key.
+_UNDEPLOYED_ENVIRONMENTS = frozenset({"test", "testing", "ci", "dev", "development", "local"})
+
+
 class Settings(BaseSettings):
     # Project Info
     PROJECT_NAME: str = "Luran"
@@ -43,9 +47,11 @@ class Settings(BaseSettings):
     ENCRYPTION_KEY: str = ""
     ENCRYPTION_KEY_PREVIOUS: str = ""
     ENCRYPTION_MIGRATION_MODE: bool = True
-    # Pepper for the card-fingerprint HMAC (payment_transactions.card_fingerprint_hash). Empty =
-    # derived from SECRET_KEY. Changing it changes every fingerprint, so same-card fraud flags
-    # only see cards paid after the change: set it once and leave it.
+    # Pepper for the card-fingerprint HMAC (payment_transactions.card_fingerprint_hash).
+    # REQUIRED (>= 32 chars, `openssl rand -hex 32`) everywhere except local dev and tests, where
+    # a key is derived from SECRET_KEY. Never change it once payments exist: the card signature
+    # is not stored, so old fingerprints cannot be recomputed and same-card fraud flags would
+    # only see cards paid after the change.
     CARD_FINGERPRINT_KEY: str = ""
 
     # CORS — configured exclusively via .env (comma-separated origins)
@@ -557,6 +563,19 @@ class Settings(BaseSettings):
             if host:
                 hosts.add(host.lower())
         return hosts
+
+    @model_validator(mode="after")
+    def _card_fingerprint_key_required_when_deployed(self) -> "Settings":
+        """Fail fast at startup: a derived key would tie every fingerprint to SECRET_KEY."""
+        if self.ENVIRONMENT.strip().lower() in _UNDEPLOYED_ENVIRONMENTS:
+            return self
+        if len(self.CARD_FINGERPRINT_KEY) < 32:
+            raise ValueError(
+                "CARD_FINGERPRINT_KEY must be set (at least 32 characters) when ENVIRONMENT is "
+                f"'{self.ENVIRONMENT}'. Generate one with: openssl rand -hex 32. Set it once and "
+                "never change it (stored card fingerprints would stop matching)."
+            )
+        return self
 
     @model_validator(mode="after")
     def _whatsapp_default_needs_a_sidecar(self) -> "Settings":
