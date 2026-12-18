@@ -321,6 +321,13 @@ class Settings(BaseSettings):
     SITE_BUILDER_QUEUE_NAME: str = "luran:site-builder"
     SITE_BUILDER_JOB_TIMEOUT_S: int = 600
     SITE_BUILDER_WORKER_CONCURRENCY: int = 4
+    # A tenant whose generations keep failing for reasons its own brief caused (output that would not
+    # validate, claims the brief does not support) is paused for the month after this many, so a
+    # crafted brief cannot burn tokens in a loop. Failures that are ours (provider down, timeout) do
+    # not count.
+    SITE_BUILDER_MONTHLY_FAILED_JOBS_CAP: int = 10
+    # A job still `running` this long after it started is declared lost (worker killed mid-run).
+    SITE_BUILDER_STALLED_JOB_S: int = 900
     ANTHROPIC_API_KEY: str | None = None
 
     # Knowledge Writer (AI interview that drafts a knowledge document). The caps are per message,

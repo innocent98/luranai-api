@@ -136,3 +136,69 @@ def test_unfaithful_testimonials_are_errors():
         "quote"
     ] = "The most amazing salon I have ever visited in my whole life!"
     assert "fabricated_testimonial_text" in {f.code for f in _errors(spec, b)}
+
+
+# --- links: default deny, parsed rather than prefix-matched ---------------------------------------
+
+
+def _with_link(href):
+    b = brief("glow-salon")
+    spec, _ = ground_contact(generated("glow-salon"), b)
+    hero = spec["pages"][0]["sections"][0]
+    hero["primaryCta"] = {"label": "Go", "action": {"kind": "link", "href": href}}
+    return spec, b
+
+
+@pytest.mark.parametrize(
+    "href",
+    [
+        "https://evil.example/pay",
+        "HTTPS://EVIL.EXAMPLE/pay",
+        "https://glow.example@evil.example/",  # userinfo trick
+        "https://evil.example\\@glow.example/",
+        "//evil.example/pay",  # protocol-relative
+        "https://evil.example/pay\n.glow.example",
+        "https://evil.example/ pay",
+        "javascript:alert(1)",
+        "JaVaScRiPt:alert(1)",
+        "data:text/html;base64,PHNjcmlwdD4=",
+        "http://evil.example/",
+        "mailto:attacker@evil.example",
+        "mailto:attacker@evil.example?cc=a@b.co",
+        "tel:+2348099999999",
+        "tel:08099999999",
+        "sms:+2348099999999",
+        "",
+    ],
+)
+def test_a_link_to_anywhere_the_brief_did_not_name_is_an_error(href):
+    spec, b = _with_link(href)
+    assert "invented_link" in {f.code for f in _errors(spec, b)}, href
+
+
+def test_in_site_links_and_the_briefs_own_destinations_are_allowed():
+    b = brief("glow-salon")
+    instagram = b["contact"]["instagram"]
+    for href in (
+        "/services",
+        "/",
+        "#contact",
+        instagram,
+        "HTTPS://"
+        + instagram[len("https://") :].split("/", 1)[0].upper()
+        + "/"
+        + instagram.split("/", 3)[3],
+    ):
+        spec, _ = _with_link(href)
+        assert "invented_link" not in {f.code for f in _errors(spec, b)}, href
+
+
+def test_the_briefs_own_phone_and_email_links_are_allowed_but_nothing_appended():
+    b = brief("mama-nkechi-kitchen")
+    phone = b["contact"]["phone"] if b["contact"].get("phone") else b["contact"]["whatsapp"]
+    spec, _ = ground_contact(generated("mama-nkechi-kitchen"), b)
+    sec = spec["pages"][0]["sections"][0]
+    sec["primaryCta"] = {"label": "Call", "action": {"kind": "link", "href": f"tel:{phone}"}}
+    assert "invented_link" not in {f.code for f in _errors(spec, b)}
+    sec["primaryCta"]["action"]["href"] = f"tel:{phone}9999"
+    assert "invented_link" in {f.code for f in _errors(spec, b)}

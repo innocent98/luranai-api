@@ -61,6 +61,32 @@ def count_jobs(db: Session, tenant_id: UUID, kind: SiteJobKind, now: datetime | 
     )
 
 
+# Failures the tenant's own brief can cause. Provider outages, timeouts and lost workers are ours and
+# never count against them (see `ledger.reserve_job`).
+TENANT_CAUSED_FAILURES = ("claims_not_grounded", "invalid_output")
+
+
+def count_failed_jobs(
+    db: Session, tenant_id: UUID, kind: SiteJobKind, now: datetime | None = None
+) -> int:
+    """Jobs this month that failed for a reason the tenant's input caused."""
+    start, end = month_bounds(now)
+    return int(
+        db.execute(
+            select(func.count())
+            .select_from(SiteGenerationJob)
+            .where(
+                SiteGenerationJob.tenant_id == tenant_id,
+                SiteGenerationJob.kind == kind,
+                SiteGenerationJob.status == SiteJobStatus.FAILED,
+                SiteGenerationJob.error_code.in_(TENANT_CAUSED_FAILURES),
+                SiteGenerationJob.created_at >= start,
+                SiteGenerationJob.created_at < end,
+            )
+        ).scalar_one()
+    )
+
+
 def usage_for(db: Session, tenant_id: UUID, key: str) -> int | None:
     """Current consumption for the entitlement keys the builder owns (see entitlements.FEATURES)."""
     if key == "sites":

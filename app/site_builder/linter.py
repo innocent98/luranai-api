@@ -25,6 +25,7 @@ import colorsys
 import copy
 import difflib
 import re
+from urllib.parse import urlsplit
 from dataclasses import asdict, dataclass
 from typing import Any
 
@@ -319,6 +320,69 @@ _COUNT_RE = re.compile(r"\b(\d[\d,]*)\s?\+?\s?(?:" + "|".join(_COUNT_NOUNS) + r"
 _YEAR_RE = re.compile(r"\b(?:19|20)\d{2}\b")
 
 
+_CONTROL_OR_SPACE = re.compile(r"[\x00-\x20\x7f\\]")
+
+
+def _norm_url(url: str) -> str | None:
+    """A comparable form of an https URL (scheme and host lowercased, default port and trailing
+    slash dropped); None for anything that is not a plain https URL without credentials."""
+    try:
+        parts = urlsplit(url)
+        port = parts.port
+    except ValueError:
+        return None
+    if parts.scheme != "https" or not parts.hostname or parts.username or parts.password:
+        return None
+    if _CONTROL_OR_SPACE.search(url):
+        return None
+    netloc = parts.hostname.lower() + (f":{port}" if port and port != 443 else "")
+    query = f"?{parts.query}" if parts.query else ""
+    return f"https://{netloc}{parts.path.rstrip('/')}{query}"
+
+
+def _href_findings(
+    path: str, href: str, brief_urls: set[str], brief_contact: dict[str, Any]
+) -> list[Finding]:
+    """A link may go only where the owner's own details send it. Default deny: anything that is not
+    an in-site path, an anchor, an https URL the brief supplied, or the brief's own e-mail/phone is
+    an error. The URL is parsed (not prefix-matched) so case, userinfo, whitespace and `//host`
+    tricks cannot slip a foreign destination past the check."""
+
+    def bad(why: str) -> list[Finding]:
+        return [Finding("invented_link", "error", path, f"{why}: {href[:120]!r}")]
+
+    if not isinstance(href, str) or not href:
+        return bad("empty link")
+    if _CONTROL_OR_SPACE.search(href):
+        return bad("link contains whitespace, control characters or a backslash")
+    if href.startswith("#"):
+        return []
+    if href.startswith("/"):
+        return [] if not href.startswith("//") else bad("protocol-relative link")
+    scheme = href.split(":", 1)[0].lower() if ":" in href else ""
+    if scheme == "https":
+        wanted = _norm_url(href)
+        allowed = {n for u in brief_urls if (n := _norm_url(u))}
+        return [] if wanted and wanted in allowed else bad("external link not present in brief")
+    if scheme == "mailto":
+        address, _, query = href[len("mailto:") :].partition("?")
+        email = str(brief_contact.get("email") or "").lower()
+        if query or not email or address.lower() != email:
+            return bad("mailto not from brief")
+        return []
+    if scheme == "tel":
+        number = _digits(href[len("tel:") :])
+        known = {
+            _digits(str(brief_contact.get(k) or ""))[-9:]
+            for k in ("phone", "whatsapp")
+            if brief_contact.get(k)
+        }
+        if len(number) >= 7 and number[-9:] in known:
+            return []
+        return bad("phone number not from brief")
+    return bad("link scheme not allowed")
+
+
 def _digits(value: str) -> str:
     return re.sub(r"\D", "", value)
 
@@ -575,24 +639,7 @@ def lint_spec(spec: dict[str, Any], brief: dict[str, Any]) -> list[Finding]:
                 )
             )
         if kind == "link":
-            href = action.get("href", "")
-            if href.startswith("https://") and href not in brief_urls:
-                out.append(
-                    Finding(
-                        "invented_link",
-                        "error",
-                        path,
-                        f"external link not present in brief: {href}",
-                    )
-                )
-            if href.startswith("mailto:") and brief_contact.get("email") not in href:
-                out.append(
-                    Finding("invented_link", "error", path, f"mailto not from brief: {href}")
-                )
-            if href.startswith("tel:"):
-                out.append(
-                    Finding("tel_link", "warn", path, "use a 'call' action instead of a tel: link")
-                )
+            out += _href_findings(path, action.get("href", ""), brief_urls, brief_contact)
     for pi, page in enumerate(pages):
         ids = {s.get("id") for s in page.get("sections") or []}
         for path, action, _cta in walk_actions({"pages": [page]}):
