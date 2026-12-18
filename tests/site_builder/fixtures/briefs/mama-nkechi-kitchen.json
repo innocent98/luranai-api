@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "userPrompt": "Mama Nkechi Kitchen is my food business, I cook for people in Lekki and Ajah, mostly party orders and daily lunch for offices. Jollof, fried rice, ofada, egusi, pounded yam, peppered snail, small chops for parties. I have been doing this for a long time, people love my food, my jollof is the party kind with the smoky taste. I want the website to show the menu with prices and people can order on whatsapp. For party trays and catering they should message me first so I can quote. Delivery is within Lekki Ajah axis, other places depends. I dont want anything english-english, make it feel like home, like when mama is cooking. Orders for next day should be before 6pm.",
+  "business": {
+    "name": "Mama Nkechi Kitchen",
+    "industry": "Restaurant and catering",
+    "description": "Home-style Nigerian food and party catering serving Lekki and Ajah in Lagos. Daily office lunch, party trays, small chops. Orders for next-day delivery should be placed before 6pm. Party and catering orders are quoted on request.",
+    "city": "Lagos",
+    "country": "Nigeria",
+    "language": "en",
+    "currency": "NGN",
+    "tone": "homely, warm, proud of the food"
+  },
+  "brand": {
+    "colors": []
+  },
+  "offerings": [
+    { "name": "Party Jollof Rice (per portion)", "description": "Smoky party-style jollof, cooked on firewood heat.", "price": 3500, "category": "Rice" },
+    { "name": "Fried Rice (per portion)", "description": "Fried rice with mixed vegetables and liver.", "price": 3500, "category": "Rice" },
+    { "name": "Ofada Rice and Ayamase Stew", "description": "Local ofada rice with green ayamase stew and assorted meat.", "price": 4500, "category": "Rice" },
+    { "name": "Egusi Soup", "description": "Rich egusi with ugwu and stockfish. Served with your choice of swallow.", "price": 4000, "category": "Soups" },
+    { "name": "Efo Riro", "description": "Spinach stew with locust beans and assorted meat.", "price": 4000, "category": "Soups" },
+    { "name": "Pounded Yam", "description": "Freshly pounded, smooth.", "price": 1500, "category": "Swallows" },
+    { "name": "Amala", "description": "Hot amala, with ewedu and gbegiri on request.", "price": 1200, "category": "Swallows" },
+    { "name": "Peppered Snail", "description": "Giant snail in spicy pepper sauce.", "price": 3000, "category": "Extras" },
+    { "name": "Small Chops Platter (10 persons)", "description": "Puff-puff, spring rolls, samosa, chicken wings and dip.", "price": 25000, "category": "Party" },
+    { "name": "Grilled Turkey", "description": "Whole turkey marinated overnight and grilled. Price per kg.", "price": 12000, "category": "Extras" },
+    { "name": "Moi Moi", "description": "Steamed bean pudding with egg and fish.", "price": 1000, "category": "Extras" },
+    { "name": "Fried Plantain (dodo)", "description": "Sweet ripe plantain, per portion.", "price": 1000, "category": "Extras" }
+  ],
+  "faqs": [
+    { "q": "Do you deliver outside Lekki and Ajah?", "a": "Other areas depend on the location, please message us on WhatsApp and we will tell you." },
+    { "q": "How early should I order?", "a": "For next-day delivery, order before 6pm." }
+  ],
+  "reviews": [],
+  "contact": {
+    "whatsapp": "2348000000001",
+    "phone": "08000000001",
+    "email": "orders@mamankechi.example.com",
+    "address": "Lekki Phase 1, Lagos",
+    "hours": [
+      { "days": "Mon-Sat", "hours": "8am-8pm" }
+    ],
+    "instagram": "https://instagram.com/mamankechikitchen"
+  },
+  "goals": ["order_food", "contact"],
+  "images": [
+    "https://picsum.photos/seed/mama-nkechi-jollof/1200/800",
+    "https://picsum.photos/seed/mama-nkechi-kitchen/1200/800",
+    "https://picsum.photos/seed/mama-nkechi-party-tray/1200/800",
+    "https://picsum.photos/seed/mama-nkechi-egusi/1200/800"
+  ],
+  "chat": {}
+}

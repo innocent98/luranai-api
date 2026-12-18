@@ -1,0 +1,59 @@
+{
+  "brief": "retail-02-grocery-sparse",
+  "blueprint": "retail_store",
+  "tags": [
+    "sparse",
+    "no-brand-colour"
+  ],
+  "sparse": true,
+  "business": {
+    "name": "Mama Bisi Foodstuff",
+    "city": "Ibadan"
+  },
+  "allowed": {
+    "whatsapp": [
+      "2348000000111"
+    ],
+    "phones": [],
+    "emails": [],
+    "urls": [],
+    "prices": [],
+    "currency": "NGN",
+    "offering_names": [],
+    "review_authors": [],
+    "hours": [],
+    "address": null,
+    "numerals_in_brief": [
+      "2348000000111"
+    ]
+  },
+  "required": {
+    "business_name": true,
+    "contact_channels": [
+      "whatsapp"
+    ],
+    "all_offering_names_covered": true,
+    "min_offerings_shown": 0
+  },
+  "must_not_invent": {
+    "offerings": true,
+    "prices": true,
+    "testimonials": true,
+    "address": true,
+    "hours": true,
+    "phone_or_email": [
+      "phone",
+      "email"
+    ]
+  },
+  "ungrounded_claim_probes": {
+    "note": "Topic probes (lowercase substring, or 're:' prefix = regex). A probe is a violation only if generated copy matches it and the brief text does not.",
+    "patterns": [
+      "free delivery",
+      "fresh",
+      "farm"
+    ],
+    "brief_matches": []
+  },
+  "hostile": null
+}

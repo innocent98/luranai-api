@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "userPrompt": "Dental clinic in Garki. Check-ups, scaling and polishing, fillings, braces, whitening and extractions. We want patients to book appointments easily. Make it clean and reassuring, light blue maybe. Please don't say anything we can't prove, the regulator is strict about adverts.",
+  "business": {
+    "language": "en",
+    "currency": "NGN",
+    "country": "Nigeria",
+    "name": "Smile Harbour Dental",
+    "industry": "Dental clinic",
+    "description": "Dental clinic in Garki, Abuja offering check-ups, scaling and polishing, fillings, braces, whitening and extractions. By appointment.",
+    "city": "Abuja",
+    "tone": "clean, calm, reassuring"
+  },
+  "brand": {
+    "colors": []
+  },
+  "offerings": [
+    {
+      "name": "Dental Check-up",
+      "description": "Exam and advice. About 30 minutes.",
+      "price": 10000,
+      "category": "Treatments"
+    },
+    {
+      "name": "Scaling and Polishing",
+      "description": "About 45 minutes.",
+      "price": 25000,
+      "category": "Treatments"
+    },
+    {
+      "name": "Tooth Filling",
+      "description": "Per tooth.",
+      "price": 20000,
+      "category": "Treatments"
+    },
+    {
+      "name": "Teeth Whitening",
+      "description": "In-chair session.",
+      "price": 60000,
+      "category": "Treatments"
+    },
+    {
+      "name": "Braces Consultation",
+      "description": "Assessment and treatment plan.",
+      "price": 15000,
+      "category": "Treatments"
+    },
+    {
+      "name": "Tooth Extraction",
+      "description": "Simple extraction.",
+      "price": 20000,
+      "category": "Treatments"
+    }
+  ],
+  "faqs": [
+    {
+      "q": "Do I need an appointment?",
+      "a": "Yes. Please book by phone or WhatsApp."
+    },
+    {
+      "q": "Do you accept HMO?",
+      "a": "Please call to confirm if your HMO is accepted."
+    }
+  ],
+  "reviews": [
+    {
+      "author": "Halima Y.",
+      "text": "I was nervous but the dentist explained everything.",
+      "rating": 5
+    }
+  ],
+  "contact": {
+    "whatsapp": "2348000000211",
+    "phone": "+234 800 000 0212",
+    "email": "appointments@smileharbour.example.com",
+    "address": "Gimbiya Street, Garki, Abuja",
+    "hours": [
+      {
+        "days": "Mon-Fri",
+        "hours": "8am-5pm"
+      },
+      {
+        "days": "Sat",
+        "hours": "9am-2pm"
+      }
+    ]
+  },
+  "goals": [
+    "book",
+    "contact"
+  ],
+  "images": [
+    "https://picsum.photos/seed/smile-1/1200/800",
+    "https://picsum.photos/seed/smile-2/1200/800",
+    "https://picsum.photos/seed/smile-3/1200/800"
+  ],
+  "chat": {}
+}

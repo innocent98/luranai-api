@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "userPrompt": "Accounting and tax firm in Victoria Island. We help small businesses with bookkeeping, VAT and company tax returns, payroll and audit support. We want a trustworthy site that explains what we do and how to start. Navy blue and white. People should book a free consultation call.",
+  "business": {
+    "language": "en",
+    "currency": "NGN",
+    "country": "Nigeria",
+    "name": "Okoro & Bello Accountants",
+    "industry": "Accounting and tax",
+    "description": "Accounting and tax practice for small and medium businesses in Victoria Island, Lagos: bookkeeping, VAT, company tax returns, payroll and audit support.",
+    "city": "Lagos",
+    "tone": "trustworthy, clear, calm"
+  },
+  "brand": {
+    "colors": [
+      "#0b2545",
+      "#ffffff"
+    ]
+  },
+  "offerings": [
+    {
+      "name": "Monthly Bookkeeping",
+      "description": "Record keeping and monthly management accounts.",
+      "category": "Services"
+    },
+    {
+      "name": "VAT and Company Tax Returns",
+      "description": "Filing and reconciliation for FIRS.",
+      "category": "Services"
+    },
+    {
+      "name": "Payroll and PAYE",
+      "description": "Monthly payroll processing and PAYE returns.",
+      "category": "Services"
+    },
+    {
+      "name": "Audit Support",
+      "description": "We prepare your records and work with your auditors.",
+      "category": "Services"
+    },
+    {
+      "name": "Business Advisory",
+      "description": "Cash flow and cost reviews for growing businesses.",
+      "category": "Services"
+    }
+  ],
+  "faqs": [
+    {
+      "q": "Is the first consultation free?",
+      "a": "Yes. The first 30 minute call is free."
+    },
+    {
+      "q": "Who do you work with?",
+      "a": "Small and medium businesses and startups in Lagos and across Nigeria."
+    },
+    {
+      "q": "How do I start?",
+      "a": "Book a call, share your records, and we send a scope and fee."
+    }
+  ],
+  "reviews": [
+    {
+      "author": "Seun T., retail owner",
+      "text": "They sorted three years of messy records and I now know my numbers.",
+      "rating": 5
+    }
+  ],
+  "contact": {
+    "phone": "+234 800 000 0201",
+    "email": "hello@okorobello.example.com",
+    "address": "Adetokunbo Ademola Street, Victoria Island, Lagos",
+    "hours": [
+      {
+        "days": "Mon-Fri",
+        "hours": "9am-5pm"
+      }
+    ],
+    "whatsapp": "2348000000202"
+  },
+  "goals": [
+    "contact",
+    "book"
+  ],
+  "images": [
+    "https://picsum.photos/seed/okoro-1/1200/800",
+    "https://picsum.photos/seed/okoro-2/1200/800"
+  ],
+  "chat": {}
+}

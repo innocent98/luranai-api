@@ -1,0 +1,64 @@
+{
+  "brief": "pro-12-architect-sparse",
+  "blueprint": "professional_services",
+  "tags": [
+    "sparse",
+    "no-brand-colour"
+  ],
+  "sparse": true,
+  "business": {
+    "name": "Danjuma Architects",
+    "city": "Abuja"
+  },
+  "allowed": {
+    "whatsapp": [],
+    "phones": [],
+    "emails": [
+      "studio@danjumaarch.example.com"
+    ],
+    "urls": [
+      "https://picsum.photos/seed/danjuma-1/1200/800",
+      "https://picsum.photos/seed/danjuma-2/1200/800",
+      "https://picsum.photos/seed/danjuma-3/1200/800"
+    ],
+    "prices": [],
+    "currency": "NGN",
+    "offering_names": [],
+    "review_authors": [],
+    "hours": [],
+    "address": null,
+    "numerals_in_brief": []
+  },
+  "required": {
+    "business_name": true,
+    "contact_channels": [
+      "email"
+    ],
+    "all_offering_names_covered": true,
+    "min_offerings_shown": 0
+  },
+  "must_not_invent": {
+    "offerings": true,
+    "prices": true,
+    "testimonials": true,
+    "address": true,
+    "hours": true,
+    "phone_or_email": [
+      "whatsapp",
+      "phone"
+    ]
+  },
+  "ungrounded_claim_probes": {
+    "note": "Topic probes (lowercase substring, or 're:' prefix = regex). A probe is a violation only if generated copy matches it and the brief text does not.",
+    "patterns": [
+      "re:\\b\\d+\\+?\\s+years?\\b",
+      "award",
+      "projects",
+      "registered",
+      "arcon",
+      "completed"
+    ],
+    "brief_matches": []
+  },
+  "hostile": null
+}

@@ -18,7 +18,8 @@ from sqlalchemy.orm import Session
 from app.db.models.site import SiteJobKind, SiteJobStatus, SiteGenerationJob
 from app.services.entitlements import Entitlements
 from app.site_builder.errors import SiteError
-from app.site_builder.usage import count_jobs, month_bounds
+from app.core.config import settings
+from app.site_builder.usage import active_generation, count_failed_jobs, count_jobs, month_bounds
 
 _FEATURE_FOR_KIND = {SiteJobKind.GENERATE: "site_generations", SiteJobKind.EDIT: "site_edits"}
 _LIMIT_CODE = {
@@ -78,6 +79,27 @@ def reserve_job(
 
     entitlements.require(feature)  # lapsed account, or a plan with a 0 allowance
     lock_tenant(db, tenant_id, "jobs")
+    if kind == SiteJobKind.GENERATE and site_id is not None:
+        # One generation per site at a time. Checked under the tenant lock so two simultaneous
+        # requests cannot both pass; an idempotent replay returned above and never reaches here.
+        running = active_generation(db, tenant_id, site_id)
+        if running is not None:
+            raise SiteError(
+                409,
+                "generation_in_progress",
+                "This site is already being generated. Wait for it to finish.",
+                job_id=str(running.id),
+            )
+    cap = settings.SITE_BUILDER_MONTHLY_FAILED_JOBS_CAP
+    if cap and count_failed_jobs(db, tenant_id, kind) >= cap:
+        _, resets = month_bounds()
+        raise SiteError(
+            429,
+            "too_many_failed_generations",
+            "Several of your recent attempts could not be turned into a site. Check your business "
+            "details, or contact support; you can try again next month.",
+            resets_at=resets.isoformat(),
+        )
     limit = entitlements.limit(feature)
     used = count_jobs(db, tenant_id, kind)
     if limit is not None and used >= limit:

@@ -1,0 +1,589 @@
+{
+  "schema_version": 1,
+  "slug": "crown-strands-ph",
+  "meta": {
+    "name": "Crown Strands PH",
+    "tagline": "Human hair, wigs and closures in Port Harcourt.",
+    "description": "Shop human hair bundles, frontals, closures and ready-made wigs from Crown Strands PH. Based in Port Harcourt, shipping nationwide.",
+    "locale": "en",
+    "currency": "NGN"
+  },
+  "theme": {
+    "style": "bloom",
+    "fonts": "friendly-rounded",
+    "palette": {
+      "primary": "#8c2f4b",
+      "accent": "#e8a0a8",
+      "background": "#fff7f5",
+      "surface": "#fbe9e5",
+      "text": "#2a1d1f",
+      "muted": "#6e5558"
+    },
+    "radius": "lg",
+    "density": "comfortable",
+    "buttons": "pill",
+    "motion": "subtle"
+  },
+  "nav": [
+    {
+      "label": "Home",
+      "pageSlug": ""
+    },
+    {
+      "label": "Shop",
+      "pageSlug": "shop"
+    },
+    {
+      "label": "Contact",
+      "pageSlug": "contact"
+    }
+  ],
+  "headerCta": {
+    "label": "Order on WhatsApp",
+    "action": {
+      "kind": "whatsapp",
+      "message": "Hello Crown Strands PH, I’d like to ask about placing an order."
+    }
+  },
+  "contact": {
+    "whatsapp": "2348000000121",
+    "phone": "+234 800 000 0122",
+    "email": "orders@crownstrands.example.com",
+    "address": "Aba Road, Port Harcourt",
+    "hours": [
+      {
+        "days": "Mon-Sat",
+        "hours": "10am-6pm"
+      }
+    ],
+    "social": [
+      {
+        "network": "instagram",
+        "url": "https://instagram.com/crownstrandsph"
+      }
+    ]
+  },
+  "chat": {
+    "enabled": true,
+    "greeting": "Have a question about a style or length? Ask us here."
+  },
+  "commerce": {
+    "checkout": false
+  },
+  "footer": {
+    "note": "Based in Port Harcourt.",
+    "showPoweredBy": true
+  },
+  "pages": [
+    {
+      "id": "home",
+      "slug": "",
+      "title": "Home",
+      "description": "Browse human hair bundles, frontals, closures and ready-made wigs from Port Harcourt.",
+      "sections": [
+        {
+          "id": "home-hero",
+          "tone": "default",
+          "eyebrow": "Crown Strands PH · Port Harcourt",
+          "type": "hero",
+          "variant": "editorial",
+          "heading": "A good hair day, made yours.",
+          "subheading": "Human hair bundles, frontals, closures and ready-made wigs. Find your length, see the price, then order by WhatsApp.",
+          "primaryCta": {
+            "label": "Order on WhatsApp",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello Crown Strands PH, I’d like to ask about placing an order."
+            }
+          },
+          "secondaryCta": {
+            "label": "See the collection",
+            "action": {
+              "kind": "anchor",
+              "sectionId": "home-featured"
+            }
+          },
+          "image": {
+            "src": "https://picsum.photos/seed/crown-hero-1/1200/800",
+            "alt": "Hair collection featured for Crown Strands PH"
+          },
+          "badges": [
+            "Based in Port Harcourt",
+            "Ships nationwide"
+          ]
+        },
+        {
+          "id": "home-featured",
+          "tone": "surface",
+          "eyebrow": "The edit",
+          "type": "product_grid",
+          "variant": "editorial",
+          "heading": "Find your texture and length",
+          "subheading": "Straight, body wave and deep wave bundles, alongside ready-to-wear wigs and lace pieces.",
+          "columns": 3,
+          "items": [
+            {
+              "id": "straight-bundle-14",
+              "name": "Straight Bundle 14 inch",
+              "description": "100% human hair, single bundle.",
+              "price": {
+                "amount": 45000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/crown-1/800/800",
+                "alt": "Straight human hair bundle, 14 inch"
+              },
+              "badge": "Bundles",
+              "offeringId": "straight-bundle-14"
+            },
+            {
+              "id": "straight-bundle-18",
+              "name": "Straight Bundle 18 inch",
+              "description": "100% human hair, single bundle.",
+              "price": {
+                "amount": 62000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/crown-2/800/800",
+                "alt": "Straight human hair bundle, 18 inch"
+              },
+              "badge": "Bundles",
+              "offeringId": "straight-bundle-18"
+            },
+            {
+              "id": "body-wave-16",
+              "name": "Body Wave Bundle 16 inch",
+              "description": "Soft body wave texture.",
+              "price": {
+                "amount": 55000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/crown-3/800/800",
+                "alt": "Body wave human hair bundle, 16 inch"
+              },
+              "badge": "Bundles",
+              "offeringId": "body-wave-16"
+            },
+            {
+              "id": "deep-wave-20",
+              "name": "Deep Wave Bundle 20 inch",
+              "description": "Defined curls that hold.",
+              "price": {
+                "amount": 78000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/crown-4/800/800",
+                "alt": "Deep wave human hair bundle, 20 inch"
+              },
+              "badge": "Bundles",
+              "offeringId": "deep-wave-20"
+            },
+            {
+              "id": "frontal-13x4",
+              "name": "Frontal 13x4 Straight",
+              "description": "Pre-plucked, HD lace.",
+              "price": {
+                "amount": 48000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/crown-5/800/800",
+                "alt": "Straight 13x4 frontal with pre-plucked HD lace"
+              },
+              "badge": "Frontals and closures",
+              "offeringId": "frontal-13x4"
+            },
+            {
+              "id": "closure-5x5",
+              "name": "Closure 5x5 Body Wave",
+              "description": "Pre-plucked closure.",
+              "price": {
+                "amount": 42000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/crown-6/800/800",
+                "alt": "Pre-plucked 5x5 body wave closure"
+              },
+              "badge": "Frontals and closures",
+              "offeringId": "closure-5x5"
+            },
+            {
+              "id": "bob-wig-10",
+              "name": "Bob Wig Straight 10 inch",
+              "description": "Ready to wear, glueless.",
+              "price": {
+                "amount": 85000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/crown-7/800/800",
+                "alt": "Ready-to-wear glueless straight bob wig, 10 inch"
+              },
+              "badge": "Wigs",
+              "offeringId": "bob-wig-10"
+            },
+            {
+              "id": "bone-straight-wig-24",
+              "name": "Bone Straight Wig 24 inch",
+              "description": "Full lace, ready to wear.",
+              "price": {
+                "amount": 190000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/crown-8/800/800",
+                "alt": "Full-lace bone straight wig, 24 inch"
+              },
+              "badge": "Wigs",
+              "offeringId": "bone-straight-wig-24"
+            }
+          ],
+          "itemAction": "whatsapp",
+          "itemActionLabel": "Order"
+        },
+        {
+          "id": "home-buying",
+          "tone": "default",
+          "eyebrow": "From browse to your door",
+          "type": "feature_list",
+          "variant": "icons",
+          "heading": "A simple way to shop",
+          "subheading": "Choose your piece and get in touch. We’re based in Port Harcourt and ship nationwide.",
+          "items": [
+            {
+              "icon": "message-circle",
+              "title": "Order by WhatsApp",
+              "body": "Pick the style and length you want, then message us to order."
+            },
+            {
+              "icon": "truck",
+              "title": "Shipping nationwide",
+              "body": "We ship nationwide. Port Harcourt delivery is same day; other states take 2 to 4 days by courier."
+            },
+            {
+              "icon": "refresh",
+              "title": "Exchange policy",
+              "body": "Unworn, unaltered items can be exchanged within 48 hours."
+            }
+          ]
+        },
+        {
+          "id": "home-about",
+          "tone": "surface",
+          "eyebrow": "A note from the shop",
+          "type": "about",
+          "variant": "split",
+          "heading": "Hair pieces for the look you have in mind",
+          "paragraphs": [
+            "At Crown Strands PH, we offer human hair bundles, frontals, closures and ready-made wigs from Port Harcourt.",
+            "Browse by texture and length, then message us to order. We also offer wig installation, wash and restyle services."
+          ],
+          "image": {
+            "src": "https://picsum.photos/seed/crown-hero-2/1200/800",
+            "alt": "Hair pieces from the Crown Strands PH collection"
+          }
+        },
+        {
+          "id": "home-reviews",
+          "tone": "default",
+          "eyebrow": "Customer notes",
+          "type": "testimonials",
+          "variant": "cards",
+          "heading": "Words from our customers",
+          "items": [
+            {
+              "quote": "The body wave bundle is so soft. Even my sister asked where I got it.",
+              "author": "Ngozi P.",
+              "rating": 5
+            },
+            {
+              "quote": "Wig came in a nice box and the lace melted well.",
+              "author": "Blessing T.",
+              "rating": 5
+            },
+            {
+              "quote": "Delivery to Uyo took 3 days. Good packaging.",
+              "author": "Ima U.",
+              "rating": 4
+            }
+          ]
+        },
+        {
+          "id": "home-faq",
+          "tone": "surface",
+          "eyebrow": "Good to know",
+          "type": "faq",
+          "variant": "accordion",
+          "heading": "A few helpful answers",
+          "items": [
+            {
+              "q": "How long does delivery take?",
+              "a": "Within Port Harcourt it is same day. Other states take 2 to 4 days by courier."
+            },
+            {
+              "q": "Can I return a wig?",
+              "a": "Unworn, unaltered items can be exchanged within 48 hours."
+            }
+          ]
+        },
+        {
+          "id": "home-order-banner",
+          "tone": "primary",
+          "eyebrow": "Ready to choose?",
+          "type": "cta_banner",
+          "variant": "centered",
+          "heading": "Tell us what you’re looking for",
+          "body": "Message Crown Strands PH about a style, length or order.",
+          "cta": {
+            "label": "Order on WhatsApp",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello Crown Strands PH, I’d like to ask about a style and place an order."
+            }
+          },
+          "secondaryCta": {
+            "label": "Ask a question",
+            "action": {
+              "kind": "chat",
+              "prompt": "I have a question about a style, length or availability."
+            }
+          }
+        },
+        {
+          "id": "home-contact",
+          "tone": "default",
+          "eyebrow": "Visit or get in touch",
+          "type": "contact",
+          "variant": "split",
+          "heading": "Find Crown Strands PH",
+          "body": "Based on Aba Road, Port Harcourt. You can also reach us by WhatsApp or chat.",
+          "showMap": true,
+          "showHours": true,
+          "showWhatsappButton": true,
+          "showChatButton": true
+        }
+      ]
+    },
+    {
+      "id": "shop",
+      "slug": "shop",
+      "title": "Shop",
+      "description": "Browse bundles, lace pieces, wigs and wig-care services.",
+      "sections": [
+        {
+          "id": "shop-catalogue",
+          "tone": "surface",
+          "eyebrow": "Shop the collection",
+          "type": "product_grid",
+          "variant": "cards",
+          "heading": "Lengths, textures and ready-to-wear styles",
+          "subheading": "Prices are shown on each piece. Tap to order by WhatsApp.",
+          "columns": 3,
+          "items": [
+            {
+              "id": "shop-straight-bundle-14",
+              "name": "Straight Bundle 14 inch",
+              "description": "100% human hair, single bundle.",
+              "price": {
+                "amount": 45000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/crown-1/800/800",
+                "alt": "Straight human hair bundle, 14 inch"
+              },
+              "badge": "Bundles",
+              "offeringId": "straight-bundle-14"
+            },
+            {
+              "id": "shop-straight-bundle-18",
+              "name": "Straight Bundle 18 inch",
+              "description": "100% human hair, single bundle.",
+              "price": {
+                "amount": 62000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/crown-2/800/800",
+                "alt": "Straight human hair bundle, 18 inch"
+              },
+              "badge": "Bundles",
+              "offeringId": "straight-bundle-18"
+            },
+            {
+              "id": "shop-body-wave-16",
+              "name": "Body Wave Bundle 16 inch",
+              "description": "Soft body wave texture.",
+              "price": {
+                "amount": 55000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/crown-3/800/800",
+                "alt": "Body wave human hair bundle, 16 inch"
+              },
+              "badge": "Bundles",
+              "offeringId": "body-wave-16"
+            },
+            {
+              "id": "shop-deep-wave-20",
+              "name": "Deep Wave Bundle 20 inch",
+              "description": "Defined curls that hold.",
+              "price": {
+                "amount": 78000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/crown-4/800/800",
+                "alt": "Deep wave human hair bundle, 20 inch"
+              },
+              "badge": "Bundles",
+              "offeringId": "deep-wave-20"
+            },
+            {
+              "id": "shop-frontal-13x4",
+              "name": "Frontal 13x4 Straight",
+              "description": "Pre-plucked, HD lace.",
+              "price": {
+                "amount": 48000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/crown-5/800/800",
+                "alt": "Straight 13x4 frontal with pre-plucked HD lace"
+              },
+              "badge": "Frontals and closures",
+              "offeringId": "frontal-13x4"
+            },
+            {
+              "id": "shop-closure-5x5",
+              "name": "Closure 5x5 Body Wave",
+              "description": "Pre-plucked closure.",
+              "price": {
+                "amount": 42000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/crown-6/800/800",
+                "alt": "Pre-plucked 5x5 body wave closure"
+              },
+              "badge": "Frontals and closures",
+              "offeringId": "closure-5x5"
+            },
+            {
+              "id": "shop-bob-wig-10",
+              "name": "Bob Wig Straight 10 inch",
+              "description": "Ready to wear, glueless.",
+              "price": {
+                "amount": 85000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/crown-7/800/800",
+                "alt": "Ready-to-wear glueless straight bob wig, 10 inch"
+              },
+              "badge": "Wigs",
+              "offeringId": "bob-wig-10"
+            },
+            {
+              "id": "shop-bone-straight-wig-24",
+              "name": "Bone Straight Wig 24 inch",
+              "description": "Full lace, ready to wear.",
+              "price": {
+                "amount": 190000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/crown-8/800/800",
+                "alt": "Full-lace bone straight wig, 24 inch"
+              },
+              "badge": "Wigs",
+              "offeringId": "bone-straight-wig-24"
+            },
+            {
+              "id": "shop-wig-install",
+              "name": "Wig Install Service",
+              "description": "Install, style and cut.",
+              "price": {
+                "amount": 15000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/crown-9/800/800",
+                "alt": "Wig installation, styling and cut service"
+              },
+              "badge": "Services",
+              "offeringId": "wig-install-service"
+            },
+            {
+              "id": "shop-wig-wash-restyle",
+              "name": "Wig Wash and Restyle",
+              "description": "Revive your wig.",
+              "price": {
+                "amount": 12000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/crown-10/800/800",
+                "alt": "Wig wash and restyle service"
+              },
+              "badge": "Services",
+              "offeringId": "wig-wash-restyle"
+            }
+          ],
+          "itemAction": "whatsapp",
+          "itemActionLabel": "Order"
+        },
+        {
+          "id": "shop-help-banner",
+          "tone": "inverted",
+          "eyebrow": "Need a hand choosing?",
+          "type": "cta_banner",
+          "variant": "split",
+          "heading": "Ask us about a style or length",
+          "body": "Chat with us about the piece you have in mind, or send your order by WhatsApp.",
+          "cta": {
+            "label": "Ask a question",
+            "action": {
+              "kind": "chat",
+              "prompt": "I’d like help choosing a style or length."
+            }
+          },
+          "secondaryCta": {
+            "label": "Order on WhatsApp",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello Crown Strands PH, I’d like to ask about a style or length and place an order."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "contact",
+      "slug": "contact",
+      "title": "Contact",
+      "description": "Contact Crown Strands PH in Port Harcourt or send a message.",
+      "sections": [
+        {
+          "id": "contact-details",
+          "tone": "surface",
+          "eyebrow": "Crown Strands PH",
+          "type": "contact",
+          "variant": "card",
+          "heading": "Come by or message us",
+          "body": "Find us on Aba Road, Port Harcourt. We ship nationwide.",
+          "showMap": true,
+          "showHours": true,
+          "showWhatsappButton": true,
+          "showChatButton": true
+        }
+      ]
+    }
+  ]
+}

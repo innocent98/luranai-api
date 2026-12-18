@@ -1,0 +1,772 @@
+{
+  "schema_version": 1,
+  "slug": "nexus-skills-academy",
+  "meta": {
+    "name": "Nexus Skills Academy",
+    "tagline": "Digital skills, taught in Yaba and online.",
+    "description": "Explore coding, design, data and business skills courses at Nexus Skills Academy in Yaba, Lagos. Learn in person or online.",
+    "locale": "en",
+    "currency": "NGN"
+  },
+  "theme": {
+    "style": "pulse",
+    "fonts": "bold-grotesk",
+    "palette": {
+      "primary": "#4B169F",
+      "accent": "#D99A00",
+      "background": "#FAF9FC",
+      "surface": "#EEEBF4",
+      "text": "#171321",
+      "muted": "#554F60"
+    },
+    "radius": "sm",
+    "density": "comfortable",
+    "buttons": "solid",
+    "motion": "lively"
+  },
+  "nav": [
+    {
+      "label": "Home",
+      "pageSlug": ""
+    },
+    {
+      "label": "Courses",
+      "pageSlug": "courses"
+    },
+    {
+      "label": "About",
+      "pageSlug": "about"
+    }
+  ],
+  "headerCta": {
+    "label": "Enrol",
+    "action": {
+      "kind": "whatsapp",
+      "message": "Hello, I would like to ask about courses and how to apply."
+    }
+  },
+  "contact": {
+    "whatsapp": "2348000000221",
+    "phone": "+234 800 000 0222",
+    "email": "apply@nexusskills.example.com",
+    "address": "Herbert Macaulay Way, Yaba, Lagos",
+    "hours": [
+      {
+        "days": "Mon-Fri",
+        "hours": "9am-6pm"
+      },
+      {
+        "days": "Sat",
+        "hours": "10am-3pm"
+      }
+    ],
+    "social": [
+      {
+        "network": "instagram",
+        "url": "https://instagram.com/nexusskillsacademy"
+      }
+    ]
+  },
+  "chat": {
+    "enabled": true,
+    "greeting": "Hi there. What would you like to learn?"
+  },
+  "commerce": {
+    "checkout": false
+  },
+  "footer": {
+    "note": "Yaba, Lagos",
+    "showPoweredBy": true
+  },
+  "pages": [
+    {
+      "id": "home",
+      "slug": "",
+      "title": "Home",
+      "description": "Find a digital skills course that fits your interests, then ask us about applying.",
+      "sections": [
+        {
+          "id": "home-hero",
+          "tone": "default",
+          "eyebrow": "Nexus Skills Academy · Yaba, Lagos",
+          "type": "hero",
+          "variant": "split",
+          "heading": "Build your next digital skill.",
+          "subheading": "Explore courses in software, design, data and business skills. Join classes in Yaba or online.",
+          "primaryCta": {
+            "label": "Ask about applying",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello, I would like to ask about applying to Nexus Skills Academy."
+            }
+          },
+          "secondaryCta": {
+            "label": "Explore courses",
+            "action": {
+              "kind": "anchor",
+              "sectionId": "home-courses"
+            }
+          },
+          "image": {
+            "src": "https://picsum.photos/seed/nexus-1/1200/800",
+            "alt": "Image for Nexus Skills Academy"
+          },
+          "badges": [
+            "Physical classes in Yaba",
+            "Live online classes"
+          ]
+        },
+        {
+          "id": "home-why",
+          "tone": "surface",
+          "eyebrow": "A clear place to start",
+          "type": "feature_list",
+          "variant": "icons",
+          "heading": "Learn in a way that fits.",
+          "subheading": "Compare the subject, duration and fee, then ask us what suits your goals.",
+          "items": [
+            {
+              "icon": "map-pin",
+              "title": "Yaba or online",
+              "body": "Most courses have live online classes as well as physical classes in Yaba."
+            },
+            {
+              "icon": "message-circle",
+              "title": "Get help choosing",
+              "body": "Chat with us about your interests and the course options."
+            },
+            {
+              "icon": "check",
+              "title": "Know the course details",
+              "body": "Course listings show the topics, duration and fee provided."
+            }
+          ]
+        },
+        {
+          "id": "home-courses",
+          "tone": "default",
+          "eyebrow": "Start with a subject",
+          "type": "product_grid",
+          "variant": "cards",
+          "heading": "A few ways to get started",
+          "subheading": "Browse these courses, or see the full list with fees and durations.",
+          "columns": 3,
+          "items": [
+            {
+              "id": "home-frontend",
+              "name": "Frontend Web Development",
+              "description": "HTML, CSS, JavaScript and React. 12 weeks.",
+              "price": {
+                "amount": 180000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/nexus-1/800/800",
+                "alt": "Course image for Frontend Web Development"
+              },
+              "badge": "Software",
+              "offeringId": "frontend-web-development"
+            },
+            {
+              "id": "home-uiux",
+              "name": "UI/UX Design",
+              "description": "Figma, research and prototyping. 10 weeks.",
+              "price": {
+                "amount": 150000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/nexus-4/800/800",
+                "alt": "Course image for UI/UX Design"
+              },
+              "badge": "Design",
+              "offeringId": "ui-ux-design"
+            },
+            {
+              "id": "home-data",
+              "name": "Data Analysis with Excel and SQL",
+              "description": "Dashboards and reports. 8 weeks.",
+              "price": {
+                "amount": 120000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/nexus-6/800/800",
+                "alt": "Course image for Data Analysis with Excel and SQL"
+              },
+              "badge": "Data",
+              "offeringId": "data-analysis-excel-sql"
+            },
+            {
+              "id": "home-kids",
+              "name": "Kids Coding (ages 8 to 12)",
+              "description": "Scratch and basic Python. 6 weeks, Saturdays.",
+              "price": {
+                "amount": 60000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/nexus-12/800/800",
+                "alt": "Course image for Kids Coding"
+              },
+              "badge": "Kids",
+              "offeringId": "kids-coding"
+            },
+            {
+              "id": "home-marketing",
+              "name": "Digital Marketing",
+              "description": "Social media, ads and analytics. 8 weeks.",
+              "price": {
+                "amount": 100000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/nexus-8/800/800",
+                "alt": "Course image for Digital Marketing"
+              },
+              "badge": "Business",
+              "offeringId": "digital-marketing"
+            },
+            {
+              "id": "home-python",
+              "name": "Intro to Python (evenings)",
+              "description": "6 weeks, weekday evenings.",
+              "price": {
+                "amount": 70000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/nexus-18/800/800",
+                "alt": "Course image for Intro to Python"
+              },
+              "badge": "Software",
+              "offeringId": "intro-to-python-evenings"
+            }
+          ],
+          "itemAction": "whatsapp",
+          "itemActionLabel": "Ask about this course"
+        },
+        {
+          "id": "home-approach",
+          "tone": "surface",
+          "eyebrow": "About the academy",
+          "type": "about",
+          "variant": "split",
+          "heading": "Digital learning, in person or online.",
+          "paragraphs": [
+            "Nexus Skills Academy offers coding and digital skills training in software, design, data and business skills.",
+            "Based in Yaba, Lagos, the academy runs physical and online classes. Explore the course list to compare durations and fees."
+          ],
+          "image": {
+            "src": "https://picsum.photos/seed/nexus-2/1200/800",
+            "alt": "Image for Nexus Skills Academy"
+          },
+          "stats": []
+        },
+        {
+          "id": "home-reviews",
+          "tone": "primary",
+          "eyebrow": "Learner feedback",
+          "type": "testimonials",
+          "variant": "cards",
+          "heading": "From learners",
+          "items": [
+            {
+              "quote": "The frontend class was practical. I built three projects and showed them in interviews.",
+              "author": "Tunde F.",
+              "role": "Learner",
+              "rating": 5
+            },
+            {
+              "quote": "Instructors answered questions on the group chat even late at night.",
+              "author": "Ruth E.",
+              "role": "Learner",
+              "rating": 4
+            }
+          ]
+        },
+        {
+          "id": "home-faq",
+          "tone": "default",
+          "eyebrow": "Good to know",
+          "type": "faq",
+          "variant": "accordion",
+          "heading": "Questions before you apply?",
+          "items": [
+            {
+              "q": "Can I learn online?",
+              "a": "Yes. Most courses have live online classes as well as physical classes in Yaba."
+            },
+            {
+              "q": "Can I pay in instalments?",
+              "a": "Yes, for courses of 8 weeks or more. Ask us on WhatsApp."
+            },
+            {
+              "q": "Do you give certificates?",
+              "a": "Yes, a certificate of completion from Nexus Skills Academy."
+            }
+          ]
+        },
+        {
+          "id": "home-enrol",
+          "tone": "inverted",
+          "eyebrow": "Your next step",
+          "type": "cta_banner",
+          "variant": "split",
+          "heading": "Not sure which course to choose?",
+          "body": "Tell us what you want to learn and ask about applying.",
+          "cta": {
+            "label": "Ask us on WhatsApp",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello, I am exploring courses at Nexus Skills Academy. Can you help me choose?"
+            }
+          },
+          "secondaryCta": {
+            "label": "Chat about course options",
+            "action": {
+              "kind": "chat",
+              "prompt": "I would like help choosing a course. What would you recommend based on my interests?"
+            }
+          }
+        },
+        {
+          "id": "home-contact",
+          "tone": "surface",
+          "eyebrow": "Find or reach us",
+          "type": "contact",
+          "variant": "split",
+          "heading": "Talk to Nexus Skills Academy",
+          "body": "Ask about courses, applying or learning in Yaba or online.",
+          "showMap": true,
+          "showHours": true,
+          "showWhatsappButton": true,
+          "showChatButton": true
+        }
+      ]
+    },
+    {
+      "id": "courses",
+      "slug": "courses",
+      "title": "Courses",
+      "description": "Compare course subjects, durations and fees across software, design, data and more.",
+      "sections": [
+        {
+          "id": "courses-hero",
+          "tone": "default",
+          "eyebrow": "Course directory",
+          "type": "hero",
+          "variant": "editorial",
+          "heading": "Find the skill you want to build.",
+          "subheading": "Compare course content, duration and fee. Most courses have live online and physical classes in Yaba.",
+          "primaryCta": {
+            "label": "Ask about a course",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello, I would like help choosing a course at Nexus Skills Academy."
+            }
+          },
+          "secondaryCta": {
+            "label": "Chat with us",
+            "action": {
+              "kind": "chat",
+              "prompt": "I am choosing a course. Can you help me compare the options?"
+            }
+          },
+          "image": {
+            "src": "https://picsum.photos/seed/nexus-3/1200/800",
+            "alt": "Image for Nexus Skills Academy courses"
+          },
+          "badges": [
+            "Physical classes in Yaba",
+            "Online classes"
+          ]
+        },
+        {
+          "id": "courses-list",
+          "tone": "surface",
+          "eyebrow": "Durations and fees",
+          "type": "price_list",
+          "variant": "columns",
+          "heading": "Course list",
+          "groups": [
+            {
+              "title": "Software",
+              "items": [
+                {
+                  "name": "Frontend Web Development",
+                  "description": "HTML, CSS, JavaScript and React.",
+                  "price": {
+                    "amount": 180000,
+                    "currency": "NGN"
+                  },
+                  "detail": "12 weeks"
+                },
+                {
+                  "name": "Backend Development with Python",
+                  "description": "Python, APIs and databases.",
+                  "price": {
+                    "amount": 200000,
+                    "currency": "NGN"
+                  },
+                  "detail": "12 weeks"
+                },
+                {
+                  "name": "Full-Stack Bootcamp",
+                  "description": "Frontend and backend with a final project.",
+                  "price": {
+                    "amount": 350000,
+                    "currency": "NGN"
+                  },
+                  "detail": "24 weeks"
+                },
+                {
+                  "name": "Mobile App Development (Flutter)",
+                  "description": "Build Android and iOS apps.",
+                  "price": {
+                    "amount": 210000,
+                    "currency": "NGN"
+                  },
+                  "detail": "12 weeks"
+                },
+                {
+                  "name": "Intro to Python (evenings)",
+                  "description": "Weekday evenings.",
+                  "price": {
+                    "amount": 70000,
+                    "currency": "NGN"
+                  },
+                  "detail": "6 weeks"
+                },
+                {
+                  "name": "Exam Prep: AWS Cloud Practitioner",
+                  "description": "Revision and mock tests.",
+                  "price": {
+                    "amount": 55000,
+                    "currency": "NGN"
+                  },
+                  "detail": "Exam prep"
+                }
+              ]
+            },
+            {
+              "title": "Design",
+              "items": [
+                {
+                  "name": "UI/UX Design",
+                  "description": "Figma, research and prototyping.",
+                  "price": {
+                    "amount": 150000,
+                    "currency": "NGN"
+                  },
+                  "detail": "10 weeks"
+                },
+                {
+                  "name": "Graphic Design Essentials",
+                  "description": "Photoshop, Illustrator and branding.",
+                  "price": {
+                    "amount": 90000,
+                    "currency": "NGN"
+                  },
+                  "detail": "8 weeks"
+                },
+                {
+                  "name": "Weekend UI Crash Course",
+                  "description": "2 Saturdays.",
+                  "price": {
+                    "amount": 45000,
+                    "currency": "NGN"
+                  },
+                  "detail": "2 Saturdays"
+                }
+              ]
+            },
+            {
+              "title": "Data",
+              "items": [
+                {
+                  "name": "Data Analysis with Excel and SQL",
+                  "description": "Dashboards and reports.",
+                  "price": {
+                    "amount": 120000,
+                    "currency": "NGN"
+                  },
+                  "detail": "8 weeks"
+                },
+                {
+                  "name": "Data Science Foundations",
+                  "description": "Python, statistics and machine learning basics.",
+                  "price": {
+                    "amount": 220000,
+                    "currency": "NGN"
+                  },
+                  "detail": "16 weeks"
+                },
+                {
+                  "name": "Intro to Data (evenings)",
+                  "description": "Weekday evenings.",
+                  "price": {
+                    "amount": 70000,
+                    "currency": "NGN"
+                  },
+                  "detail": "6 weeks"
+                },
+                {
+                  "name": "Exam Prep: Google Data Analytics",
+                  "description": "Revision and mock tests.",
+                  "price": {
+                    "amount": 55000,
+                    "currency": "NGN"
+                  },
+                  "detail": "Exam prep"
+                }
+              ]
+            },
+            {
+              "title": "Business and security",
+              "items": [
+                {
+                  "name": "Digital Marketing",
+                  "description": "Social media, ads and analytics.",
+                  "price": {
+                    "amount": 100000,
+                    "currency": "NGN"
+                  },
+                  "detail": "8 weeks"
+                },
+                {
+                  "name": "Product Management Basics",
+                  "description": "Discovery, roadmaps and metrics.",
+                  "price": {
+                    "amount": 130000,
+                    "currency": "NGN"
+                  },
+                  "detail": "8 weeks"
+                },
+                {
+                  "name": "Cybersecurity Fundamentals",
+                  "description": "Networks, threats and defence.",
+                  "price": {
+                    "amount": 160000,
+                    "currency": "NGN"
+                  },
+                  "detail": "12 weeks"
+                }
+              ]
+            },
+            {
+              "title": "Kids and teens",
+              "items": [
+                {
+                  "name": "Kids Coding (ages 8 to 12)",
+                  "description": "Scratch and basic Python. Saturdays.",
+                  "price": {
+                    "amount": 60000,
+                    "currency": "NGN"
+                  },
+                  "detail": "6 weeks"
+                },
+                {
+                  "name": "Teens Coding (ages 13 to 17)",
+                  "description": "Web basics and games. Saturdays.",
+                  "price": {
+                    "amount": 80000,
+                    "currency": "NGN"
+                  },
+                  "detail": "8 weeks"
+                }
+              ]
+            },
+            {
+              "title": "Career support",
+              "items": [
+                {
+                  "name": "Career Coaching Session",
+                  "description": "CV review and interview practice.",
+                  "price": {
+                    "amount": 15000,
+                    "currency": "NGN"
+                  },
+                  "detail": "1 hour"
+                },
+                {
+                  "name": "Project Clinic",
+                  "description": "Get unstuck on your project.",
+                  "price": {
+                    "amount": 25000,
+                    "currency": "NGN"
+                  },
+                  "detail": "90 minutes"
+                }
+              ]
+            },
+            {
+              "title": "Corporate training",
+              "items": [
+                {
+                  "name": "Corporate Excel Training (per day)",
+                  "description": "For teams of up to 15.",
+                  "price": {
+                    "amount": 250000,
+                    "currency": "NGN"
+                  },
+                  "detail": "Per day"
+                },
+                {
+                  "name": "Corporate Digital Skills (per day)",
+                  "description": "For teams of up to 15.",
+                  "price": {
+                    "amount": 300000,
+                    "currency": "NGN"
+                  },
+                  "detail": "Per day"
+                }
+              ]
+            },
+            {
+              "title": "Extras",
+              "items": [
+                {
+                  "name": "Laptop Rental (per month)",
+                  "description": "For students without a laptop.",
+                  "price": {
+                    "amount": 20000,
+                    "currency": "NGN"
+                  },
+                  "detail": "Per month"
+                },
+                {
+                  "name": "Certificate Reissue",
+                  "description": "Replace a lost certificate.",
+                  "price": {
+                    "amount": 5000,
+                    "currency": "NGN"
+                  },
+                  "detail": "Reissue"
+                },
+                {
+                  "name": "Online Live Class Pass (1 month)",
+                  "description": "Join live sessions remotely.",
+                  "price": {
+                    "amount": 40000,
+                    "currency": "NGN"
+                  },
+                  "detail": "1 month"
+                }
+              ]
+            }
+          ],
+          "cta": {
+            "label": "Ask about a course",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello, I would like to ask about a course at Nexus Skills Academy."
+            }
+          }
+        },
+        {
+          "id": "courses-help",
+          "tone": "default",
+          "eyebrow": "Need a hand?",
+          "type": "cta_banner",
+          "variant": "centered",
+          "heading": "Let’s find a course that fits.",
+          "body": "Tell us what you are interested in and ask about the options.",
+          "cta": {
+            "label": "Ask on WhatsApp",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello, I am interested in learning a digital skill. Can you help me choose a course?"
+            }
+          },
+          "secondaryCta": {
+            "label": "Chat about options",
+            "action": {
+              "kind": "chat",
+              "prompt": "I would like help picking a course. Can you tell me about the options?"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "about",
+      "slug": "about",
+      "title": "About",
+      "description": "Learn about Nexus Skills Academy and its physical and online classes.",
+      "sections": [
+        {
+          "id": "about-hero",
+          "tone": "default",
+          "eyebrow": "Nexus Skills Academy",
+          "type": "hero",
+          "variant": "split",
+          "heading": "Digital skills with room to explore.",
+          "subheading": "Nexus Skills Academy teaches software, design, data and business skills in Yaba, Lagos, with physical and online classes.",
+          "primaryCta": {
+            "label": "Ask about courses",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello, I would like to ask about courses at Nexus Skills Academy."
+            }
+          },
+          "secondaryCta": {
+            "label": "Browse courses",
+            "action": {
+              "kind": "link",
+              "href": "/courses"
+            }
+          },
+          "image": {
+            "src": "https://picsum.photos/seed/nexus-4/1200/800",
+            "alt": "Image for Nexus Skills Academy"
+          },
+          "badges": [
+            "Yaba, Lagos",
+            "Physical and online classes"
+          ]
+        },
+        {
+          "id": "about-story",
+          "tone": "surface",
+          "eyebrow": "How we teach",
+          "type": "about",
+          "variant": "centered",
+          "heading": "Courses across today’s digital work.",
+          "paragraphs": [
+            "From software development and design to data, business skills and coding for young learners, Nexus Skills Academy offers different ways to build digital skills.",
+            "Classes are available in person in Yaba and online. Browse the course list for the topics, durations and fees, or message us for help choosing."
+          ],
+          "image": {
+            "src": "https://picsum.photos/seed/nexus-2/1200/800",
+            "alt": "Image illustrating digital skills learning"
+          },
+          "stats": []
+        },
+        {
+          "id": "about-enrol",
+          "tone": "inverted",
+          "eyebrow": "Take the next step",
+          "type": "cta_banner",
+          "variant": "split",
+          "heading": "Have a course in mind?",
+          "body": "Ask us about the course and how to apply.",
+          "cta": {
+            "label": "Enquire on WhatsApp",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello, I would like to ask about applying to Nexus Skills Academy."
+            }
+          },
+          "secondaryCta": {
+            "label": "Chat with us",
+            "action": {
+              "kind": "chat",
+              "prompt": "I have a question about Nexus Skills Academy courses."
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

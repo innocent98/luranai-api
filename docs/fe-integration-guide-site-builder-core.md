@@ -777,6 +777,8 @@ HTTP 409
 
 `POST /sites/{site_id}/publish` points the live site at the current draft. It is atomic and idempotent (publishing the same draft twice is a harmless `200`).
 
+**Added in B2 (live capture in `docs/fe-integration-captures/site-builder-generation/33-publish-rate-limited.json`, see the generation guide section 5):** publishing is limited to 20 requests a minute per user. The 21st answers `429 {"code": "rate_limited", "message": "Too many publish requests. Try again in a minute.", "retry_after_seconds": 60}` with a `Retry-After` header. Publish also re-validates the spec against the current contract and answers `422 invalid_spec` with an `errors` list if it no longer passes (**NOT LIVE**: asserted in `tests/site_builder/test_spec_gate.py`).
+
 *Capture `31-publish-ok.json`*
 
 ```
@@ -1215,7 +1217,7 @@ Treat `site_builder_disabled` as "hide the Website entry in the navigation", not
 
 ## 9. Not available in B1 (do not build against)
 
-AI generation and edit endpoints, preview links, custom domains, image upload, abuse reporting, the public read API used by the renderer, suspend/restore by staff, publish gate for verified e-mail (no verified flag exists on users yet; planned for the abuse stream).
+AI edit endpoints (generation is available since B2: see `docs/fe-integration-guide-site-builder-generation.md`), preview links, custom domains, image upload, abuse reporting, the public read API used by the renderer, suspend/restore by staff, a separate verified-e-mail gate (not needed: every signed-in user has already verified their e-mail, since login requires it).
 
 ## 10. Verification table
 

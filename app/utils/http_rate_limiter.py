@@ -449,6 +449,15 @@ site_slug_check_rate_limiter = RedisRateLimiter(
 )
 
 
+# Site Builder: publishing re-validates the whole spec and (from B4) calls the renderer to revalidate
+# its cache, so it is capped per user.
+site_publish_rate_limiter = RedisRateLimiter(
+    key_prefix="http_site_publish",
+    max_calls=200 if _is_relaxed else 20,
+    window_seconds=60,
+)
+
+
 def _rate_limit_exceeded(limiter: RedisRateLimiter) -> HTTPException:
     """The 429 every identifier limiter returns (one builder so the shape cannot drift)."""
     return HTTPException(

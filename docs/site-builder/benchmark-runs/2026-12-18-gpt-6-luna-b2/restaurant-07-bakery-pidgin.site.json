@@ -1,0 +1,497 @@
+{
+  "schema_version": 1,
+  "slug": "sweet-mercy-bakes",
+  "meta": {
+    "name": "Sweet Mercy Bakes",
+    "tagline": "Cakes and small chops, sweetly sorted in Enugu.",
+    "description": "Birthday and wedding cakes, pastries and small chops in Enugu. Order birthday cakes on WhatsApp.",
+    "locale": "en",
+    "currency": "NGN"
+  },
+  "theme": {
+    "style": "bloom",
+    "fonts": "friendly-rounded",
+    "palette": {
+      "primary": "#96350F",
+      "accent": "#B77A08",
+      "background": "#FDF5E8",
+      "surface": "#F6E6CC",
+      "text": "#2B1810",
+      "muted": "#6B4A38"
+    },
+    "radius": "lg",
+    "density": "comfortable",
+    "buttons": "pill",
+    "motion": "subtle"
+  },
+  "nav": [
+    {
+      "label": "Home",
+      "pageSlug": ""
+    },
+    {
+      "label": "Menu",
+      "pageSlug": "menu"
+    },
+    {
+      "label": "Catering",
+      "pageSlug": "catering"
+    }
+  ],
+  "headerCta": {
+    "label": "Order on WhatsApp",
+    "action": {
+      "kind": "whatsapp",
+      "message": "Hi Sweet Mercy Bakes, I’d like to order a birthday cake. Please help me with the options."
+    }
+  },
+  "contact": {
+    "whatsapp": "2348000000161",
+    "phone": "+234 800 000 0162",
+    "address": "Ogui Road, Enugu",
+    "hours": [
+      {
+        "days": "Mon-Sat",
+        "hours": "8am-6pm"
+      }
+    ],
+    "social": []
+  },
+  "chat": {
+    "enabled": true,
+    "greeting": "Need help choosing a cake or small chops? Ask us about options and availability."
+  },
+  "commerce": {
+    "checkout": false
+  },
+  "footer": {
+    "note": "Ogui Road, Enugu",
+    "showPoweredBy": true
+  },
+  "pages": [
+    {
+      "id": "home",
+      "slug": "",
+      "title": "Home",
+      "description": "Birthday cakes, pastries and small chops from Sweet Mercy Bakes in Enugu.",
+      "sections": [
+        {
+          "id": "home-hero",
+          "tone": "default",
+          "eyebrow": "Sweet Mercy Bakes · Enugu",
+          "type": "hero",
+          "variant": "split",
+          "heading": "Make their birthday a little sweeter.",
+          "subheading": "Vanilla or chocolate buttercream cakes, pastries and small chops—made to order in Enugu.",
+          "primaryCta": {
+            "label": "Order on WhatsApp",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hi Sweet Mercy Bakes, I’d like to order a birthday cake. Please help me with the options."
+            }
+          },
+          "secondaryCta": {
+            "label": "See the menu",
+            "action": {
+              "kind": "link",
+              "href": "/menu"
+            }
+          },
+          "image": {
+            "src": "https://picsum.photos/seed/mercy-cakes-1/1200/800",
+            "alt": "Cake display for Sweet Mercy Bakes"
+          },
+          "badges": [
+            "Made to order",
+            "Enugu"
+          ]
+        },
+        {
+          "id": "home-favourites",
+          "tone": "surface",
+          "eyebrow": "A little something for the table",
+          "type": "product_grid",
+          "variant": "cards",
+          "heading": "Sweet picks and party bites",
+          "subheading": "From a buttercream birthday cake to a box of small chops, pick your treat.",
+          "columns": 3,
+          "items": [
+            {
+              "id": "home-small-cake",
+              "name": "Birthday Cake (small, 6 inch)",
+              "description": "Vanilla or chocolate, buttercream.",
+              "price": {
+                "amount": 25000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/mercy-1/800/800",
+                "alt": "Small birthday cake"
+              }
+            },
+            {
+              "id": "home-large-cake",
+              "name": "Birthday Cake (large, 10 inch)",
+              "description": "Two layers, custom message.",
+              "price": {
+                "amount": 55000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/mercy-3/800/800",
+                "alt": "Large layered birthday cake"
+              }
+            },
+            {
+              "id": "home-chops-box",
+              "name": "Small Chops Box",
+              "description": "Spring roll, samosa, puff puff, chicken wings.",
+              "price": {
+                "amount": 8500,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/mercy-8/800/800",
+                "alt": "Small chops box with spring roll, samosa, puff puff and chicken wings"
+              }
+            },
+            {
+              "id": "home-cupcakes",
+              "name": "Cupcakes (box of 6)",
+              "price": {
+                "amount": 6000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/mercy-9/800/800",
+                "alt": "Box of cupcakes"
+              }
+            }
+          ],
+          "itemAction": "whatsapp",
+          "itemActionLabel": "Order"
+        },
+        {
+          "id": "home-ordering",
+          "tone": "default",
+          "eyebrow": "Easy as",
+          "type": "feature_list",
+          "variant": "cards",
+          "heading": "Tell us what you’re celebrating",
+          "subheading": "Send a WhatsApp message to get started. For wedding cakes, share your design inspiration.",
+          "items": [
+            {
+              "icon": "message-circle",
+              "title": "Choose your treat",
+              "body": "Pick a cake, pastries or small chops from the menu."
+            },
+            {
+              "icon": "gift",
+              "title": "Planning a celebration?",
+              "body": "Birthday and wedding cakes are made to order. Wedding cake pricing depends on the design."
+            }
+          ]
+        },
+        {
+          "id": "home-story",
+          "tone": "inverted",
+          "eyebrow": "From our kitchen in Enugu",
+          "type": "about",
+          "variant": "split",
+          "heading": "For birthdays, weddings and the in-between bites.",
+          "paragraphs": [
+            "Sweet Mercy Bakes makes cakes, pastries and small chops in Enugu.",
+            "Choose a birthday cake in vanilla or chocolate buttercream, or send your wedding cake inspiration on WhatsApp."
+          ],
+          "image": {
+            "src": "https://picsum.photos/seed/mercy-cakes-2/1200/800",
+            "alt": "Cakes from Sweet Mercy Bakes"
+          }
+        },
+        {
+          "id": "home-gallery",
+          "tone": "surface",
+          "eyebrow": "A glimpse from the bakehouse",
+          "type": "gallery",
+          "variant": "strip",
+          "heading": "Made for the sweet moments",
+          "images": [
+            {
+              "src": "https://picsum.photos/seed/mercy-cakes-2/1200/800",
+              "alt": "Cakes from Sweet Mercy Bakes"
+            },
+            {
+              "src": "https://picsum.photos/seed/mercy-cakes-3/1200/800",
+              "alt": "Cake display from Sweet Mercy Bakes"
+            },
+            {
+              "src": "https://picsum.photos/seed/mercy-cakes-4/1200/800",
+              "alt": "Sweet treats from Sweet Mercy Bakes"
+            }
+          ]
+        },
+        {
+          "id": "home-review",
+          "tone": "default",
+          "eyebrow": "A note from a customer",
+          "type": "testimonials",
+          "variant": "quote",
+          "heading": "A cake that made her day",
+          "items": [
+            {
+              "quote": "The cake was sweet and soft. My daughter loved it.",
+              "author": "Ada N.",
+              "rating": 5
+            }
+          ]
+        },
+        {
+          "id": "home-faq",
+          "tone": "surface",
+          "eyebrow": "Cake timing",
+          "type": "faq",
+          "variant": "accordion",
+          "heading": "Good to know before you order",
+          "items": [
+            {
+              "q": "How early should I order a cake?",
+              "a": "Small cakes need 2 days. Wedding cakes need 2 weeks."
+            },
+            {
+              "q": "Can I order a wedding cake?",
+              "a": "Yes. The price depends on the design. Send your inspiration on WhatsApp."
+            }
+          ]
+        },
+        {
+          "id": "home-event-banner",
+          "tone": "primary",
+          "eyebrow": "For the big day",
+          "type": "cta_banner",
+          "variant": "split",
+          "heading": "Got a celebration coming up?",
+          "body": "Message us about a birthday cake, wedding cake or small chops for your gathering.",
+          "cta": {
+            "label": "Ask about an order",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hi Sweet Mercy Bakes, I’m planning a celebration and would like to ask about cakes or small chops."
+            }
+          },
+          "secondaryCta": {
+            "label": "Ask a question",
+            "action": {
+              "kind": "chat",
+              "prompt": "I have a question about cake options, timing or small chops."
+            }
+          }
+        },
+        {
+          "id": "home-contact",
+          "tone": "default",
+          "eyebrow": "Come say hello",
+          "type": "contact",
+          "variant": "split",
+          "heading": "Find us in Enugu",
+          "body": "Visit us on Ogui Road or message us about your order.",
+          "showMap": false,
+          "showHours": true,
+          "showWhatsappButton": true,
+          "showChatButton": true
+        }
+      ]
+    },
+    {
+      "id": "menu",
+      "slug": "menu",
+      "title": "Menu",
+      "description": "Cakes, pastries and small chops from Sweet Mercy Bakes.",
+      "sections": [
+        {
+          "id": "menu-prices",
+          "tone": "surface",
+          "eyebrow": "The good stuff",
+          "type": "price_list",
+          "variant": "columns",
+          "heading": "Pick your sweet thing",
+          "groups": [
+            {
+              "title": "Cakes",
+              "items": [
+                {
+                  "name": "Birthday Cake (small, 6 inch)",
+                  "description": "Vanilla or chocolate, buttercream.",
+                  "price": {
+                    "amount": 25000,
+                    "currency": "NGN"
+                  }
+                },
+                {
+                  "name": "Birthday Cake (medium, 8 inch)",
+                  "description": "Vanilla or chocolate, buttercream.",
+                  "price": {
+                    "amount": 38000,
+                    "currency": "NGN"
+                  }
+                },
+                {
+                  "name": "Birthday Cake (large, 10 inch)",
+                  "description": "Two layers, custom message.",
+                  "price": {
+                    "amount": 55000,
+                    "currency": "NGN"
+                  }
+                },
+                {
+                  "name": "Wedding Cake (3 tier)",
+                  "description": "Price depends on design. Send your inspiration on WhatsApp."
+                },
+                {
+                  "name": "Cupcakes (box of 6)",
+                  "price": {
+                    "amount": 6000,
+                    "currency": "NGN"
+                  }
+                }
+              ]
+            },
+            {
+              "title": "Pastries",
+              "items": [
+                {
+                  "name": "Meat Pie",
+                  "price": {
+                    "amount": 1200,
+                    "currency": "NGN"
+                  }
+                },
+                {
+                  "name": "Sausage Roll",
+                  "price": {
+                    "amount": 1000,
+                    "currency": "NGN"
+                  }
+                }
+              ]
+            },
+            {
+              "title": "Small chops",
+              "items": [
+                {
+                  "name": "Puff Puff (bag of 20)",
+                  "price": {
+                    "amount": 2000,
+                    "currency": "NGN"
+                  }
+                },
+                {
+                  "name": "Small Chops Box",
+                  "description": "Spring roll, samosa, puff puff, chicken wings.",
+                  "price": {
+                    "amount": 8500,
+                    "currency": "NGN"
+                  }
+                }
+              ]
+            }
+          ],
+          "cta": {
+            "label": "Order on WhatsApp",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hi Sweet Mercy Bakes, I’d like to place an order. Please help me with the menu."
+            }
+          }
+        },
+        {
+          "id": "menu-wedding-banner",
+          "tone": "primary",
+          "eyebrow": "Made to order",
+          "type": "cta_banner",
+          "variant": "centered",
+          "heading": "Planning a wedding cake?",
+          "body": "Price depends on the design. Share your inspiration with us on WhatsApp.",
+          "cta": {
+            "label": "Share your cake idea",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hi Sweet Mercy Bakes, I’m planning a wedding cake. My event date is [date]. I’d like to share my design inspiration."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "catering",
+      "slug": "catering",
+      "title": "Party and catering",
+      "description": "Small chops and custom cakes for celebrations in Enugu.",
+      "sections": [
+        {
+          "id": "catering-hero",
+          "tone": "surface",
+          "eyebrow": "Celebration orders",
+          "type": "hero",
+          "variant": "split",
+          "heading": "Bring the sweet bites to your celebration.",
+          "subheading": "Ask us about small chops or a made-to-order wedding cake for your event.",
+          "primaryCta": {
+            "label": "Ask about an event order",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hi Sweet Mercy Bakes, I’m planning an event on [date]. I’d like to ask about small chops or a cake."
+            }
+          },
+          "secondaryCta": {
+            "label": "Ask a question",
+            "action": {
+              "kind": "chat",
+              "prompt": "I’m planning an event and have a question about small chops or cake options."
+            }
+          },
+          "image": {
+            "src": "https://picsum.photos/seed/mercy-cakes-3/1200/800",
+            "alt": "Sweet treats for a celebration"
+          }
+        },
+        {
+          "id": "catering-options",
+          "tone": "default",
+          "eyebrow": "For your gathering",
+          "type": "feature_list",
+          "variant": "cards",
+          "heading": "A few treats for the occasion",
+          "subheading": "Tell us what you’re celebrating and what you have in mind.",
+          "items": [
+            {
+              "icon": "utensils",
+              "title": "Small chops",
+              "body": "Choose a Small Chops Box with spring roll, samosa, puff puff and chicken wings."
+            },
+            {
+              "icon": "gift",
+              "title": "Wedding cake",
+              "body": "Three-tier wedding cakes are made to order. Pricing depends on the design."
+            }
+          ]
+        },
+        {
+          "id": "catering-quote",
+          "tone": "inverted",
+          "eyebrow": "Let’s plan your order",
+          "type": "cta_banner",
+          "variant": "centered",
+          "heading": "Tell us about your event.",
+          "body": "Message us with the occasion and date, and share any cake inspiration you have.",
+          "cta": {
+            "label": "Message on WhatsApp",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hi Sweet Mercy Bakes, I’m planning a [event type] on [date]. I’d like to ask about small chops or a wedding cake. Here’s my cake inspiration: [share inspiration]."
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

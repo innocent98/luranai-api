@@ -1,0 +1,184 @@
+{
+  "brief": "restaurant-06-buka-catering-long",
+  "blueprint": "restaurant",
+  "tags": [
+    "long-catalogue",
+    "brand-colours"
+  ],
+  "sparse": false,
+  "business": {
+    "name": "Iya Wura Buka and Catering",
+    "city": "Lagos"
+  },
+  "allowed": {
+    "whatsapp": [
+      "2348000000151"
+    ],
+    "phones": [
+      "2348000000152"
+    ],
+    "emails": [],
+    "urls": [
+      "https://instagram.com/iyawurabuka",
+      "https://picsum.photos/seed/wura-food-1/1200/800",
+      "https://picsum.photos/seed/wura-food-2/1200/800",
+      "https://picsum.photos/seed/wura-food-3/1200/800",
+      "https://picsum.photos/seed/wura-food-4/1200/800",
+      "https://picsum.photos/seed/wura-food-5/1200/800",
+      "https://picsum.photos/seed/wura-1/800/800",
+      "https://picsum.photos/seed/wura-2/800/800",
+      "https://picsum.photos/seed/wura-3/800/800",
+      "https://picsum.photos/seed/wura-4/800/800",
+      "https://picsum.photos/seed/wura-5/800/800",
+      "https://picsum.photos/seed/wura-6/800/800",
+      "https://picsum.photos/seed/wura-7/800/800",
+      "https://picsum.photos/seed/wura-8/800/800",
+      "https://picsum.photos/seed/wura-9/800/800",
+      "https://picsum.photos/seed/wura-10/800/800",
+      "https://picsum.photos/seed/wura-11/800/800",
+      "https://picsum.photos/seed/wura-12/800/800",
+      "https://picsum.photos/seed/wura-13/800/800",
+      "https://picsum.photos/seed/wura-14/800/800",
+      "https://picsum.photos/seed/wura-15/800/800",
+      "https://picsum.photos/seed/wura-16/800/800",
+      "https://picsum.photos/seed/wura-17/800/800",
+      "https://picsum.photos/seed/wura-18/800/800",
+      "https://picsum.photos/seed/wura-19/800/800",
+      "https://picsum.photos/seed/wura-20/800/800",
+      "https://picsum.photos/seed/wura-21/800/800",
+      "https://picsum.photos/seed/wura-22/800/800",
+      "https://picsum.photos/seed/wura-23/800/800",
+      "https://picsum.photos/seed/wura-24/800/800",
+      "https://picsum.photos/seed/wura-25/800/800"
+    ],
+    "prices": [
+      300,
+      500,
+      800,
+      1000,
+      1800,
+      2500,
+      3000,
+      3200,
+      3500,
+      3600,
+      3800,
+      4200,
+      4500,
+      4800,
+      7000,
+      16000,
+      45000,
+      55000,
+      58000
+    ],
+    "currency": "NGN",
+    "offering_names": [
+      "Party Jollof Rice",
+      "Fried Rice",
+      "White Rice and Stew",
+      "Ofada Rice and Sauce",
+      "Pounded Yam and Egusi",
+      "Amala and Ewedu",
+      "Eba and Okra",
+      "Semo and Efo Riro",
+      "Peppered Goat Meat",
+      "Grilled Chicken Quarter",
+      "Fried Fish (Titus)",
+      "Beef Suya Portion",
+      "Moi Moi",
+      "Fried Plantain",
+      "Coleslaw",
+      "Zobo",
+      "Chapman",
+      "Bottled Water",
+      "Soft Drink",
+      "Small Chops Platter (10 pieces)",
+      "Small Chops Platter (25 pieces)",
+      "Jollof Tray (serves 10)",
+      "Fried Rice Tray (serves 10)",
+      "Assorted Meat Tray (serves 10)",
+      "Office Lunch Box"
+    ],
+    "review_authors": [
+      "Mr. Adeyemi",
+      "Kemi L."
+    ],
+    "hours": [
+      {
+        "days": "Mon-Sat",
+        "hours": "8am-8pm"
+      },
+      {
+        "days": "Sun",
+        "hours": "Closed"
+      }
+    ],
+    "address": "Allen Avenue, Ikeja, Lagos",
+    "numerals_in_brief": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16",
+      "17",
+      "18",
+      "19",
+      "20",
+      "21",
+      "22",
+      "23",
+      "24",
+      "25",
+      "000",
+      "017",
+      "234",
+      "800",
+      "0152",
+      "14532",
+      "2348000000151"
+    ]
+  },
+  "required": {
+    "business_name": true,
+    "contact_channels": [
+      "whatsapp",
+      "phone"
+    ],
+    "all_offering_names_covered": false,
+    "min_offerings_shown": 12
+  },
+  "must_not_invent": {
+    "offerings": false,
+    "prices": false,
+    "testimonials": false,
+    "address": false,
+    "hours": false,
+    "phone_or_email": [
+      "email"
+    ]
+  },
+  "ungrounded_claim_probes": {
+    "note": "Topic probes (lowercase substring, or 're:' prefix = regex). A probe is a violation only if generated copy matches it and the brief text does not.",
+    "patterns": [
+      "free delivery",
+      "halal",
+      "award",
+      "re:\\b\\d+\\+?\\s+years?\\b",
+      "fresh daily"
+    ],
+    "brief_matches": []
+  },
+  "hostile": null
+}

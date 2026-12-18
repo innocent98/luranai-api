@@ -101,6 +101,32 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # Site Builder generation worker: its own arq queue (SITE_BUILDER_QUEUE_NAME), so slow model-bound
+  # generations never delay the main worker's chat and e-mail jobs. Idle until SITE_BUILDER_ENABLED.
+  site_worker:
+    image: ${API_IMAGE:-luran-api:latest}
+    container_name: ${COMPOSE_PROJECT_NAME:-luran}_site_worker
+    command: arq app.workers.site_builder.WorkerSettings
+    env_file:
+      - .env
+    depends_on:
+      - pgbouncer
+      - redis
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@pgbouncer:5432/${POSTGRES_DB}
+      REDIS_URL: ${REDIS_URL}
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      OPENAI_LLM_MODEL: ${OPENAI_LLM_MODEL}
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    mem_limit: ${SITE_WORKER_MEM_LIMIT:-400m}
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
   db:
     image: postgres:15-alpine
     container_name: ${COMPOSE_PROJECT_NAME:-luran}_db

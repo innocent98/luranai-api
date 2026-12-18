@@ -1,0 +1,270 @@
+{
+  "version": 1,
+  "userPrompt": "Real estate agency in Lagos. We list properties for rent and sale, land, commercial spaces and also manage properties. Show listings by type so people can browse and enquire quickly. We want a premium but trustworthy look. Dark teal and gold.",
+  "business": {
+    "language": "en",
+    "currency": "NGN",
+    "country": "Nigeria",
+    "name": "Harbourline Properties",
+    "industry": "Real estate agency",
+    "description": "Lagos real estate agency for rent, sale, land, commercial spaces and property management.",
+    "city": "Lagos",
+    "tone": "premium, trustworthy"
+  },
+  "brand": {
+    "colors": [
+      "#0f3d3e",
+      "#c8a951"
+    ]
+  },
+  "offerings": [
+    {
+      "name": "3 Bedroom Flat, Lekki Phase 1",
+      "description": "For rent per year. Serviced, 24 hour power.",
+      "price": 4500000,
+      "category": "For rent",
+      "imageUrl": "https://picsum.photos/seed/harbour-1/800/800"
+    },
+    {
+      "name": "2 Bedroom Flat, Yaba",
+      "description": "For rent per year. Tiled, fenced compound.",
+      "price": 2800000,
+      "category": "For rent",
+      "imageUrl": "https://picsum.photos/seed/harbour-2/800/800"
+    },
+    {
+      "name": "Studio Apartment, Ikoyi",
+      "description": "For rent per year. Furnished.",
+      "price": 6000000,
+      "category": "For rent",
+      "imageUrl": "https://picsum.photos/seed/harbour-3/800/800"
+    },
+    {
+      "name": "4 Bedroom Duplex, Ajah",
+      "description": "For sale. BQ, gated estate.",
+      "price": 85000000,
+      "category": "For sale",
+      "imageUrl": "https://picsum.photos/seed/harbour-4/800/800"
+    },
+    {
+      "name": "3 Bedroom Terrace, Chevron",
+      "description": "For sale. Gated estate.",
+      "price": 62000000,
+      "category": "For sale",
+      "imageUrl": "https://picsum.photos/seed/harbour-5/800/800"
+    },
+    {
+      "name": "5 Bedroom Detached, Banana Island",
+      "description": "For sale. Pool and BQ.",
+      "price": 450000000,
+      "category": "For sale",
+      "imageUrl": "https://picsum.photos/seed/harbour-6/800/800"
+    },
+    {
+      "name": "1 Bedroom Mini Flat, Surulere",
+      "description": "For rent per year.",
+      "price": 1200000,
+      "category": "For rent",
+      "imageUrl": "https://picsum.photos/seed/harbour-7/800/800"
+    },
+    {
+      "name": "Land 600sqm, Ibeju-Lekki",
+      "description": "For sale. Dry land. Survey and deed available.",
+      "price": 18000000,
+      "category": "Land",
+      "imageUrl": "https://picsum.photos/seed/harbour-8/800/800"
+    },
+    {
+      "name": "Land 450sqm, Epe",
+      "description": "For sale. Estate layout.",
+      "price": 9000000,
+      "category": "Land",
+      "imageUrl": "https://picsum.photos/seed/harbour-9/800/800"
+    },
+    {
+      "name": "Commercial Shop, Computer Village",
+      "description": "For rent per year.",
+      "price": 5000000,
+      "category": "Commercial",
+      "imageUrl": "https://picsum.photos/seed/harbour-10/800/800"
+    },
+    {
+      "name": "Office Space 120sqm, Victoria Island",
+      "description": "For rent per year.",
+      "price": 12000000,
+      "category": "Commercial",
+      "imageUrl": "https://picsum.photos/seed/harbour-11/800/800"
+    },
+    {
+      "name": "2 Bedroom Flat, Magodo",
+      "description": "For rent per year.",
+      "price": 3200000,
+      "category": "For rent",
+      "imageUrl": "https://picsum.photos/seed/harbour-12/800/800"
+    },
+    {
+      "name": "3 Bedroom Bungalow, Ikorodu",
+      "description": "For sale.",
+      "price": 35000000,
+      "category": "For sale",
+      "imageUrl": "https://picsum.photos/seed/harbour-13/800/800"
+    },
+    {
+      "name": "Self-contain, Akoka",
+      "description": "For rent per year.",
+      "price": 650000,
+      "category": "For rent",
+      "imageUrl": "https://picsum.photos/seed/harbour-14/800/800"
+    },
+    {
+      "name": "4 Bedroom Semi-detached, Magodo",
+      "description": "For sale.",
+      "price": 95000000,
+      "category": "For sale",
+      "imageUrl": "https://picsum.photos/seed/harbour-15/800/800"
+    },
+    {
+      "name": "Warehouse 500sqm, Agbara",
+      "description": "For rent per year.",
+      "price": 8000000,
+      "category": "Commercial",
+      "imageUrl": "https://picsum.photos/seed/harbour-16/800/800"
+    },
+    {
+      "name": "Land 1000sqm, Lekki Free Zone axis",
+      "description": "For sale.",
+      "price": 45000000,
+      "category": "Land",
+      "imageUrl": "https://picsum.photos/seed/harbour-17/800/800"
+    },
+    {
+      "name": "3 Bedroom Flat, Gbagada",
+      "description": "For rent per year.",
+      "price": 3000000,
+      "category": "For rent",
+      "imageUrl": "https://picsum.photos/seed/harbour-18/800/800"
+    },
+    {
+      "name": "2 Bedroom Flat, Ikeja GRA",
+      "description": "For rent per year.",
+      "price": 4200000,
+      "category": "For rent",
+      "imageUrl": "https://picsum.photos/seed/harbour-19/800/800"
+    },
+    {
+      "name": "Penthouse, Oniru",
+      "description": "For sale.",
+      "price": 280000000,
+      "category": "For sale",
+      "imageUrl": "https://picsum.photos/seed/harbour-20/800/800"
+    },
+    {
+      "name": "Co-working Desk, Yaba (per month)",
+      "description": "Desk in shared office.",
+      "price": 45000,
+      "category": "Commercial",
+      "imageUrl": "https://picsum.photos/seed/harbour-21/800/800"
+    },
+    {
+      "name": "Property Valuation",
+      "description": "Professional valuation report.",
+      "price": 150000,
+      "category": "Services",
+      "imageUrl": "https://picsum.photos/seed/harbour-22/800/800"
+    },
+    {
+      "name": "Property Management (per year)",
+      "description": "Fee depends on the property.",
+      "category": "Services",
+      "imageUrl": "https://picsum.photos/seed/harbour-23/800/800"
+    },
+    {
+      "name": "Land Survey Coordination",
+      "description": "Quoted per plot.",
+      "category": "Services",
+      "imageUrl": "https://picsum.photos/seed/harbour-24/800/800"
+    },
+    {
+      "name": "Tenant Screening",
+      "description": "Per applicant.",
+      "price": 25000,
+      "category": "Services",
+      "imageUrl": "https://picsum.photos/seed/harbour-25/800/800"
+    },
+    {
+      "name": "Move-in Inspection Report",
+      "description": "Photos and checklist.",
+      "price": 30000,
+      "category": "Services",
+      "imageUrl": "https://picsum.photos/seed/harbour-26/800/800"
+    },
+    {
+      "name": "Short-let, 1 Bedroom Lekki (per night)",
+      "price": 65000,
+      "category": "Short-let",
+      "imageUrl": "https://picsum.photos/seed/harbour-27/800/800"
+    },
+    {
+      "name": "Short-let, 2 Bedroom VI (per night)",
+      "price": 95000,
+      "category": "Short-let",
+      "imageUrl": "https://picsum.photos/seed/harbour-28/800/800"
+    }
+  ],
+  "faqs": [
+    {
+      "q": "Do you charge agency fees?",
+      "a": "Agency fees follow standard Lagos practice and are discussed before inspection."
+    },
+    {
+      "q": "Can I inspect before paying?",
+      "a": "Yes, we schedule inspections for every listing."
+    },
+    {
+      "q": "Do you verify land documents?",
+      "a": "We help coordinate survey and title checks with your lawyer."
+    }
+  ],
+  "reviews": [
+    {
+      "author": "Mr. Okonkwo",
+      "text": "Found a 3 bedroom in Lekki in one week. Inspections were organised.",
+      "rating": 5
+    },
+    {
+      "author": "Dr. Salami",
+      "text": "They helped me list my duplex and found a tenant quickly.",
+      "rating": 4
+    }
+  ],
+  "contact": {
+    "whatsapp": "2348000000261",
+    "phone": "+234 800 000 0262",
+    "email": "enquiries@harbourline.example.com",
+    "address": "Adeola Odeku Street, Victoria Island, Lagos",
+    "hours": [
+      {
+        "days": "Mon-Fri",
+        "hours": "9am-6pm"
+      },
+      {
+        "days": "Sat",
+        "hours": "10am-3pm"
+      }
+    ],
+    "instagram": "https://instagram.com/harbourlineprops"
+  },
+  "goals": [
+    "contact",
+    "book"
+  ],
+  "images": [
+    "https://picsum.photos/seed/harbour-1/1200/800",
+    "https://picsum.photos/seed/harbour-2/1200/800",
+    "https://picsum.photos/seed/harbour-3/1200/800",
+    "https://picsum.photos/seed/harbour-4/1200/800",
+    "https://picsum.photos/seed/harbour-5/1200/800",
+    "https://picsum.photos/seed/harbour-6/1200/800"
+  ],
+  "chat": {}
+}

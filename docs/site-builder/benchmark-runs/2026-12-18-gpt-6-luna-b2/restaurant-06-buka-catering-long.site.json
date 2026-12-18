@@ -1,0 +1,681 @@
+{
+  "schema_version": 1,
+  "slug": "iya-wura-buka",
+  "meta": {
+    "name": "Iya Wura Buka and Catering",
+    "tagline": "Ikeja home cooking for lunch and celebrations.",
+    "description": "Nigerian home cooking, office lunch and party catering in Ikeja, Lagos.",
+    "locale": "en-NG",
+    "currency": "NGN"
+  },
+  "theme": {
+    "style": "bloom",
+    "fonts": "friendly-rounded",
+    "palette": {
+      "primary": "#14532d",
+      "accent": "#d4a017",
+      "background": "#fbf7ec",
+      "surface": "#efe8d5",
+      "text": "#201d14",
+      "muted": "#625b48"
+    },
+    "radius": "lg",
+    "density": "comfortable",
+    "buttons": "pill",
+    "motion": "subtle"
+  },
+  "nav": [
+    {
+      "label": "Home",
+      "pageSlug": ""
+    },
+    {
+      "label": "Menu",
+      "pageSlug": "menu"
+    },
+    {
+      "label": "Catering",
+      "pageSlug": "catering"
+    }
+  ],
+  "headerCta": {
+    "label": "Order on WhatsApp",
+    "action": {
+      "kind": "whatsapp",
+      "message": "Hello, I’d like to place an order. Please share what I need to know."
+    }
+  },
+  "contact": {
+    "whatsapp": "2348000000151",
+    "phone": "+234 800 000 0152",
+    "address": "Allen Avenue, Ikeja, Lagos",
+    "hours": [
+      {
+        "days": "Mon-Sat",
+        "hours": "8am-8pm"
+      },
+      {
+        "days": "Sun",
+        "hours": "Closed"
+      }
+    ],
+    "social": [
+      {
+        "network": "instagram",
+        "url": "https://instagram.com/iyawurabuka"
+      }
+    ]
+  },
+  "chat": {
+    "enabled": true,
+    "greeting": "Need help with the menu, lunch orders or catering trays? Ask us here."
+  },
+  "commerce": {
+    "checkout": false
+  },
+  "footer": {
+    "note": "Allen Avenue, Ikeja, Lagos",
+    "showPoweredBy": true
+  },
+  "pages": [
+    {
+      "id": "home",
+      "slug": "",
+      "title": "Home",
+      "description": "Smoky firewood jollof, daily lunch and party catering in Ikeja.",
+      "sections": [
+        {
+          "id": "home-hero",
+          "tone": "inverted",
+          "eyebrow": "Ikeja, Lagos",
+          "type": "hero",
+          "variant": "split",
+          "heading": "Jollof with that smoky firewood taste",
+          "subheading": "Come for the jollof and plantain; stay for the rice, soups and proper home cooking. Daily lunch and event trays are ready to order.",
+          "primaryCta": {
+            "label": "Order on WhatsApp",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello, Iya Wura. I’d like to place a food order. Please help me with the next steps."
+            }
+          },
+          "secondaryCta": {
+            "label": "Ask a question",
+            "action": {
+              "kind": "chat",
+              "prompt": "Can you help me with the menu, spice level or delivery in Ikeja?"
+            }
+          },
+          "image": {
+            "src": "https://picsum.photos/seed/wura-food-1/1200/800",
+            "alt": "A selection of Nigerian food from Iya Wura Buka and Catering"
+          },
+          "badges": [
+            "Daily lunch",
+            "Office orders",
+            "Party catering"
+          ]
+        },
+        {
+          "id": "home-favourites",
+          "tone": "surface",
+          "eyebrow": "From the kitchen",
+          "type": "product_grid",
+          "variant": "cards",
+          "heading": "A few favourites to start with",
+          "subheading": "Smoky rice, hearty soups and the sides that make the plate.",
+          "columns": 2,
+          "items": [
+            {
+              "id": "fav-party-jollof",
+              "name": "Party Jollof Rice",
+              "description": "Smoky firewood jollof, served with plantain.",
+              "price": {
+                "amount": 3500,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/wura-1/800/800",
+                "alt": "Party jollof rice served with plantain"
+              },
+              "badge": "House favourite",
+              "offeringId": "party-jollof-rice"
+            },
+            {
+              "id": "fav-ofada",
+              "name": "Ofada Rice and Sauce",
+              "description": "Ofada rice with ayamase sauce.",
+              "price": {
+                "amount": 4500,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/wura-4/800/800",
+                "alt": "Ofada rice with ayamase sauce"
+              },
+              "offeringId": "ofada-rice-and-sauce"
+            },
+            {
+              "id": "fav-pounded-yam",
+              "name": "Pounded Yam and Egusi",
+              "description": "With assorted meat.",
+              "price": {
+                "amount": 4800,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/wura-5/800/800",
+                "alt": "Pounded yam and egusi with assorted meat"
+              },
+              "offeringId": "pounded-yam-and-egusi"
+            },
+            {
+              "id": "fav-small-chops",
+              "name": "Small Chops Platter (10 pieces)",
+              "description": "Spring rolls, samosa, puff puff.",
+              "price": {
+                "amount": 7000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/wura-20/800/800",
+                "alt": "Small chops platter with spring rolls, samosa and puff puff"
+              },
+              "offeringId": "small-chops-platter-10-pieces"
+            }
+          ],
+          "itemAction": "whatsapp",
+          "itemActionLabel": "Order"
+        },
+        {
+          "id": "home-ordering",
+          "tone": "default",
+          "eyebrow": "Lunch or celebration",
+          "type": "feature_list",
+          "variant": "cards",
+          "heading": "Good food, made easy to order",
+          "subheading": "Choose your meal, or tell us what the occasion calls for.",
+          "items": [
+            {
+              "icon": "utensils",
+              "title": "Daily lunch",
+              "body": "Rice, soups, swallows, proteins, sides and drinks are on the menu."
+            },
+            {
+              "icon": "map-pin",
+              "title": "Office lunch in Ikeja",
+              "body": "We deliver within Ikeja for orders of 10 boxes or more."
+            },
+            {
+              "icon": "clock",
+              "title": "Book party trays ahead",
+              "body": "Party trays need 2 days notice."
+            },
+            {
+              "icon": "message-circle",
+              "title": "Ask us about catering",
+              "body": "Message us to discuss party trays and catering orders."
+            }
+          ]
+        },
+        {
+          "id": "home-story",
+          "tone": "primary",
+          "eyebrow": "Our kitchen",
+          "type": "about",
+          "variant": "centered",
+          "heading": "Nigerian home cooking, right here in Ikeja",
+          "paragraphs": [
+            "Iya Wura Buka and Catering makes Nigerian home cooking and party catering in Ikeja, Lagos.",
+            "From daily lunch and office orders to event trays, there’s a plate for an ordinary workday and a gathering worth feeding."
+          ],
+          "image": {
+            "src": "https://picsum.photos/seed/wura-food-2/1200/800",
+            "alt": "Prepared Nigerian food from the Iya Wura kitchen"
+          }
+        },
+        {
+          "id": "home-gallery",
+          "tone": "surface",
+          "eyebrow": "From our kitchen",
+          "type": "gallery",
+          "variant": "strip",
+          "heading": "A taste of what’s cooking",
+          "images": [
+            {
+              "src": "https://picsum.photos/seed/wura-food-1/1200/800",
+              "alt": "Prepared Nigerian food from Iya Wura Buka"
+            },
+            {
+              "src": "https://picsum.photos/seed/wura-food-2/1200/800",
+              "alt": "A Nigerian meal prepared by Iya Wura"
+            },
+            {
+              "src": "https://picsum.photos/seed/wura-food-3/1200/800",
+              "alt": "Food from the Iya Wura kitchen"
+            },
+            {
+              "src": "https://picsum.photos/seed/wura-food-4/1200/800",
+              "alt": "A prepared dish from Iya Wura Buka and Catering"
+            },
+            {
+              "src": "https://picsum.photos/seed/wura-food-5/1200/800",
+              "alt": "Nigerian food prepared for a meal"
+            }
+          ]
+        },
+        {
+          "id": "home-reviews",
+          "tone": "default",
+          "eyebrow": "From our customers",
+          "type": "testimonials",
+          "variant": "cards",
+          "heading": "Notes from the table",
+          "items": [
+            {
+              "quote": "Our office orders every Friday. Food is always hot.",
+              "author": "Mr. Adeyemi",
+              "rating": 5
+            },
+            {
+              "quote": "Booked jollof and small chops for my birthday. Everyone finished it.",
+              "author": "Kemi L.",
+              "rating": 5
+            }
+          ]
+        },
+        {
+          "id": "home-faq",
+          "tone": "surface",
+          "eyebrow": "Good to know",
+          "type": "faq",
+          "variant": "accordion",
+          "heading": "A couple of quick answers",
+          "items": [
+            {
+              "q": "How early should I book a party tray?",
+              "a": "Two days before the event."
+            },
+            {
+              "q": "Do you deliver office lunch?",
+              "a": "Yes within Ikeja for orders of 10 boxes or more."
+            }
+          ]
+        },
+        {
+          "id": "home-order-cta",
+          "tone": "inverted",
+          "eyebrow": "For lunch or the party table",
+          "type": "cta_banner",
+          "variant": "split",
+          "heading": "Tell us what you’re hungry for",
+          "body": "Send your order or ask about party trays on WhatsApp.",
+          "cta": {
+            "label": "Order on WhatsApp",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello, Iya Wura. I’d like to place an order. Please help me with the menu and next steps."
+            }
+          },
+          "secondaryCta": {
+            "label": "Ask a question",
+            "action": {
+              "kind": "chat",
+              "prompt": "I have a question about the menu or catering. Can you help?"
+            }
+          }
+        },
+        {
+          "id": "home-contact",
+          "tone": "default",
+          "eyebrow": "Find us",
+          "type": "contact",
+          "variant": "split",
+          "heading": "Come by or get in touch",
+          "body": "Find Iya Wura Buka and Catering on Allen Avenue, Ikeja, Lagos.",
+          "showMap": false,
+          "showHours": true,
+          "showWhatsappButton": true,
+          "showChatButton": true
+        }
+      ]
+    },
+    {
+      "id": "menu",
+      "slug": "menu",
+      "title": "Menu",
+      "description": "The full Iya Wura menu, with prices for meals, sides, drinks and catering trays.",
+      "sections": [
+        {
+          "id": "menu-prices",
+          "tone": "surface",
+          "eyebrow": "Rice, soups, sides and more",
+          "type": "price_list",
+          "variant": "columns",
+          "heading": "The menu",
+          "groups": [
+            {
+              "title": "Rice",
+              "items": [
+                {
+                  "name": "Party Jollof Rice",
+                  "description": "Smoky firewood jollof, served with plantain.",
+                  "price": {
+                    "amount": 3500,
+                    "currency": "NGN"
+                  }
+                },
+                {
+                  "name": "Fried Rice",
+                  "description": "With mixed vegetables and chicken.",
+                  "price": {
+                    "amount": 3500,
+                    "currency": "NGN"
+                  }
+                },
+                {
+                  "name": "White Rice and Stew",
+                  "description": "Rich tomato stew with beef.",
+                  "price": {
+                    "amount": 3000,
+                    "currency": "NGN"
+                  }
+                },
+                {
+                  "name": "Ofada Rice and Sauce",
+                  "description": "Ofada rice with ayamase sauce.",
+                  "price": {
+                    "amount": 4500,
+                    "currency": "NGN"
+                  }
+                }
+              ]
+            },
+            {
+              "title": "Swallow",
+              "items": [
+                {
+                  "name": "Pounded Yam and Egusi",
+                  "description": "With assorted meat.",
+                  "price": {
+                    "amount": 4800,
+                    "currency": "NGN"
+                  }
+                },
+                {
+                  "name": "Amala and Ewedu",
+                  "description": "With gbegiri and stew.",
+                  "price": {
+                    "amount": 3800,
+                    "currency": "NGN"
+                  }
+                },
+                {
+                  "name": "Eba and Okra",
+                  "description": "Fresh okra soup.",
+                  "price": {
+                    "amount": 3600,
+                    "currency": "NGN"
+                  }
+                },
+                {
+                  "name": "Semo and Efo Riro",
+                  "description": "With assorted meat and fish.",
+                  "price": {
+                    "amount": 4200,
+                    "currency": "NGN"
+                  }
+                }
+              ]
+            },
+            {
+              "title": "Proteins",
+              "items": [
+                {
+                  "name": "Peppered Goat Meat",
+                  "description": "Per portion.",
+                  "price": {
+                    "amount": 3000,
+                    "currency": "NGN"
+                  }
+                },
+                {
+                  "name": "Grilled Chicken Quarter",
+                  "description": "Marinated and grilled.",
+                  "price": {
+                    "amount": 3500,
+                    "currency": "NGN"
+                  }
+                },
+                {
+                  "name": "Fried Fish (Titus)",
+                  "description": "Crispy fried titus fish.",
+                  "price": {
+                    "amount": 3500,
+                    "currency": "NGN"
+                  }
+                },
+                {
+                  "name": "Beef Suya Portion",
+                  "description": "Spiced and grilled.",
+                  "price": {
+                    "amount": 2500,
+                    "currency": "NGN"
+                  }
+                }
+              ]
+            },
+            {
+              "title": "Sides",
+              "items": [
+                {
+                  "name": "Moi Moi",
+                  "description": "Per wrap.",
+                  "price": {
+                    "amount": 1000,
+                    "currency": "NGN"
+                  }
+                },
+                {
+                  "name": "Fried Plantain",
+                  "description": "Per portion.",
+                  "price": {
+                    "amount": 1000,
+                    "currency": "NGN"
+                  }
+                },
+                {
+                  "name": "Coleslaw",
+                  "price": {
+                    "amount": 800,
+                    "currency": "NGN"
+                  }
+                }
+              ]
+            },
+            {
+              "title": "Drinks",
+              "items": [
+                {
+                  "name": "Zobo",
+                  "description": "Chilled, per cup.",
+                  "price": {
+                    "amount": 1000,
+                    "currency": "NGN"
+                  }
+                },
+                {
+                  "name": "Chapman",
+                  "description": "Per glass.",
+                  "price": {
+                    "amount": 1800,
+                    "currency": "NGN"
+                  }
+                },
+                {
+                  "name": "Bottled Water",
+                  "price": {
+                    "amount": 300,
+                    "currency": "NGN"
+                  }
+                },
+                {
+                  "name": "Soft Drink",
+                  "price": {
+                    "amount": 500,
+                    "currency": "NGN"
+                  }
+                }
+              ]
+            },
+            {
+              "title": "Small chops",
+              "items": [
+                {
+                  "name": "Small Chops Platter (10 pieces)",
+                  "description": "Spring rolls, samosa, puff puff.",
+                  "price": {
+                    "amount": 7000,
+                    "currency": "NGN"
+                  }
+                },
+                {
+                  "name": "Small Chops Platter (25 pieces)",
+                  "description": "Spring rolls, samosa, puff puff.",
+                  "price": {
+                    "amount": 16000,
+                    "currency": "NGN"
+                  }
+                }
+              ]
+            },
+            {
+              "title": "Catering",
+              "items": [
+                {
+                  "name": "Jollof Tray (serves 10)",
+                  "description": "For parties. 2 days notice.",
+                  "price": {
+                    "amount": 55000,
+                    "currency": "NGN"
+                  }
+                },
+                {
+                  "name": "Fried Rice Tray (serves 10)",
+                  "description": "For parties. 2 days notice.",
+                  "price": {
+                    "amount": 58000,
+                    "currency": "NGN"
+                  }
+                },
+                {
+                  "name": "Assorted Meat Tray (serves 10)",
+                  "description": "For parties. 2 days notice.",
+                  "price": {
+                    "amount": 45000,
+                    "currency": "NGN"
+                  }
+                },
+                {
+                  "name": "Office Lunch Box",
+                  "description": "Rice, chicken and plantain.",
+                  "price": {
+                    "amount": 3200,
+                    "currency": "NGN"
+                  }
+                }
+              ]
+            }
+          ],
+          "cta": {
+            "label": "Order on WhatsApp",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello, Iya Wura. I’d like to order from the menu. Please help me with my order."
+            }
+          }
+        },
+        {
+          "id": "menu-event-cta",
+          "tone": "primary",
+          "eyebrow": "Planning a gathering?",
+          "type": "cta_banner",
+          "variant": "centered",
+          "heading": "Let’s talk party trays",
+          "body": "Party trays need 2 days notice. Message us to discuss your catering order.",
+          "cta": {
+            "label": "Ask about catering",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello, Iya Wura. I’m planning an event on [date] and would like to ask about catering trays."
+            }
+          },
+          "secondaryCta": {
+            "label": "Ask a question",
+            "action": {
+              "kind": "chat",
+              "prompt": "Can you help me choose catering trays for my event?"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "catering",
+      "slug": "catering",
+      "title": "Party and catering",
+      "description": "Catering trays, small chops platters and office lunch boxes from Iya Wura Buka.",
+      "sections": [
+        {
+          "id": "catering-options",
+          "tone": "surface",
+          "eyebrow": "For the office or the party",
+          "type": "feature_list",
+          "variant": "cards",
+          "heading": "Bring a proper spread to the table",
+          "subheading": "Choose from party trays, small chops and office lunch boxes.",
+          "items": [
+            {
+              "icon": "utensils",
+              "title": "Party trays",
+              "body": "Jollof, fried rice and assorted meat trays each serve 10. Party trays need 2 days notice."
+            },
+            {
+              "icon": "gift",
+              "title": "Small chops",
+              "body": "Platters include spring rolls, samosa and puff puff."
+            },
+            {
+              "icon": "map-pin",
+              "title": "Office lunch in Ikeja",
+              "body": "Office lunch boxes come with rice, chicken and plantain. Delivery within Ikeja is available for orders of 10 boxes or more."
+            }
+          ]
+        },
+        {
+          "id": "catering-quote",
+          "tone": "inverted",
+          "eyebrow": "Tell us about your event",
+          "type": "cta_banner",
+          "variant": "split",
+          "heading": "Planning a party? Let’s talk trays.",
+          "body": "Message us with your event type and date, and we’ll help with your catering order.",
+          "cta": {
+            "label": "Ask about catering",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello, Iya Wura. I’m planning a [event type] on [date] and would like to ask about catering trays."
+            }
+          },
+          "secondaryCta": {
+            "label": "Ask a question",
+            "action": {
+              "kind": "chat",
+              "prompt": "I’m planning an event. Can you help me with tray options and booking?"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

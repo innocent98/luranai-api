@@ -1,0 +1,65 @@
+{
+  "brief": "salon-08-barbershop",
+  "expected_blueprint": "salon_services",
+  "tags": [
+    "brand-colours"
+  ],
+  "notices": [],
+  "metrics": {
+    "blueprint": "salon_services",
+    "provider": "openai",
+    "model": "gpt-6-luna",
+    "ok": true,
+    "code": null,
+    "first_pass_valid": true,
+    "repairs": 0,
+    "lint_repairs": 0,
+    "effort_downgrades": 0,
+    "strict_level": 1,
+    "schema_fallbacks": 1,
+    "calls": 1,
+    "input_tokens": 11696,
+    "output_tokens": 3317,
+    "reasoning_tokens": 270,
+    "seconds": 21.06,
+    "usd": 0.002828,
+    "cost_unknown": false,
+    "warnings": 1,
+    "errors": 0,
+    "fixes": []
+  },
+  "code": null,
+  "message": null,
+  "findings": [
+    "contrast_accent: theme.palette.accent: accent #C9A227 on background is 2.22:1 (decorative use only, needs 3.0:1 to be safe for large text)"
+  ],
+  "evaluation": {
+    "auto_fails": [],
+    "required_missing": [],
+    "warnings": [
+      "contrast_accent: theme.palette.accent: accent #C9A227 on background is 2.22:1 (decorative use only, needs 3.0:1 to be safe for large text)"
+    ],
+    "stats": {
+      "pages": 2,
+      "sections": 10,
+      "section_types": [
+        "contact",
+        "cta_banner",
+        "faq",
+        "feature_list",
+        "gallery",
+        "hero",
+        "price_list",
+        "testimonials"
+      ],
+      "offerings_shown": 6,
+      "offerings_in_brief": 6,
+      "nav_items": 2,
+      "theme": {
+        "style": "slate",
+        "fonts": "modern-sans"
+      }
+    },
+    "clean": true
+  }
+}

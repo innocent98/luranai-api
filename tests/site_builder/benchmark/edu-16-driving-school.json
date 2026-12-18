@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "userPrompt": "Driving school in Benin City. We teach beginners and refreshers, automatic and manual, and help with licence processing. We want people to see packages and register. Friendly and trustworthy, no loud colours.",
+  "business": {
+    "language": "en",
+    "currency": "NGN",
+    "country": "Nigeria",
+    "name": "SafeRoad Driving School",
+    "industry": "Driving school",
+    "description": "Driving lessons for beginners and refreshers, manual and automatic cars, plus help with driver's licence processing. Benin City.",
+    "city": "Benin City",
+    "tone": "friendly, trustworthy, calm"
+  },
+  "brand": {
+    "colors": []
+  },
+  "offerings": [
+    {
+      "name": "Beginner Package (manual)",
+      "description": "12 lessons of 1 hour. Car provided.",
+      "price": 60000,
+      "category": "Packages"
+    },
+    {
+      "name": "Beginner Package (automatic)",
+      "description": "12 lessons of 1 hour. Car provided.",
+      "price": 70000,
+      "category": "Packages"
+    },
+    {
+      "name": "Refresher Course",
+      "description": "4 lessons of 1 hour.",
+      "price": 25000,
+      "category": "Packages"
+    },
+    {
+      "name": "Single Lesson",
+      "description": "1 hour.",
+      "price": 6000,
+      "category": "Packages"
+    },
+    {
+      "name": "Licence Processing Help",
+      "description": "We guide you through the paperwork. Government fees are separate.",
+      "price": 20000,
+      "category": "Packages"
+    }
+  ],
+  "faqs": [
+    {
+      "q": "Do I need my own car?",
+      "a": "No. We provide the training car."
+    },
+    {
+      "q": "Where do lessons hold?",
+      "a": "We pick you up within Benin City by arrangement."
+    }
+  ],
+  "reviews": [
+    {
+      "author": "Osas I.",
+      "text": "I started at zero and was driving to work in a month.",
+      "rating": 5
+    }
+  ],
+  "contact": {
+    "whatsapp": "2348000000241",
+    "phone": "+234 800 000 0242",
+    "address": "Sapele Road, Benin City",
+    "hours": [
+      {
+        "days": "Mon-Sat",
+        "hours": "7am-6pm"
+      }
+    ]
+  },
+  "goals": [
+    "book",
+    "contact"
+  ],
+  "images": [
+    "https://picsum.photos/seed/saferoad-1/1200/800",
+    "https://picsum.photos/seed/saferoad-2/1200/800",
+    "https://picsum.photos/seed/saferoad-3/1200/800"
+  ],
+  "chat": {}
+}

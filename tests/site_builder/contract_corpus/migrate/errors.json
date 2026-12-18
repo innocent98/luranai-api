@@ -1,0 +1,42 @@
+[
+ {
+  "description": "No version marker at all.",
+  "input": {
+   "slug": "x"
+  },
+  "expectedCode": "unsupported_schema_version"
+ },
+ {
+  "description": "schema_version from the future.",
+  "input": {
+   "schema_version": 99
+  },
+  "expectedCode": "unsupported_schema_version"
+ },
+ {
+  "description": "schema_version is a string.",
+  "input": {
+   "schema_version": "1"
+  },
+  "expectedCode": "unsupported_schema_version"
+ },
+ {
+  "description": "schema_version zero.",
+  "input": {
+   "schema_version": 0
+  },
+  "expectedCode": "unsupported_schema_version"
+ },
+ {
+  "description": "Spike marker with an unknown number.",
+  "input": {
+   "version": 2
+  },
+  "expectedCode": "unsupported_schema_version"
+ },
+ {
+  "description": "Root is an array.",
+  "input": [],
+  "expectedCode": "not_an_object"
+ }
+]

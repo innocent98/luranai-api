@@ -100,6 +100,42 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # Site Builder generation worker: its own arq queue (SITE_BUILDER_QUEUE_NAME), so slow model-bound
+  # generations never delay the main worker's chat and e-mail jobs. Idle until SITE_BUILDER_ENABLED.
+  site_worker:
+    image: ${API_IMAGE:-luran-api:latest}
+    container_name: ${COMPOSE_PROJECT_NAME:-luran}_site_worker
+    command: arq app.workers.site_builder.WorkerSettings
+    volumes:
+      - ./app:/app/app
+      - ./logs:/app/logs
+    env_file:
+      - .env
+    depends_on:
+      api:
+        condition: service_started
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      REDIS_URL: ${REDIS_URL}
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      OPENAI_LLM_MODEL: ${OPENAI_LLM_MODEL}
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
   db:
     image: postgres:15-alpine
     container_name: ${COMPOSE_PROJECT_NAME:-luran}_db

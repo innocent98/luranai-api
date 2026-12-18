@@ -301,7 +301,42 @@ class Settings(BaseSettings):
     # file; switching it off again is the kill switch. `SITES_BASE_DOMAIN` is the registrable domain
     # sites are served from (decision O1, not bought yet); empty = no public URL is reported.
     SITE_BUILDER_ENABLED: bool = False
+    # Where a brief's images may come from: Luran's own Cloudinary account (CLOUDINARY_CLOUD_NAME,
+    # which is where owner uploads and offering photos live) plus these extra hosts (the
+    # illustration set), comma separated. A brief image on any other host is refused: it would be a
+    # tracking pixel or a hotlink on every visitor's page.
+    SITE_BUILDER_IMAGE_HOSTS: str = ""
     SITES_BASE_DOMAIN: str = ""
+    # Generation (B2). Model, provider and reasoning effort are chosen PER TASK here, never in code:
+    # an empty model falls back to OPENAI_LLM_MODEL, so switching the whole feature to another
+    # model is one env var. Providers: "openai" (live); "anthropic" is wired as a slot and refuses to
+    # run until its client is enabled. Prices (USD per 1M tokens) come from SITE_BUILDER_PRICING_JSON,
+    # e.g. {"model-id": [0.10, 0.50]} (input, output); a model with no price is recorded at cost 0 and
+    # flagged `cost_unknown` on the job so the platform cost view cannot silently under-report.
+    SITE_BUILDER_GENERATE_PROVIDER: str = "openai"
+    SITE_BUILDER_GENERATE_MODEL: str = ""
+    SITE_BUILDER_GENERATE_EFFORT: str = "low"
+    SITE_BUILDER_REPAIR_MODEL: str = ""  # schema/lint repair turns; empty = the generate model
+    SITE_BUILDER_REPAIR_EFFORT: str = "low"
+    SITE_BUILDER_MAX_OUTPUT_TOKENS: int = 20000
+    SITE_BUILDER_MAX_REPAIRS: int = 2
+    SITE_BUILDER_PRICING_JSON: str = ""
+    # Dedicated arq queue and worker (`arq app.workers.site_builder.WorkerSettings`): a slow model
+    # call must never sit in front of chat or WhatsApp jobs on the default queue.
+    SITE_BUILDER_QUEUE_NAME: str = "luran:site-builder"
+    SITE_BUILDER_JOB_TIMEOUT_S: int = 600
+    SITE_BUILDER_WORKER_CONCURRENCY: int = 4
+    # A tenant whose generations keep failing for reasons its own brief caused (output that would not
+    # validate, claims the brief does not support) is paused for the month after this many, so a
+    # crafted brief cannot burn tokens in a loop. Failures that are ours (provider down, timeout) do
+    # not count.
+    SITE_BUILDER_MONTHLY_FAILED_JOBS_CAP: int = 10
+    # A job still `running` this long after it started is declared lost (worker killed mid-run).
+    SITE_BUILDER_STALLED_JOB_S: int = 900
+    # One model call may take at most this long (no automatic retry: a retry could double the spend).
+    # The generator stops starting calls early enough that the last one ends before the job timeout.
+    SITE_BUILDER_CALL_TIMEOUT_S: int = 150
+    ANTHROPIC_API_KEY: str | None = None
 
     # Knowledge Writer (AI interview that drafts a knowledge document). The caps are per message,
     # per request and per tenant per minute; the monthly turn caps live on the plan.

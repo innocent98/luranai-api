@@ -1,0 +1,326 @@
+{
+  "schema_version": 1,
+  "slug": "brightnest-cleaning",
+  "meta": {
+    "name": "BrightNest Cleaning",
+    "tagline": "A clean, cared-for space in Port Harcourt.",
+    "description": "Home and office cleaning, post-construction cleaning, fumigation and laundry pickup in Port Harcourt. Request a quote based on the size of your place.",
+    "locale": "en",
+    "currency": "NGN"
+  },
+  "theme": {
+    "style": "slate",
+    "fonts": "modern-sans",
+    "palette": {
+      "primary": "#46604a",
+      "accent": "#c58b6a",
+      "background": "#f8f6f0",
+      "surface": "#e9eadc",
+      "text": "#22281f",
+      "muted": "#505847"
+    },
+    "radius": "md",
+    "density": "comfortable",
+    "buttons": "solid",
+    "motion": "subtle"
+  },
+  "nav": [
+    {
+      "label": "Home",
+      "pageSlug": ""
+    },
+    {
+      "label": "Services",
+      "pageSlug": "services"
+    }
+  ],
+  "headerCta": {
+    "label": "Request a quote",
+    "action": {
+      "kind": "whatsapp",
+      "message": "Hello, I’d like a quote for cleaning. I can share the size of the place and its location."
+    }
+  },
+  "contact": {
+    "whatsapp": "2348000000181",
+    "phone": "+234 800 000 0182",
+    "email": "hello@brightnest.example.com",
+    "address": "Trans-Amadi, Port Harcourt",
+    "hours": [
+      {
+        "days": "Mon-Sat",
+        "hours": "8am-5pm"
+      }
+    ],
+    "social": []
+  },
+  "chat": {
+    "enabled": true,
+    "greeting": "Need help choosing a service or requesting a quote? Tell us what you need cleaned."
+  },
+  "commerce": {
+    "checkout": false
+  },
+  "footer": {
+    "note": "Trans-Amadi, Port Harcourt",
+    "showPoweredBy": true
+  },
+  "pages": [
+    {
+      "id": "home",
+      "slug": "",
+      "title": "BrightNest Cleaning",
+      "description": "Cleaning and fumigation for homes and offices in Port Harcourt.",
+      "sections": [
+        {
+          "id": "home-hero",
+          "tone": "default",
+          "eyebrow": "Cleaning in Port Harcourt",
+          "type": "hero",
+          "variant": "split",
+          "heading": "Come back to a space that feels fresh.",
+          "subheading": "From a deep home clean to post-construction cleanup, BrightNest helps care for homes and workplaces. Quotes depend on the size of the place.",
+          "primaryCta": {
+            "label": "Request a quote",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello, I’d like a quote for cleaning. I can share the size of the place and its location."
+            }
+          },
+          "secondaryCta": {
+            "label": "Explore services",
+            "action": {
+              "kind": "anchor",
+              "sectionId": "home-services"
+            }
+          },
+          "image": {
+            "src": "https://picsum.photos/seed/nest-1/1200/800",
+            "alt": "BrightNest home cleaning service"
+          },
+          "badges": [
+            "Homes and offices",
+            "Port Harcourt"
+          ]
+        },
+        {
+          "id": "home-why",
+          "tone": "surface",
+          "eyebrow": "A practical fit for your space",
+          "type": "feature_list",
+          "variant": "icons",
+          "heading": "Cleaning that meets you where you are",
+          "subheading": "Tell us what needs attention, and we’ll help you take the next step.",
+          "items": [
+            {
+              "icon": "sparkles",
+              "title": "From routine to deep cleaning",
+              "body": "Choose a full clean of rooms, kitchen and bathrooms, or one-off office cleaning."
+            },
+            {
+              "icon": "check",
+              "title": "Support after building work",
+              "body": "Post-construction cleaning removes dust and paint stains after building work."
+            },
+            {
+              "icon": "refresh",
+              "title": "Laundry pickup",
+              "body": "We pick up, wash, iron and return your laundry."
+            }
+          ]
+        },
+        {
+          "id": "home-services",
+          "tone": "default",
+          "eyebrow": "Our services",
+          "type": "price_list",
+          "variant": "cards",
+          "heading": "A service for the work at hand",
+          "groups": [
+            {
+              "title": "Cleaning and care",
+              "items": [
+                {
+                  "name": "Home Deep Cleaning",
+                  "description": "Full clean of rooms, kitchen and bathrooms."
+                },
+                {
+                  "name": "Office Cleaning",
+                  "description": "One-off or scheduled."
+                },
+                {
+                  "name": "Post-Construction Cleaning",
+                  "description": "Removes dust and paint stains after building work."
+                },
+                {
+                  "name": "Fumigation",
+                  "description": "For rooms, apartments and offices."
+                },
+                {
+                  "name": "Laundry Pickup and Delivery",
+                  "description": "We pick up, wash, iron and return."
+                }
+              ]
+            }
+          ],
+          "cta": {
+            "label": "Ask for a quote",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello, I’d like a quote for a cleaning service. I can share the size of the place and its location."
+            }
+          }
+        },
+        {
+          "id": "home-gallery",
+          "tone": "surface",
+          "eyebrow": "Around the home and workplace",
+          "type": "gallery",
+          "variant": "grid",
+          "heading": "Room for a fresher start",
+          "images": [
+            {
+              "src": "https://picsum.photos/seed/nest-1/1200/800",
+              "alt": "Home cleaning service",
+              "caption": "Home cleaning"
+            },
+            {
+              "src": "https://picsum.photos/seed/nest-2/1200/800",
+              "alt": "Office cleaning service",
+              "caption": "Office cleaning"
+            },
+            {
+              "src": "https://picsum.photos/seed/nest-3/1200/800",
+              "alt": "Post-construction cleaning service",
+              "caption": "After building work"
+            }
+          ]
+        },
+        {
+          "id": "home-testimonials",
+          "tone": "primary",
+          "eyebrow": "A customer’s experience",
+          "type": "testimonials",
+          "variant": "quote",
+          "heading": "After-renovation clean",
+          "items": [
+            {
+              "quote": "They cleaned my flat after renovation and it looked new.",
+              "author": "Mrs. Okafor",
+              "rating": 5
+            }
+          ]
+        },
+        {
+          "id": "home-booking",
+          "tone": "default",
+          "eyebrow": "Get a quote",
+          "type": "cta_banner",
+          "variant": "split",
+          "heading": "Tell us about the space.",
+          "body": "Share its size and location on WhatsApp so we can send you a quote. Have a question first? Chat with us.",
+          "cta": {
+            "label": "Request a quote",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello, I’d like a quote. The size of my place is [size] and its location is [location]."
+            }
+          },
+          "secondaryCta": {
+            "label": "Ask a question",
+            "action": {
+              "kind": "chat",
+              "prompt": "I have a question about your cleaning services or getting a quote."
+            }
+          }
+        },
+        {
+          "id": "home-contact",
+          "tone": "surface",
+          "eyebrow": "Find us",
+          "type": "contact",
+          "variant": "split",
+          "heading": "BrightNest in Port Harcourt",
+          "body": "Based in Trans-Amadi. Get in touch about a service or quote.",
+          "showMap": true,
+          "showHours": true,
+          "showWhatsappButton": true,
+          "showChatButton": true
+        }
+      ]
+    },
+    {
+      "id": "services",
+      "slug": "services",
+      "title": "Services and quotes",
+      "description": "Explore BrightNest cleaning, fumigation and laundry services in Port Harcourt.",
+      "sections": [
+        {
+          "id": "services-menu",
+          "tone": "default",
+          "eyebrow": "Services",
+          "type": "price_list",
+          "variant": "list",
+          "heading": "Tell us what your space needs",
+          "groups": [
+            {
+              "title": "Cleaning and care",
+              "items": [
+                {
+                  "name": "Home Deep Cleaning",
+                  "description": "Full clean of rooms, kitchen and bathrooms."
+                },
+                {
+                  "name": "Office Cleaning",
+                  "description": "One-off or scheduled."
+                },
+                {
+                  "name": "Post-Construction Cleaning",
+                  "description": "Removes dust and paint stains after building work."
+                },
+                {
+                  "name": "Fumigation",
+                  "description": "For rooms, apartments and offices."
+                },
+                {
+                  "name": "Laundry Pickup and Delivery",
+                  "description": "We pick up, wash, iron and return."
+                }
+              ]
+            }
+          ],
+          "cta": {
+            "label": "Ask for a quote",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello, I’d like a quote for [service]. I can share the size of the place and its location."
+            }
+          }
+        },
+        {
+          "id": "services-quote",
+          "tone": "primary",
+          "eyebrow": "Pricing",
+          "type": "cta_banner",
+          "variant": "centered",
+          "heading": "Every quote starts with your space.",
+          "body": "Send the size of your place and your location on WhatsApp, and we will send a quote.",
+          "cta": {
+            "label": "Request a quote",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello, I’d like a quote for [service]. The size of my place is [size] and its location is [location]."
+            }
+          },
+          "secondaryCta": {
+            "label": "Ask us a question",
+            "action": {
+              "kind": "chat",
+              "prompt": "I have a question about your services or how to request a quote."
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

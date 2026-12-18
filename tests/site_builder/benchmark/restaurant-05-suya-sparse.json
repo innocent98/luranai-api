@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "userPrompt": "Suya spot in Wuse market Abuja. Open evenings. Call us.",
+  "business": {
+    "language": "en",
+    "currency": "NGN",
+    "country": "Nigeria",
+    "name": "Alhaji Musa Suya",
+    "industry": "Suya and grilled meat",
+    "description": "",
+    "city": "Abuja"
+  },
+  "brand": {
+    "colors": []
+  },
+  "offerings": [],
+  "faqs": [],
+  "reviews": [],
+  "contact": {
+    "phone": "+234 800 000 0141",
+    "hours": [
+      {
+        "days": "Daily",
+        "hours": "5pm-12am"
+      }
+    ]
+  },
+  "goals": [
+    "order_food",
+    "visit"
+  ],
+  "images": [],
+  "chat": {}
+}

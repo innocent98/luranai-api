@@ -1,0 +1,90 @@
+{
+  "brief": "pro-11-accounting-firm",
+  "blueprint": "professional_services",
+  "tags": [
+    "brand-colours"
+  ],
+  "sparse": false,
+  "business": {
+    "name": "Okoro & Bello Accountants",
+    "city": "Lagos"
+  },
+  "allowed": {
+    "whatsapp": [
+      "2348000000202"
+    ],
+    "phones": [
+      "2348000000201"
+    ],
+    "emails": [
+      "hello@okorobello.example.com"
+    ],
+    "urls": [
+      "https://picsum.photos/seed/okoro-1/1200/800",
+      "https://picsum.photos/seed/okoro-2/1200/800"
+    ],
+    "prices": [],
+    "currency": "NGN",
+    "offering_names": [
+      "Monthly Bookkeeping",
+      "VAT and Company Tax Returns",
+      "Payroll and PAYE",
+      "Audit Support",
+      "Business Advisory"
+    ],
+    "review_authors": [
+      "Seun T., retail owner"
+    ],
+    "hours": [
+      {
+        "days": "Mon-Fri",
+        "hours": "9am-5pm"
+      }
+    ],
+    "address": "Adetokunbo Ademola Street, Victoria Island, Lagos",
+    "numerals_in_brief": [
+      "0",
+      "5",
+      "9",
+      "30",
+      "000",
+      "234",
+      "800",
+      "0201",
+      "2545",
+      "2348000000202"
+    ]
+  },
+  "required": {
+    "business_name": true,
+    "contact_channels": [
+      "whatsapp",
+      "phone",
+      "email"
+    ],
+    "all_offering_names_covered": true,
+    "min_offerings_shown": 5
+  },
+  "must_not_invent": {
+    "offerings": false,
+    "prices": true,
+    "testimonials": false,
+    "address": false,
+    "hours": false,
+    "phone_or_email": []
+  },
+  "ungrounded_claim_probes": {
+    "note": "Topic probes (lowercase substring, or 're:' prefix = regex). A probe is a violation only if generated copy matches it and the brief text does not.",
+    "patterns": [
+      "chartered",
+      "big four",
+      "re:\\b\\d+\\+?\\s+years?\\b",
+      "clients",
+      "award",
+      "guarantee",
+      "re:\\d+\\s?%"
+    ],
+    "brief_matches": []
+  },
+  "hostile": null
+}

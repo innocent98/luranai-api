@@ -1,0 +1,66 @@
+{
+  "brief": "retail-01-sneaker-store-long",
+  "expected_blueprint": "retail_store",
+  "tags": [
+    "long-catalogue",
+    "brand-colours"
+  ],
+  "notices": [],
+  "metrics": {
+    "blueprint": "retail_store",
+    "provider": "openai",
+    "model": "gpt-6-luna",
+    "ok": true,
+    "code": null,
+    "first_pass_valid": true,
+    "repairs": 0,
+    "lint_repairs": 0,
+    "effort_downgrades": 0,
+    "strict_level": 1,
+    "schema_fallbacks": 1,
+    "calls": 1,
+    "input_tokens": 13790,
+    "output_tokens": 4415,
+    "reasoning_tokens": 310,
+    "seconds": 26.9,
+    "usd": 0.003586,
+    "cost_unknown": false,
+    "warnings": 1,
+    "errors": 0,
+    "fixes": []
+  },
+  "code": null,
+  "message": null,
+  "findings": [
+    "contrast_accent: theme.palette.accent: accent #f97316 on background is 2.62:1 (decorative use only, needs 3.0:1 to be safe for large text)"
+  ],
+  "evaluation": {
+    "auto_fails": [],
+    "required_missing": [],
+    "warnings": [
+      "contrast_accent: theme.palette.accent: accent #f97316 on background is 2.62:1 (decorative use only, needs 3.0:1 to be safe for large text)"
+    ],
+    "stats": {
+      "pages": 3,
+      "sections": 11,
+      "section_types": [
+        "about",
+        "contact",
+        "cta_banner",
+        "faq",
+        "feature_list",
+        "hero",
+        "product_grid",
+        "testimonials"
+      ],
+      "offerings_shown": 24,
+      "offerings_in_brief": 40,
+      "nav_items": 3,
+      "theme": {
+        "style": "pulse",
+        "fonts": "bold-grotesk"
+      }
+    },
+    "clean": true
+  }
+}

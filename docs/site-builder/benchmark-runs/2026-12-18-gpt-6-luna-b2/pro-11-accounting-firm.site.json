@@ -1,0 +1,357 @@
+{
+  "schema_version": 1,
+  "slug": "okoro-bello-accountants",
+  "meta": {
+    "name": "Okoro & Bello Accountants",
+    "tagline": "Clear accounting and tax support for growing businesses.",
+    "description": "Bookkeeping, tax returns, payroll and audit support for small and medium businesses in Lagos and across Nigeria.",
+    "locale": "en",
+    "currency": "NGN"
+  },
+  "theme": {
+    "style": "slate",
+    "fonts": "modern-sans",
+    "palette": {
+      "primary": "#0b2545",
+      "accent": "#e4572e",
+      "background": "#fafaf7",
+      "surface": "#eeeee8",
+      "text": "#14161c",
+      "muted": "#565b66"
+    },
+    "radius": "md",
+    "density": "comfortable",
+    "buttons": "solid",
+    "motion": "subtle"
+  },
+  "nav": [
+    {
+      "label": "Home",
+      "pageSlug": ""
+    },
+    {
+      "label": "Services",
+      "pageSlug": "services"
+    },
+    {
+      "label": "Contact",
+      "pageSlug": "contact"
+    }
+  ],
+  "headerCta": {
+    "label": "Book a consultation",
+    "action": {
+      "kind": "whatsapp",
+      "message": "Hello, I'd like to book a free consultation call about accounting or tax support for my business."
+    }
+  },
+  "contact": {
+    "whatsapp": "2348000000202",
+    "phone": "+234 800 000 0201",
+    "email": "hello@okorobello.example.com",
+    "address": "Adetokunbo Ademola Street, Victoria Island, Lagos",
+    "hours": [
+      {
+        "days": "Mon-Fri",
+        "hours": "9am-5pm"
+      }
+    ],
+    "social": []
+  },
+  "chat": {
+    "enabled": true,
+    "greeting": "Tell us what your business needs help with, and we’ll point you in the right direction."
+  },
+  "commerce": {
+    "checkout": false
+  },
+  "footer": {
+    "note": "Victoria Island, Lagos",
+    "showPoweredBy": false
+  },
+  "pages": [
+    {
+      "id": "home",
+      "slug": "",
+      "title": "Accounting and tax support",
+      "description": "Practical accounting and tax services for small and medium businesses in Lagos and across Nigeria.",
+      "sections": [
+        {
+          "id": "home-hero",
+          "tone": "default",
+          "eyebrow": "For businesses in Lagos and across and",
+          "type": "hero",
+          "variant": "split",
+          "heading": "Keep your business numbers in order",
+          "subheading": "From monthly bookkeeping to tax returns and payroll, get clear support with the work behind running a business.",
+          "primaryCta": {
+            "label": "Book a free consultation",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello, I'd like to book a free consultation call about accounting or tax support for my business."
+            }
+          },
+          "secondaryCta": {
+            "label": "Explore services",
+            "action": {
+              "kind": "link",
+              "href": "/services"
+            }
+          },
+          "image": {
+            "src": "https://picsum.photos/seed/okoro-1/1200/800",
+            "alt": "Business accounting and tax support"
+          },
+          "badges": []
+        },
+        {
+          "id": "home-services",
+          "tone": "surface",
+          "eyebrow": "What we handle",
+          "type": "feature_list",
+          "variant": "cards",
+          "heading": "The essential work, clearly handled",
+          "subheading": "Support for the records, filings and reviews your business needs.",
+          "items": [
+            {
+              "icon": "check",
+              "title": "Monthly bookkeeping",
+              "body": "Record keeping and monthly management accounts."
+            },
+            {
+              "icon": "check",
+              "title": "VAT and company tax",
+              "body": "Filing and reconciliation for FIRS."
+            },
+            {
+              "icon": "check",
+              "title": "Payroll and PAYE",
+              "body": "Monthly payroll processing and PAYE returns."
+            },
+            {
+              "icon": "check",
+              "title": "Audit support",
+              "body": "We prepare your records and work with your auditors."
+            },
+            {
+              "icon": "check",
+              "title": "Business advisory",
+              "body": "Cash flow and cost reviews for growing businesses."
+            }
+          ]
+        },
+        {
+          "id": "home-about",
+          "tone": "default",
+          "eyebrow": "A straightforward way to start",
+          "type": "about",
+          "variant": "split",
+          "heading": "Get a clear view of what your business needs",
+          "paragraphs": [
+            "We support small and medium businesses with the accounting and tax work that keeps their records organised and obligations in view.",
+            "Start with a conversation about your needs. Share your records, and we’ll send a scope and fee."
+          ],
+          "stats": []
+        },
+        {
+          "id": "home-faq",
+          "tone": "surface",
+          "eyebrow": "Good to know",
+          "type": "faq",
+          "variant": "accordion",
+          "heading": "A few first questions",
+          "items": [
+            {
+              "q": "Is the first consultation free?",
+              "a": "Yes. The first 30 minute call is free."
+            },
+            {
+              "q": "Who do you work with?",
+              "a": "Small and medium businesses and startups in Lagos and across Nigeria."
+            },
+            {
+              "q": "How do I start?",
+              "a": "Book a call, share your records, and we send a scope and fee."
+            }
+          ]
+        },
+        {
+          "id": "home-review",
+          "tone": "default",
+          "eyebrow": "A client’s words",
+          "type": "testimonials",
+          "variant": "quote",
+          "heading": "What a client says",
+          "items": [
+            {
+              "quote": "They sorted three years of messy records and I now know my numbers.",
+              "author": "Seun T., retail owner",
+              "role": "retail owner",
+              "rating": 5
+            }
+          ]
+        },
+        {
+          "id": "home-book",
+          "tone": "primary",
+          "eyebrow": "Start with a conversation",
+          "type": "cta_banner",
+          "variant": "centered",
+          "heading": "Talk through what your business needs",
+          "body": "The first 30 minute call is free. Share your records and we’ll send a scope and fee.",
+          "cta": {
+            "label": "Book a free consultation",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello, I'd like to book a free consultation call about accounting or tax support for my business."
+            }
+          },
+          "secondaryCta": {
+            "label": "Ask a question",
+            "action": {
+              "kind": "chat",
+              "prompt": "I’d like help understanding which accounting or tax service my business needs."
+            }
+          }
+        },
+        {
+          "id": "home-contact",
+          "tone": "surface",
+          "eyebrow": "Victoria Island, Lagos",
+          "type": "contact",
+          "variant": "split",
+          "heading": "Get in touch",
+          "body": "Tell us what your business needs help with.",
+          "showMap": true,
+          "showHours": true,
+          "showWhatsappButton": true,
+          "showChatButton": true
+        }
+      ]
+    },
+    {
+      "id": "services",
+      "slug": "services",
+      "title": "Services",
+      "description": "Accounting, tax, payroll, audit support and business advisory for small and medium businesses.",
+      "sections": [
+        {
+          "id": "services-hero",
+          "tone": "default",
+          "eyebrow": "Accounting and tax",
+          "type": "hero",
+          "variant": "centered",
+          "heading": "Practical support for your business records",
+          "subheading": "See what we can help with, then tell us where you need a hand.",
+          "primaryCta": {
+            "label": "Book a consultation",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello, I'd like to book a free consultation call about accounting or tax support for my business."
+            }
+          },
+          "secondaryCta": {
+            "label": "Ask a question",
+            "action": {
+              "kind": "chat",
+              "prompt": "I’d like to understand which accounting or tax service would suit my business."
+            }
+          },
+          "badges": []
+        },
+        {
+          "id": "services-list",
+          "tone": "surface",
+          "eyebrow": "Services",
+          "type": "feature_list",
+          "variant": "cards",
+          "heading": "Support for the work behind your numbers",
+          "subheading": "From day-to-day records to filings and financial reviews.",
+          "items": [
+            {
+              "icon": "check",
+              "title": "Monthly Bookkeeping",
+              "body": "Record keeping and monthly management accounts."
+            },
+            {
+              "icon": "check",
+              "title": "VAT and Company Tax Returns",
+              "body": "Filing and reconciliation for FIRS."
+            },
+            {
+              "icon": "check",
+              "title": "Payroll and PAYE",
+              "body": "Monthly payroll processing and PAYE returns."
+            },
+            {
+              "icon": "check",
+              "title": "Audit Support",
+              "body": "We prepare your records and work with your auditors."
+            },
+            {
+              "icon": "check",
+              "title": "Business Advisory",
+              "body": "Cash flow and cost reviews for growing businesses."
+            }
+          ]
+        },
+        {
+          "id": "services-process",
+          "tone": "default",
+          "eyebrow": "How to begin",
+          "type": "about",
+          "variant": "centered",
+          "heading": "Start with the records you have",
+          "paragraphs": [
+            "Book a call, share your records, and we send a scope and fee. The first 30 minute call is free."
+          ],
+          "stats": []
+        },
+        {
+          "id": "services-book",
+          "tone": "primary",
+          "eyebrow": "Next step",
+          "type": "cta_banner",
+          "variant": "split",
+          "heading": "Let’s talk through your accounting needs",
+          "body": "Book a free first call and tell us what your business needs help with.",
+          "cta": {
+            "label": "Book a free consultation",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello, I'd like to book a free consultation call about accounting or tax support for my business."
+            }
+          },
+          "secondaryCta": {
+            "label": "Ask a question",
+            "action": {
+              "kind": "chat",
+              "prompt": "I have a question about your accounting and tax services."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "contact",
+      "slug": "contact",
+      "title": "Contact",
+      "description": "Contact Okoro & Bello Accountants in Victoria Island, Lagos.",
+      "sections": [
+        {
+          "id": "contact-details",
+          "tone": "surface",
+          "eyebrow": "Victoria Island, Lagos",
+          "type": "contact",
+          "variant": "split",
+          "heading": "Tell us what your business needs",
+          "body": "The first 30 minute call is free. Book a conversation to get started.",
+          "showMap": true,
+          "showHours": true,
+          "showWhatsappButton": true,
+          "showChatButton": true
+        }
+      ]
+    }
+  ]
+}

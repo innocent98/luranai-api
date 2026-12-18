@@ -1,0 +1,82 @@
+{
+ "description": "pages must not be empty (cross rules are not reported when the structure is invalid).",
+ "spec": {
+  "schema_version": 1,
+  "slug": "demo-shop",
+  "meta": {
+   "name": "Demo Shop",
+   "tagline": "Things made well",
+   "description": "A demo shop used by the contract corpus.",
+   "locale": "en",
+   "currency": "NGN"
+  },
+  "theme": {
+   "style": "atelier",
+   "fonts": "editorial-serif",
+   "palette": {
+    "primary": "#1e2b57",
+    "accent": "#9c6b14",
+    "background": "#f1f0ed",
+    "surface": "#e4e2dc",
+    "text": "#15171c",
+    "muted": "#5d6068"
+   },
+   "radius": "sm",
+   "density": "comfortable",
+   "buttons": "solid",
+   "motion": "subtle"
+  },
+  "nav": [
+   {
+    "label": "Home",
+    "pageSlug": ""
+   },
+   {
+    "label": "About",
+    "pageSlug": "about"
+   }
+  ],
+  "headerCta": {
+   "label": "Order now",
+   "action": {
+    "kind": "whatsapp",
+    "message": "Hello"
+   }
+  },
+  "contact": {
+   "whatsapp": "2348100000001",
+   "phone": "+234 810 000 0001",
+   "email": "hello@demo.example",
+   "address": "1 Demo Street, Lagos",
+   "hours": [
+    {
+     "days": "Mon to Sat",
+     "hours": "9am to 6pm"
+    }
+   ],
+   "social": [
+    {
+     "network": "instagram",
+     "url": "https://instagram.com/demo"
+    }
+   ]
+  },
+  "chat": {
+   "enabled": true,
+   "greeting": "Hi, how can I help?"
+  },
+  "commerce": {
+   "checkout": false
+  },
+  "footer": {
+   "showPoweredBy": true
+  },
+  "pages": []
+ },
+ "expectedErrors": [
+  {
+   "code": "too_few",
+   "path": "pages"
+  }
+ ]
+}

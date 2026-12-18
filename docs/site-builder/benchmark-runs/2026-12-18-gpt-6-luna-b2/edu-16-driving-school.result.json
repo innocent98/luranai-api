@@ -1,0 +1,68 @@
+{
+  "brief": "edu-16-driving-school",
+  "expected_blueprint": "education_training",
+  "tags": [
+    "no-brand-colour"
+  ],
+  "notices": [],
+  "metrics": {
+    "blueprint": "education_training",
+    "provider": "openai",
+    "model": "gpt-6-luna",
+    "ok": true,
+    "code": null,
+    "first_pass_valid": true,
+    "repairs": 0,
+    "lint_repairs": 0,
+    "effort_downgrades": 0,
+    "strict_level": 1,
+    "schema_fallbacks": 1,
+    "calls": 1,
+    "input_tokens": 11643,
+    "output_tokens": 3197,
+    "reasoning_tokens": 199,
+    "seconds": 20.3,
+    "usd": 0.002763,
+    "cost_unknown": false,
+    "warnings": 1,
+    "errors": 0,
+    "fixes": [
+      "contact.social: replaced with brief socials"
+    ]
+  },
+  "code": null,
+  "message": null,
+  "findings": [
+    "contrast_accent: theme.palette.accent: accent #C18A12 on background is 2.83:1 (decorative use only, needs 3.0:1 to be safe for large text)"
+  ],
+  "evaluation": {
+    "auto_fails": [],
+    "required_missing": [],
+    "warnings": [
+      "contrast_accent: theme.palette.accent: accent #C18A12 on background is 2.83:1 (decorative use only, needs 3.0:1 to be safe for large text)"
+    ],
+    "stats": {
+      "pages": 2,
+      "sections": 11,
+      "section_types": [
+        "about",
+        "contact",
+        "cta_banner",
+        "faq",
+        "feature_list",
+        "hero",
+        "price_list",
+        "product_grid",
+        "testimonials"
+      ],
+      "offerings_shown": 5,
+      "offerings_in_brief": 5,
+      "nav_items": 2,
+      "theme": {
+        "style": "slate",
+        "fonts": "modern-sans"
+      }
+    },
+    "clean": true
+  }
+}

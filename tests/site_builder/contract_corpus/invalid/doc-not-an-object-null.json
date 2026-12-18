@@ -1,0 +1,10 @@
+{
+ "description": "Root is null.",
+ "spec": null,
+ "expectedErrors": [
+  {
+   "code": "not_an_object",
+   "path": ""
+  }
+ ]
+}

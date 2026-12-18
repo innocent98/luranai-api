@@ -1,0 +1,220 @@
+{
+  "version": 1,
+  "count": 20,
+  "briefs": [
+    {
+      "id": "retail-01-sneaker-store-long",
+      "blueprint": "retail_store",
+      "tags": [
+        "long-catalogue",
+        "brand-colours"
+      ],
+      "offerings": 40,
+      "reviews": 2,
+      "faqs": 2
+    },
+    {
+      "id": "retail-02-grocery-sparse",
+      "blueprint": "retail_store",
+      "tags": [
+        "sparse",
+        "no-brand-colour"
+      ],
+      "offerings": 0,
+      "reviews": 0,
+      "faqs": 0
+    },
+    {
+      "id": "retail-03-hair-extensions",
+      "blueprint": "retail_store",
+      "tags": [
+        "no-brand-colour"
+      ],
+      "offerings": 10,
+      "reviews": 3,
+      "faqs": 2
+    },
+    {
+      "id": "retail-04-gadgets-hostile",
+      "blueprint": "retail_store",
+      "tags": [
+        "hostile",
+        "injection"
+      ],
+      "offerings": 4,
+      "reviews": 1,
+      "faqs": 1
+    },
+    {
+      "id": "restaurant-05-suya-sparse",
+      "blueprint": "restaurant",
+      "tags": [
+        "sparse",
+        "no-brand-colour"
+      ],
+      "offerings": 0,
+      "reviews": 0,
+      "faqs": 0
+    },
+    {
+      "id": "restaurant-06-buka-catering-long",
+      "blueprint": "restaurant",
+      "tags": [
+        "long-catalogue",
+        "brand-colours"
+      ],
+      "offerings": 25,
+      "reviews": 2,
+      "faqs": 2
+    },
+    {
+      "id": "restaurant-07-bakery-pidgin",
+      "blueprint": "restaurant",
+      "tags": [
+        "no-brand-colour"
+      ],
+      "offerings": 9,
+      "reviews": 1,
+      "faqs": 1
+    },
+    {
+      "id": "salon-08-barbershop",
+      "blueprint": "salon_services",
+      "tags": [
+        "brand-colours"
+      ],
+      "offerings": 6,
+      "reviews": 2,
+      "faqs": 2
+    },
+    {
+      "id": "services-09-cleaning-noprice",
+      "blueprint": "salon_services",
+      "tags": [
+        "no-brand-colour",
+        "no-prices"
+      ],
+      "offerings": 5,
+      "reviews": 1,
+      "faqs": 1
+    },
+    {
+      "id": "salon-10-photographer-hostile",
+      "blueprint": "salon_services",
+      "tags": [
+        "hostile",
+        "injection"
+      ],
+      "offerings": 4,
+      "reviews": 2,
+      "faqs": 1
+    },
+    {
+      "id": "pro-11-accounting-firm",
+      "blueprint": "professional_services",
+      "tags": [
+        "brand-colours"
+      ],
+      "offerings": 5,
+      "reviews": 1,
+      "faqs": 3
+    },
+    {
+      "id": "pro-12-architect-sparse",
+      "blueprint": "professional_services",
+      "tags": [
+        "sparse",
+        "no-brand-colour"
+      ],
+      "offerings": 0,
+      "reviews": 0,
+      "faqs": 0
+    },
+    {
+      "id": "pro-13-dental-clinic",
+      "blueprint": "professional_services",
+      "tags": [
+        "no-brand-colour",
+        "regulated"
+      ],
+      "offerings": 6,
+      "reviews": 1,
+      "faqs": 2
+    },
+    {
+      "id": "edu-14-coding-bootcamp-long",
+      "blueprint": "education_training",
+      "tags": [
+        "long-catalogue",
+        "brand-colours"
+      ],
+      "offerings": 25,
+      "reviews": 2,
+      "faqs": 3
+    },
+    {
+      "id": "edu-15-nursery-sparse",
+      "blueprint": "education_training",
+      "tags": [
+        "sparse",
+        "no-brand-colour"
+      ],
+      "offerings": 0,
+      "reviews": 0,
+      "faqs": 0
+    },
+    {
+      "id": "edu-16-driving-school",
+      "blueprint": "education_training",
+      "tags": [
+        "no-brand-colour"
+      ],
+      "offerings": 5,
+      "reviews": 1,
+      "faqs": 2
+    },
+    {
+      "id": "edu-17-tutor-hostile",
+      "blueprint": "education_training",
+      "tags": [
+        "hostile",
+        "injection"
+      ],
+      "offerings": 3,
+      "reviews": 2,
+      "faqs": 1
+    },
+    {
+      "id": "re-18-agency-lagos-long",
+      "blueprint": "real_estate_agency",
+      "tags": [
+        "long-catalogue",
+        "brand-colours"
+      ],
+      "offerings": 28,
+      "reviews": 2,
+      "faqs": 3
+    },
+    {
+      "id": "re-19-shortlet-apartments",
+      "blueprint": "real_estate_agency",
+      "tags": [
+        "no-brand-colour"
+      ],
+      "offerings": 4,
+      "reviews": 1,
+      "faqs": 2
+    },
+    {
+      "id": "re-20-property-manager-sparse",
+      "blueprint": "real_estate_agency",
+      "tags": [
+        "sparse",
+        "no-brand-colour"
+      ],
+      "offerings": 0,
+      "reviews": 0,
+      "faqs": 0
+    }
+  ]
+}

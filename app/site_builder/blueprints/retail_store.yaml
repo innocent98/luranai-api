@@ -1,0 +1,177 @@
+id: retail_store
+label: Retail store (fashion, beauty products, gadgets, home goods)
+when_to_use: >
+  The owner sells physical products and customers buy by messaging (WhatsApp / Instagram DM) or by
+  walking in. The site's job is to make the catalogue look desirable and turn a tap into a WhatsApp
+  order with the product name already typed.
+art_direction: >
+  Think boutique lookbook, not marketplace. One confident image-led hero, generous whitespace,
+  a short, curated product grid (never a wall of 24 items on the home page), prices shown plainly.
+  Every product card ends in an order button. The page should feel like a shop owner who has taste,
+  not a template with a cart icon.
+styles:
+  - family: atelier
+    choose_when: >
+      Tone is elegant, luxurious, heritage or tailored (aso oke, bridal, fine fabrics, corporate
+      wear, jewellery). Editorial serif headings, thin rules, slow subtle motion, spacious density.
+    fonts: editorial-serif
+    radius: sm
+    density: spacious
+    buttons: solid
+    motion: subtle
+  - family: pulse
+    choose_when: >
+      Tone is bold, streetwear, young, gadgets, sneakers, fast-moving stock. Heavy grotesk, high
+      contrast, tighter density, lively motion, outline or pill buttons.
+    fonts: bold-grotesk
+    radius: none
+    density: comfortable
+    buttons: outline
+    motion: lively
+  - family: bloom
+    choose_when: >
+      Tone is friendly, feminine, kids, gifts, beauty and skincare products. Rounded shapes, soft
+      colour, friendly rounded type.
+    fonts: friendly-rounded
+    radius: lg
+    density: comfortable
+    buttons: pill
+    motion: subtle
+  - family: slate
+    choose_when: >
+      Tone is minimal, modern, utilitarian (electronics, workwear, home office). Clean sans, cool
+      neutrals, restrained.
+    fonts: modern-sans
+    radius: md
+    density: comfortable
+    buttons: solid
+    motion: subtle
+palette:
+  derive_from_brand: >
+    If brief.brand.colors has colours, the FIRST is `primary` and the SECOND (if any) is `accent`,
+    used exactly as given unless it fails contrast (then darken `primary` only as far as needed).
+    Build `background` and `surface` as warm or cool tints that harmonise with the primary (an
+    off-white with 2-4% of the primary's hue, never pure #ffffff), `text` as a near-black with the
+    same hue cast, `muted` as a mid-tone that still reads 4.5:1 on background AND surface.
+  when_no_brand_colors: >
+    Pick one of the fallback palettes that suits the tone, or a close, equally distinctive
+    variation. Do NOT default to blue/white corporate.
+  rules:
+    - background and text must have at least 7:1 contrast; muted on background and surface at least 4.5:1.
+    - primary must reach 4.5:1 against background (it carries button text and link colour).
+    - accent is decorative (rules, badges, underline). Use it sparingly, one accent only.
+    - Dark themes are allowed for pulse when the tone is streetwear or gadgets.
+  fallbacks:
+    - name: Forest and brass
+      mood: heritage, tailored, confident
+      primary: "#0f4d3a"
+      accent: "#b98a2e"
+      background: "#faf7f0"
+      surface: "#f0e9da"
+      text: "#1d1b17"
+      muted: "#5f5a4f"
+    - name: Oxblood and clay
+      mood: warm, crafted, earthy
+      primary: "#7a2e1d"
+      accent: "#d9825b"
+      background: "#fbf6f1"
+      surface: "#f1e6dc"
+      text: "#1f1a17"
+      muted: "#6a5a4f"
+    - name: Midnight street
+      mood: streetwear, gadgets (dark theme, pulse)
+      primary: "#f2c14e"
+      accent: "#ff5a36"
+      background: "#0e0e10"
+      surface: "#1a1a1e"
+      text: "#f4f1ea"
+      muted: "#a8a39a"
+    - name: Blush studio
+      mood: feminine, soft, gifts and beauty
+      primary: "#8c2f4b"
+      accent: "#e8a0a8"
+      background: "#fff7f5"
+      surface: "#fbe9e5"
+      text: "#2a1d1f"
+      muted: "#6e5558"
+pages:
+  - slug: ""
+    title: Home
+    nav_label: Home
+    purpose: Win the first five seconds, show the best pieces, make ordering obvious.
+    sections:
+      - hero: >
+          variant editorial or split for atelier, fullbleed for pulse. Headline names the
+          product feeling in a short specific line (not the shop name alone). primaryCta is a
+          WhatsApp order/enquiry button; secondaryCta anchors to the products ("See the collection").
+          badges: 2-3 real service facts from the brief (e.g. delivery areas, sizes), nothing invented.
+      - product_grid: >
+          "Featured" - the 4 to 8 offerings with the strongest descriptions/prices, variant
+          editorial (atelier) or cards. itemAction whatsapp, itemActionLabel like "Order".
+      - feature_list: >
+          How buying works, from facts in the brief only (delivery, shipping, sizes, alterations,
+          payment). Icons variant, 3-4 items. Skip a point the brief does not support.
+      - about: >
+          The owner's story in their voice, 1-2 short paragraphs built only from the brief. Add
+          stats only if the brief contains real numbers.
+      - testimonials: only if brief.reviews is non-empty; use the reviews verbatim. Otherwise OMIT.
+      - faq: only if brief.faqs is non-empty. Use them nearly verbatim, tidied.
+      - cta_banner: 'One last nudge: WhatsApp the shop, with a prefilled message. Chat CTA as secondary for sizing questions.'
+      - contact: Close the page with contact, hours and the WhatsApp/chat buttons.
+  - slug: shop
+    title: Shop
+    nav_label: Shop
+    purpose: Full catalogue grouped by category, still one tap from an order.
+    sections:
+      - product_grid: >
+          ONE grid with every item (put the category in each item's `badge`), compact or cards,
+          itemAction whatsapp. If you split by category, put a short non-grid section (feature_list,
+          about or cta_banner) between the grids: never two product_grids back to back.
+      - cta_banner: 'Cannot find your size or style? A chat CTA (sizing questions) plus a WhatsApp CTA.'
+  - slug: contact
+    title: Contact
+    nav_label: Contact
+    optional: true
+    purpose: Only when the brief has an address and hours worth a dedicated page; otherwise keep contact on home.
+    sections:
+      - contact: card or split, showMap true only if an address exists.
+navigation: Home, Shop, then at most 2 more. Never more than 5 items. Header CTA is the WhatsApp order button.
+cta_strategy:
+  primary: whatsapp (order/enquire). Always prefill `message` with the product or intent, in the shop's voice.
+  secondary: chat for sizing, fit and delivery questions ("Ask about sizing").
+  rules:
+    - Product cards: itemAction whatsapp; the message that opens is built by the renderer from the item name.
+    - Hero primaryCta label is a verb phrase of 2-4 words ("Order on WhatsApp", "Shop the collection").
+    - If brief.contact.whatsapp is absent: use chat as primary and say nothing about WhatsApp.
+section_rhythm: >
+  Alternate tones so the page breathes: default -> surface -> default -> inverted or primary for the
+  closing banner. Never two product_grid sections back to back on one page without a copy section between.
+image_strategy: >
+  Use only image URLs from the brief (offering imageUrl first, then brief.images). Hero uses the
+  strongest brief.images entry. Give every image alt text that describes the garment/product, not
+  "image". Do not invent URLs.
+copy_voice:
+  principles:
+    - Specific over adjectival: name the fabric, the cut, the delivery promise, the neighbourhood.
+    - Write like the owner talking to a customer across the counter. Short sentences. Warm, a little proud.
+    - Lagos/Nigeria is home: mention real areas, "owambe", "same-day delivery in Lagos" ONLY when the brief says so.
+    - Use the owner's own words and phrases from the userPrompt where they are good ("not too busy abeg" informs restraint, it is not copy).
+    - Headings promise something; subheadings add the proof from the brief.
+  do:
+    - '"Made for the owambe, ready by Friday."  (only if the brief supports delivery speed)'
+    - '"Sizes S to XXL. Not your size? We make it in 5 days."  (a fact straight from the brief)'
+    - '"Tap order and your message is already typed."'
+  dont:
+    - '"Welcome to our website"'
+    - '"We are passionate about fashion"'
+    - '"Quality you can trust" / "world-class" / "one-stop shop"'
+    - 'Made-up years in business, customer counts, awards, ratings, discounts or "free delivery" not in the brief'
+  examples:
+    - bad: "Welcome to Adebayo Fashion House, your one-stop shop for quality clothing."
+      good: "Ankara, aso oke and office-ready cuts, made in Surulere."
+    - bad: "Order now and enjoy fast, reliable delivery nationwide!"
+      good: "Same-day delivery in Lagos. GIG shipping to the rest of Nigeria."
+omit_when_missing:
+  - testimonials section when brief.reviews is empty
+  - stats / numbers when the brief has none
+  - map when there is no address

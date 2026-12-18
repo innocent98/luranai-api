@@ -1,0 +1,36 @@
+{
+  "scenario": "versions-list",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/e3d6941e-7736-4fd2-b1d0-a9df31f80184/versions",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "id": "dfa33437-e96c-4ba5-9f1b-d78564ee421f",
+          "version_no": 1,
+          "author_type": "ai",
+          "author_user_id": "15cbd907-2574-4942-a8dd-774e6371e383",
+          "source": "generate",
+          "parent_version_id": null,
+          "note": "Generated from your business details",
+          "summary": "Generated with the salon services blueprint",
+          "schema_version": 1,
+          "spec_bytes": 12003,
+          "is_draft": true,
+          "is_published": false,
+          "created_at": "2026-12-18T19:34:32.250604+01:00"
+        }
+      ],
+      "meta": {
+        "next_before": null
+      }
+    }
+  }
+}

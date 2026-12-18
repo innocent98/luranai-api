@@ -1,0 +1,152 @@
+{
+  "schema_version": 1,
+  "slug": "alhaji-musa-suya",
+  "meta": {
+    "name": "Alhaji Musa Suya",
+    "tagline": "Suya and grilled meat in Wuse Market, Abuja",
+    "description": "Find Alhaji Musa Suya in Wuse Market, Abuja. Open daily from 5pm to 12am.",
+    "locale": "en",
+    "currency": "NGN"
+  },
+  "theme": {
+    "style": "pulse",
+    "fonts": "bold-grotesk",
+    "palette": {
+      "primary": "#F0A33A",
+      "accent": "#D1452B",
+      "background": "#1A1210",
+      "surface": "#2A1D18",
+      "text": "#F7ECE0",
+      "muted": "#C4A998"
+    },
+    "radius": "none",
+    "density": "compact",
+    "buttons": "solid",
+    "motion": "lively"
+  },
+  "nav": [
+    {
+      "label": "Home",
+      "pageSlug": ""
+    }
+  ],
+  "headerCta": {
+    "label": "Call us",
+    "action": {
+      "kind": "call"
+    }
+  },
+  "contact": {
+    "phone": "+234 800 000 0141",
+    "hours": [
+      {
+        "days": "Daily",
+        "hours": "5pm-12am"
+      }
+    ],
+    "social": []
+  },
+  "chat": {
+    "enabled": true,
+    "greeting": "Need directions or have a question? Ask here."
+  },
+  "commerce": {
+    "checkout": false
+  },
+  "footer": {
+    "note": "Wuse Market, Abuja · Daily, 5pm–12am",
+    "showPoweredBy": true
+  },
+  "pages": [
+    {
+      "id": "home",
+      "slug": "",
+      "title": "Alhaji Musa Suya",
+      "description": "Suya and grilled meat in Wuse Market, Abuja.",
+      "sections": [
+        {
+          "id": "home-hero",
+          "tone": "inverted",
+          "eyebrow": "Wuse Market · Abuja",
+          "type": "hero",
+          "variant": "centered",
+          "heading": "Suya for Abuja evenings",
+          "subheading": "Find Alhaji Musa Suya in Wuse Market. Open daily from 5pm to 12am.",
+          "primaryCta": {
+            "label": "Call us",
+            "action": {
+              "kind": "call"
+            }
+          },
+          "secondaryCta": {
+            "label": "Ask a question",
+            "action": {
+              "kind": "chat",
+              "prompt": "Can you help me find Alhaji Musa Suya in Wuse Market?"
+            }
+          },
+          "badges": [
+            "Open daily",
+            "5pm-12am"
+          ]
+        },
+        {
+          "id": "home-visit",
+          "tone": "surface",
+          "eyebrow": "Come by this evening",
+          "type": "feature_list",
+          "variant": "cards",
+          "heading": "Find us in Wuse Market",
+          "subheading": "Suya and grilled meat, in the heart of Abuja.",
+          "items": [
+            {
+              "icon": "map-pin",
+              "title": "Wuse Market",
+              "body": "Find Alhaji Musa Suya in Wuse Market, Abuja."
+            },
+            {
+              "icon": "clock",
+              "title": "Evenings",
+              "body": "Open daily from 5pm to 12am."
+            }
+          ]
+        },
+        {
+          "id": "home-call",
+          "tone": "primary",
+          "eyebrow": "Questions before you come?",
+          "type": "cta_banner",
+          "variant": "centered",
+          "heading": "Give us a call",
+          "body": "Ask about finding us in Wuse Market.",
+          "cta": {
+            "label": "Call Alhaji Musa Suya",
+            "action": {
+              "kind": "call"
+            }
+          },
+          "secondaryCta": {
+            "label": "Chat with us",
+            "action": {
+              "kind": "chat",
+              "prompt": "Can you help me with directions to Alhaji Musa Suya?"
+            }
+          }
+        },
+        {
+          "id": "home-contact",
+          "tone": "default",
+          "eyebrow": "Wuse Market, Abuja",
+          "type": "contact",
+          "variant": "split",
+          "heading": "Stop by this evening",
+          "body": "Open daily from 5pm to 12am.",
+          "showMap": false,
+          "showHours": true,
+          "showWhatsappButton": false,
+          "showChatButton": true
+        }
+      ]
+    }
+  ]
+}

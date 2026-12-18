@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import case, func, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.db.models.site import (
@@ -58,6 +58,70 @@ def count_jobs(db: Session, tenant_id: UUID, kind: SiteJobKind, now: datetime | 
                 SiteGenerationJob.created_at < end,
             )
         ).scalar_one()
+    )
+
+
+# Failures the tenant's own brief can cause (their input produced output we had to reject).
+TENANT_CAUSED_FAILURES = ("claims_not_grounded", "invalid_output")
+# A crash or a lost worker after the job started may have spent tokens we could not record, and a
+# crafted brief could be what caused it: these count too (a platform incident is a handful a month,
+# well under the cap).
+RAN_THEN_DIED = ("internal_error", "worker_lost")
+MODEL_FAILURES = ("model_error", "timed_out")
+
+
+def count_failed_jobs(
+    db: Session, tenant_id: UUID, kind: SiteJobKind, now: datetime | None = None
+) -> int:
+    """Failed jobs this month that either the tenant's input caused or that still spent tokens.
+
+    Counting every failure that cost money closes the loophole of inducing a different failure code
+    each time (timeouts, truncated output, model errors after a partial response); only failures that
+    cost nothing (provider down, queue down, a lost worker) are left out, so a platform incident
+    never locks a tenant out.
+    """
+    start, end = month_bounds(now)
+    return int(
+        db.execute(
+            select(func.count())
+            .select_from(SiteGenerationJob)
+            .where(
+                SiteGenerationJob.tenant_id == tenant_id,
+                SiteGenerationJob.kind == kind,
+                SiteGenerationJob.status == SiteJobStatus.FAILED,
+                or_(
+                    SiteGenerationJob.error_code.in_(TENANT_CAUSED_FAILURES),
+                    SiteGenerationJob.error_code.in_(RAN_THEN_DIED)
+                    & (SiteGenerationJob.attempts > 0),
+                    # A provider timeout or error after the call started may have been billed even
+                    # though no usage came back.
+                    SiteGenerationJob.error_code.in_(MODEL_FAILURES)
+                    & (SiteGenerationJob.attempts > 0),
+                    SiteGenerationJob.cost_usd > 0,
+                    SiteGenerationJob.input_tokens > 0,
+                ),
+                SiteGenerationJob.created_at >= start,
+                SiteGenerationJob.created_at < end,
+            )
+        ).scalar_one()
+    )
+
+
+def active_generation(db: Session, tenant_id: UUID, site_id: UUID) -> SiteGenerationJob | None:
+    """A generation of this site that is still queued or running."""
+    return (
+        db.execute(
+            select(SiteGenerationJob)
+            .where(
+                SiteGenerationJob.tenant_id == tenant_id,
+                SiteGenerationJob.site_id == site_id,
+                SiteGenerationJob.kind == SiteJobKind.GENERATE,
+                SiteGenerationJob.status.in_([SiteJobStatus.QUEUED, SiteJobStatus.RUNNING]),
+            )
+            .order_by(SiteGenerationJob.created_at.desc())
+        )
+        .scalars()
+        .first()
     )
 
 

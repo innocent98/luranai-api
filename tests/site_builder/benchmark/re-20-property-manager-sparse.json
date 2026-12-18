@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "userPrompt": "We manage rental properties in Ibadan and collect rent for landlords.",
+  "business": {
+    "language": "en",
+    "currency": "NGN",
+    "country": "Nigeria",
+    "name": "Oyo Landlord Care",
+    "industry": "Property management",
+    "description": "",
+    "city": "Ibadan"
+  },
+  "brand": {
+    "colors": []
+  },
+  "offerings": [],
+  "faqs": [],
+  "reviews": [],
+  "contact": {
+    "phone": "+234 800 000 0281"
+  },
+  "goals": [
+    "contact"
+  ],
+  "images": [],
+  "chat": {}
+}

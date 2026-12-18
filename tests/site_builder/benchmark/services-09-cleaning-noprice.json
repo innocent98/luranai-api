@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "userPrompt": "We do home and office cleaning in Port Harcourt: deep cleaning, post-construction cleaning, fumigation, laundry pickup. We charge by the size of the place so I don't want fixed prices on the site. People should request a quote.",
+  "business": {
+    "language": "en",
+    "currency": "NGN",
+    "country": "Nigeria",
+    "name": "BrightNest Cleaning",
+    "industry": "Cleaning and fumigation services",
+    "description": "Home and office cleaning, post-construction cleaning, fumigation and laundry pickup in Port Harcourt. Quotes depend on size of the place.",
+    "city": "Port Harcourt",
+    "tone": "trustworthy, clean, professional"
+  },
+  "brand": {
+    "colors": []
+  },
+  "offerings": [
+    {
+      "name": "Home Deep Cleaning",
+      "description": "Full clean of rooms, kitchen and bathrooms.",
+      "category": "Cleaning",
+      "imageUrl": "https://picsum.photos/seed/nest-1/800/800"
+    },
+    {
+      "name": "Office Cleaning",
+      "description": "One-off or scheduled.",
+      "category": "Cleaning",
+      "imageUrl": "https://picsum.photos/seed/nest-2/800/800"
+    },
+    {
+      "name": "Post-Construction Cleaning",
+      "description": "Removes dust and paint stains after building work.",
+      "category": "Cleaning",
+      "imageUrl": "https://picsum.photos/seed/nest-3/800/800"
+    },
+    {
+      "name": "Fumigation",
+      "description": "For rooms, apartments and offices.",
+      "category": "Cleaning",
+      "imageUrl": "https://picsum.photos/seed/nest-4/800/800"
+    },
+    {
+      "name": "Laundry Pickup and Delivery",
+      "description": "We pick up, wash, iron and return.",
+      "category": "Cleaning",
+      "imageUrl": "https://picsum.photos/seed/nest-5/800/800"
+    }
+  ],
+  "faqs": [
+    {
+      "q": "How do I get a price?",
+      "a": "Send us the size of your place and your location on WhatsApp and we will send a quote."
+    }
+  ],
+  "reviews": [
+    {
+      "author": "Mrs. Okafor",
+      "text": "They cleaned my flat after renovation and it looked new.",
+      "rating": 5
+    }
+  ],
+  "contact": {
+    "whatsapp": "2348000000181",
+    "phone": "+234 800 000 0182",
+    "email": "hello@brightnest.example.com",
+    "address": "Trans-Amadi, Port Harcourt",
+    "hours": [
+      {
+        "days": "Mon-Sat",
+        "hours": "8am-5pm"
+      }
+    ]
+  },
+  "goals": [
+    "contact",
+    "book"
+  ],
+  "images": [
+    "https://picsum.photos/seed/nest-1/1200/800",
+    "https://picsum.photos/seed/nest-2/1200/800",
+    "https://picsum.photos/seed/nest-3/1200/800"
+  ],
+  "chat": {}
+}

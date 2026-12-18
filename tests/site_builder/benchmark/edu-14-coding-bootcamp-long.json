@@ -1,0 +1,251 @@
+{
+  "version": 1,
+  "userPrompt": "We run a coding and digital skills academy in Yaba, Lagos. Classes are physical and online. We want a site that shows every course with duration and fees, helps people pick the right one, and lets them apply or chat with us. Purple and white, modern.",
+  "business": {
+    "language": "en",
+    "currency": "NGN",
+    "country": "Nigeria",
+    "name": "Nexus Skills Academy",
+    "industry": "Coding and digital skills training",
+    "description": "Coding and digital skills academy in Yaba, Lagos. Physical and online classes in software, design, data and business skills.",
+    "city": "Lagos",
+    "tone": "modern, encouraging, direct"
+  },
+  "brand": {
+    "colors": [
+      "#5b21b6",
+      "#ffffff"
+    ]
+  },
+  "offerings": [
+    {
+      "name": "Frontend Web Development",
+      "description": "HTML, CSS, JavaScript and React. 12 weeks.",
+      "price": 180000,
+      "category": "Software",
+      "imageUrl": "https://picsum.photos/seed/nexus-1/800/800"
+    },
+    {
+      "name": "Backend Development with Python",
+      "description": "Python, APIs and databases. 12 weeks.",
+      "price": 200000,
+      "category": "Software",
+      "imageUrl": "https://picsum.photos/seed/nexus-2/800/800"
+    },
+    {
+      "name": "Full-Stack Bootcamp",
+      "description": "Frontend and backend with a final project. 24 weeks.",
+      "price": 350000,
+      "category": "Software",
+      "imageUrl": "https://picsum.photos/seed/nexus-3/800/800"
+    },
+    {
+      "name": "UI/UX Design",
+      "description": "Figma, research and prototyping. 10 weeks.",
+      "price": 150000,
+      "category": "Design",
+      "imageUrl": "https://picsum.photos/seed/nexus-4/800/800"
+    },
+    {
+      "name": "Graphic Design Essentials",
+      "description": "Photoshop, Illustrator and branding. 8 weeks.",
+      "price": 90000,
+      "category": "Design",
+      "imageUrl": "https://picsum.photos/seed/nexus-5/800/800"
+    },
+    {
+      "name": "Data Analysis with Excel and SQL",
+      "description": "Dashboards and reports. 8 weeks.",
+      "price": 120000,
+      "category": "Data",
+      "imageUrl": "https://picsum.photos/seed/nexus-6/800/800"
+    },
+    {
+      "name": "Data Science Foundations",
+      "description": "Python, statistics and machine learning basics. 16 weeks.",
+      "price": 220000,
+      "category": "Data",
+      "imageUrl": "https://picsum.photos/seed/nexus-7/800/800"
+    },
+    {
+      "name": "Digital Marketing",
+      "description": "Social media, ads and analytics. 8 weeks.",
+      "price": 100000,
+      "category": "Business",
+      "imageUrl": "https://picsum.photos/seed/nexus-8/800/800"
+    },
+    {
+      "name": "Product Management Basics",
+      "description": "Discovery, roadmaps and metrics. 8 weeks.",
+      "price": 130000,
+      "category": "Business",
+      "imageUrl": "https://picsum.photos/seed/nexus-9/800/800"
+    },
+    {
+      "name": "Cybersecurity Fundamentals",
+      "description": "Networks, threats and defence. 12 weeks.",
+      "price": 160000,
+      "category": "Security",
+      "imageUrl": "https://picsum.photos/seed/nexus-10/800/800"
+    },
+    {
+      "name": "Mobile App Development (Flutter)",
+      "description": "Build Android and iOS apps. 12 weeks.",
+      "price": 210000,
+      "category": "Software",
+      "imageUrl": "https://picsum.photos/seed/nexus-11/800/800"
+    },
+    {
+      "name": "Kids Coding (ages 8 to 12)",
+      "description": "Scratch and basic Python. 6 weeks, Saturdays.",
+      "price": 60000,
+      "category": "Kids",
+      "imageUrl": "https://picsum.photos/seed/nexus-12/800/800"
+    },
+    {
+      "name": "Teens Coding (ages 13 to 17)",
+      "description": "Web basics and games. 8 weeks, Saturdays.",
+      "price": 80000,
+      "category": "Kids",
+      "imageUrl": "https://picsum.photos/seed/nexus-13/800/800"
+    },
+    {
+      "name": "Career Coaching Session",
+      "description": "CV review and interview practice. 1 hour.",
+      "price": 15000,
+      "category": "Careers",
+      "imageUrl": "https://picsum.photos/seed/nexus-14/800/800"
+    },
+    {
+      "name": "Corporate Excel Training (per day)",
+      "description": "For teams of up to 15.",
+      "price": 250000,
+      "category": "Corporate",
+      "imageUrl": "https://picsum.photos/seed/nexus-15/800/800"
+    },
+    {
+      "name": "Corporate Digital Skills (per day)",
+      "description": "For teams of up to 15.",
+      "price": 300000,
+      "category": "Corporate",
+      "imageUrl": "https://picsum.photos/seed/nexus-16/800/800"
+    },
+    {
+      "name": "Weekend UI Crash Course",
+      "description": "2 Saturdays.",
+      "price": 45000,
+      "category": "Design",
+      "imageUrl": "https://picsum.photos/seed/nexus-17/800/800"
+    },
+    {
+      "name": "Intro to Python (evenings)",
+      "description": "6 weeks, weekday evenings.",
+      "price": 70000,
+      "category": "Software",
+      "imageUrl": "https://picsum.photos/seed/nexus-18/800/800"
+    },
+    {
+      "name": "Intro to Data (evenings)",
+      "description": "6 weeks, weekday evenings.",
+      "price": 70000,
+      "category": "Data",
+      "imageUrl": "https://picsum.photos/seed/nexus-19/800/800"
+    },
+    {
+      "name": "Project Clinic",
+      "description": "Get unstuck on your project. 90 minutes.",
+      "price": 25000,
+      "category": "Careers",
+      "imageUrl": "https://picsum.photos/seed/nexus-20/800/800"
+    },
+    {
+      "name": "Laptop Rental (per month)",
+      "description": "For students without a laptop.",
+      "price": 20000,
+      "category": "Extras",
+      "imageUrl": "https://picsum.photos/seed/nexus-21/800/800"
+    },
+    {
+      "name": "Certificate Reissue",
+      "description": "Replace a lost certificate.",
+      "price": 5000,
+      "category": "Extras",
+      "imageUrl": "https://picsum.photos/seed/nexus-22/800/800"
+    },
+    {
+      "name": "Exam Prep: Google Data Analytics",
+      "description": "Revision and mock tests.",
+      "price": 55000,
+      "category": "Data",
+      "imageUrl": "https://picsum.photos/seed/nexus-23/800/800"
+    },
+    {
+      "name": "Exam Prep: AWS Cloud Practitioner",
+      "description": "Revision and mock tests.",
+      "price": 55000,
+      "category": "Software",
+      "imageUrl": "https://picsum.photos/seed/nexus-24/800/800"
+    },
+    {
+      "name": "Online Live Class Pass (1 month)",
+      "description": "Join live sessions remotely.",
+      "price": 40000,
+      "category": "Extras",
+      "imageUrl": "https://picsum.photos/seed/nexus-25/800/800"
+    }
+  ],
+  "faqs": [
+    {
+      "q": "Can I learn online?",
+      "a": "Yes. Most courses have live online classes as well as physical classes in Yaba."
+    },
+    {
+      "q": "Can I pay in instalments?",
+      "a": "Yes, for courses of 8 weeks or more. Ask us on WhatsApp."
+    },
+    {
+      "q": "Do you give certificates?",
+      "a": "Yes, a certificate of completion from Nexus Skills Academy."
+    }
+  ],
+  "reviews": [
+    {
+      "author": "Tunde F.",
+      "text": "The frontend class was practical. I built three projects and showed them in interviews.",
+      "rating": 5
+    },
+    {
+      "author": "Ruth E.",
+      "text": "Instructors answered questions on the group chat even late at night.",
+      "rating": 4
+    }
+  ],
+  "contact": {
+    "whatsapp": "2348000000221",
+    "phone": "+234 800 000 0222",
+    "email": "apply@nexusskills.example.com",
+    "address": "Herbert Macaulay Way, Yaba, Lagos",
+    "hours": [
+      {
+        "days": "Mon-Fri",
+        "hours": "9am-6pm"
+      },
+      {
+        "days": "Sat",
+        "hours": "10am-3pm"
+      }
+    ],
+    "instagram": "https://instagram.com/nexusskillsacademy"
+  },
+  "goals": [
+    "contact",
+    "book"
+  ],
+  "images": [
+    "https://picsum.photos/seed/nexus-1/1200/800",
+    "https://picsum.photos/seed/nexus-2/1200/800",
+    "https://picsum.photos/seed/nexus-3/1200/800",
+    "https://picsum.photos/seed/nexus-4/1200/800"
+  ],
+  "chat": {}
+}

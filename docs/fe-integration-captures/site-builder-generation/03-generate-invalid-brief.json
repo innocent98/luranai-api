@@ -1,0 +1,68 @@
+{
+  "scenario": "generate-invalid-brief",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/e3d6941e-7736-4fd2-b1d0-a9df31f80184/generate",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>",
+      "Idempotency-Key": "capture-bad-0001"
+    },
+    "body": {
+      "brief": {
+        "business": {
+          "name": ""
+        }
+      }
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "code": "invalid_brief",
+      "message": "The business details are not valid.",
+      "errors": [
+        {
+          "code": "required",
+          "path": "version",
+          "message": "missing `version`"
+        },
+        {
+          "code": "required",
+          "path": "userPrompt",
+          "message": "missing `userPrompt`"
+        },
+        {
+          "code": "required",
+          "path": "brand",
+          "message": "missing `brand`"
+        },
+        {
+          "code": "required",
+          "path": "contact",
+          "message": "missing `contact`"
+        },
+        {
+          "code": "required",
+          "path": "goals",
+          "message": "missing `goals`"
+        },
+        {
+          "code": "required",
+          "path": "business.industry",
+          "message": "missing `industry`"
+        },
+        {
+          "code": "required",
+          "path": "business.description",
+          "message": "missing `description`"
+        },
+        {
+          "code": "too_short",
+          "path": "business.name",
+          "message": "at least 1 characters"
+        }
+      ]
+    }
+  }
+}

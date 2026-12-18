@@ -1,0 +1,32 @@
+{
+  "scenario": "job-succeeded",
+  "note": "Polled every 2 s; one capture per status change.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/e3d6941e-7736-4fd2-b1d0-a9df31f80184/jobs/4dbedd8e-73c2-44a9-82b4-7b541fc10b87",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "id": "4dbedd8e-73c2-44a9-82b4-7b541fc10b87",
+        "kind": "generate",
+        "status": "succeeded",
+        "site_id": "e3d6941e-7736-4fd2-b1d0-a9df31f80184",
+        "blueprint": "auto",
+        "notices": [],
+        "result_version_id": "dfa33437-e96c-4ba5-9f1b-d78564ee421f",
+        "result_version_no": 1,
+        "error": null,
+        "duration_ms": 28110,
+        "poll_after_ms": null,
+        "created_at": "2026-12-18T19:34:31.736948+01:00",
+        "started_at": "2026-12-18T19:34:32.247552+01:00",
+        "finished_at": "2026-12-18T19:35:00.359288+01:00"
+      }
+    }
+  }
+}

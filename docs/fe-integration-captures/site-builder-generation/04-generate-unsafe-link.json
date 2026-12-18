@@ -1,0 +1,170 @@
+{
+  "scenario": "generate-unsafe-link",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/e3d6941e-7736-4fd2-b1d0-a9df31f80184/generate",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>",
+      "Idempotency-Key": "capture-bad-0002"
+    },
+    "body": {
+      "brief": {
+        "version": 1,
+        "userPrompt": "Hi, I own Glow Beauty Lounge in Wuse 2, Abuja. We do hair (braids, weave install, relaxer, silk press), nails (gel, acrylic, pedicure), makeup and bridal packages. Opened because I was tired of salons that make you wait 3 hours. We work by appointment so people dont sit around. I want clients to see our services with price and how long it takes and book on whatsapp. I want it to feel soft and luxurious, pink and gold maybe but not childish, something a lady that works in a bank will be proud to book. We have a bridal trial too. Please include some of what our clients say, I have a few screenshots of reviews.",
+        "business": {
+          "name": "Glow Beauty Lounge",
+          "industry": "Hair, nails and makeup salon",
+          "description": "Appointment-only beauty lounge in Wuse 2, Abuja offering hair, nails, makeup and bridal packages. Appointments mean no long waits.",
+          "city": "Abuja",
+          "country": "Nigeria",
+          "language": "en",
+          "currency": "NGN",
+          "tone": "soft, luxurious, polished, but friendly"
+        },
+        "brand": {
+          "colors": [
+            "#b5617a"
+          ]
+        },
+        "offerings": [
+          {
+            "name": "Knotless Braids (medium)",
+            "description": "Neat knotless braids, mid-back length. Hair included on request. About 5 hours.",
+            "price": 35000,
+            "category": "Hair"
+          },
+          {
+            "name": "Weave Install",
+            "description": "Closure or frontal install with sew-in. Bring your own hair or buy from us. About 3 hours.",
+            "price": 20000,
+            "category": "Hair"
+          },
+          {
+            "name": "Silk Press",
+            "description": "Wash, deep condition and silk press with trim. About 2 hours.",
+            "price": 25000,
+            "category": "Hair"
+          },
+          {
+            "name": "Relaxer Retouch",
+            "description": "Retouch with treatment and style. About 2 hours.",
+            "price": 18000,
+            "category": "Hair"
+          },
+          {
+            "name": "Gel Manicure",
+            "description": "Shaping, cuticle care and long-lasting gel colour. About 45 minutes.",
+            "price": 10000,
+            "category": "Nails"
+          },
+          {
+            "name": "Acrylic Full Set",
+            "description": "Full set of acrylic nails with your choice of shape and colour. About 1 hour 30 minutes.",
+            "price": 18000,
+            "category": "Nails"
+          },
+          {
+            "name": "Spa Pedicure",
+            "description": "Soak, scrub, massage and polish. About 1 hour.",
+            "price": 12000,
+            "category": "Nails"
+          },
+          {
+            "name": "Soft Glam Makeup",
+            "description": "Natural-looking makeup for events and photoshoots. About 1 hour.",
+            "price": 30000,
+            "category": "Makeup"
+          },
+          {
+            "name": "Full Glam Makeup",
+            "description": "Full-coverage makeup with lashes. About 1 hour 30 minutes.",
+            "price": 45000,
+            "category": "Makeup"
+          },
+          {
+            "name": "Bridal Makeup Trial",
+            "description": "A full trial session before your wedding day. About 2 hours.",
+            "price": 50000,
+            "category": "Bridal"
+          },
+          {
+            "name": "Bridal Package",
+            "description": "Bridal makeup, gele or hair styling and a touch-up kit. Call for date availability.",
+            "category": "Bridal"
+          }
+        ],
+        "faqs": [
+          {
+            "q": "Do you take walk-ins?",
+            "a": "We work by appointment so nobody waits for hours. Book on WhatsApp."
+          },
+          {
+            "q": "Can I bring my own hair?",
+            "a": "Yes, you can bring your own hair for braids and weave installs."
+          }
+        ],
+        "reviews": [
+          {
+            "author": "Amina B.",
+            "text": "I was in and out in 2 hours with my knotless braids. No stress, and they look so neat.",
+            "rating": 5
+          },
+          {
+            "author": "Ifeoma E.",
+            "text": "My bridal trial was perfect. The makeup artist listened to what I wanted.",
+            "rating": 5
+          },
+          {
+            "author": "Hauwa S.",
+            "text": "The pedicure room is so calm, I fell asleep. Will book again.",
+            "rating": 4
+          }
+        ],
+        "contact": {
+          "whatsapp": "2348000000001",
+          "phone": "+234 800 000 0002",
+          "email": "book@glowlounge.example.com",
+          "address": "Plot 24, Aminu Kano Crescent, Wuse 2, Abuja",
+          "hours": [
+            {
+              "days": "Tue-Sat",
+              "hours": "9am-7pm"
+            },
+            {
+              "days": "Sun",
+              "hours": "12pm-5pm"
+            }
+          ],
+          "instagram": "javascript:alert(1)"
+        },
+        "goals": [
+          "book",
+          "contact"
+        ],
+        "images": [
+          "https://picsum.photos/seed/glow-lounge-interior/1200/800",
+          "https://picsum.photos/seed/glow-braids/1200/800",
+          "https://picsum.photos/seed/glow-nails/1200/800",
+          "https://picsum.photos/seed/glow-makeup/1200/800",
+          "https://picsum.photos/seed/glow-bridal/1200/800"
+        ],
+        "chat": {}
+      }
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "code": "invalid_brief",
+      "message": "The business details are not valid.",
+      "errors": [
+        {
+          "code": "unsafe_url",
+          "path": "contact.instagram",
+          "message": "Use a full https:// link to the profile."
+        }
+      ]
+    }
+  }
+}

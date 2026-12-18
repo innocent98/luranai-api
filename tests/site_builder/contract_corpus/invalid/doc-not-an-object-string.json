@@ -1,0 +1,10 @@
+{
+ "description": "Root is a string.",
+ "spec": "site",
+ "expectedErrors": [
+  {
+   "code": "not_an_object",
+   "path": ""
+  }
+ ]
+}

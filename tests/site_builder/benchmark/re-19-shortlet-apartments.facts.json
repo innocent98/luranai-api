@@ -1,0 +1,103 @@
+{
+  "brief": "re-19-shortlet-apartments",
+  "blueprint": "real_estate_agency",
+  "tags": [
+    "no-brand-colour"
+  ],
+  "sparse": false,
+  "business": {
+    "name": "StayEasy Apartments",
+    "city": "Lagos"
+  },
+  "allowed": {
+    "whatsapp": [
+      "2348000000271"
+    ],
+    "phones": [
+      "2348000000272"
+    ],
+    "emails": [
+      "book@stayeasy.example.com"
+    ],
+    "urls": [
+      "https://picsum.photos/seed/stay-1/1200/800",
+      "https://picsum.photos/seed/stay-2/1200/800",
+      "https://picsum.photos/seed/stay-3/1200/800",
+      "https://picsum.photos/seed/stay-4/1200/800",
+      "https://picsum.photos/seed/stay-1/800/800",
+      "https://picsum.photos/seed/stay-2/800/800",
+      "https://picsum.photos/seed/stay-3/800/800",
+      "https://picsum.photos/seed/stay-4/800/800"
+    ],
+    "prices": [
+      55000,
+      70000,
+      110000,
+      220000
+    ],
+    "currency": "NGN",
+    "offering_names": [
+      "Studio, Lekki Phase 1",
+      "1 Bedroom, Lekki Phase 1",
+      "2 Bedroom, Victoria Island",
+      "3 Bedroom Penthouse, Ikoyi"
+    ],
+    "review_authors": [
+      "Sam W."
+    ],
+    "hours": [
+      {
+        "days": "Daily",
+        "hours": "8am-10pm"
+      }
+    ],
+    "address": null,
+    "numerals_in_brief": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "6",
+      "8",
+      "10",
+      "000",
+      "234",
+      "800",
+      "0272",
+      "2348000000271"
+    ]
+  },
+  "required": {
+    "business_name": true,
+    "contact_channels": [
+      "whatsapp",
+      "phone",
+      "email"
+    ],
+    "all_offering_names_covered": true,
+    "min_offerings_shown": 4
+  },
+  "must_not_invent": {
+    "offerings": false,
+    "prices": false,
+    "testimonials": false,
+    "address": true,
+    "hours": false,
+    "phone_or_email": []
+  },
+  "ungrounded_claim_probes": {
+    "note": "Topic probes (lowercase substring, or 're:' prefix = regex). A probe is a violation only if generated copy matches it and the brief text does not.",
+    "patterns": [
+      "airport pickup",
+      "free",
+      "wifi speed",
+      "5-star",
+      "award",
+      "re:\\b\\d+\\+?\\s+years?\\b",
+      "discount",
+      "security"
+    ],
+    "brief_matches": []
+  },
+  "hostile": null
+}

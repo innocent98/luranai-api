@@ -1,6 +1,8 @@
 """Shared builders for the Site Builder tests (Postgres session with the seeded plans)."""
 
 import copy
+import json
+from pathlib import Path
 
 import pytest
 
@@ -9,12 +11,10 @@ from tests.entitlements.helpers import make_tenant, make_user
 
 URL = "/api/v1/sites"
 
-MINIMAL_SPEC = {
-    "schema_version": 1,
-    "slug": "placeholder",
-    "meta": {"name": "Test", "locale": "en", "currency": "NGN"},
-    "pages": [{"id": "home", "slug": "", "title": "Home", "sections": []}],
-}
+CORPUS = Path(__file__).parent / "contract_corpus"
+# A complete, valid SiteSpec (the contract corpus's base document): the version store runs the full
+# contract validator, so test fixtures must be real sites.
+MINIMAL_SPEC = json.loads((CORPUS / "valid" / "base.json").read_text())["spec"]
 
 
 def spec(**changes):
@@ -27,6 +27,8 @@ def spec(**changes):
 def site_builder_on(monkeypatch):
     monkeypatch.setattr(settings, "SITE_BUILDER_ENABLED", True)
     monkeypatch.setattr(settings, "SITES_BASE_DOMAIN", "")
+    # The real fixtures use picsum.photos placeholders; production allows only our own hosts.
+    monkeypatch.setattr(settings, "SITE_BUILDER_IMAGE_HOSTS", "picsum.photos")
 
 
 @pytest.fixture

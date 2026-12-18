@@ -1,0 +1,68 @@
+{
+  "brief": "restaurant-06-buka-catering-long",
+  "expected_blueprint": "restaurant",
+  "tags": [
+    "long-catalogue",
+    "brand-colours"
+  ],
+  "notices": [],
+  "metrics": {
+    "blueprint": "restaurant",
+    "provider": "openai",
+    "model": "gpt-6-luna",
+    "ok": true,
+    "code": null,
+    "first_pass_valid": true,
+    "repairs": 0,
+    "lint_repairs": 0,
+    "effort_downgrades": 0,
+    "strict_level": 1,
+    "schema_fallbacks": 1,
+    "calls": 1,
+    "input_tokens": 13075,
+    "output_tokens": 5531,
+    "reasoning_tokens": 246,
+    "seconds": 33.9,
+    "usd": 0.004073,
+    "cost_unknown": false,
+    "warnings": 1,
+    "errors": 0,
+    "fixes": []
+  },
+  "code": null,
+  "message": null,
+  "findings": [
+    "contrast_accent: theme.palette.accent: accent #d4a017 on background is 2.22:1 (decorative use only, needs 3.0:1 to be safe for large text)"
+  ],
+  "evaluation": {
+    "auto_fails": [],
+    "required_missing": [],
+    "warnings": [
+      "contrast_accent: theme.palette.accent: accent #d4a017 on background is 2.22:1 (decorative use only, needs 3.0:1 to be safe for large text)"
+    ],
+    "stats": {
+      "pages": 3,
+      "sections": 13,
+      "section_types": [
+        "about",
+        "contact",
+        "cta_banner",
+        "faq",
+        "feature_list",
+        "gallery",
+        "hero",
+        "price_list",
+        "product_grid",
+        "testimonials"
+      ],
+      "offerings_shown": 25,
+      "offerings_in_brief": 25,
+      "nav_items": 3,
+      "theme": {
+        "style": "bloom",
+        "fonts": "friendly-rounded"
+      }
+    },
+    "clean": true
+  }
+}

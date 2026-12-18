@@ -1,0 +1,252 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "number",
+      "const": 1
+    },
+    "userPrompt": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000
+    },
+    "business": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "industry": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "city": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "country": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "language": {
+          "default": "en",
+          "type": "string"
+        },
+        "currency": {
+          "default": "NGN",
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 3
+        },
+        "tone": {
+          "type": "string",
+          "maxLength": 120
+        }
+      },
+      "required": [
+        "name",
+        "industry",
+        "description"
+      ]
+    },
+    "brand": {
+      "type": "object",
+      "properties": {
+        "logoUrl": {
+          "type": "string",
+          "maxLength": 1000,
+          "pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]:\\/\\/[^\\x00-\\x20\\x7f-\\x9f\\u00a0\\u1680\\u2000-\\u200b\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+|\\/(?!\\/)[^\\x00-\\x20\\x5c\\x7f-\\x9f\\u00a0\\u1680\\u2000-\\u200b\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]*)(?![\\s\\S])"
+        },
+        "colors": {
+          "default": [],
+          "maxItems": 4,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          }
+        }
+      }
+    },
+    "offerings": {
+      "default": [],
+      "maxItems": 40,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 240
+          },
+          "price": {
+            "type": "number",
+            "minimum": 0
+          },
+          "imageUrl": {
+            "type": "string",
+            "maxLength": 1000,
+            "pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]:\\/\\/[^\\x00-\\x20\\x7f-\\x9f\\u00a0\\u1680\\u2000-\\u200b\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+|\\/(?!\\/)[^\\x00-\\x20\\x5c\\x7f-\\x9f\\u00a0\\u1680\\u2000-\\u200b\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]*)(?![\\s\\S])"
+          },
+          "category": {
+            "type": "string",
+            "maxLength": 60
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    "faqs": {
+      "default": [],
+      "maxItems": 20,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "a": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "q",
+          "a"
+        ]
+      }
+    },
+    "reviews": {
+      "default": [],
+      "maxItems": 10,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "author": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "rating": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 5
+          }
+        },
+        "required": [
+          "author",
+          "text"
+        ]
+      }
+    },
+    "contact": {
+      "type": "object",
+      "properties": {
+        "whatsapp": {
+          "type": "string",
+          "pattern": "^[0-9]{8,15}$"
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "hours": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "days": {
+                "type": "string"
+              },
+              "hours": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "days",
+              "hours"
+            ]
+          }
+        },
+        "instagram": {
+          "type": "string",
+          "maxLength": 200
+        }
+      }
+    },
+    "goals": {
+      "minItems": 1,
+      "maxItems": 3,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "sell",
+          "book",
+          "contact",
+          "visit",
+          "order_food"
+        ]
+      }
+    },
+    "images": {
+      "default": [],
+      "maxItems": 20,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 1000,
+        "pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]:\\/\\/[^\\x00-\\x20\\x7f-\\x9f\\u00a0\\u1680\\u2000-\\u200b\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+|\\/(?!\\/)[^\\x00-\\x20\\x5c\\x7f-\\x9f\\u00a0\\u1680\\u2000-\\u200b\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]*)(?![\\s\\S])"
+      }
+    },
+    "chat": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "tenantId": {
+          "type": "string"
+        },
+        "publicKey": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "required": [
+    "version",
+    "userPrompt",
+    "business",
+    "brand",
+    "contact",
+    "goals"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+ "description": "Root is an array.",
+ "spec": [],
+ "expectedErrors": [
+  {
+   "code": "not_an_object",
+   "path": ""
+  }
+ ]
+}

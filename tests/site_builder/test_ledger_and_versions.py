@@ -228,7 +228,7 @@ def test_the_callers_spec_is_not_mutated(db_session):
     site = _site(db_session, tenant)
     original = spec()
     _version(db_session, tenant, site, spec=original)
-    assert original["slug"] == "placeholder"
+    assert original["slug"] == "demo-shop"
 
 
 @pytest.mark.parametrize(
@@ -237,7 +237,8 @@ def test_the_callers_spec_is_not_mutated(db_session):
         {"schema_version": 2, "pages": [{}]},
         {"schema_version": 1, "pages": []},
         {"schema_version": 1},
-        {"schema_version": 1, "pages": [{}], "blob": "x" * 600_000},
+        {**spec(), "blob": "x" * 600_000},
+        {**spec(), "bogus": 1},
         "not an object",
     ],
 )

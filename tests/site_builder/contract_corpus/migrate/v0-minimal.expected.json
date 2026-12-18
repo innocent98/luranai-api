@@ -1,0 +1,99 @@
+{
+ "from": 0,
+ "to": 1,
+ "spec": {
+  "schema_version": 1,
+  "slug": "minimal-demo",
+  "meta": {
+   "name": "Minimal Demo",
+   "tagline": "A reference site that validates",
+   "locale": "en",
+   "currency": "NGN"
+  },
+  "theme": {
+   "style": "atelier",
+   "fonts": "editorial-serif",
+   "palette": {
+    "primary": "#1f3a2e",
+    "accent": "#c8963e",
+    "background": "#fbf8f3",
+    "surface": "#f1ebe0",
+    "text": "#1c1c1c",
+    "muted": "#6b6b66"
+   },
+   "radius": "sm",
+   "density": "spacious",
+   "buttons": "solid",
+   "motion": "subtle"
+  },
+  "nav": [
+   {
+    "label": "Home",
+    "pageSlug": ""
+   }
+  ],
+  "headerCta": {
+   "label": "Chat with us",
+   "action": {
+    "kind": "chat"
+   }
+  },
+  "contact": {
+   "whatsapp": "2348000000000",
+   "email": "hello@example.com",
+   "hours": [
+    {
+     "days": "Mon-Sat",
+     "hours": "9am-6pm"
+    }
+   ],
+   "social": []
+  },
+  "chat": {
+   "enabled": true,
+   "greeting": "Hi! How can we help?"
+  },
+  "commerce": {
+   "checkout": false
+  },
+  "footer": {
+   "showPoweredBy": true
+  },
+  "pages": [
+   {
+    "id": "home",
+    "slug": "",
+    "title": "Home",
+    "sections": [
+     {
+      "id": "hero",
+      "tone": "default",
+      "type": "hero",
+      "variant": "split",
+      "heading": "Made to be noticed",
+      "subheading": "Reference hero",
+      "primaryCta": {
+       "label": "Order on WhatsApp",
+       "action": {
+        "kind": "whatsapp",
+        "message": "Hi, I'd like to order"
+       }
+      },
+      "badges": []
+     },
+     {
+      "id": "contact",
+      "tone": "surface",
+      "type": "contact",
+      "variant": "split",
+      "heading": "Find us",
+      "showMap": false,
+      "showHours": true,
+      "showWhatsappButton": true,
+      "showChatButton": true
+     }
+    ]
+   }
+  ]
+ }
+}

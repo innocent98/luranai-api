@@ -29,7 +29,7 @@ from app.services.entitlements import Entitlements
 from app.site_builder import slugs
 from app.site_builder.cleanup import queue_asset_deletions
 from app.site_builder.errors import SiteError, site_not_found, version_not_found
-from app.site_builder.spec_check import spec_errors, spec_size
+from app.site_builder.spec_check import migrated_spec, spec_errors, spec_size
 from app.site_builder.usage import count_sites
 
 # The six launch blueprints (design decision O7). A site records which one generated it.
@@ -244,10 +244,11 @@ class SiteService:
         """Store a new immutable version and (by default) make it the draft head."""
         site = self.get(tenant_id, site_id, for_update=True)
         spec = copy.deepcopy(spec) if isinstance(spec, dict) else spec
+        if isinstance(spec, dict):
+            spec["slug"] = site.slug  # the platform, not the model, owns the address
         errors = spec_errors(spec)
         if errors:
             raise SiteError(422, "invalid_spec", "The site content is not valid.", errors=errors)
-        spec["slug"] = site.slug  # the platform, not the model, owns the address
 
         site.last_version_no = (site.last_version_no or 0) + 1
         version = SiteVersion(
@@ -340,15 +341,27 @@ class SiteService:
     def restore(
         self, tenant_id: UUID, site_id: UUID, version_id: UUID, user_id: UUID | None
     ) -> SiteVersion:
-        """Make an old version the draft again by writing a new version that copies its spec."""
+        """Make an old version the draft again by writing a new version that copies its spec.
+
+        The old spec is checked against TODAY's contract (and upgraded if it predates the latest
+        schema version): a version stored under looser rules cannot be brought back unchecked.
+        """
         site = self.get(tenant_id, site_id, for_update=True)
         target = self.get_version(tenant_id, site_id, version_id)
         if target.id == site.draft_version_id:
             raise SiteError(409, "already_current", "That version is already the current draft.")
+        spec, errors = migrated_spec(target.spec)
+        if errors:
+            raise SiteError(
+                422,
+                "version_not_restorable",
+                "That version no longer meets the current site rules.",
+                errors=errors,
+            )
         return self.create_version(
             tenant_id,
             site_id,
-            target.spec,
+            spec,
             author_type=VersionAuthor.USER,
             author_user_id=user_id,
             source=VersionSource.RESTORE,
@@ -370,19 +383,26 @@ class SiteService:
         draft = self.db.get(SiteVersion, site.draft_version_id)
         if draft is None or draft.site_id != site.id:  # pragma: no cover - FK guarantees it
             raise SiteError(409, "no_draft_version", "There is nothing to publish yet.")
-        errors = spec_errors(draft.spec)
+        # Re-checked against the CURRENT rules: a draft stored under older or looser rules (or an
+        # older schema version) never goes live unchecked.
+        spec, errors = migrated_spec(draft.spec)
         if errors:
             raise SiteError(422, "invalid_spec", "The site content is not valid.", errors=errors)
-        if draft.spec.get("slug") != site.slug:
-            # The address was changed after this draft was written: stamp it on a new version
-            # (history stays immutable) and publish that one.
+        if spec.get("slug") != site.slug or draft.schema_version != spec["schema_version"]:
+            # The address was changed (or the contract moved on) after this draft was written:
+            # write the fixed-up spec as a new system version (history stays immutable) and
+            # publish that one.
             draft = self.create_version(
                 tenant_id,
                 site_id,
-                draft.spec,
+                spec,
                 author_type=VersionAuthor.SYSTEM,
                 source=VersionSource.DIRECT,
-                note="Address updated before publishing",
+                note=(
+                    "Address updated before publishing"
+                    if spec.get("slug") != site.slug
+                    else "Upgraded to the current site format before publishing"
+                ),
             )
         if site.status == SiteStatus.PUBLISHED and site.published_version_id == draft.id:
             return site  # already live with exactly this version

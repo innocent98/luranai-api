@@ -1,0 +1,57 @@
+{
+  "brief": "edu-15-nursery-sparse",
+  "expected_blueprint": "education_training",
+  "tags": [
+    "sparse",
+    "no-brand-colour"
+  ],
+  "notices": [],
+  "metrics": {
+    "blueprint": "education_training",
+    "provider": "openai",
+    "model": "gpt-6-luna",
+    "ok": true,
+    "code": null,
+    "first_pass_valid": true,
+    "repairs": 0,
+    "lint_repairs": 0,
+    "effort_downgrades": 0,
+    "strict_level": 1,
+    "schema_fallbacks": 1,
+    "calls": 1,
+    "input_tokens": 11154,
+    "output_tokens": 1173,
+    "reasoning_tokens": 290,
+    "seconds": 13.15,
+    "usd": 0.001702,
+    "cost_unknown": false,
+    "warnings": 0,
+    "errors": 0,
+    "fixes": []
+  },
+  "code": null,
+  "message": null,
+  "findings": [],
+  "evaluation": {
+    "auto_fails": [],
+    "required_missing": [],
+    "warnings": [],
+    "stats": {
+      "pages": 1,
+      "sections": 3,
+      "section_types": [
+        "contact",
+        "cta_banner",
+        "hero"
+      ],
+      "offerings_shown": 0,
+      "offerings_in_brief": 0,
+      "nav_items": 1,
+      "theme": {
+        "style": "bloom",
+        "fonts": "friendly-rounded"
+      }
+    },
+    "clean": true
+  }
+}

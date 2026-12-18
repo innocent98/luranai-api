@@ -42,12 +42,9 @@ http = httpx.Client(timeout=60)
 _n = {"i": len(list(OUT.glob("*.json"))) if ONLY_DISABLED else 0}
 S = "/api/v1/sites"
 
-SPEC = {
-    "schema_version": 1,
-    "slug": "ignored-the-platform-stamps-the-real-one",
-    "meta": {"name": "Placeholder Salon", "locale": "en", "currency": "NGN"},
-    "pages": [{"id": "home", "slug": "", "title": "Home", "sections": []}],
-}
+SPEC = json.loads(
+    (ROOT / "tests" / "site_builder" / "contract_corpus" / "valid" / "base.json").read_text()
+)["spec"]
 
 
 def _write(name, payload):

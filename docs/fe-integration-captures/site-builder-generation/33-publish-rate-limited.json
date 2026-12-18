@@ -1,0 +1,19 @@
+{
+  "scenario": "publish-rate-limited",
+  "note": "The 21st publish inside a minute.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/e3d6941e-7736-4fd2-b1d0-a9df31f80184/publish",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 429,
+    "body": {
+      "code": "rate_limited",
+      "message": "Too many publish requests. Try again in a minute.",
+      "retry_after_seconds": 60
+    }
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "brief": "pro-13-dental-clinic",
+  "expected_blueprint": "professional_services",
+  "tags": [
+    "no-brand-colour",
+    "regulated"
+  ],
+  "notices": [],
+  "metrics": {
+    "blueprint": "professional_services",
+    "provider": "openai",
+    "model": "gpt-6-luna",
+    "ok": true,
+    "code": null,
+    "first_pass_valid": true,
+    "repairs": 0,
+    "lint_repairs": 0,
+    "effort_downgrades": 0,
+    "strict_level": 1,
+    "schema_fallbacks": 1,
+    "calls": 1,
+    "input_tokens": 11522,
+    "output_tokens": 3256,
+    "reasoning_tokens": 278,
+    "seconds": 20.28,
+    "usd": 0.00278,
+    "cost_unknown": false,
+    "warnings": 1,
+    "errors": 0,
+    "fixes": []
+  },
+  "code": null,
+  "message": null,
+  "findings": [
+    "contrast_accent: theme.palette.accent: accent #c8963e on background is 2.52:1 (decorative use only, needs 3.0:1 to be safe for large text)"
+  ],
+  "evaluation": {
+    "auto_fails": [],
+    "required_missing": [],
+    "warnings": [
+      "contrast_accent: theme.palette.accent: accent #c8963e on background is 2.52:1 (decorative use only, needs 3.0:1 to be safe for large text)"
+    ],
+    "stats": {
+      "pages": 3,
+      "sections": 12,
+      "section_types": [
+        "about",
+        "contact",
+        "cta_banner",
+        "faq",
+        "feature_list",
+        "hero",
+        "price_list",
+        "testimonials"
+      ],
+      "offerings_shown": 6,
+      "offerings_in_brief": 6,
+      "nav_items": 3,
+      "theme": {
+        "style": "slate",
+        "fonts": "modern-sans"
+      }
+    },
+    "clean": true
+  }
+}

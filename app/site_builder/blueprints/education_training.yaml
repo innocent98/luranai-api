@@ -1,0 +1,173 @@
+id: education_training
+label: Education and training (schools, tutors, vocational and skills academies, coding bootcamps, lesson centres)
+when_to_use: >
+  The owner sells learning: classes, courses, lessons, certifications of their own, tutoring. Visitors
+  are parents or learners comparing options. They want to know what is taught, who it is for, when
+  and where it runs, what it costs (only if stated), and how to enrol or ask a question.
+art_direction: >
+  Encouraging, orderly and clear. A site that makes the next step feel easy: pick a course, see who
+  it is for, message to enrol. Structure beats decoration: course cards with level, schedule and
+  fee as quiet facts, a short "how enrolment works" in numbered plain steps, real reviews as the
+  proof. Warm and human for children and parents, crisp and capable for adult skills. Never promise
+  grades, jobs, income or pass rates; only describe what the school offers.
+styles:
+  - family: bloom
+    choose_when: >
+      Nurseries, primary-age tutoring, lesson centres, creative arts and language classes.
+      Rounded, friendly, bright but grown-up colours (teal, coral, sunflower on warm cream).
+    fonts: friendly-rounded
+    radius: lg
+    density: comfortable
+    buttons: pill
+    motion: subtle
+  - family: slate
+    choose_when: >
+      Default for vocational schools, professional certification prep, accounting and IT training,
+      adult education. Clean sans, cool neutrals, one confident accent.
+    fonts: modern-sans
+    radius: md
+    density: comfortable
+    buttons: solid
+    motion: subtle
+  - family: pulse
+    choose_when: Coding bootcamps, design and digital-skills academies, anything aimed at young adults. Bold, high contrast, dark theme possible.
+    fonts: bold-grotesk
+    radius: sm
+    density: comfortable
+    buttons: solid
+    motion: lively
+  - family: atelier
+    choose_when: Private schools, music conservatoires, finishing and heritage institutions. Editorial serif, deep neutrals, spacious.
+    fonts: editorial-serif
+    radius: sm
+    density: spacious
+    buttons: solid
+    motion: subtle
+palette:
+  derive_from_brand: >
+    If the brief has a brand colour keep its hue as `primary` (deepen it until it reaches 4.5:1
+    against the background). Pick ONE accent that contrasts with it (sunflower, coral, teal).
+    Background is a light warm or cool tint, never pure white for children's brands.
+  when_no_brand_colors: >
+    Pick a fallback matching the audience: ink and sunflower (default, adults), teal and coral
+    (children and parents), forest and brass (heritage), midnight and lime (digital skills, dark).
+  rules:
+    - background and text at least 7:1; muted at least 4.5:1 on background AND surface.
+    - primary at least 4.5:1 against background.
+    - Do not use a saturated primary colour for long body text; keep text near-black or near-white.
+  fallbacks:
+    - name: Ink and sunflower
+      mood: capable, welcoming, adult learners (default)
+      primary: "#23395b"
+      accent: "#d99a00"
+      background: "#f7f7f2"
+      surface: "#e9ecee"
+      text: "#16202c"
+      muted: "#505b68"
+    - name: Teal and coral
+      mood: friendly, bright, children and parents
+      primary: "#0f6b6e"
+      accent: "#e4694f"
+      background: "#fffaf2"
+      surface: "#f3eadb"
+      text: "#1d2b2b"
+      muted: "#566463"
+    - name: Forest and brass
+      mood: heritage, established, private school
+      primary: "#244a35"
+      accent: "#a8802b"
+      background: "#f6f4ec"
+      surface: "#e7e4d6"
+      text: "#1a241d"
+      muted: "#58604f"
+    - name: Midnight and lime
+      mood: digital skills, bootcamp (dark theme)
+      primary: "#b9f261"
+      accent: "#6cc2ff"
+      background: "#10131c"
+      surface: "#1b2030"
+      text: "#f1f4fa"
+      muted: "#aab3c6"
+pages:
+  - slug: ""
+    title: Home
+    nav_label: Home
+    purpose: Say what is taught and to whom, then move to enrolment or a question.
+    sections:
+      - hero: >
+          variant split or editorial. Headline names the learner and the outcome the school
+          actually offers (what they will be able to do or take part in), not a grade promise.
+          primaryCta = WhatsApp enquiry (prefilled "I would like to know about ..."), secondaryCta =
+          anchor to the courses section.
+      - feature_list: >
+          Why learn here, 3-4 points that are TRUE per the brief (small classes, weekend or evening
+          sessions, location, trained tutors only if stated). Icons variant.
+      - product_grid: >
+          Courses preview from brief.offerings (name, short description, price ONLY if given).
+          itemAction whatsapp with label "Ask about this course". Skip when there are no offerings.
+      - about: short story of the school from the brief; no invented founding year, staff or numbers.
+      - testimonials: only from brief.reviews, verbatim. Otherwise OMIT.
+      - faq: only from brief.faqs (fees, ages, schedule, requirements as given).
+      - cta_banner: Enrol or ask a question (WhatsApp) and chat for "which course is right for me".
+      - contact: address, hours, WhatsApp, chat, map when an address exists.
+  - slug: courses
+    title: Courses
+    nav_label: Courses
+    purpose: The complete list of what is taught, with the facts a parent or learner needs.
+    sections:
+      - price_list: >
+          One group per brief category (e.g. Primary, JSS, Adult skills, Weekend classes). Items
+          with price and detail (level, duration, schedule) ONLY where the brief states them. A
+          course with no price shows no price.
+      - feature_list: How enrolment works, as 3-4 plain steps drawn ONLY from the brief; if the brief gives no process, omit the section.
+      - cta_banner: Enrol on WhatsApp.
+  - slug: about
+    title: About
+    nav_label: About
+    optional: true
+    purpose: Only when the brief has enough about the people or the approach to fill a page honestly.
+    sections:
+      - about: the school's approach and story from the brief.
+      - gallery: when 3+ images exist.
+      - cta_banner: Visit or message us.
+navigation: Home, Courses, (About). Contact details live on the home page, so there is NO Contact nav item unless you also create a contact page (a nav item can only point to a page, never to a section). Header CTA is "Enrol" or "Ask a question" on WhatsApp. Max 5.
+cta_strategy:
+  primary: whatsapp enquiry or enrolment with a prefilled message naming the course on a course page.
+  secondary: chat for "which class suits my child / my level" and schedule questions.
+  rules:
+    - 'Say Enrol, Ask about, Book a visit. Label examples: Enrol on WhatsApp, Ask about this course.'
+    - Never invent fees, discounts, scholarships, start dates, class sizes, pass rates or accreditation.
+    - If WhatsApp is absent, use chat as primary.
+section_rhythm: >
+  Orderly: hero (default) -> why (surface) -> courses (default) -> about (surface) -> reviews
+  (primary or inverted) -> faq -> banner -> contact. Comfortable density; children's brands slightly
+  more generous spacing.
+image_strategy: >
+  Use brief.images only. Hero: classroom, workshop or learners in action when supplied. Alt text
+  describes what is shown ("Learners at a weekend coding workshop"). Never invent URLs; never imply
+  a person in a photo is a named tutor unless the brief says so.
+copy_voice:
+  principles:
+    - Plain, encouraging and specific; sentences a parent can read in one breath.
+    - Name the learner ("your child", "adults who work weekdays") only as the brief describes them.
+    - Describe what is taught and how classes run; let reviews carry the claims of results.
+    - Courses are described by what the learner does, not by adjectives.
+  do:
+    - '"Weekend coding classes for teenagers in Yaba."'
+    - '"Small groups, so every learner is seen."  (only if the brief says so)'
+    - '"Tell us the age and level, and we will point you to the right class."'
+  dont:
+    - '"Welcome to our school"'
+    - '"Unlock your potential" / "shape the leaders of tomorrow" / "world-class education"'
+    - 'Guaranteed pass, 100% success, job placement, accreditation or years of experience unless in the brief'
+    - Invented tutor names, class sizes, start dates or fees
+  examples:
+    - bad: "Welcome to Bright Minds Academy, where excellence meets opportunity."
+      good: "Maths, English and coding for ages 6 to 16, taught in small weekend groups in Yaba."
+    - bad: "Enrol today for guaranteed results!"
+      good: "Message us your child's age and we will suggest the right class."
+omit_when_missing:
+  - fees, schedules, levels and durations that the brief does not give
+  - testimonials when brief.reviews is empty
+  - the About page when the brief says too little to fill it
+  - any enrolment steps the brief does not describe

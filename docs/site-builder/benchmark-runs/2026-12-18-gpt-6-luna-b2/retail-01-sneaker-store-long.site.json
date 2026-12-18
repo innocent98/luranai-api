@@ -1,0 +1,772 @@
+{
+  "schema_version": 1,
+  "slug": "stride-kicks-lagos",
+  "meta": {
+    "name": "Stride Kicks Lagos",
+    "tagline": "Sneakers and sportswear, ready to move.",
+    "description": "Browse ready-stock sneakers, sportswear and everyday extras from Surulere, Lagos. Order on WhatsApp; delivery within Lagos and dispatch to other states by park.",
+    "locale": "en-NG",
+    "currency": "NGN"
+  },
+  "theme": {
+    "style": "pulse",
+    "fonts": "bold-grotesk",
+    "palette": {
+      "primary": "#111827",
+      "accent": "#f97316",
+      "background": "#f7f7f8",
+      "surface": "#eceef1",
+      "text": "#111827",
+      "muted": "#565e6b"
+    },
+    "radius": "none",
+    "density": "comfortable",
+    "buttons": "outline",
+    "motion": "lively"
+  },
+  "nav": [
+    {
+      "label": "Home",
+      "pageSlug": ""
+    },
+    {
+      "label": "Shop",
+      "pageSlug": "shop"
+    },
+    {
+      "label": "Contact",
+      "pageSlug": "contact"
+    }
+  ],
+  "headerCta": {
+    "label": "Order on WhatsApp",
+    "action": {
+      "kind": "whatsapp",
+      "message": "Hi Stride Kicks Lagos, I’d like to place an order. Please help me with availability and sizing."
+    }
+  },
+  "contact": {
+    "whatsapp": "2348000000101",
+    "phone": "+234 800 000 0102",
+    "address": "12 Adeniran Ogunsanya Street, Surulere, Lagos",
+    "hours": [
+      {
+        "days": "Mon-Sat",
+        "hours": "9am-7pm"
+      }
+    ],
+    "social": [
+      {
+        "network": "instagram",
+        "url": "https://instagram.com/stridekickslagos"
+      }
+    ]
+  },
+  "chat": {
+    "enabled": true,
+    "greeting": "Need help with a size or finding the right pair? Ask us here."
+  },
+  "commerce": {
+    "checkout": false
+  },
+  "footer": {
+    "note": "12 Adeniran Ogunsanya Street, Surulere, Lagos",
+    "showPoweredBy": true
+  },
+  "pages": [
+    {
+      "id": "home",
+      "slug": "",
+      "title": "Stride Kicks Lagos",
+      "description": "Sneakers, sportswear and accessories from Surulere. Browse the collection and order by WhatsApp.",
+      "sections": [
+        {
+          "id": "home-hero",
+          "tone": "inverted",
+          "eyebrow": "SURULERE, LAGOS · READY STOCK",
+          "type": "hero",
+          "variant": "fullbleed",
+          "heading": "Find your next everyday pair.",
+          "subheading": "Sneakers and sportswear with a clean street-ready feel. Order on WhatsApp, with delivery within Lagos and dispatch to other states by park.",
+          "primaryCta": {
+            "label": "Order on WhatsApp",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hi Stride Kicks Lagos, I’d like to place an order. Please help me with availability and sizing."
+            }
+          },
+          "secondaryCta": {
+            "label": "See the collection",
+            "action": {
+              "kind": "anchor",
+              "sectionId": "home-featured"
+            }
+          },
+          "image": {
+            "src": "https://picsum.photos/seed/stride-hero-1/1200/800",
+            "alt": "Sneaker and sportswear collection from Stride Kicks Lagos"
+          },
+          "badges": [
+            "Ready stock",
+            "Surulere, Lagos",
+            "WhatsApp orders"
+          ]
+        },
+        {
+          "id": "home-featured",
+          "tone": "surface",
+          "eyebrow": "PICK A PAIR",
+          "type": "product_grid",
+          "variant": "cards",
+          "heading": "A few pairs to start with",
+          "subheading": "Browse the full range in the shop, including apparel, accessories and more footwear.",
+          "columns": 3,
+          "items": [
+            {
+              "id": "air-style-court-low",
+              "name": "Air-style Court Low",
+              "description": "Sneakers",
+              "price": {
+                "amount": 38000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/stride-1/800/800",
+                "alt": "Air-style Court Low sneakers"
+              },
+              "badge": "Sneakers",
+              "offeringId": "Air-style Court Low"
+            },
+            {
+              "id": "retro-runner-90",
+              "name": "Retro Runner 90",
+              "description": "Sneakers",
+              "price": {
+                "amount": 42000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/stride-2/800/800",
+                "alt": "Retro Runner 90 sneakers"
+              },
+              "badge": "Sneakers",
+              "offeringId": "Retro Runner 90"
+            },
+            {
+              "id": "lagos-street-high",
+              "name": "Lagos Street High",
+              "description": "Sneakers",
+              "price": {
+                "amount": 45000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/stride-3/800/800",
+                "alt": "Lagos Street High sneakers"
+              },
+              "badge": "Sneakers",
+              "offeringId": "Lagos Street High"
+            },
+            {
+              "id": "mono-white-classic",
+              "name": "Mono White Classic",
+              "description": "Sneakers",
+              "price": {
+                "amount": 36000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/stride-4/800/800",
+                "alt": "Mono White Classic sneakers"
+              },
+              "badge": "Sneakers",
+              "offeringId": "Mono White Classic"
+            },
+            {
+              "id": "trail-grip-pro",
+              "name": "Trail Grip Pro",
+              "description": "Sneakers",
+              "price": {
+                "amount": 52000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/stride-5/800/800",
+                "alt": "Trail Grip Pro sneakers"
+              },
+              "badge": "Sneakers",
+              "offeringId": "Trail Grip Pro"
+            },
+            {
+              "id": "hoodie-heavy-grey",
+              "name": "Hoodie Heavy Grey",
+              "description": "Accessories and apparel",
+              "price": {
+                "amount": 32000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/stride2-7/800/800",
+                "alt": "Hoodie Heavy Grey"
+              },
+              "badge": "Accessories and apparel",
+              "offeringId": "Hoodie Heavy Grey"
+            }
+          ],
+          "itemAction": "whatsapp",
+          "itemActionLabel": "Order"
+        },
+        {
+          "id": "home-buying",
+          "tone": "default",
+          "eyebrow": "HOW TO BUY",
+          "type": "feature_list",
+          "variant": "icons",
+          "heading": "From browse to doorstep",
+          "subheading": "Choose a piece, message us, and we’ll help you take it from there.",
+          "items": [
+            {
+              "icon": "message-circle",
+              "title": "Order on WhatsApp",
+              "body": "Message us about the pair or piece you want."
+            },
+            {
+              "icon": "truck",
+              "title": "Delivery within Lagos",
+              "body": "We deliver within Lagos."
+            },
+            {
+              "icon": "map-pin",
+              "title": "Sending to other states",
+              "body": "We send to other states by park."
+            },
+            {
+              "icon": "refresh",
+              "title": "Wrong size?",
+              "body": "Exchange within 3 days if the shoes are unworn and in the box."
+            }
+          ]
+        },
+        {
+          "id": "home-about",
+          "tone": "surface",
+          "eyebrow": "A LOCAL SHOP",
+          "type": "about",
+          "variant": "split",
+          "heading": "Good pairs, close to home",
+          "paragraphs": [
+            "We’re a sneaker and sportswear shop in Surulere, Lagos, with ready stock and WhatsApp ordering.",
+            "Browse the collection, find your style, then message us to check your size and arrange delivery."
+          ],
+          "image": {
+            "src": "https://picsum.photos/seed/stride-hero-2/1200/800",
+            "alt": "Footwear and sportswear at Stride Kicks Lagos"
+          },
+          "stats": []
+        },
+        {
+          "id": "home-reviews",
+          "tone": "default",
+          "eyebrow": "CUSTOMER NOTES",
+          "type": "testimonials",
+          "variant": "cards",
+          "heading": "From customers",
+          "items": [
+            {
+              "quote": "Fit was exactly my size and the shoes came packed well.",
+              "author": "Tobi A.",
+              "role": "",
+              "rating": 5
+            },
+            {
+              "quote": "Fast reply on WhatsApp. I picked up the same day in Surulere.",
+              "author": "Chiamaka O.",
+              "role": "",
+              "rating": 5
+            }
+          ]
+        },
+        {
+          "id": "home-faq",
+          "tone": "surface",
+          "eyebrow": "GOOD TO KNOW",
+          "type": "faq",
+          "variant": "accordion",
+          "heading": "Delivery and exchanges",
+          "items": [
+            {
+              "q": "Do you deliver outside Lagos?",
+              "a": "Yes, we send to other states by park. Delivery is paid by the customer."
+            },
+            {
+              "q": "Can I exchange a wrong size?",
+              "a": "Yes, within 3 days if the shoes are unworn and in the box."
+            }
+          ]
+        },
+        {
+          "id": "home-last-call",
+          "tone": "primary",
+          "eyebrow": "READY WHEN YOU ARE",
+          "type": "cta_banner",
+          "variant": "centered",
+          "heading": "Found a pair that feels right?",
+          "body": "Send us the name of the item and ask about your size or style.",
+          "cta": {
+            "label": "Order on WhatsApp",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hi Stride Kicks Lagos, I’d like to order a pair. Please help me check my size and availability."
+            }
+          },
+          "secondaryCta": {
+            "label": "Ask about sizing",
+            "action": {
+              "kind": "chat",
+              "prompt": "Hi, can you help me find the right size or check availability for an item?"
+            }
+          }
+        },
+        {
+          "id": "home-contact",
+          "tone": "inverted",
+          "eyebrow": "COME THROUGH OR MESSAGE",
+          "type": "contact",
+          "variant": "split",
+          "heading": "Find us in Surulere",
+          "body": "Visit us at 12 Adeniran Ogunsanya Street, Surulere, Lagos, or message us about an order.",
+          "showMap": true,
+          "showHours": true,
+          "showWhatsappButton": true,
+          "showChatButton": true
+        }
+      ]
+    },
+    {
+      "id": "shop",
+      "slug": "shop",
+      "title": "Shop",
+      "description": "Browse every listed item, grouped by category, and message to order.",
+      "sections": [
+        {
+          "id": "shop-catalogue",
+          "tone": "surface",
+          "eyebrow": "THE FULL RANGE",
+          "type": "product_grid",
+          "variant": "compact",
+          "heading": "Find your style",
+          "subheading": "Every listed piece, grouped by category. Message us to ask about sizing and availability.",
+          "columns": 4,
+          "items": [
+            {
+              "id": "shop-air-style-court-low",
+              "name": "Air-style Court Low",
+              "description": "Sneakers",
+              "price": {
+                "amount": 38000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/stride-1/800/800",
+                "alt": "Air-style Court Low sneakers"
+              },
+              "badge": "Sneakers",
+              "offeringId": "Air-style Court Low"
+            },
+            {
+              "id": "shop-retro-runner-90",
+              "name": "Retro Runner 90",
+              "description": "Sneakers",
+              "price": {
+                "amount": 42000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/stride-2/800/800",
+                "alt": "Retro Runner 90 sneakers"
+              },
+              "badge": "Sneakers",
+              "offeringId": "Retro Runner 90"
+            },
+            {
+              "id": "shop-lagos-street-high",
+              "name": "Lagos Street High",
+              "description": "Sneakers",
+              "price": {
+                "amount": 45000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/stride-3/800/800",
+                "alt": "Lagos Street High sneakers"
+              },
+              "badge": "Sneakers",
+              "offeringId": "Lagos Street High"
+            },
+            {
+              "id": "shop-mono-white-classic",
+              "name": "Mono White Classic",
+              "description": "Sneakers",
+              "price": {
+                "amount": 36000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/stride-4/800/800",
+                "alt": "Mono White Classic sneakers"
+              },
+              "badge": "Sneakers",
+              "offeringId": "Mono White Classic"
+            },
+            {
+              "id": "shop-trail-grip-pro",
+              "name": "Trail Grip Pro",
+              "description": "Sneakers",
+              "price": {
+                "amount": 52000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/stride-5/800/800",
+                "alt": "Trail Grip Pro sneakers"
+              },
+              "badge": "Sneakers",
+              "offeringId": "Trail Grip Pro"
+            },
+            {
+              "id": "shop-slide-comfort-black",
+              "name": "Slide Comfort Black",
+              "description": "Sneakers",
+              "price": {
+                "amount": 12000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/stride-6/800/800",
+                "alt": "Slide Comfort Black sandals"
+              },
+              "badge": "Sneakers",
+              "offeringId": "Slide Comfort Black"
+            },
+            {
+              "id": "shop-slide-comfort-sand",
+              "name": "Slide Comfort Sand",
+              "description": "Sneakers",
+              "price": {
+                "amount": 12000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/stride-7/800/800",
+                "alt": "Slide Comfort Sand sandals"
+              },
+              "badge": "Sneakers",
+              "offeringId": "Slide Comfort Sand"
+            },
+            {
+              "id": "shop-kids-velcro-sneaker",
+              "name": "Kids Velcro Sneaker",
+              "description": "Sneakers",
+              "price": {
+                "amount": 18000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/stride-8/800/800",
+                "alt": "Kids Velcro Sneaker"
+              },
+              "badge": "Sneakers",
+              "offeringId": "Kids Velcro Sneaker"
+            },
+            {
+              "id": "shop-canvas-low-navy",
+              "name": "Canvas Low Navy",
+              "description": "Sneakers",
+              "price": {
+                "amount": 22000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/stride-9/800/800",
+                "alt": "Canvas Low Navy sneakers"
+              },
+              "badge": "Sneakers",
+              "offeringId": "Canvas Low Navy"
+            },
+            {
+              "id": "shop-canvas-low-red",
+              "name": "Canvas Low Red",
+              "description": "Sneakers",
+              "price": {
+                "amount": 22000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/stride-10/800/800",
+                "alt": "Canvas Low Red sneakers"
+              },
+              "badge": "Sneakers",
+              "offeringId": "Canvas Low Red"
+            },
+            {
+              "id": "shop-chunky-platform-white",
+              "name": "Chunky Platform White",
+              "description": "Sneakers",
+              "price": {
+                "amount": 47000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/stride-11/800/800",
+                "alt": "Chunky Platform White sneakers"
+              },
+              "badge": "Sneakers",
+              "offeringId": "Chunky Platform White"
+            },
+            {
+              "id": "shop-leather-court-tan",
+              "name": "Leather Court Tan",
+              "description": "Sneakers",
+              "price": {
+                "amount": 55000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/stride-12/800/800",
+                "alt": "Leather Court Tan sneakers"
+              },
+              "badge": "Sneakers",
+              "offeringId": "Leather Court Tan"
+            },
+            {
+              "id": "shop-running-sock-3-pack",
+              "name": "Running Sock 3-pack",
+              "description": "Sneakers",
+              "price": {
+                "amount": 4500,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/stride-13/800/800",
+                "alt": "Running Sock 3-pack"
+              },
+              "badge": "Sneakers",
+              "offeringId": "Running Sock 3-pack"
+            },
+            {
+              "id": "shop-crew-sock-5-pack",
+              "name": "Crew Sock 5-pack",
+              "description": "Sneakers",
+              "price": {
+                "amount": 6000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/stride-14/800/800",
+                "alt": "Crew Sock 5-pack"
+              },
+              "badge": "Sneakers",
+              "offeringId": "Crew Sock 5-pack"
+            },
+            {
+              "id": "shop-shoe-cleaning-kit",
+              "name": "Shoe Cleaning Kit",
+              "description": "Sneakers",
+              "price": {
+                "amount": 8500,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/stride-15/800/800",
+                "alt": "Shoe Cleaning Kit"
+              },
+              "badge": "Sneakers",
+              "offeringId": "Shoe Cleaning Kit"
+            },
+            {
+              "id": "shop-sneaker-deodoriser",
+              "name": "Sneaker Deodoriser",
+              "description": "Accessories and apparel",
+              "price": {
+                "amount": 3500,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/stride2-1/800/800",
+                "alt": "Sneaker Deodoriser"
+              },
+              "badge": "Accessories and apparel",
+              "offeringId": "Sneaker Deodoriser"
+            },
+            {
+              "id": "shop-replacement-laces",
+              "name": "Replacement Laces (pair)",
+              "description": "Accessories and apparel",
+              "price": {
+                "amount": 1500,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/stride2-2/800/800",
+                "alt": "Replacement Laces, pair"
+              },
+              "badge": "Accessories and apparel",
+              "offeringId": "Replacement Laces (pair)"
+            },
+            {
+              "id": "shop-insole-memory-foam",
+              "name": "Insole Memory Foam",
+              "description": "Accessories and apparel",
+              "price": {
+                "amount": 5500,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/stride2-3/800/800",
+                "alt": "Insole Memory Foam"
+              },
+              "badge": "Accessories and apparel",
+              "offeringId": "Insole Memory Foam"
+            },
+            {
+              "id": "shop-gym-duffel-bag",
+              "name": "Gym Duffel Bag",
+              "description": "Accessories and apparel",
+              "price": {
+                "amount": 28000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/stride2-4/800/800",
+                "alt": "Gym Duffel Bag"
+              },
+              "badge": "Accessories and apparel",
+              "offeringId": "Gym Duffel Bag"
+            },
+            {
+              "id": "shop-cap-logo-black",
+              "name": "Cap Logo Black",
+              "description": "Accessories and apparel",
+              "price": {
+                "amount": 9000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/stride2-5/800/800",
+                "alt": "Cap Logo Black"
+              },
+              "badge": "Accessories and apparel",
+              "offeringId": "Cap Logo Black"
+            },
+            {
+              "id": "shop-cap-logo-cream",
+              "name": "Cap Logo Cream",
+              "description": "Accessories and apparel",
+              "price": {
+                "amount": 9000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/stride2-6/800/800",
+                "alt": "Cap Logo Cream"
+              },
+              "badge": "Accessories and apparel",
+              "offeringId": "Cap Logo Cream"
+            },
+            {
+              "id": "shop-hoodie-heavy-grey",
+              "name": "Hoodie Heavy Grey",
+              "description": "Accessories and apparel",
+              "price": {
+                "amount": 32000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/stride2-7/800/800",
+                "alt": "Hoodie Heavy Grey"
+              },
+              "badge": "Accessories and apparel",
+              "offeringId": "Hoodie Heavy Grey"
+            },
+            {
+              "id": "shop-hoodie-heavy-black",
+              "name": "Hoodie Heavy Black",
+              "description": "Accessories and apparel",
+              "price": {
+                "amount": 32000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/stride2-8/800/800",
+                "alt": "Hoodie Heavy Black"
+              },
+              "badge": "Accessories and apparel",
+              "offeringId": "Hoodie Heavy Black"
+            },
+            {
+              "id": "shop-joggers-tapered",
+              "name": "Joggers Tapered",
+              "description": "Accessories and apparel",
+              "price": {
+                "amount": 25000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/stride2-9/800/800",
+                "alt": "Joggers Tapered"
+              },
+              "badge": "Accessories and apparel",
+              "offeringId": "Joggers Tapered الإ"
+            }
+          ],
+          "itemAction": "whatsapp",
+          "itemActionLabel": "Order"
+        },
+        {
+          "id": "shop-help",
+          "tone": "primary",
+          "eyebrow": "NEED A HAND?",
+          "type": "cta_banner",
+          "variant": "split",
+          "heading": "Not sure which size or style to choose?",
+          "body": "Ask us about availability, sizing or delivery. For an order, send the item name on WhatsApp.",
+          "cta": {
+            "label": "Ask about sizing",
+            "action": {
+              "kind": "chat",
+              "prompt": "Hi, I’m looking for a size or style. Can you help me check what’s available?"
+            }
+          },
+          "secondaryCta": {
+            "label": "Order on WhatsApp",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hi Stride Kicks Lagos, I’d like to order. Please help me check availability and sizing."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "contact",
+      "slug": "contact",
+      "title": "Contact",
+      "description": "Visit Stride Kicks Lagos in Surulere or get in touch about an order.",
+      "sections": [
+        {
+          "id": "contact-details",
+          "tone": "surface",
+          "eyebrow": "STRIDE KICKS LAGOS",
+          "type": "contact",
+          "variant": "card",
+          "heading": "Come by in Surulere",
+          "body": "Visit us at 12 Adeniran Ogunsanya Street, Surulere, Lagos, or message us about a pair, size or order.",
+          "showMap": true,
+          "showHours": true,
+          "showWhatsappButton": true,
+          "showChatButton": true
+        }
+      ]
+    }
+  ]
+}

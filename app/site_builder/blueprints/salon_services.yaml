@@ -1,0 +1,166 @@
+id: salon_services
+label: Salon, spa, barber, beauty and wellness services (appointment based)
+when_to_use: >
+  The owner sells time, not stock: hair, nails, makeup, massage, barbering. Customers want to see
+  services with price and duration, and book a slot (usually by WhatsApp).
+art_direction: >
+  Calm, polished, a little indulgent. Soft light, plenty of air, a single warm accent. The service
+  menu should read like a spa menu: grouped, priced, with duration as quiet secondary text. The
+  customer should feel looked after before they arrive. Trust comes from real reviews and clear
+  booking steps, not from adjectives.
+styles:
+  - family: bloom
+    choose_when: >
+      Soft, feminine, friendly beauty (hair, nails, makeup, kids' salons). Rounded, pastel-adjacent
+      but grown-up: use deeper rose/mauve/sage rather than baby pink.
+    fonts: friendly-rounded
+    radius: lg
+    density: spacious
+    buttons: pill
+    motion: subtle
+  - family: atelier
+    choose_when: >
+      Luxury, bridal, high-end spa, "polished and expensive". Editorial serif, hairline rules, deep
+      neutrals with a metallic accent.
+    fonts: editorial-serif
+    radius: sm
+    density: spacious
+    buttons: solid
+    motion: subtle
+  - family: slate
+    choose_when: Barbershops, grooming for men, minimalist clinics. Clean sans, cool or charcoal palette.
+    fonts: modern-sans
+    radius: md
+    density: comfortable
+    buttons: solid
+    motion: subtle
+  - family: pulse
+    choose_when: Trend-led nail bars, braid studios with a young street-style clientele. Bold, high contrast, dark theme possible.
+    fonts: bold-grotesk
+    radius: full
+    density: comfortable
+    buttons: pill
+    motion: lively
+palette:
+  derive_from_brand: >
+    If the brief has a brand colour, make it `primary` (deepen it if it fails 4.5:1 against the
+    background; a soft pink usually must go deeper to a rose or mulberry). Choose `accent` as a
+    champagne/gold or a complementary clay. Background is a warm blush-tinted ivory, not white.
+  when_no_brand_colors: >
+    Pick a fallback matching the tone: rose and champagne (default), sage and sand (calm/spa),
+    mauve and clay (bridal/warm), orchid noir (luxury, dark).
+  rules:
+    - background and text at least 7:1; muted at least 4.5:1 on background AND surface.
+    - primary at least 4.5:1 against background.
+    - Avoid saturated bubblegum pink and generic corporate blue.
+  fallbacks:
+    - name: Rose and champagne
+      mood: soft, luxurious, grown-up (default)
+      primary: "#9a3d5b"
+      accent: "#c9a36a"
+      background: "#fff8f6"
+      surface: "#f9e8e6"
+      text: "#2d1d20"
+      muted: "#6f5559"
+    - name: Orchid noir
+      mood: luxury, evening, bridal glam (dark theme)
+      primary: "#e7b4cf"
+      accent: "#c9a36a"
+      background: "#17121b"
+      surface: "#241c2b"
+      text: "#f6eef3"
+      muted: "#b9a8b8"
+    - name: Sage and sand
+      mood: calm, spa, natural hair care
+      primary: "#46604a"
+      accent: "#c58b6a"
+      background: "#f8f6f0"
+      surface: "#e9eadc"
+      text: "#22281f"
+      muted: "#5c6552"
+    - name: Mauve and clay
+      mood: warm, bridal, feminine
+      primary: "#7b3f58"
+      accent: "#d9a68c"
+      background: "#faf5f4"
+      surface: "#efe1de"
+      text: "#2a1c1e"
+      muted: "#6b5457"
+pages:
+  - slug: ""
+    title: Home
+    nav_label: Home
+    purpose: Create desire and trust, then move to booking.
+    sections:
+      - hero: >
+          variant split or editorial with the best interior/work image. Headline is a promise
+          about the experience that the brief supports (e.g. appointment-only, no long waits).
+          primaryCta = book on WhatsApp (prefilled "I'd like to book ..."), secondaryCta = anchor to services.
+      - feature_list: >
+          Why book here, 3-4 points that are TRUE per the brief (appointments, no waiting, bridal
+          trials, bring your own hair). Icons variant.
+      - price_list: >
+          "Services" preview: the main categories with price and a short duration/detail if the
+          brief states one. variant cards or columns. cta = book on WhatsApp.
+      - gallery: when 3+ images exist.
+      - testimonials: only from brief.reviews, verbatim, with the given rating. Otherwise OMIT.
+      - faq: only from brief.faqs.
+      - cta_banner: Book your slot (WhatsApp) and ask a question (chat).
+      - contact: address, hours, WhatsApp, chat, map when address exists.
+  - slug: services
+    title: Services and prices
+    nav_label: Services
+    purpose: Complete priced service menu.
+    sections:
+      - price_list: >
+          One group per brief category (Hair, Nails, Makeup, Bridal). Items with price and detail
+          (duration) ONLY where the brief states them. Items without a price in the brief show no
+          price (never guess; description can say "call for availability" only if the brief does).
+      - cta_banner: Book on WhatsApp.
+  - slug: bridal
+    title: Bridal
+    nav_label: Bridal
+    optional: true
+    purpose: Only when the brief has bridal items; a calm page that sells the trial.
+    sections:
+      - feature_list: What a bridal booking includes, from the brief's bridal offerings only.
+      - cta_banner: Book a trial or ask for date availability.
+navigation: Home, Services, (Bridal). Contact details live on the home page, so there is NO Contact nav item unless you also create a contact page (a nav item can only point to a page, never to a section). Header CTA is "Book now" on WhatsApp. Max 5.
+cta_strategy:
+  primary: whatsapp booking with a prefilled message naming the service when on a service page.
+  secondary: chat for "which service is right for me" and availability questions.
+  rules:
+    - 'Say Book, not Order. Label examples: Book on WhatsApp, Reserve your slot.'
+    - Never invent opening slots, discounts, deposits or cancellation policies.
+    - If WhatsApp is absent, use chat as primary.
+section_rhythm: >
+  Airy: hero (default) -> why (surface) -> services (default) -> reviews (primary or inverted
+  for contrast) -> faq -> banner -> contact. Spacious density.
+image_strategy: >
+  Use brief.images only. Hero: interior or finished-work image. Alt text names the service
+  ("Neat knotless braids, mid-back length"). Never invent URLs.
+copy_voice:
+  principles:
+    - Calm confidence. Sentences that slow the reader down; one idea each.
+    - Sell the feeling of being looked after, backed by the real operational facts (appointments, no waiting).
+    - Address one person ("you"), name the occasion (bridal trial, event glam) only when in the brief.
+    - Service descriptions: what is done, in plain words, no jargon pile-up.
+    - Reviews carry the emotional proof. Do not write your own.
+  do:
+    - '"By appointment, so you are never waiting around."'
+    - '"Bring your own hair or buy ours."  (if the brief says so)'
+    - '"Your bridal trial, before the big day."'
+  dont:
+    - '"Welcome to our salon"'
+    - '"Your beauty is our passion" / "transform your look" / "pamper yourself"'
+    - '"Best salon in Abuja" / years of experience / certified stylists unless in the brief'
+    - Made-up durations, prices, offers or stylist names
+  examples:
+    - bad: "Welcome to Glow Beauty Lounge, where beauty meets excellence."
+      good: "Hair, nails and makeup in Wuse 2, by appointment so nobody waits."
+    - bad: "Book now for amazing discounts!"
+      good: "Pick a service, tap Book, and your message to us is already written."
+omit_when_missing:
+  - durations and prices that the brief does not give
+  - testimonials when brief.reviews is empty
+  - bridal page when there are no bridal offerings

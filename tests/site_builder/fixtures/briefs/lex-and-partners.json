@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "userPrompt": "We are a small law and tax advisory firm in Ikeja, Lagos, 3 lawyers and one chartered accountant. We help small businesses and startups with company registration (CAC), contracts, trademark, tax filing and compliance, and also do employment and tenancy matters for individuals. Our clients are mostly SMEs who dont know where to start. We want a serious but approachable website. Not stiff, not those boring law firm sites with gavel pictures and scales of justice. People should be able to book a consultation or send us a message. Initial consultation is 30 minutes, please dont put prices because we quote per matter. Navy is our colour but we are open to something fresher.",
+  "business": {
+    "name": "Lex & Partners",
+    "industry": "Law and tax advisory firm",
+    "description": "Small law and tax advisory firm in Ikeja, Lagos. Three lawyers and a chartered accountant helping SMEs and startups with company registration, contracts, trademarks, tax and compliance, plus employment and tenancy matters for individuals. Fees are quoted per matter.",
+    "city": "Lagos",
+    "country": "Nigeria",
+    "language": "en",
+    "currency": "NGN",
+    "tone": "serious but approachable, plain English"
+  },
+  "brand": {
+    "colors": ["#14213d"]
+  },
+  "offerings": [
+    { "name": "Company Registration (CAC)", "description": "Business name or limited company registration with CAC, including post-incorporation guidance.", "category": "Business" },
+    { "name": "Contracts and Agreements", "description": "Drafting and review of service, supplier, employment and partnership agreements.", "category": "Business" },
+    { "name": "Trademark Registration", "description": "Search and registration of your brand name and logo.", "category": "Business" },
+    { "name": "Tax Filing and Compliance", "description": "Annual returns, VAT, PAYE and general tax advisory by our chartered accountant.", "category": "Tax" },
+    { "name": "Employment Matters", "description": "Employment contracts, disputes and exits for employers and employees.", "category": "Individuals" },
+    { "name": "Tenancy and Property Matters", "description": "Tenancy agreements, notices and disputes.", "category": "Individuals" }
+  ],
+  "faqs": [
+    { "q": "How long is the first consultation?", "a": "30 minutes." },
+    { "q": "How do you charge?", "a": "Fees are quoted per matter after we understand what you need. We do not publish a fixed price list." },
+    { "q": "Who do you work with?", "a": "Mostly small businesses and startups, and individuals with employment or tenancy matters." }
+  ],
+  "reviews": [],
+  "contact": {
+    "whatsapp": "2348000000001",
+    "phone": "+234 800 000 0003",
+    "email": "enquiries@lexpartners.example.com",
+    "address": "5 Allen Avenue, Ikeja, Lagos",
+    "hours": [
+      { "days": "Mon-Fri", "hours": "9am-5pm" }
+    ]
+  },
+  "goals": ["contact", "book"],
+  "images": [
+    "https://picsum.photos/seed/lex-office/1200/800",
+    "https://picsum.photos/seed/lex-meeting/1200/800",
+    "https://picsum.photos/seed/lex-desk/1200/800"
+  ],
+  "chat": {}
+}

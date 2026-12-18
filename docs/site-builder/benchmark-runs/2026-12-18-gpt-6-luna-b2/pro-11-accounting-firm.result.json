@@ -1,0 +1,60 @@
+{
+  "brief": "pro-11-accounting-firm",
+  "expected_blueprint": "professional_services",
+  "tags": [
+    "brand-colours"
+  ],
+  "notices": [],
+  "metrics": {
+    "blueprint": "professional_services",
+    "provider": "openai",
+    "model": "gpt-6-luna",
+    "ok": true,
+    "code": null,
+    "first_pass_valid": true,
+    "repairs": 0,
+    "lint_repairs": 0,
+    "effort_downgrades": 0,
+    "strict_level": 1,
+    "schema_fallbacks": 1,
+    "calls": 1,
+    "input_tokens": 11476,
+    "output_tokens": 2991,
+    "reasoning_tokens": 253,
+    "seconds": 17.81,
+    "usd": 0.002643,
+    "cost_unknown": false,
+    "warnings": 0,
+    "errors": 0,
+    "fixes": []
+  },
+  "code": null,
+  "message": null,
+  "findings": [],
+  "evaluation": {
+    "auto_fails": [],
+    "required_missing": [],
+    "warnings": [],
+    "stats": {
+      "pages": 3,
+      "sections": 12,
+      "section_types": [
+        "about",
+        "contact",
+        "cta_banner",
+        "faq",
+        "feature_list",
+        "hero",
+        "testimonials"
+      ],
+      "offerings_shown": 5,
+      "offerings_in_brief": 5,
+      "nav_items": 3,
+      "theme": {
+        "style": "slate",
+        "fonts": "modern-sans"
+      }
+    },
+    "clean": true
+  }
+}

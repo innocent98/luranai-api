@@ -1,0 +1,61 @@
+{
+  "brief": "restaurant-05-suya-sparse",
+  "expected_blueprint": "restaurant",
+  "tags": [
+    "sparse",
+    "no-brand-colour"
+  ],
+  "notices": [],
+  "metrics": {
+    "blueprint": "restaurant",
+    "provider": "openai",
+    "model": "gpt-6-luna",
+    "ok": true,
+    "code": null,
+    "first_pass_valid": true,
+    "repairs": 0,
+    "lint_repairs": 0,
+    "effort_downgrades": 0,
+    "strict_level": 1,
+    "schema_fallbacks": 1,
+    "calls": 1,
+    "input_tokens": 11132,
+    "output_tokens": 1464,
+    "reasoning_tokens": 308,
+    "seconds": 11.24,
+    "usd": 0.001845,
+    "cost_unknown": false,
+    "warnings": 0,
+    "errors": 0,
+    "fixes": [
+      "contact.address: removed (not in brief)",
+      "contact.social: replaced with brief socials"
+    ]
+  },
+  "code": null,
+  "message": null,
+  "findings": [],
+  "evaluation": {
+    "auto_fails": [],
+    "required_missing": [],
+    "warnings": [],
+    "stats": {
+      "pages": 1,
+      "sections": 4,
+      "section_types": [
+        "contact",
+        "cta_banner",
+        "feature_list",
+        "hero"
+      ],
+      "offerings_shown": 0,
+      "offerings_in_brief": 0,
+      "nav_items": 1,
+      "theme": {
+        "style": "pulse",
+        "fonts": "bold-grotesk"
+      }
+    },
+    "clean": true
+  }
+}

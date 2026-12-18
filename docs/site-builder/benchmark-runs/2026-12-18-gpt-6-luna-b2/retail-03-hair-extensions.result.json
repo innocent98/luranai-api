@@ -1,0 +1,65 @@
+{
+  "brief": "retail-03-hair-extensions",
+  "expected_blueprint": "retail_store",
+  "tags": [
+    "no-brand-colour"
+  ],
+  "notices": [],
+  "metrics": {
+    "blueprint": "retail_store",
+    "provider": "openai",
+    "model": "gpt-6-luna",
+    "ok": true,
+    "code": null,
+    "first_pass_valid": true,
+    "repairs": 0,
+    "lint_repairs": 0,
+    "effort_downgrades": 0,
+    "strict_level": 1,
+    "schema_fallbacks": 1,
+    "calls": 1,
+    "input_tokens": 12296,
+    "output_tokens": 5066,
+    "reasoning_tokens": 227,
+    "seconds": 28.58,
+    "usd": 0.003763,
+    "cost_unknown": false,
+    "warnings": 1,
+    "errors": 0,
+    "fixes": []
+  },
+  "code": null,
+  "message": null,
+  "findings": [
+    "contrast_accent: theme.palette.accent: accent #e8a0a8 on background is 1.98:1 (decorative use only, needs 3.0:1 to be safe for large text)"
+  ],
+  "evaluation": {
+    "auto_fails": [],
+    "required_missing": [],
+    "warnings": [
+      "contrast_accent: theme.palette.accent: accent #e8a0a8 on background is 1.98:1 (decorative use only, needs 3.0:1 to be safe for large text)"
+    ],
+    "stats": {
+      "pages": 3,
+      "sections": 11,
+      "section_types": [
+        "about",
+        "contact",
+        "cta_banner",
+        "faq",
+        "feature_list",
+        "hero",
+        "product_grid",
+        "testimonials"
+      ],
+      "offerings_shown": 10,
+      "offerings_in_brief": 10,
+      "nav_items": 3,
+      "theme": {
+        "style": "bloom",
+        "fonts": "friendly-rounded"
+      }
+    },
+    "clean": true
+  }
+}
