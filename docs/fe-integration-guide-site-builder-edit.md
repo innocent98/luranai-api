@@ -398,6 +398,7 @@ Response **200**:
 * `edit_limit_reached` (**403**): the plan's monthly AI edits are used. `limit`, `used` and `resets_at` are in the body. Offer direct editing and an upgrade. **Direct edits still work at the limit** (capture `ops-at-limit`). **SEEDED**: 30 succeeded edit jobs were written to the ledger to reach the Free allowance; the answer is real.
 * `too_many_failed_edits` and `too_many_declined_edits` (**429**): an abuse guard. A tenant whose requests keep failing or being declined (30 and 200 a month by default) is told to use the editor or wait for next month. **SEEDED** ledger rows; the answers are real. Show `message` as is.
 * `rate_limited` (**429**) has `retry_after_seconds`; it is a different shape from the two above (no `resets_at`).
+* **`edit_busy` (429)** and **`editor_busy` (429)** (added after the security review; **NOT LIVE**, covered by `tests/site_builder/test_edit_api.py`; shape = the same `{"code", "message", "retry_after_seconds"}` as `rate_limited`, plus a `Retry-After` header): an AI edit holds a server thread while the model answers, so at most **2 edits per tenant** (`edit_busy`, `Retry-After: 5`) and 12 for the whole API (`editor_busy`, `Retry-After: 10`) run at once. Keep the input disabled while an edit is in flight (as already advised), and on either code wait `retry_after_seconds` and resend **with the same `Idempotency-Key`**. Nothing was charged and the model was not called. Direct ops are not limited this way.
 * **503 `model_error`** (the AI provider failed or timed out; **NOT LIVE**: needs the provider to fail mid-call, covered by tests, shape from `app/site_builder/edits.py` `PUBLIC_MESSAGES`): body `{"code": "model_error", "message": "..."}`. It is free and stored: retrying the same key returns the same 503. **Send a new key to try again.**
 * **403 for a viewer**: note this one is FastAPI's own shape `{"detail": "..."}`, not `{"code", "message"}`. Handle both shapes.
 
@@ -598,7 +599,7 @@ No version is written, nothing changes, **not an error**. Do not add an undo ent
 | `35` | **404** | `{"code": "site_not_found", "message": "Site not found"}` |
 
 * **`edit_invalid` (422)** has `errors`: a list of `{code, op_index, message, path?}`. `op_index` is the position in your `ops` list, or `null` when the problem is in the whole result (`path` then points at the field, for example `contact.email`). Nothing was applied, including the ops before the faulty one. Show field errors next to the field.
-* **`edit_refused` (422)**: the change itself is not allowed (`reason`: `unsafe_text`, or `bulk_link_rewrite`). It is not the owner's typo: do not offer "fix and retry"; show `message`.
+* **`edit_refused` (422)**: the change itself is not allowed (`reason`: `unsafe_text`, or `bulk_link_rewrite`). It is also the answer when `confirm_mass_delete: true` is sent with ops that are unsafe for another reason: confirming waives ONLY the mass-delete question, never these checks. It is not the owner's typo: do not offer "fix and retry"; show `message`.
 * **`confirmation_required` (409)**: the ops would remove half or more of the sections (at least 3). Show "This removes 7 of 13 sections. Remove them?" (`removed`, `total`). On yes, **resend the same body with `confirm_mass_delete: true`**.
 * **`ops: []` is a FastAPI validation error** (`{"detail": [...]}`), not our shape.
 
@@ -756,6 +757,12 @@ Response **200**:
 4. **Error shapes differ**: our errors are `{"code", "message", ...}`; FastAPI's own are `{"detail": ...}` (viewer 403, empty `ops`, unknown field).
 5. **`resets_at`** is on the plan-limit and cap errors only; **`retry_after_seconds`** only on `rate_limited`.
 6. **`changes[].id` and `label` may be absent** for areas that are not a section or page (`meta`, `theme`); `fields` lists what changed.
+
+## 7b. Model-written text is untrusted: render it as PLAIN TEXT
+
+`reason`, `suggestion`, `question` (and the `summary` of an applied edit) are written by the AI model, and the model can be steered by text on the site or in the request. The API therefore cuts each to **200 characters** and replaces it with a fixed sentence when it contains a URL, an e-mail address, a phone number, a domain, markup (`<` or `>`) or script text (`This request is not supported.` for `reason`, no suggestion, `Could you say a little more about the change you want?` for `question`, `Made the requested change.` for `summary`). That is a second line of defence, not the first: **the frontend must render all four as plain text** (React text nodes; never `dangerouslySetInnerHTML`, never auto-linking, never markdown rendering).
+
+Two more answers the owner can now see: a request that would **replace most of a list** (for example 5 gallery images cut to 1) comes back as a `clarify` ("That would remove 4 of 5 items from 'home-gallery' (images). Which items should I remove?"), the same way a mass section delete does.
 
 ## 8. UX consequences you must surface
 

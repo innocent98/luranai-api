@@ -732,6 +732,7 @@ Docs: SOP `docs/sop/site_builder_generation.md`; FE guide `docs/fe-integration-g
 
 ## Site Builder, editing (B3) — BUILT 2026-12-18 on `feature/site-builder-edit` (stacked on B2 #279), PR open, NOT merged
 Docs: SOP `docs/sop/site_builder_edit.md`; FE guide `docs/fe-integration-guide-site-builder-edit.md` (41 live captures against the real API and model); eval run `docs/site-builder/edit-evals/2026-12-18-gpt-6-luna-b3/`.
+- [x] Opus review of #282 fixed 2026-12-19 (1 High, 3 Medium, 3 Low): action walk is generic (`price_list.itemCta` link bypass, also fixed in the generation lint), mass-delete confirmation waives only itself, model text capped and sanitised, per-tenant and global in-flight limit for AI edits, hostile-text pattern shared, phone runs matched singly, blind array replacement and big item drops handled. See `docs/sop/site_builder_edit.md`
 - [x] Python port of `applyEditOps` (`edit_engine.py`), proven by all 70 shared `fixtures/contract/ops` files (result, error set, safety label); validator learned `anyOf` and `null`
 - [x] Safety verdicts (mass delete needs confirmation, bulk link rewrite and unsafe text refused), platform fields (`chat.tenantId` / `publicKey`) uneditable, AI additions grounded in the site or the owner's message
 - [x] `POST /sites/{id}/edit` (AI chat edit, synchronous, `Idempotency-Key` + `base_version_id` required, one repair), outcomes applied / unsupported / clarify / noop / rejected, `changes` derived from the specs

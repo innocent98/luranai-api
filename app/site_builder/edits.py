@@ -166,13 +166,6 @@ def apply_direct(
         return _result(service, site, None, changed=False, changes=[])
 
     verdict = evaluate_edit_safety(before, after)
-    if verdict["verdict"] == "refused":
-        raise SiteError(
-            422,
-            "edit_refused",
-            "That change was refused because it is not safe for a public site.",
-            reason=verdict["code"],
-        )
     if verdict["verdict"] == "needs_confirmation" and not confirm_mass_delete:
         raise SiteError(
             409,
@@ -180,6 +173,17 @@ def apply_direct(
             f"This removes {verdict['removed']} of {verdict['total']} sections. Confirm to continue.",
             removed=verdict["removed"],
             total=verdict["total"],
+        )
+    # Confirming waives ONLY the mass delete: whatever else is wrong with the edit still refuses it.
+    refusal = verdict["code"] if verdict["verdict"] == "refused" else None
+    if refusal is None and verdict["verdict"] == "needs_confirmation" and verdict.get("also"):
+        refusal = verdict["also"][0]
+    if refusal is not None:
+        raise SiteError(
+            422,
+            "edit_refused",
+            "That change was refused because it is not safe for a public site.",
+            reason=refusal,
         )
 
     changes = describe_changes(before, after)

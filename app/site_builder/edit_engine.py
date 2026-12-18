@@ -397,7 +397,16 @@ def _collect_strings(value: Any, out: dict[str, None] | None = None) -> dict[str
 def new_unsafe_strings(before: dict[str, Any], after: dict[str, Any]) -> list[str]:
     """The offending strings the edit introduced, if any."""
     old = _collect_strings(before)
-    return [s for s in _collect_strings(after) if s not in old and _UNSAFE_TEXT.search(s)]
+    from app.site_builder.grounding import fold
+    from app.site_builder.linter import _HOSTILE_RE
+
+    # The renderer's own pattern (parity corpus) PLUS the generation lint's, applied to folded text
+    # (it also catches `javascript :`, `data: text/html`, `alert(` and injection residue).
+    return [
+        s
+        for s in _collect_strings(after)
+        if s not in old and (_UNSAFE_TEXT.search(s) or _HOSTILE_RE.search(fold(s)))
+    ]
 
 
 def removed_section_count(before: dict[str, Any], after: dict[str, Any]) -> int:
@@ -446,17 +455,27 @@ def evaluate_edit_safety(before: dict[str, Any], after: dict[str, Any]) -> dict[
     unsafe text). Priority when several apply: mass_delete, bulk_link_rewrite, unsafe_text."""
     gone = removed_section_count(before, after)
     total = sum(len(p["sections"]) for p in before["pages"])
-    if gone >= 3 and gone * 2 >= total:
-        return {
-            "verdict": "needs_confirmation",
-            "code": "mass_delete",
-            "removed": gone,
-            "total": total,
-        }
+    # All three are computed independently; `also` lists every OTHER one that applies, so a caller
+    # that waives the mass-delete confirmation can still see (and refuse on) the rest.
+    mass = gone >= 3 and gone * 2 >= total
     host = bulk_link_rewrite_host(before, after)
-    if host:
-        return {"verdict": "refused", "code": "bulk_link_rewrite", "host": host}
     unsafe = new_unsafe_strings(before, after)
+    found: list[dict[str, Any]] = []
+    if mass:
+        found.append(
+            {
+                "verdict": "needs_confirmation",
+                "code": "mass_delete",
+                "removed": gone,
+                "total": total,
+            }
+        )
+    if host:
+        found.append({"verdict": "refused", "code": "bulk_link_rewrite", "host": host})
     if unsafe:
-        return {"verdict": "refused", "code": "unsafe_text", "strings": unsafe}
-    return {"verdict": "ok"}
+        found.append({"verdict": "refused", "code": "unsafe_text", "strings": unsafe})
+    if not found:
+        return {"verdict": "ok"}
+    primary = dict(found[0])
+    primary["also"] = [f["code"] for f in found[1:]]
+    return primary

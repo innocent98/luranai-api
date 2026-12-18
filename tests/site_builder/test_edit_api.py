@@ -915,3 +915,100 @@ def test_every_changing_route_commits(pg_client, db_session, owner, site, monkey
             undone["redo_version_id"],
         )
     )
+
+
+# --- review fixes (PR #282): confirming a mass delete waives ONLY the mass delete -----------------
+
+
+def test_a_confirmed_mass_delete_does_not_waive_the_unsafe_text_check(pg_client, owner, site):
+    _, _, headers = owner
+    ids = ["home-why", "home-gallery", "home-reviews", "home-faq", "services-booking",
+           "bridal-includes", "bridal-booking"]  # fmt: skip
+    ops = [{"op": "remove_section", "sectionId": i} for i in ids]
+    ops.append({"op": "update_meta", "meta": {"tagline": "<img src=x onerror=alert(1)>"}})
+    r = post_ops(pg_client, headers, site, ops, confirm_mass_delete=True)
+    assert r.status_code == 422 and r.json()["code"] == "edit_refused"
+    assert r.json()["reason"] == "unsafe_text"
+    # Without the confirmation the owner is first asked about the delete, then refused on the rest.
+    again = post_ops(pg_client, headers, site, ops)
+    assert again.status_code == 409
+
+
+def test_a_confirmed_mass_delete_alone_still_goes_through(pg_client, owner, site):
+    _, _, headers = owner
+    ids = ["home-why", "home-gallery", "home-reviews", "home-faq", "services-booking",
+           "bridal-includes", "bridal-booking"]  # fmt: skip
+    ops = [{"op": "remove_section", "sectionId": i} for i in ids]
+    ops.append({"op": "update_meta", "meta": {"tagline": "Hello"}})
+    ok = post_ops(pg_client, headers, site, ops, confirm_mass_delete=True)
+    assert ok.status_code == 200  # the plain confirmed delete still works
+
+
+# --- review fixes (PR #282): at most a few AI edits in flight, per tenant and overall ---------------
+
+
+def _running_edit(db_session, tenant_id, site_id, *, age_s=0, status=SiteJobStatus.RUNNING):
+    from datetime import UTC, datetime, timedelta
+
+    job = SiteGenerationJob(
+        tenant_id=tenant_id,
+        site_id=UUID(site_id) if site_id else None,
+        kind=SiteJobKind.EDIT,
+        status=status,
+        idempotency_key=f"busy-{uuid4().hex[:12]}",
+    )
+    db_session.add(job)
+    db_session.flush()
+    job.created_at = datetime.now(UTC) - timedelta(seconds=age_s)
+    db_session.flush()
+    return job
+
+
+def test_a_third_edit_at_once_for_one_tenant_is_told_to_wait(pg_client, db_session, owner, site):
+    tenant, _, headers = owner
+    for _i in range(settings.SITE_BUILDER_EDIT_MAX_INFLIGHT_PER_TENANT):
+        _running_edit(db_session, tenant.id, site["id"])
+    fake = say(heading_edit())
+    r = post_edit(pg_client, headers, site)
+    assert r.status_code == 429 and r.json()["code"] == "edit_busy"
+    assert r.headers["Retry-After"] == "5"
+    assert fake.calls == []  # the model was never called, no job was reserved
+    assert len(jobs_for(db_session, site)) == settings.SITE_BUILDER_EDIT_MAX_INFLIGHT_PER_TENANT
+
+
+def test_a_stuck_old_job_does_not_block_the_tenant_forever(pg_client, db_session, owner, site):
+    tenant, _, headers = owner
+    for _i in range(3):
+        _running_edit(
+            db_session,
+            tenant.id,
+            site["id"],
+            age_s=settings.SITE_BUILDER_EDIT_INFLIGHT_WINDOW_S + 60,
+        )
+    say(heading_edit())
+    assert post_edit(pg_client, headers, site).status_code == 200
+
+
+def test_the_whole_api_has_a_cap_on_edits_in_flight(
+    pg_client, db_session, owner, site, monkeypatch
+):
+    tenant, _, headers = owner
+    monkeypatch.setattr(settings, "SITE_BUILDER_EDIT_MAX_INFLIGHT_GLOBAL", 1)
+    other, _other_user, _ = new_tenant(db_session)
+    _running_edit(db_session, other.id, None)
+    fake = say(heading_edit())
+    r = post_edit(pg_client, headers, site)
+    assert r.status_code == 429 and r.json()["code"] == "editor_busy"
+    assert r.headers["Retry-After"] == "10" and fake.calls == []
+
+
+def test_an_idempotent_retry_is_not_blocked_by_the_in_flight_limit(
+    pg_client, db_session, owner, site
+):
+    tenant, _, headers = owner
+    say(heading_edit())
+    assert post_edit(pg_client, headers, site).status_code == 200
+    for _i in range(settings.SITE_BUILDER_EDIT_MAX_INFLIGHT_PER_TENANT):
+        _running_edit(db_session, tenant.id, site["id"])
+    again = post_edit(pg_client, headers, site)  # same Idempotency-Key as before
+    assert again.status_code == 200

@@ -342,6 +342,12 @@ class Settings(BaseSettings):
     SITE_BUILDER_EDIT_MAX_OUTPUT_TOKENS: int = 6000
     SITE_BUILDER_EDIT_CALL_TIMEOUT_S: int = 45
     SITE_BUILDER_EDIT_MAX_REPAIRS: int = 1
+    # An AI edit holds one API thread for up to ~100 s while the model answers, so how many may run
+    # at once is capped per tenant and for the whole API (the pool is 40 threads). Rows older than
+    # the window are ignored (a crashed request must not block a tenant forever).
+    SITE_BUILDER_EDIT_MAX_INFLIGHT_PER_TENANT: int = 2
+    SITE_BUILDER_EDIT_MAX_INFLIGHT_GLOBAL: int = 12
+    SITE_BUILDER_EDIT_INFLIGHT_WINDOW_S: int = 180
     # Edits that spent tokens without changing the site: failed (the model's ops could not be applied)
     # and declined (unsupported, clarify, no change). Both are free for the tenant, so both are capped.
     SITE_BUILDER_MONTHLY_FAILED_EDITS_CAP: int = 30

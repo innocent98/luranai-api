@@ -44,6 +44,19 @@ B2 writes a site once. The product is the conversation after it: "make the hero 
 * Cost watch: `site_generation_jobs` rows of kind `edit` by `status` and `error_code` (`edit_rejected`, `unsupported`, `model_error`) and `cost_usd` by tenant.
 * Roll back: revert the branch; no migration. Versions written by edits (`source` `edit` / `direct`) stay valid history.
 
+## Opus review fixes (PR #282, 2026-12-19)
+One High, three Medium, three Low; each has a test that failed on the old code (`tests/site_builder/test_edit_review_fixes.py`, `test_edit_api.py`).
+| # | Finding | Fix |
+|---|---|---|
+| High 1 | An external link in `price_list.itemCta` passed grounding: `walk_actions` only knew five CTA keys and `_url_fields` skipped every `href` | `walk_actions` yields EVERY object whose `kind` is a contract action kind, anywhere in the spec (a contract change cannot hide one again); `edit_guard` no longer skips an `href` that is not a link action, and any other string that is a web address is denied by default. The generation lint shares `walk_actions`, so it is fixed too |
+| Medium 2 | `confirm_mass_delete=true` also waived the bulk-link and unsafe-text checks | `evaluate_edit_safety` computes all three independently (`also` lists the rest); `apply_direct` waives only `mass_delete` |
+| Medium 3 | Model text shown to the owner (`reason`, `suggestion`, `question`, `summary`) unchecked and unbounded | `editor.owner_text`: 200 characters, fixed sentence when it holds a URL, markup, e-mail, phone, domain or script text. The FE guide says to render it as plain text |
+| Medium 4 | `ai_edit_site` is a sync route holding a thread for up to ~105 s | `ledger._check_edit_inflight`: at most 2 AI edits in flight per tenant (429 `edit_busy`) and 12 overall (429 `editor_busy`), under the tenant lock; rows older than `SITE_BUILDER_EDIT_INFLIGHT_WINDOW_S` (180 s) are ignored so a crash cannot block anyone. Idempotent replays are not limited |
+| Low 5 | `_UNSAFE_TEXT` missed `javascript :`, `data: text`, `alert(`, injection residue | also applies the generation lint's hostile pattern to folded text |
+| Low 6 | Phone grounding matched concatenated digits | each phone-like run in the request is matched on its own |
+| Low 7 | `update_section` array replacement for sections the model saw only as a digest; big item drops | blind replacements are a repair problem (the full section is then shown); an edit that removes at least 3 items and at least half of a list of 4+ returns a `clarify` |
+New config: `SITE_BUILDER_EDIT_MAX_INFLIGHT_PER_TENANT` (2), `SITE_BUILDER_EDIT_MAX_INFLIGHT_GLOBAL` (12), `SITE_BUILDER_EDIT_INFLIGHT_WINDOW_S` (180). Rejected alternative for Medium 4: an async route with an async provider client (a larger change to the LLM layer; the cap bounds the exposure now). The global count is read without a lock (a safety valve, off by a few is fine).
+
 ## What counts against the monthly allowance
 Unchanged from the generation SOP, now enforced in code: **applied AI edits and generations count**; direct edits, undo and redo, and every unsupported / clarify / noop / rejected / failed AI answer do not.
 

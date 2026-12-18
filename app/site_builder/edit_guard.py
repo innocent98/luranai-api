@@ -14,6 +14,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from app.site_builder.grounding import PHONE_RUN_RE
 from app.site_builder.linter import (
     Finding,
     _brief_text,
@@ -26,6 +27,7 @@ from app.site_builder.linter import (
 )
 
 _URL_RE = re.compile(r"https://[^\s\"'<>]+", re.IGNORECASE)
+_WEB_ADDRESS = re.compile(r"^\s*(?:https?:)?//", re.IGNORECASE)
 _PLATFORM_CHAT_KEYS = ("tenantId", "publicKey")
 
 
@@ -51,18 +53,21 @@ def _all_strings(node: Any) -> set[str]:
     return out
 
 
-def _url_fields(node: Any, path: str = ""):
-    """Yield (path, key, value) for every `src`, `url` and `href` string."""
+def _url_fields(node: Any, path: str = "", parent: Any = None):
+    """Yield (path, key, value, parent) for every `src`, `url` and `href` string and for ANY other
+    string that is itself a web address (an unknown URL field is denied by default)."""
     if isinstance(node, dict):
         for key, value in node.items():
             sub = f"{path}.{key}" if path else key
-            if isinstance(value, str) and key in ("src", "url", "href"):
-                yield sub, key, value
+            if isinstance(value, str) and (
+                key in ("src", "url", "href") or _WEB_ADDRESS.match(value)
+            ):
+                yield sub, key, value, node
             else:
-                yield from _url_fields(value, sub)
+                yield from _url_fields(value, sub, node)
     elif isinstance(node, list):
         for i, value in enumerate(node):
-            yield from _url_fields(value, f"{path}.{i}")
+            yield from _url_fields(value, f"{path}.{i}", parent)
 
 
 def _price_amounts(node: Any) -> list[int | float]:
@@ -91,12 +96,17 @@ def ungrounded_additions(
 
     # Contact details may only be introduced by the owner naming them in the request.
     old_contact = before.get("contact") or {}
-    instruction_digits = _digits(instruction)
+    # Each phone-like run in the request is matched on its own: two short numbers, or digits spread
+    # across a sentence, must not add up to a number the owner never gave.
+    instruction_runs = [_digits(m.group(0)) for m in PHONE_RUN_RE.finditer(instruction)]
     instruction_low = instruction.lower()
     for key in ("phone", "whatsapp"):
         value = contact.get(key)
         if value and value != old_contact.get(key):
-            if len(_digits(str(value))) < 7 or _digits(str(value))[-9:] not in instruction_digits:
+            wanted = _digits(str(value))
+            if len(wanted) < 7 or not any(
+                len(run) >= 7 and wanted[-9:] in run for run in instruction_runs
+            ):
                 findings.append(
                     Finding(
                         "ungrounded_phone",
@@ -122,8 +132,10 @@ def ungrounded_additions(
     for path, action, _cta in walk_actions(after):
         if action.get("kind") == "link" and action.get("href") not in old_strings:
             findings += _href_findings(path, action.get("href", ""), seen_urls, contact)
-    for path, key, value in _url_fields(after):
-        if value in old_strings or key == "href":
+    for path, key, value, parent in _url_fields(after):
+        # A link action's href was judged above (`_href_findings`); any other href is not an action
+        # and gets no such pass.
+        if value in old_strings or (key == "href" and parent.get("kind") == "link"):
             continue
         if value.startswith("/") and not value.startswith("//"):
             continue

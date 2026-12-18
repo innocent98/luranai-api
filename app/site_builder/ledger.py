@@ -7,11 +7,11 @@ twice. On Postgres the limit check and the insert run under a per-tenant advisor
 concurrent requests cannot both squeeze under the last slot.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -85,6 +85,40 @@ def _check_edit_caps(db: Session, tenant_id: UUID) -> None:
         )
 
 
+def _check_edit_inflight(db: Session, tenant_id: UUID) -> None:
+    """Few AI edits at once per tenant and for the whole API: each holds a worker thread while the
+    model answers. Runs under the tenant lock, so two requests cannot both take the last slot; the
+    global count is read without a lock (it is a safety valve, an off-by-a-few is fine)."""
+    cutoff = datetime.now(UTC) - timedelta(seconds=settings.SITE_BUILDER_EDIT_INFLIGHT_WINDOW_S)
+    live = (
+        SiteGenerationJob.kind == SiteJobKind.EDIT,
+        SiteGenerationJob.status.in_([SiteJobStatus.QUEUED, SiteJobStatus.RUNNING]),
+        SiteGenerationJob.created_at >= cutoff,
+    )
+    per_tenant = db.scalar(
+        select(func.count())
+        .select_from(SiteGenerationJob)
+        .where(SiteGenerationJob.tenant_id == tenant_id, *live)
+    )
+    if per_tenant >= settings.SITE_BUILDER_EDIT_MAX_INFLIGHT_PER_TENANT:
+        raise SiteError(
+            429,
+            "edit_busy",
+            "An edit is already being made. Wait for it to finish, then try again.",
+            headers={"Retry-After": "5"},
+            retry_after_seconds=5,
+        )
+    everywhere = db.scalar(select(func.count()).select_from(SiteGenerationJob).where(*live))
+    if everywhere >= settings.SITE_BUILDER_EDIT_MAX_INFLIGHT_GLOBAL:
+        raise SiteError(
+            429,
+            "editor_busy",
+            "The editor is busy right now. Try again in a few seconds.",
+            headers={"Retry-After": "10"},
+            retry_after_seconds=10,
+        )
+
+
 def reserve_job(
     db: Session,
     entitlements: Entitlements,
@@ -125,6 +159,7 @@ def reserve_job(
                 job_id=str(running.id),
             )
     if kind == SiteJobKind.EDIT:
+        _check_edit_inflight(db, tenant_id)
         _check_edit_caps(db, tenant_id)
     else:
         cap = settings.SITE_BUILDER_MONTHLY_FAILED_JOBS_CAP
