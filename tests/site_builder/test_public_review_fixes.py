@@ -405,3 +405,32 @@ def test_unpublish_and_delete_switch_the_chat_key_off_and_publish_switches_it_on
     pg_client.post(f"{URL}/{site['id']}/unpublish", headers=headers)
     assert pg_client.delete(f"{URL}/{site['id']}", headers=headers).status_code == 204
     assert key_active() is False
+
+
+def test_only_a_super_admin_may_take_a_site_down(pg_client, db_session):
+    """Same gate as deactivating a tenant: a plain platform admin gets 403."""
+    from app.core.security import create_access_token
+    from app.db.models.platform_admin import PlatformAdmin, PlatformAdminRole
+
+    admin = PlatformAdmin(
+        email=f"support-{uuid.uuid4().hex[:8]}@testdomain.com",
+        hashed_password="not-a-real-hash",
+        full_name="Support",
+        role=PlatformAdminRole.ADMIN,
+        is_active=True,
+    )
+    db_session.add(admin)
+    db_session.commit()
+    token = create_access_token(
+        subject=str(admin.id),
+        additional_claims={"role": admin.role.value, "admin_type": "platform_admin"},
+    )
+    _, _, _, site = published_site(pg_client, db_session)
+    for action in ("suspend", "unsuspend"):
+        r = pg_client.post(
+            f"{ADMIN}/{site['id']}/{action}",
+            json={"reason": "Phishing page"},
+            headers=_admin(token),
+        )
+        assert r.status_code == 403, r.text
+    assert by_host(pg_client, host_of(site)).json()["state"] == "published"

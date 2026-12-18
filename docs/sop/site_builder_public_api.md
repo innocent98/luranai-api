@@ -25,7 +25,7 @@ B1 and B2 can build and publish a site, but nothing could serve it. The renderer
 |---|---|---|
 | M1 | The lapse sweep covered only the first 500 published sites (no cursor): later sites never got a clock and stayed live after the plan lapsed | `lapse.sweep` pages by `id > last` and commits per page; `public.build` also stamps `plan_lapsed_at` when it reads a lapsed site with no clock |
 | M2 | A suspended or deactivated tenant kept serving its sites | `public.build` treats `Tenant.status != active` as `suspended`/`abuse` (previews too); a `Tenant.status` change commits a purge of all that tenant's published and suspended sites (`site:` + `bound:`) |
-| M3 | Nothing set `SiteStatus.SUSPENDED` or purged on takedown | `takedown.suspend/unsuspend` + `POST /platform/site-builder/sites/{id}/suspend|unsuspend`: reason required, audit log row in the same transaction, chat key off/on, purge after commit |
+| M3 | Nothing set `SiteStatus.SUSPENDED` or purged on takedown | `takedown.suspend/unsuspend` + `POST /platform/site-builder/sites/{id}/suspend|unsuspend` (super admin only): reason required, audit log row in the same transaction, chat key off/on, purge after commit |
 | L4 | A custom-domain row on `*.SITES_BASE_DOMAIN` would shadow a slug | `hosts.custom_domain_error` (the future domain endpoint must call it) and `resolve_host`/`site_hosts` ignore any domain row on the platform domain |
 | L5 | The `after_commit` purge enqueued inline (blocking; lost on the event-loop thread) | one dispatcher thread with its own loop and a shared arq pool; `_run` returns at once; a lost purge is logged as an error |
 | L6 | URL set without secret sent an empty Bearer | `enabled()` needs both; production startup fails if the URL is set without the secret |

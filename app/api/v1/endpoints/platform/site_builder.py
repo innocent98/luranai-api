@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_platform_admin, get_db
+from app.api.deps import get_current_platform_admin, get_current_super_admin, get_db
 from app.schemas.platform_admin import PlatformAdminResponse
 from app.site_builder import takedown
 from app.site_builder.usage import cost_by_tenant, month_bounds
@@ -57,7 +57,7 @@ def suspend_site(
     site_id: UUID,
     body: TakedownRequest,
     db: Session = Depends(get_db),
-    admin: PlatformAdminResponse = Depends(get_current_platform_admin),
+    admin: PlatformAdminResponse = Depends(get_current_super_admin),
 ):
     """Take a site down now (abuse, a legal request). The renderer stops serving it and its cache is
     purged right after the commit; the owner cannot publish, rename or delete it. Audited."""
@@ -72,7 +72,7 @@ def unsuspend_site(
     site_id: UUID,
     body: TakedownRequest,
     db: Session = Depends(get_db),
-    admin: PlatformAdminResponse = Depends(get_current_platform_admin),
+    admin: PlatformAdminResponse = Depends(get_current_super_admin),
 ):
     """Lift a suspension: a site that was published is live again. Audited."""
     site = takedown.unsuspend(
