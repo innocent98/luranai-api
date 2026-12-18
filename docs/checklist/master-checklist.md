@@ -594,6 +594,20 @@ SOP: `docs/sop/cd_drop_oneoff_backfills.md`.
 - [ ] Align `ENCRYPTION_MIGRATION_MODE` defaults (`config.py` True vs `encryption.py` env default false)
 - [ ] `load_only` on the `ActionSecret`, `Visitor`, `VisitorSession` selects in the backfills (restore runbook robustness)
 
+## Site Builder (AI website builder, hosted on a separate sites domain) — PLANNED 2026-12-18; one-day spike done (local repo `luran-sites`, draft PR #276 "do not merge"); design and plan awaiting approval; nothing built for production
+Design: `docs/superpowers/specs/2026-12-18-site-builder-design.md`. Plan: `docs/superpowers/plans/2026-12-18-site-builder.md` (gates G0 to G7, decisions O1 to O11).
+Spike evidence (local repo, not yet on GitHub, see O3): renderer (11 blocks, 4 style families, 3 showcase sites), generator (12/12 valid, about $0.0034 per site on `gpt-6-luna`), edit loop (12/12 held-out, about $0.0005 per edit).
+- [x] One-day spike: renderer, generator, edit loop (2026-12-18)
+- [ ] Phase 0 foundations: billing fixed, `luran-sites` on GitHub, contract v1 and schema parity, hosting spike (D13), sites domain, model eval harness, benchmark set
+- [ ] Phase 1 platform core (backend): tables and migrations, versions, credits and entitlements, generation service, edit service, preview tokens, public read API, abuse controls
+- [ ] Phase 2 renderer to production grade: host routing and ISR, data-bound blocks, 20 fonts, more variants and blocks, SEO, accessibility, widget `open({prompt})` and real-tenant proof
+- [ ] Phase 3 quality loop: Chromium QA worker, render checks, vision critique, publish smoke checks, resource measurement
+- [ ] Phase 4 editor and wizard (dashboard): wizard, editor, theme and fonts, assets, versions, publish, domains, inbox, analytics
+- [ ] Phase 5 collections and commerce v1: forms to encrypted entries, notifications, WhatsApp/chat order requests, bookings, CSV export
+- [ ] Phase 6 hosting and domains: production renderer, custom domains with TLS, atomic publish, rollback, takedown and restore drills, monitoring
+- [ ] Phase 7 hardening and design-partner beta, then GA
+- [ ] Release 2: code export, Paystack checkout via subaccounts, automations, blog/CMS, more blueprints
+
 ## Backlog / upcoming
 - [ ] Reconcile all earlier modules into this checklist
 - [ ] Referral program: dashboard stream (marketer page + admin screens) is next, against `docs/fe-integration-guide-referral.md`
