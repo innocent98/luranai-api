@@ -101,7 +101,7 @@ services:
         max-file: "3"
 
   # Site Builder generation worker: its own arq queue (SITE_BUILDER_QUEUE_NAME), so slow model-bound
-  # generations never delay the main worker's WhatsApp / e-mail jobs. Idle until SITE_BUILDER_ENABLED.
+  # generations never delay the main worker's chat and e-mail jobs. Idle until SITE_BUILDER_ENABLED.
   site_worker:
     image: ${API_IMAGE:-luran-api:latest}
     container_name: ${COMPOSE_PROJECT_NAME:-luran}_site_worker
