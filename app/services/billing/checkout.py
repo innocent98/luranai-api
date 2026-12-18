@@ -28,6 +28,7 @@ from app.services.billing.currency import (
     has_active_paid_subscription,
 )
 from app.services.billing.money import Currency, plan_price_minor, tenant_currency
+from app.services.billing.payment_data import get_billing_meta
 from app.services.billing.providers.base import CheckoutSession, ProviderError, VerifiedCharge
 from app.services.billing.settlement import period_length, settle_successful_charge
 from app.services.billing.upgrade_credit import (
@@ -238,7 +239,7 @@ async def start_checkout(
         customer_email=user_email,
         currency=session.currency,
         provider=session.provider,
-        paystack_data=credit_data,
+        billing_meta=credit_data,
     )
     return session
 
@@ -310,7 +311,7 @@ async def _start_enterprise_checkout(
         customer_email=user_email,
         currency=currency,
         provider=session.provider,
-        paystack_data=metadata,
+        billing_meta=metadata,
     )
     return session
 
@@ -601,7 +602,7 @@ async def _refuse_charge(
     tier, billing_cycle = transaction.tier, transaction.billing_cycle
     stored_email = transaction.customer_email
     offer_plan_id = enterprise.pending_plan_id(transaction)  # read before the row is expired
-    credit_created_at = (transaction.paystack_data or {}).get("credit_created_at")
+    credit_created_at = get_billing_meta(transaction).get("credit_created_at")
     tenant = db.get(Tenant, tenant_id)
     keep_ids = {
         tenant.provider_subscription_id if tenant is not None else None,
@@ -796,7 +797,7 @@ async def settle_pending_flutterwave_charge(
             message=CREDIT_INVALID_ERROR,
             cancel_new_subscription=True,
             stale_credit=True,
-            credit_old_id=(transaction.paystack_data or {}).get("credit_old_subscription_id"),
+            credit_old_id=get_billing_meta(transaction).get("credit_old_subscription_id"),
         )
 
     old_subscription_id = (

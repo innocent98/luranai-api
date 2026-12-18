@@ -7,7 +7,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSON
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
 from app.core.encryption import EncryptedString
 from app.db.base import Base
@@ -17,6 +17,8 @@ if TYPE_CHECKING:
 
 PAYSTACK_DATA_ALLOWED_KEYS = frozenset(
     {
+        "id",  # Paystack's transaction id: what support quotes to Paystack in a dispute
+        "gateway_response",  # the issuer/gateway outcome text ("Successful", "Declined"): support
         "reference",
         "amount",
         "currency",
@@ -32,6 +34,39 @@ PAYSTACK_DATA_ALLOWED_KEYS = frozenset(
 def strip_paystack_data(data: dict) -> dict:
     """Strip Paystack response to only allowed fields."""
     return {k: v for k, v in data.items() if k in PAYSTACK_DATA_ALLOWED_KEYS}
+
+
+# Internal bookkeeping the billing code keeps on a row (never provider data, never PII). The
+# column is a closed whitelist: ``validate_billing_meta`` rejects any other key, so a provider
+# payload can never be parked there by mistake. One line per key: who writes it, who reads it.
+BILLING_META_KEYS = frozenset(
+    {
+        # Enterprise checkout (billing/enterprise.py): the offer this pending row pays for.
+        "offer_id",
+        "provider_plan_id",
+        # USD mid-period upgrade credit (billing/upgrade_credit.py): the amount and the
+        # subscription it was computed from, re-checked when the customer pays.
+        "upgrade_credit_minor",
+        "credit_period_start",
+        "credit_old_subscription_id",
+        "credit_created_at",
+        # Late old-plan Flutterwave renewal (billing/flutterwave_webhooks.py): a record of a
+        # payment that must never count as the tenant's latest one.
+        "out_of_order",
+    }
+)
+
+
+def validate_billing_meta(meta: dict | None) -> dict | None:
+    """Return ``meta`` if every key is whitelisted, else raise ``ValueError`` (names keys only)."""
+    if meta is None:
+        return None
+    if not isinstance(meta, dict):
+        raise ValueError("billing_meta must be a dict")
+    unknown = sorted(str(k) for k in meta if k not in BILLING_META_KEYS)
+    if unknown:
+        raise ValueError(f"billing_meta rejects unknown keys: {', '.join(unknown)}")
+    return meta
 
 
 class PaymentTransaction(Base):
@@ -151,16 +186,31 @@ class PaymentTransaction(Base):
         comment="Paystack authorization code (for recurring) — encrypted at rest",
     )
 
-    # Paystack raw data
+    # Provider payload and billing bookkeeping
     paystack_data: Mapped[dict | None] = mapped_column(
-        JSON,
+        JSON(none_as_null=True),
         nullable=True,
-        comment="Raw Paystack response data",
+        comment=(
+            "DEPRECATED. Holds only a mirror of billing_meta (non-PII flags) for rollback "
+            "compatibility; never a provider payload. Old payloads are cleared by "
+            "scripts/migrate_paystack_data.py; the column is dropped in a later release."
+        ),
     )
     paystack_data_encrypted: Mapped[str | None] = mapped_column(
         EncryptedString,
         nullable=True,
-        comment="Stripped and encrypted Paystack response data",
+        comment="Stripped (PAYSTACK_DATA_ALLOWED_KEYS) provider payload, encrypted at rest",
+    )
+    billing_meta: Mapped[dict | None] = mapped_column(
+        JSON(none_as_null=True),
+        nullable=True,
+        comment="Internal billing bookkeeping, keys limited to BILLING_META_KEYS (no PII)",
+    )
+    card_fingerprint_hash: Mapped[str | None] = mapped_column(
+        String(64),
+        nullable=True,
+        index=True,
+        comment="Keyed HMAC-SHA256 of the card signature, for same-card fraud checks",
     )
 
     # Error tracking
@@ -185,6 +235,15 @@ class PaymentTransaction(Base):
 
     # Relationships
     tenant: Mapped["Tenant"] = relationship("Tenant", back_populates="payment_transactions")
+
+    @validates("billing_meta")
+    def _validate_billing_meta(self, _key: str, value: dict | None) -> dict | None:
+        checked = validate_billing_meta(value)
+        # Expand/contract (removed by pay02 together with the column): the same non-PII flags are
+        # mirrored into the legacy ``paystack_data`` so an older api/worker container, or a
+        # rolled-back release, still finds them. Only whitelisted keys ever get here.
+        self.paystack_data = dict(checked) if checked else None
+        return checked
 
 
 # Add to Tenant model's relationships

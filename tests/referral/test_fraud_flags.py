@@ -13,6 +13,7 @@ from app.db.models.referral import (
     SignupOrigin,
 )
 from app.db.models.tenant import Tenant
+from app.services.billing.payment_data import record_provider_payload
 from app.services.referral.fraud import (
     SharedDomainMatch,
     evaluate_flags,
@@ -95,8 +96,10 @@ def _url_source(db, tenant, url) -> None:
     db.flush()
 
 
-def _payment(db, tenant, *, signature="SIG_fake_a", status="success", data="default"):
-    """Stored as the webhook does: the whole ``data`` object of a charge.success event."""
+def _payment(db, tenant, *, signature="SIG_fake_a", status="success", data="default", legacy=False):
+    """Stored as the webhook does: the ``data`` object of a charge.success event goes through
+    ``record_provider_payload`` (keyed fingerprint, no readable payload). ``legacy=True`` stores
+    it the way the app did before: plaintext in ``paystack_data``, not yet migrated."""
     if data == "default":
         data = {
             "reference": f"ref_{uuid4().hex[:10]}",
@@ -112,17 +115,19 @@ def _payment(db, tenant, *, signature="SIG_fake_a", status="success", data="defa
             },
             "customer": {"email": "buyer@example.com"},
         }
-    db.add(
-        PaymentTransaction(
-            tenant_id=tenant.id,
-            reference=f"ref_{uuid4().hex[:12]}",
-            amount=500000,
-            status=status,
-            tier="lite",
-            billing_cycle="monthly",
-            paystack_data=data,
-        )
+    row = PaymentTransaction(
+        tenant_id=tenant.id,
+        reference=f"ref_{uuid4().hex[:12]}",
+        amount=500000,
+        status=status,
+        tier="lite",
+        billing_cycle="monthly",
     )
+    if legacy:
+        row.paystack_data = data
+    else:
+        record_provider_payload(row, data)
+    db.add(row)
     db.flush()
 
 
@@ -282,6 +287,58 @@ def test_same_tenant_paying_twice_with_one_card_is_not_shared(db):
     assert evaluate_flags(db, a.id) == []
 
 
+def test_different_cards_are_not_shared(db):
+    marketer = _marketer(db)
+    a, b = _tenant(db), _tenant(db)
+    _attribute(db, a, marketer)
+    _attribute(db, b, marketer)
+    _payment(db, a, signature="SIG_fake_one")
+    _payment(db, b, signature="SIG_fake_two")
+    assert evaluate_flags(db, a.id) == []
+    assert evaluate_flags(db, b.id) == []
+
+
+def test_the_check_reads_the_hash_not_the_payload(db):
+    """Same fingerprint, no payload anywhere: still flagged. The signature is not stored."""
+    marketer = _marketer(db)
+    a, b = _tenant(db), _tenant(db)
+    _attribute(db, a, marketer)
+    _attribute(db, b, marketer)
+    _payment(db, a, signature="SIG_fake_same")
+    _payment(db, b, signature="SIG_fake_same")
+    rows = db.query(PaymentTransaction).filter(PaymentTransaction.tenant_id.in_([a.id, b.id]))
+    assert all(r.paystack_data is None and r.card_fingerprint_hash for r in rows)
+    assert all("SIG_fake_same" not in r.card_fingerprint_hash for r in rows)
+    assert evaluate_flags(db, a.id) == ["shared_card"]
+
+
+def test_unmigrated_legacy_rows_still_count_and_mix_with_migrated_ones(db):
+    marketer = _marketer(db)
+    a, b, c = _tenant(db), _tenant(db), _tenant(db)
+    for tenant in (a, b, c):
+        _attribute(db, tenant, marketer)
+    _payment(db, a, signature="SIG_fake_same", legacy=True)  # not migrated yet
+    _payment(db, b, signature="SIG_fake_same")  # new storage
+    _payment(db, c, signature="SIG_fake_other", legacy=True)
+    assert evaluate_flags(db, a.id) == ["shared_card"]
+    assert evaluate_flags(db, b.id) == ["shared_card"]
+    assert evaluate_flags(db, c.id) == []
+
+
+def test_changing_the_fingerprint_key_stops_old_hashes_matching(db, monkeypatch):
+    """Documented trade-off of CARD_FINGERPRINT_KEY: new hashes never match old ones."""
+    from app.core.config import settings
+
+    marketer = _marketer(db)
+    a, b = _tenant(db), _tenant(db)
+    _attribute(db, a, marketer)
+    _attribute(db, b, marketer)
+    _payment(db, a, signature="SIG_fake_same")
+    monkeypatch.setattr(settings, "CARD_FINGERPRINT_KEY", "a-different-pepper")
+    _payment(db, b, signature="SIG_fake_same")
+    assert evaluate_flags(db, a.id) == []
+
+
 def test_payload_without_signature_or_authorization_is_skipped_silently(db):
     marketer = _marketer(db)
     a, b = _tenant(db), _tenant(db)
@@ -302,6 +359,8 @@ def test_payload_without_signature_or_authorization_is_skipped_silently(db):
     for payload in odd_payloads:
         _payment(db, a, data=payload)
         _payment(db, b, data=payload)
+        _payment(db, a, data=payload, legacy=True)
+        _payment(db, b, data=payload, legacy=True)
     assert evaluate_flags(db, a.id) == []
     assert evaluate_flags(db, b.id) == []
 

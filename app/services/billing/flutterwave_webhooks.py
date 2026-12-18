@@ -69,9 +69,12 @@ def _not_out_of_order():
     Those rows are only a record of a payment; they must never act as the tenant's latest
     payment (expected amount, e-mail mapping).
     """
-    return func.coalesce(PaymentTransaction.paystack_data["out_of_order"].as_boolean(), False).is_(
-        False
-    )
+    # ``paystack_data`` is the legacy home of the flag, read until scripts/migrate_paystack_data.py ran.
+    return func.coalesce(
+        PaymentTransaction.billing_meta["out_of_order"].as_boolean(),
+        PaymentTransaction.paystack_data["out_of_order"].as_boolean(),
+        False,
+    ).is_(False)
 
 
 def _provider_id(value: object) -> str | None:
@@ -326,7 +329,7 @@ class FlutterwaveWebhookService:
                 # Not a plan price at all: never recorded as a success.
                 return self._store_underpaid(tenant_id, charge, tier, cycle, floor or 0)
             row = self._insert_row(
-                tenant_id, charge, tier, cycle, "pending", paystack_data=dict(OUT_OF_ORDER_FLAG)
+                tenant_id, charge, tier, cycle, "pending", billing_meta=dict(OUT_OF_ORDER_FLAG)
             )
             if row is None:
                 return dict(ALREADY_PROCESSED)
@@ -426,7 +429,7 @@ class FlutterwaveWebhookService:
         cycle: str,
         status: str,
         error_message: str | None = None,
-        paystack_data: dict | None = None,
+        billing_meta: dict | None = None,
     ) -> PaymentTransaction | None:
         """Store the renewal charge as a payment row; None when a concurrent delivery won.
 
@@ -445,7 +448,7 @@ class FlutterwaveWebhookService:
             status=status,
             error_message=error_message,
             customer_email=charge.customer_email,
-            paystack_data=paystack_data,
+            billing_meta=billing_meta,
         )
         try:
             with self.db.begin_nested():
