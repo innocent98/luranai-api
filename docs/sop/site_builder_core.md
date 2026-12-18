@@ -61,6 +61,7 @@ Local, bounded runs only (CI runs the full suite): `tests/site_builder` (slugs, 
 | Medium: slug takeover after delete/purge | `site_retired_slugs` tombstone, permanent for ever-published addresses, 30 days otherwise (above) |
 | Low: tier without a plan row resolved site limits to NULL = unlimited | `get_entitlements` closes `max_sites`, `max_site_generations_per_month`, `max_site_edits_per_month` to 0 unless an admin override names them; sb20 backfills such tenants with 0 (test: `test_a_tier_without_a_plan_row_...`) |
 | Low: slug-check was unlimited and leaked draft slugs | per-user limiter `site_slug_check_rate_limiter` (30/min, `rate_limited` + `Retry-After`); one `unavailable` answer |
+| Medium (post-push review): create and rename gave a different answer for a reserved word (`422 slug_invalid`) than for a taken address, and were unthrottled, so they were an enumeration side channel | a reserved or blocked word now answers `409 slug_taken` with the same message as an address in use; `POST`/`PATCH` that name an address take a slot of the same 30-per-minute per-user budget as the probe (`_limit_named_address`). Suggestions remain (they only ever list free addresses) |
 | Small: `is_unique_violation` matched any "unique" error | matches only the `ix_sites_slug` index (SQLite: `sites.slug`) |
 | Small: Cloudinary destroy ran before commit | queued in the delete transaction, destroyed after commit, retried (above) |
 

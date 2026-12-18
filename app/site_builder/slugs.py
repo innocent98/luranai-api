@@ -174,13 +174,15 @@ def allocate_slug(
     if requested is not None:
         slug = requested.strip().lower()
         reason = validate_slug(slug)
-        if reason:
+        if reason and reason != "reserved":
             raise slug_error(reason, db, slug)
-        if is_taken(db, slug, tenant_id):
+        # A reserved or blocked word answers exactly like an address in use, so create and rename
+        # cannot be used to tell the two apart (the probe does the same).
+        if reason == "reserved" or is_taken(db, slug, tenant_id):
             raise SiteError(
                 409,
                 "slug_taken",
-                "That address is already in use.",
+                "That address is not available.",
                 suggestions=suggestions(db, slug, tenant_id=tenant_id),
             )
         return slug

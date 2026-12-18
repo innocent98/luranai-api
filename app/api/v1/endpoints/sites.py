@@ -8,6 +8,7 @@ like a missing one. Errors use the module's flat `{code, message[, ...]}` body (
 from typing import Literal
 from uuid import UUID
 
+import anyio
 from loguru import logger
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
@@ -37,10 +38,10 @@ def require_site_builder_enabled() -> None:
 router = APIRouter(dependencies=[Depends(require_site_builder_enabled)])
 
 
-async def slug_check_rate_limit(user: UserResponse = Depends(get_current_user)) -> None:
-    """30 address probes a minute per user: the probe says which addresses exist."""
+async def _take_slug_probe(user_id: object) -> None:
+    """One slot of the 30-a-minute budget: an address answer says which addresses exist."""
     try:
-        await enforce_identifier_limit_nonblocking(site_slug_check_rate_limiter, f"user:{user.id}")
+        await enforce_identifier_limit_nonblocking(site_slug_check_rate_limiter, f"user:{user_id}")
     except HTTPException as exc:
         if exc.status_code != status.HTTP_429_TOO_MANY_REQUESTS:
             raise
@@ -74,12 +75,24 @@ def list_sites(
     return {"data": [service.site_dict(s, numbers) for s in sites]}
 
 
+async def slug_check_rate_limit(user: UserResponse = Depends(get_current_user)) -> None:
+    await _take_slug_probe(user.id)
+
+
+def _limit_named_address(user_id: object, slug: str | None) -> None:
+    """Create and rename answer "not available" too, so a request that names an address shares the
+    probe's budget. Called from the sync endpoint (a worker thread): hop back to the event loop."""
+    if slug is not None:
+        anyio.from_thread.run(_take_slug_probe, user_id)
+
+
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_site(
     body: SiteCreate,
     db: Session = Depends(get_db),
     user: UserResponse = Depends(get_current_tenant_admin),
 ):
+    _limit_named_address(user.id, body.slug)
     entitlements = _entitlements(db, user)
     service = SiteService(db)
     site = service.create(
@@ -150,6 +163,7 @@ def patch_site(
     db: Session = Depends(get_db),
     user: UserResponse = Depends(get_current_tenant_admin),
 ):
+    _limit_named_address(user.id, body.slug)
     service = SiteService(db)
     site = service.update(user.tenant_id, site_id, name=body.name, slug=body.slug)
     db.commit()

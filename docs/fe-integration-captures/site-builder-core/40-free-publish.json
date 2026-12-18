@@ -3,7 +3,7 @@
   "note": "Free may generate and preview one draft but cannot publish.",
   "request": {
     "method": "POST",
-    "path": "/api/v1/sites/ef4ff9c1-33ad-45e7-8255-335406ccce0b/publish",
+    "path": "/api/v1/sites/7d302778-5f33-4d9a-9d17-fe9b9d9ce01a/publish",
     "headers": {
       "Authorization": "Bearer <jwt-placeholder>"
     }

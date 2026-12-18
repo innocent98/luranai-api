@@ -16,7 +16,7 @@
     "status": 409,
     "body": {
       "code": "slug_taken",
-      "message": "That address is already in use.",
+      "message": "That address is not available.",
       "suggestions": [
         "fresh-cuts-2",
         "fresh-cuts-3",

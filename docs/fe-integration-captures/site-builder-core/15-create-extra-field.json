@@ -9,7 +9,7 @@
     },
     "body": {
       "name": "x",
-      "tenant_id": "30c88280-24e4-4eac-be83-edaf401ba912"
+      "tenant_id": "ace481c5-4b16-4008-8bdc-e428c3ded7a6"
     }
   },
   "response": {
@@ -23,7 +23,7 @@
             "tenant_id"
           ],
           "msg": "Extra inputs are not permitted",
-          "input": "30c88280-24e4-4eac-be83-edaf401ba912"
+          "input": "ace481c5-4b16-4008-8bdc-e428c3ded7a6"
         }
       ]
     }

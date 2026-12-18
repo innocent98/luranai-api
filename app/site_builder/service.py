@@ -190,7 +190,7 @@ class SiteService:
                 raise SiteError(
                     409,
                     "slug_taken",
-                    "That address is already in use.",
+                    "That address is not available.",
                     suggestions=slugs.suggestions(self.db, new, tenant_id=tenant_id),
                 ) from exc
         self.db.flush()

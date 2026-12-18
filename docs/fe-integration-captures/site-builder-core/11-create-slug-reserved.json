@@ -13,11 +13,15 @@
     }
   },
   "response": {
-    "status": 422,
+    "status": 409,
     "body": {
-      "code": "slug_invalid",
+      "code": "slug_taken",
       "message": "That address is not available.",
-      "reason": "reserved"
+      "suggestions": [
+        "admin-site",
+        "admin-site-2",
+        "admin-site-3"
+      ]
     }
   }
 }

@@ -3,12 +3,12 @@
   "note": "Writes version 3 as a copy of version 1; history is never rewritten.",
   "request": {
     "method": "POST",
-    "path": "/api/v1/sites/d47133e9-a789-49f1-ac44-a53571ba160b/restore",
+    "path": "/api/v1/sites/09d2686f-2b07-497d-b3c4-9b0788746051/restore",
     "headers": {
       "Authorization": "Bearer <jwt-placeholder>"
     },
     "body": {
-      "version_id": "977d94d7-ae95-4706-8e46-63c4cad4da27"
+      "version_id": "1670bf88-4a26-4bc0-a530-89ac1dc19f47"
     }
   },
   "response": {
@@ -16,27 +16,27 @@
     "body": {
       "data": {
         "version": {
-          "id": "2aef4625-b3cd-4357-b743-fff5ccd70e9b",
+          "id": "ecdae143-0404-490a-8a7f-4795cc514441",
           "version_no": 3,
           "author_type": "user",
-          "author_user_id": "486c26e9-cf24-49e2-a070-b453c821a94e",
+          "author_user_id": "c5337ca3-4f31-416f-8b75-ccd6b0963b4e",
           "source": "restore",
-          "parent_version_id": "7d3e9a72-876f-4989-8502-6ca84b2045aa",
+          "parent_version_id": "6675cde8-3ae2-4564-ad21-e860501b4896",
           "note": "Restored from version 1",
           "summary": null,
           "schema_version": 1,
           "spec_bytes": 173,
           "is_draft": true,
           "is_published": false,
-          "created_at": "2026-12-18T18:56:21.028744+01:00"
+          "created_at": "2026-12-18T19:01:10.246018+01:00"
         },
         "site": {
-          "id": "d47133e9-a789-49f1-ac44-a53571ba160b",
+          "id": "09d2686f-2b07-497d-b3c4-9b0788746051",
           "name": "Mama Nkechi's Kitchen",
           "slug": "mama-nkechis-kitchen",
           "status": "draft",
           "blueprint": "restaurant",
-          "draft_version_id": "2aef4625-b3cd-4357-b743-fff5ccd70e9b",
+          "draft_version_id": "ecdae143-0404-490a-8a7f-4795cc514441",
           "draft_version_no": 3,
           "published_version_id": null,
           "published_version_no": null,
@@ -45,8 +45,8 @@
           "published_at": null,
           "suspended_at": null,
           "suspended_reason": null,
-          "created_at": "2026-12-18T18:56:20.790020+01:00",
-          "updated_at": "2026-12-18T18:56:21.028744+01:00"
+          "created_at": "2026-12-18T19:01:10.013782+01:00",
+          "updated_at": "2026-12-18T19:01:10.246018+01:00"
         }
       }
     }

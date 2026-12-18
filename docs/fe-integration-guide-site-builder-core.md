@@ -29,17 +29,17 @@ Every site endpoint returns this object (inside `data`). Fields, as captured:
 *Capture `25-get-site-with-draft.json`*
 
 ```
-GET /api/v1/sites/d47133e9-a789-49f1-ac44-a53571ba160b
+GET /api/v1/sites/09d2686f-2b07-497d-b3c4-9b0788746051
 
 HTTP 200
 {
   "data": {
-    "id": "d47133e9-a789-49f1-ac44-a53571ba160b",
+    "id": "09d2686f-2b07-497d-b3c4-9b0788746051",
     "name": "Mama Nkechi's Kitchen",
     "slug": "mama-nkechis-kitchen",
     "status": "draft",
     "blueprint": "restaurant",
-    "draft_version_id": "7d3e9a72-876f-4989-8502-6ca84b2045aa",
+    "draft_version_id": "6675cde8-3ae2-4564-ad21-e860501b4896",
     "draft_version_no": 2,
     "published_version_id": null,
     "published_version_no": null,
@@ -48,8 +48,8 @@ HTTP 200
     "published_at": null,
     "suspended_at": null,
     "suspended_reason": null,
-    "created_at": "2026-12-18T18:56:20.790020+01:00",
-    "updated_at": "2026-12-18T18:56:20.985303+01:00"
+    "created_at": "2026-12-18T19:01:10.013782+01:00",
+    "updated_at": "2026-12-18T19:01:10.197940+01:00"
   }
 }
 ```
@@ -193,7 +193,7 @@ HTTP 200
 {
   "data": [
     {
-      "id": "d47133e9-a789-49f1-ac44-a53571ba160b",
+      "id": "09d2686f-2b07-497d-b3c4-9b0788746051",
       "name": "Mama Nkechi's Kitchen",
       "slug": "mama-nkechis-kitchen",
       "status": "draft",
@@ -207,8 +207,8 @@ HTTP 200
       "published_at": null,
       "suspended_at": null,
       "suspended_reason": null,
-      "created_at": "2026-12-18T18:56:20.790020+01:00",
-      "updated_at": "2026-12-18T18:56:20.790020+01:00"
+      "created_at": "2026-12-18T19:01:10.013782+01:00",
+      "updated_at": "2026-12-18T19:01:10.013782+01:00"
     }
   ]
 }
@@ -234,7 +234,7 @@ Single site: `GET /sites/{site_id}` returns the site object (section 3). A malfo
 *Capture `49-get-deleted.json`*
 
 ```
-GET /api/v1/sites/a1eea4b0-973d-4684-9cbf-160273eb4273
+GET /api/v1/sites/35f4b021-d399-4d42-8d50-4b8653dd12b7
 
 HTTP 404
 {
@@ -281,7 +281,7 @@ POST /api/v1/sites
 HTTP 201
 {
   "data": {
-    "id": "d47133e9-a789-49f1-ac44-a53571ba160b",
+    "id": "09d2686f-2b07-497d-b3c4-9b0788746051",
     "name": "Mama Nkechi's Kitchen",
     "slug": "mama-nkechis-kitchen",
     "status": "draft",
@@ -295,8 +295,8 @@ HTTP 201
     "published_at": null,
     "suspended_at": null,
     "suspended_reason": null,
-    "created_at": "2026-12-18T18:56:20.790020+01:00",
-    "updated_at": "2026-12-18T18:56:20.790020+01:00"
+    "created_at": "2026-12-18T19:01:10.013782+01:00",
+    "updated_at": "2026-12-18T19:01:10.013782+01:00"
   }
 }
 ```
@@ -312,7 +312,7 @@ POST /api/v1/sites
 HTTP 201
 {
   "data": {
-    "id": "a1eea4b0-973d-4684-9cbf-160273eb4273",
+    "id": "35f4b021-d399-4d42-8d50-4b8653dd12b7",
     "name": "Fresh Cuts",
     "slug": "fresh-cuts",
     "status": "draft",
@@ -326,8 +326,8 @@ HTTP 201
     "published_at": null,
     "suspended_at": null,
     "suspended_reason": null,
-    "created_at": "2026-12-18T18:56:20.825684+01:00",
-    "updated_at": "2026-12-18T18:56:20.825684+01:00"
+    "created_at": "2026-12-18T19:01:10.038623+01:00",
+    "updated_at": "2026-12-18T19:01:10.038623+01:00"
   }
 }
 ```
@@ -340,11 +340,15 @@ Errors:
 POST /api/v1/sites
 {"name": "x", "slug": "admin"}
 
-HTTP 422
+HTTP 409
 {
-  "code": "slug_invalid",
+  "code": "slug_taken",
   "message": "That address is not available.",
-  "reason": "reserved"
+  "suggestions": [
+    "admin-site",
+    "admin-site-2",
+    "admin-site-3"
+  ]
 }
 ```
 
@@ -357,7 +361,7 @@ POST /api/v1/sites
 HTTP 409
 {
   "code": "slug_taken",
-  "message": "That address is already in use.",
+  "message": "That address is not available.",
   "suggestions": [
     "fresh-cuts-2",
     "fresh-cuts-3",
@@ -404,7 +408,7 @@ HTTP 422
 
 ```
 POST /api/v1/sites
-{"name": "x", "tenant_id": "30c88280-24e4-4eac-be83-edaf401ba912"}
+{"name": "x", "tenant_id": "ace481c5-4b16-4008-8bdc-e428c3ded7a6"}
 
 HTTP 422
 {
@@ -416,7 +420,7 @@ HTTP 422
         "tenant_id"
       ],
       "msg": "Extra inputs are not permitted",
-      "input": "30c88280-24e4-4eac-be83-edaf401ba912"
+      "input": "ace481c5-4b16-4008-8bdc-e428c3ded7a6"
     }
   ]
 }
@@ -437,8 +441,8 @@ HTTP 403
 }
 ```
 
-* `slug_invalid` carries `reason`: `too_short` (under 3), `too_long` (over 40), `invalid_characters` (anything but lower-case letters, digits and single hyphens, no leading/trailing hyphen) or `reserved` (system names and protected brand words). **NOT LIVE** for `too_short`, `too_long`, `invalid_characters`; `reserved` is only returned by `POST`/`PATCH` (the probe says `unavailable`, see 4.4); the others are covered by `tests/site_builder/test_slugs.py`.
-* `slug_taken` carries `suggestions`, up to three free alternatives. The answer reveals nothing about who holds the address.
+* `slug_invalid` carries `reason`: `too_short` (under 3), `too_long` (over 40) or `invalid_characters` (anything but lower-case letters, digits and single hyphens, no leading/trailing hyphen). A reserved word (system names, protected brand words) is NOT `slug_invalid`: it answers exactly like an address in use, `409 slug_taken` (see below), so the response never says which. **NOT LIVE** for `too_short`, `too_long`, `invalid_characters`; they are covered by `tests/site_builder/test_slugs.py`.
+* `slug_taken` carries `suggestions`, up to three free alternatives. The answer reveals nothing about who holds the address. **Naming an address is rate limited** like the probe: a `POST` or `PATCH` that sends `slug` takes one slot of the same 30-a-minute per-user budget and gets `429` `rate_limited` (with `Retry-After`) when it is spent; a request without `slug` costs nothing.
 * `site_limit_reached` carries `limit` and `used`; show the upgrade path. The same error is what a Free tenant gets for a second site (`39-free-create-second.json`).
 * The allowed blueprints are in `blueprint_invalid.allowed`. **Do not hard-code the list**: read it from that error, or ask the backend team; it can grow.
 
@@ -544,13 +548,13 @@ Body: `name` and/or `slug`.
 *Capture `23-patch-name-and-slug.json`*
 
 ```
-PATCH /api/v1/sites/a1eea4b0-973d-4684-9cbf-160273eb4273
+PATCH /api/v1/sites/35f4b021-d399-4d42-8d50-4b8653dd12b7
 {"name": "Fresh Cuts Barbers", "slug": "fresh-cuts-barbers"}
 
 HTTP 200
 {
   "data": {
-    "id": "a1eea4b0-973d-4684-9cbf-160273eb4273",
+    "id": "35f4b021-d399-4d42-8d50-4b8653dd12b7",
     "name": "Fresh Cuts Barbers",
     "slug": "fresh-cuts-barbers",
     "status": "draft",
@@ -564,8 +568,8 @@ HTTP 200
     "published_at": null,
     "suspended_at": null,
     "suspended_reason": null,
-    "created_at": "2026-12-18T18:56:20.825684+01:00",
-    "updated_at": "2026-12-18T18:56:20.958191+01:00"
+    "created_at": "2026-12-18T19:01:10.038623+01:00",
+    "updated_at": "2026-12-18T19:01:10.170330+01:00"
   }
 }
 ```
@@ -575,7 +579,7 @@ HTTP 200
 *Capture `34-patch-slug-locked.json`*
 
 ```
-PATCH /api/v1/sites/d47133e9-a789-49f1-ac44-a53571ba160b
+PATCH /api/v1/sites/09d2686f-2b07-497d-b3c4-9b0788746051
 {"slug": "other-name"}
 
 HTTP 409
@@ -594,25 +598,25 @@ Each site keeps an immutable history. A version is never edited; new work create
 *Capture `26-versions-page.json`*
 
 ```
-GET /api/v1/sites/d47133e9-a789-49f1-ac44-a53571ba160b/versions?limit=1
+GET /api/v1/sites/09d2686f-2b07-497d-b3c4-9b0788746051/versions?limit=1
 
 HTTP 200
 {
   "data": [
     {
-      "id": "7d3e9a72-876f-4989-8502-6ca84b2045aa",
+      "id": "6675cde8-3ae2-4564-ad21-e860501b4896",
       "version_no": 2,
       "author_type": "ai",
       "author_user_id": null,
       "source": "generate",
-      "parent_version_id": "977d94d7-ae95-4706-8e46-63c4cad4da27",
+      "parent_version_id": "1670bf88-4a26-4bc0-a530-89ac1dc19f47",
       "note": null,
       "summary": "Generated Kitchen v2",
       "schema_version": 1,
       "spec_bytes": 173,
       "is_draft": true,
       "is_published": false,
-      "created_at": "2026-12-18T18:56:20.985303+01:00"
+      "created_at": "2026-12-18T19:01:10.197940+01:00"
     }
   ],
   "meta": {
@@ -626,13 +630,13 @@ Paging uses `before` (a `version_no`); the next page is the response's `meta.nex
 *Capture `27-versions-page-2.json`*
 
 ```
-GET /api/v1/sites/d47133e9-a789-49f1-ac44-a53571ba160b/versions?limit=1&before=2
+GET /api/v1/sites/09d2686f-2b07-497d-b3c4-9b0788746051/versions?limit=1&before=2
 
 HTTP 200
 {
   "data": [
     {
-      "id": "977d94d7-ae95-4706-8e46-63c4cad4da27",
+      "id": "1670bf88-4a26-4bc0-a530-89ac1dc19f47",
       "version_no": 1,
       "author_type": "ai",
       "author_user_id": null,
@@ -644,7 +648,7 @@ HTTP 200
       "spec_bytes": 173,
       "is_draft": false,
       "is_published": false,
-      "created_at": "2026-12-18T18:56:20.979498+01:00"
+      "created_at": "2026-12-18T19:01:10.191664+01:00"
     }
   ],
   "meta": {
@@ -658,12 +662,12 @@ Single version, with the spec (the platform stamps `spec.slug` with the site's a
 *Capture `28-version-full.json`*
 
 ```
-GET /api/v1/sites/d47133e9-a789-49f1-ac44-a53571ba160b/versions/977d94d7-ae95-4706-8e46-63c4cad4da27
+GET /api/v1/sites/09d2686f-2b07-497d-b3c4-9b0788746051/versions/1670bf88-4a26-4bc0-a530-89ac1dc19f47
 
 HTTP 200
 {
   "data": {
-    "id": "977d94d7-ae95-4706-8e46-63c4cad4da27",
+    "id": "1670bf88-4a26-4bc0-a530-89ac1dc19f47",
     "version_no": 1,
     "author_type": "ai",
     "author_user_id": null,
@@ -675,7 +679,7 @@ HTTP 200
     "spec_bytes": 173,
     "is_draft": false,
     "is_published": false,
-    "created_at": "2026-12-18T18:56:20.979498+01:00",
+    "created_at": "2026-12-18T19:01:10.191664+01:00",
     "spec": {
       "meta": {
         "name": "Kitchen v1",
@@ -710,34 +714,34 @@ Body `{"version_id": "<uuid>"}`. Restoring does **not** rewind history: it write
 *Capture `29-restore-v1.json`*
 
 ```
-POST /api/v1/sites/d47133e9-a789-49f1-ac44-a53571ba160b/restore
-{"version_id": "977d94d7-ae95-4706-8e46-63c4cad4da27"}
+POST /api/v1/sites/09d2686f-2b07-497d-b3c4-9b0788746051/restore
+{"version_id": "1670bf88-4a26-4bc0-a530-89ac1dc19f47"}
 
 HTTP 201
 {
   "data": {
     "version": {
-      "id": "2aef4625-b3cd-4357-b743-fff5ccd70e9b",
+      "id": "ecdae143-0404-490a-8a7f-4795cc514441",
       "version_no": 3,
       "author_type": "user",
-      "author_user_id": "486c26e9-cf24-49e2-a070-b453c821a94e",
+      "author_user_id": "c5337ca3-4f31-416f-8b75-ccd6b0963b4e",
       "source": "restore",
-      "parent_version_id": "7d3e9a72-876f-4989-8502-6ca84b2045aa",
+      "parent_version_id": "6675cde8-3ae2-4564-ad21-e860501b4896",
       "note": "Restored from version 1",
       "summary": null,
       "schema_version": 1,
       "spec_bytes": 173,
       "is_draft": true,
       "is_published": false,
-      "created_at": "2026-12-18T18:56:21.028744+01:00"
+      "created_at": "2026-12-18T19:01:10.246018+01:00"
     },
     "site": {
-      "id": "d47133e9-a789-49f1-ac44-a53571ba160b",
+      "id": "09d2686f-2b07-497d-b3c4-9b0788746051",
       "name": "Mama Nkechi's Kitchen",
       "slug": "mama-nkechis-kitchen",
       "status": "draft",
       "blueprint": "restaurant",
-      "draft_version_id": "2aef4625-b3cd-4357-b743-fff5ccd70e9b",
+      "draft_version_id": "ecdae143-0404-490a-8a7f-4795cc514441",
       "draft_version_no": 3,
       "published_version_id": null,
       "published_version_no": null,
@@ -746,8 +750,8 @@ HTTP 201
       "published_at": null,
       "suspended_at": null,
       "suspended_reason": null,
-      "created_at": "2026-12-18T18:56:20.790020+01:00",
-      "updated_at": "2026-12-18T18:56:21.028744+01:00"
+      "created_at": "2026-12-18T19:01:10.013782+01:00",
+      "updated_at": "2026-12-18T19:01:10.246018+01:00"
     }
   }
 }
@@ -758,8 +762,8 @@ Restoring the version that already is the draft is refused:
 *Capture `30-restore-current.json`*
 
 ```
-POST /api/v1/sites/d47133e9-a789-49f1-ac44-a53571ba160b/restore
-{"version_id": "2aef4625-b3cd-4357-b743-fff5ccd70e9b"}
+POST /api/v1/sites/09d2686f-2b07-497d-b3c4-9b0788746051/restore
+{"version_id": "ecdae143-0404-490a-8a7f-4795cc514441"}
 
 HTTP 409
 {
@@ -776,27 +780,27 @@ HTTP 409
 *Capture `31-publish-ok.json`*
 
 ```
-POST /api/v1/sites/d47133e9-a789-49f1-ac44-a53571ba160b/publish
+POST /api/v1/sites/09d2686f-2b07-497d-b3c4-9b0788746051/publish
 
 HTTP 200
 {
   "data": {
-    "id": "d47133e9-a789-49f1-ac44-a53571ba160b",
+    "id": "09d2686f-2b07-497d-b3c4-9b0788746051",
     "name": "Mama Nkechi's Kitchen",
     "slug": "mama-nkechis-kitchen",
     "status": "published",
     "blueprint": "restaurant",
-    "draft_version_id": "2aef4625-b3cd-4357-b743-fff5ccd70e9b",
+    "draft_version_id": "ecdae143-0404-490a-8a7f-4795cc514441",
     "draft_version_no": 3,
-    "published_version_id": "2aef4625-b3cd-4357-b743-fff5ccd70e9b",
+    "published_version_id": "ecdae143-0404-490a-8a7f-4795cc514441",
     "published_version_no": 3,
     "has_unpublished_changes": false,
     "public_url": "https://mama-nkechis-kitchen.sites.example.test",
-    "published_at": "2026-12-18T18:56:21.057707+01:00",
+    "published_at": "2026-12-18T19:01:10.270013+01:00",
     "suspended_at": null,
     "suspended_reason": null,
-    "created_at": "2026-12-18T18:56:20.790020+01:00",
-    "updated_at": "2026-12-18T18:56:21.054461+01:00"
+    "created_at": "2026-12-18T19:01:10.013782+01:00",
+    "updated_at": "2026-12-18T19:01:10.266823+01:00"
   }
 }
 ```
@@ -807,22 +811,22 @@ HTTP 200
 HTTP 200
 {
   "data": {
-    "id": "d47133e9-a789-49f1-ac44-a53571ba160b",
+    "id": "09d2686f-2b07-497d-b3c4-9b0788746051",
     "name": "Mama Nkechi's Kitchen",
     "slug": "mama-nkechis-kitchen",
     "status": "published",
     "blueprint": "restaurant",
-    "draft_version_id": "2aef4625-b3cd-4357-b743-fff5ccd70e9b",
+    "draft_version_id": "ecdae143-0404-490a-8a7f-4795cc514441",
     "draft_version_no": 3,
-    "published_version_id": "2aef4625-b3cd-4357-b743-fff5ccd70e9b",
+    "published_version_id": "ecdae143-0404-490a-8a7f-4795cc514441",
     "published_version_no": 3,
     "has_unpublished_changes": false,
     "public_url": "https://mama-nkechis-kitchen.sites.example.test",
-    "published_at": "2026-12-18T18:56:21.057707+01:00",
+    "published_at": "2026-12-18T19:01:10.270013+01:00",
     "suspended_at": null,
     "suspended_reason": null,
-    "created_at": "2026-12-18T18:56:20.790020+01:00",
-    "updated_at": "2026-12-18T18:56:21.054461+01:00"
+    "created_at": "2026-12-18T19:01:10.013782+01:00",
+    "updated_at": "2026-12-18T19:01:10.266823+01:00"
   }
 }
 ```
@@ -832,27 +836,27 @@ After a further draft version is written, the site is still published but flagge
 *Capture `33-get-published-with-changes.json`*
 
 ```
-GET /api/v1/sites/d47133e9-a789-49f1-ac44-a53571ba160b
+GET /api/v1/sites/09d2686f-2b07-497d-b3c4-9b0788746051
 
 HTTP 200
 {
   "data": {
-    "id": "d47133e9-a789-49f1-ac44-a53571ba160b",
+    "id": "09d2686f-2b07-497d-b3c4-9b0788746051",
     "name": "Mama Nkechi's Kitchen",
     "slug": "mama-nkechis-kitchen",
     "status": "published",
     "blueprint": "restaurant",
-    "draft_version_id": "2b6f51e1-f7e2-4dd5-a3fb-27515e92937c",
+    "draft_version_id": "aee1b2d0-e30f-4c64-bcea-fcca5bf58b67",
     "draft_version_no": 4,
-    "published_version_id": "2aef4625-b3cd-4357-b743-fff5ccd70e9b",
+    "published_version_id": "ecdae143-0404-490a-8a7f-4795cc514441",
     "published_version_no": 3,
     "has_unpublished_changes": true,
     "public_url": "https://mama-nkechis-kitchen.sites.example.test",
-    "published_at": "2026-12-18T18:56:21.057707+01:00",
+    "published_at": "2026-12-18T19:01:10.270013+01:00",
     "suspended_at": null,
     "suspended_reason": null,
-    "created_at": "2026-12-18T18:56:20.790020+01:00",
-    "updated_at": "2026-12-18T18:56:21.074680+01:00"
+    "created_at": "2026-12-18T19:01:10.013782+01:00",
+    "updated_at": "2026-12-18T19:01:10.282997+01:00"
   }
 }
 ```
@@ -862,7 +866,7 @@ Refusals:
 *Capture `24-publish-no-draft.json`*
 
 ```
-POST /api/v1/sites/d47133e9-a789-49f1-ac44-a53571ba160b/publish
+POST /api/v1/sites/09d2686f-2b07-497d-b3c4-9b0788746051/publish
 
 HTTP 409
 {
@@ -874,7 +878,7 @@ HTTP 409
 *Capture `40-free-publish.json`*
 
 ```
-POST /api/v1/sites/ef4ff9c1-33ad-45e7-8255-335406ccce0b/publish
+POST /api/v1/sites/7d302778-5f33-4d9a-9d17-fe9b9d9ce01a/publish
 
 HTTP 403
 {
@@ -894,27 +898,27 @@ HTTP 403
 *Capture `36-unpublish.json`*
 
 ```
-POST /api/v1/sites/d47133e9-a789-49f1-ac44-a53571ba160b/unpublish
+POST /api/v1/sites/09d2686f-2b07-497d-b3c4-9b0788746051/unpublish
 
 HTTP 200
 {
   "data": {
-    "id": "d47133e9-a789-49f1-ac44-a53571ba160b",
+    "id": "09d2686f-2b07-497d-b3c4-9b0788746051",
     "name": "Mama Nkechi's Kitchen",
     "slug": "mama-nkechis-kitchen",
     "status": "draft",
     "blueprint": "restaurant",
-    "draft_version_id": "2b6f51e1-f7e2-4dd5-a3fb-27515e92937c",
+    "draft_version_id": "aee1b2d0-e30f-4c64-bcea-fcca5bf58b67",
     "draft_version_no": 4,
     "published_version_id": null,
     "published_version_no": null,
     "has_unpublished_changes": false,
     "public_url": null,
-    "published_at": "2026-12-18T18:56:21.057707+01:00",
+    "published_at": "2026-12-18T19:01:10.270013+01:00",
     "suspended_at": null,
     "suspended_reason": null,
-    "created_at": "2026-12-18T18:56:20.790020+01:00",
-    "updated_at": "2026-12-18T18:56:21.130801+01:00"
+    "created_at": "2026-12-18T19:01:10.013782+01:00",
+    "updated_at": "2026-12-18T19:01:10.315248+01:00"
   }
 }
 ```
@@ -922,7 +926,7 @@ HTTP 200
 *Capture `37-unpublish-again.json`*
 
 ```
-POST /api/v1/sites/d47133e9-a789-49f1-ac44-a53571ba160b/unpublish
+POST /api/v1/sites/09d2686f-2b07-497d-b3c4-9b0788746051/unpublish
 
 HTTP 409
 {
@@ -939,7 +943,7 @@ HTTP 409
 *Capture `35-delete-published.json`*
 
 ```
-DELETE /api/v1/sites/d47133e9-a789-49f1-ac44-a53571ba160b
+DELETE /api/v1/sites/09d2686f-2b07-497d-b3c4-9b0788746051
 
 HTTP 409
 {
@@ -953,7 +957,7 @@ After a delete the versions are removed and the site no longer counts against th
 *Capture `50-delete-published-then-unpublished.json`*
 
 ```
-DELETE /api/v1/sites/d47133e9-a789-49f1-ac44-a53571ba160b
+DELETE /api/v1/sites/09d2686f-2b07-497d-b3c4-9b0788746051
 
 HTTP 204
 null
@@ -988,7 +992,7 @@ POST /api/v1/sites
 HTTP 409
 {
   "code": "slug_taken",
-  "message": "That address is already in use.",
+  "message": "That address is not available.",
   "suggestions": [
     "mama-nkechis-kitchen-2",
     "mama-nkechis-kitchen-3",
@@ -1037,7 +1041,7 @@ HTTP 200
 {
   "data": [
     {
-      "tenant_id": "5888a2c9-6ef3-474e-a2f5-2b69116a95fa",
+      "tenant_id": "b215337c-f343-4b96-af18-a5c7c301bee4",
       "cost_usd": 0.0034,
       "jobs": 1,
       "failed_jobs": 0
@@ -1079,7 +1083,7 @@ HTTP 200
 {
   "data": [
     {
-      "id": "d47133e9-a789-49f1-ac44-a53571ba160b",
+      "id": "09d2686f-2b07-497d-b3c4-9b0788746051",
       "name": "Mama Nkechi's Kitchen",
       "slug": "mama-nkechis-kitchen",
       "status": "draft",
@@ -1093,8 +1097,8 @@ HTTP 200
       "published_at": null,
       "suspended_at": null,
       "suspended_reason": null,
-      "created_at": "2026-12-18T18:56:20.790020+01:00",
-      "updated_at": "2026-12-18T18:56:20.790020+01:00"
+      "created_at": "2026-12-18T19:01:10.013782+01:00",
+      "updated_at": "2026-12-18T19:01:10.013782+01:00"
     }
   ]
 }
@@ -1118,7 +1122,7 @@ Another tenant's site, on every verb:
 *Capture `41-other-get.json`*
 
 ```
-GET /api/v1/sites/d47133e9-a789-49f1-ac44-a53571ba160b
+GET /api/v1/sites/09d2686f-2b07-497d-b3c4-9b0788746051
 
 HTTP 404
 {

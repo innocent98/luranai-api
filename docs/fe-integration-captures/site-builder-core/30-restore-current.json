@@ -3,12 +3,12 @@
   "note": "Version 3 is already the draft head.",
   "request": {
     "method": "POST",
-    "path": "/api/v1/sites/d47133e9-a789-49f1-ac44-a53571ba160b/restore",
+    "path": "/api/v1/sites/09d2686f-2b07-497d-b3c4-9b0788746051/restore",
     "headers": {
       "Authorization": "Bearer <jwt-placeholder>"
     },
     "body": {
-      "version_id": "2aef4625-b3cd-4357-b743-fff5ccd70e9b"
+      "version_id": "ecdae143-0404-490a-8a7f-4795cc514441"
     }
   },
   "response": {

@@ -16,7 +16,7 @@
     "status": 201,
     "body": {
       "data": {
-        "id": "d47133e9-a789-49f1-ac44-a53571ba160b",
+        "id": "09d2686f-2b07-497d-b3c4-9b0788746051",
         "name": "Mama Nkechi's Kitchen",
         "slug": "mama-nkechis-kitchen",
         "status": "draft",
@@ -30,8 +30,8 @@
         "published_at": null,
         "suspended_at": null,
         "suspended_reason": null,
-        "created_at": "2026-12-18T18:56:20.790020+01:00",
-        "updated_at": "2026-12-18T18:56:20.790020+01:00"
+        "created_at": "2026-12-18T19:01:10.013782+01:00",
+        "updated_at": "2026-12-18T19:01:10.013782+01:00"
       }
     }
   }

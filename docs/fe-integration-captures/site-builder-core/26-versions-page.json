@@ -3,7 +3,7 @@
   "note": "",
   "request": {
     "method": "GET",
-    "path": "/api/v1/sites/d47133e9-a789-49f1-ac44-a53571ba160b/versions?limit=1",
+    "path": "/api/v1/sites/09d2686f-2b07-497d-b3c4-9b0788746051/versions?limit=1",
     "headers": {
       "Authorization": "Bearer <jwt-placeholder>"
     }
@@ -13,19 +13,19 @@
     "body": {
       "data": [
         {
-          "id": "7d3e9a72-876f-4989-8502-6ca84b2045aa",
+          "id": "6675cde8-3ae2-4564-ad21-e860501b4896",
           "version_no": 2,
           "author_type": "ai",
           "author_user_id": null,
           "source": "generate",
-          "parent_version_id": "977d94d7-ae95-4706-8e46-63c4cad4da27",
+          "parent_version_id": "1670bf88-4a26-4bc0-a530-89ac1dc19f47",
           "note": null,
           "summary": "Generated Kitchen v2",
           "schema_version": 1,
           "spec_bytes": 173,
           "is_draft": true,
           "is_published": false,
-          "created_at": "2026-12-18T18:56:20.985303+01:00"
+          "created_at": "2026-12-18T19:01:10.197940+01:00"
         }
       ],
       "meta": {

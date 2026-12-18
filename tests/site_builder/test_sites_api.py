@@ -100,7 +100,7 @@ def test_create_with_a_wanted_address(pg_client, owner):
 @pytest.mark.parametrize(
     "body,status,code",
     [
-        ({"name": "x", "slug": "admin"}, 422, "slug_invalid"),
+        ({"name": "x", "slug": "admin"}, 409, "slug_taken"),  # reserved looks like taken
         ({"name": "x", "slug": "ab"}, 422, "slug_invalid"),
         ({"name": "x", "blueprint": "pizza"}, 422, "blueprint_invalid"),
         ({"name": "   "}, 422, "name_invalid"),
@@ -162,7 +162,7 @@ def test_patch_renames_and_changes_the_address_of_an_unpublished_site(pg_client,
     same = pg_client.patch(f"{URL}/{site['id']}", json={"slug": "new-name"}, headers=headers)
     assert same.status_code == 200
     bad = pg_client.patch(f"{URL}/{site['id']}", json={"slug": "www"}, headers=headers)
-    assert (bad.status_code, bad.json()["code"]) == (422, "slug_invalid")
+    assert (bad.status_code, bad.json()["code"]) == (409, "slug_taken")
 
 
 def test_delete_removes_the_site_and_its_versions(pg_client, db_session, owner):
@@ -487,3 +487,40 @@ def test_the_platform_cost_view_is_for_platform_admins_only(pg_client, owner, su
     ok = pg_client.get(path, headers={"Authorization": f"Bearer {super_admin_token}"})
     assert ok.status_code == 200, ok.text
     assert set(ok.json()) == {"data", "meta"} and ok.json()["meta"]["month"]
+
+
+def test_naming_an_address_on_create_and_rename_shares_the_probe_budget(
+    pg_client, owner, monkeypatch
+):
+    from app.utils import http_rate_limiter as rl
+
+    monkeypatch.setattr(rl.site_slug_check_rate_limiter, "max_calls", 3)
+    _, _, headers = owner
+    site = create_site(pg_client, headers, name="Own")  # no address named: not counted
+    codes = [
+        pg_client.post(URL, json={"name": "x", "slug": "www"}, headers=headers).status_code
+        for _ in range(2)
+    ]
+    codes.append(
+        pg_client.patch(f"{URL}/{site['id']}", json={"slug": "admin"}, headers=headers).status_code
+    )
+    codes.append(
+        pg_client.post(URL, json={"name": "x", "slug": "paypal-store"}, headers=headers).status_code
+    )
+    assert codes == [409, 409, 409, 429]
+    # renaming only the display name never touches the budget
+    assert (
+        pg_client.patch(f"{URL}/{site['id']}", json={"name": "New"}, headers=headers).status_code
+        == 200
+    )
+
+
+def test_reserved_and_taken_addresses_answer_alike_on_create_and_rename(pg_client, owner):
+    _, _, headers = owner
+    create_site(pg_client, headers, name="Held", slug="held-slug")
+    reserved = pg_client.post(URL, json={"name": "x", "slug": "www"}, headers=headers)
+    taken = pg_client.post(URL, json={"name": "x", "slug": "held-slug"}, headers=headers)
+    assert reserved.status_code == taken.status_code == 409
+    assert reserved.json()["code"] == taken.json()["code"] == "slug_taken"
+    assert reserved.json()["message"] == taken.json()["message"]
+    assert set(reserved.json()) == set(taken.json())

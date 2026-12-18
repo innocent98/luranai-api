@@ -13,7 +13,7 @@
     "body": {
       "data": [
         {
-          "id": "d47133e9-a789-49f1-ac44-a53571ba160b",
+          "id": "09d2686f-2b07-497d-b3c4-9b0788746051",
           "name": "Mama Nkechi's Kitchen",
           "slug": "mama-nkechis-kitchen",
           "status": "draft",
@@ -27,11 +27,11 @@
           "published_at": null,
           "suspended_at": null,
           "suspended_reason": null,
-          "created_at": "2026-12-18T18:56:20.790020+01:00",
-          "updated_at": "2026-12-18T18:56:20.790020+01:00"
+          "created_at": "2026-12-18T19:01:10.013782+01:00",
+          "updated_at": "2026-12-18T19:01:10.013782+01:00"
         },
         {
-          "id": "a1eea4b0-973d-4684-9cbf-160273eb4273",
+          "id": "35f4b021-d399-4d42-8d50-4b8653dd12b7",
           "name": "Fresh Cuts",
           "slug": "fresh-cuts",
           "status": "draft",
@@ -45,11 +45,11 @@
           "published_at": null,
           "suspended_at": null,
           "suspended_reason": null,
-          "created_at": "2026-12-18T18:56:20.825684+01:00",
-          "updated_at": "2026-12-18T18:56:20.825684+01:00"
+          "created_at": "2026-12-18T19:01:10.038623+01:00",
+          "updated_at": "2026-12-18T19:01:10.038623+01:00"
         },
         {
-          "id": "b531216c-a3df-4289-8dc2-a3fc50e82397",
+          "id": "7e8c8cab-e240-4635-9ea5-29e8bf599f66",
           "name": "Third Site",
           "slug": "third-site",
           "status": "draft",
@@ -63,8 +63,8 @@
           "published_at": null,
           "suspended_at": null,
           "suspended_reason": null,
-          "created_at": "2026-12-18T18:56:20.893337+01:00",
-          "updated_at": "2026-12-18T18:56:20.893337+01:00"
+          "created_at": "2026-12-18T19:01:10.107413+01:00",
+          "updated_at": "2026-12-18T19:01:10.107413+01:00"
         }
       ]
     }

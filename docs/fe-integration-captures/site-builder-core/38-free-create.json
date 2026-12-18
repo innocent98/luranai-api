@@ -15,7 +15,7 @@
     "status": 201,
     "body": {
       "data": {
-        "id": "ef4ff9c1-33ad-45e7-8255-335406ccce0b",
+        "id": "7d302778-5f33-4d9a-9d17-fe9b9d9ce01a",
         "name": "Free Draft",
         "slug": "free-draft",
         "status": "draft",
@@ -29,8 +29,8 @@
         "published_at": null,
         "suspended_at": null,
         "suspended_reason": null,
-        "created_at": "2026-12-18T18:56:21.151780+01:00",
-        "updated_at": "2026-12-18T18:56:21.151780+01:00"
+        "created_at": "2026-12-18T19:01:10.348554+01:00",
+        "updated_at": "2026-12-18T19:01:10.348554+01:00"
       }
     }
   }

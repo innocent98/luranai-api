@@ -3,7 +3,7 @@
   "note": "",
   "request": {
     "method": "POST",
-    "path": "/api/v1/sites/d47133e9-a789-49f1-ac44-a53571ba160b/unpublish",
+    "path": "/api/v1/sites/09d2686f-2b07-497d-b3c4-9b0788746051/unpublish",
     "headers": {
       "Authorization": "Bearer <jwt-placeholder>"
     }
@@ -12,22 +12,22 @@
     "status": 200,
     "body": {
       "data": {
-        "id": "d47133e9-a789-49f1-ac44-a53571ba160b",
+        "id": "09d2686f-2b07-497d-b3c4-9b0788746051",
         "name": "Mama Nkechi's Kitchen",
         "slug": "mama-nkechis-kitchen",
         "status": "draft",
         "blueprint": "restaurant",
-        "draft_version_id": "2b6f51e1-f7e2-4dd5-a3fb-27515e92937c",
+        "draft_version_id": "aee1b2d0-e30f-4c64-bcea-fcca5bf58b67",
         "draft_version_no": 4,
         "published_version_id": null,
         "published_version_no": null,
         "has_unpublished_changes": false,
         "public_url": null,
-        "published_at": "2026-12-18T18:56:21.057707+01:00",
+        "published_at": "2026-12-18T19:01:10.270013+01:00",
         "suspended_at": null,
         "suspended_reason": null,
-        "created_at": "2026-12-18T18:56:20.790020+01:00",
-        "updated_at": "2026-12-18T18:56:21.130801+01:00"
+        "created_at": "2026-12-18T19:01:10.013782+01:00",
+        "updated_at": "2026-12-18T19:01:10.315248+01:00"
       }
     }
   }
