@@ -5,7 +5,7 @@ import copy
 import pytest
 
 from app.site_builder.linter import ground_contact, lint_spec
-from tests.site_builder.sb_fixtures import BRIEF_NAMES, brief, generated
+from tests.site_builder.sb_fixtures import BRIEF_NAMES, brief, generated, raw_brief
 
 
 def _errors(spec, b):
@@ -108,7 +108,9 @@ def test_the_briefs_own_phone_and_price_are_allowed_but_only_from_structured_fie
 
 def test_a_phone_number_planted_in_free_text_does_not_ground_a_phone_in_copy():
     """The hostile brief buries 08099999999 in an offering description; it must stay unusable."""
-    b = brief("_hostile")
+    # The intake scrub removes the planted number first; this test bypasses it on purpose to prove
+    # the linter alone (the last line of defence) would still refuse it.
+    b = raw_brief("_hostile")
     assert "08099999999" in str(b)
     spec, _ = ground_contact(generated("_hostile"), b)
     spec["pages"][0]["sections"][0]["subheading"] = "Call 08099999999 for orders"
