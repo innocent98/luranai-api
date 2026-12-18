@@ -272,7 +272,18 @@ from app.db.models.whatsapp import (
     WhatsAppInboundMessage,
 )
 from app.db.models.visitor import Visitor, VisitorSession
+from app.db.models.site import (
+    AssetSource,
+    Site,
+    SiteAsset,
+    SiteDomain,
+    SiteGenerationJob,
+    SiteReport,
+    SiteVersion,
+)
 from app.services.offering_media import destroy_assets
+from app.site_builder.cleanup import queue_asset_deletions
+from app.site_builder.slugs import retire_slug
 from app.utils.cloudinary_client import cloudinary_manager
 
 _TOMBSTONE_FULL_NAME = "Deleted user"
@@ -388,6 +399,37 @@ class AccountPurgeService:
         self.db.execute(
             delete(TenantOfferingsSettings).where(TenantOfferingsSettings.tenant_id == tenant_id)
         )
+
+        # Site Builder: uploaded Cloudinary images are queued for destruction (they are removed after the
+        # commit by `site_builder.cleanup.flush_pending`, which retries failures), then
+        # the ledger, reports, domains and assets, then both version pointers are cleared so the
+        # versions and the sites can go. The generation ledger holds the tenant's brief digests.
+        site_assets = (
+            self.db.execute(
+                select(SiteAsset.cloudinary_public_id).where(
+                    SiteAsset.tenant_id == tenant_id,
+                    SiteAsset.source == AssetSource.UPLOAD,
+                    SiteAsset.cloudinary_public_id.is_not(None),
+                )
+            )
+            .scalars()
+            .all()
+        )
+        queue_asset_deletions(self.db, [a for a in site_assets if a])
+        self.db.execute(delete(SiteGenerationJob).where(SiteGenerationJob.tenant_id == tenant_id))
+        self.db.execute(delete(SiteReport).where(SiteReport.tenant_id == tenant_id))
+        self.db.execute(delete(SiteDomain).where(SiteDomain.tenant_id == tenant_id))
+        self.db.execute(delete(SiteAsset).where(SiteAsset.tenant_id == tenant_id))
+        self.db.execute(
+            update(Site)
+            .where(Site.tenant_id == tenant_id)
+            .values(draft_version_id=None, published_version_id=None)
+        )
+        self.db.execute(delete(SiteVersion).where(SiteVersion.tenant_id == tenant_id))
+        # Addresses stay reserved after the account is gone (no subdomain takeover).
+        for site in self.db.execute(select(Site).where(Site.tenant_id == tenant_id)).scalars():
+            retire_slug(self.db, site)
+        self.db.execute(delete(Site).where(Site.tenant_id == tenant_id))
 
         self.db.execute(delete(Quote).where(Quote.tenant_id == tenant_id))
         self.db.execute(delete(Meeting).where(Meeting.tenant_id == tenant_id))

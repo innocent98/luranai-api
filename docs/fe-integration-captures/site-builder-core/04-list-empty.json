@@ -1,0 +1,17 @@
+{
+  "scenario": "list-empty",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": []
+    }
+  }
+}

@@ -32,6 +32,12 @@ class PricingPlanCapabilitiesUpdate(BaseModel):
     max_audit_pages_per_crawl: int | None = None
     max_audits_per_month: int | None = None
     max_kb_writer_turns_per_month: int | None = Field(None, ge=0)
+    max_sites: int | None = Field(None, ge=0)
+    max_site_generations_per_month: int | None = Field(None, ge=0)
+    max_site_edits_per_month: int | None = Field(None, ge=0)
+    can_publish_site: bool | None = None
+    can_use_custom_domain: bool | None = None
+    can_export_site: bool | None = None
     can_use_sales_close: bool | None = None
     can_use_crm_notifications: bool | None = None
     can_use_screen_recording: bool | None = None
@@ -101,6 +107,12 @@ class PricingPlanCapabilitiesResponse(BaseModel):
     max_audit_pages_per_crawl: int | None
     max_audits_per_month: int | None
     max_kb_writer_turns_per_month: int | None
+    max_sites: int | None
+    max_site_generations_per_month: int | None
+    max_site_edits_per_month: int | None
+    can_publish_site: bool
+    can_use_custom_domain: bool
+    can_export_site: bool
     can_use_sales_close: bool
     can_use_crm_notifications: bool
     can_use_screen_recording: bool

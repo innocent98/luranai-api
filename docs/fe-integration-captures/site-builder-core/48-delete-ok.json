@@ -1,0 +1,15 @@
+{
+  "scenario": "delete-ok",
+  "note": "",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/sites/35f4b021-d399-4d42-8d50-4b8653dd12b7",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 204,
+    "body": null
+  }
+}

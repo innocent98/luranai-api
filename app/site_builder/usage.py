@@ -1,0 +1,125 @@
+"""What a tenant has used: sites kept, generations and edits this month, and what they cost us.
+
+The credits ledger is `site_generation_jobs`: a job counts against the month it was created in unless
+it failed or was cancelled, so a tenant is never charged for our failure. Cost is recorded per job
+(`cost_usd`) and summed here for the per-tenant cost metric.
+"""
+
+from datetime import UTC, datetime
+from decimal import Decimal
+from uuid import UUID
+
+from sqlalchemy import case, func, select
+from sqlalchemy.orm import Session
+
+from app.db.models.site import (
+    CHARGEABLE_JOB_STATUSES,
+    SiteJobKind,
+    SiteJobStatus,
+    Site,
+    SiteGenerationJob,
+)
+
+# entitlement key -> job kind
+_JOB_KEYS = {"site_generations": SiteJobKind.GENERATE, "site_edits": SiteJobKind.EDIT}
+
+
+def month_bounds(now: datetime | None = None) -> tuple[datetime, datetime]:
+    """[start of this UTC month, start of next month)."""
+    now = now or datetime.now(UTC)
+    start = now.astimezone(UTC).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    nxt = (
+        start.replace(year=start.year + 1, month=1)
+        if start.month == 12
+        else start.replace(month=start.month + 1)
+    )
+    return start, nxt
+
+
+def count_sites(db: Session, tenant_id: UUID) -> int:
+    return int(
+        db.execute(
+            select(func.count()).select_from(Site).where(Site.tenant_id == tenant_id)
+        ).scalar_one()
+    )
+
+
+def count_jobs(db: Session, tenant_id: UUID, kind: SiteJobKind, now: datetime | None = None) -> int:
+    start, end = month_bounds(now)
+    return int(
+        db.execute(
+            select(func.count())
+            .select_from(SiteGenerationJob)
+            .where(
+                SiteGenerationJob.tenant_id == tenant_id,
+                SiteGenerationJob.kind == kind,
+                SiteGenerationJob.status.in_(CHARGEABLE_JOB_STATUSES),
+                SiteGenerationJob.created_at >= start,
+                SiteGenerationJob.created_at < end,
+            )
+        ).scalar_one()
+    )
+
+
+def usage_for(db: Session, tenant_id: UUID, key: str) -> int | None:
+    """Current consumption for the entitlement keys the builder owns (see entitlements.FEATURES)."""
+    if key == "sites":
+        return count_sites(db, tenant_id)
+    kind = _JOB_KEYS.get(key)
+    return count_jobs(db, tenant_id, kind) if kind is not None else None
+
+
+def tenant_cost(
+    db: Session, tenant_id: UUID, now: datetime | None = None
+) -> dict[str, int | float | str]:
+    """This month's spend on one tenant: dollars, jobs (all statuses) and tokens."""
+    start, end = month_bounds(now)
+    row = db.execute(
+        select(
+            func.coalesce(func.sum(SiteGenerationJob.cost_usd), 0),
+            func.count(SiteGenerationJob.id),
+            func.coalesce(func.sum(SiteGenerationJob.input_tokens), 0),
+            func.coalesce(func.sum(SiteGenerationJob.output_tokens), 0),
+            func.coalesce(func.sum(SiteGenerationJob.reasoning_tokens), 0),
+        ).where(
+            SiteGenerationJob.tenant_id == tenant_id,
+            SiteGenerationJob.created_at >= start,
+            SiteGenerationJob.created_at < end,
+        )
+    ).one()
+    return {
+        "month": start.strftime("%Y-%m"),
+        "cost_usd": float(Decimal(row[0]).quantize(Decimal("0.000001"))),
+        "jobs": int(row[1]),
+        "input_tokens": int(row[2]),
+        "output_tokens": int(row[3]),
+        "reasoning_tokens": int(row[4]),
+    }
+
+
+def cost_by_tenant(
+    db: Session, now: datetime | None = None, limit: int = 100
+) -> list[dict[str, int | float | str]]:
+    """Platform view: spend per tenant this month, biggest first (jobs that failed still cost us)."""
+    start, end = month_bounds(now)
+    rows = db.execute(
+        select(
+            SiteGenerationJob.tenant_id,
+            func.coalesce(func.sum(SiteGenerationJob.cost_usd), 0).label("usd"),
+            func.count(SiteGenerationJob.id),
+            func.sum(case((SiteGenerationJob.status == SiteJobStatus.FAILED, 1), else_=0)),
+        )
+        .where(SiteGenerationJob.created_at >= start, SiteGenerationJob.created_at < end)
+        .group_by(SiteGenerationJob.tenant_id)
+        .order_by(func.sum(SiteGenerationJob.cost_usd).desc())
+        .limit(limit)
+    ).all()
+    return [
+        {
+            "tenant_id": str(r[0]),
+            "cost_usd": float(Decimal(r[1]).quantize(Decimal("0.000001"))),
+            "jobs": int(r[2]),
+            "failed_jobs": int(r[3] or 0),
+        }
+        for r in rows
+    ]

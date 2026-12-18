@@ -1,0 +1,27 @@
+{
+  "scenario": "create-slug-taken",
+  "note": "Another tenant asks for an address that is in use; the answer reveals nothing about the holder.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "name": "x",
+      "slug": "fresh-cuts"
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "code": "slug_taken",
+      "message": "That address is not available.",
+      "suggestions": [
+        "fresh-cuts-2",
+        "fresh-cuts-3",
+        "fresh-cuts-4"
+      ]
+    }
+  }
+}

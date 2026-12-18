@@ -1,0 +1,210 @@
+"""Site slugs: the platform-wide subdomain label (`<slug>.<sites-domain>`).
+
+Rules (also the contract's `SiteSpec.slug`): 3 to 40 characters, lower-case letters, digits and single
+hyphens, starting and ending with a letter or digit. Double hyphens are refused (`xn--` is the
+punycode prefix and `--` has no use in a brand name). A slug is unique across all tenants, never on
+the reserved list, and never contains a protected brand token (a free site must not be able to be
+`paypal-login`). Impersonation beyond exact tokens is the abuse stream's job.
+"""
+
+import re
+import secrets
+import unicodedata
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
+
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.db.models.site import Site, SiteRetiredSlug
+from app.site_builder.errors import SiteError
+
+MIN_LEN = 3
+MAX_LEN = 40
+# A deleted site's address stays unavailable to everyone but its former tenant (subdomain-takeover
+# hold, see SiteRetiredSlug): for good if it was ever published (old links and QR codes outlive the
+# site), for this long if it never went live.
+NEVER_PUBLISHED_QUARANTINE = timedelta(days=30)
+_SLUG_RE = re.compile(r"^[a-z0-9](?:[a-z0-9]|-(?!-))*[a-z0-9]$")
+
+# Whole-slug matches: infrastructure, product and routing names.
+RESERVED_SLUGS = frozenset("""
+    www web www1 www2 api app apps admin administrator root dashboard console portal panel
+    mail email smtp imap pop pop3 mx ns ns1 ns2 dns ftp sftp ssh vpn cdn static assets asset media
+    img images files download downloads upload uploads status health healthz ping metrics monitor
+    support help helpdesk contact about blog news docs documentation developer developers dev
+    test testing staging stage preview previews demo sandbox beta alpha prod production internal
+    login signin sign-in signup sign-up register logout auth oauth sso account accounts billing
+    payment payments pay checkout invoice invoices pricing plans store shop sites site sitebuilder
+    builder editor widget widgets chat embed webhook webhooks callback callbacks redirect go
+    privacy terms legal security abuse report reports takedown postmaster hostmaster webmaster
+    noreply no-reply localhost null undefined void
+    """.split())
+
+# Brand tokens: a slug may not contain one of these as a whole hyphen-separated word.
+BLOCKED_TOKENS = frozenset("""
+    luran luranai paystack flutterwave opay palmpay moniepoint kuda gtbank gtco zenithbank
+    firstbank accessbank uba fidelitybank stanbic sterling wema unionbank ecobank cbn efcc nimc
+    firs irs nnpc paypal visa mastercard stripe binance coinbase whatsapp facebook instagram
+    tiktok twitter google gmail youtube microsoft apple icloud amazon netflix dhl fedex
+    """.split())
+
+
+def validate_slug(slug: str) -> str | None:
+    """None when `slug` can be used, otherwise a stable reason code."""
+    if len(slug) < MIN_LEN:
+        return "too_short"
+    if len(slug) > MAX_LEN:
+        return "too_long"
+    if not _SLUG_RE.match(slug):
+        return "invalid_characters"
+    if slug in RESERVED_SLUGS:
+        return "reserved"
+    if any(token in BLOCKED_TOKENS for token in slug.split("-")):
+        return "reserved"
+    return None
+
+
+def slugify(text: str) -> str:
+    """A best-effort slug candidate from a business name ("Mama Nkechi's Kitchen" -> "mama-nkechis-kitchen")."""
+    folded = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii").lower()
+    folded = folded.replace("'", "").replace("\u2019", "")
+    folded = re.sub(r"[^a-z0-9]+", "-", folded).strip("-")
+    folded = folded[:MAX_LEN].rstrip("-")
+    return folded
+
+
+def is_taken(db: Session, slug: str, tenant_id: UUID | None = None) -> bool:
+    """In use by a site, or retired after its site was deleted.
+
+    `tenant_id` is the tenant asking: it may reclaim an address it used to hold. With no tenant
+    (None) every hold counts.
+    """
+    if db.execute(select(Site.id).where(Site.slug == slug)).first() is not None:
+        return True
+    hold = db.execute(
+        select(SiteRetiredSlug.former_tenant_id, SiteRetiredSlug.reserved_until).where(
+            SiteRetiredSlug.slug == slug
+        )
+    ).first()
+    if hold is None:
+        return False
+    former_tenant_id, reserved_until = hold
+    if former_tenant_id == tenant_id:
+        return False
+    if reserved_until is None:  # published at some point: reserved for good
+        return True
+    if reserved_until.tzinfo is None:  # SQLite hands back naive datetimes
+        reserved_until = reserved_until.replace(tzinfo=UTC)
+    return reserved_until > datetime.now(UTC)
+
+
+def retire_slug(db: Session, site: Site) -> None:
+    """Hold a deleted site's address. Call before the site row is removed.
+
+    Ever published: reserved for good. Never published: quarantined for 30 days. Either way only the
+    former tenant may take it again.
+    """
+    ever_published = site.published_at is not None
+    until = None if ever_published else datetime.now(UTC) + NEVER_PUBLISHED_QUARANTINE
+    row = db.execute(
+        select(SiteRetiredSlug).where(SiteRetiredSlug.slug == site.slug)
+    ).scalar_one_or_none()
+    if row is None:
+        db.add(
+            SiteRetiredSlug(
+                slug=site.slug,
+                former_tenant_id=site.tenant_id,
+                ever_published=ever_published,
+                reserved_until=until,
+            )
+        )
+    else:
+        # Reclaimed and retired again: a permanent hold never gets weaker.
+        permanent = ever_published or row.ever_published
+        row.former_tenant_id = site.tenant_id
+        row.ever_published = permanent
+        row.reserved_until = None if permanent else until
+    db.flush()
+
+
+def _candidates(base: str):
+    yield base
+    for n in range(2, 10):
+        yield f"{base[: MAX_LEN - 2]}-{n}".rstrip("-")
+    for _ in range(5):
+        yield f"{base[: MAX_LEN - 5]}-{secrets.token_hex(2)}".rstrip("-")
+
+
+def suggestions(db: Session, base: str, limit: int = 3, tenant_id: UUID | None = None) -> list[str]:
+    """Free, valid alternatives to a taken or reserved slug."""
+    base = slugify(base)
+    if validate_slug(base) == "reserved":
+        base = f"{base}-site"[:MAX_LEN]
+    out: list[str] = []
+    for cand in _candidates(base):
+        if validate_slug(cand) is None and not is_taken(db, cand, tenant_id) and cand not in out:
+            out.append(cand)
+        if len(out) >= limit:
+            break
+    return out
+
+
+def slug_error(reason: str, db: Session | None = None, slug: str = "") -> SiteError:
+    messages = {
+        "too_short": f"A site address needs at least {MIN_LEN} characters.",
+        "too_long": f"A site address can have at most {MAX_LEN} characters.",
+        "invalid_characters": "Use lower-case letters, numbers and single hyphens only, "
+        "starting and ending with a letter or number.",
+        "reserved": "That address is not available.",
+    }
+    return SiteError(422, "slug_invalid", messages[reason], reason=reason)
+
+
+def allocate_slug(
+    db: Session, requested: str | None, name: str, tenant_id: UUID | None = None
+) -> str:
+    """Pick the slug for a new site.
+
+    An explicit `requested` slug is used as-is or refused (422 invalid, 409 taken with suggestions).
+    Without one, a slug is derived from `name` and numbered if it is taken. The caller inserts the
+    row inside a savepoint and calls this again on a unique-index race (see `SiteService.create`).
+    """
+    if requested is not None:
+        slug = requested.strip().lower()
+        reason = validate_slug(slug)
+        if reason and reason != "reserved":
+            raise slug_error(reason, db, slug)
+        # A reserved or blocked word answers exactly like an address in use, so create and rename
+        # cannot be used to tell the two apart (the probe does the same).
+        if reason == "reserved" or is_taken(db, slug, tenant_id):
+            raise SiteError(
+                409,
+                "slug_taken",
+                "That address is not available.",
+                suggestions=suggestions(db, slug, tenant_id=tenant_id),
+            )
+        return slug
+
+    base = slugify(name)
+    if len(base) < MIN_LEN:
+        base = f"site-{secrets.token_hex(3)}"
+    if validate_slug(base) == "reserved" or validate_slug(base) == "invalid_characters":
+        base = f"{base}-site"[:MAX_LEN].strip("-")
+    for cand in _candidates(base):
+        if validate_slug(cand) is None and not is_taken(db, cand, tenant_id):
+            return cand
+    return f"site-{secrets.token_hex(5)}"
+
+
+SLUG_UNIQUE_INDEX = "ix_sites_slug"
+
+
+def is_unique_violation(exc: IntegrityError) -> bool:
+    """True only for the unique index on `sites.slug`; any other integrity error must surface."""
+    orig = getattr(exc, "orig", None)
+    name = getattr(getattr(orig, "diag", None), "constraint_name", None)
+    if name is not None:
+        return name == SLUG_UNIQUE_INDEX
+    return "sites.slug" in str(orig).lower()  # SQLite names the column, not the index

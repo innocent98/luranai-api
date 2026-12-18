@@ -1,0 +1,21 @@
+{
+  "scenario": "slug-check-available",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/slug-check?slug=Fresh-Cuts",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "slug": "fresh-cuts",
+        "available": true,
+        "reason": null
+      }
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "scenario": "other-publish",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/09d2686f-2b07-497d-b3c4-9b0788746051/publish",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "code": "site_not_found",
+      "message": "Site not found"
+    }
+  }
+}

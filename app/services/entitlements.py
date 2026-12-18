@@ -114,6 +114,16 @@ FEATURES: dict[str, FeatureDef] = {
         FeatureDef("whatsapp", "WhatsApp", flag="can_use_whatsapp", limit="max_whatsapp_numbers"),
         FeatureDef("voice", "voice chat", grant="can_use_voice"),
         FeatureDef("offerings", "the offerings catalog", limit="max_offerings"),
+        FeatureDef("sites", "the website builder", limit="max_sites"),
+        FeatureDef(
+            "site_generations",
+            "AI website generation",
+            limit="max_site_generations_per_month",
+        ),
+        FeatureDef("site_edits", "AI website edits", limit="max_site_edits_per_month"),
+        FeatureDef("site_publish", "publishing a website", flag="can_publish_site"),
+        FeatureDef("custom_domain", "custom domains for websites", flag="can_use_custom_domain"),
+        FeatureDef("site_export", "website code export", flag="can_export_site"),
     )
 }
 
@@ -276,6 +286,10 @@ class Entitlements:
                     )
                 ).scalar_one()
             )
+        if key in ("sites", "site_generations", "site_edits"):
+            from app.site_builder.usage import usage_for
+
+            return usage_for(self._db, self.tenant_id, key)
         return None
 
     def to_response(self) -> dict[str, Any]:
@@ -303,6 +317,14 @@ def effective_tier(db: Session, tenant: Tenant) -> str:
     """The tier whose plan values the tenant resolves with: an active grant's tier, else its own."""
     grant_tier = _grant_tier(db, tenant.id)
     return grant_tier if grant_tier in TIER_ORDER else str(tenant.subscription_tier)
+
+
+# Limits that resolve to 0 (not unlimited) for a tier that has no plan row.
+_CLOSED_WITHOUT_PLAN = (
+    "max_sites",
+    "max_site_generations_per_month",
+    "max_site_edits_per_month",
+)
 
 
 def get_entitlements(tenant: Tenant, db: Session | None = None) -> Entitlements:
@@ -333,6 +355,13 @@ def get_entitlements(tenant: Tenant, db: Session | None = None) -> Entitlements:
             values[field] = plan_values[field]
         else:
             values[field] = None
+    # A tier with no plan row must never read as unlimited (NULL = unlimited on a plan row): the
+    # Site Builder allowances, which exist to bound model spend, close to 0 unless an admin override
+    # names the field. Everything else keeps its older behaviour below.
+    if plan_values is None:
+        for column in _CLOSED_WITHOUT_PLAN:
+            if column not in overrides:
+                values[column] = 0
     # Unknown (no plan row, no capabilities row) stays off: booleans None, limits None would
     # read as unlimited, so close them explicitly.
     if caps is None and plan_values is None:

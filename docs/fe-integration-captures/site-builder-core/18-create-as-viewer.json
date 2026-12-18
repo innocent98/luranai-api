@@ -1,0 +1,20 @@
+{
+  "scenario": "create-as-viewer",
+  "note": "Writes need a tenant admin.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "name": "x"
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "detail": "Not enough permissions. Tenant admin access required."
+    }
+  }
+}

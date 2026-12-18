@@ -1,0 +1,261 @@
+"""Site Builder tenant API (`/api/v1/sites`).
+
+Reads are open to any staff role of the tenant; writes need a tenant admin and a plan that includes
+the feature. Every query is scoped to the caller's tenant: another tenant's site answers 404 exactly
+like a missing one. Errors use the module's flat `{code, message[, ...]}` body (SiteError).
+"""
+
+from typing import Literal
+from uuid import UUID
+
+import anyio
+from loguru import logger
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_current_tenant_admin, get_current_user, get_db
+from app.core.config import settings
+from app.db.models.site import SiteStatus
+from app.schemas.site import RestoreRequest, SiteCreate, SitePatch
+from app.schemas.user import UserResponse
+from app.services.entitlements import get_entitlements_for_tenant_id
+from app.site_builder.cleanup import flush_pending
+from app.site_builder.errors import SiteError, site_not_found
+from app.site_builder.service import DEFAULT_VERSION_PAGE, MAX_VERSION_PAGE, SiteService
+from app.site_builder.usage import month_bounds
+from app.utils.http_rate_limiter import (
+    enforce_identifier_limit_nonblocking,
+    site_slug_check_rate_limiter,
+)
+
+
+def require_site_builder_enabled() -> None:
+    """The kill switch: the whole tenant API answers 503 while `SITE_BUILDER_ENABLED` is off."""
+    if not settings.SITE_BUILDER_ENABLED:
+        raise SiteError(503, "site_builder_disabled", "The website builder is not available yet.")
+
+
+router = APIRouter(dependencies=[Depends(require_site_builder_enabled)])
+
+
+async def _take_slug_probe(user_id: object) -> None:
+    """One slot of the 30-a-minute budget: an address answer says which addresses exist."""
+    try:
+        await enforce_identifier_limit_nonblocking(site_slug_check_rate_limiter, f"user:{user_id}")
+    except HTTPException as exc:
+        if exc.status_code != status.HTTP_429_TOO_MANY_REQUESTS:
+            raise
+        raise SiteError(
+            429,
+            "rate_limited",
+            "Too many address checks. Try again in a minute.",
+            headers={"Retry-After": str(site_slug_check_rate_limiter.window_seconds)},
+            retry_after_seconds=site_slug_check_rate_limiter.window_seconds,
+        ) from exc
+
+
+def _entitlements(db: Session, user: UserResponse):
+    entitlements = get_entitlements_for_tenant_id(db, user.tenant_id)
+    if entitlements is None:
+        raise site_not_found()
+    return entitlements
+
+
+@router.get("")
+def list_sites(
+    status_filter: Literal["draft", "published", "suspended"] | None = Query(None, alias="status"),
+    db: Session = Depends(get_db),
+    user: UserResponse = Depends(get_current_user),
+):
+    service = SiteService(db)
+    sites = service.list_sites(user.tenant_id, SiteStatus(status_filter) if status_filter else None)
+    numbers = service.version_numbers(
+        {v for s in sites for v in (s.draft_version_id, s.published_version_id)}
+    )
+    return {"data": [service.site_dict(s, numbers) for s in sites]}
+
+
+async def slug_check_rate_limit(user: UserResponse = Depends(get_current_user)) -> None:
+    await _take_slug_probe(user.id)
+
+
+def _limit_named_address(user_id: object, slug: str | None) -> None:
+    """Create and rename answer "not available" too, so a request that names an address shares the
+    probe's budget. Called from the sync endpoint (a worker thread): hop back to the event loop."""
+    if slug is not None:
+        anyio.from_thread.run(_take_slug_probe, user_id)
+
+
+@router.post("", status_code=status.HTTP_201_CREATED)
+def create_site(
+    body: SiteCreate,
+    db: Session = Depends(get_db),
+    user: UserResponse = Depends(get_current_tenant_admin),
+):
+    _limit_named_address(user.id, body.slug)
+    entitlements = _entitlements(db, user)
+    service = SiteService(db)
+    site = service.create(
+        user.tenant_id,
+        user.id,
+        entitlements,
+        name=body.name,
+        slug=body.slug,
+        blueprint=body.blueprint,
+    )
+    db.commit()
+    return {"data": service.site_dict(site)}
+
+
+# Static paths come before `/{site_id}`: a UUID path parameter would answer 422 for them.
+@router.get("/usage")
+def site_usage(db: Session = Depends(get_db), user: UserResponse = Depends(get_current_user)):
+    """What the plan allows and how much is used, in the builder's own terms."""
+    entitlements = _entitlements(db, user)
+    _, resets = month_bounds()
+
+    def entry(key: str) -> dict:
+        return {
+            "enabled": entitlements.enabled(key),
+            "limit": entitlements.limit(key),
+            "used": entitlements.usage(key),
+        }
+
+    return {
+        "data": {
+            "tier": entitlements.tier,
+            "sites": entry("sites"),
+            "generations": entry("site_generations"),
+            "edits": entry("site_edits"),
+            "can_publish": entitlements.enabled("site_publish"),
+            "can_use_custom_domain": entitlements.enabled("custom_domain"),
+            "can_export": entitlements.enabled("site_export"),
+            "resets_at": resets.isoformat(),
+        }
+    }
+
+
+@router.get("/slug-check")
+def slug_check(
+    slug: str = Query(..., max_length=60),
+    db: Session = Depends(get_db),
+    user: UserResponse = Depends(get_current_user),
+    _: None = Depends(slug_check_rate_limit),
+):
+    """Is this address free? "unavailable" never says whether it is in use, held back or reserved."""
+    return {"data": SiteService(db).slug_check(user.tenant_id, slug)}
+
+
+@router.get("/{site_id}")
+def get_site(
+    site_id: UUID,
+    db: Session = Depends(get_db),
+    user: UserResponse = Depends(get_current_user),
+):
+    service = SiteService(db)
+    return {"data": service.site_dict(service.get(user.tenant_id, site_id))}
+
+
+@router.patch("/{site_id}")
+def patch_site(
+    site_id: UUID,
+    body: SitePatch,
+    db: Session = Depends(get_db),
+    user: UserResponse = Depends(get_current_tenant_admin),
+):
+    _limit_named_address(user.id, body.slug)
+    service = SiteService(db)
+    site = service.update(user.tenant_id, site_id, name=body.name, slug=body.slug)
+    db.commit()
+    return {"data": service.site_dict(site)}
+
+
+@router.delete("/{site_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_site(
+    site_id: UUID,
+    db: Session = Depends(get_db),
+    user: UserResponse = Depends(get_current_tenant_admin),
+):
+    SiteService(db).delete(user.tenant_id, site_id)
+    db.commit()
+    # Images are destroyed only after the delete is durable; a failure stays queued and is retried.
+    try:
+        flush_pending(db)
+    except Exception:  # noqa: BLE001 - the delete already succeeded; never fail the response
+        logger.exception("site asset clean-up failed; ids stay queued")
+        db.rollback()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/{site_id}/versions")
+def list_versions(
+    site_id: UUID,
+    limit: int = Query(DEFAULT_VERSION_PAGE, ge=1, le=MAX_VERSION_PAGE),
+    before: int | None = Query(None, ge=1, description="Return versions older than this number"),
+    db: Session = Depends(get_db),
+    user: UserResponse = Depends(get_current_user),
+):
+    service = SiteService(db)
+    site = service.get(user.tenant_id, site_id)
+    versions, next_before = service.list_versions(
+        user.tenant_id, site_id, limit=limit, before=before
+    )
+    return {
+        "data": [service.version_dict(v, site) for v in versions],
+        "meta": {"next_before": next_before},
+    }
+
+
+@router.get("/{site_id}/versions/{version_id}")
+def get_version(
+    site_id: UUID,
+    version_id: UUID,
+    db: Session = Depends(get_db),
+    user: UserResponse = Depends(get_current_user),
+):
+    service = SiteService(db)
+    site = service.get(user.tenant_id, site_id)
+    version = service.get_version(user.tenant_id, site_id, version_id)
+    return {"data": service.version_dict(version, site, with_spec=True)}
+
+
+@router.post("/{site_id}/restore", status_code=status.HTTP_201_CREATED)
+def restore_version(
+    site_id: UUID,
+    body: RestoreRequest,
+    db: Session = Depends(get_db),
+    user: UserResponse = Depends(get_current_tenant_admin),
+):
+    """Write a new draft version that copies an older one. History is never rewritten."""
+    service = SiteService(db)
+    version = service.restore(user.tenant_id, site_id, body.version_id, user.id)
+    db.commit()
+    site = service.get(user.tenant_id, site_id)
+    return {
+        "data": {"version": service.version_dict(version, site), "site": service.site_dict(site)}
+    }
+
+
+@router.post("/{site_id}/publish")
+def publish_site(
+    site_id: UUID,
+    db: Session = Depends(get_db),
+    user: UserResponse = Depends(get_current_tenant_admin),
+):
+    entitlements = _entitlements(db, user)
+    service = SiteService(db)
+    site = service.publish(user.tenant_id, site_id, entitlements)
+    db.commit()
+    return {"data": service.site_dict(site)}
+
+
+@router.post("/{site_id}/unpublish")
+def unpublish_site(
+    site_id: UUID,
+    db: Session = Depends(get_db),
+    user: UserResponse = Depends(get_current_tenant_admin),
+):
+    service = SiteService(db)
+    site = service.unpublish(user.tenant_id, site_id)
+    db.commit()
+    return {"data": service.site_dict(site)}

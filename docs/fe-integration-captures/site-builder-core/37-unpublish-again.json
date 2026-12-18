@@ -1,0 +1,18 @@
+{
+  "scenario": "unpublish-again",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/09d2686f-2b07-497d-b3c4-9b0788746051/unpublish",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "code": "not_published",
+      "message": "This site is not published."
+    }
+  }
+}

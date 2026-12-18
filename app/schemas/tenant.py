@@ -205,6 +205,20 @@ class TenantCapabilitiesBase(BaseModel):
         default=None, ge=0, description="Offerings catalog items allowed; null = unlimited"
     )
     max_offering_images: int = Field(default=4, ge=0, description="Photos per offering item")
+    max_sites: int | None = Field(
+        default=None, ge=0, description="Sites the tenant may keep; null = unlimited"
+    )
+    max_site_generations_per_month: int | None = Field(
+        default=None, ge=0, description="AI site generations per month; null = unlimited"
+    )
+    max_site_edits_per_month: int | None = Field(
+        default=None, ge=0, description="AI site edits per month; null = unlimited"
+    )
+    can_publish_site: bool = Field(default=False, description="May publish a site (plan-driven)")
+    can_use_custom_domain: bool = Field(
+        default=False, description="May attach a custom domain (plan-driven)"
+    )
+    can_export_site: bool = Field(default=False, description="May export a site (plan-driven)")
 
 
 # Create schemas
@@ -320,6 +334,12 @@ class TenantCapabilitiesUpdate(BaseModel):
     max_whatsapp_numbers: int | None = Field(None, ge=0)
     max_offerings: int | None = Field(None, ge=0)
     max_offering_images: int | None = Field(None, ge=0)
+    max_sites: int | None = Field(None, ge=0)
+    max_site_generations_per_month: int | None = Field(None, ge=0)
+    max_site_edits_per_month: int | None = Field(None, ge=0)
+    can_publish_site: bool | None = None
+    can_use_custom_domain: bool | None = None
+    can_export_site: bool | None = None
 
 
 # Response schemas

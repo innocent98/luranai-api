@@ -1,0 +1,23 @@
+{
+  "scenario": "create-over-limit",
+  "note": "Professional includes 3 sites.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "name": "Fourth Site"
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "code": "site_limit_reached",
+      "message": "You have reached the number of websites your plan includes.",
+      "limit": 3,
+      "used": 3
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "scenario": "publish-ok",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/09d2686f-2b07-497d-b3c4-9b0788746051/publish",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "id": "09d2686f-2b07-497d-b3c4-9b0788746051",
+        "name": "Mama Nkechi's Kitchen",
+        "slug": "mama-nkechis-kitchen",
+        "status": "published",
+        "blueprint": "restaurant",
+        "draft_version_id": "ecdae143-0404-490a-8a7f-4795cc514441",
+        "draft_version_no": 3,
+        "published_version_id": "ecdae143-0404-490a-8a7f-4795cc514441",
+        "published_version_no": 3,
+        "has_unpublished_changes": false,
+        "public_url": "https://mama-nkechis-kitchen.sites.example.test",
+        "published_at": "2026-12-18T19:01:10.270013+01:00",
+        "suspended_at": null,
+        "suspended_reason": null,
+        "created_at": "2026-12-18T19:01:10.013782+01:00",
+        "updated_at": "2026-12-18T19:01:10.266823+01:00"
+      }
+    }
+  }
+}

@@ -1,0 +1,450 @@
+"""Site Builder tables: sites, immutable versions, domains, assets, the generation/credit ledger and abuse reports.
+
+Design: docs/superpowers/specs/2026-12-18-site-builder-design.md (section 4).
+
+* `sites` holds the *pointers*: `draft_version_id` is the head the editor works on, `published_version_id`
+  is what the public renderer serves. Publishing moves the pointer; it never copies or edits a spec.
+* `site_versions` rows are immutable (the spec, schema version, author and parent never change once
+  written; enforced by a Postgres trigger in the migration and by an ORM guard here). A restore
+  writes a NEW version whose spec is copied from the old one.
+* `site_generation_jobs` is both the job table and the credits ledger: a plan limit is "jobs of this
+  kind created this month that did not fail", so a failed job costs the tenant nothing.
+* Every table carries `tenant_id` (FK to tenants, ON DELETE CASCADE) so tenant scoping and the
+  account-purge completeness guard are uniform. The one exception is `site_retired_slugs`, which
+  must survive an account deletion (see its docstring). Enum-typed columns are short strings guarded by named
+  CHECK constraints (`native_enum=False`), like the offerings catalog.
+* Column types stay SQLite-valid because the test suite builds every model on SQLite: JSON is
+  `JSONB` on Postgres, plain `JSON` on SQLite; Postgres-only DDL (the trigger, the case-insensitive
+  uniqueness) lives in the migration.
+"""
+
+import enum
+import uuid
+from datetime import datetime
+from decimal import Decimal
+
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    Numeric,
+    String,
+    Text,
+    UniqueConstraint,
+    event,
+    func,
+)
+from sqlalchemy import Enum as SQLEnum
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db.base import Base, TimestampMixin, UUIDMixin
+
+SPEC_JSON = JSONB().with_variant(JSON(), "sqlite")
+
+
+class SiteStatus(str, enum.Enum):
+    DRAFT = "draft"  # never published, or unpublished
+    PUBLISHED = "published"  # the published pointer is live
+    SUSPENDED = "suspended"  # taken down by a platform admin; the owner cannot publish
+
+
+class VersionAuthor(str, enum.Enum):
+    USER = "user"
+    AI = "ai"
+    SYSTEM = "system"
+
+
+class VersionSource(str, enum.Enum):
+    GENERATE = "generate"
+    EDIT = "edit"
+    DIRECT = "direct"  # a non-AI editor action
+    RESTORE = "restore"
+    IMPORT = "import"
+
+
+class SiteJobKind(str, enum.Enum):
+    GENERATE = "generate"
+    EDIT = "edit"
+    QA = "qa"
+
+
+class SiteJobStatus(str, enum.Enum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    SUCCEEDED = "succeeded"
+    FAILED = "failed"
+    CANCELED = "canceled"
+
+
+# A job in one of these states counts against the monthly allowance. A failed or cancelled job is free.
+CHARGEABLE_JOB_STATUSES = (SiteJobStatus.QUEUED, SiteJobStatus.RUNNING, SiteJobStatus.SUCCEEDED)
+
+
+class DomainKind(str, enum.Enum):
+    SUBDOMAIN = "subdomain"
+    CUSTOM = "custom"
+
+
+class DomainStatus(str, enum.Enum):
+    PENDING = "pending"  # added, DNS not yet verified
+    VERIFIED = "verified"  # DNS proves control, TLS not yet issued
+    ACTIVE = "active"  # serving
+    FAILED = "failed"
+
+
+class AssetSource(str, enum.Enum):
+    UPLOAD = "upload"
+    OFFERING = "offering"
+    ILLUSTRATION = "illustration"
+
+
+class ReportReason(str, enum.Enum):
+    PHISHING = "phishing"
+    IMPERSONATION = "impersonation"
+    ILLEGAL = "illegal"
+    SPAM = "spam"
+    OTHER = "other"
+
+
+class ReportStatus(str, enum.Enum):
+    OPEN = "open"
+    DISMISSED = "dismissed"
+    ACTIONED = "actioned"
+
+
+def _str_enum(enum_cls: type[enum.Enum], name: str) -> SQLEnum:
+    """VARCHAR + a named CHECK constraint holding the enum's values."""
+    return SQLEnum(
+        enum_cls,
+        name=name,
+        native_enum=False,
+        create_constraint=True,
+        length=20,
+        values_callable=lambda x: [e.value for e in x],
+    )
+
+
+class Site(Base, UUIDMixin, TimestampMixin):
+    """One website. The slug is the platform-wide subdomain label and never changes once published."""
+
+    __tablename__ = "sites"
+    __table_args__ = (
+        CheckConstraint("slug = lower(slug)", name="ck_sites_slug_lower"),
+        CheckConstraint("length(slug) >= 3 AND length(slug) <= 40", name="ck_sites_slug_length"),
+        Index("ix_sites_tenant_status", "tenant_id", "status"),
+        Index("ix_sites_slug", "slug", unique=True),
+    )
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("tenants.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    slug: Mapped[str] = mapped_column(String(40), nullable=False)
+    status: Mapped[SiteStatus] = mapped_column(
+        _str_enum(SiteStatus, "ck_sites_status"),
+        nullable=False,
+        default=SiteStatus.DRAFT,
+        server_default=SiteStatus.DRAFT.value,
+    )
+    blueprint: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    # Pointers into site_versions. use_alter: the two tables reference each other.
+    draft_version_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey(
+            "site_versions.id", ondelete="SET NULL", use_alter=True, name="fk_sites_draft_version"
+        ),
+        nullable=True,
+    )
+    published_version_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey(
+            "site_versions.id",
+            ondelete="SET NULL",
+            use_alter=True,
+            name="fk_sites_published_version",
+        ),
+        nullable=True,
+    )
+    # Highest version number handed out so far; the next version is this + 1 (never reused).
+    last_version_no: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    suspended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    suspended_reason: Mapped[str | None] = mapped_column(String(240), nullable=True)
+    created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+
+class SiteVersion(Base, UUIDMixin):
+    """An immutable spec snapshot. Only `note` and `summary` may be edited after creation."""
+
+    __tablename__ = "site_versions"
+    __table_args__ = (
+        UniqueConstraint("site_id", "version_no", name="uq_site_versions_site_no"),
+        Index("ix_site_versions_site_created", "site_id", "created_at"),
+    )
+
+    site_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("sites.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("tenants.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    version_no: Mapped[int] = mapped_column(Integer, nullable=False)
+    spec: Mapped[dict] = mapped_column(SPEC_JSON, nullable=False)
+    schema_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    spec_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    author_type: Mapped[VersionAuthor] = mapped_column(
+        _str_enum(VersionAuthor, "ck_site_versions_author")
+    )
+    author_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    source: Mapped[VersionSource] = mapped_column(
+        _str_enum(VersionSource, "ck_site_versions_source")
+    )
+    parent_version_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("site_versions.id", ondelete="SET NULL"), nullable=True
+    )
+    note: Mapped[str | None] = mapped_column(String(240), nullable=True)
+    summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+# What can never change on a stored version. The migration adds the same rule as a Postgres trigger
+# (belt and braces: the trigger also stops raw SQL, this guard gives the ORM a clear error).
+IMMUTABLE_VERSION_FIELDS = (
+    "site_id",
+    "tenant_id",
+    "version_no",
+    "spec",
+    "schema_version",
+    "spec_bytes",
+    "author_type",
+    "author_user_id",
+    "source",
+    "parent_version_id",
+    "created_at",
+)
+
+
+class SiteVersionImmutable(Exception):
+    """Raised when code tries to change a stored version's spec or provenance."""
+
+
+@event.listens_for(SiteVersion, "before_update")
+def _guard_version_immutable(mapper, connection, target: SiteVersion) -> None:
+    from sqlalchemy import inspect as sa_inspect
+
+    state = sa_inspect(target)
+    changed = [f for f in IMMUTABLE_VERSION_FIELDS if state.attrs[f].history.has_changes()]
+    if changed:
+        raise SiteVersionImmutable(f"site_versions are immutable; tried to change {changed}")
+
+
+class SiteDomain(Base, UUIDMixin, TimestampMixin):
+    """A hostname that serves a site: its platform subdomain, or a custom domain the owner points at us."""
+
+    __tablename__ = "site_domains"
+    __table_args__ = (
+        CheckConstraint("hostname = lower(hostname)", name="ck_site_domains_lower"),
+        Index("ix_site_domains_hostname", "hostname", unique=True),
+        Index("ix_site_domains_site", "site_id"),
+    )
+
+    site_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("sites.id", ondelete="CASCADE"), nullable=False
+    )
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("tenants.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    hostname: Mapped[str] = mapped_column(String(253), nullable=False)
+    kind: Mapped[DomainKind] = mapped_column(_str_enum(DomainKind, "ck_site_domains_kind"))
+    status: Mapped[DomainStatus] = mapped_column(
+        _str_enum(DomainStatus, "ck_site_domains_status"),
+        nullable=False,
+        default=DomainStatus.PENDING,
+        server_default=DomainStatus.PENDING.value,
+    )
+    is_primary: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    verification_token: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    tls_status: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="none", server_default="none"
+    )
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    failure_reason: Mapped[str | None] = mapped_column(String(240), nullable=True)
+
+
+class SiteRetiredSlug(Base, UUIDMixin):
+    """An address whose site was deleted, held back so nobody else can inherit its traffic.
+
+    Links, search results and QR codes keep pointing at a published address after the site is gone;
+    handing it straight to another tenant would let them receive that traffic (subdomain takeover).
+    An address that was ever published is reserved for good (`reserved_until` NULL); one that never
+    went live is quarantined for a short while. Only the tenant that held it (`former_tenant_id`) may
+    claim it again. Deliberately NOT a foreign key to tenants: the hold must outlive an account deletion.
+    """
+
+    __tablename__ = "site_retired_slugs"
+    __table_args__ = (
+        CheckConstraint("slug = lower(slug)", name="ck_site_retired_slugs_lower"),
+        Index("ix_site_retired_slugs_slug", "slug", unique=True),
+    )
+
+    slug: Mapped[str] = mapped_column(String(40), nullable=False)
+    former_tenant_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    ever_published: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    retired_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    reserved_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class SitePendingAssetDeletion(Base, UUIDMixin):
+    """A Cloudinary image that must be destroyed after a site or account was deleted.
+
+    Written in the same transaction as the delete and removed once Cloudinary confirms, so a failed
+    or interrupted destroy is retried instead of leaving a tenant's image behind. Not tenant-linked:
+    it has to outlive the tenant.
+    """
+
+    __tablename__ = "site_pending_asset_deletions"
+    __table_args__ = (Index("ix_site_pending_asset_deletions_public_id", "public_id", unique=True),)
+
+    public_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class SiteAsset(Base, UUIDMixin):
+    """An image a site uses: an upload (Cloudinary), an offering photo reference or a bundled illustration."""
+
+    __tablename__ = "site_assets"
+    __table_args__ = (Index("ix_site_assets_site", "site_id"),)
+
+    site_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("sites.id", ondelete="CASCADE"), nullable=False
+    )
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("tenants.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    source: Mapped[AssetSource] = mapped_column(_str_enum(AssetSource, "ck_site_assets_source"))
+    url: Mapped[str] = mapped_column(Text, nullable=False)
+    cloudinary_public_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    alt: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    width: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    height: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    bytes: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class SiteGenerationJob(Base, UUIDMixin):
+    """A generate / edit / QA job. Doubles as the credits ledger and the cost record."""
+
+    __tablename__ = "site_generation_jobs"
+    __table_args__ = (
+        # NULL keys never collide, so this is "unique where an idempotency key was sent".
+        UniqueConstraint("tenant_id", "idempotency_key", name="uq_site_jobs_tenant_idem"),
+        Index("ix_site_jobs_tenant_kind_created", "tenant_id", "kind", "created_at"),
+        Index("ix_site_jobs_status", "status"),
+        CheckConstraint(
+            "input_tokens >= 0 AND output_tokens >= 0 AND reasoning_tokens >= 0 AND cost_usd >= 0",
+            name="ck_site_jobs_nonnegative",
+        ),
+    )
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False
+    )
+    # SET NULL: the ledger outlives a deleted site (the tenant still spent the credit).
+    site_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("sites.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    kind: Mapped[SiteJobKind] = mapped_column(_str_enum(SiteJobKind, "ck_site_jobs_kind"))
+    status: Mapped[SiteJobStatus] = mapped_column(
+        _str_enum(SiteJobStatus, "ck_site_jobs_status"),
+        nullable=False,
+        default=SiteJobStatus.QUEUED,
+        server_default=SiteJobStatus.QUEUED.value,
+    )
+    idempotency_key: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    requested_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    provider: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    model: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    input_tokens: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    output_tokens: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    reasoning_tokens: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    cost_usd: Mapped[Decimal] = mapped_column(
+        Numeric(12, 6), nullable=False, default=Decimal("0"), server_default="0"
+    )
+    latency_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    error_code: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    error_message: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # What the job was asked to do (a request digest, never customer PII beyond the brief the tenant
+    # already owns). Free-form per kind; B2/B3 define the shapes.
+    request: Mapped[dict | None] = mapped_column(SPEC_JSON, nullable=True)
+    result_version_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("site_versions.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class SiteReport(Base, UUIDMixin):
+    """An abuse report ("Report this site") and the admin's decision on it."""
+
+    __tablename__ = "site_reports"
+    __table_args__ = (Index("ix_site_reports_status_created", "status", "created_at"),)
+
+    site_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("sites.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("tenants.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    reason: Mapped[ReportReason] = mapped_column(_str_enum(ReportReason, "ck_site_reports_reason"))
+    details: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reporter_ip_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    status: Mapped[ReportStatus] = mapped_column(
+        _str_enum(ReportStatus, "ck_site_reports_status"),
+        nullable=False,
+        default=ReportStatus.OPEN,
+        server_default=ReportStatus.OPEN.value,
+    )
+    handled_by_admin_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("platform_admins.id", ondelete="SET NULL"), nullable=True
+    )
+    handled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    resolution_note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )

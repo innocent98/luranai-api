@@ -441,6 +441,14 @@ platform_analytics_rate_limit = create_rate_limit_dependency(
 team_management_rate_limit = create_rate_limit_dependency(team_management_rate_limiter, "user")
 
 
+# Site Builder: the address-availability probe, per user (it tells a caller which addresses exist).
+site_slug_check_rate_limiter = RedisRateLimiter(
+    key_prefix="http_site_slug_check",
+    max_calls=300 if _is_relaxed else 30,
+    window_seconds=60,
+)
+
+
 def _rate_limit_exceeded(limiter: RedisRateLimiter) -> HTTPException:
     """The 429 every identifier limiter returns (one builder so the shape cannot drift)."""
     return HTTPException(

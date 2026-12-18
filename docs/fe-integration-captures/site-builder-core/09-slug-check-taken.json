@@ -1,0 +1,26 @@
+{
+  "scenario": "slug-check-taken",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/slug-check?slug=mama-nkechis-kitchen",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "slug": "mama-nkechis-kitchen",
+        "available": false,
+        "reason": "unavailable",
+        "suggestions": [
+          "mama-nkechis-kitchen-2",
+          "mama-nkechis-kitchen-3",
+          "mama-nkechis-kitchen-4"
+        ]
+      }
+    }
+  }
+}

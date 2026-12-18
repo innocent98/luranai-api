@@ -1,0 +1,37 @@
+{
+  "scenario": "create-third",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "name": "Third Site"
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "data": {
+        "id": "7e8c8cab-e240-4635-9ea5-29e8bf599f66",
+        "name": "Third Site",
+        "slug": "third-site",
+        "status": "draft",
+        "blueprint": null,
+        "draft_version_id": null,
+        "draft_version_no": null,
+        "published_version_id": null,
+        "published_version_no": null,
+        "has_unpublished_changes": false,
+        "public_url": null,
+        "published_at": null,
+        "suspended_at": null,
+        "suspended_reason": null,
+        "created_at": "2026-12-18T19:01:10.107413+01:00",
+        "updated_at": "2026-12-18T19:01:10.107413+01:00"
+      }
+    }
+  }
+}

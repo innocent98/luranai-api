@@ -1,0 +1,18 @@
+{
+  "scenario": "unknown-id",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/9b89f277-cef5-4898-b957-e7e77c2a4e3e",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "code": "site_not_found",
+      "message": "Site not found"
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "scenario": "platform-costs",
+  "note": "Platform admin token. One ledger job was seeded by the script (no generator exists in B1).",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/platform/site-builder/costs",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "tenant_id": "b215337c-f343-4b96-af18-a5c7c301bee4",
+          "cost_usd": 0.0034,
+          "jobs": 1,
+          "failed_jobs": 0
+        }
+      ],
+      "meta": {
+        "month": "2026-12",
+        "total_usd": 0.0034,
+        "window": [
+          "2026-12-01T00:00:00+00:00",
+          "2027-01-01T00:00:00+00:00"
+        ]
+      }
+    }
+  }
+}

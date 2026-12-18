@@ -1,0 +1,72 @@
+{
+  "scenario": "list-as-viewer",
+  "note": "Any staff role can read.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "id": "09d2686f-2b07-497d-b3c4-9b0788746051",
+          "name": "Mama Nkechi's Kitchen",
+          "slug": "mama-nkechis-kitchen",
+          "status": "draft",
+          "blueprint": "restaurant",
+          "draft_version_id": null,
+          "draft_version_no": null,
+          "published_version_id": null,
+          "published_version_no": null,
+          "has_unpublished_changes": false,
+          "public_url": null,
+          "published_at": null,
+          "suspended_at": null,
+          "suspended_reason": null,
+          "created_at": "2026-12-18T19:01:10.013782+01:00",
+          "updated_at": "2026-12-18T19:01:10.013782+01:00"
+        },
+        {
+          "id": "35f4b021-d399-4d42-8d50-4b8653dd12b7",
+          "name": "Fresh Cuts",
+          "slug": "fresh-cuts",
+          "status": "draft",
+          "blueprint": null,
+          "draft_version_id": null,
+          "draft_version_no": null,
+          "published_version_id": null,
+          "published_version_no": null,
+          "has_unpublished_changes": false,
+          "public_url": null,
+          "published_at": null,
+          "suspended_at": null,
+          "suspended_reason": null,
+          "created_at": "2026-12-18T19:01:10.038623+01:00",
+          "updated_at": "2026-12-18T19:01:10.038623+01:00"
+        },
+        {
+          "id": "7e8c8cab-e240-4635-9ea5-29e8bf599f66",
+          "name": "Third Site",
+          "slug": "third-site",
+          "status": "draft",
+          "blueprint": null,
+          "draft_version_id": null,
+          "draft_version_no": null,
+          "published_version_id": null,
+          "published_version_no": null,
+          "has_unpublished_changes": false,
+          "public_url": null,
+          "published_at": null,
+          "suspended_at": null,
+          "suspended_reason": null,
+          "created_at": "2026-12-18T19:01:10.107413+01:00",
+          "updated_at": "2026-12-18T19:01:10.107413+01:00"
+        }
+      ]
+    }
+  }
+}

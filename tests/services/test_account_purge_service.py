@@ -54,6 +54,22 @@ from app.db.models.kb_writer_usage import KbWriterUsage
 from app.db.models.knowledge import KnowledgeChunk, KnowledgeSource, SourceType
 from app.db.models.lead import Lead
 from app.db.models.meeting import Meeting
+from app.db.models.site import (
+    AssetSource,
+    DomainKind,
+    SiteJobKind,
+    SiteRetiredSlug,
+    SiteJobStatus,
+    ReportReason,
+    Site,
+    SiteAsset,
+    SiteDomain,
+    SiteGenerationJob,
+    SiteReport,
+    SiteVersion,
+    VersionAuthor,
+    VersionSource,
+)
 from app.db.models.offering import (
     LeadOfferingInterest,
     Offering,
@@ -1044,6 +1060,60 @@ def _seed_every_tenant_scoped_table(db_session, tenant: Tenant, agent: User) -> 
     )
     _add(TenantOfferingsSettings(tenant_id=tenant.id), "tenant_offerings_settings")
     _add(OfferingMiss(tenant_id=tenant.id, term="red heels"), "offering_misses")
+    site = Site(
+        tenant_id=tenant.id,
+        name="Purge site",
+        slug=f"purge-{uuid4().hex[:8]}",
+        published_at=utcnow_aware(),
+    )
+    _add(site, "sites")
+    version = SiteVersion(
+        site_id=site.id,
+        tenant_id=tenant.id,
+        version_no=1,
+        spec={"schema_version": 1, "pages": [{"id": "home"}]},
+        schema_version=1,
+        spec_bytes=40,
+        author_type=VersionAuthor.AI,
+        source=VersionSource.GENERATE,
+    )
+    _add(version, "site_versions")
+    site.draft_version_id = version.id
+    site.published_version_id = version.id
+    db_session.flush()
+    _add(
+        SiteDomain(
+            site_id=site.id,
+            tenant_id=tenant.id,
+            hostname=f"purge-{uuid4().hex[:8]}.example.com",
+            kind=DomainKind.CUSTOM,
+        ),
+        "site_domains",
+    )
+    _add(
+        SiteAsset(
+            site_id=site.id,
+            tenant_id=tenant.id,
+            source=AssetSource.UPLOAD,
+            url="https://res.cloudinary.com/demo/image/upload/v1/luran/sites/x.jpg",
+            cloudinary_public_id=f"luran/sites/{tenant.id}/x",
+        ),
+        "site_assets",
+    )
+    _add(
+        SiteGenerationJob(
+            tenant_id=tenant.id,
+            site_id=site.id,
+            kind=SiteJobKind.GENERATE,
+            status=SiteJobStatus.SUCCEEDED,
+            result_version_id=version.id,
+        ),
+        "site_generation_jobs",
+    )
+    _add(
+        SiteReport(site_id=site.id, tenant_id=tenant.id, reason=ReportReason.SPAM),
+        "site_reports",
+    )
     _add(
         OfferingActivityDay(tenant_id=tenant.id, day=utcnow_aware().date()),
         "offering_activity_days",
@@ -1426,6 +1496,14 @@ def test_purge_tenant_completeness_guard_zero_pii_bearing_rows_survive(db_sessio
             select(func.count()).select_from(table).where(table.c.tenant_id == tenant.id)
         ).scalar_one()
         assert count == 0, f"{table.name} still has rows for the purged tenant"
+
+    # A published address outlives the account: it is held back, not freed for the next signup.
+    held = db_session.execute(
+        select(func.count())
+        .select_from(SiteRetiredSlug)
+        .where(SiteRetiredSlug.former_tenant_id == tenant.id)
+    ).scalar_one()
+    assert held == 1
 
     # The one allowlisted table that DOES keep rows (as shells, not
     # deleted) must have zero rows left un-purged for this tenant.

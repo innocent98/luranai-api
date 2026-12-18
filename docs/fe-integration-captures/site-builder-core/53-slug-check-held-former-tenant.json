@@ -1,0 +1,21 @@
+{
+  "scenario": "slug-check-held-former-tenant",
+  "note": "The tenant that held it may take it again.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/slug-check?slug=mama-nkechis-kitchen",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "slug": "mama-nkechis-kitchen",
+        "available": true,
+        "reason": null
+      }
+    }
+  }
+}

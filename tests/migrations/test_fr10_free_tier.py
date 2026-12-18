@@ -26,7 +26,23 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__
 _MIGRATION = os.path.join(_ROOT, "alembic", "versions", "fr10_free_tier.py")
 REV = "fr10_free_tier"
 PRIOR = "explore_b2_reactions"
-FREE_CATALOG = next(r for r in build_plan_rows() if r["tier"] == "free")
+# Capability columns added by later migrations (sb20: the Site Builder). fr10 froze the Free row
+# before they existed, so everything below compares only what fr10 itself owns.
+LATER_FIELDS = frozenset(
+    {
+        "max_sites",
+        "max_site_generations_per_month",
+        "max_site_edits_per_month",
+        "can_publish_site",
+        "can_use_custom_domain",
+        "can_export_site",
+    }
+)
+FREE_CATALOG = {
+    k: v
+    for k, v in next(r for r in build_plan_rows() if r["tier"] == "free").items()
+    if k not in LATER_FIELDS
+}
 
 
 def _load():
@@ -73,7 +89,7 @@ def _drop_free_row(db):
 
 def test_single_head_and_fr10_sits_on_explore_b2():
     scripts = ScriptDirectory.from_config(_cfg())
-    assert scripts.get_heads() == [REV]
+    assert len(scripts.get_heads()) == 1  # later migrations sit on top of fr10
     assert scripts.get_revision(REV).down_revision == PRIOR
 
 
@@ -85,7 +101,7 @@ def test_the_migration_never_imports_app_code():
 
 def test_the_synced_tenant_columns_are_the_mirrored_plan_fields():
     mod = _load()
-    assert set(mod.FREE_CAPABILITIES) == set(plan_capability_fields())
+    assert set(mod.FREE_CAPABILITIES) == set(plan_capability_fields()) - LATER_FIELDS
     for name, value in mod.FREE_CAPABILITIES.items():
         assert FREE_CATALOG[name] == value, name
 
@@ -152,7 +168,7 @@ def test_a_trial_expired_tenant_moves_to_free_with_synced_caps_and_a_history_row
     assert tenant.trial_ends_at == trial_ends_at  # kept as history
 
     caps = caps_of(db_session, tenant)
-    for name in plan_capability_fields():
+    for name in set(plan_capability_fields()) - LATER_FIELDS:
         assert getattr(caps, name) == FREE_CATALOG[name], name
     # The overwritten field's flag is cleared; a flag on a field the plan does not carry stays.
     assert caps.override_flags == {"can_use_voice": True}

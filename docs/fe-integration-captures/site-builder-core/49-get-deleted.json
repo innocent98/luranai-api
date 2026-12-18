@@ -1,0 +1,18 @@
+{
+  "scenario": "get-deleted",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/35f4b021-d399-4d42-8d50-4b8653dd12b7",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "code": "site_not_found",
+      "message": "Site not found"
+    }
+  }
+}
