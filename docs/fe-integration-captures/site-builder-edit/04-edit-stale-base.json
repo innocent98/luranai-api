@@ -1,0 +1,24 @@
+{
+  "scenario": "edit-stale-base",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/4b121b99-c715-419f-ab46-789c1326dd26/edit",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>",
+      "Idempotency-Key": "cap-cdf83bf6eba64581"
+    },
+    "body": {
+      "base_version_id": "decbe15a-7681-4ae3-add2-caf5e8274703",
+      "instruction": "make the hero darker"
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "code": "stale_draft",
+      "message": "The site changed since you loaded it. Reload and try again.",
+      "current_version_id": "41ef2cb8-e2f8-4fce-b2aa-5d0d5b1bc07e"
+    }
+  }
+}

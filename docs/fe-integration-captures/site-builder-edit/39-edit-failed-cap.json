@@ -1,0 +1,24 @@
+{
+  "scenario": "edit-failed-cap",
+  "note": "SEEDED: 30 failed edit jobs that spent tokens were written to the ledger.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/3c051375-7e56-453e-9091-d14b040e2891/edit",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>",
+      "Idempotency-Key": "cap-9aa5ede838a544c1"
+    },
+    "body": {
+      "base_version_id": "9516e847-05f1-48dc-9cdc-5145eede3c46",
+      "instruction": "make the hero darker"
+    }
+  },
+  "response": {
+    "status": 429,
+    "body": {
+      "code": "too_many_failed_edits",
+      "message": "Several of your recent edit requests could not be applied. Try simpler requests, or make the change by hand; you can try again next month.",
+      "resets_at": "2027-01-01T00:00:00+00:00"
+    }
+  }
+}

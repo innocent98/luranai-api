@@ -1,0 +1,40 @@
+{
+  "scenario": "ops-invalid-section",
+  "note": "Atomic: the first op is not applied either.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/4b121b99-c715-419f-ab46-789c1326dd26/ops",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "base_version_id": "6c7c7af4-acb7-4f86-a5f2-9012f1483833",
+      "ops": [
+        {
+          "op": "update_meta",
+          "meta": {
+            "tagline": "Not applied"
+          }
+        },
+        {
+          "op": "remove_section",
+          "sectionId": "no-such-section"
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "code": "edit_invalid",
+      "message": "That change could not be applied, so nothing was changed.",
+      "errors": [
+        {
+          "code": "section_not_found",
+          "op_index": 1,
+          "message": "remove_section: no section with id \"no-such-section\""
+        }
+      ]
+    }
+  }
+}

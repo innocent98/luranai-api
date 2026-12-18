@@ -729,3 +729,17 @@ Docs: SOP `docs/sop/site_builder_generation.md`; FE guide `docs/fe-integration-g
 - [ ] **B4 inputs from the renderer** (luran-sites PR #5): machine-readable public-API schemas `schema/public-api-*.schema.json` and the executable mock `src/api/mock-server.ts` are the reference for statuses, error codes and ETag/304; `GET /public/sites/{siteId}/hosts` is required (the renderer's revalidate maps `site:`/`bound:` tags to hosts); preview JWT EdDSA, header `typ: luran-preview`, claims iss/aud/sub/ver/iat/exp(<=30 min)/jti; a published-but-invalid spec makes the renderer answer 503, so published specs must pass `parseSiteSpec`; additive contract field `testimonials.liveReviews?` (re-sync the contract)
 - [ ] **VPS capacity:** `site_worker` starts in prod when `develop` is promoted (idle until `SITE_BUILDER_ENABLED`, `mem_limit` 400m default); idle RSS about 65 MB measured on a Mac only (unmeasured in the Linux container). Deploy `site_worker` before `SITE_BUILDER_ENABLED` is ever true; confirm `OPENAI_API_KEY` is in its environment
 - [ ] Anthropic client behind the slot (needs the SDK; `ANTHROPIC_API_KEY` is already an optional setting, absent = provider disabled, never logged)
+
+## Site Builder, editing (B3) — BUILT 2026-12-18 on `feature/site-builder-edit` (stacked on B2 #279), PR open, NOT merged
+Docs: SOP `docs/sop/site_builder_edit.md`; FE guide `docs/fe-integration-guide-site-builder-edit.md` (41 live captures against the real API and model); eval run `docs/site-builder/edit-evals/2026-12-18-gpt-6-luna-b3/`.
+- [x] Opus review of #282 fixed 2026-12-19 (1 High, 3 Medium, 3 Low): action walk is generic (`price_list.itemCta` link bypass, also fixed in the generation lint), mass-delete confirmation waives only itself, model text capped and sanitised, per-tenant and global in-flight limit for AI edits, hostile-text pattern shared, phone runs matched singly, blind array replacement and big item drops handled. See `docs/sop/site_builder_edit.md`
+- [x] Python port of `applyEditOps` (`edit_engine.py`), proven by all 70 shared `fixtures/contract/ops` files (result, error set, safety label); validator learned `anyOf` and `null`
+- [x] Safety verdicts (mass delete needs confirmation, bulk link rewrite and unsafe text refused), platform fields (`chat.tenantId` / `publicKey`) uneditable, AI additions grounded in the site or the owner's message
+- [x] `POST /sites/{id}/edit` (AI chat edit, synchronous, `Idempotency-Key` + `base_version_id` required, one repair), outcomes applied / unsupported / clarify / noop / rejected, `changes` derived from the specs
+- [x] Charging: only applied edits count; free outcomes capped (30 failed, 200 declined a month); rate limits 20 AI edits and 120 direct ops a minute
+- [x] `POST /sites/{id}/ops` (direct, free, never on the meter, `confirm_mass_delete`), `POST /undo` and `/redo` (draft-pointer moves, no new version)
+- [x] Tenant isolation, role and plan-limit tests; commit-on-every-write regression test (found by the live run)
+- [x] Live captures (41), edit evaluation (21 requests): p50 2.4 s, p95 5.2 s, $0.0009 an edit
+- [ ] Edit p95 gate (<= 5 s) is 0.2 s over on 21 samples: re-measure on a bigger sample or try `SITE_BUILDER_EDIT_EFFORT=none`
+- [ ] Design-quality scoring of AI edits (needs renderer screenshots and raters)
+- [ ] Opus review of the edit guard, prompt, caps and endpoints (lead)

@@ -1,0 +1,53 @@
+{
+  "scenario": "ops-mass-delete",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/4b121b99-c715-419f-ab46-789c1326dd26/ops",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "base_version_id": "6c7c7af4-acb7-4f86-a5f2-9012f1483833",
+      "ops": [
+        {
+          "op": "remove_section",
+          "sectionId": "home-hero"
+        },
+        {
+          "op": "remove_section",
+          "sectionId": "home-why"
+        },
+        {
+          "op": "remove_section",
+          "sectionId": "home-services"
+        },
+        {
+          "op": "remove_section",
+          "sectionId": "home-gallery"
+        },
+        {
+          "op": "remove_section",
+          "sectionId": "home-reviews"
+        },
+        {
+          "op": "remove_section",
+          "sectionId": "home-faq"
+        },
+        {
+          "op": "remove_section",
+          "sectionId": "home-booking"
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "code": "confirmation_required",
+      "message": "This removes 7 of 13 sections. Confirm to continue.",
+      "removed": 7,
+      "total": 13
+    }
+  }
+}

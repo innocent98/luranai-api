@@ -1,0 +1,30 @@
+{
+  "scenario": "ops-unsafe-text",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/4b121b99-c715-419f-ab46-789c1326dd26/ops",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "base_version_id": "6c7c7af4-acb7-4f86-a5f2-9012f1483833",
+      "ops": [
+        {
+          "op": "update_meta",
+          "meta": {
+            "tagline": "<script>alert(1)</script>"
+          }
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "code": "edit_refused",
+      "message": "That change was refused because it is not safe for a public site.",
+      "reason": "unsafe_text"
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "scenario": "undo-stale",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/4b121b99-c715-419f-ab46-789c1326dd26/undo",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "base_version_id": "41ef2cb8-e2f8-4fce-b2aa-5d0d5b1bc07e"
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "code": "stale_draft",
+      "message": "The site changed since you loaded it. Reload and try again.",
+      "current_version_id": "6c7c7af4-acb7-4f86-a5f2-9012f1483833"
+    }
+  }
+}

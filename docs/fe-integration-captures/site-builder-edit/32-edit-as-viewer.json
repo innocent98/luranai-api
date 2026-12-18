@@ -1,0 +1,22 @@
+{
+  "scenario": "edit-as-viewer",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/4b121b99-c715-419f-ab46-789c1326dd26/edit",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>",
+      "Idempotency-Key": "cap-228bb518cf08488e"
+    },
+    "body": {
+      "base_version_id": "41ef2cb8-e2f8-4fce-b2aa-5d0d5b1bc07e",
+      "instruction": "make it darker"
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "detail": "Not enough permissions. Tenant admin access required."
+    }
+  }
+}
