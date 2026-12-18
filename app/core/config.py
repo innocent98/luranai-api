@@ -43,6 +43,10 @@ class Settings(BaseSettings):
     ENCRYPTION_KEY: str = ""
     ENCRYPTION_KEY_PREVIOUS: str = ""
     ENCRYPTION_MIGRATION_MODE: bool = True
+    # Pepper for the card-fingerprint HMAC (payment_transactions.card_fingerprint_hash). Empty =
+    # derived from SECRET_KEY. Changing it changes every fingerprint, so same-card fraud flags
+    # only see cards paid after the change: set it once and leave it.
+    CARD_FINGERPRINT_KEY: str = ""
 
     # CORS — configured exclusively via .env (comma-separated origins)
     BACKEND_CORS_ORIGINS: list[str] = []

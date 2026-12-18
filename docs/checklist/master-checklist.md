@@ -589,8 +589,7 @@ SOP: `docs/sop/cd_drop_oneoff_backfills.md`.
 - [ ] First staging and prod deploys after merge show no `Backfilled …` lines and reach head
 
 ### Deferred follow-ups (CD cleanup)
-- [ ] `payment_transactions.paystack_data` is plaintext JSON written and read by billing/referral code (pre-existing); decide on encrypting it
-- [ ] `payment_transactions.paystack_data_encrypted` is now written by nothing: drop it or write it from the app
+- [x] ~~`payment_transactions.paystack_data` plaintext JSON~~ and ~~`paystack_data_encrypted` written by nothing~~: see the "paystack_data off plaintext" module below
 - [ ] Align `ENCRYPTION_MIGRATION_MODE` defaults (`config.py` True vs `encryption.py` env default false)
 - [ ] `load_only` on the `ActionSecret`, `Visitor`, `VisitorSession` selects in the backfills (restore runbook robustness)
 
@@ -607,6 +606,22 @@ Spike evidence (local repo, not yet on GitHub, see O3): renderer (11 blocks, 4 s
 - [ ] Phase 6 hosting and domains: production renderer, custom domains with TLS, atomic publish, rollback, takedown and restore drills, monitoring
 - [ ] Phase 7 hardening and design-partner beta, then GA
 - [ ] Release 2: code export, Paystack checkout via subaccounts, automations, blog/CMS, more blueprints
+
+## payment_transactions.paystack_data off plaintext — BUILT 2026-12-18 on `fix/paystack-data-encryption`, PR 1 to `develop` open, NOT merged; PR 2 (drop the column) stacked, do not merge before PR 1 has soaked in prod
+
+SOP: `docs/sop/paystack_data_encryption.md`. Found by the 2026-12-18 prod encryption verification (32 columns clean, this one a known gap; prod had 3 rows).
+
+- [x] Inventory of every key read from or written to `paystack_data` (bookkeeping vs PII), in the SOP
+- [x] Migration `pay01_billing_meta_card_fp` (`billing_meta`, `card_fingerprint_hash` + index); one head; upgrade / downgrade / upgrade round trip on a scratch Postgres
+- [x] `billing_meta` whitelist enforced by the model (`BILLING_META_KEYS`), all five bookkeeping write paths moved
+- [x] charge.success and the Paystack downgrade store only the stripped encrypted copy; allowed keys unchanged
+- [x] Same-card fraud check uses `card_fingerprint_hash` (HMAC, optional `CARD_FINGERPRINT_KEY`); parity tests (same card flagged, different not, legacy + new storage)
+- [x] `scripts/migrate_paystack_data.py` (`--dry-run`, `--verify`, batched, resumable, per-row round-trip check, no payload values in output); 16 tests; rehearsed on a scratch DB
+- [x] `rotate_encryption_key.py` covers the encrypted columns (auto-discovered); test pins it
+- [ ] CI green on the PR head; Opus review of the payments/PII diff (requested); merge (lead, after Adebayo's "merge")
+- [ ] Staging: test-mode payment shows NULL `paystack_data`, token in `paystack_data_encrypted`, hash set; rehearse the script
+- [ ] Prod: deploy, then `migrate_paystack_data.py` dry-run, run, `--verify` (commands in the SOP); `rotate_encryption_key.py --verify` still exit 0
+- [ ] PR 2: drop `paystack_data` and the read fallbacks (stacked, after soak)
 
 ## Backlog / upcoming
 - [ ] Reconcile all earlier modules into this checklist

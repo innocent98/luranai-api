@@ -27,6 +27,7 @@ from app.db.models.tenant import Tenant
 from app.services.billing import registry
 from app.services.billing.currency import TenantNotFoundError
 from app.services.billing.money import Currency, format_money, tenant_currency
+from app.services.billing.payment_data import get_billing_meta
 from app.services.enhanced_audit_service import EnhancedAuditService
 from app.services.plan_catalog import (
     ENTERPRISE_NGN_KOBO_PER_MEMBER_MONTH,
@@ -318,26 +319,23 @@ async def create_offer(
 
 def has_offer(transaction: "PaymentTransaction") -> bool:
     """True when the pending row was created for an Enterprise offer (carries ``offer_id``)."""
-    data = transaction.paystack_data
-    return isinstance(data, dict) and "offer_id" in data
+    return "offer_id" in get_billing_meta(transaction)
 
 
 def pending_plan_id(transaction: "PaymentTransaction") -> str | None:
     """The offer's custom provider plan id stored on the pending row, if any."""
-    data = transaction.paystack_data
-    value = data.get("provider_plan_id") if isinstance(data, dict) else None
+    value = get_billing_meta(transaction).get("provider_plan_id")
     return value if isinstance(value, str) and value else None
 
 
 def checkout_metadata(offer: EnterpriseOffer) -> dict[str, str]:
-    """What the pending row carries so settlement can find and judge the offer."""
+    """What the pending row carries in ``billing_meta`` so settlement can find and judge the offer."""
     return {"offer_id": str(offer.id), "provider_plan_id": offer.provider_plan_id}
 
 
 def _lock_offer(db: Session, transaction: "PaymentTransaction") -> EnterpriseOffer | None:
-    data = transaction.paystack_data if isinstance(transaction.paystack_data, dict) else {}
     try:
-        offer_id = UUID(str(data.get("offer_id")))
+        offer_id = UUID(str(get_billing_meta(transaction).get("offer_id")))
     except ValueError:
         return None
     return db.execute(

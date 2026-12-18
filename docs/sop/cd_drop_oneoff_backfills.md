@@ -138,7 +138,6 @@ Not verified here: the next real staging/prod deploy (CD runs only after merge),
 
 ## Follow-ups
 
-- `payment_transactions.paystack_data` is plaintext JSON, written and read by billing code. It may hold the Paystack `authorization` object; `referral/fraud.py` reads it. This predates this change. Decide whether to move the readers to an encrypted column and stop writing it.
-- `payment_transactions.paystack_data_encrypted` is now written by nothing. Either drop it in a later migration, or write it from the app if the column above moves to encryption.
+- ~~`payment_transactions.paystack_data` is plaintext JSON ...~~ **Resolved 2026-12-18** by `docs/sop/paystack_data_encryption.md`: the app stops writing it, bookkeeping moves to `billing_meta`, fraud uses `card_fingerprint_hash`, and `paystack_data_encrypted` is now written (stripped, encrypted). Existing rows are moved by `scripts/migrate_paystack_data.py`; a later PR drops the column.
 - The old per-deploy backfills doubled as a strict-mode alarm. With `ENCRYPTION_MIGRATION_MODE=false`, stray plaintext in a covered column made the deploy fail. That alarm is gone; no code path writing plaintext was found. Also pre-existing: `app/core/config.py:45` defaults `ENCRYPTION_MIGRATION_MODE` to `True`, while `app/core/encryption.py:56` reads the env var with a default of `false`. Align them.
 - `backfill_encrypt_{secrets,pii}.py`: add `load_only` to the `ActionSecret`, `Visitor` and `VisitorSession` selects, so the runbook does not depend on those tables staying unchanged.

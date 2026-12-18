@@ -318,7 +318,8 @@ def test_initialize_usd_upgrade_applies_credit(pg_client, db_session, fw_sent):
     assert fw_sent[0]["amount"] == "32.50"
     (row,) = _rows(db_session, tenant)
     assert row.amount == 3250
-    assert row.paystack_data == {
+    assert row.paystack_data is None  # the plaintext column is never written
+    assert row.billing_meta == {
         "upgrade_credit_minor": 750,
         "credit_period_start": (NOW - timedelta(days=15)).isoformat(),
         "credit_old_subscription_id": "4242",
@@ -424,7 +425,7 @@ def _pending(db, tenant, *, tier="lite", amount=1500, reference=None, credit=Non
         billing_cycle="monthly",
         status="pending",
         customer_email="owner@example.com",
-        paystack_data=upgrade_credit.credit_metadata(credit, tenant, NOW) if credit else None,
+        billing_meta=upgrade_credit.credit_metadata(credit, tenant, NOW) if credit else None,
     )
     db.add(tx)
     db.commit()
@@ -1078,7 +1079,7 @@ def test_credited_checkout_row_is_created_with_its_marker(
 
     def spy(self, *args, **kwargs):
         tx = real(self, *args, **kwargs)
-        seen.append(dict(tx.paystack_data) if tx.paystack_data else None)  # state at creation
+        seen.append(dict(tx.billing_meta) if tx.billing_meta else None)  # state at creation
         return tx
 
     monkeypatch.setattr(WebhookHandlerService, "create_transaction", spy)
@@ -1107,7 +1108,7 @@ def test_uncredited_checkout_row_has_no_marker(pg_client, db_session, fw_sent):
         pg_client.post(INIT, json={"tier": "lite", "billing_cycle": "monthly"}).status_code == 200
     )
     (row,) = _rows(db_session, tenant)
-    assert row.paystack_data is None
+    assert row.billing_meta is None
 
 
 # ---- tier rule depends on the resolved provider ------------------------------------------

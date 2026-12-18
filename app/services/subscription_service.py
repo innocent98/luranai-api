@@ -16,6 +16,7 @@ from app.db.models.user import User
 from app.services.billing.currency import has_active_paid_subscription
 from app.services.billing import enterprise, registry
 from app.services.billing.money import plan_price_minor, tenant_currency
+from app.services.billing.payment_data import stripped_payload_json
 from app.services.billing.provider_status import is_subscription_stopped
 from app.services.billing.providers.base import ProviderError
 from app.services.billing.registry import provider_for_currency
@@ -866,7 +867,7 @@ class SubscriptionService:
                     customer_code=transaction.customer_code,
                     authorization_code=transaction.authorization_code,
                     subscription_code=new_subscription["subscription_code"],
-                    paystack_data=new_subscription,
+                    paystack_data_encrypted=stripped_payload_json(new_subscription),
                 )
                 self.db.add(new_transaction)
 

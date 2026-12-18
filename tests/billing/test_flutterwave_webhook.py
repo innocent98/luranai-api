@@ -157,7 +157,7 @@ def _pending(db, tenant, *, tier="lite", amount=1500, credit=None, email=EMAIL):
         billing_cycle="monthly",
         status="pending",
         customer_email=email,
-        paystack_data=upgrade_credit.credit_metadata(credit, tenant, NOW) if credit else None,
+        billing_meta=upgrade_credit.credit_metadata(credit, tenant, NOW) if credit else None,
     )
     db.add(tx)
     db.commit()
@@ -175,7 +175,7 @@ def _prior_payment(
     cycle="monthly",
     paid_at=None,
     reference=None,
-    paystack_data=None,
+    billing_meta=None,
 ):
     """The tenant's earlier successful Flutterwave payment (what the renewal mapping reads)."""
     tx = PaymentTransaction(
@@ -190,7 +190,7 @@ def _prior_payment(
         status="success",
         customer_email=email,
         paid_at=paid_at or NOW - timedelta(days=15),
-        paystack_data=paystack_data,
+        billing_meta=billing_meta,
     )
     db.add(tx)
     db.commit()
@@ -835,7 +835,8 @@ def test_out_of_order_renewal_below_the_current_price_is_recorded_success(
     row = next(r for r in _payments(db_session, tenant) if r.reference == "flw_7100")
     assert (row.status, row.error_message) == ("success", None)
     assert len(_history(db_session, tenant, "renewal_out_of_order")) == 1
-    assert row.paystack_data == {"out_of_order": True}
+    assert row.billing_meta == {"out_of_order": True}
+    assert row.paystack_data is None  # the plaintext column is never written
 
 
 def test_out_of_order_renewal_below_the_price_floor_is_stored_failed(pg_client, db_session, fw):
@@ -877,7 +878,7 @@ def test_out_of_order_rows_do_not_become_the_enterprise_expectation(pg_client, d
         amount=1500,
         provider_transaction_id="6001",
         paid_at=NOW - timedelta(days=1),
-        paystack_data={"out_of_order": True},
+        billing_meta={"out_of_order": True},
     )
     fw.charges["7100"] = _charge(transaction_id="7100", reference="renewal-tx-ref", amount=1500)
     assert _completed(pg_client, "7100").json() == {"status": "skipped"}
@@ -896,7 +897,7 @@ def test_out_of_order_rows_do_not_take_part_in_the_email_mapping(pg_client, db_s
         email="late-payer@example.org",
         provider_transaction_id="6001",
         paid_at=NOW - timedelta(days=1),
-        paystack_data={"out_of_order": True},
+        billing_meta={"out_of_order": True},
     )
     # The flagged row's e-mail maps to nothing ...
     fw.charges["7100"] = _charge(

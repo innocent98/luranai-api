@@ -88,6 +88,15 @@ def test_discovers_every_encrypted_column_including_tables_the_backfills_missed(
     assert {(t, c) for t, cols in found.items() for c in cols} == expected
 
 
+def test_payment_transactions_encrypted_columns_are_all_covered_by_rotation():
+    """The provider payload lives only in ``paystack_data_encrypted`` now: rotation and --verify
+    must cover it. The two plaintext helper columns hold no PII (bookkeeping keys; a keyed hash)
+    and are deliberately not encrypted, so they must not be (or need to be) discovered."""
+    targets = rot.discover_encrypted_tables(rot.load_all_models())
+    cols = {c.name for t in targets if t.table.name == "payment_transactions" for c in t.columns}
+    assert cols == {"authorization_code", "paystack_data_encrypted"}
+
+
 def test_discovery_refuses_a_table_without_primary_key():
     md = sa.MetaData()
     sa.Table("no_pk", md, sa.Column("secret", EncryptedString))
