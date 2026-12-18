@@ -16,6 +16,7 @@ from typing import Any
 
 from app.site_builder.contract import brief_schema, site_spec_schema, validate_brief
 from app.site_builder.contract.validate import ContractError, apply_defaults
+from app.site_builder.sanitize import scrub_brief
 
 MAX_BRIEF_BYTES = 60_000
 
@@ -53,10 +54,15 @@ def check_brief(brief: Any) -> list[ContractError]:
 
 
 def normalise_brief(brief: dict[str, Any]) -> dict[str, Any]:
-    """A private copy with defaults filled and tenant-supplied chat credentials dropped."""
+    """The brief the generator and the linter work from: defaults filled, tenant-supplied chat
+    credentials dropped, and anything addressed to the AI removed (see `sanitize`)."""
+    return normalise_with_notices(brief)[0]
+
+
+def normalise_with_notices(brief: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, str]]]:
     out = apply_defaults(copy.deepcopy(brief), brief_schema())
     out.pop("chat", None)
-    return out
+    return scrub_brief(out)
 
 
 def brief_digest(brief: dict[str, Any]) -> str:

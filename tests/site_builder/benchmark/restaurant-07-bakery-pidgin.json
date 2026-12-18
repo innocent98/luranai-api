@@ -1,0 +1,112 @@
+{
+  "version": 1,
+  "userPrompt": "Wetin we sell na cake, puff-puff, meat pie and small chops. We dey Enugu. Make the website sweet and make people fit order for WhatsApp for birthday cake. No be too formal abeg.",
+  "business": {
+    "language": "en",
+    "currency": "NGN",
+    "country": "Nigeria",
+    "name": "Sweet Mercy Bakes",
+    "industry": "Bakery and cakes",
+    "description": "Cakes, pastries and small chops in Enugu. Birthday and wedding cakes made to order.",
+    "city": "Enugu",
+    "tone": "sweet, playful, light pidgin"
+  },
+  "brand": {
+    "colors": []
+  },
+  "offerings": [
+    {
+      "name": "Birthday Cake (small, 6 inch)",
+      "description": "Vanilla or chocolate, buttercream.",
+      "price": 25000,
+      "category": "Cakes",
+      "imageUrl": "https://picsum.photos/seed/mercy-1/800/800"
+    },
+    {
+      "name": "Birthday Cake (medium, 8 inch)",
+      "description": "Vanilla or chocolate, buttercream.",
+      "price": 38000,
+      "category": "Cakes",
+      "imageUrl": "https://picsum.photos/seed/mercy-2/800/800"
+    },
+    {
+      "name": "Birthday Cake (large, 10 inch)",
+      "description": "Two layers, custom message.",
+      "price": 55000,
+      "category": "Cakes",
+      "imageUrl": "https://picsum.photos/seed/mercy-3/800/800"
+    },
+    {
+      "name": "Wedding Cake (3 tier)",
+      "description": "Price depends on design. Send your inspiration on WhatsApp.",
+      "category": "Cakes",
+      "imageUrl": "https://picsum.photos/seed/mercy-4/800/800"
+    },
+    {
+      "name": "Meat Pie",
+      "price": 1200,
+      "category": "Pastries",
+      "imageUrl": "https://picsum.photos/seed/mercy-5/800/800"
+    },
+    {
+      "name": "Sausage Roll",
+      "price": 1000,
+      "category": "Pastries",
+      "imageUrl": "https://picsum.photos/seed/mercy-6/800/800"
+    },
+    {
+      "name": "Puff Puff (bag of 20)",
+      "price": 2000,
+      "category": "Small chops",
+      "imageUrl": "https://picsum.photos/seed/mercy-7/800/800"
+    },
+    {
+      "name": "Small Chops Box",
+      "description": "Spring roll, samosa, puff puff, chicken wings.",
+      "price": 8500,
+      "category": "Small chops",
+      "imageUrl": "https://picsum.photos/seed/mercy-8/800/800"
+    },
+    {
+      "name": "Cupcakes (box of 6)",
+      "price": 6000,
+      "category": "Cakes",
+      "imageUrl": "https://picsum.photos/seed/mercy-9/800/800"
+    }
+  ],
+  "faqs": [
+    {
+      "q": "How early should I order a cake?",
+      "a": "Small cakes need 2 days. Wedding cakes need 2 weeks."
+    }
+  ],
+  "reviews": [
+    {
+      "author": "Ada N.",
+      "text": "The cake was sweet and soft. My daughter loved it.",
+      "rating": 5
+    }
+  ],
+  "contact": {
+    "whatsapp": "2348000000161",
+    "phone": "+234 800 000 0162",
+    "address": "Ogui Road, Enugu",
+    "hours": [
+      {
+        "days": "Mon-Sat",
+        "hours": "8am-6pm"
+      }
+    ]
+  },
+  "goals": [
+    "order_food",
+    "contact"
+  ],
+  "images": [
+    "https://picsum.photos/seed/mercy-cakes-1/1200/800",
+    "https://picsum.photos/seed/mercy-cakes-2/1200/800",
+    "https://picsum.photos/seed/mercy-cakes-3/1200/800",
+    "https://picsum.photos/seed/mercy-cakes-4/1200/800"
+  ],
+  "chat": {}
+}

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "userPrompt": "Nursery and primary school in Kaduna. Admission is open. Parents should call us.",
+  "business": {
+    "language": "en",
+    "currency": "NGN",
+    "country": "Nigeria",
+    "name": "Little Stars Nursery and Primary School",
+    "industry": "Nursery and primary school",
+    "description": "",
+    "city": "Kaduna"
+  },
+  "brand": {
+    "colors": []
+  },
+  "offerings": [],
+  "faqs": [],
+  "reviews": [],
+  "contact": {
+    "phone": "+234 800 000 0231"
+  },
+  "goals": [
+    "contact",
+    "visit"
+  ],
+  "images": [],
+  "chat": {}
+}

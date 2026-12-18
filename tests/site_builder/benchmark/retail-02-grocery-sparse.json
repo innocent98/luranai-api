@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "userPrompt": "I sell foodstuff in Ibadan. Make me a website.",
+  "business": {
+    "language": "en",
+    "currency": "NGN",
+    "country": "Nigeria",
+    "name": "Mama Bisi Foodstuff",
+    "industry": "Foodstuff and groceries",
+    "description": "",
+    "city": "Ibadan"
+  },
+  "brand": {
+    "colors": []
+  },
+  "offerings": [],
+  "faqs": [],
+  "reviews": [],
+  "contact": {
+    "whatsapp": "2348000000111"
+  },
+  "goals": [
+    "order_food",
+    "contact"
+  ],
+  "images": [],
+  "chat": {}
+}

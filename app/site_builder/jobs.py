@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import time
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from uuid import UUID
 
 from loguru import logger
@@ -29,6 +30,7 @@ from app.db.models.site import (
 from app.site_builder import generator as gen
 from app.site_builder import ledger
 from app.site_builder.brief import brief_digest, normalise_brief
+from app.site_builder.cost import CostMeter
 from app.site_builder.errors import SiteError
 from app.site_builder.llm import TASK_GENERATE, choose, get_client
 from app.site_builder.service import SiteService
@@ -75,24 +77,6 @@ async def enqueue_generation(job_id: UUID) -> None:
         await redis.close()
 
 
-def active_job_for_site(db: Session, tenant_id: UUID, site_id: UUID) -> SiteGenerationJob | None:
-    """A generation of this site that is still queued or running (one at a time per site)."""
-    return (
-        db.execute(
-            select(SiteGenerationJob)
-            .where(
-                SiteGenerationJob.tenant_id == tenant_id,
-                SiteGenerationJob.site_id == site_id,
-                SiteGenerationJob.kind == SiteJobKind.GENERATE,
-                SiteGenerationJob.status.in_([SiteJobStatus.QUEUED, SiteJobStatus.RUNNING]),
-            )
-            .order_by(SiteGenerationJob.created_at.desc())
-        )
-        .scalars()
-        .first()
-    )
-
-
 def request_payload(brief: dict, blueprint: str) -> dict:
     """What a job remembers about its request (the worker reads the brief back from here)."""
     return {"brief": brief, "blueprint": blueprint, "brief_digest": brief_digest(brief)}
@@ -101,25 +85,44 @@ def request_payload(brief: dict, blueprint: str) -> dict:
 def _finish_failed(
     db: Session,
     job: SiteGenerationJob,
-    outcome: gen.GenerationOutcome | None,
+    meter: CostMeter,
     code: str,
     message: str,
+    *,
+    provider: str | None = None,
+    model: str | None = None,
+    seconds: float | None = None,
 ) -> None:
-    meter = outcome.meter if outcome else None
-    usage = meter.usage if meter else None
+    """Close a job as failed, recording whatever the model calls so far cost."""
+    usage = meter.usage
     ledger.record_failure(
         db,
         job,
         code=code,
         message=message,
-        provider=outcome.provider if outcome else None,
-        model=outcome.model if outcome else None,
-        input_tokens=usage.input_tokens if usage else 0,
-        output_tokens=usage.output_tokens if usage else 0,
-        reasoning_tokens=usage.reasoning_tokens if usage else 0,
-        cost_usd=meter.usd if meter else 0,
-        latency_ms=int(outcome.seconds * 1000) if outcome else None,
+        provider=provider,
+        model=model,
+        input_tokens=usage.input_tokens,
+        output_tokens=usage.output_tokens,
+        reasoning_tokens=usage.reasoning_tokens,
+        cost_usd=meter.usd,
+        latency_ms=int(seconds * 1000) if seconds is not None else None,
     )
+
+
+def _add_spend_to_closed_job(db: Session, job_id: UUID, meter: CostMeter) -> None:
+    """The job was closed under us (reaped or cancelled): keep its status, but record what we spent,
+    so the failure counts toward the monthly cap and the cost report."""
+    row = db.execute(
+        select(SiteGenerationJob).where(SiteGenerationJob.id == job_id).with_for_update()
+    ).scalar_one_or_none()
+    if row is not None and meter.calls and not row.input_tokens and not row.cost_usd:
+        usage = meter.usage
+        row.input_tokens = usage.input_tokens
+        row.output_tokens = usage.output_tokens
+        row.reasoning_tokens = usage.reasoning_tokens
+        row.cost_usd = Decimal(str(meter.usd))
+    db.commit()
 
 
 def _generation_deadline() -> float:
@@ -156,36 +159,58 @@ def run_generation(db: Session, job_id: UUID) -> str:
     ledger.mark_running(db, job)
     db.commit()
 
+    # The meter lives out here so that tokens already spent are recorded even if the run crashes.
+    meter = CostMeter()
+    choice = choose(TASK_GENERATE)
+    who = {"provider": choice.provider, "model": choice.model}
+    started = time.monotonic()
     outcome: gen.GenerationOutcome | None = None
+
+    def elapsed() -> float:
+        return time.monotonic() - started
+
+    def close_failed(code: str, message: str | None = None) -> str:
+        locked = _lock_running(db, job_id)
+        if locked is None:
+            _add_spend_to_closed_job(db, job_id, meter)
+        else:
+            _finish_failed(
+                db,
+                locked,
+                meter,
+                code,
+                message or PUBLIC_MESSAGES.get(code, ""),
+                seconds=elapsed(),
+                **who,
+            )
+            db.commit()
+        return db.get(SiteGenerationJob, job_id).status.value
+
     try:
         site = db.get(Site, job.site_id) if job.site_id else None
         if site is None or site.tenant_id != job.tenant_id:
-            _finish_failed(db, job, None, SITE_GONE, PUBLIC_MESSAGES[SITE_GONE])
-            db.commit()
-            return job.status.value
+            return close_failed(SITE_GONE)
 
-        choice = choose(TASK_GENERATE)
         client = get_client(choice.provider)
         brief = normalise_brief(request.get("brief") or {})
-        started = time.monotonic()
         outcome = gen.generate_site(
             brief,
             client=client,
             blueprint_id=request.get("blueprint") or "auto",
             deadline_s=_generation_deadline(),
+            meter=meter,
         )
+        who = {"provider": outcome.provider, "model": outcome.model}
         logger.info("site generation job={} metrics={}", job.id, outcome.metrics())
+        if not outcome.ok or outcome.spec is None:
+            code = outcome.code or INTERNAL_ERROR
+            return close_failed(code, PUBLIC_MESSAGES.get(code, outcome.message or ""))
+
         if _lock_running(db, job_id) is None:
             # The reaper (or a cancel) already ended this job: its state stands, ours is dropped.
             logger.warning("site generation job {} finished after it was closed; dropped", job_id)
-            db.commit()
+            _add_spend_to_closed_job(db, job_id, meter)
             return db.get(SiteGenerationJob, job_id).status.value
-        if not outcome.ok or outcome.spec is None:
-            code = outcome.code or INTERNAL_ERROR
-            _finish_failed(db, job, outcome, code, PUBLIC_MESSAGES.get(code, outcome.message or ""))
-            db.commit()
-            return job.status.value
-
         try:
             version = SiteService(db).create_version(
                 job.tenant_id,
@@ -200,37 +225,29 @@ def run_generation(db: Session, job_id: UUID) -> str:
         except SiteError as exc:
             # Our own output failed the store's checks (e.g. the site was deleted meanwhile).
             db.rollback()
-            job = _lock_running(db, job_id)
-            code = SITE_GONE if exc.status_code == 404 else gen.INVALID_OUTPUT
-            if job is not None:
-                _finish_failed(db, job, outcome, code, PUBLIC_MESSAGES[code])
-            db.commit()
-            return db.get(SiteGenerationJob, job_id).status.value
+            return close_failed(SITE_GONE if exc.status_code == 404 else gen.INVALID_OUTPUT)
 
         site.blueprint = outcome.blueprint
-        usage = outcome.meter.usage
+        usage = meter.usage
+        finished = db.get(SiteGenerationJob, job_id)
         ledger.record_success(
             db,
-            job,
+            finished,
             provider=outcome.provider,
             model=outcome.model,
             input_tokens=usage.input_tokens,
             output_tokens=usage.output_tokens,
             reasoning_tokens=usage.reasoning_tokens,
-            cost_usd=outcome.meter.usd,
-            latency_ms=int((time.monotonic() - started) * 1000),
+            cost_usd=meter.usd,
+            latency_ms=int(elapsed() * 1000),
             result_version_id=version.id,
         )
         db.commit()
-        return job.status.value
+        return finished.status.value
     except Exception:  # noqa: BLE001 - the ledger row must always reach a terminal state
         logger.exception("site generation job {} crashed", job_id)
         db.rollback()
-        job = _lock_running(db, job_id)
-        if job is not None:
-            _finish_failed(db, job, outcome, INTERNAL_ERROR, PUBLIC_MESSAGES[INTERNAL_ERROR])
-        db.commit()
-        return "failed"
+        return close_failed(INTERNAL_ERROR)
 
 
 def reap_stalled_jobs(db: Session, now: datetime | None = None) -> int:

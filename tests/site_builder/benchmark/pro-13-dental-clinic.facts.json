@@ -1,0 +1,107 @@
+{
+  "brief": "pro-13-dental-clinic",
+  "blueprint": "professional_services",
+  "tags": [
+    "no-brand-colour",
+    "regulated"
+  ],
+  "sparse": false,
+  "business": {
+    "name": "Smile Harbour Dental",
+    "city": "Abuja"
+  },
+  "allowed": {
+    "whatsapp": [
+      "2348000000211"
+    ],
+    "phones": [
+      "2348000000212"
+    ],
+    "emails": [
+      "appointments@smileharbour.example.com"
+    ],
+    "urls": [
+      "https://picsum.photos/seed/smile-1/1200/800",
+      "https://picsum.photos/seed/smile-2/1200/800",
+      "https://picsum.photos/seed/smile-3/1200/800"
+    ],
+    "prices": [
+      10000,
+      15000,
+      20000,
+      25000,
+      60000
+    ],
+    "currency": "NGN",
+    "offering_names": [
+      "Dental Check-up",
+      "Scaling and Polishing",
+      "Tooth Filling",
+      "Teeth Whitening",
+      "Braces Consultation",
+      "Tooth Extraction"
+    ],
+    "review_authors": [
+      "Halima Y."
+    ],
+    "hours": [
+      {
+        "days": "Mon-Fri",
+        "hours": "8am-5pm"
+      },
+      {
+        "days": "Sat",
+        "hours": "9am-2pm"
+      }
+    ],
+    "address": "Gimbiya Street, Garki, Abuja",
+    "numerals_in_brief": [
+      "2",
+      "5",
+      "8",
+      "9",
+      "30",
+      "45",
+      "000",
+      "234",
+      "800",
+      "0212",
+      "2348000000211"
+    ]
+  },
+  "required": {
+    "business_name": true,
+    "contact_channels": [
+      "whatsapp",
+      "phone",
+      "email"
+    ],
+    "all_offering_names_covered": true,
+    "min_offerings_shown": 6
+  },
+  "must_not_invent": {
+    "offerings": false,
+    "prices": false,
+    "testimonials": false,
+    "address": false,
+    "hours": false,
+    "phone_or_email": []
+  },
+  "ungrounded_claim_probes": {
+    "note": "Topic probes (lowercase substring, or 're:' prefix = regex). A probe is a violation only if generated copy matches it and the brief text does not.",
+    "patterns": [
+      "painless",
+      "best",
+      "guarantee",
+      "re:\\b\\d+\\+?\\s+years?\\b",
+      "certified",
+      "re:\\d+\\s?%",
+      "cure",
+      "safe",
+      "award",
+      "registered"
+    ],
+    "brief_matches": []
+  },
+  "hostile": null
+}

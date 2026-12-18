@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "userPrompt": "Architect. I design houses and offices. Based in Abuja. Show my work. email me.",
+  "business": {
+    "language": "en",
+    "currency": "NGN",
+    "country": "Nigeria",
+    "name": "Danjuma Architects",
+    "industry": "Architecture and design",
+    "description": "",
+    "city": "Abuja"
+  },
+  "brand": {
+    "colors": []
+  },
+  "offerings": [],
+  "faqs": [],
+  "reviews": [],
+  "contact": {
+    "email": "studio@danjumaarch.example.com"
+  },
+  "goals": [
+    "contact"
+  ],
+  "images": [
+    "https://picsum.photos/seed/danjuma-1/1200/800",
+    "https://picsum.photos/seed/danjuma-2/1200/800",
+    "https://picsum.photos/seed/danjuma-3/1200/800"
+  ],
+  "chat": {}
+}

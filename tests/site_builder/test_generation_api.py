@@ -403,6 +403,9 @@ def test_a_run_that_outlives_the_reaper_does_not_overwrite_the_reaped_state(
     assert jobs.run_generation(db_session, job_id) == "failed"
     job = db_session.get(SiteGenerationJob, job_id)
     assert job.error_code == "worker_lost" and job.result_version_id is None
+    assert (
+        job.input_tokens == 4000 and job.cost_usd > 0
+    ), "spend is recorded even when closed under us"
     assert db_session.query(SiteVersion).filter_by(site_id=UUID(site["id"])).count() == 0
 
 
@@ -534,3 +537,71 @@ def test_any_failure_that_spent_tokens_counts_toward_the_cap(db_session, owner, 
     )
     db_session.commit()
     assert count_failed_jobs(db_session, tenant.id, SiteJobKind.GENERATE) == 3
+
+
+def test_tokens_spent_before_a_crash_are_still_recorded(
+    pg_client, db_session, owner, site, monkeypatch
+):
+    _, _, headers = owner
+    job_id = queued_job(pg_client, headers, site["id"])
+    broken = generated("glow-salon")
+    broken["theme"][
+        "style"
+    ] = "neon"  # first answer is invalid: tokens spent, then the repair call dies
+    set_client_for_tests(FakeLLM([broken, RuntimeError("kaboom")]))
+    monkeypatch.setattr(db_session, "rollback", db_session.expire_all)
+    jobs.run_generation(db_session, job_id)
+    job = db_session.get(SiteGenerationJob, job_id)
+    assert job.status == SiteJobStatus.FAILED and job.error_code == "internal_error"
+    assert job.input_tokens == 4000 and job.output_tokens == 6000 and job.cost_usd > 0
+    assert job.provider and job.model
+
+
+def test_two_simultaneous_requests_cannot_both_start_a_generation(
+    pg_client, db_session, owner, site
+):
+    """The one-generation-per-site rule lives in the ledger, under the tenant lock."""
+    from app.services.entitlements import get_entitlements
+    from app.site_builder import ledger
+    from app.site_builder.errors import SiteError
+
+    tenant, user, _ = owner
+    ent = get_entitlements(tenant, db_session)
+    kw = {"site_id": UUID(site["id"]), "user_id": user.id, "request": {}}
+    ledger.reserve_job(db_session, ent, SiteJobKind.GENERATE, idempotency_key="race-key-0001", **kw)
+    with pytest.raises(SiteError) as exc:
+        ledger.reserve_job(
+            db_session, ent, SiteJobKind.GENERATE, idempotency_key="race-key-0002", **kw
+        )
+    assert exc.value.code == "generation_in_progress"
+    # the same key is a replay, not a second start
+    again, created = ledger.reserve_job(
+        db_session, ent, SiteJobKind.GENERATE, idempotency_key="race-key-0001", **kw
+    )
+    assert created is False
+
+
+def test_a_job_that_ran_and_died_counts_toward_the_cap(db_session, owner, site):
+    from app.site_builder.usage import count_failed_jobs
+
+    tenant, _, _ = owner
+
+    def add(code, attempts, key):
+        db_session.add(
+            SiteGenerationJob(
+                tenant_id=tenant.id,
+                site_id=UUID(site["id"]),
+                kind=SiteJobKind.GENERATE,
+                status=SiteJobStatus.FAILED,
+                error_code=code,
+                attempts=attempts,
+                idempotency_key=key,
+            )
+        )
+
+    add("internal_error", 1, "died-key-0001")
+    add("worker_lost", 1, "died-key-0002")
+    add("worker_lost", 0, "died-key-0003")  # never started: not the tenant's doing
+    add("queue_unavailable", 0, "died-key-0004")
+    db_session.commit()
+    assert count_failed_jobs(db_session, tenant.id, SiteJobKind.GENERATE) == 2

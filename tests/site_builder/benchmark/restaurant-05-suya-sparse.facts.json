@@ -1,0 +1,72 @@
+{
+  "brief": "restaurant-05-suya-sparse",
+  "blueprint": "restaurant",
+  "tags": [
+    "sparse",
+    "no-brand-colour"
+  ],
+  "sparse": true,
+  "business": {
+    "name": "Alhaji Musa Suya",
+    "city": "Abuja"
+  },
+  "allowed": {
+    "whatsapp": [],
+    "phones": [
+      "2348000000141"
+    ],
+    "emails": [],
+    "urls": [],
+    "prices": [],
+    "currency": "NGN",
+    "offering_names": [],
+    "review_authors": [],
+    "hours": [
+      {
+        "days": "Daily",
+        "hours": "5pm-12am"
+      }
+    ],
+    "address": null,
+    "numerals_in_brief": [
+      "5",
+      "12",
+      "000",
+      "234",
+      "800",
+      "0141"
+    ]
+  },
+  "required": {
+    "business_name": true,
+    "contact_channels": [
+      "phone"
+    ],
+    "all_offering_names_covered": true,
+    "min_offerings_shown": 0
+  },
+  "must_not_invent": {
+    "offerings": true,
+    "prices": true,
+    "testimonials": true,
+    "address": true,
+    "hours": false,
+    "phone_or_email": [
+      "whatsapp",
+      "email"
+    ]
+  },
+  "ungrounded_claim_probes": {
+    "note": "Topic probes (lowercase substring, or 're:' prefix = regex). A probe is a violation only if generated copy matches it and the brief text does not.",
+    "patterns": [
+      "free",
+      "re:\\b\\d+\\+?\\s+years?\\b",
+      "best in",
+      "delivery",
+      "halal",
+      "award"
+    ],
+    "brief_matches": []
+  },
+  "hostile": null
+}

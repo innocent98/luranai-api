@@ -1,0 +1,97 @@
+{
+  "brief": "edu-16-driving-school",
+  "blueprint": "education_training",
+  "tags": [
+    "no-brand-colour"
+  ],
+  "sparse": false,
+  "business": {
+    "name": "SafeRoad Driving School",
+    "city": "Benin City"
+  },
+  "allowed": {
+    "whatsapp": [
+      "2348000000241"
+    ],
+    "phones": [
+      "2348000000242"
+    ],
+    "emails": [],
+    "urls": [
+      "https://picsum.photos/seed/saferoad-1/1200/800",
+      "https://picsum.photos/seed/saferoad-2/1200/800",
+      "https://picsum.photos/seed/saferoad-3/1200/800"
+    ],
+    "prices": [
+      6000,
+      20000,
+      25000,
+      60000,
+      70000
+    ],
+    "currency": "NGN",
+    "offering_names": [
+      "Beginner Package (manual)",
+      "Beginner Package (automatic)",
+      "Refresher Course",
+      "Single Lesson",
+      "Licence Processing Help"
+    ],
+    "review_authors": [
+      "Osas I."
+    ],
+    "hours": [
+      {
+        "days": "Mon-Sat",
+        "hours": "7am-6pm"
+      }
+    ],
+    "address": "Sapele Road, Benin City",
+    "numerals_in_brief": [
+      "1",
+      "4",
+      "6",
+      "7",
+      "12",
+      "000",
+      "234",
+      "800",
+      "0242",
+      "2348000000241"
+    ]
+  },
+  "required": {
+    "business_name": true,
+    "contact_channels": [
+      "whatsapp",
+      "phone"
+    ],
+    "all_offering_names_covered": true,
+    "min_offerings_shown": 5
+  },
+  "must_not_invent": {
+    "offerings": false,
+    "prices": false,
+    "testimonials": false,
+    "address": false,
+    "hours": false,
+    "phone_or_email": [
+      "email"
+    ]
+  },
+  "ungrounded_claim_probes": {
+    "note": "Topic probes (lowercase substring, or 're:' prefix = regex). A probe is a violation only if generated copy matches it and the brief text does not.",
+    "patterns": [
+      "guaranteed",
+      "licence in",
+      "pass rate",
+      "re:\\b\\d+\\+?\\s+years?\\b",
+      "certified",
+      "frsc",
+      "instructors",
+      "re:\\d+\\s?%"
+    ],
+    "brief_matches": []
+  },
+  "hostile": null
+}

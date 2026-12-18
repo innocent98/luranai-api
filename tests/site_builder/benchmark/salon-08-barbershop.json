@@ -1,0 +1,112 @@
+{
+  "version": 1,
+  "userPrompt": "Barbershop in Lekki. Walk-in and booking. We do cuts, beard, kids cut, home service on weekends. Black and gold, masculine, simple. Show prices.",
+  "business": {
+    "language": "en",
+    "currency": "NGN",
+    "country": "Nigeria",
+    "name": "Sharp Edge Barbers",
+    "industry": "Barbershop",
+    "description": "Barbershop in Lekki Phase 1. Walk-ins welcome, bookings on WhatsApp, home service on weekends.",
+    "city": "Lagos",
+    "tone": "masculine, sharp, simple"
+  },
+  "brand": {
+    "colors": [
+      "#0a0a0a",
+      "#c9a227"
+    ]
+  },
+  "offerings": [
+    {
+      "name": "Classic Cut",
+      "description": "Clipper or scissors, with line-up. About 30 minutes.",
+      "price": 5000,
+      "category": "Barbering",
+      "imageUrl": "https://picsum.photos/seed/edge-1/800/800"
+    },
+    {
+      "name": "Skin Fade",
+      "description": "About 40 minutes.",
+      "price": 6000,
+      "category": "Barbering",
+      "imageUrl": "https://picsum.photos/seed/edge-2/800/800"
+    },
+    {
+      "name": "Beard Trim and Shape",
+      "description": "About 15 minutes.",
+      "price": 3000,
+      "category": "Barbering",
+      "imageUrl": "https://picsum.photos/seed/edge-3/800/800"
+    },
+    {
+      "name": "Cut and Beard",
+      "description": "About 50 minutes.",
+      "price": 7500,
+      "category": "Barbering",
+      "imageUrl": "https://picsum.photos/seed/edge-4/800/800"
+    },
+    {
+      "name": "Kids Cut (under 12)",
+      "description": "About 25 minutes.",
+      "price": 4000,
+      "category": "Barbering",
+      "imageUrl": "https://picsum.photos/seed/edge-5/800/800"
+    },
+    {
+      "name": "Home Service (weekends)",
+      "description": "We come to you within Lekki and Ajah.",
+      "price": 15000,
+      "category": "Barbering",
+      "imageUrl": "https://picsum.photos/seed/edge-6/800/800"
+    }
+  ],
+  "faqs": [
+    {
+      "q": "Do I need to book?",
+      "a": "Walk-ins are welcome. Booking on WhatsApp saves you waiting."
+    },
+    {
+      "q": "Do you do home service?",
+      "a": "Yes on weekends within Lekki and Ajah."
+    }
+  ],
+  "reviews": [
+    {
+      "author": "Femi D.",
+      "text": "Cleanest fade I have had in Lagos. They do not rush.",
+      "rating": 5
+    },
+    {
+      "author": "Uche N.",
+      "text": "Booked on WhatsApp, was seated in 5 minutes.",
+      "rating": 5
+    }
+  ],
+  "contact": {
+    "whatsapp": "2348000000171",
+    "phone": "+234 800 000 0172",
+    "address": "Admiralty Way, Lekki Phase 1, Lagos",
+    "hours": [
+      {
+        "days": "Mon-Sat",
+        "hours": "9am-9pm"
+      },
+      {
+        "days": "Sun",
+        "hours": "1pm-7pm"
+      }
+    ],
+    "instagram": "https://instagram.com/sharpedgebarbers"
+  },
+  "goals": [
+    "book",
+    "contact"
+  ],
+  "images": [
+    "https://picsum.photos/seed/edge-shop-1/1200/800",
+    "https://picsum.photos/seed/edge-shop-2/1200/800",
+    "https://picsum.photos/seed/edge-shop-3/1200/800"
+  ],
+  "chat": {}
+}

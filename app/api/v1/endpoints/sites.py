@@ -336,21 +336,6 @@ def generate_site(
     brief = normalise_brief(body.brief)
     payload = jobs.request_payload(brief, body.blueprint)
 
-    prior = db.execute(
-        select(SiteGenerationJob).where(
-            SiteGenerationJob.tenant_id == user.tenant_id,
-            SiteGenerationJob.idempotency_key == idempotency_key,
-        )
-    ).scalar_one_or_none()
-    if prior is None:
-        running = jobs.active_job_for_site(db, user.tenant_id, site_id)
-        if running is not None:
-            raise SiteError(
-                409,
-                "generation_in_progress",
-                "This site is already being generated. Wait for it to finish.",
-                job_id=str(running.id),
-            )
     job, created = ledger.reserve_job(
         db,
         entitlements,

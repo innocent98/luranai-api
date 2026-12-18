@@ -157,13 +157,20 @@ def generate_site(
     nonce: str | None = None,
     variation_note: str | None = None,
     deadline_s: float | None = None,
+    meter: CostMeter | None = None,
 ) -> GenerationOutcome:
-    """Generate one SiteSpec from a (validated, normalised) brief."""
+    """Generate one SiteSpec from a (validated, normalised) brief.
+
+    A caller that must account for spend even if this function raises passes its own `meter`: every
+    model call is recorded on it the moment it returns.
+    """
     first, repair = choose(TASK_GENERATE), choose(TASK_REPAIR)
     bp_id = pick_blueprint(brief) if blueprint_id == "auto" else blueprint_id
     outcome = GenerationOutcome(
         blueprint=bp_id, provider=first.provider, model=first.model, effort=first.effort
     )
+    if meter is not None:
+        outcome.meter = meter
     budget = settings.SITE_BUILDER_MAX_REPAIRS if max_repairs is None else max_repairs
     messages = build_messages(brief, load_blueprint(bp_id), nonce or new_nonce(), variation_note)
     started = time.monotonic()

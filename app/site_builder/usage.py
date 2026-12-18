@@ -63,6 +63,10 @@ def count_jobs(db: Session, tenant_id: UUID, kind: SiteJobKind, now: datetime | 
 
 # Failures the tenant's own brief can cause (their input produced output we had to reject).
 TENANT_CAUSED_FAILURES = ("claims_not_grounded", "invalid_output")
+# A crash or a lost worker after the job started may have spent tokens we could not record, and a
+# crafted brief could be what caused it: these count too (a platform incident is a handful a month,
+# well under the cap).
+RAN_THEN_DIED = ("internal_error", "worker_lost")
 
 
 def count_failed_jobs(
@@ -86,6 +90,8 @@ def count_failed_jobs(
                 SiteGenerationJob.status == SiteJobStatus.FAILED,
                 or_(
                     SiteGenerationJob.error_code.in_(TENANT_CAUSED_FAILURES),
+                    SiteGenerationJob.error_code.in_(RAN_THEN_DIED)
+                    & (SiteGenerationJob.attempts > 0),
                     SiteGenerationJob.cost_usd > 0,
                     SiteGenerationJob.input_tokens > 0,
                 ),
@@ -93,6 +99,24 @@ def count_failed_jobs(
                 SiteGenerationJob.created_at < end,
             )
         ).scalar_one()
+    )
+
+
+def active_generation(db: Session, tenant_id: UUID, site_id: UUID) -> SiteGenerationJob | None:
+    """A generation of this site that is still queued or running."""
+    return (
+        db.execute(
+            select(SiteGenerationJob)
+            .where(
+                SiteGenerationJob.tenant_id == tenant_id,
+                SiteGenerationJob.site_id == site_id,
+                SiteGenerationJob.kind == SiteJobKind.GENERATE,
+                SiteGenerationJob.status.in_([SiteJobStatus.QUEUED, SiteJobStatus.RUNNING]),
+            )
+            .order_by(SiteGenerationJob.created_at.desc())
+        )
+        .scalars()
+        .first()
     )
 
 
