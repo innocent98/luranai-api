@@ -166,6 +166,13 @@ def _with_image(url):
         "https://res.cloudinary.com/someone-elses-cloud/image/upload/x.jpg",
         "https://res.cloudinary.com.evil.example/luran-cloud/image/upload/x.jpg",
         "https://picsum.photos/seed/x/1200/800",
+        "https://res.cloudinary.com/luran-cloud/image/fetch/https://evil.example/p.gif",
+        "https://res.cloudinary.com/luran-cloud/image/upload/../../other-cloud/image/upload/x.jpg",
+        "https://res.cloudinary.com/luran-cloud/image/upload/%2e%2e/other/x.jpg",
+        "https://res.cloudinary.com/luran-cloud/image/upload/a%2fb.jpg",
+        "https://res.cloudinary.com/luran-cloud/image/upload/a\\b.jpg",
+        "https://res.cloudinary.com/luran-cloud/raw/upload/x.html",
+        "https://res.cloudinary.com/luran-cloud/video/upload/x.mp4",
     ],
 )
 def test_an_image_from_another_host_is_refused_at_validation(monkeypatch, url):

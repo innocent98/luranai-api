@@ -47,6 +47,9 @@ address inside copy (contact details live only in the `contact` object). A check
 site automatically if any such claim is not in the brief.
 2. PRICES: `price.amount` must equal an offering's price in the brief, with the brief's currency. \
 An offering with no price gets no price object.
+2b. NO GUESSED PEOPLE OR PLACES: never use a `team` or `logo_strip` section (the brief has no \
+staff or client names), never set `landmark`, `directions` or `parking` on a `location` section, \
+and never set `liveReviews` on testimonials.
 3. TESTIMONIALS: include a testimonials section only if brief.reviews is non-empty, using those \
 reviews verbatim (quote = review text, author = review author, rating as given). Never write your \
 own praise.

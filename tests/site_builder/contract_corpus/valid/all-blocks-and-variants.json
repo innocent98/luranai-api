@@ -34,6 +34,10 @@
    {
     "label": "About",
     "pageSlug": "about"
+   },
+   {
+    "label": "More",
+    "pageSlug": "more"
    }
   ],
   "headerCta": {
@@ -314,8 +318,30 @@
       "stats": []
      },
      {
-      "id": "gallery-13",
+      "id": "about-13",
       "tone": "default",
+      "type": "about",
+      "variant": "reversed",
+      "heading": "About reversed",
+      "paragraphs": [
+       "Text"
+      ],
+      "stats": []
+     },
+     {
+      "id": "about-14",
+      "tone": "surface",
+      "type": "about",
+      "variant": "banner",
+      "heading": "About banner",
+      "paragraphs": [
+       "Text"
+      ],
+      "stats": []
+     },
+     {
+      "id": "gallery-15",
+      "tone": "primary",
       "type": "gallery",
       "variant": "grid",
       "images": [
@@ -334,30 +360,10 @@
       ]
      },
      {
-      "id": "gallery-14",
-      "tone": "surface",
+      "id": "gallery-16",
+      "tone": "inverted",
       "type": "gallery",
       "variant": "masonry",
-      "images": [
-       {
-        "src": "/assets/demo/a.svg",
-        "alt": "Demo image a"
-       },
-       {
-        "src": "/assets/demo/b.svg",
-        "alt": "Demo image b"
-       },
-       {
-        "src": "/assets/demo/c.svg",
-        "alt": "Demo image c"
-       }
-      ]
-     },
-     {
-      "id": "gallery-15",
-      "tone": "primary",
-      "type": "gallery",
-      "variant": "strip",
       "images": [
        {
         "src": "/assets/demo/a.svg",
@@ -381,8 +387,28 @@
     "title": "About",
     "sections": [
      {
-      "id": "reviews-16",
-      "tone": "inverted",
+      "id": "gallery-17",
+      "tone": "default",
+      "type": "gallery",
+      "variant": "strip",
+      "images": [
+       {
+        "src": "/assets/demo/a.svg",
+        "alt": "Demo image a"
+       },
+       {
+        "src": "/assets/demo/b.svg",
+        "alt": "Demo image b"
+       },
+       {
+        "src": "/assets/demo/c.svg",
+        "alt": "Demo image c"
+       }
+      ]
+     },
+     {
+      "id": "reviews-18",
+      "tone": "surface",
       "type": "testimonials",
       "variant": "cards",
       "heading": "Reviews cards",
@@ -395,8 +421,8 @@
       ]
      },
      {
-      "id": "reviews-17",
-      "tone": "default",
+      "id": "reviews-19",
+      "tone": "primary",
       "type": "testimonials",
       "variant": "quote",
       "heading": "Reviews quote",
@@ -409,8 +435,8 @@
       ]
      },
      {
-      "id": "reviews-18",
-      "tone": "surface",
+      "id": "reviews-20",
+      "tone": "inverted",
       "type": "testimonials",
       "variant": "wall",
       "heading": "Reviews wall",
@@ -423,8 +449,8 @@
       ]
      },
      {
-      "id": "faq-19",
-      "tone": "primary",
+      "id": "faq-21",
+      "tone": "default",
       "type": "faq",
       "variant": "accordion",
       "heading": "FAQ accordion",
@@ -440,8 +466,8 @@
       ]
      },
      {
-      "id": "faq-20",
-      "tone": "inverted",
+      "id": "faq-22",
+      "tone": "surface",
       "type": "faq",
       "variant": "two_column",
       "heading": "FAQ two_column",
@@ -457,8 +483,25 @@
       ]
      },
      {
-      "id": "cta-21",
-      "tone": "default",
+      "id": "faq-23",
+      "tone": "primary",
+      "type": "faq",
+      "variant": "cards",
+      "heading": "FAQ cards",
+      "items": [
+       {
+        "q": "Q1?",
+        "a": "A1"
+       },
+       {
+        "q": "Q2?",
+        "a": "A2"
+       }
+      ]
+     },
+     {
+      "id": "cta-24",
+      "tone": "inverted",
       "type": "cta_banner",
       "variant": "centered",
       "heading": "CTA centered",
@@ -470,8 +513,8 @@
       }
      },
      {
-      "id": "cta-22",
-      "tone": "surface",
+      "id": "cta-25",
+      "tone": "default",
       "type": "cta_banner",
       "variant": "split",
       "heading": "CTA split",
@@ -483,7 +526,20 @@
       }
      },
      {
-      "id": "contact-23",
+      "id": "cta-26",
+      "tone": "surface",
+      "type": "cta_banner",
+      "variant": "bar",
+      "heading": "CTA bar",
+      "cta": {
+       "label": "Go",
+       "action": {
+        "kind": "call"
+       }
+      }
+     },
+     {
+      "id": "contact-27",
       "tone": "primary",
       "type": "contact",
       "variant": "split",
@@ -494,7 +550,7 @@
       "showChatButton": false
      },
      {
-      "id": "contact-24",
+      "id": "contact-28",
       "tone": "inverted",
       "type": "contact",
       "variant": "card",
@@ -505,8 +561,19 @@
       "showChatButton": false
      },
      {
-      "id": "prices-25",
+      "id": "contact-29",
       "tone": "default",
+      "type": "contact",
+      "variant": "minimal",
+      "heading": "Contact minimal",
+      "showMap": true,
+      "showHours": true,
+      "showWhatsappButton": true,
+      "showChatButton": false
+     },
+     {
+      "id": "prices-30",
+      "tone": "surface",
       "type": "price_list",
       "variant": "columns",
       "heading": "Prices columns",
@@ -527,8 +594,8 @@
       ]
      },
      {
-      "id": "prices-26",
-      "tone": "surface",
+      "id": "prices-31",
+      "tone": "primary",
       "type": "price_list",
       "variant": "list",
       "heading": "Prices list",
@@ -549,8 +616,8 @@
       ]
      },
      {
-      "id": "prices-27",
-      "tone": "primary",
+      "id": "prices-32",
+      "tone": "inverted",
       "type": "price_list",
       "variant": "cards",
       "heading": "Prices cards",
@@ -569,10 +636,61 @@
         ]
        }
       ]
+     }
+    ]
+   },
+   {
+    "id": "p-more",
+    "slug": "more",
+    "title": "More",
+    "sections": [
+     {
+      "id": "prices-33",
+      "tone": "default",
+      "type": "price_list",
+      "variant": "menu",
+      "heading": "Prices menu",
+      "groups": [
+       {
+        "title": "Group",
+        "items": [
+         {
+          "name": "Service",
+          "price": {
+           "amount": 5000,
+           "currency": "NGN"
+          },
+          "detail": "45 min"
+         }
+        ]
+       }
+      ]
      },
      {
-      "id": "stats-28",
-      "tone": "inverted",
+      "id": "prices-34",
+      "tone": "surface",
+      "type": "price_list",
+      "variant": "services",
+      "heading": "Prices services",
+      "groups": [
+       {
+        "title": "Group",
+        "items": [
+         {
+          "name": "Service",
+          "price": {
+           "amount": 5000,
+           "currency": "NGN"
+          },
+          "detail": "45 min"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "stats-35",
+      "tone": "primary",
       "type": "stats",
       "variant": "row",
       "items": [
@@ -587,8 +705,8 @@
       ]
      },
      {
-      "id": "stats-29",
-      "tone": "default",
+      "id": "stats-36",
+      "tone": "inverted",
       "type": "stats",
       "variant": "cards",
       "items": [
@@ -601,6 +719,242 @@
         "label": "two"
        }
       ]
+     },
+     {
+      "id": "team-37",
+      "tone": "default",
+      "type": "team",
+      "variant": "cards",
+      "heading": "Team cards",
+      "members": [
+       {
+        "name": "Ada Obi",
+        "role": "Founder",
+        "bio": "Started it.",
+        "image": {
+         "src": "/assets/demo/m1.svg",
+         "alt": "Demo image m1"
+        }
+       },
+       {
+        "name": "Tunde Bello",
+        "role": "Stylist"
+       }
+      ]
+     },
+     {
+      "id": "team-38",
+      "tone": "surface",
+      "type": "team",
+      "variant": "list",
+      "heading": "Team list",
+      "members": [
+       {
+        "name": "Ada Obi",
+        "role": "Founder",
+        "bio": "Started it.",
+        "image": {
+         "src": "/assets/demo/m1.svg",
+         "alt": "Demo image m1"
+        }
+       },
+       {
+        "name": "Tunde Bello",
+        "role": "Stylist"
+       }
+      ]
+     },
+     {
+      "id": "team-39",
+      "tone": "primary",
+      "type": "team",
+      "variant": "portraits",
+      "heading": "Team portraits",
+      "members": [
+       {
+        "name": "Ada Obi",
+        "role": "Founder",
+        "bio": "Started it.",
+        "image": {
+         "src": "/assets/demo/m1.svg",
+         "alt": "Demo image m1"
+        }
+       },
+       {
+        "name": "Tunde Bello",
+        "role": "Stylist"
+       }
+      ]
+     },
+     {
+      "id": "steps-40",
+      "tone": "inverted",
+      "type": "process_steps",
+      "variant": "horizontal",
+      "heading": "Steps horizontal",
+      "steps": [
+       {
+        "title": "Tell us",
+        "body": "What you need."
+       },
+       {
+        "title": "We make it",
+        "body": "In five days."
+       },
+       {
+        "title": "You collect",
+        "body": "Or we deliver."
+       }
+      ],
+      "cta": {
+       "label": "Start",
+       "action": {
+        "kind": "whatsapp",
+        "message": "Hello"
+       }
+      }
+     },
+     {
+      "id": "steps-41",
+      "tone": "default",
+      "type": "process_steps",
+      "variant": "vertical",
+      "heading": "Steps vertical",
+      "steps": [
+       {
+        "title": "Tell us",
+        "body": "What you need."
+       },
+       {
+        "title": "We make it",
+        "body": "In five days."
+       },
+       {
+        "title": "You collect",
+        "body": "Or we deliver."
+       }
+      ],
+      "cta": {
+       "label": "Start",
+       "action": {
+        "kind": "whatsapp",
+        "message": "Hello"
+       }
+      }
+     },
+     {
+      "id": "steps-42",
+      "tone": "surface",
+      "type": "process_steps",
+      "variant": "cards",
+      "heading": "Steps cards",
+      "steps": [
+       {
+        "title": "Tell us",
+        "body": "What you need."
+       },
+       {
+        "title": "We make it",
+        "body": "In five days."
+       },
+       {
+        "title": "You collect",
+        "body": "Or we deliver."
+       }
+      ],
+      "cta": {
+       "label": "Start",
+       "action": {
+        "kind": "whatsapp",
+        "message": "Hello"
+       }
+      }
+     },
+     {
+      "id": "logos-43",
+      "tone": "primary",
+      "type": "logo_strip",
+      "variant": "row",
+      "heading": "Trusted by",
+      "items": [
+       {
+        "name": "Alpha"
+       },
+       {
+        "name": "Beta",
+        "image": {
+         "src": "/assets/demo/logo.svg",
+         "alt": "Demo image logo"
+        }
+       },
+       {
+        "name": "Gamma"
+       }
+      ]
+     },
+     {
+      "id": "logos-44",
+      "tone": "inverted",
+      "type": "logo_strip",
+      "variant": "grid",
+      "heading": "Trusted by",
+      "items": [
+       {
+        "name": "Alpha"
+       },
+       {
+        "name": "Beta",
+        "image": {
+         "src": "/assets/demo/logo.svg",
+         "alt": "Demo image logo"
+        }
+       },
+       {
+        "name": "Gamma"
+       }
+      ]
+     },
+     {
+      "id": "location-45",
+      "tone": "default",
+      "type": "location",
+      "variant": "split",
+      "heading": "Find us split",
+      "landmark": "Opposite the bank",
+      "directions": [
+       "Take the expressway",
+       "Turn left at the market"
+      ],
+      "parking": "Free parking behind the shop",
+      "showHours": true,
+      "showMapsLink": true,
+      "cta": {
+       "label": "Call us",
+       "action": {
+        "kind": "call"
+       }
+      }
+     },
+     {
+      "id": "location-46",
+      "tone": "surface",
+      "type": "location",
+      "variant": "card",
+      "heading": "Find us card",
+      "landmark": "Opposite the bank",
+      "directions": [
+       "Take the expressway",
+       "Turn left at the market"
+      ],
+      "parking": "Free parking behind the shop",
+      "showHours": true,
+      "showMapsLink": true,
+      "cta": {
+       "label": "Call us",
+       "action": {
+        "kind": "call"
+       }
+      }
      }
     ]
    }

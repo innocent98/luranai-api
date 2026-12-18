@@ -776,6 +776,37 @@ def lint_spec(spec: dict[str, Any], brief: dict[str, Any]) -> list[Finding]:
                 for ii, item in enumerate(grp.get("items") or []):
                     if item.get("price"):
                         check_price(f"{base}.groups.{gi}.items.{ii}.price", item["price"])
+            # Sections that state facts a brief has no field for: the model could only invent them.
+            stype = sec.get("type")
+            if stype in ("team", "logo_strip"):
+                out.append(
+                    Finding(
+                        "ungrounded_section",
+                        "error",
+                        base,
+                        f"a '{stype}' section needs people or client names the brief does not have",
+                    )
+                )
+            if stype == "location":
+                for key in ("landmark", "directions", "parking"):
+                    if sec.get(key):
+                        out.append(
+                            Finding(
+                                "ungrounded_location_detail",
+                                "error",
+                                f"{base}.{key}",
+                                f"location {key} is not in the brief (it would be a guess)",
+                            )
+                        )
+            if stype == "testimonials" and sec.get("liveReviews"):
+                out.append(
+                    Finding(
+                        "live_reviews_not_allowed",
+                        "error",
+                        f"{base}.liveReviews",
+                        "live reviews are switched on by the owner in the editor, never by the writer",
+                    )
+                )
             # Testimonials must be the brief's own reviews.
             if sec.get("type") == "testimonials":
                 reviews = [_norm(r.get("text", "")) for r in brief.get("reviews") or []]

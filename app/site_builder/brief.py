@@ -11,6 +11,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import posixpath
 import re
 from typing import Any
 from urllib.parse import urlsplit
@@ -46,8 +47,15 @@ def _image_allowed(url: str) -> bool:
     if host in extra:
         return True
     cloud = (settings.CLOUDINARY_CLOUD_NAME or "").strip()
-    # Our own Cloudinary account only: `res.cloudinary.com/<our cloud name>/...`, not anyone's.
-    return bool(cloud) and host == "res.cloudinary.com" and parts.path.startswith(f"/{cloud}/")
+    # Our own Cloudinary account only, and only stored uploads: `/<cloud>/image/upload/...`. Not
+    # `/image/fetch/` (a proxy that fetches any URL), not `..` or encoded tricks that walk out of
+    # our account's path, not anyone else's cloud.
+    path = parts.path
+    if not cloud or host != "res.cloudinary.com" or not path.startswith(f"/{cloud}/image/upload/"):
+        return False
+    if "\\" in path or "%" in path or any(seg in (".", "..") for seg in path.split("/")):
+        return False
+    return posixpath.normpath(path) == path.rstrip("/")
 
 
 def image_host_errors(brief: dict[str, Any]) -> list[ContractError]:

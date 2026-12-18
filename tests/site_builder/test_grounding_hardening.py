@@ -298,3 +298,39 @@ def test_a_faq_whose_answer_is_no_does_not_ground_the_offer_in_its_question():
 
     spec, b = _setup(text="Enjoy free delivery", mutate=mutate)
     assert "ungrounded_offer" in _codes(spec, b)
+
+
+# --- contract M2 blocks the brief cannot ground -----------------------------------------------
+
+
+def _with_section(section):
+    spec, b = _setup()
+    spec["pages"][0]["sections"].append(section)
+    return spec, b
+
+
+def test_a_team_or_logo_strip_section_is_an_error():
+    team = {"id": "t1", "type": "team", "members": [{"name": "Dr. Ada Obi", "role": "Founder"}]}
+    logos = {"id": "l1", "type": "logo_strip", "items": [{"name": "Zenith Bank"}]}
+    for section in (team, logos):
+        spec, b = _with_section(section)
+        assert "ungrounded_section" in _codes(spec, b), section["type"]
+
+
+def test_location_directions_are_guesses_but_the_bare_block_is_fine():
+    spec, b = _with_section({"id": "loc", "type": "location", "heading": "Find us"})
+    assert not {"ungrounded_location_detail", "ungrounded_section"} & _codes(spec, b)
+    spec, b = _with_section(
+        {"id": "loc", "type": "location", "heading": "Find us", "directions": ["Opposite the bank"]}
+    )
+    assert "ungrounded_location_detail" in _codes(spec, b)
+
+
+def test_the_writer_cannot_switch_on_live_reviews():
+    spec, b = _setup()
+    sections = [s for p in spec["pages"] for s in p["sections"]]
+    testimonial = next((s for s in sections if s["type"] == "testimonials"), None)
+    if testimonial is None:
+        pytest.skip("this real output has no testimonials section")
+    testimonial["liveReviews"] = True
+    assert "live_reviews_not_allowed" in _codes(spec, b)
