@@ -1,0 +1,19 @@
+{
+  "scenario": "slug-check-rate-limited",
+  "note": "31st probe inside a minute by the same user (30 per minute are allowed).",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/slug-check?slug=probe-31",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 429,
+    "body": {
+      "code": "rate_limited",
+      "message": "Too many address checks. Try again in a minute.",
+      "retry_after_seconds": 60
+    }
+  }
+}

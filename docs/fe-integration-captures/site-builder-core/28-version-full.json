@@ -3,7 +3,7 @@
   "note": "The only response that carries `spec`. Note the platform stamped `slug`.",
   "request": {
     "method": "GET",
-    "path": "/api/v1/sites/6140529c-90b9-428f-9661-5cb338b5cbed/versions/cd6ba27a-35a3-46a1-8604-4d2b6cdf6efb",
+    "path": "/api/v1/sites/d47133e9-a789-49f1-ac44-a53571ba160b/versions/977d94d7-ae95-4706-8e46-63c4cad4da27",
     "headers": {
       "Authorization": "Bearer <jwt-placeholder>"
     }
@@ -12,7 +12,7 @@
     "status": 200,
     "body": {
       "data": {
-        "id": "cd6ba27a-35a3-46a1-8604-4d2b6cdf6efb",
+        "id": "977d94d7-ae95-4706-8e46-63c4cad4da27",
         "version_no": 1,
         "author_type": "ai",
         "author_user_id": null,
@@ -21,10 +21,10 @@
         "note": null,
         "summary": "Generated Kitchen v1",
         "schema_version": 1,
-        "spec_bytes": 166,
+        "spec_bytes": 173,
         "is_draft": false,
         "is_published": false,
-        "created_at": "2026-12-18T18:40:30.105045+01:00",
+        "created_at": "2026-12-18T18:56:20.979498+01:00",
         "spec": {
           "meta": {
             "name": "Kitchen v1",
@@ -40,7 +40,7 @@
               "sections": []
             }
           ],
-          "version": 1
+          "schema_version": 1
         }
       }
     }

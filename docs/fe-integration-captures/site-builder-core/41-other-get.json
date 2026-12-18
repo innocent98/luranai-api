@@ -3,7 +3,7 @@
   "note": "Another tenant's site: 404, never 403.",
   "request": {
     "method": "GET",
-    "path": "/api/v1/sites/6140529c-90b9-428f-9661-5cb338b5cbed",
+    "path": "/api/v1/sites/d47133e9-a789-49f1-ac44-a53571ba160b",
     "headers": {
       "Authorization": "Bearer <jwt-placeholder>"
     }

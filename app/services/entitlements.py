@@ -319,6 +319,14 @@ def effective_tier(db: Session, tenant: Tenant) -> str:
     return grant_tier if grant_tier in TIER_ORDER else str(tenant.subscription_tier)
 
 
+# Limits that resolve to 0 (not unlimited) for a tier that has no plan row.
+_CLOSED_WITHOUT_PLAN = (
+    "max_sites",
+    "max_site_generations_per_month",
+    "max_site_edits_per_month",
+)
+
+
 def get_entitlements(tenant: Tenant, db: Session | None = None) -> Entitlements:
     """Resolve what `tenant` may use. The only function gates should ask."""
     db = db or object_session(tenant)
@@ -347,6 +355,13 @@ def get_entitlements(tenant: Tenant, db: Session | None = None) -> Entitlements:
             values[field] = plan_values[field]
         else:
             values[field] = None
+    # A tier with no plan row must never read as unlimited (NULL = unlimited on a plan row): the
+    # Site Builder allowances, which exist to bound model spend, close to 0 unless an admin override
+    # names the field. Everything else keeps its older behaviour below.
+    if plan_values is None:
+        for column in _CLOSED_WITHOUT_PLAN:
+            if column not in overrides:
+                values[column] = 0
     # Unknown (no plan row, no capabilities row) stays off: booleans None, limits None would
     # read as unlimited, so close them explicitly.
     if caps is None and plan_values is None:

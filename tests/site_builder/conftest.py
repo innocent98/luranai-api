@@ -10,7 +10,7 @@ from tests.entitlements.helpers import make_tenant, make_user
 URL = "/api/v1/sites"
 
 MINIMAL_SPEC = {
-    "version": 1,
+    "schema_version": 1,
     "slug": "placeholder",
     "meta": {"name": "Test", "locale": "en", "currency": "NGN"},
     "pages": [{"id": "home", "slug": "", "title": "Home", "sections": []}],

@@ -10,7 +10,7 @@ Design: docs/superpowers/specs/2026-12-18-site-builder-design.md (section 4).
 * `site_generation_jobs` is both the job table and the credits ledger: a plan limit is "jobs of this
   kind created this month that did not fail", so a failed job costs the tenant nothing.
 * Every table carries `tenant_id` (FK to tenants, ON DELETE CASCADE) so tenant scoping and the
-  account-purge completeness guard are uniform. The one exception is `site_released_slugs`, which
+  account-purge completeness guard are uniform. The one exception is `site_retired_slugs`, which
   must survive an account deletion (see its docstring). Enum-typed columns are short strings guarded by named
   CHECK constraints (`native_enum=False`), like the offerings catalog.
 * Column types stay SQLite-valid because the test suite builds every model on SQLite: JSON is
@@ -286,27 +286,49 @@ class SiteDomain(Base, UUIDMixin, TimestampMixin):
     failure_reason: Mapped[str | None] = mapped_column(String(240), nullable=True)
 
 
-class SiteReleasedSlug(Base, UUIDMixin):
-    """A published address whose site was deleted, held back so nobody else can inherit its traffic.
+class SiteRetiredSlug(Base, UUIDMixin):
+    """An address whose site was deleted, held back so nobody else can inherit its traffic.
 
     Links, search results and QR codes keep pointing at a published address after the site is gone;
     handing it straight to another tenant would let them receive that traffic (subdomain takeover).
-    Until `reserved_until` only the tenant that held it (`former_tenant_id`) can claim it again.
-    Deliberately NOT a foreign key to tenants: the hold must outlive an account deletion.
+    An address that was ever published is reserved for good (`reserved_until` NULL); one that never
+    went live is quarantined for a short while. Only the tenant that held it (`former_tenant_id`) may
+    claim it again. Deliberately NOT a foreign key to tenants: the hold must outlive an account deletion.
     """
 
-    __tablename__ = "site_released_slugs"
+    __tablename__ = "site_retired_slugs"
     __table_args__ = (
-        CheckConstraint("slug = lower(slug)", name="ck_site_released_slugs_lower"),
-        Index("ix_site_released_slugs_slug", "slug", unique=True),
+        CheckConstraint("slug = lower(slug)", name="ck_site_retired_slugs_lower"),
+        Index("ix_site_retired_slugs_slug", "slug", unique=True),
     )
 
     slug: Mapped[str] = mapped_column(String(40), nullable=False)
     former_tenant_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
-    released_at: Mapped[datetime] = mapped_column(
+    ever_published: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    retired_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
-    reserved_until: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    reserved_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class SitePendingAssetDeletion(Base, UUIDMixin):
+    """A Cloudinary image that must be destroyed after a site or account was deleted.
+
+    Written in the same transaction as the delete and removed once Cloudinary confirms, so a failed
+    or interrupted destroy is retried instead of leaving a tenant's image behind. Not tenant-linked:
+    it has to outlive the tenant.
+    """
+
+    __tablename__ = "site_pending_asset_deletions"
+    __table_args__ = (Index("ix_site_pending_asset_deletions_public_id", "public_id", unique=True),)
+
+    public_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
 
 
 class SiteAsset(Base, UUIDMixin):

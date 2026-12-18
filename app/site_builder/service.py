@@ -26,8 +26,8 @@ from app.db.models.site import (
     VersionSource,
 )
 from app.services.entitlements import Entitlements
-from app.services.offering_media import destroy_assets
 from app.site_builder import slugs
+from app.site_builder.cleanup import queue_asset_deletions
 from app.site_builder.errors import SiteError, site_not_found, version_not_found
 from app.site_builder.spec_check import spec_errors, spec_size
 from app.site_builder.usage import count_sites
@@ -84,7 +84,9 @@ class SiteService:
         slug = (slug or "").strip().lower()
         reason = slugs.validate_slug(slug)
         if reason is None and slugs.is_taken(self.db, slug, tenant_id):
-            reason = "taken"
+            reason = "unavailable"
+        if reason == "reserved":
+            reason = "unavailable"  # "in use", "held back" and "not allowed" are indistinguishable
         out: dict = {"slug": slug, "available": reason is None, "reason": reason}
         if reason is not None:
             out["suggestions"] = slugs.suggestions(self.db, slug, tenant_id=tenant_id)
@@ -195,32 +197,33 @@ class SiteService:
         return site
 
     def delete(self, tenant_id: UUID, site_id: UUID) -> None:
+        """Delete a site. Uploaded images are queued in the same transaction
+        (`cleanup.queue_asset_deletions`); the caller commits, then runs `cleanup.flush_pending`."""
         site = self.get(tenant_id, site_id, for_update=True)
         if site.status == SiteStatus.PUBLISHED:
             raise SiteError(409, "site_published", "Unpublish the site before deleting it.")
         if site.status == SiteStatus.SUSPENDED:
             raise SiteError(409, "site_suspended", "A suspended site cannot be deleted.")
-        uploads = (
-            self.db.execute(
+        uploads = [
+            u
+            for u in self.db.execute(
                 select(SiteAsset.cloudinary_public_id).where(
                     SiteAsset.site_id == site.id,
                     SiteAsset.source == AssetSource.UPLOAD,
                     SiteAsset.cloudinary_public_id.is_not(None),
                 )
-            )
-            .scalars()
-            .all()
-        )
-        # A published address stays reserved (its links and QR codes live on): see SiteReleasedSlug.
-        slugs.release_slug(self.db, site)
+            ).scalars()
+            if u
+        ]
+        queue_asset_deletions(self.db, uploads)
+        # The address stays reserved (its links and QR codes live on): see SiteRetiredSlug.
+        slugs.retire_slug(self.db, site)
         # Both pointers first: the cascade then removes versions without touching live pointers.
         site.draft_version_id = None
         site.published_version_id = None
         self.db.flush()
         self.db.execute(delete(Site).where(Site.id == site.id, Site.tenant_id == tenant_id))
         self.db.flush()
-        if uploads:
-            destroy_assets([u for u in uploads if u])
 
     # --- versions ----------------------------------------------------------------------------
 
@@ -252,7 +255,7 @@ class SiteService:
             tenant_id=tenant_id,
             version_no=site.last_version_no,
             spec=spec,
-            schema_version=int(spec["version"]),
+            schema_version=int(spec["schema_version"]),
             spec_bytes=spec_size(spec),
             author_type=author_type,
             author_user_id=author_user_id,

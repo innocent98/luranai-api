@@ -6,8 +6,17 @@ from typing import Any
 class SiteError(Exception):
     """Raised by the site services; rendered as `{code, message, ...extra}` with `status_code`."""
 
-    def __init__(self, status_code: int, code: str, message: str, **extra: Any) -> None:
+    def __init__(
+        self,
+        status_code: int,
+        code: str,
+        message: str,
+        *,
+        headers: dict[str, str] | None = None,
+        **extra: Any,
+    ) -> None:
         super().__init__(message)
+        self.headers = headers
         self.status_code = status_code
         self.code = code
         self.message = message

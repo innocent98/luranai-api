@@ -282,7 +282,8 @@ from app.db.models.site import (
     SiteVersion,
 )
 from app.services.offering_media import destroy_assets
-from app.site_builder.slugs import release_slug
+from app.site_builder.cleanup import queue_asset_deletions
+from app.site_builder.slugs import retire_slug
 from app.utils.cloudinary_client import cloudinary_manager
 
 _TOMBSTONE_FULL_NAME = "Deleted user"
@@ -399,7 +400,8 @@ class AccountPurgeService:
             delete(TenantOfferingsSettings).where(TenantOfferingsSettings.tenant_id == tenant_id)
         )
 
-        # Site Builder: uploaded Cloudinary images first (best-effort, like the offering photos), then
+        # Site Builder: uploaded Cloudinary images are queued for destruction (they are removed after the
+        # commit by `site_builder.cleanup.flush_pending`, which retries failures), then
         # the ledger, reports, domains and assets, then both version pointers are cleared so the
         # versions and the sites can go. The generation ledger holds the tenant's brief digests.
         site_assets = (
@@ -413,7 +415,7 @@ class AccountPurgeService:
             .scalars()
             .all()
         )
-        destroy_assets([a for a in site_assets if a])
+        queue_asset_deletions(self.db, [a for a in site_assets if a])
         self.db.execute(delete(SiteGenerationJob).where(SiteGenerationJob.tenant_id == tenant_id))
         self.db.execute(delete(SiteReport).where(SiteReport.tenant_id == tenant_id))
         self.db.execute(delete(SiteDomain).where(SiteDomain.tenant_id == tenant_id))
@@ -424,9 +426,9 @@ class AccountPurgeService:
             .values(draft_version_id=None, published_version_id=None)
         )
         self.db.execute(delete(SiteVersion).where(SiteVersion.tenant_id == tenant_id))
-        # Published addresses stay reserved after the account is gone (no subdomain takeover).
+        # Addresses stay reserved after the account is gone (no subdomain takeover).
         for site in self.db.execute(select(Site).where(Site.tenant_id == tenant_id)).scalars():
-            release_slug(self.db, site)
+            retire_slug(self.db, site)
         self.db.execute(delete(Site).where(Site.tenant_id == tenant_id))
 
         self.db.execute(delete(Quote).where(Quote.tenant_id == tenant_id))

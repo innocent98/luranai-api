@@ -8,7 +8,8 @@ like a missing one. Errors use the module's flat `{code, message[, ...]}` body (
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from loguru import logger
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_tenant_admin, get_current_user, get_db
@@ -17,9 +18,14 @@ from app.db.models.site import SiteStatus
 from app.schemas.site import RestoreRequest, SiteCreate, SitePatch
 from app.schemas.user import UserResponse
 from app.services.entitlements import get_entitlements_for_tenant_id
+from app.site_builder.cleanup import flush_pending
 from app.site_builder.errors import SiteError, site_not_found
 from app.site_builder.service import DEFAULT_VERSION_PAGE, MAX_VERSION_PAGE, SiteService
 from app.site_builder.usage import month_bounds
+from app.utils.http_rate_limiter import (
+    enforce_identifier_limit_nonblocking,
+    site_slug_check_rate_limiter,
+)
 
 
 def require_site_builder_enabled() -> None:
@@ -29,6 +35,22 @@ def require_site_builder_enabled() -> None:
 
 
 router = APIRouter(dependencies=[Depends(require_site_builder_enabled)])
+
+
+async def slug_check_rate_limit(user: UserResponse = Depends(get_current_user)) -> None:
+    """30 address probes a minute per user: the probe says which addresses exist."""
+    try:
+        await enforce_identifier_limit_nonblocking(site_slug_check_rate_limiter, f"user:{user.id}")
+    except HTTPException as exc:
+        if exc.status_code != status.HTTP_429_TOO_MANY_REQUESTS:
+            raise
+        raise SiteError(
+            429,
+            "rate_limited",
+            "Too many address checks. Try again in a minute.",
+            headers={"Retry-After": str(site_slug_check_rate_limiter.window_seconds)},
+            retry_after_seconds=site_slug_check_rate_limiter.window_seconds,
+        ) from exc
 
 
 def _entitlements(db: Session, user: UserResponse):
@@ -105,8 +127,9 @@ def slug_check(
     slug: str = Query(..., max_length=60),
     db: Session = Depends(get_db),
     user: UserResponse = Depends(get_current_user),
+    _: None = Depends(slug_check_rate_limit),
 ):
-    """Is this address free? Says nothing about who holds a taken one."""
+    """Is this address free? "unavailable" never says whether it is in use, held back or reserved."""
     return {"data": SiteService(db).slug_check(user.tenant_id, slug)}
 
 
@@ -141,6 +164,12 @@ def delete_site(
 ):
     SiteService(db).delete(user.tenant_id, site_id)
     db.commit()
+    # Images are destroyed only after the delete is durable; a failure stays queued and is retried.
+    try:
+        flush_pending(db)
+    except Exception:  # noqa: BLE001 - the delete already succeeded; never fail the response
+        logger.exception("site asset clean-up failed; ids stay queued")
+        db.rollback()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

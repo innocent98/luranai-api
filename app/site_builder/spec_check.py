@@ -18,9 +18,9 @@ def spec_errors(spec: Any) -> list[str]:
     if not isinstance(spec, dict):
         return ["The site spec must be a JSON object."]
     errors: list[str] = []
-    version = spec.get("version")
+    version = spec.get("schema_version")
     if version not in SUPPORTED_SCHEMA_VERSIONS:
-        errors.append(f"Unsupported spec version {version!r}.")
+        errors.append(f"Unsupported schema_version {version!r}.")
     pages = spec.get("pages")
     if not isinstance(pages, list) or not pages:
         errors.append("The spec needs at least one page.")

@@ -3,7 +3,7 @@
   "note": "",
   "request": {
     "method": "GET",
-    "path": "/api/v1/sites/6140529c-90b9-428f-9661-5cb338b5cbed",
+    "path": "/api/v1/sites/d47133e9-a789-49f1-ac44-a53571ba160b",
     "headers": {
       "Authorization": "Bearer <jwt-placeholder>"
     }
@@ -12,7 +12,7 @@
     "status": 200,
     "body": {
       "data": {
-        "id": "6140529c-90b9-428f-9661-5cb338b5cbed",
+        "id": "d47133e9-a789-49f1-ac44-a53571ba160b",
         "name": "Mama Nkechi's Kitchen",
         "slug": "mama-nkechis-kitchen",
         "status": "draft",
@@ -26,8 +26,8 @@
         "published_at": null,
         "suspended_at": null,
         "suspended_reason": null,
-        "created_at": "2026-12-18T18:40:29.927242+01:00",
-        "updated_at": "2026-12-18T18:40:29.927242+01:00"
+        "created_at": "2026-12-18T18:56:20.790020+01:00",
+        "updated_at": "2026-12-18T18:56:20.790020+01:00"
       }
     }
   }

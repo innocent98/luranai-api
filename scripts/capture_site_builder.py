@@ -43,7 +43,7 @@ _n = {"i": len(list(OUT.glob("*.json"))) if ONLY_DISABLED else 0}
 S = "/api/v1/sites"
 
 SPEC = {
-    "version": 1,
+    "schema_version": 1,
     "slug": "ignored-the-platform-stamps-the-real-one",
     "meta": {"name": "Placeholder Salon", "locale": "en", "currency": "NGN"},
     "pages": [{"id": "home", "slug": "", "title": "Home", "sections": []}],
@@ -192,13 +192,24 @@ def seed_job(tenant_id):
     try:
         tenant = s.get(Tenant, uuid.UUID(tenant_id))
         job, _ = ledger.reserve_job(
-            s, get_entitlements(tenant, s), SiteJobKind.GENERATE, site_id=None, user_id=None,
+            s,
+            get_entitlements(tenant, s),
+            SiteJobKind.GENERATE,
+            site_id=None,
+            user_id=None,
             idempotency_key="capture-1",
         )
         ledger.record_success(
-            s, job, provider="openai", model="capture-model", input_tokens=3200,
-            output_tokens=5100, reasoning_tokens=900, cost_usd=Decimal("0.0034"),
-            latency_ms=27600, result_version_id=None,
+            s,
+            job,
+            provider="openai",
+            model="capture-model",
+            input_tokens=3200,
+            output_tokens=5100,
+            reasoning_tokens=900,
+            cost_usd=Decimal("0.0034"),
+            latency_ms=27600,
+            result_version_id=None,
         )
         s.commit()
     finally:
@@ -207,7 +218,12 @@ def seed_job(tenant_id):
 
 def main_disabled():
     """The kill switch: with SITE_BUILDER_ENABLED=false every route answers 503, before auth."""
-    record("kill-switch-off-list", "GET", S, note="API started with SITE_BUILDER_ENABLED=false. No token needed to see it.")
+    record(
+        "kill-switch-off-list",
+        "GET",
+        S,
+        note="API started with SITE_BUILDER_ENABLED=false. No token needed to see it.",
+    )
     record("kill-switch-off-create", "POST", S, body={"name": "x"}, note="Same API, flag off.")
 
 
@@ -236,8 +252,17 @@ def main():
     record("list-empty", "GET", S, token=pro)
 
     # --- slug rules ---------------------------------------------------------------------------
-    record("slug-check-available", "GET", S + "/slug-check", token=pro, params={"slug": "Fresh-Cuts"})
-    record("slug-check-reserved", "GET", S + "/slug-check", token=pro, params={"slug": "admin"})
+    record(
+        "slug-check-available", "GET", S + "/slug-check", token=pro, params={"slug": "Fresh-Cuts"}
+    )
+    record(
+        "slug-check-reserved",
+        "GET",
+        S + "/slug-check",
+        token=pro,
+        params={"slug": "admin"},
+        note="A reserved word answers exactly like an address that is in use: `unavailable`.",
+    )
     record("slug-check-invalid", "GET", S + "/slug-check", token=pro, params={"slug": "-bad--slug"})
 
     # --- create -------------------------------------------------------------------------------
@@ -250,42 +275,110 @@ def main():
         note="No slug sent: derived from the name.",
     )
     site1 = r.json()["data"]["id"]
-    record("slug-check-taken", "GET", S + "/slug-check", token=pro, params={"slug": "mama-nkechis-kitchen"})
-    r = record("create-wanted-slug", "POST", S, token=pro, body={"name": "Fresh Cuts", "slug": "fresh-cuts"})
+    record(
+        "slug-check-taken",
+        "GET",
+        S + "/slug-check",
+        token=pro,
+        params={"slug": "mama-nkechis-kitchen"},
+    )
+    r = record(
+        "create-wanted-slug",
+        "POST",
+        S,
+        token=pro,
+        body={"name": "Fresh Cuts", "slug": "fresh-cuts"},
+    )
     site2 = r.json()["data"]["id"]
     record("create-slug-reserved", "POST", S, token=pro, body={"name": "x", "slug": "admin"})
-    record("create-slug-taken", "POST", S, token=other, body={"name": "x", "slug": "fresh-cuts"},
-           note="Another tenant asks for an address that is in use; the answer reveals nothing about the holder.")
-    record("create-unknown-blueprint", "POST", S, token=pro, body={"name": "x", "blueprint": "pizza"})
+    record(
+        "create-slug-taken",
+        "POST",
+        S,
+        token=other,
+        body={"name": "x", "slug": "fresh-cuts"},
+        note="Another tenant asks for an address that is in use; the answer reveals nothing about the holder.",
+    )
+    record(
+        "create-unknown-blueprint", "POST", S, token=pro, body={"name": "x", "blueprint": "pizza"}
+    )
     record("create-empty-name", "POST", S, token=pro, body={"name": " "})
-    record("create-extra-field", "POST", S, token=pro, body={"name": "x", "tenant_id": other_tenant})
+    record(
+        "create-extra-field", "POST", S, token=pro, body={"name": "x", "tenant_id": other_tenant}
+    )
     r = record("create-third", "POST", S, token=pro, body={"name": "Third Site"})
-    record("create-over-limit", "POST", S, token=pro, body={"name": "Fourth Site"},
-           note="Professional includes 3 sites.")
-    record("create-as-viewer", "POST", S, token=viewer, body={"name": "x"}, note="Writes need a tenant admin.")
+    record(
+        "create-over-limit",
+        "POST",
+        S,
+        token=pro,
+        body={"name": "Fourth Site"},
+        note="Professional includes 3 sites.",
+    )
+    record(
+        "create-as-viewer",
+        "POST",
+        S,
+        token=viewer,
+        body={"name": "x"},
+        note="Writes need a tenant admin.",
+    )
     record("list-as-viewer", "GET", S, token=viewer, note="Any staff role can read.")
     record("get-site", "GET", f"{S}/{site1}", token=pro)
     record("list-sites", "GET", S, token=pro)
     record("list-filtered", "GET", S, token=pro, params={"status": "published"})
-    record("patch-name-and-slug", "PATCH", f"{S}/{site2}", token=pro,
-           body={"name": "Fresh Cuts Barbers", "slug": "fresh-cuts-barbers"},
-           note="Allowed while the site has never been published.")
+    record(
+        "patch-name-and-slug",
+        "PATCH",
+        f"{S}/{site2}",
+        token=pro,
+        body={"name": "Fresh Cuts Barbers", "slug": "fresh-cuts-barbers"},
+        note="Allowed while the site has never been published.",
+    )
 
     # --- versions, restore --------------------------------------------------------------------
     record("publish-no-draft", "POST", f"{S}/{site1}/publish", token=pro)
     v1 = write_version(pro_tenant, site1, "Kitchen v1")
-    v2 = write_version(pro_tenant, site1, "Kitchen v2")
-    record("get-site-with-draft", "GET", f"{S}/{site1}", token=pro,
-           note="Two versions were written with SiteService.create_version (see the module docstring).")
+    write_version(pro_tenant, site1, "Kitchen v2")
+    record(
+        "get-site-with-draft",
+        "GET",
+        f"{S}/{site1}",
+        token=pro,
+        note="Two versions were written with SiteService.create_version (see the module docstring).",
+    )
     record("versions-page", "GET", f"{S}/{site1}/versions", token=pro, params={"limit": 1})
-    record("versions-page-2", "GET", f"{S}/{site1}/versions", token=pro, params={"limit": 1, "before": 2})
-    record("version-full", "GET", f"{S}/{site1}/versions/{v1}", token=pro,
-           note="The only response that carries `spec`. Note the platform stamped `slug`.")
-    r = record("restore-v1", "POST", f"{S}/{site1}/restore", token=pro, body={"version_id": v1},
-               note="Writes version 3 as a copy of version 1; history is never rewritten.")
+    record(
+        "versions-page-2",
+        "GET",
+        f"{S}/{site1}/versions",
+        token=pro,
+        params={"limit": 1, "before": 2},
+    )
+    record(
+        "version-full",
+        "GET",
+        f"{S}/{site1}/versions/{v1}",
+        token=pro,
+        note="The only response that carries `spec`. Note the platform stamped `slug`.",
+    )
+    r = record(
+        "restore-v1",
+        "POST",
+        f"{S}/{site1}/restore",
+        token=pro,
+        body={"version_id": v1},
+        note="Writes version 3 as a copy of version 1; history is never rewritten.",
+    )
     v3 = r.json()["data"]["version"]["id"]
-    record("restore-current", "POST", f"{S}/{site1}/restore", token=pro, body={"version_id": v3},
-           note="Version 3 is already the draft head.")
+    record(
+        "restore-current",
+        "POST",
+        f"{S}/{site1}/restore",
+        token=pro,
+        body={"version_id": v3},
+        note="Version 3 is already the draft head.",
+    )
 
     # --- publish ------------------------------------------------------------------------------
     record("publish-ok", "POST", f"{S}/{site1}/publish", token=pro)
@@ -302,11 +395,22 @@ def main():
     free_site = r.json()["data"]["id"]
     record("free-create-second", "POST", S, token=free, body={"name": "Second"})
     write_version(free_tenant, free_site, "Free draft")
-    record("free-publish", "POST", f"{S}/{free_site}/publish", token=free,
-           note="Free may generate and preview one draft but cannot publish.")
+    record(
+        "free-publish",
+        "POST",
+        f"{S}/{free_site}/publish",
+        token=free,
+        note="Free may generate and preview one draft but cannot publish.",
+    )
 
     # --- cross-tenant -------------------------------------------------------------------------
-    record("other-get", "GET", f"{S}/{site1}", token=other, note="Another tenant's site: 404, never 403.")
+    record(
+        "other-get",
+        "GET",
+        f"{S}/{site1}",
+        token=other,
+        note="Another tenant's site: 404, never 403.",
+    )
     record("other-version", "GET", f"{S}/{site1}/versions/{v1}", token=other)
     record("other-publish", "POST", f"{S}/{site1}/publish", token=other)
     record("other-delete", "DELETE", f"{S}/{site1}", token=other)
@@ -314,11 +418,64 @@ def main():
     record("malformed-id", "GET", f"{S}/not-a-uuid", token=pro)
 
     seed_job(pro_tenant)
-    record("usage-after-one-generation", "GET", S + "/usage", token=pro,
-           note="One succeeded generation job was written to the ledger with the same functions the generator will use (B2).")
+    record(
+        "usage-after-one-generation",
+        "GET",
+        S + "/usage",
+        token=pro,
+        note="One succeeded generation job was written to the ledger with the same functions the generator will use (B2).",
+    )
 
     record("delete-ok", "DELETE", f"{S}/{site2}", token=pro)
     record("get-deleted", "GET", f"{S}/{site2}", token=pro)
+
+    # --- a deleted site's address stays reserved ----------------------------------------------
+    record(
+        "delete-published-then-unpublished",
+        "DELETE",
+        f"{S}/{site1}",
+        token=pro,
+        note="This site was published once, so its address is now reserved for good.",
+    )
+    record(
+        "slug-check-held-other-tenant",
+        "GET",
+        S + "/slug-check",
+        token=other,
+        params={"slug": "mama-nkechis-kitchen"},
+        note="Another tenant: the address is no longer available, with no hint why.",
+    )
+    record(
+        "create-slug-held-other-tenant",
+        "POST",
+        S,
+        token=other,
+        body={"name": "Squatter", "slug": "mama-nkechis-kitchen"},
+    )
+    record(
+        "slug-check-held-former-tenant",
+        "GET",
+        S + "/slug-check",
+        token=pro,
+        params={"slug": "mama-nkechis-kitchen"},
+        note="The tenant that held it may take it again.",
+    )
+
+    # --- the address probe is rate limited per user -------------------------------------------
+    for i in range(30):
+        http.get(
+            API + S + "/slug-check",
+            headers={"Authorization": f"Bearer {free}"},
+            params={"slug": f"probe-{i}"},
+        )
+    record(
+        "slug-check-rate-limited",
+        "GET",
+        S + "/slug-check",
+        token=free,
+        params={"slug": "probe-31"},
+        note="31st probe inside a minute by the same user (30 per minute are allowed).",
+    )
 
     # --- platform cost view -------------------------------------------------------------------
     from app.db.models.platform_admin import PlatformAdminRole
@@ -342,10 +499,20 @@ def main():
     )
     print("platform login", login_r.status_code)
     admin_token = login_r.json()["access_token"]
-    record("platform-costs-tenant-token", "GET", "/api/v1/platform/site-builder/costs", token=pro,
-           note="A tenant token is not a platform admin.")
-    record("platform-costs", "GET", "/api/v1/platform/site-builder/costs", token=admin_token,
-           note="Platform admin token. One ledger job was seeded by the script (no generator exists in B1).")
+    record(
+        "platform-costs-tenant-token",
+        "GET",
+        "/api/v1/platform/site-builder/costs",
+        token=pro,
+        note="A tenant token is not a platform admin.",
+    )
+    record(
+        "platform-costs",
+        "GET",
+        "/api/v1/platform/site-builder/costs",
+        token=admin_token,
+        note="Platform admin token. One ledger job was seeded by the script (no generator exists in B1).",
+    )
 
 
 if __name__ == "__main__":

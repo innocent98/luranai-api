@@ -140,7 +140,7 @@ async def offering_error_handler(request: Request, exc: OfferingError) -> JSONRe
 @app.exception_handler(SiteError)
 async def site_error_handler(request: Request, exc: SiteError) -> JSONResponse:
     """Site Builder endpoints return the flat `{code, message[, ...]}` error body."""
-    return JSONResponse(status_code=exc.status_code, content=exc.body())
+    return JSONResponse(status_code=exc.status_code, content=exc.body(), headers=exc.headers)
 
 
 @app.exception_handler(FeatureNotInPlan)

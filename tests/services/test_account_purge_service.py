@@ -58,7 +58,7 @@ from app.db.models.site import (
     AssetSource,
     DomainKind,
     SiteJobKind,
-    SiteReleasedSlug,
+    SiteRetiredSlug,
     SiteJobStatus,
     ReportReason,
     Site,
@@ -1071,7 +1071,7 @@ def _seed_every_tenant_scoped_table(db_session, tenant: Tenant, agent: User) -> 
         site_id=site.id,
         tenant_id=tenant.id,
         version_no=1,
-        spec={"version": 1, "pages": [{"id": "home"}]},
+        spec={"schema_version": 1, "pages": [{"id": "home"}]},
         schema_version=1,
         spec_bytes=40,
         author_type=VersionAuthor.AI,
@@ -1500,8 +1500,8 @@ def test_purge_tenant_completeness_guard_zero_pii_bearing_rows_survive(db_sessio
     # A published address outlives the account: it is held back, not freed for the next signup.
     held = db_session.execute(
         select(func.count())
-        .select_from(SiteReleasedSlug)
-        .where(SiteReleasedSlug.former_tenant_id == tenant.id)
+        .select_from(SiteRetiredSlug)
+        .where(SiteRetiredSlug.former_tenant_id == tenant.id)
     ).scalar_one()
     assert held == 1
 

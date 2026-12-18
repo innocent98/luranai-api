@@ -15,7 +15,7 @@
     "status": 201,
     "body": {
       "data": {
-        "id": "04575b2a-5547-40df-89a6-686dff727154",
+        "id": "b531216c-a3df-4289-8dc2-a3fc50e82397",
         "name": "Third Site",
         "slug": "third-site",
         "status": "draft",
@@ -29,8 +29,8 @@
         "published_at": null,
         "suspended_at": null,
         "suspended_reason": null,
-        "created_at": "2026-12-18T18:40:30.015937+01:00",
-        "updated_at": "2026-12-18T18:40:30.015937+01:00"
+        "created_at": "2026-12-18T18:56:20.893337+01:00",
+        "updated_at": "2026-12-18T18:56:20.893337+01:00"
       }
     }
   }

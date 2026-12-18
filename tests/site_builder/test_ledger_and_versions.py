@@ -234,10 +234,10 @@ def test_the_callers_spec_is_not_mutated(db_session):
 @pytest.mark.parametrize(
     "bad",
     [
-        {"version": 2, "pages": [{}]},
-        {"version": 1, "pages": []},
-        {"version": 1},
-        {"version": 1, "pages": [{}], "blob": "x" * 600_000},
+        {"schema_version": 2, "pages": [{}]},
+        {"schema_version": 1, "pages": []},
+        {"schema_version": 1},
+        {"schema_version": 1, "pages": [{}], "blob": "x" * 600_000},
         "not an object",
     ],
 )
@@ -254,7 +254,7 @@ def test_a_version_cannot_be_edited_through_the_orm(db_session):
     tenant = make_tenant(db_session, "professional")
     site = _site(db_session, tenant)
     v = _version(db_session, tenant, site)
-    v.spec = {"version": 1, "pages": [{"id": "hacked"}]}
+    v.spec = {"schema_version": 1, "pages": [{"id": "hacked"}]}
     with pytest.raises(SiteVersionImmutable):
         db_session.flush()
     db_session.rollback()

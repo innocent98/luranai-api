@@ -16,7 +16,7 @@
     "status": 201,
     "body": {
       "data": {
-        "id": "810e8885-84e8-4878-9387-6b59f6fb8017",
+        "id": "a1eea4b0-973d-4684-9cbf-160273eb4273",
         "name": "Fresh Cuts",
         "slug": "fresh-cuts",
         "status": "draft",
@@ -30,8 +30,8 @@
         "published_at": null,
         "suspended_at": null,
         "suspended_reason": null,
-        "created_at": "2026-12-18T18:40:29.950084+01:00",
-        "updated_at": "2026-12-18T18:40:29.950084+01:00"
+        "created_at": "2026-12-18T18:56:20.825684+01:00",
+        "updated_at": "2026-12-18T18:56:20.825684+01:00"
       }
     }
   }

@@ -1,0 +1,27 @@
+{
+  "scenario": "create-slug-held-other-tenant",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "name": "Squatter",
+      "slug": "mama-nkechis-kitchen"
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "code": "slug_taken",
+      "message": "That address is already in use.",
+      "suggestions": [
+        "mama-nkechis-kitchen-2",
+        "mama-nkechis-kitchen-3",
+        "mama-nkechis-kitchen-4"
+      ]
+    }
+  }
+}

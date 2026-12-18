@@ -17,14 +17,15 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.db.models.site import Site, SiteReleasedSlug
+from app.db.models.site import Site, SiteRetiredSlug
 from app.site_builder.errors import SiteError
 
 MIN_LEN = 3
 MAX_LEN = 40
-# How long a published address stays unavailable to everyone but its former tenant after the site is
-# deleted (subdomain-takeover hold; see SiteReleasedSlug).
-RELEASED_SLUG_HOLD = timedelta(days=180)
+# A deleted site's address stays unavailable to everyone but its former tenant (subdomain-takeover
+# hold, see SiteRetiredSlug): for good if it was ever published (old links and QR codes outlive the
+# site), for this long if it never went live.
+NEVER_PUBLISHED_QUARANTINE = timedelta(days=30)
 _SLUG_RE = re.compile(r"^[a-z0-9](?:[a-z0-9]|-(?!-))*[a-z0-9]$")
 
 # Whole-slug matches: infrastructure, product and routing names.
@@ -75,7 +76,7 @@ def slugify(text: str) -> str:
 
 
 def is_taken(db: Session, slug: str, tenant_id: UUID | None = None) -> bool:
-    """In use by a site, or held back after a published site was deleted.
+    """In use by a site, or retired after its site was deleted.
 
     `tenant_id` is the tenant asking: it may reclaim an address it used to hold. With no tenant
     (None) every hold counts.
@@ -83,32 +84,48 @@ def is_taken(db: Session, slug: str, tenant_id: UUID | None = None) -> bool:
     if db.execute(select(Site.id).where(Site.slug == slug)).first() is not None:
         return True
     hold = db.execute(
-        select(SiteReleasedSlug.former_tenant_id, SiteReleasedSlug.reserved_until).where(
-            SiteReleasedSlug.slug == slug
+        select(SiteRetiredSlug.former_tenant_id, SiteRetiredSlug.reserved_until).where(
+            SiteRetiredSlug.slug == slug
         )
     ).first()
     if hold is None:
         return False
     former_tenant_id, reserved_until = hold
+    if former_tenant_id == tenant_id:
+        return False
+    if reserved_until is None:  # published at some point: reserved for good
+        return True
     if reserved_until.tzinfo is None:  # SQLite hands back naive datetimes
         reserved_until = reserved_until.replace(tzinfo=UTC)
-    return reserved_until > datetime.now(UTC) and former_tenant_id != tenant_id
+    return reserved_until > datetime.now(UTC)
 
 
-def release_slug(db: Session, site: Site) -> None:
-    """Hold a deleted site's address if it was ever published. Call before the site row is removed."""
-    if site.published_at is None:
-        return
-    until = datetime.now(UTC) + RELEASED_SLUG_HOLD
+def retire_slug(db: Session, site: Site) -> None:
+    """Hold a deleted site's address. Call before the site row is removed.
+
+    Ever published: reserved for good. Never published: quarantined for 30 days. Either way only the
+    former tenant may take it again.
+    """
+    ever_published = site.published_at is not None
+    until = None if ever_published else datetime.now(UTC) + NEVER_PUBLISHED_QUARANTINE
     row = db.execute(
-        select(SiteReleasedSlug).where(SiteReleasedSlug.slug == site.slug)
+        select(SiteRetiredSlug).where(SiteRetiredSlug.slug == site.slug)
     ).scalar_one_or_none()
     if row is None:
         db.add(
-            SiteReleasedSlug(slug=site.slug, former_tenant_id=site.tenant_id, reserved_until=until)
+            SiteRetiredSlug(
+                slug=site.slug,
+                former_tenant_id=site.tenant_id,
+                ever_published=ever_published,
+                reserved_until=until,
+            )
         )
     else:
-        row.former_tenant_id, row.reserved_until = site.tenant_id, until
+        # Reclaimed and retired again: a permanent hold never gets weaker.
+        permanent = ever_published or row.ever_published
+        row.former_tenant_id = site.tenant_id
+        row.ever_published = permanent
+        row.reserved_until = None if permanent else until
     db.flush()
 
 
@@ -179,6 +196,13 @@ def allocate_slug(
     return f"site-{secrets.token_hex(5)}"
 
 
+SLUG_UNIQUE_INDEX = "ix_sites_slug"
+
+
 def is_unique_violation(exc: IntegrityError) -> bool:
-    text = str(getattr(exc, "orig", exc)).lower()
-    return "ix_sites_slug" in text or "sites.slug" in text or "unique" in text
+    """True only for the unique index on `sites.slug`; any other integrity error must surface."""
+    orig = getattr(exc, "orig", None)
+    name = getattr(getattr(orig, "diag", None), "constraint_name", None)
+    if name is not None:
+        return name == SLUG_UNIQUE_INDEX
+    return "sites.slug" in str(orig).lower()  # SQLite names the column, not the index

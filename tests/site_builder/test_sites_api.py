@@ -293,10 +293,29 @@ def test_slug_check(pg_client, owner):
     ok = pg_client.get(f"{URL}/slug-check?slug=Fresh-Cuts", headers=headers).json()["data"]
     assert ok == {"slug": "fresh-cuts", "available": True, "reason": None}
     taken = pg_client.get(f"{URL}/slug-check?slug=glow-salon", headers=headers).json()["data"]
-    assert taken["available"] is False and taken["reason"] == "taken"
+    assert taken["available"] is False and taken["reason"] == "unavailable"
     assert "glow-salon-2" in taken["suggestions"]
     reserved = pg_client.get(f"{URL}/slug-check?slug=www", headers=headers).json()["data"]
-    assert reserved["reason"] == "reserved"
+    # "in use" and "not allowed" must be indistinguishable: the probe never says who holds what
+    assert reserved["available"] is False and reserved["reason"] == "unavailable"
+    assert pg_client.get(f"{URL}/slug-check?slug=ab", headers=headers).json()["data"]["reason"] == (
+        "too_short"
+    )
+
+
+def test_slug_check_is_rate_limited_per_user(pg_client, owner, monkeypatch):
+    from app.utils import http_rate_limiter as rl
+
+    monkeypatch.setattr(rl.site_slug_check_rate_limiter, "max_calls", 3)
+    _, _, headers = owner
+    key = rl.site_slug_check_rate_limiter
+    codes = [
+        pg_client.get(f"{URL}/slug-check?slug=probe-{i}", headers=headers).status_code
+        for i in range(5)
+    ]
+    assert codes[:3] == [200, 200, 200] and codes[3:] == [429, 429], (codes, key.key_prefix)
+    limited = pg_client.get(f"{URL}/slug-check?slug=probe-9", headers=headers)
+    assert limited.json()["code"] == "rate_limited" and limited.headers["retry-after"]
 
 
 # --- versions, restore, publish --------------------------------------------------------------

@@ -3,7 +3,7 @@
   "note": "",
   "request": {
     "method": "DELETE",
-    "path": "/api/v1/sites/810e8885-84e8-4878-9387-6b59f6fb8017",
+    "path": "/api/v1/sites/a1eea4b0-973d-4684-9cbf-160273eb4273",
     "headers": {
       "Authorization": "Bearer <jwt-placeholder>"
     }

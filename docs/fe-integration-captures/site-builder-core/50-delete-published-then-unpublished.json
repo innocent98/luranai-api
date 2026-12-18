@@ -1,0 +1,15 @@
+{
+  "scenario": "delete-published-then-unpublished",
+  "note": "This site was published once, so its address is now reserved for good.",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/sites/d47133e9-a789-49f1-ac44-a53571ba160b",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 204,
+    "body": null
+  }
+}

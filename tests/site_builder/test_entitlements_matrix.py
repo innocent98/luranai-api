@@ -89,3 +89,25 @@ def test_a_tenant_override_beats_the_plan(pg_client, db_session, monkeypatch):
 
     add_version(db_session, tenant, site["id"])
     assert pg_client.post(f"/api/v1/sites/{site['id']}/publish", headers=headers).status_code == 200
+
+
+def test_a_tier_without_a_plan_row_resolves_site_limits_to_zero_not_unlimited(db_session):
+    tenant = make_tenant(db_session, "professional")
+    tenant.subscription_tier = "legacy-unknown-tier"
+    tenant.capabilities.max_sites = None  # NULL on a plan row would mean unlimited
+    tenant.capabilities.max_site_generations_per_month = None
+    tenant.capabilities.max_site_edits_per_month = None
+    db_session.commit()
+    ent = get_entitlements(tenant, db_session)
+    assert (ent.limit("sites"), ent.limit("site_generations"), ent.limit("site_edits")) == (0, 0, 0)
+    assert not ent.enabled("sites")
+
+
+def test_an_admin_override_still_wins_on_a_tier_without_a_plan_row(db_session):
+    tenant = make_tenant(db_session, "professional")
+    tenant.subscription_tier = "legacy-unknown-tier"
+    tenant.capabilities.max_sites = 2
+    tenant.capabilities.override_flags = {"max_sites": True}
+    db_session.commit()
+    ent = get_entitlements(tenant, db_session)
+    assert ent.limit("sites") == 2 and ent.limit("site_edits") == 0

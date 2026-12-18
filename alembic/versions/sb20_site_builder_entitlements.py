@@ -121,6 +121,23 @@ def upgrade() -> None:
             .values({field: plans.c[field]})
         )
 
+    # A tenant whose tier has no plan row must not be left with NULL (= unlimited) allowances: close
+    # the model-spend limits to 0 unless an admin override names the field.
+    has_plan = sa.select(plans.c.tier).where(plans.c.tier == tenants.c.subscription_tier).exists()
+    for field in INT_COLUMNS:
+        overridden = sa.func.coalesce(
+            sa.and_(
+                sa.func.jsonb_typeof(flags) == "object",
+                sa.func.jsonb_exists(flags, field),
+            ),
+            sa.false(),
+        )
+        bind.execute(
+            sa.update(tc)
+            .where(tc.c.tenant_id == tenants.c.id, sa.not_(has_plan), sa.not_(overridden))
+            .values({field: 0})
+        )
+
 
 def downgrade() -> None:
     bind = op.get_bind()

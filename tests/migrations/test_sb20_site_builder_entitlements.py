@@ -140,8 +140,8 @@ def test_tenants_get_their_plan_values_but_an_overridden_field_is_kept(scratch_d
     with scratch_db.connect() as conn:
         for tier, tenant_id in tenants.items():
             got = _row(conn, "tenant_capabilities", "tenant_id", tenant_id)
-            # a tenant on a tier with no plan row keeps the column defaults (NULL = unlimited)
-            default = (None, None, None, False, False, False)
+            # a tenant on a tier with no plan row is closed (0), never left unlimited (NULL)
+            default = (0, 0, 0, False, False, False)
             assert got == EXPECTED.get(tier, default), tier
         # the downgrade dropped the columns, so the override's value is gone but the *flag* that
         # records the override survives in override_flags and is what a rerun respects

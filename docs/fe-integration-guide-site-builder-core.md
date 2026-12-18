@@ -3,7 +3,7 @@
 Backend branch `feature/site-builder-core`. Design: `docs/superpowers/specs/2026-12-18-site-builder-design.md`.
 SOP: `docs/sop/site_builder_core.md`.
 
-**Every request/response below was copied from a real call against the running app** (a throwaway Postgres migrated to head with `alembic upgrade head`, the API started with `python -m tests.fakes.live_stub api`, 53 captures in `docs/fe-integration-captures/site-builder-core/`, produced by `scripts/capture_site_builder.py`). Ids and timestamps are values from that throwaway database, not production data. Anything that could **not** be exercised live is marked **NOT LIVE** inline, with where its shape came from. The verification table at the end lists every claim.
+**Every request/response below was copied from a real call against the running app** (a throwaway Postgres migrated to head with `alembic upgrade head`, the API started with `python -m tests.fakes.live_stub api`, 58 captures in `docs/fe-integration-captures/site-builder-core/`, produced by `scripts/capture_site_builder.py`). Ids and timestamps are values from that throwaway database, not production data. Anything that could **not** be exercised live is marked **NOT LIVE** inline, with where its shape came from. The verification table at the end lists every claim.
 
 ## 1. What this is, in your terms
 
@@ -29,17 +29,17 @@ Every site endpoint returns this object (inside `data`). Fields, as captured:
 *Capture `25-get-site-with-draft.json`*
 
 ```
-GET /api/v1/sites/6140529c-90b9-428f-9661-5cb338b5cbed
+GET /api/v1/sites/d47133e9-a789-49f1-ac44-a53571ba160b
 
 HTTP 200
 {
   "data": {
-    "id": "6140529c-90b9-428f-9661-5cb338b5cbed",
+    "id": "d47133e9-a789-49f1-ac44-a53571ba160b",
     "name": "Mama Nkechi's Kitchen",
     "slug": "mama-nkechis-kitchen",
     "status": "draft",
     "blueprint": "restaurant",
-    "draft_version_id": "6f7a8465-947e-43c7-a0b7-bc9d746dc680",
+    "draft_version_id": "7d3e9a72-876f-4989-8502-6ca84b2045aa",
     "draft_version_no": 2,
     "published_version_id": null,
     "published_version_no": null,
@@ -48,8 +48,8 @@ HTTP 200
     "published_at": null,
     "suspended_at": null,
     "suspended_reason": null,
-    "created_at": "2026-12-18T18:40:29.927242+01:00",
-    "updated_at": "2026-12-18T18:40:30.111160+01:00"
+    "created_at": "2026-12-18T18:56:20.790020+01:00",
+    "updated_at": "2026-12-18T18:56:20.985303+01:00"
   }
 }
 ```
@@ -193,7 +193,7 @@ HTTP 200
 {
   "data": [
     {
-      "id": "6140529c-90b9-428f-9661-5cb338b5cbed",
+      "id": "d47133e9-a789-49f1-ac44-a53571ba160b",
       "name": "Mama Nkechi's Kitchen",
       "slug": "mama-nkechis-kitchen",
       "status": "draft",
@@ -207,8 +207,8 @@ HTTP 200
       "published_at": null,
       "suspended_at": null,
       "suspended_reason": null,
-      "created_at": "2026-12-18T18:40:29.927242+01:00",
-      "updated_at": "2026-12-18T18:40:29.927242+01:00"
+      "created_at": "2026-12-18T18:56:20.790020+01:00",
+      "updated_at": "2026-12-18T18:56:20.790020+01:00"
     }
   ]
 }
@@ -234,7 +234,7 @@ Single site: `GET /sites/{site_id}` returns the site object (section 3). A malfo
 *Capture `49-get-deleted.json`*
 
 ```
-GET /api/v1/sites/810e8885-84e8-4878-9387-6b59f6fb8017
+GET /api/v1/sites/a1eea4b0-973d-4684-9cbf-160273eb4273
 
 HTTP 404
 {
@@ -281,7 +281,7 @@ POST /api/v1/sites
 HTTP 201
 {
   "data": {
-    "id": "6140529c-90b9-428f-9661-5cb338b5cbed",
+    "id": "d47133e9-a789-49f1-ac44-a53571ba160b",
     "name": "Mama Nkechi's Kitchen",
     "slug": "mama-nkechis-kitchen",
     "status": "draft",
@@ -295,8 +295,8 @@ HTTP 201
     "published_at": null,
     "suspended_at": null,
     "suspended_reason": null,
-    "created_at": "2026-12-18T18:40:29.927242+01:00",
-    "updated_at": "2026-12-18T18:40:29.927242+01:00"
+    "created_at": "2026-12-18T18:56:20.790020+01:00",
+    "updated_at": "2026-12-18T18:56:20.790020+01:00"
   }
 }
 ```
@@ -312,7 +312,7 @@ POST /api/v1/sites
 HTTP 201
 {
   "data": {
-    "id": "810e8885-84e8-4878-9387-6b59f6fb8017",
+    "id": "a1eea4b0-973d-4684-9cbf-160273eb4273",
     "name": "Fresh Cuts",
     "slug": "fresh-cuts",
     "status": "draft",
@@ -326,8 +326,8 @@ HTTP 201
     "published_at": null,
     "suspended_at": null,
     "suspended_reason": null,
-    "created_at": "2026-12-18T18:40:29.950084+01:00",
-    "updated_at": "2026-12-18T18:40:29.950084+01:00"
+    "created_at": "2026-12-18T18:56:20.825684+01:00",
+    "updated_at": "2026-12-18T18:56:20.825684+01:00"
   }
 }
 ```
@@ -404,7 +404,7 @@ HTTP 422
 
 ```
 POST /api/v1/sites
-{"name": "x", "tenant_id": "9d8d0097-1010-4cf7-a037-32f4fda180f8"}
+{"name": "x", "tenant_id": "30c88280-24e4-4eac-be83-edaf401ba912"}
 
 HTTP 422
 {
@@ -416,7 +416,7 @@ HTTP 422
         "tenant_id"
       ],
       "msg": "Extra inputs are not permitted",
-      "input": "9d8d0097-1010-4cf7-a037-32f4fda180f8"
+      "input": "30c88280-24e4-4eac-be83-edaf401ba912"
     }
   ]
 }
@@ -437,7 +437,7 @@ HTTP 403
 }
 ```
 
-* `slug_invalid` carries `reason`: `too_short` (under 3), `too_long` (over 40), `invalid_characters` (anything but lower-case letters, digits and single hyphens, no leading/trailing hyphen) or `reserved` (system names and protected brand words). **NOT LIVE** for `too_short`, `too_long`, `invalid_characters`: only `reserved` was captured; the others are covered by `tests/site_builder/test_slugs.py`.
+* `slug_invalid` carries `reason`: `too_short` (under 3), `too_long` (over 40), `invalid_characters` (anything but lower-case letters, digits and single hyphens, no leading/trailing hyphen) or `reserved` (system names and protected brand words). **NOT LIVE** for `too_short`, `too_long`, `invalid_characters`; `reserved` is only returned by `POST`/`PATCH` (the probe says `unavailable`, see 4.4); the others are covered by `tests/site_builder/test_slugs.py`.
 * `slug_taken` carries `suggestions`, up to three free alternatives. The answer reveals nothing about who holds the address.
 * `site_limit_reached` carries `limit` and `used`; show the upgrade path. The same error is what a Free tenant gets for a second site (`39-free-create-second.json`).
 * The allowed blueprints are in `blueprint_invalid.allowed`. **Do not hard-code the list**: read it from that error, or ask the backend team; it can grow.
@@ -471,7 +471,7 @@ HTTP 200
   "data": {
     "slug": "admin",
     "available": false,
-    "reason": "reserved",
+    "reason": "unavailable",
     "suggestions": [
       "admin-site",
       "admin-site-2",
@@ -491,7 +491,7 @@ HTTP 200
   "data": {
     "slug": "mama-nkechis-kitchen",
     "available": false,
-    "reason": "taken",
+    "reason": "unavailable",
     "suggestions": [
       "mama-nkechis-kitchen-2",
       "mama-nkechis-kitchen-3",
@@ -521,7 +521,21 @@ HTTP 200
 }
 ```
 
-`reason` is `null`, `taken`, `reserved`, `too_short`, `too_long` or `invalid_characters`. `suggestions` is only present when `available` is `false`. **Debounce it** (it queries the database); it is not rate-limited separately in B1.
+`reason` is `null`, `unavailable`, `too_short`, `too_long` or `invalid_characters`. **`unavailable` deliberately covers three cases the FE must not try to tell apart**: the address is in use by a site (yours or anyone's, draft or published), it is a reserved or blocked word, or it is held back after a deleted site. The probe never reveals which, or who holds it. `suggestions` is only present when `available` is `false`. **Debounce it (300 ms) and expect a rate limit**: 30 checks per minute per user; the 31st gets `429` `rate_limited` with a `Retry-After` header (capture below). Keep the last answer on screen and stop probing until `retry_after_seconds` has passed.
+
+*Capture `54-slug-check-rate-limited.json`*
+
+```
+GET /api/v1/sites/slug-check?slug=probe-31
+
+HTTP 429
+{
+  "code": "rate_limited",
+  "message": "Too many address checks. Try again in a minute.",
+  "retry_after_seconds": 60
+}
+```
+
 
 ### 4.5 Rename or change the address: `PATCH /sites/{site_id}` (tenant admin)
 
@@ -530,13 +544,13 @@ Body: `name` and/or `slug`.
 *Capture `23-patch-name-and-slug.json`*
 
 ```
-PATCH /api/v1/sites/810e8885-84e8-4878-9387-6b59f6fb8017
+PATCH /api/v1/sites/a1eea4b0-973d-4684-9cbf-160273eb4273
 {"name": "Fresh Cuts Barbers", "slug": "fresh-cuts-barbers"}
 
 HTTP 200
 {
   "data": {
-    "id": "810e8885-84e8-4878-9387-6b59f6fb8017",
+    "id": "a1eea4b0-973d-4684-9cbf-160273eb4273",
     "name": "Fresh Cuts Barbers",
     "slug": "fresh-cuts-barbers",
     "status": "draft",
@@ -550,8 +564,8 @@ HTTP 200
     "published_at": null,
     "suspended_at": null,
     "suspended_reason": null,
-    "created_at": "2026-12-18T18:40:29.950084+01:00",
-    "updated_at": "2026-12-18T18:40:30.085001+01:00"
+    "created_at": "2026-12-18T18:56:20.825684+01:00",
+    "updated_at": "2026-12-18T18:56:20.958191+01:00"
   }
 }
 ```
@@ -561,7 +575,7 @@ HTTP 200
 *Capture `34-patch-slug-locked.json`*
 
 ```
-PATCH /api/v1/sites/6140529c-90b9-428f-9661-5cb338b5cbed
+PATCH /api/v1/sites/d47133e9-a789-49f1-ac44-a53571ba160b
 {"slug": "other-name"}
 
 HTTP 409
@@ -580,25 +594,25 @@ Each site keeps an immutable history. A version is never edited; new work create
 *Capture `26-versions-page.json`*
 
 ```
-GET /api/v1/sites/6140529c-90b9-428f-9661-5cb338b5cbed/versions?limit=1
+GET /api/v1/sites/d47133e9-a789-49f1-ac44-a53571ba160b/versions?limit=1
 
 HTTP 200
 {
   "data": [
     {
-      "id": "6f7a8465-947e-43c7-a0b7-bc9d746dc680",
+      "id": "7d3e9a72-876f-4989-8502-6ca84b2045aa",
       "version_no": 2,
       "author_type": "ai",
       "author_user_id": null,
       "source": "generate",
-      "parent_version_id": "cd6ba27a-35a3-46a1-8604-4d2b6cdf6efb",
+      "parent_version_id": "977d94d7-ae95-4706-8e46-63c4cad4da27",
       "note": null,
       "summary": "Generated Kitchen v2",
       "schema_version": 1,
-      "spec_bytes": 166,
+      "spec_bytes": 173,
       "is_draft": true,
       "is_published": false,
-      "created_at": "2026-12-18T18:40:30.111160+01:00"
+      "created_at": "2026-12-18T18:56:20.985303+01:00"
     }
   ],
   "meta": {
@@ -612,13 +626,13 @@ Paging uses `before` (a `version_no`); the next page is the response's `meta.nex
 *Capture `27-versions-page-2.json`*
 
 ```
-GET /api/v1/sites/6140529c-90b9-428f-9661-5cb338b5cbed/versions?limit=1&before=2
+GET /api/v1/sites/d47133e9-a789-49f1-ac44-a53571ba160b/versions?limit=1&before=2
 
 HTTP 200
 {
   "data": [
     {
-      "id": "cd6ba27a-35a3-46a1-8604-4d2b6cdf6efb",
+      "id": "977d94d7-ae95-4706-8e46-63c4cad4da27",
       "version_no": 1,
       "author_type": "ai",
       "author_user_id": null,
@@ -627,10 +641,10 @@ HTTP 200
       "note": null,
       "summary": "Generated Kitchen v1",
       "schema_version": 1,
-      "spec_bytes": 166,
+      "spec_bytes": 173,
       "is_draft": false,
       "is_published": false,
-      "created_at": "2026-12-18T18:40:30.105045+01:00"
+      "created_at": "2026-12-18T18:56:20.979498+01:00"
     }
   ],
   "meta": {
@@ -644,12 +658,12 @@ Single version, with the spec (the platform stamps `spec.slug` with the site's a
 *Capture `28-version-full.json`*
 
 ```
-GET /api/v1/sites/6140529c-90b9-428f-9661-5cb338b5cbed/versions/cd6ba27a-35a3-46a1-8604-4d2b6cdf6efb
+GET /api/v1/sites/d47133e9-a789-49f1-ac44-a53571ba160b/versions/977d94d7-ae95-4706-8e46-63c4cad4da27
 
 HTTP 200
 {
   "data": {
-    "id": "cd6ba27a-35a3-46a1-8604-4d2b6cdf6efb",
+    "id": "977d94d7-ae95-4706-8e46-63c4cad4da27",
     "version_no": 1,
     "author_type": "ai",
     "author_user_id": null,
@@ -658,10 +672,10 @@ HTTP 200
     "note": null,
     "summary": "Generated Kitchen v1",
     "schema_version": 1,
-    "spec_bytes": 166,
+    "spec_bytes": 173,
     "is_draft": false,
     "is_published": false,
-    "created_at": "2026-12-18T18:40:30.105045+01:00",
+    "created_at": "2026-12-18T18:56:20.979498+01:00",
     "spec": {
       "meta": {
         "name": "Kitchen v1",
@@ -677,7 +691,7 @@ HTTP 200
           "sections": []
         }
       ],
-      "version": 1
+      "schema_version": 1
     }
   }
 }
@@ -696,34 +710,34 @@ Body `{"version_id": "<uuid>"}`. Restoring does **not** rewind history: it write
 *Capture `29-restore-v1.json`*
 
 ```
-POST /api/v1/sites/6140529c-90b9-428f-9661-5cb338b5cbed/restore
-{"version_id": "cd6ba27a-35a3-46a1-8604-4d2b6cdf6efb"}
+POST /api/v1/sites/d47133e9-a789-49f1-ac44-a53571ba160b/restore
+{"version_id": "977d94d7-ae95-4706-8e46-63c4cad4da27"}
 
 HTTP 201
 {
   "data": {
     "version": {
-      "id": "a3c8276b-d06c-4735-a203-71f6685c83e4",
+      "id": "2aef4625-b3cd-4357-b743-fff5ccd70e9b",
       "version_no": 3,
       "author_type": "user",
-      "author_user_id": "c05beea6-901c-41b6-84a0-0347318b227a",
+      "author_user_id": "486c26e9-cf24-49e2-a070-b453c821a94e",
       "source": "restore",
-      "parent_version_id": "6f7a8465-947e-43c7-a0b7-bc9d746dc680",
+      "parent_version_id": "7d3e9a72-876f-4989-8502-6ca84b2045aa",
       "note": "Restored from version 1",
       "summary": null,
       "schema_version": 1,
-      "spec_bytes": 166,
+      "spec_bytes": 173,
       "is_draft": true,
       "is_published": false,
-      "created_at": "2026-12-18T18:40:30.159752+01:00"
+      "created_at": "2026-12-18T18:56:21.028744+01:00"
     },
     "site": {
-      "id": "6140529c-90b9-428f-9661-5cb338b5cbed",
+      "id": "d47133e9-a789-49f1-ac44-a53571ba160b",
       "name": "Mama Nkechi's Kitchen",
       "slug": "mama-nkechis-kitchen",
       "status": "draft",
       "blueprint": "restaurant",
-      "draft_version_id": "a3c8276b-d06c-4735-a203-71f6685c83e4",
+      "draft_version_id": "2aef4625-b3cd-4357-b743-fff5ccd70e9b",
       "draft_version_no": 3,
       "published_version_id": null,
       "published_version_no": null,
@@ -732,8 +746,8 @@ HTTP 201
       "published_at": null,
       "suspended_at": null,
       "suspended_reason": null,
-      "created_at": "2026-12-18T18:40:29.927242+01:00",
-      "updated_at": "2026-12-18T18:40:30.159752+01:00"
+      "created_at": "2026-12-18T18:56:20.790020+01:00",
+      "updated_at": "2026-12-18T18:56:21.028744+01:00"
     }
   }
 }
@@ -744,8 +758,8 @@ Restoring the version that already is the draft is refused:
 *Capture `30-restore-current.json`*
 
 ```
-POST /api/v1/sites/6140529c-90b9-428f-9661-5cb338b5cbed/restore
-{"version_id": "a3c8276b-d06c-4735-a203-71f6685c83e4"}
+POST /api/v1/sites/d47133e9-a789-49f1-ac44-a53571ba160b/restore
+{"version_id": "2aef4625-b3cd-4357-b743-fff5ccd70e9b"}
 
 HTTP 409
 {
@@ -762,27 +776,27 @@ HTTP 409
 *Capture `31-publish-ok.json`*
 
 ```
-POST /api/v1/sites/6140529c-90b9-428f-9661-5cb338b5cbed/publish
+POST /api/v1/sites/d47133e9-a789-49f1-ac44-a53571ba160b/publish
 
 HTTP 200
 {
   "data": {
-    "id": "6140529c-90b9-428f-9661-5cb338b5cbed",
+    "id": "d47133e9-a789-49f1-ac44-a53571ba160b",
     "name": "Mama Nkechi's Kitchen",
     "slug": "mama-nkechis-kitchen",
     "status": "published",
     "blueprint": "restaurant",
-    "draft_version_id": "a3c8276b-d06c-4735-a203-71f6685c83e4",
+    "draft_version_id": "2aef4625-b3cd-4357-b743-fff5ccd70e9b",
     "draft_version_no": 3,
-    "published_version_id": "a3c8276b-d06c-4735-a203-71f6685c83e4",
+    "published_version_id": "2aef4625-b3cd-4357-b743-fff5ccd70e9b",
     "published_version_no": 3,
     "has_unpublished_changes": false,
     "public_url": "https://mama-nkechis-kitchen.sites.example.test",
-    "published_at": "2026-12-18T18:40:30.189111+01:00",
+    "published_at": "2026-12-18T18:56:21.057707+01:00",
     "suspended_at": null,
     "suspended_reason": null,
-    "created_at": "2026-12-18T18:40:29.927242+01:00",
-    "updated_at": "2026-12-18T18:40:30.185481+01:00"
+    "created_at": "2026-12-18T18:56:20.790020+01:00",
+    "updated_at": "2026-12-18T18:56:21.054461+01:00"
   }
 }
 ```
@@ -793,22 +807,22 @@ HTTP 200
 HTTP 200
 {
   "data": {
-    "id": "6140529c-90b9-428f-9661-5cb338b5cbed",
+    "id": "d47133e9-a789-49f1-ac44-a53571ba160b",
     "name": "Mama Nkechi's Kitchen",
     "slug": "mama-nkechis-kitchen",
     "status": "published",
     "blueprint": "restaurant",
-    "draft_version_id": "a3c8276b-d06c-4735-a203-71f6685c83e4",
+    "draft_version_id": "2aef4625-b3cd-4357-b743-fff5ccd70e9b",
     "draft_version_no": 3,
-    "published_version_id": "a3c8276b-d06c-4735-a203-71f6685c83e4",
+    "published_version_id": "2aef4625-b3cd-4357-b743-fff5ccd70e9b",
     "published_version_no": 3,
     "has_unpublished_changes": false,
     "public_url": "https://mama-nkechis-kitchen.sites.example.test",
-    "published_at": "2026-12-18T18:40:30.189111+01:00",
+    "published_at": "2026-12-18T18:56:21.057707+01:00",
     "suspended_at": null,
     "suspended_reason": null,
-    "created_at": "2026-12-18T18:40:29.927242+01:00",
-    "updated_at": "2026-12-18T18:40:30.185481+01:00"
+    "created_at": "2026-12-18T18:56:20.790020+01:00",
+    "updated_at": "2026-12-18T18:56:21.054461+01:00"
   }
 }
 ```
@@ -818,27 +832,27 @@ After a further draft version is written, the site is still published but flagge
 *Capture `33-get-published-with-changes.json`*
 
 ```
-GET /api/v1/sites/6140529c-90b9-428f-9661-5cb338b5cbed
+GET /api/v1/sites/d47133e9-a789-49f1-ac44-a53571ba160b
 
 HTTP 200
 {
   "data": {
-    "id": "6140529c-90b9-428f-9661-5cb338b5cbed",
+    "id": "d47133e9-a789-49f1-ac44-a53571ba160b",
     "name": "Mama Nkechi's Kitchen",
     "slug": "mama-nkechis-kitchen",
     "status": "published",
     "blueprint": "restaurant",
-    "draft_version_id": "5d21c8da-27d0-401d-bf1d-c21104eacd29",
+    "draft_version_id": "2b6f51e1-f7e2-4dd5-a3fb-27515e92937c",
     "draft_version_no": 4,
-    "published_version_id": "a3c8276b-d06c-4735-a203-71f6685c83e4",
+    "published_version_id": "2aef4625-b3cd-4357-b743-fff5ccd70e9b",
     "published_version_no": 3,
     "has_unpublished_changes": true,
     "public_url": "https://mama-nkechis-kitchen.sites.example.test",
-    "published_at": "2026-12-18T18:40:30.189111+01:00",
+    "published_at": "2026-12-18T18:56:21.057707+01:00",
     "suspended_at": null,
     "suspended_reason": null,
-    "created_at": "2026-12-18T18:40:29.927242+01:00",
-    "updated_at": "2026-12-18T18:40:30.209014+01:00"
+    "created_at": "2026-12-18T18:56:20.790020+01:00",
+    "updated_at": "2026-12-18T18:56:21.074680+01:00"
   }
 }
 ```
@@ -848,7 +862,7 @@ Refusals:
 *Capture `24-publish-no-draft.json`*
 
 ```
-POST /api/v1/sites/6140529c-90b9-428f-9661-5cb338b5cbed/publish
+POST /api/v1/sites/d47133e9-a789-49f1-ac44-a53571ba160b/publish
 
 HTTP 409
 {
@@ -860,7 +874,7 @@ HTTP 409
 *Capture `40-free-publish.json`*
 
 ```
-POST /api/v1/sites/854b5ed7-0bea-4794-8269-3e13b7bcd519/publish
+POST /api/v1/sites/ef4ff9c1-33ad-45e7-8255-335406ccce0b/publish
 
 HTTP 403
 {
@@ -880,27 +894,27 @@ HTTP 403
 *Capture `36-unpublish.json`*
 
 ```
-POST /api/v1/sites/6140529c-90b9-428f-9661-5cb338b5cbed/unpublish
+POST /api/v1/sites/d47133e9-a789-49f1-ac44-a53571ba160b/unpublish
 
 HTTP 200
 {
   "data": {
-    "id": "6140529c-90b9-428f-9661-5cb338b5cbed",
+    "id": "d47133e9-a789-49f1-ac44-a53571ba160b",
     "name": "Mama Nkechi's Kitchen",
     "slug": "mama-nkechis-kitchen",
     "status": "draft",
     "blueprint": "restaurant",
-    "draft_version_id": "5d21c8da-27d0-401d-bf1d-c21104eacd29",
+    "draft_version_id": "2b6f51e1-f7e2-4dd5-a3fb-27515e92937c",
     "draft_version_no": 4,
     "published_version_id": null,
     "published_version_no": null,
     "has_unpublished_changes": false,
     "public_url": null,
-    "published_at": "2026-12-18T18:40:30.189111+01:00",
+    "published_at": "2026-12-18T18:56:21.057707+01:00",
     "suspended_at": null,
     "suspended_reason": null,
-    "created_at": "2026-12-18T18:40:29.927242+01:00",
-    "updated_at": "2026-12-18T18:40:30.244572+01:00"
+    "created_at": "2026-12-18T18:56:20.790020+01:00",
+    "updated_at": "2026-12-18T18:56:21.130801+01:00"
   }
 }
 ```
@@ -908,7 +922,7 @@ HTTP 200
 *Capture `37-unpublish-again.json`*
 
 ```
-POST /api/v1/sites/6140529c-90b9-428f-9661-5cb338b5cbed/unpublish
+POST /api/v1/sites/d47133e9-a789-49f1-ac44-a53571ba160b/unpublish
 
 HTTP 409
 {
@@ -925,7 +939,7 @@ HTTP 409
 *Capture `35-delete-published.json`*
 
 ```
-DELETE /api/v1/sites/6140529c-90b9-428f-9661-5cb338b5cbed
+DELETE /api/v1/sites/d47133e9-a789-49f1-ac44-a53571ba160b
 
 HTTP 409
 {
@@ -934,13 +948,76 @@ HTTP 409
 }
 ```
 
-After a delete the versions are removed and the site no longer counts against the plan limit. **A site that was ever published keeps its address reserved for 180 days**: other tenants get `slug_taken` for it (and it is left out of `suggestions`), while the tenant that held it can claim it again at once (**NOT LIVE**: unit-tested only, `tests/site_builder/test_slug_hold.py`). A site that was never published frees its address immediately. Deleting is permanent: confirm in the UI.
+After a delete the versions are removed and the site no longer counts against the plan limit. **The address is retired, not freed.** A site that was ever published keeps its address reserved **permanently** (old links and QR codes outlive the site); one that was never published keeps it for **30 days**. In both cases only the tenant that held it can claim it again; everyone else gets `slug_taken` on create and `unavailable` on the probe, and it is left out of `suggestions` (live captures below; the 30-day expiry and the permanent hold's non-expiry are unit-tested only, `tests/site_builder/test_slug_hold.py`). Uploaded images are removed from storage after the delete commits; a storage failure never fails the delete (it is queued and retried). Deleting is permanent: confirm in the UI.
+
+*Capture `50-delete-published-then-unpublished.json`*
+
+```
+DELETE /api/v1/sites/d47133e9-a789-49f1-ac44-a53571ba160b
+
+HTTP 204
+null
+```
+
+*Capture `51-slug-check-held-other-tenant.json`*
+
+```
+GET /api/v1/sites/slug-check?slug=mama-nkechis-kitchen
+
+HTTP 200
+{
+  "data": {
+    "slug": "mama-nkechis-kitchen",
+    "available": false,
+    "reason": "unavailable",
+    "suggestions": [
+      "mama-nkechis-kitchen-2",
+      "mama-nkechis-kitchen-3",
+      "mama-nkechis-kitchen-4"
+    ]
+  }
+}
+```
+
+*Capture `52-create-slug-held-other-tenant.json`*
+
+```
+POST /api/v1/sites
+{"name": "Squatter", "slug": "mama-nkechis-kitchen"}
+
+HTTP 409
+{
+  "code": "slug_taken",
+  "message": "That address is already in use.",
+  "suggestions": [
+    "mama-nkechis-kitchen-2",
+    "mama-nkechis-kitchen-3",
+    "mama-nkechis-kitchen-4"
+  ]
+}
+```
+
+*Capture `53-slug-check-held-former-tenant.json`*
+
+```
+GET /api/v1/sites/slug-check?slug=mama-nkechis-kitchen
+
+HTTP 200
+{
+  "data": {
+    "slug": "mama-nkechis-kitchen",
+    "available": true,
+    "reason": null
+  }
+}
+```
+
 
 ### 4.10 Platform staff only: `GET /platform/site-builder/costs`
 
 For the admin dashboard, not tenants. Model spend per tenant for the current UTC month, biggest first; failed jobs are included (they still cost us). A tenant token is refused:
 
-*Capture `50-platform-costs-tenant-token.json`*
+*Capture `55-platform-costs-tenant-token.json`*
 
 ```
 GET /api/v1/platform/site-builder/costs
@@ -951,7 +1028,7 @@ HTTP 401
 }
 ```
 
-*Capture `51-platform-costs.json`*
+*Capture `56-platform-costs.json`*
 
 ```
 GET /api/v1/platform/site-builder/costs
@@ -960,7 +1037,7 @@ HTTP 200
 {
   "data": [
     {
-      "tenant_id": "ed10f4df-f3fa-46fb-8ab9-a4ac73724462",
+      "tenant_id": "5888a2c9-6ef3-474e-a2f5-2b69116a95fa",
       "cost_usd": 0.0034,
       "jobs": 1,
       "failed_jobs": 0
@@ -1002,7 +1079,7 @@ HTTP 200
 {
   "data": [
     {
-      "id": "6140529c-90b9-428f-9661-5cb338b5cbed",
+      "id": "d47133e9-a789-49f1-ac44-a53571ba160b",
       "name": "Mama Nkechi's Kitchen",
       "slug": "mama-nkechis-kitchen",
       "status": "draft",
@@ -1016,8 +1093,8 @@ HTTP 200
       "published_at": null,
       "suspended_at": null,
       "suspended_reason": null,
-      "created_at": "2026-12-18T18:40:29.927242+01:00",
-      "updated_at": "2026-12-18T18:40:29.927242+01:00"
+      "created_at": "2026-12-18T18:56:20.790020+01:00",
+      "updated_at": "2026-12-18T18:56:20.790020+01:00"
     }
   ]
 }
@@ -1041,7 +1118,7 @@ Another tenant's site, on every verb:
 *Capture `41-other-get.json`*
 
 ```
-GET /api/v1/sites/6140529c-90b9-428f-9661-5cb338b5cbed
+GET /api/v1/sites/d47133e9-a789-49f1-ac44-a53571ba160b
 
 HTTP 404
 {
@@ -1098,7 +1175,7 @@ There is no polling in B1: every action in this API is synchronous. (B2 adds gen
 
 With `SITE_BUILDER_ENABLED=false` (default) **every** route answers 503 before authentication, so a signed-out probe also sees it:
 
-*Capture `52-kill-switch-off-list.json`*
+*Capture `57-kill-switch-off-list.json`*
 
 ```
 GET /api/v1/sites
@@ -1110,7 +1187,7 @@ HTTP 503
 }
 ```
 
-*Capture `53-kill-switch-off-create.json`*
+*Capture `58-kill-switch-off-create.json`*
 
 ```
 HTTP 503
@@ -1130,7 +1207,7 @@ Treat `site_builder_disabled` as "hide the Website entry in the navigation", not
 4. **Plan limits.** `site_limit_reached` on create; `generation_limit_reached` and `edit_limit_reached` come with B2/B3 (**NOT LIVE**: shape `{"code", "message", "limit", "used", "resets_at"}`, 403, from `tests/site_builder/test_ledger_and_versions.py`; they are not reachable through any endpoint in B1).
 5. **History is capped at 100 versions per site.** Do not call it "unlimited history".
 6. **`public_url: null` while published** means the platform has no sites domain configured yet; show "Published" without a link rather than an empty link.
-7. **Deleting is irreversible.** The address of a site that was ever published stays reserved for 180 days (only its former owner can claim it), so tell users that deleting does not hand the address to anyone else.
+7. **Deleting is irreversible.** The address of a site that was ever published stays reserved permanently (a never-published one for 30 days), and only its former owner can claim it again: tell users that deleting does not hand the address to anyone else.
 
 ## 9. Not available in B1 (do not build against)
 
@@ -1143,7 +1220,7 @@ AI generation and edit endpoints, preview links, custom domains, image upload, a
 | Auth: 401 without token; viewer reads, cannot write | verified live (captures 01, 18, 19) |
 | Create with derived / wanted slug; reserved, taken (with suggestions), unknown blueprint, empty name, extra field | verified live (08, 10 to 15) |
 | Site cap: Professional 3, Free 1 | verified live (16, 17, 38, 39) |
-| Slug check: available, reserved, taken, invalid | verified live (05 to 07, 09) |
+| Slug check: available, reserved and taken (both `unavailable`), invalid; rate limit 429 | verified live (05 to 07, 09, 54) |
 | `too_short`, `too_long` reasons of `slug_invalid` | not live; unit tests |
 | Patch name and address; address locked after first publish | verified live (23, 34) |
 | Versions list, paging, full read with `spec` | verified live (26 to 28); versions were written through `SiteService.create_version`, not an HTTP call |
@@ -1154,10 +1231,12 @@ AI generation and edit endpoints, preview links, custom domains, image upload, a
 | Cross-tenant 404 on get, version, publish, delete (and, in tests, patch/versions list/restore/unpublish) | verified live (41 to 44) and tests |
 | Unknown id 404, malformed id 422 | verified live (45, 46) |
 | Usage meter for Professional, Free, after a ledger job | verified live (02, 03, 47) |
-| Platform cost view (tenant token refused, admin sees a row) | verified live (50, 51) |
-| Kill switch 503 | verified live (52, 53) |
+| Platform cost view (tenant token refused, admin sees a row) | verified live (55, 56) |
+| Kill switch 503 | verified live (57, 58) |
 | Suspended-site behaviour | NOT LIVE; unit tests |
 | Address stamped on a new system version at publish | NOT LIVE; unit test |
 | 100-version retention | NOT LIVE; unit test with a lowered cap |
 | `generation_limit_reached` / `edit_limit_reached` / idempotent job reservation | NOT LIVE (no endpoint yet); unit tests |
-| Address held 180 days after deleting a published site; freed at once for a never-published one | NOT LIVE; unit tests |
+| Address held after delete: other tenant blocked on probe and create, former tenant can reclaim | verified live (50 to 53) |
+| 30-day expiry of a never-published address; a permanent hold never expiring | NOT LIVE; unit tests |
+| Cloudinary clean-up after delete (queued, retried) | NOT LIVE (no uploads exist in B1); unit tests with a fake destroyer |

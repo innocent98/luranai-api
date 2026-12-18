@@ -1,4 +1,4 @@
-"""Site Builder core tables: sites, site_versions, site_domains, site_assets, site_generation_jobs, site_reports, site_released_slugs
+"""Site Builder core tables: sites, site_versions, site_domains, site_assets, site_generation_jobs, site_reports, site_retired_slugs, site_pending_asset_deletions
 
 Revision ID: sb10_site_builder_tables
 Revises: fr10_free_tier
@@ -6,7 +6,8 @@ Create Date: 2026-12-18
 
 Docs: docs/superpowers/specs/2026-12-18-site-builder-design.md (section 4).
 
-* Seven new tables, six of them tenant-scoped (`tenant_id` FK to tenants, ON DELETE CASCADE). Enum-typed
+* Eight new tables, six of them tenant-scoped (the other two, `site_retired_slugs` and
+  `site_pending_asset_deletions`, must outlive a tenant, so they carry no tenant FK) (`tenant_id` FK to tenants, ON DELETE CASCADE). Enum-typed
   columns are VARCHAR guarded by named CHECK constraints.
 * `sites` and `site_versions` reference each other: `site_versions.site_id` is created with the
   table, the two pointers on `sites` (`draft_version_id`, `published_version_id`, ON DELETE SET
@@ -38,7 +39,8 @@ branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 TABLES = (
-    "site_released_slugs",
+    "site_pending_asset_deletions",
+    "site_retired_slugs",
     "site_reports",
     "site_generation_jobs",
     "site_assets",
@@ -228,20 +230,39 @@ def upgrade() -> None:
         op.create_index("ix_site_domains_hostname", "site_domains", ["hostname"], unique=True)
         op.create_index("ix_site_domains_site", "site_domains", ["site_id"])
 
-    if "site_released_slugs" not in existing:
-        # No FK to tenants on purpose: a published address stays reserved after its tenant is gone.
+    if "site_retired_slugs" not in existing:
+        # No FK to tenants on purpose: a retired address stays reserved after its tenant is gone.
+        # reserved_until NULL = reserved for good (the address was published at some point).
         op.create_table(
-            "site_released_slugs",
+            "site_retired_slugs",
             sa.Column("id", _uuid(), nullable=False),
             sa.Column("slug", sa.String(40), nullable=False),
             sa.Column("former_tenant_id", _uuid(), nullable=False),
-            _ts("released_at", default=True),
-            _ts("reserved_until"),
+            sa.Column("ever_published", sa.Boolean(), nullable=False, server_default="false"),
+            _ts("retired_at", default=True),
+            _ts("reserved_until", nullable=True),
             sa.PrimaryKeyConstraint("id"),
-            sa.CheckConstraint("slug = lower(slug)", name="ck_site_released_slugs_lower"),
+            sa.CheckConstraint("slug = lower(slug)", name="ck_site_retired_slugs_lower"),
         )
-        op.create_index("ix_site_released_slugs_id", "site_released_slugs", ["id"])
-        op.create_index("ix_site_released_slugs_slug", "site_released_slugs", ["slug"], unique=True)
+        op.create_index("ix_site_retired_slugs_id", "site_retired_slugs", ["id"])
+        op.create_index("ix_site_retired_slugs_slug", "site_retired_slugs", ["slug"], unique=True)
+
+    if "site_pending_asset_deletions" not in existing:
+        op.create_table(
+            "site_pending_asset_deletions",
+            sa.Column("id", _uuid(), nullable=False),
+            sa.Column("public_id", sa.String(255), nullable=False),
+            sa.Column("attempts", sa.Integer(), nullable=False, server_default="0"),
+            _ts("created_at", default=True),
+            sa.PrimaryKeyConstraint("id"),
+        )
+        op.create_index("ix_site_pending_asset_deletions_id", "site_pending_asset_deletions", ["id"])
+        op.create_index(
+            "ix_site_pending_asset_deletions_public_id",
+            "site_pending_asset_deletions",
+            ["public_id"],
+            unique=True,
+        )
 
     if "site_assets" not in existing:
         op.create_table(

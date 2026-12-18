@@ -27,7 +27,8 @@ TABLES = (
     "site_assets",
     "site_generation_jobs",
     "site_reports",
-    "site_released_slugs",
+    "site_retired_slugs",
+    "site_pending_asset_deletions",
 )
 
 
@@ -54,7 +55,13 @@ def _version(conn, tenant_id, site_id, n=1):
             "spec_bytes, author_type, source) VALUES (:i, :s, :t, :n, CAST(:spec AS jsonb), 1, 40, "
             "'ai', 'generate')"
         ),
-        {"i": vid, "s": site_id, "t": tenant_id, "n": n, "spec": '{"version": 1, "pages": [{}]}'},
+        {
+            "i": vid,
+            "s": site_id,
+            "t": tenant_id,
+            "n": n,
+            "spec": '{"schema_version": 1, "pages": [{}]}',
+        },
     )
     return vid
 
