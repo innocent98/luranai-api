@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 from app.db.models.payment import PaymentTransaction
 from app.db.models.referral import ReferralAttribution, SignupOrigin
 from app.db.models.tenant import Tenant
+from app.services.billing.payment_data import payload_fingerprint
 from app.services.referral.domains import tenant_domain_sources
 
 SHARED_DOMAIN = "shared_domain"
@@ -86,41 +87,31 @@ def shared_domain_tenants(db: Session, tenant_id: UUID) -> list[SharedDomainMatc
     return sorted(matches, key=lambda m: (m.other_tenant_name, m.domain, str(m.other_tenant_id)))
 
 
-def _card_signature(paystack_data) -> str | None:
-    """``data.authorization.signature`` of a stored charge.success payload, if usable.
+def _card_fingerprints(rows) -> set[str]:
+    """Card fingerprints of the given ``(card_fingerprint_hash, paystack_data)`` rows.
 
-    Paystack fingerprints a card with ``authorization.signature`` (null/absent for non-card
-    channels). Anything that is not a non-empty string is treated as absent.
+    The stored keyed hash is what counts. A row ``scripts/migrate_paystack_data.py`` has not
+    reached yet still has the payload in the legacy plaintext column: its fingerprint is
+    derived from that, so the check works before, during and after the migration.
     """
-    if not isinstance(paystack_data, dict):
-        return None
-    authorization = paystack_data.get("authorization")
-    if not isinstance(authorization, dict):
-        return None
-    signature = authorization.get("signature")
-    if isinstance(signature, str) and signature.strip():
-        return signature.strip()
-    return None
-
-
-def _successful_signatures(rows) -> set[str]:
-    signatures: set[str] = set()
-    for (payload,) in rows:
+    fingerprints: set[str] = set()
+    for stored, legacy_payload in rows:
         try:
-            signature = _card_signature(payload)
+            fingerprint = stored or payload_fingerprint(legacy_payload)
         except Exception:  # noqa: BLE001 - one bad row must not hide the others
-            logger.warning("fraud flags: unreadable payment payload; skipping it")
+            logger.warning("fraud flags: unreadable payment fingerprint; skipping it")
             continue
-        if signature:
-            signatures.add(signature)
-    return signatures
+        if fingerprint:
+            fingerprints.add(fingerprint)
+    return fingerprints
 
 
 def _shares_card(db: Session, tenant_id: UUID, marketer_id: UUID) -> bool:
-    """Same card signature on a successful payment of another tenant of the same marketer."""
-    mine = _successful_signatures(
+    """Same card on a successful payment of another tenant of the same marketer."""
+    columns = (PaymentTransaction.card_fingerprint_hash, PaymentTransaction.paystack_data)
+    mine = _card_fingerprints(
         db.execute(
-            select(PaymentTransaction.paystack_data).where(
+            select(*columns).where(
                 PaymentTransaction.tenant_id == tenant_id,
                 PaymentTransaction.status == "success",
             )
@@ -128,9 +119,9 @@ def _shares_card(db: Session, tenant_id: UUID, marketer_id: UUID) -> bool:
     )
     if not mine:
         return False
-    theirs = _successful_signatures(
+    theirs = _card_fingerprints(
         db.execute(
-            select(PaymentTransaction.paystack_data)
+            select(*columns)
             .join(
                 ReferralAttribution, ReferralAttribution.tenant_id == PaymentTransaction.tenant_id
             )

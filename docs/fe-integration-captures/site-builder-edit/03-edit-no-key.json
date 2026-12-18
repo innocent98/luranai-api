@@ -1,0 +1,22 @@
+{
+  "scenario": "edit-no-key",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/4b121b99-c715-419f-ab46-789c1326dd26/edit",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "base_version_id": "41ef2cb8-e2f8-4fce-b2aa-5d0d5b1bc07e",
+      "instruction": "make the hero darker"
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "code": "idempotency_key_required",
+      "message": "Send an Idempotency-Key header (8 to 80 letters, digits or - _ . :) so a retry cannot use a second edit."
+    }
+  }
+}

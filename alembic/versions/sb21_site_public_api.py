@@ -1,7 +1,7 @@
 """Site Builder public API: plan-lapse clock and chat key columns on sites
 
 Revision ID: sb21_site_public_api
-Revises: sb20_site_builder_entitlements
+Revises: pay01_billing_meta_card_fp
 Create Date: 2026-12-19
 
 Docs: luran-sites docs/public-api.md (the contract) and docs/sop/site_builder_public_api.md.
@@ -27,7 +27,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "sb21_site_public_api"
-down_revision: str | Sequence[str] | None = "sb20_site_builder_entitlements"
+down_revision: str | Sequence[str] | None = "pay01_billing_meta_card_fp"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

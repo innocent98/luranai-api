@@ -23,6 +23,7 @@ from app.services.billing.currency import (
     normalize_country,
 )
 from app.services.billing.money import normalize_currency, tenant_currency
+from app.services.billing.payment_data import get_billing_meta
 from app.services.billing.providers.base import VerifiedCharge
 from app.services.referral import rewards as referral_rewards
 from app.services.subscription_service import SubscriptionService
@@ -248,7 +249,7 @@ def settle_successful_charge(
         "amount": transaction.amount,
         "billing_cycle": transaction.billing_cycle,
     }
-    credit = (transaction.paystack_data or {}).get("upgrade_credit_minor")
+    credit = get_billing_meta(transaction).get("upgrade_credit_minor")
     if isinstance(credit, int) and not isinstance(credit, bool):
         event_metadata["upgrade_credit_minor"] = credit  # USD mid-period upgrade credit
 

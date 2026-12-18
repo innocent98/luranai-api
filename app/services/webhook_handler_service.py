@@ -18,6 +18,7 @@ from app.services.billing.currency import (
     cancel_previous_paystack_subscription,
     confirm_billing_currency,
 )
+from app.services.billing.payment_data import record_provider_payload, set_billing_meta
 from app.services.plan_catalog import NO_PAID_SUBSCRIPTION_TIERS
 from app.services.referral import notifications as referral_notifications
 from app.services.referral import payouts as referral_payouts
@@ -146,7 +147,8 @@ class WebhookHandlerService:
             return {"status": "skipped", "message": "Not a Paystack transaction"}
 
         offer_backed = enterprise.has_offer(transaction)
-        offer_plan_id = enterprise.pending_plan_id(transaction)  # read before paystack_data changes
+        # Read before the payload is recorded.
+        offer_plan_id = enterprise.pending_plan_id(transaction)
         tx_id, tenant_id = transaction.id, transaction.tenant_id
         if offer_backed and not self._offer_allows_settlement(transaction, data):
             return {"status": "skipped", "message": "Enterprise offer mismatch"}
@@ -162,11 +164,11 @@ class WebhookHandlerService:
         transaction.channel = data.get("channel")
         transaction.authorization_code = data.get("authorization", {}).get("authorization_code")
         if offer_backed:
-            # Before upgrade_subscription (it commits) and before paystack_data is replaced by the
-            # event (the offer id lives there): the offer is paid in the SAME commit as the tier
-            # write, so it can never settle a second time.
+            # Before upgrade_subscription (it commits): the offer is paid in the SAME commit as
+            # the tier write, so it can never settle a second time.
             enterprise.mark_offer_paid(self.db, transaction)
-        transaction.paystack_data = data
+        # Readable JSON is never stored: a stripped encrypted copy and a card fingerprint are.
+        record_provider_payload(transaction, data)
 
         # Get tenant's previous tier for history
         tenant = self.db.query(Tenant).filter(Tenant.id == transaction.tenant_id).first()
@@ -828,7 +830,7 @@ class WebhookHandlerService:
         customer_email: str | None = None,
         currency: str = "NGN",
         provider: str = "paystack",
-        paystack_data: dict | None = None,
+        billing_meta: dict | None = None,
     ) -> PaymentTransaction:
         """
         Create a new payment transaction record.
@@ -842,8 +844,9 @@ class WebhookHandlerService:
             customer_email: Customer email (optional)
             currency: Currency of the amount (default NGN)
             provider: Billing provider (default paystack)
-            paystack_data: Extra data stored with the row in the same commit (default none);
-                the Flutterwave checkout uses it for the upgrade-credit marker
+            billing_meta: Bookkeeping stored with the row in the same commit (default none;
+                whitelisted keys only, see ``BILLING_META_KEYS``): the upgrade-credit marker
+                or the Enterprise offer id
 
         Returns:
             Created PaymentTransaction
@@ -858,8 +861,8 @@ class WebhookHandlerService:
             tier=tier,
             billing_cycle=billing_cycle,
             customer_email=customer_email,
-            paystack_data=paystack_data,
         )
+        set_billing_meta(transaction, billing_meta)
 
         self.db.add(transaction)
         self.db.commit()

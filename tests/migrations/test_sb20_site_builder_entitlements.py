@@ -56,7 +56,7 @@ def _row(conn, table, key_col, key):
 
 def test_single_head_and_sb20_sits_on_sb10():
     scripts = ScriptDirectory.from_config(_cfg())
-    assert len(scripts.get_heads()) == 1  # later migrations (sb21) sit on top of sb20
+    assert len(scripts.get_heads()) == 1  # later migrations sit on top of sb20
     assert scripts.get_revision("sb20_site_builder_entitlements").down_revision == PRIOR
 
 

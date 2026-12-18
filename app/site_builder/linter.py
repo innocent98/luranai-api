@@ -212,17 +212,28 @@ def walk_strings(node: Any, path: str = "", copy_only: bool = True):
                 yield from walk_strings(v, sub, copy_only)
 
 
+ACTION_KINDS = frozenset({"anchor", "call", "chat", "link", "whatsapp"})
+
+
 def walk_actions(spec: dict[str, Any]):
-    """Yield (path, action_dict, cta_dict_or_None) for every action in the spec."""
-    if spec.get("headerCta"):
-        yield "headerCta.action", spec["headerCta"].get("action") or {}, spec["headerCta"]
-    for pi, page in enumerate(spec.get("pages") or []):
-        for si, sec in enumerate(page.get("sections") or []):
-            base = f"pages.{pi}.sections.{si}"
-            for key in ("primaryCta", "secondaryCta", "cta"):
-                cta = sec.get(key)
-                if isinstance(cta, dict):
-                    yield f"{base}.{key}.action", cta.get("action") or {}, cta
+    """Yield (path, action_dict, parent_dict) for EVERY action anywhere in the spec.
+
+    An action is any object whose `kind` is one of the contract's action kinds. The walk is generic
+    on purpose: a list of known keys (`primaryCta`, `cta`, ...) silently misses a field the contract
+    adds later (`price_list.itemCta` was missed that way, so an external link there bypassed the
+    link rules)."""
+
+    def walk(node: Any, path: str, parent: Any):
+        if isinstance(node, dict):
+            if node.get("kind") in ACTION_KINDS:
+                yield path, node, parent
+            for key, value in node.items():
+                yield from walk(value, f"{path}.{key}" if path else key, node)
+        elif isinstance(node, list):
+            for i, value in enumerate(node):
+                yield from walk(value, f"{path}.{i}", parent)
+
+    yield from walk(spec, "", None)
 
 
 _NUM_RE = re.compile(r"\d[\d,]*(?:\.\d+)?")

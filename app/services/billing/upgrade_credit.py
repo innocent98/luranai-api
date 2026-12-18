@@ -13,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.models.payment import PaymentTransaction
+from app.services.billing.payment_data import get_billing_meta
 from app.utils.datetime import ensure_utc_aware
 
 if TYPE_CHECKING:
@@ -49,10 +50,7 @@ def first_charge_minor(new_price_minor: int, credit_minor: int) -> int:
 
 def _credit_amount(transaction: PaymentTransaction) -> int | None:
     """The credit on a pending row: ``None`` when there is none (absent, null or zero)."""
-    data = transaction.paystack_data
-    if not isinstance(data, dict):
-        return None
-    value = data.get(_CREDIT_KEY)
+    value = get_billing_meta(transaction).get(_CREDIT_KEY)
     if value is None or (isinstance(value, int) and not isinstance(value, bool) and value == 0):
         return None
     return value  # type: ignore[no-any-return]  # malformed values are rejected by the caller
@@ -64,7 +62,7 @@ def has_credit(transaction: PaymentTransaction) -> bool:
 
 
 def credit_metadata(credit_minor: int, tenant: "Tenant", now: datetime) -> dict:
-    """The ``paystack_data`` payload that pins a credit to the subscription it came from."""
+    """The ``billing_meta`` payload that pins a credit to the subscription it came from."""
     start = ensure_utc_aware(tenant.subscription_starts_at)
     return {
         _CREDIT_KEY: credit_minor,
@@ -102,7 +100,7 @@ def credit_is_valid(transaction: PaymentTransaction, tenant: "Tenant | None", at
         return False
     if tenant is None:
         return False
-    data = transaction.paystack_data or {}
+    data = get_billing_meta(transaction)
     recorded_start = _parse_utc(data.get("credit_period_start"))
     created_at = _parse_utc(data.get("credit_created_at"))
     if recorded_start is None or created_at is None:

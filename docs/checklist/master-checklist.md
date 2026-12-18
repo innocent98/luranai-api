@@ -589,8 +589,7 @@ SOP: `docs/sop/cd_drop_oneoff_backfills.md`.
 - [ ] First staging and prod deploys after merge show no `Backfilled …` lines and reach head
 
 ### Deferred follow-ups (CD cleanup)
-- [ ] `payment_transactions.paystack_data` is plaintext JSON written and read by billing/referral code (pre-existing); decide on encrypting it
-- [ ] `payment_transactions.paystack_data_encrypted` is now written by nothing: drop it or write it from the app
+- [x] ~~`payment_transactions.paystack_data` plaintext JSON~~ and ~~`paystack_data_encrypted` written by nothing~~: see the "paystack_data off plaintext" module below
 - [ ] Align `ENCRYPTION_MIGRATION_MODE` defaults (`config.py` True vs `encryption.py` env default false)
 - [ ] `load_only` on the `ActionSecret`, `Visitor`, `VisitorSession` selects in the backfills (restore runbook robustness)
 
@@ -607,6 +606,25 @@ Spike evidence (local repo, not yet on GitHub, see O3): renderer (11 blocks, 4 s
 - [ ] Phase 6 hosting and domains: production renderer, custom domains with TLS, atomic publish, rollback, takedown and restore drills, monitoring
 - [ ] Phase 7 hardening and design-partner beta, then GA
 - [ ] Release 2: code export, Paystack checkout via subaccounts, automations, blog/CMS, more blueprints
+
+## payment_transactions.paystack_data off plaintext — BUILT 2026-12-18 on `fix/paystack-data-encryption`, PR 1 to `develop` open, NOT merged; PR 2 (drop the column) stacked, do not merge before PR 1 has soaked in prod
+
+SOP: `docs/sop/paystack_data_encryption.md`. Found by the 2026-12-18 prod encryption verification (32 columns clean, this one a known gap; prod had 3 rows).
+
+- [x] Inventory of every key read from or written to `paystack_data` (bookkeeping vs PII), in the SOP
+- [x] Migration `pay01_billing_meta_card_fp` (`billing_meta`, `card_fingerprint_hash` + index); one head; upgrade / downgrade / upgrade round trip on a scratch Postgres
+- [x] `billing_meta` whitelist enforced by the model (`BILLING_META_KEYS`), all five bookkeeping write paths moved
+- [x] charge.success and the Paystack downgrade store only the stripped encrypted copy; allowed keys unchanged
+- [x] Same-card fraud check uses `card_fingerprint_hash` (HMAC, optional `CARD_FINGERPRINT_KEY`); parity tests (same card flagged, different not, legacy + new storage)
+- [x] `scripts/migrate_paystack_data.py` (`--dry-run`, `--verify`, batched, resumable, per-row round-trip check, no payload values in output); 16 tests; rehearsed on a scratch DB
+- [x] `rotate_encryption_key.py` covers the encrypted columns (auto-discovered); test pins it
+- [x] Opus review round 1 fixed: bookkeeping dual-written into `paystack_data` (non-PII mirror) so rollback and mixed-version deploys are safe; `CARD_FINGERPRINT_KEY` required outside dev/test; script recount + default batch 100; `id` and `gateway_response` added to the encrypted copy's allowed keys
+- [ ] **Deploy prerequisite (Adebayo): add `CARD_FINGERPRINT_KEY` (64 hex chars, `openssl rand -hex 32`, different per environment, never changed) to the staging and prod env files BEFORE this deploys; api/worker will not start without it**
+- [ ] CI green on the PR head; merge (lead, after Adebayo's "merge")
+- [ ] Staging: test-mode payment shows NULL `paystack_data`, token in `paystack_data_encrypted`, hash set; rehearse the script
+- [ ] Prod: deploy, then `migrate_paystack_data.py` dry-run, run, `--verify` (commands in the SOP); `rotate_encryption_key.py --verify` still exit 0
+- [ ] PR 2: drop `paystack_data`, the mirror and the read fallbacks (stacked, after soak; needs every container on the PR 1 image)
+- [ ] Follow-ups: `payment_transactions.customer_email` / `customer_code` are plaintext PII columns; `logger.error(f"... {e}")` in `webhooks.py` and `webhook_handler_service.py` may log payload text
 
 ## Backlog / upcoming
 - [ ] Reconcile all earlier modules into this checklist
@@ -729,6 +747,20 @@ Docs: SOP `docs/sop/site_builder_generation.md`; FE guide `docs/fe-integration-g
 - [ ] **B4 inputs from the renderer** (luran-sites PR #5): machine-readable public-API schemas `schema/public-api-*.schema.json` and the executable mock `src/api/mock-server.ts` are the reference for statuses, error codes and ETag/304; `GET /public/sites/{siteId}/hosts` is required (the renderer's revalidate maps `site:`/`bound:` tags to hosts); preview JWT EdDSA, header `typ: luran-preview`, claims iss/aud/sub/ver/iat/exp(<=30 min)/jti; a published-but-invalid spec makes the renderer answer 503, so published specs must pass `parseSiteSpec`; additive contract field `testimonials.liveReviews?` (re-sync the contract)
 - [ ] **VPS capacity:** `site_worker` starts in prod when `develop` is promoted (idle until `SITE_BUILDER_ENABLED`, `mem_limit` 400m default); idle RSS about 65 MB measured on a Mac only (unmeasured in the Linux container). Deploy `site_worker` before `SITE_BUILDER_ENABLED` is ever true; confirm `OPENAI_API_KEY` is in its environment
 - [ ] Anthropic client behind the slot (needs the SDK; `ANTHROPIC_API_KEY` is already an optional setting, absent = provider disabled, never logged)
+
+## Site Builder, editing (B3) — BUILT 2026-12-18 on `feature/site-builder-edit` (stacked on B2 #279), PR open, NOT merged
+Docs: SOP `docs/sop/site_builder_edit.md`; FE guide `docs/fe-integration-guide-site-builder-edit.md` (41 live captures against the real API and model); eval run `docs/site-builder/edit-evals/2026-12-18-gpt-6-luna-b3/`.
+- [x] Opus review of #282 fixed 2026-12-19 (1 High, 3 Medium, 3 Low): action walk is generic (`price_list.itemCta` link bypass, also fixed in the generation lint), mass-delete confirmation waives only itself, model text capped and sanitised, per-tenant and global in-flight limit for AI edits, hostile-text pattern shared, phone runs matched singly, blind array replacement and big item drops handled. See `docs/sop/site_builder_edit.md`
+- [x] Python port of `applyEditOps` (`edit_engine.py`), proven by all 70 shared `fixtures/contract/ops` files (result, error set, safety label); validator learned `anyOf` and `null`
+- [x] Safety verdicts (mass delete needs confirmation, bulk link rewrite and unsafe text refused), platform fields (`chat.tenantId` / `publicKey`) uneditable, AI additions grounded in the site or the owner's message
+- [x] `POST /sites/{id}/edit` (AI chat edit, synchronous, `Idempotency-Key` + `base_version_id` required, one repair), outcomes applied / unsupported / clarify / noop / rejected, `changes` derived from the specs
+- [x] Charging: only applied edits count; free outcomes capped (30 failed, 200 declined a month); rate limits 20 AI edits and 120 direct ops a minute
+- [x] `POST /sites/{id}/ops` (direct, free, never on the meter, `confirm_mass_delete`), `POST /undo` and `/redo` (draft-pointer moves, no new version)
+- [x] Tenant isolation, role and plan-limit tests; commit-on-every-write regression test (found by the live run)
+- [x] Live captures (41), edit evaluation (21 requests): p50 2.4 s, p95 5.2 s, $0.0009 an edit
+- [ ] Edit p95 gate (<= 5 s) is 0.2 s over on 21 samples: re-measure on a bigger sample or try `SITE_BUILDER_EDIT_EFFORT=none`
+- [ ] Design-quality scoring of AI edits (needs renderer screenshots and raters)
+- [ ] Opus review of the edit guard, prompt, caps and endpoints (lead)
 
 ## Site Builder, public API (B4) — BUILT 2026-12-19 on `feature/site-builder-public-api` (off `develop`), PR open, NOT merged
 Docs: SOP `docs/sop/site_builder_public_api.md`; FE guide `docs/fe-integration-guide-site-builder-public-api.md` (30 live captures against the real API, worker and a stand-in renderer). No model calls. Ships dark with the rest of the builder.

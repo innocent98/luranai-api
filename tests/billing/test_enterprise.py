@@ -1253,7 +1253,8 @@ def test_enterprise_usd_checkout_charges_the_offers_custom_plan(pg_client, db_se
     (row,) = _rows(db_session, tenant)
     assert (row.tier, row.billing_cycle, row.status) == ("enterprise", "annual", "pending")
     assert (row.amount, row.currency, row.provider) == (75_000, "USD", "flutterwave")
-    assert row.paystack_data == {"offer_id": offer["offer_id"], "provider_plan_id": "321"}
+    assert row.billing_meta == {"offer_id": offer["offer_id"], "provider_plan_id": "321"}
+    assert row.paystack_data == row.billing_meta  # non-PII rollback mirror (old code reads it)
     assert row.customer_email == "owner@example.com"
 
 
@@ -1280,7 +1281,7 @@ def test_enterprise_ngn_checkout_charges_the_offers_custom_plan_on_paystack(
         "NGN",
         "paystack",
     )
-    assert row.paystack_data == {"offer_id": offer["offer_id"], "provider_plan_id": "PLN_ent_1"}
+    assert row.billing_meta == {"offer_id": offer["offer_id"], "provider_plan_id": "PLN_ent_1"}
 
 
 @pytest.mark.parametrize(
@@ -1401,7 +1402,7 @@ def test_enterprise_checkout_carries_no_upgrade_credit(pg_client, db_session, gw
     assert resp.status_code == 200, resp.text
     assert resp.json()["amount"] == 7_500  # the full offer, no credit
     (row,) = _rows(db_session, tenant)
-    assert set(row.paystack_data) == {"offer_id", "provider_plan_id"}
+    assert set(row.billing_meta) == {"offer_id", "provider_plan_id"}
 
 
 def test_paid_tiers_are_unchanged_by_an_open_offer(pg_client, db_session, gw, auth, monkeypatch):
@@ -1413,7 +1414,7 @@ def test_paid_tiers_are_unchanged_by_an_open_offer(pg_client, db_session, gw, au
     assert resp.status_code == 200, resp.text
     assert resp.json()["amount"] == 1_500
     (row,) = _rows(db_session, tenant)
-    assert row.tier == "lite" and row.paystack_data is None
+    assert row.tier == "lite" and row.billing_meta is None
 
 
 def test_unknown_tiers_are_still_refused(pg_client, db_session, gw):
@@ -1624,7 +1625,7 @@ def test_flutterwave_row_referencing_another_tenants_offer_is_refused(
         billing_cycle="monthly",
         status="pending",
         customer_email=EMAIL,
-        paystack_data=dict(tx_a.paystack_data),
+        billing_meta=dict(tx_a.billing_meta),
     )
     db_session.add(forged)
     db_session.commit()
@@ -1923,7 +1924,7 @@ def test_paystack_webhook_row_referencing_another_tenants_offer_is_refused(
         tier="enterprise",
         billing_cycle="monthly",
         status="pending",
-        paystack_data=dict(tx_a.paystack_data),
+        billing_meta=dict(tx_a.billing_meta),
     )
     db_session.add(forged)
     db_session.commit()

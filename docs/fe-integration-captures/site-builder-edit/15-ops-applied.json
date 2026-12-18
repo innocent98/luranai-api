@@ -1,0 +1,77 @@
+{
+  "scenario": "ops-applied",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/4b121b99-c715-419f-ab46-789c1326dd26/ops",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "base_version_id": "62862c69-d461-427b-98d7-0c5fdab1771b",
+      "ops": [
+        {
+          "op": "update_section",
+          "sectionId": "home-hero",
+          "props": {
+            "heading": "Book your appointment, skip the wait"
+          }
+        }
+      ],
+      "label": "Edited the hero title"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "site": {
+          "id": "4b121b99-c715-419f-ab46-789c1326dd26",
+          "name": "Glow Beauty Lounge",
+          "slug": "glow-beauty-lounge-2f39",
+          "status": "draft",
+          "blueprint": null,
+          "draft_version_id": "b1a0b3fd-db60-49ac-a5bb-6deb04f0e968",
+          "draft_version_no": 3,
+          "published_version_id": null,
+          "published_version_no": null,
+          "has_unpublished_changes": false,
+          "public_url": null,
+          "published_at": null,
+          "suspended_at": null,
+          "suspended_reason": null,
+          "created_at": "2026-12-18T21:38:24.320144+01:00",
+          "updated_at": "2026-12-18T21:38:38.821137+01:00"
+        },
+        "version": {
+          "id": "b1a0b3fd-db60-49ac-a5bb-6deb04f0e968",
+          "version_no": 3,
+          "author_type": "user",
+          "author_user_id": "13515bd1-b10c-43ee-adbc-e986c3853632",
+          "source": "direct",
+          "parent_version_id": "62862c69-d461-427b-98d7-0c5fdab1771b",
+          "note": "Edited the hero title",
+          "summary": "Updated section \"Book your appointment, skip the wait\"",
+          "schema_version": 1,
+          "spec_bytes": 11491,
+          "is_draft": true,
+          "is_published": false,
+          "created_at": "2026-12-18T21:38:38.821137+01:00"
+        },
+        "can_undo": true,
+        "changed": true,
+        "changes": [
+          {
+            "area": "section",
+            "action": "updated",
+            "id": "home-hero",
+            "label": "Book your appointment, skip the wait",
+            "fields": [
+              "heading"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

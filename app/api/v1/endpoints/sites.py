@@ -20,15 +20,19 @@ from app.api.deps import get_current_tenant_admin, get_current_user, get_db
 from app.core.config import settings
 from app.db.models.site import SiteGenerationJob, SiteJobKind, SiteStatus
 from app.schemas.site import (
+    EditRequest,
     GenerateRequest,
+    OpsRequest,
     PreviewTokenRequest,
+    RedoRequest,
     RestoreRequest,
     SiteCreate,
     SitePatch,
+    UndoRequest,
 )
 from app.schemas.user import UserResponse
 from app.services.entitlements import get_entitlements_for_tenant_id
-from app.site_builder import jobs, ledger, preview, revalidate
+from app.site_builder import edits, jobs, ledger, preview, revalidate
 from app.site_builder.hosts import subdomain_host
 from app.site_builder.blueprints import BLUEPRINT_IDS
 from app.site_builder.brief import check_brief, normalise_with_notices
@@ -38,6 +42,8 @@ from app.site_builder.service import DEFAULT_VERSION_PAGE, MAX_VERSION_PAGE, Sit
 from app.site_builder.usage import month_bounds
 from app.utils.http_rate_limiter import (
     enforce_identifier_limit_nonblocking,
+    site_edit_rate_limiter,
+    site_ops_rate_limiter,
     site_preview_rate_limiter,
     site_publish_rate_limiter,
     site_slug_check_rate_limiter,
@@ -468,3 +474,131 @@ def get_site_job(
     if job is None:
         raise SiteError(404, "job_not_found", "Job not found")
     return {"data": _job_view(service, job)}
+
+
+# --- editing ---------------------------------------------------------------------------------------
+
+
+def _limited(limiter, noun: str):
+    async def dependency(user: UserResponse = Depends(get_current_tenant_admin)) -> None:
+        try:
+            await enforce_identifier_limit_nonblocking(limiter, f"user:{user.id}")
+        except HTTPException as exc:
+            if exc.status_code != status.HTTP_429_TOO_MANY_REQUESTS:
+                raise
+            raise SiteError(
+                429,
+                "rate_limited",
+                f"Too many {noun} requests. Try again in a minute.",
+                headers={"Retry-After": str(limiter.window_seconds)},
+                retry_after_seconds=limiter.window_seconds,
+            ) from exc
+
+    return dependency
+
+
+edit_rate_limit = _limited(site_edit_rate_limiter, "edit")
+ops_rate_limit = _limited(site_ops_rate_limiter, "edit")
+
+
+@router.post("/{site_id}/edit", dependencies=[Depends(edit_rate_limit)])
+def ai_edit_site(
+    site_id: UUID,
+    body: EditRequest,
+    response: Response,
+    idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
+    db: Session = Depends(get_db),
+    user: UserResponse = Depends(get_current_tenant_admin),
+):
+    """Change the draft from a plain-language request ("make the hero darker").
+
+    Runs inside the request (a few seconds). An applied edit is stored as a new draft version and is
+    the only outcome that uses one of the month's edits; unsupported, clarify, no-change and failed
+    answers are free. `Idempotency-Key` is required: a retry returns the same answer.
+    """
+    if not idempotency_key or not _IDEMPOTENCY_KEY.match(idempotency_key):
+        raise SiteError(
+            422,
+            "idempotency_key_required",
+            "Send an Idempotency-Key header (8 to 80 letters, digits or - _ . :) so a retry cannot "
+            "use a second edit.",
+        )
+    entitlements = _entitlements(db, user)
+    result, created = edits.ai_edit(
+        db,
+        entitlements,
+        tenant_id=user.tenant_id,
+        user_id=user.id,
+        site_id=site_id,
+        base_version_id=body.base_version_id,
+        instruction=body.instruction.strip(),
+        selected_section_id=body.selected_section_id,
+        viewing_page_slug=body.viewing_page_slug,
+        recent=[r.model_dump() for r in body.recent],
+        idempotency_key=idempotency_key,
+    )
+    if not created:
+        response.status_code = status.HTTP_200_OK
+    return {"data": result}
+
+
+@router.post("/{site_id}/ops", dependencies=[Depends(ops_rate_limit)])
+def apply_ops(
+    site_id: UUID,
+    body: OpsRequest,
+    db: Session = Depends(get_db),
+    user: UserResponse = Depends(get_current_tenant_admin),
+):
+    """Apply EditOps from the editor's own tools. Free (no AI, never counted against the allowance)."""
+    entitlements = _entitlements(db, user)
+    result = edits.apply_direct(
+        db,
+        entitlements,
+        tenant_id=user.tenant_id,
+        user_id=user.id,
+        site_id=site_id,
+        base_version_id=body.base_version_id,
+        ops=body.ops,
+        label=body.label,
+        confirm_mass_delete=body.confirm_mass_delete,
+    )
+    return {"data": result}
+
+
+@router.post("/{site_id}/undo", dependencies=[Depends(ops_rate_limit)])
+def undo_edit(
+    site_id: UUID,
+    body: UndoRequest,
+    db: Session = Depends(get_db),
+    user: UserResponse = Depends(get_current_tenant_admin),
+):
+    entitlements = _entitlements(db, user)
+    return {
+        "data": edits.undo(
+            db,
+            entitlements,
+            tenant_id=user.tenant_id,
+            site_id=site_id,
+            base_version_id=body.base_version_id,
+        )
+    }
+
+
+@router.post("/{site_id}/redo", dependencies=[Depends(ops_rate_limit)])
+def redo_edit(
+    site_id: UUID,
+    body: RedoRequest,
+    db: Session = Depends(get_db),
+    user: UserResponse = Depends(get_current_tenant_admin),
+):
+    entitlements = _entitlements(db, user)
+    return {
+        "data": edits.redo(
+            db,
+            entitlements,
+            tenant_id=user.tenant_id,
+            site_id=site_id,
+            base_version_id=body.base_version_id,
+            version_id=body.version_id,
+        )
+    }

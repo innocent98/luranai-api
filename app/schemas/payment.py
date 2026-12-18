@@ -92,7 +92,7 @@ class TransactionRecord(BaseModel):
     status: str
     tier: str
     billing_cycle: str
-    paystack_data: dict
+    billing_meta: dict | None = None
     created_at: datetime
     updated_at: datetime
 

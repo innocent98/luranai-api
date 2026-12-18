@@ -189,7 +189,7 @@ def test_free_to_lite_usd_checkout_is_full_price_with_no_credit(pg_client, db_se
     (row,) = db_session.execute(
         select(PaymentTransaction).where(PaymentTransaction.tenant_id == tenant.id)
     ).scalars()
-    assert row.paystack_data is None  # no upgrade-credit marker
+    assert row.billing_meta is None  # no upgrade-credit marker
 
 
 def test_free_to_lite_ngn_checkout_is_allowed(pg_client, db_session, monkeypatch):

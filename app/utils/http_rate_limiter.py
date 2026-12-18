@@ -457,6 +457,18 @@ site_publish_rate_limiter = RedisRateLimiter(
     window_seconds=60,
 )
 
+# Site Builder editing: an AI edit spends model tokens, a direct edit writes a version.
+site_edit_rate_limiter = RedisRateLimiter(
+    key_prefix="http_site_edit",
+    max_calls=200 if _is_relaxed else 20,
+    window_seconds=60,
+)
+site_ops_rate_limiter = RedisRateLimiter(
+    key_prefix="http_site_ops",
+    max_calls=1200 if _is_relaxed else 120,
+    window_seconds=60,
+)
+
 
 # Site Builder public API: the renderer's server calls, per renderer key (default 600 a minute, the
 # renderer's published quota; `SITE_RENDERER_RATE_PER_MINUTE`).

@@ -1,0 +1,37 @@
+{
+  "scenario": "ops-unknown-field",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/4b121b99-c715-419f-ab46-789c1326dd26/ops",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "base_version_id": "6c7c7af4-acb7-4f86-a5f2-9012f1483833",
+      "ops": [
+        {
+          "op": "update_section",
+          "sectionId": "home-hero",
+          "props": {
+            "colour": "red"
+          }
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "code": "edit_invalid",
+      "message": "That change could not be applied, so nothing was changed.",
+      "errors": [
+        {
+          "code": "unknown_field",
+          "op_index": 0,
+          "message": "update_section: section \"home-hero\" (hero): unknown field(s) \"colour\". Allowed: badges, eyebrow, heading, id, image, primaryCta, secondaryCta, subheading, tone, type, variant"
+        }
+      ]
+    }
+  }
+}

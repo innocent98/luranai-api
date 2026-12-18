@@ -7,7 +7,7 @@ SOP: `docs/sop/site_builder_core.md`.
 
 ## 1. What this is, in your terms
 
-A tenant can own **websites** (the AI Site Builder). In B1 the backend gives you the *container*: create a site, give it an address (slug), keep its **versions**, move the **draft** pointer, **restore** an older version, **publish** and **unpublish**, and read the plan meter. **Generating a site with AI, editing with AI, domains, uploads and abuse reports are not in this API yet** (B2 to B5); a site you create today stays empty (`draft_version_id: null`) until generation lands. Until then the only way a version appears is the backend writing it, so you cannot build the editor against real content yet; build the list, create flow, slug picker, versions panel, publish bar and plan meter.
+A tenant can own **websites** (the AI Site Builder). In B1 the backend gives you the *container*: create a site, give it an address (slug), keep its **versions**, move the **draft** pointer, **restore** an older version, **publish** and **unpublish**, and read the plan meter. **Generating a site with AI (B2) and editing it (B3, see the generation and edit guides) are now in the API; domains, uploads and abuse reports are not yet** (B4 and B5); a site you create today stays empty (`draft_version_id: null`) until generation lands. Until then the only way a version appears is the backend writing it, so you cannot build the editor against real content yet; build the list, create flow, slug picker, versions panel, publish bar and plan meter.
 
 The whole API ships **dark**: with `SITE_BUILDER_ENABLED=false` (the default) every route answers `503 site_builder_disabled`, even before authentication (section 7).
 
@@ -701,7 +701,7 @@ HTTP 200
 }
 ```
 
-* `author_type`: `ai`, `user` or `system`. `source`: `generate`, `edit`, `direct`, `restore` or `import`. Only `generate` and `restore`/`system` can occur in B1 (**NOT LIVE** for `edit`, `direct`, `import`: no writer exists yet; the values are from the database CHECK constraints).
+* `author_type`: `ai`, `user` or `system`. `source`: `generate`, `edit`, `direct`, `restore` or `import`. `generate` (B2), `edit` and `direct` (B3) and `restore` occur today; `import` has no writer yet (**NOT LIVE**, value from the database CHECK constraint).
 * `note` is a short human note ("Restored from version 1"); `summary` is what the AI or editor says it changed.
 * `is_draft` / `is_published` mark the heads in the list.
 * **Retention:** a site keeps its newest **100** versions; older ones are deleted, except the current draft and the published one. **NOT LIVE** (unit-tested with a lowered cap): do not promise an unlimited history in the UI.
@@ -1210,7 +1210,7 @@ Treat `site_builder_disabled` as "hide the Website entry in the navigation", not
 1. **Free and Trial cannot publish.** Free: one draft, 3 generations and 30 edits a month; Trial: 1 site, preview-only. Show the upgrade prompt on Publish with the tier from `min_tier`. Do not hide the button: a disabled button with the reason converts better than a missing one.
 2. **The address is permanent after the first publish.** Say so before the first publish ("This becomes your address"), and show it read-only afterwards.
 3. **Restore creates a new version** and does not change the live site. Label the action "Restore as new draft", and tell the user to publish to make it live.
-4. **Plan limits.** `site_limit_reached` on create; `generation_limit_reached` and `edit_limit_reached` come with B2/B3 (**NOT LIVE**: shape `{"code", "message", "limit", "used", "resets_at"}`, 403, from `tests/site_builder/test_ledger_and_versions.py`; they are not reachable through any endpoint in B1).
+4. **Plan limits.** `site_limit_reached` on create; `generation_limit_reached` and `edit_limit_reached` are live from B2/B3 (real captures in the generation guide, section on limits, and in the edit guide, capture `edit-limit-reached` (SEEDED ledger); shape `{"code", "message", "limit", "used", "resets_at"}`, 403).
 5. **History is capped at 100 versions per site.** Do not call it "unlimited history".
 6. **`public_url: null` while published** means the platform has no sites domain configured yet; show "Published" without a link rather than an empty link.
 7. **Deleting is irreversible.** The address of a site that was ever published stays reserved permanently (a never-published one for 30 days), and only its former owner can claim it again: tell users that deleting does not hand the address to anyone else.

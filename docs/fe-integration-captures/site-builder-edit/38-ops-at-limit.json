@@ -1,0 +1,73 @@
+{
+  "scenario": "ops-at-limit",
+  "note": "Same SEEDED tenant: a direct edit still works at the limit.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/983eadbc-aff0-4a84-88b3-752f3593b39d/ops",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "base_version_id": "91edb60b-e570-4567-bae7-aced0a6fe310",
+      "ops": [
+        {
+          "op": "update_meta",
+          "meta": {
+            "tagline": "By hand"
+          }
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "site": {
+          "id": "983eadbc-aff0-4a84-88b3-752f3593b39d",
+          "name": "Glow Beauty Lounge",
+          "slug": "glow-beauty-lounge-b353",
+          "status": "draft",
+          "blueprint": null,
+          "draft_version_id": "0ca0e147-5630-41bd-8f4f-b4e95d6fb287",
+          "draft_version_no": 2,
+          "published_version_id": null,
+          "published_version_no": null,
+          "has_unpublished_changes": false,
+          "public_url": null,
+          "published_at": null,
+          "suspended_at": null,
+          "suspended_reason": null,
+          "created_at": "2026-12-18T21:38:41.358820+01:00",
+          "updated_at": "2026-12-18T21:38:41.424272+01:00"
+        },
+        "version": {
+          "id": "0ca0e147-5630-41bd-8f4f-b4e95d6fb287",
+          "version_no": 2,
+          "author_type": "user",
+          "author_user_id": "d8f84688-2010-404e-8646-93e485ea2b74",
+          "source": "direct",
+          "parent_version_id": "91edb60b-e570-4567-bae7-aced0a6fe310",
+          "note": null,
+          "summary": "Updated the site details",
+          "schema_version": 1,
+          "spec_bytes": 11456,
+          "is_draft": true,
+          "is_published": false,
+          "created_at": "2026-12-18T21:38:41.424272+01:00"
+        },
+        "can_undo": true,
+        "changed": true,
+        "changes": [
+          {
+            "area": "meta",
+            "action": "updated",
+            "fields": [
+              "tagline"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

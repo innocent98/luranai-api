@@ -1,0 +1,26 @@
+{
+  "scenario": "edit-limit-reached",
+  "note": "SEEDED: 30 succeeded edit jobs were written to the ledger (the Free allowance), not run. The endpoint's answer is real.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/983eadbc-aff0-4a84-88b3-752f3593b39d/edit",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>",
+      "Idempotency-Key": "cap-b7f5f8f9c73846a4"
+    },
+    "body": {
+      "base_version_id": "91edb60b-e570-4567-bae7-aced0a6fe310",
+      "instruction": "make the hero darker"
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "code": "edit_limit_reached",
+      "message": "You have used all of this month's AI website edits on your plan.",
+      "limit": 30,
+      "used": 30,
+      "resets_at": "2027-01-01T00:00:00+00:00"
+    }
+  }
+}

@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import event
+from sqlalchemy import event, text
 
 from app.db.models.payment import PaymentTransaction
 from app.db.models.subscription import SubscriptionHistory
@@ -113,7 +113,7 @@ def test_replay_does_not_add_history_row(db_session, pending_payment):
     handler.handle_event("charge.success", _payload(reference))
     db_session.refresh(transaction)
     paid_at_after_first = transaction.paid_at
-    data_after_first = transaction.paystack_data
+    data_after_first = transaction.paystack_data_encrypted
 
     replay = _payload(reference)
     replay["channel"] = "bank"
@@ -124,7 +124,7 @@ def test_replay_does_not_add_history_row(db_session, pending_payment):
     db_session.refresh(transaction)
     assert transaction.paid_at == paid_at_after_first
     assert transaction.channel == "card"
-    assert transaction.paystack_data == data_after_first
+    assert transaction.paystack_data_encrypted == data_after_first
 
 
 def test_transaction_lookup_takes_row_lock(db_session, pending_payment):
@@ -144,3 +144,71 @@ def test_transaction_lookup_takes_row_lock(db_session, pending_payment):
 
     locking = [s for s in statements if "payment_transactions" in s and "FOR UPDATE" in s]
     assert locking, "payment_transactions lookup was not issued with FOR UPDATE"
+
+
+def test_charge_success_stores_no_readable_payload(db_session, pending_payment):
+    """The webhook payload (e-mail, card details, IP) is never stored as readable JSON."""
+    import json
+
+    from app.services.billing.payment_data import card_fingerprint
+
+    _, transaction, reference = pending_payment
+    payload = _payload(reference) | {
+        "amount": 5000,
+        "currency": "NGN",
+        "status": "success",
+        "ip_address": "203.0.113.9",
+        "authorization": {
+            "authorization_code": "AUTH_placeholder",
+            "signature": "SIG_placeholder_card_a",
+            "last4": "4081",
+            "bin": "408408",
+            "bank": "TEST BANK",
+        },
+    }
+
+    WebhookHandlerService(db_session).handle_event("charge.success", payload)
+    db_session.flush()
+
+    raw = (
+        db_session.execute(
+            text(
+                "SELECT paystack_data, paystack_data_encrypted, card_fingerprint_hash, billing_meta "
+                "FROM payment_transactions WHERE id = :id"
+            ),
+            {"id": transaction.id},
+        )
+        .mappings()
+        .one()
+    )
+    assert raw["paystack_data"] is None  # SQL NULL, not JSON null
+    # Stored encrypted: a Fernet token, not JSON containing the e-mail or card details.
+    assert raw["paystack_data_encrypted"].startswith("gAAAA")
+    for secret in ("buyer@example.com", "203.0.113.9", "4081", "408408", "SIG_placeholder_card_a"):
+        assert secret not in raw["paystack_data_encrypted"]
+    # What is kept, decrypted: only the allowed keys.
+    db_session.refresh(transaction)
+    assert json.loads(transaction.paystack_data_encrypted) == {
+        "amount": 5000,
+        "channel": "card",
+        "currency": "NGN",
+        "reference": reference,
+        "status": "success",
+    }
+    # The card is recognisable only through the keyed hash, never the signature itself.
+    assert raw["card_fingerprint_hash"] == card_fingerprint("SIG_placeholder_card_a")
+    assert "SIG_placeholder_card_a" not in raw["card_fingerprint_hash"]
+    assert raw["billing_meta"] is None
+
+
+def test_charge_success_carries_legacy_bookkeeping_over(db_session, pending_payment):
+    """A row created before the migration keeps its bookkeeping when the payload is recorded."""
+    _, transaction, reference = pending_payment
+    transaction.paystack_data = {"upgrade_credit_minor": 50}  # legacy plaintext home
+    db_session.commit()
+
+    WebhookHandlerService(db_session).handle_event("charge.success", _payload(reference))
+    db_session.refresh(transaction)
+
+    assert transaction.billing_meta == {"upgrade_credit_minor": 50}
+    assert transaction.paystack_data is None

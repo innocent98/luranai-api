@@ -116,6 +116,16 @@ def build_kwargs(
 
 def choose(task: str) -> ModelChoice:
     """Provider, model and effort for `task`, from settings (empty model = OPENAI_LLM_MODEL)."""
+    if task == TASK_EDIT:
+        return ModelChoice(
+            task=task,
+            provider=settings.SITE_BUILDER_GENERATE_PROVIDER,
+            model=settings.SITE_BUILDER_EDIT_MODEL
+            or settings.SITE_BUILDER_GENERATE_MODEL
+            or settings.OPENAI_LLM_MODEL,
+            effort=settings.SITE_BUILDER_EDIT_EFFORT,
+            max_tokens=settings.SITE_BUILDER_EDIT_MAX_OUTPUT_TOKENS,
+        )
     if task == TASK_REPAIR:
         model = settings.SITE_BUILDER_REPAIR_MODEL or settings.SITE_BUILDER_GENERATE_MODEL
         effort = settings.SITE_BUILDER_REPAIR_EFFORT
@@ -219,10 +229,14 @@ def set_client_for_tests(client: LLMClient | None) -> None:
     _override = client
 
 
-def get_client(provider: str) -> LLMClient:
+def get_client(provider: str, timeout: float | None = None) -> LLMClient:
+    """The client for `provider`; `timeout` (seconds per call) overrides the default for providers
+    that take one (an in-request call needs a much shorter budget than a background job)."""
     if _override is not None:
         return _override
     cls = _REGISTRY.get(provider)
     if cls is None:
         raise ProviderUnavailable(f"Unknown model provider {provider!r}.")
+    if timeout is not None and cls is OpenAIClient:
+        return OpenAIClient(timeout=timeout)
     return cls()

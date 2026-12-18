@@ -19,6 +19,10 @@ def normalize_postgres_driver(url: str) -> str:
     return url
 
 
+# Environments that never serve real payments: they may derive the card-fingerprint key.
+_UNDEPLOYED_ENVIRONMENTS = frozenset({"test", "testing", "ci", "dev", "development", "local"})
+
+
 class Settings(BaseSettings):
     # Project Info
     PROJECT_NAME: str = "Luran"
@@ -43,6 +47,12 @@ class Settings(BaseSettings):
     ENCRYPTION_KEY: str = ""
     ENCRYPTION_KEY_PREVIOUS: str = ""
     ENCRYPTION_MIGRATION_MODE: bool = True
+    # Pepper for the card-fingerprint HMAC (payment_transactions.card_fingerprint_hash).
+    # REQUIRED (>= 32 chars, `openssl rand -hex 32`) everywhere except local dev and tests, where
+    # a key is derived from SECRET_KEY. Never change it once payments exist: the card signature
+    # is not stored, so old fingerprints cannot be recomputed and same-card fraud flags would
+    # only see cards paid after the change.
+    CARD_FINGERPRINT_KEY: str = ""
 
     # CORS — configured exclusively via .env (comma-separated origins)
     BACKEND_CORS_ORIGINS: list[str] = []
@@ -353,6 +363,22 @@ class Settings(BaseSettings):
     # One model call may take at most this long (no automatic retry: a retry could double the spend).
     # The generator stops starting calls early enough that the last one ends before the job timeout.
     SITE_BUILDER_CALL_TIMEOUT_S: int = 150
+    # AI chat edits (B3) run inside the request, so they get a short budget of their own.
+    SITE_BUILDER_EDIT_MODEL: str = ""  # empty = the generate model
+    SITE_BUILDER_EDIT_EFFORT: str = "low"
+    SITE_BUILDER_EDIT_MAX_OUTPUT_TOKENS: int = 6000
+    SITE_BUILDER_EDIT_CALL_TIMEOUT_S: int = 45
+    SITE_BUILDER_EDIT_MAX_REPAIRS: int = 1
+    # An AI edit holds one API thread for up to ~100 s while the model answers, so how many may run
+    # at once is capped per tenant and for the whole API (the pool is 40 threads). Rows older than
+    # the window are ignored (a crashed request must not block a tenant forever).
+    SITE_BUILDER_EDIT_MAX_INFLIGHT_PER_TENANT: int = 2
+    SITE_BUILDER_EDIT_MAX_INFLIGHT_GLOBAL: int = 12
+    SITE_BUILDER_EDIT_INFLIGHT_WINDOW_S: int = 180
+    # Edits that spent tokens without changing the site: failed (the model's ops could not be applied)
+    # and declined (unsupported, clarify, no change). Both are free for the tenant, so both are capped.
+    SITE_BUILDER_MONTHLY_FAILED_EDITS_CAP: int = 30
+    SITE_BUILDER_MONTHLY_DECLINED_EDITS_CAP: int = 200
     ANTHROPIC_API_KEY: str | None = None
 
     # Knowledge Writer (AI interview that drafts a knowledge document). The caps are per message,
@@ -585,6 +611,19 @@ class Settings(BaseSettings):
         short = [k for k in self.SITE_RENDERER_KEYS.split(",") if k.strip() and len(k.strip()) < 32]
         if short:
             raise ValueError("every SITE_RENDERER_KEYS entry must be at least 32 characters")
+        return self
+
+    @model_validator(mode="after")
+    def _card_fingerprint_key_required_when_deployed(self) -> "Settings":
+        """Fail fast at startup: a derived key would tie every fingerprint to SECRET_KEY."""
+        if self.ENVIRONMENT.strip().lower() in _UNDEPLOYED_ENVIRONMENTS:
+            return self
+        if len(self.CARD_FINGERPRINT_KEY) < 32:
+            raise ValueError(
+                "CARD_FINGERPRINT_KEY must be set (at least 32 characters) when ENVIRONMENT is "
+                f"'{self.ENVIRONMENT}'. Generate one with: openssl rand -hex 32. Set it once and "
+                "never change it (stored card fingerprints would stop matching)."
+            )
         return self
 
     @model_validator(mode="after")

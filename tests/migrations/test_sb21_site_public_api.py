@@ -11,7 +11,7 @@ from tests.migrations.test_wa10_whatsapp_channel import (  # noqa: F401  (fixtur
     scratch_db,
 )
 
-PRIOR = "sb20_site_builder_entitlements"
+PRIOR = "pay01_billing_meta_card_fp"
 NEW = ("plan_lapsed_at", "plan_offline_notified_at", "chat_public_key", "chat_key_id")
 
 

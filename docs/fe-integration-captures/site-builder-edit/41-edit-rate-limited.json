@@ -1,0 +1,24 @@
+{
+  "scenario": "edit-rate-limited",
+  "note": "Requests 1 to 20 in the minute answered 409 stale_draft (cheap, no model call); this one is over the limit of 20 AI edits a minute per user.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/78eee5bd-50cf-4748-b845-0206e21746d2/edit",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>",
+      "Idempotency-Key": "cap-29cb52bba38b4f7d"
+    },
+    "body": {
+      "base_version_id": "c743dfc4-f6d7-4cc9-81aa-3a6f2da79b5e",
+      "instruction": "hello"
+    }
+  },
+  "response": {
+    "status": 429,
+    "body": {
+      "code": "rate_limited",
+      "message": "Too many edit requests. Try again in a minute.",
+      "retry_after_seconds": 60
+    }
+  }
+}
