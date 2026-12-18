@@ -1,0 +1,70 @@
+{
+ "description": "Smallest legal site: 3-char slug, no nav, no CTA, one page with one section, empty contact.",
+ "spec": {
+  "schema_version": 1,
+  "slug": "abc",
+  "meta": {
+   "name": "N",
+   "locale": "en-NG",
+   "currency": "USD"
+  },
+  "theme": {
+   "style": "atelier",
+   "fonts": "editorial-serif",
+   "palette": {
+    "primary": "#1e2b57",
+    "accent": "#9c6b14",
+    "background": "#f1f0ed",
+    "surface": "#e4e2dc",
+    "text": "#15171c",
+    "muted": "#5d6068"
+   },
+   "radius": "sm",
+   "density": "comfortable",
+   "buttons": "solid",
+   "motion": "subtle"
+  },
+  "nav": [],
+  "contact": {
+   "hours": [],
+   "social": []
+  },
+  "chat": {
+   "enabled": true,
+   "greeting": "Hi, how can I help?"
+  },
+  "commerce": {
+   "checkout": false
+  },
+  "footer": {
+   "showPoweredBy": true
+  },
+  "pages": [
+   {
+    "id": "home",
+    "slug": "",
+    "title": "Home",
+    "description": "Demo home page",
+    "sections": [
+     {
+      "id": "a",
+      "type": "faq",
+      "variant": "accordion",
+      "heading": "H",
+      "items": [
+       {
+        "q": "Q",
+        "a": "A"
+       },
+       {
+        "q": "Q2",
+        "a": "A2"
+       }
+      ],
+      "tone": "default"
+     }
+    ]
+   }
+  ]
+ }
+}

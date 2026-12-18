@@ -1,0 +1,311 @@
+{
+ "description": "Values exactly at their maximum lengths and counts (must be accepted).",
+ "spec": {
+  "schema_version": 1,
+  "slug": "a-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-c",
+  "meta": {
+   "name": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN",
+   "tagline": "Things made well",
+   "description": "A demo shop used by the contract corpus.",
+   "locale": "en",
+   "currency": "NGN"
+  },
+  "theme": {
+   "style": "atelier",
+   "fonts": "editorial-serif",
+   "palette": {
+    "primary": "#1e2b57",
+    "accent": "#9c6b14",
+    "background": "#f1f0ed",
+    "surface": "#e4e2dc",
+    "text": "#15171c",
+    "muted": "#5d6068"
+   },
+   "radius": "sm",
+   "density": "comfortable",
+   "buttons": "solid",
+   "motion": "subtle"
+  },
+  "nav": [
+   {
+    "label": "LLLLLLLLLLLLLLLLLLLLLLLL",
+    "pageSlug": ""
+   },
+   {
+    "label": "LLLLLLLLLLLLLLLLLLLLLLLL",
+    "pageSlug": "about"
+   },
+   {
+    "label": "LLLLLLLLLLLLLLLLLLLLLLLL",
+    "pageSlug": "about"
+   },
+   {
+    "label": "LLLLLLLLLLLLLLLLLLLLLLLL",
+    "pageSlug": "about"
+   },
+   {
+    "label": "LLLLLLLLLLLLLLLLLLLLLLLL",
+    "pageSlug": "about"
+   },
+   {
+    "label": "LLLLLLLLLLLLLLLLLLLLLLLL",
+    "pageSlug": "about"
+   },
+   {
+    "label": "LLLLLLLLLLLLLLLLLLLLLLLL",
+    "pageSlug": "about"
+   }
+  ],
+  "headerCta": {
+   "label": "Order now",
+   "action": {
+    "kind": "whatsapp",
+    "message": "Hello"
+   }
+  },
+  "contact": {
+   "whatsapp": "2348100000001",
+   "phone": "+234 810 000 0001",
+   "email": "hello@demo.example",
+   "address": "1 Demo Street, Lagos",
+   "hours": [
+    {
+     "days": "Mon to Sat",
+     "hours": "9am to 6pm"
+    }
+   ],
+   "social": [
+    {
+     "network": "instagram",
+     "url": "https://instagram.com/demo"
+    }
+   ]
+  },
+  "chat": {
+   "enabled": true,
+   "greeting": "Hi, how can I help?"
+  },
+  "commerce": {
+   "checkout": false
+  },
+  "footer": {
+   "showPoweredBy": true
+  },
+  "pages": [
+   {
+    "id": "home",
+    "slug": "",
+    "title": "Home",
+    "description": "Demo home page",
+    "sections": [
+     {
+      "id": "hero",
+      "tone": "default",
+      "type": "hero",
+      "variant": "split",
+      "heading": "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+      "subheading": "Sub heading",
+      "primaryCta": {
+       "label": "Shop",
+       "action": {
+        "kind": "whatsapp",
+        "message": "Hello"
+       }
+      },
+      "secondaryCta": {
+       "label": "Chat",
+       "action": {
+        "kind": "chat",
+        "prompt": "Hi"
+       }
+      },
+      "image": {
+       "src": "/assets/demo/hero.svg",
+       "alt": "Demo image hero"
+      },
+      "badges": [
+       "Free delivery"
+      ]
+     },
+     {
+      "id": "shop",
+      "tone": "default",
+      "type": "product_grid",
+      "variant": "cards",
+      "heading": "Shop",
+      "columns": 3,
+      "items": [
+       {
+        "id": "item-0",
+        "name": "Item 0"
+       },
+       {
+        "id": "item-1",
+        "name": "Item 1"
+       },
+       {
+        "id": "item-2",
+        "name": "Item 2"
+       },
+       {
+        "id": "item-3",
+        "name": "Item 3"
+       },
+       {
+        "id": "item-4",
+        "name": "Item 4"
+       },
+       {
+        "id": "item-5",
+        "name": "Item 5"
+       },
+       {
+        "id": "item-6",
+        "name": "Item 6"
+       },
+       {
+        "id": "item-7",
+        "name": "Item 7"
+       },
+       {
+        "id": "item-8",
+        "name": "Item 8"
+       },
+       {
+        "id": "item-9",
+        "name": "Item 9"
+       },
+       {
+        "id": "item-10",
+        "name": "Item 10"
+       },
+       {
+        "id": "item-11",
+        "name": "Item 11"
+       },
+       {
+        "id": "item-12",
+        "name": "Item 12"
+       },
+       {
+        "id": "item-13",
+        "name": "Item 13"
+       },
+       {
+        "id": "item-14",
+        "name": "Item 14"
+       },
+       {
+        "id": "item-15",
+        "name": "Item 15"
+       },
+       {
+        "id": "item-16",
+        "name": "Item 16"
+       },
+       {
+        "id": "item-17",
+        "name": "Item 17"
+       },
+       {
+        "id": "item-18",
+        "name": "Item 18"
+       },
+       {
+        "id": "item-19",
+        "name": "Item 19"
+       },
+       {
+        "id": "item-20",
+        "name": "Item 20"
+       },
+       {
+        "id": "item-21",
+        "name": "Item 21"
+       },
+       {
+        "id": "item-22",
+        "name": "Item 22"
+       },
+       {
+        "id": "item-23",
+        "name": "Item 23"
+       }
+      ],
+      "itemAction": "whatsapp",
+      "itemActionLabel": "Order"
+     },
+     {
+      "id": "faq",
+      "tone": "default",
+      "type": "faq",
+      "variant": "accordion",
+      "heading": "Questions",
+      "items": [
+       {
+        "q": "Do you deliver?",
+        "a": "Yes, across Lagos."
+       },
+       {
+        "q": "Returns?",
+        "a": "Within 7 days."
+       }
+      ]
+     },
+     {
+      "id": "contact",
+      "tone": "default",
+      "type": "contact",
+      "variant": "split",
+      "heading": "Visit us",
+      "showMap": false,
+      "showHours": true,
+      "showWhatsappButton": true,
+      "showChatButton": true
+     }
+    ]
+   },
+   {
+    "id": "about",
+    "slug": "about",
+    "title": "About",
+    "sections": [
+     {
+      "id": "story",
+      "tone": "default",
+      "type": "about",
+      "variant": "split",
+      "heading": "Our story",
+      "paragraphs": [
+       "We make things."
+      ],
+      "image": {
+       "src": "/assets/demo/story.svg",
+       "alt": "Demo image story"
+      },
+      "stats": [
+       {
+        "value": "10",
+        "label": "years"
+       }
+      ]
+     },
+     {
+      "id": "book",
+      "tone": "inverted",
+      "type": "cta_banner",
+      "variant": "centered",
+      "heading": "Talk to us",
+      "cta": {
+       "label": "WhatsApp us",
+       "action": {
+        "kind": "whatsapp",
+        "message": "Hello"
+       }
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

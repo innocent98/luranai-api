@@ -1,0 +1,596 @@
+{
+ "description": "Hand-authored showcase site adebayo-fashion (multi-page, real-world content).",
+ "spec": {
+  "schema_version": 1,
+  "slug": "adebayo-fashion",
+  "meta": {
+   "name": "Adebayo Fashion",
+   "tagline": "Made-to-measure and ready-to-wear, cut in Lagos",
+   "description": "Agbadas, senator suits and evening wear made to your measurements in Lagos, delivered anywhere in Nigeria.",
+   "locale": "en",
+   "currency": "NGN"
+  },
+  "theme": {
+   "style": "atelier",
+   "fonts": "editorial-serif",
+   "palette": {
+    "primary": "#1e2b57",
+    "accent": "#9c6b14",
+    "background": "#f1f0ed",
+    "surface": "#e4e2dc",
+    "text": "#15171c",
+    "muted": "#5d6068"
+   },
+   "radius": "none",
+   "density": "spacious",
+   "buttons": "solid",
+   "motion": "subtle"
+  },
+  "nav": [
+   {
+    "label": "Home",
+    "pageSlug": ""
+   },
+   {
+    "label": "Shop",
+    "pageSlug": "shop"
+   },
+   {
+    "label": "Bespoke",
+    "pageSlug": "bespoke"
+   }
+  ],
+  "headerCta": {
+   "label": "Book a fitting",
+   "action": {
+    "kind": "whatsapp",
+    "message": "Hello Adebayo Fashion, I would like to book a fitting."
+   }
+  },
+  "contact": {
+   "whatsapp": "2348100000001",
+   "phone": "+234 810 000 0001",
+   "email": "studio@adebayofashion.example",
+   "address": "Suite 4, 31 Admiralty Way, Lekki Phase 1, Lagos",
+   "hours": [
+    {
+     "days": "Monday to Friday",
+     "hours": "10am to 7pm"
+    },
+    {
+     "days": "Saturday",
+     "hours": "10am to 5pm"
+    },
+    {
+     "days": "Sunday",
+     "hours": "By appointment"
+    }
+   ],
+   "social": [
+    {
+     "network": "instagram",
+     "url": "https://instagram.com/adebayofashion"
+    },
+    {
+     "network": "tiktok",
+     "url": "https://tiktok.com/@adebayofashion"
+    }
+   ]
+  },
+  "chat": {
+   "enabled": true,
+   "greeting": "Welcome to Adebayo Fashion. Ask about fabrics, sizes or delivery."
+  },
+  "commerce": {
+   "checkout": false
+  },
+  "footer": {
+   "note": "Cut and sewn in Lagos since 2011.",
+   "showPoweredBy": true
+  },
+  "pages": [
+   {
+    "id": "home",
+    "slug": "",
+    "title": "Home",
+    "description": "Made-to-measure agbadas, senator suits and evening wear from a Lagos atelier.",
+    "sections": [
+     {
+      "id": "hero",
+      "type": "hero",
+      "variant": "split",
+      "tone": "default",
+      "eyebrow": "Autumn collection, Lagos",
+      "heading": "Cut in Lagos. Worn everywhere you are invited.",
+      "subheading": "Agbadas, senator suits and evening dresses made to your measurements in five working days, or ready to wear from the rail.",
+      "primaryCta": {
+       "label": "Shop the collection",
+       "action": {
+        "kind": "link",
+        "href": "/shop"
+       }
+      },
+      "secondaryCta": {
+       "label": "Book a fitting",
+       "action": {
+        "kind": "whatsapp",
+        "message": "Hello Adebayo Fashion, I would like to book a fitting."
+       }
+      },
+      "image": {
+       "src": "/assets/adebayo-fashion/hero.svg",
+       "alt": "A tailored indigo agbada hanging in the Lekki studio"
+      },
+      "badges": [
+       "Delivery across Nigeria",
+       "Free alterations for 30 days"
+      ]
+     },
+     {
+      "id": "new-in",
+      "type": "product_grid",
+      "variant": "editorial",
+      "tone": "default",
+      "eyebrow": "New this season",
+      "heading": "Pieces we are sewing this week",
+      "subheading": "Every piece is cut from fabric we pick ourselves at Balogun and Idumota, then finished by hand.",
+      "columns": 3,
+      "itemAction": "whatsapp",
+      "itemActionLabel": "Order on WhatsApp",
+      "items": [
+       {
+        "id": "oba-agbada",
+        "name": "Oba agbada in indigo adire",
+        "description": "Three-piece agbada, hand-dyed adire from Abeokuta, embroidered neckline.",
+        "price": {
+         "amount": 185000,
+         "currency": "NGN"
+        },
+        "badge": "New",
+        "image": {
+         "src": "/assets/adebayo-fashion/agbada.svg",
+         "alt": "Indigo adire agbada"
+        }
+       },
+       {
+        "id": "senator-charcoal",
+        "name": "Senator two-piece in charcoal",
+        "description": "Soft wool-blend, slim cut, finished with horn buttons.",
+        "price": {
+         "amount": 98000,
+         "currency": "NGN"
+        },
+        "image": {
+         "src": "/assets/adebayo-fashion/senator.svg",
+         "alt": "Charcoal senator suit"
+        }
+       },
+       {
+        "id": "iyabo-gown",
+        "name": "Iyabo wrap gown in ankara",
+        "description": "Floor-length wrap with a structured shoulder. Made in your size.",
+        "price": {
+         "amount": 120000,
+         "currency": "NGN"
+        },
+        "image": {
+         "src": "/assets/adebayo-fashion/gown.svg",
+         "alt": "Ankara wrap gown"
+        }
+       }
+      ]
+     },
+     {
+      "id": "story",
+      "type": "about",
+      "variant": "split",
+      "tone": "surface",
+      "eyebrow": "The studio",
+      "heading": "A tailor's table in Lekki, a decade of weddings and naming ceremonies",
+      "paragraphs": [
+       "Adebayo Fashion started in 2011 with one sewing machine in Yaba and a promise: if the fit is wrong, we fix it until it is right. Today a team of eleven tailors cuts every piece in our Lekki studio.",
+       "We do not outsource. You meet the person who measures you, the person who cuts your cloth, and the person who hands over your order."
+      ],
+      "image": {
+       "src": "/assets/adebayo-fashion/studio.svg",
+       "alt": "Cutting table with chalk, shears and folded aso oke"
+      },
+      "stats": [
+       {
+        "value": "2011",
+        "label": "Founded in Yaba"
+       },
+       {
+        "value": "11",
+        "label": "Tailors on the team"
+       },
+       {
+        "value": "5 days",
+        "label": "Typical bespoke turnaround"
+       }
+      ]
+     },
+     {
+      "id": "how-we-work",
+      "type": "feature_list",
+      "variant": "list",
+      "tone": "default",
+      "eyebrow": "Why people come back",
+      "heading": "Made to be worn, not just photographed",
+      "items": [
+       {
+        "icon": "scissors",
+        "title": "Measured twice, cut once",
+        "body": "A fitting takes forty minutes and we keep your measurements on file, so reorders are one WhatsApp message."
+       },
+       {
+        "icon": "truck",
+        "title": "Delivered anywhere in Nigeria",
+        "body": "Lagos in a day, other states in two to three. We send a courier tracking link on WhatsApp."
+       },
+       {
+        "icon": "refresh",
+        "title": "Alterations are free for 30 days",
+        "body": "Lost weight before the wedding? Bring it back and we will take it in at no charge."
+       },
+       {
+        "icon": "shield",
+        "title": "Pay in two parts",
+        "body": "Half to start the cutting, the rest when you approve the finished piece."
+       }
+      ]
+     },
+     {
+      "id": "kind-words",
+      "type": "testimonials",
+      "variant": "quote",
+      "tone": "default",
+      "eyebrow": "Kind words",
+      "heading": "From people who wore it to the party",
+      "items": [
+       {
+        "quote": "My agbada was ready in five days for my brother's wedding in Ibadan. Three people asked who made it before I had even sat down.",
+        "author": "Tunde Bakare",
+        "role": "Lagos Island",
+        "rating": 5
+       },
+       {
+        "quote": "I sent my measurements from Abuja and it fit on the first try. That never happens.",
+        "author": "Ngozi Eze",
+        "role": "Abuja",
+        "rating": 5
+       },
+       {
+        "quote": "They finished my senator suit overnight when my flight changed. Calm, polite and the stitching is perfect.",
+        "author": "Kelechi Okoro",
+        "role": "Port Harcourt",
+        "rating": 5
+       }
+      ]
+     },
+     {
+      "id": "faq",
+      "type": "faq",
+      "variant": "accordion",
+      "tone": "surface",
+      "eyebrow": "Before you order",
+      "heading": "Questions we answer every week",
+      "items": [
+       {
+        "q": "How long does a bespoke piece take?",
+        "a": "Five working days for most agbadas and suits. Wedding sets with embroidery take ten. We will always tell you the date before you pay."
+       },
+       {
+        "q": "Can I order if I live outside Lagos?",
+        "a": "Yes. Send your measurements on WhatsApp (we have a guide), approve the fabric photos, and we ship by courier. Most orders outside Lagos arrive in two to three days."
+       },
+       {
+        "q": "How do I pay?",
+        "a": "Bank transfer or card link, sent on WhatsApp. For bespoke orders you pay half to start and half before delivery."
+       },
+       {
+        "q": "What if it does not fit?",
+        "a": "Alterations are free for 30 days. If we cannot make it right, we refund the balance."
+       }
+      ]
+     },
+     {
+      "id": "book",
+      "type": "cta_banner",
+      "variant": "centered",
+      "tone": "inverted",
+      "heading": "Your next occasion is closer than you think",
+      "body": "Tell us the date and the dress code. We will reply with fabrics and a price within the hour.",
+      "cta": {
+       "label": "Message us on WhatsApp",
+       "action": {
+        "kind": "whatsapp",
+        "message": "Hello Adebayo Fashion, I have an event coming up on "
+       }
+      },
+      "secondaryCta": {
+       "label": "Ask the assistant",
+       "action": {
+        "kind": "chat",
+        "prompt": "What fabrics do you have for a wedding guest agbada?"
+       }
+      }
+     },
+     {
+      "id": "visit",
+      "type": "contact",
+      "variant": "split",
+      "tone": "default",
+      "eyebrow": "Visit the studio",
+      "heading": "Come for a fitting",
+      "body": "Walk-ins are welcome on weekdays. Weekend fittings need an appointment.",
+      "showMap": true,
+      "showHours": true,
+      "showWhatsappButton": true,
+      "showChatButton": true
+     }
+    ]
+   },
+   {
+    "id": "shop",
+    "slug": "shop",
+    "title": "Shop",
+    "description": "Ready-to-wear agbadas, senator suits, dresses and accessories.",
+    "sections": [
+     {
+      "id": "shop-hero",
+      "type": "hero",
+      "variant": "centered",
+      "tone": "default",
+      "eyebrow": "Ready to wear",
+      "heading": "The rail, in your size by Friday",
+      "subheading": "Every piece below is in stock in Lekki. Tap order and we will confirm size and delivery on WhatsApp.",
+      "badges": [
+       "Lagos delivery in 24 hours",
+       "Pay on WhatsApp"
+      ]
+     },
+     {
+      "id": "rail",
+      "type": "product_grid",
+      "variant": "cards",
+      "tone": "default",
+      "heading": "All ready-to-wear",
+      "columns": 3,
+      "itemAction": "whatsapp",
+      "itemActionLabel": "Order on WhatsApp",
+      "items": [
+       {
+        "id": "oba-agbada-2",
+        "name": "Oba agbada in indigo adire",
+        "price": {
+         "amount": 185000,
+         "currency": "NGN"
+        },
+        "badge": "New",
+        "image": {
+         "src": "/assets/adebayo-fashion/agbada.svg",
+         "alt": "Indigo adire agbada"
+        }
+       },
+       {
+        "id": "senator-charcoal-2",
+        "name": "Senator two-piece in charcoal",
+        "price": {
+         "amount": 98000,
+         "currency": "NGN"
+        },
+        "image": {
+         "src": "/assets/adebayo-fashion/senator.svg",
+         "alt": "Charcoal senator suit"
+        }
+       },
+       {
+        "id": "iyabo-gown-2",
+        "name": "Iyabo wrap gown in ankara",
+        "price": {
+         "amount": 120000,
+         "currency": "NGN"
+        },
+        "image": {
+         "src": "/assets/adebayo-fashion/gown.svg",
+         "alt": "Ankara wrap gown"
+        }
+       },
+       {
+        "id": "lekki-shirt",
+        "name": "Lekki linen shirt in sand",
+        "price": {
+         "amount": 38500,
+         "currency": "NGN"
+        },
+        "image": {
+         "src": "/assets/adebayo-fashion/shirt.svg",
+         "alt": "Sand linen shirt"
+        }
+       },
+       {
+        "id": "gele-fila",
+        "name": "Gele and fila set in aso oke",
+        "price": {
+         "amount": 65000,
+         "currency": "NGN"
+        },
+        "badge": "Only 3 left",
+        "image": {
+         "src": "/assets/adebayo-fashion/gele.svg",
+         "alt": "Aso oke gele and fila"
+        }
+       },
+       {
+        "id": "ada-kaftan",
+        "name": "Ada evening kaftan in emerald",
+        "price": {
+         "amount": 142000,
+         "currency": "NGN"
+        },
+        "image": {
+         "src": "/assets/adebayo-fashion/kaftan.svg",
+         "alt": "Emerald evening kaftan"
+        }
+       }
+      ]
+     },
+     {
+      "id": "shop-cta",
+      "type": "cta_banner",
+      "variant": "split",
+      "tone": "surface",
+      "heading": "Not in your size? We will cut it.",
+      "body": "Any ready-to-wear piece can be made to measure in five working days.",
+      "cta": {
+       "label": "Ask about sizing",
+       "action": {
+        "kind": "chat",
+        "prompt": "Can you make the Oba agbada in my size?"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "id": "bespoke",
+    "slug": "bespoke",
+    "title": "Bespoke",
+    "description": "How a made-to-measure order works, from the first fitting to delivery.",
+    "sections": [
+     {
+      "id": "bespoke-hero",
+      "type": "hero",
+      "variant": "editorial",
+      "tone": "default",
+      "eyebrow": "Made to measure",
+      "heading": "One fitting. Five days. Yours alone.",
+      "subheading": "Choose the cloth, the cut and the finish. We take the measurements, cut the pattern and sew it start to finish in-house.",
+      "primaryCta": {
+       "label": "Book a fitting",
+       "action": {
+        "kind": "whatsapp",
+        "message": "Hello Adebayo Fashion, I would like to book a bespoke fitting."
+       }
+      },
+      "image": {
+       "src": "/assets/adebayo-fashion/rolls.svg",
+       "alt": "Tailor marking a pattern on aso oke cloth"
+      }
+     },
+     {
+      "id": "prices",
+      "type": "price_list",
+      "variant": "list",
+      "tone": "surface",
+      "eyebrow": "Starting prices",
+      "heading": "What a bespoke piece costs",
+      "groups": [
+       {
+        "title": "Menswear",
+        "items": [
+         {
+          "name": "Senator suit",
+          "description": "Two-piece, lined, your choice of cloth.",
+          "price": {
+           "amount": 85000,
+           "currency": "NGN"
+          },
+          "detail": "5 days"
+         },
+         {
+          "name": "Agbada, three-piece",
+          "description": "With embroidery on the neckline and sleeves.",
+          "price": {
+           "amount": 160000,
+           "currency": "NGN"
+          },
+          "detail": "7 days"
+         },
+         {
+          "name": "Kaftan",
+          "price": {
+           "amount": 55000,
+           "currency": "NGN"
+          },
+          "detail": "4 days"
+         }
+        ]
+       },
+       {
+        "title": "Womenswear",
+        "items": [
+         {
+          "name": "Evening gown",
+          "description": "Corset-boned bodice, fitted twice.",
+          "price": {
+           "amount": 140000,
+           "currency": "NGN"
+          },
+          "detail": "10 days"
+         },
+         {
+          "name": "Iro and buba",
+          "price": {
+           "amount": 70000,
+           "currency": "NGN"
+          },
+          "detail": "6 days"
+         },
+         {
+          "name": "Wedding guest set",
+          "price": {
+           "amount": 95000,
+           "currency": "NGN"
+          },
+          "detail": "6 days"
+         }
+        ]
+       }
+      ],
+      "cta": {
+       "label": "Get an exact quote",
+       "action": {
+        "kind": "whatsapp",
+        "message": "Hello Adebayo Fashion, please quote me for "
+       }
+      }
+     },
+     {
+      "id": "numbers",
+      "type": "stats",
+      "variant": "row",
+      "tone": "default",
+      "items": [
+       {
+        "value": "40 min",
+        "label": "for your first fitting"
+       },
+       {
+        "value": "2",
+        "label": "fittings before we finish"
+       },
+       {
+        "value": "30 days",
+        "label": "of free alterations"
+       }
+      ]
+     },
+     {
+      "id": "bespoke-contact",
+      "type": "contact",
+      "variant": "card",
+      "tone": "surface",
+      "heading": "Start with a message",
+      "body": "Tell us what the occasion is. We will suggest cloth and book a fitting.",
+      "showMap": false,
+      "showHours": true,
+      "showWhatsappButton": true,
+      "showChatButton": true
+     }
+    ]
+   }
+  ]
+ }
+}

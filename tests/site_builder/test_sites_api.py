@@ -445,14 +445,14 @@ def test_restore_writes_a_new_draft_version_and_leaves_the_published_one_alone(
         db_session,
         tenant,
         site["id"],
-        spec=spec(meta={"name": "First", "locale": "en", "currency": "NGN"}),
+        spec=spec(meta={**spec()["meta"], "name": "First"}),
     )
     pg_client.post(f"{URL}/{site['id']}/publish", headers=headers)
     v2 = add_version(
         db_session,
         tenant,
         site["id"],
-        spec=spec(meta={"name": "Second", "locale": "en", "currency": "NGN"}),
+        spec=spec(meta={**spec()["meta"], "name": "Second"}),
     )
 
     r = pg_client.post(

@@ -1,0 +1,609 @@
+{
+ "description": "Every section type with every variant, across both pages and all four tones.",
+ "spec": {
+  "schema_version": 1,
+  "slug": "demo-shop",
+  "meta": {
+   "name": "Demo Shop",
+   "tagline": "Things made well",
+   "description": "A demo shop used by the contract corpus.",
+   "locale": "en",
+   "currency": "NGN"
+  },
+  "theme": {
+   "style": "atelier",
+   "fonts": "editorial-serif",
+   "palette": {
+    "primary": "#1e2b57",
+    "accent": "#9c6b14",
+    "background": "#f1f0ed",
+    "surface": "#e4e2dc",
+    "text": "#15171c",
+    "muted": "#5d6068"
+   },
+   "radius": "sm",
+   "density": "comfortable",
+   "buttons": "solid",
+   "motion": "subtle"
+  },
+  "nav": [
+   {
+    "label": "Home",
+    "pageSlug": ""
+   },
+   {
+    "label": "About",
+    "pageSlug": "about"
+   }
+  ],
+  "headerCta": {
+   "label": "Order now",
+   "action": {
+    "kind": "whatsapp",
+    "message": "Hello"
+   }
+  },
+  "contact": {
+   "whatsapp": "2348100000001",
+   "phone": "+234 810 000 0001",
+   "email": "hello@demo.example",
+   "address": "1 Demo Street, Lagos",
+   "hours": [
+    {
+     "days": "Mon to Sat",
+     "hours": "9am to 6pm"
+    }
+   ],
+   "social": [
+    {
+     "network": "instagram",
+     "url": "https://instagram.com/demo"
+    }
+   ]
+  },
+  "chat": {
+   "enabled": true,
+   "greeting": "Hi, how can I help?"
+  },
+  "commerce": {
+   "checkout": false
+  },
+  "footer": {
+   "showPoweredBy": true
+  },
+  "pages": [
+   {
+    "id": "home",
+    "slug": "",
+    "title": "Home",
+    "description": "Demo home page",
+    "sections": [
+     {
+      "id": "hero-1",
+      "tone": "default",
+      "type": "hero",
+      "variant": "split",
+      "heading": "Hero split",
+      "image": {
+       "src": "/assets/demo/h.svg",
+       "alt": "Demo image h"
+      },
+      "badges": []
+     },
+     {
+      "id": "hero-2",
+      "tone": "surface",
+      "type": "hero",
+      "variant": "centered",
+      "heading": "Hero centered",
+      "image": {
+       "src": "/assets/demo/h.svg",
+       "alt": "Demo image h"
+      },
+      "badges": []
+     },
+     {
+      "id": "hero-3",
+      "tone": "primary",
+      "type": "hero",
+      "variant": "fullbleed",
+      "heading": "Hero fullbleed",
+      "image": {
+       "src": "/assets/demo/h.svg",
+       "alt": "Demo image h"
+      },
+      "badges": []
+     },
+     {
+      "id": "hero-4",
+      "tone": "inverted",
+      "type": "hero",
+      "variant": "editorial",
+      "heading": "Hero editorial",
+      "image": {
+       "src": "/assets/demo/h.svg",
+       "alt": "Demo image h"
+      },
+      "badges": []
+     },
+     {
+      "id": "grid-5",
+      "tone": "default",
+      "type": "product_grid",
+      "variant": "cards",
+      "heading": "Grid cards",
+      "columns": 2,
+      "items": [
+       {
+        "id": "i1",
+        "name": "Item 1",
+        "price": {
+         "amount": 1000,
+         "currency": "NGN"
+        }
+       },
+       {
+        "id": "i2",
+        "name": "Item 2",
+        "price": {
+         "amount": 2000,
+         "currency": "NGN"
+        }
+       },
+       {
+        "id": "i3",
+        "name": "Item 3",
+        "price": {
+         "amount": 3000,
+         "currency": "NGN"
+        }
+       }
+      ],
+      "itemAction": "chat",
+      "itemActionLabel": "Ask"
+     },
+     {
+      "id": "grid-6",
+      "tone": "surface",
+      "type": "product_grid",
+      "variant": "editorial",
+      "heading": "Grid editorial",
+      "columns": 2,
+      "items": [
+       {
+        "id": "i1",
+        "name": "Item 1",
+        "price": {
+         "amount": 1000,
+         "currency": "NGN"
+        }
+       },
+       {
+        "id": "i2",
+        "name": "Item 2",
+        "price": {
+         "amount": 2000,
+         "currency": "NGN"
+        }
+       },
+       {
+        "id": "i3",
+        "name": "Item 3",
+        "price": {
+         "amount": 3000,
+         "currency": "NGN"
+        }
+       }
+      ],
+      "itemAction": "chat",
+      "itemActionLabel": "Ask"
+     },
+     {
+      "id": "grid-7",
+      "tone": "primary",
+      "type": "product_grid",
+      "variant": "compact",
+      "heading": "Grid compact",
+      "columns": 2,
+      "items": [
+       {
+        "id": "i1",
+        "name": "Item 1",
+        "price": {
+         "amount": 1000,
+         "currency": "NGN"
+        }
+       },
+       {
+        "id": "i2",
+        "name": "Item 2",
+        "price": {
+         "amount": 2000,
+         "currency": "NGN"
+        }
+       },
+       {
+        "id": "i3",
+        "name": "Item 3",
+        "price": {
+         "amount": 3000,
+         "currency": "NGN"
+        }
+       }
+      ],
+      "itemAction": "chat",
+      "itemActionLabel": "Ask"
+     },
+     {
+      "id": "features-8",
+      "tone": "inverted",
+      "type": "feature_list",
+      "variant": "cards",
+      "heading": "Features cards",
+      "items": [
+       {
+        "icon": "star",
+        "title": "One",
+        "body": "Body"
+       },
+       {
+        "icon": "heart",
+        "title": "Two",
+        "body": "Body"
+       }
+      ]
+     },
+     {
+      "id": "features-9",
+      "tone": "default",
+      "type": "feature_list",
+      "variant": "icons",
+      "heading": "Features icons",
+      "items": [
+       {
+        "icon": "star",
+        "title": "One",
+        "body": "Body"
+       },
+       {
+        "icon": "heart",
+        "title": "Two",
+        "body": "Body"
+       }
+      ]
+     },
+     {
+      "id": "features-10",
+      "tone": "surface",
+      "type": "feature_list",
+      "variant": "list",
+      "heading": "Features list",
+      "items": [
+       {
+        "icon": "star",
+        "title": "One",
+        "body": "Body"
+       },
+       {
+        "icon": "heart",
+        "title": "Two",
+        "body": "Body"
+       }
+      ]
+     },
+     {
+      "id": "about-11",
+      "tone": "primary",
+      "type": "about",
+      "variant": "split",
+      "heading": "About split",
+      "paragraphs": [
+       "Text"
+      ],
+      "stats": []
+     },
+     {
+      "id": "about-12",
+      "tone": "inverted",
+      "type": "about",
+      "variant": "centered",
+      "heading": "About centered",
+      "paragraphs": [
+       "Text"
+      ],
+      "stats": []
+     },
+     {
+      "id": "gallery-13",
+      "tone": "default",
+      "type": "gallery",
+      "variant": "grid",
+      "images": [
+       {
+        "src": "/assets/demo/a.svg",
+        "alt": "Demo image a"
+       },
+       {
+        "src": "/assets/demo/b.svg",
+        "alt": "Demo image b"
+       },
+       {
+        "src": "/assets/demo/c.svg",
+        "alt": "Demo image c"
+       }
+      ]
+     },
+     {
+      "id": "gallery-14",
+      "tone": "surface",
+      "type": "gallery",
+      "variant": "masonry",
+      "images": [
+       {
+        "src": "/assets/demo/a.svg",
+        "alt": "Demo image a"
+       },
+       {
+        "src": "/assets/demo/b.svg",
+        "alt": "Demo image b"
+       },
+       {
+        "src": "/assets/demo/c.svg",
+        "alt": "Demo image c"
+       }
+      ]
+     },
+     {
+      "id": "gallery-15",
+      "tone": "primary",
+      "type": "gallery",
+      "variant": "strip",
+      "images": [
+       {
+        "src": "/assets/demo/a.svg",
+        "alt": "Demo image a"
+       },
+       {
+        "src": "/assets/demo/b.svg",
+        "alt": "Demo image b"
+       },
+       {
+        "src": "/assets/demo/c.svg",
+        "alt": "Demo image c"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "about",
+    "slug": "about",
+    "title": "About",
+    "sections": [
+     {
+      "id": "reviews-16",
+      "tone": "inverted",
+      "type": "testimonials",
+      "variant": "cards",
+      "heading": "Reviews cards",
+      "items": [
+       {
+        "quote": "Great",
+        "author": "A. Buyer",
+        "rating": 5
+       }
+      ]
+     },
+     {
+      "id": "reviews-17",
+      "tone": "default",
+      "type": "testimonials",
+      "variant": "quote",
+      "heading": "Reviews quote",
+      "items": [
+       {
+        "quote": "Great",
+        "author": "A. Buyer",
+        "rating": 5
+       }
+      ]
+     },
+     {
+      "id": "reviews-18",
+      "tone": "surface",
+      "type": "testimonials",
+      "variant": "wall",
+      "heading": "Reviews wall",
+      "items": [
+       {
+        "quote": "Great",
+        "author": "A. Buyer",
+        "rating": 5
+       }
+      ]
+     },
+     {
+      "id": "faq-19",
+      "tone": "primary",
+      "type": "faq",
+      "variant": "accordion",
+      "heading": "FAQ accordion",
+      "items": [
+       {
+        "q": "Q1?",
+        "a": "A1"
+       },
+       {
+        "q": "Q2?",
+        "a": "A2"
+       }
+      ]
+     },
+     {
+      "id": "faq-20",
+      "tone": "inverted",
+      "type": "faq",
+      "variant": "two_column",
+      "heading": "FAQ two_column",
+      "items": [
+       {
+        "q": "Q1?",
+        "a": "A1"
+       },
+       {
+        "q": "Q2?",
+        "a": "A2"
+       }
+      ]
+     },
+     {
+      "id": "cta-21",
+      "tone": "default",
+      "type": "cta_banner",
+      "variant": "centered",
+      "heading": "CTA centered",
+      "cta": {
+       "label": "Go",
+       "action": {
+        "kind": "call"
+       }
+      }
+     },
+     {
+      "id": "cta-22",
+      "tone": "surface",
+      "type": "cta_banner",
+      "variant": "split",
+      "heading": "CTA split",
+      "cta": {
+       "label": "Go",
+       "action": {
+        "kind": "call"
+       }
+      }
+     },
+     {
+      "id": "contact-23",
+      "tone": "primary",
+      "type": "contact",
+      "variant": "split",
+      "heading": "Contact split",
+      "showMap": true,
+      "showHours": true,
+      "showWhatsappButton": true,
+      "showChatButton": false
+     },
+     {
+      "id": "contact-24",
+      "tone": "inverted",
+      "type": "contact",
+      "variant": "card",
+      "heading": "Contact card",
+      "showMap": true,
+      "showHours": true,
+      "showWhatsappButton": true,
+      "showChatButton": false
+     },
+     {
+      "id": "prices-25",
+      "tone": "default",
+      "type": "price_list",
+      "variant": "columns",
+      "heading": "Prices columns",
+      "groups": [
+       {
+        "title": "Group",
+        "items": [
+         {
+          "name": "Service",
+          "price": {
+           "amount": 5000,
+           "currency": "NGN"
+          },
+          "detail": "45 min"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "prices-26",
+      "tone": "surface",
+      "type": "price_list",
+      "variant": "list",
+      "heading": "Prices list",
+      "groups": [
+       {
+        "title": "Group",
+        "items": [
+         {
+          "name": "Service",
+          "price": {
+           "amount": 5000,
+           "currency": "NGN"
+          },
+          "detail": "45 min"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "prices-27",
+      "tone": "primary",
+      "type": "price_list",
+      "variant": "cards",
+      "heading": "Prices cards",
+      "groups": [
+       {
+        "title": "Group",
+        "items": [
+         {
+          "name": "Service",
+          "price": {
+           "amount": 5000,
+           "currency": "NGN"
+          },
+          "detail": "45 min"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "stats-28",
+      "tone": "inverted",
+      "type": "stats",
+      "variant": "row",
+      "items": [
+       {
+        "value": "1",
+        "label": "one"
+       },
+       {
+        "value": "2",
+        "label": "two"
+       }
+      ]
+     },
+     {
+      "id": "stats-29",
+      "tone": "default",
+      "type": "stats",
+      "variant": "cards",
+      "items": [
+       {
+        "value": "1",
+        "label": "one"
+       },
+       {
+        "value": "2",
+        "label": "two"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

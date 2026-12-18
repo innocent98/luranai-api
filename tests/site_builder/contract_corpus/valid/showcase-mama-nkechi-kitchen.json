@@ -1,0 +1,568 @@
+{
+ "description": "Hand-authored showcase site mama-nkechi-kitchen (multi-page, real-world content).",
+ "spec": {
+  "schema_version": 1,
+  "slug": "mama-nkechi-kitchen",
+  "meta": {
+   "name": "Mama Nkechi's Kitchen",
+   "tagline": "Home cooking from Yaba, delivered hot across Lagos Mainland",
+   "description": "Party jollof, egusi, suya and small chops cooked fresh every morning in Yaba. Order on WhatsApp for delivery or event trays.",
+   "locale": "en",
+   "currency": "NGN"
+  },
+  "theme": {
+   "style": "bloom",
+   "fonts": "friendly-rounded",
+   "palette": {
+    "primary": "#c83a22",
+    "accent": "#1f7a4c",
+    "background": "#fffaf5",
+    "surface": "#ffe6d9",
+    "text": "#2c1a12",
+    "muted": "#6e5348"
+   },
+   "radius": "lg",
+   "density": "comfortable",
+   "buttons": "pill",
+   "motion": "lively"
+  },
+  "nav": [
+   {
+    "label": "Home",
+    "pageSlug": ""
+   },
+   {
+    "label": "Menu",
+    "pageSlug": "menu"
+   }
+  ],
+  "headerCta": {
+   "label": "Order now",
+   "action": {
+    "kind": "whatsapp",
+    "message": "Hello Mama Nkechi, I would like to place an order."
+   }
+  },
+  "contact": {
+   "whatsapp": "2348100000002",
+   "phone": "+234 810 000 0002",
+   "email": "orders@mamankechi.example",
+   "address": "12 Herbert Macaulay Way, Yaba, Lagos",
+   "hours": [
+    {
+     "days": "Monday to Saturday",
+     "hours": "8am to 8pm"
+    },
+    {
+     "days": "Sunday",
+     "hours": "12pm to 6pm"
+    }
+   ],
+   "social": [
+    {
+     "network": "instagram",
+     "url": "https://instagram.com/mamankechikitchen"
+    },
+    {
+     "network": "facebook",
+     "url": "https://facebook.com/mamankechikitchen"
+    }
+   ]
+  },
+  "chat": {
+   "enabled": true,
+   "greeting": "Good day! Hungry? Ask me what is hot today."
+  },
+  "commerce": {
+   "checkout": false
+  },
+  "footer": {
+   "note": "Cooked fresh, never reheated.",
+   "showPoweredBy": true
+  },
+  "pages": [
+   {
+    "id": "home",
+    "slug": "",
+    "title": "Home",
+    "description": "Party jollof, egusi, suya and small chops cooked fresh every day in Yaba, Lagos.",
+    "sections": [
+     {
+      "id": "hero",
+      "type": "hero",
+      "variant": "split",
+      "tone": "default",
+      "eyebrow": "Fresh out of the pot in Yaba",
+      "heading": "Jollof the way Mama makes it",
+      "subheading": "Smoky party jollof, egusi with pounded yam, peppered suya and small chops. Cooked every morning, on your table in 45 minutes.",
+      "primaryCta": {
+       "label": "Order on WhatsApp",
+       "action": {
+        "kind": "whatsapp",
+        "message": "Hello Mama Nkechi, I would like to order lunch today."
+       }
+      },
+      "secondaryCta": {
+       "label": "See the menu",
+       "action": {
+        "kind": "link",
+        "href": "/menu"
+       }
+      },
+      "image": {
+       "src": "/assets/mama-nkechi-kitchen/hero.svg",
+       "alt": "A gingham table with jollof rice, egusi soup with pounded yam and zobo"
+      },
+      "badges": [
+       "Delivery in Yaba, Surulere and Ikeja",
+       "No reheated food"
+      ]
+     },
+     {
+      "id": "favourites",
+      "type": "product_grid",
+      "variant": "cards",
+      "tone": "default",
+      "eyebrow": "Today's favourites",
+      "heading": "What the neighbourhood orders most",
+      "columns": 3,
+      "itemAction": "whatsapp",
+      "itemActionLabel": "Order this",
+      "items": [
+       {
+        "id": "jollof",
+        "name": "Party jollof with chicken",
+        "description": "Smoky long-grain jollof, fried plantain and a quarter chicken.",
+        "price": {
+         "amount": 4500,
+         "currency": "NGN"
+        },
+        "badge": "Bestseller",
+        "image": {
+         "src": "/assets/mama-nkechi-kitchen/jollof.svg",
+         "alt": "Plate of party jollof with chicken and plantain"
+        }
+       },
+       {
+        "id": "egusi",
+        "name": "Egusi with pounded yam",
+        "description": "Thick egusi with ponmo and stockfish, one fresh wrap of pounded yam.",
+        "price": {
+         "amount": 5000,
+         "currency": "NGN"
+        },
+        "image": {
+         "src": "/assets/mama-nkechi-kitchen/egusi.svg",
+         "alt": "Bowl of egusi soup with pounded yam"
+        }
+       },
+       {
+        "id": "suya",
+        "name": "Beef suya, 10 sticks",
+        "description": "Yaji-dusted and grilled over charcoal, with onions and tomato.",
+        "price": {
+         "amount": 6000,
+         "currency": "NGN"
+        },
+        "badge": "Hot today",
+        "image": {
+         "src": "/assets/mama-nkechi-kitchen/suya.svg",
+         "alt": "Tray of beef suya with onions"
+        }
+       }
+      ]
+     },
+     {
+      "id": "why",
+      "type": "feature_list",
+      "variant": "cards",
+      "tone": "surface",
+      "eyebrow": "How we cook",
+      "heading": "Slow pot, honest pepper, no shortcuts",
+      "items": [
+       {
+        "icon": "clock",
+        "title": "Cooked every morning",
+        "body": "The pots go on at 6am. When it is finished, it is finished. We do not reheat yesterday."
+       },
+       {
+        "icon": "truck",
+        "title": "Hot to your door",
+        "body": "Our riders cover Yaba, Surulere, Ikeja and Gbagada. Most orders arrive in 45 minutes."
+       },
+       {
+        "icon": "users",
+        "title": "Trays for any crowd",
+        "body": "Naming ceremonies, office lunches, burial receptions. We feed 20 to 500 people."
+       },
+       {
+        "icon": "heart",
+        "title": "Pepper on your terms",
+        "body": "Tell us mild, medium or 'bring tissue'. We season each pot the way you ask."
+       }
+      ]
+     },
+     {
+      "id": "story",
+      "type": "about",
+      "variant": "split",
+      "tone": "default",
+      "eyebrow": "Meet Mama",
+      "heading": "Fourteen years of feeding Yaba",
+      "paragraphs": [
+       "Nkechi Okonkwo started cooking for her neighbours on Herbert Macaulay Way in 2011, three pots and one gas cooker. People kept asking for more, so the third pot became a kitchen and the kitchen became a team of nine.",
+       "The recipe has not changed: fresh tomatoes blended in the morning, a proper bottom-pot smokiness, and pepper that arrives politely and then stays."
+      ],
+      "image": {
+       "src": "/assets/mama-nkechi-kitchen/kitchen.svg",
+       "alt": "A big pot of jollof rice with a ladle"
+      },
+      "stats": [
+       {
+        "value": "14 yrs",
+        "label": "of daily cooking"
+       },
+       {
+        "value": "9",
+        "label": "people in the kitchen"
+       },
+       {
+        "value": "500",
+        "label": "plates, our biggest tray"
+       }
+      ]
+     },
+     {
+      "id": "gallery",
+      "type": "gallery",
+      "variant": "masonry",
+      "tone": "default",
+      "heading": "From the pass this week",
+      "images": [
+       {
+        "src": "/assets/mama-nkechi-kitchen/gal-1.svg",
+        "alt": "Close-up of party jollof",
+        "caption": "Party jollof"
+       },
+       {
+        "src": "/assets/mama-nkechi-kitchen/gal-2.svg",
+        "alt": "Suya on a newspaper tray",
+        "caption": "Suya, off the grill"
+       },
+       {
+        "src": "/assets/mama-nkechi-kitchen/gal-3.svg",
+        "alt": "Small chops board",
+        "caption": "Small chops board"
+       },
+       {
+        "src": "/assets/mama-nkechi-kitchen/gal-4.svg",
+        "alt": "Two glasses of zobo",
+        "caption": "Cold zobo"
+       },
+       {
+        "src": "/assets/mama-nkechi-kitchen/gal-5.svg",
+        "alt": "Egusi with pounded yam",
+        "caption": "Egusi and pounded yam"
+       },
+       {
+        "src": "/assets/mama-nkechi-kitchen/gal-6.svg",
+        "alt": "Party tray with jollof and fried rice",
+        "caption": "Office lunch tray"
+       }
+      ]
+     },
+     {
+      "id": "reviews",
+      "type": "testimonials",
+      "variant": "wall",
+      "tone": "surface",
+      "heading": "People who came back for seconds",
+      "items": [
+       {
+        "quote": "I ordered 60 plates for my mother's 70th. Not one complaint, and three aunties asked for the recipe.",
+        "author": "Chioma A.",
+        "role": "Surulere",
+        "rating": 5
+       },
+       {
+        "quote": "The suya is the real thing. Proper yaji, proper smoke.",
+        "author": "Yusuf B.",
+        "role": "Yaba",
+        "rating": 5
+       },
+       {
+        "quote": "We order Friday lunch for the whole office. Always on time, always hot, and they remember who wants less pepper.",
+        "author": "Folake O.",
+        "role": "Ikeja",
+        "rating": 5
+       },
+       {
+        "quote": "Egusi like my grandmother's. I nearly cried.",
+        "author": "Emeka N.",
+        "role": "Gbagada",
+        "rating": 5
+       }
+      ]
+     },
+     {
+      "id": "faq",
+      "type": "faq",
+      "variant": "two_column",
+      "tone": "default",
+      "heading": "Before you order",
+      "items": [
+       {
+        "q": "How fast is delivery?",
+        "a": "Most orders reach Yaba, Surulere and Ikeja in about 45 minutes. Bigger trays need to be ordered a day ahead."
+       },
+       {
+        "q": "Do you cook for events?",
+        "a": "Yes. We cater naming ceremonies, birthdays and burials from 20 to 500 guests. Message us the date, headcount and location for a quote."
+       },
+       {
+        "q": "Can I choose how hot the pepper is?",
+        "a": "Always. Tell us mild, medium or hot when you order and we will season it that way."
+       },
+       {
+        "q": "How do I pay?",
+        "a": "Bank transfer or pay on delivery for orders under ₦20,000. Event trays need a 50% deposit."
+       }
+      ]
+     },
+     {
+      "id": "cta",
+      "type": "cta_banner",
+      "variant": "centered",
+      "tone": "primary",
+      "heading": "Hungry? The pots are on.",
+      "body": "Send us your order on WhatsApp and we will confirm the total and delivery time in minutes.",
+      "cta": {
+       "label": "Order on WhatsApp",
+       "action": {
+        "kind": "whatsapp",
+        "message": "Hello Mama Nkechi, I would like to order "
+       }
+      },
+      "secondaryCta": {
+       "label": "Ask the assistant",
+       "action": {
+        "kind": "chat",
+        "prompt": "What is cooking today and what does it cost?"
+       }
+      }
+     },
+     {
+      "id": "contact",
+      "type": "contact",
+      "variant": "card",
+      "tone": "default",
+      "heading": "Find the kitchen",
+      "body": "Pick up from Yaba, or we bring it to you.",
+      "showMap": true,
+      "showHours": true,
+      "showWhatsappButton": true,
+      "showChatButton": true
+     }
+    ]
+   },
+   {
+    "id": "menu",
+    "slug": "menu",
+    "title": "Menu",
+    "description": "The full menu with prices: rice, soups and swallow, grill and small chops, drinks.",
+    "sections": [
+     {
+      "id": "menu-hero",
+      "type": "hero",
+      "variant": "centered",
+      "tone": "default",
+      "eyebrow": "Updated this morning",
+      "heading": "The full menu",
+      "subheading": "Prices are per plate unless stated. Party trays for 20 and above are on the last page of this menu.",
+      "badges": [
+       "Free delivery above ₦15,000",
+       "Ask for your pepper level"
+      ]
+     },
+     {
+      "id": "menu-list",
+      "type": "price_list",
+      "variant": "cards",
+      "tone": "default",
+      "heading": "What we are cooking",
+      "groups": [
+       {
+        "title": "Rice and sides",
+        "items": [
+         {
+          "name": "Party jollof",
+          "description": "With fried plantain and coleslaw.",
+          "price": {
+           "amount": 3000,
+           "currency": "NGN"
+          }
+         },
+         {
+          "name": "Jollof with chicken",
+          "description": "Quarter chicken, plantain, coleslaw.",
+          "price": {
+           "amount": 4500,
+           "currency": "NGN"
+          }
+         },
+         {
+          "name": "Fried rice with turkey",
+          "description": "Peas, carrots, spring onion.",
+          "price": {
+           "amount": 5500,
+           "currency": "NGN"
+          }
+         },
+         {
+          "name": "Ofada rice and ayamase",
+          "description": "Green pepper stew, assorted meats.",
+          "price": {
+           "amount": 5000,
+           "currency": "NGN"
+          }
+         }
+        ]
+       },
+       {
+        "title": "Soups and swallow",
+        "items": [
+         {
+          "name": "Egusi with pounded yam",
+          "description": "Ponmo, stockfish, beef.",
+          "price": {
+           "amount": 5000,
+           "currency": "NGN"
+          }
+         },
+         {
+          "name": "Efo riro with eba",
+          "description": "Spinach stew, assorted meat.",
+          "price": {
+           "amount": 4500,
+           "currency": "NGN"
+          }
+         },
+         {
+          "name": "Okra with amala",
+          "description": "Ewedu and gbegiri on request.",
+          "price": {
+           "amount": 4500,
+           "currency": "NGN"
+          }
+         },
+         {
+          "name": "Pepper soup, goat meat",
+          "description": "Hot, thin and clear.",
+          "price": {
+           "amount": 4000,
+           "currency": "NGN"
+          }
+         }
+        ]
+       },
+       {
+        "title": "Grill and small chops",
+        "items": [
+         {
+          "name": "Beef suya, 10 sticks",
+          "description": "With onions, tomato and extra yaji.",
+          "price": {
+           "amount": 6000,
+           "currency": "NGN"
+          }
+         },
+         {
+          "name": "Peppered gizzard",
+          "price": {
+           "amount": 3500,
+           "currency": "NGN"
+          }
+         },
+         {
+          "name": "Small chops box",
+          "description": "Puff-puff, spring rolls, samosa, chicken wings.",
+          "price": {
+           "amount": 7500,
+           "currency": "NGN"
+          },
+          "detail": "serves 2"
+         },
+         {
+          "name": "Moi moi",
+          "description": "Egg and fish, steamed in leaf.",
+          "price": {
+           "amount": 1500,
+           "currency": "NGN"
+          }
+         }
+        ]
+       },
+       {
+        "title": "Drinks",
+        "items": [
+         {
+          "name": "Zobo, 1 litre",
+          "description": "Hibiscus with ginger and pineapple.",
+          "price": {
+           "amount": 2500,
+           "currency": "NGN"
+          }
+         },
+         {
+          "name": "Chapman",
+          "price": {
+           "amount": 2000,
+           "currency": "NGN"
+          }
+         },
+         {
+          "name": "Kunu, 1 litre",
+          "description": "Millet and ginger.",
+          "price": {
+           "amount": 2000,
+           "currency": "NGN"
+          }
+         }
+        ]
+       }
+      ],
+      "cta": {
+       "label": "Order from this menu",
+       "action": {
+        "kind": "whatsapp",
+        "message": "Hello Mama Nkechi, I would like to order from the menu: "
+       }
+      }
+     },
+     {
+      "id": "trays",
+      "type": "cta_banner",
+      "variant": "split",
+      "tone": "surface",
+      "eyebrow": "Party trays",
+      "heading": "Feeding 20 or more?",
+      "body": "A full tray of jollof, fried rice, plantain and chicken feeds 20 people for ₦85,000. Order one day ahead.",
+      "cta": {
+       "label": "Get a quote",
+       "action": {
+        "kind": "whatsapp",
+        "message": "Hello Mama Nkechi, I need a tray for ___ people on ___."
+       }
+      },
+      "secondaryCta": {
+       "label": "Call the kitchen",
+       "action": {
+        "kind": "call"
+       }
+      }
+     }
+    ]
+   }
+  ]
+ }
+}
