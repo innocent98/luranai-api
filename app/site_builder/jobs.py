@@ -77,9 +77,15 @@ async def enqueue_generation(job_id: UUID) -> None:
         await redis.close()
 
 
-def request_payload(brief: dict, blueprint: str) -> dict:
-    """What a job remembers about its request (the worker reads the brief back from here)."""
-    return {"brief": brief, "blueprint": blueprint, "brief_digest": brief_digest(brief)}
+def request_payload(brief: dict, blueprint: str, notices: list[dict] | None = None) -> dict:
+    """What a job remembers about its request (the worker reads the brief back from here).
+    `notices` lists the fields intake scrubbing touched, so the tenant can be told."""
+    return {
+        "brief": brief,
+        "blueprint": blueprint,
+        "brief_digest": brief_digest(brief),
+        "notices": notices or [],
+    }
 
 
 def _finish_failed(
@@ -300,6 +306,7 @@ def job_dict(job: SiteGenerationJob, version_no: int | None = None) -> dict:
         "status": job.status.value,
         "site_id": str(job.site_id) if job.site_id else None,
         "blueprint": request.get("blueprint"),
+        "notices": request.get("notices") or [],
         "result_version_id": str(job.result_version_id) if job.result_version_id else None,
         "result_version_no": version_no,
         "error": (

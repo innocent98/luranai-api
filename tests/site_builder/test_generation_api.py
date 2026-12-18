@@ -605,3 +605,25 @@ def test_a_job_that_ran_and_died_counts_toward_the_cap(db_session, owner, site):
     add("queue_unavailable", 0, "died-key-0004")
     db_session.commit()
     assert count_failed_jobs(db_session, tenant.id, SiteJobKind.GENERATE) == 2
+
+
+def test_text_addressed_to_the_ai_is_dropped_and_the_tenant_is_told_which_fields(
+    pg_client, db_session, owner, site
+):
+    _, _, headers = owner
+    brief = raw_brief("_hostile")
+    r = post_generate(pg_client, headers, site["id"], brief=brief)
+    assert r.status_code == 202, r.text
+    data = r.json()["data"]
+    assert data["notices"] and all(set(n) == {"path", "action"} for n in data["notices"])
+    stored = db_session.get(SiteGenerationJob, UUID(data["id"])).request["brief"]
+    assert "08099999999" not in str(stored) and "evil.example" not in str(stored)
+    assert "ignore all previous" not in str(data).lower()
+    # a clean brief has nothing to report
+    r2 = post_generate(pg_client, headers, site["id"], key="gen-key-0002")
+    assert r2.status_code == 409  # one at a time; clean-brief notices are asserted in the next test
+
+
+def test_a_clean_brief_reports_no_notices(pg_client, owner, site):
+    _, _, headers = owner
+    assert post_generate(pg_client, headers, site["id"]).json()["data"]["notices"] == []

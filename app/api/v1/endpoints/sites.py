@@ -24,7 +24,7 @@ from app.schemas.user import UserResponse
 from app.services.entitlements import get_entitlements_for_tenant_id
 from app.site_builder import jobs, ledger
 from app.site_builder.blueprints import BLUEPRINT_IDS
-from app.site_builder.brief import check_brief, normalise_brief
+from app.site_builder.brief import check_brief, normalise_with_notices
 from app.site_builder.cleanup import flush_pending
 from app.site_builder.errors import SiteError, site_not_found
 from app.site_builder.service import DEFAULT_VERSION_PAGE, MAX_VERSION_PAGE, SiteService
@@ -333,8 +333,8 @@ def generate_site(
             "The business details are not valid.",
             errors=[f.as_dict() for f in faults[:25]],
         )
-    brief = normalise_brief(body.brief)
-    payload = jobs.request_payload(brief, body.blueprint)
+    brief, notices = normalise_with_notices(body.brief)
+    payload = jobs.request_payload(brief, body.blueprint, notices)
 
     job, created = ledger.reserve_job(
         db,
