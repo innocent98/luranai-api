@@ -8,8 +8,11 @@ Three separate homes, none of them plaintext provider JSON:
 * ``card_fingerprint_hash``: a keyed HMAC of the card signature, so the same-card fraud check
   can compare cards without the signature (or the rest of the payload) being stored.
 
-The legacy plaintext column ``paystack_data`` is no longer written. Reads fall back to it only
-for rows ``scripts/migrate_paystack_data.py`` has not reached yet.
+The legacy column ``paystack_data`` never receives provider JSON any more. The only thing written
+there is a mirror of the whitelisted ``billing_meta`` flags (the model's ``billing_meta`` validator
+does it), so a container still running the previous release keeps working during a deploy or a
+rollback. Reads prefer ``billing_meta`` and fall back to the legacy column only for rows
+``scripts/migrate_paystack_data.py`` has not reached yet. The mirror goes away with the column drop.
 """
 
 import hashlib

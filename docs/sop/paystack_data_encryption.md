@@ -44,7 +44,7 @@ Alternatives rejected: encrypting `paystack_data` in place (it is queried with `
 | `app/services/billing/{checkout,enterprise,upgrade_credit,settlement,flutterwave_webhooks}.py` | write `billing_meta`; read through `get_billing_meta`; SQL flag reads both columns |
 | `app/services/subscription_service.py` | downgrade stores the Paystack subscription as the stripped encrypted copy |
 | `app/services/referral/fraud.py` | `_shares_card` compares `card_fingerprint_hash` (legacy fallback), `_card_signature` removed |
-| `app/core/config.py`, `.env.example` | optional `CARD_FINGERPRINT_KEY` |
+| `app/core/config.py`, `.env.example` | `CARD_FINGERPRINT_KEY`: required (>= 32 chars) outside dev/test, derived from `SECRET_KEY` only in dev/test |
 | `scripts/migrate_paystack_data.py`, `Dockerfile` | the data move; `COPY` line so it is in the image |
 | `scripts/rotate_encryption_key.py` | **unchanged**: it discovers columns from the models. `paystack_data_encrypted` and `authorization_code` are already covered; a test now pins that, and states the two new plaintext columns are deliberately outside it (no PII). |
 
@@ -83,7 +83,7 @@ $R python /app/scripts/migrate_paystack_data.py --verify
 ```
 
    **All three steps are required; do not skip `--verify`.** Expected on prod today (3 rows): dry-run "rows with a plaintext paystack_data: 3 ... failed: 0", run "clear plaintext" equal to the dry-run count and "plaintext payloads still left after the pass (recount): 0", `--verify` exit 0 with "plaintext payloads left: 0". The run walks rows by id, so a row written behind its cursor is missed; the recount at the end of the run catches it (exit 3), and `--verify` is the independent check. Exit 3 lists row ids (never values): investigate those rows, the plaintext was kept. Exit 3 with "changed by the app meanwhile" or a non-zero recount means something still wrote plaintext: find the old container and re-run (idempotent, resumable). Rows holding only bookkeeping keys (pending credited or offer checkouts) are left in place on purpose (no PII: they are the rollback mirror) and are reported as "kept as non-PII mirror".
-   **What the checks prove.** `--verify` proves only "no provider payload left in `paystack_data`, `billing_meta` keys are whitelisted, encrypted copies decrypt and hold only allowed keys". It does not prove the data moved. The movement evidence is the run itself: each row is written, read back and compared before its plaintext is cleared, and the printed counts (billing_meta / encrypted copy / fingerprint written, plaintext cleared) are the record: save that output in the deploy notes.
+   **What the checks prove.** `--verify` proves no readable provider payload remains (it does not prove the data moved). It checks "no provider payload left in `paystack_data`, `billing_meta` keys are whitelisted, encrypted copies decrypt and hold only allowed keys". The per-row read-back in the run is what proves movement: each row is written, read back and compared before its plaintext is cleared, and the printed counts (billing_meta / encrypted copy / fingerprint written, plaintext cleared) are the record: save that output in the deploy notes.
 5. Re-run `scripts/rotate_encryption_key.py --verify` (still exit 0; it is unchanged).
 6. Let it soak, then merge PR 2 (drops the plaintext column).
 
