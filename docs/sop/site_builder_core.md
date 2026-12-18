@@ -1,6 +1,6 @@
 # Site Builder core backend (B1): tables, versions, plan limits, site API (2026-12-18)
 
-**What shipped:** the production foundation of the AI Site Builder in `luran-api`: six tables, an immutable version store with draft and published pointers, plan entitlements (including the Free preview-only rule), the credits ledger, slug allocation, and the tenant API `/api/v1/sites`. It ships **dark** behind `SITE_BUILDER_ENABLED` (default `false`). No AI generation yet (B2), no editing (B3), no public read API (B4), no abuse controls (B5).
+**What shipped:** the production foundation of the AI Site Builder in `luran-api`: seven tables, an immutable version store with draft and published pointers, plan entitlements (including the Free preview-only rule), the credits ledger, slug allocation, and the tenant API `/api/v1/sites`. It ships **dark** behind `SITE_BUILDER_ENABLED` (default `false`). No AI generation yet (B2), no editing (B3), no public read API (B4), no abuse controls (B5).
 
 Branch `feature/site-builder-core` (base `develop`). PR: see the checklist entry. Design `docs/superpowers/specs/2026-12-18-site-builder-design.md` (sections 4, 7, 9); plan `docs/superpowers/plans/2026-12-18-site-builder.md`. FE guide: `docs/fe-integration-guide-site-builder-core.md` (53 live captures in `docs/fe-integration-captures/site-builder-core/`).
 
@@ -16,7 +16,7 @@ The spike (PR #276, "do not merge") proved the idea on a scratch store. Producti
 | **Restore writes a new version** (copy of the old spec, parent = current draft). | History stays append-only and auditable. | Rewinding the draft pointer. |
 | **`site_generation_jobs` is the job table and the credits ledger.** Jobs queued/running/succeeded count against the UTC month; failed and cancelled do not. `(tenant_id, idempotency_key)` unique where a key was sent. A per-tenant Postgres advisory lock serialises the limit check. | A tenant is never charged for our failure; a retried POST is not a second charge; two concurrent requests cannot both take the last slot. | A separate counter table (drifts from jobs). |
 | **A sixth capability, `can_publish_site`**, implements "Free may generate and preview one draft, cannot publish" as data. | Rule lives in the plan catalog, not in code branches on tier names. | `if tier == "free"` in the endpoint. |
-| **Slug rules**: 3 to 40 chars, lower-case letters/digits/single hyphens, platform-wide unique, reserved-word list, whole-token brand blocklist (paypal, paystack, gtbank, ...), locked after the first publish. | Subdomain safety and no impersonation of payment/bank brands by exact token (fuzzy impersonation is B5). | Case-insensitive collation (a CHECK for lower-case plus a plain unique index is simpler and portable). |
+| **Slug rules**: 3 to 40 chars, lower-case letters/digits/single hyphens, platform-wide unique, reserved-word list, whole-token brand blocklist (paypal, paystack, gtbank, ...), locked after the first publish. **A published address is held for 180 days after its site is deleted or its account purged** (`site_released_slugs`, no FK to tenants so it survives account deletion); only the former tenant can reclaim it (found by the automated security review: otherwise a squatter inherits the links and QR codes of a deleted business). | Subdomain safety and no impersonation of payment/bank brands by exact token (fuzzy impersonation is B5). | Case-insensitive collation (a CHECK for lower-case plus a plain unique index is simpler and portable). |
 | **Entitlements response unchanged.** The site features are in `FEATURES` (so gates work) but the dashboard-wide `GET /tenant/entitlements` schema was not extended; the builder reports its own meter at `GET /sites/usage`. | That response is a frozen contract with exact-body tests; adding six entries would change every dashboard consumer for a feature that is dark. | Extending `EntitlementFeatures` now (do it when the dashboard shows the builder). |
 | **Kill switch** `SITE_BUILDER_ENABLED`: router-level dependency, 503 `site_builder_disabled` before auth. | Ship dark; switch off instantly. | Per-route checks. |
 
@@ -37,7 +37,7 @@ Only "Free preview-only, Lite 1 site, Professional 3, Growth 10, generous edits"
 ## What's involved
 | Area | Paths |
 |---|---|
-| Models | `app/db/models/site.py` (Site, SiteVersion, SiteDomain, SiteAsset, SiteGenerationJob, SiteReport; enums `SiteStatus`, `VersionAuthor`, `VersionSource`, `SiteJobKind`, `SiteJobStatus`, ...). **The job enums are named `SiteJob*` because `app.db.models.job.JobStatus` already exists** (an earlier draft shadowed it in `app.db.models`). |
+| Models | `app/db/models/site.py` (Site, SiteVersion, SiteDomain, SiteAsset, SiteGenerationJob, SiteReport, SiteReleasedSlug; enums `SiteStatus`, `VersionAuthor`, `VersionSource`, `SiteJobKind`, `SiteJobStatus`, ...). **The job enums are named `SiteJob*` because `app.db.models.job.JobStatus` already exists** (an earlier draft shadowed it in `app.db.models`). |
 | Migrations | `alembic/versions/sb10_site_builder_tables.py` (tables, indexes, CHECKs, pointer FKs, immutability trigger; idempotent), `sb20_site_builder_entitlements.py` (6 columns on `subscription_plans` and `tenant_capabilities`; plan backfill only while a row is still at defaults; tenant backfill per field unless `override_flags` names it; built with SQLAlchemy Core, no string SQL). Head: `sb20_site_builder_entitlements`. |
 | Services | `app/site_builder/{service,slugs,spec_check,usage,ledger,errors}.py` |
 | API | `app/api/v1/endpoints/sites.py` (`/sites`), `.../platform/site_builder.py` (`/platform/site-builder/costs`); `SiteError` handler in `app/main.py`; schemas `app/schemas/site.py` |
@@ -57,7 +57,7 @@ Local, bounded runs only (CI runs the full suite): `tests/site_builder` (slugs, 
 ## Follow-ups
 * B2 reuses `ledger.reserve_job / mark_running / record_success / record_failure`; `spec_check.spec_errors` becomes the full vendored contract validator behind the same function.
 * "Verified e-mail required to publish" cannot be enforced: users have no verified flag. Planned for B5.
-* Domains, assets and reports are tables only (no endpoints yet).
+* Domains, assets and reports are tables only (no endpoints yet). **When custom-domain endpoints arrive, give released hostnames the same hold as slugs** (same takeover risk on `site_domains.hostname`).
 * Extend `GET /tenant/entitlements` with the builder when the dashboard needs it (its exact-body tests must change with it).
 * Suspend/restore endpoints for staff (takedown) belong to B5; the `suspended` state is enforced here but nothing sets it yet.
 * **Security review:** the publish path, version store and tenant isolation need the lead's Opus review before sign-off.

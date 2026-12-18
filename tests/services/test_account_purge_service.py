@@ -58,6 +58,7 @@ from app.db.models.site import (
     AssetSource,
     DomainKind,
     SiteJobKind,
+    SiteReleasedSlug,
     SiteJobStatus,
     ReportReason,
     Site,
@@ -1059,7 +1060,12 @@ def _seed_every_tenant_scoped_table(db_session, tenant: Tenant, agent: User) -> 
     )
     _add(TenantOfferingsSettings(tenant_id=tenant.id), "tenant_offerings_settings")
     _add(OfferingMiss(tenant_id=tenant.id, term="red heels"), "offering_misses")
-    site = Site(tenant_id=tenant.id, name="Purge site", slug=f"purge-{uuid4().hex[:8]}")
+    site = Site(
+        tenant_id=tenant.id,
+        name="Purge site",
+        slug=f"purge-{uuid4().hex[:8]}",
+        published_at=utcnow_aware(),
+    )
     _add(site, "sites")
     version = SiteVersion(
         site_id=site.id,
@@ -1490,6 +1496,14 @@ def test_purge_tenant_completeness_guard_zero_pii_bearing_rows_survive(db_sessio
             select(func.count()).select_from(table).where(table.c.tenant_id == tenant.id)
         ).scalar_one()
         assert count == 0, f"{table.name} still has rows for the purged tenant"
+
+    # A published address outlives the account: it is held back, not freed for the next signup.
+    held = db_session.execute(
+        select(func.count())
+        .select_from(SiteReleasedSlug)
+        .where(SiteReleasedSlug.former_tenant_id == tenant.id)
+    ).scalar_one()
+    assert held == 1
 
     # The one allowlisted table that DOES keep rows (as shells, not
     # deleted) must have zero rows left un-purged for this tenant.

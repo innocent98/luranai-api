@@ -107,7 +107,7 @@ def slug_check(
     user: UserResponse = Depends(get_current_user),
 ):
     """Is this address free? Says nothing about who holds a taken one."""
-    return {"data": SiteService(db).slug_check(slug)}
+    return {"data": SiteService(db).slug_check(user.tenant_id, slug)}
 
 
 @router.get("/{site_id}")

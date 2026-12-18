@@ -282,6 +282,7 @@ from app.db.models.site import (
     SiteVersion,
 )
 from app.services.offering_media import destroy_assets
+from app.site_builder.slugs import release_slug
 from app.utils.cloudinary_client import cloudinary_manager
 
 _TOMBSTONE_FULL_NAME = "Deleted user"
@@ -423,6 +424,9 @@ class AccountPurgeService:
             .values(draft_version_id=None, published_version_id=None)
         )
         self.db.execute(delete(SiteVersion).where(SiteVersion.tenant_id == tenant_id))
+        # Published addresses stay reserved after the account is gone (no subdomain takeover).
+        for site in self.db.execute(select(Site).where(Site.tenant_id == tenant_id)).scalars():
+            release_slug(self.db, site)
         self.db.execute(delete(Site).where(Site.tenant_id == tenant_id))
 
         self.db.execute(delete(Quote).where(Quote.tenant_id == tenant_id))

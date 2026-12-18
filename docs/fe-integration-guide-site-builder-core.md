@@ -934,7 +934,7 @@ HTTP 409
 }
 ```
 
-After a delete, the address is free again (**NOT LIVE**: unit-tested only), the versions are removed, and the site no longer counts against the plan limit. Deleting is permanent: confirm in the UI.
+After a delete the versions are removed and the site no longer counts against the plan limit. **A site that was ever published keeps its address reserved for 180 days**: other tenants get `slug_taken` for it (and it is left out of `suggestions`), while the tenant that held it can claim it again at once (**NOT LIVE**: unit-tested only, `tests/site_builder/test_slug_hold.py`). A site that was never published frees its address immediately. Deleting is permanent: confirm in the UI.
 
 ### 4.10 Platform staff only: `GET /platform/site-builder/costs`
 
@@ -1130,7 +1130,7 @@ Treat `site_builder_disabled` as "hide the Website entry in the navigation", not
 4. **Plan limits.** `site_limit_reached` on create; `generation_limit_reached` and `edit_limit_reached` come with B2/B3 (**NOT LIVE**: shape `{"code", "message", "limit", "used", "resets_at"}`, 403, from `tests/site_builder/test_ledger_and_versions.py`; they are not reachable through any endpoint in B1).
 5. **History is capped at 100 versions per site.** Do not call it "unlimited history".
 6. **`public_url: null` while published** means the platform has no sites domain configured yet; show "Published" without a link rather than an empty link.
-7. **Deleting is irreversible** and frees the address.
+7. **Deleting is irreversible.** The address of a site that was ever published stays reserved for 180 days (only its former owner can claim it), so tell users that deleting does not hand the address to anyone else.
 
 ## 9. Not available in B1 (do not build against)
 
@@ -1160,4 +1160,4 @@ AI generation and edit endpoints, preview links, custom domains, image upload, a
 | Address stamped on a new system version at publish | NOT LIVE; unit test |
 | 100-version retention | NOT LIVE; unit test with a lowered cap |
 | `generation_limit_reached` / `edit_limit_reached` / idempotent job reservation | NOT LIVE (no endpoint yet); unit tests |
-| Address freed after delete | NOT LIVE; unit test |
+| Address held 180 days after deleting a published site; freed at once for a never-published one | NOT LIVE; unit tests |

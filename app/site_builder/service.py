@@ -80,14 +80,14 @@ class SiteService:
             stmt = stmt.where(Site.status == status)
         return list(self.db.execute(stmt).scalars())
 
-    def slug_check(self, slug: str) -> dict:
+    def slug_check(self, tenant_id: UUID, slug: str) -> dict:
         slug = (slug or "").strip().lower()
         reason = slugs.validate_slug(slug)
-        if reason is None and slugs.is_taken(self.db, slug):
+        if reason is None and slugs.is_taken(self.db, slug, tenant_id):
             reason = "taken"
         out: dict = {"slug": slug, "available": reason is None, "reason": reason}
         if reason is not None:
-            out["suggestions"] = slugs.suggestions(self.db, slug)
+            out["suggestions"] = slugs.suggestions(self.db, slug, tenant_id=tenant_id)
         return out
 
     def version_numbers(self, ids: set[UUID | None]) -> dict[UUID, int]:
@@ -133,7 +133,7 @@ class SiteService:
             )
 
         for attempt in range(4):
-            chosen = slugs.allocate_slug(self.db, slug, name)
+            chosen = slugs.allocate_slug(self.db, slug, name, tenant_id)
             site = Site(
                 tenant_id=tenant_id,
                 name=name,
@@ -155,7 +155,7 @@ class SiteService:
                         409,
                         "slug_taken",
                         "That address is already in use.",
-                        suggestions=slugs.suggestions(self.db, chosen),
+                        suggestions=slugs.suggestions(self.db, chosen, tenant_id=tenant_id),
                     ) from exc
                 logger.info("site slug race on {}; retrying (attempt {})", chosen, attempt + 1)
         raise SiteError(409, "slug_taken", "Could not allocate an address; please try again.")
@@ -179,7 +179,7 @@ class SiteService:
                     "slug_locked",
                     "The address of a site that has been published cannot change.",
                 )
-            new = slugs.allocate_slug(self.db, slug, site.name)
+            new = slugs.allocate_slug(self.db, slug, site.name, tenant_id)
             site.slug = new
             try:
                 with self.db.begin_nested():
@@ -189,7 +189,7 @@ class SiteService:
                     409,
                     "slug_taken",
                     "That address is already in use.",
-                    suggestions=slugs.suggestions(self.db, new),
+                    suggestions=slugs.suggestions(self.db, new, tenant_id=tenant_id),
                 ) from exc
         self.db.flush()
         return site
@@ -211,6 +211,8 @@ class SiteService:
             .scalars()
             .all()
         )
+        # A published address stays reserved (its links and QR codes live on): see SiteReleasedSlug.
+        slugs.release_slug(self.db, site)
         # Both pointers first: the cascade then removes versions without touching live pointers.
         site.draft_version_id = None
         site.published_version_id = None

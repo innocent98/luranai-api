@@ -1,4 +1,4 @@
-"""Site Builder core tables: sites, site_versions, site_domains, site_assets, site_generation_jobs, site_reports
+"""Site Builder core tables: sites, site_versions, site_domains, site_assets, site_generation_jobs, site_reports, site_released_slugs
 
 Revision ID: sb10_site_builder_tables
 Revises: fr10_free_tier
@@ -6,7 +6,7 @@ Create Date: 2026-12-18
 
 Docs: docs/superpowers/specs/2026-12-18-site-builder-design.md (section 4).
 
-* Six new tables, all tenant-scoped (`tenant_id` FK to tenants, ON DELETE CASCADE). Enum-typed
+* Seven new tables, six of them tenant-scoped (`tenant_id` FK to tenants, ON DELETE CASCADE). Enum-typed
   columns are VARCHAR guarded by named CHECK constraints.
 * `sites` and `site_versions` reference each other: `site_versions.site_id` is created with the
   table, the two pointers on `sites` (`draft_version_id`, `published_version_id`, ON DELETE SET
@@ -38,6 +38,7 @@ branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 TABLES = (
+    "site_released_slugs",
     "site_reports",
     "site_generation_jobs",
     "site_assets",
@@ -226,6 +227,21 @@ def upgrade() -> None:
         op.create_index("ix_site_domains_tenant_id", "site_domains", ["tenant_id"])
         op.create_index("ix_site_domains_hostname", "site_domains", ["hostname"], unique=True)
         op.create_index("ix_site_domains_site", "site_domains", ["site_id"])
+
+    if "site_released_slugs" not in existing:
+        # No FK to tenants on purpose: a published address stays reserved after its tenant is gone.
+        op.create_table(
+            "site_released_slugs",
+            sa.Column("id", _uuid(), nullable=False),
+            sa.Column("slug", sa.String(40), nullable=False),
+            sa.Column("former_tenant_id", _uuid(), nullable=False),
+            _ts("released_at", default=True),
+            _ts("reserved_until"),
+            sa.PrimaryKeyConstraint("id"),
+            sa.CheckConstraint("slug = lower(slug)", name="ck_site_released_slugs_lower"),
+        )
+        op.create_index("ix_site_released_slugs_id", "site_released_slugs", ["id"])
+        op.create_index("ix_site_released_slugs_slug", "site_released_slugs", ["slug"], unique=True)
 
     if "site_assets" not in existing:
         op.create_table(

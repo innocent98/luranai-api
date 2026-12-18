@@ -27,6 +27,7 @@ TABLES = (
     "site_assets",
     "site_generation_jobs",
     "site_reports",
+    "site_released_slugs",
 )
 
 

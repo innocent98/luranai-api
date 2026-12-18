@@ -10,16 +10,21 @@ the reserved list, and never contains a protected brand token (a free site must 
 import re
 import secrets
 import unicodedata
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.db.models.site import Site
+from app.db.models.site import Site, SiteReleasedSlug
 from app.site_builder.errors import SiteError
 
 MIN_LEN = 3
 MAX_LEN = 40
+# How long a published address stays unavailable to everyone but its former tenant after the site is
+# deleted (subdomain-takeover hold; see SiteReleasedSlug).
+RELEASED_SLUG_HOLD = timedelta(days=180)
 _SLUG_RE = re.compile(r"^[a-z0-9](?:[a-z0-9]|-(?!-))*[a-z0-9]$")
 
 # Whole-slug matches: infrastructure, product and routing names.
@@ -69,8 +74,42 @@ def slugify(text: str) -> str:
     return folded
 
 
-def is_taken(db: Session, slug: str) -> bool:
-    return db.execute(select(Site.id).where(Site.slug == slug)).first() is not None
+def is_taken(db: Session, slug: str, tenant_id: UUID | None = None) -> bool:
+    """In use by a site, or held back after a published site was deleted.
+
+    `tenant_id` is the tenant asking: it may reclaim an address it used to hold. With no tenant
+    (None) every hold counts.
+    """
+    if db.execute(select(Site.id).where(Site.slug == slug)).first() is not None:
+        return True
+    hold = db.execute(
+        select(SiteReleasedSlug.former_tenant_id, SiteReleasedSlug.reserved_until).where(
+            SiteReleasedSlug.slug == slug
+        )
+    ).first()
+    if hold is None:
+        return False
+    former_tenant_id, reserved_until = hold
+    if reserved_until.tzinfo is None:  # SQLite hands back naive datetimes
+        reserved_until = reserved_until.replace(tzinfo=UTC)
+    return reserved_until > datetime.now(UTC) and former_tenant_id != tenant_id
+
+
+def release_slug(db: Session, site: Site) -> None:
+    """Hold a deleted site's address if it was ever published. Call before the site row is removed."""
+    if site.published_at is None:
+        return
+    until = datetime.now(UTC) + RELEASED_SLUG_HOLD
+    row = db.execute(
+        select(SiteReleasedSlug).where(SiteReleasedSlug.slug == site.slug)
+    ).scalar_one_or_none()
+    if row is None:
+        db.add(
+            SiteReleasedSlug(slug=site.slug, former_tenant_id=site.tenant_id, reserved_until=until)
+        )
+    else:
+        row.former_tenant_id, row.reserved_until = site.tenant_id, until
+    db.flush()
 
 
 def _candidates(base: str):
@@ -81,14 +120,14 @@ def _candidates(base: str):
         yield f"{base[: MAX_LEN - 5]}-{secrets.token_hex(2)}".rstrip("-")
 
 
-def suggestions(db: Session, base: str, limit: int = 3) -> list[str]:
+def suggestions(db: Session, base: str, limit: int = 3, tenant_id: UUID | None = None) -> list[str]:
     """Free, valid alternatives to a taken or reserved slug."""
     base = slugify(base)
     if validate_slug(base) == "reserved":
         base = f"{base}-site"[:MAX_LEN]
     out: list[str] = []
     for cand in _candidates(base):
-        if validate_slug(cand) is None and not is_taken(db, cand) and cand not in out:
+        if validate_slug(cand) is None and not is_taken(db, cand, tenant_id) and cand not in out:
             out.append(cand)
         if len(out) >= limit:
             break
@@ -106,7 +145,9 @@ def slug_error(reason: str, db: Session | None = None, slug: str = "") -> SiteEr
     return SiteError(422, "slug_invalid", messages[reason], reason=reason)
 
 
-def allocate_slug(db: Session, requested: str | None, name: str) -> str:
+def allocate_slug(
+    db: Session, requested: str | None, name: str, tenant_id: UUID | None = None
+) -> str:
     """Pick the slug for a new site.
 
     An explicit `requested` slug is used as-is or refused (422 invalid, 409 taken with suggestions).
@@ -118,12 +159,12 @@ def allocate_slug(db: Session, requested: str | None, name: str) -> str:
         reason = validate_slug(slug)
         if reason:
             raise slug_error(reason, db, slug)
-        if is_taken(db, slug):
+        if is_taken(db, slug, tenant_id):
             raise SiteError(
                 409,
                 "slug_taken",
                 "That address is already in use.",
-                suggestions=suggestions(db, slug),
+                suggestions=suggestions(db, slug, tenant_id=tenant_id),
             )
         return slug
 
@@ -133,7 +174,7 @@ def allocate_slug(db: Session, requested: str | None, name: str) -> str:
     if validate_slug(base) == "reserved" or validate_slug(base) == "invalid_characters":
         base = f"{base}-site"[:MAX_LEN].strip("-")
     for cand in _candidates(base):
-        if validate_slug(cand) is None and not is_taken(db, cand):
+        if validate_slug(cand) is None and not is_taken(db, cand, tenant_id):
             return cand
     return f"site-{secrets.token_hex(5)}"
 
