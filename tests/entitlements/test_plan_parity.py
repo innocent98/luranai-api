@@ -30,6 +30,18 @@ _CL_MIGRATION = _MIGRATION.replace(
 )
 _OF_MIGRATION = _MIGRATION.replace("ent10_plan_entitlements.py", "of10_offerings.py")
 _FR_MIGRATION = _MIGRATION.replace("ent10_plan_entitlements.py", "fr10_free_tier.py")
+_SB_MIGRATION = _MIGRATION.replace(
+    "ent10_plan_entitlements.py", "sb20_site_builder_entitlements.py"
+)
+# Columns sb20 added after fr10 froze the Free row.
+_SITE_FIELDS = (
+    "max_sites",
+    "max_site_generations_per_month",
+    "max_site_edits_per_month",
+    "can_publish_site",
+    "can_use_custom_domain",
+    "can_export_site",
+)
 
 
 def _load(path: str, name: str):
@@ -206,7 +218,7 @@ def test_latest_plan_migration_froze_the_same_numbers_as_the_catalog():
     fr10 = _load(_FR_MIGRATION, "fr10")
     rows = {r["tier"]: r for r in build_plan_rows()}
     assert set(mod.GATES) | {"free"} == set(rows) == set(TIER_ORDER)
-    assert fr10.FREE_PLAN == rows["free"]
+    assert fr10.FREE_PLAN == {k: v for k, v in rows["free"].items() if k not in _SITE_FIELDS}
     for tier, (sales, crm, recording, ratings, whatsapp) in mod.GATES.items():
         row = rows[tier]
         assert (
@@ -234,6 +246,23 @@ def test_latest_plan_migration_froze_the_same_numbers_as_the_catalog():
         rows["lite"]["annual_price_kobo"],
     ) == mod.LITE_PRICE["new"]
     assert rows["lite"]["max_automation_actions"] == mod.LITE_ACTIONS["new"]
+
+
+def test_sb20_froze_the_site_builder_numbers_of_the_catalog():
+    """sb20 carries its own copy of the site numbers; changing the catalog needs a new migration."""
+    sb20 = _load(_SB_MIGRATION, "sb20")
+    rows = {r["tier"]: r for r in build_plan_rows()}
+    assert set(sb20.LIMITS) == set(rows)
+    for tier, (sites, gens, edits, publish, domain) in sb20.LIMITS.items():
+        row = rows[tier]
+        assert (
+            row["max_sites"],
+            row["max_site_generations_per_month"],
+            row["max_site_edits_per_month"],
+            row["can_publish_site"],
+            row["can_use_custom_domain"],
+        ) == (sites, gens, edits, publish, domain), tier
+        assert row["can_export_site"] is False, tier  # export is a later release, off everywhere
 
 
 def test_wa30_froze_the_whatsapp_flag_and_feature_lines_of_the_catalog():

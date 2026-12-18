@@ -200,6 +200,14 @@ def test_min_tier_is_the_lowest_tier_from_which_the_feature_stays_included(db_se
         "whatsapp": "free",
         "voice": None,
         "offerings": "free",
+        # Site Builder: Free may draft one site; publishing starts at Lite, custom domains at
+        # Professional; export is off on every tier, so it has no tier to point at.
+        "sites": "free",
+        "site_generations": "free",
+        "site_edits": "free",
+        "site_publish": "lite",
+        "custom_domain": "professional",
+        "site_export": None,
     }
     assert {key: min_tier_for(db_session, key) for key in FEATURES} == expected
 
