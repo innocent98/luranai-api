@@ -700,3 +700,77 @@ def test_purges_beyond_the_bound_are_dropped_and_logged(monkeypatch):
         logger.remove(sink)
         monkeypatch.setattr(revalidate, "_pending", 0)
     assert any("DROPPED a renderer purge" in m for m in seen)
+
+
+# --- the renderer shows its neutral page from `suspension.reason`: it must never be null ------------------------
+
+REASONS = {"abuse", "plan_lapsed", "owner_paused"}  # public-api.md: the only reasons ever sent
+
+
+def _assert_suspended(body):
+    assert body["state"] == "suspended" and body["suspended"] is True
+    suspension = body["suspension"]
+    assert isinstance(suspension, dict), "a suspended answer must carry a suspension object"
+    assert suspension["reason"] in REASONS
+    assert datetime.fromisoformat(suspension["since"].replace("Z", "+00:00"))  # a real timestamp
+    assert body["spec"] is None and body["bound"] is None
+    assert_valid("public-api-by-host", body)
+
+
+def _by_host_and_version(pg_client, db_session, site):
+    version_id = db_session.get(Site, site["id"]).draft_version_id
+    yield by_host(pg_client, host_of(site)).json()
+    yield pg_client.get(
+        f"/api/v1/public/sites/{site['id']}/versions/{version_id}", headers=renderer()
+    ).json()
+
+
+def test_every_suspended_answer_carries_a_reason_whatever_the_cause(
+    pg_client, db_session, monkeypatch
+):
+    # 1. a platform takedown, with and without a stored timestamp (an older row)
+    _, _, _, site = published_site(pg_client, db_session)
+    row = db_session.get(Site, site["id"])
+    row.status = SiteStatus.SUSPENDED
+    row.suspended_at = None
+    db_session.commit()
+    for body in _by_host_and_version(pg_client, db_session, site):
+        _assert_suspended(body)
+        assert body["suspension"]["reason"] == "abuse"
+
+    # 2. an account that is suspended or deactivated
+    for state in (TenantStatus.SUSPENDED, TenantStatus.INACTIVE):
+        tenant, _, _, other = published_site(pg_client, db_session)
+        db_session.get(Tenant, tenant.id).status = state
+        db_session.commit()
+        for body in _by_host_and_version(pg_client, db_session, other):
+            _assert_suspended(body)
+            assert body["suspension"]["reason"] == "abuse"
+
+    # 3. a plan that lapsed past the grace period (by-host only: an owner may still preview a draft)
+    tenant, _, _, lapsed = published_site(pg_client, db_session)
+    _lapse(db_session, tenant)
+    db_session.get(Site, lapsed["id"]).plan_lapsed_at = datetime.now(UTC) - timedelta(days=20)
+    db_session.commit()
+    body = by_host(pg_client, host_of(lapsed)).json()
+    _assert_suspended(body)
+    assert body["suspension"]["reason"] == "plan_lapsed"
+
+    # 4. the Site Builder kill switch changes none of this
+    monkeypatch.setattr(settings, "SITE_BUILDER_ENABLED", False)
+    _assert_suspended(by_host(pg_client, host_of(site)).json())
+    _assert_suspended(by_host(pg_client, host_of(lapsed)).json())
+
+
+def test_a_suspended_state_never_comes_without_a_suspension_and_the_reverse(
+    pg_client, db_session, monkeypatch
+):
+    """The two fields always agree: `suspended` and `suspension` are set together, or both absent."""
+    _, _, headers, live = published_site(pg_client, db_session)
+    draft = create_site(pg_client, headers, name="Not live yet")
+    monkeypatch.setattr(settings, "SITE_BUILDER_ENABLED", False)
+    for site in (live, draft):
+        body = by_host(pg_client, host_of(site)).json()
+        assert body["state"] in ("published", "unpublished")
+        assert body["suspended"] is False and body["suspension"] is None
+        assert_valid("public-api-by-host", body)

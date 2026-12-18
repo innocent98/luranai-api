@@ -327,6 +327,17 @@ vary: X-Renderer-Key, Origin
 }
 ```
 
+**Rule for the renderer: `state: "suspended"` always comes with `suspended: true` and a non-null `suspension: {reason, since}`** (and `suspension` is `null` in every other state). Every cause, tested in `tests/site_builder/test_public_review_fixes.py` for by-host and, where it applies, the version route:
+
+| Cause | `suspension.reason` | `since` |
+|---|---|---|
+| Platform takedown of the site | `abuse` | `suspended_at` (the update time, then now, for an older row without one) |
+| Tenant suspended or deactivated | `abuse` | the tenant's last update time |
+| Plan lapsed, grace period over | `plan_lapsed` | the end of the grace period |
+| Kill switch `SITE_BUILDER_ENABLED` off | none: the switch never suspends anything; a live site stays `published` | |
+
+`owner_paused` is in the contract but never sent yet.
+
 ### 3.7 Also served as `suspended` (reason `abuse`): a tenant that is not active
 
 When the platform suspends or deactivates a tenant (account takedown), **every one of its sites** answers `suspended` / `abuse` with no spec and no bound data, and the editor-preview route does the same. The state is read live, so it takes effect on the next uncached request; the API also purges the renderer's cache (`site:` and `bound:` tags for each of the tenant's sites) right after the tenant's status is committed. When the tenant is active again the sites are served again. **NOT LIVE** (tests only: `tests/site_builder/test_public_review_fixes.py`); the body is the same `suspended` body shown above.
