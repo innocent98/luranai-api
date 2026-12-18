@@ -162,7 +162,7 @@ def seed_jobs(tenant_id, site_id, status, n, code=None, prefix="seed"):
 
     s = SessionLocal()
     try:
-        for i in range(n):
+        for _ in range(n):
             s.add(
                 SiteGenerationJob(
                     tenant_id=uuid.UUID(tenant_id),
