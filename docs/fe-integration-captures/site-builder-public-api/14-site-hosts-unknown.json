@@ -1,0 +1,24 @@
+{
+  "scenario": "site-hosts-unknown",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public/sites/a1a49a55-69ff-4fc1-9b0e-5492e3e51424/hosts",
+    "headers": {
+      "X-Renderer-Key": "<renderer-key-placeholder>"
+    }
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "error": {
+        "code": "site_not_found",
+        "message": "No site is mapped to this host."
+      }
+    }
+  }
+}

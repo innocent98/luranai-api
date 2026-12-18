@@ -1,0 +1,52 @@
+# Site Builder public API, preview tokens and cache purges (B4) (2026-12-19)
+
+**What shipped:** the backend side of the renderer contract (luran-sites `docs/public-api.md`): by-host lookup with bound data, ETag/304, a site's hosts, a version for the editor preview, signed expiring preview tokens, purge calls to the renderer, suspended handling, the 14-day plan-lapse grace rule, and the platform-stamped chat credentials. Branch `feature/site-builder-public-api` off `develop` (it does not depend on the edit PR). PR: see the checklist. FE guide with live captures: `docs/fe-integration-guide-site-builder-public-api.md`.
+
+## Why
+B1 and B2 can build and publish a site, but nothing could serve it. The renderer (luran-sites) needs one authoritative read API, a way to be told when its cache is stale, and a way to show an unpublished draft in the editor without making drafts public.
+
+## How: the decisions that matter
+| Decision | Why | Rejected |
+|---|---|---|
+| **Separate router and error envelope** (`site_public.py`, `public_errors.py`): `{"error": {code, message, details?}}`, `X-Renderer-Key` auth with up to two keys compared in constant time, per-key rate limit (600/min) | The contract's envelope differs from the tenant API's flat body, and the renderer is a server, not a user | Reusing `SiteError` and tenant auth |
+| **Not behind `SITE_BUILDER_ENABLED`** | The switch stops building; it must not take live sites down. A takedown is a suspension | Gating it |
+| **`public.build` is the only place the payload is made.** Only a *published* version's spec leaves; unpublished and suspended answers carry `spec: null` and `bound: null`; versions of a suspended site are not served | One place to audit; a suspended site's content is never sent whatever else is true | Filtering in each route |
+| **Chat credentials stamped at serve time** (`chatkey.stamp_chat`): `tenantId` is the site's own tenant, `publicKey` a `pk_live_` key minted once at first publish (hashed in `api_keys` like every key, plaintext on `sites.chat_public_key` because the platform must put it into every served spec); anything stored in the spec's `chat.tenantId/publicKey` is discarded | Versions are immutable, so "write at publish" would need a second copy of every published version. Serving-time stamping gives the same guarantee (never tenant-editable) and lets a rotated key reach published sites | Mutating the published version; reading the key back from the hash (impossible) |
+| **Bound data read per tenant** (`bound.py`): offerings from the catalogue (cover photo, price in major units, `available`, 200 max); reviews, hours and contact have **no tenant-level source yet** and are returned empty (the contract's fall-back-to-spec) | Honest and contract-valid; a source added later changes one module | Inventing a store in this milestone |
+| **Strong ETag over the whole payload** (`"v-<ver8>-<12 hex of sha256>"`), `If-None-Match` list/weak/`*` | Any change to spec, bound data, state or hosts changes it | Version id alone (misses bound changes) |
+| **Hosts** (`hosts.py`): one parser (`normalise_host`: lowercase, trailing dot, punycode, no port/path/IP); subdomain by slug plus ACTIVE custom-domain rows; primary = active primary custom domain else subdomain | The only place an external host is parsed | Trusting the renderer's normalisation |
+| **Preview tokens** (`preview.py`): EdDSA JWT, `typ: luran-preview`, `kid`, claims iss/aud/sub/ver/iat/exp/jti, lifetime clamped to 30 min, signed with `SITE_PREVIEW_PRIVATE_KEY` (the renderer holds only the public key). Minted only for the caller's own site and a version of that site; suspended sites get none; path validated (single leading `/`, ASCII, <=200, no `?#\\..`) | A preview token is a read credential for a draft | HMAC with a shared secret (the renderer could forge); long-lived tokens |
+| **Plan lapse** (`lapse.py`): read time asks the entitlement resolver live and uses `sites.plan_lapsed_at`; a worker sweep every 10 min stamps/clears the clock and purges when a site goes offline or returns. After `SITE_PLAN_GRACE_DAYS` (14) the site is `suspended`/`plan_lapsed`; re-upgrade restores it on the next request | Immediate reversal on upgrade, no cron dependence for correctness, a missed sweep only delays the clock (never offline early) | A pure cron flag (stale after an upgrade); deleting on lapse |
+| **Purges** (`revalidate.py`): job on the Site Builder queue, `Bearer` secret, retry 5/15/45/90/150 s (about 5 min) then a logged failure; fresh job id every time (a purge is never collapsed into an earlier one: found when the live run lost an unpublish purge to a dedup id). Offering changes purge via a SQLAlchemy `after_commit` listener, so every code path that commits an offering is covered | The renderer's TTL is only a safety net | A call inside the request (slow, can fail it) |
+| **Left out on purpose:** form entries (`/collections/{key}/entries`): no collections tables exist | Contract section 4 is Phase 5 | A stub that accepts and drops data |
+
+## What's involved
+| Area | Where |
+|---|---|
+| Renderer routes | `app/api/v1/endpoints/site_public.py` (`/api/v1/public/sites/by-host`, `/{id}/hosts`, `/{id}/versions/{vid}`), error handler in `app/main.py` |
+| Payload, state, ETag | `app/site_builder/public.py`, `bound.py`, `chatkey.py`, `hosts.py`, `public_errors.py` |
+| Preview | `app/site_builder/preview.py`; `POST /api/v1/sites/{id}/preview-token` in `app/api/v1/endpoints/sites.py` |
+| Lapse | `app/site_builder/lapse.py`; `plan_lapse` in the tenant site payload (`SiteService.site_dict`) |
+| Purges | `app/site_builder/revalidate.py`; hooks in publish/unpublish/patch/delete; worker job `deliver_site_revalidation` and cron `sweep_site_plan_lapses` in `app/workers/site_builder.py` |
+| Migration | `alembic/versions/sb21_site_public_api.py`: three NULLABLE columns on `sites` (`plan_lapsed_at`, `plan_offline_notified_at`, `chat_public_key`) |
+| Contract | `scripts/sync_site_contract.py` now also vendors `schema/public-api-*.schema.json`; tests validate every response against them |
+| Config | `SITE_RENDERER_KEYS`, `SITE_RENDERER_RATE_PER_MINUTE`, `SITE_RENDERER_REVALIDATE_URL`, `SITE_RENDERER_REVALIDATE_SECRET`, `SITE_PREVIEW_PRIVATE_KEY`, `SITE_PREVIEW_KEY_ID`, `SITE_PREVIEW_TTL_SECONDS`, `SITE_PLAN_GRACE_DAYS` (all in `app/core/config.py`) |
+
+## Verification
+* Tests: `tests/site_builder/test_public_api.py` (auth, envelope, hosts, states, ETag, bound, tenant isolation, chat stamping, hosts, versions, lapse and sweep), `test_preview_tokens.py` (claims, forgery, expiry, tenant isolation, path abuse, 503s), `test_revalidation.py` (which event sends which tags, delivery, backoff, listener, no duplicate collapse), `tests/migrations/test_sb21_site_public_api.py` (single head, upgrade, downgrade, upgrade).
+* Live: migrated a scratch Postgres sb20 to sb21 with Alembic; ran the API, the Site Builder worker and a stand-in renderer; 30 captures in `docs/fe-integration-captures/site-builder-public-api/`, regenerate with `scripts/capture_site_public_api.py`. No model call is made by this milestone.
+* Not exercised live (marked NOT LIVE in the guide): custom domains, retry/backoff against a failing renderer, a purge after an offering change, the 10-minute sweep itself, 503 `preview_not_configured`.
+
+## Operate / roll back
+* **Turn it on:** set `SITE_RENDERER_KEYS` (one key, two during a rotation), `SITE_RENDERER_REVALIDATE_URL` (the renderer's `/api/revalidate`) and `SITE_RENDERER_REVALIDATE_SECRET` (same value as the renderer's `REVALIDATE_SECRET`), `SITE_PREVIEW_PRIVATE_KEY` (generate with `openssl genpkey -algorithm ed25519`; give the renderer the public half as `PREVIEW_PUBLIC_KEY`) and `SITE_PREVIEW_KEY_ID`; `SITES_BASE_DOMAIN` must match the renderer's. The `site_worker` service must be running to deliver purges and run the lapse sweep.
+* **Rotate a renderer key:** add the new key, deploy the renderer with it, then remove the old one.
+* **Rotate the preview key:** publish the new public key to the renderer under a new `kid`, switch `SITE_PREVIEW_PRIVATE_KEY` and `SITE_PREVIEW_KEY_ID`; tokens last at most 30 minutes.
+* **Roll back:** revert the code; `alembic downgrade sb20_site_builder_entitlements` drops the three columns (loses the grace clocks and the stored chat keys; the next publish mints a new chat key). The `api_keys` rows minted for site chat stay and can be deactivated by hand.
+* **Capacity:** each renderer `by-host` call is a handful of indexed reads plus one entitlement resolution; the renderer caches 60 s per host. No new service.
+
+## Follow-ups
+* Platform-admin suspend/unsuspend (B5) must call `revalidate.site_changed` after committing.
+* Form entries and collections (Phase 5), live reviews, structured hours and contact sources, custom-domain management (the resolver already honours active domain rows).
+* `plan.poweredByRequired` is always true; decide which plans may remove the mark.
+* 401 attempts are not rate limited (the key is high entropy); add a per-IP cap if the renderer endpoint becomes internet-reachable.
+* The renderer key lets its holder read any site's draft versions (by design of the contract); keep it server-side.

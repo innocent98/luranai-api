@@ -3,6 +3,9 @@
   "files": {
     "app/site_builder/contract/schema/brief.schema.json": "4f2a78deeffae7fdfd3e869c8dda6bcd300574c4abf2642e2085e2b21cc3f1d3",
     "app/site_builder/contract/schema/edit-ops.schema.json": "aa49f5e170bbc29ad87a2eaea75b49c2ad79c6bf0124adda4fbd7d9137af84b3",
+    "app/site_builder/contract/schema/public-api-bound.schema.json": "e1d0366faf853dce14b991d3314d95170b5ab984df571e01bf4d031522db1205",
+    "app/site_builder/contract/schema/public-api-by-host.schema.json": "9def1d39e4c2e3c3ccc84851d4fffa792be490d4fcd70cac7ef705f9f7e45fca",
+    "app/site_builder/contract/schema/public-api-revalidate.schema.json": "cc22feba4fdde797b9f4c84dfb585717b9a9ea7f1405c83ce71989d9c320db36",
     "app/site_builder/contract/schema/site-spec.schema.json": "5cc5dfff0047b94b8151bec80811c3b156eff3f4537471142452404ec20b1ad8",
     "tests/site_builder/contract_corpus/README.md": "e93cfcf15f1ff56dea3cfff9687eed667c3b7f80b9caa407783a963b1724d7cc",
     "tests/site_builder/contract_corpus/invalid/cross-duplicate-page-id.json": "935ad2f9b7cd06d168d3132bc866361f219f6f65878bbb39d821593e77c62149",
@@ -273,6 +276,6 @@
   },
   "note": "Vendored from a branch commit: re-sync from tag contract-v1 once it exists.",
   "repository": "innocent98/luran-sites",
-  "synced_at": "2026-12-18T20:53:28Z",
+  "synced_at": "2026-12-18T21:54:45Z",
   "tag": null
 }

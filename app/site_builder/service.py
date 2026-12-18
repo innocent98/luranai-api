@@ -26,7 +26,8 @@ from app.db.models.site import (
     VersionSource,
 )
 from app.services.entitlements import Entitlements
-from app.site_builder import slugs
+from app.site_builder import lapse, slugs
+from app.site_builder.chatkey import ensure_chat_key
 from app.site_builder.cleanup import queue_asset_deletions
 from app.site_builder.errors import SiteError, site_not_found, version_not_found
 from app.site_builder.spec_check import migrated_spec, spec_errors, spec_size
@@ -406,9 +407,12 @@ class SiteService:
             )
         if site.status == SiteStatus.PUBLISHED and site.published_version_id == draft.id:
             return site  # already live with exactly this version
+        ensure_chat_key(self.db, site)  # the widget credentials the served spec carries
         site.published_version_id = draft.id
         site.status = SiteStatus.PUBLISHED
         site.published_at = datetime.now(UTC)
+        site.plan_lapsed_at = None  # publishing needs the right, so any grace clock is over
+        site.plan_offline_notified_at = None
         self.db.flush()
         return site
 
@@ -451,10 +455,27 @@ class SiteService:
             ),
             "public_url": public_url(site),
             "published_at": site.published_at.isoformat() if site.published_at else None,
+            "plan_lapse": self._plan_lapse(site),
             "suspended_at": site.suspended_at.isoformat() if site.suspended_at else None,
             "suspended_reason": site.suspended_reason,
             "created_at": site.created_at.isoformat() if site.created_at else None,
             "updated_at": site.updated_at.isoformat() if site.updated_at else None,
+        }
+
+    @staticmethod
+    def _plan_lapse(site: Site) -> dict | None:
+        """Set while a published site's tenant has lost the right to publish: the date the site
+        goes offline (14 days after the lapse was noticed) and whether it already has. Null when
+        the plan is fine."""
+        if site.status != SiteStatus.PUBLISHED:
+            return None
+        view = lapse.stored_view(site)
+        if not view.lapsed or view.since is None or view.offline_at is None:
+            return None
+        return {
+            "since": view.since.isoformat(),
+            "offline_at": view.offline_at.isoformat(),
+            "offline": view.offline,
         }
 
     def version_dict(self, version: SiteVersion, site: Site, *, with_spec: bool = False) -> dict:

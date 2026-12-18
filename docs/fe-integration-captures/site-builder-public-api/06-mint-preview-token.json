@@ -1,0 +1,28 @@
+{
+  "scenario": "mint-preview-token",
+  "note": "Tenant API (the dashboard). The token in `url` (`pt=`) is a real EdDSA JWT from a throwaway key, replaced here by a placeholder; its decoded header and claims are in the next capture.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/995b3ed3-ce57-41b6-aba5-07f94dbf80c0/preview-token",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    },
+    "body": {
+      "path": "/"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "data": {
+        "url": "https://glow-beauty-lounge-d2e4.sites.example.test/?preview=1&pt=<signed-jwt>",
+        "expiresAt": "2026-12-18T22:21:59Z",
+        "version_id": "8d01a58e-7126-44ed-a8ff-e96ff6fd85b7"
+      }
+    }
+  }
+}

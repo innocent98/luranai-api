@@ -1,0 +1,16 @@
+{
+  "scenario": "rate-limited",
+  "note": "The API ran with SITE_RENDERER_RATE_PER_MINUTE=25 for this capture (production default 600). Statuses until the limit: 25 x 200 then 429.",
+  "response": {
+    "status": 429,
+    "headers": {
+      "retry-after": "60"
+    },
+    "body": {
+      "error": {
+        "code": "rate_limited",
+        "message": "Too many requests from this renderer key."
+      }
+    }
+  }
+}

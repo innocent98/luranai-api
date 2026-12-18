@@ -1,0 +1,92 @@
+"""Hostnames: normalising what the renderer sends, and which hosts serve which site.
+
+A site is reachable on its platform subdomain (`<slug>.<SITES_BASE_DOMAIN>`, always, once published)
+and on every ACTIVE custom domain row. `normalise_host` is the one place a host from outside is
+parsed: the renderer normalises first and this normalises again, so a host that gets past it is a
+plain lowercase DNS name (IDN as punycode) of valid labels, never an address, a port or a path.
+"""
+
+from __future__ import annotations
+
+import re
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.db.models.site import DomainStatus, Site, SiteDomain
+
+_LABEL = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+_NUMERIC_TLD = re.compile(r"^[0-9]+$")
+
+
+def normalise_host(raw: str | None) -> str | None:
+    """A valid lowercase hostname (punycode for IDN), or None when `raw` is not a hostname."""
+    if not raw or not isinstance(raw, str) or len(raw) > 300:
+        return None
+    host = raw.strip().lower().rstrip(".")
+    if not host or any(ch in host for ch in ":/?#@\\ \t\r\n%[]"):
+        return None  # a port, a path, a userinfo, an IPv6 literal or whitespace is never a host
+    try:
+        host = host.encode("idna").decode("ascii")
+    except UnicodeError:
+        return None
+    if len(host) > 253 or "." not in host:
+        return None
+    labels = host.split(".")
+    if not all(_LABEL.match(label) for label in labels):
+        return None
+    if _NUMERIC_TLD.match(labels[-1]):
+        return None  # an IPv4 address (or something shaped like one) is not a site host
+    return host
+
+
+def base_domain() -> str:
+    return (settings.SITES_BASE_DOMAIN or "").strip().strip(".").lower()
+
+
+def subdomain_host(slug: str) -> str | None:
+    base = base_domain()
+    return f"{slug}.{base}" if base else None
+
+
+def _slug_of(host: str) -> str | None:
+    """`<slug>` when `host` is exactly one label under the sites domain, else None."""
+    base = base_domain()
+    if not base or not host.endswith("." + base):
+        return None
+    label = host[: -(len(base) + 1)]
+    return label if label and "." not in label else None
+
+
+def resolve_host(db: Session, host: str) -> Site | None:
+    """The site a normalised host points at, or None. Never filters by status: the caller decides
+    what an unpublished or suspended site shows."""
+    domain = db.execute(
+        select(SiteDomain).where(
+            SiteDomain.hostname == host, SiteDomain.status == DomainStatus.ACTIVE
+        )
+    ).scalar_one_or_none()
+    if domain is not None:
+        return db.get(Site, domain.site_id)
+    slug = _slug_of(host)
+    if slug is None:
+        return None
+    return db.execute(select(Site).where(Site.slug == slug)).scalar_one_or_none()
+
+
+def site_hosts(db: Session, site: Site) -> tuple[list[str], str | None]:
+    """Every host that serves the site, and the canonical one (an active primary custom domain,
+    else the platform subdomain). Custom domains first-listed order is stable (by hostname)."""
+    rows = (
+        db.execute(
+            select(SiteDomain)
+            .where(SiteDomain.site_id == site.id, SiteDomain.status == DomainStatus.ACTIVE)
+            .order_by(SiteDomain.hostname)
+        )
+        .scalars()
+        .all()
+    )
+    sub = subdomain_host(site.slug)
+    hosts = ([sub] if sub else []) + [r.hostname for r in rows if r.hostname != sub]
+    primary = next((r.hostname for r in rows if r.is_primary), None) or sub
+    return hosts, primary

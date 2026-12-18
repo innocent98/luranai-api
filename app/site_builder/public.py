@@ -1,0 +1,142 @@
+"""What the renderer reads: a host (or a version) resolved to a state, a spec and bound data.
+
+This module only BUILDS the contract's payload (luran-sites docs/public-api.md section 1); the
+routes in `app/api/v1/endpoints/site_public.py` add authentication, caching headers and the error
+envelope. Rules that matter for safety:
+
+* Only a published site's spec ever leaves. `unpublished` and `suspended` answers carry
+  `spec: null` and `bound: null`; a suspended site's content is never sent, whatever else is true.
+* `spec.chat` is overwritten with the platform's credentials for the site's own tenant (see
+  `chatkey.stamp_chat`); nothing the tenant stored there is served.
+* `bound` is read for the site's tenant only.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from datetime import UTC, datetime
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy.orm import Session
+
+from app.db.models.site import Site, SiteStatus, SiteVersion
+from app.site_builder import lapse
+from app.site_builder.bound import bound_data, iso
+from app.site_builder.chatkey import stamp_chat
+from app.site_builder.hosts import site_hosts
+from app.site_builder.spec_check import migrated_spec
+
+REASONS = ("abuse", "plan_lapsed", "owner_paused")
+
+
+def _etag(payload: dict[str, Any]) -> str:
+    """A strong tag over everything the renderer would render from: any change to the spec, the
+    bound data, the state or the hosts changes it."""
+    body = {k: v for k, v in payload.items() if k != "etag"}
+    digest = hashlib.sha256(
+        json.dumps(body, sort_keys=True, separators=(",", ":"), default=str).encode()
+    ).hexdigest()
+    return f'"v-{str(payload["versionId"])[:8]}-{digest[:12]}"'
+
+
+def _servable_spec(version: SiteVersion, site: Site) -> dict[str, Any]:
+    """The version's spec at the current contract (an older stored version is upgraded in
+    memory, never rewritten), with the platform's chat credentials stamped in."""
+    spec, errors = migrated_spec(version.spec)
+    if errors:  # the publish step guarantees this cannot happen; refuse rather than serve it
+        raise ValueError(f"version {version.id} no longer validates: {errors[:1]}")
+    return stamp_chat(spec, site)
+
+
+def _suspension(site: Site, view: lapse.Lapse) -> tuple[str, datetime] | None:
+    if site.status == SiteStatus.SUSPENDED:
+        return "abuse", site.suspended_at or site.updated_at or datetime.now(UTC)
+    if site.status == SiteStatus.PUBLISHED and view.offline and view.offline_at is not None:
+        return "plan_lapsed", view.offline_at
+    return None
+
+
+def build(
+    db: Session,
+    site: Site,
+    host: str,
+    *,
+    version: SiteVersion | None = None,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """The by-host body for `site` seen on `host`. With `version`, the draft-preview body for that
+    version (state `draft`) unless the site is suspended."""
+    now = now or datetime.now(UTC)
+    view = lapse.view(site, lapse.tenant_may_publish(db, site.tenant_id), now)
+    suspension = _suspension(site, view)
+    if version is not None and site.status != SiteStatus.SUSPENDED:
+        suspension = None  # an owner whose plan lapsed can still preview their own draft
+    _hosts, primary = site_hosts(db, site)
+
+    shown = version
+    if shown is None and site.published_version_id and not suspension:
+        shown = db.get(SiteVersion, site.published_version_id)
+    # `versionId` and `schemaVersion` are always present in the contract: fall back to the draft
+    # (or the site id) when a site has nothing live, so the keys are never missing.
+    ref = (
+        shown
+        or (db.get(SiteVersion, site.published_version_id) if site.published_version_id else None)
+        or (db.get(SiteVersion, site.draft_version_id) if site.draft_version_id else None)
+    )
+
+    if suspension:
+        state = "suspended"
+    elif version is not None:
+        state = "draft"
+    elif site.status == SiteStatus.PUBLISHED and shown is not None:
+        state = "published"
+    else:
+        state = "unpublished"
+
+    live = state in ("published", "draft") and shown is not None
+    spec = _servable_spec(shown, site) if live else None
+    payload: dict[str, Any] = {
+        "state": state,
+        "siteId": str(site.id),
+        "versionId": str(ref.id) if ref else str(site.id),
+        "etag": "",
+        "schemaVersion": (
+            int(spec["schema_version"]) if spec else (ref.schema_version if ref else 1)
+        ),
+        "host": host,
+        "primaryHost": primary or host,
+        "publishedAt": (
+            iso(site.published_at) if site.published_at and state == "published" else None
+        ),
+        "suspended": state == "suspended",
+        "suspension": (
+            {"reason": suspension[0], "since": iso(suspension[1])} if suspension else None
+        ),
+        # No plan-based way to remove the "Powered by Luran" mark exists yet, so every site shows it.
+        "plan": {"poweredByRequired": True},
+        "spec": spec,
+        "bound": bound_data(db, site.tenant_id, spec) if live else None,
+    }
+    payload["etag"] = _etag(payload)
+    return payload
+
+
+def hosts_body(db: Session, site: Site) -> dict[str, Any]:
+    hosts, primary = site_hosts(db, site)
+    return {"siteId": str(site.id), "hosts": hosts, "primaryHost": primary}
+
+
+def matches_etag(header: str | None, etag: str) -> bool:
+    """`If-None-Match` handling: a list of tags, weak or strong, or `*`."""
+    if not header:
+        return False
+    if header.strip() == "*":
+        return True
+    wanted = etag.removeprefix("W/")
+    return any(part.strip().removeprefix("W/") == wanted for part in header.split(","))
+
+
+def site_by_id(db: Session, site_id: UUID) -> Site | None:
+    return db.get(Site, site_id)

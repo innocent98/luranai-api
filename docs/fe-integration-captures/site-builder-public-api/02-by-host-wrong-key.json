@@ -1,0 +1,24 @@
+{
+  "scenario": "by-host-wrong-key",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public/sites/by-host?host=glow-beauty-lounge-d2e4.sites.example.test",
+    "headers": {
+      "X-Renderer-Key": "<renderer-key-placeholder>"
+    }
+  },
+  "response": {
+    "status": 401,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "error": {
+        "code": "unauthorized",
+        "message": "Missing or invalid renderer key."
+      }
+    }
+  }
+}

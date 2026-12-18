@@ -709,7 +709,7 @@ Docs: SOP `docs/sop/site_builder_core.md`; FE guide `docs/fe-integration-guide-s
 - [ ] Endpoints for domains and assets (B4/Phase 6) and reports (B5); staff suspend/restore (B5); custom-domain hostnames get the same retirement hold as slugs
 - [x] (B2) `publish()`, `create_version` and `restore` run the full vendored contract validator (publish and restore migrate older specs first)
 - [x] (B2) publish rate limit (20/min per user); failed jobs count toward a monthly cap (10) so induced failures cannot burn tokens
-- [ ] **B4**: a site whose tenant lost `can_publish_site` stops being served after a configurable grace period (default 14 days, Adebayo decides the final value); unpublish on lapse reversible on re-upgrade
+- [x] **B4** (2026-12-19): a site whose tenant lost `can_publish_site` is suspended (`plan_lapsed`) after `SITE_PLAN_GRACE_DAYS` (default 14; Adebayo decides the final value), reversible on re-upgrade. See the B4 section
 - [ ] **GA BLOCKER, hard gate before `SITE_BUILDER_ENABLED` can be true (B5)**: fuzzy brand blocklist (substring, leetspeak, homoglyph: `mypaypal`, `paypa1`, `gtbankng` pass today), publish QA gate (plus the account-state audit above)
 - [ ] Extend `GET /tenant/entitlements` with the builder features when the dashboard needs them
 
@@ -729,3 +729,20 @@ Docs: SOP `docs/sop/site_builder_generation.md`; FE guide `docs/fe-integration-g
 - [ ] **B4 inputs from the renderer** (luran-sites PR #5): machine-readable public-API schemas `schema/public-api-*.schema.json` and the executable mock `src/api/mock-server.ts` are the reference for statuses, error codes and ETag/304; `GET /public/sites/{siteId}/hosts` is required (the renderer's revalidate maps `site:`/`bound:` tags to hosts); preview JWT EdDSA, header `typ: luran-preview`, claims iss/aud/sub/ver/iat/exp(<=30 min)/jti; a published-but-invalid spec makes the renderer answer 503, so published specs must pass `parseSiteSpec`; additive contract field `testimonials.liveReviews?` (re-sync the contract)
 - [ ] **VPS capacity:** `site_worker` starts in prod when `develop` is promoted (idle until `SITE_BUILDER_ENABLED`, `mem_limit` 400m default); idle RSS about 65 MB measured on a Mac only (unmeasured in the Linux container). Deploy `site_worker` before `SITE_BUILDER_ENABLED` is ever true; confirm `OPENAI_API_KEY` is in its environment
 - [ ] Anthropic client behind the slot (needs the SDK; `ANTHROPIC_API_KEY` is already an optional setting, absent = provider disabled, never logged)
+
+## Site Builder, public API (B4) — BUILT 2026-12-19 on `feature/site-builder-public-api` (off `develop`), PR open, NOT merged
+Docs: SOP `docs/sop/site_builder_public_api.md`; FE guide `docs/fe-integration-guide-site-builder-public-api.md` (30 live captures against the real API, worker and a stand-in renderer). No model calls. Ships dark with the rest of the builder.
+- [x] Renderer routes (`X-Renderer-Key`, two keys, public error envelope, 600/min per key): `GET /public/sites/by-host` (published / unpublished / suspended, ETag + 304, host normalisation), `GET /public/sites/{id}/hosts`, `GET /public/sites/{id}/versions/{vid}`
+- [x] `bound` data per tenant: offerings (price, cover, availability); reviews / hours / contact returned empty because no tenant-level source exists (contract fall-back to spec)
+- [x] `spec.chat` stamped by the platform (tenant id and a `pk_live_` key minted at first publish), never from tenant input
+- [x] Signed expiring preview tokens (EdDSA, 15 min default, 30 max) via `POST /sites/{id}/preview-token`, tenant-scoped, path-validated
+- [x] Purges to the renderer (publish, unpublish, address change, delete, offering change, lapse transitions) with Bearer secret and ~5 min retry, via the Site Builder worker
+- [x] Plan lapse: 14-day grace then `suspended`/`plan_lapsed`, reversible on re-upgrade, `plan_lapse` on the tenant site payload; 10-minute sweep
+- [x] Migration `sb21_site_public_api` (3 nullable columns), round trip tested
+- [x] Contract: public-api schemas vendored and every response validated against them
+- [ ] **Opus review** of preview tokens, the publish path and the public read path (lead)
+- [ ] PR merged to `develop` (lead)
+- [ ] Form entries endpoint (`/collections/{key}/entries`): not built, no collections tables yet (Phase 5)
+- [ ] Reviews / hours / contact sources for `bound`; custom-domain management endpoints; decide `plan.poweredByRequired` per plan
+- [ ] Config to set on staging/prod: `SITE_RENDERER_KEYS`, `SITE_RENDERER_REVALIDATE_URL` + `_SECRET`, `SITE_PREVIEW_PRIVATE_KEY` + `SITE_PREVIEW_KEY_ID`, `SITES_BASE_DOMAIN`; `site_worker` must be running
+- [ ] B5 admin suspend/unsuspend must call `revalidate.site_changed` after commit

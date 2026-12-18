@@ -1,0 +1,18 @@
+{
+  "scenario": "renderer-received-purge-after-publish",
+  "note": "What the stand-in renderer received from the worker after the publish above.",
+  "received": [
+    {
+      "path": "/api/revalidate",
+      "authorization": "Bearer <revalidate-secret-placeholder>",
+      "content_type": "application/json",
+      "body": {
+        "tags": [
+          "site:995b3ed3-ce57-41b6-aba5-07f94dbf80c0",
+          "bound:995b3ed3-ce57-41b6-aba5-07f94dbf80c0",
+          "host:glow-beauty-lounge-d2e4.sites.example.test"
+        ]
+      }
+    }
+  ]
+}

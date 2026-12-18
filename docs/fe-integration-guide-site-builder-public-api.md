@@ -1,0 +1,789 @@
+# FE integration guide: Site Builder public API, preview tokens and cache purges (B4)
+
+**Who this is for:** (1) the **renderer** (luran-sites), which reads published sites from the API; (2) the **dashboard**, which asks the API for a signed preview link to show a draft in the editor iframe, and shows a site's plan-lapse warning.
+**Status:** shipped on `feature/site-builder-public-api` (PR to `develop`). Implements luran-sites `docs/public-api.md` (contract draft v1). Everything below that is quoted is **copied from `docs/fe-integration-captures/site-builder-public-api/`**, captured against the running API, worker and a stand-in renderer on a throwaway local database (script `scripts/capture_site_public_api.py`; re-run it to re-derive). Hosts like `*.sites.example.test`, ids and the local throwaway key are placeholders. What could **not** be exercised live is marked **NOT LIVE** with where its shape comes from. The last section is a verification table.
+
+## 1. What changed for you, in one paragraph
+
+The renderer can now ask `GET /api/v1/public/sites/by-host?host=...` and receive `state`, the published spec (with the chat widget credentials already inside it), live `bound` data (offerings today), an `etag`, and the right answer for unpublished, suspended and plan-lapsed sites. The API tells the renderer to drop its cache with `POST <renderer>/api/revalidate` whenever a publish, unpublish, address change, delete, plan change or offering change makes the cached copy wrong. The dashboard mints a short-lived signed link with `POST /api/v1/sites/{siteId}/preview-token` to show a draft in the iframe.
+
+## 2. Conventions (renderer-facing routes)
+
+| Item | Rule (verified live unless noted) |
+|---|---|
+| Base | `/api/v1/public/sites/...` |
+| Auth | header `X-Renderer-Key: <secret>`. The API accepts up to **two** keys (`SITE_RENDERER_KEYS`, comma separated) so a key rotates by overlap. Missing, wrong, or no key configured: `401 unauthorized` |
+| Error envelope | every non-2xx: `{"error": {"code", "message", "details"?}}`. Switch on `code`. (The dashboard's tenant routes keep their flat `{"code", "message"}` body.) |
+| Rate limit | per renderer key, `SITE_RENDERER_RATE_PER_MINUTE` (default **600**). Over it: `429 rate_limited` + `Retry-After: 60` |
+| Always sent | `Vary: X-Renderer-Key` (a CORS layer may append `, Origin`), `Cache-Control: no-cache` on `by-host` (the renderer is the cache) |
+| Not behind `SITE_BUILDER_ENABLED` | The kill switch stops building and publishing. Live sites keep being served; a takedown is a suspension |
+
+### 2.1 No key / wrong key
+
+*Capture `01-by-host-no-key.json`.*
+
+```
+GET /api/v1/public/sites/by-host?host=glow-beauty-lounge-d2e4.sites.example.test
+
+HTTP 401
+vary: Origin
+{
+  "error": {
+    "code": "unauthorized",
+    "message": "Missing or invalid renderer key."
+  }
+}
+```
+
+*Capture `02-by-host-wrong-key.json`.*
+
+```
+GET /api/v1/public/sites/by-host?host=glow-beauty-lounge-d2e4.sites.example.test
+X-Renderer-Key: <renderer-key-placeholder>
+
+HTTP 401
+vary: Origin
+{
+  "error": {
+    "code": "unauthorized",
+    "message": "Missing or invalid renderer key."
+  }
+}
+```
+
+## 3. `GET /public/sites/by-host?host=<host>`
+
+### 3.1 Host rules
+
+The host is normalised again by the API: case folded, one trailing dot dropped, IDN converted to punycode. A port, path, userinfo, IP address, IPv6 literal, whitespace, an empty label or a label over 63 characters is `400 invalid_host`. A well-formed host no site is mapped to is `404 site_not_found`. A site is reachable on `<slug>.<SITES_BASE_DOMAIN>` and on every **active** custom-domain row (pending or failed domains do not resolve).
+
+*Capture `03-by-host-invalid-host.json`.*
+
+```
+GET /api/v1/public/sites/by-host?host=evil.com:8080/path
+X-Renderer-Key: <renderer-key-placeholder>
+
+HTTP 400
+vary: Origin
+{
+  "error": {
+    "code": "invalid_host",
+    "message": "The host is missing or not a valid hostname."
+  }
+}
+```
+
+*Capture `04-by-host-unknown-host.json`.*
+
+```
+GET /api/v1/public/sites/by-host?host=nobody-here.sites.example.test
+X-Renderer-Key: <renderer-key-placeholder>
+
+HTTP 404
+vary: Origin
+{
+  "error": {
+    "code": "site_not_found",
+    "message": "No site is mapped to this host."
+  }
+}
+```
+
+*Capture `12-by-host-uppercase-host.json`. The host is normalised: case and a trailing dot are accepted.*
+
+```
+GET /api/v1/public/sites/by-host?host=GLOW-BEAUTY-LOUNGE-D2E4.SITES.EXAMPLE.TEST.
+X-Renderer-Key: <renderer-key-placeholder>
+
+HTTP 200
+etag: "v-8d01a58e-98e1981b3a4d"
+cache-control: no-cache
+vary: X-Renderer-Key, Origin
+{
+  "state": "published",
+  "host": "glow-beauty-lounge-d2e4.sites.example.test",
+  "primaryHost": "glow-beauty-lounge-d2e4.sites.example.test"
+}
+```
+
+### 3.2 `unpublished`: the site exists, nothing is live
+
+**200**, `spec: null`, `bound: null`. `versionId` and `schemaVersion` are still present (they are the draft's, never an empty string) so the keys are never missing.
+
+*Capture `05-by-host-unpublished.json`. The site exists but was never published: 200, spec and bound are null.*
+
+```
+GET /api/v1/public/sites/by-host?host=glow-beauty-lounge-d2e4.sites.example.test
+X-Renderer-Key: <renderer-key-placeholder>
+
+HTTP 200
+etag: "v-8d01a58e-0c22ee4d23b7"
+cache-control: no-cache
+vary: X-Renderer-Key, Origin
+{
+  "state": "unpublished",
+  "siteId": "995b3ed3-ce57-41b6-aba5-07f94dbf80c0",
+  "versionId": "8d01a58e-7126-44ed-a8ff-e96ff6fd85b7",
+  "etag": "\"v-8d01a58e-0c22ee4d23b7\"",
+  "schemaVersion": 1,
+  "host": "glow-beauty-lounge-d2e4.sites.example.test",
+  "primaryHost": "glow-beauty-lounge-d2e4.sites.example.test",
+  "publishedAt": null,
+  "suspended": false,
+  "suspension": null,
+  "plan": {
+    "poweredByRequired": true
+  },
+  "spec": null,
+  "bound": null
+}
+```
+
+### 3.3 `published`
+
+*Capture `10-by-host-published.json`.*
+
+```
+GET /api/v1/public/sites/by-host?host=glow-beauty-lounge-d2e4.sites.example.test
+X-Renderer-Key: <renderer-key-placeholder>
+
+HTTP 200
+etag: "v-8d01a58e-98e1981b3a4d"
+cache-control: no-cache
+vary: X-Renderer-Key, Origin
+{
+  "state": "published",
+  "siteId": "995b3ed3-ce57-41b6-aba5-07f94dbf80c0",
+  "versionId": "8d01a58e-7126-44ed-a8ff-e96ff6fd85b7",
+  "etag": "\"v-8d01a58e-98e1981b3a4d\"",
+  "schemaVersion": 1,
+  "host": "glow-beauty-lounge-d2e4.sites.example.test",
+  "primaryHost": "glow-beauty-lounge-d2e4.sites.example.test",
+  "publishedAt": "2026-12-18T22:07:00Z",
+  "suspended": false,
+  "suspension": null,
+  "plan": {
+    "poweredByRequired": true
+  },
+  "spec": {
+    "schema_version": 1,
+    "slug": "glow-beauty-lounge-d2e4",
+    "chat": {
+      "enabled": true,
+      "greeting": "Hi there. What service or appointment question can we help with?",
+      "tenantId": "4de0fec5-60db-4e01-905c-30a1116898d4",
+      "publicKey": "pk_live_<throwaway-local-key>"
+    },
+    "...": "a complete SiteSpec: 3 page(s), 13 sections (trimmed here; the capture has all of it)"
+  },
+  "bound": {
+    "offerings": [],
+    "reviews": {
+      "summary": null,
+      "items": []
+    },
+    "hours": null,
+    "contact": {
+      "whatsapp": null,
+      "phone": null,
+      "email": null,
+      "address": null,
+      "geo": null,
+      "social": []
+    },
+    "collections": []
+  }
+}
+```
+
+Field notes (all seen above):
+
+* `spec.chat.tenantId` / `publicKey` are **stamped by the platform at serve time**, from the site's own tenant. Anything stored in the version's `chat` for those two keys is discarded. When `chat.enabled` is false both are removed. The renderer loads the widget only when `enabled` and both are present, as the contract says.
+* `etag` covers the spec, the bound data, the state and the hosts; any change gives a new tag. It is a strong tag of the form `"v-<first 8 chars of versionId>-<12 hex>"`.
+* `plan.poweredByRequired` is **always `true` today**: no plan-based way to remove the "Powered by Luran" mark exists yet (open product question, see follow-ups).
+* `primaryHost` is the active primary custom domain if there is one, else the platform subdomain. If it differs from `host`, the renderer redirects (308), as the contract says. **NOT LIVE** with a custom domain (no domain-management API exists yet); covered by tests that insert an active domain row.
+
+### 3.4 Conditional requests
+
+*Capture `11-by-host-304.json`.*
+
+```
+GET /api/v1/public/sites/by-host?host=glow-beauty-lounge-d2e4.sites.example.test
+X-Renderer-Key: <renderer-key-placeholder>
+If-None-Match: "v-8d01a58e-98e1981b3a4d"
+
+HTTP 304
+etag: "v-8d01a58e-98e1981b3a4d"
+cache-control: no-cache
+vary: X-Renderer-Key, Origin
+```
+
+`If-None-Match` accepts a list, weak (`W/`) or strong tags, or `*`. A `304` repeats the `ETag` and has an empty body.
+
+### 3.5 `bound`: live data
+
+Every key of `bound` is always present. **What has a source today:**
+
+| Key | Source today | When there is none |
+|---|---|---|
+| `offerings` | the tenant's catalogue: active, non-archived offerings, ordered by their sort order, at most 200, cover photo, price in major units (NGN `25000` = ₦25,000), `available: false` for out-of-stock. `price: null` for "price on request". Empty when the tenant switched the catalogue off | `[]` |
+| `reviews` | **no tenant-level store exists yet** (testimonials live curated in the spec) | `{"summary": null, "items": []}` |
+| `hours` | **no structured hours store exists yet** | `null` (the renderer uses `spec.contact.hours`) |
+| `contact` | **no tenant-level contact store exists yet** | every field `null`, `social: []` (the renderer falls back to `spec.contact`) |
+| `collections` | forms are a later milestone | `[]` |
+
+*Capture `15-by-host-with-offerings.json`. Two offerings were inserted directly into the DB for this capture. The etag changed, so the If-None-Match above no longer matches: 200 with the new bound data.*
+
+```
+GET /api/v1/public/sites/by-host?host=glow-beauty-lounge-d2e4.sites.example.test
+X-Renderer-Key: <renderer-key-placeholder>
+If-None-Match: "v-8d01a58e-98e1981b3a4d"
+
+HTTP 200
+etag: "v-8d01a58e-935d56297a6a"
+cache-control: no-cache
+vary: X-Renderer-Key, Origin
+{
+  "etag": "\"v-8d01a58e-935d56297a6a\"",
+  "bound": {
+    "offerings": [
+      {
+        "id": "fb9bafaa-5e09-41a3-8497-932a72c1cd38",
+        "name": "Signature braids",
+        "description": "Knotless braids, medium length",
+        "price": {
+          "amount": 25000,
+          "currency": "NGN"
+        },
+        "imageUrl": "https://res.cloudinary.com/demo/image/upload/v1/braids.jpg",
+        "category": "Services",
+        "available": true,
+        "updatedAt": "2026-12-18T22:07:00Z"
+      },
+      {
+        "id": "09682315-6f29-46c5-825b-77a05ec7ada3",
+        "name": "Bridal makeup",
+        "description": "Trial included on request",
+        "price": null,
+        "imageUrl": null,
+        "category": "Services",
+        "available": true,
+        "updatedAt": "2026-12-18T22:07:00Z"
+      }
+    ],
+    "reviews": {
+      "summary": null,
+      "items": []
+    },
+    "hours": null,
+    "contact": {
+      "whatsapp": null,
+      "phone": null,
+      "email": null,
+      "address": null,
+      "geo": null,
+      "social": []
+    },
+    "collections": []
+  }
+}
+```
+
+Offerings are read for the site's own tenant only (`tenant_id` filter on every query); another tenant's catalogue never appears (tested).
+
+### 3.6 `suspended`
+
+Two reasons are sent today: `abuse` (a platform takedown) and `plan_lapsed` (section 7). **200**, `spec: null`, `bound: null`, `suspended: true`. The reason text an admin wrote is never sent. `owner_paused` is reserved and never sent yet.
+
+*Capture `26-by-host-suspended-abuse.json`. Status set directly (the platform-admin takedown endpoint is a later milestone): reason abuse, content withheld.*
+
+```
+GET /api/v1/public/sites/by-host?host=glow-beauty-lounge-d2e4.sites.example.test
+X-Renderer-Key: <renderer-key-placeholder>
+
+HTTP 200
+etag: "v-8d01a58e-ed4fbf25bf22"
+cache-control: no-cache
+vary: X-Renderer-Key, Origin
+{
+  "state": "suspended",
+  "siteId": "995b3ed3-ce57-41b6-aba5-07f94dbf80c0",
+  "versionId": "8d01a58e-7126-44ed-a8ff-e96ff6fd85b7",
+  "etag": "\"v-8d01a58e-ed4fbf25bf22\"",
+  "schemaVersion": 1,
+  "host": "glow-beauty-lounge-d2e4.sites.example.test",
+  "primaryHost": "glow-beauty-lounge-d2e4.sites.example.test",
+  "publishedAt": null,
+  "suspended": true,
+  "suspension": {
+    "reason": "abuse",
+    "since": "2026-12-17T08:00:00Z"
+  },
+  "plan": {
+    "poweredByRequired": true
+  },
+  "spec": null,
+  "bound": null
+}
+```
+
+## 4. `GET /public/sites/{siteId}/hosts`
+
+*Capture `13-site-hosts.json`.*
+
+```
+GET /api/v1/public/sites/995b3ed3-ce57-41b6-aba5-07f94dbf80c0/hosts
+X-Renderer-Key: <renderer-key-placeholder>
+
+HTTP 200
+cache-control: no-store
+vary: X-Renderer-Key, Origin
+{
+  "siteId": "995b3ed3-ce57-41b6-aba5-07f94dbf80c0",
+  "hosts": [
+    "glow-beauty-lounge-d2e4.sites.example.test"
+  ],
+  "primaryHost": "glow-beauty-lounge-d2e4.sites.example.test"
+}
+```
+
+*Capture `14-site-hosts-unknown.json`.*
+
+```
+GET /api/v1/public/sites/a1a49a55-69ff-4fc1-9b0e-5492e3e51424/hosts
+X-Renderer-Key: <renderer-key-placeholder>
+
+HTTP 404
+vary: Origin
+{
+  "error": {
+    "code": "site_not_found",
+    "message": "No site is mapped to this host."
+  }
+}
+```
+
+A malformed id is also `404 site_not_found`. A suspended site's hosts are still listed (the renderer needs them to purge).
+
+## 5. `GET /public/sites/{siteId}/versions/{versionId}` (editor preview)
+
+Called by the renderer only after it has verified a preview token for exactly this site and version. Same body as by-host with `state: "draft"` and `Cache-Control: no-store`; the version must belong to that site, else `404 version_not_found` (also for an unknown site, so nothing leaks). A suspended site answers `state: "suspended"` with no spec.
+
+*Capture `16-version-draft.json`.*
+
+```
+GET /api/v1/public/sites/995b3ed3-ce57-41b6-aba5-07f94dbf80c0/versions/8d01a58e-7126-44ed-a8ff-e96ff6fd85b7
+X-Renderer-Key: <renderer-key-placeholder>
+
+HTTP 200
+cache-control: no-store
+vary: X-Renderer-Key, Origin
+{
+  "state": "draft",
+  "siteId": "995b3ed3-ce57-41b6-aba5-07f94dbf80c0",
+  "versionId": "8d01a58e-7126-44ed-a8ff-e96ff6fd85b7",
+  "etag": "\"v-8d01a58e-b91e487cbf67\"",
+  "schemaVersion": 1,
+  "host": "glow-beauty-lounge-d2e4.sites.example.test",
+  "primaryHost": "glow-beauty-lounge-d2e4.sites.example.test",
+  "publishedAt": null,
+  "suspended": false,
+  "suspension": null,
+  "plan": {
+    "poweredByRequired": true
+  },
+  "spec": {
+    "schema_version": 1,
+    "slug": "glow-beauty-lounge-d2e4",
+    "chat": {
+      "enabled": true,
+      "greeting": "Hi there. What service or appointment question can we help with?",
+      "tenantId": "4de0fec5-60db-4e01-905c-30a1116898d4",
+      "publicKey": "pk_live_<throwaway-local-key>"
+    },
+    "...": "a complete SiteSpec: 3 page(s), 13 sections (trimmed here; the capture has all of it)"
+  },
+  "bound": {
+    "offerings": [
+      {
+        "id": "fb9bafaa-5e09-41a3-8497-932a72c1cd38",
+        "name": "Signature braids",
+        "description": "Knotless braids, medium length",
+        "price": {
+          "amount": 25000,
+          "currency": "NGN"
+        },
+        "imageUrl": "https://res.cloudinary.com/demo/image/upload/v1/braids.jpg",
+        "category": "Services",
+        "available": true,
+        "updatedAt": "2026-12-18T22:07:00Z"
+      },
+      {
+        "id": "09682315-6f29-46c5-825b-77a05ec7ada3",
+        "name": "Bridal makeup",
+        "description": "Trial included on request",
+        "price": null,
+        "imageUrl": null,
+        "category": "Services",
+        "available": true,
+        "updatedAt": "2026-12-18T22:07:00Z"
+      }
+    ],
+    "reviews": {
+      "summary": null,
+      "items": []
+    },
+    "hours": null,
+    "contact": {
+      "whatsapp": null,
+      "phone": null,
+      "email": null,
+      "address": null,
+      "geo": null,
+      "social": []
+    },
+    "collections": []
+  }
+}
+```
+
+*Capture `17-version-not-found.json`.*
+
+```
+GET /api/v1/public/sites/995b3ed3-ce57-41b6-aba5-07f94dbf80c0/versions/d945eddf-9067-46ca-9b76-663da13e1465
+X-Renderer-Key: <renderer-key-placeholder>
+
+HTTP 404
+vary: Origin
+{
+  "error": {
+    "code": "version_not_found",
+    "message": "That version does not exist for this site."
+  }
+}
+```
+
+*Capture `27-version-of-suspended-site.json`.*
+
+```
+GET /api/v1/public/sites/995b3ed3-ce57-41b6-aba5-07f94dbf80c0/versions/8d01a58e-7126-44ed-a8ff-e96ff6fd85b7
+X-Renderer-Key: <renderer-key-placeholder>
+
+HTTP 200
+cache-control: no-store
+vary: X-Renderer-Key, Origin
+{
+  "state": "suspended",
+  "siteId": "995b3ed3-ce57-41b6-aba5-07f94dbf80c0",
+  "versionId": "8d01a58e-7126-44ed-a8ff-e96ff6fd85b7",
+  "etag": "\"v-8d01a58e-ed4fbf25bf22\"",
+  "schemaVersion": 1,
+  "host": "glow-beauty-lounge-d2e4.sites.example.test",
+  "primaryHost": "glow-beauty-lounge-d2e4.sites.example.test",
+  "publishedAt": null,
+  "suspended": true,
+  "suspension": {
+    "reason": "abuse",
+    "since": "2026-12-17T08:00:00Z"
+  },
+  "plan": {
+    "poweredByRequired": true
+  },
+  "spec": null,
+  "bound": null
+}
+```
+
+**Security note for the renderer team:** this route returns any version of any site to a holder of the renderer key. The renderer key is therefore a high-privilege secret: keep it server-side only, never in a browser bundle.
+
+## 6. Preview tokens (dashboard)
+
+`POST /api/v1/sites/{siteId}/preview-token`, tenant admin JWT, rate limit 30 a minute per user. Body: `{"version_id"?: uuid, "path"?: "/about"}` (both optional; default = the current draft, path `/`). Unknown body fields are 422.
+
+*Capture `06-mint-preview-token.json`. Tenant API (the dashboard). The token in `url` (`pt=`) is a real EdDSA JWT from a throwaway key, replaced here by a placeholder; its decoded header and claims are in the next capture.*
+
+```
+POST /api/v1/sites/995b3ed3-ce57-41b6-aba5-07f94dbf80c0/preview-token
+Authorization: <jwt-placeholder>
+{"path": "/"}
+
+HTTP 200
+vary: Origin
+{
+  "data": {
+    "url": "https://glow-beauty-lounge-d2e4.sites.example.test/?preview=1&pt=<signed-jwt>",
+    "expiresAt": "2026-12-18T22:21:59Z",
+    "version_id": "8d01a58e-7126-44ed-a8ff-e96ff6fd85b7"
+  }
+}
+```
+
+The `pt=` value is a signed JWT (replaced by a placeholder in the capture). Its decoded header and claims, from the same run:
+
+*Capture `07-preview-token-decoded.json`. The token above, base64-decoded (signature not shown). `exp - iat` is the lifetime in seconds.*
+
+```
+{
+  "scenario": "preview-token-decoded",
+  "note": "The token above, base64-decoded (signature not shown). `exp - iat` is the lifetime in seconds.",
+  "header": {
+    "alg": "EdDSA",
+    "kid": "k-live-1",
+    "typ": "luran-preview"
+  },
+  "claims": {
+    "iss": "luran-api",
+    "aud": "luran-renderer-preview",
+    "sub": "995b3ed3-ce57-41b6-aba5-07f94dbf80c0",
+    "ver": "8d01a58e-7126-44ed-a8ff-e96ff6fd85b7",
+    "iat": 1797631619,
+    "exp": 1797632519,
+    "jti": "eae8543f4ee94b68a0c7e61d5d5e9ab3"
+  },
+  "lifetime_seconds": 900
+}
+```
+
+* Algorithm **EdDSA (Ed25519)**, header `typ: luran-preview`, `kid` from `SITE_PREVIEW_KEY_ID` (rotate by publishing a new public key under a new `kid`). Claims `iss: luran-api`, `aud: luran-renderer-preview`, `sub` = site id, `ver` = version id, `iat`, `exp`, `jti`. Lifetime defaults to **15 minutes**, never more than **30** (the setting is clamped).
+* The `url` is `https://<slug>.<sites domain>/<path>?preview=1&pt=<token>`: always the platform subdomain, never a custom domain.
+* Only a tenant admin of the site's own tenant can mint; another tenant's site or version is `404` exactly like a missing one. A suspended site gets `403 site_suspended`.
+* `path` must start with a single `/`, be at most 200 plain ASCII characters, and contain no `?`, `#`, `\`, `..`, spaces or a leading `//`. Anything else is `422 invalid_path`.
+* If the API has no signing key or no sites domain configured: `503 preview_not_configured` (**NOT LIVE**; covered by tests).
+
+*Capture `18-mint-preview-token-bad-path.json`.*
+
+```
+POST /api/v1/sites/995b3ed3-ce57-41b6-aba5-07f94dbf80c0/preview-token
+Authorization: <jwt-placeholder>
+{"path": "//evil.example"}
+
+HTTP 422
+vary: Origin
+{
+  "code": "invalid_path",
+  "message": "The preview path must be a path on the site, like /about."
+}
+```
+
+*Capture `19-mint-preview-token-other-tenant.json`.*
+
+```
+POST /api/v1/sites/995b3ed3-ce57-41b6-aba5-07f94dbf80c0/preview-token
+Authorization: <jwt-placeholder>
+{}
+
+HTTP 404
+vary: Origin
+{
+  "code": "site_not_found",
+  "message": "Site not found"
+}
+```
+
+*Capture `28-mint-preview-token-suspended.json`.*
+
+```
+POST /api/v1/sites/995b3ed3-ce57-41b6-aba5-07f94dbf80c0/preview-token
+Authorization: <jwt-placeholder>
+{}
+
+HTTP 403
+vary: Origin
+{
+  "code": "site_suspended",
+  "message": "This site is suspended."
+}
+```
+
+**UX consequence (dashboard):** the link expires. Mint a fresh token when the iframe is (re)loaded or when the editor has been open longer than the lifetime; do not store or share a preview URL. A token for version A shows version A even after the draft moves on, so mint again after every edit you want visible.
+
+## 7. Plan lapse: 14 days of grace, reversible
+
+When a tenant loses the right to publish (plan downgrade, cancelled, past due, trial ended) its **published sites stay online for 14 days** (`SITE_PLAN_GRACE_DAYS`). After that, `by-host` returns `suspended` with reason `plan_lapsed` and `since` = the end of the grace period; the renderer shows its "temporarily unavailable" page (503). Nothing is deleted: when the plan comes back, the site is live again on the very next request.
+
+How it is decided: `by-host` asks the entitlement resolver live (so an upgrade restores the site at once) and uses the grace clock `sites.plan_lapsed_at`, which a worker sweep (every 10 minutes) stamps the first time it sees a published site without the right, clears when the right returns, and purges the renderer's cache when a site goes offline or comes back. A missed sweep delays the clock; it never takes a site offline early. Publishing again requires the right, as before.
+
+**UX consequence (dashboard): tell the owner.** The tenant's site payload (`GET /api/v1/sites/{id}` and the list) now has `plan_lapse`: `null` normally; during a lapse `{"since", "offline_at", "offline"}`. Show a banner such as "Your plan no longer includes publishing. Your site goes offline on {offline_at} unless you upgrade", and "Your site is offline" when `offline` is true.
+
+*Capture `22-tenant-site-while-lapsed.json`. Plan lapsed 5 days ago (status set directly in the DB; the sweep normally stamps plan_lapsed_at): the tenant is told when the site goes offline.*
+
+```
+GET /api/v1/sites/995b3ed3-ce57-41b6-aba5-07f94dbf80c0
+Authorization: <jwt-placeholder>
+
+HTTP 200
+vary: Origin
+{
+  "data": {
+    "id": "995b3ed3-ce57-41b6-aba5-07f94dbf80c0",
+    "slug": "glow-beauty-lounge-d2e4",
+    "status": "published",
+    "published_version_id": "8d01a58e-7126-44ed-a8ff-e96ff6fd85b7",
+    "has_unpublished_changes": false,
+    "public_url": "https://glow-beauty-lounge-d2e4.sites.example.test",
+    "plan_lapse": {
+      "since": "2026-12-13T23:07:01.187600+01:00",
+      "offline_at": "2026-12-27T23:07:01.187600+01:00",
+      "offline": false
+    }
+  }
+}
+```
+
+*Capture `23-by-host-lapsed-in-grace.json`. Inside the 14-day grace period the site is still published.*
+
+```
+GET /api/v1/public/sites/by-host?host=glow-beauty-lounge-d2e4.sites.example.test
+X-Renderer-Key: <renderer-key-placeholder>
+
+HTTP 200
+etag: "v-8d01a58e-8426146f69c0"
+cache-control: no-cache
+vary: X-Renderer-Key, Origin
+{
+  "state": "published",
+  "suspended": false,
+  "suspension": null
+}
+```
+
+*Capture `24-by-host-lapsed-offline.json`. Past the grace period: suspended with reason plan_lapsed, no spec, no bound.*
+
+```
+GET /api/v1/public/sites/by-host?host=glow-beauty-lounge-d2e4.sites.example.test
+X-Renderer-Key: <renderer-key-placeholder>
+
+HTTP 200
+etag: "v-8d01a58e-c5a963522a6f"
+cache-control: no-cache
+vary: X-Renderer-Key, Origin
+{
+  "state": "suspended",
+  "siteId": "995b3ed3-ce57-41b6-aba5-07f94dbf80c0",
+  "versionId": "8d01a58e-7126-44ed-a8ff-e96ff6fd85b7",
+  "etag": "\"v-8d01a58e-c5a963522a6f\"",
+  "schemaVersion": 1,
+  "host": "glow-beauty-lounge-d2e4.sites.example.test",
+  "primaryHost": "glow-beauty-lounge-d2e4.sites.example.test",
+  "publishedAt": null,
+  "suspended": true,
+  "suspension": {
+    "reason": "plan_lapsed",
+    "since": "2026-12-17T22:07:01Z"
+  },
+  "plan": {
+    "poweredByRequired": true
+  },
+  "spec": null,
+  "bound": null
+}
+```
+
+*Capture `25-by-host-reupgraded.json`. After the owner re-subscribes the site is live again on the next request.*
+
+```
+GET /api/v1/public/sites/by-host?host=glow-beauty-lounge-d2e4.sites.example.test
+X-Renderer-Key: <renderer-key-placeholder>
+
+HTTP 200
+etag: "v-8d01a58e-8426146f69c0"
+cache-control: no-cache
+vary: X-Renderer-Key, Origin
+{
+  "state": "published",
+  "suspended": false,
+  "suspension": null
+}
+```
+
+## 8. Cache purges (API to renderer)
+
+After the commit of: publish, unpublish, an address change (both the old and the new `host:` tag), delete (the old hosts), a committed change to any of the tenant's offerings (`bound:` for each of its published sites), and a site going offline or back from a plan lapse (`site:`), the API queues a job on the Site Builder queue. The worker sends `POST <SITE_RENDERER_REVALIDATE_URL>` with `Authorization: Bearer <SITE_RENDERER_REVALIDATE_SECRET>` and `{"tags": [...]}` (at most 50, each matching the contract's pattern). Non-2xx or a connection error: retried after 5, 15, 45, 90 and 150 seconds (about 5 minutes), then logged as a failure; the renderer's 60 s cache self-heals.
+
+What a stand-in renderer received from the real worker during the capture run (publish, unpublish, republish):
+
+*Capture `30-renderer-received-all-purges.json`. Every purge the worker delivered to the stand-in renderer during this run, in order (publish, unpublish, republish). An offering change purges `bound:<siteId>` only when it is committed by the API process, and these offerings were seeded from this script, so that path is NOT LIVE (covered by tests).*
+
+```
+[
+  {
+    "path": "/api/revalidate",
+    "authorization": "Bearer <revalidate-secret-placeholder>",
+    "content_type": "application/json",
+    "body": {
+      "tags": [
+        "site:995b3ed3-ce57-41b6-aba5-07f94dbf80c0",
+        "bound:995b3ed3-ce57-41b6-aba5-07f94dbf80c0",
+        "host:glow-beauty-lounge-d2e4.sites.example.test"
+      ]
+    }
+  },
+  {
+    "path": "/api/revalidate",
+    "authorization": "Bearer <revalidate-secret-placeholder>",
+    "content_type": "application/json",
+    "body": {
+      "tags": [
+        "site:995b3ed3-ce57-41b6-aba5-07f94dbf80c0",
+        "bound:995b3ed3-ce57-41b6-aba5-07f94dbf80c0",
+        "host:glow-beauty-lounge-d2e4.sites.example.test"
+      ]
+    }
+  },
+  {
+    "path": "/api/revalidate",
+    "authorization": "Bearer <revalidate-secret-placeholder>",
+    "content_type": "application/json",
+    "body": {
+      "tags": [
+        "site:995b3ed3-ce57-41b6-aba5-07f94dbf80c0",
+        "bound:995b3ed3-ce57-41b6-aba5-07f94dbf80c0",
+        "host:glow-beauty-lounge-d2e4.sites.example.test"
+      ]
+    }
+  }
+]
+```
+
+Purging never fails or slows the request that caused it: a queue error is logged and swallowed. An offering change that is committed by the API process purges `bound:<siteId>`; **NOT LIVE** (the live run seeded offerings from the capture script, a different process): covered by `tests/site_builder/test_revalidation.py`.
+
+## 9. Rate limiting
+
+*Capture `29-rate-limited.json`. The API ran with SITE_RENDERER_RATE_PER_MINUTE=25 for this capture (production default 600). Statuses until the limit: 25 x 200 then 429.*
+
+```
+HTTP 429
+retry-after: 60
+{
+  "error": {
+    "code": "rate_limited",
+    "message": "Too many requests from this renderer key."
+  }
+}
+```
+
+## 10. Differences from the contract draft, and open points
+
+| Point | What the API does |
+|---|---|
+| `bound.reviews`, `bound.hours`, `bound.contact` | Returned empty/null (no tenant-level source exists). The contract defines these as fall-back-to-spec, so nothing breaks, but live reviews and live hours are not available until their sources exist |
+| Form entries `POST /public/sites/{siteId}/collections/{key}/entries` | **Not built**: no collections tables exist yet. `bound.collections` is `[]`. The route answers 404 (not registered) |
+| `plan.poweredByRequired` | always `true` |
+| `suspension.reason` `owner_paused` | never sent yet |
+| Chat credentials | stamped when the spec is **served** (the stored, immutable version is untouched). Same result as "written at publish": the renderer never sees a spec without the platform's credentials, and a rotated key reaches already-published sites |
+| Preview token endpoint response | `{"data": {"url", "expiresAt", "version_id"}}` (the tenant API wraps in `data`); the contract draft showed it unwrapped |
+
+## 11. Verification
+
+| Claim | Status |
+|---|---|
+| 401 with no/wrong key, `invalid_host`, `site_not_found`, unpublished, published, 304, host normalisation, hosts, versions, version not found, suspended (abuse) | **verified live** (captures above) |
+| Offerings bound with price, cover image, `price: null`, etag change | **verified live** (offerings seeded straight into the DB by the capture script) |
+| Preview token: claims, header, lifetime, bad path, other tenant, suspended | **verified live** |
+| Plan lapse in grace, offline, re-upgrade; `plan_lapse` on the tenant payload | **verified live** (plan status and `plan_lapsed_at` set directly in the DB; the 10-minute sweep itself is covered by tests only) |
+| Purge delivery (publish, unpublish, republish) with Bearer secret and tag list | **verified live** against a stand-in renderer |
+| 429 with `Retry-After` | **verified live** with the limit lowered to 25 for the run |
+| Retry/backoff on a failing renderer, purge after offering change, delete/address-change tags | **automated tests only** |
+| Custom-domain resolution and primary host | **automated tests only** |
+| `503 preview_not_configured`, key rotation overlap, tenant isolation (offerings, versions, preview), kill switch not blocking | **automated tests only** |
+| The renderer's own behaviour on these answers | not in this repo; see luran-sites `docs/evidence/g2/routing-verification.txt` (verified there against a mock) |

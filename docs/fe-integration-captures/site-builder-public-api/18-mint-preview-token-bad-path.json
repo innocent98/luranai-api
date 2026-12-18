@@ -1,0 +1,25 @@
+{
+  "scenario": "mint-preview-token-bad-path",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/995b3ed3-ce57-41b6-aba5-07f94dbf80c0/preview-token",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    },
+    "body": {
+      "path": "//evil.example"
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "invalid_path",
+      "message": "The preview path must be a path on the site, like /about."
+    }
+  }
+}

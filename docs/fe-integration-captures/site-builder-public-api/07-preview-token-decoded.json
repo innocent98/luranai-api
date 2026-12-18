@@ -1,0 +1,19 @@
+{
+  "scenario": "preview-token-decoded",
+  "note": "The token above, base64-decoded (signature not shown). `exp - iat` is the lifetime in seconds.",
+  "header": {
+    "alg": "EdDSA",
+    "kid": "k-live-1",
+    "typ": "luran-preview"
+  },
+  "claims": {
+    "iss": "luran-api",
+    "aud": "luran-renderer-preview",
+    "sub": "995b3ed3-ce57-41b6-aba5-07f94dbf80c0",
+    "ver": "8d01a58e-7126-44ed-a8ff-e96ff6fd85b7",
+    "iat": 1797631619,
+    "exp": 1797632519,
+    "jti": "eae8543f4ee94b68a0c7e61d5d5e9ab3"
+  },
+  "lifetime_seconds": 900
+}

@@ -1,0 +1,26 @@
+{
+  "scenario": "site-hosts",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public/sites/995b3ed3-ce57-41b6-aba5-07f94dbf80c0/hosts",
+    "headers": {
+      "X-Renderer-Key": "<renderer-key-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "vary": "X-Renderer-Key, Origin",
+      "content-type": "application/json"
+    },
+    "body": {
+      "siteId": "995b3ed3-ce57-41b6-aba5-07f94dbf80c0",
+      "hosts": [
+        "glow-beauty-lounge-d2e4.sites.example.test"
+      ],
+      "primaryHost": "glow-beauty-lounge-d2e4.sites.example.test"
+    }
+  }
+}

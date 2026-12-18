@@ -1,0 +1,21 @@
+{
+  "scenario": "by-host-304",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public/sites/by-host?host=glow-beauty-lounge-d2e4.sites.example.test",
+    "headers": {
+      "X-Renderer-Key": "<renderer-key-placeholder>",
+      "If-None-Match": "\"v-8d01a58e-98e1981b3a4d\""
+    }
+  },
+  "response": {
+    "status": 304,
+    "headers": {
+      "etag": "\"v-8d01a58e-98e1981b3a4d\"",
+      "cache-control": "no-cache",
+      "vary": "X-Renderer-Key, Origin"
+    },
+    "body": null
+  }
+}
