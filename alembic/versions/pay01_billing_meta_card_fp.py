@@ -1,7 +1,7 @@
 """payment_transactions: billing_meta + card_fingerprint_hash (move off plaintext paystack_data)
 
 Revision ID: pay01_billing_meta_card_fp
-Revises: fr10_free_tier
+Revises: sb20_site_builder_entitlements
 Create Date: 2026-12-18
 
 Schema only. ``payment_transactions.paystack_data`` held the whole provider webhook payload as
@@ -23,7 +23,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "pay01_billing_meta_card_fp"
-down_revision: str | Sequence[str] | None = "fr10_free_tier"
+down_revision: str | Sequence[str] | None = "sb20_site_builder_entitlements"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
