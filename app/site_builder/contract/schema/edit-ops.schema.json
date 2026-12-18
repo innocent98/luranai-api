@@ -638,7 +638,9 @@
                         "type": "string",
                         "enum": [
                           "split",
-                          "centered"
+                          "centered",
+                          "reversed",
+                          "banner"
                         ]
                       },
                       "heading": {
@@ -822,6 +824,9 @@
                         "minLength": 1,
                         "maxLength": 90
                       },
+                      "liveReviews": {
+                        "type": "boolean"
+                      },
                       "items": {
                         "minItems": 1,
                         "maxItems": 8,
@@ -895,7 +900,8 @@
                         "type": "string",
                         "enum": [
                           "accordion",
-                          "two_column"
+                          "two_column",
+                          "cards"
                         ]
                       },
                       "heading": {
@@ -967,7 +973,8 @@
                         "type": "string",
                         "enum": [
                           "centered",
-                          "split"
+                          "split",
+                          "bar"
                         ]
                       },
                       "heading": {
@@ -1224,7 +1231,8 @@
                         "type": "string",
                         "enum": [
                           "split",
-                          "card"
+                          "card",
+                          "minimal"
                         ]
                       },
                       "heading": {
@@ -1291,7 +1299,9 @@
                         "enum": [
                           "columns",
                           "list",
-                          "cards"
+                          "cards",
+                          "menu",
+                          "services"
                         ]
                       },
                       "heading": {
@@ -1467,6 +1477,109 @@
                           "action"
                         ],
                         "additionalProperties": false
+                      },
+                      "itemCta": {
+                        "type": "object",
+                        "properties": {
+                          "label": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 32
+                          },
+                          "action": {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "link"
+                                  },
+                                  "href": {
+                                    "type": "string",
+                                    "maxLength": 1000,
+                                    "pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]:\\/\\/[^\\x00-\\x20\\x7f-\\x9f\\u00a0\\u1680\\u2000-\\u200b\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+|\\/(?!\\/)[^\\x00-\\x20\\x5c\\x7f-\\x9f\\u00a0\\u1680\\u2000-\\u200b\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]*|#[A-Za-z0-9_-]+|[Mm][Aa][Ii][Ll][Tt][Oo]:[^\\x00-\\x20\\x7f-\\x9f\\u00a0\\u1680\\u2000-\\u200b\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+|tel:\\+?[0-9 ()-]{5,24})(?![\\s\\S])"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "href"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "whatsapp"
+                                  },
+                                  "message": {
+                                    "type": "string",
+                                    "maxLength": 300
+                                  }
+                                },
+                                "required": [
+                                  "kind"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "chat"
+                                  },
+                                  "prompt": {
+                                    "type": "string",
+                                    "maxLength": 300
+                                  }
+                                },
+                                "required": [
+                                  "kind"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "anchor"
+                                  },
+                                  "sectionId": {
+                                    "type": "string",
+                                    "pattern": "^[a-z0-9][a-z0-9_-]{0,47}$"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "sectionId"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "call"
+                                  }
+                                },
+                                "required": [
+                                  "kind"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "label",
+                          "action"
+                        ],
+                        "additionalProperties": false
                       }
                     },
                     "required": [
@@ -1507,7 +1620,8 @@
                         "type": "string",
                         "enum": [
                           "row",
-                          "cards"
+                          "cards",
+                          "centered"
                         ]
                       },
                       "heading": {
@@ -1545,6 +1659,549 @@
                       "type",
                       "variant",
                       "items"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9][a-z0-9_-]{0,47}$"
+                      },
+                      "tone": {
+                        "default": "default",
+                        "type": "string",
+                        "enum": [
+                          "default",
+                          "surface",
+                          "primary",
+                          "inverted"
+                        ]
+                      },
+                      "eyebrow": {
+                        "type": "string",
+                        "maxLength": 40
+                      },
+                      "type": {
+                        "type": "string",
+                        "const": "team"
+                      },
+                      "variant": {
+                        "type": "string",
+                        "enum": [
+                          "cards",
+                          "list",
+                          "portraits"
+                        ]
+                      },
+                      "heading": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 90
+                      },
+                      "subheading": {
+                        "type": "string",
+                        "maxLength": 220
+                      },
+                      "members": {
+                        "minItems": 1,
+                        "maxItems": 12,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 60
+                            },
+                            "role": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 60
+                            },
+                            "bio": {
+                              "type": "string",
+                              "maxLength": 240
+                            },
+                            "image": {
+                              "type": "object",
+                              "properties": {
+                                "src": {
+                                  "type": "string",
+                                  "maxLength": 1000,
+                                  "pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]:\\/\\/[^\\x00-\\x20\\x7f-\\x9f\\u00a0\\u1680\\u2000-\\u200b\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+|\\/(?!\\/)[^\\x00-\\x20\\x5c\\x7f-\\x9f\\u00a0\\u1680\\u2000-\\u200b\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]*)(?![\\s\\S])"
+                                },
+                                "alt": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 160
+                                }
+                              },
+                              "required": [
+                                "src",
+                                "alt"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "role"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "type",
+                      "variant",
+                      "heading",
+                      "members"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9][a-z0-9_-]{0,47}$"
+                      },
+                      "tone": {
+                        "default": "default",
+                        "type": "string",
+                        "enum": [
+                          "default",
+                          "surface",
+                          "primary",
+                          "inverted"
+                        ]
+                      },
+                      "eyebrow": {
+                        "type": "string",
+                        "maxLength": 40
+                      },
+                      "type": {
+                        "type": "string",
+                        "const": "process_steps"
+                      },
+                      "variant": {
+                        "type": "string",
+                        "enum": [
+                          "horizontal",
+                          "vertical",
+                          "cards"
+                        ]
+                      },
+                      "heading": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 90
+                      },
+                      "subheading": {
+                        "type": "string",
+                        "maxLength": 220
+                      },
+                      "steps": {
+                        "minItems": 2,
+                        "maxItems": 8,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "title": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 60
+                            },
+                            "body": {
+                              "type": "string",
+                              "maxLength": 220
+                            }
+                          },
+                          "required": [
+                            "title",
+                            "body"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "cta": {
+                        "type": "object",
+                        "properties": {
+                          "label": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 32
+                          },
+                          "action": {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "link"
+                                  },
+                                  "href": {
+                                    "type": "string",
+                                    "maxLength": 1000,
+                                    "pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]:\\/\\/[^\\x00-\\x20\\x7f-\\x9f\\u00a0\\u1680\\u2000-\\u200b\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+|\\/(?!\\/)[^\\x00-\\x20\\x5c\\x7f-\\x9f\\u00a0\\u1680\\u2000-\\u200b\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]*|#[A-Za-z0-9_-]+|[Mm][Aa][Ii][Ll][Tt][Oo]:[^\\x00-\\x20\\x7f-\\x9f\\u00a0\\u1680\\u2000-\\u200b\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+|tel:\\+?[0-9 ()-]{5,24})(?![\\s\\S])"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "href"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "whatsapp"
+                                  },
+                                  "message": {
+                                    "type": "string",
+                                    "maxLength": 300
+                                  }
+                                },
+                                "required": [
+                                  "kind"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "chat"
+                                  },
+                                  "prompt": {
+                                    "type": "string",
+                                    "maxLength": 300
+                                  }
+                                },
+                                "required": [
+                                  "kind"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "anchor"
+                                  },
+                                  "sectionId": {
+                                    "type": "string",
+                                    "pattern": "^[a-z0-9][a-z0-9_-]{0,47}$"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "sectionId"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "call"
+                                  }
+                                },
+                                "required": [
+                                  "kind"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "label",
+                          "action"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "type",
+                      "variant",
+                      "heading",
+                      "steps"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9][a-z0-9_-]{0,47}$"
+                      },
+                      "tone": {
+                        "default": "default",
+                        "type": "string",
+                        "enum": [
+                          "default",
+                          "surface",
+                          "primary",
+                          "inverted"
+                        ]
+                      },
+                      "eyebrow": {
+                        "type": "string",
+                        "maxLength": 40
+                      },
+                      "type": {
+                        "type": "string",
+                        "const": "logo_strip"
+                      },
+                      "variant": {
+                        "type": "string",
+                        "enum": [
+                          "row",
+                          "grid"
+                        ]
+                      },
+                      "heading": {
+                        "type": "string",
+                        "maxLength": 90
+                      },
+                      "items": {
+                        "minItems": 3,
+                        "maxItems": 12,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 60
+                            },
+                            "image": {
+                              "type": "object",
+                              "properties": {
+                                "src": {
+                                  "type": "string",
+                                  "maxLength": 1000,
+                                  "pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]:\\/\\/[^\\x00-\\x20\\x7f-\\x9f\\u00a0\\u1680\\u2000-\\u200b\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+|\\/(?!\\/)[^\\x00-\\x20\\x5c\\x7f-\\x9f\\u00a0\\u1680\\u2000-\\u200b\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]*)(?![\\s\\S])"
+                                },
+                                "alt": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 160
+                                }
+                              },
+                              "required": [
+                                "src",
+                                "alt"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "type",
+                      "variant",
+                      "items"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9][a-z0-9_-]{0,47}$"
+                      },
+                      "tone": {
+                        "default": "default",
+                        "type": "string",
+                        "enum": [
+                          "default",
+                          "surface",
+                          "primary",
+                          "inverted"
+                        ]
+                      },
+                      "eyebrow": {
+                        "type": "string",
+                        "maxLength": 40
+                      },
+                      "type": {
+                        "type": "string",
+                        "const": "location"
+                      },
+                      "variant": {
+                        "type": "string",
+                        "enum": [
+                          "split",
+                          "card"
+                        ]
+                      },
+                      "heading": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 90
+                      },
+                      "body": {
+                        "type": "string",
+                        "maxLength": 220
+                      },
+                      "landmark": {
+                        "type": "string",
+                        "maxLength": 120
+                      },
+                      "directions": {
+                        "default": [],
+                        "maxItems": 6,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "parking": {
+                        "type": "string",
+                        "maxLength": 160
+                      },
+                      "showHours": {
+                        "default": true,
+                        "type": "boolean"
+                      },
+                      "showMapsLink": {
+                        "default": true,
+                        "type": "boolean"
+                      },
+                      "cta": {
+                        "type": "object",
+                        "properties": {
+                          "label": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 32
+                          },
+                          "action": {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "link"
+                                  },
+                                  "href": {
+                                    "type": "string",
+                                    "maxLength": 1000,
+                                    "pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]:\\/\\/[^\\x00-\\x20\\x7f-\\x9f\\u00a0\\u1680\\u2000-\\u200b\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+|\\/(?!\\/)[^\\x00-\\x20\\x5c\\x7f-\\x9f\\u00a0\\u1680\\u2000-\\u200b\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]*|#[A-Za-z0-9_-]+|[Mm][Aa][Ii][Ll][Tt][Oo]:[^\\x00-\\x20\\x7f-\\x9f\\u00a0\\u1680\\u2000-\\u200b\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+|tel:\\+?[0-9 ()-]{5,24})(?![\\s\\S])"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "href"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "whatsapp"
+                                  },
+                                  "message": {
+                                    "type": "string",
+                                    "maxLength": 300
+                                  }
+                                },
+                                "required": [
+                                  "kind"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "chat"
+                                  },
+                                  "prompt": {
+                                    "type": "string",
+                                    "maxLength": 300
+                                  }
+                                },
+                                "required": [
+                                  "kind"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "anchor"
+                                  },
+                                  "sectionId": {
+                                    "type": "string",
+                                    "pattern": "^[a-z0-9][a-z0-9_-]{0,47}$"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "sectionId"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "call"
+                                  }
+                                },
+                                "required": [
+                                  "kind"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "label",
+                          "action"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "type",
+                      "variant",
+                      "heading"
                     ],
                     "additionalProperties": false
                   }
@@ -1631,7 +2288,21 @@
                       "friendly-rounded",
                       "bold-grotesk",
                       "classic-serif",
-                      "tech-mono"
+                      "tech-mono",
+                      "luxe-display",
+                      "warm-humanist",
+                      "geometric-clean",
+                      "soft-serif",
+                      "condensed-impact",
+                      "magazine-serif",
+                      "swiss-neutral",
+                      "space-tech",
+                      "market-poppins",
+                      "market-montserrat",
+                      "didone-fashion",
+                      "zine-mono",
+                      "sturdy-slab",
+                      "humanist-trust"
                     ]
                   },
                   "palette": {
@@ -2561,7 +3232,9 @@
                               "type": "string",
                               "enum": [
                                 "split",
-                                "centered"
+                                "centered",
+                                "reversed",
+                                "banner"
                               ]
                             },
                             "heading": {
@@ -2745,6 +3418,9 @@
                               "minLength": 1,
                               "maxLength": 90
                             },
+                            "liveReviews": {
+                              "type": "boolean"
+                            },
                             "items": {
                               "minItems": 1,
                               "maxItems": 8,
@@ -2818,7 +3494,8 @@
                               "type": "string",
                               "enum": [
                                 "accordion",
-                                "two_column"
+                                "two_column",
+                                "cards"
                               ]
                             },
                             "heading": {
@@ -2890,7 +3567,8 @@
                               "type": "string",
                               "enum": [
                                 "centered",
-                                "split"
+                                "split",
+                                "bar"
                               ]
                             },
                             "heading": {
@@ -3147,7 +3825,8 @@
                               "type": "string",
                               "enum": [
                                 "split",
-                                "card"
+                                "card",
+                                "minimal"
                               ]
                             },
                             "heading": {
@@ -3214,7 +3893,9 @@
                               "enum": [
                                 "columns",
                                 "list",
-                                "cards"
+                                "cards",
+                                "menu",
+                                "services"
                               ]
                             },
                             "heading": {
@@ -3390,6 +4071,109 @@
                                 "action"
                               ],
                               "additionalProperties": false
+                            },
+                            "itemCta": {
+                              "type": "object",
+                              "properties": {
+                                "label": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 32
+                                },
+                                "action": {
+                                  "oneOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "const": "link"
+                                        },
+                                        "href": {
+                                          "type": "string",
+                                          "maxLength": 1000,
+                                          "pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]:\\/\\/[^\\x00-\\x20\\x7f-\\x9f\\u00a0\\u1680\\u2000-\\u200b\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+|\\/(?!\\/)[^\\x00-\\x20\\x5c\\x7f-\\x9f\\u00a0\\u1680\\u2000-\\u200b\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]*|#[A-Za-z0-9_-]+|[Mm][Aa][Ii][Ll][Tt][Oo]:[^\\x00-\\x20\\x7f-\\x9f\\u00a0\\u1680\\u2000-\\u200b\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+|tel:\\+?[0-9 ()-]{5,24})(?![\\s\\S])"
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "href"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "const": "whatsapp"
+                                        },
+                                        "message": {
+                                          "type": "string",
+                                          "maxLength": 300
+                                        }
+                                      },
+                                      "required": [
+                                        "kind"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "const": "chat"
+                                        },
+                                        "prompt": {
+                                          "type": "string",
+                                          "maxLength": 300
+                                        }
+                                      },
+                                      "required": [
+                                        "kind"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "const": "anchor"
+                                        },
+                                        "sectionId": {
+                                          "type": "string",
+                                          "pattern": "^[a-z0-9][a-z0-9_-]{0,47}$"
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "sectionId"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "const": "call"
+                                        }
+                                      },
+                                      "required": [
+                                        "kind"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "label",
+                                "action"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
@@ -3430,7 +4214,8 @@
                               "type": "string",
                               "enum": [
                                 "row",
-                                "cards"
+                                "cards",
+                                "centered"
                               ]
                             },
                             "heading": {
@@ -3468,6 +4253,549 @@
                             "type",
                             "variant",
                             "items"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9][a-z0-9_-]{0,47}$"
+                            },
+                            "tone": {
+                              "default": "default",
+                              "type": "string",
+                              "enum": [
+                                "default",
+                                "surface",
+                                "primary",
+                                "inverted"
+                              ]
+                            },
+                            "eyebrow": {
+                              "type": "string",
+                              "maxLength": 40
+                            },
+                            "type": {
+                              "type": "string",
+                              "const": "team"
+                            },
+                            "variant": {
+                              "type": "string",
+                              "enum": [
+                                "cards",
+                                "list",
+                                "portraits"
+                              ]
+                            },
+                            "heading": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 90
+                            },
+                            "subheading": {
+                              "type": "string",
+                              "maxLength": 220
+                            },
+                            "members": {
+                              "minItems": 1,
+                              "maxItems": 12,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 60
+                                  },
+                                  "role": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 60
+                                  },
+                                  "bio": {
+                                    "type": "string",
+                                    "maxLength": 240
+                                  },
+                                  "image": {
+                                    "type": "object",
+                                    "properties": {
+                                      "src": {
+                                        "type": "string",
+                                        "maxLength": 1000,
+                                        "pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]:\\/\\/[^\\x00-\\x20\\x7f-\\x9f\\u00a0\\u1680\\u2000-\\u200b\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+|\\/(?!\\/)[^\\x00-\\x20\\x5c\\x7f-\\x9f\\u00a0\\u1680\\u2000-\\u200b\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]*)(?![\\s\\S])"
+                                      },
+                                      "alt": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 160
+                                      }
+                                    },
+                                    "required": [
+                                      "src",
+                                      "alt"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "role"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "type",
+                            "variant",
+                            "heading",
+                            "members"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9][a-z0-9_-]{0,47}$"
+                            },
+                            "tone": {
+                              "default": "default",
+                              "type": "string",
+                              "enum": [
+                                "default",
+                                "surface",
+                                "primary",
+                                "inverted"
+                              ]
+                            },
+                            "eyebrow": {
+                              "type": "string",
+                              "maxLength": 40
+                            },
+                            "type": {
+                              "type": "string",
+                              "const": "process_steps"
+                            },
+                            "variant": {
+                              "type": "string",
+                              "enum": [
+                                "horizontal",
+                                "vertical",
+                                "cards"
+                              ]
+                            },
+                            "heading": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 90
+                            },
+                            "subheading": {
+                              "type": "string",
+                              "maxLength": 220
+                            },
+                            "steps": {
+                              "minItems": 2,
+                              "maxItems": 8,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "title": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 60
+                                  },
+                                  "body": {
+                                    "type": "string",
+                                    "maxLength": 220
+                                  }
+                                },
+                                "required": [
+                                  "title",
+                                  "body"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "cta": {
+                              "type": "object",
+                              "properties": {
+                                "label": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 32
+                                },
+                                "action": {
+                                  "oneOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "const": "link"
+                                        },
+                                        "href": {
+                                          "type": "string",
+                                          "maxLength": 1000,
+                                          "pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]:\\/\\/[^\\x00-\\x20\\x7f-\\x9f\\u00a0\\u1680\\u2000-\\u200b\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+|\\/(?!\\/)[^\\x00-\\x20\\x5c\\x7f-\\x9f\\u00a0\\u1680\\u2000-\\u200b\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]*|#[A-Za-z0-9_-]+|[Mm][Aa][Ii][Ll][Tt][Oo]:[^\\x00-\\x20\\x7f-\\x9f\\u00a0\\u1680\\u2000-\\u200b\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+|tel:\\+?[0-9 ()-]{5,24})(?![\\s\\S])"
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "href"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "const": "whatsapp"
+                                        },
+                                        "message": {
+                                          "type": "string",
+                                          "maxLength": 300
+                                        }
+                                      },
+                                      "required": [
+                                        "kind"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "const": "chat"
+                                        },
+                                        "prompt": {
+                                          "type": "string",
+                                          "maxLength": 300
+                                        }
+                                      },
+                                      "required": [
+                                        "kind"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "const": "anchor"
+                                        },
+                                        "sectionId": {
+                                          "type": "string",
+                                          "pattern": "^[a-z0-9][a-z0-9_-]{0,47}$"
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "sectionId"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "const": "call"
+                                        }
+                                      },
+                                      "required": [
+                                        "kind"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "label",
+                                "action"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "type",
+                            "variant",
+                            "heading",
+                            "steps"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9][a-z0-9_-]{0,47}$"
+                            },
+                            "tone": {
+                              "default": "default",
+                              "type": "string",
+                              "enum": [
+                                "default",
+                                "surface",
+                                "primary",
+                                "inverted"
+                              ]
+                            },
+                            "eyebrow": {
+                              "type": "string",
+                              "maxLength": 40
+                            },
+                            "type": {
+                              "type": "string",
+                              "const": "logo_strip"
+                            },
+                            "variant": {
+                              "type": "string",
+                              "enum": [
+                                "row",
+                                "grid"
+                              ]
+                            },
+                            "heading": {
+                              "type": "string",
+                              "maxLength": 90
+                            },
+                            "items": {
+                              "minItems": 3,
+                              "maxItems": 12,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 60
+                                  },
+                                  "image": {
+                                    "type": "object",
+                                    "properties": {
+                                      "src": {
+                                        "type": "string",
+                                        "maxLength": 1000,
+                                        "pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]:\\/\\/[^\\x00-\\x20\\x7f-\\x9f\\u00a0\\u1680\\u2000-\\u200b\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+|\\/(?!\\/)[^\\x00-\\x20\\x5c\\x7f-\\x9f\\u00a0\\u1680\\u2000-\\u200b\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]*)(?![\\s\\S])"
+                                      },
+                                      "alt": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 160
+                                      }
+                                    },
+                                    "required": [
+                                      "src",
+                                      "alt"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "required": [
+                                  "name"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "type",
+                            "variant",
+                            "items"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9][a-z0-9_-]{0,47}$"
+                            },
+                            "tone": {
+                              "default": "default",
+                              "type": "string",
+                              "enum": [
+                                "default",
+                                "surface",
+                                "primary",
+                                "inverted"
+                              ]
+                            },
+                            "eyebrow": {
+                              "type": "string",
+                              "maxLength": 40
+                            },
+                            "type": {
+                              "type": "string",
+                              "const": "location"
+                            },
+                            "variant": {
+                              "type": "string",
+                              "enum": [
+                                "split",
+                                "card"
+                              ]
+                            },
+                            "heading": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 90
+                            },
+                            "body": {
+                              "type": "string",
+                              "maxLength": 220
+                            },
+                            "landmark": {
+                              "type": "string",
+                              "maxLength": 120
+                            },
+                            "directions": {
+                              "default": [],
+                              "maxItems": 6,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              }
+                            },
+                            "parking": {
+                              "type": "string",
+                              "maxLength": 160
+                            },
+                            "showHours": {
+                              "default": true,
+                              "type": "boolean"
+                            },
+                            "showMapsLink": {
+                              "default": true,
+                              "type": "boolean"
+                            },
+                            "cta": {
+                              "type": "object",
+                              "properties": {
+                                "label": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 32
+                                },
+                                "action": {
+                                  "oneOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "const": "link"
+                                        },
+                                        "href": {
+                                          "type": "string",
+                                          "maxLength": 1000,
+                                          "pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]:\\/\\/[^\\x00-\\x20\\x7f-\\x9f\\u00a0\\u1680\\u2000-\\u200b\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+|\\/(?!\\/)[^\\x00-\\x20\\x5c\\x7f-\\x9f\\u00a0\\u1680\\u2000-\\u200b\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]*|#[A-Za-z0-9_-]+|[Mm][Aa][Ii][Ll][Tt][Oo]:[^\\x00-\\x20\\x7f-\\x9f\\u00a0\\u1680\\u2000-\\u200b\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+|tel:\\+?[0-9 ()-]{5,24})(?![\\s\\S])"
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "href"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "const": "whatsapp"
+                                        },
+                                        "message": {
+                                          "type": "string",
+                                          "maxLength": 300
+                                        }
+                                      },
+                                      "required": [
+                                        "kind"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "const": "chat"
+                                        },
+                                        "prompt": {
+                                          "type": "string",
+                                          "maxLength": 300
+                                        }
+                                      },
+                                      "required": [
+                                        "kind"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "const": "anchor"
+                                        },
+                                        "sectionId": {
+                                          "type": "string",
+                                          "pattern": "^[a-z0-9][a-z0-9_-]{0,47}$"
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "sectionId"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "const": "call"
+                                        }
+                                      },
+                                      "required": [
+                                        "kind"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "label",
+                                "action"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "type",
+                            "variant",
+                            "heading"
                           ],
                           "additionalProperties": false
                         }

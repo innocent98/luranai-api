@@ -24,6 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from app.core.config import settings  # noqa: E402
 from app.site_builder import generator as gen  # noqa: E402
 from app.site_builder.benchmark import evaluate  # noqa: E402
 from app.site_builder.brief import check_brief, normalise_with_notices  # noqa: E402
@@ -31,6 +32,9 @@ from app.site_builder.cost import percentile  # noqa: E402
 from app.site_builder.llm import TASK_GENERATE, choose, get_client  # noqa: E402
 
 BENCH = ROOT / "tests" / "site_builder" / "benchmark"
+# The frozen briefs use picsum.photos placeholder photos; production allows images only from our own
+# Cloudinary account and the illustration host.
+settings.SITE_BUILDER_IMAGE_HOSTS = "picsum.photos"
 
 
 def run_one(brief_id: str, blueprint_mode: str) -> dict:

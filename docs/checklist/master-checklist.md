@@ -594,6 +594,20 @@ SOP: `docs/sop/cd_drop_oneoff_backfills.md`.
 - [ ] Align `ENCRYPTION_MIGRATION_MODE` defaults (`config.py` True vs `encryption.py` env default false)
 - [ ] `load_only` on the `ActionSecret`, `Visitor`, `VisitorSession` selects in the backfills (restore runbook robustness)
 
+## Site Builder (AI website builder, hosted on a separate sites domain) — PLANNED 2026-12-18; one-day spike done (local repo `luran-sites`, draft PR #276 "do not merge"); design and plan awaiting approval; nothing built for production
+Design: `docs/superpowers/specs/2026-12-18-site-builder-design.md`. Plan: `docs/superpowers/plans/2026-12-18-site-builder.md` (gates G0 to G7, decisions O1 to O11).
+Spike evidence (local repo, not yet on GitHub, see O3): renderer (11 blocks, 4 style families, 3 showcase sites), generator (12/12 valid, about $0.0034 per site on `gpt-6-luna`), edit loop (12/12 held-out, about $0.0005 per edit).
+- [x] One-day spike: renderer, generator, edit loop (2026-12-18)
+- [ ] Phase 0 foundations: billing fixed, `luran-sites` on GitHub, contract v1 and schema parity, hosting spike (D13), sites domain, model eval harness, benchmark set
+- [ ] Phase 1 platform core (backend): tables and migrations, versions, credits and entitlements, generation service, edit service, preview tokens, public read API, abuse controls
+- [ ] Phase 2 renderer to production grade: host routing and ISR, data-bound blocks, 20 fonts, more variants and blocks, SEO, accessibility, widget `open({prompt})` and real-tenant proof
+- [ ] Phase 3 quality loop: Chromium QA worker, render checks, vision critique, publish smoke checks, resource measurement
+- [ ] Phase 4 editor and wizard (dashboard): wizard, editor, theme and fonts, assets, versions, publish, domains, inbox, analytics
+- [ ] Phase 5 collections and commerce v1: forms to encrypted entries, notifications, WhatsApp/chat order requests, bookings, CSV export
+- [ ] Phase 6 hosting and domains: production renderer, custom domains with TLS, atomic publish, rollback, takedown and restore drills, monitoring
+- [ ] Phase 7 hardening and design-partner beta, then GA
+- [ ] Release 2: code export, Paystack checkout via subaccounts, automations, blog/CMS, more blueprints
+
 ## Backlog / upcoming
 - [ ] Reconcile all earlier modules into this checklist
 - [ ] Referral program: dashboard stream (marketer page + admin screens) is next, against `docs/fe-integration-guide-referral.md`
@@ -711,7 +725,7 @@ Docs: SOP `docs/sop/site_builder_generation.md`; FE guide `docs/fe-integration-g
 - [x] arq job on the dedicated queue `luran:site-builder` (own worker module, `site_worker` compose service), `POST /sites/{id}/generate` (Idempotency-Key required), `GET /sites/{id}/jobs`, `GET /sites/{id}/jobs/{job_id}`; crash-safe terminal writes, reaper cron, one generation per site, failed-job cap
 - [x] Frozen 20-brief benchmark: 20/20 generated, 20/20 clean on the machine-checkable automatic fails, $0.0029 a site, p50 21 s, p95 38 s
 - [ ] **Design-quality scoring** of the 20 benchmark sites (two raters, real renderer, rubric thresholds: blueprint mean >= 3.8, 80% publishable) — needs RENDER stream screenshots
-- [ ] Re-sync the contract from the `contract-v1` tag once it exists. **Dry run 2026-12-18** against luran-sites `d8e4e7d` (PR #5, M2: 14 new fonts, new variants, `team`/`process_steps`/`logo_strip`/`location`, `testimonials.liveReviews`, `publishedAt`): the vendored validator passed the new corpus (valid 33, invalid 157, ops 70) with no code change (202 contract tests) and all 510 `tests/site_builder` tests stayed green. Not committed (moving PR branch). Still to do at the real re-sync: teach the generator prompt and blueprints the new blocks (reuse the renderer's `src/edit/prompt.ts` catalogue lines), and check with one real model call that the larger derived strict schema is accepted by the provider
+- [x] Contract re-synced 2026-12-18 from luran-sites `origin/main` `561c2a8` (renderer M2: 20 fonts, `team`, `process_steps`, `logo_strip`, `location`, `testimonials.liveReviews`). **Note:** tag `contract-v1` (`130d02b9`) is the v1 contract WITHOUT M2 (identical files to the earlier vendoring), so M2 was taken from main; re-tag or re-sync again when the renderer tags M2. All 581 `tests/site_builder` pass, the prompt learns the new blocks from the schema, the linter refuses `team`/`logo_strip`/location guesses/`liveReviews` set by the writer (no brief field can ground them), and one real `gpt-6-luna` call confirmed the larger strict schema is accepted (strict level 1, one fallback, $0.0037).
 - [ ] **B4 inputs from the renderer** (luran-sites PR #5): machine-readable public-API schemas `schema/public-api-*.schema.json` and the executable mock `src/api/mock-server.ts` are the reference for statuses, error codes and ETag/304; `GET /public/sites/{siteId}/hosts` is required (the renderer's revalidate maps `site:`/`bound:` tags to hosts); preview JWT EdDSA, header `typ: luran-preview`, claims iss/aud/sub/ver/iat/exp(<=30 min)/jti; a published-but-invalid spec makes the renderer answer 503, so published specs must pass `parseSiteSpec`; additive contract field `testimonials.liveReviews?` (re-sync the contract)
 - [ ] Deploy `site_worker` before `SITE_BUILDER_ENABLED` is ever true; confirm `OPENAI_API_KEY` is in its environment
 - [ ] Anthropic client behind the slot (needs the SDK; `ANTHROPIC_API_KEY` is already an optional setting, absent = provider disabled, never logged)

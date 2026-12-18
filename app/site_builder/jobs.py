@@ -34,6 +34,7 @@ from app.site_builder.cost import CostMeter
 from app.site_builder.errors import SiteError
 from app.site_builder.llm import TASK_GENERATE, choose, get_client
 from app.site_builder.service import SiteService
+from app.services.entitlements import get_entitlements_for_tenant_id
 
 JOB_FUNCTION = "run_site_generation"
 INTERNAL_ERROR = "internal_error"
@@ -84,6 +85,9 @@ def request_payload(brief: dict, blueprint: str, notices: list[dict] | None = No
         "brief": brief,
         "blueprint": blueprint,
         "brief_digest": brief_digest(brief),
+        # Everything that changes what a generation produces, so a replayed Idempotency-Key with
+        # another blueprint is a conflict, not a silent return of the first job.
+        "request_digest": brief_digest({"brief": brief, "blueprint": blueprint}),
         "notices": notices or [],
     }
 
@@ -154,6 +158,27 @@ def _lock_running(db: Session, job_id: UUID) -> SiteGenerationJob | None:
     return job if job is not None and job.status == SiteJobStatus.RUNNING else None
 
 
+def _cancel_if_not_allowed(db: Session, job: SiteGenerationJob) -> str | None:
+    """A job can wait in the queue for a long time. Before spending anything, check again that the
+    feature is still on (the kill switch) and the tenant's plan still allows it: if not, close the
+    job as cancelled (it stops counting against the allowance) instead of leaving it stuck."""
+    code = message = None
+    if not settings.SITE_BUILDER_ENABLED:
+        code, message = "feature_disabled", "Website generation is switched off at the moment."
+    else:
+        entitlements = get_entitlements_for_tenant_id(db, job.tenant_id)
+        if entitlements is None or not entitlements.enabled("site_generations"):
+            code, message = "plan_changed", "Your plan no longer includes website generation."
+    if code is None:
+        return None
+    job.status = SiteJobStatus.CANCELED
+    job.error_code, job.error_message = code, message
+    job.finished_at = datetime.now(UTC)
+    db.commit()
+    logger.warning("site generation job {} cancelled before running: {}", job.id, code)
+    return SiteJobStatus.CANCELED.value
+
+
 def run_generation(db: Session, job_id: UUID) -> str:
     """Run one queued generation job to a terminal state. Returns the final status value."""
     job = db.get(SiteGenerationJob, job_id)
@@ -162,6 +187,9 @@ def run_generation(db: Session, job_id: UUID) -> str:
     if job.status != SiteJobStatus.QUEUED:
         return job.status.value  # redelivered or already handled: never spend twice
     request = job.request or {}
+    refused = _cancel_if_not_allowed(db, job)
+    if refused is not None:
+        return refused
     ledger.mark_running(db, job)
     db.commit()
 

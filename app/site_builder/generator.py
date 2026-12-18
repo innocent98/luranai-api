@@ -203,6 +203,10 @@ def generate_site(
                 level += 1  # the API refused a keyword: retry with a simpler derived schema
                 outcome.schema_fallbacks += 1
                 continue
+            if exc.timed_out:
+                # ~3.5 characters a token is conservative for English; JSON is a little denser.
+                prompt_chars = sum(len(m.get("content", "")) for m in messages)
+                outcome.meter.record_estimate(choice.model, prompt_chars // 3, choice.max_tokens)
             return fail(MODEL_ERROR, f"The model call failed: {exc}"[:300])
         outcome.meter.record(choice.model, resp.usage)
         spec, errors = _check(resp.content)

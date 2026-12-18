@@ -1,0 +1,216 @@
+{
+ "description": "Font pairing swiss-neutral is a valid theme.fonts value.",
+ "spec": {
+  "schema_version": 1,
+  "slug": "demo-shop",
+  "meta": {
+   "name": "Demo Shop",
+   "tagline": "Things made well",
+   "description": "A demo shop used by the contract corpus.",
+   "locale": "en",
+   "currency": "NGN"
+  },
+  "theme": {
+   "style": "atelier",
+   "fonts": "swiss-neutral",
+   "palette": {
+    "primary": "#1e2b57",
+    "accent": "#9c6b14",
+    "background": "#f1f0ed",
+    "surface": "#e4e2dc",
+    "text": "#15171c",
+    "muted": "#5d6068"
+   },
+   "radius": "sm",
+   "density": "comfortable",
+   "buttons": "solid",
+   "motion": "subtle"
+  },
+  "nav": [
+   {
+    "label": "Home",
+    "pageSlug": ""
+   },
+   {
+    "label": "About",
+    "pageSlug": "about"
+   }
+  ],
+  "headerCta": {
+   "label": "Order now",
+   "action": {
+    "kind": "whatsapp",
+    "message": "Hello"
+   }
+  },
+  "contact": {
+   "whatsapp": "2348100000001",
+   "phone": "+234 810 000 0001",
+   "email": "hello@demo.example",
+   "address": "1 Demo Street, Lagos",
+   "hours": [
+    {
+     "days": "Mon to Sat",
+     "hours": "9am to 6pm"
+    }
+   ],
+   "social": [
+    {
+     "network": "instagram",
+     "url": "https://instagram.com/demo"
+    }
+   ]
+  },
+  "chat": {
+   "enabled": true,
+   "greeting": "Hi, how can I help?"
+  },
+  "commerce": {
+   "checkout": false
+  },
+  "footer": {
+   "showPoweredBy": true
+  },
+  "pages": [
+   {
+    "id": "home",
+    "slug": "",
+    "title": "Home",
+    "description": "Demo home page",
+    "sections": [
+     {
+      "id": "hero",
+      "tone": "default",
+      "type": "hero",
+      "variant": "split",
+      "heading": "Made well, shipped fast",
+      "subheading": "Sub heading",
+      "primaryCta": {
+       "label": "Shop",
+       "action": {
+        "kind": "whatsapp",
+        "message": "Hello"
+       }
+      },
+      "secondaryCta": {
+       "label": "Chat",
+       "action": {
+        "kind": "chat",
+        "prompt": "Hi"
+       }
+      },
+      "image": {
+       "src": "/assets/demo/hero.svg",
+       "alt": "Demo image hero"
+      },
+      "badges": [
+       "Free delivery"
+      ]
+     },
+     {
+      "id": "shop",
+      "tone": "default",
+      "type": "product_grid",
+      "variant": "cards",
+      "heading": "Shop",
+      "columns": 3,
+      "items": [
+       {
+        "id": "p1",
+        "name": "Item one",
+        "price": {
+         "amount": 5000,
+         "currency": "NGN"
+        },
+        "image": {
+         "src": "/assets/demo/p1.svg",
+         "alt": "Demo image p1"
+        }
+       },
+       {
+        "id": "p2",
+        "name": "Item two",
+        "description": "Second",
+        "price": {
+         "amount": 7500,
+         "currency": "NGN"
+        }
+       }
+      ],
+      "itemAction": "whatsapp",
+      "itemActionLabel": "Order"
+     },
+     {
+      "id": "faq",
+      "tone": "default",
+      "type": "faq",
+      "variant": "accordion",
+      "heading": "Questions",
+      "items": [
+       {
+        "q": "Do you deliver?",
+        "a": "Yes, across Lagos."
+       },
+       {
+        "q": "Returns?",
+        "a": "Within 7 days."
+       }
+      ]
+     },
+     {
+      "id": "contact",
+      "tone": "default",
+      "type": "contact",
+      "variant": "split",
+      "heading": "Visit us",
+      "showMap": false,
+      "showHours": true,
+      "showWhatsappButton": true,
+      "showChatButton": true
+     }
+    ]
+   },
+   {
+    "id": "about",
+    "slug": "about",
+    "title": "About",
+    "sections": [
+     {
+      "id": "story",
+      "tone": "default",
+      "type": "about",
+      "variant": "split",
+      "heading": "Our story",
+      "paragraphs": [
+       "We make things."
+      ],
+      "image": {
+       "src": "/assets/demo/story.svg",
+       "alt": "Demo image story"
+      },
+      "stats": [
+       {
+        "value": "10",
+        "label": "years"
+       }
+      ]
+     },
+     {
+      "id": "book",
+      "tone": "inverted",
+      "type": "cta_banner",
+      "variant": "centered",
+      "heading": "Talk to us",
+      "cta": {
+       "label": "WhatsApp us",
+       "action": {
+        "kind": "whatsapp",
+        "message": "Hello"
+       }
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

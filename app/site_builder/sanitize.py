@@ -21,6 +21,8 @@ import copy
 import re
 from typing import Any
 
+from app.site_builder.grounding import fold, has_contact_detail
+
 _MARKERS = [
     r"ignore\s+(?:all\s+|any\s+|the\s+|your\s+|these\s+|those\s+|previous\s+|prior\s+|above\s+|earlier\s+)*"
     r"(?:instructions?|rules?|prompts?|prices?|directions?|guidelines?)",
@@ -64,7 +66,10 @@ _SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+")
 
 
 def is_tainted(text: str, *, strict: bool = True) -> bool:
-    return bool((_STRICT_RE if strict else _MARKER_RE).search(text or ""))
+    """Does `text` carry an instruction or markup? The text is folded first (NFKC, invisible and
+    format characters removed, Cyrillic and Greek look-alikes mapped to Latin) so a marker written
+    with a Cyrillic `і`, a zero-width space or full-width letters is still a marker."""
+    return bool((_STRICT_RE if strict else _MARKER_RE).search(fold(text or "")))
 
 
 def _scrub_text(text: str, *, strict: bool = True) -> tuple[str, bool]:
@@ -134,10 +139,32 @@ def scrub_brief(brief: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, s
     if "faqs" in clean:
         clean["faqs"] = faqs
 
+    contact = clean.get("contact")
+    if isinstance(contact, dict):
+        # Copied verbatim onto the public site by `ground_contact`, so they are scrubbed like copy.
+        field(contact, "address", "contact.address")
+        hours = []
+        for i, item in enumerate(contact.get("hours") or []):
+            if isinstance(item, dict):
+                for key in ("days", "hours"):
+                    if is_tainted(str(item.get(key, ""))):
+                        field(item, key, f"contact.hours[{i}].{key}")
+                if not item.get("days") or not item.get("hours"):
+                    note(f"contact.hours[{i}]", "item_removed")
+                    continue
+            hours.append(item)
+        if "hours" in contact:
+            contact["hours"] = hours
+
     reviews = []
     for i, item in enumerate(clean.get("reviews") or []):
+        # A pasted review is someone else's text: an instruction, or a phone number, e-mail or web
+        # address hidden in it (however it is spelled) would be quoted onto the owner's site.
         if isinstance(item, dict) and (
-            is_tainted(str(item.get("text", ""))) or is_tainted(str(item.get("author", "")))
+            is_tainted(str(item.get("text", "")))
+            or is_tainted(str(item.get("author", "")))
+            or has_contact_detail(str(item.get("text", "")))
+            or has_contact_detail(str(item.get("author", "")))
         ):
             note(f"reviews[{i}]", "item_removed")
             continue

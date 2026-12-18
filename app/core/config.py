@@ -301,6 +301,11 @@ class Settings(BaseSettings):
     # file; switching it off again is the kill switch. `SITES_BASE_DOMAIN` is the registrable domain
     # sites are served from (decision O1, not bought yet); empty = no public URL is reported.
     SITE_BUILDER_ENABLED: bool = False
+    # Where a brief's images may come from: Luran's own Cloudinary account (CLOUDINARY_CLOUD_NAME,
+    # which is where owner uploads and offering photos live) plus these extra hosts (the
+    # illustration set), comma separated. A brief image on any other host is refused: it would be a
+    # tracking pixel or a hotlink on every visitor's page.
+    SITE_BUILDER_IMAGE_HOSTS: str = ""
     SITES_BASE_DOMAIN: str = ""
     # Generation (B2). Model, provider and reasoning effort are chosen PER TASK here, never in code:
     # an empty model falls back to OPENAI_LLM_MODEL, so switching the whole feature to another

@@ -27,6 +27,8 @@ def spec(**changes):
 def site_builder_on(monkeypatch):
     monkeypatch.setattr(settings, "SITE_BUILDER_ENABLED", True)
     monkeypatch.setattr(settings, "SITES_BASE_DOMAIN", "")
+    # The real fixtures use picsum.photos placeholders; production allows only our own hosts.
+    monkeypatch.setattr(settings, "SITE_BUILDER_IMAGE_HOSTS", "picsum.photos")
 
 
 @pytest.fixture

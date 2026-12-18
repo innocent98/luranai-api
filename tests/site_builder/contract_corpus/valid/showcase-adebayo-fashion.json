@@ -118,7 +118,7 @@
        }
       },
       "image": {
-       "src": "/assets/adebayo-fashion/hero.svg",
+       "src": "/assets/adebayo-fashion/hero.webp",
        "alt": "A tailored indigo agbada hanging in the Lekki studio"
       },
       "badges": [
@@ -148,9 +148,10 @@
         },
         "badge": "New",
         "image": {
-         "src": "/assets/adebayo-fashion/agbada.svg",
+         "src": "/assets/adebayo-fashion/agbada.webp",
          "alt": "Indigo adire agbada"
-        }
+        },
+        "offeringId": "off_agbada"
        },
        {
         "id": "senator-charcoal",
@@ -163,7 +164,8 @@
         "image": {
          "src": "/assets/adebayo-fashion/senator.svg",
          "alt": "Charcoal senator suit"
-        }
+        },
+        "offeringId": "off_senator"
        },
        {
         "id": "iyabo-gown",
@@ -176,7 +178,8 @@
         "image": {
          "src": "/assets/adebayo-fashion/gown.svg",
          "alt": "Ankara wrap gown"
-        }
+        },
+        "offeringId": "off_gown"
        }
       ]
      },
@@ -369,9 +372,10 @@
         },
         "badge": "New",
         "image": {
-         "src": "/assets/adebayo-fashion/agbada.svg",
+         "src": "/assets/adebayo-fashion/agbada.webp",
          "alt": "Indigo adire agbada"
-        }
+        },
+        "offeringId": "off_agbada"
        },
        {
         "id": "senator-charcoal-2",
@@ -383,7 +387,8 @@
         "image": {
          "src": "/assets/adebayo-fashion/senator.svg",
          "alt": "Charcoal senator suit"
-        }
+        },
+        "offeringId": "off_senator"
        },
        {
         "id": "iyabo-gown-2",
@@ -395,7 +400,8 @@
         "image": {
          "src": "/assets/adebayo-fashion/gown.svg",
          "alt": "Ankara wrap gown"
-        }
+        },
+        "offeringId": "off_gown"
        },
        {
         "id": "lekki-shirt",
@@ -407,7 +413,8 @@
         "image": {
          "src": "/assets/adebayo-fashion/shirt.svg",
          "alt": "Sand linen shirt"
-        }
+        },
+        "offeringId": "off_shirt"
        },
        {
         "id": "gele-fila",
@@ -418,9 +425,10 @@
         },
         "badge": "Only 3 left",
         "image": {
-         "src": "/assets/adebayo-fashion/gele.svg",
+         "src": "/assets/adebayo-fashion/gele.webp",
          "alt": "Aso oke gele and fila"
-        }
+        },
+        "offeringId": "off_gele"
        },
        {
         "id": "ada-kaftan",
@@ -475,7 +483,7 @@
        }
       },
       "image": {
-       "src": "/assets/adebayo-fashion/rolls.svg",
+       "src": "/assets/adebayo-fashion/rolls.webp",
        "alt": "Tailor marking a pattern on aso oke cloth"
       }
      },

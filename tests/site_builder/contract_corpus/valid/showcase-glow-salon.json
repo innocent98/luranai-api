@@ -294,7 +294,8 @@
         "role": "Lash set",
         "rating": 5
        }
-      ]
+      ],
+      "liveReviews": true
      },
      {
       "id": "faq",

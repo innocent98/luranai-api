@@ -141,7 +141,8 @@
         "image": {
          "src": "/assets/mama-nkechi-kitchen/jollof.svg",
          "alt": "Plate of party jollof with chicken and plantain"
-        }
+        },
+        "offeringId": "off_jollof"
        },
        {
         "id": "egusi",
@@ -154,7 +155,8 @@
         "image": {
          "src": "/assets/mama-nkechi-kitchen/egusi.svg",
          "alt": "Bowl of egusi soup with pounded yam"
-        }
+        },
+        "offeringId": "off_egusi"
        },
        {
         "id": "suya",
@@ -168,7 +170,8 @@
         "image": {
          "src": "/assets/mama-nkechi-kitchen/suya.svg",
          "alt": "Tray of beef suya with onions"
-        }
+        },
+        "offeringId": "off_suya"
        }
       ]
      },
@@ -302,7 +305,8 @@
         "role": "Gbagada",
         "rating": 5
        }
-      ]
+      ],
+      "liveReviews": true
      },
      {
       "id": "faq",
