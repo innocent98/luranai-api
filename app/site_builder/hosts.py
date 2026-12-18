@@ -49,6 +49,26 @@ def subdomain_host(slug: str) -> str | None:
     return f"{slug}.{base}" if base else None
 
 
+def on_platform_domain(host: str) -> bool:
+    """Is `host` the sites domain itself or anything under it? Those hosts belong to the platform
+    (subdomains map to sites by slug) and must never be claimed as a tenant's custom domain."""
+    base = base_domain()
+    return bool(base) and (host == base or host.endswith("." + base))
+
+
+def custom_domain_error(raw: str | None) -> str | None:
+    """Why `raw` cannot be registered as a custom domain, or None when it can. The domain endpoints
+    (not built yet) must call this before creating a `SiteDomain` row: without it a tenant could
+    register `victim.<SITES_BASE_DOMAIN>` and `resolve_host` would serve their site there instead of
+    the victim's (custom domains are checked before slugs)."""
+    host = normalise_host(raw)
+    if host is None:
+        return "That is not a valid domain name."
+    if on_platform_domain(host):
+        return "That domain belongs to the platform."
+    return None
+
+
 def _slug_of(host: str) -> str | None:
     """`<slug>` when `host` is exactly one label under the sites domain, else None."""
     base = base_domain()
@@ -61,11 +81,15 @@ def _slug_of(host: str) -> str | None:
 def resolve_host(db: Session, host: str) -> Site | None:
     """The site a normalised host points at, or None. Never filters by status: the caller decides
     what an unpublished or suspended site shows."""
-    domain = db.execute(
-        select(SiteDomain).where(
-            SiteDomain.hostname == host, SiteDomain.status == DomainStatus.ACTIVE
-        )
-    ).scalar_one_or_none()
+    domain = (
+        None
+        if on_platform_domain(host)  # defence in depth: a custom-domain row can never shadow a slug
+        else db.execute(
+            select(SiteDomain).where(
+                SiteDomain.hostname == host, SiteDomain.status == DomainStatus.ACTIVE
+            )
+        ).scalar_one_or_none()
+    )
     if domain is not None:
         return db.get(Site, domain.site_id)
     slug = _slug_of(host)
@@ -87,6 +111,7 @@ def site_hosts(db: Session, site: Site) -> tuple[list[str], str | None]:
         .all()
     )
     sub = subdomain_host(site.slug)
+    rows = [r for r in rows if not on_platform_domain(r.hostname)]
     hosts = ([sub] if sub else []) + [r.hostname for r in rows if r.hostname != sub]
     primary = next((r.hostname for r in rows if r.is_primary), None) or sub
     return hosts, primary

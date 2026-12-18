@@ -745,4 +745,5 @@ Docs: SOP `docs/sop/site_builder_public_api.md`; FE guide `docs/fe-integration-g
 - [ ] Form entries endpoint (`/collections/{key}/entries`): not built, no collections tables yet (Phase 5)
 - [ ] Reviews / hours / contact sources for `bound`; custom-domain management endpoints; decide `plan.poweredByRequired` per plan
 - [ ] Config to set on staging/prod: `SITE_RENDERER_KEYS`, `SITE_RENDERER_REVALIDATE_URL` + `_SECRET`, `SITE_PREVIEW_PRIVATE_KEY` + `SITE_PREVIEW_KEY_ID`, `SITES_BASE_DOMAIN`; `site_worker` must be running
-- [ ] B5 admin suspend/unsuspend must call `revalidate.site_changed` after commit
+- [x] Platform takedown (suspend/unsuspend a site, audited, purges) shipped with B4 (review fix 2026-12-19); B5 adds the report workflow and an admin list
+- [x] Opus review of #283 fixed 2026-12-19 (lapse sweep paging + lazy clock, suspended tenants not served, takedown, custom-domain validator, purge dispatcher, URL+secret, key length and failed-attempt limit, chat key off on unpublish/delete); L10 (hide unpublished) declined, see SOP

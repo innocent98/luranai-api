@@ -27,7 +27,7 @@ from app.db.models.site import (
 )
 from app.services.entitlements import Entitlements
 from app.site_builder import lapse, slugs
-from app.site_builder.chatkey import ensure_chat_key
+from app.site_builder.chatkey import ensure_chat_key, set_chat_key_active
 from app.site_builder.cleanup import queue_asset_deletions
 from app.site_builder.errors import SiteError, site_not_found, version_not_found
 from app.site_builder.spec_check import migrated_spec, spec_errors, spec_size
@@ -205,6 +205,7 @@ class SiteService:
             raise SiteError(409, "site_published", "Unpublish the site before deleting it.")
         if site.status == SiteStatus.SUSPENDED:
             raise SiteError(409, "site_suspended", "A suspended site cannot be deleted.")
+        set_chat_key_active(self.db, site, False)
         uploads = [
             u
             for u in self.db.execute(
@@ -422,6 +423,7 @@ class SiteService:
             raise SiteError(409, "not_published", "This site is not published.")
         site.status = SiteStatus.DRAFT
         site.published_version_id = None
+        set_chat_key_active(self.db, site, False)
         self.db.flush()
         return site
 

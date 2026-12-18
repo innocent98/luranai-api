@@ -51,18 +51,26 @@ async def reap_stalled_site_jobs(ctx: dict) -> int:
     return reaped
 
 
-def _bound_tags_sync(tenant_ids: list[str]) -> list[str]:
+def _bound_tags_sync(tenant_ids: list[str], status_tenant_ids: list[str]) -> list[str]:
     db = SessionLocal()
     try:
-        return revalidate.tags_for_tenants(db, tenant_ids)
+        return [
+            *revalidate.tags_for_tenants(db, tenant_ids),
+            *revalidate.tags_for_tenants(db, status_tenant_ids, whole_site=True),
+        ]
     finally:
         db.close()
 
 
-async def deliver_site_revalidation(ctx: dict, tags: list[str], tenant_ids: list[str]) -> str:
+async def deliver_site_revalidation(
+    ctx: dict,
+    tags: list[str],
+    tenant_ids: list[str],
+    status_tenant_ids: list[str] | None = None,
+) -> str:
     """Tell the renderer to drop cached copies. Retries with backoff for about 5 minutes."""
     all_tags = revalidate.clean_tags(
-        [*tags, *await asyncio.to_thread(_bound_tags_sync, tenant_ids)]
+        [*tags, *await asyncio.to_thread(_bound_tags_sync, tenant_ids, status_tenant_ids or [])]
     )
     if not all_tags or not revalidate.enabled():
         return "skipped"

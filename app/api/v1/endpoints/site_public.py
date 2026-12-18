@@ -33,12 +33,18 @@ from app.site_builder.public_errors import (
 )
 from app.utils.http_rate_limiter import (
     enforce_identifier_limit_nonblocking,
+    site_public_auth_fail_limiter,
     site_public_rate_limiter,
 )
 
+MIN_KEY_CHARS = 32
+
 
 def _configured_keys() -> list[str]:
-    return [k.strip() for k in (settings.SITE_RENDERER_KEYS or "").split(",") if k.strip()][:2]
+    """At most two keys (rotation by overlap), each at least 32 characters: a shorter one is
+    ignored (the API then answers 401 to everyone rather than accept a guessable key)."""
+    keys = [k.strip() for k in (settings.SITE_RENDERER_KEYS or "").split(",") if k.strip()][:2]
+    return [k for k in keys if len(k) >= MIN_KEY_CHARS]
 
 
 def _key_matches(presented: str) -> bool:
@@ -49,9 +55,29 @@ def _key_matches(presented: str) -> bool:
     return ok
 
 
-async def require_renderer_key(x_renderer_key: str | None = Header(default=None)) -> None:
+async def _refuse(request: Request) -> None:
+    """A wrong or missing key. Failed attempts are counted per client address; past the limit the
+    answer is 429 instead of 401, so the key cannot be guessed at speed."""
+    ip = request.client.host if request.client else "unknown"
+    try:
+        allowed = await site_public_auth_fail_limiter.try_acquire(f"ip:{ip}")
+    except Exception:  # noqa: BLE001 - rate limiting is fail-open, like the other limiters
+        allowed = True
+    if not allowed:
+        raise PublicApiError(
+            429,
+            "rate_limited",
+            "Too many failed attempts.",
+            headers={"Retry-After": str(site_public_auth_fail_limiter.window_seconds)},
+        )
+    raise unauthorized()
+
+
+async def require_renderer_key(
+    request: Request, x_renderer_key: str | None = Header(default=None)
+) -> None:
     if not x_renderer_key or not _key_matches(x_renderer_key):
-        raise unauthorized()
+        await _refuse(request)
     ident = "key:" + hashlib.sha256(x_renderer_key.encode()).hexdigest()[:16]
     try:
         await enforce_identifier_limit_nonblocking(site_public_rate_limiter, ident)

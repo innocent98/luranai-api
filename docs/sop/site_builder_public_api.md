@@ -20,6 +20,20 @@ B1 and B2 can build and publish a site, but nothing could serve it. The renderer
 | **Purges** (`revalidate.py`): job on the Site Builder queue, `Bearer` secret, retry 5/15/45/90/150 s (about 5 min) then a logged failure; fresh job id every time (a purge is never collapsed into an earlier one: found when the live run lost an unpublish purge to a dedup id). Offering changes purge via a SQLAlchemy `after_commit` listener, so every code path that commits an offering is covered | The renderer's TTL is only a safety net | A call inside the request (slow, can fail it) |
 | **Left out on purpose:** form entries (`/collections/{key}/entries`): no collections tables exist | Contract section 4 is Phase 5 | A stub that accepts and drops data |
 
+## Opus review fixes (PR #283, 2026-12-19)
+| # | Finding | Fix |
+|---|---|---|
+| M1 | The lapse sweep covered only the first 500 published sites (no cursor): later sites never got a clock and stayed live after the plan lapsed | `lapse.sweep` pages by `id > last` and commits per page; `public.build` also stamps `plan_lapsed_at` when it reads a lapsed site with no clock |
+| M2 | A suspended or deactivated tenant kept serving its sites | `public.build` treats `Tenant.status != active` as `suspended`/`abuse` (previews too); a `Tenant.status` change commits a purge of all that tenant's published and suspended sites (`site:` + `bound:`) |
+| M3 | Nothing set `SiteStatus.SUSPENDED` or purged on takedown | `takedown.suspend/unsuspend` + `POST /platform/site-builder/sites/{id}/suspend|unsuspend`: reason required, audit log row in the same transaction, chat key off/on, purge after commit |
+| L4 | A custom-domain row on `*.SITES_BASE_DOMAIN` would shadow a slug | `hosts.custom_domain_error` (the future domain endpoint must call it) and `resolve_host`/`site_hosts` ignore any domain row on the platform domain |
+| L5 | The `after_commit` purge enqueued inline (blocking; lost on the event-loop thread) | one dispatcher thread with its own loop and a shared arq pool; `_run` returns at once; a lost purge is logged as an error |
+| L6 | URL set without secret sent an empty Bearer | `enabled()` needs both; production startup fails if the URL is set without the secret |
+| L7 | Weak renderer keys, unlimited guessing | keys under 32 characters are ignored (production startup fails on one); wrong or missing keys are limited to 20 a minute per address (429) |
+| L8 | Preview token in a URL | renderer must send `Referrer-Policy: no-referrer` and `Cache-Control: no-store` (FE guide section 6; the renderer repo owns `docs/public-api.md`); TTL clamp kept |
+| L9 | A deleted or unpublished site kept a working chat key | unpublish, delete and suspend switch the `api_keys` row off; publish and unsuspend switch the same key back on |
+| L10 | Slug enumeration through `unpublished` | **Not changed, on purpose:** the contract (`public-api-by-host` schema) requires `versionId`/`schemaVersion` and distinguishes `unpublished` (the renderer shows "coming soon") from 404; only holders of the renderer key (a 32+ character secret, limited per address) can ask, and the renderer key can already read any version. Reopen if the renderer can live without that state |
+
 ## What's involved
 | Area | Where |
 |---|---|
@@ -38,15 +52,15 @@ B1 and B2 can build and publish a site, but nothing could serve it. The renderer
 * Not exercised live (marked NOT LIVE in the guide): custom domains, retry/backoff against a failing renderer, a purge after an offering change, the 10-minute sweep itself, 503 `preview_not_configured`.
 
 ## Operate / roll back
-* **Turn it on:** set `SITE_RENDERER_KEYS` (one key, two during a rotation), `SITE_RENDERER_REVALIDATE_URL` (the renderer's `/api/revalidate`) and `SITE_RENDERER_REVALIDATE_SECRET` (same value as the renderer's `REVALIDATE_SECRET`), `SITE_PREVIEW_PRIVATE_KEY` (generate with `openssl genpkey -algorithm ed25519`; give the renderer the public half as `PREVIEW_PUBLIC_KEY`) and `SITE_PREVIEW_KEY_ID`; `SITES_BASE_DOMAIN` must match the renderer's. The `site_worker` service must be running to deliver purges and run the lapse sweep.
+* **Turn it on:** set `SITE_RENDERER_KEYS` (one key, two during a rotation; **each at least 32 characters**, e.g. `openssl rand -hex 32`; production refuses to start otherwise), `SITE_RENDERER_REVALIDATE_URL` (the renderer's `/api/revalidate`) and `SITE_RENDERER_REVALIDATE_SECRET` (same value as the renderer's `REVALIDATE_SECRET`; **required whenever the URL is set**, production refuses to start without it), `SITE_PREVIEW_PRIVATE_KEY` (generate with `openssl genpkey -algorithm ed25519`; give the renderer the public half as `PREVIEW_PUBLIC_KEY`) and `SITE_PREVIEW_KEY_ID`; `SITES_BASE_DOMAIN` must match the renderer's. The `site_worker` service must be running to deliver purges and run the lapse sweep.
 * **Rotate a renderer key:** add the new key, deploy the renderer with it, then remove the old one.
 * **Rotate the preview key:** publish the new public key to the renderer under a new `kid`, switch `SITE_PREVIEW_PRIVATE_KEY` and `SITE_PREVIEW_KEY_ID`; tokens last at most 30 minutes.
 * **Roll back:** revert the code; `alembic downgrade sb20_site_builder_entitlements` drops the three columns (loses the grace clocks and the stored chat keys; the next publish mints a new chat key). The `api_keys` rows minted for site chat stay and can be deactivated by hand.
 * **Capacity:** each renderer `by-host` call is a handful of indexed reads plus one entitlement resolution; the renderer caches 60 s per host. No new service.
 
 ## Follow-ups
-* Platform-admin suspend/unsuspend (B5) must call `revalidate.site_changed` after committing.
+* The platform takedown (suspend/unsuspend) now lives here; B5 adds the report/abuse workflow around it and an admin list view.
 * Form entries and collections (Phase 5), live reviews, structured hours and contact sources, custom-domain management (the resolver already honours active domain rows).
 * `plan.poweredByRequired` is always true; decide which plans may remove the mark.
-* 401 attempts are not rate limited (the key is high entropy); add a per-IP cap if the renderer endpoint becomes internet-reachable.
+* Wrong-key attempts are capped per client address (20 a minute); behind a proxy make sure the API sees the real client address.
 * The renderer key lets its holder read any site's draft versions (by design of the contract); keep it server-side.

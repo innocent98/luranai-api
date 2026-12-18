@@ -1,14 +1,13 @@
 """Purging the renderer: which events send which tags, delivery with retries, tenant scoping."""
 
 import asyncio
-from uuid import uuid4
 
 import pytest
 from arq import Retry
 
 from app.core.config import settings
 from app.db.models.offering import Offering
-from app.db.models.site import DomainKind, DomainStatus, Site, SiteDomain
+from app.db.models.site import Site
 from app.site_builder import revalidate
 from app.workers import site_builder as worker
 from tests.site_builder.conftest import URL, create_site
@@ -30,7 +29,9 @@ def sent(monkeypatch):
     )
     monkeypatch.setattr(settings, "SITE_RENDERER_REVALIDATE_SECRET", "s3cret")
     monkeypatch.setattr(
-        revalidate, "_run", lambda tags, tenants: calls.append((list(tags), list(tenants)))
+        revalidate,
+        "_run",
+        lambda tags, tenants, status=(): calls.append((list(tags), list(tenants))),
     )
     return calls
 
@@ -158,6 +159,7 @@ def test_delivery_posts_the_tags_with_the_secret_and_reports_delivered(monkeypat
     monkeypatch.setattr(
         settings, "SITE_RENDERER_REVALIDATE_URL", "http://renderer.test/api/revalidate"
     )
+    monkeypatch.setattr(settings, "SITE_RENDERER_REVALIDATE_SECRET", "s3cret")
     posted = []
 
     async def fake_post(tags):
@@ -173,6 +175,7 @@ def test_delivery_retries_with_backoff_then_gives_up_after_about_five_minutes(mo
     monkeypatch.setattr(
         settings, "SITE_RENDERER_REVALIDATE_URL", "http://renderer.test/api/revalidate"
     )
+    monkeypatch.setattr(settings, "SITE_RENDERER_REVALIDATE_SECRET", "s3cret")
 
     async def down(tags):
         return False, 503
@@ -194,6 +197,7 @@ def test_delivery_skips_when_unconfigured_or_empty(monkeypatch):
     monkeypatch.setattr(settings, "SITE_RENDERER_REVALIDATE_URL", "")
     assert _run(worker.deliver_site_revalidation({}, ["site:abc"], [])) == "skipped"
     monkeypatch.setattr(settings, "SITE_RENDERER_REVALIDATE_URL", "http://x.test")
+    monkeypatch.setattr(settings, "SITE_RENDERER_REVALIDATE_SECRET", "s3cret")
     assert _run(worker.deliver_site_revalidation({}, [], [])) == "skipped"
 
 
@@ -249,8 +253,9 @@ def test_two_identical_purges_in_a_row_are_both_queued(monkeypatch):
         return FakeRedis()
 
     monkeypatch.setattr(arq, "create_pool", fake_pool)
-    _run(revalidate._enqueue(["site:abc"], []))
-    _run(revalidate._enqueue(["site:abc"], []))
+    monkeypatch.setattr(revalidate, "_pool", None)
+    _run(revalidate._enqueue(["site:abc"], [], []))
+    _run(revalidate._enqueue(["site:abc"], [], []))
     assert len(queued) == 2 and queued[0][2] != queued[1][2]
     assert queued[0][0] == revalidate.JOB_FUNCTION
     assert queued[0][3] == settings.SITE_BUILDER_QUEUE_NAME

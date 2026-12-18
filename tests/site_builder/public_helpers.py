@@ -21,8 +21,8 @@ from app.db.models.site import VersionAuthor, VersionSource
 from app.site_builder.service import SiteService
 from tests.site_builder.conftest import URL, create_site, new_tenant, spec
 
-KEY = "renderer-key-one"
-KEY2 = "renderer-key-two"
+KEY = "renderer-key-one-0123456789abcdef-xyz"
+KEY2 = "renderer-key-two-0123456789abcdef-xyz"
 BASE = "sites.test"
 SCHEMAS = Path(__file__).resolve().parents[2] / "app" / "site_builder" / "contract" / "schema"
 

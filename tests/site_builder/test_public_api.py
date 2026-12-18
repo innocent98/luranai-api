@@ -1,6 +1,5 @@
 """The renderer's read API: auth, host lookup, states, caching, bound data, chat stamping, hosts."""
 
-import copy
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 

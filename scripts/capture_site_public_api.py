@@ -42,7 +42,7 @@ PASSWORD = "Throwaway-Passw0rd!-local"
 FIXT = ROOT / "tests" / "site_builder" / "fixtures" / "generated"
 S = "/api/v1/sites"
 P = "/api/v1/public/sites"
-KEY = os.environ.get("RENDERER_KEY", "live-renderer-key-1")
+KEY = os.environ.get("RENDERER_KEY", "live-renderer-key-0123456789abcdef-1")
 BASE = os.environ.get("SITES_BASE_DOMAIN", "sites.example.test")
 
 OUT.mkdir(parents=True, exist_ok=True)

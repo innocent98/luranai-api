@@ -572,6 +572,22 @@ class Settings(BaseSettings):
         return hosts
 
     @model_validator(mode="after")
+    def _renderer_settings_are_complete_in_production(self) -> "Settings":
+        """A purge URL without its secret would send an empty Bearer (the renderer refuses it, so
+        every purge silently fails and takedowns wait for the cache TTL), and a short renderer key
+        is guessable. Both are refused at startup in production."""
+        if self.ENVIRONMENT.strip().lower() not in ("production", "prod"):
+            return self
+        if self.SITE_RENDERER_REVALIDATE_URL.strip() and not self.SITE_RENDERER_REVALIDATE_SECRET:
+            raise ValueError(
+                "SITE_RENDERER_REVALIDATE_URL is set but SITE_RENDERER_REVALIDATE_SECRET is empty"
+            )
+        short = [k for k in self.SITE_RENDERER_KEYS.split(",") if k.strip() and len(k.strip()) < 32]
+        if short:
+            raise ValueError("every SITE_RENDERER_KEYS entry must be at least 32 characters")
+        return self
+
+    @model_validator(mode="after")
     def _whatsapp_default_needs_a_sidecar(self) -> "Settings":
         """The `True` default only applies where a sidecar is configured.
 

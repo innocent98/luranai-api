@@ -1,7 +1,7 @@
 """Signed preview tokens: who may mint one, what it claims, and that nothing else can forge one."""
 
 import time
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 

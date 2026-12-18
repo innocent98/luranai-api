@@ -12,6 +12,7 @@ from __future__ import annotations
 import copy
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.models.api_key import APIKey, APIKeyType
@@ -19,9 +20,34 @@ from app.db.models.site import Site
 from app.services.api_key_service import APIKeyService
 
 
+def set_chat_key_active(db: Session, site: Site, active: bool) -> None:
+    """Switch the site's chat key on or off in `api_keys`. A site that is not served has no business
+    holding a working key (it is public: it sits in the page source of every visitor). Flushes."""
+    if not site.chat_public_key:
+        return
+    prefix = site.chat_public_key[:15] + "..."
+    rows = (
+        db.execute(
+            select(APIKey).where(
+                APIKey.tenant_id == site.tenant_id,
+                APIKey.key_type == APIKeyType.PUBLIC,
+                APIKey.key_prefix == prefix,
+                APIKey.name.like("Website chat (%"),
+            )
+        )
+        .scalars()
+        .all()
+    )
+    for row in rows:
+        row.is_active = active
+    db.flush()
+
+
 def ensure_chat_key(db: Session, site: Site) -> str:
-    """The site's chat public key, minted on first use. Flushes; the caller commits."""
+    """The site's chat public key, minted on first use (and switched back on if it had been turned
+    off by an unpublish or a suspension). Flushes; the caller commits."""
     if site.chat_public_key:
+        set_chat_key_active(db, site, True)
         return site.chat_public_key
     full_key, key_prefix, key_hash = APIKeyService(db)._generate_api_key(APIKeyType.PUBLIC)
     db.add(

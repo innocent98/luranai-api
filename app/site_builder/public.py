@@ -22,6 +22,7 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from app.db.models.site import Site, SiteStatus, SiteVersion
+from app.db.models.tenant import Tenant, TenantStatus
 from app.site_builder import lapse
 from app.site_builder.bound import bound_data, iso
 from app.site_builder.chatkey import stamp_chat
@@ -50,9 +51,24 @@ def _servable_spec(version: SiteVersion, site: Site) -> dict[str, Any]:
     return stamp_chat(spec, site)
 
 
-def _suspension(site: Site, view: lapse.Lapse) -> tuple[str, datetime] | None:
+def _tenant_block(db: Session, site: Site) -> datetime | None:
+    """When the site's tenant was taken out of service (suspended or deactivated), else None. The
+    tenant's sites stop being served with it: a takedown of an account takes its sites down."""
+    tenant = db.get(Tenant, site.tenant_id)
+    if tenant is None:
+        return datetime.now(UTC)
+    if tenant.status != TenantStatus.ACTIVE:
+        return tenant.updated_at or datetime.now(UTC)
+    return None
+
+
+def _suspension(
+    site: Site, view: lapse.Lapse, tenant_blocked: datetime | None = None
+) -> tuple[str, datetime] | None:
     if site.status == SiteStatus.SUSPENDED:
         return "abuse", site.suspended_at or site.updated_at or datetime.now(UTC)
+    if tenant_blocked is not None:
+        return "abuse", tenant_blocked
     if site.status == SiteStatus.PUBLISHED and view.offline and view.offline_at is not None:
         return "plan_lapsed", view.offline_at
     return None
@@ -69,9 +85,12 @@ def build(
     """The by-host body for `site` seen on `host`. With `version`, the draft-preview body for that
     version (state `draft`) unless the site is suspended."""
     now = now or datetime.now(UTC)
-    view = lapse.view(site, lapse.tenant_may_publish(db, site.tenant_id), now)
-    suspension = _suspension(site, view)
-    if version is not None and site.status != SiteStatus.SUSPENDED:
+    may_publish = lapse.tenant_may_publish(db, site.tenant_id)
+    lapse.start_clock_if_needed(db, site, may_publish, now)
+    view = lapse.view(site, may_publish, now)
+    tenant_blocked = _tenant_block(db, site)
+    suspension = _suspension(site, view, tenant_blocked)
+    if version is not None and site.status != SiteStatus.SUSPENDED and tenant_blocked is None:
         suspension = None  # an owner whose plan lapsed can still preview their own draft
     _hosts, primary = site_hosts(db, site)
 

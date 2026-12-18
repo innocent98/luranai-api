@@ -71,6 +71,20 @@ def view(site: Site, may_publish: bool, now: datetime | None = None) -> Lapse:
     return Lapse(True, since, offline_at, now >= offline_at)
 
 
+def start_clock_if_needed(db: Session, site: Site, may_publish: bool, now: datetime) -> None:
+    """Read-time safety net: a published site whose tenant may not publish gets its grace clock
+    stamped the first time anything reads it, so a site the sweep has not reached yet (or a sweep
+    that is down) cannot stay online past the grace period."""
+    if may_publish or site.status != SiteStatus.PUBLISHED or site.plan_lapsed_at is not None:
+        return
+    site.plan_lapsed_at = now
+    try:
+        db.commit()
+    except Exception:  # noqa: BLE001 - a read must not fail because the stamp could not be saved
+        db.rollback()
+        logger.exception("could not stamp the plan-lapse clock of site {}", site.id)
+
+
 def stored_view(site: Site, now: datetime | None = None) -> Lapse:
     """The same from the stored clock only (for the tenant's own site payload, no entitlement call)."""
     since = _aware(site.plan_lapsed_at)
@@ -87,36 +101,45 @@ def sweep(db: Session, now: datetime | None = None, batch: int = 500) -> dict[st
 
     now = now or datetime.now(UTC)
     counts = {"checked": 0, "started": 0, "cleared": 0, "offline": 0}
-    sites = (
-        db.execute(
+    allowed: dict[UUID, bool] = {}
+    after: UUID | None = None
+    while (
+        True
+    ):  # keyset pages (id > last seen): every published site is visited, whatever the count
+        query = (
             select(Site).where(Site.status == SiteStatus.PUBLISHED).order_by(Site.id).limit(batch)
         )
-        .scalars()
-        .all()
-    )
-    allowed: dict[UUID, bool] = {}
-    purge: list[UUID] = []
-    for site in sites:
-        counts["checked"] += 1
-        ok = allowed.setdefault(site.tenant_id, tenant_may_publish(db, site.tenant_id))
-        if ok:
-            if site.plan_lapsed_at is not None or site.plan_offline_notified_at is not None:
-                if site.plan_offline_notified_at is not None:
-                    purge.append(site.id)
-                site.plan_lapsed_at = None
-                site.plan_offline_notified_at = None
-                counts["cleared"] += 1
-            continue
-        if site.plan_lapsed_at is None:
-            site.plan_lapsed_at = now
-            counts["started"] += 1
-        elif site.plan_offline_notified_at is None and now >= _aware(site.plan_lapsed_at) + grace():
-            site.plan_offline_notified_at = now
-            counts["offline"] += 1
-            purge.append(site.id)
-    db.commit()
-    for site_id in purge:
-        revalidate.site_changed(db, site_id)
+        if after is not None:
+            query = query.where(Site.id > after)
+        sites = db.execute(query).scalars().all()
+        if not sites:
+            break
+        after = sites[-1].id
+        purge: list[UUID] = []
+        for site in sites:
+            counts["checked"] += 1
+            ok = allowed.setdefault(site.tenant_id, tenant_may_publish(db, site.tenant_id))
+            if ok:
+                if site.plan_lapsed_at is not None or site.plan_offline_notified_at is not None:
+                    if site.plan_offline_notified_at is not None:
+                        purge.append(site.id)
+                    site.plan_lapsed_at = None
+                    site.plan_offline_notified_at = None
+                    counts["cleared"] += 1
+                continue
+            if site.plan_lapsed_at is None:
+                site.plan_lapsed_at = now
+                counts["started"] += 1
+            elif (
+                site.plan_offline_notified_at is None
+                and now >= _aware(site.plan_lapsed_at) + grace()
+            ):
+                site.plan_offline_notified_at = now
+                counts["offline"] += 1
+                purge.append(site.id)
+        db.commit()  # per page: a failure later keeps what earlier pages did
+        for site_id in purge:
+            revalidate.site_changed(db, site_id)
     if counts["started"] or counts["cleared"] or counts["offline"]:
         logger.info("site plan-lapse sweep: {}", counts)
     return counts

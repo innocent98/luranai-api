@@ -466,6 +466,13 @@ site_public_rate_limiter = RedisRateLimiter(
     window_seconds=60,
 )
 
+# Failed renderer-key attempts, per client address (counted only when the key is wrong or missing).
+site_public_auth_fail_limiter = RedisRateLimiter(
+    key_prefix="http_site_public_authfail",
+    max_calls=20,
+    window_seconds=60,
+)
+
 # Site Builder preview tokens: a token is a credential to read a draft, so minting is capped per user.
 site_preview_rate_limiter = RedisRateLimiter(
     key_prefix="http_site_preview",

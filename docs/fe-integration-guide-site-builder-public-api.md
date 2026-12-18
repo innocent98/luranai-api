@@ -12,7 +12,7 @@ The renderer can now ask `GET /api/v1/public/sites/by-host?host=...` and receive
 | Item | Rule (verified live unless noted) |
 |---|---|
 | Base | `/api/v1/public/sites/...` |
-| Auth | header `X-Renderer-Key: <secret>`. The API accepts up to **two** keys (`SITE_RENDERER_KEYS`, comma separated) so a key rotates by overlap. Missing, wrong, or no key configured: `401 unauthorized` |
+| Auth | header `X-Renderer-Key: <secret>`. The API accepts up to **two** keys (`SITE_RENDERER_KEYS`, comma separated) so a key rotates by overlap. Missing, wrong, or no key configured: `401 unauthorized`. A key must be **at least 32 characters** (a shorter configured key is ignored, so everyone gets 401). Wrong or missing keys are counted per client address: after 20 a minute the answer becomes `429 rate_limited` (`Retry-After: 60`) instead of 401; correct keys are never counted there |
 | Error envelope | every non-2xx: `{"error": {"code", "message", "details"?}}`. Switch on `code`. (The dashboard's tenant routes keep their flat `{"code", "message"}` body.) |
 | Rate limit | per renderer key, `SITE_RENDERER_RATE_PER_MINUTE` (default **600**). Over it: `429 rate_limited` + `Retry-After: 60` |
 | Always sent | `Vary: X-Renderer-Key` (a CORS layer may append `, Origin`), `Cache-Control: no-cache` on `by-host` (the renderer is the cache) |
@@ -327,6 +327,14 @@ vary: X-Renderer-Key, Origin
 }
 ```
 
+### 3.7 Also served as `suspended` (reason `abuse`): a tenant that is not active
+
+When the platform suspends or deactivates a tenant (account takedown), **every one of its sites** answers `suspended` / `abuse` with no spec and no bound data, and the editor-preview route does the same. The state is read live, so it takes effect on the next uncached request; the API also purges the renderer's cache (`site:` and `bound:` tags for each of the tenant's sites) right after the tenant's status is committed. When the tenant is active again the sites are served again. **NOT LIVE** (tests only: `tests/site_builder/test_public_review_fixes.py`); the body is the same `suspended` body shown above.
+
+### 3.8 Platform takedown of one site (staff only)
+
+`POST /api/v1/platform/site-builder/sites/{siteId}/suspend` and `/unsuspend`, platform-admin token, body `{"reason": "<3 to 240 characters>"}` (required; kept in the audit log, never sent to the renderer). Suspend sets the site `suspended` (the published pointer is kept), switches the site's chat key off, writes an audit entry (`site_suspended`) in the same transaction and purges the renderer right after the commit. Unsuspend restores `published` (or `draft` if it was never live), switches the chat key back on and audits `site_unsuspended`. Errors (tenant-API flat shape): `404 site_not_found`, `409 already_suspended`, `409 not_suspended`, `422` for a missing or too short reason; a non-admin gets 401/403. Response: `{"data": {"id", "tenant_id", "slug", "status", "suspended_at", "suspended_reason"}}`. **NOT LIVE** (tests only); this is a staff tool, not something the dashboard shows owners. The owner of a suspended site sees `status: "suspended"` and gets `403 site_suspended` on publish.
+
 ## 4. `GET /public/sites/{siteId}/hosts`
 
 *Capture `13-site-hosts.json`.*
@@ -595,13 +603,15 @@ vary: Origin
 }
 ```
 
+**Renderer requirements for preview responses.** The token travels in the URL (`?pt=`), so the renderer **must** answer every response that carries or follows from a preview URL with `Referrer-Policy: no-referrer` and `Cache-Control: no-store`, must not log the query string, and should drop the token from the address bar after verifying it. The API clamps the lifetime (default 15 min, never over 30) but cannot control what the renderer does with the URL. (This belongs in luran-sites `docs/public-api.md`; the renderer team owns that file.)
+
 **UX consequence (dashboard):** the link expires. Mint a fresh token when the iframe is (re)loaded or when the editor has been open longer than the lifetime; do not store or share a preview URL. A token for version A shows version A even after the draft moves on, so mint again after every edit you want visible.
 
 ## 7. Plan lapse: 14 days of grace, reversible
 
 When a tenant loses the right to publish (plan downgrade, cancelled, past due, trial ended) its **published sites stay online for 14 days** (`SITE_PLAN_GRACE_DAYS`). After that, `by-host` returns `suspended` with reason `plan_lapsed` and `since` = the end of the grace period; the renderer shows its "temporarily unavailable" page (503). Nothing is deleted: when the plan comes back, the site is live again on the very next request.
 
-How it is decided: `by-host` asks the entitlement resolver live (so an upgrade restores the site at once) and uses the grace clock `sites.plan_lapsed_at`, which a worker sweep (every 10 minutes) stamps the first time it sees a published site without the right, clears when the right returns, and purges the renderer's cache when a site goes offline or comes back. A missed sweep delays the clock; it never takes a site offline early. Publishing again requires the right, as before.
+How it is decided: `by-host` asks the entitlement resolver live (so an upgrade restores the site at once) and uses the grace clock `sites.plan_lapsed_at`, which a worker sweep (every 10 minutes) stamps the first time it sees a published site without the right, clears when the right returns, and purges the renderer's cache when a site goes offline or comes back. A missed sweep delays the clock; it never takes a site offline early. The sweep walks **every** published site in pages, and a read of `by-host` also starts the clock for a lapsed site the sweep has not reached yet, so no site can stay online past the grace period. Publishing again requires the right, as before.
 
 **UX consequence (dashboard): tell the owner.** The tenant's site payload (`GET /api/v1/sites/{id}` and the list) now has `plan_lapse`: `null` normally; during a lapse `{"since", "offline_at", "offline"}`. Show a banner such as "Your plan no longer includes publishing. Your site goes offline on {offline_at} unless you upgrade", and "Your site is offline" when `offline` is true.
 
