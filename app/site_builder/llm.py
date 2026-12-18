@@ -130,12 +130,16 @@ def choose(task: str) -> ModelChoice:
 class OpenAIClient:
     provider = "openai"
 
-    def __init__(self, api_key: str | None = None, timeout: float = 300.0):
+    def __init__(self, api_key: str | None = None, timeout: float | None = None):
         import openai
 
         self._openai = openai
+        # No SDK retries: a hidden retry would double the spend and the wall-clock of one call, and
+        # the job's deadline arithmetic assumes one call takes at most the call timeout.
         self._client = openai.OpenAI(
-            api_key=api_key or settings.OPENAI_API_KEY, timeout=timeout, max_retries=2
+            api_key=api_key or settings.OPENAI_API_KEY,
+            timeout=timeout or float(settings.SITE_BUILDER_CALL_TIMEOUT_S),
+            max_retries=0,
         )
 
     def complete(

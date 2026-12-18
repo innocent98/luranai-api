@@ -328,6 +328,9 @@ class Settings(BaseSettings):
     SITE_BUILDER_MONTHLY_FAILED_JOBS_CAP: int = 10
     # A job still `running` this long after it started is declared lost (worker killed mid-run).
     SITE_BUILDER_STALLED_JOB_S: int = 900
+    # One model call may take at most this long (no automatic retry: a retry could double the spend).
+    # The generator stops starting calls early enough that the last one ends before the job timeout.
+    SITE_BUILDER_CALL_TIMEOUT_S: int = 150
     ANTHROPIC_API_KEY: str | None = None
 
     # Knowledge Writer (AI interview that drafts a knowledge document). The caps are per message,

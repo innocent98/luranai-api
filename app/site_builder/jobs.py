@@ -28,7 +28,7 @@ from app.db.models.site import (
 )
 from app.site_builder import generator as gen
 from app.site_builder import ledger
-from app.site_builder.brief import normalise_brief
+from app.site_builder.brief import brief_digest, normalise_brief
 from app.site_builder.errors import SiteError
 from app.site_builder.llm import TASK_GENERATE, choose, get_client
 from app.site_builder.service import SiteService
@@ -75,9 +75,27 @@ async def enqueue_generation(job_id: UUID) -> None:
         await redis.close()
 
 
+def active_job_for_site(db: Session, tenant_id: UUID, site_id: UUID) -> SiteGenerationJob | None:
+    """A generation of this site that is still queued or running (one at a time per site)."""
+    return (
+        db.execute(
+            select(SiteGenerationJob)
+            .where(
+                SiteGenerationJob.tenant_id == tenant_id,
+                SiteGenerationJob.site_id == site_id,
+                SiteGenerationJob.kind == SiteJobKind.GENERATE,
+                SiteGenerationJob.status.in_([SiteJobStatus.QUEUED, SiteJobStatus.RUNNING]),
+            )
+            .order_by(SiteGenerationJob.created_at.desc())
+        )
+        .scalars()
+        .first()
+    )
+
+
 def request_payload(brief: dict, blueprint: str) -> dict:
     """What a job remembers about its request (the worker reads the brief back from here)."""
-    return {"brief": brief, "blueprint": blueprint}
+    return {"brief": brief, "blueprint": blueprint, "brief_digest": brief_digest(brief)}
 
 
 def _finish_failed(
@@ -102,6 +120,29 @@ def _finish_failed(
         cost_usd=meter.usd if meter else 0,
         latency_ms=int(outcome.seconds * 1000) if outcome else None,
     )
+
+
+def _generation_deadline() -> float:
+    """Seconds after which no new model call may start: the last one then ends before arq's job
+    timeout (a thread cannot be cancelled, so the budget has to be kept, not enforced)."""
+    call = settings.SITE_BUILDER_CALL_TIMEOUT_S
+    return max(settings.SITE_BUILDER_JOB_TIMEOUT_S - call - 30, float(call))
+
+
+def _lock_running(db: Session, job_id: UUID) -> SiteGenerationJob | None:
+    """The job row, locked, only if it is still `running`.
+
+    Every terminal write goes through here, so a run that outlives the reaper (or a cancel) cannot
+    overwrite the state that took its place, and the reaper cannot interleave with a finishing run:
+    both take the same row lock.
+    """
+    job = db.execute(
+        select(SiteGenerationJob)
+        .where(SiteGenerationJob.id == job_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).scalar_one_or_none()
+    return job if job is not None and job.status == SiteJobStatus.RUNNING else None
 
 
 def run_generation(db: Session, job_id: UUID) -> str:
@@ -131,9 +172,14 @@ def run_generation(db: Session, job_id: UUID) -> str:
             brief,
             client=client,
             blueprint_id=request.get("blueprint") or "auto",
-            deadline_s=settings.SITE_BUILDER_JOB_TIMEOUT_S * 0.8,
+            deadline_s=_generation_deadline(),
         )
         logger.info("site generation job={} metrics={}", job.id, outcome.metrics())
+        if _lock_running(db, job_id) is None:
+            # The reaper (or a cancel) already ended this job: its state stands, ours is dropped.
+            logger.warning("site generation job {} finished after it was closed; dropped", job_id)
+            db.commit()
+            return db.get(SiteGenerationJob, job_id).status.value
         if not outcome.ok or outcome.spec is None:
             code = outcome.code or INTERNAL_ERROR
             _finish_failed(db, job, outcome, code, PUBLIC_MESSAGES.get(code, outcome.message or ""))
@@ -154,11 +200,12 @@ def run_generation(db: Session, job_id: UUID) -> str:
         except SiteError as exc:
             # Our own output failed the store's checks (e.g. the site was deleted meanwhile).
             db.rollback()
-            job = db.get(SiteGenerationJob, job_id)
+            job = _lock_running(db, job_id)
             code = SITE_GONE if exc.status_code == 404 else gen.INVALID_OUTPUT
-            _finish_failed(db, job, outcome, code, PUBLIC_MESSAGES[code])
+            if job is not None:
+                _finish_failed(db, job, outcome, code, PUBLIC_MESSAGES[code])
             db.commit()
-            return job.status.value
+            return db.get(SiteGenerationJob, job_id).status.value
 
         site.blueprint = outcome.blueprint
         usage = outcome.meter.usage
@@ -179,10 +226,10 @@ def run_generation(db: Session, job_id: UUID) -> str:
     except Exception:  # noqa: BLE001 - the ledger row must always reach a terminal state
         logger.exception("site generation job {} crashed", job_id)
         db.rollback()
-        job = db.get(SiteGenerationJob, job_id)
-        if job is not None and job.status == SiteJobStatus.RUNNING:
+        job = _lock_running(db, job_id)
+        if job is not None:
             _finish_failed(db, job, outcome, INTERNAL_ERROR, PUBLIC_MESSAGES[INTERNAL_ERROR])
-            db.commit()
+        db.commit()
         return "failed"
 
 
@@ -196,9 +243,11 @@ def reap_stalled_jobs(db: Session, now: datetime | None = None) -> int:
     queued_cutoff = now - timedelta(hours=24)
     stuck = (
         db.execute(
-            select(SiteGenerationJob).where(
+            select(SiteGenerationJob)
+            .where(
                 SiteGenerationJob.status.in_([SiteJobStatus.RUNNING, SiteJobStatus.QUEUED]),
             )
+            .with_for_update(skip_locked=True)  # a run finishing right now holds its row: leave it
         )
         .scalars()
         .all()

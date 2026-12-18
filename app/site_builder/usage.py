@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import case, func, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.db.models.site import (
@@ -61,15 +61,20 @@ def count_jobs(db: Session, tenant_id: UUID, kind: SiteJobKind, now: datetime | 
     )
 
 
-# Failures the tenant's own brief can cause. Provider outages, timeouts and lost workers are ours and
-# never count against them (see `ledger.reserve_job`).
+# Failures the tenant's own brief can cause (their input produced output we had to reject).
 TENANT_CAUSED_FAILURES = ("claims_not_grounded", "invalid_output")
 
 
 def count_failed_jobs(
     db: Session, tenant_id: UUID, kind: SiteJobKind, now: datetime | None = None
 ) -> int:
-    """Jobs this month that failed for a reason the tenant's input caused."""
+    """Failed jobs this month that either the tenant's input caused or that still spent tokens.
+
+    Counting every failure that cost money closes the loophole of inducing a different failure code
+    each time (timeouts, truncated output, model errors after a partial response); only failures that
+    cost nothing (provider down, queue down, a lost worker) are left out, so a platform incident
+    never locks a tenant out.
+    """
     start, end = month_bounds(now)
     return int(
         db.execute(
@@ -79,7 +84,11 @@ def count_failed_jobs(
                 SiteGenerationJob.tenant_id == tenant_id,
                 SiteGenerationJob.kind == kind,
                 SiteGenerationJob.status == SiteJobStatus.FAILED,
-                SiteGenerationJob.error_code.in_(TENANT_CAUSED_FAILURES),
+                or_(
+                    SiteGenerationJob.error_code.in_(TENANT_CAUSED_FAILURES),
+                    SiteGenerationJob.cost_usd > 0,
+                    SiteGenerationJob.input_tokens > 0,
+                ),
                 SiteGenerationJob.created_at >= start,
                 SiteGenerationJob.created_at < end,
             )
