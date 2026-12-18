@@ -1,0 +1,169 @@
+id: real_estate_agency
+label: Real estate and property agencies (sales, lettings, property management, developers' sales offices)
+when_to_use: >
+  The owner sells or lets property or manages it for others. Visitors want to see what is available,
+  trust the agent, and start a conversation (view a property, ask about an area, list their own
+  property). Prices and availability change often and are never invented.
+art_direction: >
+  Confident, premium and calm. Photography does the selling: when brief images exist, let them be
+  large and unframed; when there are none, lean on type, space and strong structure rather than
+  placeholders. Listings read as a clean card list: title, area, price (only if given), a
+  one-line detail. Trust comes from specifics (the neighbourhoods served, how a viewing works) and
+  real reviews, not from superlatives. Property claims (size, bedrooms, titles, returns, "prime") are
+  only ever repeated from the brief.
+styles:
+  - family: atelier
+    choose_when: >
+      Default for premium sales, luxury lettings and developers. Editorial serif, hairline rules,
+      deep neutrals with a brass or clay accent, spacious.
+    fonts: editorial-serif
+    radius: sm
+    density: spacious
+    buttons: solid
+    motion: subtle
+  - family: slate
+    choose_when: Property management, corporate lettings, mixed residential agencies. Clean sans, cool neutrals, structured grid.
+    fonts: modern-sans
+    radius: md
+    density: comfortable
+    buttons: solid
+    motion: subtle
+  - family: pulse
+    choose_when: Young, high-volume or student-lettings agencies and proptech-style brands. Bold, high contrast.
+    fonts: bold-grotesk
+    radius: sm
+    density: comfortable
+    buttons: solid
+    motion: lively
+  - family: bloom
+    choose_when: Family-focused, neighbourhood and estate agents with a warm personal brand.
+    fonts: friendly-rounded
+    radius: lg
+    density: comfortable
+    buttons: pill
+    motion: subtle
+palette:
+  derive_from_brand: >
+    If the brief has a brand colour keep its hue as `primary` (deepen it until it reaches 4.5:1
+    against the background). Add ONE metallic or earthy accent (brass, clay, bronze). Background is
+    a warm stone tint, not pure white.
+  when_no_brand_colors: >
+    Pick a fallback: navy and brass (default), charcoal and clay, forest and sand, or ink and
+    champagne (dark, luxury). Avoid default corporate blue.
+  rules:
+    - background and text at least 7:1; muted at least 4.5:1 on background AND surface.
+    - primary at least 4.5:1 against background.
+    - One accent only; use it for rules, small highlights and the single most important button.
+  fallbacks:
+    - name: Navy and brass
+      mood: trusted, premium, established (default)
+      primary: "#1c2d4f"
+      accent: "#a77f35"
+      background: "#f6f3ec"
+      surface: "#e8e3d6"
+      text: "#171b24"
+      muted: "#555a66"
+    - name: Charcoal and clay
+      mood: modern, grounded, residential
+      primary: "#2c2f33"
+      accent: "#b0603f"
+      background: "#f5f2ee"
+      surface: "#e6e0d9"
+      text: "#1c1d1f"
+      muted: "#5b5d60"
+    - name: Forest and sand
+      mood: estates, land, calm and natural
+      primary: "#2d4a3a"
+      accent: "#b99b62"
+      background: "#f4f2e9"
+      surface: "#e4e1d0"
+      text: "#18211b"
+      muted: "#566055"
+    - name: Ink and champagne
+      mood: luxury, penthouse, evening (dark theme)
+      primary: "#d9c08a"
+      accent: "#8fb7c9"
+      background: "#12151b"
+      surface: "#1c212b"
+      text: "#f3efe6"
+      muted: "#b2ad9f"
+pages:
+  - slug: ""
+    title: Home
+    nav_label: Home
+    purpose: Show what the agency offers and where, then move to a viewing or a conversation.
+    sections:
+      - hero: >
+          variant fullbleed or editorial with the best property or skyline image from the brief.
+          Headline names the area and the service (buy, rent, manage), not a superlative.
+          primaryCta = WhatsApp "I would like to arrange a viewing" , secondaryCta = anchor to the listings.
+      - product_grid: >
+          Featured listings from brief.offerings (name, description with location and key facts as
+          given, price ONLY if given, image if given). itemAction whatsapp "Ask about this property".
+          Skip when there are no offerings.
+      - feature_list: >
+          How we work / why us, 3-4 points TRUE per the brief (areas served, verified listings,
+          viewings by appointment, property management). Icons or list variant.
+      - about: the agency story from the brief; no invented years, deals closed or team.
+      - testimonials: only from brief.reviews, verbatim. Otherwise OMIT.
+      - faq: only from brief.faqs (viewing, fees, documentation as given).
+      - cta_banner: Arrange a viewing or list your property (WhatsApp), chat for questions.
+      - contact: address, hours, WhatsApp, chat, map when an address exists.
+  - slug: properties
+    title: Properties
+    nav_label: Properties
+    purpose: The complete list of what the agency has, grouped by type or purpose.
+    sections:
+      - product_grid: >
+          Every offering from the brief as a card, variant cards or editorial. Group by headings
+          only when the brief's categories (For sale, To let, Land, Commercial) justify more than
+          one grid. Price only where given; never "price on request" unless the brief says it.
+      - cta_banner: Arrange a viewing on WhatsApp.
+  - slug: list-with-us
+    title: List with us
+    nav_label: Sell or let
+    optional: true
+    purpose: Only when the brief says the agency lists or manages property for owners.
+    sections:
+      - feature_list: What the agency does for an owner, from the brief only (marketing, tenant vetting, rent collection if stated).
+      - cta_banner: Tell us about your property (WhatsApp).
+navigation: Home, Properties, (Sell or let). Contact details live on the home page, so there is NO Contact nav item unless you also create a contact page (a nav item can only point to a page, never to a section). Header CTA is "Arrange a viewing" on WhatsApp. Max 5.
+cta_strategy:
+  primary: whatsapp viewing request with a prefilled message naming the property on a property card.
+  secondary: chat for area, availability and document questions.
+  rules:
+    - 'Say Arrange a viewing, Ask about this property, List your property.'
+    - Never invent listings, prices, sizes, bedroom counts, titles or documents, yields or returns, "limited units", or deal counts.
+    - If WhatsApp is absent, use chat as primary.
+section_rhythm: >
+  Spacious and image-led: hero (default) -> featured listings (default) -> how we work (surface)
+  -> about -> reviews (primary or inverted) -> faq -> banner -> contact.
+image_strategy: >
+  Use brief.images and offering images only. Hero: the strongest exterior or interior. Alt text
+  describes the subject plainly ("Three-bedroom duplex with a front garden in Lekki"). Never invent
+  URLs and never present a stock look as a specific listed property.
+copy_voice:
+  principles:
+    - Composed and exact. Facts first (area, type, price if given), adjectives rarely.
+    - Name neighbourhoods and property types as the brief does; do not add areas it does not name.
+    - Viewings are by appointment unless the brief says otherwise.
+    - Reviews carry the trust; write none yourself.
+  do:
+    - '"Homes to rent and buy across Lekki and Ajah."'
+    - '"Tell us the area and budget, and we will send what fits."'
+    - '"Arrange a viewing in two taps."'
+  dont:
+    - '"Welcome to our agency"'
+    - '"Your dream home awaits" / "luxury living redefined" / "prime location" unless the brief says it'
+    - 'Yields, ROI, appreciation, "limited units", years in business or deals closed unless in the brief'
+    - Invented prices, sizes, bedroom counts, titles, agent names
+  examples:
+    - bad: "Welcome to Prime Homes, your gateway to luxury living."
+      good: "Three-bedroom flats to rent in Lekki Phase 1, with viewings arranged on WhatsApp."
+    - bad: "Hurry, only 3 units left at an unbeatable price!"
+      good: "See what is available this month and message us to view."
+omit_when_missing:
+  - prices, sizes, bedrooms and any property fact that the brief does not give
+  - testimonials when brief.reviews is empty
+  - the owner-services page when the brief does not say the agency lists or manages for owners
+  - listings when brief.offerings is empty (then lead with services and areas, and a clear enquiry CTA)

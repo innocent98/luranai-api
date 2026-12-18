@@ -302,6 +302,26 @@ class Settings(BaseSettings):
     # sites are served from (decision O1, not bought yet); empty = no public URL is reported.
     SITE_BUILDER_ENABLED: bool = False
     SITES_BASE_DOMAIN: str = ""
+    # Generation (B2). Model, provider and reasoning effort are chosen PER TASK here, never in code:
+    # an empty model falls back to OPENAI_LLM_MODEL, so switching the whole feature to another
+    # model is one env var. Providers: "openai" (live); "anthropic" is wired as a slot and refuses to
+    # run until its client is enabled. Prices (USD per 1M tokens) come from SITE_BUILDER_PRICING_JSON,
+    # e.g. {"model-id": [0.10, 0.50]} (input, output); a model with no price is recorded at cost 0 and
+    # flagged `cost_unknown` on the job so the platform cost view cannot silently under-report.
+    SITE_BUILDER_GENERATE_PROVIDER: str = "openai"
+    SITE_BUILDER_GENERATE_MODEL: str = ""
+    SITE_BUILDER_GENERATE_EFFORT: str = "low"
+    SITE_BUILDER_REPAIR_MODEL: str = ""  # schema/lint repair turns; empty = the generate model
+    SITE_BUILDER_REPAIR_EFFORT: str = "low"
+    SITE_BUILDER_MAX_OUTPUT_TOKENS: int = 20000
+    SITE_BUILDER_MAX_REPAIRS: int = 2
+    SITE_BUILDER_PRICING_JSON: str = ""
+    # Dedicated arq queue and worker (`arq app.workers.site_builder.WorkerSettings`): a slow model
+    # call must never sit in front of chat or WhatsApp jobs on the default queue.
+    SITE_BUILDER_QUEUE_NAME: str = "luran:site-builder"
+    SITE_BUILDER_JOB_TIMEOUT_S: int = 600
+    SITE_BUILDER_WORKER_CONCURRENCY: int = 4
+    ANTHROPIC_API_KEY: str | None = None
 
     # Knowledge Writer (AI interview that drafts a knowledge document). The caps are per message,
     # per request and per tenant per minute; the monthly turn caps live on the plan.
