@@ -1,0 +1,25 @@
+{
+  "scenario": "edit-key-reused",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/4b121b99-c715-419f-ab46-789c1326dd26/edit",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>",
+      "Idempotency-Key": "cap-30e70bcd9aa1460b"
+    },
+    "body": {
+      "base_version_id": "41ef2cb8-e2f8-4fce-b2aa-5d0d5b1bc07e",
+      "instruction": "something else entirely",
+      "selected_section_id": "home-hero",
+      "viewing_page_slug": ""
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "code": "idempotency_key_reused",
+      "message": "That Idempotency-Key was already used for a different request."
+    }
+  }
+}

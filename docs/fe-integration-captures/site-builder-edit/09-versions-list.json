@@ -1,0 +1,51 @@
+{
+  "scenario": "versions-list",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/4b121b99-c715-419f-ab46-789c1326dd26/versions",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "id": "62862c69-d461-427b-98d7-0c5fdab1771b",
+          "version_no": 2,
+          "author_type": "ai",
+          "author_user_id": "13515bd1-b10c-43ee-adbc-e986c3853632",
+          "source": "edit",
+          "parent_version_id": "41ef2cb8-e2f8-4fce-b2aa-5d0d5b1bc07e",
+          "note": "make the hero darker and bolder",
+          "summary": "I set the home hero to an inverted tone and fullbleed variant for a darker, bolder treatment.",
+          "schema_version": 1,
+          "spec_bytes": 11504,
+          "is_draft": true,
+          "is_published": false,
+          "created_at": "2026-12-18T21:38:26.474195+01:00"
+        },
+        {
+          "id": "41ef2cb8-e2f8-4fce-b2aa-5d0d5b1bc07e",
+          "version_no": 1,
+          "author_type": "ai",
+          "author_user_id": "13515bd1-b10c-43ee-adbc-e986c3853632",
+          "source": "generate",
+          "parent_version_id": null,
+          "note": "Generated from your business details",
+          "summary": null,
+          "schema_version": 1,
+          "spec_bytes": 11499,
+          "is_draft": false,
+          "is_published": false,
+          "created_at": "2026-12-18T21:38:24.337014+01:00"
+        }
+      ],
+      "meta": {
+        "next_before": null
+      }
+    }
+  }
+}

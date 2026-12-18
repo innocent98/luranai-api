@@ -884,3 +884,34 @@ def test_undo_is_tenant_scoped(pg_client, db_session, owner, site):
     _, _, stranger = new_tenant(db_session)
     r = post_undo(pg_client, stranger, site["id"], one["version"]["id"])
     assert r.status_code == 404 and r.json()["code"] == "site_not_found"
+
+
+def test_every_changing_route_commits(pg_client, db_session, owner, site, monkeypatch):
+    """The test session is shared with the app, so a missing commit would pass silently."""
+    _, _, headers = owner
+    commits = []
+    real = db_session.commit
+    monkeypatch.setattr(db_session, "commit", lambda: (commits.append(1), real())[1])
+
+    def committed(fn):
+        before = len(commits)
+        out = fn()
+        assert out.status_code == 200, out.text
+        assert len(commits) > before, "no commit"
+        return out.json()["data"]
+
+    one = committed(
+        lambda: post_ops(
+            pg_client, headers, site, [{"op": "update_meta", "meta": {"tagline": "One"}}]
+        )
+    )
+    undone = committed(lambda: post_undo(pg_client, headers, site["id"], one["version"]["id"]))
+    committed(
+        lambda: post_redo(
+            pg_client,
+            headers,
+            site["id"],
+            undone["site"]["draft_version_id"],
+            undone["redo_version_id"],
+        )
+    )

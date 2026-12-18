@@ -1,0 +1,24 @@
+{
+  "scenario": "edit-declined-cap",
+  "note": "SEEDED: 200 declined (unsupported) edit jobs were written to the ledger.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/c16c487f-cfe7-45a8-9fb6-73ef3a379ffb/edit",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>",
+      "Idempotency-Key": "cap-dd75136a7ba64896"
+    },
+    "body": {
+      "base_version_id": "448d4fc1-ccd6-4bba-bcf6-b681b139afde",
+      "instruction": "make the hero darker"
+    }
+  },
+  "response": {
+    "status": 429,
+    "body": {
+      "code": "too_many_declined_edits",
+      "message": "You have asked for many changes that could not be made. Make them by hand in the editor, or try again next month.",
+      "resets_at": "2027-01-01T00:00:00+00:00"
+    }
+  }
+}

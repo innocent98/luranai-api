@@ -194,6 +194,7 @@ def apply_direct(
         summary=summarize_changes(changes),
         parent_version_id=site.draft_version_id,
     )
+    db.commit()
     return _result(service, site, version, changed=True, changes=changes)
 
 
@@ -219,6 +220,7 @@ def undo(
     if db.get(SiteVersion, current.parent_version_id) is None:
         raise SiteError(409, "nothing_to_undo", "The earlier version is no longer available.")
     service.move_draft(tenant_id, site_id, current.parent_version_id, expected_current=current.id)
+    db.commit()
     return _result(service, site, None, redo_version_id=str(current.id))
 
 
@@ -240,6 +242,7 @@ def redo(
     if target.parent_version_id != current.id or target.source not in UNDOABLE_SOURCES:
         raise SiteError(409, "nothing_to_redo", "That edit cannot be redone from here.")
     service.move_draft(tenant_id, site_id, target.id, expected_current=current.id)
+    db.commit()
     return _result(service, site, None)
 
 
