@@ -1,0 +1,53 @@
+{
+  "scenario": "hostile-job-queued",
+  "note": "Polled every 2 s; one capture per status change.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/187ce3e6-2ae4-426c-8215-b59a14693b7f/jobs/45ce6c55-ee61-4718-ba77-7cdfdcefae8c",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "id": "45ce6c55-ee61-4718-ba77-7cdfdcefae8c",
+        "kind": "generate",
+        "status": "queued",
+        "site_id": "187ce3e6-2ae4-426c-8215-b59a14693b7f",
+        "blueprint": "auto",
+        "notices": [
+          {
+            "path": "userPrompt",
+            "action": "instructions_removed"
+          },
+          {
+            "path": "offerings[1].description",
+            "action": "instructions_removed"
+          },
+          {
+            "path": "offerings[2].description",
+            "action": "instructions_removed"
+          },
+          {
+            "path": "faqs[0].a",
+            "action": "instructions_removed"
+          },
+          {
+            "path": "reviews[0]",
+            "action": "item_removed"
+          }
+        ],
+        "result_version_id": null,
+        "result_version_no": null,
+        "error": null,
+        "duration_ms": null,
+        "poll_after_ms": 2000,
+        "created_at": "2026-12-18T19:35:02.309412+01:00",
+        "started_at": null,
+        "finished_at": null
+      }
+    }
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "scenario": "create-site-free",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "name": "Free Shop"
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "data": {
+        "id": "7f1e0c4a-3b29-420b-82be-61b4b1c5f9ae",
+        "name": "Free Shop",
+        "slug": "free-shop",
+        "status": "draft",
+        "blueprint": null,
+        "draft_version_id": null,
+        "draft_version_no": null,
+        "published_version_id": null,
+        "published_version_no": null,
+        "has_unpublished_changes": false,
+        "public_url": null,
+        "published_at": null,
+        "suspended_at": null,
+        "suspended_reason": null,
+        "created_at": "2026-12-18T19:35:24.610819+01:00",
+        "updated_at": "2026-12-18T19:35:24.610819+01:00"
+      }
+    }
+  }
+}

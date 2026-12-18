@@ -693,8 +693,24 @@ Docs: SOP `docs/sop/site_builder_core.md`; FE guide `docs/fe-integration-guide-s
 - [ ] Confirm the assumed monthly numbers (Trial preview-only, 3 / 30 generations and edits on Free, 10 / 30 / 100 on paid tiers)
 - [ ] **GA BLOCKER** (B5): verified-e-mail gate on publish (needs a verified flag on users)
 - [ ] Endpoints for domains and assets (B4/Phase 6) and reports (B5); staff suspend/restore (B5); custom-domain hostnames get the same retirement hold as slugs
-- [ ] **Before GA, B2**: `publish()` and `create_version` run the full vendored contract validator plus URL allow-list (not only the envelope check); `restore` re-validates against the current rules
-- [ ] **B2 or earlier**: publish rate limit; failed jobs count toward a monthly cap (N failures, then block) so induced failures cannot burn tokens (`ledger.py`, `usage.py`)
+- [x] (B2) `publish()`, `create_version` and `restore` run the full vendored contract validator (publish and restore migrate older specs first)
+- [x] (B2) publish rate limit (20/min per user); failed jobs count toward a monthly cap (10) so induced failures cannot burn tokens
 - [ ] **B4**: a site whose tenant lost `can_publish_site` stops being served after a configurable grace period (default 14 days, Adebayo decides the final value); unpublish on lapse reversible on re-upgrade
 - [ ] **GA BLOCKER, hard gate before `SITE_BUILDER_ENABLED` can be true (B5)**: fuzzy brand blocklist (substring, leetspeak, homoglyph: `mypaypal`, `paypa1`, `gtbankng` pass today), verified-email gate, publish QA gate
 - [ ] Extend `GET /tenant/entitlements` with the builder features when the dashboard needs them
+
+
+## Site Builder, generation (B2) — BUILT 2026-12-18 on `feature/site-builder-generation` (stacked on B1 #278), PR open, NOT merged
+Docs: SOP `docs/sop/site_builder_generation.md`; FE guide `docs/fe-integration-guide-site-builder-generation.md` (38 live captures against the real API, worker and model); benchmark run `docs/site-builder/benchmark-runs/2026-12-18-gpt-6-luna-b2/`. Ships dark.
+- [x] Contract v1 vendored (luran-sites PR #2, commit `99aec89a`) with a sync script, `SOURCE.json` hashes and a parity test over the whole corpus (172 cases); full Python validator behind `spec_errors`
+- [x] `LLMClient` abstraction (OpenAI now, Anthropic slot), model/effort per task from config, cost per job (`cost_unknown` instead of a guessed price)
+- [x] Generator: strict structured outputs derived from the contract, validate-and-repair (max 2), stall retry, mechanical fixes (contrast, contact)
+- [x] Claim grounding as a HARD GATE in the linter (phone, e-mail, price, offer, statistic, credential, link default-deny); a draft that cannot be grounded fails and stores nothing
+- [x] Intake scrubbing of injected instructions; the job reports the touched fields (`notices`)
+- [x] Six blueprints (`retail_store`, `restaurant`, `salon_services`, `professional_services`, `education_training`, `real_estate_agency`); auto-selection matches the benchmark on 20/20
+- [x] arq job on the dedicated queue `luran:site-builder` (own worker module, `site_worker` compose service), `POST /sites/{id}/generate` (Idempotency-Key required), `GET /sites/{id}/jobs`, `GET /sites/{id}/jobs/{job_id}`; crash-safe terminal writes, reaper cron, one generation per site, failed-job cap
+- [x] Frozen 20-brief benchmark: 20/20 generated, 20/20 clean on the machine-checkable automatic fails, $0.0029 a site, p50 21 s, p95 38 s
+- [ ] **Design-quality scoring** of the 20 benchmark sites (two raters, real renderer, rubric thresholds: blueprint mean >= 3.8, 80% publishable) — needs RENDER stream screenshots
+- [ ] Re-sync the contract from the `contract-v1` tag once it exists
+- [ ] Deploy `site_worker` before `SITE_BUILDER_ENABLED` is ever true; confirm `OPENAI_API_KEY` is in its environment
+- [ ] Anthropic client behind the slot (needs the SDK and `ANTHROPIC_API_KEY`)

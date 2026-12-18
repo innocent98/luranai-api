@@ -1,0 +1,35 @@
+{
+  "scenario": "failure-job-failed",
+  "note": "Polled every 2 s; one capture per status change.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/fa2649bf-5278-4b38-80a0-43da766dcc82/jobs/280f027c-11b1-42d8-9f7c-67b67fad0381",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "id": "280f027c-11b1-42d8-9f7c-67b67fad0381",
+        "kind": "generate",
+        "status": "failed",
+        "site_id": "fa2649bf-5278-4b38-80a0-43da766dcc82",
+        "blueprint": "auto",
+        "notices": [],
+        "result_version_id": null,
+        "result_version_no": null,
+        "error": {
+          "code": "model_error",
+          "message": "The website writer had a problem. Please try again in a few minutes."
+        },
+        "duration_ms": 1330,
+        "poll_after_ms": null,
+        "created_at": "2026-12-18T19:35:53.848468+01:00",
+        "started_at": "2026-12-18T19:35:54.420918+01:00",
+        "finished_at": "2026-12-18T19:35:55.753395+01:00"
+      }
+    }
+  }
+}

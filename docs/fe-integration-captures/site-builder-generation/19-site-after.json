@@ -1,0 +1,34 @@
+{
+  "scenario": "site-after",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/e3d6941e-7736-4fd2-b1d0-a9df31f80184",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "id": "e3d6941e-7736-4fd2-b1d0-a9df31f80184",
+        "name": "Glow Beauty Lounge",
+        "slug": "glow-beauty-lounge",
+        "status": "draft",
+        "blueprint": "salon_services",
+        "draft_version_id": "dfa33437-e96c-4ba5-9f1b-d78564ee421f",
+        "draft_version_no": 1,
+        "published_version_id": null,
+        "published_version_no": null,
+        "has_unpublished_changes": false,
+        "public_url": null,
+        "published_at": null,
+        "suspended_at": null,
+        "suspended_reason": null,
+        "created_at": "2026-12-18T19:34:31.629411+01:00",
+        "updated_at": "2026-12-18T19:34:32.250604+01:00"
+      }
+    }
+  }
+}
