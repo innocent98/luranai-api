@@ -1,0 +1,171 @@
+id: restaurant
+label: Restaurant, caterer, bakery, food vendor, cafe
+when_to_use: >
+  The owner sells prepared food: a menu with prices, daily orders, delivery, and often party or
+  catering orders quoted on request. The site's job is appetite first, then a frictionless WhatsApp order.
+art_direction: >
+  Warm, tactile, appetising. The menu is the star: clear prices, short mouth-watering descriptions,
+  grouped the way the owner thinks (rice, soups, swallows, extras, party). A homely brand should feel
+  like a kitchen you can smell, not a fast-food chain. Big food imagery in the hero, then straight to
+  the menu. Catering enquiries are a separate path from daily orders.
+styles:
+  - family: bloom
+    choose_when: >
+      Home-style, family, bakery, cafe, anything warm and welcoming (Nigerian home cooking falls
+      here by default). Rounded, friendly type, soft cards, lively-but-gentle motion.
+    fonts: friendly-rounded
+    radius: lg
+    density: comfortable
+    buttons: pill
+    motion: subtle
+  - family: atelier
+    choose_when: >
+      Fine dining, chef's table, upmarket event catering. Editorial serif, spacious, restrained.
+    fonts: editorial-serif
+    radius: sm
+    density: spacious
+    buttons: solid
+    motion: subtle
+  - family: pulse
+    choose_when: >
+      Street food, suya spots, burgers, late-night, delivery-first brands. Bold grotesk, high
+      contrast, possibly a dark theme, lively motion.
+    fonts: bold-grotesk
+    radius: none
+    density: compact
+    buttons: solid
+    motion: lively
+  - family: slate
+    choose_when: "Rarely: modern cafe or health-food counter with a minimal look."
+    fonts: modern-sans
+    radius: md
+    density: comfortable
+    buttons: outline
+    motion: subtle
+palette:
+  derive_from_brand: >
+    If brief.brand.colors exist, use the first as `primary` and the second as `accent`; keep them
+    as given unless they fail 4.5:1 (then deepen the primary). Background is a warm cream or
+    soft paper tint, never pure white.
+  when_no_brand_colors: >
+    Draw from food: pepper red, palm-oil orange, leaf green, hibiscus, charred brown. Pick the
+    fallback that matches the cuisine's mood or a distinctive variation. Never corporate blue.
+  rules:
+    - background and text at least 7:1; muted at least 4.5:1 on background AND surface.
+    - primary reaches 4.5:1 against background (button text, headings).
+    - Dark theme only for pulse (street food, night menus).
+  fallbacks:
+    - name: Pepper and palm oil
+      mood: warm, spicy, homely (default for Nigerian home cooking)
+      primary: "#a13a12"
+      accent: "#e0a526"
+      background: "#fdf5e8"
+      surface: "#f6e6cc"
+      text: "#2b1810"
+      muted: "#6b4a38"
+    - name: Suya night
+      mood: street food, grill, late-night (dark theme, pulse)
+      primary: "#f0a33a"
+      accent: "#d1452b"
+      background: "#1a1210"
+      surface: "#2a1d18"
+      text: "#f7ece0"
+      muted: "#c4a998"
+    - name: Ofada green
+      mood: fresh, local, leaf-wrapped
+      primary: "#2f5d2a"
+      accent: "#d9a21b"
+      background: "#f7f6ec"
+      surface: "#e8ead2"
+      text: "#1d2a1a"
+      muted: "#55604a"
+    - name: Hibiscus
+      mood: zobo, desserts, bakery, celebration
+      primary: "#8d1d3a"
+      accent: "#e58a3a"
+      background: "#fff6f3"
+      surface: "#fbe3dc"
+      text: "#2b1416"
+      muted: "#7a4a4e"
+pages:
+  - slug: ""
+    title: Home
+    nav_label: Home
+    purpose: Make them hungry, show the best of the menu, point to ordering.
+    sections:
+      - hero: >
+          variant fullbleed or split with the best food image from the brief. Headline is
+          sensory and specific to the dish or the kitchen's promise. primaryCta = WhatsApp order
+          (label like "Order on WhatsApp"), secondaryCta = anchor to the menu page or chat.
+          badges: real facts only (delivery area, order cut-off time, opening days).
+      - product_grid: >
+          "House favourites": 3-4 signature dishes from the brief with prices, variant cards,
+          itemAction whatsapp, itemActionLabel "Order".
+      - feature_list: >
+          How ordering works (where we deliver, order cut-off, party orders quoted first). Only
+          facts from the brief. Icons truck / clock / utensils / message-circle.
+      - about: >
+          The cook's story, 1-2 short paragraphs from the brief's own words. No invented history,
+          years, awards or family backstory.
+      - gallery: only when the brief supplies at least 3 distinct images; strip or grid variant.
+      - testimonials: only if brief.reviews is non-empty; verbatim. Otherwise OMIT.
+      - faq: only if brief.faqs non-empty.
+      - cta_banner: Order tonight / ask for a party quote, WhatsApp with prefilled message.
+      - contact: area, hours, WhatsApp, chat.
+  - slug: menu
+    title: Menu
+    nav_label: Menu
+    purpose: The full priced menu, grouped.
+    sections:
+      - price_list: >
+          One group per brief category, in the order a customer thinks (mains first, then soups
+          and swallows, extras, party). variant columns on wide menus or list. Prices exactly as in
+          the brief. cta = WhatsApp order.
+      - cta_banner: 'Ordering for an event? Point to a WhatsApp quote request (catering is quoted, never priced).'
+  - slug: catering
+    title: Party and catering
+    nav_label: Catering
+    optional: true
+    purpose: Only when the brief mentions party trays, small chops or catering.
+    sections:
+      - feature_list: What is available for events (from offerings and description only).
+      - cta_banner: Request a quote on WhatsApp, prefilled with event type and date placeholders written as a sentence the customer completes.
+navigation: Home, Menu, (Catering). Contact details live on the home page, so there is NO Contact nav item unless you also create a contact page (a nav item can only point to a page, never to a section). At most 5. Header CTA is WhatsApp order.
+cta_strategy:
+  primary: whatsapp order (everywhere, prefilled message names the dish when relevant).
+  secondary: chat for "what's in it", spice level, allergen and delivery-area questions.
+  rules:
+    - 'Daily menu items: order directly. Party and catering: message first for a quote, never show invented per-head prices.'
+    - Mention delivery areas and cut-off time exactly as the brief states them.
+    - If WhatsApp is absent, use chat as primary.
+section_rhythm: >
+  hero -> favourites (surface) -> how it works (default) -> story (inverted or primary for warmth)
+  -> banner -> contact. On the menu page keep it airy; do not stack three price lists.
+image_strategy: >
+  Food imagery from the brief only. Hero: brief.images[0]. Alt text describes the dish ("Smoky party
+  jollof in a foil tray"). Do not invent URLs.
+copy_voice:
+  principles:
+    - Sensory and concrete: smoke, pepper, steam, firewood, crispy edges. Not "delicious", not "mouth-watering".
+    - Speak like the cook. Warm, direct, proud, a little playful. Light pidgin flavour is fine if the owner used it, never forced.
+    - Locality is a feature: name the neighbourhoods served exactly as in the brief.
+    - Describe dishes in one line with 1-2 true details from the brief.
+    - Facts (cut-off times, delivery areas, "quoted on request") are the trust signals. State them plainly.
+  do:
+    - '"Party jollof with the smoky bottom-pot taste."  (when the brief says smoky)'
+    - '"Order before 6pm for tomorrow."'
+    - '"Party trays? Message first, we will quote you."'
+  dont:
+    - '"Welcome to our restaurant"'
+    - '"We serve delicious food made with love"'
+    - '"Best jollof in Lagos" / "award-winning" / "years of experience" unless in the brief'
+    - Prices, per-head costs, discounts or delivery fees not in the brief
+  examples:
+    - bad: "Welcome to Mama Nkechi Kitchen, we offer a variety of delicious dishes."
+      good: "Jollof with the smoky party taste, cooked the way mama does it."
+    - bad: "Fast delivery to your doorstep."
+      good: "We deliver across Lekki and Ajah. Other areas: message us and we will tell you."
+omit_when_missing:
+  - testimonials section when brief.reviews is empty (do NOT invent praise)
+  - stats and years in business
+  - catering page when the brief has no party/catering items

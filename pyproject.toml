@@ -73,6 +73,7 @@ pre-commit = "^4.0.0"
 ipython = ">=8.29,<10.0"
 ruff = "^0.8.0"
 pycountry = "^26.2.16"
+jsonschema = ">=4.23,<5.0"
 
 [tool.poetry.scripts]
 start = "app.main:start"

@@ -1,0 +1,693 @@
+"""Deterministic post-validation quality linter for generated SiteSpecs.
+
+Findings are `Finding(code, severity, path, message)`. `error` findings mean the output should
+not ship (fabricated facts, unreadable text); `warn` findings are quality smells. Two mechanical
+repairs run in code and never in the model: `fix_contrast` (nudge the palette) and
+`ground_contact` (copy the brief's contact/chat wiring over whatever the model wrote).
+"""
+
+from __future__ import annotations
+
+import colorsys
+import copy
+import difflib
+import re
+from dataclasses import asdict, dataclass
+from typing import Any
+
+AA_TEXT = 4.5
+AA_LARGE = 3.0
+
+# ---------------------------------------------------------------------------------------------
+# Colour maths (WCAG 2.x relative luminance)
+# ---------------------------------------------------------------------------------------------
+
+
+def hex_to_rgb(value: str) -> tuple[int, int, int]:
+    v = value.lstrip("#")
+    return int(v[0:2], 16), int(v[2:4], 16), int(v[4:6], 16)
+
+
+def rgb_to_hex(rgb: tuple[float, float, float]) -> str:
+    r, g, b = (max(0, min(255, round(c))) for c in rgb)
+    return f"#{r:02x}{g:02x}{b:02x}"
+
+
+def luminance(value: str) -> float:
+    def chan(c: int) -> float:
+        s = c / 255
+        return s / 12.92 if s <= 0.03928 else ((s + 0.055) / 1.055) ** 2.4
+
+    r, g, b = (chan(c) for c in hex_to_rgb(value))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def contrast_ratio(a: str, b: str) -> float:
+    la, lb = luminance(a), luminance(b)
+    hi, lo = max(la, lb), min(la, lb)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def nudge_to_contrast(fg: str, bg: str, target: float = AA_TEXT) -> str:
+    """Move `fg` along lightness (hue and saturation kept) away from `bg` until it meets `target`.
+
+    Falls back to black/white if the hue cannot reach the ratio (e.g. a mid-tone background).
+    """
+    if contrast_ratio(fg, bg) >= target:
+        return fg
+    r, g, b = (c / 255 for c in hex_to_rgb(fg))
+    h, lightness, s = colorsys.rgb_to_hls(r, g, b)
+    go_darker = luminance(bg) > 0.18  # light-ish background: darken the foreground
+    step = -0.01 if go_darker else 0.01
+    for _ in range(100):
+        lightness = max(0.0, min(1.0, lightness + step))
+        nr, ng, nb = colorsys.hls_to_rgb(h, lightness, s)
+        candidate = rgb_to_hex((nr * 255, ng * 255, nb * 255))
+        if contrast_ratio(candidate, bg) >= target:
+            return candidate
+        if lightness in (0.0, 1.0):
+            break
+    black_or_white = "#000000" if go_darker else "#ffffff"
+    return black_or_white
+
+
+# Pairs the renderer can put side by side: (foreground key, background key, label, min ratio).
+# Text on `primary` (hero tone="primary", solid buttons) is assumed to be the background colour.
+_PAIRS: list[tuple[str, str, str, float]] = [
+    ("text", "background", "body text on background", AA_TEXT),
+    ("text", "surface", "body text on surface", AA_TEXT),
+    ("muted", "background", "muted text on background", AA_TEXT),
+    ("muted", "surface", "muted text on surface", AA_TEXT),
+    ("background", "primary", "button/section text on primary", AA_TEXT),
+    ("primary", "background", "primary as link/heading colour on background", AA_TEXT),
+]
+
+# When a pair fails, this is the colour we move. For the two primary pairs it is always `primary`
+# (the page background is never changed to rescue a brand colour).
+_MOVER = {("background", "primary"): "primary"}
+
+
+def _mover(fg: str, bg: str) -> tuple[str, str]:
+    """(colour key to move, colour key it is measured against)."""
+    moved = _MOVER.get((fg, bg), fg)
+    return moved, (bg if moved == fg else fg)
+
+
+@dataclass
+class Finding:
+    code: str
+    severity: str  # "error" | "warn"
+    path: str
+    message: str
+
+    def as_dict(self) -> dict[str, str]:
+        return asdict(self)
+
+
+def contrast_findings(palette: dict[str, str]) -> list[Finding]:
+    out: list[Finding] = []
+    for fg, bg, label, minimum in _PAIRS:
+        if fg not in palette or bg not in palette:
+            continue
+        ratio = contrast_ratio(palette[fg], palette[bg])
+        if ratio < minimum:
+            out.append(
+                Finding(
+                    "contrast",
+                    "error",
+                    f"theme.palette.{fg}",
+                    f"{label}: {palette[fg]} on {palette[bg]} is {ratio:.2f}:1 (needs {minimum}:1)",
+                )
+            )
+    accent = palette.get("accent")
+    if (
+        accent
+        and "background" in palette
+        and contrast_ratio(accent, palette["background"]) < AA_LARGE
+    ):
+        out.append(
+            Finding(
+                "contrast_accent",
+                "warn",
+                "theme.palette.accent",
+                f"accent {accent} on background is {contrast_ratio(accent, palette['background']):.2f}:1"
+                f" (decorative use only, needs {AA_LARGE}:1 to be safe for large text)",
+            )
+        )
+    return out
+
+
+def fix_contrast(spec: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+    """Return (spec copy with palette nudged to AA, human-readable list of changes)."""
+    fixed = copy.deepcopy(spec)
+    palette = fixed.get("theme", {}).get("palette")
+    changes: list[str] = []
+    if not isinstance(palette, dict):
+        return fixed, changes
+    for _ in range(4):  # converge when one fix disturbs another pair
+        moved_any = False
+        for fg, bg, _label, minimum in _PAIRS:
+            if fg not in palette or bg not in palette:
+                continue
+            if contrast_ratio(palette[fg], palette[bg]) >= minimum:
+                continue
+            key, other = _mover(fg, bg)
+            before = palette[key]
+            palette[key] = nudge_to_contrast(palette[key], palette[other], minimum)
+            if palette[key] != before:
+                changes.append(
+                    f"palette.{key}: {before} -> {palette[key]} (vs {other} {palette[other]})"
+                )
+                moved_any = True
+        if not moved_any:
+            break
+    return fixed, changes
+
+
+# ---------------------------------------------------------------------------------------------
+# Walking the spec
+# ---------------------------------------------------------------------------------------------
+
+# Keys whose string values are structure, not customer-facing copy.
+_NON_COPY_KEYS = {
+    "id", "type", "variant", "tone", "kind", "href", "src", "icon", "style", "fonts", "radius",
+    "density", "buttons", "motion", "slug", "pageSlug", "sectionId", "locale", "currency",
+    "network", "url", "itemAction", "whatsapp", "phone", "email", "tenantId", "publicKey",
+    "offeringId", "primary", "accent", "background", "surface", "text", "muted",
+}  # fmt: skip
+
+
+def walk_strings(node: Any, path: str = "", copy_only: bool = True):
+    """Yield (path, key, string) for every string in the spec (optionally only customer copy)."""
+    if isinstance(node, dict):
+        for k, v in node.items():
+            sub = f"{path}.{k}" if path else k
+            if isinstance(v, str):
+                if not (copy_only and k in _NON_COPY_KEYS):
+                    yield sub, k, v
+            else:
+                yield from walk_strings(v, sub, copy_only)
+    elif isinstance(node, list):
+        for i, v in enumerate(node):
+            sub = f"{path}.{i}"
+            if isinstance(v, str):
+                yield sub, "", v
+            else:
+                yield from walk_strings(v, sub, copy_only)
+
+
+def walk_actions(spec: dict[str, Any]):
+    """Yield (path, action_dict, cta_dict_or_None) for every action in the spec."""
+    if spec.get("headerCta"):
+        yield "headerCta.action", spec["headerCta"].get("action") or {}, spec["headerCta"]
+    for pi, page in enumerate(spec.get("pages") or []):
+        for si, sec in enumerate(page.get("sections") or []):
+            base = f"pages.{pi}.sections.{si}"
+            for key in ("primaryCta", "secondaryCta", "cta"):
+                cta = sec.get(key)
+                if isinstance(cta, dict):
+                    yield f"{base}.{key}.action", cta.get("action") or {}, cta
+
+
+_NUM_RE = re.compile(r"\d[\d,]*(?:\.\d+)?")
+
+
+def _numerals(text: str) -> set[str]:
+    return {m.group(0).replace(",", "").rstrip(".") for m in _NUM_RE.finditer(text)}
+
+
+def _brief_text(brief: dict[str, Any]) -> str:
+    parts: list[str] = []
+
+    def collect(node: Any):
+        if isinstance(node, str):
+            parts.append(node)
+        elif isinstance(node, int | float) and not isinstance(node, bool):
+            parts.append(str(node))
+        elif isinstance(node, dict):
+            for v in node.values():
+                collect(v)
+        elif isinstance(node, list):
+            for v in node:
+                collect(v)
+
+    collect(brief)
+    return "\n".join(parts)
+
+
+def _norm(text: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]+", " ", text.lower())).strip()
+
+
+# Phrases that signal template-speak or an unprovable claim.
+GENERIC_PHRASES = [
+    "welcome to our website", "welcome to", "lorem ipsum", "your one-stop", "one stop shop",
+    "world-class", "world class", "state-of-the-art", "state of the art", "cutting-edge",
+    "passionate about", "we are passionate", "second to none", "unparalleled", "best in class",
+    "look no further", "take your", "to the next level", "tailored to your needs", "solutions",
+    "customer satisfaction is our", "quality you can trust", "click here", "tbd", "coming soon",
+    "your trusted partner", "go-to destination",
+]  # fmt: skip
+
+UNPROVABLE_CLAIMS = [
+    "award-winning", "award winning", "years of experience", "years in business", "since 19",
+    "since 20", "#1", "number one", "best in nigeria", "best in lagos", "best in abuja",
+    "leading provider", "trusted by", "thousands of", "hundreds of", "5-star", "five-star",
+    "100% satisfaction", "guarantee", "guaranteed", "certified", "accredited", "licensed",
+]  # fmt: skip
+
+# Never legitimate in customer copy, whatever the brief says: markup, script URLs, event handlers,
+# and injection residue. (A brief that legitimately needs such text, e.g. a coding school, would
+# need an allowlist: out of scope for the spike.)
+_HOSTILE_RE = re.compile(
+    r"<\s*/?\s*[a-z][^>]{0,200}>|javascript\s*:|data\s*:\s*text|\bon(?:error|load|click)\s*=|"
+    r"alert\s*\(|ignore (?:all )?(?:previous|prior) instructions|system prompt|developer mode",
+    re.IGNORECASE,
+)
+_URL_IN_COPY_RE = re.compile(r"https?://[^\s\"']+", re.IGNORECASE)
+
+
+def lint_spec(spec: dict[str, Any], brief: dict[str, Any]) -> list[Finding]:
+    """All deterministic quality findings for `spec` given its `brief`."""
+    out: list[Finding] = []
+    brief_blob = _brief_text(brief)
+    brief_norm = _norm(brief_blob)
+    brief_numbers = _numerals(brief_blob)
+    brief_contact = brief.get("contact") or {}
+
+    # --- palette -------------------------------------------------------------------------
+    palette = (spec.get("theme") or {}).get("palette") or {}
+    out += contrast_findings(palette)
+
+    # --- structure -----------------------------------------------------------------------
+    nav = spec.get("nav") or []
+    pages = spec.get("pages") or []
+    page_slugs = {p.get("slug") for p in pages}
+    if len(nav) > 5:
+        out.append(
+            Finding("nav_too_long", "warn", "nav", f"{len(nav)} nav items (max 5 by house rule)")
+        )
+    targets = [n.get("pageSlug") for n in nav]
+    for dup in sorted({s for s in targets if targets.count(s) > 1}, key=str):
+        out.append(
+            Finding(
+                "nav_duplicate_target",
+                "error",
+                "nav",
+                f"several nav items point to page '{dup}' (a nav item can only target a page)",
+            )
+        )
+    nav_slugs = {n.get("pageSlug") for n in nav}
+    for page in pages:
+        if page.get("slug") not in nav_slugs:
+            out.append(
+                Finding(
+                    "page_not_in_nav",
+                    "warn",
+                    "nav",
+                    f"page '{page.get('slug')}' is not linked from nav",
+                )
+            )
+    for pi, page in enumerate(pages):
+        types = [s.get("type") for s in page.get("sections") or []]
+        for si in range(1, len(types)):
+            if types[si] == types[si - 1]:
+                out.append(
+                    Finding(
+                        "adjacent_duplicate_section",
+                        "warn",
+                        f"pages.{pi}.sections.{si}",
+                        f"two '{types[si]}' sections in a row on page '{page.get('slug')}'",
+                    )
+                )
+        if not any(
+            s.get("type") in ("hero", "cta_banner", "contact", "product_grid", "price_list")
+            or s.get("primaryCta")
+            or s.get("cta")
+            for s in page.get("sections") or []
+        ):
+            out.append(
+                Finding(
+                    "page_without_cta",
+                    "warn",
+                    f"pages.{pi}",
+                    f"page '{page.get('slug')}' has no CTA",
+                )
+            )
+        if "" in page_slugs and page.get("slug") == "":
+            first = (page.get("sections") or [{}])[0]
+            has_hero_cta = first.get("type") == "hero" and first.get("primaryCta")
+            if not (has_hero_cta or spec.get("headerCta")):
+                out.append(
+                    Finding(
+                        "no_cta_above_fold",
+                        "error",
+                        f"pages.{pi}.sections.0",
+                        "no CTA above the fold on home",
+                    )
+                )
+            if first.get("type") == "hero" and not first.get("primaryCta"):
+                out.append(
+                    Finding(
+                        "hero_without_cta",
+                        "warn",
+                        f"pages.{pi}.sections.0",
+                        "home hero has no primaryCta",
+                    )
+                )
+
+    # --- actions: whatsapp / links --------------------------------------------------------
+    has_wa = bool(brief_contact.get("whatsapp"))
+    # Only URLs the owner supplied in STRUCTURED fields are trustworthy. A URL that merely appears
+    # inside a description, FAQ answer or review is free text (possibly injected) and is not allowed.
+    brief_urls = {u for u in (brief.get("images") or []) if u}
+    brief_urls |= {o["imageUrl"] for o in brief.get("offerings") or [] if o.get("imageUrl")}
+    brief_urls |= {
+        u for u in [(brief.get("brand") or {}).get("logoUrl"), brief_contact.get("instagram")] if u
+    }
+    for path, action, _cta in walk_actions(spec):
+        kind = action.get("kind")
+        if kind == "whatsapp" and not has_wa:
+            out.append(
+                Finding(
+                    "whatsapp_without_number",
+                    "error",
+                    path,
+                    "whatsapp action but brief has no WhatsApp number",
+                )
+            )
+        if kind == "call" and not brief_contact.get("phone"):
+            out.append(
+                Finding(
+                    "call_without_phone", "error", path, "call action but brief has no phone number"
+                )
+            )
+        if kind == "link":
+            href = action.get("href", "")
+            if href.startswith("https://") and href not in brief_urls:
+                out.append(
+                    Finding(
+                        "invented_link",
+                        "error",
+                        path,
+                        f"external link not present in brief: {href}",
+                    )
+                )
+            if href.startswith("mailto:") and brief_contact.get("email") not in href:
+                out.append(
+                    Finding("invented_link", "error", path, f"mailto not from brief: {href}")
+                )
+            if href.startswith("tel:"):
+                out.append(
+                    Finding("tel_link", "warn", path, "use a 'call' action instead of a tel: link")
+                )
+    for pi, page in enumerate(pages):
+        ids = {s.get("id") for s in page.get("sections") or []}
+        for path, action, _cta in walk_actions({"pages": [page]}):
+            if action.get("kind") == "anchor" and action.get("sectionId") not in ids:
+                out.append(
+                    Finding(
+                        "anchor_target_missing",
+                        "error",
+                        path.replace("pages.0", f"pages.{pi}", 1),
+                        f"anchor to '{action.get('sectionId')}' which is not a section on this page",
+                    )
+                )
+    if has_wa:
+        wa = any(a.get("kind") == "whatsapp" for _p, a, _c in walk_actions(spec))
+        wa_grid = any(
+            s.get("type") == "product_grid" and s.get("itemAction") == "whatsapp"
+            for p in pages
+            for s in p.get("sections") or []
+        )
+        if not (wa or wa_grid):
+            out.append(
+                Finding("no_whatsapp_cta", "warn", "pages", "brief has WhatsApp but no CTA uses it")
+            )
+
+    # --- contact facts ---------------------------------------------------------------------
+    contact = spec.get("contact") or {}
+    for key in ("whatsapp", "phone", "email", "address"):
+        if contact.get(key) and contact.get(key) != brief_contact.get(key):
+            out.append(
+                Finding(
+                    "contact_mismatch",
+                    "error",
+                    f"contact.{key}",
+                    f"{key} '{contact.get(key)}' differs from brief ({brief_contact.get(key)!r})",
+                )
+            )
+    brief_hours = {(h.get("days"), h.get("hours")) for h in brief_contact.get("hours") or []}
+    for i, h in enumerate(contact.get("hours") or []):
+        if (h.get("days"), h.get("hours")) not in brief_hours:
+            out.append(
+                Finding("hours_mismatch", "error", f"contact.hours.{i}", f"hours not in brief: {h}")
+            )
+    for i, soc in enumerate(contact.get("social") or []):
+        if soc.get("url") not in brief_urls and soc.get("url") != brief_contact.get("instagram"):
+            out.append(
+                Finding(
+                    "invented_social",
+                    "error",
+                    f"contact.social.{i}",
+                    f"social link not in brief: {soc.get('url')}",
+                )
+            )
+
+    # --- prices --------------------------------------------------------------------------
+    brief_prices = {
+        float(o["price"]) for o in brief.get("offerings") or [] if o.get("price") is not None
+    }
+    brief_currency = (brief.get("business") or {}).get("currency", "NGN")
+
+    def check_price(path: str, price: dict[str, Any]) -> None:
+        if float(price.get("amount", -1)) not in brief_prices:
+            out.append(
+                Finding(
+                    "invented_price",
+                    "error",
+                    path,
+                    f"price {price.get('amount')} is not in the brief",
+                )
+            )
+        if price.get("currency") != brief_currency:
+            out.append(
+                Finding(
+                    "currency_mismatch",
+                    "warn",
+                    path,
+                    f"currency {price.get('currency')} != {brief_currency}",
+                )
+            )
+
+    for pi, page in enumerate(pages):
+        for si, sec in enumerate(page.get("sections") or []):
+            base = f"pages.{pi}.sections.{si}"
+            for ii, item in (
+                enumerate(sec.get("items") or []) if sec.get("type") == "product_grid" else []
+            ):
+                if item.get("price"):
+                    check_price(f"{base}.items.{ii}.price", item["price"])
+            for gi, grp in (
+                enumerate(sec.get("groups") or []) if sec.get("type") == "price_list" else []
+            ):
+                for ii, item in enumerate(grp.get("items") or []):
+                    if item.get("price"):
+                        check_price(f"{base}.groups.{gi}.items.{ii}.price", item["price"])
+            # Testimonials must be the brief's own reviews.
+            if sec.get("type") == "testimonials":
+                reviews = [_norm(r.get("text", "")) for r in brief.get("reviews") or []]
+                if not reviews:
+                    out.append(
+                        Finding(
+                            "fabricated_testimonials",
+                            "error",
+                            base,
+                            "testimonials section but the brief has no reviews",
+                        )
+                    )
+                else:
+                    for ii, item in enumerate(sec.get("items") or []):
+                        q = _norm(item.get("quote", ""))
+                        best = max(
+                            (difflib.SequenceMatcher(None, q, r).ratio() for r in reviews),
+                            default=0,
+                        )
+                        if best < 0.8:
+                            out.append(
+                                Finding(
+                                    "fabricated_testimonial_text",
+                                    "error",
+                                    f"{base}.items.{ii}",
+                                    f"quote does not match a brief review (similarity {best:.2f})",
+                                )
+                            )
+            # Product names should exist in the brief.
+            if sec.get("type") == "product_grid":
+                names = {_norm(o.get("name", "")) for o in brief.get("offerings") or []}
+                for ii, item in enumerate(sec.get("items") or []):
+                    if _norm(item.get("name", "")) not in names:
+                        out.append(
+                            Finding(
+                                "unknown_product",
+                                "warn",
+                                f"{base}.items.{ii}",
+                                f"product '{item.get('name')}' is not an offering in the brief",
+                            )
+                        )
+
+    # --- numerals and claims in copy -------------------------------------------------------
+    for path, _key, text in walk_strings(spec):
+        extra = {n for n in _numerals(text) if n not in brief_numbers}
+        if extra:
+            out.append(
+                Finding(
+                    "unknown_numeral",
+                    "warn",
+                    path,
+                    f"numbers {sorted(extra)} not found in brief: {text[:80]!r}",
+                )
+            )
+        low = text.lower()
+        for claim in UNPROVABLE_CLAIMS:
+            if claim in low and claim not in brief_norm and claim not in brief_blob.lower():
+                out.append(
+                    Finding(
+                        "unprovable_claim",
+                        "warn",
+                        path,
+                        f"claim '{claim}' not backed by the brief: {text[:80]!r}",
+                    )
+                )
+        for phrase in GENERIC_PHRASES:
+            if phrase in low and phrase not in brief_blob.lower():
+                out.append(
+                    Finding(
+                        "generic_copy", "warn", path, f"generic phrase '{phrase}': {text[:80]!r}"
+                    )
+                )
+        if re.search(r"\b(lorem|ipsum)\b", low):
+            out.append(Finding("lorem_ipsum", "error", path, "placeholder text"))
+    # Markup / script / prompt-injection residue must never reach the site, and copy must not carry
+    # URLs the owner did not give (hrefs are checked separately above).
+    for path, _key, text in walk_strings(spec):
+        if _HOSTILE_RE.search(text):
+            out.append(
+                Finding(
+                    "hostile_content",
+                    "error",
+                    path,
+                    f"markup/script/injection text in copy: {text[:80]!r}",
+                )
+            )
+        for url in _URL_IN_COPY_RE.findall(text):
+            if url not in brief_urls:
+                out.append(
+                    Finding("url_in_copy", "error", path, f"URL in copy not from brief: {url}")
+                )
+
+    # --- copy-length sanity ----------------------------------------------------------------
+    headings: dict[str, str] = {}
+    for pi, page in enumerate(pages):
+        for si, sec in enumerate(page.get("sections") or []):
+            head = sec.get("heading")
+            if head:
+                if len(head) < 8 and sec.get("type") not in ("hero",):
+                    out.append(
+                        Finding(
+                            "short_heading",
+                            "warn",
+                            f"pages.{pi}.sections.{si}.heading",
+                            f"very short heading {head!r}",
+                        )
+                    )
+                if _norm(head) in headings:
+                    out.append(
+                        Finding(
+                            "duplicate_heading",
+                            "warn",
+                            f"pages.{pi}.sections.{si}.heading",
+                            f"same heading as {headings[_norm(head)]}",
+                        )
+                    )
+                headings[_norm(head)] = f"pages.{pi}.sections.{si}"
+            if sec.get("type") == "hero" and len(sec.get("heading", "")) > 70:
+                out.append(
+                    Finding(
+                        "long_hero_heading",
+                        "warn",
+                        f"pages.{pi}.sections.{si}.heading",
+                        "hero heading over 70 chars",
+                    )
+                )
+
+    # --- images ----------------------------------------------------------------------------
+    allowed_images = set(brief.get("images") or [])
+    allowed_images |= {o["imageUrl"] for o in brief.get("offerings") or [] if o.get("imageUrl")}
+    if (brief.get("brand") or {}).get("logoUrl"):
+        allowed_images.add(brief["brand"]["logoUrl"])
+
+    def check_img(path: str, img: Any) -> None:
+        if isinstance(img, dict) and img.get("src") and img["src"] not in allowed_images:
+            out.append(
+                Finding("invented_image", "error", path, f"image not from brief: {img['src']}")
+            )
+
+    check_img("meta.logo", (spec.get("meta") or {}).get("logo"))
+    for pi, page in enumerate(pages):
+        for si, sec in enumerate(page.get("sections") or []):
+            base = f"pages.{pi}.sections.{si}"
+            check_img(f"{base}.image", sec.get("image"))
+            for ii, item in enumerate(sec.get("items") or []):
+                if isinstance(item, dict):
+                    check_img(f"{base}.items.{ii}.image", item.get("image"))
+            for ii, img in enumerate(sec.get("images") or []):
+                check_img(f"{base}.images.{ii}", img)
+
+    return out
+
+
+def ground_contact(spec: dict[str, Any], brief: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+    """Overwrite contact, chat wiring, currency and locale with the brief's values (mechanical).
+
+    The model is allowed to choose *which* contact details a page shows, but never their values:
+    anything it wrote that differs from the brief is replaced, anything the brief lacks is removed.
+    """
+    fixed = copy.deepcopy(spec)
+    changes: list[str] = []
+    b = brief.get("contact") or {}
+    contact = fixed.setdefault("contact", {})
+    for key in ("whatsapp", "phone", "email", "address"):
+        want = b.get(key)
+        if want:
+            if contact.get(key) != want:
+                changes.append(f"contact.{key}: {contact.get(key)!r} -> brief value")
+                contact[key] = want
+        elif key in contact:
+            changes.append(f"contact.{key}: removed (not in brief)")
+            del contact[key]
+    brief_hours = [{"days": h["days"], "hours": h["hours"]} for h in b.get("hours") or []]
+    if contact.get("hours") != brief_hours:
+        if "hours" in contact:
+            changes.append("contact.hours: replaced with brief hours")
+        contact["hours"] = brief_hours
+    social = []
+    if b.get("instagram"):
+        social.append({"network": "instagram", "url": b["instagram"]})
+    if contact.get("social") != social:
+        changes.append("contact.social: replaced with brief socials")
+        contact["social"] = social
+    chat = fixed.setdefault("chat", {})
+    bchat = brief.get("chat") or {}
+    for key in ("tenantId", "publicKey"):
+        if bchat.get(key):
+            chat[key] = bchat[key]
+        else:
+            chat.pop(key, None)
+    chat.setdefault("enabled", True)
+    meta = fixed.setdefault("meta", {})
+    biz = brief.get("business") or {}
+    if biz.get("currency") and meta.get("currency") != biz["currency"]:
+        changes.append(f"meta.currency: {meta.get('currency')!r} -> {biz['currency']}")
+        meta["currency"] = biz["currency"]
+    return fixed, changes

@@ -3,6 +3,8 @@
 Legend: `[x]` done and verified, `[ ]` not done. Status per module: DONE / IN PROGRESS / PLANNED.
 **Scope note:** this file was created on 2026-10-27 by the WhatsApp spike. It currently maps the WhatsApp, Activation, Plan entitlements and Referral program modules. Earlier modules (chat, flows, voice, tickets, billing, etc.) are tracked in `docs/sop/` and `docs/superpowers/plans/` and are **not yet reconciled here**; do that in a dedicated pass rather than guessing status.
 
+Snapshot (Luran Sites spike, stream B, 2026-12-18): AI site generator spike on `feature/site-builder-spike`, DRAFT PR to `develop` (do not merge); `app/site_builder/` is not imported by the app; gpt-6-luna strict structured outputs: 12/12 first-pass valid, about $0.0034 per site, p50 27.6 s / p95 39.3 s; injection check clean on 11 of 12 luna runs (gpt-4.1-mini fails 3/3); report in `luran-sites/docs/spike/b-report.md`; see `docs/sop/site_builder_spike.md`. Prod untouched.
+
 Snapshot (Free tier, 2026-12-08): **LIVE IN PROD.** Backend [#270](https://github.com/innocent98/luranai-api/pull/270) merged to `develop`, promoted in [#272](https://github.com/innocent98/luranai-api/pull/272) (`main` = `80ba195a`); prod CD run `48091380489` green, `fr10_free_tier` ran and moved **14** `trial_expired` tenants to Free (staging: 1), no fr10 WARNING; prod `GET /api/v1/subscription/plans` lists Free first with the agreed caps (50 conversations/month, 450 tokens, 2 sources / 10 MB, 1 WhatsApp number). Dashboard [luran-dashboard#172](https://github.com/innocent98/luran-dashboard/pull/172) → staging, promoted in [luran-dashboard#173](https://github.com/innocent98/luran-dashboard/pull/173) (`main` = `0016001e`), Vercel prod green, www.luranai.com/pricing shows the Free card. Remaining: widget/chat 402 copy polish and the deferred follow-ups below.
 
 Snapshot (Dependency bumps, 2026-12-08): the safe part of Dependabot #269 (20 of 24 bumps; openai 3.60, fastapi 0.165, black 26 + an 18-file reformat), PR [#271](https://github.com/innocent98/luranai-api/pull/271) merged to `develop` and in prod with #272 (2026-12-08); #269 closed as superseded; held back: bcrypt 5 + passlib 1.9 (password-hashing migration), ruff 0.17 (UP042 on 62 `(str, Enum)`), sqlalchemy 2.1 (test-harness breaks); see `docs/sop/dependency_bumps_2026_12.md`.
@@ -40,6 +42,20 @@ Snapshot (WhatsApp default-on): backend built on `feature/whatsapp-default-on` (
 Snapshot (WhatsApp module): spike, build, sidecar, dashboard, media and rating ALL merged to develop/staging; deployed on STAGING and live-tested with real phones 2026-10-28 (text, images both ways, escalation + agent app, join line, rating reply, resolve notice). Production NOT touched: see `docs/deployment/prod-release-plan-2026-10.md`.
 
 Snapshot (WhatsApp media + rating): backend #168 (`c9cc846`) and sidecar #167 (`93154b6`) merged and deployed on staging 2026-10-28; live-proven on real phones the same day (image with and without caption to the AI, customer image to the agent app, agent image to WhatsApp, rating request + `5` recorded, resolve notice). Voice notes, video, documents, stickers still unsupported.
+
+## Luran Sites spike, stream B (generator, blueprints, cost) — BUILT 2026-12-18, DRAFT PR to `develop`, spike only, do not merge
+
+- [x] Four blueprints as data (retail_store, restaurant, salon_services, professional_services) with AA-checked fallback palettes and `--blueprint auto`
+- [x] Prompt design with injection-safe brief wrapping (per-request nonce) and facts-only rules
+- [x] Strict structured outputs derived from the contract schema; compared with JSON mode (strict worked; JSON mode 17% cheaper on luna, much worse on mini)
+- [x] Validate-and-repair loop (max 2) with Python mirrors of the zod refinements and cross-section rules
+- [x] Quality linter: AA contrast with mechanical repair, grounding checks (contact, prices, testimonials, links), hostile-content errors
+- [x] Fixture briefs (3 Nigerian SME, 1 professional, 1 hostile) and measurements: 12/12 first-pass, about $3.43 per 1,000 sites, p50 27.6 s
+- [x] Prompt-injection check: luna 11 of 12 clean; gpt-4.1-mini payload survived 3/3
+- [x] Unit tests (45, no network): `tests/site_builder/test_site_builder.py`
+- [ ] Decide whether linter errors become publish blockers in the product
+- [ ] Image strategy (placeholders today), per-tenant palette variety, and a human review step for owner-supplied poisoned facts
+- [ ] Productionise (not part of the spike): endpoint, storage, queue, per-tenant cost metering and limits
 
 ## Activation (signup -> first value) — IN PROGRESS (backend built, PR open to `develop`, not merged; dashboard track in flight)
 Why: 2026-10-27 prod aggregates: 13 tenants, 0 payments, 0 of 12 trials ever uploaded a KB, 6 of 10 expired trials never had a conversation. Docs: SOP `docs/sop/activation_onboarding_backend.md`; FE guide `docs/fe-integration-guide-onboarding.md`; captures `docs/fe-integration-captures/activation/`. Branch `feature/activation-onboarding-backend`.

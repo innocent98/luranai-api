@@ -1,0 +1,168 @@
+id: professional_services
+label: Professional services (law, accounting, consulting, agencies, clinics)
+when_to_use: >
+  The owner sells expertise and trust: advice, compliance, projects. Fees are quoted, outcomes are
+  not promised. Visitors need to quickly understand what is offered, feel competent hands, and book a
+  conversation.
+art_direction: >
+  Calm authority without stiffness. Confident type, clear hierarchy, restrained colour with one
+  sharp accent, lots of white space, short paragraphs. Specific practice areas as plain-language
+  cards, not a wall of legalese. No gavels, scales, handshake or skyline clichés in copy or
+  imagery. The site should make a small business owner feel "these people will explain things to me".
+styles:
+  - family: slate
+    choose_when: >
+      Default for law, tax, accounting, consulting, IT services, clinics. Clean sans, cool
+      neutrals, structured grid, restrained motion.
+    fonts: modern-sans
+    radius: md
+    density: comfortable
+    buttons: solid
+    motion: subtle
+  - family: atelier
+    choose_when: >
+      Heritage or high-end firms (private client, wealth, architecture) where an editorial serif
+      signals gravitas. Spacious, thin rules.
+    fonts: editorial-serif
+    radius: sm
+    density: spacious
+    buttons: solid
+    motion: subtle
+  - family: pulse
+    choose_when: Startup-facing consultancies, marketing and tech agencies, bolder personalities.
+    fonts: bold-grotesk
+    radius: sm
+    density: comfortable
+    buttons: solid
+    motion: lively
+  - family: bloom
+    choose_when: Counselling, wellness practices, childcare and other soft-touch professional services.
+    fonts: friendly-rounded
+    radius: lg
+    density: comfortable
+    buttons: pill
+    motion: subtle
+palette:
+  derive_from_brand: >
+    If the brief has a brand colour (navy is common), keep its hue but refresh the surroundings:
+    a very light cool or warm tint for `background`, a clearly different `surface`, and ONE sharp
+    accent (vermilion, brass, amber) so the page is not navy-on-white boredom. Primary must reach
+    4.5:1 against background.
+  when_no_brand_colors: >
+    Pick a fallback: deep teal and brass, ink and vermilion, plum authority, or slate and moss.
+    Avoid default corporate blue.
+  rules:
+    - background and text at least 7:1; muted at least 4.5:1 on background AND surface.
+    - primary at least 4.5:1 against background.
+    - One accent only; use it for rules, small highlights and the single most important button state.
+  fallbacks:
+    - name: Deep teal and brass
+      mood: calm, credible, a little warm
+      primary: "#0d4f54"
+      accent: "#c8963e"
+      background: "#f7f9f9"
+      surface: "#e7eeee"
+      text: "#11201f"
+      muted: "#4d5f5e"
+    - name: Ink and vermilion
+      mood: sharp, modern, confident
+      primary: "#14213d"
+      accent: "#e4572e"
+      background: "#fafaf7"
+      surface: "#eeeee8"
+      text: "#14161c"
+      muted: "#565b66"
+    - name: Plum authority
+      mood: distinguished, creative, distinctive
+      primary: "#4b2a6b"
+      accent: "#d6a53a"
+      background: "#faf8fb"
+      surface: "#ece6f0"
+      text: "#1c1424"
+      muted: "#5d5368"
+    - name: Slate and moss
+      mood: grounded, trustworthy, understated
+      primary: "#2f4a3a"
+      accent: "#b98a3d"
+      background: "#f6f7f4"
+      surface: "#e6eae2"
+      text: "#1a211b"
+      muted: "#525c52"
+pages:
+  - slug: ""
+    title: Home
+    nav_label: Home
+    purpose: Say what you do, for whom, and how to start. In plain English.
+    sections:
+      - hero: >
+          variant split or centered. Headline states the help in the client's terms ("Start,
+          protect and run your business properly"), not the firm's self-description. primaryCta =
+          book the consultation (WhatsApp prefilled or chat), secondaryCta = anchor to services.
+          badges: only real facts (location, consultation length, who you serve).
+      - feature_list: >
+          Practice areas as 4-6 cards or icon items, one plain-language line each from the
+          offerings. variant cards.
+      - about: >
+          Who the firm is, from the brief: team makeup, who it helps, how it works. NO names, years,
+          qualifications or case counts that the brief does not state.
+      - faq: from brief.faqs, nearly verbatim (consultation length, how fees work, who you serve).
+      - cta_banner: Book a first conversation (30 minutes if the brief says so). Say fees are quoted per matter if the brief says so.
+      - contact: office address, hours, WhatsApp, chat; map when address exists.
+  - slug: services
+    title: Services
+    nav_label: Services
+    purpose: Full detail on each practice area.
+    sections:
+      - feature_list: >
+          Each offering as an item with a short outcome-oriented line, one feature_list per brief
+          category (e.g. for businesses; for individuals) with a different section type between
+          them (an about note on how that area works, or a cta_banner): never two feature_lists
+          back to back. No prices unless the brief gives them (it usually does not: say fees are
+          quoted per matter).
+      - cta_banner: Book a consultation.
+  - slug: contact
+    title: Contact
+    nav_label: Contact
+    optional: true
+    purpose: Dedicated page when the firm has an address and hours.
+    sections:
+      - contact: split, showMap when an address exists.
+navigation: Home, Services, and Contact only if you create the contact page. A nav item can only point to a page, never to a section, and every item points to a different page. At most 5; header CTA is "Book a consultation".
+cta_strategy:
+  primary: book a consultation via whatsapp with a prefilled message ("Hello, I'd like to book a 30-minute consultation about ..."), or chat when WhatsApp is absent.
+  secondary: chat for "which service do I need" and call when a phone number exists.
+  rules:
+    - Never show prices not in the brief; say "quoted per matter" only when the brief says so.
+    - Never promise outcomes ("we will win your case"), timelines or success rates.
+    - Calls to action use verbs of conversation: Book a consultation, Ask a question.
+section_rhythm: >
+  Whitespace-led: hero (default) -> practice areas (surface) -> about (default) -> faq (surface)
+  -> banner (primary) -> contact. Keep paragraphs short.
+image_strategy: >
+  Use brief.images only (office, meeting, desk). Alt text states what is shown. Never invent URLs or
+  use stock-photo cliché descriptions.
+copy_voice:
+  principles:
+    - Plain English first. Explain a term once, in a clause, if you must use it.
+    - Lead with the client's problem ("Not sure where to start with CAC?") then the firm's help.
+    - Calm, direct, humane. Authority comes from clarity, not adjectives.
+    - Specific scope over slogans: list what is actually handled.
+    - Never claim experience, results, rankings, partner names, or qualifications beyond the brief.
+  do:
+    - '"Register your business properly the first time."'
+    - '"A 30-minute first conversation. We quote fees per matter, after we understand what you need."'
+    - '"Three lawyers and a chartered accountant under one roof."  (only if the brief states the team)'
+  dont:
+    - '"Welcome to our firm"'
+    - '"Excellence in legal solutions" / "trusted partner" / "tailored solutions" / "client-centric"'
+    - '"Over 15 years of experience" / "hundreds of clients" / "award-winning" unless in the brief'
+    - Gavel, scales of justice, handshake or skyline imagery descriptions
+  examples:
+    - bad: "Welcome to Lex & Partners, a full-service law firm providing tailored solutions."
+      good: "Law and tax advice for small businesses that don't know where to start."
+    - bad: "We pride ourselves on delivering excellence to every client."
+      good: "Tell us what you need. We will explain your options in plain English."
+omit_when_missing:
+  - testimonials section when brief.reviews is empty (do NOT invent client praise)
+  - stats section and any numbers not in the brief
+  - team member names, bios and qualifications
