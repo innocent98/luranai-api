@@ -1,0 +1,123 @@
+{
+  "schema_version": 1,
+  "slug": "little-stars-school",
+  "meta": {
+    "name": "Little Stars Nursery and Primary School",
+    "tagline": "Nursery and primary school in Kaduna",
+    "description": "A nursery and primary school in Kaduna. Admission is open.",
+    "locale": "en",
+    "currency": "NGN"
+  },
+  "theme": {
+    "style": "bloom",
+    "fonts": "friendly-rounded",
+    "palette": {
+      "primary": "#0F6B6E",
+      "accent": "#E4694F",
+      "background": "#FFFAF2",
+      "surface": "#F3EADB",
+      "text": "#1D2B2B",
+      "muted": "#566463"
+    },
+    "radius": "lg",
+    "density": "comfortable",
+    "buttons": "pill",
+    "motion": "subtle"
+  },
+  "nav": [
+    {
+      "label": "Home",
+      "pageSlug": ""
+    }
+  ],
+  "headerCta": {
+    "label": "Call us",
+    "action": {
+      "kind": "call"
+    }
+  },
+  "contact": {
+    "phone": "+234 800 000 0231",
+    "hours": [],
+    "social": []
+  },
+  "chat": {
+    "enabled": true,
+    "greeting": "Have a question about the school? Let us help."
+  },
+  "commerce": {
+    "checkout": false
+  },
+  "footer": {
+    "note": "Kaduna",
+    "showPoweredBy": true
+  },
+  "pages": [
+    {
+      "id": "home",
+      "slug": "",
+      "title": "Home",
+      "description": "Nursery and primary school in Kaduna. Admission is open.",
+      "sections": [
+        {
+          "id": "home-hero",
+          "tone": "default",
+          "eyebrow": "Little Stars Nursery and Primary School",
+          "type": "hero",
+          "variant": "centered",
+          "heading": "A school for little stars in Kaduna",
+          "subheading": "Nursery and primary school. Admission is open—call us to ask about joining.",
+          "primaryCta": {
+            "label": "Call us",
+            "action": {
+              "kind": "call"
+            }
+          },
+          "secondaryCta": {
+            "label": "Ask a question",
+            "action": {
+              "kind": "chat",
+              "prompt": "I would like to ask about admission."
+            }
+          },
+          "badges": []
+        },
+        {
+          "id": "home-enquiry",
+          "tone": "primary",
+          "eyebrow": "Admission",
+          "type": "cta_banner",
+          "variant": "centered",
+          "heading": "Thinking about admission?",
+          "body": "Call Little Stars Nursery and Primary School to ask about joining.",
+          "cta": {
+            "label": "Call the school",
+            "action": {
+              "kind": "call"
+            }
+          },
+          "secondaryCta": {
+            "label": "Ask us here",
+            "action": {
+              "kind": "chat",
+              "prompt": "I have a question about admission."
+            }
+          }
+        },
+        {
+          "id": "home-contact",
+          "tone": "surface",
+          "eyebrow": "Get in touch",
+          "type": "contact",
+          "variant": "card",
+          "heading": "Speak with the school",
+          "body": "Call us with your questions about admission.",
+          "showMap": false,
+          "showHours": false,
+          "showWhatsappButton": false,
+          "showChatButton": true
+        }
+      ]
+    }
+  ]
+}

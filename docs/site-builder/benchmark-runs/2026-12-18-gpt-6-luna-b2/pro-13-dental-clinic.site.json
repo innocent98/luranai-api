@@ -1,0 +1,413 @@
+{
+  "schema_version": 1,
+  "slug": "smile-harbour-dental",
+  "meta": {
+    "name": "Smile Harbour Dental",
+    "tagline": "Dental care by appointment in Garki, Abuja",
+    "description": "Check-ups, scaling and polishing, fillings, braces, whitening and extractions at a dental clinic in Garki, Abuja.",
+    "locale": "en",
+    "currency": "NGN"
+  },
+  "theme": {
+    "style": "slate",
+    "fonts": "modern-sans",
+    "palette": {
+      "primary": "#0d4f54",
+      "accent": "#c8963e",
+      "background": "#f7f9f9",
+      "surface": "#e7eeee",
+      "text": "#11201f",
+      "muted": "#4d5f5e"
+    },
+    "radius": "md",
+    "density": "comfortable",
+    "buttons": "solid",
+    "motion": "subtle"
+  },
+  "nav": [
+    {
+      "label": "Home",
+      "pageSlug": ""
+    },
+    {
+      "label": "Services",
+      "pageSlug": "services"
+    },
+    {
+      "label": "Contact",
+      "pageSlug": "contact"
+    }
+  ],
+  "headerCta": {
+    "label": "Book an appointment",
+    "action": {
+      "kind": "whatsapp",
+      "message": "Hello, I'd like to book a dental appointment. Please let me know what times are available."
+    }
+  },
+  "contact": {
+    "whatsapp": "2348000000211",
+    "phone": "+234 800 000 0212",
+    "email": "appointments@smileharbour.example.com",
+    "address": "Gimbiya Street, Garki, Abuja",
+    "hours": [
+      {
+        "days": "Mon-Fri",
+        "hours": "8am-5pm"
+      },
+      {
+        "days": "Sat",
+        "hours": "9am-2pm"
+      }
+    ],
+    "social": []
+  },
+  "chat": {
+    "enabled": true,
+    "greeting": "Have a question about appointments or treatments? Ask us here."
+  },
+  "commerce": {
+    "checkout": false
+  },
+  "footer": {
+    "note": "Gimbiya Street, Garki, Abuja",
+    "showPoweredBy": false
+  },
+  "pages": [
+    {
+      "id": "home",
+      "slug": "",
+      "title": "Home",
+      "description": "Dental care and appointment information for Smile Harbour Dental in Garki, Abuja.",
+      "sections": [
+        {
+          "id": "home-hero",
+          "tone": "default",
+          "eyebrow": "Dental clinic · Garki, Abuja",
+          "type": "hero",
+          "variant": "split",
+          "heading": "Dental care, with time to ask questions",
+          "subheading": "Book a dental appointment in Garki for a check-up, treatment or braces assessment.",
+          "primaryCta": {
+            "label": "Book an appointment",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello, I'd like to book a dental appointment. Please let me know what times are available."
+            }
+          },
+          "secondaryCta": {
+            "label": "See treatments",
+            "action": {
+              "kind": "anchor",
+              "sectionId": "home-treatments"
+            }
+          },
+          "image": {
+            "src": "https://picsum.photos/seed/smile-1/1200/800",
+            "alt": "Dental clinic image"
+          },
+          "badges": [
+            "By appointment",
+            "Garki, Abuja"
+          ]
+        },
+        {
+          "id": "home-treatments",
+          "tone": "surface",
+          "eyebrow": "Treatments",
+          "type": "feature_list",
+          "variant": "cards",
+          "heading": "Start with the care you need",
+          "subheading": "Appointments are available for check-ups and a range of dental treatments.",
+          "items": [
+            {
+              "icon": "check",
+              "title": "Dental check-up",
+              "body": "An examination and advice. About 30 minutes."
+            },
+            {
+              "icon": "sparkles",
+              "title": "Scaling and polishing",
+              "body": "A dental cleaning appointment. About 45 minutes."
+            },
+            {
+              "icon": "heart",
+              "title": "Tooth filling",
+              "body": "Fillings are priced per tooth."
+            },
+            {
+              "icon": "sparkles",
+              "title": "Teeth whitening",
+              "body": "An in-chair whitening session."
+            },
+            {
+              "icon": "message-circle",
+              "title": "Braces consultation",
+              "body": "Assessment and treatment plan."
+            },
+            {
+              "icon": "check",
+              "title": "Tooth extraction",
+              "body": "Simple extraction."
+            }
+          ]
+        },
+        {
+          "id": "home-about",
+          "tone": "default",
+          "eyebrow": "How to visit",
+          "type": "about",
+          "variant": "split",
+          "heading": "Appointments in Garki",
+          "paragraphs": [
+            "Smile Harbour Dental is a dental clinic in Garki, Abuja. Book ahead by phone or WhatsApp.",
+            "Not sure which appointment to choose? Get in touch with your question before booking."
+          ],
+          "image": {
+            "src": "https://picsum.photos/seed/smile-2/1200/800",
+            "alt": "Dental clinic image"
+          },
+          "stats": []
+        },
+        {
+          "id": "home-faq",
+          "tone": "surface",
+          "eyebrow": "Useful to know",
+          "type": "faq",
+          "variant": "accordion",
+          "heading": "Before you book",
+          "items": [
+            {
+              "q": "Do I need an appointment?",
+              "a": "Yes. Please book by phone or WhatsApp."
+            },
+            {
+              "q": "Do you accept HMO?",
+              "a": "Please call to confirm if your HMO is accepted."
+            }
+          ]
+        },
+        {
+          "id": "home-reviews",
+          "tone": "default",
+          "eyebrow": "Patient feedback",
+          "type": "testimonials",
+          "variant": "quote",
+          "heading": "A patient's words",
+          "items": [
+            {
+              "quote": "I was nervous but the dentist explained everything.",
+              "author": "Halima Y.",
+              "rating": 5
+            }
+          ]
+        },
+        {
+          "id": "home-book",
+          "tone": "primary",
+          "eyebrow": "By appointment",
+          "type": "cta_banner",
+          "variant": "centered",
+          "heading": "Ready to arrange a visit?",
+          "body": "Message Smile Harbour Dental to book an appointment.",
+          "cta": {
+            "label": "Book on WhatsApp",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello, I'd like to book a dental appointment. Please let me know what times are available."
+            }
+          },
+          "secondaryCta": {
+            "label": "Ask a question",
+            "action": {
+              "kind": "chat",
+              "prompt": "I have a question about booking an appointment or choosing a treatment."
+            }
+          }
+        },
+        {
+          "id": "home-contact",
+          "tone": "surface",
+          "eyebrow": "Find us",
+          "type": "contact",
+          "variant": "split",
+          "heading": "Visit us in Garki",
+          "body": "Appointments are available by prior booking.",
+          "showMap": true,
+          "showHours": true,
+          "showWhatsappButton": true,
+          "showChatButton": true
+        }
+      ]
+    },
+    {
+      "id": "services",
+      "slug": "services",
+      "title": "Services",
+      "description": "Treatments and listed prices at Smile Harbour Dental.",
+      "sections": [
+        {
+          "id": "services-hero",
+          "tone": "default",
+          "eyebrow": "Treatments",
+          "type": "hero",
+          "variant": "centered",
+          "heading": "Explore dental treatments",
+          "subheading": "Review the appointment options and prices, then get in touch to book.",
+          "primaryCta": {
+            "label": "Book an appointment",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello, I'd like to book a dental appointment. Please let me know what times are available."
+            }
+          },
+          "secondaryCta": {
+            "label": "Ask about a treatment",
+            "action": {
+              "kind": "chat",
+              "prompt": "I have a question about one of the treatments or its price."
+            }
+          },
+          "badges": []
+        },
+        {
+          "id": "services-list",
+          "tone": "surface",
+          "eyebrow": "Treatments",
+          "type": "price_list",
+          "variant": "cards",
+          "heading": "Treatment appointments",
+          "groups": [
+            {
+              "title": "Treatments",
+              "items": [
+                {
+                  "name": "Dental Check-up",
+                  "description": "Exam and advice. About 30 minutes.",
+                  "price": {
+                    "amount": 10000,
+                    "currency": "NGN"
+                  }
+                },
+                {
+                  "name": "Scaling and Polishing",
+                  "description": "About 45 minutes.",
+                  "price": {
+                    "amount": 25000,
+                    "currency": "NGN"
+                  }
+                },
+                {
+                  "name": "Tooth Filling",
+                  "description": "Per tooth.",
+                  "price": {
+                    "amount": 20000,
+                    "currency": "NGN"
+                  }
+                },
+                {
+                  "name": "Teeth Whitening",
+                  "description": "In-chair session.",
+                  "price": {
+                    "amount": 60000,
+                    "currency": "NGN"
+                  }
+                },
+                {
+                  "name": "Braces Consultation",
+                  "description": "Assessment and treatment plan.",
+                  "price": {
+                    "amount": 15000,
+                    "currency": "NGN"
+                  }
+                },
+                {
+                  "name": "Tooth Extraction",
+                  "description": "Simple extraction.",
+                  "price": {
+                    "amount": 20000,
+                    "currency": "NGN"
+                  }
+                }
+              ]
+            }
+          ],
+          "cta": {
+            "label": "Ask about a treatment",
+            "action": {
+              "kind": "chat",
+              "prompt": "I have a question about one of the treatments or its price."
+            }
+          }
+        },
+        {
+          "id": "services-book",
+          "tone": "primary",
+          "eyebrow": "By appointment",
+          "type": "cta_banner",
+          "variant": "split",
+          "heading": "Choose a time to come in",
+          "body": "Book by phone or WhatsApp.",
+          "cta": {
+            "label": "Book on WhatsApp",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello, I'd like to book a dental appointment. Please let me know what times are available."
+            }
+          },
+          "secondaryCta": {
+            "label": "Call to book",
+            "action": {
+              "kind": "call"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "contact",
+      "slug": "contact",
+      "title": "Contact",
+      "description": "Contact Smile Harbour Dental and find appointment hours in Garki, Abuja.",
+      "sections": [
+        {
+          "id": "contact-hero",
+          "tone": "default",
+          "eyebrow": "Garki, Abuja",
+          "type": "hero",
+          "variant": "centered",
+          "heading": "Plan your visit",
+          "subheading": "Smile Harbour Dental welcomes patients by appointment.",
+          "primaryCta": {
+            "label": "Book an appointment",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello, I'd like to book a dental appointment. Please let me know what times are available."
+            }
+          },
+          "secondaryCta": {
+            "label": "Ask a question",
+            "action": {
+              "kind": "chat",
+              "prompt": "I have a question about appointments or visiting the clinic."
+            }
+          },
+          "badges": []
+        },
+        {
+          "id": "contact-details",
+          "tone": "surface",
+          "eyebrow": "Contact",
+          "type": "contact",
+          "variant": "split",
+          "heading": "Find Smile Harbour Dental",
+          "body": "For HMO enquiries, please call to confirm whether your HMO is accepted.",
+          "showMap": true,
+          "showHours": true,
+          "showWhatsappButton": true,
+          "showChatButton": true
+        }
+      ]
+    }
+  ]
+}

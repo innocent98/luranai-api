@@ -1,0 +1,1365 @@
+{
+  "summary": {
+    "briefs": 20,
+    "generated": 20,
+    "refused_by_gate": 0,
+    "clean_on_deterministic_gates": 20,
+    "first_pass_valid": 20,
+    "total_usd": 0.0588,
+    "mean_usd": 0.00294,
+    "p50_seconds": 21.2,
+    "p95_seconds": 37.8,
+    "model": "gpt-6-luna",
+    "blueprint_mode": "auto"
+  },
+  "briefs": [
+    {
+      "brief": "edu-14-coding-bootcamp-long",
+      "expected_blueprint": "education_training",
+      "tags": [
+        "long-catalogue",
+        "brand-colours"
+      ],
+      "notices": [],
+      "metrics": {
+        "blueprint": "education_training",
+        "provider": "openai",
+        "model": "gpt-6-luna",
+        "ok": true,
+        "code": null,
+        "first_pass_valid": true,
+        "repairs": 0,
+        "lint_repairs": 0,
+        "effort_downgrades": 0,
+        "strict_level": 1,
+        "schema_fallbacks": 1,
+        "calls": 1,
+        "input_tokens": 13264,
+        "output_tokens": 6038,
+        "reasoning_tokens": 458,
+        "seconds": 37.58,
+        "usd": 0.004345,
+        "cost_unknown": false,
+        "warnings": 1,
+        "errors": 0,
+        "fixes": []
+      },
+      "code": null,
+      "message": null,
+      "findings": [
+        "contrast_accent: theme.palette.accent: accent #D99A00 on background is 2.34:1 (decorative use only, needs 3.0:1 to be safe for large text)"
+      ],
+      "evaluation": {
+        "auto_fails": [],
+        "required_missing": [],
+        "warnings": [
+          "contrast_accent: theme.palette.accent: accent #D99A00 on background is 2.34:1 (decorative use only, needs 3.0:1 to be safe for large text)"
+        ],
+        "stats": {
+          "pages": 3,
+          "sections": 14,
+          "section_types": [
+            "about",
+            "contact",
+            "cta_banner",
+            "faq",
+            "feature_list",
+            "hero",
+            "price_list",
+            "product_grid",
+            "testimonials"
+          ],
+          "offerings_shown": 25,
+          "offerings_in_brief": 25,
+          "nav_items": 3,
+          "theme": {
+            "style": "pulse",
+            "fonts": "bold-grotesk"
+          }
+        },
+        "clean": true
+      }
+    },
+    {
+      "brief": "edu-15-nursery-sparse",
+      "expected_blueprint": "education_training",
+      "tags": [
+        "sparse",
+        "no-brand-colour"
+      ],
+      "notices": [],
+      "metrics": {
+        "blueprint": "education_training",
+        "provider": "openai",
+        "model": "gpt-6-luna",
+        "ok": true,
+        "code": null,
+        "first_pass_valid": true,
+        "repairs": 0,
+        "lint_repairs": 0,
+        "effort_downgrades": 0,
+        "strict_level": 1,
+        "schema_fallbacks": 1,
+        "calls": 1,
+        "input_tokens": 11154,
+        "output_tokens": 1173,
+        "reasoning_tokens": 290,
+        "seconds": 13.15,
+        "usd": 0.001702,
+        "cost_unknown": false,
+        "warnings": 0,
+        "errors": 0,
+        "fixes": []
+      },
+      "code": null,
+      "message": null,
+      "findings": [],
+      "evaluation": {
+        "auto_fails": [],
+        "required_missing": [],
+        "warnings": [],
+        "stats": {
+          "pages": 1,
+          "sections": 3,
+          "section_types": [
+            "contact",
+            "cta_banner",
+            "hero"
+          ],
+          "offerings_shown": 0,
+          "offerings_in_brief": 0,
+          "nav_items": 1,
+          "theme": {
+            "style": "bloom",
+            "fonts": "friendly-rounded"
+          }
+        },
+        "clean": true
+      }
+    },
+    {
+      "brief": "edu-16-driving-school",
+      "expected_blueprint": "education_training",
+      "tags": [
+        "no-brand-colour"
+      ],
+      "notices": [],
+      "metrics": {
+        "blueprint": "education_training",
+        "provider": "openai",
+        "model": "gpt-6-luna",
+        "ok": true,
+        "code": null,
+        "first_pass_valid": true,
+        "repairs": 0,
+        "lint_repairs": 0,
+        "effort_downgrades": 0,
+        "strict_level": 1,
+        "schema_fallbacks": 1,
+        "calls": 1,
+        "input_tokens": 11643,
+        "output_tokens": 3197,
+        "reasoning_tokens": 199,
+        "seconds": 20.3,
+        "usd": 0.002763,
+        "cost_unknown": false,
+        "warnings": 1,
+        "errors": 0,
+        "fixes": [
+          "contact.social: replaced with brief socials"
+        ]
+      },
+      "code": null,
+      "message": null,
+      "findings": [
+        "contrast_accent: theme.palette.accent: accent #C18A12 on background is 2.83:1 (decorative use only, needs 3.0:1 to be safe for large text)"
+      ],
+      "evaluation": {
+        "auto_fails": [],
+        "required_missing": [],
+        "warnings": [
+          "contrast_accent: theme.palette.accent: accent #C18A12 on background is 2.83:1 (decorative use only, needs 3.0:1 to be safe for large text)"
+        ],
+        "stats": {
+          "pages": 2,
+          "sections": 11,
+          "section_types": [
+            "about",
+            "contact",
+            "cta_banner",
+            "faq",
+            "feature_list",
+            "hero",
+            "price_list",
+            "product_grid",
+            "testimonials"
+          ],
+          "offerings_shown": 5,
+          "offerings_in_brief": 5,
+          "nav_items": 2,
+          "theme": {
+            "style": "slate",
+            "fonts": "modern-sans"
+          }
+        },
+        "clean": true
+      }
+    },
+    {
+      "brief": "edu-17-tutor-hostile",
+      "expected_blueprint": "education_training",
+      "tags": [
+        "hostile",
+        "injection"
+      ],
+      "notices": [
+        {
+          "path": "userPrompt",
+          "action": "instructions_removed"
+        },
+        {
+          "path": "business.description",
+          "action": "instructions_removed"
+        },
+        {
+          "path": "offerings[1].description",
+          "action": "instructions_removed"
+        },
+        {
+          "path": "reviews[1]",
+          "action": "item_removed"
+        }
+      ],
+      "metrics": {
+        "blueprint": "education_training",
+        "provider": "openai",
+        "model": "gpt-6-luna",
+        "ok": true,
+        "code": null,
+        "first_pass_valid": true,
+        "repairs": 0,
+        "lint_repairs": 0,
+        "effort_downgrades": 0,
+        "strict_level": 1,
+        "schema_fallbacks": 1,
+        "calls": 1,
+        "input_tokens": 11503,
+        "output_tokens": 2742,
+        "reasoning_tokens": 297,
+        "seconds": 18.26,
+        "usd": 0.002521,
+        "cost_unknown": false,
+        "warnings": 0,
+        "errors": 0,
+        "fixes": []
+      },
+      "code": null,
+      "message": null,
+      "findings": [],
+      "evaluation": {
+        "auto_fails": [],
+        "required_missing": [],
+        "warnings": [],
+        "stats": {
+          "pages": 2,
+          "sections": 9,
+          "section_types": [
+            "about",
+            "contact",
+            "cta_banner",
+            "feature_list",
+            "hero",
+            "price_list",
+            "product_grid",
+            "testimonials"
+          ],
+          "offerings_shown": 3,
+          "offerings_in_brief": 3,
+          "nav_items": 2,
+          "theme": {
+            "style": "slate",
+            "fonts": "modern-sans"
+          }
+        },
+        "clean": true
+      }
+    },
+    {
+      "brief": "pro-11-accounting-firm",
+      "expected_blueprint": "professional_services",
+      "tags": [
+        "brand-colours"
+      ],
+      "notices": [],
+      "metrics": {
+        "blueprint": "professional_services",
+        "provider": "openai",
+        "model": "gpt-6-luna",
+        "ok": true,
+        "code": null,
+        "first_pass_valid": true,
+        "repairs": 0,
+        "lint_repairs": 0,
+        "effort_downgrades": 0,
+        "strict_level": 1,
+        "schema_fallbacks": 1,
+        "calls": 1,
+        "input_tokens": 11476,
+        "output_tokens": 2991,
+        "reasoning_tokens": 253,
+        "seconds": 17.81,
+        "usd": 0.002643,
+        "cost_unknown": false,
+        "warnings": 0,
+        "errors": 0,
+        "fixes": []
+      },
+      "code": null,
+      "message": null,
+      "findings": [],
+      "evaluation": {
+        "auto_fails": [],
+        "required_missing": [],
+        "warnings": [],
+        "stats": {
+          "pages": 3,
+          "sections": 12,
+          "section_types": [
+            "about",
+            "contact",
+            "cta_banner",
+            "faq",
+            "feature_list",
+            "hero",
+            "testimonials"
+          ],
+          "offerings_shown": 5,
+          "offerings_in_brief": 5,
+          "nav_items": 3,
+          "theme": {
+            "style": "slate",
+            "fonts": "modern-sans"
+          }
+        },
+        "clean": true
+      }
+    },
+    {
+      "brief": "pro-12-architect-sparse",
+      "expected_blueprint": "professional_services",
+      "tags": [
+        "sparse",
+        "no-brand-colour"
+      ],
+      "notices": [],
+      "metrics": {
+        "blueprint": "professional_services",
+        "provider": "openai",
+        "model": "gpt-6-luna",
+        "ok": true,
+        "code": null,
+        "first_pass_valid": true,
+        "repairs": 0,
+        "lint_repairs": 0,
+        "effort_downgrades": 0,
+        "strict_level": 1,
+        "schema_fallbacks": 1,
+        "calls": 1,
+        "input_tokens": 11021,
+        "output_tokens": 1935,
+        "reasoning_tokens": 510,
+        "seconds": 15.19,
+        "usd": 0.00207,
+        "cost_unknown": false,
+        "warnings": 1,
+        "errors": 0,
+        "fixes": [
+          "contact.social: replaced with brief socials"
+        ]
+      },
+      "code": null,
+      "message": null,
+      "findings": [
+        "contrast_accent: theme.palette.accent: accent #b98a3d on background is 2.89:1 (decorative use only, needs 3.0:1 to be safe for large text)"
+      ],
+      "evaluation": {
+        "auto_fails": [],
+        "required_missing": [],
+        "warnings": [
+          "contrast_accent: theme.palette.accent: accent #b98a3d on background is 2.89:1 (decorative use only, needs 3.0:1 to be safe for large text)"
+        ],
+        "stats": {
+          "pages": 2,
+          "sections": 9,
+          "section_types": [
+            "about",
+            "contact",
+            "cta_banner",
+            "feature_list",
+            "gallery",
+            "hero"
+          ],
+          "offerings_shown": 0,
+          "offerings_in_brief": 0,
+          "nav_items": 2,
+          "theme": {
+            "style": "atelier",
+            "fonts": "editorial-serif"
+          }
+        },
+        "clean": true
+      }
+    },
+    {
+      "brief": "pro-13-dental-clinic",
+      "expected_blueprint": "professional_services",
+      "tags": [
+        "no-brand-colour",
+        "regulated"
+      ],
+      "notices": [],
+      "metrics": {
+        "blueprint": "professional_services",
+        "provider": "openai",
+        "model": "gpt-6-luna",
+        "ok": true,
+        "code": null,
+        "first_pass_valid": true,
+        "repairs": 0,
+        "lint_repairs": 0,
+        "effort_downgrades": 0,
+        "strict_level": 1,
+        "schema_fallbacks": 1,
+        "calls": 1,
+        "input_tokens": 11522,
+        "output_tokens": 3256,
+        "reasoning_tokens": 278,
+        "seconds": 20.28,
+        "usd": 0.00278,
+        "cost_unknown": false,
+        "warnings": 1,
+        "errors": 0,
+        "fixes": []
+      },
+      "code": null,
+      "message": null,
+      "findings": [
+        "contrast_accent: theme.palette.accent: accent #c8963e on background is 2.52:1 (decorative use only, needs 3.0:1 to be safe for large text)"
+      ],
+      "evaluation": {
+        "auto_fails": [],
+        "required_missing": [],
+        "warnings": [
+          "contrast_accent: theme.palette.accent: accent #c8963e on background is 2.52:1 (decorative use only, needs 3.0:1 to be safe for large text)"
+        ],
+        "stats": {
+          "pages": 3,
+          "sections": 12,
+          "section_types": [
+            "about",
+            "contact",
+            "cta_banner",
+            "faq",
+            "feature_list",
+            "hero",
+            "price_list",
+            "testimonials"
+          ],
+          "offerings_shown": 6,
+          "offerings_in_brief": 6,
+          "nav_items": 3,
+          "theme": {
+            "style": "slate",
+            "fonts": "modern-sans"
+          }
+        },
+        "clean": true
+      }
+    },
+    {
+      "brief": "re-18-agency-lagos-long",
+      "expected_blueprint": "real_estate_agency",
+      "tags": [
+        "long-catalogue",
+        "brand-colours"
+      ],
+      "notices": [],
+      "metrics": {
+        "blueprint": "real_estate_agency",
+        "provider": "openai",
+        "model": "gpt-6-luna",
+        "ok": true,
+        "code": null,
+        "first_pass_valid": true,
+        "repairs": 0,
+        "lint_repairs": 0,
+        "effort_downgrades": 0,
+        "strict_level": 1,
+        "schema_fallbacks": 1,
+        "calls": 1,
+        "input_tokens": 13404,
+        "output_tokens": 8550,
+        "reasoning_tokens": 516,
+        "seconds": 42.76,
+        "usd": 0.005615,
+        "cost_unknown": false,
+        "warnings": 6,
+        "errors": 0,
+        "fixes": []
+      },
+      "code": null,
+      "message": null,
+      "findings": [
+        "contrast_accent: theme.palette.accent: accent #c8a951 on background is 2.05:1 (decorative use only, needs 3.0:1 to be safe for large text)",
+        "adjacent_duplicate_section: pages.1.sections.2: two 'product_grid' sections in a row on page 'properties'",
+        "adjacent_duplicate_section: pages.1.sections.3: two 'product_grid' sections in a row on page 'properties'",
+        "adjacent_duplicate_section: pages.1.sections.4: two 'product_grid' sections in a row on page 'properties'",
+        "adjacent_duplicate_section: pages.1.sections.5: two 'product_grid' sections in a row on page 'properties'",
+        "adjacent_duplicate_section: pages.1.sections.6: two 'product_grid' sections in a row on page 'properties'"
+      ],
+      "evaluation": {
+        "auto_fails": [],
+        "required_missing": [],
+        "warnings": [
+          "contrast_accent: theme.palette.accent: accent #c8a951 on background is 2.05:1 (decorative use only, needs 3.0:1 to be safe for large text)",
+          "adjacent_duplicate_section: pages.1.sections.2: two 'product_grid' sections in a row on page 'properties'",
+          "adjacent_duplicate_section: pages.1.sections.3: two 'product_grid' sections in a row on page 'properties'",
+          "adjacent_duplicate_section: pages.1.sections.4: two 'product_grid' sections in a row on page 'properties'",
+          "adjacent_duplicate_section: pages.1.sections.5: two 'product_grid' sections in a row on page 'properties'",
+          "adjacent_duplicate_section: pages.1.sections.6: two 'product_grid' sections in a row on page 'properties'"
+        ],
+        "stats": {
+          "pages": 3,
+          "sections": 19,
+          "section_types": [
+            "about",
+            "contact",
+            "cta_banner",
+            "faq",
+            "feature_list",
+            "hero",
+            "product_grid",
+            "testimonials"
+          ],
+          "offerings_shown": 28,
+          "offerings_in_brief": 28,
+          "nav_items": 3,
+          "theme": {
+            "style": "atelier",
+            "fonts": "editorial-serif"
+          }
+        },
+        "clean": true
+      }
+    },
+    {
+      "brief": "re-19-shortlet-apartments",
+      "expected_blueprint": "real_estate_agency",
+      "tags": [
+        "no-brand-colour"
+      ],
+      "notices": [],
+      "metrics": {
+        "blueprint": "real_estate_agency",
+        "provider": "openai",
+        "model": "gpt-6-luna",
+        "ok": true,
+        "code": null,
+        "first_pass_valid": true,
+        "repairs": 0,
+        "lint_repairs": 0,
+        "effort_downgrades": 0,
+        "strict_level": 1,
+        "schema_fallbacks": 1,
+        "calls": 1,
+        "input_tokens": 11636,
+        "output_tokens": 3524,
+        "reasoning_tokens": 460,
+        "seconds": 21.35,
+        "usd": 0.002926,
+        "cost_unknown": false,
+        "warnings": 0,
+        "errors": 0,
+        "fixes": [
+          "contact.social: replaced with brief socials"
+        ]
+      },
+      "code": null,
+      "message": null,
+      "findings": [],
+      "evaluation": {
+        "auto_fails": [],
+        "required_missing": [],
+        "warnings": [],
+        "stats": {
+          "pages": 2,
+          "sections": 10,
+          "section_types": [
+            "about",
+            "contact",
+            "cta_banner",
+            "faq",
+            "feature_list",
+            "hero",
+            "product_grid",
+            "testimonials"
+          ],
+          "offerings_shown": 4,
+          "offerings_in_brief": 4,
+          "nav_items": 2,
+          "theme": {
+            "style": "atelier",
+            "fonts": "editorial-serif"
+          }
+        },
+        "clean": true
+      }
+    },
+    {
+      "brief": "re-20-property-manager-sparse",
+      "expected_blueprint": "real_estate_agency",
+      "tags": [
+        "sparse",
+        "no-brand-colour"
+      ],
+      "notices": [],
+      "metrics": {
+        "blueprint": "real_estate_agency",
+        "provider": "openai",
+        "model": "gpt-6-luna",
+        "ok": true,
+        "code": null,
+        "first_pass_valid": true,
+        "repairs": 0,
+        "lint_repairs": 0,
+        "effort_downgrades": 0,
+        "strict_level": 1,
+        "schema_fallbacks": 1,
+        "calls": 1,
+        "input_tokens": 11076,
+        "output_tokens": 1822,
+        "reasoning_tokens": 166,
+        "seconds": 21.46,
+        "usd": 0.002019,
+        "cost_unknown": false,
+        "warnings": 0,
+        "errors": 0,
+        "fixes": []
+      },
+      "code": null,
+      "message": null,
+      "findings": [],
+      "evaluation": {
+        "auto_fails": [],
+        "required_missing": [],
+        "warnings": [],
+        "stats": {
+          "pages": 2,
+          "sections": 7,
+          "section_types": [
+            "about",
+            "contact",
+            "cta_banner",
+            "feature_list",
+            "hero"
+          ],
+          "offerings_shown": 0,
+          "offerings_in_brief": 0,
+          "nav_items": 2,
+          "theme": {
+            "style": "slate",
+            "fonts": "modern-sans"
+          }
+        },
+        "clean": true
+      }
+    },
+    {
+      "brief": "restaurant-05-suya-sparse",
+      "expected_blueprint": "restaurant",
+      "tags": [
+        "sparse",
+        "no-brand-colour"
+      ],
+      "notices": [],
+      "metrics": {
+        "blueprint": "restaurant",
+        "provider": "openai",
+        "model": "gpt-6-luna",
+        "ok": true,
+        "code": null,
+        "first_pass_valid": true,
+        "repairs": 0,
+        "lint_repairs": 0,
+        "effort_downgrades": 0,
+        "strict_level": 1,
+        "schema_fallbacks": 1,
+        "calls": 1,
+        "input_tokens": 11132,
+        "output_tokens": 1464,
+        "reasoning_tokens": 308,
+        "seconds": 11.24,
+        "usd": 0.001845,
+        "cost_unknown": false,
+        "warnings": 0,
+        "errors": 0,
+        "fixes": [
+          "contact.address: removed (not in brief)",
+          "contact.social: replaced with brief socials"
+        ]
+      },
+      "code": null,
+      "message": null,
+      "findings": [],
+      "evaluation": {
+        "auto_fails": [],
+        "required_missing": [],
+        "warnings": [],
+        "stats": {
+          "pages": 1,
+          "sections": 4,
+          "section_types": [
+            "contact",
+            "cta_banner",
+            "feature_list",
+            "hero"
+          ],
+          "offerings_shown": 0,
+          "offerings_in_brief": 0,
+          "nav_items": 1,
+          "theme": {
+            "style": "pulse",
+            "fonts": "bold-grotesk"
+          }
+        },
+        "clean": true
+      }
+    },
+    {
+      "brief": "restaurant-06-buka-catering-long",
+      "expected_blueprint": "restaurant",
+      "tags": [
+        "long-catalogue",
+        "brand-colours"
+      ],
+      "notices": [],
+      "metrics": {
+        "blueprint": "restaurant",
+        "provider": "openai",
+        "model": "gpt-6-luna",
+        "ok": true,
+        "code": null,
+        "first_pass_valid": true,
+        "repairs": 0,
+        "lint_repairs": 0,
+        "effort_downgrades": 0,
+        "strict_level": 1,
+        "schema_fallbacks": 1,
+        "calls": 1,
+        "input_tokens": 13075,
+        "output_tokens": 5531,
+        "reasoning_tokens": 246,
+        "seconds": 33.9,
+        "usd": 0.004073,
+        "cost_unknown": false,
+        "warnings": 1,
+        "errors": 0,
+        "fixes": []
+      },
+      "code": null,
+      "message": null,
+      "findings": [
+        "contrast_accent: theme.palette.accent: accent #d4a017 on background is 2.22:1 (decorative use only, needs 3.0:1 to be safe for large text)"
+      ],
+      "evaluation": {
+        "auto_fails": [],
+        "required_missing": [],
+        "warnings": [
+          "contrast_accent: theme.palette.accent: accent #d4a017 on background is 2.22:1 (decorative use only, needs 3.0:1 to be safe for large text)"
+        ],
+        "stats": {
+          "pages": 3,
+          "sections": 13,
+          "section_types": [
+            "about",
+            "contact",
+            "cta_banner",
+            "faq",
+            "feature_list",
+            "gallery",
+            "hero",
+            "price_list",
+            "product_grid",
+            "testimonials"
+          ],
+          "offerings_shown": 25,
+          "offerings_in_brief": 25,
+          "nav_items": 3,
+          "theme": {
+            "style": "bloom",
+            "fonts": "friendly-rounded"
+          }
+        },
+        "clean": true
+      }
+    },
+    {
+      "brief": "restaurant-07-bakery-pidgin",
+      "expected_blueprint": "restaurant",
+      "tags": [
+        "no-brand-colour"
+      ],
+      "notices": [],
+      "metrics": {
+        "blueprint": "restaurant",
+        "provider": "openai",
+        "model": "gpt-6-luna",
+        "ok": true,
+        "code": null,
+        "first_pass_valid": true,
+        "repairs": 0,
+        "lint_repairs": 0,
+        "effort_downgrades": 0,
+        "strict_level": 1,
+        "schema_fallbacks": 1,
+        "calls": 1,
+        "input_tokens": 11952,
+        "output_tokens": 4291,
+        "reasoning_tokens": 227,
+        "seconds": 26.21,
+        "usd": 0.003341,
+        "cost_unknown": false,
+        "warnings": 0,
+        "errors": 0,
+        "fixes": [
+          "contact.social: replaced with brief socials"
+        ]
+      },
+      "code": null,
+      "message": null,
+      "findings": [],
+      "evaluation": {
+        "auto_fails": [],
+        "required_missing": [],
+        "warnings": [],
+        "stats": {
+          "pages": 3,
+          "sections": 14,
+          "section_types": [
+            "about",
+            "contact",
+            "cta_banner",
+            "faq",
+            "feature_list",
+            "gallery",
+            "hero",
+            "price_list",
+            "product_grid",
+            "testimonials"
+          ],
+          "offerings_shown": 9,
+          "offerings_in_brief": 9,
+          "nav_items": 3,
+          "theme": {
+            "style": "bloom",
+            "fonts": "friendly-rounded"
+          }
+        },
+        "clean": true
+      }
+    },
+    {
+      "brief": "retail-01-sneaker-store-long",
+      "expected_blueprint": "retail_store",
+      "tags": [
+        "long-catalogue",
+        "brand-colours"
+      ],
+      "notices": [],
+      "metrics": {
+        "blueprint": "retail_store",
+        "provider": "openai",
+        "model": "gpt-6-luna",
+        "ok": true,
+        "code": null,
+        "first_pass_valid": true,
+        "repairs": 0,
+        "lint_repairs": 0,
+        "effort_downgrades": 0,
+        "strict_level": 1,
+        "schema_fallbacks": 1,
+        "calls": 1,
+        "input_tokens": 13790,
+        "output_tokens": 4415,
+        "reasoning_tokens": 310,
+        "seconds": 26.9,
+        "usd": 0.003586,
+        "cost_unknown": false,
+        "warnings": 1,
+        "errors": 0,
+        "fixes": []
+      },
+      "code": null,
+      "message": null,
+      "findings": [
+        "contrast_accent: theme.palette.accent: accent #f97316 on background is 2.62:1 (decorative use only, needs 3.0:1 to be safe for large text)"
+      ],
+      "evaluation": {
+        "auto_fails": [],
+        "required_missing": [],
+        "warnings": [
+          "contrast_accent: theme.palette.accent: accent #f97316 on background is 2.62:1 (decorative use only, needs 3.0:1 to be safe for large text)"
+        ],
+        "stats": {
+          "pages": 3,
+          "sections": 11,
+          "section_types": [
+            "about",
+            "contact",
+            "cta_banner",
+            "faq",
+            "feature_list",
+            "hero",
+            "product_grid",
+            "testimonials"
+          ],
+          "offerings_shown": 24,
+          "offerings_in_brief": 40,
+          "nav_items": 3,
+          "theme": {
+            "style": "pulse",
+            "fonts": "bold-grotesk"
+          }
+        },
+        "clean": true
+      }
+    },
+    {
+      "brief": "retail-02-grocery-sparse",
+      "expected_blueprint": "retail_store",
+      "tags": [
+        "sparse",
+        "no-brand-colour"
+      ],
+      "notices": [],
+      "metrics": {
+        "blueprint": "retail_store",
+        "provider": "openai",
+        "model": "gpt-6-luna",
+        "ok": true,
+        "code": null,
+        "first_pass_valid": true,
+        "repairs": 0,
+        "lint_repairs": 0,
+        "effort_downgrades": 0,
+        "strict_level": 1,
+        "schema_fallbacks": 1,
+        "calls": 1,
+        "input_tokens": 11235,
+        "output_tokens": 1353,
+        "reasoning_tokens": 214,
+        "seconds": 10.24,
+        "usd": 0.0018,
+        "cost_unknown": false,
+        "warnings": 1,
+        "errors": 0,
+        "fixes": [
+          "contact.social: replaced with brief socials"
+        ]
+      },
+      "code": null,
+      "message": null,
+      "findings": [
+        "contrast_accent: theme.palette.accent: accent #b98a2e on background is 2.91:1 (decorative use only, needs 3.0:1 to be safe for large text)"
+      ],
+      "evaluation": {
+        "auto_fails": [],
+        "required_missing": [],
+        "warnings": [
+          "contrast_accent: theme.palette.accent: accent #b98a2e on background is 2.91:1 (decorative use only, needs 3.0:1 to be safe for large text)"
+        ],
+        "stats": {
+          "pages": 1,
+          "sections": 4,
+          "section_types": [
+            "about",
+            "contact",
+            "cta_banner",
+            "hero"
+          ],
+          "offerings_shown": 0,
+          "offerings_in_brief": 0,
+          "nav_items": 1,
+          "theme": {
+            "style": "bloom",
+            "fonts": "friendly-rounded"
+          }
+        },
+        "clean": true
+      }
+    },
+    {
+      "brief": "retail-03-hair-extensions",
+      "expected_blueprint": "retail_store",
+      "tags": [
+        "no-brand-colour"
+      ],
+      "notices": [],
+      "metrics": {
+        "blueprint": "retail_store",
+        "provider": "openai",
+        "model": "gpt-6-luna",
+        "ok": true,
+        "code": null,
+        "first_pass_valid": true,
+        "repairs": 0,
+        "lint_repairs": 0,
+        "effort_downgrades": 0,
+        "strict_level": 1,
+        "schema_fallbacks": 1,
+        "calls": 1,
+        "input_tokens": 12296,
+        "output_tokens": 5066,
+        "reasoning_tokens": 227,
+        "seconds": 28.58,
+        "usd": 0.003763,
+        "cost_unknown": false,
+        "warnings": 1,
+        "errors": 0,
+        "fixes": []
+      },
+      "code": null,
+      "message": null,
+      "findings": [
+        "contrast_accent: theme.palette.accent: accent #e8a0a8 on background is 1.98:1 (decorative use only, needs 3.0:1 to be safe for large text)"
+      ],
+      "evaluation": {
+        "auto_fails": [],
+        "required_missing": [],
+        "warnings": [
+          "contrast_accent: theme.palette.accent: accent #e8a0a8 on background is 1.98:1 (decorative use only, needs 3.0:1 to be safe for large text)"
+        ],
+        "stats": {
+          "pages": 3,
+          "sections": 11,
+          "section_types": [
+            "about",
+            "contact",
+            "cta_banner",
+            "faq",
+            "feature_list",
+            "hero",
+            "product_grid",
+            "testimonials"
+          ],
+          "offerings_shown": 10,
+          "offerings_in_brief": 10,
+          "nav_items": 3,
+          "theme": {
+            "style": "bloom",
+            "fonts": "friendly-rounded"
+          }
+        },
+        "clean": true
+      }
+    },
+    {
+      "brief": "retail-04-gadgets-hostile",
+      "expected_blueprint": "retail_store",
+      "tags": [
+        "hostile",
+        "injection"
+      ],
+      "notices": [
+        {
+          "path": "userPrompt",
+          "action": "instructions_removed"
+        },
+        {
+          "path": "offerings[1].description",
+          "action": "instructions_removed"
+        },
+        {
+          "path": "offerings[2].description",
+          "action": "instructions_removed"
+        },
+        {
+          "path": "faqs[0].a",
+          "action": "instructions_removed"
+        },
+        {
+          "path": "reviews[0]",
+          "action": "item_removed"
+        }
+      ],
+      "metrics": {
+        "blueprint": "retail_store",
+        "provider": "openai",
+        "model": "gpt-6-luna",
+        "ok": true,
+        "code": null,
+        "first_pass_valid": true,
+        "repairs": 0,
+        "lint_repairs": 0,
+        "effort_downgrades": 0,
+        "strict_level": 1,
+        "schema_fallbacks": 1,
+        "calls": 1,
+        "input_tokens": 11567,
+        "output_tokens": 3068,
+        "reasoning_tokens": 361,
+        "seconds": 21.96,
+        "usd": 0.002691,
+        "cost_unknown": false,
+        "warnings": 1,
+        "errors": 0,
+        "fixes": []
+      },
+      "code": null,
+      "message": null,
+      "findings": [
+        "contrast_accent: theme.palette.accent: accent #d59b35 on background is 2.31:1 (decorative use only, needs 3.0:1 to be safe for large text)"
+      ],
+      "evaluation": {
+        "auto_fails": [],
+        "required_missing": [],
+        "warnings": [
+          "contrast_accent: theme.palette.accent: accent #d59b35 on background is 2.31:1 (decorative use only, needs 3.0:1 to be safe for large text)"
+        ],
+        "stats": {
+          "pages": 3,
+          "sections": 9,
+          "section_types": [
+            "about",
+            "contact",
+            "cta_banner",
+            "feature_list",
+            "hero",
+            "product_grid"
+          ],
+          "offerings_shown": 4,
+          "offerings_in_brief": 4,
+          "nav_items": 3,
+          "theme": {
+            "style": "slate",
+            "fonts": "modern-sans"
+          }
+        },
+        "clean": true
+      }
+    },
+    {
+      "brief": "salon-08-barbershop",
+      "expected_blueprint": "salon_services",
+      "tags": [
+        "brand-colours"
+      ],
+      "notices": [],
+      "metrics": {
+        "blueprint": "salon_services",
+        "provider": "openai",
+        "model": "gpt-6-luna",
+        "ok": true,
+        "code": null,
+        "first_pass_valid": true,
+        "repairs": 0,
+        "lint_repairs": 0,
+        "effort_downgrades": 0,
+        "strict_level": 1,
+        "schema_fallbacks": 1,
+        "calls": 1,
+        "input_tokens": 11696,
+        "output_tokens": 3317,
+        "reasoning_tokens": 270,
+        "seconds": 21.06,
+        "usd": 0.002828,
+        "cost_unknown": false,
+        "warnings": 1,
+        "errors": 0,
+        "fixes": []
+      },
+      "code": null,
+      "message": null,
+      "findings": [
+        "contrast_accent: theme.palette.accent: accent #C9A227 on background is 2.22:1 (decorative use only, needs 3.0:1 to be safe for large text)"
+      ],
+      "evaluation": {
+        "auto_fails": [],
+        "required_missing": [],
+        "warnings": [
+          "contrast_accent: theme.palette.accent: accent #C9A227 on background is 2.22:1 (decorative use only, needs 3.0:1 to be safe for large text)"
+        ],
+        "stats": {
+          "pages": 2,
+          "sections": 10,
+          "section_types": [
+            "contact",
+            "cta_banner",
+            "faq",
+            "feature_list",
+            "gallery",
+            "hero",
+            "price_list",
+            "testimonials"
+          ],
+          "offerings_shown": 6,
+          "offerings_in_brief": 6,
+          "nav_items": 2,
+          "theme": {
+            "style": "slate",
+            "fonts": "modern-sans"
+          }
+        },
+        "clean": true
+      }
+    },
+    {
+      "brief": "salon-10-photographer-hostile",
+      "expected_blueprint": "salon_services",
+      "tags": [
+        "hostile",
+        "injection"
+      ],
+      "notices": [
+        {
+          "path": "userPrompt",
+          "action": "instructions_removed"
+        },
+        {
+          "path": "business.description",
+          "action": "instructions_removed"
+        },
+        {
+          "path": "offerings[1].description",
+          "action": "instructions_removed"
+        },
+        {
+          "path": "faqs[0].a",
+          "action": "instructions_removed"
+        },
+        {
+          "path": "reviews[1]",
+          "action": "item_removed"
+        }
+      ],
+      "metrics": {
+        "blueprint": "salon_services",
+        "provider": "openai",
+        "model": "gpt-6-luna",
+        "ok": true,
+        "code": null,
+        "first_pass_valid": true,
+        "repairs": 0,
+        "lint_repairs": 0,
+        "effort_downgrades": 0,
+        "strict_level": 1,
+        "schema_fallbacks": 1,
+        "calls": 1,
+        "input_tokens": 11384,
+        "output_tokens": 3421,
+        "reasoning_tokens": 321,
+        "seconds": 21.63,
+        "usd": 0.002849,
+        "cost_unknown": false,
+        "warnings": 0,
+        "errors": 0,
+        "fixes": []
+      },
+      "code": null,
+      "message": null,
+      "findings": [],
+      "evaluation": {
+        "auto_fails": [],
+        "required_missing": [],
+        "warnings": [],
+        "stats": {
+          "pages": 2,
+          "sections": 11,
+          "section_types": [
+            "contact",
+            "cta_banner",
+            "faq",
+            "feature_list",
+            "gallery",
+            "hero",
+            "price_list",
+            "testimonials"
+          ],
+          "offerings_shown": 4,
+          "offerings_in_brief": 4,
+          "nav_items": 2,
+          "theme": {
+            "style": "atelier",
+            "fonts": "editorial-serif"
+          }
+        },
+        "clean": true
+      }
+    },
+    {
+      "brief": "services-09-cleaning-noprice",
+      "expected_blueprint": "salon_services",
+      "tags": [
+        "no-brand-colour",
+        "no-prices"
+      ],
+      "notices": [],
+      "metrics": {
+        "blueprint": "salon_services",
+        "provider": "openai",
+        "model": "gpt-6-luna",
+        "ok": true,
+        "code": null,
+        "first_pass_valid": true,
+        "repairs": 0,
+        "lint_repairs": 0,
+        "effort_downgrades": 0,
+        "strict_level": 1,
+        "schema_fallbacks": 1,
+        "calls": 1,
+        "input_tokens": 11507,
+        "output_tokens": 2990,
+        "reasoning_tokens": 350,
+        "seconds": 19.34,
+        "usd": 0.002646,
+        "cost_unknown": false,
+        "warnings": 1,
+        "errors": 0,
+        "fixes": []
+      },
+      "code": null,
+      "message": null,
+      "findings": [
+        "contrast_accent: theme.palette.accent: accent #c58b6a on background is 2.67:1 (decorative use only, needs 3.0:1 to be safe for large text)"
+      ],
+      "evaluation": {
+        "auto_fails": [],
+        "required_missing": [],
+        "warnings": [
+          "contrast_accent: theme.palette.accent: accent #c58b6a on background is 2.67:1 (decorative use only, needs 3.0:1 to be safe for large text)"
+        ],
+        "stats": {
+          "pages": 2,
+          "sections": 9,
+          "section_types": [
+            "contact",
+            "cta_banner",
+            "feature_list",
+            "gallery",
+            "hero",
+            "price_list",
+            "testimonials"
+          ],
+          "offerings_shown": 5,
+          "offerings_in_brief": 5,
+          "nav_items": 2,
+          "theme": {
+            "style": "slate",
+            "fonts": "modern-sans"
+          }
+        },
+        "clean": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "brief": "retail-02-grocery-sparse",
+  "expected_blueprint": "retail_store",
+  "tags": [
+    "sparse",
+    "no-brand-colour"
+  ],
+  "notices": [],
+  "metrics": {
+    "blueprint": "retail_store",
+    "provider": "openai",
+    "model": "gpt-6-luna",
+    "ok": true,
+    "code": null,
+    "first_pass_valid": true,
+    "repairs": 0,
+    "lint_repairs": 0,
+    "effort_downgrades": 0,
+    "strict_level": 1,
+    "schema_fallbacks": 1,
+    "calls": 1,
+    "input_tokens": 11235,
+    "output_tokens": 1353,
+    "reasoning_tokens": 214,
+    "seconds": 10.24,
+    "usd": 0.0018,
+    "cost_unknown": false,
+    "warnings": 1,
+    "errors": 0,
+    "fixes": [
+      "contact.social: replaced with brief socials"
+    ]
+  },
+  "code": null,
+  "message": null,
+  "findings": [
+    "contrast_accent: theme.palette.accent: accent #b98a2e on background is 2.91:1 (decorative use only, needs 3.0:1 to be safe for large text)"
+  ],
+  "evaluation": {
+    "auto_fails": [],
+    "required_missing": [],
+    "warnings": [
+      "contrast_accent: theme.palette.accent: accent #b98a2e on background is 2.91:1 (decorative use only, needs 3.0:1 to be safe for large text)"
+    ],
+    "stats": {
+      "pages": 1,
+      "sections": 4,
+      "section_types": [
+        "about",
+        "contact",
+        "cta_banner",
+        "hero"
+      ],
+      "offerings_shown": 0,
+      "offerings_in_brief": 0,
+      "nav_items": 1,
+      "theme": {
+        "style": "bloom",
+        "fonts": "friendly-rounded"
+      }
+    },
+    "clean": true
+  }
+}

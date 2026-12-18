@@ -1,0 +1,442 @@
+{
+  "schema_version": 1,
+  "slug": "lenscraft-studios",
+  "meta": {
+    "name": "Lenscraft Studios",
+    "tagline": "Photography for weddings, portraits and events in Ikeja.",
+    "description": "Wedding, portrait and event photography in Ikeja, Lagos.",
+    "locale": "en",
+    "currency": "NGN",
+    "logo": {
+      "src": "https://picsum.photos/seed/lenscraft-1/1200/800",
+      "alt": "Lenscraft Studios photography"
+    }
+  },
+  "theme": {
+    "style": "atelier",
+    "fonts": "editorial-serif",
+    "palette": {
+      "primary": "#1f2937",
+      "accent": "#be185d",
+      "background": "#fff8f6",
+      "surface": "#f4e8eb",
+      "text": "#241d20",
+      "muted": "#65565b"
+    },
+    "radius": "sm",
+    "density": "spacious",
+    "buttons": "solid",
+    "motion": "subtle"
+  },
+  "nav": [
+    {
+      "label": "Home",
+      "pageSlug": ""
+    },
+    {
+      "label": "Packages",
+      "pageSlug": "packages"
+    }
+  ],
+  "headerCta": {
+    "label": "Book on WhatsApp",
+    "action": {
+      "kind": "whatsapp",
+      "message": "Hello Lenscraft Studios, I'd like to enquire about booking a photography session."
+    }
+  },
+  "contact": {
+    "whatsapp": "2348000000191",
+    "phone": "+234 800 000 0192",
+    "address": "Obafemi Awolowo Way, Ikeja, Lagos",
+    "hours": [
+      {
+        "days": "Mon-Sat",
+        "hours": "10am-6pm"
+      }
+    ],
+    "social": [
+      {
+        "network": "instagram",
+        "url": "https://instagram.com/lenscraftstudios"
+      }
+    ]
+  },
+  "chat": {
+    "enabled": true,
+    "greeting": "Have a question about a package or a booking? Let us know."
+  },
+  "commerce": {
+    "checkout": false
+  },
+  "footer": {
+    "note": "Photography studio in Ikeja, Lagos.",
+    "showPoweredBy": true
+  },
+  "pages": [
+    {
+      "id": "home",
+      "slug": "",
+      "title": "Lenscraft Studios | Photography in Ikeja",
+      "description": "Wedding, portrait and event photography in Ikeja, Lagos.",
+      "sections": [
+        {
+          "id": "home-hero",
+          "tone": "default",
+          "eyebrow": "Lenscraft Studios · Ikeja, Lagos",
+          "type": "hero",
+          "variant": "editorial",
+          "heading": "Hold on to the moments that matter.",
+          "subheading": "Wedding, portrait and event photography, thoughtfully captured in Ikeja.",
+          "primaryCta": {
+            "label": "Book on WhatsApp",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello Lenscraft Studios, I'd like to enquire about booking a photography session."
+            }
+          },
+          "secondaryCta": {
+            "label": "Explore packages",
+            "action": {
+              "kind": "anchor",
+              "sectionId": "home-packages"
+            }
+          },
+          "image": {
+            "src": "https://picsum.photos/seed/lenscraft-1/1200/800",
+            "alt": "Photography from Lenscraft Studios"
+          },
+          "badges": [
+            "Weddings",
+            "Portraits",
+            "Events"
+          ]
+        },
+        {
+          "id": "home-coverage",
+          "tone": "surface",
+          "eyebrow": "Photography",
+          "type": "feature_list",
+          "variant": "icons",
+          "heading": "For the days worth remembering",
+          "subheading": "Choose the kind of coverage that fits your occasion.",
+          "items": [
+            {
+              "icon": "heart",
+              "title": "Weddings",
+              "body": "Wedding day coverage and pre-wedding shoots."
+            },
+            {
+              "icon": "users",
+              "title": "Portraits",
+              "body": "Studio portraits with edited photos included."
+            },
+            {
+              "icon": "sparkles",
+              "title": "Events",
+              "body": "Coverage for birthdays, naming ceremonies and corporate events."
+            }
+          ]
+        },
+        {
+          "id": "home-packages",
+          "tone": "default",
+          "eyebrow": "Packages",
+          "type": "price_list",
+          "variant": "cards",
+          "heading": "A clear place to begin",
+          "groups": [
+            {
+              "title": "Portraits",
+              "items": [
+                {
+                  "name": "Portrait Session",
+                  "description": "One hour in studio, 10 edited photos.",
+                  "price": {
+                    "amount": 40000,
+                    "currency": "NGN"
+                  },
+                  "detail": "One hour"
+                }
+              ]
+            },
+            {
+              "title": "Weddings",
+              "items": [
+                {
+                  "name": "Wedding Day Coverage",
+                  "description": "Full day coverage.",
+                  "price": {
+                    "amount": 450000,
+                    "currency": "NGN"
+                  },
+                  "detail": "Full day"
+                },
+                {
+                  "name": "Pre-wedding Shoot",
+                  "description": "Half day, two outfits.",
+                  "price": {
+                    "amount": 120000,
+                    "currency": "NGN"
+                  },
+                  "detail": "Half day"
+                }
+              ]
+            },
+            {
+              "title": "Events",
+              "items": [
+                {
+                  "name": "Event Coverage (4 hours)",
+                  "description": "Birthdays, naming ceremonies and corporate events.",
+                  "price": {
+                    "amount": 150000,
+                    "currency": "NGN"
+                  },
+                  "detail": "4 hours"
+                }
+              ]
+            }
+          ],
+          "cta": {
+            "label": "Ask about a package",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello Lenscraft Studios, I'd like to ask about one of your photography packages."
+            }
+          }
+        },
+        {
+          "id": "home-gallery",
+          "tone": "surface",
+          "eyebrow": "Selected frames",
+          "type": "gallery",
+          "variant": "masonry",
+          "heading": "A glimpse through the lens",
+          "images": [
+            {
+              "src": "https://picsum.photos/seed/lenscraft-1/1200/800",
+              "alt": "Photography from Lenscraft Studios",
+              "caption": "Lenscraft Studios"
+            },
+            {
+              "src": "https://picsum.photos/seed/lenscraft-2/1200/800",
+              "alt": "Photography from Lenscraft Studios",
+              "caption": "Lenscraft Studios"
+            },
+            {
+              "src": "https://picsum.photos/seed/lenscraft-3/1200/800",
+              "alt": "Photography from Lenscraft Studios",
+              "caption": "Lenscraft Studios"
+            },
+            {
+              "src": "https://picsum.photos/seed/lenscraft-4/1200/800",
+              "alt": "Photography from Lenscraft Studios",
+              "caption": "Lenscraft Studios"
+            }
+          ]
+        },
+        {
+          "id": "home-review",
+          "tone": "primary",
+          "eyebrow": "A client’s words",
+          "type": "testimonials",
+          "variant": "quote",
+          "heading": "Remembered with care",
+          "items": [
+            {
+              "quote": "Our wedding photos were beautiful. Delivered in two weeks.",
+              "author": "Chinwe A.",
+              "rating": 5
+            }
+          ]
+        },
+        {
+          "id": "home-faq",
+          "tone": "default",
+          "eyebrow": "A practical question",
+          "type": "faq",
+          "variant": "accordion",
+          "heading": "Before you book",
+          "items": [
+            {
+              "q": "How do I pay a deposit?",
+              "a": "Send a message on WhatsApp and we will share the account details."
+            },
+            {
+              "q": "Which package is right for my occasion?",
+              "a": "Tell us about your occasion and what you have in mind. We can help you explore the packages."
+            }
+          ]
+        },
+        {
+          "id": "home-booking",
+          "tone": "inverted",
+          "eyebrow": "Start a conversation",
+          "type": "cta_banner",
+          "variant": "split",
+          "heading": "Let’s talk about what you’re planning.",
+          "body": "Share the occasion you have in mind, and ask us about the package that fits.",
+          "cta": {
+            "label": "Enquire on WhatsApp",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello Lenscraft Studios, I'd like to discuss a photography booking."
+            }
+          },
+          "secondaryCta": {
+            "label": "Ask a question",
+            "action": {
+              "kind": "chat",
+              "prompt": "I have a question about photography packages or booking."
+            }
+          }
+        },
+        {
+          "id": "home-contact",
+          "tone": "surface",
+          "eyebrow": "Find the studio",
+          "type": "contact",
+          "variant": "split",
+          "heading": "Visit us in Ikeja",
+          "body": "For bookings and enquiries, get in touch with Lenscraft Studios.",
+          "showMap": true,
+          "showHours": true,
+          "showWhatsappButton": true,
+          "showChatButton": true
+        }
+      ]
+    },
+    {
+      "id": "packages",
+      "slug": "packages",
+      "title": "Photography Packages",
+      "description": "Explore wedding, portrait and event photography packages from Lenscraft Studios.",
+      "sections": [
+        {
+          "id": "packages-hero",
+          "tone": "default",
+          "eyebrow": "Lenscraft Studios · Ikeja",
+          "type": "hero",
+          "variant": "centered",
+          "heading": "Find the right coverage for your day.",
+          "subheading": "Browse photography packages for portraits, weddings and events.",
+          "primaryCta": {
+            "label": "Ask about a package",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello Lenscraft Studios, I'd like to ask about one of your photography packages."
+            }
+          },
+          "secondaryCta": {
+            "label": "Ask a question",
+            "action": {
+              "kind": "chat",
+              "prompt": "I have a question about photography packages or booking."
+            }
+          },
+          "image": {
+            "src": "https://picsum.photos/seed/lenscraft-2/1200/800",
+            "alt": "Photography from Lenscraft Studios"
+          },
+          "badges": [
+            "Weddings",
+            "Portraits",
+            "Events"
+          ]
+        },
+        {
+          "id": "packages-list",
+          "tone": "surface",
+          "eyebrow": "Services and prices",
+          "type": "price_list",
+          "variant": "columns",
+          "heading": "Photography packages",
+          "groups": [
+            {
+              "title": "Portraits",
+              "items": [
+                {
+                  "name": "Portrait Session",
+                  "description": "One hour in studio, 10 edited photos.",
+                  "price": {
+                    "amount": 40000,
+                    "currency": "NGN"
+                  },
+                  "detail": "One hour"
+                }
+              ]
+            },
+            {
+              "title": "Weddings",
+              "items": [
+                {
+                  "name": "Wedding Day Coverage",
+                  "description": "Full day coverage.",
+                  "price": {
+                    "amount": 450000,
+                    "currency": "NGN"
+                  },
+                  "detail": "Full day"
+                },
+                {
+                  "name": "Pre-wedding Shoot",
+                  "description": "Half day, two outfits.",
+                  "price": {
+                    "amount": 120000,
+                    "currency": "NGN"
+                  },
+                  "detail": "Half day"
+                }
+              ]
+            },
+            {
+              "title": "Events",
+              "items": [
+                {
+                  "name": "Event Coverage (4 hours)",
+                  "description": "Birthdays, naming ceremonies and corporate events.",
+                  "price": {
+                    "amount": 150000,
+                    "currency": "NGN"
+                  },
+                  "detail": "4 hours"
+                }
+              ]
+            }
+          ],
+          "cta": {
+            "label": "Book on WhatsApp",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello Lenscraft Studios, I'd like to enquire about booking a photography package."
+            }
+          }
+        },
+        {
+          "id": "packages-booking",
+          "tone": "primary",
+          "eyebrow": "Ready to discuss your plans?",
+          "type": "cta_banner",
+          "variant": "centered",
+          "heading": "Tell us what you’re celebrating.",
+          "body": "Send an enquiry about your occasion and the package you have in mind.",
+          "cta": {
+            "label": "Enquire on WhatsApp",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello Lenscraft Studios, I'd like to discuss a photography booking."
+            }
+          },
+          "secondaryCta": {
+            "label": "Ask a question",
+            "action": {
+              "kind": "chat",
+              "prompt": "I have a question about photography packages or booking."
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

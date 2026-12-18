@@ -1,0 +1,277 @@
+{
+  "schema_version": 1,
+  "slug": "danjuma-architects",
+  "meta": {
+    "name": "Danjuma Architects",
+    "tagline": "Architecture for houses and offices in Abuja",
+    "description": "Explore the architectural work of Danjuma Architects, designing houses and offices in Abuja.",
+    "locale": "en",
+    "currency": "NGN"
+  },
+  "theme": {
+    "style": "atelier",
+    "fonts": "editorial-serif",
+    "palette": {
+      "primary": "#2f4a3a",
+      "accent": "#b98a3d",
+      "background": "#f6f7f4",
+      "surface": "#e6eae2",
+      "text": "#1a211b",
+      "muted": "#525c52"
+    },
+    "radius": "sm",
+    "density": "spacious",
+    "buttons": "solid",
+    "motion": "subtle"
+  },
+  "nav": [
+    {
+      "label": "Home",
+      "pageSlug": ""
+    },
+    {
+      "label": "Services",
+      "pageSlug": "services"
+    }
+  ],
+  "headerCta": {
+    "label": "Ask a question",
+    "action": {
+      "kind": "chat",
+      "prompt": "I’m interested in discussing an architecture project. How can I get started?"
+    }
+  },
+  "contact": {
+    "email": "studio@danjumaarch.example.com",
+    "hours": [],
+    "social": []
+  },
+  "chat": {
+    "enabled": true,
+    "greeting": "Hello. What would you like to know about designing a house or office?"
+  },
+  "commerce": {
+    "checkout": false
+  },
+  "footer": {
+    "note": "Based in Abuja",
+    "showPoweredBy": true
+  },
+  "pages": [
+    {
+      "id": "home",
+      "slug": "",
+      "title": "Home",
+      "description": "Architecture and design for houses and offices in Abuja.",
+      "sections": [
+        {
+          "id": "home-hero",
+          "tone": "default",
+          "eyebrow": "Danjuma Architects · Abuja",
+          "type": "hero",
+          "variant": "split",
+          "heading": "Spaces shaped around how you live and work",
+          "subheading": "Architectural design for houses and offices in Abuja. Browse the work, then start a conversation about your project.",
+          "primaryCta": {
+            "label": "Ask a question",
+            "action": {
+              "kind": "chat",
+              "prompt": "I’m interested in discussing an architecture project. How can I get started?"
+            }
+          },
+          "secondaryCta": {
+            "label": "Explore the work",
+            "action": {
+              "kind": "anchor",
+              "sectionId": "home-gallery"
+            }
+          },
+          "image": {
+            "src": "https://picsum.photos/seed/danjuma-1/1200/800",
+            "alt": "Architecture portfolio image"
+          },
+          "badges": [
+            "Houses",
+            "Offices",
+            "Abuja"
+          ]
+        },
+        {
+          "id": "home-focus",
+          "tone": "surface",
+          "eyebrow": "What we design",
+          "type": "feature_list",
+          "variant": "cards",
+          "heading": "Design for living and working",
+          "subheading": "A focused practice spanning residential and office architecture.",
+          "items": [
+            {
+              "icon": "heart",
+              "title": "Houses",
+              "body": "Architectural design for homes."
+            },
+            {
+              "icon": "users",
+              "title": "Offices",
+              "body": "Architectural design for workspaces."
+            }
+          ]
+        },
+        {
+          "id": "home-about",
+          "tone": "default",
+          "eyebrow": "The practice",
+          "type": "about",
+          "variant": "centered",
+          "heading": "Architecture rooted in Abuja",
+          "paragraphs": [
+            "Danjuma Architects designs houses and offices, with a practice based in Abuja. Explore the work and get in touch to discuss what you have in mind."
+          ],
+          "image": {
+            "src": "https://picsum.photos/seed/danjuma-2/1200/800",
+            "alt": "Architecture portfolio image"
+          },
+          "stats": []
+        },
+        {
+          "id": "home-gallery",
+          "tone": "surface",
+          "eyebrow": "Selected work",
+          "type": "gallery",
+          "variant": "grid",
+          "heading": "A look at the work",
+          "images": [
+            {
+              "src": "https://picsum.photos/seed/danjuma-1/1200/800",
+              "alt": "Architecture portfolio image of a house or office design."
+            },
+            {
+              "src": "https://picsum.photos/seed/danjuma-2/1200/800",
+              "alt": "Architecture portfolio image of a house or office design."
+            },
+            {
+              "src": "https://picsum.photos/seed/danjuma-3/1200/800",
+              "alt": "Architecture portfolio image of a house or office design."
+            }
+          ]
+        },
+        {
+          "id": "home-contact",
+          "tone": "primary",
+          "eyebrow": "Start a conversation",
+          "type": "cta_banner",
+          "variant": "centered",
+          "heading": "Have a space in mind?",
+          "body": "Share what you’re planning and ask a question about working with Danjuma Architects.",
+          "cta": {
+            "label": "Ask a question",
+            "action": {
+              "kind": "chat",
+              "prompt": "I’m interested in discussing an architecture project. How can I get started?"
+            }
+          },
+          "secondaryCta": {
+            "label": "Email the studio",
+            "action": {
+              "kind": "link",
+              "href": "mailto:studio@danjumaarch.example.com"
+            }
+          }
+        },
+        {
+          "id": "home-contact-details",
+          "tone": "default",
+          "eyebrow": "Get in touch",
+          "type": "contact",
+          "variant": "card",
+          "heading": "Talk with the studio",
+          "body": "Based in Abuja. Reach out by email or send a question through chat.",
+          "showMap": false,
+          "showHours": false,
+          "showWhatsappButton": false,
+          "showChatButton": true
+        }
+      ]
+    },
+    {
+      "id": "services",
+      "slug": "services",
+      "title": "Services",
+      "description": "Residential and office architecture and design in Abuja.",
+      "sections": [
+        {
+          "id": "services-hero",
+          "tone": "default",
+          "eyebrow": "Architecture and design",
+          "type": "hero",
+          "variant": "editorial",
+          "heading": "Design for houses and offices",
+          "subheading": "Danjuma Architects is based in Abuja and designs residential and office spaces.",
+          "primaryCta": {
+            "label": "Discuss a project",
+            "action": {
+              "kind": "chat",
+              "prompt": "I’m interested in discussing a house or office design project. How can I get started?"
+            }
+          },
+          "secondaryCta": {
+            "label": "Email the studio",
+            "action": {
+              "kind": "link",
+              "href": "mailto:studio@danjumaarch.example.com"
+            }
+          },
+          "image": {
+            "src": "https://picsum.photos/seed/danjuma-3/1200/800",
+            "alt": "Architecture portfolio image"
+          },
+          "badges": []
+        },
+        {
+          "id": "services-scope",
+          "tone": "surface",
+          "eyebrow": "Areas of work",
+          "type": "feature_list",
+          "variant": "cards",
+          "heading": "Two kinds of space, one design practice",
+          "subheading": "Get in touch to discuss your project and what you have in mind.",
+          "items": [
+            {
+              "icon": "heart",
+              "title": "House design",
+              "body": "Architectural design for houses."
+            },
+            {
+              "icon": "users",
+              "title": "Office design",
+              "body": "Architectural design for offices."
+            }
+          ]
+        },
+        {
+          "id": "services-next-step",
+          "tone": "primary",
+          "eyebrow": "Next step",
+          "type": "cta_banner",
+          "variant": "split",
+          "heading": "Tell us about your project",
+          "body": "Start a conversation with Danjuma Architects about a house or office design.",
+          "cta": {
+            "label": "Ask a question",
+            "action": {
+              "kind": "chat",
+              "prompt": "I’m interested in discussing a house or office design project. How can I get started?"
+            }
+          },
+          "secondaryCta": {
+            "label": "Email the studio",
+            "action": {
+              "kind": "link",
+              "href": "mailto:studio@danjumaarch.example.com"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

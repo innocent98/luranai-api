@@ -1,0 +1,65 @@
+{
+  "brief": "services-09-cleaning-noprice",
+  "expected_blueprint": "salon_services",
+  "tags": [
+    "no-brand-colour",
+    "no-prices"
+  ],
+  "notices": [],
+  "metrics": {
+    "blueprint": "salon_services",
+    "provider": "openai",
+    "model": "gpt-6-luna",
+    "ok": true,
+    "code": null,
+    "first_pass_valid": true,
+    "repairs": 0,
+    "lint_repairs": 0,
+    "effort_downgrades": 0,
+    "strict_level": 1,
+    "schema_fallbacks": 1,
+    "calls": 1,
+    "input_tokens": 11507,
+    "output_tokens": 2990,
+    "reasoning_tokens": 350,
+    "seconds": 19.34,
+    "usd": 0.002646,
+    "cost_unknown": false,
+    "warnings": 1,
+    "errors": 0,
+    "fixes": []
+  },
+  "code": null,
+  "message": null,
+  "findings": [
+    "contrast_accent: theme.palette.accent: accent #c58b6a on background is 2.67:1 (decorative use only, needs 3.0:1 to be safe for large text)"
+  ],
+  "evaluation": {
+    "auto_fails": [],
+    "required_missing": [],
+    "warnings": [
+      "contrast_accent: theme.palette.accent: accent #c58b6a on background is 2.67:1 (decorative use only, needs 3.0:1 to be safe for large text)"
+    ],
+    "stats": {
+      "pages": 2,
+      "sections": 9,
+      "section_types": [
+        "contact",
+        "cta_banner",
+        "feature_list",
+        "gallery",
+        "hero",
+        "price_list",
+        "testimonials"
+      ],
+      "offerings_shown": 5,
+      "offerings_in_brief": 5,
+      "nav_items": 2,
+      "theme": {
+        "style": "slate",
+        "fonts": "modern-sans"
+      }
+    },
+    "clean": true
+  }
+}

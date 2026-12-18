@@ -1,0 +1,323 @@
+{
+  "schema_version": 1,
+  "slug": "scoreup-tutors",
+  "meta": {
+    "name": "ScoreUp Tutors",
+    "tagline": "Home and online tutoring in Port Harcourt",
+    "description": "Tutoring for primary and secondary learners, plus WAEC and JAMB exam preparation in Port Harcourt.",
+    "locale": "en",
+    "currency": "NGN"
+  },
+  "theme": {
+    "style": "slate",
+    "fonts": "modern-sans",
+    "palette": {
+      "primary": "#047857",
+      "accent": "#c34f37",
+      "background": "#f7faf7",
+      "surface": "#e8f0eb",
+      "text": "#15241d",
+      "muted": "#4b5d55"
+    },
+    "radius": "md",
+    "density": "comfortable",
+    "buttons": "solid",
+    "motion": "subtle"
+  },
+  "nav": [
+    {
+      "label": "Home",
+      "pageSlug": ""
+    },
+    {
+      "label": "Courses",
+      "pageSlug": "courses"
+    }
+  ],
+  "headerCta": {
+    "label": "Enquire on WhatsApp",
+    "action": {
+      "kind": "whatsapp",
+      "message": "Hello, I’d like to enquire about tutoring with ScoreUp Tutors."
+    }
+  },
+  "contact": {
+    "whatsapp": "2348000000251",
+    "phone": "+234 800 000 0252",
+    "email": "hello@scoreup.example.com",
+    "address": "Rumuola Road, Port Harcourt",
+    "hours": [
+      {
+        "days": "Mon-Sat",
+        "hours": "3pm-7pm"
+      }
+    ],
+    "social": []
+  },
+  "chat": {
+    "enabled": true,
+    "greeting": "Tell us what subject or exam you’re asking about."
+  },
+  "commerce": {
+    "checkout": false
+  },
+  "footer": {
+    "note": "Port Harcourt",
+    "showPoweredBy": true
+  },
+  "pages": [
+    {
+      "id": "home",
+      "slug": "",
+      "title": "Home",
+      "description": "Home and online tutoring for primary and secondary learners, plus WAEC and JAMB preparation.",
+      "sections": [
+        {
+          "id": "home-hero",
+          "tone": "default",
+          "eyebrow": "ScoreUp Tutors · Port Harcourt",
+          "type": "hero",
+          "variant": "split",
+          "heading": "Steady support for school and exam prep",
+          "subheading": "Home and online tutoring for primary and secondary learners, with WAEC and JAMB preparation.",
+          "primaryCta": {
+            "label": "Ask about lessons",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello, I’d like to ask about lessons with ScoreUp Tutors."
+            }
+          },
+          "secondaryCta": {
+            "label": "Explore lessons",
+            "action": {
+              "kind": "anchor",
+              "sectionId": "home-courses"
+            }
+          },
+          "image": {
+            "src": "https://picsum.photos/seed/scoreup-1/1200/800",
+            "alt": "Tutoring session"
+          },
+          "badges": [
+            "Home lessons",
+            "Online tutoring",
+            "WAEC and JAMB prep"
+          ]
+        },
+        {
+          "id": "home-learning",
+          "tone": "surface",
+          "eyebrow": "Learning options",
+          "type": "feature_list",
+          "variant": "icons",
+          "heading": "Lessons shaped around what you need",
+          "subheading": "Choose a learning option for primary lessons or exam preparation.",
+          "items": [
+            {
+              "icon": "map-pin",
+              "title": "At home in Port Harcourt",
+              "body": "Home tutoring is available within Port Harcourt."
+            },
+            {
+              "icon": "message-circle",
+              "title": "Online lessons",
+              "body": "Tutoring is also available online."
+            },
+            {
+              "icon": "check",
+              "title": "School and exam support",
+              "body": "Options include primary Maths and English, WAEC prep and JAMB prep."
+            }
+          ]
+        },
+        {
+          "id": "home-courses",
+          "tone": "default",
+          "eyebrow": "Lessons and preparation",
+          "type": "product_grid",
+          "variant": "cards",
+          "heading": "Find the right kind of support",
+          "subheading": "See the monthly options, then ask us about a lesson.",
+          "columns": 3,
+          "items": [
+            {
+              "id": "home-waec",
+              "name": "WAEC Prep (per month)",
+              "description": "Four weekly sessions per subject.",
+              "price": {
+                "amount": 30000,
+                "currency": "NGN"
+              }
+            },
+            {
+              "id": "home-jamb",
+              "name": "JAMB Prep (per month)",
+              "description": "Weekly classes and mock tests.",
+              "price": {
+                "amount": 35000,
+                "currency": "NGN"
+              }
+            },
+            {
+              "id": "home-primary",
+              "name": "Primary Home Lessons (per month)",
+              "description": "Maths and English.",
+              "price": {
+                "amount": 25000,
+                "currency": "NGN"
+              }
+            }
+          ],
+          "itemAction": "whatsapp",
+          "itemActionLabel": "Ask about this course"
+        },
+        {
+          "id": "home-approach",
+          "tone": "surface",
+          "eyebrow": "About ScoreUp",
+          "type": "about",
+          "variant": "split",
+          "heading": "Tutoring at home or online",
+          "paragraphs": [
+            "ScoreUp Tutors offers home and online tutoring in Port Harcourt for primary and secondary learners, alongside WAEC and JAMB exam preparation.",
+            "Ask about the lesson option that fits the learner and subject you have in mind."
+          ],
+          "stats": []
+        },
+        {
+          "id": "home-reviews",
+          "tone": "primary",
+          "eyebrow": "A parent’s note",
+          "type": "testimonials",
+          "variant": "quote",
+          "heading": "From a parent",
+          "items": [
+            {
+              "quote": "My son moved from 40 to 62 in his maths test after two months.",
+              "author": "Mrs. Eke",
+              "rating": 5
+            }
+          ]
+        },
+        {
+          "id": "home-enquire",
+          "tone": "default",
+          "eyebrow": "Next step",
+          "type": "cta_banner",
+          "variant": "split",
+          "heading": "Tell us what kind of lesson you’re looking for",
+          "body": "Ask about primary lessons, WAEC prep or JAMB prep.",
+          "cta": {
+            "label": "Enquire on WhatsApp",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello, I’d like to enquire about lessons with ScoreUp Tutors."
+            }
+          },
+          "secondaryCta": {
+            "label": "Ask a question",
+            "action": {
+              "kind": "chat",
+              "prompt": "I’d like help choosing between primary lessons, WAEC prep and JAMB prep."
+            }
+          }
+        },
+        {
+          "id": "home-contact",
+          "tone": "surface",
+          "eyebrow": "Get in touch",
+          "type": "contact",
+          "variant": "split",
+          "heading": "Talk with ScoreUp Tutors",
+          "body": "Ask about home or online lessons in Port Harcourt.",
+          "showMap": true,
+          "showHours": true,
+          "showWhatsappButton": true,
+          "showChatButton": true
+        }
+      ]
+    },
+    {
+      "id": "courses",
+      "slug": "courses",
+      "title": "Courses",
+      "description": "Monthly options for primary home lessons, WAEC preparation and JAMB preparation.",
+      "sections": [
+        {
+          "id": "courses-list",
+          "tone": "default",
+          "eyebrow": "Lessons and fees",
+          "type": "price_list",
+          "variant": "columns",
+          "heading": "Choose a lesson option",
+          "groups": [
+            {
+              "title": "Exam prep",
+              "items": [
+                {
+                  "name": "WAEC Prep (per month)",
+                  "description": "Four weekly sessions per subject.",
+                  "price": {
+                    "amount": 30000,
+                    "currency": "NGN"
+                  }
+                },
+                {
+                  "name": "JAMB Prep (per month)",
+                  "description": "Weekly classes and mock tests.",
+                  "price": {
+                    "amount": 35000,
+                    "currency": "NGN"
+                  }
+                }
+              ]
+            },
+            {
+              "title": "Home lessons",
+              "items": [
+                {
+                  "name": "Primary Home Lessons (per month)",
+                  "description": "Maths and English.",
+                  "price": {
+                    "amount": 25000,
+                    "currency": "NGN"
+                  }
+                }
+              ]
+            }
+          ],
+          "cta": {
+            "label": "Ask about lessons",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello, I’d like to ask about a lesson with ScoreUp Tutors."
+            }
+          }
+        },
+        {
+          "id": "courses-enquire",
+          "tone": "primary",
+          "eyebrow": "Enquiries",
+          "type": "cta_banner",
+          "variant": "centered",
+          "heading": "Have a course in mind?",
+          "body": "Message us to ask about a lesson or exam preparation.",
+          "cta": {
+            "label": "Enquire on WhatsApp",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello, I’d like to enquire about a course with ScoreUp Tutors."
+            }
+          },
+          "secondaryCta": {
+            "label": "Ask which option fits",
+            "action": {
+              "kind": "chat",
+              "prompt": "I’d like help choosing a lesson option. Can I tell you the learner’s level and subject?"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

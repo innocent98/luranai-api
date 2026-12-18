@@ -140,3 +140,17 @@ def test_pyyaml_is_importable_in_production():
     import yaml
 
     assert yaml.safe_load("a: 1") == {"a": 1}
+
+
+def test_auto_pick_matches_the_benchmark_blueprint_for_all_twenty_briefs():
+    import json
+    from pathlib import Path
+
+    bench = Path(__file__).parent / "benchmark"
+    wrong = []
+    for facts_path in sorted(bench.glob("*.facts.json")):
+        facts = json.loads(facts_path.read_text())
+        brief = json.loads((bench / f"{facts['brief']}.json").read_text())
+        if pick_blueprint(brief) != facts["blueprint"]:
+            wrong.append((facts["brief"], pick_blueprint(brief)))
+    assert wrong == []

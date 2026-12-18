@@ -1,0 +1,430 @@
+{
+  "schema_version": 1,
+  "slug": "sharp-edge-barbers",
+  "meta": {
+    "name": "Sharp Edge Barbers",
+    "tagline": "Sharp cuts. Straightforward booking.",
+    "description": "Barbershop in Lekki Phase 1 offering cuts, beard trims, kids cuts and weekend home service.",
+    "locale": "en",
+    "currency": "NGN"
+  },
+  "theme": {
+    "style": "slate",
+    "fonts": "modern-sans",
+    "palette": {
+      "primary": "#0A0A0A",
+      "accent": "#C9A227",
+      "background": "#F8F5EC",
+      "surface": "#EEE9DC",
+      "text": "#11110F",
+      "muted": "#625A46"
+    },
+    "radius": "md",
+    "density": "comfortable",
+    "buttons": "solid",
+    "motion": "subtle"
+  },
+  "nav": [
+    {
+      "label": "Home",
+      "pageSlug": ""
+    },
+    {
+      "label": "Services",
+      "pageSlug": "services"
+    }
+  ],
+  "headerCta": {
+    "label": "Book now",
+    "action": {
+      "kind": "whatsapp",
+      "message": "Hi, I'd like to book a cut at Sharp Edge Barbers."
+    }
+  },
+  "contact": {
+    "whatsapp": "2348000000171",
+    "phone": "+234 800 000 0172",
+    "address": "Admiralty Way, Lekki Phase 1, Lagos",
+    "hours": [
+      {
+        "days": "Mon-Sat",
+        "hours": "9am-9pm"
+      },
+      {
+        "days": "Sun",
+        "hours": "1pm-7pm"
+      }
+    ],
+    "social": [
+      {
+        "network": "instagram",
+        "url": "https://instagram.com/sharpedgebarbers"
+      }
+    ]
+  },
+  "chat": {
+    "enabled": true,
+    "greeting": "Need help choosing a service or checking availability? Ask us here."
+  },
+  "commerce": {
+    "checkout": false
+  },
+  "footer": {
+    "note": "Lekki Phase 1, Lagos",
+    "showPoweredBy": true
+  },
+  "pages": [
+    {
+      "id": "home",
+      "slug": "",
+      "title": "Sharp Edge Barbers",
+      "description": "Cuts, beard trims and weekend home service in Lekki Phase 1.",
+      "sections": [
+        {
+          "id": "home-hero",
+          "tone": "default",
+          "eyebrow": "Lekki Phase 1, Lagos",
+          "type": "hero",
+          "variant": "split",
+          "heading": "A clean cut, on your time.",
+          "subheading": "Walk in or book on WhatsApp. For weekends, home service is available within Lekki and Ajah.",
+          "primaryCta": {
+            "label": "Book on WhatsApp",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hi, I'd like to book a cut at Sharp Edge Barbers."
+            }
+          },
+          "secondaryCta": {
+            "label": "See prices",
+            "action": {
+              "kind": "anchor",
+              "sectionId": "home-services"
+            }
+          },
+          "image": {
+            "src": "https://picsum.photos/seed/edge-shop-1/1200/800",
+            "alt": "Interior of Sharp Edge Barbers"
+          },
+          "badges": [
+            "Walk-ins welcome",
+            "Weekend home service"
+          ]
+        },
+        {
+          "id": "home-why",
+          "tone": "surface",
+          "eyebrow": "The details",
+          "type": "feature_list",
+          "variant": "icons",
+          "heading": "Easy to fit into your day",
+          "subheading": "Choose the way you want to get your cut.",
+          "items": [
+            {
+              "icon": "check",
+              "title": "Walk-ins welcome",
+              "body": "Come by without booking."
+            },
+            {
+              "icon": "message-circle",
+              "title": "Book on WhatsApp",
+              "body": "Booking ahead saves you waiting."
+            },
+            {
+              "icon": "map-pin",
+              "title": "Home service on weekends",
+              "body": "Available within Lekki and Ajah."
+            },
+            {
+              "icon": "users",
+              "title": "Kids cuts",
+              "body": "Cuts are available for children under 12."
+            }
+          ]
+        },
+        {
+          "id": "home-services",
+          "tone": "default",
+          "eyebrow": "The menu",
+          "type": "price_list",
+          "variant": "cards",
+          "heading": "Cuts and grooming",
+          "groups": [
+            {
+              "title": "Barbering",
+              "items": [
+                {
+                  "name": "Classic Cut",
+                  "description": "Clipper or scissors, with line-up.",
+                  "price": {
+                    "amount": 5000,
+                    "currency": "NGN"
+                  },
+                  "detail": "About 30 minutes"
+                },
+                {
+                  "name": "Skin Fade",
+                  "description": "A skin fade.",
+                  "price": {
+                    "amount": 6000,
+                    "currency": "NGN"
+                  },
+                  "detail": "About 40 minutes"
+                },
+                {
+                  "name": "Beard Trim and Shape",
+                  "description": "Beard trim and shaping.",
+                  "price": {
+                    "amount": 3000,
+                    "currency": "NGN"
+                  },
+                  "detail": "About 15 minutes"
+                },
+                {
+                  "name": "Cut and Beard",
+                  "description": "A cut with beard service.",
+                  "price": {
+                    "amount": 7500,
+                    "currency": "NGN"
+                  },
+                  "detail": "About 50 minutes"
+                },
+                {
+                  "name": "Kids Cut (under 12)",
+                  "description": "A cut for children under 12.",
+                  "price": {
+                    "amount": 4000,
+                    "currency": "NGN"
+                  },
+                  "detail": "About 25 minutes"
+                },
+                {
+                  "name": "Home Service (weekends)",
+                  "description": "We come to you within Lekki and Ajah.",
+                  "price": {
+                    "amount": 15000,
+                    "currency": "NGN"
+                  },
+                  "detail": "Weekends"
+                }
+              ]
+            }
+          ],
+          "cta": {
+            "label": "Book a service",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hi, I'd like to book a service at Sharp Edge Barbers."
+            }
+          }
+        },
+        {
+          "id": "home-gallery",
+          "tone": "surface",
+          "eyebrow": "At the shop",
+          "type": "gallery",
+          "variant": "grid",
+          "heading": "Sharp Edge, in view",
+          "images": [
+            {
+              "src": "https://picsum.photos/seed/edge-shop-1/1200/800",
+              "alt": "Barbershop interior",
+              "caption": "The shop"
+            },
+            {
+              "src": "https://picsum.photos/seed/edge-shop-2/1200/800",
+              "alt": "Barbershop space",
+              "caption": "Inside Sharp Edge"
+            },
+            {
+              "src": "https://picsum.photos/seed/edge-shop-3/1200/800",
+              "alt": "Barbershop setting",
+              "caption": "Sharp Edge Barbers"
+            }
+          ]
+        },
+        {
+          "id": "home-reviews",
+          "tone": "primary",
+          "eyebrow": "From customers",
+          "type": "testimonials",
+          "variant": "cards",
+          "heading": "Good cuts, in their words",
+          "items": [
+            {
+              "quote": "Cleanest fade I have had in Lagos. They do not rush.",
+              "author": "Femi D.",
+              "rating": 5
+            },
+            {
+              "quote": "Booked on WhatsApp, was seated in 5 minutes.",
+              "author": "Uche N.",
+              "rating": 5
+            }
+          ]
+        },
+        {
+          "id": "home-faq",
+          "tone": "default",
+          "eyebrow": "Good to know",
+          "type": "faq",
+          "variant": "accordion",
+          "heading": "Before you come by",
+          "items": [
+            {
+              "q": "Do I need to book?",
+              "a": "Walk-ins are welcome. Booking on WhatsApp saves you waiting."
+            },
+            {
+              "q": "Do you do home service?",
+              "a": "Yes on weekends within Lekki and Ajah."
+            }
+          ]
+        },
+        {
+          "id": "home-book",
+          "tone": "inverted",
+          "eyebrow": "Your next cut",
+          "type": "cta_banner",
+          "variant": "split",
+          "heading": "Pick a service. We’ll take it from there.",
+          "body": "Book on WhatsApp, or ask us a question before you decide.",
+          "cta": {
+            "label": "Book on WhatsApp",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hi, I'd like to book a service at Sharp Edge Barbers."
+            }
+          },
+          "secondaryCta": {
+            "label": "Ask a question",
+            "action": {
+              "kind": "chat",
+              "prompt": "Can you help me choose a service or check availability?"
+            }
+          }
+        },
+        {
+          "id": "home-contact",
+          "tone": "surface",
+          "eyebrow": "Find us",
+          "type": "contact",
+          "variant": "split",
+          "heading": "Sharp Edge in Lekki Phase 1",
+          "body": "Walk in or book ahead on WhatsApp.",
+          "showMap": true,
+          "showHours": true,
+          "showWhatsappButton": true,
+          "showChatButton": true
+        }
+      ]
+    },
+    {
+      "id": "services",
+      "slug": "services",
+      "title": "Services and prices",
+      "description": "See the barbershop menu, including cuts, beard grooming, kids cuts and weekend home service.",
+      "sections": [
+        {
+          "id": "services-menu",
+          "tone": "default",
+          "eyebrow": "Sharp Edge Barbers",
+          "type": "price_list",
+          "variant": "list",
+          "heading": "Services and prices",
+          "groups": [
+            {
+              "title": "Barbering",
+              "items": [
+                {
+                  "name": "Classic Cut",
+                  "description": "Clipper or scissors, with line-up.",
+                  "price": {
+                    "amount": 5000,
+                    "currency": "NGN"
+                  },
+                  "detail": "About 30 minutes"
+                },
+                {
+                  "name": "Skin Fade",
+                  "description": "A skin fade.",
+                  "price": {
+                    "amount": 6000,
+                    "currency": "NGN"
+                  },
+                  "detail": "About 40 minutes"
+                },
+                {
+                  "name": "Beard Trim and Shape",
+                  "description": "Beard trim and shaping.",
+                  "price": {
+                    "amount": 3000,
+                    "currency": "NGN"
+                  },
+                  "detail": "About 15 minutes"
+                },
+                {
+                  "name": "Cut and Beard",
+                  "description": "A cut with beard service.",
+                  "price": {
+                    "amount": 7500,
+                    "currency": "NGN"
+                  },
+                  "detail": "About 50 minutes"
+                },
+                {
+                  "name": "Kids Cut (under 12)",
+                  "description": "A cut for children under 12.",
+                  "price": {
+                    "amount": 4000,
+                    "currency": "NGN"
+                  },
+                  "detail": "About 25 minutes"
+                },
+                {
+                  "name": "Home Service (weekends)",
+                  "description": "We come to you within Lekki and Ajah.",
+                  "price": {
+                    "amount": 15000,
+                    "currency": "NGN"
+                  },
+                  "detail": "Weekends"
+                }
+              ]
+            }
+          ],
+          "cta": {
+            "label": "Book on WhatsApp",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hi, I'd like to book a service at Sharp Edge Barbers."
+            }
+          }
+        },
+        {
+          "id": "services-book",
+          "tone": "inverted",
+          "eyebrow": "Walk in or book ahead",
+          "type": "cta_banner",
+          "variant": "centered",
+          "heading": "Ready for your next cut?",
+          "body": "Walk-ins are welcome. Booking on WhatsApp saves you waiting.",
+          "cta": {
+            "label": "Book on WhatsApp",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hi, I'd like to book a service at Sharp Edge Barbers."
+            }
+          },
+          "secondaryCta": {
+            "label": "Ask a question",
+            "action": {
+              "kind": "chat",
+              "prompt": "Can you help me choose a service or check availability?"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

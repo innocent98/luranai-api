@@ -1,0 +1,374 @@
+{
+  "schema_version": 1,
+  "slug": "stayeasy-apartments",
+  "meta": {
+    "name": "StayEasy Apartments",
+    "tagline": "Furnished short stays in Lagos",
+    "description": "Short-let apartments in Lekki, Victoria Island and Ikoyi for visitors, business travellers and expats.",
+    "locale": "en",
+    "currency": "NGN"
+  },
+  "theme": {
+    "style": "atelier",
+    "fonts": "editorial-serif",
+    "palette": {
+      "primary": "#1c2d4f",
+      "accent": "#a77f35",
+      "background": "#f6f3ec",
+      "surface": "#e8e3d6",
+      "text": "#171b24",
+      "muted": "#555a66"
+    },
+    "radius": "sm",
+    "density": "spacious",
+    "buttons": "solid",
+    "motion": "subtle"
+  },
+  "nav": [
+    {
+      "label": "Home",
+      "pageSlug": ""
+    },
+    {
+      "label": "Apartments",
+      "pageSlug": "properties"
+    }
+  ],
+  "headerCta": {
+    "label": "Book on WhatsApp",
+    "action": {
+      "kind": "whatsapp",
+      "message": "Hello, I’d like to ask about booking an apartment."
+    }
+  },
+  "contact": {
+    "whatsapp": "2348000000271",
+    "phone": "+234 800 000 0272",
+    "email": "book@stayeasy.example.com",
+    "hours": [
+      {
+        "days": "Daily",
+        "hours": "8am-10pm"
+      }
+    ],
+    "social": []
+  },
+  "chat": {
+    "enabled": true,
+    "greeting": "Have a question about an apartment or your stay? Ask us here."
+  },
+  "commerce": {
+    "checkout": false
+  },
+  "footer": {
+    "note": "Lagos",
+    "showPoweredBy": true
+  },
+  "pages": [
+    {
+      "id": "home",
+      "slug": "",
+      "title": "StayEasy Apartments",
+      "description": "Furnished short-let apartments in Lagos for visitors, business travellers and expats.",
+      "sections": [
+        {
+          "id": "home-hero",
+          "tone": "default",
+          "eyebrow": "Short stays in Lagos",
+          "type": "hero",
+          "variant": "editorial",
+          "heading": "A considered stay in Lagos",
+          "subheading": "Furnished apartments in Lekki and Victoria Island, with options in Ikoyi.",
+          "primaryCta": {
+            "label": "Book on WhatsApp",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello, I’d like to ask about booking an apartment."
+            }
+          },
+          "secondaryCta": {
+            "label": "Explore apartments",
+            "action": {
+              "kind": "anchor",
+              "sectionId": "home-apartments"
+            }
+          },
+          "image": {
+            "src": "https://picsum.photos/seed/stay-1/1200/800",
+            "alt": "Apartment image provided for StayEasy Apartments"
+          }
+        },
+        {
+          "id": "home-apartments",
+          "tone": "default",
+          "eyebrow": "Places to stay",
+          "type": "product_grid",
+          "variant": "cards",
+          "heading": "Find your Lagos apartment",
+          "subheading": "See nightly rates and details for each apartment.",
+          "columns": 2,
+          "items": [
+            {
+              "id": "studio-lekki-phase-1",
+              "name": "Studio, Lekki Phase 1",
+              "description": "Per night. Sleeps 2.",
+              "price": {
+                "amount": 55000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/stay-1/800/800",
+                "alt": "Studio apartment listing in Lekki Phase 1"
+              }
+            },
+            {
+              "id": "one-bedroom-lekki-phase-1",
+              "name": "1 Bedroom, Lekki Phase 1",
+              "description": "Per night. Sleeps 2.",
+              "price": {
+                "amount": 70000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/stay-2/800/800",
+                "alt": "One-bedroom apartment listing in Lekki Phase 1"
+              }
+            },
+            {
+              "id": "two-bedroom-victoria-island",
+              "name": "2 Bedroom, Victoria Island",
+              "description": "Per night. Sleeps 4.",
+              "price": {
+                "amount": 110000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/stay-3/800/800",
+                "alt": "Two-bedroom apartment listing in Victoria Island"
+              }
+            },
+            {
+              "id": "three-bedroom-penthouse-ikoyi",
+              "name": "3 Bedroom Penthouse, Ikoyi",
+              "description": "Per night. Sleeps 6.",
+              "price": {
+                "amount": 220000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/stay-4/800/800",
+                "alt": "Three-bedroom penthouse listing in Ikoyi"
+              }
+            }
+          ],
+          "itemAction": "whatsapp",
+          "itemActionLabel": "Ask about this apartment"
+        },
+        {
+          "id": "home-stay-details",
+          "tone": "surface",
+          "eyebrow": "The essentials",
+          "type": "feature_list",
+          "variant": "icons",
+          "heading": "A stay with the practical details in place",
+          "subheading": "Check the listing for apartment-specific information.",
+          "items": [
+            {
+              "icon": "map-pin",
+              "title": "Lagos locations",
+              "body": "Apartments in Lekki and Victoria Island, with an option in Ikoyi."
+            },
+            {
+              "icon": "check",
+              "title": "Furnished apartments",
+              "body": "Short-let apartments furnished for visitors, business travellers and expats."
+            },
+            {
+              "icon": "refresh",
+              "title": "Backup power and water",
+              "body": "Apartments have backup power and water supply. Details are on each listing."
+            }
+          ]
+        },
+        {
+          "id": "home-about",
+          "tone": "default",
+          "eyebrow": "StayEasy Apartments",
+          "type": "about",
+          "variant": "split",
+          "heading": "A short stay, made easier to plan",
+          "paragraphs": [
+            "StayEasy Apartments offers furnished short-let accommodation in Lagos for visitors, business travellers and expats.",
+            "Compare the apartment options, check each listing’s details and message us on WhatsApp to ask about a booking."
+          ]
+        },
+        {
+          "id": "home-reviews",
+          "tone": "primary",
+          "eyebrow": "Guest feedback",
+          "type": "testimonials",
+          "variant": "quote",
+          "heading": "A guest’s note",
+          "items": [
+            {
+              "quote": "Clean apartment, easy check-in. Host replied quickly.",
+              "author": "Sam W.",
+              "rating": 5
+            }
+          ]
+        },
+        {
+          "id": "home-faq",
+          "tone": "surface",
+          "eyebrow": "Good to know",
+          "type": "faq",
+          "variant": "accordion",
+          "heading": "Before you book",
+          "items": [
+            {
+              "q": "Is there power and water?",
+              "a": "Apartments have backup power and water supply. Details are on each listing."
+            },
+            {
+              "q": "What is the minimum stay?",
+              "a": "Minimum stay is 2 nights."
+            }
+          ]
+        },
+        {
+          "id": "home-booking",
+          "tone": "inverted",
+          "eyebrow": "Planning a stay?",
+          "type": "cta_banner",
+          "variant": "split",
+          "heading": "Ask us about an apartment",
+          "body": "Message us on WhatsApp to discuss a booking, or use chat if you have a question.",
+          "cta": {
+            "label": "Book on WhatsApp",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello, I’d like to ask about booking an apartment."
+            }
+          },
+          "secondaryCta": {
+            "label": "Ask a question",
+            "action": {
+              "kind": "chat",
+              "prompt": "I have a question about an apartment, availability or booking."
+            }
+          }
+        },
+        {
+          "id": "home-contact",
+          "tone": "default",
+          "eyebrow": "Get in touch",
+          "type": "contact",
+          "variant": "split",
+          "heading": "Talk through your stay",
+          "body": "Contact StayEasy Apartments about a booking or any details you need.",
+          "showMap": false,
+          "showHours": true,
+          "showWhatsappButton": true,
+          "showChatButton": true
+        }
+      ]
+    },
+    {
+      "id": "properties",
+      "slug": "properties",
+      "title": "Apartments",
+      "description": "Explore StayEasy Apartments’ short-let options in Lekki, Victoria Island and Ikoyi.",
+      "sections": [
+        {
+          "id": "properties-list",
+          "tone": "default",
+          "eyebrow": "Short-let apartments",
+          "type": "product_grid",
+          "variant": "editorial",
+          "heading": "Apartments and nightly rates",
+          "subheading": "Each listing includes its location, nightly price and occupancy detail.",
+          "columns": 2,
+          "items": [
+            {
+              "id": "properties-studio-lekki-phase-1",
+              "name": "Studio, Lekki Phase 1",
+              "description": "Per night. Sleeps 2.",
+              "price": {
+                "amount": 55000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/stay-1/800/800",
+                "alt": "Studio apartment listing in Lekki Phase 1"
+              }
+            },
+            {
+              "id": "properties-one-bedroom-lekki-phase-1",
+              "name": "1 Bedroom, Lekki Phase 1",
+              "description": "Per night. Sleeps 2.",
+              "price": {
+                "amount": 70000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/stay-2/800/800",
+                "alt": "One-bedroom apartment listing in Lekki Phase 1"
+              }
+            },
+            {
+              "id": "properties-two-bedroom-victoria-island",
+              "name": "2 Bedroom, Victoria Island",
+              "description": "Per night. Sleeps 4.",
+              "price": {
+                "amount": 110000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/stay-3/800/800",
+                "alt": "Two-bedroom apartment listing in Victoria Island"
+              }
+            },
+            {
+              "id": "properties-three-bedroom-penthouse-ikoyi",
+              "name": "3 Bedroom Penthouse, Ikoyi",
+              "description": "Per night. Sleeps 6.",
+              "price": {
+                "amount": 220000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/stay-4/800/800",
+                "alt": "Three-bedroom penthouse listing in Ikoyi"
+              }
+            }
+          ],
+          "itemAction": "whatsapp",
+          "itemActionLabel": "Ask about this apartment"
+        },
+        {
+          "id": "properties-enquiry",
+          "tone": "inverted",
+          "eyebrow": "Ready to plan?",
+          "type": "cta_banner",
+          "variant": "centered",
+          "heading": "Ask about booking your stay",
+          "body": "Message us on WhatsApp with the apartment you have in mind.",
+          "cta": {
+            "label": "Book on WhatsApp",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello, I’d like to ask about booking an apartment."
+            }
+          },
+          "secondaryCta": {
+            "label": "Ask a question",
+            "action": {
+              "kind": "chat",
+              "prompt": "I have a question about an apartment or booking."
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

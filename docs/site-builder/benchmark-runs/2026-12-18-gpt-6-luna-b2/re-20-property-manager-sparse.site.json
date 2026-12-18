@@ -1,0 +1,216 @@
+{
+  "schema_version": 1,
+  "slug": "oyo-landlord-care",
+  "meta": {
+    "name": "Oyo Landlord Care",
+    "tagline": "Rental property management in Ibadan",
+    "description": "Rental property management and rent collection for landlords in Ibadan.",
+    "locale": "en",
+    "currency": "NGN"
+  },
+  "theme": {
+    "style": "slate",
+    "fonts": "modern-sans",
+    "palette": {
+      "primary": "#2c2f33",
+      "accent": "#b0603f",
+      "background": "#f5f2ee",
+      "surface": "#e6e0d9",
+      "text": "#1c1d1f",
+      "muted": "#5b5d60"
+    },
+    "radius": "md",
+    "density": "comfortable",
+    "buttons": "solid",
+    "motion": "subtle"
+  },
+  "nav": [
+    {
+      "label": "Home",
+      "pageSlug": ""
+    },
+    {
+      "label": "Landlords",
+      "pageSlug": "landlords"
+    }
+  ],
+  "headerCta": {
+    "label": "Ask us a question",
+    "action": {
+      "kind": "chat",
+      "prompt": "I’m a landlord in Ibadan. How can you help manage my rental property?"
+    }
+  },
+  "contact": {
+    "phone": "+234 800 000 0281",
+    "hours": [],
+    "social": []
+  },
+  "chat": {
+    "enabled": true,
+    "greeting": "Hello. What would you like to know about rental property management in Ibadan?"
+  },
+  "commerce": {
+    "checkout": false
+  },
+  "footer": {
+    "note": "Rental property management in Ibadan.",
+    "showPoweredBy": true
+  },
+  "pages": [
+    {
+      "id": "home",
+      "slug": "",
+      "title": "Home",
+      "description": "Rental property management and rent collection for landlords in Ibadan.",
+      "sections": [
+        {
+          "id": "home-hero",
+          "tone": "default",
+          "eyebrow": "Property management · Ibadan",
+          "type": "hero",
+          "variant": "editorial",
+          "heading": "Rental management, handled in Ibadan",
+          "subheading": "Oyo Landlord Care manages rental properties and collects rent for landlords.",
+          "primaryCta": {
+            "label": "Ask about management",
+            "action": {
+              "kind": "chat",
+              "prompt": "I’m a landlord in Ibadan. I’d like to ask about rental property management."
+            }
+          },
+          "secondaryCta": {
+            "label": "Call us",
+            "action": {
+              "kind": "call"
+            }
+          }
+        },
+        {
+          "id": "home-services",
+          "tone": "surface",
+          "eyebrow": "For landlords",
+          "type": "feature_list",
+          "variant": "list",
+          "heading": "A clear focus for your rental property",
+          "subheading": "Management and rent collection for landlords in Ibadan.",
+          "items": [
+            {
+              "icon": "map-pin",
+              "title": "Based on Ibadan rentals",
+              "body": "The agency manages rental properties in Ibadan."
+            },
+            {
+              "icon": "check",
+              "title": "Rental property management",
+              "body": "Oyo Landlord Care manages rental properties for landlords."
+            },
+            {
+              "icon": "credit-card",
+              "title": "Rent collection",
+              "body": "Rent collection is part of the service for landlords."
+            }
+          ]
+        },
+        {
+          "id": "home-about",
+          "tone": "default",
+          "eyebrow": "Oyo Landlord Care",
+          "type": "about",
+          "variant": "split",
+          "heading": "Support for landlords in Ibadan",
+          "paragraphs": [
+            "Oyo Landlord Care manages rental properties in Ibadan and collects rent for landlords.",
+            "For questions about your property, start a conversation or call the agency."
+          ]
+        },
+        {
+          "id": "home-enquiry",
+          "tone": "primary",
+          "eyebrow": "Start a conversation",
+          "type": "cta_banner",
+          "variant": "centered",
+          "heading": "Talk through your rental property needs",
+          "body": "Ask about property management and rent collection in Ibadan.",
+          "cta": {
+            "label": "Ask us a question",
+            "action": {
+              "kind": "chat",
+              "prompt": "I’m a landlord in Ibadan. I’d like to discuss management and rent collection for my rental property."
+            }
+          },
+          "secondaryCta": {
+            "label": "Call us",
+            "action": {
+              "kind": "call"
+            }
+          }
+        },
+        {
+          "id": "home-contact",
+          "tone": "surface",
+          "eyebrow": "Get in touch",
+          "type": "contact",
+          "variant": "card",
+          "heading": "Contact Oyo Landlord Care",
+          "body": "Call or send a message with your question about rental property management in Ibadan.",
+          "showMap": false,
+          "showHours": false,
+          "showWhatsappButton": false,
+          "showChatButton": true
+        }
+      ]
+    },
+    {
+      "id": "landlords",
+      "slug": "landlords",
+      "title": "Landlords",
+      "description": "Property management and rent collection for landlords in Ibadan.",
+      "sections": [
+        {
+          "id": "landlords-services",
+          "tone": "surface",
+          "eyebrow": "For property owners",
+          "type": "feature_list",
+          "variant": "cards",
+          "heading": "Management for rental properties",
+          "subheading": "Oyo Landlord Care manages rental properties in Ibadan and collects rent for landlords.",
+          "items": [
+            {
+              "icon": "check",
+              "title": "Property management",
+              "body": "Rental properties in Ibadan are managed for landlords."
+            },
+            {
+              "icon": "credit-card",
+              "title": "Rent collection",
+              "body": "The service includes collecting rent for landlords."
+            }
+          ]
+        },
+        {
+          "id": "landlords-enquiry",
+          "tone": "primary",
+          "eyebrow": "Tell us about your property",
+          "type": "cta_banner",
+          "variant": "split",
+          "heading": "Discuss rental management in Ibadan",
+          "body": "Send a question about your property and the management support you need.",
+          "cta": {
+            "label": "Ask about management",
+            "action": {
+              "kind": "chat",
+              "prompt": "I’m a landlord in Ibadan. I’d like to discuss management and rent collection for my rental property."
+            }
+          },
+          "secondaryCta": {
+            "label": "Call us",
+            "action": {
+              "kind": "call"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

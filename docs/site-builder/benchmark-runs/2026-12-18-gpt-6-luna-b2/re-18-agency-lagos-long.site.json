@@ -1,0 +1,966 @@
+{
+  "schema_version": 1,
+  "slug": "harbourline-properties",
+  "meta": {
+    "name": "Harbourline Properties",
+    "tagline": "Lagos property, clearly presented.",
+    "description": "Browse Lagos homes, land, commercial spaces and short-lets, or ask Harbourline Properties about property management.",
+    "locale": "en",
+    "currency": "NGN"
+  },
+  "theme": {
+    "style": "atelier",
+    "fonts": "editorial-serif",
+    "palette": {
+      "primary": "#0f3d3e",
+      "accent": "#c8a951",
+      "background": "#f6f3ec",
+      "surface": "#e8e3d6",
+      "text": "#171b24",
+      "muted": "#555a66"
+    },
+    "radius": "sm",
+    "density": "spacious",
+    "buttons": "solid",
+    "motion": "subtle"
+  },
+  "nav": [
+    {
+      "label": "Home",
+      "pageSlug": ""
+    },
+    {
+      "label": "Properties",
+      "pageSlug": "properties"
+    },
+    {
+      "label": "Sell or let",
+      "pageSlug": "list-with-us"
+    }
+  ],
+  "headerCta": {
+    "label": "Arrange a viewing",
+    "action": {
+      "kind": "whatsapp",
+      "message": "Hello Harbourline Properties, I would like to arrange a viewing. Please let me know how to proceed."
+    }
+  },
+  "contact": {
+    "whatsapp": "2348000000261",
+    "phone": "+234 800 000 0262",
+    "email": "enquiries@harbourline.example.com",
+    "address": "Adeola Odeku Street, Victoria Island, Lagos",
+    "hours": [
+      {
+        "days": "Mon-Fri",
+        "hours": "9am-6pm"
+      },
+      {
+        "days": "Sat",
+        "hours": "10am-3pm"
+      }
+    ],
+    "social": [
+      {
+        "network": "instagram",
+        "url": "https://instagram.com/harbourlineprops"
+      }
+    ]
+  },
+  "chat": {
+    "enabled": true,
+    "greeting": "Looking for a property in Lagos? Ask us about listings, inspections or property management."
+  },
+  "commerce": {
+    "checkout": false
+  },
+  "footer": {
+    "note": "Victoria Island, Lagos",
+    "showPoweredBy": true
+  },
+  "pages": [
+    {
+      "id": "home",
+      "slug": "",
+      "title": "Home",
+      "description": "Explore property to rent or buy across Lagos, from homes and land to commercial spaces.",
+      "sections": [
+        {
+          "id": "home-hero",
+          "tone": "default",
+          "eyebrow": "HARBOURLINE PROPERTIES · LAGOS",
+          "type": "hero",
+          "variant": "editorial",
+          "heading": "Find your next place in Lagos.",
+          "subheading": "Browse homes, land, commercial spaces and short-lets, with property management and valuation services too.",
+          "primaryCta": {
+            "label": "Arrange a viewing",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello Harbourline Properties, I would like to arrange a viewing. Please let me know how to proceed."
+            }
+          },
+          "secondaryCta": {
+            "label": "Browse properties",
+            "action": {
+              "kind": "anchor",
+              "sectionId": "home-featured"
+            }
+          },
+          "image": {
+            "src": "https://picsum.photos/seed/harbour-1/1200/800",
+            "alt": "Property listing image for Harbourline Properties"
+          },
+          "badges": []
+        },
+        {
+          "id": "home-featured",
+          "tone": "default",
+          "eyebrow": "A PLACE TO START",
+          "type": "product_grid",
+          "variant": "editorial",
+          "heading": "A selection of Lagos listings",
+          "subheading": "Explore a few of the homes and spaces available to enquire about.",
+          "columns": 2,
+          "items": [
+            {
+              "id": "home-lekki-flat",
+              "name": "3 Bedroom Flat, Lekki Phase 1",
+              "description": "For rent per year. Serviced, 24 hour power.",
+              "price": {
+                "amount": 4500000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/harbour-1/800/800",
+                "alt": "Listing image for a 3 Bedroom Flat in Lekki Phase 1"
+              },
+              "badge": "For rent",
+              "offeringId": "3 Bedroom Flat, Lekki Phase 1"
+            },
+            {
+              "id": "home-ajah-duplex",
+              "name": "4 Bedroom Duplex, Ajah",
+              "description": "For sale. BQ, gated estate.",
+              "price": {
+                "amount": 85000000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/harbour-4/800/800",
+                "alt": "Listing image for a 4 Bedroom Duplex in Ajah"
+              },
+              "badge": "For sale",
+              "offeringId": "4 Bedroom Duplex, Ajah"
+            },
+            {
+              "id": "home-ibeju-land",
+              "name": "Land 600sqm, Ibeju-Lekki",
+              "description": "For sale. Dry land. Survey and deed available.",
+              "price": {
+                "amount": 18000000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/harbour-8/800/800",
+                "alt": "Listing image for Land 600sqm in Ibeju-Lekki"
+              },
+              "badge": "Land",
+              "offeringId": "Land 600sqm, Ibeju-Lekki"
+            },
+            {
+              "id": "home-victoria-office",
+              "name": "Office Space 120sqm, Victoria Island",
+              "description": "For rent per year.",
+              "price": {
+                "amount": 12000000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/harbour-11/800/800",
+                "alt": "Listing image for Office Space 120sqm in Victoria Island"
+              },
+              "badge": "Commercial",
+              "offeringId": "Office Space 120sqm, Victoria Island"
+            }
+          ],
+          "itemAction": "whatsapp",
+          "itemActionLabel": "Ask about this property"
+        },
+        {
+          "id": "home-how",
+          "tone": "surface",
+          "eyebrow": "PRACTICAL SUPPORT",
+          "type": "feature_list",
+          "variant": "icons",
+          "heading": "From search to next steps",
+          "subheading": "Browse by property type, then get in touch to ask about a listing or the support you need.",
+          "items": [
+            {
+              "icon": "map-pin",
+              "title": "Lagos listings",
+              "body": "Homes, land and commercial spaces in locations across Lagos."
+            },
+            {
+              "icon": "message-circle",
+              "title": "Inspection scheduling",
+              "body": "Inspections are scheduled for every listing."
+            },
+            {
+              "icon": "shield",
+              "title": "Land checks",
+              "body": "We help coordinate survey and title checks with your lawyer."
+            },
+            {
+              "icon": "check",
+              "title": "Property services",
+              "body": "Ask about valuation, property management, tenant screening and inspections."
+            }
+          ]
+        },
+        {
+          "id": "home-about",
+          "tone": "default",
+          "eyebrow": "ABOUT HARBOURLINE",
+          "type": "about",
+          "variant": "split",
+          "heading": "Property options, in one place",
+          "paragraphs": [
+            "Harbourline Properties is a Lagos real estate agency listing property for rent and sale, land, commercial spaces and short-lets.",
+            "The agency also offers property management and related services. Tell us what you are looking for, or what support you need with a property."
+          ],
+          "image": {
+            "src": "https://picsum.photos/seed/harbour-2/1200/800",
+            "alt": "Property listing image for Harbourline Properties"
+          },
+          "stats": []
+        },
+        {
+          "id": "home-reviews",
+          "tone": "primary",
+          "eyebrow": "CLIENT NOTES",
+          "type": "testimonials",
+          "variant": "cards",
+          "heading": "Experiences with Harbourline",
+          "items": [
+            {
+              "quote": "Found a 3 bedroom in Lekki in one week. Inspections were organised.",
+              "author": "Mr. Okonkwo",
+              "role": "",
+              "rating": 5
+            },
+            {
+              "quote": "They helped me list my duplex and found a tenant quickly.",
+              "author": "Dr. Salami",
+              "role": "",
+              "rating": 4
+            }
+          ]
+        },
+        {
+          "id": "home-faq",
+          "tone": "surface",
+          "eyebrow": "COMMON QUESTIONS",
+          "type": "faq",
+          "variant": "accordion",
+          "heading": "Before you enquire",
+          "items": [
+            {
+              "q": "Do you charge agency fees?",
+              "a": "Agency fees follow standard Lagos practice and are discussed before inspection."
+            },
+            {
+              "q": "Can I inspect before paying?",
+              "a": "Yes, we schedule inspections for every listing."
+            },
+            {
+              "q": "Do you verify land documents?",
+              "a": "We help coordinate survey and title checks with your lawyer."
+            }
+          ]
+        },
+        {
+          "id": "home-viewing-banner",
+          "tone": "inverted",
+          "eyebrow": "MAKE AN ENQUIRY",
+          "type": "cta_banner",
+          "variant": "split",
+          "heading": "Have a listing in mind?",
+          "body": "Send us the property name and we can help with your enquiry.",
+          "cta": {
+            "label": "Arrange a viewing",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello Harbourline Properties, I would like to arrange a viewing. The property I am interested in is:"
+            }
+          },
+          "secondaryCta": {
+            "label": "Ask a question",
+            "action": {
+              "kind": "chat",
+              "prompt": "I have a question about a listing, inspection or property service."
+            }
+          }
+        },
+        {
+          "id": "home-contact",
+          "tone": "default",
+          "eyebrow": "GET IN TOUCH",
+          "type": "contact",
+          "variant": "split",
+          "heading": "Talk property with us",
+          "body": "Contact Harbourline Properties about a listing, inspection or property service.",
+          "showMap": true,
+          "showHours": true,
+          "showWhatsappButton": true,
+          "showChatButton": true
+        }
+      ]
+    },
+    {
+      "id": "properties",
+      "slug": "properties",
+      "title": "Properties",
+      "description": "Browse homes for rent and sale, land, commercial spaces, short-lets and property services.",
+      "sections": [
+        {
+          "id": "properties-hero",
+          "tone": "primary",
+          "eyebrow": "LAGOS LISTINGS",
+          "type": "hero",
+          "variant": "centered",
+          "heading": "Browse by property type",
+          "subheading": "Explore rent, sale, land, commercial spaces, short-lets and services. Ask us about a listing or arrange an inspection.",
+          "primaryCta": {
+            "label": "Ask about a listing",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello Harbourline Properties, I would like to ask about a listing."
+            }
+          },
+          "secondaryCta": {
+            "label": "Ask a question",
+            "action": {
+              "kind": "chat",
+              "prompt": "I have a question about availability, a property or a service."
+            }
+          },
+          "image": {
+            "src": "https://picsum.photos/seed/harbour-4/1200/800",
+            "alt": "Property listing image for Harbourline Properties"
+          },
+          "badges": []
+        },
+        {
+          "id": "properties-rent",
+          "tone": "default",
+          "eyebrow": "FOR RENT",
+          "type": "product_grid",
+          "variant": "cards",
+          "heading": "Homes to rent",
+          "subheading": "Rental listings across Lagos.",
+          "columns": 3,
+          "items": [
+            {
+              "id": "prop-lekki-rent",
+              "name": "3 Bedroom Flat, Lekki Phase 1",
+              "description": "For rent per year. Serviced, 24 hour power.",
+              "price": {
+                "amount": 4500000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/harbour-1/800/800",
+                "alt": "Listing image for a 3 Bedroom Flat in Lekki Phase 1"
+              },
+              "badge": "For rent",
+              "offeringId": "3 Bedroom Flat, Lekki Phase 1"
+            },
+            {
+              "id": "prop-yaba-rent",
+              "name": "2 Bedroom Flat, Yaba",
+              "description": "For rent per year. Tiled, fenced compound.",
+              "price": {
+                "amount": 2800000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/harbour-2/800/800",
+                "alt": "Listing image for a 2 Bedroom Flat in Yaba"
+              },
+              "badge": "For rent",
+              "offeringId": "2 Bedroom Flat, Yaba"
+            },
+            {
+              "id": "prop-ikoyi-studio",
+              "name": "Studio Apartment, Ikoyi",
+              "description": "For rent per year. Furnished.",
+              "price": {
+                "amount": 6000000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/harbour-3/800/800",
+                "alt": "Listing image for a Studio Apartment in Ikoyi"
+              },
+              "badge": "For rent",
+              "offeringId": "Studio Apartment, Ikoyi"
+            },
+            {
+              "id": "prop-surulere-flat",
+              "name": "1 Bedroom Mini Flat, Surulere",
+              "description": "For rent per year.",
+              "price": {
+                "amount": 1200000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/harbour-7/800/800",
+                "alt": "Listing image for a 1 Bedroom Mini Flat in Surulere"
+              },
+              "badge": "For rent",
+              "offeringId": "1 Bedroom Mini Flat, Surulere"
+            },
+            {
+              "id": "prop-magodo-flat",
+              "name": "2 Bedroom Flat, Magodo",
+              "description": "For rent per year.",
+              "price": {
+                "amount": 3200000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/harbour-12/800/800",
+                "alt": "Listing image for a 2 Bedroom Flat in Magodo"
+              },
+              "badge": "For rent",
+              "offeringId": "2 Bedroom Flat, Magodo"
+            },
+            {
+              "id": "prop-akoka-self-contain",
+              "name": "Self-contain, Akoka",
+              "description": "For rent per year.",
+              "price": {
+                "amount": 650000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/harbour-14/800/800",
+                "alt": "Listing image for a Self-contain in Akoka"
+              },
+              "badge": "For rent",
+              "offeringId": "Self-contain, Akoka"
+            },
+            {
+              "id": "prop-gbagada-flat",
+              "name": "3 Bedroom Flat, Gbagada",
+              "description": "For rent per year.",
+              "price": {
+                "amount": 3000000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/harbour-18/800/800",
+                "alt": "Listing image for a 3 Bedroom Flat in Gbagada"
+              },
+              "badge": "For rent",
+              "offeringId": "3 Bedroom Flat, Gbagada"
+            },
+            {
+              "id": "prop-ikeja-flat",
+              "name": "2 Bedroom Flat, Ikeja GRA",
+              "description": "For rent per year.",
+              "price": {
+                "amount": 4200000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/harbour-19/800/800",
+                "alt": "Listing image for a 2 Bedroom Flat in Ikeja GRA"
+              },
+              "badge": "For rent",
+              "offeringId": "2 Bedroom Flat, Ikeja GRA"
+            }
+          ],
+          "itemAction": "whatsapp",
+          "itemActionLabel": "Ask about this property"
+        },
+        {
+          "id": "properties-sale",
+          "tone": "surface",
+          "eyebrow": "FOR SALE",
+          "type": "product_grid",
+          "variant": "cards",
+          "heading": "Homes for sale",
+          "subheading": "Browse houses and apartments listed for sale.",
+          "columns": 3,
+          "items": [
+            {
+              "id": "prop-ajah-duplex",
+              "name": "4 Bedroom Duplex, Ajah",
+              "description": "For sale. BQ, gated estate.",
+              "price": {
+                "amount": 85000000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/harbour-4/800/800",
+                "alt": "Listing image for a 4 Bedroom Duplex in Ajah"
+              },
+              "badge": "For sale",
+              "offeringId": "4 Bedroom Duplex, Ajah"
+            },
+            {
+              "id": "prop-chevron-terrace",
+              "name": "3 Bedroom Terrace, Chevron",
+              "description": "For sale. Gated estate.",
+              "price": {
+                "amount": 62000000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/harbour-5/800/800",
+                "alt": "Listing image for a 3 Bedroom Terrace in Chevron"
+              },
+              "badge": "For sale",
+              "offeringId": "3 Bedroom Terrace, Chevron"
+            },
+            {
+              "id": "prop-banana-detached",
+              "name": "5 Bedroom Detached, Banana Island",
+              "description": "For sale. Pool and BQ.",
+              "price": {
+                "amount": 450000000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/harbour-6/800/800",
+                "alt": "Listing image for a 5 Bedroom Detached in Banana Island"
+              },
+              "badge": "For sale",
+              "offeringId": "5 Bedroom Detached, Banana Island"
+            },
+            {
+              "id": "prop-ikorodu-bungalow",
+              "name": "3 Bedroom Bungalow, Ikorodu",
+              "description": "For sale.",
+              "price": {
+                "amount": 35000000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/harbour-13/800/800",
+                "alt": "Listing image for a 3 Bedroom Bungalow in Ikorodu"
+              },
+              "badge": "For sale",
+              "offeringId": "3 Bedroom Bungalow, Ikorodu"
+            },
+            {
+              "id": "prop-magodo-semidetached",
+              "name": "4 Bedroom Semi-detached, Magodo",
+              "description": "For sale.",
+              "price": {
+                "amount": 95000000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/harbour-15/800/800",
+                "alt": "Listing image for a 4 Bedroom Semi-detached in Magodo"
+              },
+              "badge": "For sale",
+              "offeringId": "4 Bedroom Semi-detached, Magodo"
+            },
+            {
+              "id": "prop-oniru-penthouse",
+              "name": "Penthouse, Oniru",
+              "description": "For sale.",
+              "price": {
+                "amount": 280000000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/harbour-20/800/800",
+                "alt": "Listing image for a Penthouse in Oniru"
+              },
+              "badge": "For sale",
+              "offeringId": "Penthouse, Oniru"
+            }
+          ],
+          "itemAction": "whatsapp",
+          "itemActionLabel": "Ask about this property"
+        },
+        {
+          "id": "properties-land",
+          "tone": "default",
+          "eyebrow": "LAND",
+          "type": "product_grid",
+          "variant": "editorial",
+          "heading": "Land listings",
+          "subheading": "Land for sale in Ibeju-Lekki, Epe and the Lekki Free Zone axis.",
+          "columns": 3,
+          "items": [
+            {
+              "id": "prop-land-ibeju",
+              "name": "Land 600sqm, Ibeju-Lekki",
+              "description": "For sale. Dry land. Survey and deed available.",
+              "price": {
+                "amount": 18000000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/harbour-8/800/800",
+                "alt": "Listing image for Land 600sqm in Ibeju-Lekki"
+              },
+              "badge": "Land",
+              "offeringId": "Land 600sqm, Ibeju-Lekki"
+            },
+            {
+              "id": "prop-land-epe",
+              "name": "Land 450sqm, Epe",
+              "description": "For sale. Estate layout.",
+              "price": {
+                "amount": 9000000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/harbour-9/800/800",
+                "alt": "Listing image for Land 450sqm in Epe"
+              },
+              "badge": "Land",
+              "offeringId": "Land 450sqm, Epe"
+            },
+            {
+              "id": "prop-land-free-zone",
+              "name": "Land 1000sqm, Lekki Free Zone axis",
+              "description": "For sale.",
+              "price": {
+                "amount": 45000000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/harbour-17/800/800",
+                "alt": "Listing image for Land 1000sqm in the Lekki Free Zone axis"
+              },
+              "badge": "Land",
+              "offeringId": "Land 1000sqm, Lekki Free Zone axis"
+            }
+          ],
+          "itemAction": "whatsapp",
+          "itemActionLabel": "Ask about this property"
+        },
+        {
+          "id": "properties-commercial",
+          "tone": "surface",
+          "eyebrow": "COMMERCIAL",
+          "type": "product_grid",
+          "variant": "cards",
+          "heading": "Work and business spaces",
+          "subheading": "Commercial listings across Lagos and Agbara.",
+          "columns": 3,
+          "items": [
+            {
+              "id": "prop-computer-shop",
+              "name": "Commercial Shop, Computer Village",
+              "description": "For rent per year.",
+              "price": {
+                "amount": 5000000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/harbour-10/800/800",
+                "alt": "Listing image for a Commercial Shop in Computer Village"
+              },
+              "badge": "Commercial",
+              "offeringId": "Commercial Shop, Computer Village"
+            },
+            {
+              "id": "prop-victoria-office",
+              "name": "Office Space 120sqm, Victoria Island",
+              "description": "For rent per year.",
+              "price": {
+                "amount": 12000000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/harbour-11/800/800",
+                "alt": "Listing image for Office Space 120sqm in Victoria Island"
+              },
+              "badge": "Commercial",
+              "offeringId": "Office Space 120sqm, Victoria Island"
+            },
+            {
+              "id": "prop-agbara-warehouse",
+              "name": "Warehouse 500sqm, Agbara",
+              "description": "For rent per year.",
+              "price": {
+                "amount": 8000000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/harbour-16/800/800",
+                "alt": "Listing image for Warehouse 500sqm in Agbara"
+              },
+              "badge": "Commercial",
+              "offeringId": "Warehouse 500sqm, Agbara"
+            },
+            {
+              "id": "prop-yaba-cowork",
+              "name": "Co-working Desk, Yaba (per month)",
+              "description": "Desk in shared office.",
+              "price": {
+                "amount": 45000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/harbour-21/800/800",
+                "alt": "Listing image for a Co-working Desk in Yaba"
+              },
+              "badge": "Commercial",
+              "offeringId": "Co-working Desk, Yaba (per month)"
+            }
+          ],
+          "itemAction": "whatsapp",
+          "itemActionLabel": "Ask about this property"
+        },
+        {
+          "id": "properties-shortlets",
+          "tone": "default",
+          "eyebrow": "SHORT-LET",
+          "type": "product_grid",
+          "variant": "cards",
+          "heading": "Short-let stays",
+          "subheading": "Ask about the Lekki and Victoria Island options.",
+          "columns": 2,
+          "items": [
+            {
+              "id": "prop-shortlet-lekki",
+              "name": "Short-let, 1 Bedroom Lekki (per night)",
+              "description": "",
+              "price": {
+                "amount": 65000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/harbour-27/800/800",
+                "alt": "Listing image for a 1 Bedroom short-let in Lekki"
+              },
+              "badge": "Short-let",
+              "offeringId": "Short-let, 1 Bedroom Lekki (per night)"
+            },
+            {
+              "id": "prop-shortlet-vi",
+              "name": "Short-let, 2 Bedroom VI (per night)",
+              "description": "",
+              "price": {
+                "amount": 95000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/harbour-28/800/800",
+                "alt": "Listing image for a 2 Bedroom short-let in Victoria Island"
+              },
+              "badge": "Short-let",
+              "offeringId": "Short-let, 2 Bedroom VI (per night)"
+            }
+          ],
+          "itemAction": "whatsapp",
+          "itemActionLabel": "Ask about this property"
+        },
+        {
+          "id": "properties-services",
+          "tone": "surface",
+          "eyebrow": "PROPERTY SERVICES",
+          "type": "product_grid",
+          "variant": "cards",
+          "heading": "Support beyond the listing",
+          "subheading": "Enquire about property management and related services.",
+          "columns": 3,
+          "items": [
+            {
+              "id": "prop-valuation",
+              "name": "Property Valuation",
+              "description": "Professional valuation report.",
+              "price": {
+                "amount": 150000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/harbour-22/800/800",
+                "alt": "Image for the Property Valuation service"
+              },
+              "badge": "Services",
+              "offeringId": "Property Valuation"
+            },
+            {
+              "id": "prop-management",
+              "name": "Property Management (per year)",
+              "description": "Fee depends on the property.",
+              "image": {
+                "src": "https://picsum.photos/seed/harbour-23/800/800",
+                "alt": "Image for the Property Management service"
+              },
+              "badge": "Services",
+              "offeringId": "Property Management (per year)"
+            },
+            {
+              "id": "prop-survey",
+              "name": "Land Survey Coordination",
+              "description": "Quoted per plot.",
+              "image": {
+                "src": "https://picsum.photos/seed/harbour-24/800/800",
+                "alt": "Image for Land Survey Coordination"
+              },
+              "badge": "Services",
+              "offeringId": "Land Survey Coordination"
+            },
+            {
+              "id": "prop-screening",
+              "name": "Tenant Screening",
+              "description": "Per applicant.",
+              "price": {
+                "amount": 25000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/harbour-25/800/800",
+                "alt": "Image for Tenant Screening"
+              },
+              "badge": "Services",
+              "offeringId": "Tenant Screening"
+            },
+            {
+              "id": "prop-move-in",
+              "name": "Move-in Inspection Report",
+              "description": "Photos and checklist.",
+              "price": {
+                "amount": 30000,
+                "currency": "NGN"
+              },
+              "image": {
+                "src": "https://picsum.photos/seed/harbour-26/800/800",
+                "alt": "Image for a Move-in Inspection Report"
+              },
+              "badge": "Services",
+              "offeringId": "Move-in Inspection Report"
+            }
+          ],
+          "itemAction": "whatsapp",
+          "itemActionLabel": "Ask about this service"
+        },
+        {
+          "id": "properties-enquiry",
+          "tone": "inverted",
+          "eyebrow": "NEXT STEP",
+          "type": "cta_banner",
+          "variant": "centered",
+          "heading": "Ready to ask about a property?",
+          "body": "Send us the listing name to enquire or arrange an inspection.",
+          "cta": {
+            "label": "Arrange a viewing",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello Harbourline Properties, I would like to arrange an inspection for this listing:"
+            }
+          },
+          "secondaryCta": {
+            "label": "Ask a question",
+            "action": {
+              "kind": "chat",
+              "prompt": "I have a question about a listing or property service."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "list-with-us",
+      "slug": "list-with-us",
+      "title": "Sell or let",
+      "description": "Ask Harbourline Properties about listing or managing your property.",
+      "sections": [
+        {
+          "id": "list-hero",
+          "tone": "default",
+          "eyebrow": "FOR PROPERTY OWNERS",
+          "type": "hero",
+          "variant": "split",
+          "heading": "Make your property the next listing.",
+          "subheading": "Harbourline lists properties for rent and sale, and offers property management and valuation services.",
+          "primaryCta": {
+            "label": "List your property",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello Harbourline Properties, I would like to discuss listing or managing my property."
+            }
+          },
+          "secondaryCta": {
+            "label": "Ask a question",
+            "action": {
+              "kind": "chat",
+              "prompt": "I have a question about listing or managing my property."
+            }
+          },
+          "image": {
+            "src": "https://picsum.photos/seed/harbour-5/1200/800",
+            "alt": "Property listing image for Harbourline Properties"
+          },
+          "badges": []
+        },
+        {
+          "id": "list-owner-support",
+          "tone": "surface",
+          "eyebrow": "OWNER SUPPORT",
+          "type": "feature_list",
+          "variant": "list",
+          "heading": "Property support to discuss",
+          "subheading": "Ask Harbourline about the services that fit your property.",
+          "items": [
+            {
+              "icon": "map-pin",
+              "title": "Listing for rent or sale",
+              "body": "Harbourline lists properties for rent and sale across its Lagos agency."
+            },
+            {
+              "icon": "check",
+              "title": "Property management",
+              "body": "Property management is available; the fee depends on the property."
+            },
+            {
+              "icon": "message-circle",
+              "title": "Valuation",
+              "body": "A professional valuation report is offered as a service."
+            },
+            {
+              "icon": "users",
+              "title": "Tenant screening",
+              "body": "Tenant screening is available per applicant."
+            }
+          ]
+        },
+        {
+          "id": "list-owner-banner",
+          "tone": "primary",
+          "eyebrow": "START A CONVERSATION",
+          "type": "cta_banner",
+          "variant": "split",
+          "heading": "Tell us about your property",
+          "body": "Message Harbourline Properties to discuss listing or property management.",
+          "cta": {
+            "label": "List your property",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello Harbourline Properties, I would like to discuss listing or managing my property. Here are the details:"
+            }
+          },
+          "secondaryCta": {
+            "label": "Ask a question",
+            "action": {
+              "kind": "chat",
+              "prompt": "I have a question about listing or managing my property."
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

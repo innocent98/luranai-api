@@ -1,0 +1,63 @@
+{
+  "brief": "re-19-shortlet-apartments",
+  "expected_blueprint": "real_estate_agency",
+  "tags": [
+    "no-brand-colour"
+  ],
+  "notices": [],
+  "metrics": {
+    "blueprint": "real_estate_agency",
+    "provider": "openai",
+    "model": "gpt-6-luna",
+    "ok": true,
+    "code": null,
+    "first_pass_valid": true,
+    "repairs": 0,
+    "lint_repairs": 0,
+    "effort_downgrades": 0,
+    "strict_level": 1,
+    "schema_fallbacks": 1,
+    "calls": 1,
+    "input_tokens": 11636,
+    "output_tokens": 3524,
+    "reasoning_tokens": 460,
+    "seconds": 21.35,
+    "usd": 0.002926,
+    "cost_unknown": false,
+    "warnings": 0,
+    "errors": 0,
+    "fixes": [
+      "contact.social: replaced with brief socials"
+    ]
+  },
+  "code": null,
+  "message": null,
+  "findings": [],
+  "evaluation": {
+    "auto_fails": [],
+    "required_missing": [],
+    "warnings": [],
+    "stats": {
+      "pages": 2,
+      "sections": 10,
+      "section_types": [
+        "about",
+        "contact",
+        "cta_banner",
+        "faq",
+        "feature_list",
+        "hero",
+        "product_grid",
+        "testimonials"
+      ],
+      "offerings_shown": 4,
+      "offerings_in_brief": 4,
+      "nav_items": 2,
+      "theme": {
+        "style": "atelier",
+        "fonts": "editorial-serif"
+      }
+    },
+    "clean": true
+  }
+}

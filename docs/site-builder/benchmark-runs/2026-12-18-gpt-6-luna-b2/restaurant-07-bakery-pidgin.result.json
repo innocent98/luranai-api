@@ -1,0 +1,65 @@
+{
+  "brief": "restaurant-07-bakery-pidgin",
+  "expected_blueprint": "restaurant",
+  "tags": [
+    "no-brand-colour"
+  ],
+  "notices": [],
+  "metrics": {
+    "blueprint": "restaurant",
+    "provider": "openai",
+    "model": "gpt-6-luna",
+    "ok": true,
+    "code": null,
+    "first_pass_valid": true,
+    "repairs": 0,
+    "lint_repairs": 0,
+    "effort_downgrades": 0,
+    "strict_level": 1,
+    "schema_fallbacks": 1,
+    "calls": 1,
+    "input_tokens": 11952,
+    "output_tokens": 4291,
+    "reasoning_tokens": 227,
+    "seconds": 26.21,
+    "usd": 0.003341,
+    "cost_unknown": false,
+    "warnings": 0,
+    "errors": 0,
+    "fixes": [
+      "contact.social: replaced with brief socials"
+    ]
+  },
+  "code": null,
+  "message": null,
+  "findings": [],
+  "evaluation": {
+    "auto_fails": [],
+    "required_missing": [],
+    "warnings": [],
+    "stats": {
+      "pages": 3,
+      "sections": 14,
+      "section_types": [
+        "about",
+        "contact",
+        "cta_banner",
+        "faq",
+        "feature_list",
+        "gallery",
+        "hero",
+        "price_list",
+        "product_grid",
+        "testimonials"
+      ],
+      "offerings_shown": 9,
+      "offerings_in_brief": 9,
+      "nav_items": 3,
+      "theme": {
+        "style": "bloom",
+        "fonts": "friendly-rounded"
+      }
+    },
+    "clean": true
+  }
+}

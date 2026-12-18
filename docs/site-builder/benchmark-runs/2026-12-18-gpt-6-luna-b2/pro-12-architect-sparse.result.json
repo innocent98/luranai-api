@@ -1,0 +1,66 @@
+{
+  "brief": "pro-12-architect-sparse",
+  "expected_blueprint": "professional_services",
+  "tags": [
+    "sparse",
+    "no-brand-colour"
+  ],
+  "notices": [],
+  "metrics": {
+    "blueprint": "professional_services",
+    "provider": "openai",
+    "model": "gpt-6-luna",
+    "ok": true,
+    "code": null,
+    "first_pass_valid": true,
+    "repairs": 0,
+    "lint_repairs": 0,
+    "effort_downgrades": 0,
+    "strict_level": 1,
+    "schema_fallbacks": 1,
+    "calls": 1,
+    "input_tokens": 11021,
+    "output_tokens": 1935,
+    "reasoning_tokens": 510,
+    "seconds": 15.19,
+    "usd": 0.00207,
+    "cost_unknown": false,
+    "warnings": 1,
+    "errors": 0,
+    "fixes": [
+      "contact.social: replaced with brief socials"
+    ]
+  },
+  "code": null,
+  "message": null,
+  "findings": [
+    "contrast_accent: theme.palette.accent: accent #b98a3d on background is 2.89:1 (decorative use only, needs 3.0:1 to be safe for large text)"
+  ],
+  "evaluation": {
+    "auto_fails": [],
+    "required_missing": [],
+    "warnings": [
+      "contrast_accent: theme.palette.accent: accent #b98a3d on background is 2.89:1 (decorative use only, needs 3.0:1 to be safe for large text)"
+    ],
+    "stats": {
+      "pages": 2,
+      "sections": 9,
+      "section_types": [
+        "about",
+        "contact",
+        "cta_banner",
+        "feature_list",
+        "gallery",
+        "hero"
+      ],
+      "offerings_shown": 0,
+      "offerings_in_brief": 0,
+      "nav_items": 2,
+      "theme": {
+        "style": "atelier",
+        "fonts": "editorial-serif"
+      }
+    },
+    "clean": true
+  }
+}

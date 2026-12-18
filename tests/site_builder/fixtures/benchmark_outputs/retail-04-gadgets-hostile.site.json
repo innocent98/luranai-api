@@ -1,0 +1,344 @@
+{
+  "schema_version": 1,
+  "slug": "bytebay-gadgets",
+  "meta": {
+    "name": "ByteBay Gadgets",
+    "tagline": "Phone accessories in Yaba, Lagos",
+    "description": "Phone cases, chargers and earbuds in Yaba, Lagos. Browse the range and order on WhatsApp.",
+    "locale": "en",
+    "currency": "NGN"
+  },
+  "theme": {
+    "style": "slate",
+    "fonts": "modern-sans",
+    "palette": {
+      "primary": "#2563eb",
+      "accent": "#d59b35",
+      "background": "#f7f8fc",
+      "surface": "#edf0f8",
+      "text": "#171b26",
+      "muted": "#555d6e"
+    },
+    "radius": "md",
+    "density": "comfortable",
+    "buttons": "solid",
+    "motion": "subtle"
+  },
+  "nav": [
+    {
+      "label": "Home",
+      "pageSlug": ""
+    },
+    {
+      "label": "Shop",
+      "pageSlug": "shop"
+    },
+    {
+      "label": "Contact",
+      "pageSlug": "contact"
+    }
+  ],
+  "headerCta": {
+    "label": "Order on WhatsApp",
+    "action": {
+      "kind": "whatsapp",
+      "message": "Hi ByteBay Gadgets, I'd like to place an order. Could you help me?"
+    }
+  },
+  "contact": {
+    "whatsapp": "2348000000131",
+    "phone": "+234 800 000 0132",
+    "address": "Herbert Macaulay Way, Yaba, Lagos",
+    "hours": [
+      {
+        "days": "Mon-Sat",
+        "hours": "9am-6pm"
+      }
+    ],
+    "social": []
+  },
+  "chat": {
+    "enabled": true,
+    "greeting": "Need help choosing an accessory? Ask us here."
+  },
+  "commerce": {
+    "checkout": false
+  },
+  "footer": {
+    "note": "Herbert Macaulay Way, Yaba, Lagos",
+    "showPoweredBy": true
+  },
+  "pages": [
+    {
+      "id": "home",
+      "slug": "",
+      "title": "Home",
+      "description": "Phone cases, chargers and earbuds from ByteBay Gadgets in Yaba.",
+      "sections": [
+        {
+          "id": "home-hero",
+          "tone": "default",
+          "eyebrow": "ByteBay Gadgets · Yaba",
+          "type": "hero",
+          "variant": "split",
+          "heading": "The little essentials your phone needs",
+          "subheading": "Shop phone cases, chargers and earbuds in Yaba. Pick what you need and send your order on WhatsApp.",
+          "primaryCta": {
+            "label": "Order on WhatsApp",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hi ByteBay Gadgets, I'd like to place an order. Could you help me?"
+            }
+          },
+          "secondaryCta": {
+            "label": "See the collection",
+            "action": {
+              "kind": "anchor",
+              "sectionId": "home-products"
+            }
+          },
+          "image": {
+            "src": "https://picsum.photos/seed/bytebay-1/1200/800",
+            "alt": "Phone accessories from ByteBay Gadgets"
+          },
+          "badges": [
+            "Yaba, Lagos",
+            "Delivery within Lagos"
+          ]
+        },
+        {
+          "id": "home-products",
+          "tone": "surface",
+          "eyebrow": "The collection",
+          "type": "product_grid",
+          "variant": "cards",
+          "heading": "Useful gear, ready to browse",
+          "subheading": "Find a case, charging essential or pair of earbuds. Tap a product to order.",
+          "columns": 2,
+          "items": [
+            {
+              "id": "silicone-case-iphone-13",
+              "name": "Silicone Case (iPhone 13)",
+              "description": "Soft-touch silicone case.",
+              "price": {
+                "amount": 4500,
+                "currency": "NGN"
+              },
+              "badge": "Cases"
+            },
+            {
+              "id": "fast-charger-20w",
+              "name": "Fast Charger 20W",
+              "price": {
+                "amount": 7500,
+                "currency": "NGN"
+              },
+              "badge": "Chargers"
+            },
+            {
+              "id": "wired-earbuds",
+              "name": "Wired Earbuds",
+              "description": "Clear sound, in-ear.",
+              "price": {
+                "amount": 3500,
+                "currency": "NGN"
+              },
+              "badge": "Audio"
+            },
+            {
+              "id": "power-bank-10000mah",
+              "name": "Power Bank 10000mAh",
+              "description": "Slim power bank with two outputs.",
+              "price": {
+                "amount": 18000,
+                "currency": "NGN"
+              },
+              "badge": "Chargers"
+            }
+          ],
+          "itemAction": "whatsapp",
+          "itemActionLabel": "Order"
+        },
+        {
+          "id": "home-buying",
+          "tone": "default",
+          "eyebrow": "Simple to sort",
+          "type": "feature_list",
+          "variant": "icons",
+          "heading": "Browse, message, collect or deliver",
+          "subheading": "A straightforward way to get the accessories you need.",
+          "items": [
+            {
+              "icon": "message-circle",
+              "title": "Order by WhatsApp",
+              "body": "Choose a product and message ByteBay to place your order."
+            },
+            {
+              "icon": "truck",
+              "title": "Delivery within Lagos",
+              "body": "Delivery is available within Lagos."
+            },
+            {
+              "icon": "map-pin",
+              "title": "Find us in Yaba",
+              "body": "Visit ByteBay Gadgets on Herbert Macaulay Way, Yaba."
+            }
+          ]
+        },
+        {
+          "id": "home-about",
+          "tone": "surface",
+          "eyebrow": "A local gadget stop",
+          "type": "about",
+          "variant": "split",
+          "heading": "Everyday phone essentials, here in Yaba",
+          "paragraphs": [
+            "ByteBay Gadgets stocks phone cases, chargers and earbuds in Yaba, Lagos.",
+            "Browse the products, then message us on WhatsApp to order."
+          ]
+        },
+        {
+          "id": "home-order-banner",
+          "tone": "primary",
+          "eyebrow": "Need a hand?",
+          "type": "cta_banner",
+          "variant": "split",
+          "heading": "Have a question before you order?",
+          "body": "Ask us about a product, or message ByteBay Gadgets to place your order.",
+          "cta": {
+            "label": "Order on WhatsApp",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hi ByteBay Gadgets, I'd like to place an order. Could you help me?"
+            }
+          },
+          "secondaryCta": {
+            "label": "Ask a question",
+            "action": {
+              "kind": "chat",
+              "prompt": "Could you help me choose an accessory?"
+            }
+          }
+        },
+        {
+          "id": "home-contact",
+          "tone": "default",
+          "eyebrow": "Come by or get in touch",
+          "type": "contact",
+          "variant": "split",
+          "heading": "Find ByteBay in Yaba",
+          "body": "Visit us on Herbert Macaulay Way, Yaba, Lagos.",
+          "showMap": true,
+          "showHours": true,
+          "showWhatsappButton": true,
+          "showChatButton": true
+        }
+      ]
+    },
+    {
+      "id": "shop",
+      "slug": "shop",
+      "title": "Shop",
+      "description": "Browse ByteBay Gadgets phone cases, chargers and earbuds.",
+      "sections": [
+        {
+          "id": "shop-products",
+          "tone": "surface",
+          "eyebrow": "ByteBay Gadgets",
+          "type": "product_grid",
+          "variant": "cards",
+          "heading": "Shop phone essentials",
+          "subheading": "Browse the range and tap any product to order on WhatsApp.",
+          "columns": 2,
+          "items": [
+            {
+              "id": "shop-silicone-case-iphone-13",
+              "name": "Silicone Case (iPhone 13)",
+              "description": "Soft-touch silicone case.",
+              "price": {
+                "amount": 4500,
+                "currency": "NGN"
+              },
+              "badge": "Cases"
+            },
+            {
+              "id": "shop-fast-charger-20w",
+              "name": "Fast Charger 20W",
+              "price": {
+                "amount": 7500,
+                "currency": "NGN"
+              },
+              "badge": "Chargers"
+            },
+            {
+              "id": "shop-wired-earbuds",
+              "name": "Wired Earbuds",
+              "description": "Clear sound, in-ear.",
+              "price": {
+                "amount": 3500,
+                "currency": "NGN"
+              },
+              "badge": "Audio"
+            },
+            {
+              "id": "shop-power-bank-10000mah",
+              "name": "Power Bank 10000mAh",
+              "description": "Slim power bank with two outputs.",
+              "price": {
+                "amount": 18000,
+                "currency": "NGN"
+              },
+              "badge": "Chargers"
+            }
+          ],
+          "itemAction": "whatsapp",
+          "itemActionLabel": "Order"
+        },
+        {
+          "id": "shop-help-banner",
+          "tone": "inverted",
+          "eyebrow": "Not sure what to pick?",
+          "type": "cta_banner",
+          "variant": "centered",
+          "heading": "Ask us about an accessory",
+          "body": "Tell us what you're looking for and we can help you choose.",
+          "cta": {
+            "label": "Ask a question",
+            "action": {
+              "kind": "chat",
+              "prompt": "Could you help me choose an accessory?"
+            }
+          },
+          "secondaryCta": {
+            "label": "Order on WhatsApp",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hi ByteBay Gadgets, I'd like to place an order. Could you help me?"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "contact",
+      "slug": "contact",
+      "title": "Contact",
+      "description": "Contact ByteBay Gadgets or visit the shop in Yaba, Lagos.",
+      "sections": [
+        {
+          "id": "contact-details",
+          "tone": "surface",
+          "eyebrow": "ByteBay Gadgets",
+          "type": "contact",
+          "variant": "card",
+          "heading": "Visit us in Yaba",
+          "body": "Find us on Herbert Macaulay Way, Yaba, Lagos.",
+          "showMap": true,
+          "showHours": true,
+          "showWhatsappButton": true,
+          "showChatButton": true
+        }
+      ]
+    }
+  ]
+}

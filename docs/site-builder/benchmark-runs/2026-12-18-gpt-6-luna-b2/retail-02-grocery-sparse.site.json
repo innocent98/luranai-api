@@ -1,0 +1,139 @@
+{
+  "schema_version": 1,
+  "slug": "mama-bisi-foodstuff",
+  "meta": {
+    "name": "Mama Bisi Foodstuff",
+    "tagline": "Foodstuff and groceries in Ibadan",
+    "description": "Contact Mama Bisi Foodstuff in Ibadan to ask about groceries and placing an order.",
+    "locale": "en-NG",
+    "currency": "NGN"
+  },
+  "theme": {
+    "style": "bloom",
+    "fonts": "friendly-rounded",
+    "palette": {
+      "primary": "#0f4d3a",
+      "accent": "#b98a2e",
+      "background": "#faf7f0",
+      "surface": "#f0e9da",
+      "text": "#1d1b17",
+      "muted": "#5f5a4f"
+    },
+    "radius": "lg",
+    "density": "comfortable",
+    "buttons": "pill",
+    "motion": "subtle"
+  },
+  "nav": [
+    {
+      "label": "Home",
+      "pageSlug": ""
+    }
+  ],
+  "headerCta": {
+    "label": "Order on WhatsApp",
+    "action": {
+      "kind": "whatsapp",
+      "message": "Hello Mama Bisi, I’d like to ask about placing an order."
+    }
+  },
+  "contact": {
+    "whatsapp": "2348000000111",
+    "hours": [],
+    "social": []
+  },
+  "chat": {
+    "enabled": true,
+    "greeting": "Hello! What would you like to ask Mama Bisi Foodstuff?"
+  },
+  "commerce": {
+    "checkout": false
+  },
+  "footer": {
+    "note": "Foodstuff and groceries in Ibadan.",
+    "showPoweredBy": true
+  },
+  "pages": [
+    {
+      "id": "home",
+      "slug": "",
+      "title": "Mama Bisi Foodstuff",
+      "description": "Get in touch with Mama Bisi Foodstuff in Ibadan to ask about groceries and ordering.",
+      "sections": [
+        {
+          "id": "home-hero",
+          "tone": "default",
+          "eyebrow": "Foodstuff and groceries · Ibadan",
+          "type": "hero",
+          "variant": "editorial",
+          "heading": "Your Ibadan foodstuff shop, just a message away",
+          "subheading": "Reach Mama Bisi Foodstuff to ask about groceries and how to place an order.",
+          "primaryCta": {
+            "label": "Order on WhatsApp",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello Mama Bisi, I’d like to ask about placing an order."
+            }
+          },
+          "secondaryCta": {
+            "label": "Ask a question",
+            "action": {
+              "kind": "chat",
+              "prompt": "What groceries are available, and how can I place an order?"
+            }
+          },
+          "badges": [
+            "Based in Ibadan"
+          ]
+        },
+        {
+          "id": "home-about",
+          "tone": "surface",
+          "eyebrow": "About the shop",
+          "type": "about",
+          "variant": "centered",
+          "heading": "A local stop for foodstuff and groceries",
+          "paragraphs": [
+            "Mama Bisi Foodstuff sells foodstuff and groceries in Ibadan. Send a message to ask about what you need and how to order."
+          ]
+        },
+        {
+          "id": "home-order",
+          "tone": "primary",
+          "eyebrow": "Get in touch",
+          "type": "cta_banner",
+          "variant": "centered",
+          "heading": "Tell Mama Bisi what you’re looking for",
+          "body": "Message the shop to ask about groceries or placing an order.",
+          "cta": {
+            "label": "Message on WhatsApp",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello Mama Bisi, I’d like to ask about groceries and placing an order."
+            }
+          },
+          "secondaryCta": {
+            "label": "Ask a question",
+            "action": {
+              "kind": "chat",
+              "prompt": "What groceries are available, and how can I place an order?"
+            }
+          }
+        },
+        {
+          "id": "home-contact",
+          "tone": "surface",
+          "eyebrow": "Contact",
+          "type": "contact",
+          "variant": "card",
+          "heading": "Let’s talk groceries",
+          "body": "Send Mama Bisi Foodstuff a message with your question or order enquiry.",
+          "showMap": false,
+          "showHours": false,
+          "showWhatsappButton": true,
+          "showChatButton": true
+        }
+      ]
+    }
+  ]
+}

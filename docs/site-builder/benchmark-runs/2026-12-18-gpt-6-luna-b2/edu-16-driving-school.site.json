@@ -1,0 +1,397 @@
+{
+  "schema_version": 1,
+  "slug": "saferoad-driving-school",
+  "meta": {
+    "name": "SafeRoad Driving School",
+    "tagline": "Calm, practical driving lessons in Benin City",
+    "description": "Beginner and refresher driving lessons in manual and automatic cars, plus help with driver's licence processing in Benin City.",
+    "locale": "en",
+    "currency": "NGN"
+  },
+  "theme": {
+    "style": "slate",
+    "fonts": "modern-sans",
+    "palette": {
+      "primary": "#23395B",
+      "accent": "#C18A12",
+      "background": "#F7F7F2",
+      "surface": "#E9ECEE",
+      "text": "#16202C",
+      "muted": "#505B68"
+    },
+    "radius": "md",
+    "density": "comfortable",
+    "buttons": "solid",
+    "motion": "subtle"
+  },
+  "nav": [
+    {
+      "label": "Home",
+      "pageSlug": ""
+    },
+    {
+      "label": "Packages",
+      "pageSlug": "courses"
+    }
+  ],
+  "headerCta": {
+    "label": "Enquire on WhatsApp",
+    "action": {
+      "kind": "whatsapp",
+      "message": "Hello, I would like to ask about driving lesson packages."
+    }
+  },
+  "contact": {
+    "whatsapp": "2348000000241",
+    "phone": "+234 800 000 0242",
+    "address": "Sapele Road, Benin City",
+    "hours": [
+      {
+        "days": "Mon-Sat",
+        "hours": "7am-6pm"
+      }
+    ],
+    "social": []
+  },
+  "chat": {
+    "enabled": true,
+    "greeting": "Have a question about lessons or packages? Tell us what you need."
+  },
+  "commerce": {
+    "checkout": false
+  },
+  "footer": {
+    "note": "Sapele Road, Benin City",
+    "showPoweredBy": true
+  },
+  "pages": [
+    {
+      "id": "home",
+      "slug": "",
+      "title": "Home",
+      "description": "Driving lessons and licence processing help in Benin City.",
+      "sections": [
+        {
+          "id": "home-hero",
+          "tone": "default",
+          "eyebrow": "SafeRoad Driving School · Benin City",
+          "type": "hero",
+          "variant": "split",
+          "heading": "Get comfortable behind the wheel",
+          "subheading": "Learn in a manual or automatic car, start from the beginning or refresh your skills. We also help with driver's licence processing.",
+          "primaryCta": {
+            "label": "Ask about lessons",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello, I would like to ask about driving lessons and packages."
+            }
+          },
+          "secondaryCta": {
+            "label": "View packages",
+            "action": {
+              "kind": "anchor",
+              "sectionId": "home-packages"
+            }
+          },
+          "image": {
+            "src": "https://picsum.photos/seed/saferoad-1/1200/800",
+            "alt": "Driving lesson setting"
+          },
+          "badges": [
+            "Manual and automatic",
+            "Beginner and refresher"
+          ]
+        },
+        {
+          "id": "home-why",
+          "tone": "surface",
+          "eyebrow": "What to expect",
+          "type": "feature_list",
+          "variant": "icons",
+          "heading": "Practical help, from lesson to paperwork",
+          "subheading": "Choose the support that matches what you need to learn or get done.",
+          "items": [
+            {
+              "icon": "check",
+              "title": "Choose your transmission",
+              "body": "Beginner lessons are available for manual and automatic cars."
+            },
+            {
+              "icon": "refresh",
+              "title": "Refresh your skills",
+              "body": "The refresher course is for drivers who want to get back behind the wheel."
+            },
+            {
+              "icon": "map-pin",
+              "title": "Pickup by arrangement",
+              "body": "We pick you up within Benin City by arrangement."
+            },
+            {
+              "icon": "message-circle",
+              "title": "Licence paperwork guidance",
+              "body": "We guide you through the paperwork. Government fees are separate."
+            }
+          ]
+        },
+        {
+          "id": "home-packages",
+          "tone": "default",
+          "eyebrow": "Lessons and support",
+          "type": "product_grid",
+          "variant": "cards",
+          "heading": "Find your starting point",
+          "subheading": "Compare the packages, then message us with the one you have in mind.",
+          "columns": 3,
+          "items": [
+            {
+              "id": "beginner-manual",
+              "name": "Beginner Package (manual)",
+              "description": "12 lessons of 1 hour. Car provided.",
+              "price": {
+                "amount": 60000,
+                "currency": "NGN"
+              }
+            },
+            {
+              "id": "beginner-automatic",
+              "name": "Beginner Package (automatic)",
+              "description": "12 lessons of 1 hour. Car provided.",
+              "price": {
+                "amount": 70000,
+                "currency": "NGN"
+              }
+            },
+            {
+              "id": "refresher-course",
+              "name": "Refresher Course",
+              "description": "4 lessons of 1 hour.",
+              "price": {
+                "amount": 25000,
+                "currency": "NGN"
+              }
+            },
+            {
+              "id": "single-lesson",
+              "name": "Single Lesson",
+              "description": "1 hour.",
+              "price": {
+                "amount": 6000,
+                "currency": "NGN"
+              }
+            },
+            {
+              "id": "licence-help",
+              "name": "Licence Processing Help",
+              "description": "We guide you through the paperwork. Government fees are separate.",
+              "price": {
+                "amount": 20000,
+                "currency": "NGN"
+              }
+            }
+          ],
+          "itemAction": "whatsapp",
+          "itemActionLabel": "Ask about package"
+        },
+        {
+          "id": "home-about",
+          "tone": "surface",
+          "eyebrow": "A clear next step",
+          "type": "about",
+          "variant": "centered",
+          "heading": "Driving lessons shaped around your needs",
+          "paragraphs": [
+            "SafeRoad Driving School offers beginner and refresher lessons in manual and automatic cars in Benin City. If you need help with driver's licence processing, we can guide you through the paperwork."
+          ]
+        },
+        {
+          "id": "home-reviews",
+          "tone": "primary",
+          "eyebrow": "A learner's experience",
+          "type": "testimonials",
+          "variant": "quote",
+          "heading": "From starting at zero",
+          "items": [
+            {
+              "quote": "I started at zero and was driving to work in a month.",
+              "author": "Osas I.",
+              "rating": 5
+            }
+          ]
+        },
+        {
+          "id": "home-faq",
+          "tone": "default",
+          "eyebrow": "Before you begin",
+          "type": "faq",
+          "variant": "accordion",
+          "heading": "A couple of practical answers",
+          "items": [
+            {
+              "q": "Do I need my own car?",
+              "a": "No. We provide the training car."
+            },
+            {
+              "q": "Where do lessons hold?",
+              "a": "We pick you up within Benin City by arrangement."
+            }
+          ]
+        },
+        {
+          "id": "home-enrol",
+          "tone": "surface",
+          "eyebrow": "Ready to ask?",
+          "type": "cta_banner",
+          "variant": "split",
+          "heading": "Tell us what you want to learn",
+          "body": "Ask about a package, or share your question and we can help you work out where to start.",
+          "cta": {
+            "label": "Enquire on WhatsApp",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello, I would like to ask about driving lesson packages."
+            }
+          },
+          "secondaryCta": {
+            "label": "Ask a question",
+            "action": {
+              "kind": "chat",
+              "prompt": "Which driving lesson package might suit me?"
+            }
+          }
+        },
+        {
+          "id": "home-contact",
+          "tone": "default",
+          "eyebrow": "Find SafeRoad",
+          "type": "contact",
+          "variant": "split",
+          "heading": "Speak with us about lessons",
+          "body": "Visit us on Sapele Road, Benin City, or ask about lesson arrangements.",
+          "showMap": true,
+          "showHours": true,
+          "showWhatsappButton": true,
+          "showChatButton": true
+        }
+      ]
+    },
+    {
+      "id": "courses",
+      "slug": "courses",
+      "title": "Packages",
+      "description": "Compare driving lesson packages and licence processing help.",
+      "sections": [
+        {
+          "id": "courses-list",
+          "tone": "default",
+          "eyebrow": "SafeRoad packages",
+          "type": "price_list",
+          "variant": "cards",
+          "heading": "Choose the support you need",
+          "groups": [
+            {
+              "title": "Packages",
+              "items": [
+                {
+                  "name": "Beginner Package (manual)",
+                  "description": "12 lessons of 1 hour. Car provided.",
+                  "price": {
+                    "amount": 60000,
+                    "currency": "NGN"
+                  }
+                },
+                {
+                  "name": "Beginner Package (automatic)",
+                  "description": "12 lessons of 1 hour. Car provided.",
+                  "price": {
+                    "amount": 70000,
+                    "currency": "NGN"
+                  }
+                },
+                {
+                  "name": "Refresher Course",
+                  "description": "4 lessons of 1 hour.",
+                  "price": {
+                    "amount": 25000,
+                    "currency": "NGN"
+                  }
+                },
+                {
+                  "name": "Single Lesson",
+                  "description": "1 hour.",
+                  "price": {
+                    "amount": 6000,
+                    "currency": "NGN"
+                  }
+                },
+                {
+                  "name": "Licence Processing Help",
+                  "description": "We guide you through the paperwork. Government fees are separate.",
+                  "price": {
+                    "amount": 20000,
+                    "currency": "NGN"
+                  }
+                }
+              ]
+            }
+          ],
+          "cta": {
+            "label": "Ask about a package",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello, I would like to ask about a SafeRoad package."
+            }
+          }
+        },
+        {
+          "id": "courses-pickup",
+          "tone": "surface",
+          "eyebrow": "Lesson arrangements",
+          "type": "feature_list",
+          "variant": "list",
+          "heading": "What to know before you enquire",
+          "subheading": "Share the package you are considering and ask us about arranging your lessons.",
+          "items": [
+            {
+              "icon": "check",
+              "title": "Pick manual or automatic",
+              "body": "Beginner packages are available for both."
+            },
+            {
+              "icon": "map-pin",
+              "title": "Pickup in Benin City",
+              "body": "Pickup is by arrangement within Benin City."
+            },
+            {
+              "icon": "message-circle",
+              "title": "Licence paperwork",
+              "body": "We guide you through the paperwork; government fees are separate."
+            }
+          ]
+        },
+        {
+          "id": "courses-enrol",
+          "tone": "primary",
+          "eyebrow": "Your next step",
+          "type": "cta_banner",
+          "variant": "centered",
+          "heading": "Ask us about the package you have in mind",
+          "body": "Message SafeRoad about lessons, pickup arrangements or licence processing help.",
+          "cta": {
+            "label": "Enquire on WhatsApp",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello, I would like to enquire about a SafeRoad package."
+            }
+          },
+          "secondaryCta": {
+            "label": "Ask a question",
+            "action": {
+              "kind": "chat",
+              "prompt": "I have a question about driving lessons or packages."
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

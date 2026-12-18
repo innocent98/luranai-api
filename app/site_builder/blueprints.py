@@ -60,14 +60,17 @@ _KEYWORDS: dict[str, tuple[str, ...]] = {
     "salon_services": (
         "salon", "hair", "nail", "beauty", "spa", "barber", "makeup", "make-up", "massage",
         "braid", "lash", "wellness", "grooming", "lounge", "appointment",
+        "photograph", "studio", "clean", "laundry", "fumigation", "mechanic", "repair", "tailor",
     ),
     "professional_services": (
         "law", "legal", "lawyer", "accounting", "accountant", "tax", "consult", "advisory",
         "firm", "audit", "architect", "engineering", "clinic", "notary", "compliance",
+        "dental", "dentist", "doctor", "medical", "hospital", "physio", "surveyor", "bookkeep",
     ),
     "retail_store": (
         "store", "shop", "boutique", "clothing", "fashion", "retail", "gadget", "accessor",
         "sneaker", "jewel", "furniture", "supermarket", "ready-to-wear", "electronics",
+        "grocer", "foodstuff", "provision", "wig", "extension", "bundle", "hardware", "phone",
     ),
     "education_training": (
         "school", "academy", "training", "tutor", "tutoring", "lesson", "class", "course",
@@ -82,8 +85,7 @@ _KEYWORDS: dict[str, tuple[str, ...]] = {
 }  # fmt: skip
 
 _GOAL_BONUS = {
-    "order_food": ("restaurant", 3),
-    "book": ("salon_services", 1),
+    "order_food": ("restaurant", 1),
     "sell": ("retail_store", 1),
 }
 
@@ -104,4 +106,12 @@ def pick_blueprint(brief: dict[str, Any]) -> str:
             bp, bonus = _GOAL_BONUS[goal]
             scores[bp] += bonus
     best = max(BLUEPRINT_IDS, key=lambda bp: (scores[bp], -BLUEPRINT_IDS.index(bp)))
-    return best if scores[best] > 0 else DEFAULT_BLUEPRINT
+    if scores[best] > 0:
+        return best
+    # No keyword matched: fall back on what the owner wants visitors to do.
+    goals = brief.get("goals") or []
+    if "book" in goals:
+        return "salon_services"
+    if "order_food" in goals:
+        return "restaurant"
+    return DEFAULT_BLUEPRINT
