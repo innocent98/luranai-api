@@ -117,3 +117,24 @@ def test_the_system_prompt_is_derived_from_the_vendored_contract():
     prompt = edit_prompt.system_prompt()
     assert "editorial-serif" in prompt and "price_list" in prompt and "update_section" in prompt
     assert edit_prompt.system_prompt() is prompt  # static: cacheable by the provider
+
+
+def test_a_disguised_phone_or_a_negated_offer_in_an_edit_is_not_grounded():
+    before = site()
+    phone = edited(
+        {
+            "op": "update_section",
+            "sectionId": "home-hero",
+            "props": {"subheading": "Call 0803\u200b123/4567 today."},
+        }
+    )
+    assert "ungrounded_phone" in {f.code for f in ungrounded_additions(before, phone, "friendlier")}
+    offer = edited(
+        {
+            "op": "update_section",
+            "sectionId": "home-hero",
+            "props": {"subheading": "Enjoy free delivery on every order."},
+        }
+    )
+    codes = {f.code for f in ungrounded_additions(before, offer, "we do not offer free delivery")}
+    assert "ungrounded_offer" in codes

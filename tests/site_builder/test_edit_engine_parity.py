@@ -19,7 +19,11 @@ FILES = sorted(OPS_DIR.glob("*.json"))
 
 
 def _safety_label(verdict: dict) -> str:
-    return verdict["verdict"] if verdict["verdict"] == "ok" else f"{verdict['verdict']}:{verdict['code']}"
+    return (
+        verdict["verdict"]
+        if verdict["verdict"] == "ok"
+        else f"{verdict['verdict']}:{verdict['code']}"
+    )
 
 
 def test_corpus_is_present():
@@ -36,7 +40,9 @@ def test_case(path: Path):
     assert result.ok is expected["ok"], result.errors
     if expected["ok"]:
         assert result.spec == expected["after"]
-        assert _safety_label(evaluate_edit_safety(case["before"], result.spec)) == expected["safety"]
+        assert (
+            _safety_label(evaluate_edit_safety(case["before"], result.spec)) == expected["safety"]
+        )
     else:
         got = {(e.code, e.op_index, e.path) for e in result.errors}
         want = {(e["code"], e["opIndex"], e.get("path")) for e in expected["errors"]}

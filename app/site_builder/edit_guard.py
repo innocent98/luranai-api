@@ -20,9 +20,7 @@ from app.site_builder.linter import (
     _claim_findings,
     _digits,
     _href_findings,
-    _norm,
     _norm_url,
-    _numerals,
     walk_actions,
     walk_strings,
 )
@@ -65,6 +63,21 @@ def _url_fields(node: Any, path: str = ""):
     elif isinstance(node, list):
         for i, value in enumerate(node):
             yield from _url_fields(value, f"{path}.{i}")
+
+
+def _price_amounts(node: Any) -> list[int | float]:
+    """Every `price.amount` already on the site (a price the owner already shows is grounded)."""
+    out: list[int | float] = []
+    if isinstance(node, dict):
+        price = node.get("price")
+        if isinstance(price, dict) and isinstance(price.get("amount"), int | float):
+            out.append(price["amount"])
+        for value in node.values():
+            out += _price_amounts(value)
+    elif isinstance(node, list):
+        for item in node:
+            out += _price_amounts(item)
+    return out
 
 
 def ungrounded_additions(
@@ -126,7 +139,13 @@ def ungrounded_additions(
 
     # Copy: only the strings the edit introduced.
     delta = {path: text for path, _key, text in walk_strings(after) if text not in old_strings}
-    pseudo = {"contact": contact}
-    findings += _claim_findings(delta, pseudo, blob, blob.lower(), _numerals(blob), _norm(blob))
+    # The grounding corpus of an edit is the site as it was plus what the owner just asked for,
+    # presented as a brief so the same rules (folding, negation, structured facts) apply.
+    pseudo = {
+        "business": {"description": blob},
+        "offerings": [{"price": amount} for amount in _price_amounts(before)],
+        "contact": contact,
+    }
+    findings += _claim_findings(delta, pseudo, seen_urls)
 
     return [f for f in findings if f.severity == "error"]
