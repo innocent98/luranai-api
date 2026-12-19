@@ -48,6 +48,7 @@ case "$1" in
     esac; exit 0;;
   exec)
     case "$*" in
+      *PREVIEW_KEYCHECK*) cat > /dev/null; echo "${STUB_KEYCHECK:-match}";;
       *python*) echo "${STUB_API_TO_RENDERER:-200}";;
       *node*) echo "${STUB_RENDERER_TO_API:-404}";;
     esac; exit 0;;
@@ -389,3 +390,141 @@ def test_a_garbage_previous_image_file_is_refused_on_rollback(tmp_path):
     code, out = run(root, env, "--rollback")
     assert code != 0 and "not a luran-sites sha tag or digest" in out
     assert "up -d" not in log.read_text()
+
+
+# --- editor preview (SITE_PREVIEW_PUBLIC_KEY / SITE_PREVIEW_FRAME_ANCESTORS -> the renderer) ---
+# A format-valid DUMMY public key (the stub never parses it; the real comparison runs inside the API container).
+PUB_BODY = "MCowBQYDK2VwAyEA" + "Q" * 43 + "="
+PUB = f"-----BEGIN PUBLIC KEY-----\\n{PUB_BODY}\\n-----END PUBLIC KEY-----\\n"
+ANC = "https://app-staging.luranai.com"
+BASE_LINES = [
+    "COMPOSE_PROJECT_NAME=luran_staging",
+    f"SITE_RENDERER_KEYS={KEY1},{KEY2}",
+    f"SITE_RENDERER_REVALIDATE_SECRET={SECRET}",
+    "SITE_RENDERER_REVALIDATE_URL=http://renderer:3000/api/revalidate",
+    "SITES_BASE_DOMAIN=staging-sites.luranai.com",
+]
+
+
+def with_preview(tmp_path, *extra: str, **kw):
+    return stack(tmp_path, BASE_LINES + list(extra), **kw)
+
+
+def test_without_preview_settings_the_renderer_env_is_unchanged_and_no_key_check_runs(tmp_path):
+    root, env, log = with_preview(tmp_path)
+    code, out = run(root, env, IMAGE)
+    assert code == 0, out
+    assert len((root / ".env.renderer").read_text().splitlines()) == 3
+    assert "PREVIEW" not in (root / ".env.renderer").read_text()
+    assert "editor preview off" in out and "PREVIEW_KEYCHECK" not in log.read_text()
+
+
+def test_both_preview_settings_reach_the_renderer_env_after_the_key_pair_is_checked(tmp_path):
+    root, env, log = with_preview(
+        tmp_path,
+        f"SITE_PREVIEW_PUBLIC_KEY={PUB}",
+        f"SITE_PREVIEW_FRAME_ANCESTORS={ANC} https://other.luranai.com",
+    )
+    code, out = run(root, env, IMAGE)
+    assert code == 0, out
+    renderer_env = root / ".env.renderer"
+    assert renderer_env.read_text().splitlines()[3:] == [
+        f"PREVIEW_PUBLIC_KEY='{PUB}'",
+        f"PREVIEW_FRAME_ANCESTORS='{ANC} https://other.luranai.com'",
+    ]
+    assert stat.S_IMODE(renderer_env.stat().st_mode) == 0o600
+    assert "PREVIEW_KEYCHECK" in log.read_text() and "editor preview ON" in out
+    assert (
+        PUB_BODY not in out and PUB_BODY not in log.read_text()
+    )  # the key goes in on stdin, never an argument or a line of output
+    assert_no_secrets(out)
+
+
+@pytest.mark.parametrize(
+    "extra, needle",
+    [
+        (
+            [f"SITE_PREVIEW_PUBLIC_KEY={PUB}"],
+            "SITE_PREVIEW_PUBLIC_KEY is set but SITE_PREVIEW_FRAME_ANCESTORS is not",
+        ),
+        (
+            [f"SITE_PREVIEW_FRAME_ANCESTORS={ANC}"],
+            "SITE_PREVIEW_FRAME_ANCESTORS is set but SITE_PREVIEW_PUBLIC_KEY is not",
+        ),
+        (
+            [
+                "SITE_PREVIEW_PUBLIC_KEY=-----BEGIN PRIVATE KEY-----\\nMC4CAQAwBQYDK2VwBCIEI"
+                + "Z" * 30
+                + "\\n-----END PRIVATE KEY-----\\n",
+                f"SITE_PREVIEW_FRAME_ANCESTORS={ANC}",
+            ],
+            "holds a PRIVATE key",
+        ),
+        (
+            ["SITE_PREVIEW_PUBLIC_KEY=not-a-pem", f"SITE_PREVIEW_FRAME_ANCESTORS={ANC}"],
+            "not a one-line PEM public key",
+        ),
+    ],
+)
+def test_partial_or_malformed_preview_settings_are_refused_before_anything_starts(
+    tmp_path, extra, needle
+):
+    root, env, log = with_preview(tmp_path, *extra)
+    code, out = run(root, env, IMAGE)
+    assert code != 0 and needle in out, out
+    assert not (root / ".env.renderer").exists()
+    assert "up -d" not in log.read_text()
+    assert "MC4CAQAw" not in out and "Z" * 30 not in out and "not-a-pem" not in out
+
+
+@pytest.mark.parametrize(
+    "ancestors",
+    [
+        "*",
+        "https://*.luranai.com",
+        "http://app-staging.luranai.com",
+        "https://app-staging.luranai.com/editor",
+        "https://a.luranai.com,https://b.luranai.com",
+        "https://app.luranai.com;frame-src",
+        "https://localhost",
+        "'none'",
+        "https://a.luranai.com " + " ".join(f"https://h{i}.luranai.com" for i in range(5)),
+    ],
+)
+def test_frame_ancestors_must_be_a_few_plain_https_origins(tmp_path, ancestors):
+    root, env, log = with_preview(
+        tmp_path, f"SITE_PREVIEW_PUBLIC_KEY={PUB}", f"SITE_PREVIEW_FRAME_ANCESTORS={ancestors}"
+    )
+    code, out = run(root, env, IMAGE)
+    assert code != 0 and "SITE_PREVIEW_FRAME_ANCESTORS" in out, out
+    assert not (root / ".env.renderer").exists() and "up -d" not in log.read_text()
+
+
+def test_a_public_key_that_is_not_the_apis_pair_stops_the_deploy(tmp_path):
+    root, env, log = with_preview(
+        tmp_path, f"SITE_PREVIEW_PUBLIC_KEY={PUB}", f"SITE_PREVIEW_FRAME_ANCESTORS={ANC}"
+    )
+    code, out = run(root, env | {"STUB_KEYCHECK": "mismatch"}, IMAGE)
+    assert code != 0 and "not the pair of the private key" in out
+    assert not (root / ".env.renderer").exists() and "up -d" not in log.read_text()
+
+
+def test_an_api_without_the_private_key_yet_warns_but_deploys(tmp_path):
+    root, env, log = with_preview(
+        tmp_path, f"SITE_PREVIEW_PUBLIC_KEY={PUB}", f"SITE_PREVIEW_FRAME_ANCESTORS={ANC}"
+    )
+    code, out = run(root, env | {"STUB_KEYCHECK": "no-private-key"}, IMAGE)
+    assert code == 0 and "has no SITE_PREVIEW_PRIVATE_KEY yet" in out
+    assert "PREVIEW_PUBLIC_KEY=" in (root / ".env.renderer").read_text()
+
+
+def test_rollback_derives_the_preview_settings_too(tmp_path):
+    root, env, log = with_preview(
+        tmp_path,
+        f"SITE_PREVIEW_PUBLIC_KEY={PUB}",
+        f"SITE_PREVIEW_FRAME_ANCESTORS={ANC}",
+        previous=PREV,
+    )
+    code, out = run(root, env, "--rollback")
+    assert code == 0, out
+    assert f"PREVIEW_FRAME_ANCESTORS='{ANC}'" in (root / ".env.renderer").read_text()

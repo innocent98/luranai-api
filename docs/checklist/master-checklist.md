@@ -819,7 +819,7 @@ Docs: SOP `docs/sop/site_builder_abuse_gates.md`; FE guide `docs/fe-integration-
 ## Site Builder, renderer on STAGING (compose, deploy script, smoke seed) — BUILT 2026-12-19 on `feature/renderer-staging-compose` (off `develop`), PR open, NOT merged
 Docs: SOP `docs/sop/renderer_staging_compose.md`; renderer side and owner runbook in `luran-sites` (`docs/runbook/renderer-staging.md`). No migration. Nothing deployed; builder stays off.
 - [x] `docker-compose.renderer.yml` (sidecar pattern, loopback port, 512 MB, read-only, caps dropped, own network shared with the API only)
-- [x] `scripts/deploy_renderer_staging.sh` (guards, derived `.env.renderer`, health wait, auto-rollback, `--rollback`/`--stop`/`--status`) with 31 stub-docker tests
+- [x] `scripts/deploy_renderer_staging.sh` (guards, derived `.env.renderer`, health wait, auto-rollback, `--rollback`/`--stop`/`--status`) with 49 stub-docker tests
 - [x] `scripts/seed_staging_renderer_smoke.py` (published + suspended smoke sites, `ENVIRONMENT=staging` allowlist)
 - [x] `scripts/check_smoke_client_ip.py`: the API stored the caller's address, not the edge's (smoke check F); deploy script accepts only `sha-` tags or `@sha256:` digests of our repository, pins `-p luran_staging`, keeps the rollback image (Opus review fixes, 2026-12-19)
 - [x] `cd.yml` (on `develop`): staging copies the four files to `/opt/luran-staging` and re-attaches the API to the renderer network after each deploy (does not deploy the renderer). **Not live until `develop` is promoted to `main`**: `CD - Staging Gate and Deploy` is a `workflow_run` workflow, which runs main's copy of the file (found live 2026-12-19: CD copied only the old list)
@@ -827,6 +827,8 @@ Docs: SOP `docs/sop/renderer_staging_compose.md`; renderer side and owner runboo
 - [x] PR #289 merged to `develop`
 - [x] Env PR #290 merged to `develop`: `SITES_BASE_DOMAIN`, `SITE_RENDERER_KEYS`, `SITE_RENDERER_REVALIDATE_SECRET`, `SITE_RENDERER_REVALIDATE_URL` (the owner generates nothing)
 - [ ] Owner: DNS, wildcard certificate, nginx files, GHCR login, first deploy, seed, smoke (runbook)
+- [x] Editor preview env on the renderer: `deploy_renderer_staging.sh` derives `PREVIEW_PUBLIC_KEY` / `PREVIEW_FRAME_ANCESTORS` from new API names `SITE_PREVIEW_PUBLIC_KEY` / `SITE_PREVIEW_FRAME_ANCESTORS` (both or neither, key pair checked against the running API) + `scripts/gen_site_preview_keypair.py` (`feature/renderer-preview-env`, 2026-12-19)
+- [ ] Lead: generate the pair, add `SITE_PREVIEW_PRIVATE_KEY`, `SITE_PREVIEW_PUBLIC_KEY`, `SITE_PREVIEW_FRAME_ANCESTORS` (and `SITE_PREVIEW_KEY_ID` if not `k1`) to the staging env; merge luran-sites `fix/preview-single-key-any-kid` first; copy the new script by hand (cd.yml not on main yet) and redeploy the renderer
 - [ ] Sync the vendored contract so the `form` section type is accepted (`scripts/sync_site_contract.py`)
 - [ ] Production variant (own sites domain, TLS, deploy path)
 
