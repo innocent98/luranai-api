@@ -822,9 +822,10 @@ Docs: SOP `docs/sop/renderer_staging_compose.md`; renderer side and owner runboo
 - [x] `scripts/deploy_renderer_staging.sh` (guards, derived `.env.renderer`, health wait, auto-rollback, `--rollback`/`--stop`/`--status`) with 31 stub-docker tests
 - [x] `scripts/seed_staging_renderer_smoke.py` (published + suspended smoke sites, `ENVIRONMENT=staging` allowlist)
 - [x] `scripts/check_smoke_client_ip.py`: the API stored the caller's address, not the edge's (smoke check F); deploy script accepts only `sha-` tags or `@sha256:` digests of our repository, pins `-p luran_staging`, keeps the rollback image (Opus review fixes, 2026-12-19)
-- [x] CD copies the three files to `/opt/luran` and re-attaches the API to the renderer network after each deploy (does not deploy the renderer)
-- [ ] PR merged to `develop` (lead)
-- [ ] Env PR (owner's word): `SITES_BASE_DOMAIN`, `SITE_RENDERER_KEYS`, `SITE_RENDERER_REVALIDATE_SECRET`, `SITE_RENDERER_REVALIDATE_URL`
+- [x] `cd.yml` (on `develop`): staging copies the four files to `/opt/luran-staging` and re-attaches the API to the renderer network after each deploy (does not deploy the renderer). **Not live until `develop` is promoted to `main`**: `CD - Staging Gate and Deploy` is a `workflow_run` workflow, which runs main's copy of the file (found live 2026-12-19: CD copied only the old list)
+- [ ] Until that promotion: owner copies the four files by hand (`scp`, SOP Operate section) and runs `bash scripts/deploy_renderer_staging.sh --attach-if-exists` in `/opt/luran-staging` after every staging deploy
+- [x] PR #289 merged to `develop`
+- [x] Env PR #290 merged to `develop`: `SITES_BASE_DOMAIN`, `SITE_RENDERER_KEYS`, `SITE_RENDERER_REVALIDATE_SECRET`, `SITE_RENDERER_REVALIDATE_URL` (the owner generates nothing)
 - [ ] Owner: DNS, wildcard certificate, nginx files, GHCR login, first deploy, seed, smoke (runbook)
 - [ ] Sync the vendored contract so the `form` section type is accepted (`scripts/sync_site_contract.py`)
 - [ ] Production variant (own sites domain, TLS, deploy path)

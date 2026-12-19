@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Deploy (or roll back, or stop) the Luran sites renderer on STAGING. Run on the VPS, in the staging stack directory (/opt/luran), as the
+# Path-independent: it cd's to its own parent directory, so it works wherever the stack lives; it requires COMPOSE_PROJECT_NAME=luran_staging in .env.
+# Deploy (or roll back, or stop) the Luran sites renderer on STAGING. Run on the VPS, in the staging stack directory (/opt/luran-staging), as the
 # user that runs docker. Nothing here prints a secret: it reports variable NAMES, pass/fail and HTTP status codes only.
 #
 #   scripts/deploy_renderer_staging.sh ghcr.io/innocent98/luran-sites:sha-<short git sha>     deploy that image
@@ -8,7 +9,8 @@
 #   scripts/deploy_renderer_staging.sh --rollback                                   back to the image that ran before the last deploy
 #   scripts/deploy_renderer_staging.sh --stop                                       stop the renderer (visitors then get 502 from nginx; the API is unaffected)
 #   scripts/deploy_renderer_staging.sh --status                                     what is running, its health, and the two network checks
-#   scripts/deploy_renderer_staging.sh --attach-if-exists                           re-attach the API to the renderer network (CD runs this after every staging deploy)
+#   scripts/deploy_renderer_staging.sh --attach-if-exists                           re-attach the API to the renderer network. CD will run this after every staging deploy once cd.yml
+#                                                                                   reaches main (workflow_run uses main's copy); until then run it by hand after each staging deploy
 #
 # What a deploy does, in order (each step stops the script on failure, and a failed start rolls back by itself):
 #   1. guards: this is the luran_staging project; the files and the three settings it derives from .env are present and well formed
@@ -51,7 +53,7 @@ env_get() {
 
 guards() {
   [ -f "$ENV_FILE" ] || die "$ENV_FILE not found in $(pwd): run this from the staging stack directory"
-  [ -f docker-compose.renderer.yml ] || die "docker-compose.renderer.yml is not in $(pwd) (it ships with the next staging CD run, or copy it by hand)"
+  [ -f docker-compose.renderer.yml ] || die "docker-compose.renderer.yml is not in $(pwd) (copy it by hand: scp docker-compose.renderer.yml <user>@<vps>:/opt/luran-staging/)"
   [ "$(env_get COMPOSE_PROJECT_NAME)" = "$PROJECT_EXPECTED" ] || die "COMPOSE_PROJECT_NAME in $ENV_FILE is not $PROJECT_EXPECTED: this script is staging-only"
   docker ps --format '{{.Names}}' | grep -qx "$API" || die "$API is not running: deploy the API stack first"
 }
@@ -158,7 +160,7 @@ case "${1:-}" in
     derive_env; ensure_network; docker image inspect "$PREV" >/dev/null 2>&1 || docker pull "$PREV"
     start_image "$PREV"; wait_healthy || { "${DC[@]}" logs --tail=40 renderer >&2 || true; die "the previous image did not become healthy either"; }
     network_checks; say "rolled back to $PREV"; exit 0;;
-  ""|-h|--help) sed -n 2,23p "$0"; exit 2;;
+  ""|-h|--help) sed -n 2,24p "$0"; exit 2;;
 esac
 
 IMAGE="$1"
