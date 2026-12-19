@@ -114,7 +114,7 @@ certificate", and the infra work consumes it.
 
 1. Is a stable public IPv4 for the edge available (needed for apex A records)? If the edge can only be reached by a
    changing address, B loses its main advantage.
-2. The retirement hold is now 60 days by default (`SITE_DOMAIN_RETIRE_HOLD_DAYS`; 0 = permanent; a hold from a lapsed proof always ends; abuse holds last until staff lift them). Is 60 days right?
+2. The retirement hold is now 60 days by default (`SITE_DOMAIN_RETIRE_HOLD_DAYS`; 0 = permanent; a hold from a lapsed proof always ends; abuse holds, from an actioned report, last until staff lift them). Is 60 days right?
 3. Who handles `domain_in_use` and `domain_unavailable` disputes (the message says "contact support")? There is no
    staff UI to lift a hold yet; today it is a SQL delete on `site_retired_domains`.
 

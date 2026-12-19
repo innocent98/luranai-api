@@ -91,6 +91,45 @@ def _checks(bind) -> set[str]:
     return {c["name"] for c in sa.inspect(bind).get_check_constraints("site_domains")}
 
 
+HOSTNAME_SHAPE = "hostname ~ '^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$'"
+
+
+def _add_hostname_check() -> None:
+    """Add the hostname CHECK without scanning under a heavy lock: NOT VALID (new and changed rows
+    are checked at once, existing rows are not), tidy the rows that would fail, then VALIDATE (a
+    SHARE UPDATE EXCLUSIVE lock: reads and writes carry on). The table is empty in every
+    environment today; the tidy-up is for one that is not.
+
+    A name written by hand with stray case, spaces or trailing dots is normalised when that cannot
+    collide with another claim; whatever still fails is not a name that could ever have been
+    verified or served (the lookups normalise first), so the row is deleted. Both counts are logged.
+    """
+    op.execute(
+        f"ALTER TABLE site_domains ADD CONSTRAINT ck_site_domains_hostname_shape "
+        f"CHECK ({HOSTNAME_SHAPE}) NOT VALID"
+    )
+    bind = op.get_bind()
+    fixed = bind.execute(sa.text("""
+            UPDATE site_domains d
+               SET hostname = lower(regexp_replace(btrim(d.hostname), '\\.+$', ''))
+             WHERE d.hostname !~ '^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$'
+               AND lower(regexp_replace(btrim(d.hostname), '\\.+$', ''))
+                   ~ '^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$'
+               AND NOT EXISTS (
+                   SELECT 1 FROM site_domains o
+                    WHERE o.id <> d.id
+                      AND o.hostname = lower(regexp_replace(btrim(d.hostname), '\\.+$', ''))
+                      AND (o.tenant_id = d.tenant_id OR o.status IN ('verified','pending_tls','active'))
+               )
+            """)).rowcount
+    dropped = bind.execute(
+        sa.text("DELETE FROM site_domains WHERE hostname !~ '^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$'")
+    ).rowcount
+    if fixed or dropped:
+        print(f"sb25: hostnames normalised: {fixed}, unusable rows deleted: {dropped}")
+    op.execute("ALTER TABLE site_domains VALIDATE CONSTRAINT ck_site_domains_hostname_shape")
+
+
 def upgrade() -> None:
     bind = op.get_bind()
     op.execute("SET LOCAL lock_timeout = '5s'")
@@ -135,11 +174,7 @@ def upgrade() -> None:
 
     # 3b) a hostname is a plain lowercase name: no trailing dot, no stray characters
     if "ck_site_domains_hostname_shape" not in _checks(bind):
-        op.create_check_constraint(
-            "ck_site_domains_hostname_shape",
-            "site_domains",
-            "hostname ~ '^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$'",
-        )
+        _add_hostname_check()
     if "ix_site_domains_next_check" not in indexes:
         op.create_index("ix_site_domains_next_check", "site_domains", ["next_check_at"])
 

@@ -146,3 +146,26 @@ def test_uniqueness_is_per_bound_name_not_per_claim(scratch_db):
         scratch_db.begin() as conn,
     ):  # one live claim per tenant and name
         _domain(conn, a_tenant, a_site, "shop.example.ng", "pending_dns")
+
+
+def test_the_hostname_check_is_added_safely_over_existing_rows(scratch_db):
+    """Rows written before the constraint: names that only need tidying are normalised, names that
+    could never have been served are deleted, and the migration still completes."""
+    cfg = _cfg()
+    command.upgrade(cfg, PRIOR)
+    with scratch_db.begin() as conn:
+        tenant, site = _seed(conn, "old-rows")
+        _domain(conn, tenant, site, "shop.example.ng.", "pending")  # trailing dot
+        _domain(conn, tenant, site, "has space.example.ng", "pending")  # unusable
+        _domain(conn, tenant, site, "fine.example.ng", "verified")
+    command.upgrade(cfg, NEW)
+    with scratch_db.connect() as conn:
+        names = sorted(r[0] for r in conn.execute(text("SELECT hostname FROM site_domains")))
+        validated = conn.execute(
+            text(
+                "SELECT convalidated FROM pg_constraint WHERE conname = 'ck_site_domains_hostname_shape'"
+            )
+        ).scalar_one()
+    assert names == ["fine.example.ng", "shop.example.ng"]
+    assert validated is True
+    command.downgrade(cfg, PRIOR)

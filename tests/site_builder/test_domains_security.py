@@ -987,12 +987,39 @@ def test_an_open_report_alone_does_not_lock_the_owner_out_of_its_own_domain(
     )
 
 
-def test_a_removal_from_a_taken_down_site_is_an_abuse_hold(pg_client, db_session, zone, probe):
+def test_a_bare_suspension_is_not_an_abuse_hold_but_an_actioned_report_is(
+    pg_client, db_session, zone, probe
+):
+    """A suspension carries only a free-text audit reason (it cannot tell abuse from a non-abuse
+    takedown), so by itself it must not lock the owner out of its own name."""
     _, _, a, site = published_site(pg_client, db_session)
     d = make_active(pg_client, a, zone, probe, site["id"], "www.mamakitchen.ng")
     takedown.suspend(
+        db_session, site["id"], reason="paused for review", admin_id=uuid4(), admin_email="a@x.test"
+    )
+    pg_client.delete(domains_url(site["id"], d["id"]), headers=a)
+    assert db_session.query(SiteRetiredDomain).one().abuse_hold is False
+
+
+def test_a_suspension_caused_by_an_actioned_report_is_an_abuse_hold(
+    pg_client, db_session, zone, probe
+):
+    _, _, a, site = published_site(pg_client, db_session)
+    d = make_active(pg_client, a, zone, probe, site["id"], "www.mamakitchen.ng")
+    row = db_session.get(Site, site["id"])
+    db_session.add(
+        SiteReport(
+            site_id=row.id,
+            site_slug=row.slug,
+            tenant_id=row.tenant_id,
+            reason=ReportReason.PHISHING,
+            status=ReportStatus.ACTIONED,
+        )
+    )
+    takedown.suspend(
         db_session, site["id"], reason="phishing report", admin_id=uuid4(), admin_email="a@x.test"
     )
+    db_session.commit()
     pg_client.delete(domains_url(site["id"], d["id"]), headers=a)
     assert db_session.query(SiteRetiredDomain).one().abuse_hold is True
 
@@ -1199,6 +1226,130 @@ def test_the_per_tenant_cap_serialises_on_the_tenant_row(pg_client, db_session, 
         add_domain(pg_client, headers, site["id"], "www.mamakitchen.ng")
     finally:
         event.remove(engine, "before_cursor_execute", spy)
-    locks = [i for i, q in enumerate(statements) if "FROM tenants" in q and "FOR UPDATE" in q]
+    locks = [
+        i for i, q in enumerate(statements) if "FROM tenants" in q and "UPDATE" in q and "FOR" in q
+    ]
     counts = [i for i, q in enumerate(statements) if "FROM site_domains" in q and "hostname" in q]
     assert locks and counts and min(locks) < min(counts)
+
+
+# --- third review: timeouts back off, next look follows the new state, lock mode, stale-row race --------
+
+
+def test_a_check_that_ran_out_of_time_counts_as_a_failure_and_backs_off(
+    pg_client, db_session, owner, monkeypatch
+):
+    _, _, headers = owner
+    site = create_site(pg_client, headers)
+    d = add_domain(pg_client, headers, site["id"], "www.mamakitchen.ng")
+    monkeypatch.setattr(settings, "SITE_DOMAIN_CHECK_COOLDOWN_S", 0)
+    monkeypatch.setattr(settings, "SITE_DOMAIN_CHECK_BUDGET_S", 0.5)
+    dns_check.set_resolver(_SlowZone(3))
+    try:
+        check(pg_client, headers, site["id"], d["id"])
+        first = _row(db_session, d["id"])
+        assert first.check_failures == 1
+        wait_1 = _aware_utc(first.next_check_at) - datetime.now(UTC)
+        check(pg_client, headers, site["id"], d["id"])
+        second = _row(db_session, d["id"])
+        assert second.check_failures == 2
+        assert _aware_utc(second.next_check_at) - datetime.now(UTC) > wait_1  # a longer wait
+    finally:
+        dns_check.set_resolver(None)
+
+
+def test_a_check_that_runs_to_the_end_resets_the_streak(pg_client, db_session, zone, owner):
+    _, _, headers = owner
+    site = create_site(pg_client, headers)
+    d = add_domain(pg_client, headers, site["id"], "www.mamakitchen.ng")
+    row = _row(db_session, d["id"])
+    row.check_failures = 4
+    db_session.commit()
+    check(pg_client, headers, site["id"], d["id"])
+    assert _row(db_session, d["id"]).check_failures == 0
+
+
+def test_the_next_look_follows_the_state_the_row_moved_to(pg_client, db_session, zone, owner):
+    """A claim that has just been verified is polled every few minutes (it is waiting for the
+    routing record), not at the slow pace of the state it left."""
+    _, _, headers = owner
+    site = create_site(pg_client, headers)
+    d = add_domain(pg_client, headers, site["id"], "www.mamakitchen.ng")
+    before = datetime.now(UTC)
+    first = _row(db_session, d["id"])
+    assert first.status == DomainStatus.PENDING_DNS
+    publish_proof(zone, d)
+    out = check(pg_client, headers, site["id"], d["id"])
+    assert out["status"] == "verified"
+    due = _aware_utc(_row(db_session, d["id"]).next_check_at)
+    fast = domains.SWEEP_INTERVALS[DomainStatus.VERIFIED]
+    assert before + fast <= due <= datetime.now(UTC) + fast
+    assert due < before + domains.SWEEP_INTERVALS[DomainStatus.PENDING_DNS]
+
+
+def test_a_failed_claim_leaves_the_sweep_queue(pg_client, db_session, zone, owner):
+    _, _, headers = owner
+    site = create_site(pg_client, headers)
+    d = add_domain(pg_client, headers, site["id"], "www.mamakitchen.ng")
+    row = _row(db_session, d["id"])
+    row.claim_expires_at = datetime.now(UTC) - timedelta(minutes=1)
+    db_session.commit()
+    domains.sweep(db_session)
+    row = _row(db_session, d["id"])
+    assert row.status == DomainStatus.FAILED and row.next_check_at is None
+
+
+def test_the_tenant_cap_lock_does_not_block_unrelated_child_inserts(pg_client, db_session, owner):
+    tenant, _, headers = owner
+    site = create_site(pg_client, headers)
+    statements = []
+    from sqlalchemy import event
+
+    engine = db_session.get_bind()
+
+    def spy(conn, cursor, statement, *a):
+        statements.append(statement)
+
+    event.listen(engine, "before_cursor_execute", spy)
+    try:
+        add_domain(pg_client, headers, site["id"], "www.mamakitchen.ng")
+    finally:
+        event.remove(engine, "before_cursor_execute", spy)
+    locks = [q for q in statements if "FROM tenants" in q and "FOR" in q and "UPDATE" in q]
+    assert locks and all("FOR NO KEY UPDATE" in q for q in locks), locks
+
+
+def test_a_row_that_failed_since_the_unlocked_read_does_not_get_the_serving_pass(
+    pg_client, db_session, zone, probe, owner, monkeypatch
+):
+    """The plan gate must use the status of the row as it is LOCKED. Here the unlocked read still
+    shows an active domain, but by the time the row is locked it has failed: without the plan it
+    must not be re-bound."""
+    tenant, _, headers = owner
+    site = create_site(pg_client, headers)
+    d = make_active(pg_client, headers, zone, probe, site["id"], "www.mamakitchen.ng")
+    _lose_the_plan(db_session, tenant)
+    real_get = domains.DomainService.get
+    flipped = {}
+
+    def get_then_fail(self, tenant_id, site_id, domain_id, *, for_update=False):
+        row = real_get(self, tenant_id, site_id, domain_id, for_update=for_update)
+        if not for_update and not flipped:
+            flipped["done"] = True
+            assert row.status == DomainStatus.ACTIVE  # what the unlocked read saw...
+            self.db.execute(
+                SiteDomain.__table__.update()
+                .where(SiteDomain.id == row.id)
+                .values(status=DomainStatus.FAILED, failure_code="proof_lost", is_primary=False)
+            )  # ...and a concurrent request failed it before we locked
+            self.db.commit()
+            self.db.expire_all()
+        return row
+
+    monkeypatch.setattr(domains.DomainService, "get", get_then_fail)
+    monkeypatch.setattr(settings, "SITE_DOMAIN_CHECK_COOLDOWN_S", 0)
+    publish_proof(zone, d)  # the proof is back: a stale "active" view would re-bind it
+    point_at_us(zone, d)
+    r = pg_client.post(domains_url(site["id"], d["id"], "check"), headers=headers)
+    assert r.status_code in (402, 403), r.text
+    assert _row(db_session, d["id"]).status == DomainStatus.FAILED  # not re-bound without the plan

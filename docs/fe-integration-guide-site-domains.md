@@ -939,7 +939,7 @@ These are surprising if shown silently. Treat each as an explicit instruction.
    site's hosts, not the platform subdomain). Capture 32 below shows this.
 5. **Removing a domain is not instantly undoable.** A domain that was ever active is *held* for its former owner:
    nobody else can connect it (they get `domain_unavailable`), and the former owner can reconnect it by adding it
-   again. Say "this address stays reserved for you". The hold lasts 60 days by default (configurable; a hold on a site that was taken down, or that had a report actioned, has no end until support lifts it). A single open report from a visitor does not hold your address against you.
+   again. Say "this address stays reserved for you". The hold lasts 60 days by default (configurable; a hold on a site that had a report actioned has no end until support lifts it). A single open report from a visitor does not hold your address against you.
 6. **A rival claiming your name is not told anything at add time.** Two accounts may both claim an unproven name;
    the **first to prove DNS control wins** and the second gets `domain_in_use` at check time. If the owner is sure
    the name is theirs and cannot get in, the only route is support (`domain_in_use` and `domain_unavailable` both say
@@ -2032,7 +2032,7 @@ this is what the capture read straight from the database:
 | 429 on add / check hourly limits; `custom_domains_unavailable` 503 | **NOT LIVE**: tests only (needs Redis / a misconfigured environment) |
 | Plan lost after claiming: re-check 403, sweep skips, ask denies unfinished claims; active domains keep serving | **NOT LIVE**, tests only |
 | A check gives up after 8 s with nothing decided (`unknown`) and holds no lock while it waits | **NOT LIVE**, tests only |
-| Refused claims become `failed` with `domain_in_use` / `domain_unavailable` in the background job; holds: 60 days by default, only actioned reports or a suspension hold for everyone | **NOT LIVE**, tests only |
+| Refused claims become `failed` with `domain_in_use` / `domain_unavailable` in the background job; holds: 60 days by default, only an actioned report holds for everyone | **NOT LIVE**, tests only |
 | A domain whose proof lapsed is held like a removed one | **NOT LIVE**, tests only (the lapse itself is a 7 day timer) |
 | Takedown, deactivated account and plan lapse deny the ask and the by-host | suspended **verified live** (42-43); deactivated and lapsed **tests only** |
 | Cloudflare-proxied (orange cloud) records | **NOT LIVE**: behaviour derived from the routing rule (every answer must be our address); no real Cloudflare zone was used |

@@ -229,6 +229,7 @@ class Observation:
     cname: list[str] = field(default_factory=list)
     addresses: list[str] = field(default_factory=list)
     tls: tls_probe.TlsResult | None = None
+    timed_out: bool = False  # the lookups ran out of time (or broke): nothing was learned
 
 
 def _gather(slot: Slot, allow_forward: bool, resolver, probe) -> Observation:
@@ -261,14 +262,15 @@ def gather_bounded(slot: Slot, allow_forward: bool) -> Observation:
             outcome["observation"] = _gather(slot, allow_forward, resolver, probe)
         except Exception:  # noqa: BLE001 - a broken lookup is "unknown", never a verdict
             logger.exception("domain check lookup failed for {}", slot.id)
+            outcome["observation"] = Observation(timed_out=True)
         finally:
             finished.set()
 
     threading.Thread(target=run, name="domain-check", daemon=True).start()
     if not finished.wait(max(0.5, float(settings.SITE_DOMAIN_CHECK_BUDGET_S))):
         logger.warning("domain check for {} ran out of time", slot.id)
-        return Observation()
-    return outcome.get("observation") or Observation()
+        return Observation(timed_out=True)
+    return outcome.get("observation") or Observation(timed_out=True)
 
 
 _in_flight: dict[UUID, int] = {}
@@ -372,7 +374,11 @@ class DomainService:
             raise SiteError(409, "site_suspended", "A suspended site cannot get a custom domain.")
         hostname = domain_policy.clean(raw_hostname, tenant_id)
         # One add at a time per tenant, so the cap below cannot be passed by parallel requests.
-        self.db.execute(select(Tenant.id).where(Tenant.id == tenant_id).with_for_update())
+        # FOR NO KEY UPDATE: serialises the adds of one tenant without blocking the inserts of
+        # unrelated rows that reference the tenant (those take FOR KEY SHARE on it).
+        self.db.execute(
+            select(Tenant.id).where(Tenant.id == tenant_id).with_for_update(key_share=True)
+        )
         live = self._live_claims(tenant_id)
         if any(h == hostname for _id, h in live):
             raise SiteError(409, "domain_exists", "You have already added this domain.")
@@ -511,11 +517,13 @@ class DomainService:
 
         if row.status == DomainStatus.PENDING_DNS and _expired(row, now):
             self._fail(row, "claim_expired", actor, now)
-            return self._commit(row, before, actor, report)
+            return self._commit(row, before, actor, report, now)
 
         proof, seen = observation.proof, observation.proof_values
         report["proof"], report["proof_values"] = proof, seen
-        row.check_failures = 0  # the check ran to the end
+        # A check that learned nothing (it ran out of time) counts as a failure so the row backs
+        # off like one that errors; only a check that ran to the end resets the streak.
+        row.check_failures = (row.check_failures or 0) + 1 if observation.timed_out else 0
         if proof == "found":
             row.proof_lost_at = None
             if allow_forward and row.status in (DomainStatus.PENDING_DNS, DomainStatus.FAILED):
@@ -545,10 +553,15 @@ class DomainService:
                     self._activate(row, now)
                 elif result.ok is False:
                     row.tls_status = "pending"
-        self._commit(row, before, actor, report)
+        self._commit(row, before, actor, report, now)
 
-    def _commit(self, row: SiteDomain, before: DomainStatus, actor: Actor, report: dict) -> None:
+    def _commit(
+        self, row: SiteDomain, before: DomainStatus, actor: Actor, report: dict, now: datetime
+    ) -> None:
         row.dns_report = report
+        # When to look again follows the state the row is in NOW (a claim that just became
+        # verified is polled every 5 minutes, not the 30 of the state it left), and the failure streak.
+        row.next_check_at = _next_check(row.status, now, row.check_failures)
         self.db.flush()
         after = row.status
         if before == DomainStatus.ACTIVE and after != DomainStatus.ACTIVE:
@@ -793,12 +806,11 @@ def ensure_primary(db: Session, site_id: UUID) -> None:
 
 
 def _site_reported(db: Session, site_id: UUID) -> bool:
-    """Should the domain of this site be held for EVERYONE when it stops serving? Yes when the site
-    was taken down (suspended) or a report about it was acted on by staff. A report that is merely
-    open does not count: anyone can file one, so it must not lock the owner out of its own name."""
-    site = db.get(Site, site_id)
-    if site is not None and site.status == SiteStatus.SUSPENDED:
-        return True
+    """Should the domain of this site be held for EVERYONE when it stops serving? Only when staff
+    acted on a report about the site (an ACTIONED report: that is how abuse is established, and it
+    is what suspends a reported site). Neither an open report (anyone can file one) nor a bare
+    suspension counts: a suspension carries only a free-text audit reason, so it cannot tell abuse
+    from a non-abuse takedown, and it must not lock an owner out of its own name."""
     return (
         db.execute(
             select(SiteReport.id)
