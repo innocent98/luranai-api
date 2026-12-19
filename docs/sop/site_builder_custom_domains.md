@@ -27,6 +27,9 @@ after removal.
 | Refusals before anything is stored (`domain_policy.clean`): wildcard, URL/port/path/space, public suffix (private PSL too), internal TLDs, platform base domain and subdomains, `SITE_DOMAIN_RESERVED`, our own hosts and CNAME target, bank/payment/government lookalikes (`brands`), mixed-alphabet and hidden-character IDNs | reuses the site-slug gates (`brands`) so a domain cannot say what a slug may not |
 | Cap 10 per tenant, add 20/h, check 60/h, per-domain cooldown 10 s (429 with `retry-after`), claim lifetime 7 days | each check is a DNS lookup; adds are free for an attacker |
 | Account purge and site delete retire the site's domains (hold for those that served) | same retirement hold as slugs |
+| A domain that stops serving because its proof lapsed (`proof_lost`) is retired exactly like a removed one (`_fail` calls `retire_domain`) | found in the post-commit security review: otherwise letting the proof lapse sidestepped the abuse hold and the former-tenant hold. The former tenant can still come back with its own proof |
+| `_bind` re-checks the hold after the unique-index flush, inside its savepoint | a removal writes its hold in the same transaction that frees the name; a rival's bind waits on the index and would pass a check made before the commit (review finding, test `test_a_hold_that_appears_while_the_name_is_being_bound_still_wins`) |
+| A claim that is not yet `active` needs the `custom_domain` plan to advance: `check` answers 403, the sweep skips it, `ask` denies a `pending_tls` name; `active` domains are unaffected | stops a downgraded tenant finishing new connections without taking live sites down at a plan change (review finding; the live-site policy is still a follow-up below) |
 
 ## What's involved
 | Area | Path |
@@ -83,7 +86,7 @@ decision doc).
 | Attacker replays a token seen in public DNS (e.g. from a rival's claim) | token is per claim; the sweep and check compare the claim's own token only |
 | Two tenants race to prove the same name | DB partial unique index; loser gets `domain_in_use` (thread race test) |
 | Victim deletes the site, leaves CNAME and TXT; a rival adds the name | rival blocked by the retirement hold (`domain_unavailable`), even with valid DNS; only the former tenant can reclaim |
-| Name expires, a new registrant keeps the old TXT | `proof_lost` after the grace period and the claim stops serving; the new registrant must claim anew, and the hold applies to others |
+| Name expires, a new registrant keeps the old TXT | `proof_lost` after the grace period and the claim stops serving; the name is then held (former tenant and abuse hold), so the new registrant goes through support |
 | CNAME left dangling to us after removal | by-host 404 and ask 403 (live captures 46-47); a certificate already issued is never served |
 | Site is taken down, tenant deactivated, plan lapsed | by-host reflects the takedown; ask answers 403 so no new certificate; domain not deleted |
 | SSRF through the name we resolve | public resolvers only, name guard, size caps; no HTTP fetch of tenant hosts; the probe connects only to our edge |
@@ -93,8 +96,8 @@ decision doc).
 | Stolen ask key | attacker only learns allowed/denied for names; cannot add domains; two rotating keys |
 
 ## Follow-ups
-* **Downgrade drift:** a tenant that loses `custom_domain` keeps its active domains serving; the gate is only on add.
-  Decide whether the lapse job should disable them.
+* **Downgrade drift (remaining part):** a tenant that loses `custom_domain` keeps its already-active domains serving
+  (new and unfinished claims are blocked, see above). Decide whether the lapse job should disable them.
 * **Staff UI** to lift a hold or reassign a disputed name (today SQL).
 * **Edge/TLS build** (infra, see `docs/sop/site-custom-domains-tls.md`), including `SITE_DOMAIN_TLS_PROBE_ADDRESS`.
 * **Dashboard UI** for the guide (statuses, DNS instructions, banners); nothing in `luran-dashboard` yet.

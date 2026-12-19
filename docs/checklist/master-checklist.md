@@ -854,7 +854,8 @@ Docs: SOP `docs/sop/site_builder_custom_domains.md`; TLS decision `docs/sop/site
 - [ ] Infra: edge TLS for custom names (Caddy on-demand + nginx SNI split), stable edge IP, `SITE_DOMAIN_CNAME_TARGET`, `SITE_DOMAIN_EDGE_IPS`, `SITE_DOMAIN_ASK_KEYS`, `SITE_DOMAIN_TLS_PROBE_ADDRESS`; real-DNS and real-certificate live check
 - [ ] Dashboard: Domains UI from the FE guide
 - [ ] Owner decisions: hold lifetime, who handles `domain_in_use` / `domain_unavailable` disputes (no staff UI yet)
-- [ ] Follow-ups: disable active domains when a tenant loses the `custom_domain` entitlement; owner email when a domain fails or the proof goes missing; staff UI to lift a hold
+- [x] Post-commit security review fixes: hold on a lapsed proof, hold re-checked during bind, entitlement re-checked on check/sweep/ask for unfinished claims
+- [ ] Follow-ups: disable already-active domains when a tenant loses the `custom_domain` entitlement; owner email when a domain fails or the proof goes missing; staff UI to lift a hold
 
 ## Ops: database backups per stack (2026-12-19)
 - [x] `scripts/backup_cron.sh` derives its stack from its own location (was hard-coded `/opt/luran`, so the staging cron dumped production and staging was never backed up); staging files prefixed `luran_staging_backup_` (SOP `docs/sop/backup_cron_per_stack.md`, PR `fix/backup-cron-deploy-dir`)

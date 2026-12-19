@@ -49,6 +49,7 @@ from app.db.models.site import (
     ReportStatus,
 )
 from app.services.enhanced_audit_service import EnhancedAuditService
+from app.services.entitlements import require_feature, tenant_has
 from app.site_builder import dns_check, domain_policy, revalidate, tls_probe
 from app.site_builder.errors import SiteError
 
@@ -313,6 +314,11 @@ class DomainService:
                 headers={"Retry-After": str(wait)},
                 retry_after_seconds=wait,
             )
+        if row.status != DomainStatus.ACTIVE:
+            # Moving a claim forward (binding the name, issuing a certificate) is a use of the
+            # feature: a tenant that has since lost the plan cannot finish connecting a domain.
+            # A domain that is already serving keeps serving (see the follow-ups in the SOP).
+            require_feature(self.db, tenant_id, "custom_domain")
         self._advance(row, actor, now)
         return row
 
@@ -390,6 +396,10 @@ class DomainService:
                 row.failure_code = row.failure_reason = None
                 row.claim_expires_at = None
                 self.db.flush()  # the partial unique index decides a race here
+                # The unique index makes this statement wait for a concurrent removal of the name
+                # to commit, and that removal writes its hold in the same transaction. The check
+                # above ran before that, so look again now (a new statement, so it sees the hold).
+                self._refuse_if_held(row, now)  # raising rolls the savepoint back
         except IntegrityError as exc:
             raise SiteError(
                 409,
@@ -416,6 +426,9 @@ class DomainService:
             )
 
     def _fail(self, row: SiteDomain, code: str, actor: Actor, now: datetime) -> None:
+        # A name that served and now stops (proof gone) is held exactly like a removed one: the
+        # abuse hold and the former-tenant hold must not be avoidable by letting the proof lapse.
+        retire_domain(self.db, row, reported=_site_reported(self.db, row.site_id))
         row.status = DomainStatus.FAILED
         row.failure_code = code
         row.failure_reason = FAILURES.get(code)
@@ -580,6 +593,11 @@ def retire_site_domains(db: Session, site: Site) -> None:
         retire_domain(db, row, reported=reported)
 
 
+def _may_advance(db: Session, tenant_id: UUID) -> bool:
+    """Does the tenant's plan still include custom domains? (Unknown tenant: no.)"""
+    return tenant_has(db, tenant_id, "custom_domain")
+
+
 # --- TLS "ask" ---------------------------------------------------------------------------------------
 
 
@@ -608,6 +626,8 @@ def may_issue_certificate(db: Session, raw_host: str | None) -> bool:
     tenant = db.get(Tenant, site.tenant_id)
     if tenant is None or tenant.status != TenantStatus.ACTIVE:
         return False
+    if row.status != DomainStatus.ACTIVE and not _may_advance(db, site.tenant_id):
+        return False  # a first certificate needs the plan; renewals of a served domain do not
     if site.status == SiteStatus.PUBLISHED and lapse.stored_view(site).offline:
         return False
     return True
@@ -655,6 +675,8 @@ def sweep(db: Session, now: datetime | None = None, batch: int = SWEEP_BATCH) ->
         ).scalar_one_or_none()
         if row is None or row.status not in SWEEP_INTERVALS:
             continue
+        if row.status != DomainStatus.ACTIVE and not _may_advance(db, row.tenant_id):
+            continue  # the plan no longer includes custom domains: unfinished claims wait
         before = row.status
         try:
             service._advance(row, SYSTEM, now)
