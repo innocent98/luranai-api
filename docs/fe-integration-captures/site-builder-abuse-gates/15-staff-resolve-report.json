@@ -1,0 +1,37 @@
+{
+  "scenario": "staff-resolve-report",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/platform/site-builder/reports/26e444ee-ce68-4d6a-a4f2-05e24b832b86/resolve",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    },
+    "body": {
+      "action": "actioned",
+      "note": "Suspended the site; phishing confirmed."
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "data": {
+        "id": "26e444ee-ce68-4d6a-a4f2-05e24b832b86",
+        "site_id": "d6593a4f-1a84-4fe9-8d78-b395170e9d1f",
+        "tenant_id": "6a2f6f50-ccf2-4a9b-9bf1-311866e83c4c",
+        "slug": "glow-salon-af17",
+        "site_status": "published",
+        "reason": "phishing",
+        "details": "Asks visitors to type their bank PIN",
+        "status": "actioned",
+        "created_at": "2026-12-19T01:51:52.227015+01:00",
+        "handled_at": "2026-12-19T00:51:52.540048+00:00",
+        "resolution_note": "Suspended the site; phishing confirmed."
+      }
+    }
+  }
+}

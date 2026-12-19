@@ -8,7 +8,8 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_platform_admin, get_current_super_admin, get_db
 from app.schemas.platform_admin import PlatformAdminResponse
-from app.site_builder import takedown
+from app.db.models.site import ReportStatus
+from app.site_builder import reports, takedown
 from app.site_builder.usage import cost_by_tenant, month_bounds
 from app.utils.http_rate_limiter import platform_admin_rate_limit
 
@@ -79,3 +80,36 @@ def unsuspend_site(
         db, site_id, reason=body.reason, admin_id=admin.id, admin_email=admin.email
     )
     return _takedown_answer(site)
+
+
+@router.get("/reports", dependencies=[Depends(platform_admin_rate_limit)])
+def list_site_reports(
+    status: ReportStatus | None = Query(ReportStatus.OPEN),
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0, le=100000),
+    db: Session = Depends(get_db),
+    admin: PlatformAdminResponse = Depends(get_current_platform_admin),
+):
+    """Abuse reports, newest first (default: the open ones). Pass `status=` for dismissed or actioned."""
+    rows, total = reports.list_reports(db, status=status, limit=limit, offset=offset)
+    return {"data": rows, "meta": {"total": total, "limit": limit, "offset": offset}}
+
+
+class ResolveReport(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    action: ReportStatus = Field(..., description="dismissed or actioned")
+    note: str | None = Field(default=None, max_length=500)
+
+
+@router.post("/reports/{report_id}/resolve", dependencies=[Depends(platform_admin_rate_limit)])
+def resolve_site_report(
+    report_id: UUID,
+    body: ResolveReport,
+    db: Session = Depends(get_db),
+    admin: PlatformAdminResponse = Depends(get_current_super_admin),
+):
+    """Close a report as `dismissed` (nothing wrong) or `actioned` (the site was dealt with: suspend it
+    with `POST /sites/{id}/suspend` first)."""
+    view = reports.resolve(db, report_id, action=body.action, note=body.note, admin_id=admin.id)
+    db.commit()
+    return {"data": view}

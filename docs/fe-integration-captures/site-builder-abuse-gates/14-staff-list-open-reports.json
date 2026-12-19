@@ -1,0 +1,40 @@
+{
+  "scenario": "staff-list-open-reports",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/platform/site-builder/reports",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "data": [
+        {
+          "id": "26e444ee-ce68-4d6a-a4f2-05e24b832b86",
+          "site_id": "d6593a4f-1a84-4fe9-8d78-b395170e9d1f",
+          "tenant_id": "6a2f6f50-ccf2-4a9b-9bf1-311866e83c4c",
+          "slug": "glow-salon-af17",
+          "site_status": "published",
+          "reason": "phishing",
+          "details": "Asks visitors to type their bank PIN",
+          "status": "open",
+          "created_at": "2026-12-19T01:51:52.227015+01:00",
+          "handled_at": null,
+          "resolution_note": null
+        }
+      ],
+      "meta": {
+        "total": 1,
+        "limit": 50,
+        "offset": 0
+      }
+    }
+  }
+}

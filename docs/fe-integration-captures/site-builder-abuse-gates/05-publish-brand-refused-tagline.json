@@ -1,0 +1,25 @@
+{
+  "scenario": "publish-brand-refused-tagline",
+  "note": "A tagline is running copy: a brand only counts there beside a trust word like 'official'.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/d6593a4f-1a84-4fe9-8d78-b395170e9d1f/publish",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "brand_not_allowed",
+      "message": "This looks like it could be confused with a well-known name (gtbank). Websites cannot pose as banks, payment services or government bodies. Use your own business name, or contact support if you are an authorised agent.",
+      "where": [
+        "tagline"
+      ]
+    }
+  }
+}

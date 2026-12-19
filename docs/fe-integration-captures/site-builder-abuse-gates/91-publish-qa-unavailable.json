@@ -1,0 +1,22 @@
+{
+  "scenario": "publish-qa-unavailable",
+  "note": "The API ran with SITE_QA_GATE=enforce and no QA client wired: fail closed, nothing was published.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/892348d1-140c-43fb-952e-dd604777cfde/publish",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 503,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "qa_unavailable",
+      "message": "The quality check is not available right now, so the site was not published. Try again shortly."
+    }
+  }
+}

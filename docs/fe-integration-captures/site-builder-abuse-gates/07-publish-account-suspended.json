@@ -1,0 +1,22 @@
+{
+  "scenario": "publish-account-suspended",
+  "note": "SEEDED: the tenant was set to suspended directly in the database; the user's session is still valid.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/d6593a4f-1a84-4fe9-8d78-b395170e9d1f/publish",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 403,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "account_not_active",
+      "message": "This account is not active, so sites cannot be published. Contact support."
+    }
+  }
+}

@@ -485,6 +485,24 @@ site_public_auth_fail_limiter = RedisRateLimiter(
     window_seconds=60,
 )
 
+# Site Builder abuse gates. Publishing per tenant per day (settings.SITE_PUBLISH_PER_DAY), and the public
+# "report this site" form per visitor address per hour and per site per day.
+site_publish_day_limiter = RedisRateLimiter(
+    key_prefix="http_site_publish_day",
+    max_calls=settings.SITE_PUBLISH_PER_DAY,
+    window_seconds=86400,
+)
+site_report_ip_limiter = RedisRateLimiter(
+    key_prefix="http_site_report_ip",
+    max_calls=settings.SITE_REPORT_IP_PER_HOUR,
+    window_seconds=3600,
+)
+site_report_site_limiter = RedisRateLimiter(
+    key_prefix="http_site_report_site",
+    max_calls=settings.SITE_REPORT_PER_SITE_PER_DAY,
+    window_seconds=86400,
+)
+
 # Site Builder preview tokens: a token is a credential to read a draft, so minting is capped per user.
 site_preview_rate_limiter = RedisRateLimiter(
     key_prefix="http_site_preview",

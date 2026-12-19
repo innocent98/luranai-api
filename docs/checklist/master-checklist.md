@@ -723,12 +723,12 @@ Docs: SOP `docs/sop/site_builder_core.md`; FE guide `docs/fe-integration-guide-s
 - [x] Opus security review of PR #278 fixed on the branch (tombstone, unlimited fallback, slug-check limit and leak, unique-violation match, Cloudinary after commit)
 - [ ] PR merged to `develop` (lead)
 - [ ] Confirm the assumed monthly numbers (Trial preview-only, 3 / 30 generations and edits on Free, 10 / 30 / 100 on paid tiers)
-- [ ] **B5 audit**: Account-state audit (B5, no new verification flow): login already requires a verified e-mail (`is_active` is the verified flag; company registration creates the admin inactive and `auth_service.authenticate_user` refuses login until verified). Confirm no path creates an active user without verification (team invites, platform-admin-created users, e-mail change, social or other signup) and that a deactivated user cannot publish and their sites stop being served; report any gap to the lead with file:line
-- [ ] Endpoints for domains and assets (B4/Phase 6) and reports (B5); staff suspend/restore (B5); custom-domain hostnames get the same retirement hold as slugs
+- [x] **B5 audit** (done 2026-12-19, see `docs/sop/site_builder_abuse_gates.md`): Account-state audit (B5, no new verification flow): login already requires a verified e-mail (`is_active` is the verified flag; company registration creates the admin inactive and `auth_service.authenticate_user` refuses login until verified). Confirm no path creates an active user without verification (team invites, platform-admin-created users, e-mail change, social or other signup) and that a deactivated user cannot publish and their sites stop being served; report any gap to the lead with file:line
+- [ ] Endpoints for domains and assets (B4/Phase 6); reports and staff queue done in B5-2; custom-domain hostnames get the same retirement hold as slugs
 - [x] (B2) `publish()`, `create_version` and `restore` run the full vendored contract validator (publish and restore migrate older specs first)
 - [x] (B2) publish rate limit (20/min per user); failed jobs count toward a monthly cap (10) so induced failures cannot burn tokens
 - [x] **B4** (2026-12-19): a site whose tenant lost `can_publish_site` is suspended (`plan_lapsed`) after `SITE_PLAN_GRACE_DAYS` (default 14; Adebayo decides the final value), reversible on re-upgrade. See the B4 section
-- [ ] **GA BLOCKER, hard gate before `SITE_BUILDER_ENABLED` can be true (B5)**: fuzzy brand blocklist (substring, leetspeak, homoglyph: `mypaypal`, `paypa1`, `gtbankng` pass today), publish QA gate (plus the account-state audit above)
+- [ ] **GA BLOCKER, hard gate before `SITE_BUILDER_ENABLED` can be true (B5)**: fuzzy brand blocklist (done, B5-2 PR), publish QA gate (seam + fail-closed policy done; the real QA client is NOT wired: set `SITE_QA_GATE=enforce` and register the client before GA), account-state audit (done)
 - [ ] Extend `GET /tenant/entitlements` with the builder features when the dashboard needs them
 
 
@@ -779,3 +779,18 @@ Docs: SOP `docs/sop/site_builder_public_api.md`; FE guide `docs/fe-integration-g
 - [ ] Config to set on staging/prod: `SITE_RENDERER_KEYS`, `SITE_RENDERER_REVALIDATE_URL` + `_SECRET`, `SITE_PREVIEW_PRIVATE_KEY` + `SITE_PREVIEW_KEY_ID`, `SITES_BASE_DOMAIN`; `site_worker` must be running
 - [x] Platform takedown (suspend/unsuspend a site, audited, purges) shipped with B4 (review fix 2026-12-19); B5 adds the report workflow and an admin list
 - [x] Opus review of #283 fixed 2026-12-19 (lapse sweep paging + lazy clock, suspended tenants not served, takedown, custom-domain validator, purge dispatcher, URL+secret, key length and failed-attempt limit, chat key off on unpublish/delete); L10 (hide unpublished) declined, see SOP
+
+## Site Builder, abuse gates (B5-2) — BUILT 2026-12-19 on `feature/site-builder-abuse-gates` (off `develop`), PR open, NOT merged
+Docs: SOP `docs/sop/site_builder_abuse_gates.md`; FE guide `docs/fe-integration-guide-site-builder-abuse-gates.md` (18 live captures). No migration. Ships dark with the rest of the builder.
+- [x] Fuzzy brand / impersonation check (look-alike letters, digits, other alphabets, separators, one-letter typos; whole-word for short names; ordinary words only beside a trust word) at generation (business name), publish (name, address, nav, page titles, tagline, opening heading) and the address check
+- [x] Staff exemption for a vetted tenant (`SITE_BRAND_EXEMPT_TENANTS`)
+- [x] Account-state audit: no path creates an active, unverified publisher; publish additionally requires an active tenant and an active user not in deletion (`account_not_active`)
+- [x] Publish-time QA gate seam (`app/site_builder/qa.py`): `off` / `enforce`, blocked -> `qa_blocked`, unavailable -> `qa_unavailable` (fail closed), fake in tests
+- [ ] Real QA client (HTTP, per luran-sites `docs/qa/service.md`) and the draft render URL it needs: not built
+- [x] Daily publish cap per tenant (`SITE_PUBLISH_PER_DAY`, default 40) on top of 20/min per user
+- [x] Public report endpoint `POST /public/site-reports` (honeypot, per-visitor and per-site caps, no site-existence leak, dedupe) and staff queue (`GET /platform/site-builder/reports`, `POST .../reports/{id}/resolve`)
+- [ ] **Opus review** of the gates (lead)
+- [ ] PR merged to `develop` (lead)
+- [ ] Re-scan already-published sites against the brand list when the list changes (a sweep job): not built
+- [ ] Report page on the Luran site (FE) and the renderer's "Report this site" link target; e-mail notification to staff on new reports; an auto-flag after N distinct reporters
+

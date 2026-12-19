@@ -1,0 +1,24 @@
+{
+  "scenario": "publish-daily-cap",
+  "note": "The API runs with SITE_PUBLISH_PER_DAY=4 for this capture (production default 40).",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/d6593a4f-1a84-4fe9-8d78-b395170e9d1f/publish",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 429,
+    "headers": {
+      "retry-after": "86400",
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "publish_limit_reached",
+      "message": "This account has reached today's publish limit. Try again tomorrow.",
+      "retry_after_seconds": 86400
+    }
+  }
+}

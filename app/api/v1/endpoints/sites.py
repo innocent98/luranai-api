@@ -35,6 +35,7 @@ from app.services.entitlements import get_entitlements_for_tenant_id
 from app.site_builder import edits, jobs, ledger, preview, revalidate
 from app.site_builder.hosts import subdomain_host
 from app.site_builder.blueprints import BLUEPRINT_IDS
+from app.site_builder import account_state, brands, qa
 from app.site_builder.brief import check_brief, normalise_with_notices
 from app.site_builder.cleanup import flush_pending
 from app.site_builder.errors import SiteError, site_not_found
@@ -45,6 +46,7 @@ from app.utils.http_rate_limiter import (
     site_edit_rate_limiter,
     site_ops_rate_limiter,
     site_preview_rate_limiter,
+    site_publish_day_limiter,
     site_publish_rate_limiter,
     site_slug_check_rate_limiter,
 )
@@ -282,7 +284,27 @@ async def publish_rate_limit(user: UserResponse = Depends(get_current_tenant_adm
         ) from exc
 
 
-@router.post("/{site_id}/publish", dependencies=[Depends(publish_rate_limit)])
+async def publish_day_limit(user: UserResponse = Depends(get_current_tenant_admin)) -> None:
+    """Per tenant per day: a site cannot be flipped live and back to dodge review. Attempts count."""
+    try:
+        await enforce_identifier_limit_nonblocking(
+            site_publish_day_limiter, f"tenant:{user.tenant_id}"
+        )
+    except HTTPException as exc:
+        if exc.status_code != status.HTTP_429_TOO_MANY_REQUESTS:
+            raise
+        raise SiteError(
+            429,
+            "publish_limit_reached",
+            "This account has reached today's publish limit. Try again tomorrow.",
+            headers={"Retry-After": str(site_publish_day_limiter.window_seconds)},
+            retry_after_seconds=site_publish_day_limiter.window_seconds,
+        ) from exc
+
+
+@router.post(
+    "/{site_id}/publish", dependencies=[Depends(publish_rate_limit), Depends(publish_day_limit)]
+)
 def publish_site(
     site_id: UUID,
     db: Session = Depends(get_db),
@@ -290,6 +312,12 @@ def publish_site(
 ):
     entitlements = _entitlements(db, user)
     service = SiteService(db)
+    account_state.require_active(db, user.tenant_id, user.id)
+    current = service.get(user.tenant_id, site_id)
+    if current.draft_version_id and current.draft_version_id != current.published_version_id:
+        # The QA worker takes seconds: it runs before the row lock `publish` takes, and its verdict
+        # is for this exact draft. (Off by default; see site_builder/qa.py.)
+        qa.require_pass(site_id=current.id, slug=current.slug, version_id=current.draft_version_id)
     site = service.publish(user.tenant_id, site_id, entitlements)
     db.commit()
     revalidate.site_changed(db, site.id)
@@ -393,6 +421,14 @@ def generate_site(
             "invalid_brief",
             "The business details are not valid.",
             errors=[f.as_dict() for f in faults[:25]],
+        )
+    brand_hits = brands.check_fields(brands.identity_texts_of_brief(body.brief), user.tenant_id)
+    if brand_hits:  # the same check runs again at publish; failing early saves the model spend
+        raise SiteError(
+            422,
+            "brand_not_allowed",
+            brands.message_for(brand_hits),
+            where=sorted({h.where for h in brand_hits})[:10],
         )
     brief, notices = normalise_with_notices(body.brief)
     payload = jobs.request_payload(brief, body.blueprint, notices)

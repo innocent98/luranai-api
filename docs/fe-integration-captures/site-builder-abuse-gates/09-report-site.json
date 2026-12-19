@@ -1,0 +1,28 @@
+{
+  "scenario": "report-site",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/public/site-reports",
+    "headers": {},
+    "body": {
+      "site": "https://glow-salon-af17.sites.example.test/about",
+      "reason": "phishing",
+      "details": "Asks visitors to type their bank PIN"
+    }
+  },
+  "response": {
+    "status": 202,
+    "headers": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "vary": "Origin"
+    },
+    "body": {
+      "data": {
+        "status": "received",
+        "message": "Thank you. Our team will look at this."
+      }
+    }
+  }
+}

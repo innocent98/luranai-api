@@ -26,7 +26,7 @@ from app.db.models.site import (
     VersionSource,
 )
 from app.services.entitlements import Entitlements
-from app.site_builder import lapse, slugs
+from app.site_builder import account_state, brands, lapse, slugs
 from app.site_builder.chatkey import ensure_chat_key, set_chat_key_active
 from app.site_builder.cleanup import queue_asset_deletions
 from app.site_builder.errors import SiteError, site_not_found, version_not_found
@@ -408,6 +408,7 @@ class SiteService:
                 403, "site_suspended", "This site is suspended and cannot be published."
             )
         entitlements.require("site_publish")
+        account_state.require_active(self.db, tenant_id)
         if site.draft_version_id is None:
             raise SiteError(409, "no_draft_version", "There is nothing to publish yet.")
         draft = self.db.get(SiteVersion, site.draft_version_id)
@@ -418,6 +419,15 @@ class SiteService:
         spec, errors = migrated_spec(draft.spec)
         if errors:
             raise SiteError(422, "invalid_spec", "The site content is not valid.", errors=errors)
+        texts, soft = brands.identity_texts_of_spec(spec)
+        brand_hits = brands.check_fields(texts, tenant_id, soft)
+        if brand_hits:  # a site may not pose as a bank, a payment app or a government body
+            raise SiteError(
+                422,
+                "brand_not_allowed",
+                brands.message_for(brand_hits),
+                where=sorted({h.where for h in brand_hits})[:10],
+            )
         if spec.get("slug") != site.slug or draft.schema_version != spec["schema_version"]:
             # The address was changed (or the contract moved on) after this draft was written:
             # write the fixed-up spec as a new system version (history stays immutable) and

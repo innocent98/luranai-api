@@ -18,6 +18,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db.models.site import Site, SiteRetiredSlug
+from app.site_builder import brands
 from app.site_builder.errors import SiteError
 
 MIN_LEN = 3
@@ -62,6 +63,8 @@ def validate_slug(slug: str) -> str | None:
     if slug in RESERVED_SLUGS:
         return "reserved"
     if any(token in BLOCKED_TOKENS for token in slug.split("-")):
+        return "reserved"
+    if brands.find(slug):  # "mypaypal", "paypa1-login", "gtbankng": the fuzzy brand check
         return "reserved"
     return None
 

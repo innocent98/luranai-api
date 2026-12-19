@@ -1,0 +1,36 @@
+{
+  "scenario": "report-bad-reason",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/public/site-reports",
+    "headers": {},
+    "body": {
+      "site": "glow-salon-af17.sites.example.test",
+      "reason": "i-dislike-it"
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "detail": [
+        {
+          "type": "enum",
+          "loc": [
+            "body",
+            "reason"
+          ],
+          "msg": "Input should be 'phishing', 'impersonation', 'illegal', 'spam' or 'other'",
+          "input": "i-dislike-it",
+          "ctx": {
+            "expected": "'phishing', 'impersonation', 'illegal', 'spam' or 'other'"
+          }
+        }
+      ]
+    }
+  }
+}
