@@ -146,7 +146,7 @@ HTTP 403
 
 ## 4. Quality check (QA) before publish
 
-Off by default (server setting `SITE_QA_GATE`). When on, publishing waits for the QA worker's verdict on the exact draft being published.
+Off by default until the QA service is deployed (server setting `SITE_QA_GATE`; it must be on before the builder is switched on in production). When on, publishing waits for the QA worker's verdict on the exact draft being published.
 `qa_blocked` carries the findings (at most 25), a summary and `not_verified` (what the check could not prove: show it, never imply a clean pass beyond it). `qa_unavailable` means the worker was down or timed out: it is **never** treated as a pass, and the site is not published. Retry later.
 
 *Capture `91-publish-qa-unavailable.json`. The API ran with SITE_QA_GATE=enforce and no QA client wired: fail closed, nothing was published.*
@@ -161,9 +161,38 @@ HTTP 503
 }
 ```
 
-**NOT LIVE:** the `qa_blocked` response. No QA worker is wired yet (see the SOP), so it cannot be produced against the running app. Its shape comes from `tests/site_builder/test_abuse_gates.py::test_a_blocked_verdict_refuses_with_the_findings`:
-`422 {"code": "qa_blocked", "message": "The quality check found problems that must be fixed before this site can go live.", "findings": [{"code": "QA_OVERFLOW", "severity": "error", "message": "...", "page": ""}], "summary": {"errors": 1, "warnings": 2}, "not_verified": ["contrast over photos"]}`.
-Finding fields follow luran-sites `docs/qa/service.md`; treat unknown fields as optional. The check can take several seconds: show a progress state on the Publish button and do not let the user double-click.
+**`qa_blocked`: real worker data, replayed.** The body below is what the API returns when the QA worker answers its own captured "blocked" report (luran-sites capture `07-blocked-spec.body`: a hero button to a missing page, a filename used as alt text). It was produced by running that **real worker response through the real `HttpQaGate`** and the real `require_pass`; it is **not** a round trip through a running API and a running worker (neither is deployed). Capture: `docs/fe-integration-captures/site-builder-qa/92-qa-blocked.json` (ids are placeholders). Shortened here: the real body lists 7 findings (1 error, 6 warnings) and 5 `not_verified` lines.
+
+```
+HTTP 422
+{
+  "code": "qa_blocked",
+  "message": "The quality check found problems that must be fixed before this site can go live.",
+  "findings": [
+    { "code": "QA_LINK_BROKEN", "severity": "error", "message": "A link to \"/this-page-does-not-exist\" returns 404.", "page": "", "section_id": "hero" },
+    { "code": "QA_EDGE_GUTTER", "severity": "warning", "message": "The page does not fill the screen: the content starts 8px from the left and ends 8px from the right edge.", "page": "" },
+    { "code": "QA_IMG_ALT_WEAK", "severity": "warning", "message": "An image's alt text \"IMG_20260412_0043.jpg\" does not describe it.", "page": "", "section_id": "hero" },
+    "..."
+  ],
+  "summary": { "errors": 1, "warnings": 6 },
+  "not_verified": [
+    "Mobile network and CPU throttling are not applied: timings and LCP are local-network numbers; ...",
+    "External links were not probed (only internal links and anchors).",
+    "..."
+  ]
+}
+```
+
+Field traps (all from the capture):
+* **Errors come first**, then warnings, then info; at most 25 are sent. Only an `error` blocked the publish; show warnings as advice.
+* `section_id` is **present only when the finding belongs to a section** (absent, never `null`): do not assume every finding can be pinned to a section. It is `section_id` here (snake case), where the worker itself says `sectionId`.
+* `page` is `""` for the home page, otherwise the page's address path (never `"/"`, never `"home"`).
+* `summary` counts all findings, not only the 25 listed. `severity` is `error` or `warning` (`info` findings are not listed on a refusal).
+* `message` is written for the owner and is safe to show. `code` is stable; build any icons or grouping on it, not on the message.
+* **Always show `not_verified`** next to a pass or a block: it says what the check cannot see (colour contrast over photos, keyboard order, external links), so a green result is never read as "fully checked".
+* A pass returns nothing extra: the publish simply goes through. Capture `93-qa-passed.json` shows the verdict the API holds for a clean worker answer (6 warnings, 0 errors); the publish response is the normal one.
+
+UX consequences: the check takes **5 to 20 seconds, and up to about 100 seconds** when the worker is busy (the API waits that long, retrying a busy worker, before it gives up with `qa_unavailable`). Show a progress state on Publish for the whole time, disable the button, and treat `503 qa_unavailable` as "try again in a minute", not as a problem with the site.
 
 ## 5. Publish caps
 
@@ -399,7 +428,8 @@ A tenant token on a staff route is refused with a plain 401 (the sign-in guard's
 | Account not active refused | verified live (07); the tenant was **seeded** as suspended directly in the database |
 | Daily publish cap | verified live (08) with the cap lowered to 4 through the environment |
 | QA gate fails closed with no client | verified live (91) with `SITE_QA_GATE=enforce` |
-| `qa_blocked` and a passing QA verdict | tests only (fake QA client), **NOT LIVE** |
+| `qa_blocked` body and the findings shape | **real worker response replayed through the real client** (92), not a live API-to-worker round trip: no QA worker is deployed yet |
+| A passing QA verdict | same method (93); and tests |
 | Report: stored, same answer for unknown site, honeypot, validation, visitor cap, dedupe | verified live (09-13; dedupe seen as one stored row in 14) |
 | Staff list, resolve, double-resolve, tenant token refused | verified live (14-17) |
 | Brand exemption setting, user deactivated or mid-deletion, invited roles cannot publish, per-site report cap | tests only, **NOT LIVE** |

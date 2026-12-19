@@ -331,6 +331,10 @@ class Settings(BaseSettings):
     SITE_QA_GATE: str = "off"
     SITE_QA_URL: str = ""
     SITE_QA_TOKEN: str = ""
+    # How long one QA call may take (the worker's own job timeout is 60 s: always wait longer), and
+    # how many tries a publish gets when the worker answers "queue full" (429) or "timed out" (504).
+    SITE_QA_TIMEOUT_SECONDS: int = 75
+    SITE_QA_MAX_ATTEMPTS: int = 3
     # Public form submits (luran-sites docs/public-api.md section 4): per hashed visitor address per
     # site (a minute and a day) and per form per day.
     SITE_FORM_IP_PER_MINUTE: int = 5
@@ -638,15 +642,24 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _site_builder_needs_the_qa_gate_in_production(self) -> "Settings":
-        """The Site Builder must not be switched on in production with the publish-time QA gate off:
-        a site would go live without the quality check. Refused at startup."""
-        if self.ENVIRONMENT.strip().lower() not in ("production", "prod"):
+        """The Site Builder must not be switched on in any deployed environment (production, staging,
+        anything not dev/test) with the publish-time QA gate off: a site would go live without the
+        quality check. Refused at startup."""
+        if self.ENVIRONMENT.strip().lower() in _UNDEPLOYED_ENVIRONMENTS:
             return self
         if self.SITE_BUILDER_ENABLED and (self.SITE_QA_GATE or "").strip().lower() == "off":
             raise ValueError(
-                "SITE_BUILDER_ENABLED=true needs SITE_QA_GATE=enforce in production "
+                "SITE_BUILDER_ENABLED=true needs SITE_QA_GATE=enforce outside dev and test "
                 "(the publish-time quality check must be on)"
             )
+        if self.SITE_BUILDER_ENABLED:
+            url = (self.SITE_QA_URL or "").strip().lower()
+            if not url.startswith("https://") or len((self.SITE_QA_TOKEN or "").strip()) < 32:
+                raise ValueError(
+                    "SITE_BUILDER_ENABLED=true outside dev and test needs SITE_QA_URL (https) and a "
+                    "SITE_QA_TOKEN of at least 32 characters (the QA worker is called over HTTPS "
+                    "with a shared secret)"
+                )
         return self
 
     @model_validator(mode="after")

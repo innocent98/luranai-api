@@ -1,0 +1,8 @@
+# Add ONLY if Chromium cannot start under Docker's default seccomp profile on this kernel:
+#   docker compose -f docker-compose.yml -f docker-compose.seccomp.yml up -d
+# The profile is Playwright's own, pinned to the Playwright version of the image (1.66.1), saved by hand to
+# /etc/luran-qa/chromium-seccomp.json and checked against its published checksum (runbook, step 6).
+services:
+  qa:
+    security_opt: # appended to the base list (no-new-privileges stays)
+      - seccomp=/etc/luran-qa/chromium-seccomp.json

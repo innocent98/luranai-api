@@ -732,7 +732,7 @@ Docs: SOP `docs/sop/site_builder_core.md`; FE guide `docs/fe-integration-guide-s
 - [x] (B2) `publish()`, `create_version` and `restore` run the full vendored contract validator (publish and restore migrate older specs first)
 - [x] (B2) publish rate limit (20/min per user); failed jobs count toward a monthly cap (10) so induced failures cannot burn tokens
 - [x] **B4** (2026-12-19): a site whose tenant lost `can_publish_site` is suspended (`plan_lapsed`) after `SITE_PLAN_GRACE_DAYS` (default 14; Adebayo decides the final value), reversible on re-upgrade. See the B4 section
-- [ ] **GA BLOCKER, hard gate before `SITE_BUILDER_ENABLED` can be true (B5)**: fuzzy brand blocklist (done, B5-2 PR), publish QA gate (seam + fail-closed policy done; the real QA client is NOT wired: set `SITE_QA_GATE=enforce` and register the client before GA), account-state audit (done)
+- [ ] **GA BLOCKER, hard gate before `SITE_BUILDER_ENABLED` can be true (B5)**: fuzzy brand blocklist (done, B5-2 PR), publish QA gate (seam, fail-closed policy and the real HTTP client done on `feature/site-qa-service`; **the QA service itself is not deployed yet**: runbook `docs/runbook/qa-service.md`, then `SITE_QA_GATE=enforce` + `SITE_QA_URL` + `SITE_QA_TOKEN` on staging and production; production now also refuses to start with the builder on and no https QA URL or a token under 32 characters), account-state audit (done)
 - [ ] Extend `GET /tenant/entitlements` with the builder features when the dashboard needs them
 
 
@@ -804,7 +804,12 @@ Docs: SOP `docs/sop/site_builder_abuse_gates.md`; FE guide `docs/fe-integration-
 - [x] Staff exemption for a vetted tenant (`SITE_BRAND_EXEMPT_TENANTS`)
 - [x] Account-state audit: no path creates an active, unverified publisher; publish additionally requires an active tenant and an active user not in deletion (`account_not_active`)
 - [x] Publish-time QA gate seam (`app/site_builder/qa.py`): `off` / `enforce`, blocked -> `qa_blocked`, unavailable -> `qa_unavailable` (fail closed), fake in tests
-- [ ] Real QA client (HTTP, per luran-sites `docs/qa/service.md`) and the draft render URL it needs: not built
+- [x] Real QA client (`qa.HttpQaGate`, 2026-12-19, branch `feature/site-qa-service`): `POST /qa` to the luran-sites worker with a Bearer secret over https only, the draft rendered through a 15-minute signed preview URL, 100 s total budget, retries only where safe (429 with back-off, one retry on 5xx or a refused connection, none on a timeout), circuit breaker, every failure -> `qa_unavailable`, contradictions -> `qa_blocked`. 62 unit tests, no database or network
+- [ ] **QA service deployed** (own 2 vCPU / 4 GB VM, egress deny, TLS front): files in `deploy/qa-service/`, runbook `docs/runbook/qa-service.md`; **owner steps outstanding**: the VM, DNS, certificate, secret, cloud firewall rules, then the lead adds `SITE_QA_URL` / `SITE_QA_TOKEN` and sets `SITE_QA_GATE=enforce` on staging; not run on any Linux host yet
+- [ ] **DO NOT set `SITE_QA_GATE=enforce` against a live worker until (1) the luran-sites worker draft fix lands (the worker drops `?preview=1&pt=`, so the draft is never rendered; luran-sites #14 also blocks document loads; branch `fix/qa-worker-draft`) and (2) a real DRAFT round trip is captured (a defect only in the draft is reported as `qa_blocked`)**
+- [ ] Worker draft fix merged and deployed (luran-sites, renderer-followups session)
+- [ ] Real draft round trip captured on staging (runbook sections 8 and 9) and the FE guide `qa_blocked` capture replaced with it
+- [ ] luran-sites follow-ups for QA: CI job publishing the QA image by digest; two-secret rotation; multi-page crawl of an unpublished draft with the preview token; no `pt=` in worker logs/reports
 - [x] Daily publish cap per tenant (`SITE_PUBLISH_PER_DAY`, default 40) on top of 20/min per user
 - [x] Public report endpoint `POST /public/site-reports` (honeypot, per-visitor and per-site caps, no site-existence leak, dedupe) and staff queue (`GET /platform/site-builder/reports`, `POST .../reports/{id}/resolve`)
 - [x] **Opus review** of the gates (lead): H1 joined brands, H2 report overflow and /64, M3 fields, M4 offerings, M5 look-alikes, M6 QA mode + production validator, M7 draft pinned and offline re-check, L8-L12 fixed in the second commit; round 2 (Opus re-check: matcher too aggressive; channel brands pass, TR39 confusables, tests/site_builder/test_brand_corpus.py precision gate, QA pin always, slot refund) done; waiting on CI and merge
