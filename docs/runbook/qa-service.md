@@ -40,6 +40,18 @@ publish ─> API (SITE_QA_GATE=enforce) ──https + Bearer secret──> QA VM
 
 Already needed for the preview URL the client builds: `SITE_PREVIEW_PRIVATE_KEY`, `SITE_PREVIEW_KEY_ID`, `SITES_BASE_DOMAIN`, and the renderer must hold the matching public key (`PREVIEW_PUBLIC_KEY`). Without them the gate answers `qa_unavailable`.
 
+**How the sites domain must be listed (staging example).** The API builds the render URL as `https://<slug>.<SITES_BASE_DOMAIN>/?preview=1&pt=...`, and the worker accepts a `renderUrl` only when its host ends with an entry of `QA_ALLOWED_HOSTS`. So the two settings are the same domain written two ways, and one entry covers every tenant:
+
+| Where | Setting | Staging value | Rule |
+|---|---|---|---|
+| API | `SITES_BASE_DOMAIN` | `staging-sites.luranai.com` | no leading dot, no scheme |
+| VM | `QA_ALLOWED_HOSTS` | `.staging-sites.luranai.com` | **leading dot** (suffix match); a single entry; never a bare TLD, never `localhost`, never a list of tenants |
+| API | `SITE_QA_URL` | `https://qa-staging.luranai.com` | https, no path, a name that is **not** under the sites domain |
+| VM | `QA_PUBLIC_HOST` | `qa-staging.luranai.com` | same name as `SITE_QA_URL`, matches the certificate |
+| VM | `egress-allow.txt` | `probe.staging-sites.luranai.com` | any label resolves to the renderer through the wildcard record |
+
+Production repeats this with the production sites domain (an owner decision, O1). A custom domain is never QA'd by its own name: the check always uses the platform subdomain.
+
 **On the VM**, `/etc/luran-qa/qa.env` (root, 0600), read by the compose file:
 
 | Variable | Meaning |
