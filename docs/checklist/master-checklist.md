@@ -769,6 +769,7 @@ Docs: SOP `docs/sop/site_builder_collections.md`; FE guide `docs/fe-integration-
 - [x] Public submit endpoint exactly per `public-api.md` s4: honeypot, too-fast, 16 KiB cap, host check, 5/min + 30/day per visitor + 200/day per form, idempotency, encrypted payload, hashed IP, no PII in logs
 - [x] Owner inbox (tenant admin): list with cursor pagination and filters, status workflow, private note, record WhatsApp/manual entries, CSV/JSON export, delete entry/form
 - [x] Retention: per-form `retention_days` (7..3650), daily purge cron
+- [x] Owner content export `GET /sites/{id}/export` (zip/json: text, offerings, photo list; plan active or inside the 14-day grace; no rendered copy) — SOP `docs/sop/site_builder_content_export.md`, FE guide `docs/fe-integration-guide-site-builder-content-export.md`
 - [ ] **Opus review** of collections / PII / public submit (lead)
 - [ ] Owner notification when an entry arrives (e-mail / WhatsApp); Turnstile; per-plan limits on forms and entries
 - [ ] AI configures forms from the brief (Phase 5 later item)
