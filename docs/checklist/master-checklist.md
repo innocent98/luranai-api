@@ -597,7 +597,7 @@ SOP: `docs/sop/cd_drop_oneoff_backfills.md`.
 Design: `docs/superpowers/specs/2026-12-18-site-builder-design.md`. Plan: `docs/superpowers/plans/2026-12-18-site-builder.md` (gates G0 to G7, decisions O1 to O11).
 Spike evidence (local repo, not yet on GitHub, see O3): renderer (11 blocks, 4 style families, 3 showcase sites), generator (12/12 valid, about $0.0034 per site on `gpt-6-luna`), edit loop (12/12 held-out, about $0.0005 per edit).
 - [x] One-day spike: renderer, generator, edit loop (2026-12-18)
-- [x] Backend merged to `develop` 2026-12-19: core, generation, edit, public API (#283), collections + inbox + content export (#285), abuse gates (#286). Fix PR from the end-of-phase Opus review (reports survive site delete, preview-token gates, per-visitor form share) is open
+- [x] Backend merged to `develop` 2026-12-19: core, generation, edit, public API (#283), collections + inbox + content export (#285), abuse gates (#286). Fixes from the end-of-phase Opus review (reports survive site delete, preview-token gates, per-visitor form share) merged as #288, migration sb24
 - [x] `luran-sites` merged 2026-12-19: renderer, QA harness and QA SSRF fix, form submit, "Report this site", preview-token hygiene, public-api contract (PRs 1-9). **Not deployed anywhere**
 - [x] Dashboard Websites wave 1 merged (#174): never run against a real backend
 - [ ] **Next: renderer deployment to staging** (Dockerfile, CI image, compose, edge, wildcard TLS, smoke); then staging end-to-end proof; QA service deploy; dashboard wave 2; custom domains; production promotion
@@ -797,7 +797,7 @@ Docs: SOP `docs/sop/site_builder_public_api.md`; FE guide `docs/fe-integration-g
 - [x] Platform takedown (suspend/unsuspend a site, audited, purges) shipped with B4 (review fix 2026-12-19); B5 adds the report workflow and an admin list
 - [x] Opus review of #283 fixed 2026-12-19 (lapse sweep paging + lazy clock, suspended tenants not served, takedown, custom-domain validator, purge dispatcher, URL+secret, key length and failed-attempt limit, chat key off on unpublish/delete); L10 (hide unpublished) declined, see SOP
 
-## Site Builder, abuse gates (B5-2) — BUILT 2026-12-19, MERGED to `develop` (#286); end-of-phase Opus review done, fix PR open
+## Site Builder, abuse gates (B5-2) — BUILT 2026-12-19, MERGED to `develop` (#286); end-of-phase Opus review done, fixes merged (#288)
 Docs: SOP `docs/sop/site_builder_abuse_gates.md`; FE guide `docs/fe-integration-guide-site-builder-abuse-gates.md` (18 live captures; review-fix behaviours are tests only). Migration `sb23_site_report_overflow` (on `sb22_site_collections` since #285 merged; one head). Ships dark with the rest of the builder.
 - [x] Fuzzy brand / impersonation check (look-alike letters, digits, other alphabets, separators, one-letter typos; whole-word for short names; ordinary words only beside a trust word) at generation (business name), publish (name, address, nav, page titles, tagline, opening heading) and the address check
 - [x] Staff exemption for a vetted tenant (`SITE_BRAND_EXEMPT_TENANTS`)
@@ -808,9 +808,11 @@ Docs: SOP `docs/sop/site_builder_abuse_gates.md`; FE guide `docs/fe-integration-
 - [x] Public report endpoint `POST /public/site-reports` (honeypot, per-visitor and per-site caps, no site-existence leak, dedupe) and staff queue (`GET /platform/site-builder/reports`, `POST .../reports/{id}/resolve`)
 - [x] **Opus review** of the gates (lead): H1 joined brands, H2 report overflow and /64, M3 fields, M4 offerings, M5 look-alikes, M6 QA mode + production validator, M7 draft pinned and offline re-check, L8-L12 fixed in the second commit; round 2 (Opus re-check: matcher too aggressive; channel brands pass, TR39 confusables, tests/site_builder/test_brand_corpus.py precision gate, QA pin always, slot refund) done; waiting on CI and merge
 - [x] PR merged to `develop` (lead), 2026-12-19
-- [x] End-of-phase Opus review of the whole abuse-gates surface (2026-12-19): 1 High, 2 Medium, 6 Low. Fix PR `fix/site-builder-abuse-gates-review` open: reports survive site delete and a slug with open/actioned reports is not reclaimable; preview tokens run the brand and account checks; per-visitor share of a form's daily cap
-- [ ] End-of-phase Low follow-ups (SOP): owner can pre-fill own 50/day report allowance; concurrent identical reports; status-change purge only via ORM hook; `unsuspend` skips brand/QA re-check (runbook); `start_clock_if_needed` write in public GET; report timing
-- [ ] Renderer follow-ups: HMAC-signed `started_at`; preview CSP `frame-ancestors`, `noindex`, single-use `jti`
+- [x] #286 merged to `develop` (559bb7e0)
+- [x] **End-of-phase Opus review fixes** (PR #288, merged 2026-12-19; migration `sb24_site_report_keeps_site`): HIGH reports survive site deletion (`site_id` SET NULL + `site_slug`, address `abuse_hold`); MEDIUM preview token meets the publish gates (active account, `site_publish`, brand check, also when served); MEDIUM per-visitor share of a form's daily allowance
+- [ ] Renderer follow-ups (luran-sites): single-use preview `jti`, `Sec-Fetch-Dest: iframe` + CSP `frame-ancestors` + `noindex` on previews, signed `startedAt` for forms
+- [ ] Forms: hold or mark new entries when a collection is full instead of refusing everyone
+- [ ] Low review findings 4-9 (own-allowance prefill, concurrent duplicate reports, cache purge via ORM hook only, un-suspend does not re-check, lapse clock commit in a GET, report timing): in the SOP, no code
 - [ ] Re-scan already-published sites against the brand list when the list changes (a sweep job): not built
 - [ ] Report page on the Luran site (FE) and the renderer's "Report this site" link target; e-mail notification to staff on new reports; an auto-flag after N distinct reporters
 

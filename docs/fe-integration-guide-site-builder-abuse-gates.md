@@ -379,6 +379,18 @@ A tenant token on a staff route is refused with a plain 401 (the sign-in guard's
 
 `GET /api/v1/sites/slug-check?slug=the-firs-lodge` still answers `reason: "unavailable"` (so the FE keeps one code path) and now also carries `brand_word` and `message` when the address was refused because it reads as a well-known name. Show `message` next to the address field: it names the word and says the business name is not affected. `POST /sites` and rename answer `409 slug_taken` with the same `message` and `brand_word` plus `suggestions` (the word is dropped from them). System words such as `admin` give no hint. Shape taken from `tests/site_builder/test_abuse_gates_review.py`, not from a live capture.
 
+## 7d. After the end-of-phase review (bodies captured from a test run of the live app code, **not** from a running server: see the table)
+
+* **Staff reports queue**: a report whose site was deleted still appears. `site_id` is `null`, `slug` is the address the site had, `site_status` is `"deleted"`:
+  `{"id": "<report-id>", "site_id": null, "tenant_id": "<tenant-id>", "slug": "second-place", "site_status": "deleted", "reason": "phishing", "details": "Asks for my PIN", "status": "open", "created_at": "...", "handled_at": null, "resolution_note": null, "overflow_count": 0}`. **Trap:** `site_id` was never null before; do not build a link from it without a null check. Resolving such a report as `actioned` needs no suspension and no note.
+* **Owner: an address that had reports cannot be taken again after the site is deleted.** `slug-check` answers `{"slug": "second-place", "available": false, "reason": "unavailable", "suggestions": ["second-place-2", ...]}` and `POST /sites` with that address answers `409 {"code": "slug_taken", "message": "That address is not available.", "suggestions": [...]}`, for the former owner too. This looks the same as any taken address on purpose; show the suggestions, say nothing more.
+* **Preview link** (`POST /sites/{id}/preview-token`) can now be refused with three more answers. Show each as a message next to the Preview button and do not retry:
+  * `403 {"code": "feature_not_in_plan", "feature": "site_publish", "min_tier": "lite", "message": "Your plan does not include publishing a website. Upgrade to Lite to use it."}` (a lapsed or Free account: show the upgrade prompt, as for Publish)
+  * `403 {"code": "account_not_active", "message": "This account is not active, so sites cannot be published. Contact support."}`
+  * `422 {"code": "brand_not_allowed", "message": "This looks like it could be confused with a well-known name (paypal). Websites cannot pose as banks, payment services or government bodies. Use your own business name, or contact support if you are an authorised agent.", "where": ["site name"]}` (the draft itself must change; the same answer a publish gives)
+  An already-open preview of an account that lapses or a draft that is changed to pose as a brand shows the renderer's suspended page on its next load.
+* **Public form**: one visitor can take at most 10 % of a form's daily allowance; past that they get the same `429 rate_limited` as any other limit. No new shape.
+
 ## 8. Verification table
 
 | Behaviour | Status |
@@ -393,3 +405,6 @@ A tenant token on a staff route is refused with a plain 401 (the sign-in guard's
 | Brand exemption setting, user deactivated or mid-deletion, invited roles cannot publish, per-site report cap | tests only, **NOT LIVE** |
 | Review fixes: joined brands, new checked fields, offerings filtered, `draft_changed`, `overflow_count`, `site_not_suspended`, resolve audit | tests only, **NOT LIVE** (`test_abuse_gates_review.py`) |
 | Address refused for a brand word: `brand_word` + `message` on slug-check and 409 `slug_taken` | tests only, **NOT LIVE** |
+| Report of a deleted site (`site_id: null`), address hold on `slug-check` / `slug_taken` | tests only, **NOT LIVE** (bodies printed from `test_abuse_gates_fixes.py`) |
+| Preview token refused: `feature_not_in_plan`, `account_not_active`, `brand_not_allowed` | tests only, **NOT LIVE** (bodies printed from the test run) |
+| Per-visitor share of a form's daily allowance | tests only, **NOT LIVE** |

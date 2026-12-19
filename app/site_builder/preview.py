@@ -4,7 +4,8 @@ The dashboard embeds `https://<slug>.<sites-domain>/<path>?preview=1&pt=<token>`
 signed with Ed25519 (`alg: EdDSA`, header `typ: luran-preview` and a `kid`); the renderer holds only
 the PUBLIC key. It names exactly one site and one version, lives at most 30 minutes, and carries a
 unique `jti`. It is minted only for a site of the caller's own tenant and only for a version of that
-site; a suspended site gets none.
+site; a suspended site gets none, nor does an account that is not active, whose plan does not include
+publishing, or whose version poses as a well-known brand (the same gates a publish meets).
 
 The private key comes from `SITE_PREVIEW_PRIVATE_KEY` and is never logged or returned.
 """

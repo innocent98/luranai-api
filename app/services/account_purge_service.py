@@ -417,7 +417,6 @@ class AccountPurgeService:
         )
         queue_asset_deletions(self.db, [a for a in site_assets if a])
         self.db.execute(delete(SiteGenerationJob).where(SiteGenerationJob.tenant_id == tenant_id))
-        self.db.execute(delete(SiteReport).where(SiteReport.tenant_id == tenant_id))
         self.db.execute(delete(SiteDomain).where(SiteDomain.tenant_id == tenant_id))
         self.db.execute(delete(SiteAsset).where(SiteAsset.tenant_id == tenant_id))
         self.db.execute(
@@ -428,7 +427,8 @@ class AccountPurgeService:
         self.db.execute(delete(SiteVersion).where(SiteVersion.tenant_id == tenant_id))
         # Addresses stay reserved after the account is gone (no subdomain takeover).
         for site in self.db.execute(select(Site).where(Site.tenant_id == tenant_id)).scalars():
-            retire_slug(self.db, site)
+            retire_slug(self.db, site)  # reads the site's open reports to decide on an abuse hold
+        self.db.execute(delete(SiteReport).where(SiteReport.tenant_id == tenant_id))
         self.db.execute(delete(Site).where(Site.tenant_id == tenant_id))
 
         self.db.execute(delete(Quote).where(Quote.tenant_id == tenant_id))

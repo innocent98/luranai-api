@@ -102,6 +102,20 @@ class SiteService:
             out["suggestions"] = slugs.suggestions(self.db, slug, tenant_id=tenant_id)
         return out
 
+    @staticmethod
+    def require_clean_identity(tenant_id: UUID, spec: dict) -> None:
+        """A site may not pose as a bank, a payment app or a government body: 422 `brand_not_allowed`.
+        Publishing and minting a preview link both go through this one check."""
+        texts, lead = brands.identity_texts_of_spec(spec)
+        brand_hits = brands.check_fields(texts, tenant_id, lead)
+        if brand_hits:
+            raise SiteError(
+                422,
+                "brand_not_allowed",
+                brands.message_for(brand_hits),
+                where=sorted({h.where for h in brand_hits})[:10],
+            )
+
     def version_numbers(self, ids: set[UUID | None]) -> dict[UUID, int]:
         ids = {i for i in ids if i is not None}
         if not ids:
@@ -443,15 +457,7 @@ class SiteService:
         spec, errors = migrated_spec(draft.spec)
         if errors:
             raise SiteError(422, "invalid_spec", "The site content is not valid.", errors=errors)
-        texts, lead = brands.identity_texts_of_spec(spec)
-        brand_hits = brands.check_fields(texts, tenant_id, lead)
-        if brand_hits:  # a site may not pose as a bank, a payment app or a government body
-            raise SiteError(
-                422,
-                "brand_not_allowed",
-                brands.message_for(brand_hits),
-                where=sorted({h.where for h in brand_hits})[:10],
-            )
+        self.require_clean_identity(tenant_id, spec)
         if spec.get("slug") != site.slug or draft.schema_version != spec["schema_version"]:
             # The address was changed (or the contract moved on) after this draft was written:
             # write the fixed-up spec as a new system version (history stays immutable) and

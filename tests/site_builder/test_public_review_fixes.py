@@ -747,7 +747,7 @@ def test_every_suspended_answer_carries_a_reason_whatever_the_cause(
             _assert_suspended(body)
             assert body["suspension"]["reason"] == "abuse"
 
-    # 3. a plan that lapsed past the grace period (by-host only: an owner may still preview a draft)
+    # 3. a plan that lapsed past the grace period (by-host; a preview of a lapsed account is withheld too, see test_abuse_gates_fixes)
     tenant, _, _, lapsed = published_site(pg_client, db_session)
     _lapse(db_session, tenant)
     db_session.get(Site, lapsed["id"]).plan_lapsed_at = datetime.now(UTC) - timedelta(days=20)

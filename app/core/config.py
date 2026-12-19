@@ -336,6 +336,9 @@ class Settings(BaseSettings):
     SITE_FORM_IP_PER_MINUTE: int = 5
     SITE_FORM_IP_PER_DAY: int = 30
     SITE_FORM_COLLECTION_PER_DAY: int = 200
+    # One visitor may use at most this percentage of a form's daily allowance, so a rival cannot use
+    # the whole day up from a handful of addresses.
+    SITE_FORM_VISITOR_SHARE_PERCENT: int = 10
     # Where the API purges the renderer's cache after a publish or a data change, and the shared
     # secret it sends (`Authorization: Bearer`). Empty URL = purges are skipped (the renderer's own
     # 60 s cache still self-heals).
