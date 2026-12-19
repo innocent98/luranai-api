@@ -1,0 +1,31 @@
+{
+  "scenario": "submit-unknown-form",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/public/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/collections/missing/entries",
+    "headers": {
+      "X-Renderer-Key": "<renderer-key-placeholder>",
+      "X-Luran-Client-Ip": "203.0.113.50",
+      "X-Luran-Host": "glow-salon-2.sites.example.test"
+    },
+    "body": {
+      "fields": {
+        "name": "A"
+      }
+    }
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "error": {
+        "code": "collection_not_found",
+        "message": "That form does not exist on this site."
+      }
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "scenario": "inbox-record-order-invalid",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/collections/order/entries",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    },
+    "body": {
+      "fields": {
+        "name": "T"
+      }
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "validation_failed",
+      "message": "Please check the fields.",
+      "fields": {
+        "phone": "required",
+        "items": "required"
+      }
+    }
+  }
+}

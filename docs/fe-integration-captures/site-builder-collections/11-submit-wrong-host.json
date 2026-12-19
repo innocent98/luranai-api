@@ -1,0 +1,34 @@
+{
+  "scenario": "submit-wrong-host",
+  "note": "The host must be one of the site's hosts.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/public/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/collections/enquiry/entries",
+    "headers": {
+      "X-Renderer-Key": "<renderer-key-placeholder>",
+      "X-Luran-Client-Ip": "203.0.113.50",
+      "X-Luran-Host": "evil.example.com"
+    },
+    "body": {
+      "fields": {
+        "name": "A",
+        "message": "m"
+      },
+      "startedAt": "2026-12-18T10:14:12Z",
+      "page": "/contact"
+    }
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "error": {
+        "code": "site_not_found",
+        "message": "No site is mapped to this host."
+      }
+    }
+  }
+}

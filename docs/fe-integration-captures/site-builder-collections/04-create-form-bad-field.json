@@ -1,0 +1,33 @@
+{
+  "scenario": "create-form-bad-field",
+  "note": "Field names are lowercase identifiers.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/collections",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    },
+    "body": {
+      "key": "bad",
+      "fields": [
+        {
+          "name": "Name",
+          "type": "text",
+          "label": "x"
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "validation_failed",
+      "message": "fields: 'Name' is not a valid field name (lowercase letters, digits, _)",
+      "field": "fields"
+    }
+  }
+}

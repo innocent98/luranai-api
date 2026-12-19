@@ -1,0 +1,43 @@
+{
+  "scenario": "submit-validation-failed",
+  "note": "Codes per field; submitted values are never echoed back.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/public/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/collections/enquiry/entries",
+    "headers": {
+      "X-Renderer-Key": "<renderer-key-placeholder>",
+      "X-Luran-Client-Ip": "203.0.113.50",
+      "X-Luran-Host": "glow-salon-2.sites.example.test"
+    },
+    "body": {
+      "fields": {
+        "name": "",
+        "email": "nope",
+        "extra": "x"
+      },
+      "startedAt": "2026-12-18T10:14:12Z",
+      "page": "/contact"
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "error": {
+        "code": "validation_failed",
+        "message": "Please check the highlighted fields.",
+        "details": {
+          "fields": {
+            "extra": "unknown_field",
+            "name": "required",
+            "email": "invalid_email",
+            "message": "required"
+          }
+        }
+      }
+    }
+  }
+}

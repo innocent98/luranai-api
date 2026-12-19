@@ -1,0 +1,21 @@
+{
+  "scenario": "submit-wrong-media-type",
+  "note": "Must be application/json.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/public/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/collections/enquiry/entries",
+    "headers": {
+      "Content-Type": "application/x-www-form-urlencoded"
+    }
+  },
+  "response": {
+    "status": 415,
+    "headers": {},
+    "body": {
+      "error": {
+        "code": "unsupported_media_type",
+        "message": "Send application/json."
+      }
+    }
+  }
+}

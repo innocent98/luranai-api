@@ -316,6 +316,11 @@ class Settings(BaseSettings):
     # so a key can be rotated by overlap. Empty = nobody can call the public API (every call 401).
     SITE_RENDERER_KEYS: str = ""
     SITE_RENDERER_RATE_PER_MINUTE: int = 600
+    # Public form submits (luran-sites docs/public-api.md section 4): per hashed visitor address per
+    # site (a minute and a day) and per form per day.
+    SITE_FORM_IP_PER_MINUTE: int = 5
+    SITE_FORM_IP_PER_DAY: int = 30
+    SITE_FORM_COLLECTION_PER_DAY: int = 200
     # Where the API purges the renderer's cache after a publish or a data change, and the shared
     # secret it sends (`Authorization: Bearer`). Empty URL = purges are skipped (the renderer's own
     # 60 s cache still self-heals).

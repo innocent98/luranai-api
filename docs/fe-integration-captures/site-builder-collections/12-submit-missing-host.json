@@ -1,0 +1,33 @@
+{
+  "scenario": "submit-missing-host",
+  "note": "X-Luran-Host is required.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/public/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/collections/enquiry/entries",
+    "headers": {
+      "X-Renderer-Key": "<renderer-key-placeholder>",
+      "X-Luran-Client-Ip": "203.0.113.50"
+    },
+    "body": {
+      "fields": {
+        "name": "A",
+        "message": "m"
+      },
+      "startedAt": "2026-12-18T10:14:12Z",
+      "page": "/contact"
+    }
+  },
+  "response": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "error": {
+        "code": "invalid_request",
+        "message": "X-Luran-Host must be the site's host."
+      }
+    }
+  }
+}

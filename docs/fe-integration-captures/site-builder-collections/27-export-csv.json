@@ -1,0 +1,17 @@
+{
+  "scenario": "export-csv",
+  "note": "Spreadsheet-safe CSV.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/collections/enquiry/export"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-disposition": "attachment; filename=\"enquiry-entries.csv\"",
+      "content-type": "text/csv; charset=utf-8"
+    },
+    "body": "id,created_at,status,source,page,note,name,email,phone,message\r\n3d71bdbd-9255-428e-9d50-06b5db8b524e,2026-12-19T00:26:17.047334+00:00,in_progress,form,/contact,\"Called her, quote sent\",Ada Example,ada@example.com,,Do you do weddings?\r\n18a7f796-5497-4809-8159-83fc79c96fe8,2026-12-19T00:26:17.123071+00:00,new,form,/contact,,Visitor 0,,,hello there\r\n164e3d1b-77fe-477b-91ad-c765501ca702,2026-12-19T00:26:17.135485+00:00,new,form,/contact,,Visitor 1,,,hello there\r\n9e201736-a4cf-4684-9bfa-d3e969a0ed86,2026-12-19T00:26:17.147115+00:00,new,form,/contact,,Visitor 2,,,hello there\r\na0a37ea3-e576-4be7-8ccf-0a75cbe63bbe,2026-12-19T00:26:17.157802+00:00,new,form,/contact,,Visitor 3,,,hello there\r\n1647a189-4796-42f2-84eb-6ee96bc06a4c,2026-12-19T00:26:17.170204+00:00,new,form,/contact,,Visitor 4,,,hello there\r\n"
+  }
+}

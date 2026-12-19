@@ -1,0 +1,57 @@
+{
+  "scenario": "inbox-page-2",
+  "note": "The cursor from page 1.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/entries?limit=2&cursor=MjAyNi0xMi0xOVQwMDoyNjoxNy4xNTc4MDIrMDA6MDB8YTBhMzdlYTMtZTU3Ni00YmU3LThjY2YtMGE3NWNiZTYzYmJl",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "data": [
+        {
+          "id": "9e201736-a4cf-4684-9bfa-d3e969a0ed86",
+          "collection_key": "enquiry",
+          "collection_title": "Send an enquiry",
+          "status": "new",
+          "source": "form",
+          "page": "/contact",
+          "note": null,
+          "is_test": false,
+          "fields": {
+            "name": "Visitor 2",
+            "message": "hello there"
+          },
+          "created_at": "2026-12-19T00:26:17.147115+00:00",
+          "status_changed_at": null,
+          "expires_at": "2027-12-19T00:26:17.146673+00:00"
+        },
+        {
+          "id": "164e3d1b-77fe-477b-91ad-c765501ca702",
+          "collection_key": "enquiry",
+          "collection_title": "Send an enquiry",
+          "status": "new",
+          "source": "form",
+          "page": "/contact",
+          "note": null,
+          "is_test": false,
+          "fields": {
+            "name": "Visitor 1",
+            "message": "hello there"
+          },
+          "created_at": "2026-12-19T00:26:17.135485+00:00",
+          "status_changed_at": null,
+          "expires_at": "2027-12-19T00:26:17.135076+00:00"
+        }
+      ],
+      "next_cursor": "MjAyNi0xMi0xOVQwMDoyNjoxNy4xMzU0ODUrMDA6MDB8MTY0ZTNkMWItNzdmZS00NzdiLTkxYWQtYzc2NTUwMWNhNzAy"
+    }
+  }
+}

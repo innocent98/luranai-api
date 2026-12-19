@@ -74,6 +74,17 @@ def _suspension(
     return None
 
 
+def is_serving(db: Session, site: Site, now: datetime | None = None) -> bool:
+    """Is this site showing to visitors right now? Only then may it take a form submission: not
+    unpublished, not suspended, its account in service and its plan not lapsed past the grace."""
+    if site.status != SiteStatus.PUBLISHED or site.published_version_id is None:
+        return False
+    if _tenant_block(db, site) is not None:
+        return False
+    view = lapse.view(site, lapse.tenant_may_publish(db, site.tenant_id), now or datetime.now(UTC))
+    return not view.offline
+
+
 def build(
     db: Session,
     site: Site,
@@ -136,7 +147,7 @@ def build(
         # No plan-based way to remove the "Powered by Luran" mark exists yet, so every site shows it.
         "plan": {"poweredByRequired": True},
         "spec": spec,
-        "bound": bound_data(db, site.tenant_id, spec) if live else None,
+        "bound": bound_data(db, site.tenant_id, spec, site.id) if live else None,
     }
     payload["etag"] = _etag(payload)
     return payload

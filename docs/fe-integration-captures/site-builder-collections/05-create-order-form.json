@@ -1,0 +1,68 @@
+{
+  "scenario": "create-order-form",
+  "note": "An order sheet, kept 90 days.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/collections",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    },
+    "body": {
+      "template": "order",
+      "retention_days": 90
+    }
+  },
+  "response": {
+    "status": 201,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "data": {
+        "id": "2d50bd38-3e15-4129-82a2-49344ad46876",
+        "site_id": "e2040bb1-663d-4f2c-88f1-4409a64670a5",
+        "key": "order",
+        "kind": "order",
+        "title": "Place an order",
+        "submit_label": "Place order",
+        "success_message": "Thanks, we got your order and will confirm it on WhatsApp.",
+        "fields": [
+          {
+            "name": "name",
+            "type": "text",
+            "label": "Your name",
+            "required": true,
+            "maxLength": 80
+          },
+          {
+            "name": "phone",
+            "type": "phone",
+            "label": "WhatsApp number",
+            "required": true,
+            "maxLength": 30
+          },
+          {
+            "name": "items",
+            "type": "textarea",
+            "label": "What would you like?",
+            "required": true,
+            "maxLength": 2000
+          },
+          {
+            "name": "address",
+            "type": "text",
+            "label": "Delivery address",
+            "required": false,
+            "maxLength": 300
+          }
+        ],
+        "status": "active",
+        "retention_days": 90,
+        "entry_counts": {},
+        "created_at": "2026-12-19T00:26:17.005688+00:00",
+        "updated_at": "2026-12-19T00:26:17.005688+00:00"
+      }
+    }
+  }
+}
