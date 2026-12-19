@@ -544,6 +544,15 @@
       }
      },
      {
+      "id": "tray-order",
+      "type": "form",
+      "variant": "card",
+      "tone": "default",
+      "heading": "Order a tray",
+      "body": "Party trays and small chops need two days' notice. Send the details and we confirm on WhatsApp.",
+      "collection": "order"
+     },
+     {
       "id": "trays",
       "type": "cta_banner",
       "variant": "split",

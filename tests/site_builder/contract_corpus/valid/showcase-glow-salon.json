@@ -344,6 +344,15 @@
       }
      },
      {
+      "id": "booking-form",
+      "type": "form",
+      "variant": "split",
+      "tone": "default",
+      "heading": "Request an appointment",
+      "body": "Tell us the service and a day that suits you. We confirm on WhatsApp the same day.",
+      "collection": "booking"
+     },
+     {
       "id": "visit",
       "type": "contact",
       "variant": "split",
