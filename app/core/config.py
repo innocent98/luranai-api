@@ -316,6 +316,21 @@ class Settings(BaseSettings):
     # so a key can be rotated by overlap. Empty = nobody can call the public API (every call 401).
     SITE_RENDERER_KEYS: str = ""
     SITE_RENDERER_RATE_PER_MINUTE: int = 600
+    # Tenant ids (comma separated) that staff have vetted to use well-known brand names in a site's
+    # identity (an authorised agent, a genuine reseller). Everyone else is refused by the brand check.
+    SITE_BRAND_EXEMPT_TENANTS: str = ""
+    # Abuse gates. A tenant may publish this many times a day (a site cannot be flipped on and off to
+    # dodge review); a visitor may file this many abuse reports an hour (and a site gets at most
+    # `SITE_REPORT_PER_SITE_PER_DAY` per day, so a flood cannot drown the staff queue).
+    SITE_PUBLISH_PER_DAY: int = 40
+    SITE_REPORT_IP_PER_HOUR: int = 5
+    SITE_REPORT_PER_SITE_PER_DAY: int = 50
+    # The publish-time QA gate (luran-sites docs/qa/service.md). `off` = not consulted (the default
+    # while the QA worker is not deployed); `enforce` = a publish needs a passing report, and an
+    # unreachable worker refuses the publish (never "passed"). The URL and token wire the real client.
+    SITE_QA_GATE: str = "off"
+    SITE_QA_URL: str = ""
+    SITE_QA_TOKEN: str = ""
     # Public form submits (luran-sites docs/public-api.md section 4): per hashed visitor address per
     # site (a minute and a day) and per form per day.
     SITE_FORM_IP_PER_MINUTE: int = 5
@@ -616,6 +631,19 @@ class Settings(BaseSettings):
         short = [k for k in self.SITE_RENDERER_KEYS.split(",") if k.strip() and len(k.strip()) < 32]
         if short:
             raise ValueError("every SITE_RENDERER_KEYS entry must be at least 32 characters")
+        return self
+
+    @model_validator(mode="after")
+    def _site_builder_needs_the_qa_gate_in_production(self) -> "Settings":
+        """The Site Builder must not be switched on in production with the publish-time QA gate off:
+        a site would go live without the quality check. Refused at startup."""
+        if self.ENVIRONMENT.strip().lower() not in ("production", "prod"):
+            return self
+        if self.SITE_BUILDER_ENABLED and (self.SITE_QA_GATE or "").strip().lower() == "off":
+            raise ValueError(
+                "SITE_BUILDER_ENABLED=true needs SITE_QA_GATE=enforce in production "
+                "(the publish-time quality check must be on)"
+            )
         return self
 
     @model_validator(mode="after")

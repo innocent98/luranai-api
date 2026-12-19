@@ -38,6 +38,7 @@ from app.api.v1.endpoints import (
     site_collections,
     site_export,
     site_public,
+    site_reports,
     sites,
     subscription,
     tenant,
@@ -369,6 +370,9 @@ api_router.include_router(site_export.router, prefix="/sites", tags=["site-expor
 # The renderer's read API. Declared with the other `/public` routers; paths never overlap
 # (`/public/sites/...`).
 api_router.include_router(site_public.router, prefix="/public/sites", tags=["site-builder-public"])
+api_router.include_router(
+    site_reports.router, prefix="/public/site-reports", tags=["site-builder-public"]
+)
 api_router.include_router(
     platform_site_builder.router,
     prefix="/platform/site-builder",

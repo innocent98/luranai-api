@@ -1,0 +1,26 @@
+{
+  "scenario": "slug-check-lookalike",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/slug-check?slug=paypa1-login",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "data": {
+        "slug": "paypa1-login",
+        "available": false,
+        "reason": "unavailable",
+        "suggestions": []
+      }
+    }
+  }
+}

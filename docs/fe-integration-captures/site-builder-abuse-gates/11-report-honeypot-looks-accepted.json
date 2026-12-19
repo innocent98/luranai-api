@@ -1,0 +1,28 @@
+{
+  "scenario": "report-honeypot-looks-accepted",
+  "note": "Nothing is stored.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/public/site-reports",
+    "headers": {},
+    "body": {
+      "site": "glow-salon-af17.sites.example.test",
+      "reason": "spam",
+      "hp": "http://x"
+    }
+  },
+  "response": {
+    "status": 202,
+    "headers": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "vary": "Origin"
+    },
+    "body": {
+      "data": {
+        "status": "received",
+        "message": "Thank you. Our team will look at this."
+      }
+    }
+  }
+}

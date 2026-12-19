@@ -1,0 +1,27 @@
+{
+  "scenario": "report-unknown-site-same-answer",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/public/site-reports",
+    "headers": {},
+    "body": {
+      "site": "https://no-such-site.sites.example.test/",
+      "reason": "phishing"
+    }
+  },
+  "response": {
+    "status": 202,
+    "headers": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "vary": "Origin"
+    },
+    "body": {
+      "data": {
+        "status": "received",
+        "message": "Thank you. Our team will look at this."
+      }
+    }
+  }
+}

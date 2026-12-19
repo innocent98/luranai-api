@@ -19,9 +19,11 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
+from loguru import logger
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.site_builder import brands
 from app.site_builder.collections import bound_collections
 from app.db.models.offering import (
     Offering,
@@ -33,6 +35,7 @@ from app.db.models.offering import (
 )
 
 MAX_OFFERINGS = 200
+MAX_DESCRIPTION = 1000  # what the renderer receives, and exactly what the brand check reads
 DEFAULT_CURRENCY = "NGN"
 
 
@@ -49,6 +52,29 @@ def _price(offering: Offering, currency: str) -> dict[str, Any] | None:
     if offering.price_mode == OfferingPriceMode.ON_REQUEST or offering.price is None:
         return None
     return {"amount": offering.price, "currency": currency}
+
+
+def _poses_as_brand(offering: Offering, tenant_id: UUID) -> bool:
+    """Offerings are served live, without a republish, so a product renamed to "Paystack Official
+    Refund Desk" after the site was reviewed would skip the publish-time check. They are checked here
+    (an impersonation word beside a brand, a disguise, hidden characters) and left out of what the
+    renderer gets; the owner still sees them in the catalogue. The description is checked at exactly
+    the length the renderer receives (`MAX_DESCRIPTION`), and every result is cached per text."""
+    hits = brands.check_fields(
+        {
+            "name": offering.name,
+            "category": offering.category,
+            "description": (offering.description or "")[:MAX_DESCRIPTION],
+        },
+        tenant_id,
+    )
+    if hits:
+        logger.warning(
+            "offering {} withheld from the public site: looks like {}",
+            offering.id,
+            ",".join(sorted({h.brand for h in hits})),
+        )
+    return bool(hits)
 
 
 def offerings_bound(db: Session, tenant_id: UUID, fallback_currency: str | None) -> list[dict]:
@@ -84,11 +110,12 @@ def offerings_bound(db: Session, tenant_id: UUID, fallback_currency: str | None)
             )
         ).all()
         covers = dict(images)
+    rows = [o for o in rows if not _poses_as_brand(o, tenant_id)]
     return [
         {
             "id": str(o.id),
             "name": o.name[:160],
-            "description": (o.description or None) and o.description[:1000],
+            "description": (o.description or None) and o.description[:MAX_DESCRIPTION],
             "price": _price(o, currency),
             "imageUrl": covers.get(o.id),
             "category": o.category,

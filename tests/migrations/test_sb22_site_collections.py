@@ -17,7 +17,7 @@ TABLES = ("site_collections", "site_entries")
 
 def test_single_head_and_sb22_sits_on_sb21():
     scripts = ScriptDirectory.from_config(_cfg())
-    assert scripts.get_heads() == ["sb22_site_collections"]
+    assert len(scripts.get_heads()) == 1  # later migrations (sb23) sit on top of sb22
     assert scripts.get_revision("sb22_site_collections").down_revision == PRIOR
 
 

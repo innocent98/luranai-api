@@ -1,0 +1,25 @@
+{
+  "scenario": "staff-resolve-again",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/platform/site-builder/reports/26e444ee-ce68-4d6a-a4f2-05e24b832b86/resolve",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    },
+    "body": {
+      "action": "dismissed"
+    }
+  },
+  "response": {
+    "status": 409,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "already_resolved",
+      "message": "This report was already handled."
+    }
+  }
+}

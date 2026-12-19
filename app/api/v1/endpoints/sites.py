@@ -8,9 +8,11 @@ like a missing one. Errors use the module's flat `{code, message[, ...]}` body (
 from typing import Literal
 from uuid import UUID
 
+import asyncio
+
 import anyio
 from loguru import logger
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status
 import re
 
 from sqlalchemy import select
@@ -35,6 +37,7 @@ from app.services.entitlements import get_entitlements_for_tenant_id
 from app.site_builder import edits, jobs, ledger, preview, revalidate
 from app.site_builder.hosts import subdomain_host
 from app.site_builder.blueprints import BLUEPRINT_IDS
+from app.site_builder import account_state, brands, qa
 from app.site_builder.brief import check_brief, normalise_with_notices
 from app.site_builder.cleanup import flush_pending
 from app.site_builder.errors import SiteError, site_not_found
@@ -45,6 +48,7 @@ from app.utils.http_rate_limiter import (
     site_edit_rate_limiter,
     site_ops_rate_limiter,
     site_preview_rate_limiter,
+    site_publish_day_limiter,
     site_publish_rate_limiter,
     site_slug_check_rate_limiter,
 )
@@ -282,16 +286,71 @@ async def publish_rate_limit(user: UserResponse = Depends(get_current_tenant_adm
         ) from exc
 
 
-@router.post("/{site_id}/publish", dependencies=[Depends(publish_rate_limit)])
+async def publish_day_limit(
+    request: Request, user: UserResponse = Depends(get_current_tenant_admin)
+):
+    """Per tenant per day: a site cannot be flipped live and back to dodge review. Only a publish
+    that goes through counts: an attempt refused (brand check, QA, 409, 403) gives its slot back, so
+    a failing publish cannot use up the day's allowance."""
+    identifier = f"tenant:{user.tenant_id}"
+    member: str | None = None
+    loop = asyncio.get_running_loop()
+    if getattr(site_publish_day_limiter, "_bound_loop", loop) is not loop:
+        site_publish_day_limiter._redis = None  # its client belonged to a dead event loop (tests)
+    site_publish_day_limiter._bound_loop = loop
+    try:
+        member = await site_publish_day_limiter.try_acquire_member(identifier)
+        full = member is None
+    except Exception:  # noqa: BLE001 - Redis down: fail open, as every other limiter here does
+        logger.warning("publish day limiter unavailable; letting the request through")
+        full = False
+    if full:
+        raise SiteError(
+            429,
+            "publish_limit_reached",
+            "This account has reached today's publish limit. Try again tomorrow.",
+            headers={"Retry-After": str(site_publish_day_limiter.window_seconds)},
+            retry_after_seconds=site_publish_day_limiter.window_seconds,
+        )
+    try:
+        yield
+    finally:
+        if member and not getattr(request.state, "publish_went_through", False):
+            try:  # give back exactly this request's own slot
+                await site_publish_day_limiter.release_member(identifier, member)
+            except (
+                Exception
+            ):  # noqa: BLE001 - a Redis hiccup must not turn a clean answer into a 500
+                logger.warning("could not give back a publish slot for {}", identifier)
+
+
+@router.post(
+    "/{site_id}/publish", dependencies=[Depends(publish_rate_limit), Depends(publish_day_limit)]
+)
 def publish_site(
     site_id: UUID,
+    request: Request,
     db: Session = Depends(get_db),
     user: UserResponse = Depends(get_current_tenant_admin),
 ):
     entitlements = _entitlements(db, user)
     service = SiteService(db)
-    site = service.publish(user.tenant_id, site_id, entitlements)
+    account_state.require_active(db, user.tenant_id, user.id)
+    current = service.get(user.tenant_id, site_id)
+    # The draft this request is about: `publish` refuses (409 `draft_changed`) if it moved before the
+    # lock, whether or not a QA check ran, so an edit racing a publish is never published unseen.
+    verified = current.draft_version_id
+    if verified and (
+        verified != current.published_version_id or current.status != SiteStatus.PUBLISHED
+    ):
+        # The QA worker takes seconds: it runs before the row lock `publish` takes, and its verdict
+        # is for this exact draft. The check also runs when the draft IS the old published version
+        # but the site is offline (unpublished or lapsed): going live again is a publish too.
+        # (Off by default; see site_builder/qa.py.)
+        qa.require_pass(site_id=current.id, slug=current.slug, version_id=verified)
+    site = service.publish(user.tenant_id, site_id, entitlements, expected_version_id=verified)
     db.commit()
+    request.state.publish_went_through = True
     revalidate.site_changed(db, site.id)
     return {"data": service.site_dict(site)}
 
@@ -393,6 +452,15 @@ def generate_site(
             "invalid_brief",
             "The business details are not valid.",
             errors=[f.as_dict() for f in faults[:25]],
+        )
+    brief_texts, brief_lead = brands.identity_texts_of_brief(body.brief)
+    brand_hits = brands.check_fields(brief_texts, user.tenant_id, brief_lead)
+    if brand_hits:  # the same check runs again at publish; failing early saves the model spend
+        raise SiteError(
+            422,
+            "brand_not_allowed",
+            brands.message_for(brand_hits),
+            where=sorted({h.where for h in brand_hits})[:10],
         )
     brief, notices = normalise_with_notices(body.brief)
     payload = jobs.request_payload(brief, body.blueprint, notices)

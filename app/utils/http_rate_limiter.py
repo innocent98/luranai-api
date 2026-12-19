@@ -485,6 +485,38 @@ site_public_auth_fail_limiter = RedisRateLimiter(
     window_seconds=60,
 )
 
+# Site Builder abuse gates. Publishing per tenant per day (settings.SITE_PUBLISH_PER_DAY), and the public
+# "report this site" form per visitor address per hour and per site per day.
+site_publish_day_limiter = RedisRateLimiter(
+    key_prefix="http_site_publish_day",
+    max_calls=settings.SITE_PUBLISH_PER_DAY,
+    window_seconds=86400,
+)
+site_report_ip_limiter = RedisRateLimiter(
+    key_prefix="http_site_report_ip",
+    max_calls=settings.SITE_REPORT_IP_PER_HOUR,
+    window_seconds=3600,
+)
+site_report_site_limiter = RedisRateLimiter(
+    key_prefix="http_site_report_site",
+    max_calls=settings.SITE_REPORT_PER_SITE_PER_DAY,
+    window_seconds=86400,
+)
+
+# One overflow count per visitor per site per day (a visitor repeating a dropped report adds nothing).
+site_report_overflow_seen_limiter = RedisRateLimiter(
+    key_prefix="http_site_report_overflow_seen",
+    max_calls=1,
+    window_seconds=86400,
+)
+
+# One staff notice per site per day when its report allowance is used up.
+site_report_capped_notice_limiter = RedisRateLimiter(
+    key_prefix="http_site_report_capped_notice",
+    max_calls=1,
+    window_seconds=86400,
+)
+
 # Site Builder public form submits (per hashed visitor address per site, and per form).
 site_form_ip_minute_limiter = RedisRateLimiter(
     key_prefix="http_site_form_ip_min",

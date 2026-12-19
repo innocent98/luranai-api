@@ -26,7 +26,7 @@ from app.db.models.site import (
     VersionSource,
 )
 from app.services.entitlements import Entitlements
-from app.site_builder import lapse, slugs
+from app.site_builder import account_state, brands, lapse, slugs
 from app.site_builder.chatkey import ensure_chat_key, set_chat_key_active
 from app.site_builder.cleanup import queue_asset_deletions
 from app.site_builder.errors import SiteError, site_not_found, version_not_found
@@ -70,7 +70,9 @@ class SiteService:
     def get(self, tenant_id: UUID, site_id: UUID, *, for_update: bool = False) -> Site:
         stmt = select(Site).where(Site.id == site_id, Site.tenant_id == tenant_id)
         if for_update:
-            stmt = stmt.with_for_update()
+            # populate_existing: a row this session already holds (an earlier unlocked `get`) is
+            # refreshed from what the lock now sees, not served stale from the identity map.
+            stmt = stmt.with_for_update().execution_options(populate_existing=True)
         site = self.db.execute(stmt).scalar_one_or_none()
         if site is None:
             raise site_not_found()
@@ -90,6 +92,12 @@ class SiteService:
         if reason == "reserved":
             reason = "unavailable"  # "in use", "held back" and "not allowed" are indistinguishable
         out: dict = {"slug": slug, "available": reason is None, "reason": reason}
+        words = slugs.brand_words(slug) if reason == "unavailable" else []
+        if (
+            words
+        ):  # a brand word is public policy: say which word to change, and that the name is fine
+            out["brand_word"] = words[0]
+            out["message"] = slugs.brand_message(words)
         if reason is not None:
             out["suggestions"] = slugs.suggestions(self.db, slug, tenant_id=tenant_id)
         return out
@@ -400,16 +408,33 @@ class SiteService:
 
     # --- publish -----------------------------------------------------------------------------
 
-    def publish(self, tenant_id: UUID, site_id: UUID, entitlements: Entitlements) -> Site:
-        """Point the public site at the current draft. Atomic: any failure leaves the live site alone."""
+    def publish(
+        self,
+        tenant_id: UUID,
+        site_id: UUID,
+        entitlements: Entitlements,
+        expected_version_id: UUID | None = None,
+    ) -> Site:
+        """Point the public site at the current draft. Atomic: any failure leaves the live site alone.
+
+        `expected_version_id` is the draft a pre-publish check (the QA gate) looked at: if the draft
+        changed in between, nothing is published (409 `draft_changed`), so an unchecked draft can
+        never go live on the strength of another one's verdict."""
         site = self.get(tenant_id, site_id, for_update=True)
         if site.status == SiteStatus.SUSPENDED:
             raise SiteError(
                 403, "site_suspended", "This site is suspended and cannot be published."
             )
         entitlements.require("site_publish")
+        account_state.require_active(self.db, tenant_id)
         if site.draft_version_id is None:
             raise SiteError(409, "no_draft_version", "There is nothing to publish yet.")
+        if expected_version_id is not None and site.draft_version_id != expected_version_id:
+            raise SiteError(
+                409,
+                "draft_changed",
+                "The site was edited while it was being checked. Publish again.",
+            )
         draft = self.db.get(SiteVersion, site.draft_version_id)
         if draft is None or draft.site_id != site.id:  # pragma: no cover - FK guarantees it
             raise SiteError(409, "no_draft_version", "There is nothing to publish yet.")
@@ -418,6 +443,15 @@ class SiteService:
         spec, errors = migrated_spec(draft.spec)
         if errors:
             raise SiteError(422, "invalid_spec", "The site content is not valid.", errors=errors)
+        texts, lead = brands.identity_texts_of_spec(spec)
+        brand_hits = brands.check_fields(texts, tenant_id, lead)
+        if brand_hits:  # a site may not pose as a bank, a payment app or a government body
+            raise SiteError(
+                422,
+                "brand_not_allowed",
+                brands.message_for(brand_hits),
+                where=sorted({h.where for h in brand_hits})[:10],
+            )
         if spec.get("slug") != site.slug or draft.schema_version != spec["schema_version"]:
             # The address was changed (or the contract moved on) after this draft was written:
             # write the fixed-up spec as a new system version (history stays immutable) and

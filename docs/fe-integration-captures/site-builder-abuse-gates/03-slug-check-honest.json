@@ -1,0 +1,25 @@
+{
+  "scenario": "slug-check-honest",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/slug-check?slug=glow-beauty-abuja",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "data": {
+        "slug": "glow-beauty-abuja",
+        "available": true,
+        "reason": null
+      }
+    }
+  }
+}
