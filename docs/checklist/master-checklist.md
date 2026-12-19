@@ -607,7 +607,7 @@ Spike evidence (local repo, not yet on GitHub, see O3): renderer (11 blocks, 4 s
 - [ ] Phase 3 quality loop: Chromium QA worker, render checks, vision critique, publish smoke checks, resource measurement
 - [ ] Phase 4 editor and wizard (dashboard): wizard, editor, theme and fonts, assets, versions, publish, domains, inbox, analytics
 - [ ] Phase 5 collections and commerce v1: forms to encrypted entries, inbox, content export BUILT and merged (#285); owner notifications, WhatsApp/chat order requests, bookings, Turnstile, per-plan limits not built
-- [ ] Phase 6 hosting and domains: production renderer, custom domains with TLS, atomic publish, rollback, takedown and restore drills, monitoring
+- [ ] Phase 6 hosting and domains: production renderer, custom domains with TLS (backend BUILT on `feature/site-custom-domains`, PR open, not merged; edge TLS not built), atomic publish, rollback, takedown and restore drills, monitoring
 - [ ] Phase 7 hardening and design-partner beta, then GA
 - [ ] Release 2: code export, Paystack checkout via subaccounts, automations, blog/CMS, more blueprints
 
@@ -832,6 +832,24 @@ Docs: SOP `docs/sop/renderer_staging_compose.md`; renderer side and owner runboo
 - [ ] Sync the vendored contract so the `form` section type is accepted (`scripts/sync_site_contract.py`)
 - [ ] Production variant (own sites domain, TLS, deploy path)
 
+
+## Site Builder, custom domains (Release 1 backend) — BUILT 2026-12-19 on `feature/site-custom-domains` (off `develop`), PR open, NOT merged; edge TLS NOT built
+Docs: SOP `docs/sop/site_builder_custom_domains.md`; TLS decision `docs/sop/site-custom-domains-tls.md` (recommends Caddy on-demand TLS behind the nginx edge for R1, Cloudflare for SaaS later); FE guide `docs/fe-integration-guide-site-domains.md` (59 live captures against a fake DNS zone and fake TLS probe). Migration `sb25_site_custom_domains`. Ships dark with the builder. No renderer change needed.
+- [x] Owner API: add, list, get, re-check, make primary, remove (`/sites/{id}/domains...`), Professional-and-up gate, cap 10, hourly limits, 10 s cooldown
+- [x] Ownership proof: per-claim TXT token, SSRF-safe public-resolver DNS check, routing check (CNAME chain or strict-subset addresses, apex A/ALIAS)
+- [x] State machine `pending_dns` → `verified` → `pending_tls` → `active`, `failed`, `removed`, with timestamps; claim expiry 7 d; proof-lost grace 7 d
+- [x] Race-safe uniqueness (partial unique index on proven names; real two-thread race test), refusals (wildcard, URL, public suffix, internal, reserved/own/base, brand lookalike, IDN homograph)
+- [x] Retirement hold (permanent by default, abuse hold, former owner can reclaim); site delete and account purge retire domains
+- [x] Takedown, deactivation and lapse stop serving (by-host) and stop certificates (ask); audit log entries
+- [x] Edge `ask` endpoint (`/internal/site-domains/ask`, edge keys, rate limited) and background sweep
+- [x] Tests (policy 62, api about 40, security 42, migration 3); migration round trip on scratch Postgres; live captures
+- [ ] Review and merge the PR; run `alembic upgrade` on staging
+- [ ] Infra: edge TLS for custom names (Caddy on-demand + nginx SNI split), stable edge IP, `SITE_DOMAIN_CNAME_TARGET`, `SITE_DOMAIN_EDGE_IPS`, `SITE_DOMAIN_ASK_KEYS`, `SITE_DOMAIN_TLS_PROBE_ADDRESS`; real-DNS and real-certificate live check
+- [ ] Dashboard: Domains UI from the FE guide
+- [ ] Owner decisions: hold lifetime, who handles `domain_in_use` / `domain_unavailable` disputes (no staff UI yet)
+- [x] Opus review fixes (2026-12-19): sweep cannot be starved (`next_check_at`, refused claims become `failed`), abuse hold only for suspended or actioned (not open reports), finite hold default (60 days; lapsed-proof holds end), DNS/TLS lookups outside the row lock with an 8 s budget and a per-tenant in-flight cap, IDNA 2008, hostname CHECK, ON CONFLICT retirements, tenant-locked cap, READ COMMITTED guard
+- [x] Post-commit security review fixes: hold on a lapsed proof, hold re-checked during bind, entitlement re-checked on check/sweep/ask for unfinished claims
+- [ ] Follow-ups: disable already-active domains when a tenant loses the `custom_domain` entitlement; owner email when a domain fails or the proof goes missing; staff UI to lift a hold
 
 ## Ops: database backups per stack (2026-12-19)
 - [x] `scripts/backup_cron.sh` derives its stack from its own location (was hard-coded `/opt/luran`, so the staging cron dumped production and staging was never backed up); staging files prefixed `luran_staging_backup_` (SOP `docs/sop/backup_cron_per_stack.md`, PR `fix/backup-cron-deploy-dir`)

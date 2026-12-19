@@ -1,0 +1,19 @@
+{
+  "scenario": "audit",
+  "note": "Read straight from audit_logs (no HTTP endpoint exposes it to the owner).",
+  "actions": [
+    "site_domain_added",
+    "site_domain_added",
+    "site_domain_verified",
+    "site_domain_routing_ok",
+    "site_domain_activated",
+    "site_domain_activated",
+    "site_domain_primary_set",
+    "site_domain_added",
+    "site_domain_removed",
+    "site_domain_added",
+    "site_domain_activated",
+    "site_domain_added",
+    "site_domain_verified"
+  ]
+}

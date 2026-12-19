@@ -102,12 +102,53 @@ def apply_offering_media_stub(moderate) -> list:
     ]
 
 
+def apply_fake_dns(path: str) -> None:
+    """Custom domains: answer DNS and the TLS probe from a JSON file the capture script edits like a
+    zone ({"txt": {name: [values]}, "cname": {...}, "address": {...}, "tls_ok": [hosts], "down":
+    false}). REAL DNS and a real certificate are NOT exercised: this stands in for both."""
+    import json
+    from pathlib import Path
+
+    from app.site_builder import dns_check, tls_probe
+
+    def zone() -> dict:
+        return json.loads(Path(path).read_text())
+
+    class FileZone:
+        def _answer(self, table: str, name: str) -> dns_check.Answer:
+            z = zone()
+            if z.get("down"):
+                return dns_check.Answer(failed=True)
+            return dns_check.Answer(tuple(z.get(table, {}).get(name, ())))
+
+        def txt(self, name):
+            return self._answer("txt", name)
+
+        def cname(self, name):
+            return self._answer("cname", name)
+
+        def addresses(self, name):
+            return self._answer("address", name)
+
+    class FileProbe:
+        def probe(self, hostname):
+            if hostname in zone().get("tls_ok", []):
+                return tls_probe.TlsResult(True, "certificate_served")
+            return tls_probe.TlsResult(None, "not_configured")
+
+    dns_check.set_resolver(FileZone())
+    tls_probe.set_probe(FileProbe())
+
+
 def main() -> None:  # pragma: no cover - manual / capture use
     parser = argparse.ArgumentParser()
     parser.add_argument("role", choices=["api", "worker"])
     parser.add_argument("--port", type=int, default=8100)
+    parser.add_argument("--fake-dns", help="JSON zone file standing in for DNS and the TLS probe")
     args = parser.parse_args()
     apply_llm_stub()
+    if args.fake_dns:
+        apply_fake_dns(args.fake_dns)
     if args.role == "api":
         import uvicorn
 

@@ -106,6 +106,22 @@ async def sweep_site_plan_lapses(ctx: dict) -> dict[str, int]:
     return await asyncio.to_thread(_sweep_sync)
 
 
+def _domain_sweep_sync() -> dict[str, int]:
+    from app.site_builder import domains
+
+    db = SessionLocal()
+    try:
+        return domains.sweep(db)
+    finally:
+        db.close()
+
+
+async def sweep_site_domains(ctx: dict) -> dict[str, int]:
+    """Move custom-domain claims along (proof, routing, certificate) and re-read the proof of live
+    domains. Bounded per run; a DNS outage changes nothing."""
+    return await asyncio.to_thread(_domain_sweep_sync)
+
+
 def _purge_entries_sync() -> int:
     from app.site_builder.collections import CollectionService
 
@@ -134,6 +150,7 @@ class WorkerSettings:
     cron_jobs = [
         cron(reap_stalled_site_jobs, minute={0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55}),
         cron(sweep_site_plan_lapses, minute={3, 13, 23, 33, 43, 53}),
+        cron(sweep_site_domains, minute={1, 11, 21, 31, 41, 51}),
         cron(purge_expired_site_entries, hour={2}, minute={17}),
     ]
     queue_name = settings.SITE_BUILDER_QUEUE_NAME

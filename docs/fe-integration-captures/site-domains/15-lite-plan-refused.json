@@ -1,0 +1,27 @@
+{
+  "scenario": "15-lite-plan-refused",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/3ee93334-26c6-45c0-9dde-c11cf3990249/domains",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    },
+    "body": {
+      "hostname": "www.example-lite-shop.ng"
+    }
+  },
+  "response": {
+    "status": 403,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "feature_not_in_plan",
+      "feature": "custom_domain",
+      "min_tier": "professional",
+      "message": "Your plan does not include custom domains for websites. Upgrade to Professional to use it."
+    }
+  }
+}
