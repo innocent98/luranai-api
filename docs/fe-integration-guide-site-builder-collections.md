@@ -138,7 +138,7 @@ content-type: application/json
 **Field definitions** (the same shape the renderer receives): `name` (lowercase letters, digits, `_`, starts with a letter, unique in the form),
 `type` (`text | textarea | email | phone | select | checkbox | number | date`), `label`, `required`, `maxLength` (text-like types;
 defaults 200 / 2000 / 254 / 30, hard caps 1000 / 5000), `choices` (select only, 1-20 items of up to 80 characters). At most 20 fields per form
-and 10 forms per site. `retention_days` is 7 to 3650 (default 365): entries older than that are deleted automatically.
+and 10 forms per site. `retention_days` is 7 to 3650 (default 365): entries older than that are deleted automatically. Shortening or lengthening it applies to entries already stored (their `expires_at` is recomputed from when they arrived), so shortening it can delete old entries at the next nightly job.
 
 *Capture `03-create-form-duplicate-key.json`. A key is unique per site.*
 
@@ -367,7 +367,7 @@ content-type: application/json
 
 `POST /public/sites/{siteId}/collections/{key}/entries` with headers `X-Renderer-Key`, `X-Luran-Client-Ip` (the visitor's IP, required, must be a valid IPv4/IPv6),
 `X-Luran-Host` (required: one of the site's hosts) and optional `Idempotency-Key`. Body: `{fields, hp?, startedAt?, page?, turnstileToken?}`;
-unknown top-level keys are 422. Limits: body 16 KiB; **5 a minute and 30 a day per visitor per site, 200 a day per form**.
+unknown top-level keys are 422. Limits: body 16 KiB; **5 a minute and 30 a day per visitor per site** (a visitor is an IPv4 address or an IPv6 /64), **200 stored entries a day per form**: the form's limit is charged only for an entry that will really be stored, so honeypot hits, too-fast and invalid submissions never use it up. When it is reached the answer is the same `429 rate_limited` (retry 300 s), the owner's audit log gets one `site_form_capped` notice a day (no visitor data), and a Redis outage on that limiter also answers 429 (retry 60 s) rather than lifting the cap. A form holding 20,000 entries answers 429 with retry 3600 s; spam entries do not count toward that, and are deleted after 30 days. **NOT LIVE** (tests only): the form-limit behaviour, the audit notice, fail-closed, the 20,000 cap and spam purge.
 
 *Capture `07-submit-accepted.json`. The only success shape. The entry is stored encrypted.*
 
@@ -595,7 +595,7 @@ content-type: application/json
 ```
 
 A site that is unpublished, suspended, whose account is suspended, or whose plan lapsed past the grace period answers `404 site_not_found` (no leak). **NOT LIVE** (tests only).
-A retried submission is stored once (same visitor and content, with the same page load or the same `Idempotency-Key`; a key never matches another visitor or other content) and answers the same `202`. **NOT LIVE** over HTTP in this capture run; covered by `tests/site_builder/test_collections.py`.
+A retried submission is stored once (same visitor and content, with the same page load or the same `Idempotency-Key`, inside a 5-minute window; a key never matches another visitor or other content; a later identical entry is stored as a new one) and answers the same `202`. **NOT LIVE** over HTTP in this capture run; covered by `tests/site_builder/test_collections.py`.
 Entries with three or more links in their text are stored with status `spam` (the owner can still read them). **NOT LIVE** (tests only).
 
 ## 5. The inbox (dashboard)
@@ -887,7 +887,7 @@ content-type: application/json
 | Deleting a form or an entry | Say it is permanent; for a form, show how many entries go with it |
 | Retention | Show each form's `retention_days` and an entry's `expires_at`; say entries are deleted automatically after that |
 | `spam` status | Entries are filed as spam automatically (many links); let the owner un-spam by setting `new` |
-| Builder switched off (`503 site_builder_disabled`) | Creating, changing and deleting **forms** answers 503, but the inbox, export and entry deletion keep working: the live site still takes submissions |
+| Builder switched off (`503 site_builder_disabled`) | Creating and changing **forms** answers 503, but the inbox, export and **deleting entries or a form** keep working: the owner can always erase |
 | Plan lapse | A site past the 14-day grace period stops taking submissions (visitors see the renderer's offline page); the owner still reads and exports their entries |
 | Not an admin | `403` on every route here: hide the inbox from agents and viewers |
 

@@ -28,7 +28,7 @@ from app.db.models.offering import (
     OfferingStatus,
     TenantOfferingsSettings,
 )
-from app.db.models.site import Site, SiteAsset, SiteVersion
+from app.db.models.site import Site, SiteAsset, SiteStatus, SiteVersion
 from app.site_builder import lapse
 from app.site_builder.bound import DEFAULT_CURRENCY, iso
 from app.site_builder.errors import SiteError
@@ -60,8 +60,18 @@ def export_unavailable() -> SiteError:
 
 def check_available(db: Session, site: Site, now: datetime | None = None) -> None:
     """Raise `export_unavailable` once the plan has lapsed and the grace period is over."""
-    view = lapse.view(site, lapse.tenant_may_publish(db, site.tenant_id), now)
-    if view.offline:
+    now = now or datetime.now(UTC)
+    may_publish = lapse.tenant_may_publish(db, site.tenant_id)
+    if may_publish:
+        return
+    if site.status == SiteStatus.PUBLISHED:
+        # A site the sweep has not reached yet: its grace period starts at the first look, so a
+        # missing clock never means "unlimited".
+        lapse.start_clock_if_needed(db, site, may_publish, now)
+    view = lapse.view(site, may_publish, now)
+    if view.since is None or view.offline:
+        # No right to publish and no grace running (never published, or unpublished): there is no
+        # grace period to spend.
         raise export_unavailable()
 
 

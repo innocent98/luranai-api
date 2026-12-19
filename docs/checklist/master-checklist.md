@@ -771,7 +771,8 @@ Docs: SOP `docs/sop/site_builder_collections.md`; FE guide `docs/fe-integration-
 - [x] Retention: per-form `retention_days` (7..3650), daily purge cron
 - [x] Owner content export `GET /sites/{id}/export` (zip/json: text, offerings, photo list; plan active or inside the 14-day grace; no rendered copy) — SOP `docs/sop/site_builder_content_export.md`, FE guide `docs/fe-integration-guide-site-builder-content-export.md`
 - [ ] **Opus review** of collections / PII / public submit (lead)
-- [ ] Owner notification when an entry arrives (e-mail / WhatsApp); Turnstile; per-plan limits on forms and entries
+- [x] Opus review of #285 fixed on the branch (2026-12-19): form cap charged only for stored entries, IPv6 /64 visitors, fail-closed form limiter and owner notice, spam out of the cap and purged at 30 days, retention change rewrites expiry, 422 for nested JSON, export grace clock, dedupe time bucket, export rate limit and streaming, derived IP-hash key, form delete ungated
+- [ ] Owner notification when an entry arrives (e-mail / WhatsApp); Turnstile; per-plan limits on forms and entries (follow-ups, not built)
 - [ ] AI configures forms from the brief (Phase 5 later item)
 
 ## Site Builder, public API (B4) — BUILT 2026-12-19 on `feature/site-builder-public-api` (off `develop`), PR open, NOT merged

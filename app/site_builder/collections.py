@@ -18,6 +18,7 @@ import csv
 import hashlib
 import hmac
 import io
+import ipaddress
 import json
 import math
 import re
@@ -27,7 +28,7 @@ from typing import Any
 from uuid import UUID
 
 from loguru import logger
-from sqlalchemy import delete, func, select
+from sqlalchemy import and_, delete, func, or_, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -51,6 +52,8 @@ DEFAULT_RETENTION_DAYS = 365
 DEFAULT_PAGE = 25
 MAX_PAGE = 100
 MAX_EXPORT_ROWS = 10_000
+SPAM_RETENTION_DAYS = 30  # filed-as-spam entries are kept this long, whatever the form's retention
+DEDUPE_WINDOW_SECONDS = 300  # a retry inside this window of the same form view is one entry
 SPAM_LINKS = 3  # this many links in the text of one entry file it under spam
 
 _NAME = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
@@ -347,15 +350,39 @@ def too_fast(started_at: str | None, now: datetime) -> bool:
     return (now - shown).total_seconds() < MIN_FILL_SECONDS
 
 
+def visitor_key(ip: str) -> str:
+    """What identifies a visitor for limits: an IPv4 address, or an IPv6 /64 (one customer's home or
+    phone network hands out billions of addresses inside it, so the full address would be no limit).
+    """
+    try:
+        addr = ipaddress.ip_address(ip)
+    except ValueError:
+        return ip
+    if isinstance(addr, ipaddress.IPv6Address):
+        if addr.ipv4_mapped is not None:
+            return str(addr.ipv4_mapped)
+        return str(ipaddress.ip_network(f"{addr}/64", strict=False))
+    return str(addr)
+
+
+def _ip_key() -> bytes:
+    """A key of its own for visitor hashes, derived so SECRET_KEY itself never keys a stored value."""
+    return hmac.new(settings.SECRET_KEY.encode(), b"form-ip-v1", hashlib.sha256).digest()
+
+
 def ip_hash(ip: str) -> str:
-    """A keyed hash of the visitor's address: usable to count abuse, useless to recover the address."""
-    return hmac.new(
-        settings.SECRET_KEY.encode(), f"form-ip:{ip}".encode(), hashlib.sha256
-    ).hexdigest()
+    """A keyed hash of the visitor (see `visitor_key`): usable to count abuse, useless to recover
+    the address."""
+    return hmac.new(_ip_key(), visitor_key(ip).encode(), hashlib.sha256).hexdigest()
 
 
 def idempotency_hash(
-    collection_id: UUID, header: str | None, ip_digest: str, started_at: str | None, payload: dict
+    collection_id: UUID,
+    header: str | None,
+    ip_digest: str,
+    started_at: str | None,
+    payload: dict,
+    now: datetime | None = None,
 ) -> str:
     """The key that makes a retried submit land on one entry.
 
@@ -363,10 +390,22 @@ def idempotency_hash(
     another visitor's submission by reusing or guessing a key: a different visitor, or different
     content, is a different entry whatever the header says. An explicit `Idempotency-Key` makes a
     retry match even when the page-load time differs; without one the page-load time (`startedAt`)
-    stands in for it, so a double click or a network retry of the same form is stored once."""
+    stands in for it, so a double click or a network retry of the same form is stored once. A cached
+    page can hand the same `startedAt` to a visitor's second, genuine submission, so that stand-in
+    is also bucketed by time (`DEDUPE_WINDOW_SECONDS`): a retry lands in the same bucket, a later
+    entry does not. (A retry that straddles a bucket edge is stored twice: a duplicate, never a loss.)
+    """
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
-    token = f"h:{header}" if header else f"d:{started_at or ''}"
+    if header:
+        token = f"h:{header}"
+    else:
+        bucket = int((now or datetime.now(UTC)).timestamp()) // DEDUPE_WINDOW_SECONDS
+        token = f"d:{started_at or ''}:{bucket}"
     return hashlib.sha256(f"{collection_id}:{ip_digest}:{token}:{canonical}".encode()).hexdigest()
+
+
+class CollectionFull(Exception):
+    """The form holds as many entries as it may; the owner must clear some."""
 
 
 # --- service -------------------------------------------------------------------------------------------
@@ -509,6 +548,14 @@ class CollectionService:
         for column in ("title", "submit_label", "success_message", "retention_days"):
             if data.get(column) is not None:
                 setattr(collection, column, data[column])
+        if data.get("retention_days") is not None:
+            # The policy applies to what is already stored, not only to future entries: shortening
+            # it must not leave old entries living out the old promise.
+            self.db.execute(
+                SiteEntry.__table__.update()
+                .where(SiteEntry.collection_id == collection.id)
+                .values(expires_at=SiteEntry.created_at + timedelta(days=collection.retention_days))
+            )
         if data.get("fields") is not None:
             collection.fields = normalise_fields(data["fields"])
         if data.get("status") is not None:
@@ -564,10 +611,12 @@ class CollectionService:
         return entry
 
     def stored_count(self, collection_id: UUID) -> int:
+        """Entries that count toward the form's cap: spam does not (it is purged on its own clock,
+        and junk must not be able to fill the form)."""
         return self.db.execute(
             select(func.count())
             .select_from(SiteEntry)
-            .where(SiteEntry.collection_id == collection_id)
+            .where(SiteEntry.collection_id == collection_id, SiteEntry.status != EntryStatus.SPAM)
         ).scalar_one()
 
     def submit_public(
@@ -584,6 +633,17 @@ class CollectionService:
         (so a duplicate-key race is resolved here) and never logs the payload."""
         score = spam_score(payload)
         status = EntryStatus.SPAM if score >= SPAM_LINKS else EntryStatus.NEW
+        if status != EntryStatus.SPAM:
+            # Count and insert under one per-form lock (held to the commit), so concurrent
+            # submissions cannot all pass the check and overshoot the cap. Postgres only: that is
+            # the only database the app runs on.
+            if self.db.get_bind().dialect.name == "postgresql":
+                self.db.execute(
+                    text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"),
+                    {"k": f"site-entries:{collection.id}"},
+                )
+            if self.stored_count(collection.id) >= MAX_STORED_ENTRIES:
+                raise CollectionFull()
         try:
             with self.db.begin_nested():
                 self._store(
@@ -690,7 +750,17 @@ class CollectionService:
         while True:
             ids = list(
                 self.db.execute(
-                    select(SiteEntry.id).where(SiteEntry.expires_at < now).limit(batch)
+                    select(SiteEntry.id)
+                    .where(
+                        or_(
+                            SiteEntry.expires_at < now,
+                            and_(
+                                SiteEntry.status == EntryStatus.SPAM,
+                                SiteEntry.created_at < now - timedelta(days=SPAM_RETENTION_DAYS),
+                            ),
+                        )
+                    )
+                    .limit(batch)
                 ).scalars()
             )
             if not ids:
@@ -736,6 +806,16 @@ def _csv_cell(value: Any) -> str:
         else ("yes" if value is True else "no" if value is False else str(value))
     )
     return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
+
+
+def export_json(service: CollectionService, collection: SiteCollection) -> Iterator[str]:
+    """`{"data": [...]}`, one entry at a time: the whole export is never held in memory."""
+    yield '{"data":['
+    first = True
+    for entry in service.export_rows(collection):
+        yield ("" if first else ",") + json.dumps(entry_dict(entry, collection), ensure_ascii=False)
+        first = False
+    yield "]}"
 
 
 def export_csv(service: CollectionService, collection: SiteCollection) -> Iterator[str]:

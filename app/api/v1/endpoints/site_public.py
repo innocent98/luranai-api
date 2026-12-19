@@ -11,6 +11,7 @@ API honours (a suspended site's content is never sent).
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import hmac
 import ipaddress
@@ -18,9 +19,11 @@ import json
 from datetime import UTC, datetime
 from uuid import UUID
 
+import anyio
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
+from loguru import logger
 from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -30,6 +33,7 @@ from app.core.config import settings
 from app.db.models.site import Site, SiteVersion
 from app.db.models.site_collection import CollectionStatus, SiteCollection
 from app.schemas.site_collection import PublicSubmit
+from app.services.enhanced_audit_service import EnhancedAuditService
 from app.site_builder import collections, public
 from app.site_builder.hosts import normalise_host, resolve_host, site_hosts
 from app.site_builder.public_errors import (
@@ -40,6 +44,7 @@ from app.site_builder.public_errors import (
 )
 from app.utils.http_rate_limiter import (
     enforce_identifier_limit_nonblocking,
+    site_form_capped_notice_limiter,
     site_form_collection_day_limiter,
     site_form_ip_day_limiter,
     site_form_ip_minute_limiter,
@@ -208,12 +213,18 @@ def _validation(fields: dict[str, str]) -> PublicApiError:
 def _parse_submit(body: bytes) -> PublicSubmit:
     try:
         raw = json.loads(body)
-    except (ValueError, UnicodeDecodeError):
+    except (
+        ValueError,
+        UnicodeDecodeError,
+        RecursionError,
+    ):  # 16 KiB of "[" is deep enough to blow the stack
         raise _validation({"body": "invalid_json"}) from None
     if not isinstance(raw, dict):
         raise _validation({"body": "invalid_json"})
     try:
         return PublicSubmit.model_validate(raw)
+    except RecursionError:
+        raise _validation({"body": "invalid_json"}) from None
     except ValidationError as exc:
         # Report the field's name and a code only: the submitted values are customer data.
         problems: dict[str, str] = {}
@@ -260,6 +271,80 @@ def _live_collection(
     return site, collection
 
 
+FORM_DOWN_RETRY_AFTER_S = 60
+
+
+def _rate_limited(seconds: int) -> PublicApiError:
+    return PublicApiError(
+        429,
+        "rate_limited",
+        "Too many submissions. Try again in a few minutes.",
+        details={"retryAfterSeconds": seconds},
+        headers={"Retry-After": str(seconds)},
+    )
+
+
+def _rebind(limiter) -> None:
+    """Drop the limiter's cached Redis client when it was made on an event loop that is gone."""
+    loop = asyncio.get_running_loop()
+    if getattr(limiter, "_bound_loop", loop) is not loop:
+        limiter._redis = None
+    limiter._bound_loop = loop
+
+
+async def _take_form(collection_id) -> str:
+    """ "ok", "over" (the form's daily limit is used up) or "down" (the limiter could not be asked).
+
+    A failed call is retried once on a fresh connection (the limiter's cached client can be tied to
+    a connection or event loop that is gone). If it still fails this fails CLOSED, unlike the
+    visitor limiters: this one protects the owner's inbox from a flood, and a limiter outage must
+    not switch the cap off."""
+    _rebind(site_form_collection_day_limiter)
+    for attempt in (1, 2):
+        try:
+            ok = await site_form_collection_day_limiter.try_acquire(str(collection_id))
+            return "ok" if ok else "over"
+        except Exception:  # noqa: BLE001
+            site_form_collection_day_limiter._redis = None
+            if attempt == 2:
+                logger.warning("form limiter unavailable: refusing a submission to keep the cap")
+    return "down"
+
+
+def _note_capped(db: Session, site: Site, collection: SiteCollection) -> None:
+    """Tell the owner (their audit log), once a day per form, that the daily limit was reached.
+    Carries no visitor data: only the form's key and the limit."""
+    try:
+        if not anyio.from_thread.run(_notice_due, str(collection.id)):
+            return
+        EnhancedAuditService(db).log_action(
+            action_type="site_form_capped",
+            performed_by_type="system",
+            performed_by_id=None,
+            performed_by_name="Site Builder",
+            target_type="site_collection",
+            target_id=collection.id,
+            description=f"The form '{collection.key}' reached its daily limit of submissions",
+            severity="medium",
+            metadata={
+                "site_id": str(site.id),
+                "collection_key": collection.key,
+                "daily_limit": site_form_collection_day_limiter.max_calls,
+            },
+            tenant_id=site.tenant_id,
+        )
+    except Exception:  # noqa: BLE001 - a notice must never turn a clean 429 into a 500
+        logger.exception("could not record the form-capped notice")
+
+
+async def _notice_due(identifier: str) -> bool:
+    _rebind(site_form_capped_notice_limiter)
+    try:
+        return await site_form_capped_notice_limiter.try_acquire(identifier)
+    except Exception:  # noqa: BLE001
+        return False
+
+
 async def _take(limiter, identifier: str) -> bool:
     try:
         return await limiter.try_acquire(identifier)
@@ -287,49 +372,46 @@ async def submit_entry(
     site, collection = await run_in_threadpool(_live_collection, db, site_id, key, x_luran_host)
 
     ip_digest = collections.ip_hash(ip)
-    over = not (
-        await _take(site_form_ip_minute_limiter, f"{site.id}:{ip_digest}")
-        and await _take(site_form_ip_day_limiter, f"{site.id}:{ip_digest}")
-        and await _take(site_form_collection_day_limiter, str(collection.id))
-    )
-    if over:
-        raise PublicApiError(
-            429,
-            "rate_limited",
-            "Too many submissions. Try again in a few minutes.",
-            details={"retryAfterSeconds": FORM_RETRY_AFTER_S},
-            headers={"Retry-After": str(FORM_RETRY_AFTER_S)},
-        )
+    visitor = f"{site.id}:{ip_digest}"  # hashed from the IPv4 address or the IPv6 /64
+    if not (
+        await _take(site_form_ip_minute_limiter, visitor)
+        and await _take(site_form_ip_day_limiter, visitor)
+    ):
+        raise _rate_limited(FORM_RETRY_AFTER_S)
 
     received = {"status": "received", "message": collection.success_message}
     now = datetime.now(UTC)
     if submit.hp or collections.too_fast(submit.started_at, now):
         return JSONResponse(received, status_code=202, headers=_NO_STORE)
 
+    payload, errors = collections.validate_submission(collection.fields, submit.fields)
+    if errors:
+        raise _validation(errors)
+
+    # The form's own daily limit is charged only now, for an entry that WILL be stored: a honeypot
+    # hit, a too-fast or an invalid submission must not be able to use up the business's allowance
+    # and lock real customers out. It fails closed (a limiter outage must not lift the cap).
+    state = await _take_form(collection.id)
+    if state != "ok":
+        if state == "over":
+            await run_in_threadpool(_note_capped, db, site, collection)
+        raise _rate_limited(FORM_RETRY_AFTER_S if state == "over" else FORM_DOWN_RETRY_AFTER_S)
+
     def _store() -> None:
-        payload, errors = collections.validate_submission(collection.fields, submit.fields)
-        if errors:
-            raise _validation(errors)
-        service = collections.CollectionService(db)
-        if service.stored_count(collection.id) >= collections.MAX_STORED_ENTRIES:
-            raise PublicApiError(
-                429,
-                "rate_limited",
-                "Too many submissions. Try again in a few minutes.",
-                details={"retryAfterSeconds": 3600},
-                headers={"Retry-After": "3600"},
-            )
         page = (submit.page or "").strip()
-        service.submit_public(
+        collections.CollectionService(db).submit_public(
             collection,
             payload,
             page=page if page.startswith("/") else None,
             ip_digest=ip_digest,
             idem=collections.idempotency_hash(
-                collection.id, idempotency_key, ip_digest, submit.started_at, payload
+                collection.id, idempotency_key, ip_digest, submit.started_at, payload, now
             ),
             now=now,
         )
 
-    await run_in_threadpool(_store)
+    try:
+        await run_in_threadpool(_store)
+    except collections.CollectionFull:
+        raise _rate_limited(3600) from None
     return JSONResponse(received, status_code=202, headers=_NO_STORE)

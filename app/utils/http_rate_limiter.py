@@ -502,6 +502,13 @@ site_form_collection_day_limiter = RedisRateLimiter(
     window_seconds=86400,
 )
 
+# One "this form hit its daily limit" notice per form per day (so the owner's log is not flooded).
+site_form_capped_notice_limiter = RedisRateLimiter(
+    key_prefix="http_site_form_capped_notice",
+    max_calls=1,
+    window_seconds=86400,
+)
+
 # Site Builder preview tokens: a token is a credential to read a draft, so minting is capped per user.
 site_preview_rate_limiter = RedisRateLimiter(
     key_prefix="http_site_preview",

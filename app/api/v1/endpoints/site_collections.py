@@ -15,7 +15,7 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, status
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_tenant_admin, get_db
@@ -108,10 +108,7 @@ def patch_collection(
     return {"data": coll.collection_dict(row)}
 
 
-@router.delete(
-    "/{site_id}/collections/{key}",
-    dependencies=_definition_gate,
-)
+@router.delete("/{site_id}/collections/{key}")
 def delete_collection(
     site_id: UUID,
     key: str,
@@ -241,7 +238,7 @@ def record_entry(
     return {"data": coll.entry_dict(entry, collection)}
 
 
-@router.get("/{site_id}/collections/{key}/export")
+@router.get("/{site_id}/collections/{key}/export", dependencies=[Depends(ops_rate_limit)])
 def export_entries(
     site_id: UUID,
     key: str,
@@ -259,8 +256,11 @@ def export_entries(
         "Content-Disposition": f'attachment; filename="{collection.key}-entries.{fmt}"',
     }
     if fmt == "json":
-        rows = [coll.entry_dict(e, collection) for e in service.export_rows(collection)]
-        return JSONResponse({"data": rows}, headers=headers)
+        return StreamingResponse(
+            coll.export_json(service, collection),
+            media_type="application/json",
+            headers=headers,
+        )
     return StreamingResponse(
         coll.export_csv(service, collection), media_type="text/csv; charset=utf-8", headers=headers
     )
