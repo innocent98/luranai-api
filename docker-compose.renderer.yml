@@ -1,0 +1,75 @@
+# Luran sites RENDERER (the luran-sites repo's image). Override file: layer it on top of the base stack, as the WhatsApp sidecar does.
+# STAGING today; production gets its own decision (separate sites domain not bought yet), so scripts/deploy_renderer_staging.sh refuses
+# any project that is not luran_staging.
+#   docker compose --env-file .env -f docker-compose.prod.yml -f docker-compose.renderer.yml up -d --no-deps renderer
+# Never run by CD: the image comes from another repository and is deployed on purpose with scripts/deploy_renderer_staging.sh.
+#
+# Network: its OWN, `${COMPOSE_PROJECT_NAME}_renderer_net`, shared with the API (alias `api`) and nothing else. The renderer is the
+# internet-facing part of the stack and redis and qdrant on the default network have no password, so it must not sit there. The API
+# reaches it as http://renderer:3000 (SITE_RENDERER_REVALIDATE_URL) and it reaches the API as http://api:8000 (LURAN_API_BASE): neither
+# crosses the public internet or Cloudflare. The network is external because declaring it on `api` in the base file would change the
+# base stack; scripts/deploy_renderer_staging.sh creates it, attaches the API (docker network connect, no restart) and refuses any
+# other member. Compose recreating the API drops that attachment, so CD runs `deploy_renderer_staging.sh --attach-if-exists` after
+# every staging deploy (a manual `docker compose up -d` on the VPS needs the same command). NO port is published on the public
+# interface: only 127.0.0.1:${RENDERER_PORT}, which host nginx proxies to (docs: luran-sites docs/runbook/renderer-staging.md,
+# deploy/edge/). The renderer holds no database, Redis or Qdrant credential and cannot resolve those hosts.
+#
+# Secrets: none here. RENDERER_KEY, REVALIDATE_SECRET and SITES_DOMAIN come from .env.renderer, which the deploy script DERIVES from the
+# API's own settings in .env (first entry of SITE_RENDERER_KEYS, SITE_RENDERER_REVALIDATE_SECRET, SITES_BASE_DOMAIN), so the two sides
+# can never drift apart. The renderer process refuses to start if any of them is missing or a placeholder (src/config/production-env.ts).
+services:
+  renderer:
+    image: ${RENDERER_IMAGE:?set RENDERER_IMAGE, e.g. ghcr.io/innocent98/luran-sites:sha-<short git sha>}
+    container_name: ${COMPOSE_PROJECT_NAME:?set COMPOSE_PROJECT_NAME}_renderer
+    restart: unless-stopped
+    networks:
+      - renderer_net
+    ports:
+      - "127.0.0.1:${RENDERER_PORT:-3100}:3000"
+    env_file:
+      - .env.renderer
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+      NODE_OPTIONS: --max-old-space-size=320
+      # The API over the compose network (the path must end /api/v1: the renderer checks).
+      LURAN_API_BASE: ${RENDERER_API_BASE:-http://api:8000/api/v1}
+      # The compose service name is also a "renderer host": the API's purge call arrives as Host: renderer and must not be taken for a tenant.
+      RENDERER_HOSTS: renderer
+      # nginx overwrites X-Real-IP with the TCP peer (luran-sites deploy/edge/luran-sites-proxy.conf). The ONLY header the renderer trusts.
+      RENDERER_CLIENT_IP_HEADER: x-real-ip
+      # Chat widget on tenant sites: staging build of the widget, talking to the staging API. Origins the CSP lets the page load from.
+      LURAN_WIDGET_ENV: ${RENDERER_WIDGET_ENV:-staging}
+      LURAN_WIDGET_API_BASE: ${RENDERER_WIDGET_API_BASE:-https://staging-api.luranai.com/api/v1}
+      LURAN_WIDGET_ORIGINS: ${RENDERER_WIDGET_ORIGINS:-https://cdn.luranai.com https://staging-api.luranai.com https://chat.luranai.com}
+    # No compose healthcheck on purpose (same as the sidecar): the image's HEALTHCHECK (GET /api/health, liveness only) is the single source.
+    # Sizing is a guard, not a measurement: Node with a 320 MB heap, one ISR cache per instance. memswap = mem: no swap, so a runaway
+    # process is OOM-killed and restarts instead of thrashing the VPS that production shares. tmpfs counts toward the memory limit.
+    mem_limit: ${RENDERER_MEM_LIMIT:-512m}
+    memswap_limit: ${RENDERER_MEM_LIMIT:-512m}
+    cpus: ${RENDERER_CPUS:-1.0}
+    pids_limit: 256
+    oom_score_adj: 500
+    read_only: true
+    # ISR and the data cache write to exactly these three paths; owned by uid 1000, the image's non-root `node` user. Lost on restart,
+    # which only means the next request re-renders (pages are cached for 60 s anyway).
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+      - /app/.next/cache:size=96m,uid=1000,gid=1000,mode=0755
+      - /app/.next/server/route-cache:size=48m,uid=1000,gid=1000,mode=0755
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 20s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  renderer_net:
+    external: true
+    name: ${COMPOSE_PROJECT_NAME:?set COMPOSE_PROJECT_NAME}_renderer_net
