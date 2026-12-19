@@ -601,7 +601,7 @@ Entries with three or more links in their text are stored with status `spam` (th
 
 ### 4a. `startedAt` is signed by the renderer (2026-12-19)
 
-**What it is, in the FE's terms.** The form on a published site must not send a time it made up. When the form appears, the site's own page calls `GET /_luran/forms/<key>/start` on the site's host; the renderer answers `{"startedAt": "<epoch>.<22 characters>"}`. The form waits at least 2.5 seconds after that, then sends the value unchanged as `startedAt` in the submit. **This is renderer code, not dashboard code**: the dashboard never sends it. The dashboard FE only needs the consequences below. The value is bound to the site and the form key, expires after 24 hours, and cannot be edited (any change gives `invalid`).
+**What it is, in the FE's terms.** The form on a published site must not send a time it made up. When the form appears, the site's own page calls `GET /_luran/forms/<key>/start` on the site's host; the renderer answers `{"startedAt": "<epoch>.<22 characters>"}`. The form waits at least 2.5 seconds after that, then sends the value unchanged as `startedAt` in the submit. **This is renderer code, not dashboard code**: the dashboard never sends it. The dashboard FE only needs the consequences below. The value is bound to the site and the form key, expires after 2 hours, and it can be reused by any client until then (it is a speed bump, not a one-use token), and cannot be edited (any change gives `invalid`).
 
 **Wire format.** `startedAt` is still one string field (max 40 characters). New: `"1797687302.pyS3OyUdr0N0VVpNdCRubF"`. Old (still read): an ISO time such as `"2026-12-18T10:14:12Z"`. A missing or old-format value is **not** an error: the answer is the same `202`. What differs is whether the entry is stored:
 
@@ -611,7 +611,7 @@ Entries with three or more links in their text are stored with status `spam` (th
 | `enforce` | stored | not stored | **not stored** | **not stored** |
 
 **UX consequences the FE must surface.**
-* A visitor who submits in under about 2.5 seconds, or whose page was open for more than 24 hours without a reload, sees the normal success message but **nothing is saved** in `enforce` mode. This is by design (a bot must learn nothing). The renderer waits out the 2.5 s before sending and fetches a fresh time after 12 hours, so a real person is not caught.
+* A visitor who submits in under about 3 seconds, or whose page was open for more than 2 hours without a reload, sees the normal success message but **nothing is saved** in `enforce` mode. This is by design (a bot must learn nothing). The renderer waits out 3 s before sending and fetches a fresh time after 1 hour, so a real person is not caught.
 * If the `start` call fails, the form shows a generic error and sends nothing. It never sends an unsigned submit.
 * Do not use "the visitor saw a 202" as proof an entry exists. In the dashboard, the inbox is the only truth. A site owner who tests their own form by submitting instantly will see nothing arrive: tell them to wait a few seconds.
 
@@ -711,6 +711,8 @@ content-type: application/json
   "message": "Thanks, we will reply soon."
 }
 ```
+
+*Note: the captures were taken when the age limit was 24 hours; it is now 2 hours (`SITE_FORM_STARTED_AT_MAX_AGE_S`). The "signed 2 days ago" case is refused under either limit, and the form now waits 3 s (the captures slept 3 s too). The 2-hour value itself is covered by tests, not re-captured.*
 
 **What each case did, read from the owner's inbox after each request (captures `monitor-NN-*.json` and `enforce-NN-*.json`):**
 

@@ -14,14 +14,16 @@ The abuse-gates work (`site_builder_abuse_gates.md`) dropped a submission that a
 | The browser fetches the time from the renderer (`GET /_luran/forms/<key>/start`) when the form appears | Pages are served from ISR, so a per-visitor signed time cannot be baked into the HTML |
 | Two modes, `SITE_FORM_STARTED_AT_MODE` = `monitor` (default) or `enforce` | `monitor` is safe to deploy before the renderer: a valid signed time is trusted, everything else keeps the old advisory rule and bad values are only logged. `enforce` counts only a valid, fresh, old-enough signed time as a person |
 | In `enforce`, a refused submission gets the same silent `202` as a stored one (nothing stored) | A bot learns nothing. The per-visitor rate limiter still runs first, so spam counts against the visitor |
-| Verdicts: `ok`, `too_fast` (under 2 s), `expired` (over `SITE_FORM_STARTED_AT_MAX_AGE_S`, default 24 h), `future` (over 30 s ahead), `invalid` (bad mac or wrong form), `unsigned` | One function, `collections.started_at_verdict`, used by the endpoint and the tests |
+| Verdicts: `ok`, `too_fast` (under 2 s), `expired` (over `SITE_FORM_STARTED_AT_MAX_AGE_S`, default 2 h), `future` (over 30 s ahead), `invalid` (bad mac or wrong form), `unsigned` | One function, `collections.started_at_verdict`, used by the endpoint and the tests |
 | Rejected: put the time in the page HTML | Conflicts with ISR; one signed time would be shared by every visitor |
-| Rejected: a one-use nonce per form load | Needs shared state in Redis on every page view; the time-window check gives the same protection against replay for this threat |
+| Rejected: a one-use nonce per form load | Needs shared state in Redis on every page view. **So replay is not blocked**: one value from `/start` can be reused by any client until it expires. The value is a speed bump, not replay protection; the real defence against volume stays the rate limits (5 a minute and 30 a day per visitor, 200 a day per form, the per-visitor share of a form's day) |
+| Rejected for now: binding the value to the visitor's address (IPv4 or IPv6 /64) | The address at `/start` and at submit can legitimately differ (Wi-Fi to mobile data, a dual-stack browser switching family), which would silently drop real messages; not cheap or safe enough for the gain |
+| Max age 2 h (was 24 h), renderer refresh after 1 h, form waits 3 s (was 2.5 s) | Review fix: a shorter reuse window; and both ends count whole seconds, so a 2.5 s wait against the API's 2 s left about half a second of margin |
 
 ## What's involved
 | Path | Change |
 |---|---|
-| `app/core/config.py` | `SITE_FORM_STARTED_AT_MODE` (`monitor` default), `SITE_FORM_STARTED_AT_MAX_AGE_S` (86400) |
+| `app/core/config.py` | `SITE_FORM_STARTED_AT_MODE` (`monitor` default), `SITE_FORM_STARTED_AT_MAX_AGE_S` (7200) |
 | `app/site_builder/collections.py` | `sign_started_at`, `started_at_verdict`, the format regex, the 30 s future skew |
 | `app/api/v1/endpoints/site_public.py` | `_looks_automatic` replaces `collections.too_fast` in `submit_entry` |
 | `tests/site_builder/test_form_signed_started_at.py` | 33 tests: cross-language known-answer vector, every verdict, key rotation, both modes through the endpoint, no personal data in logs, idempotent retry |
@@ -37,6 +39,8 @@ The known-answer vector (key `test-renderer-key-0123456789abcdef-vector`, site `
 * **Not exercised:** a real browser running the form's JavaScript (the capture site had no `form` section; the client logic is unit-tested), staging, two keys rotating live (tests only), and the production edge.
 
 ## Operate / roll back
+**Before flipping to `enforce`:** someone must watch the API log for `form startedAt invalid` warnings while in `monitor`. A key mismatch between renderer and API, or a site still on an old renderer image, makes real submissions arrive `invalid` or `unsigned`, and in `enforce` those entries are silently dropped with a normal 202. Flip only after the warnings have stayed at zero for real submissions. The default stays `monitor`.
+
 **Deploy order:** (1) API with `monitor` (default; accepts both formats), (2) the renderer image with the signing route and the new form JavaScript, (3) after the renderer is live and `monitor` logs show no `invalid`, set `SITE_FORM_STARTED_AT_MODE=enforce` (env change, then restart). Enforcing before the renderer is deployed would silently drop every form entry. The smoke script `deploy/smoke-staging.sh` in luran-sites checks the whole chain.
 **Watch:** warnings `form startedAt invalid|future|expired` (site and form ids only, no personal data). Bursts of `invalid` mean a bot or a key mismatch between renderer and API.
 **Roll back:** set the mode back to `monitor` (immediate effect on restart). The code is additive; reverting the PR is safe too.

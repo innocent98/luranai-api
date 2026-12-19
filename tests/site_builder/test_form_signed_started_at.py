@@ -258,3 +258,32 @@ def test_the_age_limit_is_configurable(monkeypatch):
     assert coll.started_at_verdict(
         at(30), site_id="S", form_key="enquiry", renderer_keys=[KEY], now=NOW
     ) == ("ok", 30)
+
+
+def test_the_default_age_limit_is_two_hours_because_a_value_can_be_reused_until_it_expires():
+    assert settings.SITE_FORM_STARTED_AT_MAX_AGE_S == 7_200
+    for age, reason in ((7_200, "ok"), (7_201, "expired")):
+        got = coll.started_at_verdict(
+            at(age), site_id="S", form_key="enquiry", renderer_keys=[KEY], now=NOW
+        )
+        assert got[0] == reason
+
+
+@pytest.mark.parametrize("fraction", [0.0, 0.25, 0.5, 0.75, 0.999])
+def test_the_renderers_three_second_wait_keeps_a_full_second_of_margin_whatever_the_fraction(
+    fraction,
+):
+    """The renderer floors its clock to whole seconds and so does the API, so a wait of W seconds can read as
+    only W-1 on the API. The form waits 3 s (luran-sites `MIN_FILL_MS`), so the API must always read at least
+    `MIN_FILL_SECONDS` + 1: it is never one rounding away from dropping a real visitor."""
+    minted = (
+        1766142000 + fraction
+    )  # the instant the renderer signed (the epoch it wrote is floor(minted))
+    epoch = int(minted)
+    value = coll.sign_started_at(KEY, "S", "enquiry", epoch)
+    submitted = datetime.fromtimestamp(minted + 3.0, tz=UTC)
+    reason, age = coll.started_at_verdict(
+        value, site_id="S", form_key="enquiry", renderer_keys=[KEY], now=submitted
+    )
+    assert reason == "ok"
+    assert age is not None and age >= coll.MIN_FILL_SECONDS + 1
