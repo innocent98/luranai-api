@@ -402,7 +402,7 @@ def test_create_transaction_billing_meta_is_written_with_the_row(db_session):
     tenant = _tenant(db_session)
     handler = WebhookHandlerService(db_session)
     plain = handler.create_transaction(tenant.id, f"r_{uuid4().hex[:8]}", 100, "lite", "monthly")
-    assert plain.billing_meta is None and plain.paystack_data is None
+    assert plain.billing_meta is None
     marked = handler.create_transaction(
         tenant.id,
         f"r_{uuid4().hex[:8]}",
@@ -414,7 +414,6 @@ def test_create_transaction_billing_meta_is_written_with_the_row(db_session):
     db_session.expire_all()
     row = db_session.get(type(marked), marked.id)
     assert row.billing_meta == {"upgrade_credit_minor": 5}
-    assert row.paystack_data == {"upgrade_credit_minor": 5}  # non-PII rollback mirror
 
 
 def test_create_transaction_refuses_an_unknown_billing_meta_key(db_session):

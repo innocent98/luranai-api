@@ -627,7 +627,8 @@ SOP: `docs/sop/paystack_data_encryption.md`. Found by the 2026-12-18 prod encryp
 - [x] CI green on the PR head; merged as #280 (2026-12-19)
 - [x] Staging data move run by Adebayo 2026-12-19: dry-run, run, `--verify` (5 rows, 0 plaintext left, 0 bad) and `rotate_encryption_key.py --verify` (32 columns, 0 old/invalid). Still open: a test-mode payment check on staging
 - [ ] Prod: deploy, then `migrate_paystack_data.py` dry-run, run, `--verify` (commands in the SOP); `rotate_encryption_key.py --verify` still exit 0
-- [ ] PR 2: drop `paystack_data`, the mirror and the read fallbacks (stacked, after soak; needs every container on the PR 1 image)
+- [x] PR 2 built on `fix/paystack-data-drop-plaintext` (migration `pay02_drop_paystack_data` with a guard that refuses while any provider payload is left; mirror, fallbacks and the data-move script removed), stacked on PR 1, NOT merged
+- [ ] PR 2 merged only after PR 1 is in prod on every container, `--verify` exits 0 there and it has soaked
 - [ ] Follow-ups: `payment_transactions.customer_email` / `customer_code` are plaintext PII columns; `logger.error(f"... {e}")` in `webhooks.py` and `webhook_handler_service.py` may log payload text
 
 ## Backlog / upcoming

@@ -173,7 +173,7 @@ def test_charge_success_stores_no_readable_payload(db_session, pending_payment):
     raw = (
         db_session.execute(
             text(
-                "SELECT paystack_data, paystack_data_encrypted, card_fingerprint_hash, billing_meta "
+                "SELECT paystack_data_encrypted, card_fingerprint_hash, billing_meta "
                 "FROM payment_transactions WHERE id = :id"
             ),
             {"id": transaction.id},
@@ -181,7 +181,6 @@ def test_charge_success_stores_no_readable_payload(db_session, pending_payment):
         .mappings()
         .one()
     )
-    assert raw["paystack_data"] is None  # SQL NULL, not JSON null
     # Stored encrypted: a Fernet token, not JSON containing the e-mail or card details.
     assert raw["paystack_data_encrypted"].startswith("gAAAA")
     for secret in ("buyer@example.com", "203.0.113.9", "4081", "408408", "SIG_placeholder_card_a"):
@@ -199,16 +198,3 @@ def test_charge_success_stores_no_readable_payload(db_session, pending_payment):
     assert raw["card_fingerprint_hash"] == card_fingerprint("SIG_placeholder_card_a")
     assert "SIG_placeholder_card_a" not in raw["card_fingerprint_hash"]
     assert raw["billing_meta"] is None
-
-
-def test_charge_success_carries_legacy_bookkeeping_over(db_session, pending_payment):
-    """A row created before the migration keeps its bookkeeping when the payload is recorded."""
-    _, transaction, reference = pending_payment
-    transaction.paystack_data = {"upgrade_credit_minor": 50}  # legacy plaintext home
-    db_session.commit()
-
-    WebhookHandlerService(db_session).handle_event("charge.success", _payload(reference))
-    db_session.refresh(transaction)
-
-    assert transaction.billing_meta == {"upgrade_credit_minor": 50}
-    assert transaction.paystack_data is None
