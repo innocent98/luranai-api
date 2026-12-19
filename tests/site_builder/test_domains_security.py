@@ -663,3 +663,131 @@ def test_the_tls_probe_only_ever_targets_our_configured_edge(monkeypatch):
         ("edge.internal.example", 443)
     ]  # the tenant's name is only the SNI, never the address
     assert result == tls_probe.TlsResult(None, "edge_unreachable")
+
+
+# --- review fixes: holds on a lapsed proof, a hold written during a bind, a plan that was lost -------
+
+
+def _lapse_the_proof(db_session, zone, domain_id):
+    zone.txt_records.clear()
+    row = _row(db_session, domain_id)
+    row.proof_lost_at = datetime.now(UTC) - timedelta(
+        days=settings.SITE_DOMAIN_PROOF_GRACE_DAYS, minutes=1
+    )
+    db_session.commit()
+
+
+def test_a_domain_that_stops_serving_because_its_proof_lapsed_is_held_like_a_removed_one(
+    pg_client, db_session, zone, probe
+):
+    a, site_a, b, site_b = _two_tenants_with_the_same_name(pg_client, db_session, zone, probe)
+    d = make_active(pg_client, a, zone, probe, site_a["id"], "www.mamakitchen.ng")
+    saved = dict(zone.txt_records)
+    zone.txt_records.clear()
+    check(pg_client, a, site_a["id"], d["id"])  # the grace period starts
+    _lapse_the_proof(db_session, zone, d["id"])
+    assert check(pg_client, a, site_a["id"], d["id"])["status"] == "failed"
+    hold = db_session.query(SiteRetiredDomain).filter_by(hostname="www.mamakitchen.ng").one()
+    assert hold.former_tenant_id == db_session.get(SiteDomain, d["id"]).tenant_id
+    # a rival that controls the DNS now cannot take the name over (support decides)
+    mine = add_domain(pg_client, b, site_b["id"], "www.mamakitchen.ng")
+    publish_proof(zone, mine)
+    assert check(pg_client, b, site_b["id"], mine["id"], expect=409)["code"] == "domain_unavailable"
+    # the former tenant can come back with its own proof
+    zone.txt_records.update(saved)
+    assert check(pg_client, a, site_a["id"], d["id"])["status"] == "active"
+
+
+def test_a_lapsed_proof_on_a_reported_site_is_an_abuse_hold_for_everyone(
+    pg_client, db_session, zone, probe
+):
+    a, site_a, b, site_b = _two_tenants_with_the_same_name(pg_client, db_session, zone, probe)
+    d = make_active(pg_client, a, zone, probe, site_a["id"], "www.mamakitchen.ng")
+    site = db_session.get(Site, site_a["id"])
+    db_session.add(
+        SiteReport(
+            site_id=site.id,
+            site_slug=site.slug,
+            tenant_id=site.tenant_id,
+            reason=ReportReason.PHISHING,
+            status=ReportStatus.OPEN,
+        )
+    )
+    db_session.commit()
+    zone.txt_records.clear()
+    check(pg_client, a, site_a["id"], d["id"])
+    _lapse_the_proof(db_session, zone, d["id"])
+    assert check(pg_client, a, site_a["id"], d["id"])["status"] == "failed"
+    assert db_session.query(SiteRetiredDomain).one().abuse_hold is True
+    mine = add_domain(pg_client, b, site_b["id"], "www.mamakitchen.ng")
+    publish_proof(zone, mine)
+    assert check(pg_client, b, site_b["id"], mine["id"], expect=409)["code"] == "domain_unavailable"
+
+
+def test_a_hold_that_appears_while_the_name_is_being_bound_still_wins(
+    pg_client, db_session, zone, probe, monkeypatch
+):
+    """The removal that frees a name writes its hold in the same transaction, so a rival's bind can
+    pass the first hold check, wait on the unique index, and only then see the hold."""
+    a, site_a, b, site_b = _two_tenants_with_the_same_name(pg_client, db_session, zone, probe)
+    d = make_active(pg_client, a, zone, probe, site_a["id"], "www.mamakitchen.ng")
+    pg_client.delete(domains_url(site_a["id"], d["id"]), headers=a)
+    hold = db_session.query(SiteRetiredDomain).filter_by(hostname="www.mamakitchen.ng").one()
+    db_session.delete(hold)  # as if the hold were not committed yet when the first check ran
+    db_session.commit()
+    real = domains.DomainService._refuse_if_held
+    calls = []
+
+    def stale_first_check(self, row, now):
+        calls.append(1)
+        if len(calls) == 1:
+            db_session.add(
+                SiteRetiredDomain(hostname=row.hostname, former_tenant_id=uuid4(), abuse_hold=False)
+            )
+            db_session.flush()
+            return None  # the pre-check saw nothing
+        return real(self, row, now)
+
+    monkeypatch.setattr(domains.DomainService, "_refuse_if_held", stale_first_check)
+    mine = add_domain(pg_client, b, site_b["id"], "www.mamakitchen.ng")
+    publish_proof(zone, mine)
+    assert check(pg_client, b, site_b["id"], mine["id"], expect=409)["code"] == "domain_unavailable"
+    assert len(calls) == 2
+    assert _row(db_session, mine["id"]).status == DomainStatus.PENDING_DNS
+
+
+def _lose_the_plan(db_session, owner_tenant):
+    owner_tenant.subscription_tier = "lite"  # a downgrade: Lite has no custom domains
+    db_session.commit()
+
+
+def test_a_tenant_that_lost_the_plan_cannot_finish_connecting_a_domain(
+    pg_client, db_session, zone, probe, owner
+):
+    tenant, _, headers = owner
+    site = create_site(pg_client, headers)
+    d = add_domain(pg_client, headers, site["id"], "www.mamakitchen.ng")
+    publish_proof(zone, d)
+    point_at_us(zone, d)
+    _lose_the_plan(db_session, tenant)
+    r = pg_client.post(domains_url(site["id"], d["id"], "check"), headers=headers)
+    assert r.status_code in (402, 403) and r.json()["code"] == "feature_not_in_plan"
+    assert _row(db_session, d["id"]).status == DomainStatus.PENDING_DNS
+    assert domains.sweep(db_session)["checked"] == 0  # the sweep leaves it alone too
+
+
+def test_a_tenant_that_lost_the_plan_gets_no_new_certificate_but_a_served_domain_stays(
+    pg_client, db_session, zone, probe, owner
+):
+    tenant, _, headers = owner
+    site = create_site(pg_client, headers)
+    served = make_active(pg_client, headers, zone, probe, site["id"], "www.mamakitchen.ng")
+    waiting = add_domain(pg_client, headers, site["id"], "shop.mamakitchen.ng")
+    publish_proof(zone, waiting)
+    point_at_us(zone, waiting)
+    check(pg_client, headers, site["id"], waiting["id"])
+    assert _row(db_session, waiting["id"]).status == DomainStatus.PENDING_TLS
+    assert _ask(pg_client, "shop.mamakitchen.ng", **_bearer()).status_code == 200
+    _lose_the_plan(db_session, tenant)
+    assert _ask(pg_client, "shop.mamakitchen.ng", **_bearer()).status_code == 403
+    assert _ask(pg_client, served["hostname"], **_bearer()).status_code == 200

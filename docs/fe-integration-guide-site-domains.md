@@ -927,7 +927,9 @@ These are surprising if shown silently. Treat each as an explicit instruction.
    domain keeps serving for a grace period (`SITE_DOMAIN_PROOF_GRACE_DAYS`, default 7 days) and `next_step` becomes
    `restore_proof_record`, `proof_lost_at` and `proof_grace_ends_at` are set. Show a banner with the deadline. After
    the deadline the domain stops being served (`failed`, `failure.code: "proof_lost"`). Putting the record back and
-   pressing "Check now" restores it. A DNS outage on our side (`unknown`) never starts the clock.
+   pressing "Check now" restores it, **for the same account**: a domain that stopped serving is held like a removed
+   one (item 5), so someone else who now controls that DNS gets `domain_unavailable` and must go through support.
+   A DNS outage on our side (`unknown`) never starts the clock.
 3. **Cloudflare orange cloud breaks the routing check.** If the owner's DNS is on Cloudflare, the CNAME must be
    "DNS only" (grey cloud). A proxied record resolves to Cloudflare's addresses, not ours, and shows `routing.status:
    missing` with those addresses in `seen.addresses`. Say so next to the routing record.
@@ -942,8 +944,11 @@ These are surprising if shown silently. Treat each as an explicit instruction.
    the **first to prove DNS control wins** and the second gets `domain_in_use` at check time. If the owner is sure
    the name is theirs and cannot get in, the only route is support (`domain_in_use` and `domain_unavailable` both say
    "contact support"; show a link).
-7. **Plan.** Adding needs the `custom_domain` feature (Professional and up). A downgrade does not take down domains
-   that are already active; it only blocks adding more.
+7. **Plan.** Adding needs the `custom_domain` feature (Professional and up). After a downgrade, domains that are
+   already active keep serving, but a claim that is not active yet cannot be finished: `POST .../check` answers
+   403 `feature_not_in_plan`, the background job skips it, and no certificate is approved for it. Show the upgrade
+   prompt on that error and keep the claim in the list.  (**NOT LIVE**: tests only,
+   `tests/site_builder/test_domains_security.py`; the error body is the one in capture 15.)
 8. **Suspended sites** keep their custom address but show the suspension page (section 7); the TLS "ask" answer is
    `allowed: false` for a suspended site, so a *new* certificate will not be issued while suspended.
 9. **Limits:** 10 domains per account (`domain_limit_reached`, `limit` in the body), 20 adds per hour, 60 checks per
@@ -957,7 +962,7 @@ Flat shape `{ "code", "message", ... }`. Every `message` below is safe to show t
 | HTTP | `code` | When |
 |---|---|---|
 | 401 | none: `{"detail": "Could not validate credentials"}` | no or bad token |
-| 403 | `feature_not_in_plan` (+ `feature`, `min_tier`) | plan has no custom domains |
+| 403 | `feature_not_in_plan` (+ `feature`, `min_tier`) | plan has no custom domains (on add, and on a re-check of a claim that is not active) |
 | 404 | `site_not_found`, `domain_not_found` | not yours, or does not exist, or removed (no leak of other tenants) |
 | 409 | `domain_exists` | you already added this name |
 | 409 | `domain_in_use` | another account proved DNS control of the name first |
@@ -2023,5 +2028,7 @@ this is what the capture read straight from the database:
 | Claim expiry (7 days) and the end of the proof-lost grace (7 days) | **NOT LIVE**: timers; tests only. The `failed` response shapes in sections 4 and 6.4 come from the view code |
 | Background sweep cadence and batching | **NOT LIVE**, tests only |
 | 429 on add / check hourly limits; `custom_domains_unavailable` 503 | **NOT LIVE**: tests only (needs Redis / a misconfigured environment) |
+| Plan lost after claiming: re-check 403, sweep skips, ask denies unfinished claims; active domains keep serving | **NOT LIVE**, tests only |
+| A domain whose proof lapsed is held like a removed one | **NOT LIVE**, tests only (the lapse itself is a 7 day timer) |
 | Takedown, deactivated account and plan lapse deny the ask and the by-host | suspended **verified live** (42-43); deactivated and lapsed **tests only** |
 | Cloudflare-proxied (orange cloud) records | **NOT LIVE**: behaviour derived from the routing rule (every answer must be our address); no real Cloudflare zone was used |

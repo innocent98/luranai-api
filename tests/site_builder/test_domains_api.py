@@ -141,7 +141,8 @@ def test_adding_a_domain_creates_a_pending_claim_with_a_random_token(
     other = add_domain(pg_client, headers, site["id"], "shop.mamakitchen.ng")
     assert other["records"]["proof"]["value"] != proof["value"]  # a token per claim
     listed = pg_client.get(domains_url(site["id"]), headers=headers).json()["data"]
-    assert [x["hostname"] for x in listed] == ["www.mamakitchen.ng", "shop.mamakitchen.ng"]
+    # (created_at is the transaction time in this single-transaction fixture, so order is not asserted)
+    assert sorted(x["hostname"] for x in listed) == ["shop.mamakitchen.ng", "www.mamakitchen.ng"]
     assert zone.queried == []  # adding looks nothing up
 
 
