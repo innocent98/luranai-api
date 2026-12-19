@@ -1,0 +1,40 @@
+{
+  "scenario": "42-renderer-suspended-site-on-custom-domain",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public/sites/by-host?host=www.example-glow-salon.ng",
+    "headers": {
+      "X-Renderer-Key": "<renderer-key-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "etag": "\"v-ce5b7954-7e93d8faad20\"",
+      "cache-control": "no-cache",
+      "vary": "X-Renderer-Key, Origin",
+      "content-type": "application/json"
+    },
+    "body": {
+      "state": "suspended",
+      "siteId": "e4990c08-d8fe-472b-ba13-3cea9cf42b28",
+      "versionId": "ce5b7954-7fe8-4372-8c64-eaf654744ab6",
+      "etag": "\"v-ce5b7954-7e93d8faad20\"",
+      "schemaVersion": 1,
+      "host": "www.example-glow-salon.ng",
+      "primaryHost": "example-glow-salon.ng",
+      "publishedAt": null,
+      "suspended": true,
+      "suspension": {
+        "reason": "abuse",
+        "since": "2026-12-19T13:43:10Z"
+      },
+      "plan": {
+        "poweredByRequired": true
+      },
+      "spec": null,
+      "bound": null
+    }
+  }
+}

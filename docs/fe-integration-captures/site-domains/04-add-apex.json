@@ -1,0 +1,69 @@
+{
+  "scenario": "04-add-apex",
+  "note": "A root domain gets different routing instructions (no CNAME).",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    },
+    "body": {
+      "hostname": "example-glow-salon.ng"
+    }
+  },
+  "response": {
+    "status": 201,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "data": {
+        "id": "76571f9a-aa40-4723-ab4e-bbe760d59ef4",
+        "site_id": "e4990c08-d8fe-472b-ba13-3cea9cf42b28",
+        "hostname": "example-glow-salon.ng",
+        "status": "pending_dns",
+        "is_apex": true,
+        "is_primary": false,
+        "next_step": "add_proof_record",
+        "records": {
+          "proof": {
+            "type": "TXT",
+            "name": "_luran-verify.example-glow-salon.ng",
+            "value": "luran-site-verify=HN8EB7FmB5vQdxJNmOx7BCJzzhDl6YfB",
+            "status": "not_checked"
+          },
+          "routing": {
+            "type": "A or ALIAS",
+            "name": "example-glow-salon.ng",
+            "values": [
+              "203.0.113.10"
+            ],
+            "alias_target": "cname.sites.example.test",
+            "note": "A root domain cannot use a CNAME. Point it at the addresses above with A/AAAA records, or use your DNS host's ALIAS/ANAME/CNAME-flattening record to cname.sites.example.test. Many people use www.example-glow-salon.ng as the main address instead.",
+            "status": "not_checked"
+          }
+        },
+        "seen": {
+          "proof_values": [],
+          "cname": [],
+          "addresses": []
+        },
+        "tls": {
+          "status": "none",
+          "detail": null
+        },
+        "failure": null,
+        "claim_expires_at": "2026-12-26T13:42:47.380391+00:00",
+        "proof_lost_at": null,
+        "proof_grace_ends_at": null,
+        "verified_at": null,
+        "active_at": null,
+        "last_checked_at": null,
+        "check_count": 0,
+        "created_at": "2026-12-19T13:42:47.374499+00:00",
+        "updated_at": "2026-12-19T13:42:47.374499+00:00"
+      }
+    }
+  }
+}

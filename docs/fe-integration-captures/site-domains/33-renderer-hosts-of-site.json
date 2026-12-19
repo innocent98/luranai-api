@@ -1,0 +1,27 @@
+{
+  "scenario": "33-renderer-hosts-of-site",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/hosts",
+    "headers": {
+      "X-Renderer-Key": "<renderer-key-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "vary": "X-Renderer-Key, Origin",
+      "content-type": "application/json"
+    },
+    "body": {
+      "siteId": "e4990c08-d8fe-472b-ba13-3cea9cf42b28",
+      "hosts": [
+        "glow-salon-a.sites.example.test",
+        "www.example-glow-salon.ng"
+      ],
+      "primaryHost": "www.example-glow-salon.ng"
+    }
+  }
+}

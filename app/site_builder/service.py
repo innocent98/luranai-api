@@ -26,7 +26,7 @@ from app.db.models.site import (
     VersionSource,
 )
 from app.services.entitlements import Entitlements
-from app.site_builder import account_state, brands, lapse, slugs
+from app.site_builder import account_state, brands, domains, lapse, slugs
 from app.site_builder.chatkey import ensure_chat_key, set_chat_key_active
 from app.site_builder.cleanup import queue_asset_deletions
 from app.site_builder.errors import SiteError, site_not_found, version_not_found
@@ -243,6 +243,7 @@ class SiteService:
         queue_asset_deletions(self.db, uploads)
         # The address stays reserved (its links and QR codes live on): see SiteRetiredSlug.
         slugs.retire_slug(self.db, site)
+        domains.retire_site_domains(self.db, site)  # a served custom domain is held the same way
         # Both pointers first: the cascade then removes versions without touching live pointers.
         site.draft_version_id = None
         site.published_version_id = None

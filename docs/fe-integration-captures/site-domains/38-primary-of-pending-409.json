@@ -1,0 +1,22 @@
+{
+  "scenario": "38-primary-of-pending-409",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains/3e3728cb-794e-4b5b-8523-c8929c3fcf91/primary",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 409,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "domain_not_active",
+      "message": "Only a domain that is already working can be the main address."
+    }
+  }
+}

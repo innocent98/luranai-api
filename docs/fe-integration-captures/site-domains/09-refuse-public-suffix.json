@@ -1,0 +1,25 @@
+{
+  "scenario": "09-refuse-public-suffix",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    },
+    "body": {
+      "hostname": "co.uk"
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "domain_public_suffix",
+      "message": "That is a shared extension, not a domain anyone owns. Use your own domain name."
+    }
+  }
+}

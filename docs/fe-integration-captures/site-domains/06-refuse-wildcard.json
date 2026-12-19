@@ -1,0 +1,25 @@
+{
+  "scenario": "06-refuse-wildcard",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    },
+    "body": {
+      "hostname": "*.example-glow-salon.ng"
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "domain_wildcard",
+      "message": "Wildcard domains are not supported. Add each address (for example www.example.com) on its own."
+    }
+  }
+}

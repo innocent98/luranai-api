@@ -1,0 +1,25 @@
+{
+  "scenario": "07-refuse-platform-domain",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    },
+    "body": {
+      "hostname": "shop.sites.example.test"
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "domain_reserved",
+      "message": "That domain belongs to the platform and cannot be used for a site."
+    }
+  }
+}

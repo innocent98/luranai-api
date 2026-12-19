@@ -353,7 +353,7 @@ def test_an_active_custom_domain_resolves_and_becomes_the_primary_host(pg_client
 
 def test_a_pending_or_failed_custom_domain_does_not_resolve(pg_client, db_session):
     _, _, _, site = published_site(pg_client, db_session)
-    _domain(db_session, site, "pending.mamakitchen.ng", status=DomainStatus.PENDING)
+    _domain(db_session, site, "pending.mamakitchen.ng", status=DomainStatus.PENDING_DNS)
     _domain(db_session, site, "failed.mamakitchen.ng", status=DomainStatus.FAILED)
     assert by_host(pg_client, "pending.mamakitchen.ng").status_code == 404
     assert by_host(pg_client, "failed.mamakitchen.ng").status_code == 404

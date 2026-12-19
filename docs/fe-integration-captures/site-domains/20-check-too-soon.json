@@ -1,0 +1,24 @@
+{
+  "scenario": "20-check-too-soon",
+  "note": "Immediately again: the cooldown answers 429 before any lookup.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains/435de665-569f-487f-ae6e-7712d43f3ce1/check",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 429,
+    "headers": {
+      "retry-after": "2",
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "check_too_soon",
+      "message": "This domain was just checked. Try again in 2 seconds.",
+      "retry_after_seconds": 2
+    }
+  }
+}

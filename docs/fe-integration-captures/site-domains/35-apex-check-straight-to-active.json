@@ -1,0 +1,70 @@
+{
+  "scenario": "35-apex-check-straight-to-active",
+  "note": "Every step that can run does: proof, address records and certificate in one check.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains/76571f9a-aa40-4723-ab4e-bbe760d59ef4/check",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "data": {
+        "id": "76571f9a-aa40-4723-ab4e-bbe760d59ef4",
+        "site_id": "e4990c08-d8fe-472b-ba13-3cea9cf42b28",
+        "hostname": "example-glow-salon.ng",
+        "status": "active",
+        "is_apex": true,
+        "is_primary": false,
+        "next_step": "none",
+        "records": {
+          "proof": {
+            "type": "TXT",
+            "name": "_luran-verify.example-glow-salon.ng",
+            "value": "luran-site-verify=HN8EB7FmB5vQdxJNmOx7BCJzzhDl6YfB",
+            "status": "found"
+          },
+          "routing": {
+            "type": "A or ALIAS",
+            "name": "example-glow-salon.ng",
+            "values": [
+              "203.0.113.10"
+            ],
+            "alias_target": "cname.sites.example.test",
+            "note": "A root domain cannot use a CNAME. Point it at the addresses above with A/AAAA records, or use your DNS host's ALIAS/ANAME/CNAME-flattening record to cname.sites.example.test. Many people use www.example-glow-salon.ng as the main address instead.",
+            "status": "ok"
+          }
+        },
+        "seen": {
+          "proof_values": [
+            "luran-site-verify=HN8EB7FmB5vQdxJNmOx7BCJzzhDl6YfB"
+          ],
+          "cname": [],
+          "addresses": [
+            "203.0.113.10"
+          ]
+        },
+        "tls": {
+          "status": "active",
+          "detail": "certificate_served"
+        },
+        "failure": null,
+        "claim_expires_at": null,
+        "proof_lost_at": null,
+        "proof_grace_ends_at": null,
+        "verified_at": "2026-12-19T13:43:04.067082+00:00",
+        "active_at": "2026-12-19T13:43:04.067082+00:00",
+        "last_checked_at": "2026-12-19T13:43:04.067082+00:00",
+        "check_count": 1,
+        "created_at": "2026-12-19T13:42:47.374499+00:00",
+        "updated_at": "2026-12-19T13:43:04.058490+00:00"
+      }
+    }
+  }
+}

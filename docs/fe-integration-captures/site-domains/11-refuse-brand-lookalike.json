@@ -1,0 +1,25 @@
+{
+  "scenario": "11-refuse-brand-lookalike",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    },
+    "body": {
+      "hostname": "kudabank-login.com"
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "domain_reserved",
+      "message": "That domain reads as a well-known bank, payment or government name. If it really is yours, contact support."
+    }
+  }
+}

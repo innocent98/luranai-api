@@ -1,0 +1,22 @@
+{
+  "scenario": "25-ask-pending-tls-allowed",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/internal/site-domains/ask?domain=www.example-glow-salon.ng",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "allowed": true
+    }
+  }
+}
