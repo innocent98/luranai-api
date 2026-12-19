@@ -109,7 +109,14 @@ def resolve_site_report(
     admin: PlatformAdminResponse = Depends(get_current_super_admin),
 ):
     """Close a report as `dismissed` (nothing wrong) or `actioned` (the site was dealt with: suspend it
-    with `POST /sites/{id}/suspend` first)."""
-    view = reports.resolve(db, report_id, action=body.action, note=body.note, admin_id=admin.id)
+    with `POST /sites/{id}/suspend` first, or say in the note what was done instead)."""
+    view = reports.resolve(
+        db,
+        report_id,
+        action=body.action,
+        note=body.note,
+        admin_id=admin.id,
+        admin_email=admin.email,
+    )
     db.commit()
     return {"data": view}

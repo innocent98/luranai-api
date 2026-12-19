@@ -629,6 +629,19 @@ class Settings(BaseSettings):
         return self
 
     @model_validator(mode="after")
+    def _site_builder_needs_the_qa_gate_in_production(self) -> "Settings":
+        """The Site Builder must not be switched on in production with the publish-time QA gate off:
+        a site would go live without the quality check. Refused at startup."""
+        if self.ENVIRONMENT.strip().lower() not in ("production", "prod"):
+            return self
+        if self.SITE_BUILDER_ENABLED and (self.SITE_QA_GATE or "").strip().lower() == "off":
+            raise ValueError(
+                "SITE_BUILDER_ENABLED=true needs SITE_QA_GATE=enforce in production "
+                "(the publish-time quality check must be on)"
+            )
+        return self
+
+    @model_validator(mode="after")
     def _card_fingerprint_key_required_when_deployed(self) -> "Settings":
         """Fail fast at startup: a derived key would tie every fingerprint to SECRET_KEY."""
         if self.ENVIRONMENT.strip().lower() in _UNDEPLOYED_ENVIRONMENTS:

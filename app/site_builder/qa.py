@@ -6,9 +6,9 @@ the real HTTP client can be wired later without touching the publish code, and t
 
 Policy (`settings.SITE_QA_GATE`):
 
-* `off` (default): the gate is not consulted. Used while the QA worker is not deployed. A GA
+* `off` (default; exactly this word): the gate is not consulted. Used while the QA worker is not deployed. A GA
   blocker: `SITE_BUILDER_ENABLED` should not be true in production with the gate off.
-* `enforce`: a publish needs a `passed` verdict. `blocked` answers 422 `qa_blocked` with the
+* `enforce` (and any other value): a publish needs a `passed` verdict. `blocked` answers 422 `qa_blocked` with the
   findings. `unavailable` (worker down, timed out, queue full, or no client wired) answers 503
   `qa_unavailable`: it is its own state and is never treated as "passed", exactly as the QA contract
   requires ("`QaUnavailable` is a separate state from failed and from passed").
@@ -60,12 +60,14 @@ def set_gate(gate: QaGate | None) -> None:
 
 
 def mode() -> str:
-    return (settings.SITE_QA_GATE or "off").strip().lower()
+    """`off` only when it is exactly "off"; anything else (a typo such as "enforced" or "on") is
+    `enforce`, so a misspelt setting can never silently switch the gate off."""
+    return "off" if (settings.SITE_QA_GATE or "").strip().lower() == "off" else "enforce"
 
 
 def require_pass(*, site_id: UUID, slug: str, version_id: UUID) -> QaVerdict | None:
     """None when the gate is off; the passing verdict otherwise; raises when the site may not go live."""
-    if mode() != "enforce":
+    if mode() == "off":
         return None
     gate = _gate or UnwiredGate()
     try:

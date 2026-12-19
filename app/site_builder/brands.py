@@ -1,25 +1,36 @@
 """Brand impersonation checks: a site must not pose as a bank, a payment app or a government body.
 
-Free hosting is the classic phishing venue ("paypa1-login", "mygtbank-ng", "firs-tax-refund"). The slug
-rule keeps whole-word brand tokens out of addresses; this module is the stronger gate used where a
-site's IDENTITY is set: the business name in a generation brief, and at publish the site's name, its
-address and the identity parts of its content (name, tagline, description, page titles, nav, the
-opening heading). Body copy that merely MENTIONS a brand ("we accept Paystack") is fine.
+Free hosting is the classic phishing venue ("paypa1-login", "kudabank-login", "firs-tax-refund"). This
+is the gate used where a site's IDENTITY is set: the business name in a generation brief; at publish
+the site's name, address, navigation, header button, page addresses and titles, tagline, description,
+greeting, footer note and headings; the address check; and (at serve time) offering names. Body copy
+that merely MENTIONS a brand ("we accept Paystack") is fine.
 
-How a text is matched (`fold`): lower-case, accents and look-alike letters from other alphabets mapped
-to Latin (Cyrillic "а" for "a"), leetspeak undone (`0 1 3 4 5 7 $ @ ! |`), every separator dropped
-("pay-pal", "p a y p a l"), repeated letters collapsed ("gttbank"). Then:
+How a text is read (`_tokens`): NFKC, lower-case, zero-width and combining marks removed, look-alike
+letters from other alphabets mapped to Latin, leetspeak undone (`0 1 3 4 5 7 $ @ ! |`), then split into
+words at anything that is not a letter. `i` and `l` are one letter (capital I and lower-case l look
+alike) (an extra letter is one edit: "gttbank"). A run of single letters is joined back into one word
+("F.I.R.S", "E-F-C-C", "p a y p a l"). Names are then matched in three ways:
 
-* STRICT brands (distinctive names of six or more letters: paypal, paystack, gtbank, ...): found as a
-  substring of the folded text ("mypaypal", "gtbankng", "paypa1"), or within one edit of it ("paystak").
-* TOKEN brands (short or ordinary words: uba, mtn, visa, apple, access): matched only as a whole word
-  of the text. The ordinary-word ones (apple, visa, access, sterling) are blocked only next to a trust
-  word (official, bank, login, secure, ...), so "Apple Tree Bakery" is fine and "Apple Support" is not.
+* STRICT brands (distinctive names of six or more letters: paypal, paystack, gtbank, ...): found inside
+  any word ("mypaypal", "gtbankng"), across the join of a few neighbouring words ("pay pal"), or one
+  letter off inside a word for names of seven letters or more ("paystak"); six-letter names
+  (paypal, google, amazon) match exactly, with look-alike letters undone ("paypa1", "PaypaI").
+* SHORT brands (opay, kuda, uba, efcc, firs, gmail, ...): the whole word, or a word that is the brand
+  plus a trust or country word ("kudabank", "opayverify", "ubaonline", "efccng"). Never a bare
+  prefix: "Ubani Hair" and "Kudalicious" pass.
+* ORDINARY-WORD brands (apple, visa, mtn, sterling, ...): the whole word beside a trust word
+  (official, login, support, ...): "Apple Tree Bakery" passes, "Apple Support" does not.
 
-Honest limits: this is a blocklist of well-known Nigerian and global brands, not proof of intent. It
-cannot know a business really is "Kuda Hair Salon" owned by someone called Kuda; staff can exempt a
-tenant (`SITE_BRAND_EXEMPT_TENANTS`). Anything that is not on the list passes; the report link and the
-takedown remain the backstop.
+In `soft` fields (running copy: tagline, headings, greeting) a brand only counts beside a short list of
+impersonation words (official, login, support, verify, ...): "Pay with Paystack" passes, "Official
+Paystack Support" does not.
+
+Honest limits: this is a blocklist of well-known Nigerian and global brands, not proof of intent, and
+a hand-made table of look-alike letters (not the full Unicode confusables list). It cannot know that a
+business really is "Kuda Hair Salon" owned by someone called Kuda; staff can exempt a tenant
+(`SITE_BRAND_EXEMPT_TENANTS`). One-letter-off matching also catches the odd honest name ("Paypoint").
+Anything not on the list passes; the report link and the takedown remain the backstop.
 """
 
 from __future__ import annotations
@@ -27,41 +38,43 @@ from __future__ import annotations
 import re
 import unicodedata
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Any
 from uuid import UUID
 
 from app.core.config import settings
 
-MAX_TEXT = 2000
+MAX_TEXT = 300  # identity fields are short; a longer text is cut (cost stays bounded)
 
-# Distinctive names (six or more letters): substring and one-edit matching.
+# Distinctive names of six or more letters: inside a word, across a few words, one letter off.
 STRICT = frozenset(
     """
-    luranai paystack flutterwave moniepoint palmpay gtbank gtco zenithbank firstbank accessbank
+    luranai paystack flutterwave moniepoint palmpay gtbank zenithbank firstbank accessbank
     fidelitybank stanbic unionbank unitybank sterlingbank wemabank ecobank providus paypal
-    mastercard binance coinbase whatsapp facebook instagram tiktok twitter google gmail youtube
-    microsoft icloud amazon netflix fedex airtel jumia dstv gotv interswitch cowrywise piggyvest
-    quickteller payoneer revolut skrill moneygram remita
+    mastercard binance coinbase whatsapp facebook instagram tiktok twitter google youtube
+    microsoft icloud amazon netflix airtel interswitch cowrywise piggyvest quickteller payoneer
+    revolut skrill moneygram remita
     """.split()
 )  # fmt: skip
-# Short names or ordinary words: whole-word match only.
-TOKEN = frozenset(
+# Short distinctive names: the whole word, or the brand plus a trust/country word.
+SHORT = frozenset(
     """
-    luran opay kuda uba mtn glo cbn efcc nimc firs irs inec nnpc dhl gtb ibtc fcmb wema nibss
-    konga stripe visa apple sterling polaris keystone
+    luran opay kuda uba cbn efcc nimc firs irs inec nnpc dhl gtb gtco ibtc fcmb wema nibss gmail
+    jumia fedex dstv gotv
     """.split()
 )  # fmt: skip
-# Ordinary words that are also brands: blocked only beside a trust word.
+# Ordinary words that are also brands: the whole word, and only beside a trust word.
 NEEDS_TRUST = frozenset("stripe visa apple sterling polaris keystone konga glo mtn".split())
 TRUST_WORDS = frozenset(
     """
-    official bank banking login signin secure security support customer
-    verify verification wallet transfer loan loans card account portal helpdesk refund claim
-    reward promo giveaway nigeria ng ngr
+    official bank banking login signin secure security support customer verify verification wallet
+    transfer loan loans card account portal helpdesk refund claim reward promo giveaway online
+    nigeria ng ngr app pay money
     """.split()
 )  # fmt: skip
-
-# Narrower: words that make running copy read as a brand speaking ("Official X Support", "X login").
+# What may follow or precede a SHORT brand inside one word ("kudabank", "efccng", "ubaonline").
+AFFIX_WORDS = TRUST_WORDS | frozenset("ltd plc limited group ngn".split())
+# Words that make running copy read as a brand speaking ("Official X Support", "X login").
 # "bank", "transfer" and "card" are deliberately absent: "pay by bank transfer or Paystack" is honest.
 SOFT_TRUST_WORDS = frozenset(
     """
@@ -70,40 +83,52 @@ SOFT_TRUST_WORDS = frozenset(
     """.split()
 )  # fmt: skip
 
-_HOMOGLYPHS = str.maketrans(
-    {
-        "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x", "і": "i", "ј": "j",
-        "ѕ": "s", "һ": "h", "ԁ": "d", "ɡ": "g", "ԛ": "q", "ԝ": "w", "ο": "o", "ν": "v", "α": "a",
-        "ε": "e", "ι": "i", "κ": "k", "ρ": "p", "τ": "t", "υ": "u", "χ": "x", "в": "b", "к": "k",
-        "м": "m", "н": "h", "т": "t", "ℓ": "l", "ı": "i", "ɑ": "a", "ǝ": "e",
-    }
-)  # fmt: skip
+# Look-alike letters: other alphabets and typographic variants mapped to Latin. (NFKC already folds
+# full-width and styled letters; combining marks are removed separately.)
+_CONFUSABLE_PAIRS = {
+    "a": "аαɑᴀ", "b": "вьʙ", "c": "сϲᴄ", "d": "ԁᴅ", "e": "еεᴇɛ", "g": "ɡɢ", "h": "һнʜ",
+    "i": "іιıɪӏӀ1", "j": "јᴊ", "k": "кκᴋ", "l": "ℓʟ", "m": "мᴍ", "n": "пոɴ", "o": "оοօᴏø0",
+    "p": "рρᴘ", "q": "ԛ", "s": "ѕꜱ", "t": "тτᴛ", "u": "υսᴜ", "v": "νᴠ", "w": "ԝᴡ", "x": "хχ",
+    "y": "уʏ", "z": "ᴢ",
+}  # fmt: skip
+_CONFUSABLES = str.maketrans(
+    {ch: latin for latin, chars in _CONFUSABLE_PAIRS.items() for ch in chars}
+)
 _LEET = str.maketrans(
-    {"0": "o", "3": "e", "4": "a", "5": "s", "7": "t", "8": "b", "@": "a", "$": "s", "!": "i", "|": "l", "+": "t"}
+    {"3": "e", "4": "a", "5": "s", "7": "t", "8": "b", "@": "a", "$": "s", "!": "i", "|": "i", "+": "t"}
 )  # fmt: skip
-_NON_LETTER = re.compile(r"[^a-z]+")
+_WORD = re.compile(r"[a-z]+")
 _RUNS = re.compile(r"(.)\1+")
+_APOSTROPHES = str.maketrans("", "", "'`´ʻʼʹ’‘")  # inside a word they join it: "o'pay" is "opay"
+_DROP = {"Cf", "Mn", "Me", "Cc"}  # format (zero-width), combining marks, control characters
 
 
-def _base(text: str) -> str:
-    """Lower-case, accents removed, look-alike letters mapped to Latin."""
-    text = unicodedata.normalize("NFKC", text[:MAX_TEXT]).lower().translate(_HOMOGLYPHS)
-    decomposed = unicodedata.normalize("NFD", text)
-    return "".join(c for c in decomposed if not unicodedata.combining(c))
+def _canon(letters: str) -> str:
+    """`i` and `l` are one letter (capital I and lower-case l look alike)."""
+    return letters.replace("l", "i")
 
 
-def _variants(text: str) -> list[str]:
-    """The text read as letters. `1` is both `i` and `l` in leetspeak, so both readings are tried."""
-    text = _base(text).translate(_LEET)
-    return [text.replace("1", "i"), text.replace("1", "l")] if "1" in text else [text]
-
-
-def _collapse(letters: str) -> str:
-    return _RUNS.sub(r"\1", letters)
-
-
-def _words(reading: str) -> list[str]:
-    return [_collapse(w) for w in re.split(r"[^a-z]+", reading) if w]
+def _tokens(text: str) -> list[str]:
+    """The words of `text` as brand matching sees them (see the module docstring)."""
+    text = unicodedata.normalize("NFKC", text[:MAX_TEXT]).lower().translate(_CONFUSABLES)
+    text = text.translate(_APOSTROPHES)
+    text = "".join(
+        c for c in unicodedata.normalize("NFD", text) if unicodedata.category(c) not in _DROP
+    )
+    raw = _WORD.findall(text.translate(_LEET))
+    words: list[str] = []
+    run: list[str] = []
+    for w in [*raw, ""]:  # the sentinel flushes the last run
+        if len(w) == 1:
+            run.append(w)
+            continue
+        if len(run) >= 2:
+            words.append("".join(run))  # "f.i.r.s" is the word "firs"
+        words.extend(run)
+        run = []
+        if w:
+            words.append(w)
+    return [_canon(w) for w in dict.fromkeys(words)]
 
 
 def _within_one(a: str, b: str) -> bool:
@@ -127,44 +152,91 @@ def _within_one(a: str, b: str) -> bool:
     return edits + (len(b) - j) + (len(a) - i) <= 1
 
 
-_STRICT_FOLDED = {b: _collapse(b) for b in STRICT}
-_TOKEN_FOLDED = {b: _collapse(b) for b in TOKEN}
-_NEEDS_TRUST_FOLDED = {_collapse(b) for b in NEEDS_TRUST}
-_TRUST_FOLDED = {_collapse(w) for w in TRUST_WORDS}
-_SOFT_TRUST_FOLDED = {_collapse(w) for w in SOFT_TRUST_WORDS}
+def _near_inside(word: str, brand: str) -> bool:
+    """`brand` appears inside `word` one letter wrong, missing or extra ("mypaystak"). Only used for
+    names of seven letters or more: a one-letter slip on a six-letter name lands on common words
+    ("Amazing" is one letter from "amazon", "Cloud" from "icloud", "delicious" holds "iciou")."""
+    n = len(brand)
+    if len(word) < n - 1:
+        return False
+    for size in (n - 1, n, n + 1):
+        for start in range(0, max(0, len(word) - size) + 1):
+            if _within_one(word[start : start + size], brand):
+                return True
+    return False
+
+
+_STRICT = {b: _canon(b) for b in STRICT}
+_SHORT = {b: _canon(b) for b in SHORT}
+_NEEDS_TRUST = {b: _canon(b) for b in NEEDS_TRUST}
+_TRUST = {_canon(w) for w in TRUST_WORDS}
+_AFFIX = {_canon(w) for w in AFFIX_WORDS}
+_SOFT_TRUST = {_canon(w) for w in SOFT_TRUST_WORDS}
+# Ordinary words that fold onto a brand (l and i are one letter, repeats collapse): never a hit.
+_ORDINARY = {_RUNS.sub(r"\1", _canon(w)) for w in ("goggles", "goggle")}
+_WINDOW = 4  # words joined when looking for a name spread across neighbours ("pay pal")
+
+
+def _is_affix(rest: str) -> bool:
+    """`rest` is a trust/country word (plural too), or two of them run together ("bankng")."""
+    if rest in _AFFIX or rest.removesuffix("s") in _AFFIX:
+        return True
+    return any(rest[:i] in _AFFIX and rest[i:] in _AFFIX for i in range(2, len(rest) - 1))
+
+
+def _soft_trusted(words: list[str]) -> bool:
+    return any(w in _SOFT_TRUST or any(t in w for t in _SOFT_TRUST if len(t) >= 5) for w in words)
+
+
+@lru_cache(maxsize=50_000)
+def _find(text: str, soft: bool) -> tuple[str, ...]:
+    words = _tokens(text)
+    if not words or (soft and not _soft_trusted(words)):
+        return ()
+    hits: dict[str, None] = {}
+    # (a) distinctive names: inside a word, across a few neighbouring words, or one letter off
+    windows = [
+        "".join(words[i : i + n])
+        for n in range(2, _WINDOW + 1)
+        for i in range(0, len(words) - n + 1)
+    ]
+    squeezed = [
+        _RUNS.sub(r"\1", w) for w in words if _RUNS.sub(r"\1", w) not in _ORDINARY
+    ]  # "gttbank" -> "gtbank", "fl00tterwave"
+    for brand, b in _STRICT.items():
+        s = _RUNS.sub(r"\1", b)
+        if (
+            any(b in w for w in words)
+            or any(b in j for j in windows)
+            or any(s in w for w in squeezed)
+            or (len(b) >= 7 and any(_near_inside(w, s) for w in squeezed))
+        ):
+            hits[brand] = None
+    # (b) short names: the whole word, or the name plus a trust/country word in one word
+    for brand, b in _SHORT.items():
+        for w in words:
+            if w == b or (
+                (w.startswith(b) and _is_affix(w[len(b) :]))
+                or (w.endswith(b) and _is_affix(w[: -len(b)]))
+            ):
+                hits[brand] = None
+    # (c) ordinary words that are also brands: only beside a trust word
+    if any(w in _TRUST for w in words):
+        for brand, b in _NEEDS_TRUST.items():
+            if b in words:
+                hits[brand] = None
+    return tuple(hits)
 
 
 def find(text: str | None, *, soft: bool = False) -> list[str]:
     """The well-known brands `text` looks like (empty = fine). Returns each brand once.
 
     `soft` is for running copy (a tagline, a heading) where a brand is often just mentioned
-    ("Pay with Paystack"): a hit only counts beside a trust word ("Official Paystack Support")."""
+    ("Pay with Paystack"): a hit only counts beside an impersonation word ("Official Paystack
+    Support")."""
     if not text or not isinstance(text, str):
         return []
-    hits: dict[str, None] = {}
-    for reading in _variants(text):
-        words = _words(reading)
-        if soft and not any(w in _SOFT_TRUST_FOLDED for w in words):
-            continue
-        joined = _collapse(_NON_LETTER.sub("", reading))
-        for brand, folded in _STRICT_FOLDED.items():
-            if folded in joined or (len(folded) >= 7 and _near_substring(joined, folded)):
-                hits[brand] = None
-        trusted = any(w in _TRUST_FOLDED for w in words)
-        for brand, folded in _TOKEN_FOLDED.items():
-            if folded in words and (folded not in _NEEDS_TRUST_FOLDED or trusted):
-                hits[brand] = None
-    return list(hits)
-
-
-def _near_substring(joined: str, brand: str) -> bool:
-    """`brand` appears in `joined` with one letter wrong, missing or extra ("mypaystak")."""
-    n = len(brand)
-    for size in (n - 1, n, n + 1):
-        for start in range(0, max(0, len(joined) - size) + 1):
-            if _within_one(joined[start : start + size], brand):
-                return True
-    return False
+    return list(_find(text, soft))
 
 
 @dataclass(frozen=True)
@@ -196,36 +268,64 @@ def check_fields(
     ]
 
 
+def _label(value: Any) -> str | None:
+    return value if isinstance(value, str) else None
+
+
 def identity_texts_of_spec(spec: dict[str, Any]) -> tuple[dict[str, str | None], set[str]]:
     """The parts of a SiteSpec that say WHO the site is, and which of them are running copy.
 
-    The name, the address and the navigation labels are strict. The tagline, page titles and the
-    opening heading are `soft` (a brand beside a trust word only). The description and all other
-    body copy are not checked: "we accept Paystack" is honest."""
+    Strict (a brand anywhere counts): the name, address, navigation labels, header button label and
+    page addresses. Soft (a brand beside an impersonation word): the tagline, description, logo text,
+    page titles and descriptions, chat greeting, footer note, and every section's heading, eyebrow,
+    sub-heading and badges. The rest of the body copy is not checked: "we accept Paystack" is honest.
+    """
     meta = spec.get("meta") or {}
-    out: dict[str, str | None] = {"site name": meta.get("name"), "address": spec.get("slug")}
-    soft = {"tagline"}
-    out["tagline"] = meta.get("tagline")
+    out: dict[str, str | None] = {
+        "site name": _label(meta.get("name")),
+        "address": _label(spec.get("slug")),
+    }
+    soft: set[str] = set()
+
+    def add_soft(where: str, value: Any) -> None:
+        out[where] = _label(value)
+        soft.add(where)
+
+    add_soft("tagline", meta.get("tagline"))
+    add_soft("description", meta.get("description"))
+    logo = meta.get("logo")
+    add_soft("logo text", logo.get("alt") if isinstance(logo, dict) else None)
     for i, nav in enumerate(spec.get("nav") or []):
-        out[f"navigation item {i + 1}"] = nav.get("label") if isinstance(nav, dict) else None
+        out[f"navigation item {i + 1}"] = (
+            _label(nav.get("label")) if isinstance(nav, dict) else None
+        )
+    cta = spec.get("headerCta")
+    out["header button"] = _label(cta.get("label")) if isinstance(cta, dict) else None
+    chat = spec.get("chat")
+    add_soft("chat greeting", chat.get("greeting") if isinstance(chat, dict) else None)
+    footer = spec.get("footer")
+    add_soft("footer note", footer.get("note") if isinstance(footer, dict) else None)
     for p, page in enumerate(spec.get("pages") or []):
         if not isinstance(page, dict):
             continue
-        out[f"page {p + 1} title"] = page.get("title")
-        soft.add(f"page {p + 1} title")
-        for section in (page.get("sections") or [])[:1]:  # the opening section: the first heading
-            if isinstance(section, dict):
-                out[f"page {p + 1} heading"] = section.get("heading")
-                soft.add(f"page {p + 1} heading")
+        out[f"page {p + 1} address"] = _label(page.get("slug"))
+        add_soft(f"page {p + 1} title", page.get("title"))
+        add_soft(f"page {p + 1} description", page.get("description"))
+        for s, section in enumerate((page.get("sections") or [])[:12]):
+            if not isinstance(section, dict):
+                continue
+            for field in ("heading", "eyebrow", "subheading"):
+                add_soft(f"page {p + 1} section {s + 1} {field}", section.get(field))
+            badges = section.get("badges")
+            if isinstance(badges, list):
+                for b, badge in enumerate(badges[:6]):
+                    add_soft(f"page {p + 1} section {s + 1} badge {b + 1}", badge)
     return out, soft
 
 
 def identity_texts_of_brief(brief: dict[str, Any]) -> dict[str, str | None]:
-    business = brief.get("business") or {}
-    return {
-        "business name": business.get("name"),
-        "business description": business.get("description"),
-    }
+    """The business name only: the description is running copy ("we accept Paystack")."""
+    return {"business name": _label((brief.get("business") or {}).get("name"))}
 
 
 def message_for(hits: list[BrandHit]) -> str:

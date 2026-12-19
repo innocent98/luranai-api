@@ -19,9 +19,11 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
+from loguru import logger
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.site_builder import brands
 from app.db.models.offering import (
     Offering,
     OfferingAvailability,
@@ -48,6 +50,25 @@ def _price(offering: Offering, currency: str) -> dict[str, Any] | None:
     if offering.price_mode == OfferingPriceMode.ON_REQUEST or offering.price is None:
         return None
     return {"amount": offering.price, "currency": currency}
+
+
+def _poses_as_brand(offering: Offering, tenant_id: UUID) -> bool:
+    """Offerings are served live, without a republish, so a product renamed to "Paystack Official
+    Refund Desk" after the site was reviewed would skip the publish-time check. They are checked here
+    (running-copy rules: a brand beside an impersonation word) and left out of what the renderer
+    gets. The owner still sees them in the catalogue. Results are cached per text."""
+    hits = brands.check_fields(
+        {"name": offering.name, "description": offering.description, "category": offering.category},
+        tenant_id,
+        soft={"name", "description", "category"},
+    )
+    if hits:
+        logger.warning(
+            "offering {} withheld from the public site: looks like {}",
+            offering.id,
+            ",".join(sorted({h.brand for h in hits})),
+        )
+    return bool(hits)
 
 
 def offerings_bound(db: Session, tenant_id: UUID, fallback_currency: str | None) -> list[dict]:
@@ -83,6 +104,7 @@ def offerings_bound(db: Session, tenant_id: UUID, fallback_currency: str | None)
             )
         ).all()
         covers = dict(images)
+    rows = [o for o in rows if not _poses_as_brand(o, tenant_id)]
     return [
         {
             "id": str(o.id),

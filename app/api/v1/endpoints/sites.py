@@ -314,11 +314,19 @@ def publish_site(
     service = SiteService(db)
     account_state.require_active(db, user.tenant_id, user.id)
     current = service.get(user.tenant_id, site_id)
-    if current.draft_version_id and current.draft_version_id != current.published_version_id:
+    verified: UUID | None = None
+    if current.draft_version_id and (
+        current.draft_version_id != current.published_version_id
+        or current.status != SiteStatus.PUBLISHED
+    ):
         # The QA worker takes seconds: it runs before the row lock `publish` takes, and its verdict
-        # is for this exact draft. (Off by default; see site_builder/qa.py.)
-        qa.require_pass(site_id=current.id, slug=current.slug, version_id=current.draft_version_id)
-    site = service.publish(user.tenant_id, site_id, entitlements)
+        # is for this exact draft. The check also runs when the draft IS the old published version
+        # but the site is offline (unpublished or lapsed): going live again is a publish too. The
+        # verified version is passed on so `publish` refuses (409 `draft_changed`) if the draft
+        # moved meanwhile. (Off by default; see site_builder/qa.py.)
+        verified = current.draft_version_id  # read before the check: it is what gets verified
+        qa.require_pass(site_id=current.id, slug=current.slug, version_id=verified)
+    site = service.publish(user.tenant_id, site_id, entitlements, expected_version_id=verified)
     db.commit()
     revalidate.site_changed(db, site.id)
     return {"data": service.site_dict(site)}

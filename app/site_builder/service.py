@@ -70,7 +70,9 @@ class SiteService:
     def get(self, tenant_id: UUID, site_id: UUID, *, for_update: bool = False) -> Site:
         stmt = select(Site).where(Site.id == site_id, Site.tenant_id == tenant_id)
         if for_update:
-            stmt = stmt.with_for_update()
+            # populate_existing: a row this session already holds (an earlier unlocked `get`) is
+            # refreshed from what the lock now sees, not served stale from the identity map.
+            stmt = stmt.with_for_update().execution_options(populate_existing=True)
         site = self.db.execute(stmt).scalar_one_or_none()
         if site is None:
             raise site_not_found()
@@ -400,8 +402,18 @@ class SiteService:
 
     # --- publish -----------------------------------------------------------------------------
 
-    def publish(self, tenant_id: UUID, site_id: UUID, entitlements: Entitlements) -> Site:
-        """Point the public site at the current draft. Atomic: any failure leaves the live site alone."""
+    def publish(
+        self,
+        tenant_id: UUID,
+        site_id: UUID,
+        entitlements: Entitlements,
+        expected_version_id: UUID | None = None,
+    ) -> Site:
+        """Point the public site at the current draft. Atomic: any failure leaves the live site alone.
+
+        `expected_version_id` is the draft a pre-publish check (the QA gate) looked at: if the draft
+        changed in between, nothing is published (409 `draft_changed`), so an unchecked draft can
+        never go live on the strength of another one's verdict."""
         site = self.get(tenant_id, site_id, for_update=True)
         if site.status == SiteStatus.SUSPENDED:
             raise SiteError(
@@ -411,6 +423,12 @@ class SiteService:
         account_state.require_active(self.db, tenant_id)
         if site.draft_version_id is None:
             raise SiteError(409, "no_draft_version", "There is nothing to publish yet.")
+        if expected_version_id is not None and site.draft_version_id != expected_version_id:
+            raise SiteError(
+                409,
+                "draft_changed",
+                "The site was edited while it was being checked. Publish again.",
+            )
         draft = self.db.get(SiteVersion, site.draft_version_id)
         if draft is None or draft.site_id != site.id:  # pragma: no cover - FK guarantees it
             raise SiteError(409, "no_draft_version", "There is nothing to publish yet.")

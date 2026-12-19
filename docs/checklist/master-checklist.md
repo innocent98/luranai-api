@@ -781,7 +781,7 @@ Docs: SOP `docs/sop/site_builder_public_api.md`; FE guide `docs/fe-integration-g
 - [x] Opus review of #283 fixed 2026-12-19 (lapse sweep paging + lazy clock, suspended tenants not served, takedown, custom-domain validator, purge dispatcher, URL+secret, key length and failed-attempt limit, chat key off on unpublish/delete); L10 (hide unpublished) declined, see SOP
 
 ## Site Builder, abuse gates (B5-2) — BUILT 2026-12-19 on `feature/site-builder-abuse-gates` (off `develop`), PR open, NOT merged
-Docs: SOP `docs/sop/site_builder_abuse_gates.md`; FE guide `docs/fe-integration-guide-site-builder-abuse-gates.md` (18 live captures). No migration. Ships dark with the rest of the builder.
+Docs: SOP `docs/sop/site_builder_abuse_gates.md`; FE guide `docs/fe-integration-guide-site-builder-abuse-gates.md` (18 live captures; review-fix behaviours are tests only). Migration `sb23_site_report_overflow` (on `sb21`; repoint to `sb22` if #285 merges first). Ships dark with the rest of the builder.
 - [x] Fuzzy brand / impersonation check (look-alike letters, digits, other alphabets, separators, one-letter typos; whole-word for short names; ordinary words only beside a trust word) at generation (business name), publish (name, address, nav, page titles, tagline, opening heading) and the address check
 - [x] Staff exemption for a vetted tenant (`SITE_BRAND_EXEMPT_TENANTS`)
 - [x] Account-state audit: no path creates an active, unverified publisher; publish additionally requires an active tenant and an active user not in deletion (`account_not_active`)
@@ -789,7 +789,7 @@ Docs: SOP `docs/sop/site_builder_abuse_gates.md`; FE guide `docs/fe-integration-
 - [ ] Real QA client (HTTP, per luran-sites `docs/qa/service.md`) and the draft render URL it needs: not built
 - [x] Daily publish cap per tenant (`SITE_PUBLISH_PER_DAY`, default 40) on top of 20/min per user
 - [x] Public report endpoint `POST /public/site-reports` (honeypot, per-visitor and per-site caps, no site-existence leak, dedupe) and staff queue (`GET /platform/site-builder/reports`, `POST .../reports/{id}/resolve`)
-- [ ] **Opus review** of the gates (lead)
+- [x] **Opus review** of the gates (lead): H1 joined brands, H2 report overflow and /64, M3 fields, M4 offerings, M5 look-alikes, M6 QA mode + production validator, M7 draft pinned and offline re-check, L8-L12 fixed in the second commit; waiting on CI and merge
 - [ ] PR merged to `develop` (lead)
 - [ ] Re-scan already-published sites against the brand list when the list changes (a sweep job): not built
 - [ ] Report page on the Luran site (FE) and the renderer's "Report this site" link target; e-mail notification to staff on new reports; an auto-flag after N distinct reporters

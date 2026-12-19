@@ -14,23 +14,40 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import ipaddress
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.db.models.site import ReportReason, ReportStatus, Site, SiteReport
+from app.db.models.site import ReportReason, ReportStatus, Site, SiteReport, SiteStatus
+from app.services.enhanced_audit_service import EnhancedAuditService
 from app.site_builder.errors import SiteError
 from app.site_builder.hosts import normalise_host, resolve_host
 
 MAX_DETAILS = 1000
 
 
+def visitor_key(ip: str) -> str:
+    """What identifies a reporter: an IPv4 address, or an IPv6 /64 (one home or phone network owns
+    billions of addresses inside it, so keying on the full address would let one person file
+    unlimited "distinct" reports and burn a site's allowance)."""
+    try:
+        addr = ipaddress.ip_address(ip)
+    except ValueError:
+        return ip
+    if isinstance(addr, ipaddress.IPv6Address):
+        if addr.ipv4_mapped is not None:
+            return str(addr.ipv4_mapped)
+        return str(ipaddress.ip_network(f"{addr}/64", strict=False))
+    return str(addr)
+
+
 def reporter_hash(ip: str) -> str:
     return hmac.new(
-        settings.SECRET_KEY.encode(), b"report-ip:" + ip.encode(), hashlib.sha256
+        settings.SECRET_KEY.encode(), b"report-ip:" + visitor_key(ip).encode(), hashlib.sha256
     ).hexdigest()
 
 
@@ -82,6 +99,35 @@ def add_report(
     db.flush()
 
 
+def note_overflow(db: Session, site: Site) -> None:
+    """A report arrived past the site's daily allowance: it is not stored, but the site's newest open
+    report counts it (`overflow_count`), so staff see the queue understates the volume. If every
+    report of the site is already handled, one open report is created to carry the count."""
+    newest = db.execute(
+        select(SiteReport.id)
+        .where(SiteReport.site_id == site.id, SiteReport.status == ReportStatus.OPEN)
+        .order_by(SiteReport.created_at.desc(), SiteReport.id)
+        .limit(1)
+    ).scalar_one_or_none()
+    if newest is None:
+        db.add(
+            SiteReport(
+                site_id=site.id,
+                tenant_id=site.tenant_id,
+                reason=ReportReason.OTHER,
+                details="Reports past the site's daily allowance (none stored).",
+                overflow_count=1,
+            )
+        )
+    else:
+        db.execute(
+            update(SiteReport)
+            .where(SiteReport.id == newest)
+            .values(overflow_count=SiteReport.overflow_count + 1)
+        )
+    db.flush()
+
+
 def _view(r: SiteReport, site: Site | None) -> dict:
     return {
         "id": str(r.id),
@@ -95,6 +141,7 @@ def _view(r: SiteReport, site: Site | None) -> dict:
         "created_at": r.created_at.isoformat() if r.created_at else None,
         "handled_at": r.handled_at.isoformat() if r.handled_at else None,
         "resolution_note": r.resolution_note,
+        "overflow_count": r.overflow_count,
     }
 
 
@@ -127,8 +174,17 @@ def list_reports(
 
 
 def resolve(
-    db: Session, report_id: UUID, *, action: ReportStatus, note: str | None, admin_id: UUID
+    db: Session,
+    report_id: UUID,
+    *,
+    action: ReportStatus,
+    note: str | None,
+    admin_id: UUID,
+    admin_email: str | None = None,
 ) -> dict:
+    """Close a report. `actioned` means the site was dealt with: it must be suspended (or gone), or
+    the note must say why not (a fix the owner made, a warning given). Every resolution is written to
+    the audit log, as a takedown is."""
     if action == ReportStatus.OPEN:
         raise SiteError(422, "invalid_resolution", "Resolve a report as dismissed or actioned.")
     report = db.execute(
@@ -138,9 +194,38 @@ def resolve(
         raise SiteError(404, "report_not_found", "Report not found")
     if report.status != ReportStatus.OPEN:
         raise SiteError(409, "already_resolved", "This report was already handled.")
+    site = db.get(Site, report.site_id)
+    clean_note = " ".join((note or "").split())[:500] or None
+    site_status = site.status.value if site else "deleted"
+    if action == ReportStatus.ACTIONED and site is not None and site.status != SiteStatus.SUSPENDED:
+        if not clean_note:
+            raise SiteError(
+                409,
+                "site_not_suspended",
+                "Mark a report actioned only after the site is suspended, or say in the note "
+                "what was done instead.",
+                site_status=site_status,
+            )
     report.status = action
     report.handled_by_admin_id = admin_id
     report.handled_at = datetime.now(UTC)
-    report.resolution_note = " ".join((note or "").split())[:500] or None
+    report.resolution_note = clean_note
     db.flush()
-    return _view(report, db.get(Site, report.site_id))
+    EnhancedAuditService(db).log_action(  # commits the resolution and the audit row together
+        action_type="site_report_resolved",
+        performed_by_type="platform_admin",
+        performed_by_id=admin_id,
+        performed_by_name=admin_email or str(admin_id),
+        target_type="site",
+        target_id=report.site_id,
+        description=f"site report {action.value}: {site.slug if site else report.site_id}",
+        severity="medium",
+        metadata={
+            "report_id": str(report.id),
+            "action": action.value,
+            "site_status": site_status,
+            "note": clean_note,
+        },
+        tenant_id=report.tenant_id,
+    )
+    return _view(report, site)

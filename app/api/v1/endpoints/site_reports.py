@@ -6,7 +6,6 @@ import asyncio
 
 import anyio
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from fastapi.concurrency import run_in_threadpool
 from loguru import logger
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
@@ -55,15 +54,16 @@ async def _limit(limiter, ident: str, message: str) -> None:
 
 
 @router.post("", status_code=status.HTTP_202_ACCEPTED)
-async def report_site(
+def report_site(
     body: ReportBody, request: Request, response: Response, db: Session = Depends(get_db)
 ):
+    # A plain `def`: it runs in the threadpool, so the (synchronous) database work does not block
+    # the event loop of an unauthenticated route. The Redis limiters are async and run on the loop.
     response.headers["Cache-Control"] = "no-store"
     ip = request.client.host if request.client else "unknown"
-    await _limit(
-        site_report_ip_limiter,
-        f"ip:{reports.reporter_hash(ip)[:24]}",
-        "Too many reports. Try again later.",
+    visitor = reports.reporter_hash(ip)  # keyed on the IPv4 address or the IPv6 /64
+    anyio.from_thread.run(
+        _limit, site_report_ip_limiter, f"ip:{visitor[:24]}", "Too many reports. Try again later."
     )
     answer = {"data": {"status": "received", "message": "Thank you. Our team will look at this."}}
     if body.hp:  # a bot: look accepted, store nothing
@@ -71,18 +71,22 @@ async def report_site(
     site = reports.find_site(db, body.site)
     if site is None:
         return answer  # same answer: the form never says whether an address exists
-    visitor = reports.reporter_hash(ip)
     if reports.already_reported(db, site, visitor):
         return answer  # a repeat is neither stored nor counted against the site's allowance
     # The site's daily allowance is charged only for a report that will be stored, one per distinct
-    # visitor (repeats are filtered above). Past it the report is dropped with the same answer, and
-    # staff are told once a day, so a flood can neither hide a site's real reports nor go unseen.
+    # visitor (repeats are filtered above). Past it the report is not stored but counted on the
+    # site's newest open report (`overflow_count`) and staff are told once a day, so a flood can
+    # neither hide a site's real reports nor go unseen. The answer stays the same.
     try:
-        await enforce_identifier_limit_nonblocking(site_report_site_limiter, f"site:{site.id}")
+        anyio.from_thread.run(
+            enforce_identifier_limit_nonblocking, site_report_site_limiter, f"site:{site.id}"
+        )
     except HTTPException as exc:
         if exc.status_code != status.HTTP_429_TOO_MANY_REQUESTS:
             raise
-        await run_in_threadpool(_tell_staff, db, site)
+        reports.note_overflow(db, site)
+        db.commit()
+        _tell_staff(db, site)
         return answer
     reports.add_report(db, site, reason=body.reason, details=body.details, ip_hash=visitor)
     db.commit()

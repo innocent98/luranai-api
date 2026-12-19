@@ -5,7 +5,7 @@ Audit (B5, 2026-12-19). Every way a user row comes to exist, and whether it can 
 | Path | Active at birth? | Can reach publish? |
 |---|---|---|
 | Company registration (`company_registration_service`) | NO: `is_active=False` until the e-mail link is used; login refuses until then | yes, once verified |
-| Team invite (`user_management_service.invite_user`) | yes, the temporary password goes to the invited address | NO: only `SUPPORT_AGENT` / `VIEWER` can be invited, and publishing needs `TENANT_ADMIN` |
+| Team invite (`user_management_service.invite_user`) | yes, the temporary password goes to the invited address | not directly: only `SUPPORT_AGENT` / `VIEWER` can be invited and publishing needs `TENANT_ADMIN`. BUT a tenant admin can promote an invited agent: `UserUpdate` exposes `role` and `is_active`, so the invited address can become a `TENANT_ADMIN` and publish. That is a legitimate delegation (the admin chose to), not a gap; every publish still passes the same gates |
 | `AuthService.create_user` | yes | not reachable: nothing in `app/` calls it (tests and the live-capture fake only) |
 | E-mail change | n/a | no endpoint changes a user's e-mail (`UserUpdate` has no `email`) |
 | Deactivated (`is_active=False`) | n/a | `get_current_user` answers 403 on every call |
