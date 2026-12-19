@@ -16,6 +16,9 @@
 #   1. guards: this is the luran_staging project; the files and the three settings it derives from .env are present and well formed
 #   2. writes .env.renderer (mode 600) from .env: RENDERER_KEY = first entry of SITE_RENDERER_KEYS, REVALIDATE_SECRET = SITE_RENDERER_REVALIDATE_SECRET,
 #      SITES_DOMAIN = SITES_BASE_DOMAIN. One source of truth: the API and the renderer cannot disagree.
+#      Editor preview (optional, all or nothing): SITE_PREVIEW_PUBLIC_KEY -> PREVIEW_PUBLIC_KEY and SITE_PREVIEW_FRAME_ANCESTORS (space separated
+#      https origins of the dashboard) -> PREVIEW_FRAME_ANCESTORS. Only one of the two is a refusal; neither is how it ran before. The public key
+#      is checked against the private key the running API signs with (a mismatch would fail every preview). No key is ever printed.
 #   3. gets the image (already loaded, or `docker pull`), records the image that is running now for --rollback
 #   4. makes sure the private network exists with only the API on it, then `up -d --no-deps renderer`: only the renderer is touched,
 #      never the API, worker or databases. The renderer is internet-facing, so it is NOT on the stack's default network (redis and
@@ -58,8 +61,23 @@ guards() {
   docker ps --format '{{.Names}}' | grep -qx "$API" || die "$API is not running: deploy the API stack first"
 }
 
+# Run inside the API container (stdin: the public key as it is in .env). Prints one word, never a key.
+PREVIEW_KEYCHECK_PY='# PREVIEW_KEYCHECK
+import os, sys
+from cryptography.hazmat.primitives import serialization as s
+raw = os.environ.get("SITE_PREVIEW_PRIVATE_KEY", "").strip().replace("\\n", "\n")
+if not raw:
+    print("no-private-key"); sys.exit(0)
+try:
+    pub = sys.stdin.read().strip().replace("\\n", "\n")
+    f = lambda k: k.public_bytes(s.Encoding.Raw, s.PublicFormat.Raw)
+    mine = s.load_pem_private_key(raw.encode(), password=None).public_key()
+    print("match" if f(mine) == f(s.load_pem_public_key(pub.encode())) else "mismatch")
+except Exception:
+    print("unreadable")'
+
 derive_env() {
-  local keys first secret domain url problems=0
+  local keys first secret domain url problems=0 pub anc origin n=0 keycheck
   keys="$(env_get SITE_RENDERER_KEYS)"; first="${keys%%,*}"; first="${first// /}"
   secret="$(env_get SITE_RENDERER_REVALIDATE_SECRET)"
   domain="$(env_get SITES_BASE_DOMAIN)"; domain="$(printf '%s' "$domain" | tr 'A-Z' 'a-z')"
@@ -72,10 +90,49 @@ derive_env() {
   case "$domain" in *beyrictech.com) say "  SITES_BASE_DOMAIN must not be beyrictech.com (decision: never used for tenant sites)"; problems=1;; esac
   [ "$url" = "http://renderer:3000/api/revalidate" ] \
     || say "  WARNING: SITE_RENDERER_REVALIDATE_URL is not http://renderer:3000/api/revalidate (the API would purge the renderer another way, or not at all)"
+  # Editor preview: both or neither. Anything else is refused before a file is written or a container touched.
+  pub="$(env_get SITE_PREVIEW_PUBLIC_KEY)"; anc="$(env_get SITE_PREVIEW_FRAME_ANCESTORS)"
+  if [ -n "$pub" ] || [ -n "$anc" ]; then
+    [ -n "$pub" ] || { say "  SITE_PREVIEW_FRAME_ANCESTORS is set but SITE_PREVIEW_PUBLIC_KEY is not: previews would be framed but never verified (set both, or neither)"; problems=1; }
+    [ -n "$anc" ] || { say "  SITE_PREVIEW_PUBLIC_KEY is set but SITE_PREVIEW_FRAME_ANCESTORS is not: no page could frame a preview (set both, or neither)"; problems=1; }
+    if [ -n "$pub" ]; then
+      if printf '%s' "$pub" | grep -q 'PRIVATE'; then
+        say "  SITE_PREVIEW_PUBLIC_KEY holds a PRIVATE key: it must be the public half (SITE_PREVIEW_PRIVATE_KEY stays in the API only). Rotate that key pair."; problems=1
+      elif ! printf '%s' "$pub" | grep -Eq '^-----BEGIN PUBLIC KEY-----(\\n[A-Za-z0-9+/=]+)+\\n-----END PUBLIC KEY-----(\\n)?$'; then
+        say "  SITE_PREVIEW_PUBLIC_KEY is not a one-line PEM public key (-----BEGIN PUBLIC KEY-----, newlines written as backslash-n): generate it with scripts/gen_site_preview_keypair.py"; problems=1
+      fi
+    fi
+    if [ -n "$anc" ]; then
+      set -f
+      for origin in $anc; do
+        n=$((n+1))
+        printf '%s' "$origin" | grep -Eq '^https://[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(:[0-9]{1,5})?$' \
+          || { say "  SITE_PREVIEW_FRAME_ANCESTORS: entry $n is not an https origin like https://app.example.com (no wildcard, path, comma or quote; separate entries with spaces)"; problems=1; }
+      done
+      set +f
+      [ "$n" -le 5 ] || { say "  SITE_PREVIEW_FRAME_ANCESTORS: more than 5 origins"; problems=1; }
+    fi
+  fi
   [ "$problems" = 0 ] || die "fix the names above in the staging env (encrypted .env.staging.enc, through the env PR), redeploy the API, then run this again"
-  ( umask 077; printf 'RENDERER_KEY=%s\nREVALIDATE_SECRET=%s\nSITES_DOMAIN=%s\n' "$first" "$secret" "$domain" > "$RENDERER_ENV" )
+  if [ -n "$pub" ]; then
+    keycheck="$(printf '%s' "$pub" | docker exec -i "$API" python -c "$PREVIEW_KEYCHECK_PY" 2>/dev/null || true)"
+    case "$keycheck" in
+      match) ;;
+      mismatch) die "SITE_PREVIEW_PUBLIC_KEY is not the pair of the private key $API signs previews with (every preview would fail verification): put the two lines from one gen_site_preview_keypair.py run in the env, redeploy the API, then run this again";;
+      unreadable) die "SITE_PREVIEW_PUBLIC_KEY or the API's SITE_PREVIEW_PRIVATE_KEY is not a readable Ed25519 key";;
+      no-private-key) say "  WARNING: $API has no SITE_PREVIEW_PRIVATE_KEY yet (redeploy the API with the env): previews will answer 503 until it does";;
+      *) say "  WARNING: could not compare the preview keys inside $API; check them by hand";;
+    esac
+  fi
+  ( umask 077
+    printf 'RENDERER_KEY=%s\nREVALIDATE_SECRET=%s\nSITES_DOMAIN=%s\n' "$first" "$secret" "$domain"
+    # Single quotes: compose's env_file keeps them literal (no $ expansion, no \n turned into a newline). Both values passed validation above.
+    [ -z "$pub" ] || printf "PREVIEW_PUBLIC_KEY='%s'\nPREVIEW_FRAME_ANCESTORS='%s'\n" "$pub" "$anc"
+  ) > "$RENDERER_ENV"
   chmod 600 "$RENDERER_ENV"
   say "  wrote $RENDERER_ENV (mode 600): RENDERER_KEY, REVALIDATE_SECRET, SITES_DOMAIN=$domain"
+  if [ -n "$pub" ]; then say "  editor preview ON: PREVIEW_PUBLIC_KEY (the API's key pair, verified), PREVIEW_FRAME_ANCESTORS=$anc"
+  else say "  editor preview off (no SITE_PREVIEW_PUBLIC_KEY / SITE_PREVIEW_FRAME_ANCESTORS in $ENV_FILE): previews answer \"not authorised\"; published sites are unaffected"; fi
 }
 
 current_image() { docker inspect --format '{{.Config.Image}}' "$NAME" 2>/dev/null || true; }
@@ -160,7 +217,7 @@ case "${1:-}" in
     derive_env; ensure_network; docker image inspect "$PREV" >/dev/null 2>&1 || docker pull "$PREV"
     start_image "$PREV"; wait_healthy || { "${DC[@]}" logs --tail=40 renderer >&2 || true; die "the previous image did not become healthy either"; }
     network_checks; say "rolled back to $PREV"; exit 0;;
-  ""|-h|--help) sed -n 2,24p "$0"; exit 2;;
+  ""|-h|--help) sed -n 2,27p "$0"; exit 2;;
 esac
 
 IMAGE="$1"

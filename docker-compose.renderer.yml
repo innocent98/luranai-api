@@ -17,6 +17,8 @@
 # Secrets: none here. RENDERER_KEY, REVALIDATE_SECRET and SITES_DOMAIN come from .env.renderer, which the deploy script DERIVES from the
 # API's own settings in .env (first entry of SITE_RENDERER_KEYS, SITE_RENDERER_REVALIDATE_SECRET, SITES_BASE_DOMAIN), so the two sides
 # can never drift apart. The renderer process refuses to start if any of them is missing or a placeholder (src/config/production-env.ts).
+# Editor preview (optional): the same file also gets PREVIEW_PUBLIC_KEY and PREVIEW_FRAME_ANCESTORS, derived from the API's public names
+# SITE_PREVIEW_PUBLIC_KEY and SITE_PREVIEW_FRAME_ANCESTORS, both or neither. Nothing for them belongs in this compose file.
 services:
   renderer:
     image: ${RENDERER_IMAGE:?set RENDERER_IMAGE, e.g. ghcr.io/innocent98/luran-sites:sha-<short git sha>}
