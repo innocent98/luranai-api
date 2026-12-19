@@ -8,6 +8,7 @@
 #   QA_ALLOWED_HOSTS    host suffixes a renderUrl may use, e.g. ".staging-sites.luranai.com"
 #   QA_PUBLIC_HOST      the name the API calls, e.g. qa-staging.luranai.com (must match the certificate)
 #   QA_DNS_1, QA_DNS_2  the resolvers the worker uses (must be in egress.conf too)
+#   QA_BIND_IP          the VM's public IPv4 address: the TLS port is published on it only
 name: luran-qa
 
 services:
@@ -63,7 +64,7 @@ services:
     tmpfs: ["/data:size=16m", "/config:size=16m"]
     depends_on: [qa]
     ports:
-      - "443:443" # reachable only from the API host: egress.sh drops every other source (Docker bypasses ufw)
+      - "${QA_BIND_IP:?set QA_BIND_IP to the VM public IPv4 address}:443:443" # one address, never 0.0.0.0/[::]; egress.sh also drops every source but the API (Docker bypasses ufw)
     environment:
       QA_PUBLIC_HOST: ${QA_PUBLIC_HOST:?set QA_PUBLIC_HOST}
     volumes:

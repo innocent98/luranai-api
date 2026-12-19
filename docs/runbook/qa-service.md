@@ -49,6 +49,7 @@ Already needed for the preview URL the client builds: `SITE_PREVIEW_PRIVATE_KEY`
 | `QA_ALLOWED_HOSTS` | the sites domain **with a leading dot**: `.staging-sites.luranai.com` for staging. The worker refuses any other host, and any IP literal |
 | `QA_PUBLIC_HOST` | the name the API calls, e.g. `qa-staging.luranai.com`; must match the certificate |
 | `QA_DNS_1`, `QA_DNS_2` | the resolvers the worker uses, also in `egress.conf` |
+| `QA_BIND_IP` | the VM's public IPv4 address: the TLS port is published on that address only (never `0.0.0.0` or IPv6) |
 
 ## 2. OWNER: the VM
 
@@ -74,7 +75,7 @@ ssh <vm> docker image inspect luran-qa:<short-sha> --format '{{.Id}}'     # use 
 **Why two layers, and why not ufw alone.** ufw filters the host's own INPUT and OUTPUT. Docker's published ports and every container's traffic go through the FORWARD chain, which ufw does not control: `ufw default deny outgoing` leaves the worker's container free to reach the cloud metadata address and every private network, and `ufw deny 443` does not stop a published port. So:
 
 1. **The cloud firewall (the strongest layer, outside the VM).** Inbound: TCP 443 from the API host address(es); TCP 22 from your admin address(es); nothing else. **Outbound: deny all, then allow** TCP 443 to the renderer edge address and the image hosts (see the allow-list below), UDP+TCP 53 to the two resolvers, UDP 123 to your NTP servers, and TCP 443 to `ghcr.io`/the Docker apt mirror **only while you are installing or updating** (open it, update, close it again; or allow it and accept the risk for the host only).
-2. **On the VM: `egress.sh` + `luran-qa-egress.service/.timer`** (`deploy/qa-service/`). They own Docker's `DOCKER-USER` hook for the QA subnet `172.30.0.0/24` and enforce, per container: the worker may open TCP 443 only to the addresses in `/etc/luran-qa/egress-allow.txt` and DNS only to the two resolvers; the TLS front gets no new outbound connection; only `API_HOSTS` may open a new connection to port 443. Private, loopback, link-local (169.254.169.254, the metadata address), CGNAT and multicast addresses in the allow-list are refused by the script itself. The rules replace the chain atomically and are refreshed every 15 minutes (CDN addresses move). If the allow-list resolves to nothing, the previous rules stay and the unit fails.
+2. **On the VM: `egress.sh` + `luran-qa-egress.service/.timer`** (`deploy/qa-service/`). They own Docker's `DOCKER-USER` hook for the QA subnet `172.30.0.0/24` and enforce, per container: the worker may open TCP 443 only to the addresses in `/etc/luran-qa/egress-allow.txt` and DNS only to the two resolvers; the TLS front gets no new outbound connection; only `API_HOSTS` may open a new connection into the subnet (port 443 of the TLS front), from **any** interface, so a second network card, a private network or a proxied (docker-proxy, IPv6) connection gets no way in; the script refuses to run while IPv6 is enabled on the host (the rules are IPv4 only). Private, loopback, link-local (169.254.169.254, the metadata address), CGNAT and multicast addresses in the allow-list are refused by the script itself. The rules replace the chain atomically and are refreshed every 15 minutes (CDN addresses move). If the allow-list resolves to nothing, the previous rules stay and the unit fails.
 3. Host-level ufw for what it does govern (SSH and the host's own services):
 
 ```bash
@@ -84,7 +85,7 @@ ufw allow from <admin-ip> to any port 22 proto tcp
 ufw enable
 ```
 
-Files: copy `egress.conf.example` to `/etc/luran-qa/egress.conf` and `egress-allow.txt.example` to `/etc/luran-qa/egress-allow.txt`, edit the values (`API_HOSTS`, `WAN_IF`, `DNS_SERVERS`), then **preview before applying**:
+Files: copy `egress.conf.example` to `/etc/luran-qa/egress.conf` and `egress-allow.txt.example` to `/etc/luran-qa/egress-allow.txt`, edit the values (`API_HOSTS`, `DNS_SERVERS`), then **preview before applying**:
 
 ```bash
 DRY_RUN=1 CONF=/etc/luran-qa/egress.conf ALLOW=/etc/luran-qa/egress-allow.txt /opt/luran-qa/egress.sh
@@ -163,7 +164,7 @@ All of section 8 green on staging; the cloud firewall inbound and outbound rules
 
 ## 11. Not verified
 
-* **None of the deploy files has run on a Linux host.** `egress.sh` was only dry-run and shellchecked on a Mac (the rule text printed; Docker, iptables and `getent` were not involved). The compose files parse (`docker compose config`, with and without the seccomp override) but were not started; the Caddyfile was not run (no Caddy here). Expect to fix small things on first contact (interface name, `ctorigdstport` on your kernel, the bridge name).
+* **None of the deploy files has run on a Linux host.** `egress.sh` was only dry-run and shellchecked on a Mac (the rule text printed; Docker, iptables and `getent` were not involved). The compose files parse (`docker compose config`, with and without the seccomp override) but were not started; the Caddyfile was not run (no Caddy here). Expect to fix small things on first contact (the bridge name, interface names, the sysctl check).
 * Chromium under `cap_drop: ALL` and Docker's default seccomp profile on a Linux production kernel (luran-sites verified it on Docker Desktop only).
 * TLS to a real `https://*.<sites-domain>` origin and the renderer's handling of `?preview=1&pt=` when the worker crawls more than the home page (the token reaches the first page; whether the following pages of an unpublished draft render the draft is a renderer question: see Follow-ups).
 * Everything that needs the deployed renderer: checks 4, 9 and 10.
