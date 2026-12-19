@@ -426,13 +426,16 @@ class DomainService:
         sure the row is still what we looked at, and apply what was seen."""
         require_configured()
         now = now or datetime.now(UTC)
-        row = self.get(tenant_id, site_id, domain_id)  # 404 for another tenant's or a removed row
-        allow_forward = row.status == DomainStatus.ACTIVE or tenant_has(
-            self.db, tenant_id, "custom_domain"
-        )
+        self.get(tenant_id, site_id, domain_id)  # 404 for another tenant's or a removed row
         with _admission(tenant_id):
             slot = self._take_slot(
                 tenant_id, site_id, domain_id, now, enforce_cooldown=enforce_cooldown
+            )
+            # Decided from the status of the row as it was LOCKED (not from the unlocked read
+            # above, which another request may have outdated): a row that was active a moment ago
+            # and has since failed must not get the "already serving" pass.
+            allow_forward = slot.status == DomainStatus.ACTIVE or tenant_has(
+                self.db, tenant_id, "custom_domain"
             )
             observation = gather_bounded(slot, allow_forward)
             row = self._apply_locked(slot, observation, actor, now, allow_forward)
