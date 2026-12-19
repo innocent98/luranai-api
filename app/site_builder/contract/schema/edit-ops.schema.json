@@ -2204,6 +2204,61 @@
                       "heading"
                     ],
                     "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9][a-z0-9_-]{0,47}$"
+                      },
+                      "tone": {
+                        "default": "default",
+                        "type": "string",
+                        "enum": [
+                          "default",
+                          "surface",
+                          "primary",
+                          "inverted"
+                        ]
+                      },
+                      "eyebrow": {
+                        "type": "string",
+                        "maxLength": 40
+                      },
+                      "type": {
+                        "type": "string",
+                        "const": "form"
+                      },
+                      "variant": {
+                        "type": "string",
+                        "enum": [
+                          "card",
+                          "split"
+                        ]
+                      },
+                      "heading": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 90
+                      },
+                      "body": {
+                        "type": "string",
+                        "maxLength": 220
+                      },
+                      "collection": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "type",
+                      "variant",
+                      "heading",
+                      "collection"
+                    ],
+                    "additionalProperties": false
                   }
                 ]
               }
@@ -4796,6 +4851,61 @@
                             "type",
                             "variant",
                             "heading"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9][a-z0-9_-]{0,47}$"
+                            },
+                            "tone": {
+                              "default": "default",
+                              "type": "string",
+                              "enum": [
+                                "default",
+                                "surface",
+                                "primary",
+                                "inverted"
+                              ]
+                            },
+                            "eyebrow": {
+                              "type": "string",
+                              "maxLength": 40
+                            },
+                            "type": {
+                              "type": "string",
+                              "const": "form"
+                            },
+                            "variant": {
+                              "type": "string",
+                              "enum": [
+                                "card",
+                                "split"
+                              ]
+                            },
+                            "heading": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 90
+                            },
+                            "body": {
+                              "type": "string",
+                              "maxLength": 220
+                            },
+                            "collection": {
+                              "type": "string",
+                              "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "type",
+                            "variant",
+                            "heading",
+                            "collection"
                           ],
                           "additionalProperties": false
                         }
