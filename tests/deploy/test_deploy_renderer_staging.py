@@ -1,0 +1,263 @@
+"""Fixture tests for scripts/deploy_renderer_staging.sh, with a stub `docker` on PATH.
+
+Every secret below is a dummy built in the test. The assertions include "no value ever appears in the output".
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import stat
+import subprocess
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[2]
+SCRIPT = REPO / "scripts" / "deploy_renderer_staging.sh"
+
+KEY1 = "k" * 40
+KEY2 = "j" * 40
+SECRET = "s" * 40
+IMAGE = "ghcr.io/innocent98/luran-sites:sha-abc1234"
+PREV = "ghcr.io/innocent98/luran-sites:sha-0000001"
+
+STUB = r"""#!/usr/bin/env bash
+# Records every call; answers like a healthy staging host. STUB_* variables steer the failures.
+echo "docker $*" >> "$STUB_LOG"
+case "$1" in
+  ps) echo "luran_staging_api"; exit 0;;
+  image) exit 0;;
+  pull) exit "${STUB_PULL_EXIT:-0}";;
+  images|rmi) exit 0;;
+  inspect)
+    case "$*" in
+      *Config.Image*) [ -n "${STUB_RUNNING_IMAGE:-}" ] && echo "$STUB_RUNNING_IMAGE" || exit 1;;
+      *Health.Status*) echo "${STUB_HEALTH:-healthy}";;
+      *State.Running*) echo true;;
+    esac; exit 0;;
+  exec)
+    case "$*" in
+      *python*) echo "${STUB_API_TO_RENDERER:-200}";;
+      *node*) echo "${STUB_RENDERER_TO_API:-404}";;
+    esac; exit 0;;
+  compose)
+    echo "RENDERER_IMAGE=${RENDERER_IMAGE:-unset}" >> "$STUB_LOG"
+    case "$*" in *" up "*) [ "${STUB_HEALTH:-healthy}" = unhealthy ] && [ "${RENDERER_IMAGE:-}" = "$STUB_BAD_IMAGE" ] && echo bad >> "$STUB_LOG"; esac
+    exit 0;;
+esac
+exit 0
+"""
+
+
+def stack(
+    tmp_path: Path,
+    env_lines: list[str] | None = None,
+    *,
+    previous: str | None = None,
+    running: str | None = None,
+):
+    root = tmp_path / "stack"
+    (root / "scripts").mkdir(parents=True)
+    shutil.copy(SCRIPT, root / "scripts" / "deploy_renderer_staging.sh")
+    lines = (
+        env_lines
+        if env_lines is not None
+        else [
+            "COMPOSE_PROJECT_NAME=luran_staging",
+            f"SITE_RENDERER_KEYS={KEY1},{KEY2}",
+            f"SITE_RENDERER_REVALIDATE_SECRET={SECRET}",
+            "SITE_RENDERER_REVALIDATE_URL=http://renderer:3000/api/revalidate",
+            "SITES_BASE_DOMAIN=Staging-Sites.LuranAI.com",
+        ]
+    )
+    (root / ".env").write_text("\n".join(lines) + "\n")
+    (root / "docker-compose.renderer.yml").write_text("services: {}\n")
+    if previous:
+        (root / ".renderer-previous-image").write_text(previous + "\n")
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    docker = bindir / "docker"
+    docker.write_text(STUB)
+    docker.chmod(docker.stat().st_mode | stat.S_IEXEC)
+    log = tmp_path / "calls.log"
+    log.write_text("")
+    env = {
+        **os.environ,
+        "PATH": f"{bindir}:{os.environ['PATH']}",
+        "STUB_LOG": str(log),
+        "RENDERER_POLL_SECONDS": "0",
+    }
+    if running:
+        env["STUB_RUNNING_IMAGE"] = running
+    return root, env, log
+
+
+def run(root: Path, env: dict, *args: str):
+    p = subprocess.run(
+        ["bash", str(root / "scripts" / "deploy_renderer_staging.sh"), *args],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    return p.returncode, p.stdout + p.stderr
+
+
+def assert_no_secrets(out: str):
+    for v in (KEY1, KEY2, SECRET):
+        assert v not in out
+
+
+def test_a_deploy_derives_the_renderer_env_starts_only_the_renderer_and_checks_the_wiring(tmp_path):
+    root, env, log = stack(tmp_path, running=PREV)
+    code, out = run(root, env, IMAGE)
+    assert code == 0, out
+    renderer_env = root / ".env.renderer"
+    assert renderer_env.read_text().splitlines() == [
+        f"RENDERER_KEY={KEY1}",
+        f"REVALIDATE_SECRET={SECRET}",
+        "SITES_DOMAIN=staging-sites.luranai.com",
+    ]
+    assert stat.S_IMODE(renderer_env.stat().st_mode) == 0o600
+    calls = log.read_text()
+    assert "up -d --no-deps renderer" in calls and f"RENDERER_IMAGE={IMAGE}" in calls
+    assert " up -d\n" not in calls and "--remove-orphans" not in calls  # never the whole stack
+    assert (root / ".renderer-previous-image").read_text().strip() == PREV
+    assert "API -> renderer" in out and "renderer -> API" in out
+    assert_no_secrets(out)
+
+
+def test_a_wrong_project_is_refused_before_anything_runs(tmp_path):
+    root, env, log = stack(
+        tmp_path,
+        [
+            ln.replace("luran_staging", "luran")
+            for ln in [
+                "COMPOSE_PROJECT_NAME=luran_staging",
+                f"SITE_RENDERER_KEYS={KEY1}",
+                f"SITE_RENDERER_REVALIDATE_SECRET={SECRET}",
+                "SITES_BASE_DOMAIN=staging-sites.luranai.com",
+            ]
+        ],
+    )
+    code, out = run(root, env, IMAGE)
+    assert code != 0 and "staging-only" in out
+    assert "up -d" not in log.read_text() and not (root / ".env.renderer").exists()
+
+
+@pytest.mark.parametrize(
+    "lines,needle",
+    [
+        (
+            [
+                "COMPOSE_PROJECT_NAME=luran_staging",
+                "SITE_RENDERER_KEYS=short",
+                f"SITE_RENDERER_REVALIDATE_SECRET={SECRET}",
+                "SITES_BASE_DOMAIN=staging-sites.luranai.com",
+            ],
+            "SITE_RENDERER_KEYS",
+        ),
+        (
+            [
+                "COMPOSE_PROJECT_NAME=luran_staging",
+                f"SITE_RENDERER_KEYS={KEY1}",
+                "SITE_RENDERER_REVALIDATE_SECRET=",
+                "SITES_BASE_DOMAIN=staging-sites.luranai.com",
+            ],
+            "SITE_RENDERER_REVALIDATE_SECRET",
+        ),
+        (
+            [
+                "COMPOSE_PROJECT_NAME=luran_staging",
+                f"SITE_RENDERER_KEYS={KEY1}",
+                f"SITE_RENDERER_REVALIDATE_SECRET={SECRET}",
+                "SITES_BASE_DOMAIN=",
+            ],
+            "SITES_BASE_DOMAIN",
+        ),
+        (
+            [
+                "COMPOSE_PROJECT_NAME=luran_staging",
+                f"SITE_RENDERER_KEYS={KEY1}",
+                f"SITE_RENDERER_REVALIDATE_SECRET={SECRET}",
+                "SITES_BASE_DOMAIN=https://staging-sites.luranai.com",
+            ],
+            "SITES_BASE_DOMAIN",
+        ),
+        (
+            [
+                "COMPOSE_PROJECT_NAME=luran_staging",
+                f"SITE_RENDERER_KEYS={KEY1}",
+                f"SITE_RENDERER_REVALIDATE_SECRET={SECRET}",
+                "SITES_BASE_DOMAIN=sites.beyrictech.com",
+            ],
+            "beyrictech",
+        ),
+        (
+            [
+                "COMPOSE_PROJECT_NAME=luran_staging",
+                f"SITE_RENDERER_KEYS={KEY1}",
+                f"SITE_RENDERER_REVALIDATE_SECRET={KEY1}",
+                "SITES_BASE_DOMAIN=staging-sites.luranai.com",
+            ],
+            "must be different",
+        ),
+    ],
+)
+def test_missing_or_malformed_settings_are_named_and_nothing_is_started(tmp_path, lines, needle):
+    root, env, log = stack(tmp_path, lines)
+    code, out = run(root, env, IMAGE)
+    assert code != 0 and needle in out
+    assert "up -d" not in log.read_text() and not (root / ".env.renderer").exists()
+    assert_no_secrets(out)
+
+
+def test_moving_tags_and_untagged_images_are_refused(tmp_path):
+    root, env, log = stack(tmp_path)
+    for bad in (
+        "ghcr.io/innocent98/luran-sites:latest",
+        "ghcr.io/innocent98/luran-sites:main",
+        "ghcr.io/innocent98/luran-sites",
+    ):
+        code, out = run(root, env, bad)
+        assert code != 0, bad
+    assert "up -d" not in log.read_text()
+
+
+def test_an_unhealthy_start_rolls_back_to_the_previous_image(tmp_path):
+    root, env, log = stack(tmp_path, running=PREV)
+    env["STUB_HEALTH"] = "unhealthy"
+    code, out = run(root, env, IMAGE)
+    assert code != 0 and "NOT healthy: rolling back" in out
+    ups = [ln for ln in log.read_text().splitlines() if ln.startswith("RENDERER_IMAGE=")]
+    assert ups[0] == f"RENDERER_IMAGE={IMAGE}" and f"RENDERER_IMAGE={PREV}" in ups[1:]
+
+
+def test_an_unhealthy_first_deploy_stops_the_renderer_instead_of_restart_looping(tmp_path):
+    root, env, log = stack(tmp_path)  # nothing was running before
+    env["STUB_HEALTH"] = "unhealthy"
+    code, out = run(root, env, IMAGE)
+    assert code != 0 and "stopped the renderer" in out
+    assert " stop renderer" in log.read_text()
+
+
+def test_a_401_from_the_api_means_the_key_is_not_known_to_the_api(tmp_path):
+    root, env, _ = stack(tmp_path)
+    env["STUB_RENDERER_TO_API"] = "401"
+    code, out = run(root, env, IMAGE)
+    assert code != 0 and "not in SITE_RENDERER_KEYS" in out
+    assert_no_secrets(out)
+
+
+def test_rollback_redeploys_the_recorded_image_and_nothing_else(tmp_path):
+    root, env, log = stack(tmp_path, previous=PREV, running=IMAGE)
+    code, out = run(root, env, "--rollback")
+    assert code == 0, out
+    assert (
+        f"RENDERER_IMAGE={PREV}" in log.read_text()
+        and "up -d --no-deps renderer" in log.read_text()
+    )
+    root2, env2, _ = stack(tmp_path / "second")
+    code, out = run(root2, env2, "--rollback")
+    assert code != 0 and "nothing to roll back" in out

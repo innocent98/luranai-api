@@ -131,7 +131,9 @@ jobs:
           key: ${{ secrets.VPS_SSH_KEY }}
           passphrase: ${{ secrets.VPS_SSH_PASSPHRASE }}
           port: ${{ secrets.VPS_PORT || 22 }}
-          source: "api-image.tar.gz,docker-compose.prod.yml,alembic.ini,alembic/,.env,scripts/backup_cron.sh"
+          # docker-compose.renderer.yml and the deploy script ride along so the renderer can be deployed by hand (never by this job:
+          # its image comes from the luran-sites repo). Inert until scripts/deploy_renderer_staging.sh is run on the VPS.
+          source: "api-image.tar.gz,docker-compose.prod.yml,docker-compose.renderer.yml,alembic.ini,alembic/,.env,scripts/backup_cron.sh,scripts/deploy_renderer_staging.sh,scripts/seed_staging_renderer_smoke.py"
           target: ${{ secrets.DEPLOY_PATH }}
 
       - name: Deploy API to staging

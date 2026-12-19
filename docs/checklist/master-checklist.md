@@ -807,3 +807,15 @@ Docs: SOP `docs/sop/site_builder_abuse_gates.md`; FE guide `docs/fe-integration-
 - [ ] Re-scan already-published sites against the brand list when the list changes (a sweep job): not built
 - [ ] Report page on the Luran site (FE) and the renderer's "Report this site" link target; e-mail notification to staff on new reports; an auto-flag after N distinct reporters
 
+## Site Builder, renderer on STAGING (compose, deploy script, smoke seed) — BUILT 2026-12-19 on `feature/renderer-staging-compose` (off `develop`), PR open, NOT merged
+Docs: SOP `docs/sop/renderer_staging_compose.md`; renderer side and owner runbook in `luran-sites` (`docs/runbook/renderer-staging.md`). No migration. Nothing deployed; builder stays off.
+- [x] `docker-compose.renderer.yml` (sidecar pattern, loopback port, 512 MB, read-only, caps dropped)
+- [x] `scripts/deploy_renderer_staging.sh` (guards, derived `.env.renderer`, health wait, auto-rollback, `--rollback`/`--stop`/`--status`) with 13 stub-docker tests
+- [x] `scripts/seed_staging_renderer_smoke.py` (published + suspended smoke sites, refuses production)
+- [x] CD copies the three files to `/opt/luran` (does not deploy the renderer)
+- [ ] PR merged to `develop` (lead)
+- [ ] Env PR (owner's word): `SITES_BASE_DOMAIN`, `SITE_RENDERER_KEYS`, `SITE_RENDERER_REVALIDATE_SECRET`, `SITE_RENDERER_REVALIDATE_URL`
+- [ ] Owner: DNS, wildcard certificate, nginx files, GHCR login, first deploy, seed, smoke (runbook)
+- [ ] Sync the vendored contract so the `form` section type is accepted (`scripts/sync_site_contract.py`)
+- [ ] Production variant (own sites domain, TLS, deploy path)
+

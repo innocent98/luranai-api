@@ -1,0 +1,161 @@
+#!/usr/bin/env bash
+# Deploy (or roll back, or stop) the Luran sites renderer on STAGING. Run on the VPS, in the staging stack directory (/opt/luran), as the
+# user that runs docker. Nothing here prints a secret: it reports variable NAMES, pass/fail and HTTP status codes only.
+#
+#   scripts/deploy_renderer_staging.sh ghcr.io/innocent98/luran-sites:sha-<short git sha>     deploy that image
+#   scripts/deploy_renderer_staging.sh --rollback                                   back to the image that ran before the last deploy
+#   scripts/deploy_renderer_staging.sh --stop                                       stop the renderer (visitors then get 502 from nginx; the API is unaffected)
+#   scripts/deploy_renderer_staging.sh --status                                     what is running, its health, and the two network checks
+#
+# What a deploy does, in order (each step stops the script on failure, and a failed start rolls back by itself):
+#   1. guards: this is the luran_staging project; the files and the three settings it derives from .env are present and well formed
+#   2. writes .env.renderer (mode 600) from .env: RENDERER_KEY = first entry of SITE_RENDERER_KEYS, REVALIDATE_SECRET = SITE_RENDERER_REVALIDATE_SECRET,
+#      SITES_DOMAIN = SITES_BASE_DOMAIN. One source of truth: the API and the renderer cannot disagree.
+#   3. gets the image (already loaded, or `docker pull`), records the image that is running now for --rollback
+#   4. `up -d --no-deps renderer`: only the renderer is touched, never the API, worker or databases
+#   5. waits for the image's own health check, then proves both network paths from inside the stack
+#      (API -> renderer health; renderer -> API with its key: a 401 means the key does not match SITE_RENDERER_KEYS)
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+PROJECT_EXPECTED="luran_staging"
+NAME="${PROJECT_EXPECTED}_renderer"
+API="${PROJECT_EXPECTED}_api"
+PREV_FILE=".renderer-previous-image"
+ENV_FILE=".env"
+RENDERER_ENV=".env.renderer"
+DC=(docker compose --env-file "$ENV_FILE" -f docker-compose.prod.yml -f docker-compose.renderer.yml)
+
+say()  { printf '%s\n' "$*"; }
+die()  { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+
+# env_get NAME: the value of NAME in .env without executing the file (values can hold $ and quotes). Empty if absent.
+env_get() {
+  local line v
+  line="$(grep -E "^[[:space:]]*${1}=" "$ENV_FILE" | tail -1 || true)"
+  v="${line#*=}"
+  v="${v%$'\r'}"
+  case "$v" in \"*\") v="${v#\"}"; v="${v%\"}";; \'*\') v="${v#\'}"; v="${v%\'}";; esac
+  printf '%s' "$v"
+}
+
+guards() {
+  [ -f "$ENV_FILE" ] || die "$ENV_FILE not found in $(pwd): run this from the staging stack directory"
+  [ -f docker-compose.renderer.yml ] || die "docker-compose.renderer.yml is not in $(pwd) (it ships with the next staging CD run, or copy it by hand)"
+  [ "$(env_get COMPOSE_PROJECT_NAME)" = "$PROJECT_EXPECTED" ] || die "COMPOSE_PROJECT_NAME in $ENV_FILE is not $PROJECT_EXPECTED: this script is staging-only"
+  docker ps --format '{{.Names}}' | grep -qx "$API" || die "$API is not running: deploy the API stack first"
+}
+
+derive_env() {
+  local keys first secret domain url problems=0
+  keys="$(env_get SITE_RENDERER_KEYS)"; first="${keys%%,*}"; first="${first// /}"
+  secret="$(env_get SITE_RENDERER_REVALIDATE_SECRET)"
+  domain="$(env_get SITES_BASE_DOMAIN)"; domain="$(printf '%s' "$domain" | tr 'A-Z' 'a-z')"
+  url="$(env_get SITE_RENDERER_REVALIDATE_URL)"
+  [ "${#first}" -ge 32 ]  || { say "  MISSING/SHORT in $ENV_FILE: SITE_RENDERER_KEYS (first entry needs 32+ characters: openssl rand -hex 32)"; problems=1; }
+  [ "${#secret}" -ge 32 ] || { say "  MISSING/SHORT in $ENV_FILE: SITE_RENDERER_REVALIDATE_SECRET (32+ characters: openssl rand -hex 32)"; problems=1; }
+  [ "$first" != "$secret" ] || { say "  SITE_RENDERER_KEYS (first entry) and SITE_RENDERER_REVALIDATE_SECRET must be different values"; problems=1; }
+  printf '%s' "$domain" | grep -Eq '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$' \
+    || { say "  MISSING/INVALID in $ENV_FILE: SITES_BASE_DOMAIN (a bare hostname, e.g. staging-sites.luranai.com)"; problems=1; }
+  case "$domain" in *beyrictech.com) say "  SITES_BASE_DOMAIN must not be beyrictech.com (decision: never used for tenant sites)"; problems=1;; esac
+  [ "$url" = "http://renderer:3000/api/revalidate" ] \
+    || say "  WARNING: SITE_RENDERER_REVALIDATE_URL is not http://renderer:3000/api/revalidate (the API would purge the renderer another way, or not at all)"
+  [ "$problems" = 0 ] || die "fix the names above in the staging env (encrypted .env.staging.enc, through the env PR), redeploy the API, then run this again"
+  ( umask 077; printf 'RENDERER_KEY=%s\nREVALIDATE_SECRET=%s\nSITES_DOMAIN=%s\n' "$first" "$secret" "$domain" > "$RENDERER_ENV" )
+  chmod 600 "$RENDERER_ENV"
+  say "  wrote $RENDERER_ENV (mode 600): RENDERER_KEY, REVALIDATE_SECRET, SITES_DOMAIN=$domain"
+}
+
+current_image() { docker inspect --format '{{.Config.Image}}' "$NAME" 2>/dev/null || true; }
+
+wait_healthy() {
+  local state
+  for _ in $(seq 1 40); do
+    state="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$NAME" 2>/dev/null || echo missing)"
+    [ "$state" = healthy ] && return 0
+    [ "$(docker inspect --format '{{.State.Running}}' "$NAME" 2>/dev/null || echo false)" = true ] || return 1
+    sleep "${RENDERER_POLL_SECONDS:-3}"   # seconds between health polls (tests set it to 0)
+  done
+  return 1
+}
+
+# Both directions of the stack's internal wiring, from inside the containers. Prints status codes only.
+network_checks() {
+  local rc=0 code
+  code="$(docker exec "$API" python -c "import urllib.request,sys
+try:
+    print(urllib.request.urlopen(urllib.request.Request('http://renderer:3000/api/health'),timeout=5).status)
+except Exception as e:
+    print(getattr(e,'code','ERR'))" 2>/dev/null || echo ERR)"
+  if [ "$code" = 200 ]; then say "  ok    API -> renderer (http://renderer:3000/api/health): 200"; else say "  FAIL  API -> renderer: $code"; rc=1; fi
+  # The renderer's own env carries the key; it is read inside the container and never printed. An unmapped host answers 404, a wrong key 401.
+  code="$(docker exec "$NAME" node -e "
+fetch(process.env.LURAN_API_BASE+'/public/sites/by-host?host=network-check.invalid',{headers:{'X-Renderer-Key':process.env.RENDERER_KEY}})
+  .then(r=>console.log(r.status),()=>console.log('ERR'))" 2>/dev/null || echo ERR)"
+  case "$code" in
+    404|200) say "  ok    renderer -> API with its key (by-host): $code (the key is accepted)";;
+    401)     say "  FAIL  renderer -> API: 401, the renderer's key is not in SITE_RENDERER_KEYS on the API (API not redeployed with the new env?)"; rc=1;;
+    *)       say "  FAIL  renderer -> API: $code"; rc=1;;
+  esac
+  return "$rc"
+}
+
+start_image() { # start_image <image>
+  export RENDERER_IMAGE="$1"
+  "${DC[@]}" up -d --no-deps renderer
+}
+
+case "${1:-}" in
+  --status)
+    say "image:  $(current_image)"
+    say "health: $(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$NAME" 2>/dev/null || echo 'not running')"
+    network_checks || true
+    exit 0;;
+  --stop)
+    guards; export RENDERER_IMAGE="${RENDERER_IMAGE:-$(current_image)}"; [ -n "$RENDERER_IMAGE" ] || die "no renderer container to stop"
+    "${DC[@]}" stop renderer; say "renderer stopped (docker start $NAME to bring it back)"; exit 0;;
+  --rollback)
+    guards; [ -s "$PREV_FILE" ] || die "no previous image recorded ($PREV_FILE): nothing to roll back to"
+    PREV="$(cat "$PREV_FILE")"; say "rolling back to $PREV"
+    derive_env; docker image inspect "$PREV" >/dev/null 2>&1 || docker pull "$PREV"
+    start_image "$PREV"; wait_healthy || { "${DC[@]}" logs --tail=40 renderer >&2 || true; die "the previous image did not become healthy either"; }
+    network_checks; say "rolled back to $PREV"; exit 0;;
+  ""|-h|--help) sed -n 2,19p "$0"; exit 2;;
+esac
+
+IMAGE="$1"
+case "$IMAGE" in *:*) ;; *) die "give the image with an explicit tag: ghcr.io/innocent98/luran-sites:sha-<short git sha>";; esac
+case "$IMAGE" in *:latest|*:main|*:master) die "refusing a moving tag: a deploy must name the commit it ships (sha-<short git sha>)";; esac
+
+say "1. guards"; guards; say "  ok: project $PROJECT_EXPECTED, $API running"
+say "2. renderer settings (derived from the API's, no new secret names)"; derive_env
+say "3. image $IMAGE"
+if docker image inspect "$IMAGE" >/dev/null 2>&1; then say "  already on this host (loaded or pulled earlier)"
+else
+  docker pull "$IMAGE" >/dev/null 2>&1 || die "cannot pull $IMAGE. Either log in once (docker login ghcr.io -u <github user> with a read:packages token) or load it from a tarball: docker load < luran-sites.tar.gz"
+  say "  pulled"
+fi
+PREV="$(current_image)"; if [ -n "$PREV" ] && [ "$PREV" != "$IMAGE" ]; then printf '%s\n' "$PREV" > "$PREV_FILE"; say "  previous image recorded for --rollback: $PREV"; fi
+
+say "4. up -d --no-deps renderer"
+start_image "$IMAGE"
+say "5. waiting for health (up to 2 minutes)"
+if ! wait_healthy; then
+  "${DC[@]}" logs --tail=40 renderer >&2 || true
+  if [ -n "${PREV:-}" ] && [ "$PREV" != "$IMAGE" ]; then
+    say "NOT healthy: rolling back to $PREV"; start_image "$PREV"; wait_healthy && say "rolled back; the renderer is running $PREV" || say "the previous image is not healthy either"
+  else
+    "${DC[@]}" stop renderer || true; say "NOT healthy and nothing to roll back to: stopped the renderer so it does not restart-loop"
+  fi
+  die "deploy failed (the lines above are the renderer's own log: a refusal names the settings it did not like)"
+fi
+say "  healthy"
+say "6. internal wiring"
+network_checks || die "the renderer is healthy but the internal wiring is not (see above); run --rollback or fix the env"
+
+# Keep disk bounded: the running image plus the three newest renderer images (rollback needs one).
+{ docker images --format '{{.CreatedAt}}\t{{.Repository}}:{{.Tag}}' | grep -E "luran-sites" | sort -r | tail -n +4 | cut -f2 || true; } | while read -r old; do
+  docker ps -a --format '{{.Image}}' | grep -qx "$old" || docker rmi "$old" >/dev/null 2>&1 || true
+done
+say "DONE: $NAME is running $IMAGE"
+say "Next: smoke test from your laptop (luran-sites repo): SMOKE_SITES_DOMAIN=$(env_get SITES_BASE_DOMAIN) deploy/smoke-staging.sh"
