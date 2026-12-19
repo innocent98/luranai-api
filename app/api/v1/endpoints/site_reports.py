@@ -2,16 +2,23 @@
 
 from __future__ import annotations
 
+import asyncio
+
+import anyio
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi.concurrency import run_in_threadpool
+from loguru import logger
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db
 from app.db.models.site import ReportReason
+from app.services.enhanced_audit_service import EnhancedAuditService
 from app.site_builder import reports
 from app.site_builder.errors import SiteError
 from app.utils.http_rate_limiter import (
     enforce_identifier_limit_nonblocking,
+    site_report_capped_notice_limiter,
     site_report_ip_limiter,
     site_report_site_limiter,
 )
@@ -62,13 +69,53 @@ async def report_site(
     if body.hp:  # a bot: look accepted, store nothing
         return answer
     site = reports.find_site(db, body.site)
-    if site is not None:
-        try:  # past the daily cap the report is dropped, with the same answer: no hint that the site exists
-            await enforce_identifier_limit_nonblocking(site_report_site_limiter, f"site:{site.id}")
-        except HTTPException as exc:
-            if exc.status_code != status.HTTP_429_TOO_MANY_REQUESTS:
-                raise
-            return answer
-    reports.file_report(db, target=body.site, reason=body.reason, details=body.details, ip=ip)
+    if site is None:
+        return answer  # same answer: the form never says whether an address exists
+    visitor = reports.reporter_hash(ip)
+    if reports.already_reported(db, site, visitor):
+        return answer  # a repeat is neither stored nor counted against the site's allowance
+    # The site's daily allowance is charged only for a report that will be stored, one per distinct
+    # visitor (repeats are filtered above). Past it the report is dropped with the same answer, and
+    # staff are told once a day, so a flood can neither hide a site's real reports nor go unseen.
+    try:
+        await enforce_identifier_limit_nonblocking(site_report_site_limiter, f"site:{site.id}")
+    except HTTPException as exc:
+        if exc.status_code != status.HTTP_429_TOO_MANY_REQUESTS:
+            raise
+        await run_in_threadpool(_tell_staff, db, site)
+        return answer
+    reports.add_report(db, site, reason=body.reason, details=body.details, ip_hash=visitor)
     db.commit()
     return answer
+
+
+def _tell_staff(db: Session, site) -> None:
+    """One audit-log entry a day per site (visible to staff): its report allowance was used up."""
+    try:
+        if not anyio.from_thread.run(_notice_due, str(site.id)):
+            return
+        EnhancedAuditService(db).log_action(
+            action_type="site_reports_capped",
+            performed_by_type="system",
+            performed_by_id=None,
+            performed_by_name="Site Builder",
+            target_type="site",
+            target_id=site.id,
+            description=f"Report allowance reached for site {site.slug}: more reports are being dropped",
+            severity="high",
+            metadata={"slug": site.slug, "daily_limit": site_report_site_limiter.max_calls},
+            tenant_id=site.tenant_id,
+        )
+    except Exception:  # noqa: BLE001 - never turn the form's clean answer into a 500
+        logger.exception("could not record the report-cap notice")
+
+
+async def _notice_due(identifier: str) -> bool:
+    loop = asyncio.get_running_loop()
+    if getattr(site_report_capped_notice_limiter, "_bound_loop", loop) is not loop:
+        site_report_capped_notice_limiter._redis = None  # its client belonged to a dead event loop
+    site_report_capped_notice_limiter._bound_loop = loop
+    try:
+        return await site_report_capped_notice_limiter.try_acquire(identifier)
+    except Exception:  # noqa: BLE001
+        return False

@@ -342,31 +342,50 @@ def test_a_bad_report_is_refused(pg_client, public_api_settings):
     )
 
 
-def test_reports_are_capped_per_visitor_and_per_site(
-    pg_client, db_session, monkeypatch, public_api_settings
-):
-    from app.utils.http_rate_limiter import site_report_ip_limiter, site_report_site_limiter
+def test_reports_are_capped_per_visitor(pg_client, db_session, monkeypatch, public_api_settings):
+    from app.utils.http_rate_limiter import site_report_ip_limiter
 
     _, _, _, site = published_site(pg_client, db_session)
     monkeypatch.setattr(site_report_ip_limiter, "max_calls", 2)
     assert _report(pg_client, site["slug"]).status_code == 202
     assert _report(pg_client, site["slug"]).status_code == 202
     r = _report(pg_client, site["slug"])
-    assert (
-        r.status_code == 429
-        and r.json()["code"] == "rate_limited"
-        and r.headers["Retry-After"] == "3600"
-    )
+    assert r.status_code == 429 and r.json()["code"] == "rate_limited"
+    assert r.headers["Retry-After"] == "3600"
 
-    # the per-site cap drops quietly, with the same answer (it must not reveal that the site exists)
-    monkeypatch.setattr(site_report_ip_limiter, "max_calls", 50)
-    monkeypatch.setattr(site_report_site_limiter, "max_calls", 1)
-    pg_client.app  # noqa: B018 - the client is shared; use a second site to avoid the per-visitor dedupe
-    _, _, _, other = published_site(pg_client, db_session, name="Second Business")
-    before = db_session.query(SiteReport).count()
-    assert _report(pg_client, other["slug"]).status_code == 202
-    assert _report(pg_client, other["slug"], "spam").status_code == 202
-    assert db_session.query(SiteReport).count() == before + 1
+
+def test_the_site_allowance_is_spent_only_by_stored_reports_and_staff_are_told(
+    pg_client, db_session, monkeypatch, public_api_settings
+):
+    """Review finding: repeats and bots must not be able to burn a site's daily allowance, and a
+    flood that does use it up must be visible to staff instead of silently dropping reports."""
+    from app.db.models.audit import AuditLog
+    from app.site_builder import reports
+    from app.utils.http_rate_limiter import site_report_ip_limiter, site_report_site_limiter
+
+    tenant, _, _, site = published_site(pg_client, db_session)
+    monkeypatch.setattr(site_report_site_limiter, "max_calls", 2)
+    monkeypatch.setattr(
+        site_report_ip_limiter, "max_calls", 100
+    )  # one test client, many "visitors"
+    # one visitor sending the same report many times: repeats are not charged
+    monkeypatch.setattr(reports, "reporter_hash", lambda ip: "a" * 64)
+    for _ in range(5):
+        assert _report(pg_client, site["slug"]).status_code == 202
+    assert db_session.query(SiteReport).count() == 1
+    assert (
+        _report(pg_client, site["slug"], hp="bot").status_code == 202
+    )  # a bot costs nothing either
+    # two more distinct visitors: the second one fits (1 + 1 = 2 allowed), the third is dropped
+    monkeypatch.setattr(reports, "reporter_hash", lambda ip: "b" * 64)
+    assert _report(pg_client, site["slug"]).status_code == 202
+    monkeypatch.setattr(reports, "reporter_hash", lambda ip: "c" * 64)
+    assert _report(pg_client, site["slug"]).json()["data"]["status"] == "received"
+    monkeypatch.setattr(reports, "reporter_hash", lambda ip: "d" * 64)
+    assert _report(pg_client, site["slug"]).status_code == 202
+    assert db_session.query(SiteReport).count() == 2  # the allowance, no more
+    notes = db_session.query(AuditLog).filter(AuditLog.action == "site_reports_capped").all()
+    assert len(notes) == 1 and notes[0].tenant_id == tenant.id  # once a day, not per dropped report
 
 
 def test_staff_list_and_resolve_reports(

@@ -49,27 +49,26 @@ def find_site(db: Session, target: str) -> Site | None:
     return None
 
 
-def file_report(
-    db: Session, *, target: str, reason: ReportReason, details: str | None, ip: str
-) -> bool:
-    """Store a report. False when it was not stored (unknown site, a repeat from the same visitor):
-    the caller answers the same either way."""
-    site = find_site(db, target)
-    if site is None:
-        return False
-    ip_hash = reporter_hash(ip)
+def already_reported(db: Session, site: Site, ip_hash: str) -> bool:
+    """The same visitor reported the same site in the last day (a repeat is not stored, and must not
+    use up the site's daily allowance of reports)."""
     since = datetime.now(UTC) - timedelta(days=1)
-    again = db.execute(
-        select(func.count())
-        .select_from(SiteReport)
-        .where(
-            SiteReport.site_id == site.id,
-            SiteReport.reporter_ip_hash == ip_hash,
-            SiteReport.created_at >= since,
-        )
-    ).scalar_one()
-    if again:
-        return False
+    return bool(
+        db.execute(
+            select(func.count())
+            .select_from(SiteReport)
+            .where(
+                SiteReport.site_id == site.id,
+                SiteReport.reporter_ip_hash == ip_hash,
+                SiteReport.created_at >= since,
+            )
+        ).scalar_one()
+    )
+
+
+def add_report(
+    db: Session, site: Site, *, reason: ReportReason, details: str | None, ip_hash: str
+) -> None:
     text = " ".join((details or "").split())[:MAX_DETAILS] or None
     db.add(
         SiteReport(
@@ -81,7 +80,6 @@ def file_report(
         )
     )
     db.flush()
-    return True
 
 
 def _view(r: SiteReport, site: Site | None) -> dict:

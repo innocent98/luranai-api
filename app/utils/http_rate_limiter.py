@@ -503,6 +503,13 @@ site_report_site_limiter = RedisRateLimiter(
     window_seconds=86400,
 )
 
+# One staff notice per site per day when its report allowance is used up.
+site_report_capped_notice_limiter = RedisRateLimiter(
+    key_prefix="http_site_report_capped_notice",
+    max_calls=1,
+    window_seconds=86400,
+)
+
 # Site Builder preview tokens: a token is a credential to read a draft, so minting is capped per user.
 site_preview_rate_limiter = RedisRateLimiter(
     key_prefix="http_site_preview",

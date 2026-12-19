@@ -223,7 +223,7 @@ cache-control: no-store
 }
 ```
 
-The answer is identical whether or not the site exists, and whether or not the report was stored: the form cannot be used to find out which addresses are taken. **Show the same "thank you" every time.** The same visitor reporting the same site again the same day is stored once (verified live: two posts, one row). A site gets at most 50 reports a day, further ones are dropped with the same 202.
+The answer is identical whether or not the site exists, and whether or not the report was stored: the form cannot be used to find out which addresses are taken. **Show the same "thank you" every time.** The same visitor reporting the same site again the same day is stored once (verified live: two posts, one row). A site gets at most 50 stored reports a day (one per distinct visitor; repeats and honeypot hits do not count); further ones are dropped with the same 202, and staff see one `site_reports_capped` audit-log entry a day (tests only, NOT LIVE).
 
 *Capture `11-report-honeypot-looks-accepted.json`. Nothing is stored.*
 
