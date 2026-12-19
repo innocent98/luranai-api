@@ -224,6 +224,76 @@ def test_a_worker_5xx_is_retried_once(status):
     assert check(gate(w)).status == "unavailable" and len(w.requests) == 2
 
 
+def _pt(req: httpx.Request) -> str:
+    return parse_qs(urlsplit(json.loads(req.content)["renderUrl"]).query)["pt"][0]
+
+
+def _single_use_worker(final=None):
+    """A worker in front of a renderer with PREVIEW_SINGLE_USE=1: it answers 502 `preview_unavailable`
+    for a preview token it has already redeemed, and (here) for the first call whatever the token.
+    """
+    seen: set[str] = set()
+    calls: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        pt = _pt(request)
+        if pt in seen or len(calls) == 1:
+            seen.add(pt)
+            return httpx.Response(502, json={"error": "preview_unavailable", "reason": "x"})
+        seen.add(pt)
+        return httpx.Response(200, json=final or report())
+
+    return handler, calls
+
+
+def test_a_retry_after_a_5xx_carries_a_fresh_preview_token(preview_key):
+    handler, calls = _single_use_worker()
+    assert check(gate(handler)).status == "passed"  # the same URL again would have been refused
+    assert len(calls) == 2
+    first, second = (_pt(c) for c in calls)
+    assert first != second
+    for token in (first, second):
+        claims = jwt.decode(
+            token, preview_key.public_key(), algorithms=["EdDSA"], audience="luran-renderer-preview"
+        )
+        assert claims["sub"] == str(SITE) and claims["ver"] == str(VERSION)
+    assert (
+        jwt.decode(first, options={"verify_signature": False})["jti"]
+        != jwt.decode(second, options={"verify_signature": False})["jti"]
+    )
+
+
+@pytest.mark.parametrize(
+    "first", [(429, {"error": "queue full"}), httpx.ConnectError("refused"), (503, {"error": "x"})]
+)
+def test_every_retry_mints_a_new_link(first):
+    w = Worker(first, (200, report()))
+    assert check(gate(w)).status == "passed" and len(w.requests) == 2
+    assert _pt(w.requests[0]) != _pt(w.requests[1])
+
+
+def test_a_502_that_persists_is_still_unavailable_after_one_retry():
+    w = Worker((502, {"error": "preview_unavailable"}))
+    assert check(gate(w)).status == "unavailable" and len(w.requests) == 2
+    assert _pt(w.requests[0]) != _pt(w.requests[1])
+
+
+def test_a_retry_that_cannot_sign_a_new_link_fails_closed(monkeypatch):
+    real = qa.preview.mint_url
+    calls = {"n": 0}
+
+    def flaky(*a, **kw):
+        calls["n"] += 1
+        if calls["n"] > 1:
+            raise RuntimeError("key unavailable")
+        return real(*a, **kw)
+
+    monkeypatch.setattr(qa.preview, "mint_url", flaky)
+    w = Worker((502, {"error": "preview_unavailable"}), (200, report()))
+    assert check(gate(w)).status == "unavailable" and len(w.requests) == 1
+
+
 def test_a_refused_connection_is_retried_once():
     w = Worker(httpx.ConnectError("refused"), (200, report()))
     assert check(gate(w)).status == "passed" and len(w.requests) == 2

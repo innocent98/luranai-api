@@ -224,11 +224,25 @@ class HttpQaGate:
                 "site QA: could not build the draft's preview URL ({})", type(exc).__name__, **tag
             )
             return QaVerdict("unavailable")
-        verdict = self._call(endpoint, render_url, tag)
+        # A retry needs a NEW preview link: the worker redeems the token once per call, and with the
+        # renderer's PREVIEW_SINGLE_USE=1 a second redemption of the same token is always refused
+        # (502 `preview_unavailable`), so re-sending the same URL can only fail again.
+        verdict = self._call(
+            endpoint,
+            render_url,
+            tag,
+            remint=lambda: preview.mint_url(site_id, slug, version_id, "/")["url"],
+        )
         return verdict
 
-    def _call(self, endpoint: str, render_url: str, tag: dict[str, str]) -> QaVerdict:
-        body = {"renderUrl": render_url, "viewports": VIEWPORTS, "maxPages": MAX_PAGES}
+    def _call(
+        self,
+        endpoint: str,
+        render_url: str,
+        tag: dict[str, str],
+        remint: Callable[[], str] | None = None,
+    ) -> QaVerdict:
+        """`render_url` is used for the first attempt; every retry asks `remint` for a fresh one."""
         headers = {
             "Authorization": f"Bearer {self._token}",
             "Accept": "application/json",
@@ -241,6 +255,19 @@ class HttpQaGate:
         outcome = "transport_error"
         for attempt in range(1, self._max_attempts + 1):
             delay = 0.0
+            if attempt > 1 and remint is not None:
+                try:
+                    render_url = remint()
+                except Exception as exc:  # noqa: BLE001 - cannot sign a new link: fail closed
+                    logger.error(
+                        "site QA: could not mint a fresh preview link for attempt {} ({})",
+                        attempt,
+                        type(exc).__name__,
+                        **tag,
+                    )
+                    self._breaker.failure()
+                    return QaVerdict("unavailable")
+            body = {"renderUrl": render_url, "viewports": VIEWPORTS, "maxPages": MAX_PAGES}
             try:
                 status, raw = self._post(
                     endpoint, body, headers, min(self._timeout, deadline - self._clock())
