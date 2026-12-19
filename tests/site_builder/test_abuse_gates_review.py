@@ -289,3 +289,23 @@ def test_actioned_is_accepted_once_the_site_is_suspended(
         f"{ADMIN}/reports/{rid}/resolve", json={"action": "actioned"}, headers=headers
     )
     assert r.status_code == 200 and r.json()["data"]["status"] == "actioned", r.text
+
+
+# --- automated security review of the matcher rewrite -------------------------------------------
+
+
+def test_a_brand_after_the_first_300_characters_is_still_found():
+    assert brands.find("x " * 400 + "PayPal Login")  # far past one chunk
+    assert brands.find(("x " * 148) + "Pay Pal")  # spread across words at a chunk edge
+    assert brands.find("a" * 100_000) == []  # the scan is bounded
+
+
+def test_repeated_words_do_not_hide_a_name_spread_across_words():
+    assert brands.find("pay pay pal")  # "paypal" still sits in the joined words
+    assert brands.find("pa pa pa ypal x pay x pay pal")
+
+
+def test_the_cache_is_keyed_on_a_chunk_not_the_whole_text():
+    brands._find.cache_clear()
+    brands.find("y" * 5000)
+    assert brands._find.cache_info().currsize <= 5000 // 200 + 1  # chunks, not one 5000-char key

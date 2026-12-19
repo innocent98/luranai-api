@@ -44,7 +44,9 @@ from uuid import UUID
 
 from app.core.config import settings
 
-MAX_TEXT = 300  # identity fields are short; a longer text is cut (cost stays bounded)
+MAX_TEXT = 300  # one scanned chunk; longer texts are scanned chunk by chunk, overlapping
+OVERLAP = 100  # a name spread over several words never straddles a chunk edge unseen
+MAX_SCANNED = 20_000  # characters scanned per text; every schema field is far shorter
 
 # Distinctive names of six or more letters: inside a word, across a few words, one letter off.
 STRICT = frozenset(
@@ -110,7 +112,7 @@ def _canon(letters: str) -> str:
 
 def _tokens(text: str) -> list[str]:
     """The words of `text` as brand matching sees them (see the module docstring)."""
-    text = unicodedata.normalize("NFKC", text[:MAX_TEXT]).lower().translate(_CONFUSABLES)
+    text = unicodedata.normalize("NFKC", text).lower().translate(_CONFUSABLES)
     text = text.translate(_APOSTROPHES)
     text = "".join(
         c for c in unicodedata.normalize("NFD", text) if unicodedata.category(c) not in _DROP
@@ -128,7 +130,7 @@ def _tokens(text: str) -> list[str]:
         run = []
         if w:
             words.append(w)
-    return [_canon(w) for w in dict.fromkeys(words)]
+    return [_canon(w) for w in words]  # in order, repeats kept: joined windows need them
 
 
 def _within_one(a: str, b: str) -> bool:
@@ -190,15 +192,16 @@ def _soft_trusted(words: list[str]) -> bool:
 
 @lru_cache(maxsize=50_000)
 def _find(text: str, soft: bool) -> tuple[str, ...]:
-    words = _tokens(text)
-    if not words or (soft and not _soft_trusted(words)):
+    sequence = _tokens(text)
+    if not sequence or (soft and not _soft_trusted(sequence)):
         return ()
+    words = list(dict.fromkeys(sequence))  # per-word checks need each word once
     hits: dict[str, None] = {}
     # (a) distinctive names: inside a word, across a few neighbouring words, or one letter off
     windows = [
-        "".join(words[i : i + n])
+        "".join(sequence[i : i + n])
         for n in range(2, _WINDOW + 1)
-        for i in range(0, len(words) - n + 1)
+        for i in range(0, len(sequence) - n + 1)
     ]
     squeezed = [
         _RUNS.sub(r"\1", w) for w in words if _RUNS.sub(r"\1", w) not in _ORDINARY
@@ -236,7 +239,15 @@ def find(text: str | None, *, soft: bool = False) -> list[str]:
     Support")."""
     if not text or not isinstance(text, str):
         return []
-    return list(_find(text, soft))
+    # The cache is keyed on a chunk of at most MAX_TEXT characters, never on the whole text, and the
+    # whole text (up to MAX_SCANNED) is scanned: a name placed late in a long field is still found.
+    text = text[:MAX_SCANNED]
+    step = MAX_TEXT - OVERLAP
+    hits: dict[str, None] = {}
+    for start in range(0, max(1, len(text) - OVERLAP), step):
+        for brand in _find(text[start : start + MAX_TEXT], soft):
+            hits[brand] = None
+    return list(hits)
 
 
 @dataclass(frozen=True)

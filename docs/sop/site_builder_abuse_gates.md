@@ -31,6 +31,7 @@ Free hosting is a phishing venue ("paypa1-login", "gtbankng", "firs-tax-refund")
 | L9 joined-text false positives ("Big Mail", "Magic Cloud", "Forgot Vendor") | Brand names are matched inside a word, or across neighbouring words only for distinctive names; short names need a whole word. "Goggles" is listed as an ordinary word |
 | L10 resolve not audited | `site_report_resolved` audit entry (admin, site status, note). `actioned` needs the site suspended, or a note saying what was done instead (409 `site_not_suspended`) |
 | L11 sync DB in an async route | `report_site` is a plain `def` (threadpool); the Redis limiters run on the event loop through `anyio.from_thread.run` |
+| Automated security review of the rewrite | A long field was cut at 300 characters before matching (a brand after it passed), repeated words were dropped before the joined-word windows, and the match cache was keyed on the whole text. Now the text (up to 20,000 characters) is scanned in overlapping 300-character chunks, windows are built from the full word sequence, and the cache key is a chunk |
 | L12 audit overstated | Corrected above and in `account_state.py` |
 
 ### Account-state audit (the B5 item)
