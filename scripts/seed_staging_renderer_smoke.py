@@ -8,7 +8,7 @@ Why a script and not the builder: the Site Builder stays OFF on staging (SITE_BU
 so, and the tenant API behind it answers 503. The renderer's read API (`/public/sites/*`) is deliberately NOT behind that
 switch, so rows written here are served as they would be after a real publish. Nothing here switches the builder on.
 
-Safe to repeat (idempotent) and refuses to run anywhere but staging:
+Safe to repeat (idempotent) and refuses to run anywhere but ENVIRONMENT=staging (an allowlist):
 
   docker exec -i luran_staging_api python - < scripts/seed_staging_renderer_smoke.py
 
@@ -90,17 +90,22 @@ def build_spec(slug: str) -> dict:
 
 
 def _refuse_unless_staging() -> None:
+    """An ALLOWLIST: only ENVIRONMENT=staging, never "anything that is not production" (a mistyped or new environment name, or an
+    unset one, must not be able to write smoke tenants into a real database)."""
     from app.core.config import settings
 
     env = (settings.ENVIRONMENT or "").strip().lower()
-    if env in ("production", "prod", ""):
+    if env != "staging":
         sys.exit(
-            f"refusing to run: ENVIRONMENT is '{env or 'unset'}', this script is for staging only"
+            f"refusing to run: ENVIRONMENT is '{env or 'unset'}', this script runs on staging only (ENVIRONMENT=staging)"
         )
-    if not (settings.SITES_BASE_DOMAIN or "").strip():
+    base = (settings.SITES_BASE_DOMAIN or "").strip().lower()
+    if not base:
         sys.exit(
             "refusing to run: SITES_BASE_DOMAIN is empty (the sites would have no public host)"
         )
+    if base == "beyrictech.com" or base.endswith(".beyrictech.com"):
+        sys.exit("refusing to run: beyrictech.com is never a tenant-sites domain")
 
 
 def _ensure_tenant(db):

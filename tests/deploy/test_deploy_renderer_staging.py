@@ -29,7 +29,8 @@ case "$1" in
   ps) echo "luran_staging_api"; exit 0;;
   image) exit 0;;
   pull) exit "${STUB_PULL_EXIT:-0}";;
-  images|rmi) exit 0;;
+  images) [ -n "${STUB_IMAGES:-}" ] && printf '%b' "$STUB_IMAGES"; exit 0;;
+  rmi) exit 0;;
   network)
     case "$2" in
       inspect)
@@ -314,3 +315,77 @@ def test_attach_if_exists_is_a_noop_before_the_first_deploy_and_reattaches_after
         in log.read_text()
     )
     assert "up -d" not in log.read_text()  # never starts anything
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "ghcr.io/innocent98/luran-sites:latest",
+        "ghcr.io/innocent98/luran-sites:main",
+        "ghcr.io/innocent98/luran-sites",
+        "ghcr.io/innocent98/luran-sites:sha-abc12",  # fewer than 7 hex
+        "ghcr.io/innocent98/luran-sites:sha-ABCDEF1",  # not lowercase hex
+        "ghcr.io/innocent98/luran-sites@sha256:abc",  # short digest
+        "ghcr.io/someone-else/luran-sites:sha-abc1234",
+        "evil.example/innocent98/luran-sites:sha-abc1234",
+        "ghcr.io/innocent98/luran-sites:sha-abc1234 --privileged",
+        "--rm",
+        "-v",
+    ],
+)
+def test_only_a_sha_tag_or_a_digest_of_our_repository_is_accepted(tmp_path, bad):
+    root, env, log = stack(tmp_path)
+    code, out = run(root, env, bad)
+    assert code != 0 and ("refusing" in out or "unknown option" in out), out
+    calls = log.read_text()
+    assert (
+        "up -d" not in calls and "docker pull" not in calls and "docker image inspect" not in calls
+    )
+
+
+def test_a_digest_reference_deploys_and_is_recorded(tmp_path):
+    root, env, log = stack(tmp_path)
+    ref = "ghcr.io/innocent98/luran-sites@sha256:" + "a" * 64
+    code, out = run(root, env, ref)
+    assert code == 0, out
+    assert f"RENDERER_IMAGE={ref}" in log.read_text()
+    assert ref in (root / ".renderer-deploys.log").read_text()
+
+
+def test_every_compose_call_pins_the_project(tmp_path):
+    root, env, log = stack(tmp_path, running=PREV)
+    code, out = run(root, env, IMAGE)
+    assert code == 0, out
+    compose_calls = [c for c in log.read_text().splitlines() if c.startswith("docker compose")]
+    assert compose_calls and all(
+        c.startswith("docker compose -p luran_staging ") for c in compose_calls
+    )
+
+
+def test_cleanup_never_removes_the_rollback_image(tmp_path):
+    # The renderer that runs now was pulled by digest and is the OLDEST image on the host: it has no tag, and it is what --rollback needs.
+    keep = "ghcr.io/innocent98/luran-sites@sha256:" + "b" * 64
+    root, env, log = stack(tmp_path, running=keep)
+    rows = [
+        f"2026-12-{20 - i:02d} 10:00:00 +0000 UTC\tghcr.io/innocent98/luran-sites\tsha-{i:07d}\tsha256:{'0' * 64}"
+        for i in range(1, 8)
+    ]
+    rows.append(
+        "2026-01-01 10:00:00 +0000 UTC\tghcr.io/innocent98/luran-sites\t<none>\tsha256:" + "b" * 64
+    )
+    env["STUB_IMAGES"] = "\n".join(rows) + "\n"
+    code, out = run(root, env, IMAGE)
+    assert code == 0, out
+    assert (root / ".renderer-previous-image").read_text().strip() == keep
+    removed = [
+        c.split(" ", 2)[2] for c in log.read_text().splitlines() if c.startswith("docker rmi ")
+    ]
+    assert keep not in removed and IMAGE not in removed
+    assert "ghcr.io/innocent98/luran-sites:sha-0000007" in removed  # an old unused one still goes
+
+
+def test_a_garbage_previous_image_file_is_refused_on_rollback(tmp_path):
+    root, env, log = stack(tmp_path, previous="evil.example/x:latest --privileged")
+    code, out = run(root, env, "--rollback")
+    assert code != 0 and "not a luran-sites sha tag or digest" in out
+    assert "up -d" not in log.read_text()

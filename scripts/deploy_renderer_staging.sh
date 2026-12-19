@@ -3,6 +3,8 @@
 # user that runs docker. Nothing here prints a secret: it reports variable NAMES, pass/fail and HTTP status codes only.
 #
 #   scripts/deploy_renderer_staging.sh ghcr.io/innocent98/luran-sites:sha-<short git sha>     deploy that image
+#   scripts/deploy_renderer_staging.sh ghcr.io/innocent98/luran-sites@sha256:<digest>          ...or by digest (what CI prints: the exact tested bytes)
+#   Only those two shapes are accepted; anything else, or an argument starting with '-', is refused before anything runs.
 #   scripts/deploy_renderer_staging.sh --rollback                                   back to the image that ran before the last deploy
 #   scripts/deploy_renderer_staging.sh --stop                                       stop the renderer (visitors then get 502 from nginx; the API is unaffected)
 #   scripts/deploy_renderer_staging.sh --status                                     what is running, its health, and the two network checks
@@ -28,7 +30,11 @@ NET="${PROJECT_EXPECTED}_renderer_net"
 PREV_FILE=".renderer-previous-image"
 ENV_FILE=".env"
 RENDERER_ENV=".env.renderer"
-DC=(docker compose --env-file "$ENV_FILE" -f docker-compose.prod.yml -f docker-compose.renderer.yml)
+DEPLOY_LOG=".renderer-deploys.log"
+# -p pins the project: a stray COMPOSE_PROJECT_NAME in the caller's shell can never point these commands at another stack.
+DC=(docker compose -p "$PROJECT_EXPECTED" --env-file "$ENV_FILE" -f docker-compose.prod.yml -f docker-compose.renderer.yml)
+IMAGE_RE='^ghcr\.io/innocent98/luran-sites(:sha-[0-9a-f]{7,40}|@sha256:[0-9a-f]{64})$'
+valid_image() { printf '%s' "$1" | grep -Eq "$IMAGE_RE"; }
 
 say()  { printf '%s\n' "$*"; }
 die()  { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
@@ -147,16 +153,17 @@ case "${1:-}" in
     "${DC[@]}" stop renderer; say "renderer stopped (docker start $NAME to bring it back)"; exit 0;;
   --rollback)
     guards; [ -s "$PREV_FILE" ] || die "no previous image recorded ($PREV_FILE): nothing to roll back to"
-    PREV="$(cat "$PREV_FILE")"; say "rolling back to $PREV"
+    PREV="$(cat "$PREV_FILE")"; valid_image "$PREV" || die "$PREV_FILE holds something that is not a luran-sites sha tag or digest: refusing"
+    say "rolling back to $PREV"
     derive_env; ensure_network; docker image inspect "$PREV" >/dev/null 2>&1 || docker pull "$PREV"
     start_image "$PREV"; wait_healthy || { "${DC[@]}" logs --tail=40 renderer >&2 || true; die "the previous image did not become healthy either"; }
     network_checks; say "rolled back to $PREV"; exit 0;;
-  ""|-h|--help) sed -n 2,21p "$0"; exit 2;;
+  ""|-h|--help) sed -n 2,23p "$0"; exit 2;;
 esac
 
 IMAGE="$1"
-case "$IMAGE" in *:*) ;; *) die "give the image with an explicit tag: ghcr.io/innocent98/luran-sites:sha-<short git sha>";; esac
-case "$IMAGE" in *:latest|*:main|*:master) die "refusing a moving tag: a deploy must name the commit it ships (sha-<short git sha>)";; esac
+case "$IMAGE" in -*) die "unknown option $IMAGE (see --help)";; esac
+valid_image "$IMAGE" || die "refusing '$IMAGE': give ghcr.io/innocent98/luran-sites:sha-<7 to 40 hex chars of the git commit> or ghcr.io/innocent98/luran-sites@sha256:<64 hex> (no moving tags, no other repositories)"
 
 say "1. guards"; guards; say "  ok: project $PROJECT_EXPECTED, $API running"
 say "2. renderer settings (derived from the API's, no new secret names)"; derive_env
@@ -182,12 +189,20 @@ if ! wait_healthy; then
   die "deploy failed (the lines above are the renderer's own log: a refusal names the settings it did not like)"
 fi
 say "  healthy"
+DIGEST="$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$IMAGE" 2>/dev/null | head -1 || true)"
+printf '%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$IMAGE" "${DIGEST:-no-registry-digest}" >> "$DEPLOY_LOG"
+say "  recorded in $DEPLOY_LOG: ${DIGEST:-no registry digest (image was loaded from a tarball)}"
 say "6. internal wiring"
 network_checks || die "the renderer is healthy but the internal wiring is not (see above); run --rollback or fix the env"
 
-# Keep disk bounded: the running image plus the three newest renderer images (rollback needs one).
-{ docker images --format '{{.CreatedAt}}\t{{.Repository}}:{{.Tag}}' | grep -E "luran-sites" | sort -r | tail -n +4 | cut -f2 || true; } | while read -r old; do
-  docker ps -a --format '{{.Image}}' | grep -qx "$old" || docker rmi "$old" >/dev/null 2>&1 || true
+# Keep disk bounded: the running image, the image --rollback needs, and the three newest renderer images are kept; the rest go.
+# Never touches an image a container uses or the one named in $PREV_FILE (a digest-pulled image has no tag, so it is named repo@digest).
+KEEP="$(docker ps -a --format '{{.Image}}' 2>/dev/null || true)
+$(cat "$PREV_FILE" 2>/dev/null || true)
+$IMAGE"
+{ docker images --digests --format '{{.CreatedAt}}\t{{.Repository}}\t{{.Tag}}\t{{.Digest}}' 2>/dev/null | awk -F'\t' '$2=="ghcr.io/innocent98/luran-sites" || $2=="luran-sites"' | sort -r | tail -n +4 \
+    | awk -F'\t' '{ if ($3=="<none>") print $2"@"$4; else print $2":"$3 }' || true; } | while read -r old; do
+  printf '%s\n' "$KEEP" | grep -qxF "$old" || docker rmi "$old" >/dev/null 2>&1 || true
 done
 say "DONE: $NAME is running $IMAGE"
 say "Next: smoke test from your laptop (luran-sites repo): SMOKE_SITES_DOMAIN=$(env_get SITES_BASE_DOMAIN) deploy/smoke-staging.sh"

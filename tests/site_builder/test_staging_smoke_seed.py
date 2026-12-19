@@ -24,14 +24,25 @@ def test_the_seed_spec_is_a_valid_site_for_every_slug():
         assert spec_errors(seed_mod.build_spec(slug)) == []
 
 
-def test_the_seed_refuses_production_and_a_missing_sites_domain(monkeypatch):
-    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+@pytest.mark.parametrize(
+    "env", ["production", "prod", "", "test", "development", "stagingx", "preview", "Production"]
+)
+def test_the_seed_refuses_every_environment_but_staging(monkeypatch, env):
+    monkeypatch.setattr(settings, "ENVIRONMENT", env)
+    monkeypatch.setattr(settings, "SITES_BASE_DOMAIN", "staging-sites.example")
     with pytest.raises(SystemExit, match="staging only"):
         seed_mod._refuse_unless_staging()
-    monkeypatch.setattr(settings, "ENVIRONMENT", "staging")
+
+
+def test_the_seed_refuses_a_missing_or_forbidden_sites_domain_and_accepts_staging(monkeypatch):
+    monkeypatch.setattr(settings, "ENVIRONMENT", " Staging ")
     monkeypatch.setattr(settings, "SITES_BASE_DOMAIN", "")
-    with pytest.raises(SystemExit, match="SITES_BASE_DOMAIN"):
+    with pytest.raises(SystemExit, match="SITES_BASE_DOMAIN is empty"):
         seed_mod._refuse_unless_staging()
+    for bad in ("beyrictech.com", "sites.BeyricTech.com"):
+        monkeypatch.setattr(settings, "SITES_BASE_DOMAIN", bad)
+        with pytest.raises(SystemExit, match="beyrictech.com"):
+            seed_mod._refuse_unless_staging()
     monkeypatch.setattr(settings, "SITES_BASE_DOMAIN", "staging-sites.example")
     seed_mod._refuse_unless_staging()  # does not exit
 
