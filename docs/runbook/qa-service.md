@@ -4,6 +4,9 @@ Audience: Adebayo (owner) for the steps marked **OWNER** (the VM, DNS, a certifi
 
 ## 0. What it is
 
+> **DO NOT set `SITE_QA_GATE=enforce` against a live worker until two things have happened: (1) the worker fix for drafts has landed in luran-sites (today the worker drops `?preview=1&pt=` on its first navigation, so the **draft is never rendered**, and luran-sites #14 blocks document loads), and (2) a real **draft round trip** has been captured: publish a draft that differs from the published version, with a deliberate defect only in the draft, and see `qa_blocked` name it.** Until then a green QA verdict is a verdict on the wrong page. Section 9 below is the checklist for that.
+
+
 ```
 publish ─> API (SITE_QA_GATE=enforce) ──https + Bearer secret──> QA VM (own host, 2 vCPU / 4 GB)
            mints a 15-min signed preview URL                      TLS front (Caddy) ─> QA worker (Playwright + Chromium, 1 job at a time)
@@ -160,6 +163,8 @@ Checks 8 and 9 are the proof that the network layer, not only the worker's own f
 
 ## 9. Before `SITE_BUILDER_ENABLED=true` anywhere
 
+**First:** the worker draft fix is merged and deployed, and a draft round trip is captured (the box at the top of this runbook). `SITE_BUILDER_ENABLED=true` in **any deployed environment** (not only production) now also needs `SITE_QA_GATE=enforce`, an https `SITE_QA_URL` and a 32+ character `SITE_QA_TOKEN`, or the API refuses to start.
+
 All of section 8 green on staging; the cloud firewall inbound and outbound rules in place and screenshotted; `SITE_QA_GATE=enforce` on staging for at least one real publish and one blocked publish; the lead has the production secret, URL and a second VM (or the same pattern) ready. Production repeats sections 2 to 8 with its own VM, secret and sites domain.
 
 ## 10. Operate
@@ -188,5 +193,5 @@ All of section 8 green on staging; the cloud firewall inbound and outbound rules
 2. luran-sites: accept two secrets (`QA_TOKEN` and `QA_TOKEN_NEXT`) so rotation has no failing window.
 3. luran-sites: confirm the worker's multi-page crawl of a **draft** (preview token on every page, or a cookie) and that it never writes `pt=` into logs or reports.
 4. luran-sites: the renderer's single-use preview token (`jti`) and signed `started_at` (already on the lead's list) matter more now that a QA call carries one.
-5. API: a second QA address for capacity; release the database session before the QA call (the publish request holds a transaction for up to 100 s while it waits).
+5. API: a second QA address for capacity. (The database transaction is already released before the QA call; the publish request still holds one threadpool thread for up to 100 s, so at most about 40 publishes can be waiting on QA at once, the server's default thread pool. The 40-a-day-per-tenant and 20-a-minute-per-user caps keep that far away.)
 6. A forward proxy with a hostname allow-list in place of the IP list, if the image hosts prove too slippery.

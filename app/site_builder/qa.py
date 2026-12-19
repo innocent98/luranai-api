@@ -383,6 +383,13 @@ def require_pass(*, site_id: UUID, slug: str, version_id: UUID) -> QaVerdict | N
     try:
         verdict = gate.check(site_id=site_id, slug=slug, version_id=version_id)
     except Exception:  # noqa: BLE001 - a crashing gate is "unavailable", never "passed"
+        # Logged with its traceback (the log sinks run with diagnose=False, so no variable values, and
+        # `HttpQaGate` keeps its secret out of every message it builds); never silent.
+        logger.exception(
+            "site QA: the gate raised; answering unavailable",
+            site_id=str(site_id),
+            version_id=str(version_id),
+        )
         verdict = QaVerdict("unavailable")
     if verdict.status == "passed":
         return verdict

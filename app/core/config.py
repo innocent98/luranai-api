@@ -642,20 +642,21 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _site_builder_needs_the_qa_gate_in_production(self) -> "Settings":
-        """The Site Builder must not be switched on in production with the publish-time QA gate off:
-        a site would go live without the quality check. Refused at startup."""
-        if self.ENVIRONMENT.strip().lower() not in ("production", "prod"):
+        """The Site Builder must not be switched on in any deployed environment (production, staging,
+        anything not dev/test) with the publish-time QA gate off: a site would go live without the
+        quality check. Refused at startup."""
+        if self.ENVIRONMENT.strip().lower() in _UNDEPLOYED_ENVIRONMENTS:
             return self
         if self.SITE_BUILDER_ENABLED and (self.SITE_QA_GATE or "").strip().lower() == "off":
             raise ValueError(
-                "SITE_BUILDER_ENABLED=true needs SITE_QA_GATE=enforce in production "
+                "SITE_BUILDER_ENABLED=true needs SITE_QA_GATE=enforce outside dev and test "
                 "(the publish-time quality check must be on)"
             )
         if self.SITE_BUILDER_ENABLED:
             url = (self.SITE_QA_URL or "").strip().lower()
             if not url.startswith("https://") or len((self.SITE_QA_TOKEN or "").strip()) < 32:
                 raise ValueError(
-                    "SITE_BUILDER_ENABLED=true in production needs SITE_QA_URL (https) and a "
+                    "SITE_BUILDER_ENABLED=true outside dev and test needs SITE_QA_URL (https) and a "
                     "SITE_QA_TOKEN of at least 32 characters (the QA worker is called over HTTPS "
                     "with a shared secret)"
                 )

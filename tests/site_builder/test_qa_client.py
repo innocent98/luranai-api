@@ -383,12 +383,10 @@ def test_a_blocked_report_becomes_the_422_the_owner_sees(monkeypatch):
 # --- production startup check --------------------------------------------------------------------
 
 
-def _production(**over):
+def _production(environment="production", **over):
     base = settings.model_dump()
-    base.update(
-        ENVIRONMENT="production", SITE_RENDERER_KEYS="k" * 40, CARD_FINGERPRINT_KEY="f" * 40
-    )
-    base.update(SITE_BUILDER_ENABLED=True, SITE_QA_GATE="enforce", **over)
+    base.update(ENVIRONMENT=environment, SITE_RENDERER_KEYS="k" * 40, CARD_FINGERPRINT_KEY="f" * 40)
+    base.update(dict(SITE_BUILDER_ENABLED=True, SITE_QA_GATE="enforce") | over)
     return Settings(**base)
 
 
@@ -458,3 +456,49 @@ def test_each_attempt_gets_only_the_time_left():
     )
     check(g)
     assert seen == [75.0, pytest.approx(38.0)]
+
+
+@pytest.mark.parametrize(
+    "environment", ["staging", "Staging", "prod", "Production", "anything-else"]
+)
+def test_every_deployed_environment_gets_the_same_start_up_checks(environment):
+    with pytest.raises(ValidationError, match="SITE_QA_GATE"):
+        _production(environment, SITE_BUILDER_ENABLED=True, SITE_QA_GATE="off")
+    with pytest.raises(ValidationError, match="SITE_QA_URL"):
+        _production(environment)
+    assert _production(environment, SITE_QA_URL=BASE, SITE_QA_TOKEN="q" * 40)
+
+
+@pytest.mark.parametrize("environment", ["test", "development", "dev", "local", "ci", "CI"])
+def test_dev_and_test_may_run_the_builder_without_the_qa_service(environment):
+    base = settings.model_dump()
+    base.update(ENVIRONMENT=environment, SITE_BUILDER_ENABLED=True, SITE_QA_GATE="off")
+    assert Settings(**base)
+
+
+# --- a crashing gate is logged, and the log never carries the secret ------------------------------
+
+
+def test_a_crashing_gate_is_logged_with_its_traceback_and_no_secret(monkeypatch):
+    class Boom:
+        def __init__(self):
+            self.token = TOKEN  # a gate that holds the secret and then fails
+
+        def check(self, **kw):
+            raise RuntimeError("worker exploded")
+
+    monkeypatch.setattr(settings, "SITE_QA_GATE", "enforce")
+    qa.set_gate(Boom())
+    lines, records = [], []
+    sink = logger.add(lambda m: (lines.append(str(m)), records.append(m.record)), diagnose=False)
+    try:
+        with pytest.raises(SiteError) as e:
+            qa.require_pass(site_id=SITE, slug="glow-salon", version_id=VERSION)
+    finally:
+        logger.remove(sink)
+    assert e.value.status_code == 503 and e.value.code == "qa_unavailable"
+    text = "\n".join(lines)
+    assert "the gate raised" in text and "RuntimeError: worker exploded" in text
+    assert TOKEN not in text
+    assert records[0]["extra"] == {"site_id": str(SITE), "version_id": str(VERSION)}
+    assert all(TOKEN not in str(r["message"]) and TOKEN not in str(r["extra"]) for r in records)
