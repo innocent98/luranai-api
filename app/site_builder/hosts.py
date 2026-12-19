@@ -9,6 +9,8 @@ plain lowercase DNS name (IDN as punycode) of valid labels, never an address, a 
 from __future__ import annotations
 
 import re
+
+import idna
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -19,6 +21,9 @@ _LABEL = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
 _NUMERIC_TLD = re.compile(r"^[0-9]+$")
 
 
+_IDNA_DEVIATIONS = frozenset("\u00df\u03c2\u200c\u200d")  # ß ς and the zero-width (non-)joiners
+
+
 def normalise_host(raw: str | None) -> str | None:
     """A valid lowercase hostname (punycode for IDN), or None when `raw` is not a hostname."""
     if not raw or not isinstance(raw, str) or len(raw) > 300:
@@ -26,10 +31,17 @@ def normalise_host(raw: str | None) -> str | None:
     host = raw.strip().lower().rstrip(".")
     if not host or any(ch in host for ch in ":/?#@\\ \t\r\n%[]"):
         return None  # a port, a path, a userinfo, an IPv6 literal or whitespace is never a host
-    try:
-        host = host.encode("idna").decode("ascii")
-    except UnicodeError:
-        return None
+    if not host.isascii():
+        # IDNA 2008 with UTS #46 mapping, non-transitional: what browsers send. (The `idna` codec in
+        # the standard library is IDNA 2003, which turns "faß.de" into "fass.de", a different name
+        # from the "xn--fa-hia.de" a browser asks for.) The deviation characters, which the two
+        # standards treat differently, are refused outright.
+        if any(ch in _IDNA_DEVIATIONS for ch in host):
+            return None
+        try:
+            host = idna.encode(host, uts46=True, transitional=False).decode("ascii")
+        except (idna.IDNAError, UnicodeError):
+            return None
     if len(host) > 253 or "." not in host:
         return None
     labels = host.split(".")

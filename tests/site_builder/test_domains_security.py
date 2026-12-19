@@ -31,6 +31,7 @@ from tests.site_builder.domain_helpers import (  # noqa: F401  (fixtures)
     ASK,
     ASK_KEY,
     ASK_KEY2,
+    EDGE_IP,
     TARGET,
     TLS_OK,
     add_domain,
@@ -353,7 +354,7 @@ def test_a_domain_removed_while_its_site_had_abuse_reports_is_held_for_everyone(
             site_slug=site.slug,
             tenant_id=site.tenant_id,
             reason=ReportReason.PHISHING,
-            status=ReportStatus.OPEN,
+            status=ReportStatus.ACTIONED,
         )
     )
     db_session.commit()
@@ -710,7 +711,7 @@ def test_a_lapsed_proof_on_a_reported_site_is_an_abuse_hold_for_everyone(
             site_slug=site.slug,
             tenant_id=site.tenant_id,
             reason=ReportReason.PHISHING,
-            status=ReportStatus.OPEN,
+            status=ReportStatus.ACTIONED,
         )
     )
     db_session.commit()
@@ -811,7 +812,7 @@ def test_without_the_plan_claims_still_expire_and_a_bound_name_whose_proof_is_go
     db_session.commit()
     zone.txt_records.pop(bound["records"]["proof"]["name"])
     row = _row(db_session, bound["id"])
-    row.last_checked_at = datetime.now(UTC) - timedelta(hours=1)  # due for the sweep
+    row.next_check_at = datetime.now(UTC) - timedelta(hours=1)  # due for the sweep
     row.proof_lost_at = datetime.now(UTC) - timedelta(
         days=settings.SITE_DOMAIN_PROOF_GRACE_DAYS, minutes=1
     )
@@ -836,3 +837,368 @@ def test_without_the_plan_a_proven_claim_is_not_bound_by_the_sweep_or_a_check(
     assert r.status_code in (402, 403)
     assert _row(db_session, d["id"]).status == DomainStatus.PENDING_DNS  # never bound
     assert probe.calls == []
+
+
+# --- second review: sweep starvation, abuse holds, finite holds, lock-free checks, small fixes ---------
+
+
+@pytest.fixture
+def soft_undo(monkeypatch, db_session):
+    """The test session wraps everything in one outer transaction, so a real rollback would wipe the
+    fixtures; the sweep's error path only needs the pending changes dropped."""
+    monkeypatch.setattr(domains, "_undo", lambda db: db.expire_all())
+
+
+def _rival_claim(db, tenant, site, hostname, token) -> SiteDomain:
+    row = SiteDomain(
+        site_id=site.id,
+        tenant_id=tenant.id,
+        hostname=hostname,
+        kind=DomainKind.CUSTOM,
+        status=DomainStatus.PENDING_DNS,
+        verification_token=token,
+        is_apex=False,
+        claim_expires_at=datetime.now(UTC) + timedelta(days=7),
+    )
+    db.add(row)
+    return row
+
+
+def test_rows_the_name_is_refused_for_cannot_starve_the_sweep(
+    pg_client, db_session, zone, probe, owner, soft_undo
+):
+    """60 claims whose names another account already holds, plus one good claim: the failing rows
+    leave the queue (failed / domain_in_use) instead of sitting at its head for ever."""
+    tenant, _, headers = owner
+    holder, _, _ = new_tenant(db_session)
+    site = db_session.query(Site).filter_by(tenant_id=holder.id).first()
+    if site is None:
+        site = Site(tenant_id=holder.id, name="H", slug=f"holder-{uuid4().hex[:8]}")
+        db_session.add(site)
+        db_session.flush()
+    rival_site = Site(tenant_id=tenant.id, name="R", slug=f"rival-{uuid4().hex[:8]}")
+    db_session.add(rival_site)
+    db_session.flush()
+    good = add_domain(pg_client, headers, rival_site.id, "good.mamakitchen.ng")
+    publish_proof(zone, good)
+    point_at_us(zone, good)
+    probe.results[good["hostname"]] = TLS_OK
+    tokens = []
+    for i in range(60):
+        host = f"n{i}.mamakitchen.ng"
+        held = _rival_claim(db_session, holder, site, host, f"holder-token-{i}")
+        held.status = DomainStatus.VERIFIED  # the name is bound to the holder
+        token = f"rival-token-{i:02d}-{uuid4().hex}"
+        _rival_claim(db_session, tenant, rival_site, host, token)
+        zone.txt_records[dns_check.proof_name(host)] = [dns_check.proof_value(token)]
+        tokens.append(token)
+    db_session.commit()
+    for _ in range(3):  # a few runs of 50
+        domains.sweep(db_session)
+    assert _row(db_session, good["id"]).status == DomainStatus.ACTIVE
+    failed = (
+        db_session.query(SiteDomain)
+        .filter(SiteDomain.tenant_id == tenant.id, SiteDomain.status == DomainStatus.FAILED)
+        .all()
+    )
+    assert len(failed) == 60 and {r.failure_code for r in failed} == {"domain_in_use"}
+    view = domains.view(failed[0])
+    assert view["next_step"] == "contact_support" and view["failure"]["code"] == "domain_in_use"
+
+
+def test_a_row_that_keeps_erroring_is_pushed_back_and_does_not_block_the_next(
+    pg_client, db_session, zone, probe, owner, monkeypatch, soft_undo
+):
+    _, _, headers = owner
+    site = create_site(pg_client, headers)
+    bad = add_domain(pg_client, headers, site["id"], "bad.mamakitchen.ng")
+    good = add_domain(pg_client, headers, site["id"], "good.mamakitchen.ng")
+    publish_proof(zone, good)
+    real = domains.DomainService._advance
+
+    def broken(self, row, *a, **kw):
+        if row.hostname == "bad.mamakitchen.ng":
+            raise RuntimeError("boom")
+        return real(self, row, *a, **kw)
+
+    monkeypatch.setattr(domains.DomainService, "_advance", broken)
+    before = datetime.now(UTC)
+    counts = domains.sweep(db_session)
+    assert counts["errors"] == 1 and counts["checked"] == 1
+    row = _row(db_session, bad["id"])
+    assert row.check_failures == 1 and _aware_utc(row.next_check_at) > before + timedelta(
+        minutes=30
+    )
+    assert _row(db_session, good["id"]).status == DomainStatus.VERIFIED
+    assert domains.sweep(db_session)["errors"] == 0  # not due again yet
+
+
+def _aware_utc(value):
+    return value if value.tzinfo else value.replace(tzinfo=UTC)
+
+
+def test_a_check_that_is_refused_still_counts_for_the_cooldown(
+    pg_client, db_session, zone, probe, monkeypatch
+):
+    monkeypatch.setattr(settings, "SITE_DOMAIN_CHECK_COOLDOWN_S", 60)
+    a, site_a, b, site_b = _two_tenants_with_the_same_name(pg_client, db_session, zone, probe)
+    d = make_active(pg_client, a, zone, probe, site_a["id"], "www.mamakitchen.ng")
+    pg_client.delete(domains_url(site_a["id"], d["id"]), headers=a)
+    mine = add_domain(pg_client, b, site_b["id"], "www.mamakitchen.ng")
+    publish_proof(zone, mine)
+    assert check(pg_client, b, site_b["id"], mine["id"], expect=409)["code"] == "domain_unavailable"
+    assert check(pg_client, b, site_b["id"], mine["id"], expect=429)["code"] == "check_too_soon"
+
+
+# abuse and finite holds
+
+
+def test_an_open_report_alone_does_not_lock_the_owner_out_of_its_own_domain(
+    pg_client, db_session, zone, probe
+):
+    a, site_a, b, site_b = _two_tenants_with_the_same_name(pg_client, db_session, zone, probe)
+    d = make_active(pg_client, a, zone, probe, site_a["id"], "www.mamakitchen.ng")
+    site = db_session.get(Site, site_a["id"])
+    db_session.add(
+        SiteReport(
+            site_id=site.id,
+            site_slug=site.slug,
+            tenant_id=site.tenant_id,
+            reason=ReportReason.PHISHING,
+            status=ReportStatus.OPEN,  # anyone can file one
+        )
+    )
+    db_session.commit()
+    pg_client.delete(domains_url(site_a["id"], d["id"]), headers=a)
+    hold = db_session.query(SiteRetiredDomain).one()
+    assert hold.abuse_hold is False  # the ordinary former-tenant hold
+    again = add_domain(pg_client, a, site_a["id"], "www.mamakitchen.ng")
+    publish_proof(zone, again)
+    assert check(pg_client, a, site_a["id"], again["id"])["status"] in (
+        "verified",
+        "pending_tls",
+        "active",
+    )
+    mine = add_domain(pg_client, b, site_b["id"], "www.mamakitchen.ng")
+    publish_proof(zone, mine)  # a rival is still refused
+    assert check(pg_client, b, site_b["id"], mine["id"], expect=409)["code"] in (
+        "domain_unavailable",
+        "domain_in_use",
+    )
+
+
+def test_a_removal_from_a_taken_down_site_is_an_abuse_hold(pg_client, db_session, zone, probe):
+    _, _, a, site = published_site(pg_client, db_session)
+    d = make_active(pg_client, a, zone, probe, site["id"], "www.mamakitchen.ng")
+    takedown.suspend(
+        db_session, site["id"], reason="phishing report", admin_id=uuid4(), admin_email="a@x.test"
+    )
+    pg_client.delete(domains_url(site["id"], d["id"]), headers=a)
+    assert db_session.query(SiteRetiredDomain).one().abuse_hold is True
+
+
+def test_the_default_hold_is_finite_and_a_lapsed_proof_hold_ends_even_when_removals_are_permanent():
+    assert type(settings).model_fields["SITE_DOMAIN_RETIRE_HOLD_DAYS"].default == 60
+    assert type(settings).model_fields["SITE_DOMAIN_LAPSE_HOLD_DAYS"].default == 60
+
+
+def test_a_lapsed_proof_hold_always_has_an_end_but_a_removal_hold_can_be_permanent(
+    pg_client, db_session, zone, probe
+):
+    a, site_a, b, site_b = _two_tenants_with_the_same_name(pg_client, db_session, zone, probe)
+    lapsed = make_active(pg_client, a, zone, probe, site_a["id"], "lapsed.mamakitchen.ng")
+    removed = make_active(pg_client, a, zone, probe, site_a["id"], "removed.mamakitchen.ng")
+    pg_client.delete(domains_url(site_a["id"], removed["id"]), headers=a)
+    zone.txt_records.pop(lapsed["records"]["proof"]["name"])
+    check(pg_client, a, site_a["id"], lapsed["id"])
+    _lapse_the_proof(db_session, zone, lapsed["id"])
+    check(pg_client, a, site_a["id"], lapsed["id"])
+    holds = {h.hostname: h for h in db_session.query(SiteRetiredDomain).all()}
+    assert holds["removed.mamakitchen.ng"].reserved_until is None  # RETIRE_HOLD_DAYS=0: for good
+    until = holds["lapsed.mamakitchen.ng"].reserved_until
+    assert until is not None  # the lapse hold ends
+    assert _aware_utc(until) > datetime.now(UTC) + timedelta(
+        days=settings.SITE_DOMAIN_LAPSE_HOLD_DAYS - 1
+    )
+    # once it has ended, the next owner can take the name
+    holds["lapsed.mamakitchen.ng"].reserved_until = datetime.now(UTC) - timedelta(days=1)
+    db_session.commit()
+    mine = add_domain(pg_client, b, site_b["id"], "lapsed.mamakitchen.ng")
+    publish_proof(zone, mine)
+    assert check(pg_client, b, site_b["id"], mine["id"])["status"] in (
+        "verified",
+        "pending_tls",
+        "active",
+    )
+
+
+def test_two_retirements_of_one_name_merge_instead_of_colliding(pg_client, db_session, zone, probe):
+    _, _, a, site = published_site(pg_client, db_session)
+    d = make_active(pg_client, a, zone, probe, site["id"], "www.mamakitchen.ng")
+    row = _row(db_session, d["id"])
+    domains.retire_domain(db_session, row, reported=False)
+    domains.retire_domain(db_session, row, reported=True)  # no unique violation
+    domains.retire_domain(db_session, row, reported=False)  # and it never gets weaker
+    hold = db_session.query(SiteRetiredDomain).populate_existing().one()
+    assert hold.abuse_hold is True and hold.reserved_until is None
+
+
+# checks without locks
+
+
+class _SlowZone(FakeZone):
+    def __init__(self, delay, on_txt=None, **kw):
+        super().__init__(**kw)
+        self.delay, self.on_txt = delay, on_txt
+
+    def txt(self, name):
+        if self.on_txt:
+            self.on_txt()
+        import time
+
+        time.sleep(self.delay)
+        return super().txt(name)
+
+
+def test_a_slow_resolver_cannot_hold_a_check_past_its_budget(
+    pg_client, db_session, owner, monkeypatch
+):
+    import time
+
+    _, _, headers = owner
+    site = create_site(pg_client, headers)
+    d = add_domain(pg_client, headers, site["id"], "www.mamakitchen.ng")
+    monkeypatch.setattr(settings, "SITE_DOMAIN_CHECK_BUDGET_S", 0.5)
+    dns_check.set_resolver(_SlowZone(4, address_records={TARGET: [EDGE_IP]}))
+    try:
+        started = time.monotonic()
+        out = check(pg_client, headers, site["id"], d["id"])
+        elapsed = time.monotonic() - started
+    finally:
+        dns_check.set_resolver(None)
+    assert elapsed < 3, elapsed
+    assert out["status"] == "pending_dns" and out["records"]["proof"]["status"] == "unknown"
+
+
+def test_a_check_holds_no_row_lock_while_it_waits_for_dns(pg_engine, monkeypatch):
+    """Real connections: while the (slow) lookup runs, another connection can lock the same row."""
+    from sqlalchemy import text
+    from sqlalchemy.exc import OperationalError
+
+    setup = Session(pg_engine)
+    tenant = make_tenant(setup, "professional")
+    site = Site(tenant_id=tenant.id, name="S", slug=f"nolock-{uuid4().hex[:8]}")
+    setup.add(site)
+    setup.flush()
+    row = SiteDomain(
+        site_id=site.id,
+        tenant_id=tenant.id,
+        hostname="nolock.mamakitchen.ng",
+        kind=DomainKind.CUSTOM,
+        status=DomainStatus.PENDING_DNS,
+        verification_token=uuid4().hex,
+        is_apex=False,
+        claim_expires_at=datetime.now(UTC) + timedelta(days=3),
+    )
+    setup.add(row)
+    setup.commit()
+    ids = (tenant.id, site.id, row.id)
+    seen = {}
+
+    def try_to_lock():
+        other = Session(pg_engine)
+        try:
+            other.execute(
+                text("SELECT id FROM site_domains WHERE id = :i FOR UPDATE NOWAIT"), {"i": ids[2]}
+            )
+            seen["lock"] = "free"
+        except OperationalError:
+            seen["lock"] = "held"
+        finally:
+            other.rollback()
+            other.close()
+
+    monkeypatch.setattr(settings, "SITES_BASE_DOMAIN", "sites.test")
+    monkeypatch.setattr(settings, "SITE_DOMAIN_CNAME_TARGET", TARGET)
+    dns_check.set_resolver(_SlowZone(0.2, on_txt=try_to_lock, address_records={TARGET: [EDGE_IP]}))
+    session = Session(pg_engine)
+    try:
+        domains.DomainService(session).check(
+            ids[0], ids[1], ids[2], domains.Actor("system"), enforce_cooldown=False
+        )
+    finally:
+        dns_check.set_resolver(None)
+        session.close()
+        setup.rollback()
+        setup.query(Tenant).filter(Tenant.id == tenant.id).delete()
+        setup.commit()
+        setup.close()
+    assert seen["lock"] == "free"
+
+
+def test_one_tenant_cannot_have_more_checks_in_flight_than_the_limit(
+    pg_client, db_session, zone, owner, monkeypatch
+):
+    tenant, _, headers = owner
+    site = create_site(pg_client, headers)
+    d = add_domain(pg_client, headers, site["id"], "www.mamakitchen.ng")
+    monkeypatch.setattr(settings, "SITE_DOMAIN_CHECKS_IN_FLIGHT_PER_TENANT", 1)
+    with domains._admission(tenant.id):
+        busy = check(pg_client, headers, site["id"], d["id"], expect=429)
+        assert busy["code"] == "check_busy"
+    assert check(pg_client, headers, site["id"], d["id"])["status"] == "pending_dns"  # released
+
+
+def test_a_deactivated_account_cannot_run_a_check(pg_client, db_session, zone, owner):
+    tenant, _, headers = owner
+    site = create_site(pg_client, headers)
+    d = add_domain(pg_client, headers, site["id"], "www.mamakitchen.ng")
+    db_session.get(Tenant, tenant.id).status = TenantStatus.SUSPENDED
+    db_session.commit()
+    r = pg_client.post(domains_url(site["id"], d["id"], "check"), headers=headers)
+    assert r.status_code in (401, 402, 403)
+
+
+def test_the_hostname_check_constraint_refuses_a_trailing_dot_and_stray_characters(
+    pg_client, db_session, owner
+):
+    from sqlalchemy.exc import IntegrityError
+
+    tenant, _, headers = owner
+    site = create_site(pg_client, headers)
+    for bad in ("www.mamakitchen.ng.", "www.mama kitchen.ng", "-www.mamakitchen.ng", "ww_w.x.ng"):
+        with pytest.raises(IntegrityError):
+            with db_session.begin_nested():
+                db_session.add(
+                    SiteDomain(
+                        site_id=site["id"],
+                        tenant_id=tenant.id,
+                        hostname=bad,
+                        kind=DomainKind.CUSTOM,
+                        status=DomainStatus.PENDING_DNS,
+                        verification_token="t",
+                    )
+                )
+                db_session.flush()
+
+
+def test_the_per_tenant_cap_serialises_on_the_tenant_row(pg_client, db_session, owner, monkeypatch):
+    """The add path takes the tenant's row lock before it counts, so parallel adds cannot pass the cap."""
+    tenant, _, headers = owner
+    site = create_site(pg_client, headers)
+    statements = []
+    from sqlalchemy import event
+
+    engine = db_session.get_bind()
+
+    def spy(conn, cursor, statement, *a):
+        statements.append(statement)
+
+    event.listen(engine, "before_cursor_execute", spy)
+    try:
+        add_domain(pg_client, headers, site["id"], "www.mamakitchen.ng")
+    finally:
+        event.remove(engine, "before_cursor_execute", spy)
+    locks = [i for i, q in enumerate(statements) if "FROM tenants" in q and "FOR UPDATE" in q]
+    counts = [i for i, q in enumerate(statements) if "FROM site_domains" in q and "hostname" in q]
+    assert locks and counts and min(locks) < min(counts)

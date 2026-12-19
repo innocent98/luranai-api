@@ -28,15 +28,20 @@ Safety properties (each has a test in tests/site_builder/test_domains*.py):
 from __future__ import annotations
 
 import secrets
+import threading
+from contextlib import contextmanager
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from loguru import logger
-from sqlalchemy import select
+from sqlalchemy import case, or_, select, text
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.db.models.tenant import Tenant
 from app.db.models.site import (
     BOUND_DOMAIN_STATUSES,
     DomainKind,
@@ -117,7 +122,9 @@ def _step(row: SiteDomain) -> str:
         DomainStatus.PENDING_TLS: "wait_for_certificate",
         DomainStatus.ACTIVE: "none",
         DomainStatus.FAILED: (
-            "fix_and_recheck" if row.failure_code != "claim_expired" else "add_again"
+            "add_again"
+            if row.failure_code == "claim_expired"
+            else "contact_support" if row.failure_code in SUPPORT_CODES else "fix_and_recheck"
         ),
         DomainStatus.REMOVED: "none",
     }[row.status]
@@ -127,7 +134,11 @@ FAILURES = {
     "claim_expired": "The proof record was not found in time. Remove this domain and add it again.",
     "proof_lost": "The verification record is no longer in your DNS, so this domain stopped being "
     "served. Add the record back and check again.",
+    "domain_in_use": "This domain is already connected to another Luran account. If it is yours, "
+    "contact support.",
+    "domain_unavailable": "This domain cannot be connected right now. Contact support.",
 }
+SUPPORT_CODES = ("domain_in_use", "domain_unavailable")
 
 
 def view(row: SiteDomain) -> dict:
@@ -187,6 +198,115 @@ def _iso(value: datetime | None) -> str | None:
 
 
 # --- the service -------------------------------------------------------------------------------------
+
+
+# --- one check without holding a lock: what we look at, what we saw -------------------------------------
+
+
+@dataclass(frozen=True)
+class Slot:
+    """What a check needs to look at the network (copied out of the row, so nothing is held)."""
+
+    id: UUID
+    tenant_id: UUID
+    hostname: str
+    token: str | None
+    status: DomainStatus
+
+    @classmethod
+    def of(cls, row: SiteDomain) -> Slot:
+        return cls(row.id, row.tenant_id, row.hostname, row.verification_token, row.status)
+
+
+@dataclass
+class Observation:
+    """The answers of the DNS and edge lookups. Anything we could not learn is `unknown`/None, which
+    decides nothing."""
+
+    proof: str = "unknown"  # found | missing | unknown
+    proof_values: list[str] = field(default_factory=list)
+    routing: str | None = None  # ok | missing | unknown (None: not looked at)
+    cname: list[str] = field(default_factory=list)
+    addresses: list[str] = field(default_factory=list)
+    tls: tls_probe.TlsResult | None = None
+
+
+def _gather(slot: Slot, allow_forward: bool, resolver, probe) -> Observation:
+    """The network half of a check. Touches no database. Looks only where the state machine will
+    look: routing once the proof is found or the name is already bound, the edge only when the
+    claim could move to (or sits in) `pending_tls`."""
+    observation = Observation()
+    proof, seen = dns_check.proof_status(slot.hostname, slot.token or "", resolver)
+    observation.proof, observation.proof_values = proof, seen
+    if proof == "found" or slot.status in BOUND_DOMAIN_STATUSES:
+        routing, route_seen = dns_check.routing_status(slot.hostname, resolver)
+        observation.routing = routing
+        observation.cname, observation.addresses = route_seen["cname"], route_seen["addresses"]
+        if allow_forward and routing == "ok" and slot.status != DomainStatus.ACTIVE:
+            observation.tls = probe.probe(slot.hostname)
+    return observation
+
+
+def gather_bounded(slot: Slot, allow_forward: bool) -> Observation:
+    """`_gather` with a ceiling on the total time (`SITE_DOMAIN_CHECK_BUDGET_S`). Past it, the check
+    learns nothing (everything `unknown`) and the lookup thread is left to finish on its own: it
+    holds no connection and no lock, its own timeouts end it, and being a daemon thread it cannot
+    delay a shutdown."""
+    outcome: dict = {}
+    finished = threading.Event()
+    resolver, probe = dns_check.get_resolver(), tls_probe.get_probe()
+
+    def run() -> None:
+        try:
+            outcome["observation"] = _gather(slot, allow_forward, resolver, probe)
+        except Exception:  # noqa: BLE001 - a broken lookup is "unknown", never a verdict
+            logger.exception("domain check lookup failed for {}", slot.id)
+        finally:
+            finished.set()
+
+    threading.Thread(target=run, name="domain-check", daemon=True).start()
+    if not finished.wait(max(0.5, float(settings.SITE_DOMAIN_CHECK_BUDGET_S))):
+        logger.warning("domain check for {} ran out of time", slot.id)
+        return Observation()
+    return outcome.get("observation") or Observation()
+
+
+_in_flight: dict[UUID, int] = {}
+_in_flight_lock = threading.Lock()
+
+
+@contextmanager
+def _admission(tenant_id: UUID):
+    """At most `SITE_DOMAIN_CHECKS_IN_FLIGHT_PER_TENANT` checks per tenant run at once in this
+    process, so one account cannot tie up the worker threads with slow lookups."""
+    limit = max(1, settings.SITE_DOMAIN_CHECKS_IN_FLIGHT_PER_TENANT)
+    with _in_flight_lock:
+        if _in_flight.get(tenant_id, 0) >= limit:
+            raise SiteError(
+                429,
+                "check_busy",
+                "Other checks for your domains are still running. Try again in a few seconds.",
+                headers={"Retry-After": "5"},
+                retry_after_seconds=5,
+            )
+        _in_flight[tenant_id] = _in_flight.get(tenant_id, 0) + 1
+    try:
+        yield
+    finally:
+        with _in_flight_lock:
+            _in_flight[tenant_id] -= 1
+            if _in_flight[tenant_id] <= 0:
+                _in_flight.pop(tenant_id, None)
+
+
+def _next_check(status: DomainStatus, now: datetime, failures: int = 0) -> datetime | None:
+    """When the sweep should look at the row again; each failure in a row doubles the wait (at most
+    a day), so a row that keeps failing cannot sit at the head of the queue."""
+    interval = SWEEP_INTERVALS.get(status)
+    if interval is None:
+        return None
+    wait = min(interval * (2 ** max(0, min(failures or 0, 10))), timedelta(days=1))
+    return now + max(wait, interval)
 
 
 class DomainService:
@@ -251,6 +371,8 @@ class DomainService:
         if site.status == SiteStatus.SUSPENDED:
             raise SiteError(409, "site_suspended", "A suspended site cannot get a custom domain.")
         hostname = domain_policy.clean(raw_hostname, tenant_id)
+        # One add at a time per tenant, so the cap below cannot be passed by parallel requests.
+        self.db.execute(select(Tenant.id).where(Tenant.id == tenant_id).with_for_update())
         live = self._live_claims(tenant_id)
         if any(h == hostname for _id, h in live):
             raise SiteError(409, "domain_exists", "You have already added this domain.")
@@ -296,8 +418,39 @@ class DomainService:
         now: datetime | None = None,
         enforce_cooldown: bool = True,
     ) -> SiteDomain:
+        """Look at the DNS now and move the claim as far as it can go.
+
+        Three short steps, so no database lock or connection is held while the network answers:
+        (1) lock the row, enforce the cooldown, stamp the check and commit; (2) ask DNS and the edge
+        (bounded by `SITE_DOMAIN_CHECK_BUDGET_S`, no lock, no open transaction); (3) lock again, make
+        sure the row is still what we looked at, and apply what was seen."""
         require_configured()
         now = now or datetime.now(UTC)
+        row = self.get(tenant_id, site_id, domain_id)  # 404 for another tenant's or a removed row
+        allow_forward = row.status == DomainStatus.ACTIVE or tenant_has(
+            self.db, tenant_id, "custom_domain"
+        )
+        with _admission(tenant_id):
+            slot = self._take_slot(
+                tenant_id, site_id, domain_id, now, enforce_cooldown=enforce_cooldown
+            )
+            observation = gather_bounded(slot, allow_forward)
+            row = self._apply_locked(slot, observation, actor, now, allow_forward)
+        if not allow_forward and row.status != DomainStatus.ACTIVE:
+            # The plan is gone: claims still expire and a lost proof still runs out (above), but
+            # nothing moves forward and the owner is told why.
+            require_feature(self.db, tenant_id, "custom_domain")  # raises the plan error
+        return row
+
+    def _take_slot(
+        self,
+        tenant_id: UUID,
+        site_id: UUID,
+        domain_id: UUID,
+        now: datetime,
+        *,
+        enforce_cooldown: bool,
+    ) -> Slot:
         row = self.get(tenant_id, site_id, domain_id, for_update=True)
         if row.failure_code == "claim_expired" and row.status == DomainStatus.FAILED:
             raise SiteError(
@@ -314,37 +467,52 @@ class DomainService:
                 headers={"Retry-After": str(wait)},
                 retry_after_seconds=wait,
             )
-        if row.status != DomainStatus.ACTIVE and not tenant_has(
-            self.db, tenant_id, "custom_domain"
-        ):
-            # Moving a claim forward (binding the name, issuing a certificate) is a use of the
-            # feature: a tenant that has since lost the plan cannot finish connecting a domain.
-            # The housekeeping still runs (claims expire, a bound name whose proof is gone is
-            # released), otherwise a downgraded tenant could park a name for ever.
-            self._advance(row, actor, now, allow_forward=False)
-            require_feature(self.db, tenant_id, "custom_domain")  # raises the plan error
-        self._advance(row, actor, now)
+        slot = Slot.of(row)
+        row.last_checked_at = now
+        row.check_count = (row.check_count or 0) + 1
+        row.next_check_at = _next_check(row.status, now, row.check_failures)
+        self.db.commit()  # releases the row lock and the connection before any network call
+        return slot
+
+    def _apply_locked(
+        self, slot: Slot, observation: Observation, actor: Actor, now: datetime, forward: bool
+    ) -> SiteDomain:
+        row = self.db.execute(
+            select(SiteDomain)
+            .where(SiteDomain.id == slot.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        ).scalar_one_or_none()
+        if row is None or row.status == DomainStatus.REMOVED:
+            raise domain_not_found()  # removed while we were looking: nothing to apply
+        if row.status != slot.status or row.verification_token != slot.token:
+            self.db.commit()
+            return row  # another request moved it on; what we saw may be stale, so apply nothing
+        self._advance(row, actor, now, observation, allow_forward=forward)
         return row
 
     def _advance(
-        self, row: SiteDomain, actor: Actor, now: datetime, *, allow_forward: bool = True
+        self,
+        row: SiteDomain,
+        actor: Actor,
+        now: datetime,
+        observation: Observation,
+        *,
+        allow_forward: bool = True,
     ) -> None:
-        """Run every step that can run now, in order. Commits (through the audit log or directly).
-        `allow_forward=False` (the plan is gone) still expires claims and runs the proof grace,
-        but binds nothing, never moves a claim towards `active` and never activates."""
+        """Apply what the lookups saw, in order, to the (locked) row. Commits (through the audit log
+        or directly). `allow_forward=False` (the plan is gone) still expires claims and runs the
+        proof grace, but binds nothing, never moves a claim towards `active` and never activates."""
         before = row.status
-        host = row.hostname
         report = dict(row.dns_report or {})
-        row.last_checked_at = now
-        row.check_count = (row.check_count or 0) + 1
-        resolver = dns_check.get_resolver()
 
         if row.status == DomainStatus.PENDING_DNS and _expired(row, now):
             self._fail(row, "claim_expired", actor, now)
             return self._commit(row, before, actor, report)
 
-        proof, seen = dns_check.proof_status(host, row.verification_token or "", resolver)
+        proof, seen = observation.proof, observation.proof_values
         report["proof"], report["proof_values"] = proof, seen
+        row.check_failures = 0  # the check ran to the end
         if proof == "found":
             row.proof_lost_at = None
             if allow_forward and row.status in (DomainStatus.PENDING_DNS, DomainStatus.FAILED):
@@ -355,24 +523,25 @@ class DomainService:
             grace = timedelta(days=max(1, settings.SITE_DOMAIN_PROOF_GRACE_DAYS))
             if now - _aware(row.proof_lost_at) >= grace:
                 self._fail(row, "proof_lost", actor, now)
-        # proof == "unknown": a DNS outage decides nothing
+        # proof == "unknown": a DNS outage (or running out of time) decides nothing
 
         if row.status in (DomainStatus.VERIFIED, DomainStatus.PENDING_TLS, DomainStatus.ACTIVE):
-            routing, route_seen = dns_check.routing_status(host, resolver)
+            routing = observation.routing or "unknown"
             report["routing"] = routing
-            report["cname"], report["addresses"] = route_seen["cname"], route_seen["addresses"]
+            report["cname"], report["addresses"] = observation.cname, observation.addresses
             if allow_forward and routing == "ok" and row.status == DomainStatus.VERIFIED:
                 row.status, row.tls_status = DomainStatus.PENDING_TLS, "pending"
             # an ACTIVE domain whose routing record vanished is only reported: nothing reaches us
             # through it, and flipping a live site off over one failed lookup would be worse.
 
         if allow_forward and row.status == DomainStatus.PENDING_TLS:
-            result = tls_probe.get_probe().probe(host)
-            report["tls"] = result.detail
-            if result.ok is True:
-                self._activate(row, now)
-            elif result.ok is False:
-                row.tls_status = "pending"
+            result = observation.tls
+            if result is not None:
+                report["tls"] = result.detail
+                if result.ok is True:
+                    self._activate(row, now)
+                elif result.ok is False:
+                    row.tls_status = "pending"
         self._commit(row, before, actor, report)
 
     def _commit(self, row: SiteDomain, before: DomainStatus, actor: Actor, report: dict) -> None:
@@ -406,7 +575,10 @@ class DomainService:
                 self.db.flush()  # the partial unique index decides a race here
                 # The unique index makes this statement wait for a concurrent removal of the name
                 # to commit, and that removal writes its hold in the same transaction. The check
-                # above ran before that, so look again now (a new statement, so it sees the hold).
+                # above ran before that, so look again now. This only works because each statement
+                # takes a fresh snapshot (READ COMMITTED); under REPEATABLE READ the re-check would
+                # not see the hold, so refuse to run there rather than fail open.
+                self._require_read_committed()
                 self._refuse_if_held(row, now)  # raising rolls the savepoint back
         except IntegrityError as exc:
             raise SiteError(
@@ -416,9 +588,21 @@ class DomainService:
                 "contact support.",
             ) from exc
 
+    def _require_read_committed(self) -> None:
+        if self.db.get_bind().dialect.name != "postgresql":
+            return
+        level = self.db.execute(text("SHOW transaction_isolation")).scalar()
+        if level != "read committed":
+            raise RuntimeError(
+                f"domain binding needs READ COMMITTED transactions (this one is {level}): the hold "
+                "re-check would not see a hold committed after the snapshot"
+            )
+
     def _refuse_if_held(self, row: SiteDomain, now: datetime) -> None:
         hold = self.db.execute(
-            select(SiteRetiredDomain).where(SiteRetiredDomain.hostname == row.hostname)
+            select(SiteRetiredDomain)
+            .where(SiteRetiredDomain.hostname == row.hostname)
+            .execution_options(populate_existing=True)
         ).scalar_one_or_none()
         if hold is None:
             return
@@ -436,7 +620,9 @@ class DomainService:
     def _fail(self, row: SiteDomain, code: str, actor: Actor, now: datetime) -> None:
         # A name that served and now stops (proof gone) is held exactly like a removed one: the
         # abuse hold and the former-tenant hold must not be avoidable by letting the proof lapse.
-        retire_domain(self.db, row, reported=_site_reported(self.db, row.site_id))
+        retire_domain(
+            self.db, row, reported=_site_reported(self.db, row.site_id), lapsed=code == "proof_lost"
+        )
         row.status = DomainStatus.FAILED
         row.failure_code = code
         row.failure_reason = FAILURES.get(code)
@@ -489,6 +675,59 @@ class DomainService:
         self._audit(row, "site_domain_primary_set", actor, {})
         self._purge(row)
         return row
+
+    # sweep helpers
+
+    def _take_sweep_slot(self, domain_id: UUID, now: datetime) -> tuple[Slot | None, int]:
+        """Claim one row for the sweep: lock it (skipping rows another worker has), make sure it is
+        still due, push its next look out and commit. Returns the slot and its failure streak."""
+        row = self.db.execute(
+            select(SiteDomain)
+            .where(SiteDomain.id == domain_id)
+            .with_for_update(skip_locked=True)
+            .execution_options(populate_existing=True)
+        ).scalar_one_or_none()
+        if row is None or row.status not in SWEEP_INTERVALS:
+            self.db.commit()
+            return None, 0
+        due = _aware(row.next_check_at)
+        if due is not None and due > now:
+            self.db.commit()
+            return None, 0
+        failures = row.check_failures or 0
+        slot = Slot.of(row)
+        row.last_checked_at = now
+        row.check_count = (row.check_count or 0) + 1
+        row.next_check_at = _next_check(row.status, now, failures)
+        self.db.commit()
+        return slot, failures
+
+    def _back_off(self, slot: Slot, failures: int, now: datetime) -> None:
+        """An unexpected error: count it and wait longer next time (fresh transaction)."""
+        row = self.db.get(SiteDomain, slot.id)
+        if row is None or row.status not in SWEEP_INTERVALS:
+            return
+        row.check_failures = failures + 1
+        row.next_check_at = _next_check(row.status, now, row.check_failures)
+        self.db.commit()
+
+    def _park(self, slot: Slot, code: str, now: datetime) -> None:
+        """The name is refused for this claim (another account has it, or it is held): mark the claim
+        `failed` with the reason so the owner sees it, and take it out of the sweep."""
+        row = self.db.execute(
+            select(SiteDomain)
+            .where(SiteDomain.id == slot.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        ).scalar_one_or_none()
+        if row is None or row.status != slot.status:
+            self.db.commit()
+            return
+        before = row.status
+        self._fail(row, code, SYSTEM, now)
+        row.next_check_at = None
+        self.db.flush()
+        self._audit(row, "site_domain_failed", SYSTEM, {"from": before.value, "to": "failed"})
 
     # internals
 
@@ -551,26 +790,55 @@ def ensure_primary(db: Session, site_id: UUID) -> None:
 
 
 def _site_reported(db: Session, site_id: UUID) -> bool:
+    """Should the domain of this site be held for EVERYONE when it stops serving? Yes when the site
+    was taken down (suspended) or a report about it was acted on by staff. A report that is merely
+    open does not count: anyone can file one, so it must not lock the owner out of its own name."""
+    site = db.get(Site, site_id)
+    if site is not None and site.status == SiteStatus.SUSPENDED:
+        return True
     return (
         db.execute(
             select(SiteReport.id)
-            .where(
-                SiteReport.site_id == site_id,
-                SiteReport.status.in_((ReportStatus.OPEN, ReportStatus.ACTIONED)),
-            )
+            .where(SiteReport.site_id == site_id, SiteReport.status == ReportStatus.ACTIONED)
             .limit(1)
         ).first()
         is not None
     )
 
 
-def retire_domain(db: Session, row: SiteDomain, *, reported: bool) -> None:
+def retire_domain(db: Session, row: SiteDomain, *, reported: bool, lapsed: bool = False) -> None:
     """Hold a once-served domain. A name that never reached `active` never carried traffic, so
-    nothing is held. The hold never gets weaker: a permanent one stays permanent."""
+    nothing is held. The hold never gets weaker: a permanent one stays permanent, an abuse hold
+    stays until staff lift it. A hold made because the proof lapsed (the domain may have changed
+    hands) always ends. Written as one INSERT .. ON CONFLICT so two retirements cannot collide."""
     if row.active_at is None and row.status != DomainStatus.ACTIVE:
         return
     days = settings.SITE_DOMAIN_RETIRE_HOLD_DAYS
+    if lapsed and days <= 0:
+        days = max(1, settings.SITE_DOMAIN_LAPSE_HOLD_DAYS)
     until = None if days <= 0 else datetime.now(UTC) + timedelta(days=days)
+    if db.get_bind().dialect.name == "postgresql":
+        table = SiteRetiredDomain.__table__
+        stmt = pg_insert(table).values(
+            id=uuid4(),
+            hostname=row.hostname,
+            former_tenant_id=row.tenant_id,
+            reserved_until=until,
+            abuse_hold=reported,
+        )
+        db.execute(
+            stmt.on_conflict_do_update(
+                index_elements=[table.c.hostname],
+                set_={
+                    "former_tenant_id": stmt.excluded.former_tenant_id,
+                    "reserved_until": case(
+                        (table.c.reserved_until.is_(None), None), else_=stmt.excluded.reserved_until
+                    ),
+                    "abuse_hold": or_(table.c.abuse_hold, stmt.excluded.abuse_hold),
+                },
+            )
+        )
+        return
     existing = db.execute(
         select(SiteRetiredDomain).where(SiteRetiredDomain.hostname == row.hostname)
     ).scalar_one_or_none()
@@ -652,53 +920,65 @@ SWEEP_INTERVALS = {
 SWEEP_BATCH = 50
 
 
+def _undo(db: Session) -> None:
+    """Drop what a failed step left pending. (A function of its own so the tests, whose session
+    wraps everything in one outer transaction, can swap a full rollback for an `expire_all`.)"""
+    db.rollback()
+
+
 def sweep(db: Session, now: datetime | None = None, batch: int = SWEEP_BATCH) -> dict[str, int]:
     """Keep claims moving without the owner pressing a button, and keep the proof honest: advance
     waiting claims, expire unproven ones, re-read the TXT proof of live domains once a day and stop
-    serving a domain whose proof has been gone past the grace period. Bounded per run."""
+    serving a domain whose proof has been gone past the grace period. Bounded per run.
+
+    A row's next look (`next_check_at`) is written and committed BEFORE its lookups, so a row that
+    errors, times out or is refused cannot stay at the head of the queue and starve the others.
+    Rows the name is refused for (`domain_in_use`, `domain_unavailable`) become `failed` with that
+    code and leave the sweep; the owner can re-check after the other claim is gone."""
     if not dns_check.target_host():
         return {"checked": 0}
     now = now or datetime.now(UTC)
     counts = {"checked": 0, "expired": 0, "failed": 0, "activated": 0, "errors": 0}
-    due = []
-    rows = db.execute(
-        select(SiteDomain)
-        .where(
-            SiteDomain.kind == DomainKind.CUSTOM,
-            SiteDomain.status.in_(list(SWEEP_INTERVALS)),
+    due = (
+        db.execute(
+            select(SiteDomain.id)
+            .where(
+                SiteDomain.kind == DomainKind.CUSTOM,
+                SiteDomain.status.in_(list(SWEEP_INTERVALS)),
+                or_(SiteDomain.next_check_at.is_(None), SiteDomain.next_check_at <= now),
+            )
+            .order_by(SiteDomain.next_check_at.asc().nullsfirst(), SiteDomain.id)
+            .limit(batch)
         )
-        .order_by(SiteDomain.last_checked_at.asc().nullsfirst(), SiteDomain.id)
-        .limit(batch * 4)
-    ).scalars()
-    for row in rows:
-        last = _aware(row.last_checked_at)
-        if last is None or now - last >= SWEEP_INTERVALS[row.status]:
-            due.append(row.id)
-        if len(due) >= batch:
-            break
+        .scalars()
+        .all()
+    )
     service = DomainService(db)
     for domain_id in due:
-        row = db.execute(
-            select(SiteDomain).where(SiteDomain.id == domain_id).with_for_update(skip_locked=True)
-        ).scalar_one_or_none()
-        if row is None or row.status not in SWEEP_INTERVALS:
+        slot, failures = service._take_sweep_slot(domain_id, now)
+        if slot is None:
             continue
-        forward = row.status == DomainStatus.ACTIVE or _may_advance(db, row.tenant_id)
-        before = row.status
+        forward = slot.status == DomainStatus.ACTIVE or tenant_has(
+            db, slot.tenant_id, "custom_domain"
+        )  # no plan: claims still expire and a lost proof still runs out, nothing moves forward
         try:
-            # no plan: claims still expire and a lost proof still runs out, but nothing moves forward
-            service._advance(row, SYSTEM, now, allow_forward=forward)
-        except SiteError:  # a hold or a lost race: the claim stays as it is
-            db.rollback()
+            observation = gather_bounded(slot, forward)
+            row = service._apply_locked(slot, observation, SYSTEM, now, forward)
+        except SiteError as exc:  # a hold or a lost race for the name, or the row was removed
+            _undo(db)
             counts["errors"] += 1
+            if exc.code in SUPPORT_CODES:
+                service._park(slot, exc.code, now)
+                counts["failed"] += 1
             continue
         except Exception:  # noqa: BLE001 - one bad row must not stop the sweep
-            db.rollback()
+            _undo(db)
             logger.exception("domain sweep failed for {}", domain_id)
             counts["errors"] += 1
+            service._back_off(slot, failures, now)
             continue
         counts["checked"] += 1
-        if row.status != before:
+        if row.status != slot.status:
             if row.status == DomainStatus.ACTIVE:
                 counts["activated"] += 1
             elif row.status == DomainStatus.FAILED:
