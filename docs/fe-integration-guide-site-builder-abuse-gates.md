@@ -375,6 +375,10 @@ A tenant token on a staff route is refused with a plain 401 (the sign-in guard's
 * **Staff resolve**: `actioned` on a site that is not suspended answers `409` `{"code": "site_not_suspended", "message": "Mark a report actioned only after the site is suspended, or say in the note what was done instead.", "site_status": "published"}`. Suspend the site first, or send a `note`. Every resolution is written to the audit log (`site_report_resolved`).
 * **QA setting**: the server now treats any `SITE_QA_GATE` value but `off` as `enforce`, and refuses to start in production with the builder on and the gate off. No FE change.
 
+## 7c. Address refused because of a brand word (tests only, **NOT LIVE**)
+
+`GET /api/v1/sites/slug-check?slug=the-firs-lodge` still answers `reason: "unavailable"` (so the FE keeps one code path) and now also carries `brand_word` and `message` when the address was refused because it reads as a well-known name. Show `message` next to the address field: it names the word and says the business name is not affected. `POST /sites` and rename answer `409 slug_taken` with the same `message` and `brand_word` plus `suggestions` (the word is dropped from them). System words such as `admin` give no hint. Shape taken from `tests/site_builder/test_abuse_gates_review.py`, not from a live capture.
+
 ## 8. Verification table
 
 | Behaviour | Status |
@@ -388,3 +392,4 @@ A tenant token on a staff route is refused with a plain 401 (the sign-in guard's
 | Staff list, resolve, double-resolve, tenant token refused | verified live (14-17) |
 | Brand exemption setting, user deactivated or mid-deletion, invited roles cannot publish, per-site report cap | tests only, **NOT LIVE** |
 | Review fixes: joined brands, new checked fields, offerings filtered, `draft_changed`, `overflow_count`, `site_not_suspended`, resolve audit | tests only, **NOT LIVE** (`test_abuse_gates_review.py`) |
+| Address refused for a brand word: `brand_word` + `message` on slug-check and 409 `slug_taken` | tests only, **NOT LIVE** |

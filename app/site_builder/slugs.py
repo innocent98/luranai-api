@@ -127,6 +127,24 @@ def retire_slug(db: Session, site: Site) -> None:
     db.flush()
 
 
+def brand_words(slug: str) -> list[str]:
+    """The words of `slug` that make it read as a well-known name ([] when the slug is refused for
+    another reason, or not at all). The literal hyphen-separated words when one alone is the
+    problem ("the-firs-lodge" -> "firs"); otherwise the brand's own name ("kuda-bank" -> "kuda")."""
+    if not (brands.has_financial_word(slug) or brands.find(slug, lead=True)):
+        return []
+    parts = [p for p in slug.split("-") if p]
+    own = [p for p in parts if brands.has_financial_word(p) or brands.find(p, lead=True)]
+    return own or brands.has_financial_word(slug) or brands.find(slug, lead=True)
+
+
+def brand_message(words: list[str]) -> str:
+    return (
+        f'This address contains "{words[0]}", which can be confused with a well-known name, so it '
+        "cannot be used. Your business name is not affected: choose an address without that word."
+    )
+
+
 def _candidates(base: str):
     yield base
     for n in range(2, 10):
@@ -139,7 +157,10 @@ def suggestions(db: Session, base: str, limit: int = 3, tenant_id: UUID | None =
     """Free, valid alternatives to a taken or reserved slug."""
     base = slugify(base)
     if validate_slug(base) == "reserved":
-        base = f"{base}-site"[:MAX_LEN]
+        words = brand_words(base)
+        # Drop the offending word ("the-firs-lodge" -> "the-lodge"); a system word gets "-site".
+        stripped = "-".join(p for p in base.split("-") if p not in words).strip("-")
+        base = stripped if words and len(stripped) >= MIN_LEN else f"{base}-site"[:MAX_LEN]
     out: list[str] = []
     for cand in _candidates(base):
         if validate_slug(cand) is None and not is_taken(db, cand, tenant_id) and cand not in out:
@@ -176,6 +197,15 @@ def allocate_slug(
             raise slug_error(reason, db, slug)
         # A reserved or blocked word answers exactly like an address in use, so create and rename
         # cannot be used to tell the two apart (the probe does the same).
+        words = brand_words(slug) if reason == "reserved" else []
+        if words:  # a brand word is public policy, so the owner is told which word to change
+            raise SiteError(
+                409,
+                "slug_taken",
+                brand_message(words),
+                brand_word=words[0],
+                suggestions=suggestions(db, slug, tenant_id=tenant_id),
+            )
         if reason == "reserved" or is_taken(db, slug, tenant_id):
             raise SiteError(
                 409,

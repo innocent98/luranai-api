@@ -92,6 +92,12 @@ class SiteService:
         if reason == "reserved":
             reason = "unavailable"  # "in use", "held back" and "not allowed" are indistinguishable
         out: dict = {"slug": slug, "available": reason is None, "reason": reason}
+        words = slugs.brand_words(slug) if reason == "unavailable" else []
+        if (
+            words
+        ):  # a brand word is public policy: say which word to change, and that the name is fine
+            out["brand_word"] = words[0]
+            out["message"] = slugs.brand_message(words)
         if reason is not None:
             out["suggestions"] = slugs.suggestions(self.db, slug, tenant_id=tenant_id)
         return out

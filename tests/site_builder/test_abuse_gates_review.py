@@ -419,3 +419,32 @@ def test_a_publish_slot_given_back_is_this_requests_own(pg_client, db_session, m
 
     a, b, calls = asyncio.run(go())
     assert a and b and a != b and calls == 1
+
+
+# --- the address refusal tells the owner which word to change ------------------------------------
+
+
+def test_a_brand_word_in_an_address_is_named_and_the_business_name_is_declared_fine(
+    pg_client, db_session
+):
+    from app.site_builder import slugs
+
+    assert slugs.brand_words("the-firs-lodge") == ["firs"]
+    assert slugs.brand_words("kudabank-login") == ["kudabank"]
+    assert slugs.brand_words("mama-nkechi") == [] and slugs.brand_words("www") == []
+    _, _, headers = new_tenant(db_session)
+    r = pg_client.get(f"{URL}/slug-check", params={"slug": "the-firs-lodge"}, headers=headers)
+    assert r.status_code == 200, r.text
+    body = r.json()["data"]
+    assert body["available"] is False and body["reason"] == "unavailable"
+    assert body["brand_word"] == "firs" and "business name is not affected" in body["message"]
+    assert "the-lodge" in body["suggestions"]  # the offending word is dropped from the suggestions
+    plain = pg_client.get(f"{URL}/slug-check", params={"slug": "admin"}, headers=headers).json()[
+        "data"
+    ]
+    assert "message" not in plain and "brand_word" not in plain  # system words give no hint
+    created = pg_client.post(
+        URL, json={"name": "The Firs Lodge", "slug": "the-firs-lodge"}, headers=headers
+    )
+    assert created.status_code == 409 and created.json()["code"] == "slug_taken"
+    assert created.json()["brand_word"] == "firs" and '"firs"' in created.json()["message"]

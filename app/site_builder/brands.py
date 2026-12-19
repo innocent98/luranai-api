@@ -405,12 +405,7 @@ def has_financial_word(text: str | None) -> list[str]:
     if not text or not isinstance(text, str):
         return []
     watched = (FINANCIAL - SHORT) & (DISTINCTIVE | GOVERNMENT)
-    found: dict[str, None] = {}
-    for token in _tokens(text):
-        brand = _BY_CANON.get(token) or _BY_SQUEEZED.get(_squeeze(token))
-        if brand in watched:
-            found[brand] = None
-    return list(found)
+    return sorted(_mentions(_tokens(text)) & watched)  # words, joined words, typos and disguises
 
 
 @dataclass(frozen=True)
