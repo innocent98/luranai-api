@@ -593,21 +593,25 @@ SOP: `docs/sop/cd_drop_oneoff_backfills.md`.
 - [ ] Align `ENCRYPTION_MIGRATION_MODE` defaults (`config.py` True vs `encryption.py` env default false)
 - [ ] `load_only` on the `ActionSecret`, `Visitor`, `VisitorSession` selects in the backfills (restore runbook robustness)
 
-## Site Builder (AI website builder, hosted on a separate sites domain) — PLANNED 2026-12-18; one-day spike done (local repo `luran-sites`, draft PR #276 "do not merge"); design and plan awaiting approval; nothing built for production
+## Site Builder (AI website builder, hosted on a separate sites domain) — BACKEND MERGED to `develop` (staging) 2026-12-19; renderer code merged in `luran-sites` (not deployed); dashboard wave 1 merged (mocks only); NOTHING in production, `SITE_BUILDER_ENABLED=false` everywhere
 Design: `docs/superpowers/specs/2026-12-18-site-builder-design.md`. Plan: `docs/superpowers/plans/2026-12-18-site-builder.md` (gates G0 to G7, decisions O1 to O11).
 Spike evidence (local repo, not yet on GitHub, see O3): renderer (11 blocks, 4 style families, 3 showcase sites), generator (12/12 valid, about $0.0034 per site on `gpt-6-luna`), edit loop (12/12 held-out, about $0.0005 per edit).
 - [x] One-day spike: renderer, generator, edit loop (2026-12-18)
+- [x] Backend merged to `develop` 2026-12-19: core, generation, edit, public API (#283), collections + inbox + content export (#285), abuse gates (#286). Fix PR from the end-of-phase Opus review (reports survive site delete, preview-token gates, per-visitor form share) is open
+- [x] `luran-sites` merged 2026-12-19: renderer, QA harness and QA SSRF fix, form submit, "Report this site", preview-token hygiene, public-api contract (PRs 1-9). **Not deployed anywhere**
+- [x] Dashboard Websites wave 1 merged (#174): never run against a real backend
+- [ ] **Next: renderer deployment to staging** (Dockerfile, CI image, compose, edge, wildcard TLS, smoke); then staging end-to-end proof; QA service deploy; dashboard wave 2; custom domains; production promotion
 - [ ] Phase 0 foundations: billing fixed, `luran-sites` on GitHub, contract v1 and schema parity, hosting spike (D13), sites domain, model eval harness, benchmark set
-- [ ] Phase 1 platform core (backend): tables and migrations, versions, credits and entitlements, generation service, edit service, preview tokens, public read API, abuse controls
+- [ ] Phase 1 platform core (backend): BUILT and merged to `develop` (tables, versions, entitlements, generation, edit, preview tokens, public read API, abuse gates, collections); not yet proven end to end on staging (renderer not deployed); custom-domain endpoints and real QA client still open
 - [ ] Phase 2 renderer to production grade: host routing and ISR, data-bound blocks, 20 fonts, more variants and blocks, SEO, accessibility, widget `open({prompt})` and real-tenant proof
 - [ ] Phase 3 quality loop: Chromium QA worker, render checks, vision critique, publish smoke checks, resource measurement
 - [ ] Phase 4 editor and wizard (dashboard): wizard, editor, theme and fonts, assets, versions, publish, domains, inbox, analytics
-- [ ] Phase 5 collections and commerce v1: forms to encrypted entries, notifications, WhatsApp/chat order requests, bookings, CSV export
+- [ ] Phase 5 collections and commerce v1: forms to encrypted entries, inbox, content export BUILT and merged (#285); owner notifications, WhatsApp/chat order requests, bookings, Turnstile, per-plan limits not built
 - [ ] Phase 6 hosting and domains: production renderer, custom domains with TLS, atomic publish, rollback, takedown and restore drills, monitoring
 - [ ] Phase 7 hardening and design-partner beta, then GA
 - [ ] Release 2: code export, Paystack checkout via subaccounts, automations, blog/CMS, more blueprints
 
-## payment_transactions.paystack_data off plaintext — BUILT 2026-12-18 on `fix/paystack-data-encryption`, PR 1 to `develop` open, NOT merged; PR 2 (drop the column) stacked, do not merge before PR 1 has soaked in prod
+## payment_transactions.paystack_data off plaintext — PR 1 MERGED as #280 (2026-12-19), STAGING data move run and verified 2026-12-19; prod data move after the next promotion; PR 2 (#281, drop the column, draft) must NOT merge before prod has run it
 
 SOP: `docs/sop/paystack_data_encryption.md`. Found by the 2026-12-18 prod encryption verification (32 columns clean, this one a known gap; prod had 3 rows).
 
@@ -619,9 +623,9 @@ SOP: `docs/sop/paystack_data_encryption.md`. Found by the 2026-12-18 prod encryp
 - [x] `scripts/migrate_paystack_data.py` (`--dry-run`, `--verify`, batched, resumable, per-row round-trip check, no payload values in output); 16 tests; rehearsed on a scratch DB
 - [x] `rotate_encryption_key.py` covers the encrypted columns (auto-discovered); test pins it
 - [x] Opus review round 1 fixed: bookkeeping dual-written into `paystack_data` (non-PII mirror) so rollback and mixed-version deploys are safe; `CARD_FINGERPRINT_KEY` required outside dev/test; script recount + default batch 100; `id` and `gateway_response` added to the encrypted copy's allowed keys
-- [ ] **Deploy prerequisite (Adebayo): add `CARD_FINGERPRINT_KEY` (64 hex chars, `openssl rand -hex 32`, different per environment, never changed) to the staging and prod env files BEFORE this deploys; api/worker will not start without it**
-- [ ] CI green on the PR head; merge (lead, after Adebayo's "merge")
-- [ ] Staging: test-mode payment shows NULL `paystack_data`, token in `paystack_data_encrypted`, hash set; rehearse the script
+- [x] Deploy prerequisite: `CARD_FINGERPRINT_KEY` added to the staging and prod encrypted env files (#284, merged 2026-12-19); staging deployed and healthy
+- [x] CI green on the PR head; merged as #280 (2026-12-19)
+- [x] Staging data move run by Adebayo 2026-12-19: dry-run, run, `--verify` (5 rows, 0 plaintext left, 0 bad) and `rotate_encryption_key.py --verify` (32 columns, 0 old/invalid). Still open: a test-mode payment check on staging
 - [ ] Prod: deploy, then `migrate_paystack_data.py` dry-run, run, `--verify` (commands in the SOP); `rotate_encryption_key.py --verify` still exit 0
 - [ ] PR 2: drop `paystack_data`, the mirror and the read fallbacks (stacked, after soak; needs every container on the PR 1 image)
 - [ ] Follow-ups: `payment_transactions.customer_email` / `customer_code` are plaintext PII columns; `logger.error(f"... {e}")` in `webhooks.py` and `webhook_handler_service.py` may log payload text
@@ -711,7 +715,7 @@ Docs: plan `docs/superpowers/plans/2026-10-30-sidecar-redis-isolation.md`; SOP `
 - [ ] Re-confirm the staging API memory floor (768m) after `cd.yml` reaches `main`: automatic deploys use main's workflow file, so the floor only applied to the manual dispatch run
 
 
-## Site Builder, core backend (B1) — BUILT 2026-12-18, PR open to `develop` (nests under the "Site Builder" module that PR #277 adds)
+## Site Builder, core backend (B1) — BUILT 2026-12-18, MERGED to `develop` 2026-12-19 (#277, #278)
 Docs: SOP `docs/sop/site_builder_core.md`; FE guide `docs/fe-integration-guide-site-builder-core.md` (58 live captures). Branch `feature/site-builder-core`. Ships dark: `SITE_BUILDER_ENABLED=false`.
 - [x] Migrations `sb10` (eight tables, immutability trigger, `site_retired_slugs` tombstone: permanent for published addresses, 30 days otherwise; `site_pending_asset_deletions`) and `sb20` (six capability columns, backfill respecting overrides); single head; real up/down/up on a scratch Postgres
 - [x] Immutable version store, draft and published pointers, restore-as-new-version, publish/unpublish, retention of 100 versions
@@ -721,7 +725,7 @@ Docs: SOP `docs/sop/site_builder_core.md`; FE guide `docs/fe-integration-guide-s
 - [x] Tenant API `/api/v1/sites` with cross-tenant 404 tests on every endpoint; kill switch
 - [x] Account purge covers the new tables (completeness guard extended)
 - [x] Opus security review of PR #278 fixed on the branch (tombstone, unlimited fallback, slug-check limit and leak, unique-violation match, Cloudinary after commit)
-- [ ] PR merged to `develop` (lead)
+- [x] PR merged to `develop` (lead), 2026-12-19
 - [ ] Confirm the assumed monthly numbers (Trial preview-only, 3 / 30 generations and edits on Free, 10 / 30 / 100 on paid tiers)
 - [x] **B5 audit** (done 2026-12-19, see `docs/sop/site_builder_abuse_gates.md`): Account-state audit (B5, no new verification flow): login already requires a verified e-mail (`is_active` is the verified flag; company registration creates the admin inactive and `auth_service.authenticate_user` refuses login until verified). Confirm no path creates an active user without verification (team invites, platform-admin-created users, e-mail change, social or other signup) and that a deactivated user cannot publish and their sites stop being served; report any gap to the lead with file:line
 - [ ] Endpoints for domains and assets (B4/Phase 6); reports and staff queue done in B5-2; custom-domain hostnames get the same retirement hold as slugs
@@ -732,7 +736,7 @@ Docs: SOP `docs/sop/site_builder_core.md`; FE guide `docs/fe-integration-guide-s
 - [ ] Extend `GET /tenant/entitlements` with the builder features when the dashboard needs them
 
 
-## Site Builder, generation (B2) — BUILT 2026-12-18 on `feature/site-builder-generation` (stacked on B1 #278), PR open, NOT merged
+## Site Builder, generation (B2) — BUILT 2026-12-18, MERGED to `develop` 2026-12-19 (#279)
 Docs: SOP `docs/sop/site_builder_generation.md`; FE guide `docs/fe-integration-guide-site-builder-generation.md` (38 live captures against the real API, worker and model); benchmark run `docs/site-builder/benchmark-runs/2026-12-18-gpt-6-luna-b2/`. Ships dark.
 - [x] Contract v1 vendored (luran-sites PR #2, commit `99aec89a`) with a sync script, `SOURCE.json` hashes and a parity test over the whole corpus (172 cases); full Python validator behind `spec_errors`
 - [x] `LLMClient` abstraction (OpenAI now, Anthropic slot), model/effort per task from config, cost per job (`cost_unknown` instead of a guessed price)
@@ -748,7 +752,7 @@ Docs: SOP `docs/sop/site_builder_generation.md`; FE guide `docs/fe-integration-g
 - [ ] **VPS capacity:** `site_worker` starts in prod when `develop` is promoted (idle until `SITE_BUILDER_ENABLED`, `mem_limit` 400m default); idle RSS about 65 MB measured on a Mac only (unmeasured in the Linux container). Deploy `site_worker` before `SITE_BUILDER_ENABLED` is ever true; confirm `OPENAI_API_KEY` is in its environment
 - [ ] Anthropic client behind the slot (needs the SDK; `ANTHROPIC_API_KEY` is already an optional setting, absent = provider disabled, never logged)
 
-## Site Builder, editing (B3) — BUILT 2026-12-18 on `feature/site-builder-edit` (stacked on B2 #279), PR open, NOT merged
+## Site Builder, editing (B3) — BUILT 2026-12-18, MERGED to `develop` 2026-12-19 (#282)
 Docs: SOP `docs/sop/site_builder_edit.md`; FE guide `docs/fe-integration-guide-site-builder-edit.md` (41 live captures against the real API and model); eval run `docs/site-builder/edit-evals/2026-12-18-gpt-6-luna-b3/`.
 - [x] Opus review of #282 fixed 2026-12-19 (1 High, 3 Medium, 3 Low): action walk is generic (`price_list.itemCta` link bypass, also fixed in the generation lint), mass-delete confirmation waives only itself, model text capped and sanitised, per-tenant and global in-flight limit for AI edits, hostile-text pattern shared, phone runs matched singly, blind array replacement and big item drops handled. See `docs/sop/site_builder_edit.md`
 - [x] Python port of `applyEditOps` (`edit_engine.py`), proven by all 70 shared `fixtures/contract/ops` files (result, error set, safety label); validator learned `anyOf` and `null`
@@ -762,7 +766,7 @@ Docs: SOP `docs/sop/site_builder_edit.md`; FE guide `docs/fe-integration-guide-s
 - [ ] Design-quality scoring of AI edits (needs renderer screenshots and raters)
 - [ ] Opus review of the edit guard, prompt, caps and endpoints (lead)
 
-## Site Builder, collections and inbox (B5-1) — BUILT 2026-12-19 on `feature/site-builder-collections` (off `develop`), PR to `develop`
+## Site Builder, collections and inbox (B5-1) — BUILT 2026-12-19, MERGED to `develop` (#285)
 Docs: SOP `docs/sop/site_builder_collections.md`; FE guide `docs/fe-integration-guide-site-builder-collections.md` (32 live captures).
 - [x] Migration `sb22_site_collections` (`site_collections`, `site_entries`), round trip tested
 - [x] Forms per site (templates: enquiry, quote, booking, order; custom fields; 8 field types), renderer gets them in `bound.collections`
@@ -770,12 +774,12 @@ Docs: SOP `docs/sop/site_builder_collections.md`; FE guide `docs/fe-integration-
 - [x] Owner inbox (tenant admin): list with cursor pagination and filters, status workflow, private note, record WhatsApp/manual entries, CSV/JSON export, delete entry/form
 - [x] Retention: per-form `retention_days` (7..3650), daily purge cron
 - [x] Owner content export `GET /sites/{id}/export` (zip/json: text, offerings, photo list; plan active or inside the 14-day grace; no rendered copy) — SOP `docs/sop/site_builder_content_export.md`, FE guide `docs/fe-integration-guide-site-builder-content-export.md`
-- [ ] **Opus review** of collections / PII / public submit (lead)
+- [x] **Opus review** of collections / PII / public submit (lead): done, fixed (see next line)
 - [x] Opus review of #285 fixed on the branch (2026-12-19): form cap charged only for stored entries, IPv6 /64 visitors, fail-closed form limiter and owner notice, spam out of the cap and purged at 30 days, retention change rewrites expiry, 422 for nested JSON, export grace clock, dedupe time bucket, export rate limit and streaming, derived IP-hash key, form delete ungated
 - [ ] Owner notification when an entry arrives (e-mail / WhatsApp); Turnstile; per-plan limits on forms and entries (follow-ups, not built)
 - [ ] AI configures forms from the brief (Phase 5 later item)
 
-## Site Builder, public API (B4) — BUILT 2026-12-19 on `feature/site-builder-public-api` (off `develop`), PR open, NOT merged
+## Site Builder, public API (B4) — BUILT 2026-12-19, MERGED to `develop` (#283)
 Docs: SOP `docs/sop/site_builder_public_api.md`; FE guide `docs/fe-integration-guide-site-builder-public-api.md` (30 live captures against the real API, worker and a stand-in renderer). No model calls. Ships dark with the rest of the builder.
 - [x] Renderer routes (`X-Renderer-Key`, two keys, public error envelope, 600/min per key): `GET /public/sites/by-host` (published / unpublished / suspended, ETag + 304, host normalisation), `GET /public/sites/{id}/hosts`, `GET /public/sites/{id}/versions/{vid}`
 - [x] `bound` data per tenant: offerings (price, cover, availability); reviews / hours / contact returned empty because no tenant-level source exists (contract fall-back to spec)
@@ -785,15 +789,15 @@ Docs: SOP `docs/sop/site_builder_public_api.md`; FE guide `docs/fe-integration-g
 - [x] Plan lapse: 14-day grace then `suspended`/`plan_lapsed`, reversible on re-upgrade, `plan_lapse` on the tenant site payload; 10-minute sweep
 - [x] Migration `sb21_site_public_api` (4 nullable columns), round trip tested
 - [x] Contract: public-api schemas vendored and every response validated against them
-- [ ] **Opus review** of preview tokens, the publish path and the public read path (lead)
-- [ ] PR merged to `develop` (lead)
+- [x] **Opus review** of preview tokens, the publish path and the public read path (lead): done 2026-12-19, fixed (see the #283 line below)
+- [x] PR merged to `develop` (lead), 2026-12-19
 - [ ] Form entries endpoint (`/collections/{key}/entries`): not built, no collections tables yet (Phase 5)
 - [ ] Reviews / hours / contact sources for `bound`; custom-domain management endpoints; decide `plan.poweredByRequired` per plan
 - [ ] Config to set on staging/prod: `SITE_RENDERER_KEYS`, `SITE_RENDERER_REVALIDATE_URL` + `_SECRET`, `SITE_PREVIEW_PRIVATE_KEY` + `SITE_PREVIEW_KEY_ID`, `SITES_BASE_DOMAIN`; `site_worker` must be running
 - [x] Platform takedown (suspend/unsuspend a site, audited, purges) shipped with B4 (review fix 2026-12-19); B5 adds the report workflow and an admin list
 - [x] Opus review of #283 fixed 2026-12-19 (lapse sweep paging + lazy clock, suspended tenants not served, takedown, custom-domain validator, purge dispatcher, URL+secret, key length and failed-attempt limit, chat key off on unpublish/delete); L10 (hide unpublished) declined, see SOP
 
-## Site Builder, abuse gates (B5-2) — BUILT 2026-12-19 on `feature/site-builder-abuse-gates` (off `develop`), PR open, NOT merged
+## Site Builder, abuse gates (B5-2) — BUILT 2026-12-19, MERGED to `develop` (#286); end-of-phase Opus review done, fix PR open
 Docs: SOP `docs/sop/site_builder_abuse_gates.md`; FE guide `docs/fe-integration-guide-site-builder-abuse-gates.md` (18 live captures; review-fix behaviours are tests only). Migration `sb23_site_report_overflow` (on `sb22_site_collections` since #285 merged; one head). Ships dark with the rest of the builder.
 - [x] Fuzzy brand / impersonation check (look-alike letters, digits, other alphabets, separators, one-letter typos; whole-word for short names; ordinary words only beside a trust word) at generation (business name), publish (name, address, nav, page titles, tagline, opening heading) and the address check
 - [x] Staff exemption for a vetted tenant (`SITE_BRAND_EXEMPT_TENANTS`)
@@ -803,7 +807,10 @@ Docs: SOP `docs/sop/site_builder_abuse_gates.md`; FE guide `docs/fe-integration-
 - [x] Daily publish cap per tenant (`SITE_PUBLISH_PER_DAY`, default 40) on top of 20/min per user
 - [x] Public report endpoint `POST /public/site-reports` (honeypot, per-visitor and per-site caps, no site-existence leak, dedupe) and staff queue (`GET /platform/site-builder/reports`, `POST .../reports/{id}/resolve`)
 - [x] **Opus review** of the gates (lead): H1 joined brands, H2 report overflow and /64, M3 fields, M4 offerings, M5 look-alikes, M6 QA mode + production validator, M7 draft pinned and offline re-check, L8-L12 fixed in the second commit; round 2 (Opus re-check: matcher too aggressive; channel brands pass, TR39 confusables, tests/site_builder/test_brand_corpus.py precision gate, QA pin always, slot refund) done; waiting on CI and merge
-- [ ] PR merged to `develop` (lead)
+- [x] PR merged to `develop` (lead), 2026-12-19
+- [x] End-of-phase Opus review of the whole abuse-gates surface (2026-12-19): 1 High, 2 Medium, 6 Low. Fix PR `fix/site-builder-abuse-gates-review` open: reports survive site delete and a slug with open/actioned reports is not reclaimable; preview tokens run the brand and account checks; per-visitor share of a form's daily cap
+- [ ] End-of-phase Low follow-ups (SOP): owner can pre-fill own 50/day report allowance; concurrent identical reports; status-change purge only via ORM hook; `unsuspend` skips brand/QA re-check (runbook); `start_clock_if_needed` write in public GET; report timing
+- [ ] Renderer follow-ups: HMAC-signed `started_at`; preview CSP `frame-ancestors`, `noindex`, single-use `jti`
 - [ ] Re-scan already-published sites against the brand list when the list changes (a sweep job): not built
 - [ ] Report page on the Luran site (FE) and the renderer's "Report this site" link target; e-mail notification to staff on new reports; an auto-flag after N distinct reporters
 
