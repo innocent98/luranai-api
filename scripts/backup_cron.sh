@@ -20,12 +20,17 @@
 set -uo pipefail
 
 # ---- Configuration ----
-DEPLOY_DIR="/opt/luran"
+# The stack this copy belongs to: the directory above scripts/, so the copy CD installs in
+# /opt/luran-staging backs up STAGING and the one in /opt/luran backs up production. (It used
+# to be hard-coded to /opt/luran, so the staging cron dumped the PRODUCTION database and the
+# staging database was never backed up.) LURAN_DEPLOY_DIR overrides it for odd layouts.
+DEPLOY_DIR="${LURAN_DEPLOY_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 BACKUP_DIR="${DEPLOY_DIR}/backups"
 ENV_FILE="${DEPLOY_DIR}/.env"
 DOCKER="/usr/bin/docker"
 TIMESTAMP=$(date +"%Y%m%d_%H%M%S")
-BACKUP_FILE="luran_backup_${TIMESTAMP}.sql"
+BACKUP_PREFIX="luran"   # production keeps its historic name; set below for any other project
+BACKUP_FILE=""
 RETENTION_DAYS=30
 
 # ---- Load .env safely (no sourcing — avoids special char issues) ----
@@ -39,6 +44,10 @@ _env_val() { grep "^${1}=" "$ENV_FILE" 2>/dev/null | head -1 | cut -d= -f2- || e
 COMPOSE_PROJECT_NAME="$(_env_val COMPOSE_PROJECT_NAME)"
 COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-luran}"
 DB_CONTAINER="${COMPOSE_PROJECT_NAME}_db"
+# A non-production project (staging) gets its own file prefix, so its dumps never mix with
+# production ones in the same cloud folder and retention only touches its own files.
+[ "$COMPOSE_PROJECT_NAME" != "luran" ] && BACKUP_PREFIX="$COMPOSE_PROJECT_NAME"
+BACKUP_FILE="${BACKUP_PREFIX}_backup_${TIMESTAMP}.sql"
 DB_USER="$(_env_val POSTGRES_USER)"
 DB_NAME="$(_env_val POSTGRES_DB)"
 ENABLE_CLOUD_BACKUP="$(_env_val ENABLE_CLOUD_BACKUP)"
@@ -79,7 +88,7 @@ BACKUP_SIZE=$(du -h "${BACKUP_DIR}/${BACKUP_FILE}.gz" | cut -f1)
 echo "[$(date -u +%FT%TZ)] Compressed: ${BACKUP_FILE}.gz (${BACKUP_SIZE})"
 
 # ---- Cleanup old backups ----
-DELETED=$(find "$BACKUP_DIR" -name "luran_backup_*.sql.gz" -mtime +"$RETENTION_DAYS" -delete -print | wc -l | tr -d ' ')
+DELETED=$(find "$BACKUP_DIR" -name "${BACKUP_PREFIX}_backup_*.sql.gz" -mtime +"$RETENTION_DAYS" -delete -print | wc -l | tr -d ' ')
 [ "$DELETED" -gt 0 ] && echo "[$(date -u +%FT%TZ)] Cleaned up ${DELETED} backup(s) older than ${RETENTION_DAYS} days"
 
 # ---- Cloud upload (optional) ----
@@ -127,5 +136,5 @@ if [ "${ENABLE_CLOUD_BACKUP:-false}" = "true" ]; then
 fi
 
 # ---- Summary ----
-TOTAL_BACKUPS=$(ls -1 "${BACKUP_DIR}"/luran_backup_*.sql.gz 2>/dev/null | wc -l | tr -d ' ')
+TOTAL_BACKUPS=$(ls -1 "${BACKUP_DIR}"/${BACKUP_PREFIX}_backup_*.sql.gz 2>/dev/null | wc -l | tr -d ' ')
 echo "[$(date -u +%FT%TZ)] Backup complete. ${TOTAL_BACKUPS} local backup(s) retained."
