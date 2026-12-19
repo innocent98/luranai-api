@@ -57,7 +57,9 @@ def validate_slug(slug: str) -> str | None:
     # System words stay on the whole-word list above. Brand names go through the same policy as a
     # site name (app/site_builder/brands.py): "kuda-kitchen" is an address, "kudabank-login",
     # "opaypos", "firsrefund" and "paypal-checkout" are not.
-    if brands.find(slug, lead=True):
+    # A bank, payment or government brand as a word of the address is refused outright (an address is
+    # what visitors trust); everything else follows the name policy.
+    if brands.has_financial_word(slug) or brands.find(slug, lead=True):
         return "reserved"
     return None
 

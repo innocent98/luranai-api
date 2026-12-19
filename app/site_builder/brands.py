@@ -397,6 +397,22 @@ def _mentions(tokens: list[str]) -> set[str]:
     return found & FINANCIAL
 
 
+def has_financial_word(text: str | None) -> list[str]:
+    """Bank, payment and government brands (distinctive ones and regulators, not surnames like Kuda)
+    standing as a word of `text`, whatever else is around them. For addresses: a hostname is what a
+    visitor trusts, so "paystack-shop" or "efcc-grant" is refused even with no impersonation word.
+    """
+    if not text or not isinstance(text, str):
+        return []
+    watched = (FINANCIAL - SHORT) & (DISTINCTIVE | GOVERNMENT)
+    found: dict[str, None] = {}
+    for token in _tokens(text):
+        brand = _BY_CANON.get(token) or _BY_SQUEEZED.get(_squeeze(token))
+        if brand in watched:
+            found[brand] = None
+    return list(found)
+
+
 @dataclass(frozen=True)
 class BrandHit:
     where: str  # which part of the site or brief
