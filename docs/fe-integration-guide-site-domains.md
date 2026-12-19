@@ -946,7 +946,7 @@ These are surprising if shown silently. Treat each as an explicit instruction.
    "contact support"; show a link).
 7. **Plan.** Adding needs the `custom_domain` feature (Professional and up). After a downgrade, domains that are
    already active keep serving, but a claim that is not active yet cannot be finished: `POST .../check` answers
-   403 `feature_not_in_plan`, the background job skips it, and no certificate is approved for it. Show the upgrade
+   403 `feature_not_in_plan`, the background job does not move it forward (it still expires after 7 days, and a verified name whose TXT record stays gone is released), and no certificate is approved for it. Show the upgrade
    prompt on that error and keep the claim in the list.  (**NOT LIVE**: tests only,
    `tests/site_builder/test_domains_security.py`; the error body is the one in capture 15.)
 8. **Suspended sites** keep their custom address but show the suspension page (section 7); the TLS "ask" answer is
