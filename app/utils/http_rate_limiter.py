@@ -449,6 +449,25 @@ site_slug_check_rate_limiter = RedisRateLimiter(
 )
 
 
+# Site Builder custom domains: adding a claim, re-checking one (a DNS lookup each), and the edge's
+# TLS "ask" question (per caller address: the edge is one address, and a flood of unknown names at the
+# edge becomes a flood of asks, so the cap is generous; the edge limits unknown-SNI handshakes itself).
+site_domain_add_rate_limiter = RedisRateLimiter(
+    key_prefix="http_site_domain_add",
+    max_calls=1000 if _is_relaxed else settings.SITE_DOMAIN_ADD_PER_HOUR,
+    window_seconds=3600,
+)
+site_domain_check_rate_limiter = RedisRateLimiter(
+    key_prefix="http_site_domain_check",
+    max_calls=1000 if _is_relaxed else settings.SITE_DOMAIN_CHECK_PER_HOUR,
+    window_seconds=3600,
+)
+site_domain_ask_rate_limiter = RedisRateLimiter(
+    key_prefix="http_site_domain_ask",
+    max_calls=30000 if _is_relaxed else 3000,
+    window_seconds=60,
+)
+
 # Site Builder: publishing re-validates the whole spec and (from B4) calls the renderer to revalidate
 # its cache, so it is capped per user.
 site_publish_rate_limiter = RedisRateLimiter(

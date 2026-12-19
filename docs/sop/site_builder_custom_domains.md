@@ -1,0 +1,104 @@
+# SOP: Site Builder custom domains (Release 1 backend)
+
+**What shipped.** A Professional-or-higher owner can claim their own address for a published site, prove they own
+it with a DNS TXT record, point it at us, and have it served: `pending_dns` → `verified` → `pending_tls` → `active`
+(or `failed`). Endpoints to add, list, get, re-check, make primary and remove; a background sweep that advances
+claims; an internal TLS `ask` endpoint for the edge; retirement holds; audit log. PR: `feature/site-custom-domains`
+into `develop` (not merged). Migration `sb25_site_custom_domains`. TLS decision: `docs/sop/site-custom-domains-tls.md`.
+FE guide: `docs/fe-integration-guide-site-domains.md` (59 live captures).
+
+## Why
+Phase 6 of the Site Builder plan: a business wants `www.theirshop.com`, not a platform subdomain. The risk is not the
+feature, it is **takeover**: if we serve a name whose owner never proved control, or keep serving one after it
+changed hands, we host someone else's address. So ownership is proven first, enforced by the database, and held
+after removal.
+
+## How (decisions and trade-offs)
+| Decision | Why / rejected alternative |
+|---|---|
+| Proof is a per-claim random token in `_luran-verify.<host>` TXT (`luran-site-verify=<token>`), compared in constant time | a CNAME alone proves nothing (anyone can point a name at us); a token per *claim* means a leaked or replayed proof from a previous claim is useless. Rejected: file-over-HTTP proof (needs us to fetch a tenant-controlled host, an SSRF surface) |
+| **Unproven claims by different tenants coexist; a PROVEN name is bound to one tenant by a partial unique index** (`uq_site_domains_bound_hostname` on `hostname` where status in verified/pending_tls/active) | first-to-add must not be first-to-win (squatting, and an oracle that tells you who else wants a name). First to *prove* wins, race-safe in the DB. A second index (`uq_site_domains_tenant_hostname_live`) gives one live claim per tenant and name |
+| The TXT record must **stay** in DNS. Missing for 7 days (`SITE_DOMAIN_PROOF_GRACE_DAYS`) → `failed` / `proof_lost`; a DNS outage ("unknown") never counts as missing | otherwise a domain sold or expired could keep serving the old owner's site. Grace avoids killing a site over a registrar mistake |
+| Routing check: the CNAME chain (max 5 hops) must reach `SITE_DOMAIN_CNAME_TARGET`, or every resolved address must be within the edge IPs plus the target's addresses (strict subset); apex via A/ALIAS | "some address of ours" is not enough: one address of many being ours means we cannot tell who serves the rest. Proxied (Cloudflare orange) records therefore fail; documented |
+| Retirement hold (`site_retired_domains`): a domain that reached `active` is reserved to its former tenant after removal, permanently by default (`SITE_DOMAIN_RETIRE_HOLD_DAYS=0`), `abuse_hold` blocks everyone when the site had open or actioned reports. Checked at *verify* time, not at add | same pattern as retired slugs. Checking at add would be an oracle ("this name was once served"). A name that never served is not held |
+| The first domain to go active becomes primary (`ensure_primary`); `POST .../primary` switches | `site_hosts` falls back to the platform subdomain when no custom domain is flagged primary, so without this the custom domain would never be the redirect target |
+| DNS resolver is SSRF-safe: only public resolvers (`SITE_DOMAIN_RESOLVERS`, default 1.1.1.1, 8.8.8.8, 9.9.9.9; non-global IPs refused), `configure=False` (never the host's resolv.conf), name guard (no internal names, IP literals, wildcards), caps of 20 values and 512 characters, 2 s timeout and 6 s lifetime | the tenant chooses the name we look up; it must not reach our network or hang a worker. Never HTTP-fetches a tenant host |
+| TLS probe connects to **our configured edge** (`SITE_DOMAIN_TLS_PROBE_ADDRESS`) with the domain as SNI, never to the tenant's host | same SSRF reasoning. No address configured: a routed domain waits in `pending_tls` |
+| Refusals before anything is stored (`domain_policy.clean`): wildcard, URL/port/path/space, public suffix (private PSL too), internal TLDs, platform base domain and subdomains, `SITE_DOMAIN_RESERVED`, our own hosts and CNAME target, bank/payment/government lookalikes (`brands`), mixed-alphabet and hidden-character IDNs | reuses the site-slug gates (`brands`) so a domain cannot say what a slug may not |
+| Cap 10 per tenant, add 20/h, check 60/h, per-domain cooldown 10 s (429 with `retry-after`), claim lifetime 7 days | each check is a DNS lookup; adds are free for an attacker |
+| Account purge and site delete retire the site's domains (hold for those that served) | same retirement hold as slugs |
+
+## What's involved
+| Area | Path |
+|---|---|
+| Config (all `SITE_DOMAIN_*`) | `app/core/config.py` |
+| Models: `SiteDomain` (new columns, partial unique indexes), `SiteRetiredDomain`, `DomainStatus` (`PENDING` renamed `PENDING_DNS`, `VERIFIED`, `PENDING_TLS` added) | `app/db/models/site.py`, `app/db/models/__init__.py` |
+| Migration (replaces the status CHECK, adds columns and indexes, creates `site_retired_domains`; downgrade is lossy: removed tombstones deleted, duplicates collapsed) | `alembic/versions/sb25_site_custom_domains.py` |
+| Name rules | `app/site_builder/domain_policy.py` |
+| DNS lookups (`PublicResolver`, `FakeZone`, `proof_status`, `routing_status`) | `app/site_builder/dns_check.py` |
+| TLS probe (`EdgeProbe`, `FakeProbe`) | `app/site_builder/tls_probe.py` |
+| State machine, service, holds, sweep, `may_issue_certificate` | `app/site_builder/domains.py` |
+| Owner API (`/sites/{id}/domains...`) | `app/api/v1/endpoints/site_domains.py`, `app/schemas/site_domain.py` |
+| Edge ask (`/internal/site-domains/ask`) | `app/api/v1/endpoints/site_domain_ask.py` |
+| Router wiring; rate limiters | `app/api/v1/api.py`, `app/utils/http_rate_limiter.py` |
+| Site delete and tenant purge retire domains | `app/site_builder/service.py`, `app/services/account_purge_service.py` |
+| Sweep cron `sweep_site_domains` (every 10 minutes, batch 50: pending_dns every 30 min, verified/pending_tls every 5 min, active every 24 h) | `app/workers/site_builder.py` |
+| Dependency `dnspython` made explicit | `pyproject.toml`, `poetry.lock` (content hash only) |
+| Live-capture script and fake DNS/TLS for the stub | `scripts/capture_site_domains.py`, `tests/fakes/live_stub.py` (`--fake-dns`) |
+
+Audit actions: `site_domain_added`, `_verified`, `_routing_ok`, `_activated`, `_failed`, `_primary_set`, `_removed`.
+
+**Renderer (`luran-sites`): no change required.** By-host already resolves ACTIVE custom domains and returns
+`primaryHost`; purges go by `host:` tags. Needed from infra only: edge routing and TLS for custom names (see the TLS
+decision doc).
+
+## Verification
+| Check | Result |
+|---|---|
+| `tests/site_builder/test_domains_policy.py` (62), `test_domains_api.py` (about 40), `test_domains_security.py` (42), `tests/migrations/test_sb25_site_custom_domains.py` (3) | pass locally on Postgres |
+| Race: a real two-thread claim of one name on Postgres (Barrier), the add-race IntegrityError path, DB-level uniqueness per status | in `test_domains_security.py` |
+| Every refusal path; every error code; holds (permanent, time-boxed, never-served, abuse, site delete, account purge); takedown, deactivated tenant and lapse deny ask and by-host; ask auth variants, short keys, rate limit; sweep (bounded, outage, proof gone); probe target | in the same files |
+| Migration round trip upgrade, downgrade, upgrade with a legacy row, one head | passed on a scratch Postgres |
+| Live: 59 captures against the running app (fake DNS zone and fake TLS probe file-backed) | `docs/fe-integration-captures/site-domains/` |
+| Not live: real DNS over the network, real certificates, timers (claim expiry, proof grace), rate limits at volume, the sweep cadence | marked in the FE guide |
+| Existing-area regression (public API, sites API, slug hold, abuse gates, sb10/sb24 migration tests, account purge) | 141 passed; 6 failures are Redis-dependent rate-limit tests with no local Redis, left to CI |
+| `ruff check app/`, `black --check app/` | pass |
+
+## Operate / roll back
+* Enable: set `SITE_DOMAIN_CNAME_TARGET` (the endpoints answer 503 `custom_domains_unavailable` until it is set),
+  `SITE_DOMAIN_EDGE_IPS` (needed for apex), optionally `SITE_DOMAIN_ASK_KEYS` (the ask route is 404 until a key
+  exists) and `SITE_DOMAIN_TLS_PROBE_ADDRESS` (without it a routed domain stays `pending_tls`). `SITE_BUILDER_ENABLED`
+  gates everything, so this ships dark.
+* A stuck dispute: delete the row from `site_retired_domains` (hold) or set the stale `site_domains` row to `removed`
+  by SQL; there is no staff UI yet.
+* Emergency stop for one domain: set its status to `removed` (or suspend the site): the ask answers 403 and by-host
+  404s on the next request (call the renderer purge for caches).
+* Roll back: `alembic downgrade sb24_site_report_keeps_site` is lossy (removed tombstones deleted, duplicates
+  collapsed, new statuses folded). Prefer turning `SITE_BUILDER_ENABLED` off.
+
+## Self-review: takeover and dangling-record scenarios
+| Scenario | Outcome |
+|---|---|
+| Attacker adds a victim's name | allowed (no oracle), serves nothing; cannot verify without the victim's DNS; expires in 7 days |
+| Attacker replays a token seen in public DNS (e.g. from a rival's claim) | token is per claim; the sweep and check compare the claim's own token only |
+| Two tenants race to prove the same name | DB partial unique index; loser gets `domain_in_use` (thread race test) |
+| Victim deletes the site, leaves CNAME and TXT; a rival adds the name | rival blocked by the retirement hold (`domain_unavailable`), even with valid DNS; only the former tenant can reclaim |
+| Name expires, a new registrant keeps the old TXT | `proof_lost` after the grace period and the claim stops serving; the new registrant must claim anew, and the hold applies to others |
+| CNAME left dangling to us after removal | by-host 404 and ask 403 (live captures 46-47); a certificate already issued is never served |
+| Site is taken down, tenant deactivated, plan lapsed | by-host reflects the takedown; ask answers 403 so no new certificate; domain not deleted |
+| SSRF through the name we resolve | public resolvers only, name guard, size caps; no HTTP fetch of tenant hosts; the probe connects only to our edge |
+| IDN homograph, mixed scripts, zero-width characters, brand lookalike | refused before storing |
+| Wildcard, public suffix, our own domain, internal TLD | refused |
+| Flood of adds or checks | per-tenant cap, hourly limits, cooldown; ask limited per caller |
+| Stolen ask key | attacker only learns allowed/denied for names; cannot add domains; two rotating keys |
+
+## Follow-ups
+* **Downgrade drift:** a tenant that loses `custom_domain` keeps its active domains serving; the gate is only on add.
+  Decide whether the lapse job should disable them.
+* **Staff UI** to lift a hold or reassign a disputed name (today SQL).
+* **Edge/TLS build** (infra, see `docs/sop/site-custom-domains-tls.md`), including `SITE_DOMAIN_TLS_PROBE_ADDRESS`.
+* **Dashboard UI** for the guide (statuses, DNS instructions, banners); nothing in `luran-dashboard` yet.
+* `tls_failed` is not produced; the probe detail is informational.
+* Renderer: none. Cloudflare-proxied records fail the routing check by design.
+* A hold defaults to permanent; consider a time-box once support has a rhythm.
+* Notify the owner (email) when a domain turns `failed` or the proof goes missing (nothing is sent today).

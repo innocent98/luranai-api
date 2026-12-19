@@ -1,0 +1,26 @@
+{
+  "scenario": "57-cap-reached",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/a60d9c4f-f555-4e36-9f08-0371888bf240/domains",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    },
+    "body": {
+      "hostname": "d10.example-cap-shop.ng"
+    }
+  },
+  "response": {
+    "status": 409,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "domain_limit_reached",
+      "message": "You can connect up to 10 domains. Remove one you no longer use first.",
+      "limit": 10
+    }
+  }
+}

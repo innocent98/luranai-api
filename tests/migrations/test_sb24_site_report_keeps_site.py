@@ -26,7 +26,7 @@ def _on_delete(engine):
 
 def test_single_head_and_sb24_sits_on_sb23():
     scripts = ScriptDirectory.from_config(_cfg())
-    assert scripts.get_heads() == [NEW]
+    assert len(scripts.get_heads()) == 1  # later migrations sit on top of sb24
     assert scripts.get_revision(NEW).down_revision == PRIOR
 
 

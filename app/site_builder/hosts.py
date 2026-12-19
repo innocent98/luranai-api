@@ -57,10 +57,10 @@ def on_platform_domain(host: str) -> bool:
 
 
 def custom_domain_error(raw: str | None) -> str | None:
-    """Why `raw` cannot be registered as a custom domain, or None when it can. The domain endpoints
-    (not built yet) must call this before creating a `SiteDomain` row: without it a tenant could
-    register `victim.<SITES_BASE_DOMAIN>` and `resolve_host` would serve their site there instead of
-    the victim's (custom domains are checked before slugs)."""
+    """Why `raw` cannot be registered as a custom domain, or None when it can. The minimum every
+    claim must pass; `domain_policy.clean` (which the domain endpoints call) adds the rest. Without
+    this a tenant could register `victim.<SITES_BASE_DOMAIN>` and `resolve_host` would serve their
+    site there instead of the victim's (custom domains are checked before slugs)."""
     host = normalise_host(raw)
     if host is None:
         return "That is not a valid domain name."

@@ -1,0 +1,25 @@
+{
+  "scenario": "08-refuse-url",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    },
+    "body": {
+      "hostname": "https://www.example-glow-salon.ng/home"
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "domain_invalid",
+      "message": "That is not a valid domain name. Enter only the domain, like www.example.com (no https://, path, port or spaces)."
+    }
+  }
+}

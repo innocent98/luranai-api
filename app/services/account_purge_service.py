@@ -283,6 +283,7 @@ from app.db.models.site import (
 )
 from app.services.offering_media import destroy_assets
 from app.site_builder.cleanup import queue_asset_deletions
+from app.site_builder.domains import retire_site_domains
 from app.site_builder.slugs import retire_slug
 from app.utils.cloudinary_client import cloudinary_manager
 
@@ -417,6 +418,10 @@ class AccountPurgeService:
         )
         queue_asset_deletions(self.db, [a for a in site_assets if a])
         self.db.execute(delete(SiteGenerationJob).where(SiteGenerationJob.tenant_id == tenant_id))
+        for owned in self.db.execute(select(Site).where(Site.tenant_id == tenant_id)).scalars():
+            retire_site_domains(
+                self.db, owned
+            )  # a served custom domain stays held after the account
         self.db.execute(delete(SiteDomain).where(SiteDomain.tenant_id == tenant_id))
         self.db.execute(delete(SiteAsset).where(SiteAsset.tenant_id == tenant_id))
         self.db.execute(

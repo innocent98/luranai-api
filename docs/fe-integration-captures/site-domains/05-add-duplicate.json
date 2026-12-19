@@ -1,0 +1,25 @@
+{
+  "scenario": "05-add-duplicate",
+  "note": "Same name again (case and trailing dot ignored).",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    },
+    "body": {
+      "hostname": "WWW.EXAMPLE-GLOW-SALON.NG."
+    }
+  },
+  "response": {
+    "status": 409,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "domain_exists",
+      "message": "You have already added this domain."
+    }
+  }
+}

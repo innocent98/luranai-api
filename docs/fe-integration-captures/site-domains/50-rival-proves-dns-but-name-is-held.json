@@ -1,0 +1,22 @@
+{
+  "scenario": "50-rival-proves-dns-but-name-is-held",
+  "note": "The rival really controls the DNS, but a once-served name is held for its former tenant.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/c9706b1e-315f-4358-bb39-11fbd216c7fd/domains/b5cea2ea-b2ce-4e94-9e7f-957314702bad/check",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 409,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "domain_unavailable",
+      "message": "This domain cannot be connected right now. Contact support."
+    }
+  }
+}

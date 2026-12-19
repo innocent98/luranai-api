@@ -1,0 +1,22 @@
+{
+  "scenario": "56-second-proof-is-refused-name-in-use",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/c9706b1e-315f-4358-bb39-11fbd216c7fd/domains/57b4578c-1527-410a-b5a4-8cf389a5c892/check",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 409,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "domain_in_use",
+      "message": "This domain is already connected to another Luran account. If it is yours, contact support."
+    }
+  }
+}
