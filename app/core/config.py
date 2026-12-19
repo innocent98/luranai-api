@@ -21,6 +21,9 @@ def normalize_postgres_driver(url: str) -> str:
 
 # Environments that never serve real payments: they may derive the card-fingerprint key.
 _UNDEPLOYED_ENVIRONMENTS = frozenset({"test", "testing", "ci", "dev", "development", "local"})
+# A deployed environment that exists to test releases: it may run the Site Builder with the publish-time QA
+# gate off (the QA service is its own VM, not built on every stack). Production and anything unrecognised may not.
+_STAGING_ENVIRONMENTS = frozenset({"staging", "stage"})
 
 
 class Settings(BaseSettings):
@@ -696,11 +699,15 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _site_builder_needs_the_qa_gate_in_production(self) -> "Settings":
-        """The Site Builder must not be switched on in any deployed environment (production, staging,
-        anything not dev/test) with the publish-time QA gate off: a site would go live without the
-        quality check. Refused at startup."""
-        if self.ENVIRONMENT.strip().lower() in _UNDEPLOYED_ENVIRONMENTS:
+        """The Site Builder must not be switched on in production (or any environment we do not recognise as
+        dev, test or staging) with the publish-time QA gate off: a site would go live without the quality
+        check. Refused at startup. Staging may run it with the gate off; with the gate on, staging gets the
+        same URL and token checks as production."""
+        env = self.ENVIRONMENT.strip().lower()
+        if env in _UNDEPLOYED_ENVIRONMENTS:
             return self
+        if env in _STAGING_ENVIRONMENTS and (self.SITE_QA_GATE or "").strip().lower() == "off":
+            return self  # staging may test the builder before the QA service is deployed
         if self.SITE_BUILDER_ENABLED and (self.SITE_QA_GATE or "").strip().lower() == "off":
             raise ValueError(
                 "SITE_BUILDER_ENABLED=true needs SITE_QA_GATE=enforce outside dev and test "
