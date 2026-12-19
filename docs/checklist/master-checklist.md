@@ -832,3 +832,8 @@ Docs: SOP `docs/sop/renderer_staging_compose.md`; renderer side and owner runboo
 - [ ] Sync the vendored contract so the `form` section type is accepted (`scripts/sync_site_contract.py`)
 - [ ] Production variant (own sites domain, TLS, deploy path)
 
+
+## Ops: database backups per stack (2026-12-19)
+- [x] `scripts/backup_cron.sh` derives its stack from its own location (was hard-coded `/opt/luran`, so the staging cron dumped production and staging was never backed up); staging files prefixed `luran_staging_backup_` (SOP `docs/sop/backup_cron_per_stack.md`, PR `fix/backup-cron-deploy-dir`)
+- [ ] After the next staging deploy: confirm `/opt/luran-staging/backups` fills (owner glance, 1 command)
+- [ ] Decide whether staging uploads its dumps to cloud at all
