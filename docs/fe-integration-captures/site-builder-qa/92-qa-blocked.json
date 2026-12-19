@@ -1,0 +1,72 @@
+{
+  "note": "REAL worker body (luran-sites capture 07, a 404 hero button) -> the REAL HttpQaGate -> the SiteError the publish endpoint returns. Not an HTTP round trip through a running API: the worker response was replayed through httpx.MockTransport. Ids and host are placeholders.",
+  "worker_response_file": "luran-sites docs/qa/captures/07-blocked-spec.body",
+  "result": {
+    "outcome": "publish refused",
+    "status": 422,
+    "body": {
+      "code": "qa_blocked",
+      "message": "The quality check found problems that must be fixed before this site can go live.",
+      "findings": [
+        {
+          "code": "QA_LINK_BROKEN",
+          "severity": "error",
+          "message": "A link to \"/this-page-does-not-exist\" returns 404.",
+          "page": "",
+          "section_id": "hero"
+        },
+        {
+          "code": "QA_EDGE_GUTTER",
+          "severity": "warning",
+          "message": "The page does not fill the screen: the content starts 8px from the left and ends 8px from the right edge.",
+          "page": ""
+        },
+        {
+          "code": "QA_IMG_ALT_WEAK",
+          "severity": "warning",
+          "message": "An image's alt text \"IMG_20260412_0043.jpg\" does not describe it.",
+          "page": "",
+          "section_id": "hero"
+        },
+        {
+          "code": "QA_TAP_TARGET_SMALL",
+          "severity": "warning",
+          "message": "11 tap target(s) are smaller than 44px, e.g. \"Home\" (48x20).",
+          "page": ""
+        },
+        {
+          "code": "QA_TAP_TARGET_SMALL",
+          "severity": "warning",
+          "message": "1 tap target(s) are smaller than 44px, e.g. \"Ask the assistant\" (131x35).",
+          "page": "",
+          "section_id": "book"
+        },
+        {
+          "code": "QA_TAP_TARGET_SMALL",
+          "severity": "warning",
+          "message": "1 tap target(s) are smaller than 44px, e.g. \"Book a fitting\" (105x35).",
+          "page": "",
+          "section_id": "hero"
+        },
+        {
+          "code": "QA_TAP_TARGET_SMALL",
+          "severity": "warning",
+          "message": "4 tap target(s) are smaller than 44px, e.g. \"Open in Google Maps\" (265x29).",
+          "page": "",
+          "section_id": "visit"
+        }
+      ],
+      "summary": {
+        "errors": 1,
+        "warnings": 6
+      },
+      "not_verified": [
+        "Mobile network and CPU throttling are not applied: timings and LCP are local-network numbers; byte and request counts are the reliable performance signals.",
+        "Contrast is measured from a pixel grid behind each text box (30 points, worst 10th percentile); text with a transparent fill (gradient text) is skipped.",
+        "External links were not probed (only internal links and anchors).",
+        "Keyboard order, visible focus and screen-reader reading order are only covered by the axe rules that can run in a static page.",
+        "Whether copy is accurate, well written or on brand is not checked here; that is the visual critique and the claim-grounding linter."
+      ]
+    }
+  }
+}

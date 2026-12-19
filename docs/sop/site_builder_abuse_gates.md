@@ -88,3 +88,6 @@ All gates ship with the builder, which is dark. `SITE_QA_GATE` defaults to `off`
 
 ## Follow-ups
 Real QA HTTP client and render URL; a sweep that re-checks published sites when the brand list grows; the report page (FE) and the renderer's link; e-mail to staff on new reports; auto-flag after N distinct reporters; a staff API for brand exemptions; extend the list from the regulator/bank directories rather than by hand.
+
+## Update 2026-12-19: the real QA client and service (`docs/sop/site_builder_qa_service.md`)
+The seam's "no client wired" gap is closed: `HttpQaGate` calls the QA worker. See `docs/sop/site_builder_qa_service.md` and `docs/runbook/qa-service.md`. The production start-up check now also needs `SITE_QA_URL` (https) and a `SITE_QA_TOKEN` of 32+ characters.

@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh the QA service egress allow-list (CDN addresses move)
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=15min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

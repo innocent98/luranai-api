@@ -1,0 +1,5 @@
+# /etc/luran-qa/egress.conf: read by egress.sh (shell syntax). Addresses, not secrets.
+WAN_IF=eth0                 # the VM's public interface (ip -br link)
+QA_SUBNET=172.30.0.0/24     # must match docker-compose.yml
+API_HOSTS="203.0.113.10"    # PLACEHOLDER: the API host's public address(es): the only sources allowed to reach 443
+DNS_SERVERS="1.1.1.1 9.9.9.9" # PLACEHOLDER: must equal QA_DNS_1 / QA_DNS_2 in qa.env

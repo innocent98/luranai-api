@@ -147,7 +147,12 @@ def _production(**over):
 def test_production_refuses_the_site_builder_with_the_qa_gate_off():
     with pytest.raises(ValueError, match="SITE_QA_GATE"):
         _production(SITE_BUILDER_ENABLED=True, SITE_QA_GATE="off")
-    assert _production(SITE_BUILDER_ENABLED=True, SITE_QA_GATE="enforce")
+    assert _production(
+        SITE_BUILDER_ENABLED=True,
+        SITE_QA_GATE="enforce",
+        SITE_QA_URL="https://qa.example.test",
+        SITE_QA_TOKEN="q" * 40,
+    )
     assert _production(SITE_BUILDER_ENABLED=False, SITE_QA_GATE="off")
 
 

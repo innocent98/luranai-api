@@ -1,0 +1,83 @@
+# The QA service on its OWN VM (2 vCPU / 4 GB): the QA worker from the luran-sites repo (src/qa, image from
+# deploy/qa/Dockerfile there) behind a small TLS front. Runbook: docs/runbook/qa-service.md. Copy this directory to
+# /opt/luran-qa on the VM. NOTHING here has been run against a real Linux host yet (see the runbook, "Not verified").
+#
+# Variables come from /etc/luran-qa/qa.env (root:root, 0600; names in the runbook, never values in git):
+#   QA_IMAGE            the worker image, BY DIGEST:  ghcr.io/<owner>/luran-qa@sha256:<64 hex>
+#   QA_TOKEN            the shared secret (the API sends it as `Authorization: Bearer`)
+#   QA_ALLOWED_HOSTS    host suffixes a renderUrl may use, e.g. ".staging-sites.luranai.com"
+#   QA_PUBLIC_HOST      the name the API calls, e.g. qa-staging.luranai.com (must match the certificate)
+#   QA_DNS_1, QA_DNS_2  the resolvers the worker uses (must be in egress.conf too)
+name: luran-qa
+
+services:
+  qa:
+    image: ${QA_IMAGE:?set QA_IMAGE to the worker image, by digest}
+    container_name: luran_qa
+    restart: unless-stopped
+    init: true
+    # --- isolation: the worker renders pages written by strangers -------------------------------------------------
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+      # Docker's default seccomp profile is used. If Chromium cannot start its sandbox on this kernel (the log says
+      # "No usable sandbox" or "clone failed"), layer docker-compose.seccomp.yml (runbook, step 6): never QA_NO_SANDBOX.
+    mem_limit: 2560m
+    memswap_limit: 2560m # swap off: a runaway page is killed, not swapped
+    cpus: 1.8 # of 2: leaves the host and the TLS front some room
+    pids_limit: 512
+    tmpfs:
+      - /tmp:size=256m,nosuid,nodev
+      - /home/pwuser:size=128m,uid=1001,gid=1001,nosuid,nodev
+      - /var/qa/out:size=512m,uid=1001,gid=1001,nosuid,nodev
+    # --- network: its own bridge; the egress allow-list is applied to THIS subnet by egress.sh -------------------------
+    networks:
+      qa_net:
+        ipv4_address: 172.30.0.10
+    dns: ["${QA_DNS_1:?set QA_DNS_1}", "${QA_DNS_2:?set QA_DNS_2}"]
+    environment:
+      QA_TOKEN: ${QA_TOKEN:?set QA_TOKEN}
+      QA_ALLOWED_HOSTS: ${QA_ALLOWED_HOSTS:?set QA_ALLOWED_HOSTS to the sites domain, with a leading dot}
+      QA_HOST: 0.0.0.0 # inside the container; nothing publishes this port, the TLS front reaches it on qa_net
+      QA_PORT: "3120"
+      QA_CONCURRENCY: "1" # one Chromium at a time: more would not fit in 4 GB
+      QA_JOB_TIMEOUT_MS: "60000"
+      QA_MAX_QUEUE: "10"
+      QA_RECYCLE_AFTER_JOBS: "50"
+      QA_ALLOW_SPEC: "0"
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+  tls:
+    image: caddy:2.8-alpine # pin by digest when you copy this to the VM (runbook, step 5)
+    container_name: luran_qa_tls
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    pids_limit: 64
+    tmpfs: ["/data:size=16m", "/config:size=16m"]
+    depends_on: [qa]
+    ports:
+      - "443:443" # reachable only from the API host: egress.sh drops every other source (Docker bypasses ufw)
+    environment:
+      QA_PUBLIC_HOST: ${QA_PUBLIC_HOST:?set QA_PUBLIC_HOST}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - /etc/luran-qa/tls:/tls:ro # fullchain.pem + privkey.pem, issued elsewhere (runbook, step 5)
+    networks:
+      qa_net:
+        ipv4_address: 172.30.0.11
+
+networks:
+  qa_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+    driver_opts:
+      com.docker.network.bridge.name: br-luranqa

@@ -72,7 +72,20 @@ def mint(site: Site, version_id: uuid.UUID, path: str | None, now: datetime | No
     """Sign a token for (site, version) and build the iframe URL. Raises SiteError."""
     if site.status == SiteStatus.SUSPENDED:
         raise SiteError(403, "site_suspended", "This site is suspended.")
-    host = subdomain_host(site.slug)
+    return mint_url(site.id, site.slug, version_id, path, now)
+
+
+def mint_url(
+    site_id: uuid.UUID,
+    slug: str,
+    version_id: uuid.UUID,
+    path: str | None,
+    now: datetime | None = None,
+) -> dict:
+    """The signing and URL building behind `mint`, for a caller that holds the ids but not the row
+    (the publish-time QA gate renders the exact draft it is about to publish). It does not check
+    the site's status: the caller has already passed the gates `mint` documents."""
+    host = subdomain_host(slug)
     if not host:
         raise SiteError(503, "preview_not_configured", "Previews are not available yet.")
     path = clean_path(path)
@@ -82,7 +95,7 @@ def mint(site: Site, version_id: uuid.UUID, path: str | None, now: datetime | No
     claims: dict[str, Any] = {
         "iss": ISSUER,
         "aud": AUDIENCE,
-        "sub": str(site.id),
+        "sub": str(site_id),
         "ver": str(version_id),
         "iat": int(now.timestamp()),
         "exp": int(expires.timestamp()),

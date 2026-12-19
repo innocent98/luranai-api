@@ -1,0 +1,19 @@
+[Unit]
+Description=Luran QA service (Playwright worker + TLS front)
+Documentation=file:///opt/luran-qa/docs/runbook/qa-service.md
+# The egress rules go in BEFORE the worker starts: it never runs with open egress.
+After=docker.service luran-qa-egress.service network-online.target
+Requires=docker.service luran-qa-egress.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/luran-qa
+EnvironmentFile=/etc/luran-qa/qa.env
+ExecStart=/usr/bin/docker compose up -d --remove-orphans
+ExecStop=/usr/bin/docker compose down
+TimeoutStartSec=300
+
+[Install]
+WantedBy=multi-user.target

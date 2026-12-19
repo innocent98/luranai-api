@@ -331,6 +331,10 @@ class Settings(BaseSettings):
     SITE_QA_GATE: str = "off"
     SITE_QA_URL: str = ""
     SITE_QA_TOKEN: str = ""
+    # How long one QA call may take (the worker's own job timeout is 60 s: always wait longer), and
+    # how many tries a publish gets when the worker answers "queue full" (429) or "timed out" (504).
+    SITE_QA_TIMEOUT_SECONDS: int = 75
+    SITE_QA_MAX_ATTEMPTS: int = 3
     # Public form submits (luran-sites docs/public-api.md section 4): per hashed visitor address per
     # site (a minute and a day) and per form per day.
     SITE_FORM_IP_PER_MINUTE: int = 5
@@ -647,6 +651,14 @@ class Settings(BaseSettings):
                 "SITE_BUILDER_ENABLED=true needs SITE_QA_GATE=enforce in production "
                 "(the publish-time quality check must be on)"
             )
+        if self.SITE_BUILDER_ENABLED:
+            url = (self.SITE_QA_URL or "").strip().lower()
+            if not url.startswith("https://") or len((self.SITE_QA_TOKEN or "").strip()) < 32:
+                raise ValueError(
+                    "SITE_BUILDER_ENABLED=true in production needs SITE_QA_URL (https) and a "
+                    "SITE_QA_TOKEN of at least 32 characters (the QA worker is called over HTTPS "
+                    "with a shared secret)"
+                )
         return self
 
     @model_validator(mode="after")
