@@ -34,6 +34,7 @@ from app.schemas.site import (
 )
 from app.schemas.user import UserResponse
 from app.services.entitlements import get_entitlements_for_tenant_id
+from app.site_builder.spec_check import migrated_spec
 from app.site_builder import edits, jobs, ledger, preview, revalidate
 from app.site_builder.hosts import subdomain_host
 from app.site_builder.blueprints import BLUEPRINT_IDS
@@ -393,12 +394,22 @@ def mint_preview_token(
     """A short-lived signed link that shows one version of the caller's own site in the editor's
     iframe. The site and the version are looked up inside the caller's tenant, so another tenant's
     ids answer 404 exactly like missing ones."""
+    entitlements = _entitlements(db, user)
     service = SiteService(db)
     site = service.get(user.tenant_id, site_id)
     version_id = body.version_id or site.draft_version_id or site.published_version_id
     if version_id is None:
         raise SiteError(409, "no_draft_version", "There is nothing to preview yet.")
-    service.get_version(user.tenant_id, site_id, version_id)  # 404 unless it is this site's
+    version = service.get_version(
+        user.tenant_id, site_id, version_id
+    )  # 404 unless it is this site's
+    # A preview is a page on the site's own address: it meets the gates a publish meets (an active
+    # account, a plan that includes publishing, an identity that is not a borrowed brand).
+    account_state.require_active(db, user.tenant_id, user.id)
+    entitlements.require("site_publish")
+    spec, _errors = migrated_spec(version.spec)
+    if spec is not None:
+        service.require_clean_identity(user.tenant_id, spec)
     minted = preview.mint(site, version_id, body.path)
     return {"data": {**minted, "version_id": str(version_id)}}
 

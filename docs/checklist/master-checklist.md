@@ -803,7 +803,11 @@ Docs: SOP `docs/sop/site_builder_abuse_gates.md`; FE guide `docs/fe-integration-
 - [x] Daily publish cap per tenant (`SITE_PUBLISH_PER_DAY`, default 40) on top of 20/min per user
 - [x] Public report endpoint `POST /public/site-reports` (honeypot, per-visitor and per-site caps, no site-existence leak, dedupe) and staff queue (`GET /platform/site-builder/reports`, `POST .../reports/{id}/resolve`)
 - [x] **Opus review** of the gates (lead): H1 joined brands, H2 report overflow and /64, M3 fields, M4 offerings, M5 look-alikes, M6 QA mode + production validator, M7 draft pinned and offline re-check, L8-L12 fixed in the second commit; round 2 (Opus re-check: matcher too aggressive; channel brands pass, TR39 confusables, tests/site_builder/test_brand_corpus.py precision gate, QA pin always, slot refund) done; waiting on CI and merge
-- [ ] PR merged to `develop` (lead)
+- [x] #286 merged to `develop` (559bb7e0)
+- [x] **End-of-phase Opus review fixes** (PR `fix/site-builder-abuse-gates-review`, open, not merged; migration `sb24_site_report_keeps_site`): HIGH reports survive site deletion (`site_id` SET NULL + `site_slug`, address `abuse_hold`); MEDIUM preview token meets the publish gates (active account, `site_publish`, brand check, also when served); MEDIUM per-visitor share of a form's daily allowance
+- [ ] Renderer follow-ups (luran-sites): single-use preview `jti`, `Sec-Fetch-Dest: iframe` + CSP `frame-ancestors` + `noindex` on previews, signed `startedAt` for forms
+- [ ] Forms: hold or mark new entries when a collection is full instead of refusing everyone
+- [ ] Low review findings 4-9 (own-allowance prefill, concurrent duplicate reports, cache purge via ORM hook only, un-suspend does not re-check, lapse clock commit in a GET, report timing): in the SOP, no code
 - [ ] Re-scan already-published sites against the brand list when the list changes (a sweep job): not built
 - [ ] Report page on the Luran site (FE) and the renderer's "Report this site" link target; e-mail notification to staff on new reports; an auto-flag after N distinct reporters
 

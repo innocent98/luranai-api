@@ -21,7 +21,7 @@ def _cols(engine):
 
 def test_single_head_and_sb23_sits_on_sb22():
     scripts = ScriptDirectory.from_config(_cfg())
-    assert scripts.get_heads() == [NEW]
+    assert len(scripts.get_heads()) == 1  # later migrations (sb24) sit on top of sb23
     assert scripts.get_revision(NEW).down_revision == PRIOR
 
 

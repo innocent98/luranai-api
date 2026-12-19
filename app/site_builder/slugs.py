@@ -17,7 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.db.models.site import Site, SiteRetiredSlug
+from app.db.models.site import ReportStatus, Site, SiteReport, SiteRetiredSlug
 from app.site_builder import brands
 from app.site_builder.errors import SiteError
 
@@ -82,13 +82,19 @@ def is_taken(db: Session, slug: str, tenant_id: UUID | None = None) -> bool:
     if db.execute(select(Site.id).where(Site.slug == slug)).first() is not None:
         return True
     hold = db.execute(
-        select(SiteRetiredSlug.former_tenant_id, SiteRetiredSlug.reserved_until).where(
-            SiteRetiredSlug.slug == slug
-        )
+        select(
+            SiteRetiredSlug.former_tenant_id,
+            SiteRetiredSlug.reserved_until,
+            SiteRetiredSlug.abuse_hold,
+        ).where(SiteRetiredSlug.slug == slug)
     ).first()
     if hold is None:
         return False
-    former_tenant_id, reserved_until = hold
+    former_tenant_id, reserved_until, abuse_hold = hold
+    if (
+        abuse_hold
+    ):  # deleted with open or actioned reports: not even its former tenant may reclaim it
+        return True
     if former_tenant_id == tenant_id:
         return False
     if reserved_until is None:  # published at some point: reserved for good
@@ -105,6 +111,17 @@ def retire_slug(db: Session, site: Site) -> None:
     former tenant may take it again.
     """
     ever_published = site.published_at is not None
+    reported = (
+        db.execute(
+            select(SiteReport.id)
+            .where(
+                SiteReport.site_id == site.id,
+                SiteReport.status.in_((ReportStatus.OPEN, ReportStatus.ACTIONED)),
+            )
+            .limit(1)
+        ).first()
+        is not None
+    )
     until = None if ever_published else datetime.now(UTC) + NEVER_PUBLISHED_QUARANTINE
     row = db.execute(
         select(SiteRetiredSlug).where(SiteRetiredSlug.slug == site.slug)
@@ -116,6 +133,7 @@ def retire_slug(db: Session, site: Site) -> None:
                 former_tenant_id=site.tenant_id,
                 ever_published=ever_published,
                 reserved_until=until,
+                abuse_hold=reported,
             )
         )
     else:
@@ -124,6 +142,7 @@ def retire_slug(db: Session, site: Site) -> None:
         row.former_tenant_id = site.tenant_id
         row.ever_published = permanent
         row.reserved_until = None if permanent else until
+        row.abuse_hold = row.abuse_hold or reported
     db.flush()
 
 

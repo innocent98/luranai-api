@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models.site import Site, SiteStatus, SiteVersion
 from app.db.models.tenant import Tenant, TenantStatus
-from app.site_builder import lapse
+from app.site_builder import brands, lapse
 from app.site_builder.bound import bound_data, iso
 from app.site_builder.chatkey import stamp_chat
 from app.site_builder.hosts import site_hosts
@@ -74,6 +74,22 @@ def _suspension(
     return None
 
 
+def _preview_block(
+    site: Site, version: SiteVersion, may_publish: bool, view: lapse.Lapse, now: datetime
+) -> tuple[str, datetime] | None:
+    """A preview is served only under the rules a publish follows: the plan includes publishing and
+    the version's identity is not a borrowed brand. (A token minted earlier must not outlive either.)
+    """
+    if not may_publish:
+        return "plan_lapsed", view.offline_at or now
+    spec, _errors = migrated_spec(version.spec)
+    if spec is not None:
+        texts, lead = brands.identity_texts_of_spec(spec)
+        if brands.check_fields(texts, site.tenant_id, lead):
+            return "abuse", now
+    return None
+
+
 def is_serving(db: Session, site: Site, now: datetime | None = None) -> bool:
     """Is this site showing to visitors right now? Only then may it take a form submission: not
     unpublished, not suspended, its account in service and its plan not lapsed past the grace."""
@@ -102,7 +118,7 @@ def build(
     tenant_blocked = _tenant_block(db, site)
     suspension = _suspension(site, view, tenant_blocked)
     if version is not None and site.status != SiteStatus.SUSPENDED and tenant_blocked is None:
-        suspension = None  # an owner whose plan lapsed can still preview their own draft
+        suspension = _preview_block(site, version, may_publish, view, now)
     _hosts, primary = site_hosts(db, site)
 
     shown = version
