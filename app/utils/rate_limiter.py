@@ -144,10 +144,28 @@ class RedisRateLimiter:
         )
         return bool(allowed)
 
-    async def release(self, identifier: str = "default") -> None:
-        """Give back the newest slot taken in the window (an attempt that turned out not to count)."""
+    async def try_acquire_member(self, identifier: str = "default") -> str | None:
+        """Like `try_acquire`, but returns the member recorded (None when the window is full), so the
+        caller can give back exactly its own slot with `release_member`."""
         redis = await self._get_redis()
-        await redis.zpopmax(f"{self.key_prefix}:{identifier}")
+        key = f"{self.key_prefix}:{identifier}"
+        now = time.time()
+        member = f"{now!r}:{uuid.uuid4().hex}"
+        allowed = await redis.eval(
+            _TRY_ACQUIRE_LUA,
+            1,
+            key,
+            repr(now),
+            str(self.window_seconds),
+            str(self.max_calls),
+            member,
+        )
+        return member if allowed else None
+
+    async def release_member(self, identifier: str, member: str) -> None:
+        """Give back the one slot `try_acquire_member` returned (and no other caller's)."""
+        redis = await self._get_redis()
+        await redis.zrem(f"{self.key_prefix}:{identifier}", member)
 
     async def get_current_usage(self, identifier: str = "default") -> dict:
         """

@@ -8,6 +8,8 @@ like a missing one. Errors use the module's flat `{code, message[, ...]}` body (
 from typing import Literal
 from uuid import UUID
 
+import asyncio
+
 import anyio
 from loguru import logger
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status
@@ -291,24 +293,31 @@ async def publish_day_limit(
     that goes through counts: an attempt refused (brand check, QA, 409, 403) gives its slot back, so
     a failing publish cannot use up the day's allowance."""
     identifier = f"tenant:{user.tenant_id}"
+    member: str | None = None
+    loop = asyncio.get_running_loop()
+    if getattr(site_publish_day_limiter, "_bound_loop", loop) is not loop:
+        site_publish_day_limiter._redis = None  # its client belonged to a dead event loop (tests)
+    site_publish_day_limiter._bound_loop = loop
     try:
-        await enforce_identifier_limit_nonblocking(site_publish_day_limiter, identifier)
-    except HTTPException as exc:
-        if exc.status_code != status.HTTP_429_TOO_MANY_REQUESTS:
-            raise
+        member = await site_publish_day_limiter.try_acquire_member(identifier)
+        full = member is None
+    except Exception:  # noqa: BLE001 - Redis down: fail open, as every other limiter here does
+        logger.warning("publish day limiter unavailable; letting the request through")
+        full = False
+    if full:
         raise SiteError(
             429,
             "publish_limit_reached",
             "This account has reached today's publish limit. Try again tomorrow.",
             headers={"Retry-After": str(site_publish_day_limiter.window_seconds)},
             retry_after_seconds=site_publish_day_limiter.window_seconds,
-        ) from exc
+        )
     try:
         yield
     finally:
-        if not getattr(request.state, "publish_went_through", False):
-            try:
-                await site_publish_day_limiter.release(identifier)
+        if member and not getattr(request.state, "publish_went_through", False):
+            try:  # give back exactly this request's own slot
+                await site_publish_day_limiter.release_member(identifier, member)
             except (
                 Exception
             ):  # noqa: BLE001 - a Redis hiccup must not turn a clean answer into a 500

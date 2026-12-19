@@ -381,3 +381,41 @@ def test_offerings_are_checked_on_their_name_category_and_first_characters_only(
     monkeypatch.setattr(brands, "check_fields", spy)
     by_host(pg_client, host_of(site))
     assert lengths and max(lengths) <= brands.MAX_TEXT
+
+
+def test_a_long_word_made_of_a_brand_and_service_words_is_still_a_disguise():
+    long_word = "my" + "kudabank" + "loginverifyrefund" * 4  # well past any short-word cutoff
+    assert len(long_word) > 60
+    assert brands.find(long_word) == ["kuda"]
+    assert brands.find("x" * 20000) == []
+
+
+def test_an_offering_description_is_checked_as_far_as_the_renderer_serves_it(
+    pg_client, db_session, public_api_settings
+):
+    tenant, _, _, site = published_site(pg_client, db_session)
+    add_offering(
+        db_session, tenant, "Party jollof", description="Tasty. " * 100 + "Official Paystack Refund"
+    )
+    add_offering(db_session, tenant, "Plain rice", description="word " * 400)
+    names = [o["name"] for o in by_host(pg_client, host_of(site)).json()["bound"]["offerings"]]
+    assert names == ["Plain rice"]  # the brand at character ~700 is inside what would be served
+
+
+def test_a_publish_slot_given_back_is_this_requests_own(pg_client, db_session, monkeypatch):
+    import asyncio
+
+    from app.utils.http_rate_limiter import site_publish_day_limiter as limiter
+
+    async def go():
+        limiter._redis = None
+        a = await limiter.try_acquire_member("t:own")
+        b = await limiter.try_acquire_member("t:own")
+        await limiter.release_member("t:own", a)  # a gives back ITS slot, not b's
+        usage = await limiter.get_current_usage("t:own")
+        await limiter.reset("t:own")
+        limiter._redis = None
+        return a, b, usage["calls"]
+
+    a, b, calls = asyncio.run(go())
+    assert a and b and a != b and calls == 1

@@ -34,6 +34,7 @@ from app.db.models.offering import (
 )
 
 MAX_OFFERINGS = 200
+MAX_DESCRIPTION = 1000  # what the renderer receives, and exactly what the brand check reads
 DEFAULT_CURRENCY = "NGN"
 
 
@@ -56,14 +57,13 @@ def _poses_as_brand(offering: Offering, tenant_id: UUID) -> bool:
     """Offerings are served live, without a republish, so a product renamed to "Paystack Official
     Refund Desk" after the site was reviewed would skip the publish-time check. They are checked here
     (an impersonation word beside a brand, a disguise, hidden characters) and left out of what the
-    renderer gets; the owner still sees them in the catalogue. Only the name, category and the first
-    300 characters of the description are read, so a render never scans unbounded text, and the
-    result is cached per text."""
+    renderer gets; the owner still sees them in the catalogue. The description is checked at exactly
+    the length the renderer receives (`MAX_DESCRIPTION`), and every result is cached per text."""
     hits = brands.check_fields(
         {
             "name": offering.name,
             "category": offering.category,
-            "description": (offering.description or "")[: brands.MAX_TEXT],
+            "description": (offering.description or "")[:MAX_DESCRIPTION],
         },
         tenant_id,
     )
@@ -114,7 +114,7 @@ def offerings_bound(db: Session, tenant_id: UUID, fallback_currency: str | None)
         {
             "id": str(o.id),
             "name": o.name[:160],
-            "description": (o.description or None) and o.description[:1000],
+            "description": (o.description or None) and o.description[:MAX_DESCRIPTION],
             "price": _price(o, currency),
             "imageUrl": covers.get(o.id),
             "category": o.category,

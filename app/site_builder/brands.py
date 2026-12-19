@@ -51,9 +51,8 @@ from uuid import UUID
 from app.core.config import settings
 from app.site_builder._confusables import CONFUSABLES
 
-MAX_TEXT = 300  # texts up to this long are cached whole; longer ones are scanned uncached
+MAX_TEXT = 1000  # texts up to this long are cached whole; longer ones are scanned uncached
 MAX_SCANNED = 20_000  # characters scanned per text (every schema field is far shorter)
-MAX_SEGMENTED = 48  # longest word taken apart into brand + service words
 
 # Distinctive names: a bare identity, an impersonation word beside them, a disguise around them.
 DISTINCTIVE = frozenset(
@@ -99,7 +98,7 @@ AFTER_WORDS_GOVERNMENT = frozenset("tax gov govt".split())
 BEFORE_WORDS = frozenset("official authorised authorized".split())
 # Next to a brand that LEADS a name or address ("WhatsApp Support Team", "MTN Nigeria"), plus these.
 LEAD_AFTER_WORDS = frozenset(
-    "support helpdesk help care customer nigeria ng ngr online team".split()
+    "support helpdesk help care customer nigeria ng ngr online team checkout".split()
 )  # fmt: skip
 # Words a bare identity may carry besides the brand ("GTBank Nigeria", "PayPal Ltd", "My Google").
 BARE_WORDS = frozenset(
@@ -266,7 +265,7 @@ _ANY_BRAND = re.compile(
 
 def _disguised(token: str) -> list[str]:
     """Brands that make up `token` together with service/country words ("kudabank" -> kuda)."""
-    if len(token) > MAX_SEGMENTED or not _ANY_BRAND.search(token):
+    if not _ANY_BRAND.search(token):  # a long word is taken apart too: length is no cover
         return []
     n = len(token)
     pieces_at: list[list[int]] = [

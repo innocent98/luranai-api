@@ -31,7 +31,11 @@ from tests.entitlements.helpers import make_tenant
         ("paypal-checkout", "reserved"),
         ("my-gtbank-loans", "reserved"),
         ("luranai", "reserved"),
-        ("whatsapp-orders", "reserved"),
+        ("kuda-kitchen", None),
+        ("kudabank-login", "reserved"),
+        ("opaypos", "reserved"),
+        ("firsrefund", "reserved"),
+        ("whatsapp-orders", None),  # a channel word, not an impersonation: same policy as names
     ],
 )
 def test_validate_slug(slug, reason):

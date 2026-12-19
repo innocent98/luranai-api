@@ -43,14 +43,6 @@ RESERVED_SLUGS = frozenset("""
     noreply no-reply localhost null undefined void
     """.split())
 
-# Brand tokens: a slug may not contain one of these as a whole hyphen-separated word.
-BLOCKED_TOKENS = frozenset("""
-    luran luranai paystack flutterwave opay palmpay moniepoint kuda gtbank gtco zenithbank
-    firstbank accessbank uba fidelitybank stanbic sterling wema unionbank ecobank cbn efcc nimc
-    firs irs nnpc paypal visa mastercard stripe binance coinbase whatsapp facebook instagram
-    tiktok twitter google gmail youtube microsoft apple icloud amazon netflix dhl fedex
-    """.split())
-
 
 def validate_slug(slug: str) -> str | None:
     """None when `slug` can be used, otherwise a stable reason code."""
@@ -62,11 +54,10 @@ def validate_slug(slug: str) -> str | None:
         return "invalid_characters"
     if slug in RESERVED_SLUGS:
         return "reserved"
-    if any(token in BLOCKED_TOKENS for token in slug.split("-")):
-        return "reserved"
-    if brands.find(
-        slug, lead=True
-    ):  # "mypaypal", "paypa1-login", "gtbankng": the fuzzy brand check
+    # System words stay on the whole-word list above. Brand names go through the same policy as a
+    # site name (app/site_builder/brands.py): "kuda-kitchen" is an address, "kudabank-login",
+    # "opaypos", "firsrefund" and "paypal-checkout" are not.
+    if brands.find(slug, lead=True):
         return "reserved"
     return None
 
