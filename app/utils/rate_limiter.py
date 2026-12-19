@@ -144,6 +144,11 @@ class RedisRateLimiter:
         )
         return bool(allowed)
 
+    async def release(self, identifier: str = "default") -> None:
+        """Give back the newest slot taken in the window (an attempt that turned out not to count)."""
+        redis = await self._get_redis()
+        await redis.zpopmax(f"{self.key_prefix}:{identifier}")
+
     async def get_current_usage(self, identifier: str = "default") -> dict:
         """
         Get current rate limit usage.

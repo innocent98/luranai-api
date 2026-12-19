@@ -10,7 +10,7 @@ from uuid import UUID
 
 import anyio
 from loguru import logger
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status
 import re
 
 from sqlalchemy import select
@@ -284,12 +284,15 @@ async def publish_rate_limit(user: UserResponse = Depends(get_current_tenant_adm
         ) from exc
 
 
-async def publish_day_limit(user: UserResponse = Depends(get_current_tenant_admin)) -> None:
-    """Per tenant per day: a site cannot be flipped live and back to dodge review. Attempts count."""
+async def publish_day_limit(
+    request: Request, user: UserResponse = Depends(get_current_tenant_admin)
+):
+    """Per tenant per day: a site cannot be flipped live and back to dodge review. Only a publish
+    that goes through counts: an attempt refused (brand check, QA, 409, 403) gives its slot back, so
+    a failing publish cannot use up the day's allowance."""
+    identifier = f"tenant:{user.tenant_id}"
     try:
-        await enforce_identifier_limit_nonblocking(
-            site_publish_day_limiter, f"tenant:{user.tenant_id}"
-        )
+        await enforce_identifier_limit_nonblocking(site_publish_day_limiter, identifier)
     except HTTPException as exc:
         if exc.status_code != status.HTTP_429_TOO_MANY_REQUESTS:
             raise
@@ -300,6 +303,16 @@ async def publish_day_limit(user: UserResponse = Depends(get_current_tenant_admi
             headers={"Retry-After": str(site_publish_day_limiter.window_seconds)},
             retry_after_seconds=site_publish_day_limiter.window_seconds,
         ) from exc
+    try:
+        yield
+    finally:
+        if not getattr(request.state, "publish_went_through", False):
+            try:
+                await site_publish_day_limiter.release(identifier)
+            except (
+                Exception
+            ):  # noqa: BLE001 - a Redis hiccup must not turn a clean answer into a 500
+                logger.warning("could not give back a publish slot for {}", identifier)
 
 
 @router.post(
@@ -307,6 +320,7 @@ async def publish_day_limit(user: UserResponse = Depends(get_current_tenant_admi
 )
 def publish_site(
     site_id: UUID,
+    request: Request,
     db: Session = Depends(get_db),
     user: UserResponse = Depends(get_current_tenant_admin),
 ):
@@ -314,20 +328,20 @@ def publish_site(
     service = SiteService(db)
     account_state.require_active(db, user.tenant_id, user.id)
     current = service.get(user.tenant_id, site_id)
-    verified: UUID | None = None
-    if current.draft_version_id and (
-        current.draft_version_id != current.published_version_id
-        or current.status != SiteStatus.PUBLISHED
+    # The draft this request is about: `publish` refuses (409 `draft_changed`) if it moved before the
+    # lock, whether or not a QA check ran, so an edit racing a publish is never published unseen.
+    verified = current.draft_version_id
+    if verified and (
+        verified != current.published_version_id or current.status != SiteStatus.PUBLISHED
     ):
         # The QA worker takes seconds: it runs before the row lock `publish` takes, and its verdict
         # is for this exact draft. The check also runs when the draft IS the old published version
-        # but the site is offline (unpublished or lapsed): going live again is a publish too. The
-        # verified version is passed on so `publish` refuses (409 `draft_changed`) if the draft
-        # moved meanwhile. (Off by default; see site_builder/qa.py.)
-        verified = current.draft_version_id  # read before the check: it is what gets verified
+        # but the site is offline (unpublished or lapsed): going live again is a publish too.
+        # (Off by default; see site_builder/qa.py.)
         qa.require_pass(site_id=current.id, slug=current.slug, version_id=verified)
     site = service.publish(user.tenant_id, site_id, entitlements, expected_version_id=verified)
     db.commit()
+    request.state.publish_went_through = True
     revalidate.site_changed(db, site.id)
     return {"data": service.site_dict(site)}
 
@@ -430,7 +444,8 @@ def generate_site(
             "The business details are not valid.",
             errors=[f.as_dict() for f in faults[:25]],
         )
-    brand_hits = brands.check_fields(brands.identity_texts_of_brief(body.brief), user.tenant_id)
+    brief_texts, brief_lead = brands.identity_texts_of_brief(body.brief)
+    brand_hits = brands.check_fields(brief_texts, user.tenant_id, brief_lead)
     if brand_hits:  # the same check runs again at publish; failing early saves the model spend
         raise SiteError(
             422,

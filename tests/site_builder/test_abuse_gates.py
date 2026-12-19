@@ -43,12 +43,12 @@ HONEST = [
 
 @pytest.mark.parametrize("text", LOOKALIKES)
 def test_look_alikes_of_well_known_brands_are_found(text):
-    assert brands.find(text), text
+    assert brands.find(text, lead=True) or brands.unsafe_text(text), text
 
 
 @pytest.mark.parametrize("text", HONEST)
 def test_ordinary_business_names_pass(text):
-    assert brands.find(text) == [], (text, brands.find(text))
+    assert brands.find(text, lead=True) == [], (text, brands.find(text, lead=True))
 
 
 def test_the_matcher_is_bounded_and_ignores_non_text():
@@ -65,10 +65,10 @@ def test_slugs_use_the_fuzzy_check_too():
 
 def test_a_vetted_tenant_is_exempt(monkeypatch):
     tid = "11111111-1111-1111-1111-111111111111"
-    assert brands.check_fields({"name": "Kuda Hair"}, tid)
+    assert brands.check_fields({"name": "Kuda Bank Online"}, tid)
     monkeypatch.setattr(settings, "SITE_BRAND_EXEMPT_TENANTS", f"x, {tid}")
-    assert brands.check_fields({"name": "Kuda Hair"}, tid) == []
-    assert brands.check_fields({"name": "Kuda Hair"}, "22222222-2222-2222-2222-222222222222")
+    assert brands.check_fields({"name": "Kuda Bank Online"}, tid) == []
+    assert brands.check_fields({"name": "Kuda Bank Online"}, "22222222-2222-2222-2222-222222222222")
 
 
 # --- generation and publish ----------------------------------------------------------------------
@@ -123,9 +123,9 @@ def test_publish_allows_a_brand_mentioned_in_the_body(pg_client, db_session):
 
 
 def test_running_copy_needs_a_trust_word_beside_the_brand(pg_client, db_session):
-    assert brands.find("Pay with Paystack", soft=True) == []
-    assert brands.find("Official Paystack Support", soft=True) == ["paystack"]
-    assert brands.find("Pay by bank transfer, Paystack or Flutterwave", soft=True) == []
+    assert brands.find("Pay with Paystack") == []
+    assert brands.find("Official Paystack Support") == ["paystack"]
+    assert brands.find("Pay by bank transfer, Paystack or Flutterwave") == []
     tenant, _, headers = new_tenant(db_session)
     site = create_site(pg_client, headers, name="My Shop")
     meta = {**spec()["meta"], "tagline": "Official GTBank customer care line"}

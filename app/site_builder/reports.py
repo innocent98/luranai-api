@@ -18,7 +18,7 @@ import ipaddress
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select, text, update
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -34,15 +34,18 @@ def visitor_key(ip: str) -> str:
     """What identifies a reporter: an IPv4 address, or an IPv6 /64 (one home or phone network owns
     billions of addresses inside it, so keying on the full address would let one person file
     unlimited "distinct" reports and burn a site's allowance)."""
+    ip = (ip or "").split("%", 1)[
+        0
+    ]  # an IPv6 scope suffix ("fe80::1%eth0") is not part of the address
     try:
         addr = ipaddress.ip_address(ip)
+        if isinstance(addr, ipaddress.IPv6Address):
+            if addr.ipv4_mapped is not None:
+                return str(addr.ipv4_mapped)
+            return str(ipaddress.ip_network(f"{addr}/64", strict=False))
+        return str(addr)
     except ValueError:
         return ip
-    if isinstance(addr, ipaddress.IPv6Address):
-        if addr.ipv4_mapped is not None:
-            return str(addr.ipv4_mapped)
-        return str(ipaddress.ip_network(f"{addr}/64", strict=False))
-    return str(addr)
 
 
 def reporter_hash(ip: str) -> str:
@@ -102,7 +105,14 @@ def add_report(
 def note_overflow(db: Session, site: Site) -> None:
     """A report arrived past the site's daily allowance: it is not stored, but the site's newest open
     report counts it (`overflow_count`), so staff see the queue understates the volume. If every
-    report of the site is already handled, one open report is created to carry the count."""
+    report of the site is already handled, one open report is created to carry the count. A
+    transaction-scoped advisory lock per site makes two concurrent overflows share that one report
+    instead of each creating one."""
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(
+            text("SELECT pg_advisory_xact_lock(hashtext(:key))"),
+            {"key": f"site-report-overflow:{site.id}"},
+        )
     newest = db.execute(
         select(SiteReport.id)
         .where(SiteReport.site_id == site.id, SiteReport.status == ReportStatus.OPEN)

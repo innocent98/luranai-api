@@ -19,6 +19,7 @@ from app.utils.http_rate_limiter import (
     enforce_identifier_limit_nonblocking,
     site_report_capped_notice_limiter,
     site_report_ip_limiter,
+    site_report_overflow_seen_limiter,
     site_report_site_limiter,
 )
 
@@ -84,13 +85,29 @@ def report_site(
     except HTTPException as exc:
         if exc.status_code != status.HTTP_429_TOO_MANY_REQUESTS:
             raise
-        reports.note_overflow(db, site)
-        db.commit()
+        if _first_overflow_from(site, visitor):  # a visitor repeating a dropped report adds nothing
+            reports.note_overflow(db, site)
+            db.commit()
         _tell_staff(db, site)
         return answer
     reports.add_report(db, site, reason=body.reason, details=body.details, ip_hash=visitor)
     db.commit()
     return answer
+
+
+def _first_overflow_from(site, visitor: str) -> bool:
+    """True the first time today that this visitor's report about this site is dropped over the cap."""
+    try:
+        anyio.from_thread.run(
+            enforce_identifier_limit_nonblocking,
+            site_report_overflow_seen_limiter,
+            f"site:{site.id}:{visitor[:24]}",
+        )
+        return True
+    except HTTPException as exc:
+        if exc.status_code == status.HTTP_429_TOO_MANY_REQUESTS:
+            return False
+        raise
 
 
 def _tell_staff(db: Session, site) -> None:

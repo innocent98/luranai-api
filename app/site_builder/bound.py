@@ -55,12 +55,17 @@ def _price(offering: Offering, currency: str) -> dict[str, Any] | None:
 def _poses_as_brand(offering: Offering, tenant_id: UUID) -> bool:
     """Offerings are served live, without a republish, so a product renamed to "Paystack Official
     Refund Desk" after the site was reviewed would skip the publish-time check. They are checked here
-    (running-copy rules: a brand beside an impersonation word) and left out of what the renderer
-    gets. The owner still sees them in the catalogue. Results are cached per text."""
+    (an impersonation word beside a brand, a disguise, hidden characters) and left out of what the
+    renderer gets; the owner still sees them in the catalogue. Only the name, category and the first
+    300 characters of the description are read, so a render never scans unbounded text, and the
+    result is cached per text."""
     hits = brands.check_fields(
-        {"name": offering.name, "description": offering.description, "category": offering.category},
+        {
+            "name": offering.name,
+            "category": offering.category,
+            "description": (offering.description or "")[: brands.MAX_TEXT],
+        },
         tenant_id,
-        soft={"name", "description", "category"},
     )
     if hits:
         logger.warning(

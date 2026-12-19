@@ -10,7 +10,7 @@ from app.db.models.audit import AuditLog
 from app.db.models.site import ReportStatus, Site, SiteReport, SiteStatus
 from app.site_builder import brands, qa, slugs
 from app.site_builder.qa import QaVerdict
-from tests.site_builder.conftest import URL, spec
+from tests.site_builder.conftest import URL, create_site, new_tenant, spec
 from tests.site_builder.public_helpers import (  # noqa: F401 - fixture
     add_draft,
     add_offering,
@@ -43,12 +43,12 @@ STILL_HONEST = [
 
 @pytest.mark.parametrize("text", JOINED + LOOKALIKE_LETTERS)
 def test_a_brand_joined_to_another_word_or_disguised_is_found(text):
-    assert brands.find(text), text
+    assert brands.check_fields({"site name": text}, None, {"site name"}), text
 
 
 @pytest.mark.parametrize("text", STILL_HONEST)
 def test_joined_matching_does_not_catch_honest_names(text):
-    assert brands.find(text) == [], (text, brands.find(text))
+    assert brands.check_fields({"site name": text}, None, {"site name"}) == [], text
 
 
 def test_slugs_with_a_brand_joined_to_a_word_are_reserved():
@@ -62,15 +62,16 @@ def test_the_brief_description_is_not_checked():
     brief = {
         "business": {"name": "Amina Foods", "description": "We accept Paystack and Flutterwave"}
     }
-    assert brands.check_fields(brands.identity_texts_of_brief(brief)) == []
+    texts, lead = brands.identity_texts_of_brief(brief)
+    assert brands.check_fields(texts, None, lead) == []
 
 
 # --- M3: the prominent fields are covered -------------------------------------------------------
 
 
 def _hits(**changes):
-    texts, soft = brands.identity_texts_of_spec(spec(**changes))
-    return {h.where for h in brands.check_fields(texts, None, soft)}
+    texts, lead = brands.identity_texts_of_spec(spec(**changes))
+    return {h.where for h in brands.check_fields(texts, None, lead)}
 
 
 def test_the_header_button_chat_greeting_footer_and_page_addresses_are_checked():
@@ -79,7 +80,7 @@ def test_the_header_button_chat_greeting_footer_and_page_addresses_are_checked()
     assert _hits(chat={"enabled": True, "greeting": "Official Paystack support here"}) == {
         "chat greeting"
     }
-    assert _hits(footer={**base["footer"], "note": "Verify your GTBank account"}) == {"footer note"}
+    assert _hits(footer={**base["footer"], "note": "Official GTBank account"}) == {"footer note"}
     pages = [{**base["pages"][0], "slug": "gtbank-login"}, *base["pages"][1:]]
     assert "page 1 address" in _hits(pages=pages)
 
@@ -291,21 +292,92 @@ def test_actioned_is_accepted_once_the_site_is_suspended(
     assert r.status_code == 200 and r.json()["data"]["status"] == "actioned", r.text
 
 
-# --- automated security review of the matcher rewrite -------------------------------------------
+# --- review round 2 (the matcher is judged by tests/site_builder/test_brand_corpus.py) ------------
 
 
-def test_a_brand_after_the_first_300_characters_is_still_found():
-    assert brands.find("x " * 400 + "PayPal Login")  # far past one chunk
-    assert brands.find(("x " * 148) + "Pay Pal")  # spread across words at a chunk edge
-    assert brands.find("a" * 100_000) == []  # the scan is bounded
+def test_a_generated_restaurant_or_shop_site_with_an_order_on_whatsapp_button_publishes(
+    pg_client, db_session
+):
+    base = spec()
+    cta = {**base["headerCta"], "label": "Order on WhatsApp"}
+    _, _, _, site = published_site(pg_client, db_session, headerCta=cta)
+    assert site["status"] == "published"
 
 
-def test_repeated_words_do_not_hide_a_name_spread_across_words():
-    assert brands.find("pay pay pal")  # "paypal" still sits in the joined words
-    assert brands.find("pa pa pa ypal x pay x pay pal")
+def test_publish_always_pins_the_draft_it_looked_at_even_when_no_qa_check_runs(
+    pg_client, db_session, monkeypatch
+):
+    from app.site_builder.service import SiteService
+
+    _, _, headers, site = _ready(pg_client, db_session)
+    assert pg_client.post(f"{URL}/{site['id']}/publish", headers=headers).status_code == 200
+    seen = {}
+    real = SiteService.publish
+
+    def spy(self, tenant_id, site_id, entitlements, expected_version_id=None):
+        seen["expected"] = expected_version_id
+        return real(self, tenant_id, site_id, entitlements, expected_version_id)
+
+    monkeypatch.setattr(SiteService, "publish", spy)
+    draft = db_session.get(Site, UUID(site["id"])).draft_version_id
+    assert pg_client.post(f"{URL}/{site['id']}/publish", headers=headers).status_code == 200
+    assert seen["expected"] == draft  # live, draft == published: no QA run, still pinned
 
 
-def test_the_cache_is_keyed_on_a_chunk_not_the_whole_text():
-    brands._find.cache_clear()
-    brands.find("y" * 5000)
-    assert brands._find.cache_info().currsize <= 5000 // 200 + 1  # chunks, not one 5000-char key
+def test_a_refused_publish_does_not_use_up_a_daily_slot(pg_client, db_session, monkeypatch):
+    from app.utils.http_rate_limiter import site_publish_day_limiter
+
+    monkeypatch.setattr(site_publish_day_limiter, "max_calls", 2)
+    tenant, _, headers = new_tenant(db_session)
+    site = create_site(pg_client, headers, name="My Shop")
+    add_draft(db_session, tenant, site["id"], meta={**spec()["meta"], "name": "PayPal Nigeria"})
+    for _ in range(4):  # four refusals (brand check) do not reach the cap of 2
+        assert pg_client.post(f"{URL}/{site['id']}/publish", headers=headers).status_code == 422
+    add_draft(db_session, tenant, site["id"])
+    assert pg_client.post(f"{URL}/{site['id']}/publish", headers=headers).status_code == 200
+    assert pg_client.post(f"{URL}/{site['id']}/publish", headers=headers).status_code == 200
+    r = pg_client.post(f"{URL}/{site['id']}/publish", headers=headers)
+    assert r.status_code == 429 and r.json()["code"] == "publish_limit_reached"
+
+
+def test_a_visitor_repeating_a_dropped_report_is_counted_once(
+    pg_client, db_session, monkeypatch, public_api_settings
+):
+    from app.site_builder import reports
+    from app.utils.http_rate_limiter import site_report_ip_limiter, site_report_site_limiter
+
+    _, _, _, site = published_site(pg_client, db_session)
+    monkeypatch.setattr(site_report_site_limiter, "max_calls", 1)
+    monkeypatch.setattr(site_report_ip_limiter, "max_calls", 100)
+    monkeypatch.setattr(reports, "reporter_hash", lambda ip: "a" * 64)
+    _report(pg_client, site["slug"])
+    monkeypatch.setattr(reports, "reporter_hash", lambda ip: "b" * 64)
+    for _ in range(5):  # the same dropped visitor, five times
+        _report(pg_client, site["slug"])
+    db_session.expire_all()
+    assert db_session.query(SiteReport).one().overflow_count == 1
+
+
+def test_an_ipv6_scope_suffix_is_ignored_not_a_server_error(pg_client, db_session):
+    from app.site_builder import reports
+
+    assert reports.reporter_hash("fe80::1%eth0") == reports.reporter_hash("fe80::1")
+    assert reports.visitor_key("garbage%zone") == "garbage"
+    assert reports.visitor_key("") == ""
+
+
+def test_offerings_are_checked_on_their_name_category_and_first_characters_only(
+    pg_client, db_session, public_api_settings, monkeypatch
+):
+    tenant, _, _, site = published_site(pg_client, db_session)
+    add_offering(db_session, tenant, "Party jollof", description="word " * 5000)
+    lengths = []
+    real = brands.check_fields
+
+    def spy(fields, *a, **kw):
+        lengths.append(max(len(v or "") for v in fields.values()))
+        return real(fields, *a, **kw)
+
+    monkeypatch.setattr(brands, "check_fields", spy)
+    by_host(pg_client, host_of(site))
+    assert lengths and max(lengths) <= brands.MAX_TEXT

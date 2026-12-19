@@ -437,8 +437,8 @@ class SiteService:
         spec, errors = migrated_spec(draft.spec)
         if errors:
             raise SiteError(422, "invalid_spec", "The site content is not valid.", errors=errors)
-        texts, soft = brands.identity_texts_of_spec(spec)
-        brand_hits = brands.check_fields(texts, tenant_id, soft)
+        texts, lead = brands.identity_texts_of_spec(spec)
+        brand_hits = brands.check_fields(texts, tenant_id, lead)
         if brand_hits:  # a site may not pose as a bank, a payment app or a government body
             raise SiteError(
                 422,

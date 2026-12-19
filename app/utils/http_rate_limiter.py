@@ -503,6 +503,13 @@ site_report_site_limiter = RedisRateLimiter(
     window_seconds=86400,
 )
 
+# One overflow count per visitor per site per day (a visitor repeating a dropped report adds nothing).
+site_report_overflow_seen_limiter = RedisRateLimiter(
+    key_prefix="http_site_report_overflow_seen",
+    max_calls=1,
+    window_seconds=86400,
+)
+
 # One staff notice per site per day when its report allowance is used up.
 site_report_capped_notice_limiter = RedisRateLimiter(
     key_prefix="http_site_report_capped_notice",

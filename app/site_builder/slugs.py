@@ -64,7 +64,9 @@ def validate_slug(slug: str) -> str | None:
         return "reserved"
     if any(token in BLOCKED_TOKENS for token in slug.split("-")):
         return "reserved"
-    if brands.find(slug):  # "mypaypal", "paypa1-login", "gtbankng": the fuzzy brand check
+    if brands.find(
+        slug, lead=True
+    ):  # "mypaypal", "paypa1-login", "gtbankng": the fuzzy brand check
         return "reserved"
     return None
 
