@@ -798,6 +798,16 @@ def lint_spec(spec: dict[str, Any], brief: dict[str, Any]) -> list[Finding]:
                         f"a '{stype}' section needs people or client names the brief does not have",
                     )
                 )
+            if stype == "form":
+                out.append(
+                    Finding(
+                        "form_not_allowed",
+                        "error",
+                        base,
+                        "a 'form' section names a form the owner makes in the dashboard; the "
+                        "writer has no form key to name",
+                    )
+                )
             if stype == "location":
                 for key in ("landmark", "directions", "parking"):
                     if sec.get(key):

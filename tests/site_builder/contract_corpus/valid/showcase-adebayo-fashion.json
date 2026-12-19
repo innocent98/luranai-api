@@ -586,6 +586,15 @@
       ]
      },
      {
+      "id": "fitting-form",
+      "type": "form",
+      "variant": "card",
+      "tone": "default",
+      "heading": "Ask for a quote",
+      "body": "Describe the outfit and the date you need it. Ada replies with a price and a fitting slot.",
+      "collection": "quote"
+     },
+     {
       "id": "bespoke-contact",
       "type": "contact",
       "variant": "card",

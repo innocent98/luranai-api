@@ -955,6 +955,24 @@
         "kind": "call"
        }
       }
+     },
+     {
+      "id": "form-47",
+      "tone": "primary",
+      "type": "form",
+      "variant": "card",
+      "heading": "Write to us card",
+      "body": "We reply within a day.",
+      "collection": "enquiry"
+     },
+     {
+      "id": "form-48",
+      "tone": "inverted",
+      "type": "form",
+      "variant": "split",
+      "heading": "Write to us split",
+      "body": "We reply within a day.",
+      "collection": "enquiry"
      }
     ]
    }
