@@ -30,6 +30,15 @@ case "$1" in
   image) exit 0;;
   pull) exit "${STUB_PULL_EXIT:-0}";;
   images|rmi) exit 0;;
+  network)
+    case "$2" in
+      inspect)
+        case "$*" in
+          *Containers*) echo "${STUB_NET_MEMBERS:-}"; exit 0;;
+          *) [ "${STUB_NET_EXISTS:-1}" = 1 ] && exit 0 || exit 1;;
+        esac;;
+      *) exit 0;;
+    esac;;
   inspect)
     case "$*" in
       *Config.Image*) [ -n "${STUB_RUNNING_IMAGE:-}" ] && echo "$STUB_RUNNING_IMAGE" || exit 1;;
@@ -261,3 +270,47 @@ def test_rollback_redeploys_the_recorded_image_and_nothing_else(tmp_path):
     root2, env2, _ = stack(tmp_path / "second")
     code, out = run(root2, env2, "--rollback")
     assert code != 0 and "nothing to roll back" in out
+
+
+def test_a_deploy_creates_the_private_network_and_attaches_only_the_api(tmp_path):
+    root, env, log = stack(tmp_path)
+    env["STUB_NET_EXISTS"] = "0"
+    code, out = run(root, env, IMAGE)
+    assert code == 0, out
+    calls = log.read_text().splitlines()
+    assert any(
+        c.startswith("docker network create") and "luran_staging_renderer_net" in c for c in calls
+    )
+    connects = [c for c in calls if c.startswith("docker network connect")]
+    assert connects == [
+        "docker network connect --alias api luran_staging_renderer_net luran_staging_api"
+    ]
+    # the network exists before the renderer is started on it
+    first_up = next(i for i, c in enumerate(calls) if "up -d --no-deps renderer" in c)
+    assert next(i for i, c in enumerate(calls) if c.startswith("docker network create")) < first_up
+
+
+def test_another_container_on_the_renderer_network_stops_the_deploy(tmp_path):
+    root, env, log = stack(tmp_path)
+    env["STUB_NET_MEMBERS"] = "luran_staging_api luran_staging_redis"
+    code, out = run(root, env, IMAGE)
+    assert (
+        code != 0 and "luran_staging_redis is on luran_staging_renderer_net but must not be" in out
+    )
+    assert "up -d --no-deps renderer" not in log.read_text()
+
+
+def test_attach_if_exists_is_a_noop_before_the_first_deploy_and_reattaches_afterwards(tmp_path):
+    root, env, log = stack(tmp_path)
+    env["STUB_NET_EXISTS"] = "0"
+    code, out = run(root, env, "--attach-if-exists")
+    assert code == 0 and "does not exist yet" in out
+    assert "network connect" not in log.read_text() and "network create" not in log.read_text()
+    env["STUB_NET_EXISTS"] = "1"  # network there, the recreated API is not on it
+    code, out = run(root, env, "--attach-if-exists")
+    assert code == 0, out
+    assert (
+        "docker network connect --alias api luran_staging_renderer_net luran_staging_api"
+        in log.read_text()
+    )
+    assert "up -d" not in log.read_text()  # never starts anything

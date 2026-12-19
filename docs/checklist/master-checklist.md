@@ -809,10 +809,10 @@ Docs: SOP `docs/sop/site_builder_abuse_gates.md`; FE guide `docs/fe-integration-
 
 ## Site Builder, renderer on STAGING (compose, deploy script, smoke seed) — BUILT 2026-12-19 on `feature/renderer-staging-compose` (off `develop`), PR open, NOT merged
 Docs: SOP `docs/sop/renderer_staging_compose.md`; renderer side and owner runbook in `luran-sites` (`docs/runbook/renderer-staging.md`). No migration. Nothing deployed; builder stays off.
-- [x] `docker-compose.renderer.yml` (sidecar pattern, loopback port, 512 MB, read-only, caps dropped)
-- [x] `scripts/deploy_renderer_staging.sh` (guards, derived `.env.renderer`, health wait, auto-rollback, `--rollback`/`--stop`/`--status`) with 13 stub-docker tests
+- [x] `docker-compose.renderer.yml` (sidecar pattern, loopback port, 512 MB, read-only, caps dropped, own network shared with the API only)
+- [x] `scripts/deploy_renderer_staging.sh` (guards, derived `.env.renderer`, health wait, auto-rollback, `--rollback`/`--stop`/`--status`) with 16 stub-docker tests
 - [x] `scripts/seed_staging_renderer_smoke.py` (published + suspended smoke sites, refuses production)
-- [x] CD copies the three files to `/opt/luran` (does not deploy the renderer)
+- [x] CD copies the three files to `/opt/luran` and re-attaches the API to the renderer network after each deploy (does not deploy the renderer)
 - [ ] PR merged to `develop` (lead)
 - [ ] Env PR (owner's word): `SITES_BASE_DOMAIN`, `SITE_RENDERER_KEYS`, `SITE_RENDERER_REVALIDATE_SECRET`, `SITE_RENDERER_REVALIDATE_URL`
 - [ ] Owner: DNS, wildcard certificate, nginx files, GHCR login, first deploy, seed, smoke (runbook)

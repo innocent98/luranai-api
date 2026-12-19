@@ -6,13 +6,16 @@
 #   scripts/deploy_renderer_staging.sh --rollback                                   back to the image that ran before the last deploy
 #   scripts/deploy_renderer_staging.sh --stop                                       stop the renderer (visitors then get 502 from nginx; the API is unaffected)
 #   scripts/deploy_renderer_staging.sh --status                                     what is running, its health, and the two network checks
+#   scripts/deploy_renderer_staging.sh --attach-if-exists                           re-attach the API to the renderer network (CD runs this after every staging deploy)
 #
 # What a deploy does, in order (each step stops the script on failure, and a failed start rolls back by itself):
 #   1. guards: this is the luran_staging project; the files and the three settings it derives from .env are present and well formed
 #   2. writes .env.renderer (mode 600) from .env: RENDERER_KEY = first entry of SITE_RENDERER_KEYS, REVALIDATE_SECRET = SITE_RENDERER_REVALIDATE_SECRET,
 #      SITES_DOMAIN = SITES_BASE_DOMAIN. One source of truth: the API and the renderer cannot disagree.
 #   3. gets the image (already loaded, or `docker pull`), records the image that is running now for --rollback
-#   4. `up -d --no-deps renderer`: only the renderer is touched, never the API, worker or databases
+#   4. makes sure the private network exists with only the API on it, then `up -d --no-deps renderer`: only the renderer is touched,
+#      never the API, worker or databases. The renderer is internet-facing, so it is NOT on the stack's default network (redis and
+#      qdrant have no password there): it shares luran_staging_renderer_net with the API and nothing else.
 #   5. waits for the image's own health check, then proves both network paths from inside the stack
 #      (API -> renderer health; renderer -> API with its key: a 401 means the key does not match SITE_RENDERER_KEYS)
 set -euo pipefail
@@ -21,6 +24,7 @@ cd "$(dirname "$0")/.."
 PROJECT_EXPECTED="luran_staging"
 NAME="${PROJECT_EXPECTED}_renderer"
 API="${PROJECT_EXPECTED}_api"
+NET="${PROJECT_EXPECTED}_renderer_net"
 PREV_FILE=".renderer-previous-image"
 ENV_FILE=".env"
 RENDERER_ENV=".env.renderer"
@@ -100,6 +104,31 @@ fetch(process.env.LURAN_API_BASE+'/public/sites/by-host?host=network-check.inval
   return "$rc"
 }
 
+# The renderer's private network (docker-compose.renderer.yml declares it external). A plain bridge (the published loopback port needs
+# one), shared with the API under the alias `api` and with nothing else: the script FAILS if any other container is on it, because a
+# hand-run `docker network connect` of redis or qdrant would undo the isolation without any DNS name changing.
+# `docker network connect` attaches a RUNNING container without restarting it; compose recreating the API (every CD deploy) drops the
+# attachment, which is why CD runs `--attach-if-exists` after each staging deploy.
+ensure_network() { # ensure_network [--if-exists]
+  local members name
+  if ! docker network inspect "$NET" >/dev/null 2>&1; then
+    [ "${1:-}" = "--if-exists" ] && { say "network $NET: does not exist yet, nothing to attach"; return 0; }
+    docker network create --driver bridge --label luran.purpose=renderer "$NET" >/dev/null
+    say "  network $NET: created"
+  fi
+  members="$(docker network inspect --format '{{range .Containers}}{{.Name}} {{end}}' "$NET" 2>/dev/null || true)"
+  for name in $members; do
+    case "$name" in
+      "$API"|"$NAME") ;;
+      *) die "container $name is on $NET but must not be (docker network disconnect $NET $name): the renderer is internet-facing and may share a network with the API only";;
+    esac
+  done
+  case " $members " in
+    *" $API "*) say "  network $NET: $API attached";;
+    *) docker network connect --alias api "$NET" "$API" >/dev/null; say "  network $NET: attached $API (alias api)";;
+  esac
+}
+
 start_image() { # start_image <image>
   export RENDERER_IMAGE="$1"
   "${DC[@]}" up -d --no-deps renderer
@@ -111,16 +140,18 @@ case "${1:-}" in
     say "health: $(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$NAME" 2>/dev/null || echo 'not running')"
     network_checks || true
     exit 0;;
+  --attach-if-exists)
+    guards; ensure_network --if-exists; exit 0;;
   --stop)
     guards; export RENDERER_IMAGE="${RENDERER_IMAGE:-$(current_image)}"; [ -n "$RENDERER_IMAGE" ] || die "no renderer container to stop"
     "${DC[@]}" stop renderer; say "renderer stopped (docker start $NAME to bring it back)"; exit 0;;
   --rollback)
     guards; [ -s "$PREV_FILE" ] || die "no previous image recorded ($PREV_FILE): nothing to roll back to"
     PREV="$(cat "$PREV_FILE")"; say "rolling back to $PREV"
-    derive_env; docker image inspect "$PREV" >/dev/null 2>&1 || docker pull "$PREV"
+    derive_env; ensure_network; docker image inspect "$PREV" >/dev/null 2>&1 || docker pull "$PREV"
     start_image "$PREV"; wait_healthy || { "${DC[@]}" logs --tail=40 renderer >&2 || true; die "the previous image did not become healthy either"; }
     network_checks; say "rolled back to $PREV"; exit 0;;
-  ""|-h|--help) sed -n 2,19p "$0"; exit 2;;
+  ""|-h|--help) sed -n 2,21p "$0"; exit 2;;
 esac
 
 IMAGE="$1"
@@ -137,7 +168,8 @@ else
 fi
 PREV="$(current_image)"; if [ -n "$PREV" ] && [ "$PREV" != "$IMAGE" ]; then printf '%s\n' "$PREV" > "$PREV_FILE"; say "  previous image recorded for --rollback: $PREV"; fi
 
-say "4. up -d --no-deps renderer"
+say "4. private network, then up -d --no-deps renderer"
+ensure_network
 start_image "$IMAGE"
 say "5. waiting for health (up to 2 minutes)"
 if ! wait_healthy; then

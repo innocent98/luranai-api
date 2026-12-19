@@ -219,6 +219,20 @@ jobs:
             (crontab -l 2>/dev/null | grep -v -F "${{ secrets.DEPLOY_PATH }}/scripts/backup_cron.sh" | grep -v "scripts/backup_db.sh"; echo "0 2 * * * ${{ secrets.DEPLOY_PATH }}/scripts/backup_cron.sh >> ${{ secrets.DEPLOY_PATH }}/backups/backup.log 2>&1") | crontab -
             echo "Backup cron installed: daily at 2 AM"
 
+      # The sites renderer sits on its own network with the API. Recreating the API above detached it; attach it again. A no-op until the
+      # renderer has been deployed once (the network does not exist yet). Never fails the deploy: the API is already live and healthy.
+      - name: Re-attach API to the renderer network (staging)
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USERNAME }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          passphrase: ${{ secrets.VPS_SSH_PASSPHRASE }}
+          port: ${{ secrets.VPS_PORT || 22 }}
+          script: |
+            cd "${{ secrets.DEPLOY_PATH }}"
+            bash scripts/deploy_renderer_staging.sh --attach-if-exists || echo "WARNING: could not re-attach the API to the renderer network; sites will answer 503 until: bash scripts/deploy_renderer_staging.sh --attach-if-exists"
+
       # WhatsApp sidecar (staging only, optional). Runs only when the gate step found every required name. A failure
       # here is reported as a warning and never fails the staging deploy: the API above is already live and healthy.
       - name: Copy WhatsApp sidecar files to staging stack directory

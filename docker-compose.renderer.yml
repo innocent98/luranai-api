@@ -4,12 +4,15 @@
 #   docker compose --env-file .env -f docker-compose.prod.yml -f docker-compose.renderer.yml up -d --no-deps renderer
 # Never run by CD: the image comes from another repository and is deployed on purpose with scripts/deploy_renderer_staging.sh.
 #
-# Network: the project's own default network (luran_staging_default), like the sidecar. The API reaches it as http://renderer:3000
-# (SITE_RENDERER_REVALIDATE_URL) and it reaches the API as http://api:8000 (LURAN_API_BASE): neither crosses the public internet or
-# Cloudflare. NO port is published on the public interface: only 127.0.0.1:${RENDERER_PORT}, which host nginx proxies to
-# (docs: luran-sites docs/runbook/renderer-staging.md, deploy/edge/). The renderer holds no database, Redis or Qdrant credential.
-# A separate renderer-only network was rejected: the base compose file would have to attach `api` to it, and CD's `up -d` with the base
-# file alone would silently detach it again on the next deploy.
+# Network: its OWN, `${COMPOSE_PROJECT_NAME}_renderer_net`, shared with the API (alias `api`) and nothing else. The renderer is the
+# internet-facing part of the stack and redis and qdrant on the default network have no password, so it must not sit there. The API
+# reaches it as http://renderer:3000 (SITE_RENDERER_REVALIDATE_URL) and it reaches the API as http://api:8000 (LURAN_API_BASE): neither
+# crosses the public internet or Cloudflare. The network is external because declaring it on `api` in the base file would change the
+# base stack; scripts/deploy_renderer_staging.sh creates it, attaches the API (docker network connect, no restart) and refuses any
+# other member. Compose recreating the API drops that attachment, so CD runs `deploy_renderer_staging.sh --attach-if-exists` after
+# every staging deploy (a manual `docker compose up -d` on the VPS needs the same command). NO port is published on the public
+# interface: only 127.0.0.1:${RENDERER_PORT}, which host nginx proxies to (docs: luran-sites docs/runbook/renderer-staging.md,
+# deploy/edge/). The renderer holds no database, Redis or Qdrant credential and cannot resolve those hosts.
 #
 # Secrets: none here. RENDERER_KEY, REVALIDATE_SECRET and SITES_DOMAIN come from .env.renderer, which the deploy script DERIVES from the
 # API's own settings in .env (first entry of SITE_RENDERER_KEYS, SITE_RENDERER_REVALIDATE_SECRET, SITES_BASE_DOMAIN), so the two sides
@@ -19,6 +22,8 @@ services:
     image: ${RENDERER_IMAGE:?set RENDERER_IMAGE, e.g. ghcr.io/innocent98/luran-sites:sha-<short git sha>}
     container_name: ${COMPOSE_PROJECT_NAME:?set COMPOSE_PROJECT_NAME}_renderer
     restart: unless-stopped
+    networks:
+      - renderer_net
     ports:
       - "127.0.0.1:${RENDERER_PORT:-3100}:3000"
     env_file:
@@ -63,3 +68,8 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+
+networks:
+  renderer_net:
+    external: true
+    name: ${COMPOSE_PROJECT_NAME:?set COMPOSE_PROJECT_NAME}_renderer_net
