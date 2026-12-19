@@ -1,0 +1,33 @@
+{
+  "scenario": "no-started-at",
+  "mode": "enforce",
+  "note": "No startedAt at all. monitor: stored. enforce: same 202, not stored.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/public/sites/f4352f6b-18db-4b66-9161-7c725b4e3e30/collections/enquiry/entries",
+    "headers": {
+      "X-Renderer-Key": "<renderer-key-placeholder>",
+      "X-Luran-Client-Ip": "203.0.113.14",
+      "X-Luran-Host": "glow-salon.localhost"
+    },
+    "body": {
+      "fields": {
+        "name": "Visitor 14",
+        "message": "hello there"
+      },
+      "page": "/contact"
+    }
+  },
+  "response": {
+    "status": 202,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json"
+    },
+    "body": {
+      "status": "received",
+      "message": "Thanks, we will reply soon."
+    }
+  },
+  "entries_stored_by_this_request": 0
+}

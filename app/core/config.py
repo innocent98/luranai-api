@@ -339,6 +339,14 @@ class Settings(BaseSettings):
     # One visitor may use at most this percentage of a form's daily allowance, so a rival cannot use
     # the whole day up from a handful of addresses.
     SITE_FORM_VISITOR_SHARE_PERCENT: int = 10
+    # The renderer signs the moment a visitor was shown a form (`startedAt` = `<epoch seconds>.<mac>`,
+    # luran-sites docs/public-api.md section 4). `monitor` (default): a valid signed value is trusted
+    # for the minimum-fill-time rule, anything else keeps the old advisory behaviour and is only
+    # logged. `enforce`: only a valid, fresh, signed value counts as a person; a missing, unsigned,
+    # tampered, future-dated or too-old value is treated like a too-fast submit (the same silent 202).
+    # Flip to `enforce` only after the renderer that signs is deployed (docs/sop/site_builder_form_signed_started_at.md).
+    SITE_FORM_STARTED_AT_MODE: Literal["monitor", "enforce"] = "monitor"
+    SITE_FORM_STARTED_AT_MAX_AGE_S: int = 86_400
     # Where the API purges the renderer's cache after a publish or a data change, and the shared
     # secret it sends (`Authorization: Bearer`). Empty URL = purges are skipped (the renderer's own
     # 60 s cache still self-heals).

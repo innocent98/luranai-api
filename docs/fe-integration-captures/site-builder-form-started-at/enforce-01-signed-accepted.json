@@ -1,0 +1,34 @@
+{
+  "scenario": "signed-accepted",
+  "mode": "enforce",
+  "note": "Signed 10 seconds ago: a person.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/public/sites/f4352f6b-18db-4b66-9161-7c725b4e3e30/collections/enquiry/entries",
+    "headers": {
+      "X-Renderer-Key": "<renderer-key-placeholder>",
+      "X-Luran-Client-Ip": "203.0.113.11",
+      "X-Luran-Host": "glow-salon.localhost"
+    },
+    "body": {
+      "fields": {
+        "name": "Visitor 11",
+        "message": "hello there"
+      },
+      "page": "/contact",
+      "startedAt": "1797687302.pyS3OyUdr0N0VVpNdCRubF"
+    }
+  },
+  "response": {
+    "status": 202,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json"
+    },
+    "body": {
+      "status": "received",
+      "message": "Thanks, we will reply soon."
+    }
+  },
+  "entries_stored_by_this_request": 1
+}
