@@ -1,0 +1,19 @@
+{
+  "note": "REAL worker body (luran-sites capture 06, a clean render) through the REAL HttpQaGate. Not a round trip through a running API. Ids are placeholders.",
+  "worker_response_file": "luran-sites docs/qa/captures/06-ok-renderurl.body",
+  "result": {
+    "outcome": "publish proceeds",
+    "verdict": {
+      "status": "passed",
+      "errors": 0,
+      "warnings": 6,
+      "not_verified": [
+        "Mobile network and CPU throttling are not applied: timings and LCP are local-network numbers; byte and request counts are the reliable performance signals.",
+        "Contrast is measured from a pixel grid behind each text box (30 points, worst 10th percentile); text with a transparent fill (gradient text) is skipped.",
+        "External links were not probed (only internal links and anchors).",
+        "Keyboard order, visible focus and screen-reader reading order are only covered by the axe rules that can run in a static page.",
+        "Whether copy is accurate, well written or on brand is not checked here; that is the visual critique and the claim-grounding linter."
+      ]
+    }
+  }
+}

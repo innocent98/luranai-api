@@ -1,0 +1,8 @@
+# /etc/luran-qa/egress-allow.txt: where the worker's container may open a connection (TCP 443), one per line.
+# A hostname is resolved each time egress.sh runs (every 15 minutes by the timer); a CIDR is used as is.
+# Everything else is dropped, including every private, link-local (cloud metadata) and loopback range.
+#
+# 1. The renderer: a name under the sites domain. A wildcard record means any label resolves to the edge.
+probe.staging-sites.luranai.com
+# 2. The hosts site images may come from (SITE_BUILDER_IMAGE_HOSTS on the API): one line each, e.g.
+res.cloudinary.com

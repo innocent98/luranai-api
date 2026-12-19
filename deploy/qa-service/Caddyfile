@@ -1,0 +1,40 @@
+# TLS front for the QA worker. The certificate is supplied (not issued here), so this container needs no
+# outbound access at all and the VM needs no inbound port 80.
+{
+	auto_https off
+	admin off
+}
+
+https://{$QA_PUBLIC_HOST} {
+	tls /tls/fullchain.pem /tls/privkey.pem
+
+	# Only the three routes of the worker; anything else never reaches it.
+	@qa path /qa /qa/* /healthz
+	handle @qa {
+		request_body {
+			max_size 64KB # a request is {renderUrl, viewports, maxPages}: a few hundred bytes
+		}
+		reverse_proxy 172.30.0.10:3120 {
+			transport http {
+				response_header_timeout 90s
+			}
+		}
+	}
+	handle {
+		respond "not found" 404
+	}
+
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+	}
+	log {
+		output stdout
+		# JSON lines; the Authorization header is removed (Caddy also redacts it by default)
+		format filter {
+			wrap json
+			request>headers>Authorization delete
+		}
+	}
+}

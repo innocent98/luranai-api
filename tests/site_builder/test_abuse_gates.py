@@ -225,6 +225,22 @@ def test_a_passing_verdict_lets_the_site_go_live_and_sees_the_draft(pg_client, d
     assert gate.calls == [(UUID(site["id"]), site["slug"], draft)]
 
 
+def test_the_database_transaction_is_released_before_the_qa_call(pg_client, db_session, gate):
+    """The check can take up to 100 s: the request must not sit idle in a transaction meanwhile."""
+    seen = []
+    original = gate.check
+
+    def check(**kw):
+        seen.append(db_session.in_transaction())
+        return original(**kw)
+
+    gate.check = check
+    tenant, _, headers, site = _ready(pg_client, db_session)
+    r = pg_client.post(f"{URL}/{site['id']}/publish", headers=headers)
+    assert r.status_code == 200, r.text
+    assert r.json()["data"]["status"] == "published" and seen == [False]
+
+
 def test_a_blocked_verdict_refuses_with_the_findings(pg_client, db_session, gate):
     gate.verdict = QaVerdict(
         "blocked",

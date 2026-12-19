@@ -348,7 +348,12 @@ def publish_site(
         # is for this exact draft. The check also runs when the draft IS the old published version
         # but the site is offline (unpublished or lapsed): going live again is a publish too.
         # (Off by default; see site_builder/qa.py.)
-        qa.require_pass(site_id=current.id, slug=current.slug, version_id=verified)
+        # The call can take up to 100 s. Read what it needs, then end the read transaction so this
+        # request does not sit "idle in transaction" holding a pooled connection that whole time
+        # (`publish` below re-reads the site under its own lock, and nothing here is used after).
+        qa_site_id, qa_slug = current.id, current.slug
+        db.commit()
+        qa.require_pass(site_id=qa_site_id, slug=qa_slug, version_id=verified)
     site = service.publish(user.tenant_id, site_id, entitlements, expected_version_id=verified)
     db.commit()
     request.state.publish_went_through = True

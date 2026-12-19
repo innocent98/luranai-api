@@ -1,0 +1,11 @@
+[Unit]
+Description=Luran QA service: container egress allow-list (iptables, DOCKER-USER)
+Documentation=file:///opt/luran-qa/docs/runbook/qa-service.md
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/luran-qa/egress.sh
+# a failed refresh (the allow-list resolved to nothing) keeps the previous rules and shows up as a failed unit
