@@ -3,7 +3,7 @@
   "note": "The cursor from page 1.",
   "request": {
     "method": "GET",
-    "path": "/api/v1/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/entries?limit=2&cursor=MjAyNi0xMi0xOVQwMDoyNjoxNy4xNTc4MDIrMDA6MDB8YTBhMzdlYTMtZTU3Ni00YmU3LThjY2YtMGE3NWNiZTYzYmJl",
+    "path": "/api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/entries?limit=2&cursor=MjAyNi0xMi0xOVQwMDozNToxMS4yNTgzNjMrMDA6MDB8NWRjNzA2NWQtNDZiYy00MmY0LWE4ZjItZjc2YzA5ZWE0YzVj",
     "headers": {
       "Authorization": "<jwt-placeholder>"
     }
@@ -17,7 +17,7 @@
     "body": {
       "data": [
         {
-          "id": "9e201736-a4cf-4684-9bfa-d3e969a0ed86",
+          "id": "5e14cbc9-54cd-4f91-8f8f-e2a6d4c3b5c0",
           "collection_key": "enquiry",
           "collection_title": "Send an enquiry",
           "status": "new",
@@ -29,12 +29,12 @@
             "name": "Visitor 2",
             "message": "hello there"
           },
-          "created_at": "2026-12-19T00:26:17.147115+00:00",
+          "created_at": "2026-12-19T00:35:11.246308+00:00",
           "status_changed_at": null,
-          "expires_at": "2027-12-19T00:26:17.146673+00:00"
+          "expires_at": "2027-12-19T00:35:11.245914+00:00"
         },
         {
-          "id": "164e3d1b-77fe-477b-91ad-c765501ca702",
+          "id": "96c3f657-b435-41f1-b18a-14bcebb70fe8",
           "collection_key": "enquiry",
           "collection_title": "Send an enquiry",
           "status": "new",
@@ -46,12 +46,12 @@
             "name": "Visitor 1",
             "message": "hello there"
           },
-          "created_at": "2026-12-19T00:26:17.135485+00:00",
+          "created_at": "2026-12-19T00:35:11.234685+00:00",
           "status_changed_at": null,
-          "expires_at": "2027-12-19T00:26:17.135076+00:00"
+          "expires_at": "2027-12-19T00:35:11.234212+00:00"
         }
       ],
-      "next_cursor": "MjAyNi0xMi0xOVQwMDoyNjoxNy4xMzU0ODUrMDA6MDB8MTY0ZTNkMWItNzdmZS00NzdiLTkxYWQtYzc2NTUwMWNhNzAy"
+      "next_cursor": "MjAyNi0xMi0xOVQwMDozNToxMS4yMzQ2ODUrMDA6MDB8OTZjM2Y2NTctYjQzNS00MWYxLWIxOGEtMTRiY2ViYjcwZmU4"
     }
   }
 }

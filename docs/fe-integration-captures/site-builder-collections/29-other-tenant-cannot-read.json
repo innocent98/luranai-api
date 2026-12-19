@@ -3,7 +3,7 @@
   "note": "Another tenant's site is 404, as if it did not exist.",
   "request": {
     "method": "GET",
-    "path": "/api/v1/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/entries",
+    "path": "/api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/entries",
     "headers": {
       "Authorization": "<jwt-placeholder>"
     }

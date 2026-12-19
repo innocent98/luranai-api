@@ -455,8 +455,9 @@ def test_a_full_form_stops_taking_entries(pg_client, db_session, live, monkeypat
     assert r.status_code == 429 and r.headers["retry-after"] == "3600"
 
 
-def test_a_retried_submit_is_stored_once(pg_client, db_session, live):
+def test_a_retried_submit_is_stored_once(pg_client, db_session, live, monkeypatch):
     _, _, site, _ = live
+    monkeypatch.setattr(limiters.site_form_ip_minute_limiter, "max_calls", 50)
     ip = fresh_ip()
     # derived key: same visitor, same page load, same content
     first = submit(pg_client, site, ip=ip)
@@ -466,11 +467,17 @@ def test_a_retried_submit_is_stored_once(pg_client, db_session, live):
     # a different page load of the same content is a new entry
     submit(pg_client, site, ip=ip, startedAt="2026-01-02T00:00:00Z")
     assert len(entries(db_session, site)) == 2
-    # an explicit Idempotency-Key wins, whatever the content
+    # an explicit Idempotency-Key makes a retry match even when the page-load time differs...
     keyed = {"Idempotency-Key": "order-123"}
-    submit(pg_client, site, ip=ip, headers=keyed, fields={"name": "A", "message": "one"})
-    submit(pg_client, site, ip=fresh_ip(), headers=keyed, fields={"name": "B", "message": "two"})
+    same = {"name": "A", "message": "one"}
+    submit(pg_client, site, ip=ip, headers=keyed, fields=same, startedAt="2026-02-01T00:00:00Z")
+    submit(pg_client, site, ip=ip, headers=keyed, fields=same, startedAt="2026-02-02T00:00:00Z")
     assert len(entries(db_session, site)) == 3
+    # ...but it can never suppress anyone else's submission: another visitor, or other content,
+    # under the same key is a separate entry
+    submit(pg_client, site, ip=fresh_ip(), headers=keyed, fields=same)
+    submit(pg_client, site, ip=ip, headers=keyed, fields={"name": "A", "message": "two"})
+    assert len(entries(db_session, site)) == 5
 
 
 def test_link_stuffed_entries_are_filed_as_spam(pg_client, db_session, live):

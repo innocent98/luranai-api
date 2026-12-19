@@ -3,7 +3,7 @@
   "note": "The ready-made forms to start from.",
   "request": {
     "method": "GET",
-    "path": "/api/v1/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/collections/templates",
+    "path": "/api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/templates",
     "headers": {
       "Authorization": "<jwt-placeholder>"
     }

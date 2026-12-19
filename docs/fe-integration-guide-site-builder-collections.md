@@ -31,7 +31,7 @@ Creating from a template needs only `{"template": "enquiry"}`; you can override 
 *Capture `01-templates.json`. The ready-made forms to start from.*
 
 ```
-GET /api/v1/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/collections/templates
+GET /api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/templates
 Authorization: <jwt-placeholder>
 
 HTTP 200
@@ -81,7 +81,7 @@ content-type: application/json
 *Capture `02-create-form-from-template.json`. Creates the form `enquiry` with the template's fields.*
 
 ```
-POST /api/v1/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/collections
+POST /api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections
 Authorization: <jwt-placeholder>
 {"template": "enquiry"}
 
@@ -89,8 +89,8 @@ HTTP 201
 content-type: application/json
 {
   "data": {
-    "id": "ae4b47e2-5280-4125-a69c-5a1edf42add9",
-    "site_id": "e2040bb1-663d-4f2c-88f1-4409a64670a5",
+    "id": "1192791a-2817-43ec-9d02-367c1c6b04dd",
+    "site_id": "409821bb-2439-4289-8de2-0c47b5891e29",
     "key": "enquiry",
     "kind": "form",
     "title": "Send an enquiry",
@@ -129,8 +129,8 @@ content-type: application/json
     "status": "active",
     "retention_days": 365,
     "entry_counts": {},
-    "created_at": "2026-12-19T00:26:16.893652+00:00",
-    "updated_at": "2026-12-19T00:26:16.893652+00:00"
+    "created_at": "2026-12-19T00:35:11.005379+00:00",
+    "updated_at": "2026-12-19T00:35:11.005379+00:00"
   }
 }
 ```
@@ -143,7 +143,7 @@ and 10 forms per site. `retention_days` is 7 to 3650 (default 365): entries olde
 *Capture `03-create-form-duplicate-key.json`. A key is unique per site.*
 
 ```
-POST /api/v1/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/collections
+POST /api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections
 Authorization: <jwt-placeholder>
 {"template": "enquiry"}
 
@@ -158,7 +158,7 @@ content-type: application/json
 *Capture `04-create-form-bad-field.json`. Field names are lowercase identifiers.*
 
 ```
-POST /api/v1/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/collections
+POST /api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections
 Authorization: <jwt-placeholder>
 {"key": "bad", "fields": [{"name": "Name", "type": "text", "label": "x"}]}
 
@@ -178,7 +178,7 @@ and stops taking entries, old entries stay readable). The `key` never changes. C
 *Capture `26-collections-with-counts.json`.*
 
 ```
-GET /api/v1/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/collections
+GET /api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections
 Authorization: <jwt-placeholder>
 
 HTTP 200
@@ -186,8 +186,8 @@ content-type: application/json
 {
   "data": [
     {
-      "id": "ae4b47e2-5280-4125-a69c-5a1edf42add9",
-      "site_id": "e2040bb1-663d-4f2c-88f1-4409a64670a5",
+      "id": "1192791a-2817-43ec-9d02-367c1c6b04dd",
+      "site_id": "409821bb-2439-4289-8de2-0c47b5891e29",
       "key": "enquiry",
       "kind": "form",
       "title": "Send an enquiry",
@@ -199,12 +199,12 @@ content-type: application/json
         "in_progress": 1,
         "new": 5
       },
-      "created_at": "2026-12-19T00:26:16.893652+00:00",
-      "updated_at": "2026-12-19T00:26:16.893652+00:00"
+      "created_at": "2026-12-19T00:35:11.005379+00:00",
+      "updated_at": "2026-12-19T00:35:11.005379+00:00"
     },
     {
-      "id": "2d50bd38-3e15-4129-82a2-49344ad46876",
-      "site_id": "e2040bb1-663d-4f2c-88f1-4409a64670a5",
+      "id": "d854fd03-8a85-4b3a-9262-87bb4b7e20b3",
+      "site_id": "409821bb-2439-4289-8de2-0c47b5891e29",
       "key": "order",
       "kind": "order",
       "title": "Place an order",
@@ -215,8 +215,8 @@ content-type: application/json
       "entry_counts": {
         "new": 1
       },
-      "created_at": "2026-12-19T00:26:17.005688+00:00",
-      "updated_at": "2026-12-19T00:26:17.005688+00:00"
+      "created_at": "2026-12-19T00:35:11.115961+00:00",
+      "updated_at": "2026-12-19T00:35:11.115961+00:00"
     }
   ]
 }
@@ -225,7 +225,7 @@ content-type: application/json
 *Capture `31-form-update.json`.*
 
 ```
-PATCH /api/v1/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/collections/enquiry
+PATCH /api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/enquiry
 Authorization: <jwt-placeholder>
 {"title": "Ask us anything", "retention_days": 30}
 
@@ -233,8 +233,8 @@ HTTP 200
 content-type: application/json
 {
   "data": {
-    "id": "ae4b47e2-5280-4125-a69c-5a1edf42add9",
-    "site_id": "e2040bb1-663d-4f2c-88f1-4409a64670a5",
+    "id": "1192791a-2817-43ec-9d02-367c1c6b04dd",
+    "site_id": "409821bb-2439-4289-8de2-0c47b5891e29",
     "key": "enquiry",
     "kind": "form",
     "title": "Ask us anything",
@@ -243,8 +243,8 @@ content-type: application/json
     "status": "active",
     "retention_days": 30,
     "entry_counts": {},
-    "created_at": "2026-12-19T00:26:16.893652+00:00",
-    "updated_at": "2026-12-19T00:26:17.343232+00:00"
+    "created_at": "2026-12-19T00:35:11.005379+00:00",
+    "updated_at": "2026-12-19T00:35:11.437217+00:00"
   }
 }
 ```
@@ -252,7 +252,7 @@ content-type: application/json
 *Capture `32-form-delete-with-entries.json`. Deletes the form and every entry sent to it.*
 
 ```
-DELETE /api/v1/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/collections/order
+DELETE /api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/order
 Authorization: <jwt-placeholder>
 
 HTTP 200
@@ -276,7 +276,7 @@ Show the count (`entry_counts`) in the confirmation. Deleting a single entry (`D
 *Capture `06-by-host-serves-the-forms.json`. `bound.collections` is what the renderer builds the form blocks from.*
 
 ```
-GET /api/v1/public/sites/by-host?host=glow-salon-2.sites.example.test
+GET /api/v1/public/sites/by-host?host=glow-salon-4.sites.example.test
 X-Renderer-Key: <renderer-key-placeholder>
 
 HTTP 200
@@ -372,10 +372,10 @@ unknown top-level keys are 422. Limits: body 16 KiB; **5 a minute and 30 a day p
 *Capture `07-submit-accepted.json`. The only success shape. The entry is stored encrypted.*
 
 ```
-POST /api/v1/public/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/collections/enquiry/entries
+POST /api/v1/public/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/enquiry/entries
 X-Renderer-Key: <renderer-key-placeholder>
 X-Luran-Client-Ip: 203.0.113.50
-X-Luran-Host: glow-salon-2.sites.example.test
+X-Luran-Host: glow-salon-4.sites.example.test
 {"fields": {"name": "Ada Example", "email": "ada@example.com", "message": "Do you do weddings?"}, "startedAt": "2026-12-18T10:14:12Z", "page": "/contact"}
 
 HTTP 202
@@ -393,10 +393,10 @@ The **only** success is `202` with that body (`message` is the form's `success_m
 *Capture `09-submit-honeypot-looks-accepted.json`. Same 202 and body as a real submission; nothing is stored.*
 
 ```
-POST /api/v1/public/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/collections/enquiry/entries
+POST /api/v1/public/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/enquiry/entries
 X-Renderer-Key: <renderer-key-placeholder>
 X-Luran-Client-Ip: 203.0.113.50
-X-Luran-Host: glow-salon-2.sites.example.test
+X-Luran-Host: glow-salon-4.sites.example.test
 {"fields": {"name": "Bot", "message": "hi"}, "startedAt": "2026-12-18T10:14:12Z", "page": "/contact", "hp": "http://spam.example"}
 
 HTTP 202
@@ -411,10 +411,10 @@ content-type: application/json
 *Capture `08-submit-validation-failed.json`. Codes per field; submitted values are never echoed back.*
 
 ```
-POST /api/v1/public/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/collections/enquiry/entries
+POST /api/v1/public/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/enquiry/entries
 X-Renderer-Key: <renderer-key-placeholder>
 X-Luran-Client-Ip: 203.0.113.50
-X-Luran-Host: glow-salon-2.sites.example.test
+X-Luran-Host: glow-salon-4.sites.example.test
 {"fields": {"name": "", "email": "nope", "extra": "x"}, "startedAt": "2026-12-18T10:14:12Z", "page": "/contact"}
 
 HTTP 422
@@ -441,10 +441,10 @@ Field codes: `required`, `too_long`, `too_short`, `invalid_email`, `invalid_phon
 *Capture `10-submit-unknown-field-at-top-level.json`. Unknown request keys are 422.*
 
 ```
-POST /api/v1/public/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/collections/enquiry/entries
+POST /api/v1/public/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/enquiry/entries
 X-Renderer-Key: <renderer-key-placeholder>
 X-Luran-Client-Ip: 203.0.113.50
-X-Luran-Host: glow-salon-2.sites.example.test
+X-Luran-Host: glow-salon-4.sites.example.test
 {"fields": {"name": "A", "message": "m"}, "startedAt": "2026-12-18T10:14:12Z", "page": "/contact", "surprise": 1}
 
 HTTP 422
@@ -465,7 +465,7 @@ content-type: application/json
 *Capture `11-submit-wrong-host.json`. The host must be one of the site's hosts.*
 
 ```
-POST /api/v1/public/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/collections/enquiry/entries
+POST /api/v1/public/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/enquiry/entries
 X-Renderer-Key: <renderer-key-placeholder>
 X-Luran-Client-Ip: 203.0.113.50
 X-Luran-Host: evil.example.com
@@ -484,7 +484,7 @@ content-type: application/json
 *Capture `12-submit-missing-host.json`. X-Luran-Host is required.*
 
 ```
-POST /api/v1/public/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/collections/enquiry/entries
+POST /api/v1/public/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/enquiry/entries
 X-Renderer-Key: <renderer-key-placeholder>
 X-Luran-Client-Ip: 203.0.113.50
 {"fields": {"name": "A", "message": "m"}, "startedAt": "2026-12-18T10:14:12Z", "page": "/contact"}
@@ -502,10 +502,10 @@ content-type: application/json
 *Capture `13-submit-bad-renderer-key.json`.*
 
 ```
-POST /api/v1/public/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/collections/enquiry/entries
+POST /api/v1/public/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/enquiry/entries
 X-Renderer-Key: <renderer-key-placeholder>
 X-Luran-Client-Ip: 203.0.113.50
-X-Luran-Host: glow-salon-2.sites.example.test
+X-Luran-Host: glow-salon-4.sites.example.test
 {"fields": {"name": "A", "message": "m"}, "startedAt": "2026-12-18T10:14:12Z", "page": "/contact"}
 
 HTTP 401
@@ -521,10 +521,10 @@ content-type: application/json
 *Capture `14-submit-unknown-form.json`.*
 
 ```
-POST /api/v1/public/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/collections/missing/entries
+POST /api/v1/public/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/missing/entries
 X-Renderer-Key: <renderer-key-placeholder>
 X-Luran-Client-Ip: 203.0.113.50
-X-Luran-Host: glow-salon-2.sites.example.test
+X-Luran-Host: glow-salon-4.sites.example.test
 {"fields": {"name": "A"}}
 
 HTTP 404
@@ -540,10 +540,10 @@ content-type: application/json
 *Capture `15-submit-too-large.json`. The body limit is 16 KiB.*
 
 ```
-POST /api/v1/public/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/collections/enquiry/entries
+POST /api/v1/public/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/enquiry/entries
 X-Renderer-Key: <renderer-key-placeholder>
 X-Luran-Client-Ip: 203.0.113.50
-X-Luran-Host: glow-salon-2.sites.example.test
+X-Luran-Host: glow-salon-4.sites.example.test
 {"fields": {"name": "A", "message": "<20000 characters>"}, "startedAt": "2026-12-18T10:14:12Z", "page": "/contact"}
 
 HTTP 413
@@ -559,7 +559,7 @@ content-type: application/json
 *Capture `16-submit-wrong-media-type.json`. Must be application/json.*
 
 ```
-POST /api/v1/public/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/collections/enquiry/entries
+POST /api/v1/public/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/enquiry/entries
 Content-Type: application/x-www-form-urlencoded
 
 HTTP 415
@@ -574,10 +574,10 @@ HTTP 415
 *Capture `17-submit-rate-limited.json`. The 6th submission in a minute from one visitor (limit 5 a minute).*
 
 ```
-POST /api/v1/public/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/collections/enquiry/entries
+POST /api/v1/public/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/enquiry/entries
 X-Renderer-Key: <renderer-key-placeholder>
 X-Luran-Client-Ip: 203.0.113.99
-X-Luran-Host: glow-salon-2.sites.example.test
+X-Luran-Host: glow-salon-4.sites.example.test
 {"fields": {"name": "Visitor 6", "message": "hello there"}, "startedAt": "2026-12-18T10:14:12Z", "page": "/contact"}
 
 HTTP 429
@@ -595,7 +595,7 @@ content-type: application/json
 ```
 
 A site that is unpublished, suspended, whose account is suspended, or whose plan lapsed past the grace period answers `404 site_not_found` (no leak). **NOT LIVE** (tests only).
-A retried submission is stored once (same visitor and page load, or the same `Idempotency-Key`) and answers the same `202`. **NOT LIVE** over HTTP in this capture run; covered by `tests/site_builder/test_collections.py`.
+A retried submission is stored once (same visitor and content, with the same page load or the same `Idempotency-Key`; a key never matches another visitor or other content) and answers the same `202`. **NOT LIVE** over HTTP in this capture run; covered by `tests/site_builder/test_collections.py`.
 Entries with three or more links in their text are stored with status `spam` (the owner can still read them). **NOT LIVE** (tests only).
 
 ## 5. The inbox (dashboard)
@@ -610,7 +610,7 @@ Pagination is **cursor-based**: send back the `next_cursor` of the previous page
 *Capture `18-inbox-list.json`. Newest first.*
 
 ```
-GET /api/v1/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/entries
+GET /api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/entries
 Authorization: <jwt-placeholder>
 
 HTTP 200
@@ -618,7 +618,7 @@ content-type: application/json
 {
   "data": [
     {
-      "id": "1647a189-4796-42f2-84eb-6ee96bc06a4c",
+      "id": "e7807ab0-d889-45e8-996d-54e38dfe3bf5",
       "collection_key": "enquiry",
       "collection_title": "Send an enquiry",
       "status": "new",
@@ -630,9 +630,9 @@ content-type: application/json
         "name": "Visitor 4",
         "message": "hello there"
       },
-      "created_at": "2026-12-19T00:26:17.170204+00:00",
+      "created_at": "2026-12-19T00:35:11.270934+00:00",
       "status_changed_at": null,
-      "expires_at": "2027-12-19T00:26:17.169805+00:00"
+      "expires_at": "2027-12-19T00:35:11.270557+00:00"
     }
   ],
   "next_cursor": null,
@@ -643,42 +643,42 @@ content-type: application/json
 *Capture `19-inbox-page-1.json`. limit=2.*
 
 ```
-GET /api/v1/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/entries?limit=2
+GET /api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/entries?limit=2
 Authorization: <jwt-placeholder>
 
 HTTP 200
 content-type: application/json
 {
   "data": "2 entries",
-  "next_cursor": "MjAyNi0xMi0xOVQwMDoyNjoxNy4xNTc4MDIrMDA6MDB8YTBhMzdlYTMtZTU3Ni00YmU3LThjY2YtMGE3NWNiZTYzYmJl"
+  "next_cursor": "MjAyNi0xMi0xOVQwMDozNToxMS4yNTgzNjMrMDA6MDB8NWRjNzA2NWQtNDZiYy00MmY0LWE4ZjItZjc2YzA5ZWE0YzVj"
 }
 ```
 
 *Capture `20-inbox-page-2.json`. The cursor from page 1.*
 
 ```
-GET /api/v1/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/entries?limit=2&cursor=MjAyNi0xMi0xOVQwMDoyNjoxNy4xNTc4MDIrMDA6MDB8YTBhMzdlYTMtZTU3Ni00YmU3LThjY2YtMGE3NWNiZTYzYmJl
+GET /api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/entries?limit=2&cursor=MjAyNi0xMi0xOVQwMDozNToxMS4yNTgzNjMrMDA6MDB8NWRjNzA2NWQtNDZiYy00MmY0LWE4ZjItZjc2YzA5ZWE0YzVj
 Authorization: <jwt-placeholder>
 
 HTTP 200
 content-type: application/json
 {
   "data": "2 entries",
-  "next_cursor": "MjAyNi0xMi0xOVQwMDoyNjoxNy4xMzU0ODUrMDA6MDB8MTY0ZTNkMWItNzdmZS00NzdiLTkxYWQtYzc2NTUwMWNhNzAy"
+  "next_cursor": "MjAyNi0xMi0xOVQwMDozNToxMS4yMzQ2ODUrMDA6MDB8OTZjM2Y2NTctYjQzNS00MWYxLWIxOGEtMTRiY2ViYjcwZmU4"
 }
 ```
 
 *Capture `21-inbox-get-entry.json`.*
 
 ```
-GET /api/v1/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/entries/3d71bdbd-9255-428e-9d50-06b5db8b524e
+GET /api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/entries/81ffcbd6-2425-4243-888a-5b3582e365a0
 Authorization: <jwt-placeholder>
 
 HTTP 200
 content-type: application/json
 {
   "data": {
-    "id": "3d71bdbd-9255-428e-9d50-06b5db8b524e",
+    "id": "81ffcbd6-2425-4243-888a-5b3582e365a0",
     "collection_key": "enquiry",
     "collection_title": "Send an enquiry",
     "status": "new",
@@ -691,9 +691,9 @@ content-type: application/json
       "email": "ada@example.com",
       "message": "Do you do weddings?"
     },
-    "created_at": "2026-12-19T00:26:17.047334+00:00",
+    "created_at": "2026-12-19T00:35:11.156229+00:00",
     "status_changed_at": null,
-    "expires_at": "2027-12-19T00:26:17.046113+00:00"
+    "expires_at": "2027-12-19T00:35:11.155001+00:00"
   }
 }
 ```
@@ -701,7 +701,7 @@ content-type: application/json
 *Capture `22-inbox-update-status.json`.*
 
 ```
-PATCH /api/v1/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/entries/3d71bdbd-9255-428e-9d50-06b5db8b524e
+PATCH /api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/entries/81ffcbd6-2425-4243-888a-5b3582e365a0
 Authorization: <jwt-placeholder>
 {"status": "in_progress", "note": "Called her, quote sent"}
 
@@ -709,7 +709,7 @@ HTTP 200
 content-type: application/json
 {
   "data": {
-    "id": "3d71bdbd-9255-428e-9d50-06b5db8b524e",
+    "id": "81ffcbd6-2425-4243-888a-5b3582e365a0",
     "collection_key": "enquiry",
     "collection_title": "Send an enquiry",
     "status": "in_progress",
@@ -722,9 +722,9 @@ content-type: application/json
       "email": "ada@example.com",
       "message": "Do you do weddings?"
     },
-    "created_at": "2026-12-19T00:26:17.047334+00:00",
-    "status_changed_at": "2026-12-19T00:26:17.254111+00:00",
-    "expires_at": "2027-12-19T00:26:17.046113+00:00"
+    "created_at": "2026-12-19T00:35:11.156229+00:00",
+    "status_changed_at": "2026-12-19T00:35:11.351183+00:00",
+    "expires_at": "2027-12-19T00:35:11.155001+00:00"
   }
 }
 ```
@@ -732,7 +732,7 @@ content-type: application/json
 *Capture `23-inbox-filter-by-status.json`.*
 
 ```
-GET /api/v1/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/entries?status=in_progress
+GET /api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/entries?status=in_progress
 Authorization: <jwt-placeholder>
 
 HTTP 200
@@ -753,7 +753,7 @@ visitor's, stored with status `new`. `source: "form"` is refused (422).
 *Capture `24-inbox-record-whatsapp-order.json`. An order the owner took on WhatsApp.*
 
 ```
-POST /api/v1/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/collections/order/entries
+POST /api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/order/entries
 Authorization: <jwt-placeholder>
 {"fields": {"name": "Tunde Example", "phone": "+234 800 000 0000", "items": "2 trays of puff-puff"}, "source": "whatsapp", "note": "Paid by transfer"}
 
@@ -761,7 +761,7 @@ HTTP 201
 content-type: application/json
 {
   "data": {
-    "id": "29f0c895-9e5b-41d8-98c1-65213ea61c5d",
+    "id": "182e8a18-5fb8-4d7a-bc97-5e025f8cca13",
     "collection_key": "order",
     "collection_title": "Place an order",
     "status": "new",
@@ -774,9 +774,9 @@ content-type: application/json
       "phone": "+234 800 000 0000",
       "items": "2 trays of puff-puff"
     },
-    "created_at": "2026-12-19T00:26:17.276130+00:00",
+    "created_at": "2026-12-19T00:35:11.372126+00:00",
     "status_changed_at": null,
-    "expires_at": "2027-03-19T00:26:17.276126+00:00"
+    "expires_at": "2027-03-19T00:35:11.372123+00:00"
   }
 }
 ```
@@ -784,7 +784,7 @@ content-type: application/json
 *Capture `25-inbox-record-order-invalid.json`.*
 
 ```
-POST /api/v1/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/collections/order/entries
+POST /api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/order/entries
 Authorization: <jwt-placeholder>
 {"fields": {"name": "T"}}
 
@@ -808,22 +808,22 @@ spreadsheet safely (a cell starting with `=`, `+`, `-` or `@` is prefixed with `
 *Capture `27-export-csv.json`. Spreadsheet-safe CSV.*
 
 ```
-GET /api/v1/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/collections/enquiry/export
+GET /api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/enquiry/export
 
 HTTP 200
 cache-control: no-store
 content-disposition: attachment; filename="enquiry-entries.csv"
 content-type: text/csv; charset=utf-8
 id,created_at,status,source,page,note,name,email,phone,message
-3d71bdbd-9255-428e-9d50-06b5db8b524e,2026-12-19T00:26:17.047334+00:00,in_progress,form,/contact,"Called her, quote sent",Ada Example,ada@example.com,,Do you do weddings?
-18a7f796-5497-4809-8159-83fc79c96fe8,2026-12-19T00:26:17.123071+00:00,new,form,/contact,,Visitor 0,,,hello there
+81ffcbd6-2425-4243-888a-5b3582e365a0,2026-12-19T00:35:11.156229+00:00,in_progress,form,/contact,"Called her, quote sent",Ada Example,ada@example.com,,Do you do weddings?
+6b962bbf-833b-4053-a59a-6cfcf111492e,2026-12-19T00:35:11.221527+00:00,new,form,/contact,,Visitor 0,,,hello there
 ...
 ```
 
 *Capture `28-export-json.json`.*
 
 ```
-GET /api/v1/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/collections/enquiry/export?format=json
+GET /api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/enquiry/export?format=json
 Authorization: <jwt-placeholder>
 
 HTTP 200
@@ -832,7 +832,7 @@ content-type: application/json
 {
   "data": [
     {
-      "id": "3d71bdbd-9255-428e-9d50-06b5db8b524e",
+      "id": "81ffcbd6-2425-4243-888a-5b3582e365a0",
       "collection_key": "enquiry",
       "collection_title": "Send an enquiry",
       "status": "in_progress",
@@ -845,9 +845,9 @@ content-type: application/json
         "email": "ada@example.com",
         "message": "Do you do weddings?"
       },
-      "created_at": "2026-12-19T00:26:17.047334+00:00",
-      "status_changed_at": "2026-12-19T00:26:17.254111+00:00",
-      "expires_at": "2027-12-19T00:26:17.046113+00:00"
+      "created_at": "2026-12-19T00:35:11.156229+00:00",
+      "status_changed_at": "2026-12-19T00:35:11.351183+00:00",
+      "expires_at": "2027-12-19T00:35:11.155001+00:00"
     }
   ],
   "note": "(trimmed: the list has more entries)"
@@ -857,7 +857,7 @@ content-type: application/json
 *Capture `30-inbox-delete-entry.json`.*
 
 ```
-DELETE /api/v1/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/entries/3d71bdbd-9255-428e-9d50-06b5db8b524e
+DELETE /api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/entries/81ffcbd6-2425-4243-888a-5b3582e365a0
 Authorization: <jwt-placeholder>
 
 HTTP 204
@@ -867,7 +867,7 @@ content-type: application/json
 *Capture `29-other-tenant-cannot-read.json`. Another tenant's site is 404, as if it did not exist.*
 
 ```
-GET /api/v1/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/entries
+GET /api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/entries
 Authorization: <jwt-placeholder>
 
 HTTP 404

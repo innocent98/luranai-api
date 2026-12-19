@@ -357,15 +357,16 @@ def ip_hash(ip: str) -> str:
 def idempotency_hash(
     collection_id: UUID, header: str | None, ip_digest: str, started_at: str | None, payload: dict
 ) -> str:
-    """The key that makes a retried submit land on one entry. An explicit `Idempotency-Key` header
-    wins; otherwise it is derived from who sent what for which page load, so a double click or a
-    network retry of the same form is stored once."""
-    if header:
-        material = f"h:{header}"
-    else:
-        canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
-        material = f"d:{ip_digest}:{started_at or ''}:{canonical}"
-    return hashlib.sha256(f"{collection_id}:{material}".encode()).hexdigest()
+    """The key that makes a retried submit land on one entry.
+
+    It always includes WHO sent it (the hashed address) and WHAT they sent, so nobody can suppress
+    another visitor's submission by reusing or guessing a key: a different visitor, or different
+    content, is a different entry whatever the header says. An explicit `Idempotency-Key` makes a
+    retry match even when the page-load time differs; without one the page-load time (`startedAt`)
+    stands in for it, so a double click or a network retry of the same form is stored once."""
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    token = f"h:{header}" if header else f"d:{started_at or ''}"
+    return hashlib.sha256(f"{collection_id}:{ip_digest}:{token}:{canonical}".encode()).hexdigest()
 
 
 # --- service -------------------------------------------------------------------------------------------

@@ -3,7 +3,7 @@
   "note": "Field names are lowercase identifiers.",
   "request": {
     "method": "POST",
-    "path": "/api/v1/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/collections",
+    "path": "/api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections",
     "headers": {
       "Authorization": "<jwt-placeholder>"
     },

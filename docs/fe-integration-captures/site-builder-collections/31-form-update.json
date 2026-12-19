@@ -3,7 +3,7 @@
   "note": "",
   "request": {
     "method": "PATCH",
-    "path": "/api/v1/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/collections/enquiry",
+    "path": "/api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/enquiry",
     "headers": {
       "Authorization": "<jwt-placeholder>"
     },
@@ -20,8 +20,8 @@
     },
     "body": {
       "data": {
-        "id": "ae4b47e2-5280-4125-a69c-5a1edf42add9",
-        "site_id": "e2040bb1-663d-4f2c-88f1-4409a64670a5",
+        "id": "1192791a-2817-43ec-9d02-367c1c6b04dd",
+        "site_id": "409821bb-2439-4289-8de2-0c47b5891e29",
         "key": "enquiry",
         "kind": "form",
         "title": "Ask us anything",
@@ -60,8 +60,8 @@
         "status": "active",
         "retention_days": 30,
         "entry_counts": {},
-        "created_at": "2026-12-19T00:26:16.893652+00:00",
-        "updated_at": "2026-12-19T00:26:17.343232+00:00"
+        "created_at": "2026-12-19T00:35:11.005379+00:00",
+        "updated_at": "2026-12-19T00:35:11.437217+00:00"
       }
     }
   }

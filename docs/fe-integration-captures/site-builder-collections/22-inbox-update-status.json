@@ -3,7 +3,7 @@
   "note": "",
   "request": {
     "method": "PATCH",
-    "path": "/api/v1/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/entries/3d71bdbd-9255-428e-9d50-06b5db8b524e",
+    "path": "/api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/entries/81ffcbd6-2425-4243-888a-5b3582e365a0",
     "headers": {
       "Authorization": "<jwt-placeholder>"
     },
@@ -20,7 +20,7 @@
     },
     "body": {
       "data": {
-        "id": "3d71bdbd-9255-428e-9d50-06b5db8b524e",
+        "id": "81ffcbd6-2425-4243-888a-5b3582e365a0",
         "collection_key": "enquiry",
         "collection_title": "Send an enquiry",
         "status": "in_progress",
@@ -33,9 +33,9 @@
           "email": "ada@example.com",
           "message": "Do you do weddings?"
         },
-        "created_at": "2026-12-19T00:26:17.047334+00:00",
-        "status_changed_at": "2026-12-19T00:26:17.254111+00:00",
-        "expires_at": "2027-12-19T00:26:17.046113+00:00"
+        "created_at": "2026-12-19T00:35:11.156229+00:00",
+        "status_changed_at": "2026-12-19T00:35:11.351183+00:00",
+        "expires_at": "2027-12-19T00:35:11.155001+00:00"
       }
     }
   }

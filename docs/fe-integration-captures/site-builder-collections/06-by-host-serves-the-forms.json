@@ -3,7 +3,7 @@
   "note": "`bound.collections` is what the renderer builds the form blocks from.",
   "request": {
     "method": "GET",
-    "path": "/api/v1/public/sites/by-host?host=glow-salon-2.sites.example.test",
+    "path": "/api/v1/public/sites/by-host?host=glow-salon-4.sites.example.test",
     "headers": {
       "X-Renderer-Key": "<renderer-key-placeholder>"
     }
@@ -11,20 +11,20 @@
   "response": {
     "status": 200,
     "headers": {
-      "etag": "\"v-a0eb3993-4c8e314d9743\"",
+      "etag": "\"v-5fa41f04-176754f0e875\"",
       "cache-control": "no-cache",
       "vary": "X-Renderer-Key, Origin",
       "content-type": "application/json"
     },
     "body": {
       "state": "published",
-      "siteId": "e2040bb1-663d-4f2c-88f1-4409a64670a5",
-      "versionId": "a0eb3993-11a2-4102-a691-5d1b1bcc45dd",
-      "etag": "\"v-a0eb3993-4c8e314d9743\"",
+      "siteId": "409821bb-2439-4289-8de2-0c47b5891e29",
+      "versionId": "5fa41f04-aeb0-4ee4-9d58-b055193b9c9b",
+      "etag": "\"v-5fa41f04-176754f0e875\"",
       "schemaVersion": 1,
-      "host": "glow-salon-2.sites.example.test",
-      "primaryHost": "glow-salon-2.sites.example.test",
-      "publishedAt": "2026-12-19T00:26:16Z",
+      "host": "glow-salon-4.sites.example.test",
+      "primaryHost": "glow-salon-4.sites.example.test",
+      "publishedAt": "2026-12-19T00:35:10Z",
       "suspended": false,
       "suspension": null,
       "plan": {
@@ -48,7 +48,7 @@
         "chat": {
           "enabled": true,
           "greeting": "Hi there. What service or appointment question can we help with?",
-          "tenantId": "e83f647e-a395-4eb8-adac-a7beec4daca2",
+          "tenantId": "db2c30bb-02f9-4c02-9506-18a1e82987d3",
           "publicKey": "pk_live_<throwaway-local-key>"
         },
         "meta": {
@@ -58,7 +58,7 @@
           "currency": "NGN",
           "description": "An appointment-only beauty lounge in Wuse 2, Abuja. Explore hair, nail, makeup and bridal services, then book on WhatsApp."
         },
-        "slug": "glow-salon-2",
+        "slug": "glow-salon-4",
         "pages": [
           {
             "id": "home",

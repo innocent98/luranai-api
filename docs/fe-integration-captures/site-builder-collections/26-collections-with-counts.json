@@ -3,7 +3,7 @@
   "note": "",
   "request": {
     "method": "GET",
-    "path": "/api/v1/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/collections",
+    "path": "/api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections",
     "headers": {
       "Authorization": "<jwt-placeholder>"
     }
@@ -17,8 +17,8 @@
     "body": {
       "data": [
         {
-          "id": "ae4b47e2-5280-4125-a69c-5a1edf42add9",
-          "site_id": "e2040bb1-663d-4f2c-88f1-4409a64670a5",
+          "id": "1192791a-2817-43ec-9d02-367c1c6b04dd",
+          "site_id": "409821bb-2439-4289-8de2-0c47b5891e29",
           "key": "enquiry",
           "kind": "form",
           "title": "Send an enquiry",
@@ -60,12 +60,12 @@
             "in_progress": 1,
             "new": 5
           },
-          "created_at": "2026-12-19T00:26:16.893652+00:00",
-          "updated_at": "2026-12-19T00:26:16.893652+00:00"
+          "created_at": "2026-12-19T00:35:11.005379+00:00",
+          "updated_at": "2026-12-19T00:35:11.005379+00:00"
         },
         {
-          "id": "2d50bd38-3e15-4129-82a2-49344ad46876",
-          "site_id": "e2040bb1-663d-4f2c-88f1-4409a64670a5",
+          "id": "d854fd03-8a85-4b3a-9262-87bb4b7e20b3",
+          "site_id": "409821bb-2439-4289-8de2-0c47b5891e29",
           "key": "order",
           "kind": "order",
           "title": "Place an order",
@@ -106,8 +106,8 @@
           "entry_counts": {
             "new": 1
           },
-          "created_at": "2026-12-19T00:26:17.005688+00:00",
-          "updated_at": "2026-12-19T00:26:17.005688+00:00"
+          "created_at": "2026-12-19T00:35:11.115961+00:00",
+          "updated_at": "2026-12-19T00:35:11.115961+00:00"
         }
       ]
     }

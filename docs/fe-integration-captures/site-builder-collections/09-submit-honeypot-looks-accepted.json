@@ -3,11 +3,11 @@
   "note": "Same 202 and body as a real submission; nothing is stored.",
   "request": {
     "method": "POST",
-    "path": "/api/v1/public/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/collections/enquiry/entries",
+    "path": "/api/v1/public/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/enquiry/entries",
     "headers": {
       "X-Renderer-Key": "<renderer-key-placeholder>",
       "X-Luran-Client-Ip": "203.0.113.50",
-      "X-Luran-Host": "glow-salon-2.sites.example.test"
+      "X-Luran-Host": "glow-salon-4.sites.example.test"
     },
     "body": {
       "fields": {

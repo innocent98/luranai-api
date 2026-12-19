@@ -3,7 +3,7 @@
   "note": "limit=2.",
   "request": {
     "method": "GET",
-    "path": "/api/v1/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/entries?limit=2",
+    "path": "/api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/entries?limit=2",
     "headers": {
       "Authorization": "<jwt-placeholder>"
     }
@@ -17,7 +17,7 @@
     "body": {
       "data": [
         {
-          "id": "1647a189-4796-42f2-84eb-6ee96bc06a4c",
+          "id": "e7807ab0-d889-45e8-996d-54e38dfe3bf5",
           "collection_key": "enquiry",
           "collection_title": "Send an enquiry",
           "status": "new",
@@ -29,12 +29,12 @@
             "name": "Visitor 4",
             "message": "hello there"
           },
-          "created_at": "2026-12-19T00:26:17.170204+00:00",
+          "created_at": "2026-12-19T00:35:11.270934+00:00",
           "status_changed_at": null,
-          "expires_at": "2027-12-19T00:26:17.169805+00:00"
+          "expires_at": "2027-12-19T00:35:11.270557+00:00"
         },
         {
-          "id": "a0a37ea3-e576-4be7-8ccf-0a75cbe63bbe",
+          "id": "5dc7065d-46bc-42f4-a8f2-f76c09ea4c5c",
           "collection_key": "enquiry",
           "collection_title": "Send an enquiry",
           "status": "new",
@@ -46,12 +46,12 @@
             "name": "Visitor 3",
             "message": "hello there"
           },
-          "created_at": "2026-12-19T00:26:17.157802+00:00",
+          "created_at": "2026-12-19T00:35:11.258363+00:00",
           "status_changed_at": null,
-          "expires_at": "2027-12-19T00:26:17.157403+00:00"
+          "expires_at": "2027-12-19T00:35:11.257985+00:00"
         }
       ],
-      "next_cursor": "MjAyNi0xMi0xOVQwMDoyNjoxNy4xNTc4MDIrMDA6MDB8YTBhMzdlYTMtZTU3Ni00YmU3LThjY2YtMGE3NWNiZTYzYmJl"
+      "next_cursor": "MjAyNi0xMi0xOVQwMDozNToxMS4yNTgzNjMrMDA6MDB8NWRjNzA2NWQtNDZiYy00MmY0LWE4ZjItZjc2YzA5ZWE0YzVj"
     }
   }
 }

@@ -3,7 +3,7 @@
   "note": "An order sheet, kept 90 days.",
   "request": {
     "method": "POST",
-    "path": "/api/v1/sites/e2040bb1-663d-4f2c-88f1-4409a64670a5/collections",
+    "path": "/api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections",
     "headers": {
       "Authorization": "<jwt-placeholder>"
     },
@@ -20,8 +20,8 @@
     },
     "body": {
       "data": {
-        "id": "2d50bd38-3e15-4129-82a2-49344ad46876",
-        "site_id": "e2040bb1-663d-4f2c-88f1-4409a64670a5",
+        "id": "d854fd03-8a85-4b3a-9262-87bb4b7e20b3",
+        "site_id": "409821bb-2439-4289-8de2-0c47b5891e29",
         "key": "order",
         "kind": "order",
         "title": "Place an order",
@@ -60,8 +60,8 @@
         "status": "active",
         "retention_days": 90,
         "entry_counts": {},
-        "created_at": "2026-12-19T00:26:17.005688+00:00",
-        "updated_at": "2026-12-19T00:26:17.005688+00:00"
+        "created_at": "2026-12-19T00:35:11.115961+00:00",
+        "updated_at": "2026-12-19T00:35:11.115961+00:00"
       }
     }
   }
