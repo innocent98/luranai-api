@@ -1,0 +1,19 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "tags": {
+      "minItems": 1,
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^(site|bound):[A-Za-z0-9_-]{1,64}$|^host:[a-z0-9.-]{1,253}$"
+      }
+    }
+  },
+  "required": [
+    "tags"
+  ],
+  "additionalProperties": false
+}

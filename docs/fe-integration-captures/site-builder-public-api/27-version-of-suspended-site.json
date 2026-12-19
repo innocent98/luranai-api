@@ -1,0 +1,39 @@
+{
+  "scenario": "version-of-suspended-site",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public/sites/995b3ed3-ce57-41b6-aba5-07f94dbf80c0/versions/8d01a58e-7126-44ed-a8ff-e96ff6fd85b7",
+    "headers": {
+      "X-Renderer-Key": "<renderer-key-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "vary": "X-Renderer-Key, Origin",
+      "content-type": "application/json"
+    },
+    "body": {
+      "state": "suspended",
+      "siteId": "995b3ed3-ce57-41b6-aba5-07f94dbf80c0",
+      "versionId": "8d01a58e-7126-44ed-a8ff-e96ff6fd85b7",
+      "etag": "\"v-8d01a58e-ed4fbf25bf22\"",
+      "schemaVersion": 1,
+      "host": "glow-beauty-lounge-d2e4.sites.example.test",
+      "primaryHost": "glow-beauty-lounge-d2e4.sites.example.test",
+      "publishedAt": null,
+      "suspended": true,
+      "suspension": {
+        "reason": "abuse",
+        "since": "2026-12-17T08:00:00Z"
+      },
+      "plan": {
+        "poweredByRequired": true
+      },
+      "spec": null,
+      "bound": null
+    }
+  }
+}

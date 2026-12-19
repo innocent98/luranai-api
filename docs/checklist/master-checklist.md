@@ -727,7 +727,7 @@ Docs: SOP `docs/sop/site_builder_core.md`; FE guide `docs/fe-integration-guide-s
 - [ ] Endpoints for domains and assets (B4/Phase 6) and reports (B5); staff suspend/restore (B5); custom-domain hostnames get the same retirement hold as slugs
 - [x] (B2) `publish()`, `create_version` and `restore` run the full vendored contract validator (publish and restore migrate older specs first)
 - [x] (B2) publish rate limit (20/min per user); failed jobs count toward a monthly cap (10) so induced failures cannot burn tokens
-- [ ] **B4**: a site whose tenant lost `can_publish_site` stops being served after a configurable grace period (default 14 days, Adebayo decides the final value); unpublish on lapse reversible on re-upgrade
+- [x] **B4** (2026-12-19): a site whose tenant lost `can_publish_site` is suspended (`plan_lapsed`) after `SITE_PLAN_GRACE_DAYS` (default 14; Adebayo decides the final value), reversible on re-upgrade. See the B4 section
 - [ ] **GA BLOCKER, hard gate before `SITE_BUILDER_ENABLED` can be true (B5)**: fuzzy brand blocklist (substring, leetspeak, homoglyph: `mypaypal`, `paypa1`, `gtbankng` pass today), publish QA gate (plus the account-state audit above)
 - [ ] Extend `GET /tenant/entitlements` with the builder features when the dashboard needs them
 
@@ -761,3 +761,21 @@ Docs: SOP `docs/sop/site_builder_edit.md`; FE guide `docs/fe-integration-guide-s
 - [ ] Edit p95 gate (<= 5 s) is 0.2 s over on 21 samples: re-measure on a bigger sample or try `SITE_BUILDER_EDIT_EFFORT=none`
 - [ ] Design-quality scoring of AI edits (needs renderer screenshots and raters)
 - [ ] Opus review of the edit guard, prompt, caps and endpoints (lead)
+
+## Site Builder, public API (B4) — BUILT 2026-12-19 on `feature/site-builder-public-api` (off `develop`), PR open, NOT merged
+Docs: SOP `docs/sop/site_builder_public_api.md`; FE guide `docs/fe-integration-guide-site-builder-public-api.md` (30 live captures against the real API, worker and a stand-in renderer). No model calls. Ships dark with the rest of the builder.
+- [x] Renderer routes (`X-Renderer-Key`, two keys, public error envelope, 600/min per key): `GET /public/sites/by-host` (published / unpublished / suspended, ETag + 304, host normalisation), `GET /public/sites/{id}/hosts`, `GET /public/sites/{id}/versions/{vid}`
+- [x] `bound` data per tenant: offerings (price, cover, availability); reviews / hours / contact returned empty because no tenant-level source exists (contract fall-back to spec)
+- [x] `spec.chat` stamped by the platform (tenant id and a `pk_live_` key minted at first publish), never from tenant input
+- [x] Signed expiring preview tokens (EdDSA, 15 min default, 30 max) via `POST /sites/{id}/preview-token`, tenant-scoped, path-validated
+- [x] Purges to the renderer (publish, unpublish, address change, delete, offering change, lapse transitions) with Bearer secret and ~5 min retry, via the Site Builder worker
+- [x] Plan lapse: 14-day grace then `suspended`/`plan_lapsed`, reversible on re-upgrade, `plan_lapse` on the tenant site payload; 10-minute sweep
+- [x] Migration `sb21_site_public_api` (4 nullable columns), round trip tested
+- [x] Contract: public-api schemas vendored and every response validated against them
+- [ ] **Opus review** of preview tokens, the publish path and the public read path (lead)
+- [ ] PR merged to `develop` (lead)
+- [ ] Form entries endpoint (`/collections/{key}/entries`): not built, no collections tables yet (Phase 5)
+- [ ] Reviews / hours / contact sources for `bound`; custom-domain management endpoints; decide `plan.poweredByRequired` per plan
+- [ ] Config to set on staging/prod: `SITE_RENDERER_KEYS`, `SITE_RENDERER_REVALIDATE_URL` + `_SECRET`, `SITE_PREVIEW_PRIVATE_KEY` + `SITE_PREVIEW_KEY_ID`, `SITES_BASE_DOMAIN`; `site_worker` must be running
+- [x] Platform takedown (suspend/unsuspend a site, audited, purges) shipped with B4 (review fix 2026-12-19); B5 adds the report workflow and an admin list
+- [x] Opus review of #283 fixed 2026-12-19 (lapse sweep paging + lazy clock, suspended tenants not served, takedown, custom-domain validator, purge dispatcher, URL+secret, key length and failed-attempt limit, chat key off on unpublish/delete); L10 (hide unpublished) declined, see SOP

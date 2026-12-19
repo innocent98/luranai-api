@@ -15,6 +15,8 @@ from app.services.customer_presence import presence_tracker
 from app.services.entitlements import FeatureNotInPlan
 from app.services.offering_service import OfferingError
 from app.site_builder.errors import SiteError
+from app.site_builder import revalidate as site_revalidate
+from app.site_builder.public_errors import PublicApiError
 from app.services.whatsapp_service import WhatsAppError
 from app.utils.kb_writer_errors import (
     KbWriterError,
@@ -140,6 +142,17 @@ async def offering_error_handler(request: Request, exc: OfferingError) -> JSONRe
 @app.exception_handler(SiteError)
 async def site_error_handler(request: Request, exc: SiteError) -> JSONResponse:
     """Site Builder endpoints return the flat `{code, message[, ...]}` error body."""
+    return JSONResponse(status_code=exc.status_code, content=exc.body(), headers=exc.headers)
+
+
+# A committed offering change purges the renderer cache of that tenant's published sites (a no-op
+# until SITE_RENDERER_REVALIDATE_URL is set).
+site_revalidate.install_listeners()
+
+
+@app.exception_handler(PublicApiError)
+async def public_api_error_handler(request: Request, exc: PublicApiError) -> JSONResponse:
+    """The Site Builder public API (renderer-facing) uses the `{"error": {...}}` envelope."""
     return JSONResponse(status_code=exc.status_code, content=exc.body(), headers=exc.headers)
 
 

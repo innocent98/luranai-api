@@ -1,0 +1,24 @@
+{
+  "scenario": "version-not-found",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public/sites/995b3ed3-ce57-41b6-aba5-07f94dbf80c0/versions/d945eddf-9067-46ca-9b76-663da13e1465",
+    "headers": {
+      "X-Renderer-Key": "<renderer-key-placeholder>"
+    }
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "error": {
+        "code": "version_not_found",
+        "message": "That version does not exist for this site."
+      }
+    }
+  }
+}

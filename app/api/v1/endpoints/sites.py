@@ -23,6 +23,7 @@ from app.schemas.site import (
     EditRequest,
     GenerateRequest,
     OpsRequest,
+    PreviewTokenRequest,
     RedoRequest,
     RestoreRequest,
     SiteCreate,
@@ -31,7 +32,8 @@ from app.schemas.site import (
 )
 from app.schemas.user import UserResponse
 from app.services.entitlements import get_entitlements_for_tenant_id
-from app.site_builder import edits, jobs, ledger
+from app.site_builder import edits, jobs, ledger, preview, revalidate
+from app.site_builder.hosts import subdomain_host
 from app.site_builder.blueprints import BLUEPRINT_IDS
 from app.site_builder.brief import check_brief, normalise_with_notices
 from app.site_builder.cleanup import flush_pending
@@ -42,6 +44,7 @@ from app.utils.http_rate_limiter import (
     enforce_identifier_limit_nonblocking,
     site_edit_rate_limiter,
     site_ops_rate_limiter,
+    site_preview_rate_limiter,
     site_publish_rate_limiter,
     site_slug_check_rate_limiter,
 )
@@ -183,8 +186,12 @@ def patch_site(
 ):
     _limit_named_address(user.id, body.slug)
     service = SiteService(db)
+    old_host = subdomain_host(service.get(user.tenant_id, site_id).slug)
     site = service.update(user.tenant_id, site_id, name=body.name, slug=body.slug)
+    new_host = subdomain_host(site.slug)
     db.commit()
+    if new_host != old_host:  # an address change: the renderer drops both resolutions
+        revalidate.site_changed(db, site.id, hosts=tuple(h for h in (old_host, new_host) if h))
     return {"data": service.site_dict(site)}
 
 
@@ -194,8 +201,14 @@ def delete_site(
     db: Session = Depends(get_db),
     user: UserResponse = Depends(get_current_tenant_admin),
 ):
-    SiteService(db).delete(user.tenant_id, site_id)
+    service = SiteService(db)
+    doomed = service.get(user.tenant_id, site_id)
+    from app.site_builder.hosts import site_hosts
+
+    hosts = tuple(site_hosts(db, doomed)[0])
+    service.delete(user.tenant_id, site_id)
     db.commit()
+    revalidate.site_changed(db, site_id, hosts=hosts, include_site_hosts=False)
     # Images are destroyed only after the delete is durable; a failure stays queued and is retried.
     try:
         flush_pending(db)
@@ -279,6 +292,7 @@ def publish_site(
     service = SiteService(db)
     site = service.publish(user.tenant_id, site_id, entitlements)
     db.commit()
+    revalidate.site_changed(db, site.id)
     return {"data": service.site_dict(site)}
 
 
@@ -291,7 +305,43 @@ def unpublish_site(
     service = SiteService(db)
     site = service.unpublish(user.tenant_id, site_id)
     db.commit()
+    revalidate.site_changed(db, site.id)
     return {"data": service.site_dict(site)}
+
+
+async def preview_rate_limit(user: UserResponse = Depends(get_current_tenant_admin)) -> None:
+    try:
+        await enforce_identifier_limit_nonblocking(site_preview_rate_limiter, f"user:{user.id}")
+    except HTTPException as exc:
+        if exc.status_code != status.HTTP_429_TOO_MANY_REQUESTS:
+            raise
+        raise SiteError(
+            429,
+            "rate_limited",
+            "Too many preview requests. Try again in a minute.",
+            headers={"Retry-After": str(site_preview_rate_limiter.window_seconds)},
+            retry_after_seconds=site_preview_rate_limiter.window_seconds,
+        ) from exc
+
+
+@router.post("/{site_id}/preview-token", dependencies=[Depends(preview_rate_limit)])
+def mint_preview_token(
+    site_id: UUID,
+    body: PreviewTokenRequest,
+    db: Session = Depends(get_db),
+    user: UserResponse = Depends(get_current_tenant_admin),
+):
+    """A short-lived signed link that shows one version of the caller's own site in the editor's
+    iframe. The site and the version are looked up inside the caller's tenant, so another tenant's
+    ids answer 404 exactly like missing ones."""
+    service = SiteService(db)
+    site = service.get(user.tenant_id, site_id)
+    version_id = body.version_id or site.draft_version_id or site.published_version_id
+    if version_id is None:
+        raise SiteError(409, "no_draft_version", "There is nothing to preview yet.")
+    service.get_version(user.tenant_id, site_id, version_id)  # 404 unless it is this site's
+    minted = preview.mint(site, version_id, body.path)
+    return {"data": {**minted, "version_id": str(version_id)}}
 
 
 # --- generation ---------------------------------------------------------------------------------

@@ -179,6 +179,21 @@ class Site(Base, UUIDMixin, TimestampMixin):
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
+    # When the tenant lost the right to publish while this site was live (the grace clock starts
+    # here and is cleared again if the plan comes back). Maintained by the lapse sweep.
+    plan_lapsed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # When the sweep told the renderer the grace period had ended (so it does so once).
+    plan_offline_notified_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    # The chat widget's public key (`pk_live_...`, public by design) minted for this site at its
+    # first publish. The platform stamps it into the served spec; no tenant input ever reaches it.
+    chat_public_key: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    # The `api_keys` row behind that key. Switching, ownership checks and the widget's "is this site
+    # live?" test all go by this id, never by name (a tenant can rename a key).
+    chat_key_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("api_keys.id", ondelete="SET NULL"), nullable=True, index=True
+    )
 
 
 class SiteVersion(Base, UUIDMixin):

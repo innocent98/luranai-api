@@ -470,6 +470,29 @@ site_ops_rate_limiter = RedisRateLimiter(
 )
 
 
+# Site Builder public API: the renderer's server calls, per renderer key (default 600 a minute, the
+# renderer's published quota; `SITE_RENDERER_RATE_PER_MINUTE`).
+site_public_rate_limiter = RedisRateLimiter(
+    key_prefix="http_site_public",
+    max_calls=max(1, settings.SITE_RENDERER_RATE_PER_MINUTE),
+    window_seconds=60,
+)
+
+# Failed renderer-key attempts, per client address (counted only when the key is wrong or missing).
+site_public_auth_fail_limiter = RedisRateLimiter(
+    key_prefix="http_site_public_authfail",
+    max_calls=20,
+    window_seconds=60,
+)
+
+# Site Builder preview tokens: a token is a credential to read a draft, so minting is capped per user.
+site_preview_rate_limiter = RedisRateLimiter(
+    key_prefix="http_site_preview",
+    max_calls=300 if _is_relaxed else 30,
+    window_seconds=60,
+)
+
+
 def _rate_limit_exceeded(limiter: RedisRateLimiter) -> HTTPException:
     """The 429 every identifier limiter returns (one builder so the shape cannot drift)."""
     return HTTPException(

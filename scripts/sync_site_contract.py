@@ -27,7 +27,15 @@ ROOT = Path(__file__).resolve().parent.parent
 SCHEMA_DST = ROOT / "app" / "site_builder" / "contract" / "schema"
 CORPUS_DST = ROOT / "tests" / "site_builder" / "contract_corpus"
 SOURCE_FILE = ROOT / "app" / "site_builder" / "contract" / "SOURCE.json"
-SCHEMAS = ("site-spec.schema.json", "brief.schema.json", "edit-ops.schema.json")
+SCHEMAS = (
+    "site-spec.schema.json",
+    "brief.schema.json",
+    "edit-ops.schema.json",
+    # The renderer's read API (docs/public-api.md): the API's responses are tested against these.
+    "public-api-by-host.schema.json",
+    "public-api-bound.schema.json",
+    "public-api-revalidate.schema.json",
+)
 
 
 def _sha(path: Path) -> str:

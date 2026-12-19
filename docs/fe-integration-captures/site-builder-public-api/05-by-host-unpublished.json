@@ -1,0 +1,37 @@
+{
+  "scenario": "by-host-unpublished",
+  "note": "The site exists but was never published: 200, spec and bound are null.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public/sites/by-host?host=glow-beauty-lounge-d2e4.sites.example.test",
+    "headers": {
+      "X-Renderer-Key": "<renderer-key-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "etag": "\"v-8d01a58e-0c22ee4d23b7\"",
+      "cache-control": "no-cache",
+      "vary": "X-Renderer-Key, Origin",
+      "content-type": "application/json"
+    },
+    "body": {
+      "state": "unpublished",
+      "siteId": "995b3ed3-ce57-41b6-aba5-07f94dbf80c0",
+      "versionId": "8d01a58e-7126-44ed-a8ff-e96ff6fd85b7",
+      "etag": "\"v-8d01a58e-0c22ee4d23b7\"",
+      "schemaVersion": 1,
+      "host": "glow-beauty-lounge-d2e4.sites.example.test",
+      "primaryHost": "glow-beauty-lounge-d2e4.sites.example.test",
+      "publishedAt": null,
+      "suspended": false,
+      "suspension": null,
+      "plan": {
+        "poweredByRequired": true
+      },
+      "spec": null,
+      "bound": null
+    }
+  }
+}

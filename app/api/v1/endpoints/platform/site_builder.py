@@ -1,10 +1,14 @@
 """Platform-admin view of the Site Builder: what it costs us, per tenant, this month."""
 
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_platform_admin, get_db
+from app.api.deps import get_current_platform_admin, get_current_super_admin, get_db
 from app.schemas.platform_admin import PlatformAdminResponse
+from app.site_builder import takedown
 from app.site_builder.usage import cost_by_tenant, month_bounds
 from app.utils.http_rate_limiter import platform_admin_rate_limit
 
@@ -28,3 +32,50 @@ def site_builder_costs(
             "window": [start.isoformat(), end.isoformat()],
         },
     }
+
+
+class TakedownRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(..., min_length=3, max_length=240)
+
+
+def _takedown_answer(site) -> dict:
+    return {
+        "data": {
+            "id": str(site.id),
+            "tenant_id": str(site.tenant_id),
+            "slug": site.slug,
+            "status": site.status.value,
+            "suspended_at": site.suspended_at.isoformat() if site.suspended_at else None,
+            "suspended_reason": site.suspended_reason,
+        }
+    }
+
+
+@router.post("/sites/{site_id}/suspend", dependencies=[Depends(platform_admin_rate_limit)])
+def suspend_site(
+    site_id: UUID,
+    body: TakedownRequest,
+    db: Session = Depends(get_db),
+    admin: PlatformAdminResponse = Depends(get_current_super_admin),
+):
+    """Take a site down now (abuse, a legal request). The renderer stops serving it and its cache is
+    purged right after the commit; the owner cannot publish, rename or delete it. Audited."""
+    site = takedown.suspend(
+        db, site_id, reason=body.reason, admin_id=admin.id, admin_email=admin.email
+    )
+    return _takedown_answer(site)
+
+
+@router.post("/sites/{site_id}/unsuspend", dependencies=[Depends(platform_admin_rate_limit)])
+def unsuspend_site(
+    site_id: UUID,
+    body: TakedownRequest,
+    db: Session = Depends(get_db),
+    admin: PlatformAdminResponse = Depends(get_current_super_admin),
+):
+    """Lift a suspension: a site that was published is live again. Audited."""
+    site = takedown.unsuspend(
+        db, site_id, reason=body.reason, admin_id=admin.id, admin_email=admin.email
+    )
+    return _takedown_answer(site)

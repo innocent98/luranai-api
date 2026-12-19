@@ -1,0 +1,23 @@
+{
+  "scenario": "mint-preview-token-other-tenant",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/995b3ed3-ce57-41b6-aba5-07f94dbf80c0/preview-token",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    },
+    "body": {}
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "site_not_found",
+      "message": "Site not found"
+    }
+  }
+}

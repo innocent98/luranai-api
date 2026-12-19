@@ -1,0 +1,42 @@
+{
+  "scenario": "renderer-received-all-purges",
+  "note": "Every purge the worker delivered to the stand-in renderer during this run, in order (publish, unpublish, republish). An offering change purges `bound:<siteId>` only when it is committed by the API process, and these offerings were seeded from this script, so that path is NOT LIVE (covered by tests).",
+  "received": [
+    {
+      "path": "/api/revalidate",
+      "authorization": "Bearer <revalidate-secret-placeholder>",
+      "content_type": "application/json",
+      "body": {
+        "tags": [
+          "site:995b3ed3-ce57-41b6-aba5-07f94dbf80c0",
+          "bound:995b3ed3-ce57-41b6-aba5-07f94dbf80c0",
+          "host:glow-beauty-lounge-d2e4.sites.example.test"
+        ]
+      }
+    },
+    {
+      "path": "/api/revalidate",
+      "authorization": "Bearer <revalidate-secret-placeholder>",
+      "content_type": "application/json",
+      "body": {
+        "tags": [
+          "site:995b3ed3-ce57-41b6-aba5-07f94dbf80c0",
+          "bound:995b3ed3-ce57-41b6-aba5-07f94dbf80c0",
+          "host:glow-beauty-lounge-d2e4.sites.example.test"
+        ]
+      }
+    },
+    {
+      "path": "/api/revalidate",
+      "authorization": "Bearer <revalidate-secret-placeholder>",
+      "content_type": "application/json",
+      "body": {
+        "tags": [
+          "site:995b3ed3-ce57-41b6-aba5-07f94dbf80c0",
+          "bound:995b3ed3-ce57-41b6-aba5-07f94dbf80c0",
+          "host:glow-beauty-lounge-d2e4.sites.example.test"
+        ]
+      }
+    }
+  ]
+}

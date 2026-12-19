@@ -1,0 +1,39 @@
+{
+  "scenario": "publish",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/995b3ed3-ce57-41b6-aba5-07f94dbf80c0/publish",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "data": {
+        "id": "995b3ed3-ce57-41b6-aba5-07f94dbf80c0",
+        "name": "Glow Beauty Lounge",
+        "slug": "glow-beauty-lounge-d2e4",
+        "status": "published",
+        "blueprint": null,
+        "draft_version_id": "8d01a58e-7126-44ed-a8ff-e96ff6fd85b7",
+        "draft_version_no": 1,
+        "published_version_id": "8d01a58e-7126-44ed-a8ff-e96ff6fd85b7",
+        "published_version_no": 1,
+        "has_unpublished_changes": false,
+        "public_url": "https://glow-beauty-lounge-d2e4.sites.example.test",
+        "published_at": "2026-12-18T23:07:00.147830+01:00",
+        "plan_lapse": null,
+        "suspended_at": null,
+        "suspended_reason": null,
+        "created_at": "2026-12-18T23:06:59.792396+01:00",
+        "updated_at": "2026-12-18T23:06:59.896016+01:00"
+      }
+    }
+  }
+}

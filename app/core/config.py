@@ -311,6 +311,23 @@ class Settings(BaseSettings):
     # file; switching it off again is the kill switch. `SITES_BASE_DOMAIN` is the registrable domain
     # sites are served from (decision O1, not bought yet); empty = no public URL is reported.
     SITE_BUILDER_ENABLED: bool = False
+    # --- Site Builder public API (the renderer's read side) --------------------------------------
+    # The renderer authenticates with `X-Renderer-Key`; up to two comma-separated keys are accepted
+    # so a key can be rotated by overlap. Empty = nobody can call the public API (every call 401).
+    SITE_RENDERER_KEYS: str = ""
+    SITE_RENDERER_RATE_PER_MINUTE: int = 600
+    # Where the API purges the renderer's cache after a publish or a data change, and the shared
+    # secret it sends (`Authorization: Bearer`). Empty URL = purges are skipped (the renderer's own
+    # 60 s cache still self-heals).
+    SITE_RENDERER_REVALIDATE_URL: str = ""
+    SITE_RENDERER_REVALIDATE_SECRET: str = ""
+    # Ed25519 private key (PEM, `\n` escapes allowed) that signs preview tokens, and its key id.
+    # The renderer holds only the public half. Empty = preview tokens answer 503.
+    SITE_PREVIEW_PRIVATE_KEY: str = ""
+    SITE_PREVIEW_KEY_ID: str = "k1"
+    SITE_PREVIEW_TTL_SECONDS: int = 900  # at most 1800 (30 minutes)
+    # A published site stays online this long after its tenant loses the right to publish.
+    SITE_PLAN_GRACE_DAYS: int = 14
     # Where a brief's images may come from: Luran's own Cloudinary account (CLOUDINARY_CLOUD_NAME,
     # which is where owner uploads and offering photos live) plus these extra hosts (the
     # illustration set), comma separated. A brief image on any other host is refused: it would be a
@@ -579,6 +596,22 @@ class Settings(BaseSettings):
             if host:
                 hosts.add(host.lower())
         return hosts
+
+    @model_validator(mode="after")
+    def _renderer_settings_are_complete_in_production(self) -> "Settings":
+        """A purge URL without its secret would send an empty Bearer (the renderer refuses it, so
+        every purge silently fails and takedowns wait for the cache TTL), and a short renderer key
+        is guessable. Both are refused at startup in production."""
+        if self.ENVIRONMENT.strip().lower() not in ("production", "prod"):
+            return self
+        if self.SITE_RENDERER_REVALIDATE_URL.strip() and not self.SITE_RENDERER_REVALIDATE_SECRET:
+            raise ValueError(
+                "SITE_RENDERER_REVALIDATE_URL is set but SITE_RENDERER_REVALIDATE_SECRET is empty"
+            )
+        short = [k for k in self.SITE_RENDERER_KEYS.split(",") if k.strip() and len(k.strip()) < 32]
+        if short:
+            raise ValueError("every SITE_RENDERER_KEYS entry must be at least 32 characters")
+        return self
 
     @model_validator(mode="after")
     def _card_fingerprint_key_required_when_deployed(self) -> "Settings":

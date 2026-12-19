@@ -73,6 +73,8 @@ pre-commit = "^4.0.0"
 ipython = ">=8.29,<10.0"
 ruff = "^0.8.0"
 pycountry = "^26.2.16"
+# Tests validate the public API responses against the renderer repo's JSON Schemas (draft-07).
+jsonschema = ">=4.23,<5"
 
 [tool.poetry.scripts]
 start = "app.main:start"

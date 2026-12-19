@@ -29,6 +29,15 @@ class RestoreRequest(BaseModel):
     version_id: UUID
 
 
+class PreviewTokenRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    version_id: UUID | None = Field(
+        None, description="Version to preview; defaults to the current draft"
+    )
+    path: str = Field("/", max_length=200, description="A path on the site, like /about")
+
+
 class GenerateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
