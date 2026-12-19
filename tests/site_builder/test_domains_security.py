@@ -791,3 +791,48 @@ def test_a_tenant_that_lost_the_plan_gets_no_new_certificate_but_a_served_domain
     _lose_the_plan(db_session, tenant)
     assert _ask(pg_client, "shop.mamakitchen.ng", **_bearer()).status_code == 403
     assert _ask(pg_client, served["hostname"], **_bearer()).status_code == 200
+
+
+def test_without_the_plan_claims_still_expire_and_a_bound_name_whose_proof_is_gone_is_released(
+    pg_client, db_session, zone, probe, owner
+):
+    """Only the forward steps need the plan. A downgraded tenant must not be able to park a name:
+    an unproven claim still expires and a bound (verified) name whose proof stays gone is let go."""
+    tenant, _, headers = owner
+    site = create_site(pg_client, headers)
+    old = add_domain(pg_client, headers, site["id"], "old.mamakitchen.ng")
+    bound = add_domain(pg_client, headers, site["id"], "bound.mamakitchen.ng")
+    publish_proof(zone, bound)
+    check(pg_client, headers, site["id"], bound["id"])  # verified: the name is bound to this tenant
+    assert _row(db_session, bound["id"]).status == DomainStatus.VERIFIED
+    _lose_the_plan(db_session, tenant)
+    row = _row(db_session, old["id"])
+    row.claim_expires_at = datetime.now(UTC) - timedelta(minutes=1)
+    db_session.commit()
+    zone.txt_records.pop(bound["records"]["proof"]["name"])
+    row = _row(db_session, bound["id"])
+    row.last_checked_at = datetime.now(UTC) - timedelta(hours=1)  # due for the sweep
+    row.proof_lost_at = datetime.now(UTC) - timedelta(
+        days=settings.SITE_DOMAIN_PROOF_GRACE_DAYS, minutes=1
+    )
+    db_session.commit()
+    counts = domains.sweep(db_session)
+    assert counts["expired"] == 1 and counts["failed"] == 1
+    assert _row(db_session, old["id"]).failure_code == "claim_expired"
+    assert _row(db_session, bound["id"]).failure_code == "proof_lost"
+
+
+def test_without_the_plan_a_proven_claim_is_not_bound_by_the_sweep_or_a_check(
+    pg_client, db_session, zone, probe, owner
+):
+    tenant, _, headers = owner
+    site = create_site(pg_client, headers)
+    d = add_domain(pg_client, headers, site["id"], "www.mamakitchen.ng")
+    publish_proof(zone, d)
+    point_at_us(zone, d)
+    _lose_the_plan(db_session, tenant)
+    domains.sweep(db_session)
+    r = pg_client.post(domains_url(site["id"], d["id"], "check"), headers=headers)
+    assert r.status_code in (402, 403)
+    assert _row(db_session, d["id"]).status == DomainStatus.PENDING_DNS  # never bound
+    assert probe.calls == []

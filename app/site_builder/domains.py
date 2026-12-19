@@ -314,16 +314,24 @@ class DomainService:
                 headers={"Retry-After": str(wait)},
                 retry_after_seconds=wait,
             )
-        if row.status != DomainStatus.ACTIVE:
+        if row.status != DomainStatus.ACTIVE and not tenant_has(
+            self.db, tenant_id, "custom_domain"
+        ):
             # Moving a claim forward (binding the name, issuing a certificate) is a use of the
             # feature: a tenant that has since lost the plan cannot finish connecting a domain.
-            # A domain that is already serving keeps serving (see the follow-ups in the SOP).
-            require_feature(self.db, tenant_id, "custom_domain")
+            # The housekeeping still runs (claims expire, a bound name whose proof is gone is
+            # released), otherwise a downgraded tenant could park a name for ever.
+            self._advance(row, actor, now, allow_forward=False)
+            require_feature(self.db, tenant_id, "custom_domain")  # raises the plan error
         self._advance(row, actor, now)
         return row
 
-    def _advance(self, row: SiteDomain, actor: Actor, now: datetime) -> None:
-        """Run every step that can run now, in order. Commits (through the audit log or directly)."""
+    def _advance(
+        self, row: SiteDomain, actor: Actor, now: datetime, *, allow_forward: bool = True
+    ) -> None:
+        """Run every step that can run now, in order. Commits (through the audit log or directly).
+        `allow_forward=False` (the plan is gone) still expires claims and runs the proof grace,
+        but binds nothing, never moves a claim towards `active` and never activates."""
         before = row.status
         host = row.hostname
         report = dict(row.dns_report or {})
@@ -339,7 +347,7 @@ class DomainService:
         report["proof"], report["proof_values"] = proof, seen
         if proof == "found":
             row.proof_lost_at = None
-            if row.status in (DomainStatus.PENDING_DNS, DomainStatus.FAILED):
+            if allow_forward and row.status in (DomainStatus.PENDING_DNS, DomainStatus.FAILED):
                 self._bind(row, actor, now)  # may raise 409 domain_in_use / domain_unavailable
         elif proof == "missing" and row.status in BOUND_DOMAIN_STATUSES:
             if row.proof_lost_at is None:
@@ -353,12 +361,12 @@ class DomainService:
             routing, route_seen = dns_check.routing_status(host, resolver)
             report["routing"] = routing
             report["cname"], report["addresses"] = route_seen["cname"], route_seen["addresses"]
-            if routing == "ok" and row.status == DomainStatus.VERIFIED:
+            if allow_forward and routing == "ok" and row.status == DomainStatus.VERIFIED:
                 row.status, row.tls_status = DomainStatus.PENDING_TLS, "pending"
             # an ACTIVE domain whose routing record vanished is only reported: nothing reaches us
             # through it, and flipping a live site off over one failed lookup would be worse.
 
-        if row.status == DomainStatus.PENDING_TLS:
+        if allow_forward and row.status == DomainStatus.PENDING_TLS:
             result = tls_probe.get_probe().probe(host)
             report["tls"] = result.detail
             if result.ok is True:
@@ -675,11 +683,11 @@ def sweep(db: Session, now: datetime | None = None, batch: int = SWEEP_BATCH) ->
         ).scalar_one_or_none()
         if row is None or row.status not in SWEEP_INTERVALS:
             continue
-        if row.status != DomainStatus.ACTIVE and not _may_advance(db, row.tenant_id):
-            continue  # the plan no longer includes custom domains: unfinished claims wait
+        forward = row.status == DomainStatus.ACTIVE or _may_advance(db, row.tenant_id)
         before = row.status
         try:
-            service._advance(row, SYSTEM, now)
+            # no plan: claims still expire and a lost proof still runs out, but nothing moves forward
+            service._advance(row, SYSTEM, now, allow_forward=forward)
         except SiteError:  # a hold or a lost race: the claim stays as it is
             db.rollback()
             counts["errors"] += 1
