@@ -1,0 +1,67 @@
+{
+  "scenario": "34-get-domain",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains/435de665-569f-487f-ae6e-7712d43f3ce1",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "data": {
+        "id": "435de665-569f-487f-ae6e-7712d43f3ce1",
+        "site_id": "e4990c08-d8fe-472b-ba13-3cea9cf42b28",
+        "hostname": "www.example-glow-salon.ng",
+        "status": "active",
+        "is_apex": false,
+        "is_primary": true,
+        "next_step": "none",
+        "records": {
+          "proof": {
+            "type": "TXT",
+            "name": "_luran-verify.www.example-glow-salon.ng",
+            "value": "luran-site-verify=cxVoBDsG4Hc_rV0mHLOLOS20V7fEs5zZ",
+            "status": "found"
+          },
+          "routing": {
+            "type": "CNAME",
+            "name": "www.example-glow-salon.ng",
+            "value": "cname.sites.example.test",
+            "note": null,
+            "status": "ok"
+          }
+        },
+        "seen": {
+          "proof_values": [
+            "luran-site-verify=cxVoBDsG4Hc_rV0mHLOLOS20V7fEs5zZ"
+          ],
+          "cname": [
+            "cname.sites.example.test"
+          ],
+          "addresses": []
+        },
+        "tls": {
+          "status": "active",
+          "detail": "certificate_served"
+        },
+        "failure": null,
+        "claim_expires_at": null,
+        "proof_lost_at": null,
+        "proof_grace_ends_at": null,
+        "verified_at": "2026-12-19T13:42:54.073707+00:00",
+        "active_at": "2026-12-19T13:43:00.653658+00:00",
+        "last_checked_at": "2026-12-19T13:43:00.653658+00:00",
+        "check_count": 4,
+        "created_at": "2026-12-19T13:42:47.215205+00:00",
+        "updated_at": "2026-12-19T13:43:00.645239+00:00"
+      }
+    }
+  }
+}

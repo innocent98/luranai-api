@@ -38,6 +38,7 @@ from sqlalchemy import (
     UniqueConstraint,
     event,
     func,
+    text,
 )
 from sqlalchemy import Enum as SQLEnum
 from sqlalchemy.dialects.postgresql import JSONB
@@ -92,10 +93,20 @@ class DomainKind(str, enum.Enum):
 
 
 class DomainStatus(str, enum.Enum):
-    PENDING = "pending"  # added, DNS not yet verified
-    VERIFIED = "verified"  # DNS proves control, TLS not yet issued
+    """Where a custom-domain claim stands. Only `active` is served; `pending_tls` and `active` may
+    be issued a certificate (the TLS "ask" endpoint). `removed` rows are kept as tombstones."""
+
+    PENDING_DNS = "pending_dns"  # claimed; the TXT proof has not been seen yet
+    VERIFIED = "verified"  # the TXT proof holds; the CNAME/A record does not point at us yet
+    PENDING_TLS = "pending_tls"  # proof and routing hold; waiting for a certificate
     ACTIVE = "active"  # serving
-    FAILED = "failed"
+    FAILED = "failed"  # the claim lapsed, the proof was lost or a certificate could not be issued
+    REMOVED = "removed"  # the owner removed it (tombstone)
+
+
+# Statuses in which a hostname is BOUND to one tenant: at most one row per hostname may be in these
+# (a partial unique index), so two tenants can never both hold a proven claim to the same name.
+BOUND_DOMAIN_STATUSES = (DomainStatus.VERIFIED, DomainStatus.PENDING_TLS, DomainStatus.ACTIVE)
 
 
 class AssetSource(str, enum.Enum):
@@ -265,14 +276,40 @@ def _guard_version_immutable(mapper, connection, target: SiteVersion) -> None:
         raise SiteVersionImmutable(f"site_versions are immutable; tried to change {changed}")
 
 
+_BOUND_SQL = "status IN ('verified', 'pending_tls', 'active')"
+_LIVE_SQL = "status <> 'removed'"
+
+
 class SiteDomain(Base, UUIDMixin, TimestampMixin):
-    """A hostname that serves a site: its platform subdomain, or a custom domain the owner points at us."""
+    """A hostname that serves a site: its platform subdomain, or a custom domain the owner points at us.
+
+    A custom domain is a CLAIM first. Adding one writes a `pending_dns` row holding a random
+    `verification_token`; the owner proves they control the name by publishing it in a TXT record.
+    Claims by different tenants may coexist while unproven (so nobody can squat a name they do not
+    control), but once proven a name is bound to exactly one tenant: the partial unique index
+    `uq_site_domains_bound_hostname` makes that race-safe at the database. Only `active` rows serve.
+    """
 
     __tablename__ = "site_domains"
     __table_args__ = (
         CheckConstraint("hostname = lower(hostname)", name="ck_site_domains_lower"),
-        Index("ix_site_domains_hostname", "hostname", unique=True),
+        Index("ix_site_domains_hostname", "hostname"),
         Index("ix_site_domains_site", "site_id"),
+        Index(
+            "uq_site_domains_bound_hostname",
+            "hostname",
+            unique=True,
+            postgresql_where=text(_BOUND_SQL),
+            sqlite_where=text(_BOUND_SQL),
+        ),
+        Index(
+            "uq_site_domains_tenant_hostname_live",
+            "tenant_id",
+            "hostname",
+            unique=True,
+            postgresql_where=text(_LIVE_SQL),
+            sqlite_where=text(_LIVE_SQL),
+        ),
     )
 
     site_id: Mapped[uuid.UUID] = mapped_column(
@@ -286,19 +323,37 @@ class SiteDomain(Base, UUIDMixin, TimestampMixin):
     status: Mapped[DomainStatus] = mapped_column(
         _str_enum(DomainStatus, "ck_site_domains_status"),
         nullable=False,
-        default=DomainStatus.PENDING,
-        server_default=DomainStatus.PENDING.value,
+        default=DomainStatus.PENDING_DNS,
+        server_default=DomainStatus.PENDING_DNS.value,
     )
     is_primary: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false"
     )
+    # The challenge: the owner publishes `luran-site-verify=<token>` at `_luran-verify.<hostname>`.
     verification_token: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # An apex (registrable) name cannot carry a CNAME, so it is routed by A/AAAA or an ALIAS.
+    is_apex: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
     verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # none -> pending -> active | failed
     tls_status: Mapped[str] = mapped_column(
         String(20), nullable=False, default="none", server_default="none"
     )
+    active_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # A claim nobody proved lapses (`failed`) at this time.
+    claim_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    # Since when the TXT proof has been missing from DNS (None while it holds).
+    proof_lost_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    check_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    failure_code: Mapped[str | None] = mapped_column(String(40), nullable=True)
     failure_reason: Mapped[str | None] = mapped_column(String(240), nullable=True)
+    # What the last check saw (for the owner's screen): {"proof": bool, "routing": bool, ...}.
+    dns_report: Mapped[dict | None] = mapped_column(SPEC_JSON, nullable=True)
 
 
 class SiteRetiredSlug(Base, UUIDMixin):
@@ -328,6 +383,33 @@ class SiteRetiredSlug(Base, UUIDMixin):
     reserved_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # The site was deleted while it had open or actioned abuse reports: nobody, its former tenant
     # included, may take the address again (staff lift the hold by clearing the flag).
+    abuse_hold: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+
+
+class SiteRetiredDomain(Base, UUIDMixin):
+    """A custom domain that was served and then removed, held back so nobody else inherits its traffic.
+
+    The same idea as `SiteRetiredSlug`: links, search results and a dangling CNAME keep pointing at a
+    removed domain, so while the hold lasts only the tenant that held it may claim it again.
+    `reserved_until` NULL = held for good; `abuse_hold` = the site had open or actioned abuse reports
+    when the domain was removed, so nobody (its former tenant included) may claim it until staff clear
+    the flag. Not a foreign key to tenants: the hold must outlive an account deletion.
+    """
+
+    __tablename__ = "site_retired_domains"
+    __table_args__ = (
+        CheckConstraint("hostname = lower(hostname)", name="ck_site_retired_domains_lower"),
+        Index("ix_site_retired_domains_hostname", "hostname", unique=True),
+    )
+
+    hostname: Mapped[str] = mapped_column(String(253), nullable=False)
+    former_tenant_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    retired_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    reserved_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     abuse_hold: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false"
     )

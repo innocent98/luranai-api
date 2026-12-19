@@ -1,0 +1,25 @@
+{
+  "scenario": "10-refuse-internal-name",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    },
+    "body": {
+      "hostname": "shop.internal"
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "domain_internal",
+      "message": "That name is not a public domain."
+    }
+  }
+}

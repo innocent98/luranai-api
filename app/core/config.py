@@ -351,6 +351,42 @@ class Settings(BaseSettings):
     SITE_PREVIEW_TTL_SECONDS: int = 900  # at most 1800 (30 minutes)
     # A published site stays online this long after its tenant loses the right to publish.
     SITE_PLAN_GRACE_DAYS: int = 14
+    # --- Custom domains (docs/sop/site-custom-domains-tls.md) ---------------------------------------
+    # Where a tenant's CNAME must point (a hostname under our control whose A record is the edge) and
+    # the edge's addresses for an apex domain (A/AAAA, or an ALIAS that flattens to them), comma
+    # separated. Empty target = the domain endpoints answer 503 `custom_domains_unavailable`.
+    SITE_DOMAIN_CNAME_TARGET: str = ""
+    SITE_DOMAIN_EDGE_IPS: str = ""
+    # Public DNS servers asked for the proof and routing records (never the system resolver, which
+    # can see internal names). Per-query timeout and the total time one check may take, in seconds.
+    SITE_DOMAIN_RESOLVERS: str = "1.1.1.1,8.8.8.8,9.9.9.9"
+    SITE_DOMAIN_DNS_TIMEOUT_S: float = 2.0
+    SITE_DOMAIN_DNS_LIFETIME_S: float = 6.0
+    # Domains we never bind for a tenant, besides the sites domain and Luran's own app hosts (comma
+    # separated, each matches itself and its subdomains).
+    SITE_DOMAIN_RESERVED: str = "luranai.com,luran.ai,beyrictech.com"
+    # Claims: at most this many live (not removed) per tenant; an unproven claim lapses after this
+    # many days; checks are limited per user per hour and per claim by a cooldown (seconds).
+    SITE_DOMAIN_MAX_PER_TENANT: int = 10
+    SITE_DOMAIN_CLAIM_TTL_DAYS: int = 7
+    SITE_DOMAIN_ADD_PER_HOUR: int = 20
+    SITE_DOMAIN_CHECK_PER_HOUR: int = 60
+    SITE_DOMAIN_CHECK_COOLDOWN_S: int = 10
+    # After a served domain is removed, only its former tenant may claim it again; this long (0 =
+    # for good, like a published address). A removal while the site has open or actioned abuse
+    # reports holds the domain for everyone until staff clear the hold.
+    SITE_DOMAIN_RETIRE_HOLD_DAYS: int = 0
+    # The ownership proof (the TXT record) must stay in place. A domain whose proof has been missing
+    # this many days stops being served (its owner may have lost the domain).
+    SITE_DOMAIN_PROOF_GRACE_DAYS: int = 7
+    # Shared secret(s) the edge sends to the TLS "ask" endpoint (up to two, each at least 32
+    # characters, so one can be rotated by overlap). Empty = the ask endpoint answers 404 to all.
+    SITE_DOMAIN_ASK_KEYS: str = ""
+    # Our own edge (`host:port`) the TLS probe connects to, with the domain as SNI, to see that a
+    # certificate is being served. Never the tenant's host. Empty = a verified domain stays in
+    # `pending_tls` until the edge reports otherwise.
+    SITE_DOMAIN_TLS_PROBE_ADDRESS: str = ""
+    SITE_DOMAIN_TLS_TIMEOUT_S: float = 10.0
     # Where a brief's images may come from: Luran's own Cloudinary account (CLOUDINARY_CLOUD_NAME,
     # which is where owner uploads and offering photos live) plus these extra hosts (the
     # illustration set), comma separated. A brief image on any other host is refused: it would be a

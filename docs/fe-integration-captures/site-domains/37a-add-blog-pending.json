@@ -1,0 +1,66 @@
+{
+  "scenario": "37a-add-blog-pending",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    },
+    "body": {
+      "hostname": "blog.example-glow-salon.ng"
+    }
+  },
+  "response": {
+    "status": 201,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "data": {
+        "id": "3e3728cb-794e-4b5b-8523-c8929c3fcf91",
+        "site_id": "e4990c08-d8fe-472b-ba13-3cea9cf42b28",
+        "hostname": "blog.example-glow-salon.ng",
+        "status": "pending_dns",
+        "is_apex": false,
+        "is_primary": false,
+        "next_step": "add_proof_record",
+        "records": {
+          "proof": {
+            "type": "TXT",
+            "name": "_luran-verify.blog.example-glow-salon.ng",
+            "value": "luran-site-verify=Y3xiozl8ZnNFEadIawMi-wihm_XEmXe2",
+            "status": "not_checked"
+          },
+          "routing": {
+            "type": "CNAME",
+            "name": "blog.example-glow-salon.ng",
+            "value": "cname.sites.example.test",
+            "note": null,
+            "status": "not_checked"
+          }
+        },
+        "seen": {
+          "proof_values": [],
+          "cname": [],
+          "addresses": []
+        },
+        "tls": {
+          "status": "none",
+          "detail": null
+        },
+        "failure": null,
+        "claim_expires_at": "2026-12-26T13:43:04.183411+00:00",
+        "proof_lost_at": null,
+        "proof_grace_ends_at": null,
+        "verified_at": null,
+        "active_at": null,
+        "last_checked_at": null,
+        "check_count": 0,
+        "created_at": "2026-12-19T13:43:04.172872+00:00",
+        "updated_at": "2026-12-19T13:43:04.172872+00:00"
+      }
+    }
+  }
+}

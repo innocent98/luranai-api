@@ -1,0 +1,22 @@
+{
+  "scenario": "17-other-tenants-domain-404",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/c9706b1e-315f-4358-bb39-11fbd216c7fd/domains/435de665-569f-487f-ae6e-7712d43f3ce1",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "domain_not_found",
+      "message": "Domain not found"
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "scenario": "45-remove-domain",
+  "note": "",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains/435de665-569f-487f-ae6e-7712d43f3ce1",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 204,
+    "headers": {
+      "vary": "Origin"
+    },
+    "body": null
+  }
+}

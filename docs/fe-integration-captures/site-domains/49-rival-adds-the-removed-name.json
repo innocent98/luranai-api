@@ -1,0 +1,66 @@
+{
+  "scenario": "49-rival-adds-the-removed-name",
+  "note": "Adding is allowed (and tells the rival nothing about who held it).",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/c9706b1e-315f-4358-bb39-11fbd216c7fd/domains",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    },
+    "body": {
+      "hostname": "www.example-glow-salon.ng"
+    }
+  },
+  "response": {
+    "status": 201,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "data": {
+        "id": "b5cea2ea-b2ce-4e94-9e7f-957314702bad",
+        "site_id": "c9706b1e-315f-4358-bb39-11fbd216c7fd",
+        "hostname": "www.example-glow-salon.ng",
+        "status": "pending_dns",
+        "is_apex": false,
+        "is_primary": false,
+        "next_step": "add_proof_record",
+        "records": {
+          "proof": {
+            "type": "TXT",
+            "name": "_luran-verify.www.example-glow-salon.ng",
+            "value": "luran-site-verify=wCFSwGybTY8nV0FLlcAjhLT3jFTpmlFi",
+            "status": "not_checked"
+          },
+          "routing": {
+            "type": "CNAME",
+            "name": "www.example-glow-salon.ng",
+            "value": "cname.sites.example.test",
+            "note": null,
+            "status": "not_checked"
+          }
+        },
+        "seen": {
+          "proof_values": [],
+          "cname": [],
+          "addresses": []
+        },
+        "tls": {
+          "status": "none",
+          "detail": null
+        },
+        "failure": null,
+        "claim_expires_at": "2026-12-26T13:43:10.897315+00:00",
+        "proof_lost_at": null,
+        "proof_grace_ends_at": null,
+        "verified_at": null,
+        "active_at": null,
+        "last_checked_at": null,
+        "check_count": 0,
+        "created_at": "2026-12-19T13:43:10.887005+00:00",
+        "updated_at": "2026-12-19T13:43:10.887005+00:00"
+      }
+    }
+  }
+}
