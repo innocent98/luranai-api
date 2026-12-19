@@ -93,6 +93,7 @@ def add_report(
     db.add(
         SiteReport(
             site_id=site.id,
+            site_slug=site.slug,
             tenant_id=site.tenant_id,
             reason=reason,
             details=text,
@@ -123,6 +124,7 @@ def note_overflow(db: Session, site: Site) -> None:
         db.add(
             SiteReport(
                 site_id=site.id,
+                site_slug=site.slug,
                 tenant_id=site.tenant_id,
                 reason=ReportReason.OTHER,
                 details="Reports past the site's daily allowance (none stored).",
@@ -141,10 +143,10 @@ def note_overflow(db: Session, site: Site) -> None:
 def _view(r: SiteReport, site: Site | None) -> dict:
     return {
         "id": str(r.id),
-        "site_id": str(r.site_id),
+        "site_id": str(r.site_id) if r.site_id else None,  # None once the site was deleted
         "tenant_id": str(r.tenant_id),
-        "slug": site.slug if site else None,
-        "site_status": site.status.value if site else None,
+        "slug": site.slug if site else r.site_slug,
+        "site_status": site.status.value if site else "deleted",
         "reason": r.reason.value,
         "details": r.details,
         "status": r.status.value,
@@ -174,7 +176,7 @@ def list_reports(
         {
             s.id: s
             for s in db.execute(
-                select(Site).where(Site.id.in_({r.site_id for r in rows}))
+                select(Site).where(Site.id.in_({r.site_id for r in rows if r.site_id}))
             ).scalars()
         }
         if rows
@@ -204,7 +206,7 @@ def resolve(
         raise SiteError(404, "report_not_found", "Report not found")
     if report.status != ReportStatus.OPEN:
         raise SiteError(409, "already_resolved", "This report was already handled.")
-    site = db.get(Site, report.site_id)
+    site = db.get(Site, report.site_id) if report.site_id else None
     clean_note = " ".join((note or "").split())[:500] or None
     site_status = site.status.value if site else "deleted"
     if action == ReportStatus.ACTIONED and site is not None and site.status != SiteStatus.SUSPENDED:
@@ -226,9 +228,9 @@ def resolve(
         performed_by_type="platform_admin",
         performed_by_id=admin_id,
         performed_by_name=admin_email or str(admin_id),
-        target_type="site",
-        target_id=report.site_id,
-        description=f"site report {action.value}: {site.slug if site else report.site_id}",
+        target_type="site" if report.site_id else "site_report",
+        target_id=report.site_id or report.id,
+        description=f"site report {action.value}: {site.slug if site else report.site_slug}",
         severity="medium",
         metadata={
             "report_id": str(report.id),

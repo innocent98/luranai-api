@@ -46,6 +46,7 @@ from app.utils.http_rate_limiter import (
     enforce_identifier_limit_nonblocking,
     site_form_capped_notice_limiter,
     site_form_collection_day_limiter,
+    site_form_visitor_collection_day_limiter,
     site_form_ip_day_limiter,
     site_form_ip_minute_limiter,
     site_public_auth_fail_limiter,
@@ -387,6 +388,11 @@ async def submit_entry(
     payload, errors = collections.validate_submission(collection.fields, submit.fields)
     if errors:
         raise _validation(errors)
+
+    # One visitor may take only a share of the form's day (fail-open like the other visitor limiters):
+    # checked BEFORE the shared allowance, so a rival over their share spends none of it.
+    if not await _take(site_form_visitor_collection_day_limiter, f"{collection.id}:{ip_digest}"):
+        raise _rate_limited(FORM_RETRY_AFTER_S)
 
     # The form's own daily limit is charged only now, for an entry that WILL be stored: a honeypot
     # hit, a too-fast or an invalid submission must not be able to use up the business's allowance

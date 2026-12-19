@@ -534,6 +534,19 @@ site_form_collection_day_limiter = RedisRateLimiter(
     window_seconds=86400,
 )
 
+# One visitor's share of one form's daily allowance (a bounded fraction, so no single visitor key can
+# use the whole day up for the business's real customers).
+site_form_visitor_collection_day_limiter = RedisRateLimiter(
+    key_prefix="http_site_form_visitor_coll_day",
+    max_calls=max(
+        1,
+        max(1, settings.SITE_FORM_COLLECTION_PER_DAY)
+        * min(100, max(1, settings.SITE_FORM_VISITOR_SHARE_PERCENT))
+        // 100,
+    ),
+    window_seconds=86400,
+)
+
 # One "this form hit its daily limit" notice per form per day (so the owner's log is not flooded).
 site_form_capped_notice_limiter = RedisRateLimiter(
     key_prefix="http_site_form_capped_notice",

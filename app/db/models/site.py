@@ -326,6 +326,11 @@ class SiteRetiredSlug(Base, UUIDMixin):
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
     reserved_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # The site was deleted while it had open or actioned abuse reports: nobody, its former tenant
+    # included, may take the address again (staff lift the hold by clearing the flag).
+    abuse_hold: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
 
 
 class SitePendingAssetDeletion(Base, UUIDMixin):
@@ -440,9 +445,13 @@ class SiteReport(Base, UUIDMixin):
     __tablename__ = "site_reports"
     __table_args__ = (Index("ix_site_reports_status_created", "status", "created_at"),)
 
-    site_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("sites.id", ondelete="CASCADE"), index=True, nullable=False
+    # SET NULL, not CASCADE: a report is evidence and must outlive the site it is about (an owner
+    # could otherwise delete the site to wipe the reports, then take the address again). The address
+    # is copied into `site_slug` for the same reason.
+    site_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("sites.id", ondelete="SET NULL"), index=True, nullable=True
     )
+    site_slug: Mapped[str | None] = mapped_column(String(40), nullable=True)
     tenant_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("tenants.id", ondelete="CASCADE"), index=True, nullable=False
     )
