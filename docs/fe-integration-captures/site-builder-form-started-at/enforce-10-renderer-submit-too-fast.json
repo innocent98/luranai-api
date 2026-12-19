@@ -1,0 +1,25 @@
+{
+  "scenario": "renderer-submit-too-fast",
+  "mode": "enforce",
+  "note": "The renderer's own signed time, sent at once: the API drops it, the visitor sees the usual 202.",
+  "request": {
+    "method": "POST",
+    "path": "/_luran/forms/enquiry",
+    "headers": {
+      "Host": "glow-salon.localhost"
+    },
+    "body": "<the form's fields, startedAt from the capture above, page>"
+  },
+  "response": {
+    "status": 202,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json"
+    },
+    "body": {
+      "status": "received",
+      "message": "Thanks, we will reply soon."
+    }
+  },
+  "entries_stored_by_this_request": 0
+}

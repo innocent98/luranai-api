@@ -388,7 +388,7 @@ content-type: application/json
 ```
 
 The **only** success is `202` with that body (`message` is the form's `success_message`). A honeypot hit (`hp` not empty) and a submission within
-2 seconds of `startedAt` get exactly the same `202` and are **not stored**, so a bot learns nothing:
+2 seconds of `startedAt` (a renderer-signed time, see 4a) get exactly the same `202` and are **not stored**, so a bot learns nothing:
 
 *Capture `09-submit-honeypot-looks-accepted.json`. Same 202 and body as a real submission; nothing is stored.*
 
@@ -597,6 +597,137 @@ content-type: application/json
 A site that is unpublished, suspended, whose account is suspended, or whose plan lapsed past the grace period answers `404 site_not_found` (no leak). **NOT LIVE** (tests only).
 A retried submission is stored once (same visitor and content, with the same page load or the same `Idempotency-Key`, inside a 5-minute window; a key never matches another visitor or other content; a later identical entry is stored as a new one) and answers the same `202`. **NOT LIVE** over HTTP in this capture run; covered by `tests/site_builder/test_collections.py`.
 Entries with three or more links in their text are stored with status `spam` (the owner can still read them). **NOT LIVE** (tests only).
+
+
+### 4a. `startedAt` is signed by the renderer (2026-12-19)
+
+**What it is, in the FE's terms.** The form on a published site must not send a time it made up. When the form appears, the site's own page calls `GET /_luran/forms/<key>/start` on the site's host; the renderer answers `{"startedAt": "<epoch>.<22 characters>"}`. The form waits at least 2.5 seconds after that, then sends the value unchanged as `startedAt` in the submit. **This is renderer code, not dashboard code**: the dashboard never sends it. The dashboard FE only needs the consequences below. The value is bound to the site and the form key, expires after 2 hours, and it can be reused by any client until then (it is a speed bump, not a one-use token), and cannot be edited (any change gives `invalid`).
+
+**Wire format.** `startedAt` is still one string field (max 40 characters). New: `"1797687302.pyS3OyUdr0N0VVpNdCRubF"`. Old (still read): an ISO time such as `"2026-12-18T10:14:12Z"`. A missing or old-format value is **not** an error: the answer is the same `202`. What differs is whether the entry is stored:
+
+| API mode (`SITE_FORM_STARTED_AT_MODE`) | valid signed time, 2 s or more old | signed but under 2 s | old ISO time or none | tampered, wrong form, expired, from the future |
+|---|---|---|---|---|
+| `monitor` (default) | stored | not stored | stored (old advisory rule applies to an ISO time) | stored, a warning is logged |
+| `enforce` | stored | not stored | **not stored** | **not stored** |
+
+**UX consequences the FE must surface.**
+* A visitor who submits in under about 3 seconds, or whose page was open for more than 2 hours without a reload, sees the normal success message but **nothing is saved** in `enforce` mode. This is by design (a bot must learn nothing). The renderer waits out 3 s before sending and fetches a fresh time after 1 hour, so a real person is not caught.
+* If the `start` call fails, the form shows a generic error and sends nothing. It never sends an unsigned submit.
+* Do not use "the visitor saw a 202" as proof an entry exists. In the dashboard, the inbox is the only truth. A site owner who tests their own form by submitting instantly will see nothing arrive: tell them to wait a few seconds.
+
+**Field-nesting trap.** `startedAt` is a top-level field of the submit body (next to `fields`, `page`, `hp`), never inside `fields`. The signed value is **not** a timestamp the FE can read or compare: treat it as opaque.
+
+*Capture `enforce-09-renderer-start.json`. The renderer's own call, made by the form when it appears (real renderer, real API).*
+
+```
+GET /_luran/forms/enquiry/start
+Host: glow-salon.localhost
+Sec-Fetch-Site: same-origin
+
+HTTP 200
+cache-control: no-store
+content-type: application/json
+x-robots-tag: noindex
+{
+  "startedAt": "1797687312.k35KQEmFcfMqyppPnKpqSE"
+}
+```
+*Capture `enforce-01-signed-accepted.json`. A signed time 10 seconds old: stored (`entries_stored_by_this_request` is 1 in the capture).*
+
+```
+POST /api/v1/public/sites/f4352f6b-18db-4b66-9161-7c725b4e3e30/collections/enquiry/entries
+X-Renderer-Key: <renderer-key-placeholder>
+X-Luran-Client-Ip: 203.0.113.11
+X-Luran-Host: glow-salon.localhost
+{"fields": {"name": "Visitor 11", "message": "hello there"}, "page": "/contact", "startedAt": "1797687302.pyS3OyUdr0N0VVpNdCRubF"}
+
+HTTP 202
+cache-control: no-store
+content-type: application/json
+{
+  "status": "received",
+  "message": "Thanks, we will reply soon."
+}
+```
+*Capture `enforce-02-signed-too-fast.json`. Signed just now: the same `202`, not stored (`entries_stored_by_this_request` is 0).*
+
+```
+POST /api/v1/public/sites/f4352f6b-18db-4b66-9161-7c725b4e3e30/collections/enquiry/entries
+X-Renderer-Key: <renderer-key-placeholder>
+X-Luran-Client-Ip: 203.0.113.12
+X-Luran-Host: glow-salon.localhost
+{"fields": {"name": "Visitor 12", "message": "hello there"}, "page": "/contact", "startedAt": "1797687312.k35KQEmFcfMqyppPnKpqSE"}
+
+HTTP 202
+cache-control: no-store
+content-type: application/json
+{
+  "status": "received",
+  "message": "Thanks, we will reply soon."
+}
+```
+*Capture `enforce-05-tampered-backdated.json`. A bot backdated the time by an hour and kept the mac: the same `202`; in `enforce` not stored, in `monitor` stored with a warning in the API log (`monitor-05-tampered-backdated.json`).*
+
+```
+POST /api/v1/public/sites/f4352f6b-18db-4b66-9161-7c725b4e3e30/collections/enquiry/entries
+X-Renderer-Key: <renderer-key-placeholder>
+X-Luran-Client-Ip: 203.0.113.15
+X-Luran-Host: glow-salon.localhost
+{"fields": {"name": "Visitor 15", "message": "hello there"}, "page": "/contact", "startedAt": "1797683612.uLfrJ2w7yWZF8rh4PU9mm1"}
+
+HTTP 202
+cache-control: no-store
+content-type: application/json
+{
+  "status": "received",
+  "message": "Thanks, we will reply soon."
+}
+```
+*Captures `enforce-10` and `enforce-11`. Through the real renderer: the same signed time sent at once is dropped, and 3 seconds later it is stored. This proves the renderer's JavaScript signature is accepted by the API's Python check.*
+
+```
+POST /_luran/forms/enquiry
+Host: glow-salon.localhost
+<the form's fields, startedAt from the capture above, page>
+
+HTTP 202
+cache-control: no-store
+content-type: application/json
+{
+  "status": "received",
+  "message": "Thanks, we will reply soon."
+}
+```
+```
+POST /_luran/forms/enquiry
+Host: glow-salon.localhost
+<the form's fields, startedAt from the capture above, page>
+
+HTTP 202
+cache-control: no-store
+content-type: application/json
+{
+  "status": "received",
+  "message": "Thanks, we will reply soon."
+}
+```
+
+*Note: the captures were taken when the age limit was 24 hours; it is now 2 hours (`SITE_FORM_STARTED_AT_MAX_AGE_S`). The "signed 2 days ago" case is refused under either limit, and the form now waits 3 s (the captures slept 3 s too). The 2-hour value itself is covered by tests, not re-captured.*
+
+**What each case did, read from the owner's inbox after each request (captures `monitor-NN-*.json` and `enforce-NN-*.json`):**
+
+| Case | HTTP | Stored in `monitor` | Stored in `enforce` |
+|---|---|---|---|
+| `signed-accepted` | 202 | 1 | 1 |
+| `signed-too-fast` | 202 | 0 | 0 |
+| `legacy-iso-time` | 202 | 1 | 0 |
+| `no-started-at` | 202 | 1 | 0 |
+| `tampered-backdated` | 202 | 1 | 0 |
+| `signed-for-another-form` | 202 | 1 | 0 |
+| `signed-too-old` | 202 | 1 | 0 |
+| `signed-from-the-future` | 202 | 1 | 0 |
+| `renderer-submit-too-fast` | 202 | 0 | 0 |
+| `renderer-submit-after-3s` | 202 | 1 | 1 |
 
 ## 5. The inbox (dashboard)
 
@@ -901,6 +1032,8 @@ content-type: application/json
 | Inbox list, cursor pages, get, status+note update, status filter | verified live (18-23) |
 | Record a WhatsApp order, validation error | verified live (24-25) |
 | Counts, CSV and JSON export, other tenant 404, delete entry, update and delete form | verified live (26-32) |
+| Signed `startedAt` (4a): renderer `start` route, accepted, too fast, tampered, wrong form, expired, from the future, old ISO time, none, in both modes, and the real renderer's JavaScript signature accepted by the API | verified live (`site-builder-form-started-at/` captures, 11 scenarios in each mode; stored counts read from the inbox) |
+| Signed `startedAt`: a real browser running the form, staging, two renderer keys rotating, the 12-hour refresh | **NOT LIVE**: unit tests only |
 | Too-fast submit, idempotent retry, spam filing, daily limits, stored-entry cap, suspended/unpublished/lapsed site 404, IPv6, no personal data in logs, encrypted at rest, retention job, role 403 | tests only (`tests/site_builder/test_collections.py`), **NOT LIVE** |
 | E-mail / WhatsApp notification to the owner when an entry arrives | **not built** (follow-up) |
 | Turnstile (captcha) | **not built**: `turnstileToken` is accepted and ignored, `captcha_failed` is never returned |

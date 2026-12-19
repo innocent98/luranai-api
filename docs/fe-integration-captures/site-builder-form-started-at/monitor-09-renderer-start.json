@@ -1,0 +1,24 @@
+{
+  "scenario": "renderer-start",
+  "mode": "monitor",
+  "note": "GET on the tenant's own host, made by the form when it appears. Signed by the renderer.",
+  "request": {
+    "method": "GET",
+    "path": "/_luran/forms/enquiry/start",
+    "headers": {
+      "Host": "glow-salon-2.localhost",
+      "Sec-Fetch-Site": "same-origin"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json",
+      "x-robots-tag": "noindex"
+    },
+    "body": {
+      "startedAt": "1797687411.KKchmaxtQ_m5AbZ2cPd9yo"
+    }
+  }
+}

@@ -350,6 +350,74 @@ def too_fast(started_at: str | None, now: datetime) -> bool:
     return (now - shown).total_seconds() < MIN_FILL_SECONDS
 
 
+# --- signed `startedAt` -----------------------------------------------------------------------------------
+#
+# The renderer cannot know when a visitor was shown a form (pages are cached), so the browser asks it for a
+# moment of its own (`GET /_luran/forms/<key>/start`) and sends it back with the entry. A bare ISO time can be
+# written by anyone, which is why it was only advisory. The renderer now signs it:
+#
+#     startedAt = "<epoch seconds>.<22 characters of base64url>"          (33 characters, the field's limit is 40)
+#     mac       = HMAC-SHA256( HMAC-SHA256(renderer_key, "luran-form-started-at-v1"), "<siteId>\n<formKey>\n<epoch>" )
+#                 first 128 bits, base64url without padding
+#
+# The key is a renderer key the API already holds (`SITE_RENDERER_KEYS`; both of them are tried, so a rotation by
+# overlap keeps working). The value is bound to ONE form of ONE site, so a value minted for another form is
+# refused. It is not bound to a visitor and may be reused until it is too old: it proves "the form was shown at
+# least this long ago", not "one entry". The legacy ISO form is still read (an older renderer keeps working).
+
+STARTED_AT_CONTEXT = b"luran-form-started-at-v1"
+STARTED_AT_FUTURE_SKEW_SECONDS = 30  # renderer and API clocks may differ a little
+_SIGNED_STARTED_AT = re.compile(r"^(\d{9,11})\.([A-Za-z0-9_-]{22})$")
+
+
+def sign_started_at(renderer_key: str, site_id: str, form_key: str, epoch: int) -> str:
+    """What the renderer sends. Lives here so the API's tests (and the live capture) mint real values; the
+    renderer has its own implementation (luran-sites `src/api/started-at.ts`) pinned to the same test vector.
+    """
+    derived = hmac.new(renderer_key.encode(), STARTED_AT_CONTEXT, hashlib.sha256).digest()
+    mac = hmac.new(derived, f"{site_id}\n{form_key}\n{epoch}".encode(), hashlib.sha256).digest()
+    return f"{epoch}.{base64.urlsafe_b64encode(mac).decode().rstrip('=')[:22]}"
+
+
+def started_at_verdict(
+    started_at: str | None,
+    *,
+    site_id: str,
+    form_key: str,
+    renderer_keys: list[str],
+    now: datetime,
+    max_age_s: int | None = None,
+) -> tuple[str, int | None]:
+    """How much to trust `startedAt`: `(reason, age_seconds)`.
+
+    reasons: `ok` (signed, fresh, old enough), `too_fast` (signed, shown under `MIN_FILL_SECONDS` ago),
+    `expired` (signed, older than the maximum age), `future` (signed, from the future), `invalid` (shaped like
+    a signed value but the mac does not match any key: tampered, another form's, or a key that was never
+    configured), `unsigned` (an ISO time, anything else, or nothing). `age_seconds` is set when the value
+    was signed and the mac matched."""
+    max_age = settings.SITE_FORM_STARTED_AT_MAX_AGE_S if max_age_s is None else max_age_s
+    match = _SIGNED_STARTED_AT.match(started_at or "")
+    if not match:
+        return "unsigned", None
+    epoch = int(match.group(1))
+    good = False
+    for key in renderer_keys:
+        # Every key is tried and none exits early: no timing difference between "wrong key" and "wrong mac".
+        good |= hmac.compare_digest(
+            sign_started_at(key, site_id, form_key, epoch).encode(), (started_at or "").encode()
+        )
+    if not good:
+        return "invalid", None
+    age = int(now.timestamp()) - epoch
+    if age < -STARTED_AT_FUTURE_SKEW_SECONDS:
+        return "future", age
+    if age > max_age:
+        return "expired", age
+    if age < MIN_FILL_SECONDS:
+        return "too_fast", age
+    return "ok", age
+
+
 def visitor_key(ip: str) -> str:
     """What identifies a visitor for limits: an IPv4 address, or an IPv6 /64 (one customer's home or
     phone network hands out billions of addresses inside it, so the full address would be no limit).
