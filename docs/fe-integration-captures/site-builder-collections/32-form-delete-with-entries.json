@@ -1,0 +1,24 @@
+{
+  "scenario": "form-delete-with-entries",
+  "note": "Deletes the form and every entry sent to it.",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/order",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "data": {
+        "deleted": true,
+        "entries_deleted": 1
+      }
+    }
+  }
+}

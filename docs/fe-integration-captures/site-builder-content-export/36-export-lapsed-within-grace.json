@@ -1,0 +1,1387 @@
+{
+  "scenario": "export-lapsed-within-grace",
+  "note": "SEEDED: the plan was cancelled 5 days ago directly in the database. Still available (grace is 14 days). Body trimmed in the guide.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/export?format=json",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "export": {
+        "format_version": 1,
+        "exported_at": "2026-12-19T00:35:11Z",
+        "contents": "the owner's own content: site text and structure, offerings, photo list",
+        "not_included": [
+          "a rendered copy of the website",
+          "form entries (export each form)"
+        ]
+      },
+      "site": {
+        "id": "409821bb-2439-4289-8de2-0c47b5891e29",
+        "name": "Glow Salon",
+        "slug": "glow-salon-4",
+        "status": "published",
+        "blueprint": null,
+        "published_at": "2026-12-19T00:35:10Z"
+      },
+      "version": {
+        "id": "5fa41f04-aeb0-4ee4-9d58-b055193b9c9b",
+        "number": 1,
+        "note": "Generated from your business details"
+      },
+      "spec": {
+        "nav": [
+          {
+            "label": "Home",
+            "pageSlug": ""
+          },
+          {
+            "label": "Services",
+            "pageSlug": "services"
+          },
+          {
+            "label": "Bridal",
+            "pageSlug": "bridal"
+          }
+        ],
+        "chat": {
+          "enabled": true,
+          "greeting": "Hi there. What service or appointment question can we help with?"
+        },
+        "meta": {
+          "name": "Glow Beauty Lounge",
+          "locale": "en",
+          "tagline": "Appointments for hair, nails and makeup in Wuse 2.",
+          "currency": "NGN",
+          "description": "An appointment-only beauty lounge in Wuse 2, Abuja. Explore hair, nail, makeup and bridal services, then book on WhatsApp."
+        },
+        "slug": "glow-salon-4",
+        "pages": [
+          {
+            "id": "home",
+            "slug": "",
+            "title": "Glow Beauty Lounge",
+            "sections": [
+              {
+                "id": "home-hero",
+                "tone": "default",
+                "type": "hero",
+                "image": {
+                  "alt": "Interior of Glow Beauty Lounge",
+                  "src": "https://picsum.photos/seed/glow-lounge-interior/1200/800"
+                },
+                "badges": [
+                  "By appointment",
+                  "Hair, nails and makeup"
+                ],
+                "eyebrow": "Wuse 2 · Abuja",
+                "heading": "Your appointment, with time to feel looked after.",
+                "variant": "split",
+                "primaryCta": {
+                  "label": "Book on WhatsApp",
+                  "action": {
+                    "kind": "whatsapp",
+                    "message": "Hello, I'd like to book an appointment at Glow Beauty Lounge. Please share availability."
+                  }
+                },
+                "subheading": "Hair, nails and makeup in a calm, polished setting. We work by appointment, so you are not left waiting for hours.",
+                "secondaryCta": {
+                  "label": "Explore services",
+                  "action": {
+                    "kind": "anchor",
+                    "sectionId": "home-services"
+                  }
+                }
+              },
+              {
+                "id": "home-why",
+                "tone": "surface",
+                "type": "feature_list",
+                "items": [
+                  {
+                    "body": "Your visit is booked ahead, so nobody waits around for hours.",
+                    "icon": "clock",
+                    "title": "Appointment-led"
+                  },
+                  {
+                    "body": "Choose a service and send your booking request on WhatsApp.",
+                    "icon": "message-circle",
+                    "title": "Easy to arrange"
+                  },
+                  {
+                    "body": "For braids and weave installs, you can bring your own hair.",
+                    "icon": "scissors",
+                    "title": "Bring your own hair"
+                  }
+                ],
+                "eyebrow": "A considered visit",
+                "heading": "A little more ease in your beauty routine",
+                "variant": "icons",
+                "subheading": "Know what to expect before you arrive."
+              },
+              {
+                "id": "home-services",
+                "cta": {
+                  "label": "See all services",
+                  "action": {
+                    "href": "/services",
+                    "kind": "link"
+                  }
+                },
+                "tone": "default",
+                "type": "price_list",
+                "groups": [
+                  {
+                    "items": [
+                      {
+                        "name": "Knotless Braids (medium)",
+                        "price": {
+                          "amount": 35000,
+                          "currency": "NGN"
+                        },
+                        "detail": "About 5 hours",
+                        "description": "Neat, mid-back knotless braids. Hair included on request."
+                      },
+                      {
+                        "name": "Silk Press",
+                        "price": {
+                          "amount": 25000,
+                          "currency": "NGN"
+                        },
+                        "detail": "About 2 hours",
+                        "description": "Wash, deep condition and silk press with trim."
+                      }
+                    ],
+                    "title": "Hair"
+                  },
+                  {
+                    "items": [
+                      {
+                        "name": "Gel Manicure",
+                        "price": {
+                          "amount": 10000,
+                          "currency": "NGN"
+                        },
+                        "detail": "About 45 minutes",
+                        "description": "Shaping, cuticle care and long-lasting gel colour."
+                      },
+                      {
+                        "name": "Spa Pedicure",
+                        "price": {
+                          "amount": 12000,
+                          "currency": "NGN"
+                        },
+                        "detail": "About 1 hour",
+                        "description": "Soak, scrub, massage and polish."
+                      }
+                    ],
+                    "title": "Nails"
+                  },
+                  {
+                    "items": [
+                      {
+                        "name": "Soft Glam Makeup",
+                        "price": {
+                          "amount": 30000,
+                          "currency": "NGN"
+                        },
+                        "detail": "About 1 hour",
+                        "description": "Natural-looking makeup for events and photoshoots."
+                      }
+                    ],
+                    "title": "Makeup"
+                  },
+                  {
+                    "items": [
+                      {
+                        "name": "Bridal Makeup Trial",
+                        "price": {
+                          "amount": 50000,
+                          "currency": "NGN"
+                        },
+                        "detail": "About 2 hours",
+                        "description": "A full trial session before your wedding day."
+                      }
+                    ],
+                    "title": "Bridal"
+                  }
+                ],
+                "eyebrow": "Selected services",
+                "heading": "A first look at the menu",
+                "variant": "columns"
+              },
+              {
+                "id": "home-gallery",
+                "tone": "surface",
+                "type": "gallery",
+                "images": [
+                  {
+                    "alt": "Interior of Glow Beauty Lounge",
+                    "src": "https://picsum.photos/seed/glow-lounge-interior/1200/800",
+                    "caption": "The lounge"
+                  },
+                  {
+                    "alt": "Knotless braids styled at Glow Beauty Lounge",
+                    "src": "https://picsum.photos/seed/glow-braids/1200/800",
+                    "caption": "Braids"
+                  },
+                  {
+                    "alt": "Nail service at Glow Beauty Lounge",
+                    "src": "https://picsum.photos/seed/glow-nails/1200/800",
+                    "caption": "Nails"
+                  },
+                  {
+                    "alt": "Makeup look created at Glow Beauty Lounge",
+                    "src": "https://picsum.photos/seed/glow-makeup/1200/800",
+                    "caption": "Makeup"
+                  },
+                  {
+                    "alt": "Bridal beauty service at Glow Beauty Lounge",
+                    "src": "https://picsum.photos/seed/glow-bridal/1200/800",
+                    "caption": "Bridal"
+                  }
+                ],
+                "eyebrow": "In the lounge",
+                "heading": "Hair, nails and bridal details",
+                "variant": "masonry"
+              },
+              {
+                "id": "home-reviews",
+                "tone": "primary",
+                "type": "testimonials",
+                "items": [
+                  {
+                    "quote": "I was in and out in 2 hours with my knotless braids. No stress, and they look so neat.",
+                    "author": "Amina B.",
+                    "rating": 5
+                  },
+                  {
+                    "quote": "My bridal trial was perfect. The makeup artist listened to what I wanted.",
+                    "author": "Ifeoma E.",
+                    "rating": 5
+                  },
+                  {
+                    "quote": "The pedicure room is so calm, I fell asleep. Will book again.",
+                    "author": "Hauwa S.",
+                    "rating": 4
+                  }
+                ],
+                "eyebrow": "From our clients",
+                "heading": "Their words, in their own voice",
+                "variant": "cards"
+              },
+              {
+                "id": "home-faq",
+                "tone": "default",
+                "type": "faq",
+                "items": [
+                  {
+                    "a": "We work by appointment so nobody waits for hours. Book on WhatsApp.",
+                    "q": "Do you take walk-ins?"
+                  },
+                  {
+                    "a": "Yes, you can bring your own hair for braids and weave installs.",
+                    "q": "Can I bring my own hair?"
+                  }
+                ],
+                "eyebrow": "Good to know",
+                "heading": "Before you book",
+                "variant": "accordion"
+              },
+              {
+                "id": "home-booking",
+                "cta": {
+                  "label": "Book on WhatsApp",
+                  "action": {
+                    "kind": "whatsapp",
+                    "message": "Hello, I'd like to book an appointment at Glow Beauty Lounge. Please share availability."
+                  }
+                },
+                "body": "Send us your preferred service on WhatsApp, or ask a question about what to book.",
+                "tone": "inverted",
+                "type": "cta_banner",
+                "eyebrow": "Make time for your visit",
+                "heading": "Choose your service. We’ll help with the booking.",
+                "variant": "split",
+                "secondaryCta": {
+                  "label": "Ask a question",
+                  "action": {
+                    "kind": "chat",
+                    "prompt": "I have a question about services or appointment availability."
+                  }
+                }
+              },
+              {
+                "id": "home-contact",
+                "body": "Plot 24, Aminu Kano Crescent, Wuse 2, Abuja",
+                "tone": "surface",
+                "type": "contact",
+                "eyebrow": "Find us",
+                "heading": "Your visit to Glow",
+                "showMap": true,
+                "variant": "split",
+                "showHours": true,
+                "showChatButton": true,
+                "showWhatsappButton": true
+              }
+            ],
+            "description": "Hair, nails, makeup and bridal services by appointment in Wuse 2, Abuja."
+          },
+          {
+            "id": "services",
+            "slug": "services",
+            "title": "Services and prices",
+            "sections": [
+              {
+                "id": "services-menu",
+                "cta": {
+                  "label": "Book on WhatsApp",
+                  "action": {
+                    "kind": "whatsapp",
+                    "message": "Hello, I'd like to book a service at Glow Beauty Lounge. Please share availability."
+                  }
+                },
+                "tone": "default",
+                "type": "price_list",
+                "groups": [
+                  {
+                    "items": [
+                      {
+                        "name": "Knotless Braids (medium)",
+                        "price": {
+                          "amount": 35000,
+                          "currency": "NGN"
+                        },
+                        "detail": "About 5 hours",
+                        "description": "Neat knotless braids, mid-back length. Hair included on request."
+                      },
+                      {
+                        "name": "Weave Install",
+                        "price": {
+                          "amount": 20000,
+                          "currency": "NGN"
+                        },
+                        "detail": "About 3 hours",
+                        "description": "Closure or frontal install with sew-in. Bring your own hair or buy from us."
+                      },
+                      {
+                        "name": "Silk Press",
+                        "price": {
+                          "amount": 25000,
+                          "currency": "NGN"
+                        },
+                        "detail": "About 2 hours",
+                        "description": "Wash, deep condition and silk press with trim."
+                      },
+                      {
+                        "name": "Relaxer Retouch",
+                        "price": {
+                          "amount": 18000,
+                          "currency": "NGN"
+                        },
+                        "detail": "About 2 hours",
+                        "description": "Retouch with treatment and style."
+                      }
+                    ],
+                    "title": "Hair"
+                  },
+                  {
+                    "items": [
+                      {
+                        "name": "Gel Manicure",
+                        "price": {
+                          "amount": 10000,
+                          "currency": "NGN"
+                        },
+                        "detail": "About 45 minutes",
+                        "description": "Shaping, cuticle care and long-lasting gel colour."
+                      },
+                      {
+                        "name": "Acrylic Full Set",
+                        "price": {
+                          "amount": 18000,
+                          "currency": "NGN"
+                        },
+                        "detail": "About 1 hour 30 minutes",
+                        "description": "Full set of acrylic nails with your choice of shape and colour."
+                      },
+                      {
+                        "name": "Spa Pedicure",
+                        "price": {
+                          "amount": 12000,
+                          "currency": "NGN"
+                        },
+                        "detail": "About 1 hour",
+                        "description": "Soak, scrub, massage and polish."
+                      }
+                    ],
+                    "title": "Nails"
+                  },
+                  {
+                    "items": [
+                      {
+                        "name": "Soft Glam Makeup",
+                        "price": {
+                          "amount": 30000,
+                          "currency": "NGN"
+                        },
+                        "detail": "About 1 hour",
+                        "description": "Natural-looking makeup for events and photoshoots."
+                      },
+                      {
+                        "name": "Full Glam Makeup",
+                        "price": {
+                          "amount": 45000,
+                          "currency": "NGN"
+                        },
+                        "detail": "About 1 hour 30 minutes",
+                        "description": "Full-coverage makeup with lashes."
+                      }
+                    ],
+                    "title": "Makeup"
+                  },
+                  {
+                    "items": [
+                      {
+                        "name": "Bridal Makeup Trial",
+                        "price": {
+                          "amount": 50000,
+                          "currency": "NGN"
+                        },
+                        "detail": "About 2 hours",
+                        "description": "A full trial session before your wedding day."
+                      },
+                      {
+                        "name": "Bridal Package",
+                        "description": "Bridal makeup, gele or hair styling and a touch-up kit. Call for date availability."
+                      }
+                    ],
+                    "title": "Bridal"
+                  }
+                ],
+                "eyebrow": "Service menu",
+                "heading": "Choose what feels right",
+                "variant": "columns"
+              },
+              {
+                "id": "services-booking",
+                "cta": {
+                  "label": "Book on WhatsApp",
+                  "action": {
+                    "kind": "whatsapp",
+                    "message": "Hello, I'd like to book a service at Glow Beauty Lounge. Please share availability."
+                  }
+                },
+                "body": "Tell us what you’d like to book and we’ll help with availability.",
+                "tone": "inverted",
+                "type": "cta_banner",
+                "eyebrow": "Ready when you are",
+                "heading": "Let’s find a time for your service.",
+                "variant": "centered",
+                "secondaryCta": {
+                  "label": "Ask a question",
+                  "action": {
+                    "kind": "chat",
+                    "prompt": "I have a question about a service or appointment availability."
+                  }
+                }
+              }
+            ],
+            "description": "Browse the Glow Beauty Lounge service menu, including prices and stated appointment durations."
+          },
+          {
+            "id": "bridal",
+            "slug": "bridal",
+            "title": "Bridal",
+            "sections": [
+              {
+                "id": "bridal-hero",
+                "tone": "default",
+                "type": "hero",
+                "image": {
+                  "alt": "Bridal beauty service at Glow Beauty Lounge",
+                  "src": "https://picsum.photos/seed/glow-bridal/1200/800"
+                },
+                "badges": [
+                  "Bridal makeup",
+                  "Trial session"
+                ],
+                "eyebrow": "For your wedding day",
+                "heading": "Begin with your bridal trial.",
+                "variant": "editorial",
+                "primaryCta": {
+                  "label": "Ask about bridal",
+                  "action": {
+                    "kind": "whatsapp",
+                    "message": "Hello, I'd like to ask about bridal services and date availability at Glow Beauty Lounge."
+                  }
+                },
+                "subheading": "Try your bridal makeup ahead of the wedding day, or ask us about the bridal package and date availability.",
+                "secondaryCta": {
+                  "label": "Ask a question",
+                  "action": {
+                    "kind": "chat",
+                    "prompt": "I have a question about the bridal trial, package or date availability."
+                  }
+                }
+              },
+              {
+                "id": "bridal-includes",
+                "tone": "surface",
+                "type": "feature_list",
+                "items": [
+                  {
+                    "body": "A full trial session before your wedding day. About 2 hours; NGN 50,000.",
+                    "icon": "sparkles",
+                    "title": "Bridal Makeup Trial"
+                  },
+                  {
+                    "body": "Bridal makeup, gele or hair styling and a touch-up kit. Call for date availability.",
+                    "icon": "gift",
+                    "title": "Bridal Package"
+                  }
+                ],
+                "eyebrow": "Bridal services",
+                "heading": "Plan the look before the day",
+                "variant": "cards",
+                "subheading": "A trial session and a bridal package are available."
+              },
+              {
+                "id": "bridal-booking",
+                "cta": {
+                  "label": "Ask on WhatsApp",
+                  "action": {
+                    "kind": "whatsapp",
+                    "message": "Hello, I'd like to ask about bridal services and date availability at Glow Beauty Lounge."
+                  }
+                },
+                "body": "Message us about a trial or ask about date availability for the bridal package.",
+                "tone": "inverted",
+                "type": "cta_banner",
+                "eyebrow": "Start a conversation",
+                "heading": "Tell us about your bridal plans.",
+                "variant": "centered",
+                "secondaryCta": {
+                  "label": "Ask a question",
+                  "action": {
+                    "kind": "chat",
+                    "prompt": "I have a question about the bridal trial, package or date availability."
+                  }
+                }
+              }
+            ],
+            "description": "Explore bridal makeup and the trial session available at Glow Beauty Lounge."
+          }
+        ],
+        "theme": {
+          "fonts": "editorial-serif",
+          "style": "atelier",
+          "motion": "subtle",
+          "radius": "sm",
+          "buttons": "solid",
+          "density": "spacious",
+          "palette": {
+            "text": "#2d1d20",
+            "muted": "#6f5559",
+            "accent": "#c9a36a",
+            "primary": "#8b354e",
+            "surface": "#f9e8e6",
+            "background": "#fff8f6"
+          }
+        },
+        "footer": {
+          "note": "Wuse 2, Abuja",
+          "showPoweredBy": true
+        },
+        "contact": {
+          "email": "book@glowlounge.example.com",
+          "hours": [
+            {
+              "days": "Tue-Sat",
+              "hours": "9am-7pm"
+            },
+            {
+              "days": "Sun",
+              "hours": "12pm-5pm"
+            }
+          ],
+          "phone": "+234 800 000 0002",
+          "social": [
+            {
+              "url": "https://instagram.com/glowbeautylounge",
+              "network": "instagram"
+            }
+          ],
+          "address": "Plot 24, Aminu Kano Crescent, Wuse 2, Abuja",
+          "whatsapp": "2348000000001"
+        },
+        "commerce": {
+          "checkout": false
+        },
+        "headerCta": {
+          "label": "Book now",
+          "action": {
+            "kind": "whatsapp",
+            "message": "Hello, I'd like to book an appointment at Glow Beauty Lounge. Please share availability."
+          }
+        },
+        "schema_version": 1
+      },
+      "texts": [
+        {
+          "path": "nav[0].label",
+          "text": "Home"
+        },
+        {
+          "path": "nav[1].label",
+          "text": "Services"
+        },
+        {
+          "path": "nav[2].label",
+          "text": "Bridal"
+        },
+        {
+          "path": "chat.greeting",
+          "text": "Hi there. What service or appointment question can we help with?"
+        },
+        {
+          "path": "meta.name",
+          "text": "Glow Beauty Lounge"
+        },
+        {
+          "path": "meta.tagline",
+          "text": "Appointments for hair, nails and makeup in Wuse 2."
+        },
+        {
+          "path": "meta.description",
+          "text": "An appointment-only beauty lounge in Wuse 2, Abuja. Explore hair, nail, makeup and bridal services, then book on WhatsApp."
+        },
+        {
+          "path": "pages[0].title",
+          "text": "Glow Beauty Lounge"
+        },
+        {
+          "path": "pages[0].sections[0].image.alt",
+          "text": "Interior of Glow Beauty Lounge"
+        },
+        {
+          "path": "pages[0].sections[0].badges[0]",
+          "text": "By appointment"
+        },
+        {
+          "path": "pages[0].sections[0].badges[1]",
+          "text": "Hair, nails and makeup"
+        },
+        {
+          "path": "pages[0].sections[0].eyebrow",
+          "text": "Wuse 2 · Abuja"
+        },
+        {
+          "path": "pages[0].sections[0].heading",
+          "text": "Your appointment, with time to feel looked after."
+        },
+        {
+          "path": "pages[0].sections[0].primaryCta.label",
+          "text": "Book on WhatsApp"
+        },
+        {
+          "path": "pages[0].sections[0].primaryCta.action.message",
+          "text": "Hello, I'd like to book an appointment at Glow Beauty Lounge. Please share availability."
+        },
+        {
+          "path": "pages[0].sections[0].subheading",
+          "text": "Hair, nails and makeup in a calm, polished setting. We work by appointment, so you are not left waiting for hours."
+        },
+        {
+          "path": "pages[0].sections[0].secondaryCta.label",
+          "text": "Explore services"
+        },
+        {
+          "path": "pages[0].sections[1].items[0].body",
+          "text": "Your visit is booked ahead, so nobody waits around for hours."
+        },
+        {
+          "path": "pages[0].sections[1].items[0].title",
+          "text": "Appointment-led"
+        },
+        {
+          "path": "pages[0].sections[1].items[1].body",
+          "text": "Choose a service and send your booking request on WhatsApp."
+        },
+        {
+          "path": "pages[0].sections[1].items[1].title",
+          "text": "Easy to arrange"
+        },
+        {
+          "path": "pages[0].sections[1].items[2].body",
+          "text": "For braids and weave installs, you can bring your own hair."
+        },
+        {
+          "path": "pages[0].sections[1].items[2].title",
+          "text": "Bring your own hair"
+        },
+        {
+          "path": "pages[0].sections[1].eyebrow",
+          "text": "A considered visit"
+        },
+        {
+          "path": "pages[0].sections[1].heading",
+          "text": "A little more ease in your beauty routine"
+        },
+        {
+          "path": "pages[0].sections[1].subheading",
+          "text": "Know what to expect before you arrive."
+        },
+        {
+          "path": "pages[0].sections[2].cta.label",
+          "text": "See all services"
+        },
+        {
+          "path": "pages[0].sections[2].groups[0].items[0].name",
+          "text": "Knotless Braids (medium)"
+        },
+        {
+          "path": "pages[0].sections[2].groups[0].items[0].detail",
+          "text": "About 5 hours"
+        },
+        {
+          "path": "pages[0].sections[2].groups[0].items[0].description",
+          "text": "Neat, mid-back knotless braids. Hair included on request."
+        },
+        {
+          "path": "pages[0].sections[2].groups[0].items[1].name",
+          "text": "Silk Press"
+        },
+        {
+          "path": "pages[0].sections[2].groups[0].items[1].detail",
+          "text": "About 2 hours"
+        },
+        {
+          "path": "pages[0].sections[2].groups[0].items[1].description",
+          "text": "Wash, deep condition and silk press with trim."
+        },
+        {
+          "path": "pages[0].sections[2].groups[0].title",
+          "text": "Hair"
+        },
+        {
+          "path": "pages[0].sections[2].groups[1].items[0].name",
+          "text": "Gel Manicure"
+        },
+        {
+          "path": "pages[0].sections[2].groups[1].items[0].detail",
+          "text": "About 45 minutes"
+        },
+        {
+          "path": "pages[0].sections[2].groups[1].items[0].description",
+          "text": "Shaping, cuticle care and long-lasting gel colour."
+        },
+        {
+          "path": "pages[0].sections[2].groups[1].items[1].name",
+          "text": "Spa Pedicure"
+        },
+        {
+          "path": "pages[0].sections[2].groups[1].items[1].detail",
+          "text": "About 1 hour"
+        },
+        {
+          "path": "pages[0].sections[2].groups[1].items[1].description",
+          "text": "Soak, scrub, massage and polish."
+        },
+        {
+          "path": "pages[0].sections[2].groups[1].title",
+          "text": "Nails"
+        },
+        {
+          "path": "pages[0].sections[2].groups[2].items[0].name",
+          "text": "Soft Glam Makeup"
+        },
+        {
+          "path": "pages[0].sections[2].groups[2].items[0].detail",
+          "text": "About 1 hour"
+        },
+        {
+          "path": "pages[0].sections[2].groups[2].items[0].description",
+          "text": "Natural-looking makeup for events and photoshoots."
+        },
+        {
+          "path": "pages[0].sections[2].groups[2].title",
+          "text": "Makeup"
+        },
+        {
+          "path": "pages[0].sections[2].groups[3].items[0].name",
+          "text": "Bridal Makeup Trial"
+        },
+        {
+          "path": "pages[0].sections[2].groups[3].items[0].detail",
+          "text": "About 2 hours"
+        },
+        {
+          "path": "pages[0].sections[2].groups[3].items[0].description",
+          "text": "A full trial session before your wedding day."
+        },
+        {
+          "path": "pages[0].sections[2].groups[3].title",
+          "text": "Bridal"
+        },
+        {
+          "path": "pages[0].sections[2].eyebrow",
+          "text": "Selected services"
+        },
+        {
+          "path": "pages[0].sections[2].heading",
+          "text": "A first look at the menu"
+        },
+        {
+          "path": "pages[0].sections[3].images[0].alt",
+          "text": "Interior of Glow Beauty Lounge"
+        },
+        {
+          "path": "pages[0].sections[3].images[0].caption",
+          "text": "The lounge"
+        },
+        {
+          "path": "pages[0].sections[3].images[1].alt",
+          "text": "Knotless braids styled at Glow Beauty Lounge"
+        },
+        {
+          "path": "pages[0].sections[3].images[1].caption",
+          "text": "Braids"
+        },
+        {
+          "path": "pages[0].sections[3].images[2].alt",
+          "text": "Nail service at Glow Beauty Lounge"
+        },
+        {
+          "path": "pages[0].sections[3].images[2].caption",
+          "text": "Nails"
+        },
+        {
+          "path": "pages[0].sections[3].images[3].alt",
+          "text": "Makeup look created at Glow Beauty Lounge"
+        },
+        {
+          "path": "pages[0].sections[3].images[3].caption",
+          "text": "Makeup"
+        },
+        {
+          "path": "pages[0].sections[3].images[4].alt",
+          "text": "Bridal beauty service at Glow Beauty Lounge"
+        },
+        {
+          "path": "pages[0].sections[3].images[4].caption",
+          "text": "Bridal"
+        },
+        {
+          "path": "pages[0].sections[3].eyebrow",
+          "text": "In the lounge"
+        },
+        {
+          "path": "pages[0].sections[3].heading",
+          "text": "Hair, nails and bridal details"
+        },
+        {
+          "path": "pages[0].sections[4].items[0].quote",
+          "text": "I was in and out in 2 hours with my knotless braids. No stress, and they look so neat."
+        },
+        {
+          "path": "pages[0].sections[4].items[0].author",
+          "text": "Amina B."
+        },
+        {
+          "path": "pages[0].sections[4].items[1].quote",
+          "text": "My bridal trial was perfect. The makeup artist listened to what I wanted."
+        },
+        {
+          "path": "pages[0].sections[4].items[1].author",
+          "text": "Ifeoma E."
+        },
+        {
+          "path": "pages[0].sections[4].items[2].quote",
+          "text": "The pedicure room is so calm, I fell asleep. Will book again."
+        },
+        {
+          "path": "pages[0].sections[4].items[2].author",
+          "text": "Hauwa S."
+        },
+        {
+          "path": "pages[0].sections[4].eyebrow",
+          "text": "From our clients"
+        },
+        {
+          "path": "pages[0].sections[4].heading",
+          "text": "Their words, in their own voice"
+        },
+        {
+          "path": "pages[0].sections[5].items[0].a",
+          "text": "We work by appointment so nobody waits for hours. Book on WhatsApp."
+        },
+        {
+          "path": "pages[0].sections[5].items[0].q",
+          "text": "Do you take walk-ins?"
+        },
+        {
+          "path": "pages[0].sections[5].items[1].a",
+          "text": "Yes, you can bring your own hair for braids and weave installs."
+        },
+        {
+          "path": "pages[0].sections[5].items[1].q",
+          "text": "Can I bring my own hair?"
+        },
+        {
+          "path": "pages[0].sections[5].eyebrow",
+          "text": "Good to know"
+        },
+        {
+          "path": "pages[0].sections[5].heading",
+          "text": "Before you book"
+        },
+        {
+          "path": "pages[0].sections[6].cta.label",
+          "text": "Book on WhatsApp"
+        },
+        {
+          "path": "pages[0].sections[6].cta.action.message",
+          "text": "Hello, I'd like to book an appointment at Glow Beauty Lounge. Please share availability."
+        },
+        {
+          "path": "pages[0].sections[6].body",
+          "text": "Send us your preferred service on WhatsApp, or ask a question about what to book."
+        },
+        {
+          "path": "pages[0].sections[6].eyebrow",
+          "text": "Make time for your visit"
+        },
+        {
+          "path": "pages[0].sections[6].heading",
+          "text": "Choose your service. We’ll help with the booking."
+        },
+        {
+          "path": "pages[0].sections[6].secondaryCta.label",
+          "text": "Ask a question"
+        },
+        {
+          "path": "pages[0].sections[6].secondaryCta.action.prompt",
+          "text": "I have a question about services or appointment availability."
+        },
+        {
+          "path": "pages[0].sections[7].body",
+          "text": "Plot 24, Aminu Kano Crescent, Wuse 2, Abuja"
+        },
+        {
+          "path": "pages[0].sections[7].eyebrow",
+          "text": "Find us"
+        },
+        {
+          "path": "pages[0].sections[7].heading",
+          "text": "Your visit to Glow"
+        },
+        {
+          "path": "pages[0].description",
+          "text": "Hair, nails, makeup and bridal services by appointment in Wuse 2, Abuja."
+        },
+        {
+          "path": "pages[1].title",
+          "text": "Services and prices"
+        },
+        {
+          "path": "pages[1].sections[0].cta.label",
+          "text": "Book on WhatsApp"
+        },
+        {
+          "path": "pages[1].sections[0].cta.action.message",
+          "text": "Hello, I'd like to book a service at Glow Beauty Lounge. Please share availability."
+        },
+        {
+          "path": "pages[1].sections[0].groups[0].items[0].name",
+          "text": "Knotless Braids (medium)"
+        },
+        {
+          "path": "pages[1].sections[0].groups[0].items[0].detail",
+          "text": "About 5 hours"
+        },
+        {
+          "path": "pages[1].sections[0].groups[0].items[0].description",
+          "text": "Neat knotless braids, mid-back length. Hair included on request."
+        },
+        {
+          "path": "pages[1].sections[0].groups[0].items[1].name",
+          "text": "Weave Install"
+        },
+        {
+          "path": "pages[1].sections[0].groups[0].items[1].detail",
+          "text": "About 3 hours"
+        },
+        {
+          "path": "pages[1].sections[0].groups[0].items[1].description",
+          "text": "Closure or frontal install with sew-in. Bring your own hair or buy from us."
+        },
+        {
+          "path": "pages[1].sections[0].groups[0].items[2].name",
+          "text": "Silk Press"
+        },
+        {
+          "path": "pages[1].sections[0].groups[0].items[2].detail",
+          "text": "About 2 hours"
+        },
+        {
+          "path": "pages[1].sections[0].groups[0].items[2].description",
+          "text": "Wash, deep condition and silk press with trim."
+        },
+        {
+          "path": "pages[1].sections[0].groups[0].items[3].name",
+          "text": "Relaxer Retouch"
+        },
+        {
+          "path": "pages[1].sections[0].groups[0].items[3].detail",
+          "text": "About 2 hours"
+        },
+        {
+          "path": "pages[1].sections[0].groups[0].items[3].description",
+          "text": "Retouch with treatment and style."
+        },
+        {
+          "path": "pages[1].sections[0].groups[0].title",
+          "text": "Hair"
+        },
+        {
+          "path": "pages[1].sections[0].groups[1].items[0].name",
+          "text": "Gel Manicure"
+        },
+        {
+          "path": "pages[1].sections[0].groups[1].items[0].detail",
+          "text": "About 45 minutes"
+        },
+        {
+          "path": "pages[1].sections[0].groups[1].items[0].description",
+          "text": "Shaping, cuticle care and long-lasting gel colour."
+        },
+        {
+          "path": "pages[1].sections[0].groups[1].items[1].name",
+          "text": "Acrylic Full Set"
+        },
+        {
+          "path": "pages[1].sections[0].groups[1].items[1].detail",
+          "text": "About 1 hour 30 minutes"
+        },
+        {
+          "path": "pages[1].sections[0].groups[1].items[1].description",
+          "text": "Full set of acrylic nails with your choice of shape and colour."
+        },
+        {
+          "path": "pages[1].sections[0].groups[1].items[2].name",
+          "text": "Spa Pedicure"
+        },
+        {
+          "path": "pages[1].sections[0].groups[1].items[2].detail",
+          "text": "About 1 hour"
+        },
+        {
+          "path": "pages[1].sections[0].groups[1].items[2].description",
+          "text": "Soak, scrub, massage and polish."
+        },
+        {
+          "path": "pages[1].sections[0].groups[1].title",
+          "text": "Nails"
+        },
+        {
+          "path": "pages[1].sections[0].groups[2].items[0].name",
+          "text": "Soft Glam Makeup"
+        },
+        {
+          "path": "pages[1].sections[0].groups[2].items[0].detail",
+          "text": "About 1 hour"
+        },
+        {
+          "path": "pages[1].sections[0].groups[2].items[0].description",
+          "text": "Natural-looking makeup for events and photoshoots."
+        },
+        {
+          "path": "pages[1].sections[0].groups[2].items[1].name",
+          "text": "Full Glam Makeup"
+        },
+        {
+          "path": "pages[1].sections[0].groups[2].items[1].detail",
+          "text": "About 1 hour 30 minutes"
+        },
+        {
+          "path": "pages[1].sections[0].groups[2].items[1].description",
+          "text": "Full-coverage makeup with lashes."
+        },
+        {
+          "path": "pages[1].sections[0].groups[2].title",
+          "text": "Makeup"
+        },
+        {
+          "path": "pages[1].sections[0].groups[3].items[0].name",
+          "text": "Bridal Makeup Trial"
+        },
+        {
+          "path": "pages[1].sections[0].groups[3].items[0].detail",
+          "text": "About 2 hours"
+        },
+        {
+          "path": "pages[1].sections[0].groups[3].items[0].description",
+          "text": "A full trial session before your wedding day."
+        },
+        {
+          "path": "pages[1].sections[0].groups[3].items[1].name",
+          "text": "Bridal Package"
+        },
+        {
+          "path": "pages[1].sections[0].groups[3].items[1].description",
+          "text": "Bridal makeup, gele or hair styling and a touch-up kit. Call for date availability."
+        },
+        {
+          "path": "pages[1].sections[0].groups[3].title",
+          "text": "Bridal"
+        },
+        {
+          "path": "pages[1].sections[0].eyebrow",
+          "text": "Service menu"
+        },
+        {
+          "path": "pages[1].sections[0].heading",
+          "text": "Choose what feels right"
+        },
+        {
+          "path": "pages[1].sections[1].cta.label",
+          "text": "Book on WhatsApp"
+        },
+        {
+          "path": "pages[1].sections[1].cta.action.message",
+          "text": "Hello, I'd like to book a service at Glow Beauty Lounge. Please share availability."
+        },
+        {
+          "path": "pages[1].sections[1].body",
+          "text": "Tell us what you’d like to book and we’ll help with availability."
+        },
+        {
+          "path": "pages[1].sections[1].eyebrow",
+          "text": "Ready when you are"
+        },
+        {
+          "path": "pages[1].sections[1].heading",
+          "text": "Let’s find a time for your service."
+        },
+        {
+          "path": "pages[1].sections[1].secondaryCta.label",
+          "text": "Ask a question"
+        },
+        {
+          "path": "pages[1].sections[1].secondaryCta.action.prompt",
+          "text": "I have a question about a service or appointment availability."
+        },
+        {
+          "path": "pages[1].description",
+          "text": "Browse the Glow Beauty Lounge service menu, including prices and stated appointment durations."
+        },
+        {
+          "path": "pages[2].title",
+          "text": "Bridal"
+        },
+        {
+          "path": "pages[2].sections[0].image.alt",
+          "text": "Bridal beauty service at Glow Beauty Lounge"
+        },
+        {
+          "path": "pages[2].sections[0].badges[0]",
+          "text": "Bridal makeup"
+        },
+        {
+          "path": "pages[2].sections[0].badges[1]",
+          "text": "Trial session"
+        },
+        {
+          "path": "pages[2].sections[0].eyebrow",
+          "text": "For your wedding day"
+        },
+        {
+          "path": "pages[2].sections[0].heading",
+          "text": "Begin with your bridal trial."
+        },
+        {
+          "path": "pages[2].sections[0].primaryCta.label",
+          "text": "Ask about bridal"
+        },
+        {
+          "path": "pages[2].sections[0].primaryCta.action.message",
+          "text": "Hello, I'd like to ask about bridal services and date availability at Glow Beauty Lounge."
+        },
+        {
+          "path": "pages[2].sections[0].subheading",
+          "text": "Try your bridal makeup ahead of the wedding day, or ask us about the bridal package and date availability."
+        },
+        {
+          "path": "pages[2].sections[0].secondaryCta.label",
+          "text": "Ask a question"
+        },
+        {
+          "path": "pages[2].sections[0].secondaryCta.action.prompt",
+          "text": "I have a question about the bridal trial, package or date availability."
+        },
+        {
+          "path": "pages[2].sections[1].items[0].body",
+          "text": "A full trial session before your wedding day. About 2 hours; NGN 50,000."
+        },
+        {
+          "path": "pages[2].sections[1].items[0].title",
+          "text": "Bridal Makeup Trial"
+        },
+        {
+          "path": "pages[2].sections[1].items[1].body",
+          "text": "Bridal makeup, gele or hair styling and a touch-up kit. Call for date availability."
+        },
+        {
+          "path": "pages[2].sections[1].items[1].title",
+          "text": "Bridal Package"
+        },
+        {
+          "path": "pages[2].sections[1].eyebrow",
+          "text": "Bridal services"
+        },
+        {
+          "path": "pages[2].sections[1].heading",
+          "text": "Plan the look before the day"
+        },
+        {
+          "path": "pages[2].sections[1].subheading",
+          "text": "A trial session and a bridal package are available."
+        },
+        {
+          "path": "pages[2].sections[2].cta.label",
+          "text": "Ask on WhatsApp"
+        },
+        {
+          "path": "pages[2].sections[2].cta.action.message",
+          "text": "Hello, I'd like to ask about bridal services and date availability at Glow Beauty Lounge."
+        },
+        {
+          "path": "pages[2].sections[2].body",
+          "text": "Message us about a trial or ask about date availability for the bridal package."
+        },
+        {
+          "path": "pages[2].sections[2].eyebrow",
+          "text": "Start a conversation"
+        },
+        {
+          "path": "pages[2].sections[2].heading",
+          "text": "Tell us about your bridal plans."
+        },
+        {
+          "path": "pages[2].sections[2].secondaryCta.label",
+          "text": "Ask a question"
+        },
+        {
+          "path": "pages[2].sections[2].secondaryCta.action.prompt",
+          "text": "I have a question about the bridal trial, package or date availability."
+        },
+        {
+          "path": "pages[2].description",
+          "text": "Explore bridal makeup and the trial session available at Glow Beauty Lounge."
+        },
+        {
+          "path": "footer.note",
+          "text": "Wuse 2, Abuja"
+        },
+        {
+          "path": "contact.email",
+          "text": "book@glowlounge.example.com"
+        },
+        {
+          "path": "contact.hours[0].days",
+          "text": "Tue-Sat"
+        },
+        {
+          "path": "contact.hours[0].hours",
+          "text": "9am-7pm"
+        },
+        {
+          "path": "contact.hours[1].days",
+          "text": "Sun"
+        },
+        {
+          "path": "contact.hours[1].hours",
+          "text": "12pm-5pm"
+        },
+        {
+          "path": "contact.phone",
+          "text": "+234 800 000 0002"
+        },
+        {
+          "path": "contact.address",
+          "text": "Plot 24, Aminu Kano Crescent, Wuse 2, Abuja"
+        },
+        {
+          "path": "contact.whatsapp",
+          "text": "2348000000001"
+        },
+        {
+          "path": "headerCta.label",
+          "text": "Book now"
+        },
+        {
+          "path": "headerCta.action.message",
+          "text": "Hello, I'd like to book an appointment at Glow Beauty Lounge. Please share availability."
+        }
+      ],
+      "offerings": [
+        {
+          "name": "Knotless braids",
+          "description": "Neat mid-back braids",
+          "category": "Hair",
+          "kind": "service",
+          "price": 35000,
+          "currency": "NGN",
+          "price_mode": "fixed",
+          "price_note": null,
+          "availability": "in_stock",
+          "images": [
+            "https://picsum.photos/seed/braids/600"
+          ]
+        }
+      ],
+      "photos": [
+        {
+          "url": "https://picsum.photos/seed/glow-braids/1200/800",
+          "source": "site",
+          "alt": null
+        },
+        {
+          "url": "https://picsum.photos/seed/glow-bridal/1200/800",
+          "source": "site",
+          "alt": null
+        },
+        {
+          "url": "https://picsum.photos/seed/glow-lounge-interior/1200/800",
+          "source": "site",
+          "alt": null
+        },
+        {
+          "url": "https://picsum.photos/seed/glow-makeup/1200/800",
+          "source": "site",
+          "alt": null
+        },
+        {
+          "url": "https://picsum.photos/seed/glow-nails/1200/800",
+          "source": "site",
+          "alt": null
+        },
+        {
+          "url": "https://picsum.photos/seed/braids/600",
+          "source": "offering",
+          "alt": null
+        }
+      ]
+    }
+  }
+}

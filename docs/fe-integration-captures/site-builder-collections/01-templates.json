@@ -1,0 +1,175 @@
+{
+  "scenario": "templates",
+  "note": "The ready-made forms to start from.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/templates",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "data": [
+        {
+          "template": "enquiry",
+          "kind": "form",
+          "title": "Send an enquiry",
+          "submit_label": "Send",
+          "success_message": "Thanks, we will reply soon.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "text",
+              "label": "Your name",
+              "required": true,
+              "maxLength": 80
+            },
+            {
+              "name": "email",
+              "type": "email",
+              "label": "Email",
+              "required": false
+            },
+            {
+              "name": "phone",
+              "type": "phone",
+              "label": "Phone or WhatsApp",
+              "required": false
+            },
+            {
+              "name": "message",
+              "type": "textarea",
+              "label": "Your message",
+              "required": true
+            }
+          ],
+          "key": "enquiry"
+        },
+        {
+          "template": "quote_request",
+          "kind": "form",
+          "title": "Request a quote",
+          "submit_label": "Request a quote",
+          "success_message": "Thanks, we will send you a quote soon.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "text",
+              "label": "Your name",
+              "required": true,
+              "maxLength": 80
+            },
+            {
+              "name": "phone",
+              "type": "phone",
+              "label": "Phone or WhatsApp",
+              "required": true
+            },
+            {
+              "name": "email",
+              "type": "email",
+              "label": "Email",
+              "required": false
+            },
+            {
+              "name": "details",
+              "type": "textarea",
+              "label": "What do you need?",
+              "required": true
+            },
+            {
+              "name": "needed_by",
+              "type": "date",
+              "label": "Needed by",
+              "required": false
+            }
+          ],
+          "key": "quote"
+        },
+        {
+          "template": "booking_request",
+          "kind": "form",
+          "title": "Request a booking",
+          "submit_label": "Request a booking",
+          "success_message": "Thanks, we will confirm your booking soon.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "text",
+              "label": "Your name",
+              "required": true,
+              "maxLength": 80
+            },
+            {
+              "name": "phone",
+              "type": "phone",
+              "label": "Phone or WhatsApp",
+              "required": true
+            },
+            {
+              "name": "date",
+              "type": "date",
+              "label": "Preferred date",
+              "required": true
+            },
+            {
+              "name": "guests",
+              "type": "number",
+              "label": "Number of people",
+              "required": false
+            },
+            {
+              "name": "notes",
+              "type": "textarea",
+              "label": "Anything we should know?",
+              "required": false
+            }
+          ],
+          "key": "booking"
+        },
+        {
+          "template": "order",
+          "kind": "order",
+          "title": "Place an order",
+          "submit_label": "Place order",
+          "success_message": "Thanks, we got your order and will confirm it on WhatsApp.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "text",
+              "label": "Your name",
+              "required": true,
+              "maxLength": 80
+            },
+            {
+              "name": "phone",
+              "type": "phone",
+              "label": "WhatsApp number",
+              "required": true
+            },
+            {
+              "name": "items",
+              "type": "textarea",
+              "label": "What would you like?",
+              "required": true
+            },
+            {
+              "name": "address",
+              "type": "text",
+              "label": "Delivery address",
+              "required": false,
+              "maxLength": 300
+            }
+          ],
+          "key": "order"
+        }
+      ]
+    }
+  }
+}

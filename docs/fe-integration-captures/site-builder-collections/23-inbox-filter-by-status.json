@@ -1,0 +1,41 @@
+{
+  "scenario": "inbox-filter-by-status",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/entries?status=in_progress",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "data": [
+        {
+          "id": "81ffcbd6-2425-4243-888a-5b3582e365a0",
+          "collection_key": "enquiry",
+          "collection_title": "Send an enquiry",
+          "status": "in_progress",
+          "source": "form",
+          "page": "/contact",
+          "note": "Called her, quote sent",
+          "is_test": false,
+          "fields": {
+            "name": "Ada Example",
+            "email": "ada@example.com",
+            "message": "Do you do weddings?"
+          },
+          "created_at": "2026-12-19T00:35:11.156229+00:00",
+          "status_changed_at": "2026-12-19T00:35:11.351183+00:00",
+          "expires_at": "2027-12-19T00:35:11.155001+00:00"
+        }
+      ],
+      "next_cursor": null
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "scenario": "other-tenant-cannot-read",
+  "note": "Another tenant's site is 404, as if it did not exist.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/entries",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "site_not_found",
+      "message": "Site not found"
+    }
+  }
+}

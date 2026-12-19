@@ -10,7 +10,7 @@ Sources today:
   contact and hours live in the spec; testimonials are curated in the spec). They are returned
   empty (`items: []`, `hours: null`, every contact field `null`), which the contract defines as
   "fall back to the spec". Adding a store later changes this module only.
-* `collections`: `[]` until form collections exist (public-api.md section 4).
+* `collections`: the site's active form definitions (`site_collections`, public-api.md section 4).
 """
 
 from __future__ import annotations
@@ -22,6 +22,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.site_builder.collections import bound_collections
 from app.db.models.offering import (
     Offering,
     OfferingAvailability,
@@ -98,7 +99,9 @@ def offerings_bound(db: Session, tenant_id: UUID, fallback_currency: str | None)
     ]
 
 
-def bound_data(db: Session, tenant_id: UUID, spec: dict[str, Any] | None) -> dict[str, Any]:
+def bound_data(
+    db: Session, tenant_id: UUID, spec: dict[str, Any] | None, site_id: UUID | None = None
+) -> dict[str, Any]:
     currency = ((spec or {}).get("meta") or {}).get("currency")
     return {
         "offerings": offerings_bound(db, tenant_id, currency),
@@ -112,5 +115,5 @@ def bound_data(db: Session, tenant_id: UUID, spec: dict[str, Any] | None) -> dic
             "geo": None,
             "social": [],
         },
-        "collections": [],
+        "collections": bound_collections(db, site_id) if site_id else [],
     }

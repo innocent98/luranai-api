@@ -1,0 +1,22 @@
+{
+  "scenario": "export-lapsed-after-grace",
+  "note": "SEEDED: cancelled 20 days ago. The export is refused; nothing was deleted.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/export?format=json",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 403,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "export_unavailable",
+      "message": "Your plan no longer includes this site and the grace period has ended. Upgrade to export it; nothing has been deleted."
+    }
+  }
+}

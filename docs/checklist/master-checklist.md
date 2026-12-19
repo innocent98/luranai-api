@@ -762,6 +762,19 @@ Docs: SOP `docs/sop/site_builder_edit.md`; FE guide `docs/fe-integration-guide-s
 - [ ] Design-quality scoring of AI edits (needs renderer screenshots and raters)
 - [ ] Opus review of the edit guard, prompt, caps and endpoints (lead)
 
+## Site Builder, collections and inbox (B5-1) — BUILT 2026-12-19 on `feature/site-builder-collections` (off `develop`), PR to `develop`
+Docs: SOP `docs/sop/site_builder_collections.md`; FE guide `docs/fe-integration-guide-site-builder-collections.md` (32 live captures).
+- [x] Migration `sb22_site_collections` (`site_collections`, `site_entries`), round trip tested
+- [x] Forms per site (templates: enquiry, quote, booking, order; custom fields; 8 field types), renderer gets them in `bound.collections`
+- [x] Public submit endpoint exactly per `public-api.md` s4: honeypot, too-fast, 16 KiB cap, host check, 5/min + 30/day per visitor + 200/day per form, idempotency, encrypted payload, hashed IP, no PII in logs
+- [x] Owner inbox (tenant admin): list with cursor pagination and filters, status workflow, private note, record WhatsApp/manual entries, CSV/JSON export, delete entry/form
+- [x] Retention: per-form `retention_days` (7..3650), daily purge cron
+- [x] Owner content export `GET /sites/{id}/export` (zip/json: text, offerings, photo list; plan active or inside the 14-day grace; no rendered copy) — SOP `docs/sop/site_builder_content_export.md`, FE guide `docs/fe-integration-guide-site-builder-content-export.md`
+- [ ] **Opus review** of collections / PII / public submit (lead)
+- [x] Opus review of #285 fixed on the branch (2026-12-19): form cap charged only for stored entries, IPv6 /64 visitors, fail-closed form limiter and owner notice, spam out of the cap and purged at 30 days, retention change rewrites expiry, 422 for nested JSON, export grace clock, dedupe time bucket, export rate limit and streaming, derived IP-hash key, form delete ungated
+- [ ] Owner notification when an entry arrives (e-mail / WhatsApp); Turnstile; per-plan limits on forms and entries (follow-ups, not built)
+- [ ] AI configures forms from the brief (Phase 5 later item)
+
 ## Site Builder, public API (B4) — BUILT 2026-12-19 on `feature/site-builder-public-api` (off `develop`), PR open, NOT merged
 Docs: SOP `docs/sop/site_builder_public_api.md`; FE guide `docs/fe-integration-guide-site-builder-public-api.md` (30 live captures against the real API, worker and a stand-in renderer). No model calls. Ships dark with the rest of the builder.
 - [x] Renderer routes (`X-Renderer-Key`, two keys, public error envelope, 600/min per key): `GET /public/sites/by-host` (published / unpublished / suspended, ETag + 304, host normalisation), `GET /public/sites/{id}/hosts`, `GET /public/sites/{id}/versions/{vid}`

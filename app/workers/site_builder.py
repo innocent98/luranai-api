@@ -106,6 +106,21 @@ async def sweep_site_plan_lapses(ctx: dict) -> dict[str, int]:
     return await asyncio.to_thread(_sweep_sync)
 
 
+def _purge_entries_sync() -> int:
+    from app.site_builder.collections import CollectionService
+
+    db = SessionLocal()
+    try:
+        return CollectionService(db).purge_expired()
+    finally:
+        db.close()
+
+
+async def purge_expired_site_entries(ctx: dict) -> int:
+    """Daily retention: delete form entries older than their form's retention period."""
+    return await asyncio.to_thread(_purge_entries_sync)
+
+
 class WorkerSettings:
     functions = [
         run_site_generation,
@@ -119,6 +134,7 @@ class WorkerSettings:
     cron_jobs = [
         cron(reap_stalled_site_jobs, minute={0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55}),
         cron(sweep_site_plan_lapses, minute={3, 13, 23, 33, 43, 53}),
+        cron(purge_expired_site_entries, hour={2}, minute={17}),
     ]
     queue_name = settings.SITE_BUILDER_QUEUE_NAME
     redis_settings = RedisSettings.from_dsn(settings.REDIS_URL)

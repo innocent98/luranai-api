@@ -1,0 +1,25 @@
+{
+  "scenario": "create-form-duplicate-key",
+  "note": "A key is unique per site.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    },
+    "body": {
+      "template": "enquiry"
+    }
+  },
+  "response": {
+    "status": 409,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "collection_exists",
+      "message": "This site already has a form with that key."
+    }
+  }
+}

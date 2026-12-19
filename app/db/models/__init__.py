@@ -121,6 +121,14 @@ from app.db.models.site import (
     VersionAuthor,
     VersionSource,
 )
+from app.db.models.site_collection import (
+    CollectionKind,
+    CollectionStatus,
+    EntrySource,
+    EntryStatus,
+    SiteCollection,
+    SiteEntry,
+)
 from app.db.models.kb_writer_usage import KbWriterUsage
 from app.db.models.sales_agent_config import TenantSalesAgentConfig
 from app.db.models.visit_analytics import DailyVisit
@@ -295,6 +303,12 @@ __all__ = [
     "SitePendingAssetDeletion",
     "SiteRetiredSlug",
     "SiteReport",
+    "CollectionKind",
+    "CollectionStatus",
+    "EntrySource",
+    "EntryStatus",
+    "SiteCollection",
+    "SiteEntry",
     "VersionAuthor",
     "VersionSource",
     "SiteJobKind",
