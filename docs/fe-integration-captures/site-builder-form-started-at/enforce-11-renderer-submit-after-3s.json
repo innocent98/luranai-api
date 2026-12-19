@@ -1,0 +1,25 @@
+{
+  "scenario": "renderer-submit-after-3s",
+  "mode": "enforce",
+  "note": "The same signed time, sent 3 seconds later: stored. (Renderer JavaScript HMAC verified by the API's Python.)",
+  "request": {
+    "method": "POST",
+    "path": "/_luran/forms/enquiry",
+    "headers": {
+      "Host": "glow-salon.localhost"
+    },
+    "body": "<the form's fields, startedAt from the capture above, page>"
+  },
+  "response": {
+    "status": 202,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json"
+    },
+    "body": {
+      "status": "received",
+      "message": "Thanks, we will reply soon."
+    }
+  },
+  "entries_stored_by_this_request": 1
+}

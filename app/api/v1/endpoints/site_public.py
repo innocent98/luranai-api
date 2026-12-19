@@ -353,6 +353,41 @@ async def _take(limiter, identifier: str) -> bool:
         return True
 
 
+def _looks_automatic(started_at: str | None, site, collection, now: datetime) -> bool:
+    """True when the entry should be dropped silently (the same 202 as a real one, so a bot learns nothing).
+
+    A validly signed `startedAt` is trusted: shown under 2 seconds ago is a bot. In `monitor` mode (the
+    default, while the renderer that signs is rolling out) nothing else changes: a legacy ISO time stays
+    advisory, and a value that LOOKS signed but fails (tampered, another form's, future, too old) is only
+    logged, so a key mismatch between the two deployments shows up in the log and does not lose entries.
+    In `enforce` mode only a valid, fresh, old-enough signed value counts as a person."""
+    reason, _age = collections.started_at_verdict(
+        started_at,
+        site_id=str(site.id),
+        form_key=collection.key,
+        renderer_keys=_configured_keys(),
+        now=now,
+    )
+    enforce = settings.SITE_FORM_STARTED_AT_MODE == "enforce"
+    if reason in ("invalid", "future", "expired") or (reason == "unsigned" and enforce):
+        # No visitor data: a site, a form and a reason. (`unsigned` is routine from an older renderer or a bot.)
+        (logger.info if reason == "unsigned" else logger.warning)(
+            "form startedAt {}: site={} form={} mode={}",
+            reason,
+            site.id,
+            collection.key,
+            settings.SITE_FORM_STARTED_AT_MODE,
+        )
+    if reason == "ok":
+        return False
+    if reason == "too_fast":
+        return True
+    if enforce:
+        return True
+    # monitor: signed-but-bad and unsigned values keep today's advisory rule on a readable ISO time
+    return collections.too_fast(started_at, now)
+
+
 @router.post("/{site_id}/collections/{key}/entries")
 async def submit_entry(
     site_id: str,
@@ -382,7 +417,7 @@ async def submit_entry(
 
     received = {"status": "received", "message": collection.success_message}
     now = datetime.now(UTC)
-    if submit.hp or collections.too_fast(submit.started_at, now):
+    if submit.hp or _looks_automatic(submit.started_at, site, collection, now):
         return JSONResponse(received, status_code=202, headers=_NO_STORE)
 
     payload, errors = collections.validate_submission(collection.fields, submit.fields)
