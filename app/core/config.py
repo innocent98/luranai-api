@@ -387,9 +387,17 @@ class Settings(BaseSettings):
     SITE_DOMAIN_CHECK_PER_HOUR: int = 60
     SITE_DOMAIN_CHECK_COOLDOWN_S: int = 10
     # After a served domain is removed, only its former tenant may claim it again; this long (0 =
-    # for good, like a published address). A removal while the site has open or actioned abuse
-    # reports holds the domain for everyone until staff clear the hold.
-    SITE_DOMAIN_RETIRE_HOLD_DAYS: int = 0
+    # for good, like a published address; an explicit choice, the default is finite so a sold or
+    # expired domain does not lock its next owner out for ever). A site that was taken down
+    # (suspended) or had a report actioned holds the domain for everyone, with no end, until staff
+    # clear the hold. A hold created because the proof lapsed always ends: after this many days, or
+    # `SITE_DOMAIN_LAPSE_HOLD_DAYS` when the setting above is 0.
+    SITE_DOMAIN_RETIRE_HOLD_DAYS: int = 60
+    SITE_DOMAIN_LAPSE_HOLD_DAYS: int = 60
+    # One check holds no database lock while it talks to DNS or the edge; this caps how long it may
+    # wait for them in total (seconds), and how many a tenant may have running at once per process.
+    SITE_DOMAIN_CHECK_BUDGET_S: float = 8.0
+    SITE_DOMAIN_CHECKS_IN_FLIGHT_PER_TENANT: int = 2
     # The ownership proof (the TXT record) must stay in place. A domain whose proof has been missing
     # this many days stops being served (its owner may have lost the domain).
     SITE_DOMAIN_PROOF_GRACE_DAYS: int = 7

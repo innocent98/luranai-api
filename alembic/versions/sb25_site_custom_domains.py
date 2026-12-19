@@ -62,6 +62,14 @@ NEW_COLUMNS = (
         "check_count",
         lambda: sa.Column("check_count", sa.Integer(), nullable=False, server_default="0"),
     ),
+    (
+        "next_check_at",
+        lambda: sa.Column("next_check_at", sa.DateTime(timezone=True), nullable=True),
+    ),
+    (
+        "check_failures",
+        lambda: sa.Column("check_failures", sa.Integer(), nullable=False, server_default="0"),
+    ),
     ("failure_code", lambda: sa.Column("failure_code", sa.String(40), nullable=True)),
     ("dns_report", lambda: sa.Column("dns_report", postgresql.JSONB(), nullable=True)),
 )
@@ -125,6 +133,16 @@ def upgrade() -> None:
             postgresql_where=sa.text(LIVE),
         )
 
+    # 3b) a hostname is a plain lowercase name: no trailing dot, no stray characters
+    if "ck_site_domains_hostname_shape" not in _checks(bind):
+        op.create_check_constraint(
+            "ck_site_domains_hostname_shape",
+            "site_domains",
+            "hostname ~ '^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$'",
+        )
+    if "ix_site_domains_next_check" not in indexes:
+        op.create_index("ix_site_domains_next_check", "site_domains", ["next_check_at"])
+
     # 4) the hold on removed, once-served domains
     if "site_retired_domains" not in set(sa.inspect(bind).get_table_names()):
         op.create_table(
@@ -168,7 +186,13 @@ def downgrade() -> None:
         ) ranked WHERE d.id = ranked.id AND ranked.rn > 1
         """)
     indexes = _indexes(bind, "site_domains")
-    for name in ("uq_site_domains_tenant_hostname_live", "uq_site_domains_bound_hostname"):
+    if "ck_site_domains_hostname_shape" in _checks(bind):
+        op.drop_constraint("ck_site_domains_hostname_shape", "site_domains", type_="check")
+    for name in (
+        "ix_site_domains_next_check",
+        "uq_site_domains_tenant_hostname_live",
+        "uq_site_domains_bound_hostname",
+    ):
         if name in indexes:
             op.drop_index(name, table_name="site_domains")
     op.drop_index("ix_site_domains_hostname", table_name="site_domains")

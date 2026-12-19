@@ -72,6 +72,8 @@ def test_upgrade_downgrade_round_trip(scratch_db):
         "proof_lost_at",
         "removed_at",
         "check_count",
+        "next_check_at",
+        "check_failures",
         "failure_code",
         "dns_report",
     ):
@@ -92,8 +94,16 @@ def test_upgrade_downgrade_round_trip(scratch_db):
             _domain(conn, tenant, site, f"ok{n}.example.ng", status)
     with pytest.raises(IntegrityError), scratch_db.begin() as conn:
         _domain(conn, tenant, site, "bad.example.ng", "pending")
+    # a hostname is a plain lowercase name
+    for bad in ("trailing.example.ng.", "has space.example.ng", "-lead.example.ng"):
+        with pytest.raises(IntegrityError), scratch_db.begin() as conn:
+            _domain(conn, tenant, site, bad, "pending_dns")
 
     command.downgrade(cfg, PRIOR)
+    assert "ix_site_domains_next_check" not in _indexes(scratch_db)
+    assert "ck_site_domains_hostname_shape" not in {
+        c["name"] for c in inspect(scratch_db).get_check_constraints("site_domains")
+    }
     assert "site_retired_domains" not in inspect(scratch_db).get_table_names()
     assert "is_apex" not in _cols(scratch_db, "site_domains")
     assert _indexes(scratch_db)["ix_site_domains_hostname"]["unique"]

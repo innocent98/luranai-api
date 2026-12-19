@@ -167,3 +167,28 @@ def test_the_http_endpoint_answers_422_with_the_code_and_creates_nothing(
     from app.db.models.site import SiteDomain
 
     assert db_session.query(SiteDomain).filter_by(tenant_id=tenant.id).count() == 0
+
+
+# --- IDNA 2008 / UTS 46 (what browsers send), deviation characters refused ---------------------------
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        ("xn--fa-hia.de", "xn--fa-hia.de"),
+        ("bücher.de", "xn--bcher-kva.de"),
+        ("BÜCHER.DE", "xn--bcher-kva.de"),
+        ("www.mamakitchen.ng", "www.mamakitchen.ng"),
+    ],
+)
+def test_normalise_host_matches_what_browsers_send(raw, expected):
+    from app.site_builder.hosts import normalise_host
+
+    assert normalise_host(raw) == expected
+
+
+@pytest.mark.parametrize("raw", ["faß.de", "σας.gr", "a\u200db.com", "a\u200cb.com", "ẞ.de"])
+def test_deviation_characters_are_refused_not_silently_changed(raw):
+    from app.site_builder.hosts import normalise_host
+
+    assert normalise_host(raw) is None  # IDNA 2003 would turn faß.de into fass.de: a different name

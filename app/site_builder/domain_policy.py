@@ -27,6 +27,7 @@ from functools import lru_cache
 from urllib.parse import urlparse
 from uuid import UUID
 
+import idna
 import tldextract
 
 from app.core.config import settings
@@ -182,6 +183,6 @@ def clean(raw: str | None, tenant_id: UUID | str | None = None) -> str:
 
 def _to_unicode(host: str) -> str:
     try:
-        return host.encode("ascii").decode("idna")
-    except UnicodeError:
+        return idna.decode(host)
+    except (idna.IDNAError, UnicodeError):
         return host

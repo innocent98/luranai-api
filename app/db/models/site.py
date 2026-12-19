@@ -293,7 +293,12 @@ class SiteDomain(Base, UUIDMixin, TimestampMixin):
     __tablename__ = "site_domains"
     __table_args__ = (
         CheckConstraint("hostname = lower(hostname)", name="ck_site_domains_lower"),
+        # no trailing dot, no stray characters (a defence in depth below the application's rules)
+        CheckConstraint(
+            r"hostname ~ '^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$'", name="ck_site_domains_hostname_shape"
+        ).ddl_if(dialect="postgresql"),
         Index("ix_site_domains_hostname", "hostname"),
+        Index("ix_site_domains_next_check", "next_check_at"),
         Index("ix_site_domains_site", "site_id"),
         Index(
             "uq_site_domains_bound_hostname",
@@ -350,6 +355,12 @@ class SiteDomain(Base, UUIDMixin, TimestampMixin):
     proof_lost_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     check_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    # The background sweep looks at a row when this has passed (NULL = now). It is written BEFORE a
+    # check runs, so a row that keeps failing cannot sit at the head of the queue and starve the rest.
+    next_check_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    check_failures: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
     failure_code: Mapped[str | None] = mapped_column(String(40), nullable=True)
     failure_reason: Mapped[str | None] = mapped_column(String(240), nullable=True)
     # What the last check saw (for the owner's screen): {"proof": bool, "routing": bool, ...}.

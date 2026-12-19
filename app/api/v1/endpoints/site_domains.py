@@ -113,6 +113,7 @@ def check_domain(
     user: UserResponse = Depends(get_current_tenant_admin),
 ):
     """Look at the DNS now and move the domain as far along as it can go."""
+    account_state.require_active(db, user.tenant_id, user.id)
     SiteService(db).get(user.tenant_id, site_id)
     row = domains.DomainService(db).check(user.tenant_id, site_id, domain_id, _actor(user))
     return {"data": domains.view(row)}
