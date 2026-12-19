@@ -1,7 +1,7 @@
 """Site Builder abuse reports: count of reports dropped past a site's daily allowance
 
 Revision ID: sb23_site_report_overflow
-Revises: sb21_site_public_api
+Revises: sb22_site_collections
 Create Date: 2026-12-19
 
 Docs: docs/sop/site_builder_abuse_gates.md.
@@ -21,7 +21,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "sb23_site_report_overflow"
-down_revision: str | Sequence[str] | None = "sb21_site_public_api"
+down_revision: str | Sequence[str] | None = "sb22_site_collections"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

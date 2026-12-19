@@ -1,0 +1,34 @@
+{
+  "scenario": "submit-bad-renderer-key",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/public/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/enquiry/entries",
+    "headers": {
+      "X-Renderer-Key": "<renderer-key-placeholder>",
+      "X-Luran-Client-Ip": "203.0.113.50",
+      "X-Luran-Host": "glow-salon-4.sites.example.test"
+    },
+    "body": {
+      "fields": {
+        "name": "A",
+        "message": "m"
+      },
+      "startedAt": "2026-12-18T10:14:12Z",
+      "page": "/contact"
+    }
+  },
+  "response": {
+    "status": 401,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "error": {
+        "code": "unauthorized",
+        "message": "Missing or invalid renderer key."
+      }
+    }
+  }
+}

@@ -1,0 +1,906 @@
+# Site Builder: forms and the inbox (B5, collections) — frontend integration guide
+
+Every request and response below is copied from a REAL response captured against the running app
+(`scripts/capture_site_collections.py`, files in `docs/fe-integration-captures/site-builder-collections/`).
+Names, emails and phone numbers are obviously fake placeholders. Where something could not be exercised
+live it is marked **NOT LIVE** and says where the shape came from. See the verification table at the end.
+
+## 1. What this is
+
+A site owner adds **forms** to their website (an enquiry, a quote or booking request, an order sheet).
+Visitors fill them in on the published site; the **renderer** posts each submission to the API; the entry lands in
+the owner's **inbox** in the dashboard, where they move it through a status workflow, add a private note,
+export it, or delete it. Owners can also record an entry by hand (for example an order taken on WhatsApp).
+
+Two audiences:
+
+| Who | Calls | Auth |
+|---|---|---|
+| Dashboard (FE) | `/api/v1/sites/{siteId}/collections...` and `/entries...` | the owner's JWT, **tenant admin only** (entries are customers' personal data; agents and viewers get 403) |
+| Renderer (server) | `POST /api/v1/public/sites/{siteId}/collections/{key}/entries` | `X-Renderer-Key`; the FE never calls it |
+
+The tenant API answers with `{ "data": ... }`; its errors are flat `{ "code", "message", ... }`. The renderer endpoint
+answers with the public envelope `{ "error": { "code", "message", "details"? } }` (luran-sites `docs/public-api.md` section 4).
+
+## 2. Forms (dashboard)
+
+`GET /sites/{siteId}/collections/templates` lists ready-made forms (`enquiry`, `quote_request`, `booking_request`, `order`).
+Creating from a template needs only `{"template": "enquiry"}`; you can override `key`, `title`, `submit_label`,
+`success_message`, `fields` and `retention_days`, or send your own `fields` with no template.
+
+*Capture `01-templates.json`. The ready-made forms to start from.*
+
+```
+GET /api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/templates
+Authorization: <jwt-placeholder>
+
+HTTP 200
+content-type: application/json
+{
+  "data": [
+    {
+      "template": "enquiry",
+      "kind": "form",
+      "title": "Send an enquiry",
+      "submit_label": "Send",
+      "success_message": "Thanks, we will reply soon.",
+      "key": "enquiry",
+      "fields": "4 fields"
+    },
+    {
+      "template": "quote_request",
+      "kind": "form",
+      "title": "Request a quote",
+      "submit_label": "Request a quote",
+      "success_message": "Thanks, we will send you a quote soon.",
+      "key": "quote",
+      "fields": "5 fields"
+    },
+    {
+      "template": "booking_request",
+      "kind": "form",
+      "title": "Request a booking",
+      "submit_label": "Request a booking",
+      "success_message": "Thanks, we will confirm your booking soon.",
+      "key": "booking",
+      "fields": "5 fields"
+    },
+    {
+      "template": "order",
+      "kind": "order",
+      "title": "Place an order",
+      "submit_label": "Place order",
+      "success_message": "Thanks, we got your order and will confirm it on WhatsApp.",
+      "key": "order",
+      "fields": "4 fields"
+    }
+  ]
+}
+```
+
+*Capture `02-create-form-from-template.json`. Creates the form `enquiry` with the template's fields.*
+
+```
+POST /api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections
+Authorization: <jwt-placeholder>
+{"template": "enquiry"}
+
+HTTP 201
+content-type: application/json
+{
+  "data": {
+    "id": "1192791a-2817-43ec-9d02-367c1c6b04dd",
+    "site_id": "409821bb-2439-4289-8de2-0c47b5891e29",
+    "key": "enquiry",
+    "kind": "form",
+    "title": "Send an enquiry",
+    "submit_label": "Send",
+    "success_message": "Thanks, we will reply soon.",
+    "fields": [
+      {
+        "name": "name",
+        "type": "text",
+        "label": "Your name",
+        "required": true,
+        "maxLength": 80
+      },
+      {
+        "name": "email",
+        "type": "email",
+        "label": "Email",
+        "required": false,
+        "maxLength": 254
+      },
+      {
+        "name": "phone",
+        "type": "phone",
+        "label": "Phone or WhatsApp",
+        "required": false,
+        "maxLength": 30
+      },
+      {
+        "name": "message",
+        "type": "textarea",
+        "label": "Your message",
+        "required": true,
+        "maxLength": 2000
+      }
+    ],
+    "status": "active",
+    "retention_days": 365,
+    "entry_counts": {},
+    "created_at": "2026-12-19T00:35:11.005379+00:00",
+    "updated_at": "2026-12-19T00:35:11.005379+00:00"
+  }
+}
+```
+
+**Field definitions** (the same shape the renderer receives): `name` (lowercase letters, digits, `_`, starts with a letter, unique in the form),
+`type` (`text | textarea | email | phone | select | checkbox | number | date`), `label`, `required`, `maxLength` (text-like types;
+defaults 200 / 2000 / 254 / 30, hard caps 1000 / 5000), `choices` (select only, 1-20 items of up to 80 characters). At most 20 fields per form
+and 10 forms per site. `retention_days` is 7 to 3650 (default 365): entries older than that are deleted automatically. Shortening or lengthening it applies to entries already stored (their `expires_at` is recomputed from when they arrived), so shortening it can delete old entries at the next nightly job.
+
+*Capture `03-create-form-duplicate-key.json`. A key is unique per site.*
+
+```
+POST /api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections
+Authorization: <jwt-placeholder>
+{"template": "enquiry"}
+
+HTTP 409
+content-type: application/json
+{
+  "code": "collection_exists",
+  "message": "This site already has a form with that key."
+}
+```
+
+*Capture `04-create-form-bad-field.json`. Field names are lowercase identifiers.*
+
+```
+POST /api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections
+Authorization: <jwt-placeholder>
+{"key": "bad", "fields": [{"name": "Name", "type": "text", "label": "x"}]}
+
+HTTP 422
+content-type: application/json
+{
+  "code": "validation_failed",
+  "message": "fields: 'Name' is not a valid field name (lowercase letters, digits, _)",
+  "field": "fields"
+}
+```
+
+`GET /sites/{siteId}/collections` lists the forms with `entry_counts` per status; `PATCH /sites/{siteId}/collections/{key}` changes
+`title`, `submit_label`, `success_message`, `fields`, `retention_days` or `status` (`active | archived`; an archived form leaves the site
+and stops taking entries, old entries stay readable). The `key` never changes. Changing a form purges the renderer's cache.
+
+*Capture `26-collections-with-counts.json`.*
+
+```
+GET /api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections
+Authorization: <jwt-placeholder>
+
+HTTP 200
+content-type: application/json
+{
+  "data": [
+    {
+      "id": "1192791a-2817-43ec-9d02-367c1c6b04dd",
+      "site_id": "409821bb-2439-4289-8de2-0c47b5891e29",
+      "key": "enquiry",
+      "kind": "form",
+      "title": "Send an enquiry",
+      "submit_label": "Send",
+      "success_message": "Thanks, we will reply soon.",
+      "status": "active",
+      "retention_days": 365,
+      "entry_counts": {
+        "in_progress": 1,
+        "new": 5
+      },
+      "created_at": "2026-12-19T00:35:11.005379+00:00",
+      "updated_at": "2026-12-19T00:35:11.005379+00:00"
+    },
+    {
+      "id": "d854fd03-8a85-4b3a-9262-87bb4b7e20b3",
+      "site_id": "409821bb-2439-4289-8de2-0c47b5891e29",
+      "key": "order",
+      "kind": "order",
+      "title": "Place an order",
+      "submit_label": "Place order",
+      "success_message": "Thanks, we got your order and will confirm it on WhatsApp.",
+      "status": "active",
+      "retention_days": 90,
+      "entry_counts": {
+        "new": 1
+      },
+      "created_at": "2026-12-19T00:35:11.115961+00:00",
+      "updated_at": "2026-12-19T00:35:11.115961+00:00"
+    }
+  ]
+}
+```
+
+*Capture `31-form-update.json`.*
+
+```
+PATCH /api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/enquiry
+Authorization: <jwt-placeholder>
+{"title": "Ask us anything", "retention_days": 30}
+
+HTTP 200
+content-type: application/json
+{
+  "data": {
+    "id": "1192791a-2817-43ec-9d02-367c1c6b04dd",
+    "site_id": "409821bb-2439-4289-8de2-0c47b5891e29",
+    "key": "enquiry",
+    "kind": "form",
+    "title": "Ask us anything",
+    "submit_label": "Send",
+    "success_message": "Thanks, we will reply soon.",
+    "status": "active",
+    "retention_days": 30,
+    "entry_counts": {},
+    "created_at": "2026-12-19T00:35:11.005379+00:00",
+    "updated_at": "2026-12-19T00:35:11.437217+00:00"
+  }
+}
+```
+
+*Capture `32-form-delete-with-entries.json`. Deletes the form and every entry sent to it.*
+
+```
+DELETE /api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/order
+Authorization: <jwt-placeholder>
+
+HTTP 200
+content-type: application/json
+{
+  "data": {
+    "deleted": true,
+    "entries_deleted": 1
+  }
+}
+```
+
+
+**UX consequence (instruct the user before deleting):** deleting a form deletes **every entry ever sent to it**, immediately, with no undo.
+Show the count (`entry_counts`) in the confirmation. Deleting a single entry (`DELETE /entries/{id}`) is just as final.
+
+## 3. What the renderer receives
+
+`GET /public/sites/by-host` now carries the site's active forms in `bound.collections` (before this release it was always `[]`):
+
+*Capture `06-by-host-serves-the-forms.json`. `bound.collections` is what the renderer builds the form blocks from.*
+
+```
+GET /api/v1/public/sites/by-host?host=glow-salon-4.sites.example.test
+X-Renderer-Key: <renderer-key-placeholder>
+
+HTTP 200
+cache-control: no-cache
+content-type: application/json
+{
+  "bound": {
+    "collections": [
+      {
+        "key": "enquiry",
+        "title": "Send an enquiry",
+        "submitLabel": "Send",
+        "successMessage": "Thanks, we will reply soon.",
+        "fields": [
+          {
+            "name": "name",
+            "type": "text",
+            "label": "Your name",
+            "required": true,
+            "maxLength": 80
+          },
+          {
+            "name": "email",
+            "type": "email",
+            "label": "Email",
+            "required": false,
+            "maxLength": 254
+          },
+          {
+            "name": "phone",
+            "type": "phone",
+            "label": "Phone or WhatsApp",
+            "required": false,
+            "maxLength": 30
+          },
+          {
+            "name": "message",
+            "type": "textarea",
+            "label": "Your message",
+            "required": true,
+            "maxLength": 2000
+          }
+        ]
+      },
+      {
+        "key": "order",
+        "title": "Place an order",
+        "submitLabel": "Place order",
+        "successMessage": "Thanks, we got your order and will confirm it on WhatsApp.",
+        "fields": [
+          {
+            "name": "name",
+            "type": "text",
+            "label": "Your name",
+            "required": true,
+            "maxLength": 80
+          },
+          {
+            "name": "phone",
+            "type": "phone",
+            "label": "WhatsApp number",
+            "required": true,
+            "maxLength": 30
+          },
+          {
+            "name": "items",
+            "type": "textarea",
+            "label": "What would you like?",
+            "required": true,
+            "maxLength": 2000
+          },
+          {
+            "name": "address",
+            "type": "text",
+            "label": "Delivery address",
+            "required": false,
+            "maxLength": 300
+          }
+        ]
+      }
+    ]
+  },
+  "...": "the rest of the by-host body is unchanged"
+}
+```
+
+## 4. The public submit endpoint (renderer only; the FE documents it so the form block and the dashboard agree)
+
+`POST /public/sites/{siteId}/collections/{key}/entries` with headers `X-Renderer-Key`, `X-Luran-Client-Ip` (the visitor's IP, required, must be a valid IPv4/IPv6),
+`X-Luran-Host` (required: one of the site's hosts) and optional `Idempotency-Key`. Body: `{fields, hp?, startedAt?, page?, turnstileToken?}`;
+unknown top-level keys are 422. Limits: body 16 KiB; **5 a minute and 30 a day per visitor per site** (a visitor is an IPv4 address or an IPv6 /64), **200 stored entries a day per form**: the form's limit is charged only for an entry that will really be stored, so honeypot hits, too-fast and invalid submissions never use it up. When it is reached the answer is the same `429 rate_limited` (retry 300 s), the owner's audit log gets one `site_form_capped` notice a day (no visitor data), and a Redis outage on that limiter also answers 429 (retry 60 s) rather than lifting the cap. A form holding 20,000 entries answers 429 with retry 3600 s; spam entries do not count toward that, and are deleted after 30 days. **NOT LIVE** (tests only): the form-limit behaviour, the audit notice, fail-closed, the 20,000 cap and spam purge.
+
+*Capture `07-submit-accepted.json`. The only success shape. The entry is stored encrypted.*
+
+```
+POST /api/v1/public/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/enquiry/entries
+X-Renderer-Key: <renderer-key-placeholder>
+X-Luran-Client-Ip: 203.0.113.50
+X-Luran-Host: glow-salon-4.sites.example.test
+{"fields": {"name": "Ada Example", "email": "ada@example.com", "message": "Do you do weddings?"}, "startedAt": "2026-12-18T10:14:12Z", "page": "/contact"}
+
+HTTP 202
+cache-control: no-store
+content-type: application/json
+{
+  "status": "received",
+  "message": "Thanks, we will reply soon."
+}
+```
+
+The **only** success is `202` with that body (`message` is the form's `success_message`). A honeypot hit (`hp` not empty) and a submission within
+2 seconds of `startedAt` get exactly the same `202` and are **not stored**, so a bot learns nothing:
+
+*Capture `09-submit-honeypot-looks-accepted.json`. Same 202 and body as a real submission; nothing is stored.*
+
+```
+POST /api/v1/public/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/enquiry/entries
+X-Renderer-Key: <renderer-key-placeholder>
+X-Luran-Client-Ip: 203.0.113.50
+X-Luran-Host: glow-salon-4.sites.example.test
+{"fields": {"name": "Bot", "message": "hi"}, "startedAt": "2026-12-18T10:14:12Z", "page": "/contact", "hp": "http://spam.example"}
+
+HTTP 202
+cache-control: no-store
+content-type: application/json
+{
+  "status": "received",
+  "message": "Thanks, we will reply soon."
+}
+```
+
+*Capture `08-submit-validation-failed.json`. Codes per field; submitted values are never echoed back.*
+
+```
+POST /api/v1/public/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/enquiry/entries
+X-Renderer-Key: <renderer-key-placeholder>
+X-Luran-Client-Ip: 203.0.113.50
+X-Luran-Host: glow-salon-4.sites.example.test
+{"fields": {"name": "", "email": "nope", "extra": "x"}, "startedAt": "2026-12-18T10:14:12Z", "page": "/contact"}
+
+HTTP 422
+content-type: application/json
+{
+  "error": {
+    "code": "validation_failed",
+    "message": "Please check the highlighted fields.",
+    "details": {
+      "fields": {
+        "extra": "unknown_field",
+        "name": "required",
+        "email": "invalid_email",
+        "message": "required"
+      }
+    }
+  }
+}
+```
+
+Field codes: `required`, `too_long`, `too_short`, `invalid_email`, `invalid_phone`, `invalid_choice`, `invalid_number`, `invalid_date`, `unknown_field`.
+`too_short` and `captcha_failed` are never produced yet. Submitted values are never echoed back.
+
+*Capture `10-submit-unknown-field-at-top-level.json`. Unknown request keys are 422.*
+
+```
+POST /api/v1/public/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/enquiry/entries
+X-Renderer-Key: <renderer-key-placeholder>
+X-Luran-Client-Ip: 203.0.113.50
+X-Luran-Host: glow-salon-4.sites.example.test
+{"fields": {"name": "A", "message": "m"}, "startedAt": "2026-12-18T10:14:12Z", "page": "/contact", "surprise": 1}
+
+HTTP 422
+content-type: application/json
+{
+  "error": {
+    "code": "validation_failed",
+    "message": "Please check the highlighted fields.",
+    "details": {
+      "fields": {
+        "surprise": "unknown_field"
+      }
+    }
+  }
+}
+```
+
+*Capture `11-submit-wrong-host.json`. The host must be one of the site's hosts.*
+
+```
+POST /api/v1/public/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/enquiry/entries
+X-Renderer-Key: <renderer-key-placeholder>
+X-Luran-Client-Ip: 203.0.113.50
+X-Luran-Host: evil.example.com
+{"fields": {"name": "A", "message": "m"}, "startedAt": "2026-12-18T10:14:12Z", "page": "/contact"}
+
+HTTP 404
+content-type: application/json
+{
+  "error": {
+    "code": "site_not_found",
+    "message": "No site is mapped to this host."
+  }
+}
+```
+
+*Capture `12-submit-missing-host.json`. X-Luran-Host is required.*
+
+```
+POST /api/v1/public/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/enquiry/entries
+X-Renderer-Key: <renderer-key-placeholder>
+X-Luran-Client-Ip: 203.0.113.50
+{"fields": {"name": "A", "message": "m"}, "startedAt": "2026-12-18T10:14:12Z", "page": "/contact"}
+
+HTTP 400
+content-type: application/json
+{
+  "error": {
+    "code": "invalid_request",
+    "message": "X-Luran-Host must be the site's host."
+  }
+}
+```
+
+*Capture `13-submit-bad-renderer-key.json`.*
+
+```
+POST /api/v1/public/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/enquiry/entries
+X-Renderer-Key: <renderer-key-placeholder>
+X-Luran-Client-Ip: 203.0.113.50
+X-Luran-Host: glow-salon-4.sites.example.test
+{"fields": {"name": "A", "message": "m"}, "startedAt": "2026-12-18T10:14:12Z", "page": "/contact"}
+
+HTTP 401
+content-type: application/json
+{
+  "error": {
+    "code": "unauthorized",
+    "message": "Missing or invalid renderer key."
+  }
+}
+```
+
+*Capture `14-submit-unknown-form.json`.*
+
+```
+POST /api/v1/public/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/missing/entries
+X-Renderer-Key: <renderer-key-placeholder>
+X-Luran-Client-Ip: 203.0.113.50
+X-Luran-Host: glow-salon-4.sites.example.test
+{"fields": {"name": "A"}}
+
+HTTP 404
+content-type: application/json
+{
+  "error": {
+    "code": "collection_not_found",
+    "message": "That form does not exist on this site."
+  }
+}
+```
+
+*Capture `15-submit-too-large.json`. The body limit is 16 KiB.*
+
+```
+POST /api/v1/public/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/enquiry/entries
+X-Renderer-Key: <renderer-key-placeholder>
+X-Luran-Client-Ip: 203.0.113.50
+X-Luran-Host: glow-salon-4.sites.example.test
+{"fields": {"name": "A", "message": "<20000 characters>"}, "startedAt": "2026-12-18T10:14:12Z", "page": "/contact"}
+
+HTTP 413
+content-type: application/json
+{
+  "error": {
+    "code": "payload_too_large",
+    "message": "The submission is too large."
+  }
+}
+```
+
+*Capture `16-submit-wrong-media-type.json`. Must be application/json.*
+
+```
+POST /api/v1/public/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/enquiry/entries
+Content-Type: application/x-www-form-urlencoded
+
+HTTP 415
+{
+  "error": {
+    "code": "unsupported_media_type",
+    "message": "Send application/json."
+  }
+}
+```
+
+*Capture `17-submit-rate-limited.json`. The 6th submission in a minute from one visitor (limit 5 a minute).*
+
+```
+POST /api/v1/public/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/enquiry/entries
+X-Renderer-Key: <renderer-key-placeholder>
+X-Luran-Client-Ip: 203.0.113.99
+X-Luran-Host: glow-salon-4.sites.example.test
+{"fields": {"name": "Visitor 6", "message": "hello there"}, "startedAt": "2026-12-18T10:14:12Z", "page": "/contact"}
+
+HTTP 429
+retry-after: 300
+content-type: application/json
+{
+  "error": {
+    "code": "rate_limited",
+    "message": "Too many submissions. Try again in a few minutes.",
+    "details": {
+      "retryAfterSeconds": 300
+    }
+  }
+}
+```
+
+A site that is unpublished, suspended, whose account is suspended, or whose plan lapsed past the grace period answers `404 site_not_found` (no leak). **NOT LIVE** (tests only).
+A retried submission is stored once (same visitor and content, with the same page load or the same `Idempotency-Key`, inside a 5-minute window; a key never matches another visitor or other content; a later identical entry is stored as a new one) and answers the same `202`. **NOT LIVE** over HTTP in this capture run; covered by `tests/site_builder/test_collections.py`.
+Entries with three or more links in their text are stored with status `spam` (the owner can still read them). **NOT LIVE** (tests only).
+
+## 5. The inbox (dashboard)
+
+Entry fields: `id`, `collection_key`, `collection_title`, `status` (`new | read | in_progress | done | spam | archived`), `source` (`form | whatsapp | manual`),
+`page` (the path the visitor was on), `note` (the owner's private note, max 2000), `is_test`, `fields` (what the visitor sent, keyed by field name),
+`created_at`, `status_changed_at` (null until the status first changes), `expires_at` (when retention deletes it). All times are UTC.
+
+`GET /sites/{siteId}/entries?collection=<key>&status=<status>&limit=<1-100, default 25>&cursor=<next_cursor>`: newest first.
+Pagination is **cursor-based**: send back the `next_cursor` of the previous page; it is `null` on the last page. An unknown form key is 404, a bad cursor or status is 422.
+
+*Capture `18-inbox-list.json`. Newest first.*
+
+```
+GET /api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/entries
+Authorization: <jwt-placeholder>
+
+HTTP 200
+content-type: application/json
+{
+  "data": [
+    {
+      "id": "e7807ab0-d889-45e8-996d-54e38dfe3bf5",
+      "collection_key": "enquiry",
+      "collection_title": "Send an enquiry",
+      "status": "new",
+      "source": "form",
+      "page": "/contact",
+      "note": null,
+      "is_test": false,
+      "fields": {
+        "name": "Visitor 4",
+        "message": "hello there"
+      },
+      "created_at": "2026-12-19T00:35:11.270934+00:00",
+      "status_changed_at": null,
+      "expires_at": "2027-12-19T00:35:11.270557+00:00"
+    }
+  ],
+  "next_cursor": null,
+  "note": "(trimmed: the list has more entries)"
+}
+```
+
+*Capture `19-inbox-page-1.json`. limit=2.*
+
+```
+GET /api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/entries?limit=2
+Authorization: <jwt-placeholder>
+
+HTTP 200
+content-type: application/json
+{
+  "data": "2 entries",
+  "next_cursor": "MjAyNi0xMi0xOVQwMDozNToxMS4yNTgzNjMrMDA6MDB8NWRjNzA2NWQtNDZiYy00MmY0LWE4ZjItZjc2YzA5ZWE0YzVj"
+}
+```
+
+*Capture `20-inbox-page-2.json`. The cursor from page 1.*
+
+```
+GET /api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/entries?limit=2&cursor=MjAyNi0xMi0xOVQwMDozNToxMS4yNTgzNjMrMDA6MDB8NWRjNzA2NWQtNDZiYy00MmY0LWE4ZjItZjc2YzA5ZWE0YzVj
+Authorization: <jwt-placeholder>
+
+HTTP 200
+content-type: application/json
+{
+  "data": "2 entries",
+  "next_cursor": "MjAyNi0xMi0xOVQwMDozNToxMS4yMzQ2ODUrMDA6MDB8OTZjM2Y2NTctYjQzNS00MWYxLWIxOGEtMTRiY2ViYjcwZmU4"
+}
+```
+
+*Capture `21-inbox-get-entry.json`.*
+
+```
+GET /api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/entries/81ffcbd6-2425-4243-888a-5b3582e365a0
+Authorization: <jwt-placeholder>
+
+HTTP 200
+content-type: application/json
+{
+  "data": {
+    "id": "81ffcbd6-2425-4243-888a-5b3582e365a0",
+    "collection_key": "enquiry",
+    "collection_title": "Send an enquiry",
+    "status": "new",
+    "source": "form",
+    "page": "/contact",
+    "note": null,
+    "is_test": false,
+    "fields": {
+      "name": "Ada Example",
+      "email": "ada@example.com",
+      "message": "Do you do weddings?"
+    },
+    "created_at": "2026-12-19T00:35:11.156229+00:00",
+    "status_changed_at": null,
+    "expires_at": "2027-12-19T00:35:11.155001+00:00"
+  }
+}
+```
+
+*Capture `22-inbox-update-status.json`.*
+
+```
+PATCH /api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/entries/81ffcbd6-2425-4243-888a-5b3582e365a0
+Authorization: <jwt-placeholder>
+{"status": "in_progress", "note": "Called her, quote sent"}
+
+HTTP 200
+content-type: application/json
+{
+  "data": {
+    "id": "81ffcbd6-2425-4243-888a-5b3582e365a0",
+    "collection_key": "enquiry",
+    "collection_title": "Send an enquiry",
+    "status": "in_progress",
+    "source": "form",
+    "page": "/contact",
+    "note": "Called her, quote sent",
+    "is_test": false,
+    "fields": {
+      "name": "Ada Example",
+      "email": "ada@example.com",
+      "message": "Do you do weddings?"
+    },
+    "created_at": "2026-12-19T00:35:11.156229+00:00",
+    "status_changed_at": "2026-12-19T00:35:11.351183+00:00",
+    "expires_at": "2027-12-19T00:35:11.155001+00:00"
+  }
+}
+```
+
+*Capture `23-inbox-filter-by-status.json`.*
+
+```
+GET /api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/entries?status=in_progress
+Authorization: <jwt-placeholder>
+
+HTTP 200
+content-type: application/json
+{
+  "data": "1 entries",
+  "next_cursor": null
+}
+```
+
+Any status may be set from any other (it is a workflow, not a state machine). `spam` and `archived` are how the owner clears the inbox without deleting.
+
+### Recording an entry by hand (a WhatsApp order, a phone enquiry)
+
+`POST /sites/{siteId}/collections/{key}/entries` with `{"fields": {...}, "source": "whatsapp" | "manual", "note"?}`: validated against the form like a
+visitor's, stored with status `new`. `source: "form"` is refused (422).
+
+*Capture `24-inbox-record-whatsapp-order.json`. An order the owner took on WhatsApp.*
+
+```
+POST /api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/order/entries
+Authorization: <jwt-placeholder>
+{"fields": {"name": "Tunde Example", "phone": "+234 800 000 0000", "items": "2 trays of puff-puff"}, "source": "whatsapp", "note": "Paid by transfer"}
+
+HTTP 201
+content-type: application/json
+{
+  "data": {
+    "id": "182e8a18-5fb8-4d7a-bc97-5e025f8cca13",
+    "collection_key": "order",
+    "collection_title": "Place an order",
+    "status": "new",
+    "source": "whatsapp",
+    "page": null,
+    "note": "Paid by transfer",
+    "is_test": false,
+    "fields": {
+      "name": "Tunde Example",
+      "phone": "+234 800 000 0000",
+      "items": "2 trays of puff-puff"
+    },
+    "created_at": "2026-12-19T00:35:11.372126+00:00",
+    "status_changed_at": null,
+    "expires_at": "2027-03-19T00:35:11.372123+00:00"
+  }
+}
+```
+
+*Capture `25-inbox-record-order-invalid.json`.*
+
+```
+POST /api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/order/entries
+Authorization: <jwt-placeholder>
+{"fields": {"name": "T"}}
+
+HTTP 422
+content-type: application/json
+{
+  "code": "validation_failed",
+  "message": "Please check the fields.",
+  "fields": {
+    "phone": "required",
+    "items": "required"
+  }
+}
+```
+
+### Export and delete
+
+`GET /sites/{siteId}/collections/{key}/export?format=csv|json` returns the owner's own entries for that form, oldest first, at most 10,000. CSV opens in a
+spreadsheet safely (a cell starting with `=`, `+`, `-` or `@` is prefixed with `'`).
+
+*Capture `27-export-csv.json`. Spreadsheet-safe CSV.*
+
+```
+GET /api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/enquiry/export
+
+HTTP 200
+cache-control: no-store
+content-disposition: attachment; filename="enquiry-entries.csv"
+content-type: text/csv; charset=utf-8
+id,created_at,status,source,page,note,name,email,phone,message
+81ffcbd6-2425-4243-888a-5b3582e365a0,2026-12-19T00:35:11.156229+00:00,in_progress,form,/contact,"Called her, quote sent",Ada Example,ada@example.com,,Do you do weddings?
+6b962bbf-833b-4053-a59a-6cfcf111492e,2026-12-19T00:35:11.221527+00:00,new,form,/contact,,Visitor 0,,,hello there
+...
+```
+
+*Capture `28-export-json.json`.*
+
+```
+GET /api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/enquiry/export?format=json
+Authorization: <jwt-placeholder>
+
+HTTP 200
+cache-control: no-store
+content-type: application/json
+{
+  "data": [
+    {
+      "id": "81ffcbd6-2425-4243-888a-5b3582e365a0",
+      "collection_key": "enquiry",
+      "collection_title": "Send an enquiry",
+      "status": "in_progress",
+      "source": "form",
+      "page": "/contact",
+      "note": "Called her, quote sent",
+      "is_test": false,
+      "fields": {
+        "name": "Ada Example",
+        "email": "ada@example.com",
+        "message": "Do you do weddings?"
+      },
+      "created_at": "2026-12-19T00:35:11.156229+00:00",
+      "status_changed_at": "2026-12-19T00:35:11.351183+00:00",
+      "expires_at": "2027-12-19T00:35:11.155001+00:00"
+    }
+  ],
+  "note": "(trimmed: the list has more entries)"
+}
+```
+
+*Capture `30-inbox-delete-entry.json`.*
+
+```
+DELETE /api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/entries/81ffcbd6-2425-4243-888a-5b3582e365a0
+Authorization: <jwt-placeholder>
+
+HTTP 204
+content-type: application/json
+```
+
+*Capture `29-other-tenant-cannot-read.json`. Another tenant's site is 404, as if it did not exist.*
+
+```
+GET /api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/entries
+Authorization: <jwt-placeholder>
+
+HTTP 404
+content-type: application/json
+{
+  "code": "site_not_found",
+  "message": "Site not found"
+}
+```
+
+
+## 6. Things the FE must handle or say
+
+| Situation | What to do |
+|---|---|
+| Entry contains personal data | Treat it like customer data: no analytics events or console logs with `fields`; show it only to the signed-in admin |
+| Deleting a form or an entry | Say it is permanent; for a form, show how many entries go with it |
+| Retention | Show each form's `retention_days` and an entry's `expires_at`; say entries are deleted automatically after that |
+| `spam` status | Entries are filed as spam automatically (many links); let the owner un-spam by setting `new` |
+| Builder switched off (`503 site_builder_disabled`) | Creating and changing **forms** answers 503, but the inbox, export and **deleting entries or a form** keep working: the owner can always erase |
+| Plan lapse | A site past the 14-day grace period stops taking submissions (visitors see the renderer's offline page); the owner still reads and exports their entries |
+| Not an admin | `403` on every route here: hide the inbox from agents and viewers |
+
+## 7. Verification table
+
+| Behaviour | Status |
+|---|---|
+| Template list, create (template and custom), duplicate key 409, bad field 422 | verified live (captures 01-05) |
+| `bound.collections` in by-host | verified live (06) |
+| Public submit: 202, 422 codes, honeypot, unknown key, wrong host, missing host, bad key, unknown form, 413, 415, 429 | verified live (07-17) |
+| Inbox list, cursor pages, get, status+note update, status filter | verified live (18-23) |
+| Record a WhatsApp order, validation error | verified live (24-25) |
+| Counts, CSV and JSON export, other tenant 404, delete entry, update and delete form | verified live (26-32) |
+| Too-fast submit, idempotent retry, spam filing, daily limits, stored-entry cap, suspended/unpublished/lapsed site 404, IPv6, no personal data in logs, encrypted at rest, retention job, role 403 | tests only (`tests/site_builder/test_collections.py`), **NOT LIVE** |
+| E-mail / WhatsApp notification to the owner when an entry arrives | **not built** (follow-up) |
+| Turnstile (captcha) | **not built**: `turnstileToken` is accepted and ignored, `captcha_failed` is never returned |

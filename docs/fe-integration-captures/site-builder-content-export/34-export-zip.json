@@ -1,0 +1,26 @@
+{
+  "scenario": "export-zip",
+  "note": "The default format. Only the file names and sizes are shown.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/export"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-disposition": "attachment; filename=\"glow-salon-4-content.zip\"",
+      "content-type": "application/zip"
+    },
+    "body": {
+      "bytes": 9297,
+      "files": {
+        "content.json": 42448,
+        "text.txt": 12455,
+        "offerings.json": 326,
+        "photos.json": 658,
+        "README.txt": 457
+      }
+    }
+  }
+}

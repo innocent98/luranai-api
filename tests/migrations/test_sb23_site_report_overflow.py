@@ -11,7 +11,7 @@ from tests.migrations.test_wa10_whatsapp_channel import (  # noqa: F401  (fixtur
     scratch_db,
 )
 
-PRIOR = "sb21_site_public_api"
+PRIOR = "sb22_site_collections"
 NEW = "sb23_site_report_overflow"
 
 
@@ -19,7 +19,7 @@ def _cols(engine):
     return {c["name"]: c for c in inspect(engine).get_columns("site_reports")}
 
 
-def test_single_head_and_sb23_sits_on_sb21():
+def test_single_head_and_sb23_sits_on_sb22():
     scripts = ScriptDirectory.from_config(_cfg())
     assert scripts.get_heads() == [NEW]
     assert scripts.get_revision(NEW).down_revision == PRIOR

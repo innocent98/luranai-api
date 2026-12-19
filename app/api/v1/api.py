@@ -35,6 +35,8 @@ from app.api.v1.endpoints import (
     public_channels,
     reviews,
     sales,
+    site_collections,
+    site_export,
     site_public,
     site_reports,
     sites,
@@ -363,6 +365,8 @@ api_router.include_router(offerings.router, prefix="/offerings", tags=["offering
 
 # Site Builder (tenant API; ships dark behind SITE_BUILDER_ENABLED)
 api_router.include_router(sites.router, prefix="/sites", tags=["sites"])
+api_router.include_router(site_collections.router, prefix="/sites", tags=["site-collections"])
+api_router.include_router(site_export.router, prefix="/sites", tags=["site-export"])
 # The renderer's read API. Declared with the other `/public` routers; paths never overlap
 # (`/public/sites/...`).
 api_router.include_router(site_public.router, prefix="/public/sites", tags=["site-builder-public"])

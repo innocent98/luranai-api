@@ -331,6 +331,11 @@ class Settings(BaseSettings):
     SITE_QA_GATE: str = "off"
     SITE_QA_URL: str = ""
     SITE_QA_TOKEN: str = ""
+    # Public form submits (luran-sites docs/public-api.md section 4): per hashed visitor address per
+    # site (a minute and a day) and per form per day.
+    SITE_FORM_IP_PER_MINUTE: int = 5
+    SITE_FORM_IP_PER_DAY: int = 30
+    SITE_FORM_COLLECTION_PER_DAY: int = 200
     # Where the API purges the renderer's cache after a publish or a data change, and the shared
     # secret it sends (`Authorization: Bearer`). Empty URL = purges are skipped (the renderer's own
     # 60 s cache still self-heals).

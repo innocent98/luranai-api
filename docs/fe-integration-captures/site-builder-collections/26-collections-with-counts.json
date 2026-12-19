@@ -1,0 +1,115 @@
+{
+  "scenario": "collections-with-counts",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "data": [
+        {
+          "id": "1192791a-2817-43ec-9d02-367c1c6b04dd",
+          "site_id": "409821bb-2439-4289-8de2-0c47b5891e29",
+          "key": "enquiry",
+          "kind": "form",
+          "title": "Send an enquiry",
+          "submit_label": "Send",
+          "success_message": "Thanks, we will reply soon.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "text",
+              "label": "Your name",
+              "required": true,
+              "maxLength": 80
+            },
+            {
+              "name": "email",
+              "type": "email",
+              "label": "Email",
+              "required": false,
+              "maxLength": 254
+            },
+            {
+              "name": "phone",
+              "type": "phone",
+              "label": "Phone or WhatsApp",
+              "required": false,
+              "maxLength": 30
+            },
+            {
+              "name": "message",
+              "type": "textarea",
+              "label": "Your message",
+              "required": true,
+              "maxLength": 2000
+            }
+          ],
+          "status": "active",
+          "retention_days": 365,
+          "entry_counts": {
+            "in_progress": 1,
+            "new": 5
+          },
+          "created_at": "2026-12-19T00:35:11.005379+00:00",
+          "updated_at": "2026-12-19T00:35:11.005379+00:00"
+        },
+        {
+          "id": "d854fd03-8a85-4b3a-9262-87bb4b7e20b3",
+          "site_id": "409821bb-2439-4289-8de2-0c47b5891e29",
+          "key": "order",
+          "kind": "order",
+          "title": "Place an order",
+          "submit_label": "Place order",
+          "success_message": "Thanks, we got your order and will confirm it on WhatsApp.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "text",
+              "label": "Your name",
+              "required": true,
+              "maxLength": 80
+            },
+            {
+              "name": "phone",
+              "type": "phone",
+              "label": "WhatsApp number",
+              "required": true,
+              "maxLength": 30
+            },
+            {
+              "name": "items",
+              "type": "textarea",
+              "label": "What would you like?",
+              "required": true,
+              "maxLength": 2000
+            },
+            {
+              "name": "address",
+              "type": "text",
+              "label": "Delivery address",
+              "required": false,
+              "maxLength": 300
+            }
+          ],
+          "status": "active",
+          "retention_days": 90,
+          "entry_counts": {
+            "new": 1
+          },
+          "created_at": "2026-12-19T00:35:11.115961+00:00",
+          "updated_at": "2026-12-19T00:35:11.115961+00:00"
+        }
+      ]
+    }
+  }
+}

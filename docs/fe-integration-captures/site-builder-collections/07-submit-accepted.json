@@ -1,0 +1,34 @@
+{
+  "scenario": "submit-accepted",
+  "note": "The only success shape. The entry is stored encrypted.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/public/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/enquiry/entries",
+    "headers": {
+      "X-Renderer-Key": "<renderer-key-placeholder>",
+      "X-Luran-Client-Ip": "203.0.113.50",
+      "X-Luran-Host": "glow-salon-4.sites.example.test"
+    },
+    "body": {
+      "fields": {
+        "name": "Ada Example",
+        "email": "ada@example.com",
+        "message": "Do you do weddings?"
+      },
+      "startedAt": "2026-12-18T10:14:12Z",
+      "page": "/contact"
+    }
+  },
+  "response": {
+    "status": 202,
+    "headers": {
+      "cache-control": "no-store",
+      "vary": "X-Renderer-Key, Origin",
+      "content-type": "application/json"
+    },
+    "body": {
+      "status": "received",
+      "message": "Thanks, we will reply soon."
+    }
+  }
+}

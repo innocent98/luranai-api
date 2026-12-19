@@ -19,9 +19,9 @@ def _cols(engine):
     return {c["name"]: c for c in inspect(engine).get_columns("sites")}
 
 
-def test_sb21_sits_on_pay01_and_is_in_the_history():
+def test_single_head_and_sb21_sits_on_pay01():
     scripts = ScriptDirectory.from_config(_cfg())
-    assert len(scripts.get_heads()) == 1  # still one head, whatever sits on top of sb21 now
+    assert len(scripts.get_heads()) == 1  # later migrations (sb22) sit on top of sb21
     assert scripts.get_revision("sb21_site_public_api").down_revision == PRIOR
 
 

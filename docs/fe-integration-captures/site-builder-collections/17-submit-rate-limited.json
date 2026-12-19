@@ -1,0 +1,38 @@
+{
+  "scenario": "submit-rate-limited",
+  "note": "The 6th submission in a minute from one visitor (limit 5 a minute).",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/public/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/enquiry/entries",
+    "headers": {
+      "X-Renderer-Key": "<renderer-key-placeholder>",
+      "X-Luran-Client-Ip": "203.0.113.99",
+      "X-Luran-Host": "glow-salon-4.sites.example.test"
+    },
+    "body": {
+      "fields": {
+        "name": "Visitor 6",
+        "message": "hello there"
+      },
+      "startedAt": "2026-12-18T10:14:12Z",
+      "page": "/contact"
+    }
+  },
+  "response": {
+    "status": 429,
+    "headers": {
+      "retry-after": "300",
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "error": {
+        "code": "rate_limited",
+        "message": "Too many submissions. Try again in a few minutes.",
+        "details": {
+          "retryAfterSeconds": 300
+        }
+      }
+    }
+  }
+}

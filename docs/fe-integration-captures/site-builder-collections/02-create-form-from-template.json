@@ -1,0 +1,67 @@
+{
+  "scenario": "create-form-from-template",
+  "note": "Creates the form `enquiry` with the template's fields.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    },
+    "body": {
+      "template": "enquiry"
+    }
+  },
+  "response": {
+    "status": 201,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "data": {
+        "id": "1192791a-2817-43ec-9d02-367c1c6b04dd",
+        "site_id": "409821bb-2439-4289-8de2-0c47b5891e29",
+        "key": "enquiry",
+        "kind": "form",
+        "title": "Send an enquiry",
+        "submit_label": "Send",
+        "success_message": "Thanks, we will reply soon.",
+        "fields": [
+          {
+            "name": "name",
+            "type": "text",
+            "label": "Your name",
+            "required": true,
+            "maxLength": 80
+          },
+          {
+            "name": "email",
+            "type": "email",
+            "label": "Email",
+            "required": false,
+            "maxLength": 254
+          },
+          {
+            "name": "phone",
+            "type": "phone",
+            "label": "Phone or WhatsApp",
+            "required": false,
+            "maxLength": 30
+          },
+          {
+            "name": "message",
+            "type": "textarea",
+            "label": "Your message",
+            "required": true,
+            "maxLength": 2000
+          }
+        ],
+        "status": "active",
+        "retention_days": 365,
+        "entry_counts": {},
+        "created_at": "2026-12-19T00:35:11.005379+00:00",
+        "updated_at": "2026-12-19T00:35:11.005379+00:00"
+      }
+    }
+  }
+}

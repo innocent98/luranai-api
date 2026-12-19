@@ -1,0 +1,19 @@
+{
+  "scenario": "inbox-delete-entry",
+  "note": "",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/entries/81ffcbd6-2425-4243-888a-5b3582e365a0",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 204,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": null
+  }
+}

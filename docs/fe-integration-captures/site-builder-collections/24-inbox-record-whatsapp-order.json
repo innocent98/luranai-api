@@ -1,0 +1,47 @@
+{
+  "scenario": "inbox-record-whatsapp-order",
+  "note": "An order the owner took on WhatsApp.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/collections/order/entries",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    },
+    "body": {
+      "fields": {
+        "name": "Tunde Example",
+        "phone": "+234 800 000 0000",
+        "items": "2 trays of puff-puff"
+      },
+      "source": "whatsapp",
+      "note": "Paid by transfer"
+    }
+  },
+  "response": {
+    "status": 201,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "data": {
+        "id": "182e8a18-5fb8-4d7a-bc97-5e025f8cca13",
+        "collection_key": "order",
+        "collection_title": "Place an order",
+        "status": "new",
+        "source": "whatsapp",
+        "page": null,
+        "note": "Paid by transfer",
+        "is_test": false,
+        "fields": {
+          "name": "Tunde Example",
+          "phone": "+234 800 000 0000",
+          "items": "2 trays of puff-puff"
+        },
+        "created_at": "2026-12-19T00:35:11.372126+00:00",
+        "status_changed_at": null,
+        "expires_at": "2027-03-19T00:35:11.372123+00:00"
+      }
+    }
+  }
+}

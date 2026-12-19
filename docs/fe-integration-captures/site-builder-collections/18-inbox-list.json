@@ -1,0 +1,126 @@
+{
+  "scenario": "inbox-list",
+  "note": "Newest first.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/409821bb-2439-4289-8de2-0c47b5891e29/entries",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "data": [
+        {
+          "id": "e7807ab0-d889-45e8-996d-54e38dfe3bf5",
+          "collection_key": "enquiry",
+          "collection_title": "Send an enquiry",
+          "status": "new",
+          "source": "form",
+          "page": "/contact",
+          "note": null,
+          "is_test": false,
+          "fields": {
+            "name": "Visitor 4",
+            "message": "hello there"
+          },
+          "created_at": "2026-12-19T00:35:11.270934+00:00",
+          "status_changed_at": null,
+          "expires_at": "2027-12-19T00:35:11.270557+00:00"
+        },
+        {
+          "id": "5dc7065d-46bc-42f4-a8f2-f76c09ea4c5c",
+          "collection_key": "enquiry",
+          "collection_title": "Send an enquiry",
+          "status": "new",
+          "source": "form",
+          "page": "/contact",
+          "note": null,
+          "is_test": false,
+          "fields": {
+            "name": "Visitor 3",
+            "message": "hello there"
+          },
+          "created_at": "2026-12-19T00:35:11.258363+00:00",
+          "status_changed_at": null,
+          "expires_at": "2027-12-19T00:35:11.257985+00:00"
+        },
+        {
+          "id": "5e14cbc9-54cd-4f91-8f8f-e2a6d4c3b5c0",
+          "collection_key": "enquiry",
+          "collection_title": "Send an enquiry",
+          "status": "new",
+          "source": "form",
+          "page": "/contact",
+          "note": null,
+          "is_test": false,
+          "fields": {
+            "name": "Visitor 2",
+            "message": "hello there"
+          },
+          "created_at": "2026-12-19T00:35:11.246308+00:00",
+          "status_changed_at": null,
+          "expires_at": "2027-12-19T00:35:11.245914+00:00"
+        },
+        {
+          "id": "96c3f657-b435-41f1-b18a-14bcebb70fe8",
+          "collection_key": "enquiry",
+          "collection_title": "Send an enquiry",
+          "status": "new",
+          "source": "form",
+          "page": "/contact",
+          "note": null,
+          "is_test": false,
+          "fields": {
+            "name": "Visitor 1",
+            "message": "hello there"
+          },
+          "created_at": "2026-12-19T00:35:11.234685+00:00",
+          "status_changed_at": null,
+          "expires_at": "2027-12-19T00:35:11.234212+00:00"
+        },
+        {
+          "id": "6b962bbf-833b-4053-a59a-6cfcf111492e",
+          "collection_key": "enquiry",
+          "collection_title": "Send an enquiry",
+          "status": "new",
+          "source": "form",
+          "page": "/contact",
+          "note": null,
+          "is_test": false,
+          "fields": {
+            "name": "Visitor 0",
+            "message": "hello there"
+          },
+          "created_at": "2026-12-19T00:35:11.221527+00:00",
+          "status_changed_at": null,
+          "expires_at": "2027-12-19T00:35:11.221098+00:00"
+        },
+        {
+          "id": "81ffcbd6-2425-4243-888a-5b3582e365a0",
+          "collection_key": "enquiry",
+          "collection_title": "Send an enquiry",
+          "status": "new",
+          "source": "form",
+          "page": "/contact",
+          "note": null,
+          "is_test": false,
+          "fields": {
+            "name": "Ada Example",
+            "email": "ada@example.com",
+            "message": "Do you do weddings?"
+          },
+          "created_at": "2026-12-19T00:35:11.156229+00:00",
+          "status_changed_at": null,
+          "expires_at": "2027-12-19T00:35:11.155001+00:00"
+        }
+      ],
+      "next_cursor": null
+    }
+  }
+}

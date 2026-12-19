@@ -54,6 +54,7 @@ from app.db.models.kb_writer_usage import KbWriterUsage
 from app.db.models.knowledge import KnowledgeChunk, KnowledgeSource, SourceType
 from app.db.models.lead import Lead
 from app.db.models.meeting import Meeting
+from app.db.models.site_collection import SiteCollection, SiteEntry
 from app.db.models.site import (
     AssetSource,
     DomainKind,
@@ -990,6 +991,7 @@ def _seed_every_tenant_scoped_table(db_session, tenant: Tenant, agent: User) -> 
         db_session.add(obj)
         db_session.flush()
         seeded.add(table_name)
+        return obj
 
     _add(
         ConversationSession(
@@ -1113,6 +1115,27 @@ def _seed_every_tenant_scoped_table(db_session, tenant: Tenant, agent: User) -> 
     _add(
         SiteReport(site_id=site.id, tenant_id=tenant.id, reason=ReportReason.SPAM),
         "site_reports",
+    )
+    collection = _add(
+        SiteCollection(
+            tenant_id=tenant.id,
+            site_id=site.id,
+            key="enquiry",
+            title="Enquiry",
+            submit_label="Send",
+            success_message="Thanks",
+            fields=[{"name": "name", "type": "text", "label": "Name", "required": True}],
+        ),
+        "site_collections",
+    )
+    _add(
+        SiteEntry(
+            tenant_id=tenant.id,
+            site_id=site.id,
+            collection_id=collection.id,
+            payload={"name": "Ada"},
+        ),
+        "site_entries",
     )
     _add(
         OfferingActivityDay(tenant_id=tenant.id, day=utcnow_aware().date()),
