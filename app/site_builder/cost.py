@@ -24,6 +24,11 @@ BUILT_IN_PRICING: dict[str, tuple[float, float]] = {
     "gpt-6-luna": (0.10, 0.50),
     "gpt-4.1-mini": (0.40, 1.60),
     "gpt-4o-mini": (0.15, 0.60),
+    # Claude (Anthropic). Provided by the product owner for the Site Builder model comparison;
+    # re-check against the Anthropic price list and override with SITE_BUILDER_PRICING_JSON.
+    "claude-haiku-5-5": (0.10, 0.50),
+    "claude-sonnet-5-5": (2.00, 10.00),
+    "claude-opus-5-5": (4.00, 20.00),
 }
 
 
