@@ -622,19 +622,22 @@ class _Walk:
             self.add(_STORAGE_MESSAGE)
 
     def style_name(self, node: Node, kind: str, parent: Node | None, grand: Node | None) -> None:
-        """`style` is only used as `x.style.<property>`, `x.style[...]` or `x.style.setProperty()`:
-        never taken as a value (`const s = el.style`, `{style} = el`), where the property allowlist
-        could not see what is written to it."""
-        if kind == "identifier":
-            return  # a variable that happens to be called style
-        if kind != "property_identifier":
+        """An element's `style` is only used as `x.style.<property>`, `x.style[...]` or
+        `x.style.setProperty()`: never taken as a value (`const s = el.style`, `{style} = el`),
+        where the property allowlist could not see what is written to it. An ordinary key called
+        style (`{style: 'currency'}` for Intl, a variable named style) is not an element's style."""
+        if parent is None:
+            return
+        if kind == "shorthand_property_identifier_pattern" or parent.type == "pair_pattern":
             self.add(f"'style' may only be used as x.style.<property> ({_STYLE})")
             return
+        if kind != "property_identifier" or parent.type != "member_expression":
+            return
+        owner = grand.child_by_field_name("object") if grand is not None else None
         used_as_object = (
-            parent is not None
-            and grand is not None
+            grand is not None
             and grand.type in ("member_expression", "subscript_expression")
-            and (owner := grand.child_by_field_name("object")) is not None
+            and owner is not None
             and owner.id == parent.id
         )
         if not used_as_object:

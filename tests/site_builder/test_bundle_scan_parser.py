@@ -397,6 +397,7 @@ MORE_REVIEW_CASES = [
     "const { style } = el; style.background = u",
     "el['style'].background = u",
     "const get = (e) => e.style; get(el).background = u",
+    "const { style: s } = el; s.background = u",
     "Object.assign(el.style, { background: u })",
     "for (const k in el.style) {}",
     # other ways to reach CSS, fonts, credentials and requests
@@ -420,6 +421,8 @@ MORE_THAT_ARE_FINE = [
     "const m = Math.max(1, 2) + Math.PI; const r = Math.round(x * 100) / 100;",
     "el.style.display = 'none'; const w = el.style.width; el.style.removeProperty('top');",
     "const style = 'bold'; el.classList.add(style); const styles = { a: 1 }; styles.a = 2;",
+    "new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN' }).format(n);",
+    "const opts = { style: 'percent' }; const style = 1; const o2 = { style };",
     "items[i] = items[i + 1]; items[0] = 1; items[items.length - 1] = 2; el.style[0];",
     "const k = 'x'; const o = {}; o.k = 1; const v = o[k];",
 ]
