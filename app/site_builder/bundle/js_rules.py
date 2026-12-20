@@ -170,7 +170,10 @@ _DENY: dict[str, str] = {
             "CSSStyleSheet",
             "insertRule",
             "addRule",
+            "appendRule",
             "replaceSync",
+            "sheet",
+            "cssRules",
         ),
         _MARKUP,
     ),
@@ -540,6 +543,8 @@ class _Walk:
         elif kind == "computed_property_name":
             if node.named_children:
                 self.keys.append((node.named_children[0], False, chain, False))
+        elif kind == "pair_pattern":
+            self.quoted_pattern_key(node)
         elif kind == "assignment_expression":
             self.assignment(node, chain)
         elif kind == "augmented_assignment_expression":
@@ -620,6 +625,16 @@ class _Walk:
                 self.add(_RESTRICTED[text])
         elif text in _STORAGE and node.id not in self.approved:
             self.add(_STORAGE_MESSAGE)
+
+    def quoted_pattern_key(self, node: Node) -> None:
+        """`const { 'open': go } = window` reads a property by a quoted name: judge it like any
+        other quoted key (`x['open']`)."""
+        key = node.child_by_field_name("key")
+        if key is None or key.type not in ("string", "template_string"):
+            return
+        name = _literal(key)
+        if name is None or _refused_key(name):
+            self.add(f"a quoted property name '{name or '...'}' bypasses a rule")
 
     def style_name(self, node: Node, kind: str, parent: Node | None, grand: Node | None) -> None:
         """An element's `style` is only used as `x.style.<property>`, `x.style[...]` or

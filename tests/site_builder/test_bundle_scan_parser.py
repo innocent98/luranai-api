@@ -398,6 +398,15 @@ MORE_REVIEW_CASES = [
     "el['style'].background = u",
     "const get = (e) => e.style; get(el).background = u",
     "const { style: s } = el; s.background = u",
+    "const { 'style': s } = el; s.background = u",
+    "const { 'open': go } = window; go(u)",
+    'const { "op\\u0065n": go } = window; go(u)',
+    "const { `open`: go } = window; go(u)",
+    "const { 'Math': M } = window; M.floor = f",
+    "let go; ({ 'open': go } = window); go(u)",
+    "const { 'a' + 'b': x } = o",
+    "el.sheet.cssRules[0].appendRule('to { background: url(https://evil.test) }')",
+    "link.sheet.insertRule('a{}')",
     "Object.assign(el.style, { background: u })",
     "for (const k in el.style) {}",
     # other ways to reach CSS, fonts, credentials and requests
@@ -418,6 +427,7 @@ def test_aliasing_a_builtin_or_style_and_computed_write_keys_are_refused(js):
 
 
 MORE_THAT_ARE_FINE = [
+    "const { 'a-b': x, c: y } = o; const { z = 1 } = o;",
     "const m = Math.max(1, 2) + Math.PI; const r = Math.round(x * 100) / 100;",
     "el.style.display = 'none'; const w = el.style.width; el.style.removeProperty('top');",
     "const style = 'bold'; el.classList.add(style); const styles = { a: 1 }; styles.a = 2;",
