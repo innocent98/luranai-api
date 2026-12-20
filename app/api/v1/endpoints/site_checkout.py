@@ -154,7 +154,9 @@ async def paystack_webhook(
     """Paystack's event, relayed straight to us (no renderer key: Paystack does not have one). The
     signature is HMAC-SHA512 of the raw body with the tenant's secret key, so which tenant it is for
     comes from the order its reference names. A valid event only triggers a verify; it never marks
-    anything paid on its own."""
+    anything paid on its own. An unknown reference and a bad signature get the identical answer (200
+    `ignored`), so the endpoint cannot be used to find out which references exist, and a Paystack account
+    shared with other products does not see this URL fail for their events."""
     ip = request.client.host if request.client else "unknown"
     if not await _take(site_checkout_webhook_ip_limiter, ip):
         raise _checkout_limited()
@@ -175,7 +177,7 @@ async def paystack_webhook(
         if order is None or keys is None:
             return ignored
         if not payments.signature_valid(keys.secret_key, body, x_paystack_signature):
-            raise PublicApiError(401, "invalid_signature", "The signature does not match.")
+            return ignored  # the same answer as an unknown reference: nothing here confirms either
         if event.get("event") != "charge.success":
             return ignored
         orders.verify_order(db, order)

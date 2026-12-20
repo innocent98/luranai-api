@@ -144,6 +144,19 @@ def test_capture(pg_client, db_session, paystack, monkeypatch):
         body={"public_key": "x", "secret_key": "y"},
         headers=auth,
     )
+    oversized = {"public_key": PUBLIC, "secret_key": "<a 500-character secret key>"}
+    rec(
+        "08-settings-put-oversized-secret-422",
+        pg_client.put(
+            PAY_URL,
+            json={"public_key": PUBLIC, "secret_key": "sk" + "_test_" + "Z" * 500},
+            headers=headers,
+        ),
+        method="PUT",
+        url=PAY_URL,
+        body=oversized,
+        headers=auth,
+    )
     paystack.rejected_secrets.add(REJECTED_SECRET)
     rej = {"public_key": PUBLIC, "secret_key": REJECTED_SECRET}
     rec(
@@ -225,6 +238,12 @@ def test_capture(pg_client, db_session, paystack, monkeypatch):
     monkeypatch.setattr(limiters.site_checkout_ip_limiter, "max_calls", 1)
     refuse("17-checkout-rate-limited-429", checkout_body((rice, 1)), ip="203.0.113.7")
     monkeypatch.setattr(limiters.site_checkout_ip_limiter, "max_calls", 100)
+    monkeypatch.setattr(settings, "SITE_CHECKOUT_MAX_PENDING_PER_VISITOR", 1)
+    refuse("18-checkout-too-many-unpaid-429", checkout_body((rice, 1)), ip="203.0.113.7")
+    monkeypatch.setattr(settings, "SITE_CHECKOUT_MAX_PENDING_PER_VISITOR", 10)
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    refuse("19-checkout-test-keys-in-production-409", checkout_body((rice, 1)), ip="203.0.113.9")
+    monkeypatch.setattr(settings, "ENVIRONMENT", "test")
 
     # --- return page ------------------------------------------------------------------------------
     rurl = f"/api/v1/public/sites/{host}/checkout/return"
@@ -300,7 +319,7 @@ def test_capture(pg_client, db_session, paystack, monkeypatch):
         headers={"x-paystack-signature": "<hmac-sha512 of the raw body>"},
     )
     rec(
-        "41-webhook-bad-signature-401",
+        "41-webhook-bad-signature-200-ignored",
         pg_client.post(wurl, content=raw, headers={**good, "x-paystack-signature": "0" * 128}),
         method="POST",
         url=wurl,

@@ -82,6 +82,9 @@ def upgrade() -> None:
             sa.Column("verify_attempts", sa.Integer(), nullable=False, server_default="0"),
             sa.Column("visitor_hash", sa.String(64), nullable=True),
             sa.Column("last_checked_at", sa.DateTime(timezone=True), nullable=True),
+            sa.Column("next_check_at", sa.DateTime(timezone=True), nullable=True),
+            sa.Column("check_failed", sa.Boolean(), nullable=False, server_default=sa.false()),
+            sa.Column("key_fingerprint", sa.String(16), nullable=True),
             sa.Column(
                 "created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False
             ),
@@ -102,6 +105,7 @@ def upgrade() -> None:
         op.create_index(
             "ix_site_orders_visitor", "site_orders", ["site_id", "visitor_hash", "created_at"]
         )
+        op.create_index("ix_site_orders_due", "site_orders", ["status", "next_check_at"])
 
 
 def downgrade() -> None:

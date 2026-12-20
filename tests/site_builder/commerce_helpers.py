@@ -122,12 +122,26 @@ class FakePaystack:
     def calls_to(self, path_prefix: str) -> list[dict]:
         return [c for c in self.calls if c["path"].startswith(path_prefix)]
 
-    def set_paid(self, reference: str, amount: int, currency: str = "NGN", status: str = "success"):
-        self.verify[reference] = (200, verify_body(reference, amount, currency, status))
+    def set_paid(
+        self,
+        reference: str,
+        amount: int,
+        currency: str = "NGN",
+        status: str = "success",
+        requested_amount: int | None = None,
+    ):
+        self.verify[reference] = (
+            200,
+            verify_body(reference, amount, currency, status, requested_amount),
+        )
 
 
 def verify_body(
-    reference: str, amount: int, currency: str = "NGN", status: str = "success"
+    reference: str,
+    amount: int,
+    currency: str = "NGN",
+    status: str = "success",
+    requested_amount: int | None = None,
 ) -> dict:
     """Shaped like Paystack's GET /transaction/verify/:reference (trimmed to what we read)."""
     return {
@@ -141,6 +155,7 @@ def verify_body(
             "currency": currency,
             "gateway_response": "Successful" if status == "success" else "Declined",
             "channel": "card",
+            **({"requested_amount": requested_amount} if requested_amount is not None else {}),
         },
     }
 
@@ -261,6 +276,11 @@ def make_order(
     items=None,
     paid_at=None,
     last_checked_at=None,
+    next_check_at=None,
+    visitor_hash=None,
+    key_fingerprint=None,
+    status_note=None,
+    check_failed=False,
 ):
     """An order row as checkout would have made it (without calling Paystack)."""
     from uuid import UUID
@@ -289,6 +309,11 @@ def make_order(
         ],
         paid_at=paid_at,
         last_checked_at=last_checked_at,
+        next_check_at=next_check_at,
+        visitor_hash=visitor_hash,
+        key_fingerprint=key_fingerprint,
+        status_note=status_note,
+        check_failed=check_failed,
     )
     if created_at is not None:
         order.created_at = created_at

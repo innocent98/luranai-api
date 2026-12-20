@@ -39,6 +39,7 @@ Request `{"public_key": "pk_test_...", "secret_key": "sk_test_..."}` (both requi
 | Status | `code` | `message` (exact) | When |
 |---|---|---|---|
 | 422 | `key_mode_mismatch` | One key is a test key and the other is a live key. Use two test keys or two live keys. | capture `04` |
+| 422 | `invalid_request` | Send public_key and secret_key as text, exactly as Paystack shows them. (a body that is not two strings, or a key over 400 characters; nothing the caller sent is echoed back) | capture `08` |
 | 422 | `invalid_key_format` | Enter your Paystack public key (pk_test_ or pk_live_) and secret key (sk_test_ or sk_live_) exactly as the Paystack dashboard shows them. | capture `05` |
 | 422 | `paystack_rejected_key` | Paystack did not accept that secret key. Check it in your Paystack dashboard (Settings, API Keys & Webhooks) and try again. | capture `06` (Paystack's refusal is mocked) |
 | 502 | `paystack_unavailable` | We could not reach Paystack to check your keys. Try again in a minute. | capture `07` (mocked outage) |
@@ -82,10 +83,11 @@ Errors (public envelope, captures in brackets). Copy the `message` to the buyer 
 | 422 | `currency_not_supported` | the shop's currency cannot be paid online (only NGN, GHS, ZAR, KES, USD) |
 | 422 | `empty_cart`, `too_many_items`, `order_too_large` | cart rules (40 lines, total above NGN 100,000,000) [`15`] |
 | 422 | `validation_failed` | `details.fields` maps each bad buyer field to `required`, `invalid` or `too_long` [`14`]: `{"fields": {"name": "required", "phone": "invalid", "email": "invalid"}}` |
+| 409 | `payments_test_mode` | "This shop is not taking real payments yet." Production only: the shop saved Paystack TEST keys but the site is published, so checkout is refused rather than showing buyers a checkout that takes no money. Render no checkout [`19`] |
 | 409 | `payments_not_configured` | "This shop is not set up to take payments yet." Render no checkout [`51`] |
 | 404 | `site_not_found` | host unknown, unpublished, suspended or lapsed |
 | 429 | `rate_limited` | "Too many attempts. Try again in a minute." `Retry-After: 60`, `details.retryAfterSeconds` [`17`]; limits: 6 per minute per visitor per site, 30 per minute per site |
-| 429 | `checkout_busy` | this visitor already has 10 unpaid orders open in the last hour; finish one or try later (`Retry-After: 600`) |
+| 429 | `checkout_busy` | "You have several unpaid orders open already. Finish one or try again later." This visitor already has 10 unpaid orders open in the last hour (2 if the shop is flooded with unpaid orders); it never closes the shop for other buyers (`Retry-After: 600`) [`18`] |
 | 502 | `payment_provider_error` | Paystack would not start the payment; the order is marked failed; let the buyer retry |
 | 503 | `payments_unavailable` | "This shop cannot take payments right now." (the owner's key was rejected) |
 | 415 / 422 / 413 | `unsupported_media_type`, `invalid_json`, `payload_too_large` | malformed request |
@@ -106,6 +108,8 @@ Still unpaid (capture `20`) and paid (capture `21`), status 200, `Cache-Control:
 {"order": {"reference": "lo-a29b7ef23a5b9269ffce367362627cfc", "status": "pending", "currency": "NGN", "amount_minor": 2099900, "items": [{"name": "Jollof rice (family pack)", "qty": 2, "unit_amount_minor": 250000, "line_amount_minor": 500000}, {"name": "Birthday cake", "qty": 1, "unit_amount_minor": 1599900, "line_amount_minor": 1599900}], "buyer_name": "Ada Obi", "created_at": "2026-12-20T22:39:52.775647+00:00", "paid_at": null}}
 ```
 The paid body is identical with `"status": "paid"` and `paid_at` set. Only the buyer's own name is returned (no phone, email, address, note, order id or tenant id).
+
+A `pending` order can also stay `pending` for good if the owner removed or swapped their Paystack keys after the order was started (the server can no longer ask Paystack about it). The return page cannot tell: keep the normal "still waiting" message and the reference.
 
 **State machine and polling**
 
@@ -133,12 +137,15 @@ Tenant admin only; every query is scoped to the caller's tenant; another tenant'
 
 **UX the dashboard must surface**
 * Render every buyer field as **text** (never as HTML): the buyer typed it.
+* **TEST orders must look like test orders.** Every order carries `mode` (`"test"` or `"live"`): show a TEST badge on the order row and detail, and keep the `mode` column in the CSV. A test order is never real money; do not offer to fulfil it as one. The owner notice for a test payment starts with `[TEST]`.
+* An order with `status_note` `key_changed` or `keys_removed` (it stays `pending`) was started with Paystack keys that are no longer on file, so it can no longer be checked here: tell the owner to look the reference up in their Paystack dashboard. An `expired` order only means Paystack had not confirmed it 24 hours on (or an outage prevented the check): **re-check `expired` orders in the Paystack dashboard before fulfilling them elsewhere**; the poller only re-checks `pending` orders, a late payment is picked up when the buyer returns or the webhook fires.
+* When the shop passes Paystack's fee on to the customer the buyer pays slightly more than the order total; the order is still `paid` and `amount_minor` stays the order total.
 * Show `mode`: a `test` order is not real money. Highlight `mismatch` rows ("Customer was charged a different amount: check your Paystack dashboard and contact them") and show `paid_at`.
 * Paid and mismatch orders also write a notice in the owner's audit log (action `site_order_paid` / `site_order_mismatch`); there is no e-mail or WhatsApp alert yet.
 
 ## 7. Paystack webhook (`POST /api/v1/public/site-checkout/webhook`), optional
 
-Paystack calls it (not the renderer or the dashboard): FE work is only to show `webhook_url` (section 3). Behaviour, for support: HMAC-SHA512 signature of the raw body with the tenant's secret in `x-paystack-signature`; a good `charge.success` makes the server run its own verify; **the event never marks anything paid by itself**. Answers (captures `40`, `41`, `42`): `200 {"status": "ok"}`, `401 {"error": {"code": "invalid_signature", "message": "The signature does not match."}}`, `200 {"status": "ignored"}` (unknown reference, other events, junk). Real Paystack event bodies are **contract draft, real captures pending** (the capture uses the documented shape).
+Paystack calls it (not the renderer or the dashboard): FE work is only to show `webhook_url` (section 3). Behaviour, for support: HMAC-SHA512 signature of the raw body with the tenant's secret in `x-paystack-signature`; a good `charge.success` makes the server run its own verify; **the event never marks anything paid by itself**. Answers (captures `40`, `41`, `42`): `200 {"status": "ok"}`, `200 {"status": "ignored"}` for everything else: other events, junk, an unknown reference **and a bad signature** (identical answers on purpose, so the URL cannot be used to find out which references exist, and a Paystack account shared with other products does not see this URL fail). Capture `41`. Real Paystack event bodies are **contract draft, real captures pending** (the capture uses the documented shape).
 
 ## 8. Verification table
 
@@ -153,4 +160,6 @@ Paystack calls it (not the renderer or the dashboard): FE work is only to show `
 | Poller (every 2 min, 24 h expiry) | verified by tests that call the poller directly and by a test that the cron is registered; the arq schedule **not run live** |
 | Webhook signature, replay, never-trusted | verified live with signatures computed locally; **real Paystack events not live** |
 | Orders list, filters, paging, CSV, isolation between tenants | **verified live** (real app, Postgres) |
+| Per-visitor cap, backstop, test keys refused in production, no-echo 422, identical webhook answers, key-change flag | **verified live** (real app, Postgres; captures `08`, `18`, `19`, `41`) |
+| Fee pass-through (`requested_amount` on a successful verify) | **not live, and not confirmed from Paystack's docs**: the field is present in Paystack's sample verify responses but its meaning when fees are passed on is inferred; tested with a hand-made fixture. The strict equality path is kept whenever the field is absent. Confirm with a TEST-mode payment |
 | A full test-mode payment through Paystack's hosted page | **not done**: planned by the lead (S6a T5) |

@@ -19,12 +19,14 @@ from datetime import datetime
 from sqlalchemy import (
     JSON,
     BigInteger,
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
     Index,
     Integer,
     String,
+    false as sa_false,
     func,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -86,6 +88,7 @@ class SiteOrder(Base, UUIDMixin):
         Index("ix_site_orders_inbox", "tenant_id", "site_id", "status", "created_at"),
         Index("ix_site_orders_status_created", "status", "created_at"),
         Index("ix_site_orders_visitor", "site_id", "visitor_hash", "created_at"),
+        Index("ix_site_orders_due", "status", "next_check_at"),
     )
 
     tenant_id: Mapped[uuid.UUID] = mapped_column(
@@ -119,6 +122,15 @@ class SiteOrder(Base, UUIDMixin):
     # leave open, so one abuser cannot fill a shop-wide quota and lock real buyers out.
     visitor_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # When the poller may look again (1, 2, 5, 15, 30 min, then hourly; null = never looked, due now).
+    next_check_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # The last look ended in an error (Paystack down, bad answer): an outage must never expire an order.
+    check_failed: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=sa_false()
+    )
+    # Fingerprint of the secret key the order was started with (never the key): if the tenant swaps
+    # keys, the order cannot be checked with the new ones and is flagged `key_changed`, not expired.
+    key_fingerprint: Mapped[str | None] = mapped_column(String(16), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

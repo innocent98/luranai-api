@@ -6,8 +6,8 @@
       "Authorization": "Bearer <tenant admin token>"
     },
     "body": {
-      "public_key": "pk_test_PLACEHOLDERpublic0123456789abcdQRST",
-      "secret_key": "<secret key>"
+      "public_key": "<test public key>",
+      "secret_key": "<secret key, never echoed>"
     }
   },
   "status": 422,

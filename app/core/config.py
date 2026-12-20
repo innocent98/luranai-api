@@ -358,6 +358,11 @@ class Settings(BaseSettings):
     # Unpaid orders one visitor (hashed address) may have open on a site within the last hour. Per visitor,
     # never shop-wide: a shop-wide quota would let one abuser lock every real buyer out.
     SITE_CHECKOUT_MAX_PENDING_PER_VISITOR: int = 10
+    # A high shop-wide backstop on unpaid orders in the last hour. Once past it the shop does NOT close:
+    # only visitors who already hold SITE_CHECKOUT_BACKSTOP_VISITOR_CAP unpaid orders are refused, so a
+    # flood of junk cannot lock real buyers out. Counted in the database, so it holds when Redis is down.
+    SITE_CHECKOUT_BACKSTOP_PENDING_PER_HOUR: int = 300
+    SITE_CHECKOUT_BACKSTOP_VISITOR_CAP: int = 2
     # The buyer's return page reads the order (and re-verifies it with Paystack at most every
     # SITE_CHECKOUT_RETURN_MIN_INTERVAL_S seconds per order, so it cannot be used to hammer the
     # tenant's Paystack account).

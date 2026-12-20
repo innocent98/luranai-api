@@ -8,7 +8,7 @@
     "body": {
       "event": "charge.success",
       "data": {
-        "reference": "lo-13e856101224df5ef3e354d14dae194c",
+        "reference": "lo-8e067e64368bb1de3782976db10aca90",
         "status": "success",
         "amount": 2099900,
         "currency": "NGN"

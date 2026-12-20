@@ -157,9 +157,15 @@ def verify_transaction(secret: str, reference: str) -> dict[str, Any]:
         or data.get("reference") != reference
     ):
         raise PaystackError("unavailable", 200)
+    requested = data.get("requested_amount")
+    if requested is not None and (isinstance(requested, bool) or not isinstance(requested, int)):
+        raise PaystackError("unavailable", 200)
     return {
         "status": status,
         "amount": amount,
+        # What the merchant asked to be paid, present when Paystack reports it. When the merchant passes
+        # fees on to the customer, `amount` (what was charged) includes the fee and this is the price.
+        "requested_amount": requested,
         "currency": currency.upper(),
         "reference": reference,
     }
@@ -178,6 +184,12 @@ def signature_valid(secret: str, raw_body: bytes, header: str | None) -> bool:
 
 def last4(value: str) -> str:
     return value[-4:]
+
+
+def key_fingerprint(secret: str) -> str:
+    """A short, one-way tag of a secret key (a hash of its last four characters and its length, never
+    the key): enough to notice that the tenant swapped keys since an order was started."""
+    return hashlib.sha256(f"{secret[-4:]}:{len(secret)}".encode()).hexdigest()[:16]
 
 
 def parse_keys(public_key: str, secret_key: str) -> tuple[str, str, PaymentMode]:

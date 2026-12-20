@@ -256,3 +256,29 @@ def test_saving_and_removing_are_audited_without_the_keys(pg_client, db_session,
     assert {r.action for r in rows} == {"site_payment_keys_saved", "site_payment_keys_removed"}
     assert SECRET not in json.dumps([r.changes for r in rows])
     assert SECRET[-4:] not in json.dumps([r.changes for r in rows])
+
+
+@pytest.mark.parametrize("length", [401, 500, 5000])
+def test_an_oversized_secret_is_refused_without_echoing_it(pg_client, owner, paystack, length):
+    """FastAPI's own 422 repeats the rejected value; here that value could be a real secret key."""
+    _, headers = owner
+    secret = "sk" + "_test_" + "Z" * length
+    r = put(pg_client, headers, PUBLIC, secret)
+    assert r.status_code == 422
+    assert r.json() == {
+        "code": "invalid_request",
+        "message": "Send public_key and secret_key as text, exactly as Paystack shows them.",
+    }
+    assert "ZZZZ" not in r.text and "input" not in r.json()
+    assert paystack.calls == []
+
+
+@pytest.mark.parametrize(
+    "body", [{"public_key": 5, "secret_key": SECRET}, {"secret_key": SECRET}, [1]]
+)
+def test_a_malformed_body_never_reflects_what_was_sent(pg_client, owner, body):
+    _, headers = owner
+    r = pg_client.put(PAY_URL, json=body, headers=headers)
+    assert r.status_code == 422
+    assert SECRET not in r.text and SECRET[8:] not in r.text
+    assert r.json()["code"] == "invalid_request"

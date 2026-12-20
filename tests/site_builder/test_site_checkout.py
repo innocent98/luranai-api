@@ -659,3 +659,141 @@ def test_nothing_secret_or_personal_reaches_a_response_or_a_log_line(
     assert SECRET not in everything and SECRET[8:] not in everything
     for private in (BUYER["phone"], BUYER["address"], BUYER["email"], BUYER["name"]):
         assert private not in everything
+
+
+# --- the backstop: junk is bounded in the database, and a flood never closes the shop ---------------------
+
+
+def _fill_pending(db, tenant, site, n, *, visitor_hash, minutes_ago=5):
+    from datetime import UTC, datetime, timedelta
+
+    from tests.site_builder.commerce_helpers import make_order
+
+    for _ in range(n):
+        make_order(
+            db,
+            tenant,
+            site,
+            visitor_hash=visitor_hash,
+            created_at=datetime.now(UTC) - timedelta(minutes=minutes_ago),
+        )
+
+
+def test_past_the_shop_wide_backstop_only_visitors_already_holding_orders_are_refused(
+    pg_client, db_session, shop, monkeypatch
+):
+    tenant, site, host, rice, cake = shop
+    monkeypatch.setattr(settings, "SITE_CHECKOUT_BACKSTOP_PENDING_PER_HOUR", 6)
+    monkeypatch.setattr(settings, "SITE_CHECKOUT_BACKSTOP_VISITOR_CAP", 2)
+    for i in range(
+        6
+    ):  # six different junk visitors, one open order each: the shop is past the backstop
+        _fill_pending(db_session, tenant, site, 1, visitor_hash=f"junk{i}")
+    holder = fresh_ip()
+    from app.site_builder import collections
+
+    _fill_pending(db_session, tenant, site, 2, visitor_hash=collections.ip_hash(holder))
+    # a visitor already holding the lower cap is refused ...
+    assert post_checkout(pg_client, host, checkout_body((rice, 1)), ip=holder).status_code == 429
+    # ... but a new buyer, and one with a single open order, still get through: the shop is not closed
+    assert (
+        post_checkout(pg_client, host, checkout_body((rice, 1)), ip=fresh_ip()).status_code == 201
+    )
+
+
+def test_below_the_backstop_the_lower_visitor_cap_does_not_apply(
+    pg_client, db_session, shop, monkeypatch
+):
+    tenant, site, host, rice, cake = shop
+    monkeypatch.setattr(settings, "SITE_CHECKOUT_BACKSTOP_PENDING_PER_HOUR", 1000)
+    monkeypatch.setattr(settings, "SITE_CHECKOUT_BACKSTOP_VISITOR_CAP", 1)
+    ip = fresh_ip()
+    codes = [
+        post_checkout(pg_client, host, checkout_body((rice, 1)), ip=ip).status_code
+        for _ in range(3)
+    ]
+    assert codes == [201, 201, 201]
+
+
+def test_the_caps_hold_with_redis_down(pg_client, db_session, shop, monkeypatch):
+    """The limiters fail open when Redis is unreachable: the database-side count is what still bounds junk."""
+    from app.utils import http_rate_limiter as limiters_mod
+
+    tenant, site, host, rice, cake = shop
+    # what Redis being down amounts to: the limiters let everything through
+    monkeypatch.setattr(limiters_mod.site_checkout_ip_limiter, "max_calls", 10_000)
+    monkeypatch.setattr(limiters_mod.site_checkout_site_limiter, "max_calls", 10_000)
+    monkeypatch.setattr(settings, "SITE_CHECKOUT_MAX_PENDING_PER_VISITOR", 3)
+    ip = fresh_ip()
+    codes = [
+        post_checkout(pg_client, host, checkout_body((rice, 1)), ip=ip).status_code
+        for _ in range(5)
+    ]
+    assert codes == [201, 201, 201, 429, 429]
+    assert len(orders_of(db_session, tenant)) == 3
+
+
+def test_a_visitor_over_the_cap_gets_no_paystack_call(
+    pg_client, db_session, shop, paystack, monkeypatch
+):
+    tenant, site, host, rice, cake = shop
+    monkeypatch.setattr(settings, "SITE_CHECKOUT_MAX_PENDING_PER_VISITOR", 1)
+    ip = fresh_ip()
+    post_checkout(pg_client, host, checkout_body((rice, 1)), ip=ip)
+    before = len(paystack.calls_to("/transaction/initialize"))
+    assert post_checkout(pg_client, host, checkout_body((rice, 1)), ip=ip).status_code == 429
+    assert len(paystack.calls_to("/transaction/initialize")) == before
+
+
+def test_simultaneous_checkouts_from_one_visitor_cannot_both_slip_under_the_cap(
+    pg_client, db_session, shop, monkeypatch
+):
+    """The count and the insert run under an advisory lock on (site, visitor)."""
+    tenant, site, host, rice, cake = shop
+    seen: list[str] = []
+    real = db_session.execute
+
+    def spy(statement, *args, **kwargs):
+        if "pg_advisory_xact_lock" in str(statement):
+            seen.append(str(statement))
+        return real(statement, *args, **kwargs)
+
+    monkeypatch.setattr(db_session, "execute", spy)
+    post_checkout(pg_client, host, checkout_body((rice, 1)), ip=fresh_ip())
+    assert seen, "the cap check must take the advisory lock before it counts"
+
+
+# --- test keys never take a "payment" from a real buyer in production --------------------------------------
+
+
+def test_test_keys_on_a_production_site_refuse_checkout(
+    pg_client, db_session, shop, paystack, monkeypatch
+):
+    tenant, site, host, rice, cake = shop
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    r = post_checkout(pg_client, host, checkout_body((rice, 1)))
+    assert r.status_code == 409 and r.json()["error"]["code"] == "payments_test_mode"
+    assert orders_of(db_session, tenant) == [] and paystack.calls == []
+
+
+@pytest.mark.parametrize("environment", ["staging", "development", "test"])
+def test_test_keys_still_work_outside_production(
+    pg_client, db_session, shop, monkeypatch, environment
+):
+    tenant, site, host, rice, cake = shop
+    monkeypatch.setattr(settings, "ENVIRONMENT", environment)
+    assert post_checkout(pg_client, host, checkout_body((rice, 1))).status_code == 201
+
+
+def test_live_keys_work_in_production_and_the_order_records_the_mode(
+    pg_client, db_session, shop, paystack, monkeypatch
+):
+    from app.db.models.site_commerce import PaymentMode
+    from tests.site_builder.commerce_helpers import LIVE_SECRET, set_keys
+
+    tenant, site, host, rice, cake = shop
+    set_keys(db_session, tenant, mode=PaymentMode.LIVE, secret=LIVE_SECRET)
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    assert post_checkout(pg_client, host, checkout_body((rice, 1))).status_code == 201
+    (order,) = orders_of(db_session, tenant)
+    assert order.mode == PaymentMode.LIVE

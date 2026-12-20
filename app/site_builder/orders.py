@@ -10,7 +10,10 @@ Money rules (the Opus review starts here):
   return page and the poller all call it; none of them is trusted on its own.
 * `paid` is set once. A second verify of a paid order is a no-op (`paid_at` never moves, the owner is
   told once). `mismatch` (money taken, wrong amount) is terminal and tells the owner.
-* A verify that fails (timeout, Paystack down, an unreadable answer) leaves the order as it was.
+* A verify that fails (timeout, Paystack down, an unreadable answer) leaves the order as it was, and an
+  order whose last look failed is never expired (an outage must not cost a seller a sale).
+* When the merchant passes Paystack's fee on to the customer, `amount` (charged) includes the fee and
+  `requested_amount` is the price: the price must equal the stored amount and the charge must cover it.
 * Customer PII (the buyer) is `EncryptedJSON`; nothing here puts it in a log line, an exception, an
   audit record or a Paystack request (except the buyer's email, which Paystack needs for its receipt).
 """
@@ -27,7 +30,7 @@ from typing import Any
 from uuid import UUID
 
 from loguru import logger
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -39,7 +42,12 @@ from app.db.models.offering import (
     TenantOfferingsSettings,
 )
 from app.db.models.site import Site
-from app.db.models.site_commerce import OrderStatus, SiteOrder, SitePaymentSettings
+from app.db.models.site_commerce import (
+    OrderStatus,
+    PaymentMode,
+    SiteOrder,
+    SitePaymentSettings,
+)
 from app.services.enhanced_audit_service import EnhancedAuditService
 from app.site_builder import payments
 from app.site_builder.bound import _poses_as_brand
@@ -67,8 +75,15 @@ MAX_EXPORT_ROWS = 10_000
 # What "available" means to a buyer: these availabilities can be added to a cart.
 _BUYABLE = {OfferingAvailability.IN_STOCK, OfferingAvailability.LIMITED}
 # A pending order is re-verified at most this often by the poller.
-POLL_MIN_AGE = timedelta(seconds=90)
 POLL_BATCH = 50
+POLL_TENANT_QUOTA = (
+    10  # orders one tenant may have looked at per poll run: one noisy shop cannot starve others
+)
+BACKOFF_MINUTES = (1, 2, 5, 15, 30)  # then hourly
+BACKOFF_STEADY_MINUTES = 60
+# A pending order the poller must leave alone (it cannot be checked with the keys now on file).
+STOP_NOTES = ("key_changed", "keys_removed")
+CAP_WINDOW = timedelta(hours=1)
 _LIMITS = {"name": 120, "phone": 30, "email": 254, "address": 500, "note": 500}
 
 
@@ -264,8 +279,57 @@ def price_cart(
 # --- creating a checkout -------------------------------------------------------------------------------
 
 
+def next_check_delay(attempts: int) -> timedelta:
+    """How long to leave an order alone after its `attempts`-th look: 1, 2, 5, 15, 30 minutes, then hourly."""
+    index = max(attempts - 1, 0)
+    minutes = BACKOFF_MINUTES[index] if index < len(BACKOFF_MINUTES) else BACKOFF_STEADY_MINUTES
+    return timedelta(minutes=minutes)
+
+
+def _enforce_caps(db: Session, site: Site, visitor_hash: str) -> None:
+    """Bound the unpaid orders junk can leave open. Counted in the database, never in Redis, so the bound
+    holds while Redis is down (the rate limiters fail open). Two layers, neither of which closes the shop:
+
+    * one visitor may hold SITE_CHECKOUT_MAX_PENDING_PER_VISITOR unpaid orders from the last hour;
+    * past a high shop-wide backstop, only visitors already holding SITE_CHECKOUT_BACKSTOP_VISITOR_CAP
+      are refused, so everyone else can still buy.
+
+    Runs under an advisory lock on (site, visitor): two simultaneous checkouts from one visitor cannot
+    both pass the count and then both insert.
+    """
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+            {"key": f"site-checkout:{site.id}:{visitor_hash}"},
+        )
+    since = datetime.now(UTC) - CAP_WINDOW
+    open_orders = (
+        SiteOrder.site_id == site.id,
+        SiteOrder.status == OrderStatus.PENDING,
+        SiteOrder.created_at >= since,
+    )
+    mine = db.execute(
+        select(func.count())
+        .select_from(SiteOrder)
+        .where(*open_orders, SiteOrder.visitor_hash == visitor_hash)
+    ).scalar_one()
+    refuse = mine >= settings.SITE_CHECKOUT_MAX_PENDING_PER_VISITOR
+    if not refuse and mine >= settings.SITE_CHECKOUT_BACKSTOP_VISITOR_CAP:
+        shop = db.execute(
+            select(func.count()).select_from(SiteOrder).where(*open_orders)
+        ).scalar_one()
+        refuse = shop >= settings.SITE_CHECKOUT_BACKSTOP_PENDING_PER_HOUR
+    if refuse:
+        raise PublicApiError(
+            429,
+            "checkout_busy",
+            "You have several unpaid orders open already. Finish one or try again later.",
+            headers={"Retry-After": "600"},
+        )
+
+
 def create_checkout(
-    db: Session, site: Site, host: str, raw: dict[str, Any], visitor_hash: str | None = None
+    db: Session, site: Site, host: str, raw: dict[str, Any], visitor_hash: str
 ) -> dict[str, str]:
     """Price the cart, store the order, start the Paystack payment. Returns what the buyer needs:
     `{authorization_url, reference}`. Nothing is stored for a refused cart. `host` is the (already
@@ -275,30 +339,15 @@ def create_checkout(
         raise PublicApiError(
             409, "payments_not_configured", "This shop is not set up to take payments yet."
         )
+    if keys.mode == PaymentMode.TEST and settings.ENVIRONMENT == "production":
+        # test keys on a published site in production would hand buyers a checkout that takes no money
+        raise PublicApiError(
+            409, "payments_test_mode", "This shop is not taking real payments yet."
+        )
     lines = parse_cart(raw.get("items"))
     buyer = clean_buyer(raw.get("buyer"))
     items, currency, amount_minor = price_cart(db, site.tenant_id, lines)
-
-    # Cap per visitor, not per shop: a shop-wide cap on unpaid orders would let one abuser fill it
-    # (each order is a cheap, never-paid row) and lock every real buyer out of the shop.
-    if visitor_hash:
-        pending = db.execute(
-            select(func.count())
-            .select_from(SiteOrder)
-            .where(
-                SiteOrder.site_id == site.id,
-                SiteOrder.visitor_hash == visitor_hash,
-                SiteOrder.status == OrderStatus.PENDING,
-                SiteOrder.created_at >= datetime.now(UTC) - timedelta(hours=1),
-            )
-        ).scalar_one()
-        if pending >= settings.SITE_CHECKOUT_MAX_PENDING_PER_VISITOR:
-            raise PublicApiError(
-                429,
-                "checkout_busy",
-                "You have several unpaid orders open already. Finish one or try again later.",
-                headers={"Retry-After": "600"},
-            )
+    _enforce_caps(db, site, visitor_hash)
 
     reference = f"lo-{secrets.token_hex(16)}"
     order = SiteOrder(
@@ -312,6 +361,8 @@ def create_checkout(
         buyer=buyer,
         items=items,
         visitor_hash=visitor_hash,
+        key_fingerprint=payments.key_fingerprint(keys.secret_key),
+        next_check_at=datetime.now(UTC) + next_check_delay(1),
     )
     db.add(order)
     db.commit()  # the order exists before Paystack hears of it, so a crash cannot lose a payment
@@ -381,7 +432,8 @@ def _notify_owner(db: Session, order: SiteOrder, kind: str, **details: Any) -> N
             performed_by_name="Site Builder",
             target_type="site_order",
             target_id=order.id,
-            description={
+            description=("[TEST] " if order.mode == PaymentMode.TEST else "")
+            + {
                 "paid": "A customer paid for an order on your site",
                 "mismatch": "A payment did not match its order and needs your attention",
             }[kind],
@@ -413,33 +465,54 @@ def verify_order(db: Session, order: SiteOrder, *, now: datetime | None = None) 
     if order.status in (OrderStatus.PAID, OrderStatus.MISMATCH):
         return order  # settled: nothing a later call could add
     keys = db.get(SitePaymentSettings, order.tenant_id)
+    # An order can only be checked with the key it was started with: if the tenant removed or swapped
+    # their keys since, Paystack would answer "not found" and we would wrongly expire a real sale.
+    stop: str | None = None
+    if keys is None:
+        stop = "keys_removed"
+    elif (
+        order.key_fingerprint and payments.key_fingerprint(keys.secret_key) != order.key_fingerprint
+    ):
+        stop = "key_changed"
     result: dict[str, Any] | None = None
-    if keys is not None:
+    failed = False
+    if stop is None:
         try:
             result = payments.verify_transaction(keys.secret_key, order.reference)
         except PaystackError as exc:
             if exc.kind != "not_found":  # not_found: the buyer has not reached Paystack yet
+                failed = True
                 logger.warning("site order {} verify did not complete ({})", order.id, exc.kind)
 
     locked = _locked(db, order)
     locked.last_checked_at = now
     locked.verify_attempts = (locked.verify_attempts or 0) + 1
+    locked.check_failed = failed
+    locked.next_check_at = now + next_check_delay(locked.verify_attempts)
+    if stop is not None and locked.status == OrderStatus.PENDING:
+        locked.status_note = stop  # the poller leaves it alone; the owner sees why
     transitioned: str | None = None
     details: dict[str, Any] = {}
     if result is not None and locked.status not in (OrderStatus.PAID, OrderStatus.MISMATCH):
         if result["status"] == "success":
+            charged, requested = result["amount"], result.get("requested_amount")
+            # `requested_amount` is the price when Paystack reports it (the charge then includes any fee
+            # passed on to the customer); otherwise the charge itself must equal the price.
+            price = requested if requested is not None else charged
             if result["currency"] != locked.currency:
                 locked.status, locked.status_note = OrderStatus.MISMATCH, "currency_mismatch"
                 transitioned, details = "mismatch", {"reason": "currency_mismatch"}
-            elif result["amount"] != locked.amount_minor:
+            elif price != locked.amount_minor or charged < locked.amount_minor:
                 locked.status, locked.status_note = OrderStatus.MISMATCH, "amount_mismatch"
                 transitioned = "mismatch"
-                details = {"reason": "amount_mismatch", "received_amount_minor": result["amount"]}
+                details = {"reason": "amount_mismatch", "received_amount_minor": charged}
             else:
                 locked.status, locked.status_note = OrderStatus.PAID, None
                 if locked.paid_at is None:
                     locked.paid_at = now
                 transitioned = "paid"
+                if charged != locked.amount_minor:
+                    details = {"charged_amount_minor": charged}  # the customer also paid a fee
         elif result["status"] in ("failed", "reversed") and locked.status == OrderStatus.PENDING:
             locked.status, locked.status_note = OrderStatus.FAILED, result["status"]
     db.commit()
@@ -487,54 +560,70 @@ def verify_for_buyer(db: Session, order: SiteOrder, *, now: datetime | None = No
 
 
 def poll_pending(
-    db: Session, *, now: datetime | None = None, batch: int = POLL_BATCH
+    db: Session,
+    *,
+    now: datetime | None = None,
+    batch: int = POLL_BATCH,
+    per_tenant: int = POLL_TENANT_QUOTA,
 ) -> dict[str, int]:
-    """One poll: re-verify recent pending orders, then give the ones past the TTL a last look and
-    expire what is still unpaid. Bounded per run; a Paystack outage changes nothing."""
+    """One poll: re-verify the pending orders that are due, then expire the ones past the TTL that are
+    still unpaid. Bounded per run, and fair: no tenant gets more than `per_tenant` looks per run and the
+    run takes one order per tenant before a second from any (so a noisy shop cannot starve the others).
+    An order is looked at on a backoff (1, 2, 5, 15, 30 minutes, then hourly), so junk costs the tenant's
+    Paystack account almost nothing. An order whose last look failed is never expired: an outage must not
+    cost a seller a sale. Orders flagged `key_changed` / `keys_removed` are left alone."""
     now = now or datetime.now(UTC)
     ttl = timedelta(hours=settings.SITE_CHECKOUT_PENDING_TTL_HOURS)
     stats = {"checked": 0, "paid": 0, "expired": 0}
 
-    recent = (
-        db.execute(
-            select(SiteOrder)
-            .where(
-                SiteOrder.status == OrderStatus.PENDING,
-                SiteOrder.created_at > now - ttl,
-                (SiteOrder.last_checked_at.is_(None))
-                | (SiteOrder.last_checked_at < now - POLL_MIN_AGE),
-            )
-            .order_by(SiteOrder.last_checked_at.asc().nullsfirst(), SiteOrder.created_at)
-            .limit(batch)
-        )
-        .scalars()
-        .all()
-    )
-    for order in recent:
-        stats["checked"] += 1
-        if verify_order(db, order, now=now).status == OrderStatus.PAID:
-            stats["paid"] += 1
-
     due = (
+        SiteOrder.status == OrderStatus.PENDING,
+        or_(SiteOrder.status_note.is_(None), SiteOrder.status_note.notin_(STOP_NOTES)),
+        or_(SiteOrder.next_check_at.is_(None), SiteOrder.next_check_at <= now),
+    )
+    ranked = (
+        select(
+            SiteOrder.id.label("id"),
+            func.row_number()
+            .over(
+                partition_by=SiteOrder.tenant_id,
+                order_by=(SiteOrder.next_check_at.asc().nullsfirst(), SiteOrder.created_at),
+            )
+            .label("rank"),
+        )
+        .where(*due)
+        .subquery()
+    )
+    rows = (
         db.execute(
             select(SiteOrder)
-            .where(SiteOrder.status == OrderStatus.PENDING, SiteOrder.created_at <= now - ttl)
-            .order_by(SiteOrder.created_at)
+            .join(ranked, ranked.c.id == SiteOrder.id)
+            .where(ranked.c.rank <= per_tenant)
+            .order_by(
+                ranked.c.rank, SiteOrder.next_check_at.asc().nullsfirst(), SiteOrder.created_at
+            )
             .limit(batch)
         )
         .scalars()
         .all()
     )
-    for order in due:
+    for order in rows:
+        stats["checked"] += 1
         settled = verify_order(db, order, now=now)  # a payment that arrived late still counts
         if settled.status == OrderStatus.PAID:
             stats["paid"] += 1
             continue
-        locked = _locked(db, order)
-        if locked.status == OrderStatus.PENDING:
-            locked.status, locked.status_note = OrderStatus.EXPIRED, "unpaid_after_ttl"
-            stats["expired"] += 1
-        db.commit()
+        if (
+            settled.status == OrderStatus.PENDING
+            and settled.status_note is None
+            and not settled.check_failed
+            and _aware(settled.created_at) <= now - ttl
+        ):
+            locked = _locked(db, settled)
+            if locked.status == OrderStatus.PENDING:
+                locked.status, locked.status_note = OrderStatus.EXPIRED, "unpaid_after_ttl"
+                stats["expired"] += 1
+            db.commit()
     return stats
 
 

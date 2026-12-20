@@ -8,7 +8,12 @@ encrypted and is never returned: `GET` answers with the mode and the last four c
   plan or a switched-off builder must never trap a tenant's keys on the platform.
 """
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from collections.abc import Callable, Coroutine
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi.exceptions import RequestValidationError
+from fastapi.routing import APIRoute
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_tenant_admin, get_db
@@ -24,7 +29,29 @@ from app.utils.http_rate_limiter import (
     site_payment_keys_limiter,
 )
 
-router = APIRouter()
+
+class _NoEchoRoute(APIRoute):
+    """FastAPI's 422 body repeats the rejected value (`input`). On this route that value can be a Paystack
+    secret key, so a malformed body gets a fixed message instead and nothing the caller sent is reflected.
+    """
+
+    def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
+        original = super().get_route_handler()
+
+        async def handler(request: Request) -> Response:
+            try:
+                return await original(request)
+            except RequestValidationError:
+                raise SiteError(
+                    422,
+                    "invalid_request",
+                    "Send public_key and secret_key as text, exactly as Paystack shows them.",
+                ) from None
+
+        return handler
+
+
+router = APIRouter(route_class=_NoEchoRoute)
 
 
 async def _limit_key_saves(user: UserResponse = Depends(get_current_tenant_admin)) -> None:
