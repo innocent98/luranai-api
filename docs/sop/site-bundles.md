@@ -126,4 +126,5 @@ JSON `None` must be SQL NULL, or the CHECK sees `'null'::jsonb` as a value: the 
 - Abuse and brand gates (S7) still read `spec`; they need a bundle path before a bundle site can be published with the builder switched on in production.
 - A production start-up check for `SITE_PARTS_HASH` (like the QA gate's) so a missing value fails at boot, not at the first publish.
 - `message_id` gets its FK when the chat messages table exists.
+- **TODO (S4, when slots are set):** a slot's `source.ref` (an upload or offering id, `model.py` `SlotFilled`) is only a string of up to 200 characters here. When S4 sets a slot, it must check that the ref belongs to the SAME tenant (and site), or one tenant's bundle could show another's upload or offering. Nothing sets a slot yet, so nothing is exploitable today; do not build it before S4.
 - The `luran-chat` element needs the chat key in the public bundle payload (S3/S4).
