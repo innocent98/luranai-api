@@ -55,6 +55,7 @@ PARTS = frozenset(
 # Elements that belong to the document, not to a section, or that change how the rest parses.
 FORBIDDEN_ELEMENTS = frozenset(
     {
+        "bdo",  # draws its text reversed: "nigoL knaBTG" reads "GTBank Login"
         "html",
         "head",
         "body",

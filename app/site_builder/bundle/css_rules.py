@@ -199,6 +199,13 @@ def scan_css(css: str) -> list[tuple[str, str]]:
                     "'-webkit-text-security' draws password dots on an ordinary field and is not allowed",
                 )
             )
+        elif token.kind == "ident" and token.value.lower() in ("bidi-override", "isolate-override"):
+            found.append(
+                (
+                    "bidi-override",
+                    "'unicode-bidi: bidi-override' draws text reversed, so it cannot be read as written",
+                )
+            )
         elif token.kind in ("ident", "func") and token.value in _LEGACY:
             found.append(("css-legacy-script", f"'{token.value}' is not allowed in a stylesheet"))
         if token.kind == "func":

@@ -500,3 +500,26 @@ def test_label_text_that_would_cost_too_much_is_refused_not_skipped_or_waited_fo
     # an ordinary form is nowhere near the bound
     ordinary = "<label for=a>Your name</label><input id=a name=n><b id=m>Message</b><textarea aria-labelledby=m name=t></textarea>"
     assert scan_html(ordinary) == []
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        "<bdo dir=rtl>nigoL knaBTG</bdo>",
+        "<p><bdo dir=ltr>x</bdo></p>",
+        '<span style="unicode-bidi:bidi-override;direction:rtl">nigoL knaBTG</span>',
+        '<span style="unicode-bidi: isolate-override">x</span>',
+        '<span style="unicode-bidi:\\62idi-override">x</span>',
+    ],
+)
+def test_text_that_a_browser_draws_reversed_is_refused_in_markup(html):
+    assert html_rules_of(html) & {"forbidden-element", "bidi-override"}
+
+
+def test_text_that_a_browser_draws_reversed_is_refused_in_the_stylesheet():
+    assert "bidi-override" in css_rules_of(".a{unicode-bidi:bidi-override;direction:rtl}")
+
+
+def test_ordinary_right_to_left_text_is_fine():
+    assert html_rules_of('<p dir="rtl">\u0645\u0631\u062d\u0628\u0627</p><bdi>x</bdi>') == set()
+    assert css_rules_of(".a{direction:rtl;unicode-bidi:isolate;unicode-bidi:embed}") == set()
