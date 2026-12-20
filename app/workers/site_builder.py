@@ -137,6 +137,23 @@ async def purge_expired_site_entries(ctx: dict) -> int:
     return await asyncio.to_thread(_purge_entries_sync)
 
 
+def _poll_orders_sync() -> dict[str, int]:
+    from app.site_builder import orders
+
+    db = SessionLocal()
+    try:
+        return orders.poll_pending(db)
+    finally:
+        db.close()
+
+
+async def poll_site_orders(ctx: dict) -> dict[str, int]:
+    """Every 2 minutes: ask Paystack (with each tenant's own key) about unpaid checkouts of the last
+    24 hours, then give older ones a last look and expire what is still unpaid. Bounded per run; an
+    outage changes nothing."""
+    return await asyncio.to_thread(_poll_orders_sync)
+
+
 class WorkerSettings:
     functions = [
         run_site_generation,
@@ -152,6 +169,7 @@ class WorkerSettings:
         cron(sweep_site_plan_lapses, minute={3, 13, 23, 33, 43, 53}),
         cron(sweep_site_domains, minute={1, 11, 21, 31, 41, 51}),
         cron(purge_expired_site_entries, hour={2}, minute={17}),
+        cron(poll_site_orders, minute=set(range(0, 60, 2)), run_at_startup=False),
     ]
     queue_name = settings.SITE_BUILDER_QUEUE_NAME
     redis_settings = RedisSettings.from_dsn(settings.REDIS_URL)

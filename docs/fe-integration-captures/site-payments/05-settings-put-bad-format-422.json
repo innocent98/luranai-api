@@ -1,0 +1,21 @@
+{
+  "request": {
+    "method": "PUT",
+    "url": "/api/v1/site-payments",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": {
+      "public_key": "x",
+      "secret_key": "y"
+    }
+  },
+  "status": 422,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "code": "invalid_key_format",
+    "message": "Enter your Paystack public key (pk_test_ or pk_live_) and secret key (sk_test_ or sk_live_) exactly as the Paystack dashboard shows them."
+  }
+}

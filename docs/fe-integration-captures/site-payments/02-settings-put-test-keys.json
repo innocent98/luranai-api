@@ -1,0 +1,28 @@
+{
+  "request": {
+    "method": "PUT",
+    "url": "/api/v1/site-payments",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": {
+      "public_key": "pk_test_PLACEHOLDERpublic0123456789abcdQRST",
+      "secret_key": "<secret key, never echoed>"
+    }
+  },
+  "status": 200,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "data": {
+      "configured": true,
+      "provider": "paystack",
+      "mode": "test",
+      "public_key_last4": "QRST",
+      "secret_key_last4": "WXYZ",
+      "verified_at": "2026-12-20T22:40:20.605686+00:00",
+      "webhook_url": "http://localhost:8000/api/v1/public/site-checkout/webhook"
+    }
+  }
+}

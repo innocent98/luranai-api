@@ -1,0 +1,21 @@
+{
+  "request": {
+    "method": "PUT",
+    "url": "/api/v1/site-payments",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": {
+      "public_key": "pk_test_PLACEHOLDERpublic0123456789abcdQRST",
+      "secret_key": "<secret key>"
+    }
+  },
+  "status": 422,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "code": "paystack_rejected_key",
+    "message": "Paystack did not accept that secret key. Check it in your Paystack dashboard (Settings, API Keys & Webhooks) and try again."
+  }
+}

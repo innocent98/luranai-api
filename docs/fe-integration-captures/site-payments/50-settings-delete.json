@@ -1,0 +1,25 @@
+{
+  "request": {
+    "method": "DELETE",
+    "url": "/api/v1/site-payments",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": null
+  },
+  "status": 200,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "data": {
+      "configured": false,
+      "provider": "paystack",
+      "mode": null,
+      "public_key_last4": null,
+      "secret_key_last4": null,
+      "verified_at": null,
+      "webhook_url": "http://localhost:8000/api/v1/public/site-checkout/webhook"
+    }
+  }
+}

@@ -1,0 +1,86 @@
+# Site Builder: payments on generated sites (tenants' own Paystack keys)
+
+**What shipped (stream S6a, backend):** a tenant can save their own Paystack keys, and a buyer on their published site can pay for a cart of the tenant's offerings through Paystack. The money goes straight to the tenant's Paystack account; Luran never holds funds and disputes and chargebacks are the tenant's. Branch `feature/site-payments-backend` (PR to `develop`, link added when opened). Migration `sb28_site_commerce`. The renderer's `<luran-checkout>` part and the dashboard (Settings > Payments, Orders view) are S6b, built against `docs/fe-integration-guide-site-payments.md`.
+
+**Why:** the chat-first builder (design `2026-12-20-site-builder-chat-first-design.md`, section 5.6) lets a business sell from its generated site. Decision by the owner, 2026-12-20: the tenant's OWN Paystack keys, so Luran carries no money-handling or dispute liability. Launch store scope: cart of offerings by quantity, buyer name, phone, email and a free-text address and note, one currency per cart, no variants, no stock decrement.
+
+## How it works
+
+| Step | What happens |
+|---|---|
+| Save keys | `PUT /site-payments` with the public and secret key. Shape check (`pk_`/`sk_` + `test`/`live`), both keys must be the same mode, then one **read-only** Paystack call (`GET /balance`) with the secret. Only then is the pair stored (secret `EncryptedString`). The mode comes from the key prefix, never from the client. |
+| Checkout | `POST /public/sites/{host}/checkout` (renderer key). The tenant comes from the host. The **server prices the cart from the catalogue** (whole units x 100, integers). Order row `pending` is committed first, then Paystack `transaction/initialize` runs with the tenant's secret; the buyer gets the Paystack `authorization_url`. |
+| Paid | **Only** `orders.verify_order`: asks Paystack `transaction/verify/:reference` with the tenant's secret and sets `paid` only when status is `success` AND amount AND currency equal the stored order. Three callers, none trusted alone: the buyer's return page, the arq poller, the (optional) webhook. |
+| Poller | `poll_site_orders` (arq cron, every 2 minutes, `app/workers/site_builder.py`): re-verifies `pending` orders younger than 24 h (not looked at in the last 90 s, 50 per run); older ones get a last verify, then `expired`. |
+| Owner | `GET /site-orders` (filters, cursor paging), `GET /site-orders/export.csv`, `GET /site-orders/{id}`. Paid and mismatch events write an audit-log notice for the owner (the same notice channel forms use: forms have no e-mail/WhatsApp notification yet). |
+
+## Money-path invariants (each has a test; the Opus review starts here)
+
+| Invariant | Where | Tests |
+|---|---|---|
+| Prices come only from the catalogue; browser-sent `price`/`amount`/`total` are never read | `orders.price_cart`, `parse_cart` | `test_a_price_sent_by_the_browser_is_ignored` |
+| qty 1..50 integer only (0, -1, 51, 10**9, 1.5, "2", true refused); the same offering twice cannot exceed 50; at most 40 lines; empty cart refused | `orders.parse_cart` | `test_a_bad_quantity_is_refused[...]`, `test_forty_lines...` |
+| Another tenant's, unknown, archived, deleted, hidden or brand-impersonating offering is refused with ONE indistinguishable body | `price_cart` | `test_an_offering_of_another_tenant...`, `..._archived_...`, `..._deleted_...` |
+| Unavailable (`out_of_stock`, `on_request`) and not firmly priced (`from`, `on_request`) offerings are refused | `price_cart` | `test_an_unavailable_offering...`, `test_an_offering_without_a_firm_price...` |
+| One currency per cart (also if a browser names another one); only NGN/GHS/ZAR/KES/USD (all 100-unit minor) | `price_cart` | `test_mixed_currencies_are_refused` and 3 more |
+| `paid` needs `success` AND equal amount AND equal currency; amount must be an `int` in Paystack's answer (a float or string is unusable) | `orders.verify_order`, `payments.verify_transaction` | `test_a_matching_successful_charge...`, `..._different_amount...[5]`, `..._not_an_integer...[5]` |
+| Idempotent: second verify is a no-op, `paid_at` set once, owner told once, also under a race between two verifies | `verify_order` (re-read under `SELECT ... FOR UPDATE`) | `test_verifying_twice...`, `test_two_verifies_racing_still_pay_once` |
+| Mismatch is terminal and tells the owner; a later "correct" answer does not rescue it | `verify_order` | `test_a_mismatch_stays_a_mismatch` |
+| A verify error (network, 5xx, 401, 404, junk body, wrong reference) leaves the order as it was | `verify_order` | `test_an_unusable_answer_leaves_the_order_pending[7]` and 3 more |
+| A late payment is not lost: `failed` and `expired` orders flip to `paid` on a later successful verify | `verify_order` | `test_an_order_paid_late...`, `test_an_expired_order_that_is_paid_afterwards...` |
+| Webhook: HMAC-SHA512 of the raw body with the tenant's secret; a valid event only triggers `verify_order`; a signed event that lies about amount or status changes nothing | `payments.signature_valid`, `site_checkout.paystack_webhook` | `test_the_webhook_is_never_trusted_for_paid_by_itself` and 8 more |
+| A reference of another host is a 404 and Paystack is not even called | `site_checkout.checkout_return` | `test_a_reference_of_another_host_is_a_404` |
+| The secret never appears in a response, a log line (loguru and stdlib) or an exception; the buyer's data never reaches a log, an audit notice or Paystack (except the e-mail, which Paystack needs) | `payments._request`, everywhere | `test_the_secret_never_appears_in_any_response_or_log_line`, `test_nothing_secret_or_personal_reaches...` |
+
+Mutation check done by hand before the PR: removing the amount comparison, the availability check, the signature check and the host check each made at least one test fail.
+
+## Decisions and alternatives
+
+| Decision | Why / rejected alternative |
+|---|---|
+| Paid only via a server-side verify; the webhook is optional and never trusted | The tenant must not need any Paystack setup for payments to work (verify-on-return plus polling work out of the box). Rejected: trusting `charge.success` bodies (a forged or replayed event would mark orders paid). |
+| Order committed before the Paystack initialise call | A crash between the two cannot lose a payment: the poller still sees the order. A failed initialise marks the order `failed` (`init_failed` / `key_rejected`). |
+| Webhook has no tenant in its URL; the tenant is found through the order the reference names, then the signature is checked with that tenant's secret | One URL for all tenants (Paystack allows one URL per account, which is the tenant's). Unknown reference answers `200 ignored` (so Paystack stops retrying and the endpoint is no oracle); a known reference with a bad signature answers 401. |
+| Buyer email required unless `SITE_CHECKOUT_FALLBACK_EMAIL_DOMAIN` is set | Paystack requires an email for initialise. Inventing a fake address would bounce receipts; the owner (platform) decides whether to run a catch-all domain. Default: email required. |
+| Saving keys is gated by `site_publish` (Lite and above), checked on PUT only | The builder-wide entitlement a payment-taking site needs (it must be publishable). Reading and deleting keys is never gated, so a lapsed plan cannot trap keys. |
+| PUT is rate limited per tenant (10 per hour) and audited | Review finding: an unrestricted PUT is a key-validity oracle for stolen Paystack keys. |
+| Offering price unit | The catalogue stores whole currency units (naira). Minor units = price x 100. Only currencies with a 100-unit minor unit are allowed. |
+| Return page re-verifies at most every 5 s per order | The page must not be a way to hammer the tenant's Paystack account; a settled order is never re-asked. |
+| `failed` is not final | Paystack lets a buyer retry on the same page, so a later success still wins; only `paid` and `mismatch` are final. The poller only follows `pending`; `failed`/`expired` orders are re-checked when the buyer returns or the webhook fires. |
+
+## What's involved
+
+| File | Change |
+|---|---|
+| `app/db/models/site_commerce.py` | `SitePaymentSettings`, `SiteOrder`, `OrderStatus`, `PaymentMode` |
+| `alembic/versions/sb28_site_commerce.py` | two new tables (head after `sb25_site_custom_domains`; S1's `sb26_site_bundles` is not merged yet, re-point `down_revision` when it is) |
+| `app/site_builder/payments.py` | Paystack calls (`check_keys`, `initialize_transaction`, `verify_transaction`), key parsing and masking, signature check |
+| `app/site_builder/orders.py` | cart parsing and pricing, `create_checkout`, `verify_order`, `verify_for_buyer`, `poll_pending`, owner list and CSV |
+| `app/api/v1/endpoints/site_payments.py`, `site_orders.py`, `site_checkout.py`, `app/api/v1/api.py` | `/site-payments`, `/site-orders`, `/public/sites/{host}/checkout`, `/public/sites/{host}/checkout/return`, `/public/site-checkout/webhook` |
+| `app/workers/site_builder.py` | `poll_site_orders` cron |
+| `app/core/config.py`, `app/utils/http_rate_limiter.py` | `SITE_CHECKOUT_*`, `SITE_PAYMENT_KEYS_PER_HOUR`, five limiters |
+| `app/services/account_purge_service.py` | account deletion removes orders and keys |
+| `tests/site_builder/test_site_payment_settings.py`, `test_site_checkout.py`, `test_site_order_verification.py`, `test_site_orders.py`, `commerce_helpers.py` | 179 tests, Paystack mocked at the HTTP layer (`payments.TRANSPORT`) |
+| `tests/site_builder/capture_site_payments.py` | writes `docs/fe-integration-captures/site-payments/*.json` (not collected by CI) |
+
+## Verification
+
+Run locally only: `ruff check app/`, `black --check app/` (the two lint commands CI runs; CI has no type-check step), the four test files above plus the account-purge completeness test, the `sb28` upgrade from an empty database, downgrade to `sb25`, upgrade again on a scratch Postgres, and a model-vs-migration comparison of both tables (only the `id` index the other site tables also lack differs). CI runs the full suite. **Not verified live:** nothing here has called the real Paystack API (no keys, by rule). The shapes of Paystack's answers (`/balance`, `transaction/initialize`, `transaction/verify`, webhook events) come from Paystack's documentation and the repo's existing billing code, and the mock replays exactly those. A Paystack **test-mode** capture of a full payment is the lead's next step (S6a T5).
+
+## Operate / roll back
+
+* No feature flag of its own: checkout exists only on a published site whose tenant saved keys. `SITE_BUILDER_ENABLED=false` stops saving keys; the public checkout, return page, webhook and poller keep working for live sites (like the rest of the public API).
+* Config (all optional): `SITE_CHECKOUT_IP_PER_MINUTE` (6), `SITE_CHECKOUT_SITE_PER_MINUTE` (30), `SITE_CHECKOUT_MAX_PENDING_PER_SITE` (300), `SITE_CHECKOUT_RETURN_IP_PER_MINUTE` (30), `SITE_CHECKOUT_RETURN_MIN_INTERVAL_S` (5), `SITE_CHECKOUT_WEBHOOK_IP_PER_MINUTE` (120), `SITE_CHECKOUT_CALLBACK_TEMPLATE` (`https://{host}/_luran/checkout/return`), `SITE_CHECKOUT_FALLBACK_EMAIL_DOMAIN` (empty: email required), `SITE_CHECKOUT_PENDING_TTL_HOURS` (24), `SITE_PAYMENT_KEYS_PER_HOUR` (10). The Site Builder worker must run for the poller.
+* Webhook URL a tenant pastes into Paystack: `<SERVER_HOST>/api/v1/public/site-checkout/webhook` (returned by `GET /site-payments` as `webhook_url`).
+* Roll back: revert the PR; `alembic downgrade sb25_site_custom_domains` drops both tables (**deletes every order and the stored keys**; export orders first). Existing paid orders stay paid on Paystack's side whatever happens here.
+* Stuck order: `pending` for a day and `expired` means Paystack never confirmed it; the owner checks their Paystack dashboard. A late payment on an `expired` or `failed` order is recorded the next time the buyer returns or the webhook fires.
+
+## Follow-ups
+
+* A Paystack test-mode capture of a full payment (lead, S6a T5), then replace the "mocked Paystack" notes in the FE guide.
+* Refund and dispute events (`refund.processed`, `charge.dispute.create`) are not handled: the owner sees them in their Paystack dashboard.
+* Owner e-mail or WhatsApp notification on a paid order (forms have none either): today a notice in the audit log.
+* `Idempotency-Key` on checkout creation (a double click makes two orders; only the paid one matters).
+* Stock: `limited` stock is not enforced and nothing is decremented (launch scope).
+* A key the owner deleted or rotated while orders are pending leaves them unverifiable until they expire; an owner notice on `key_rejected` would help.
+* The poller verifies sequentially (50 per run); a very busy tenant base may need batching or per-tenant fan-out.

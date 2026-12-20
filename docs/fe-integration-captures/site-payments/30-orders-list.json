@@ -1,0 +1,54 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "/api/v1/site-orders",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": null
+  },
+  "status": 200,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "data": [
+      {
+        "id": "b5622234-da38-4f72-8006-8a546fe4c93f",
+        "site_id": "ec552936-1f62-4373-9197-c0714e97e566",
+        "reference": "lo-13e856101224df5ef3e354d14dae194c",
+        "status": "paid",
+        "status_note": null,
+        "mode": "test",
+        "currency": "NGN",
+        "amount_minor": 2099900,
+        "buyer": {
+          "name": "Ada Obi",
+          "phone": "+2348012345678",
+          "email": "ada@example.com",
+          "address": "12 Allen Avenue, Ikeja",
+          "note": "Call at the gate"
+        },
+        "items": [
+          {
+            "qty": 2,
+            "name": "Jollof rice (family pack)",
+            "offering_id": "d108743c-37c0-4fd0-a66b-b2cb37e263cf",
+            "line_amount_minor": 500000,
+            "unit_amount_minor": 250000
+          },
+          {
+            "qty": 1,
+            "name": "Birthday cake",
+            "offering_id": "5c488bbc-36be-41b2-8df9-bf22d628a723",
+            "line_amount_minor": 1599900,
+            "unit_amount_minor": 1599900
+          }
+        ],
+        "created_at": "2026-12-20T22:40:19.792177+00:00",
+        "paid_at": "2026-12-20T22:40:20.845206+00:00"
+      }
+    ],
+    "next_cursor": null
+  }
+}

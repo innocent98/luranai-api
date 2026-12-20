@@ -553,6 +553,34 @@ site_form_collection_day_limiter = RedisRateLimiter(
     window_seconds=86400,
 )
 
+# Site checkout: creating one calls Paystack with the tenant's key, so it is limited per visitor
+# address per site and per site; the return page and the webhook have their own, wider limits.
+site_payment_keys_limiter = RedisRateLimiter(
+    key_prefix="http_site_payment_keys",
+    max_calls=max(1, settings.SITE_PAYMENT_KEYS_PER_HOUR),
+    window_seconds=3600,
+)
+site_checkout_ip_limiter = RedisRateLimiter(
+    key_prefix="http_site_checkout_ip",
+    max_calls=max(1, settings.SITE_CHECKOUT_IP_PER_MINUTE),
+    window_seconds=60,
+)
+site_checkout_site_limiter = RedisRateLimiter(
+    key_prefix="http_site_checkout_site",
+    max_calls=max(1, settings.SITE_CHECKOUT_SITE_PER_MINUTE),
+    window_seconds=60,
+)
+site_checkout_return_ip_limiter = RedisRateLimiter(
+    key_prefix="http_site_checkout_return_ip",
+    max_calls=max(1, settings.SITE_CHECKOUT_RETURN_IP_PER_MINUTE),
+    window_seconds=60,
+)
+site_checkout_webhook_ip_limiter = RedisRateLimiter(
+    key_prefix="http_site_checkout_webhook_ip",
+    max_calls=max(1, settings.SITE_CHECKOUT_WEBHOOK_IP_PER_MINUTE),
+    window_seconds=60,
+)
+
 # One visitor's share of one form's daily allowance (a bounded fraction, so no single visitor key can
 # use the whole day up for the business's real customers).
 site_form_visitor_collection_day_limiter = RedisRateLimiter(

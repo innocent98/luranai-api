@@ -1,0 +1,21 @@
+{
+  "request": {
+    "method": "PUT",
+    "url": "/api/v1/site-payments",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": {
+      "public_key": "pk_live_PLACEHOLDERpublic0123456789abcdQRST",
+      "secret_key": "<secret key>"
+    }
+  },
+  "status": 422,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "code": "key_mode_mismatch",
+    "message": "One key is a test key and the other is a live key. Use two test keys or two live keys."
+  }
+}

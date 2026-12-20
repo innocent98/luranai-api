@@ -1,0 +1,21 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "/api/v1/public/sites/mama-nkechi.sites.test/checkout/return?reference=lo-00000000000000000000000000000000",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>",
+      "X-Luran-Client-Ip": "203.0.113.7"
+    },
+    "body": null
+  },
+  "status": 404,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "error": {
+      "code": "order_not_found",
+      "message": "No order with that reference."
+    }
+  }
+}
