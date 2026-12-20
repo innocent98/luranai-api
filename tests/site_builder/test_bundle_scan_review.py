@@ -523,3 +523,35 @@ def test_text_that_a_browser_draws_reversed_is_refused_in_the_stylesheet():
 def test_ordinary_right_to_left_text_is_fine():
     assert html_rules_of('<p dir="rtl">\u0645\u0631\u062d\u0628\u0627</p><bdi>x</bdi>') == set()
     assert css_rules_of(".a{direction:rtl;unicode-bidi:isolate;unicode-bidi:embed}") == set()
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        "<p>\u202enigoL knaBTG</p>",
+        "<p>&#8238;nigoL knaBTG</p>",
+        "<p>&#x202E;x</p>",
+        "<p>a\u2067b</p>",
+        '<img alt="\u202ex" src="/a.png">',
+        '<img alt="&#x202e;x" src="/a.png">',
+    ],
+)
+def test_bidi_control_characters_are_refused_in_markup_however_they_are_spelled(html):
+    assert "bidi-override" in html_rules_of(html)
+
+
+@pytest.mark.parametrize(
+    "css",
+    [
+        ".a::before{content:'\u202eGTBank'}",
+        ".a::before{content:'\\202E GTBank'}",
+        ".a::before{content:'\\2067 x'}",
+        ".\\202e x{color:red}",
+    ],
+)
+def test_bidi_control_characters_are_refused_in_the_stylesheet(css):
+    assert "bidi-override" in css_rules_of(css)
+
+
+def test_ordinary_text_with_marks_is_fine():
+    assert html_rules_of("<p>caf\u00e9 \u200e \u0645\u0631\u062d\u0628\u0627</p>") == set()

@@ -27,7 +27,7 @@ from collections import Counter
 from html.parser import HTMLParser
 
 from app.site_builder._confusables import CONFUSABLES
-from app.site_builder.bundle.css_rules import scan_css
+from app.site_builder.bundle.css_rules import BIDI_CONTROLS, scan_css
 from app.site_builder.bundle.urls import (
     IMAGE_HOSTS,
     LINK_SCHEMES,
@@ -677,6 +677,13 @@ def scan_html(markup: str, *, deadline: float | None = None) -> list[Hit]:
             )
         )
     hits.extend(_backstop(text, walker))
+    if BIDI_CONTROLS.search(html_lib.unescape(text)):  # raw, or spelled as an entity
+        hits.append(
+            (
+                "bidi-override",
+                "a bidirectional control character reorders text on screen and is not allowed",
+            )
+        )
     if walker.max_depth > MAX_NESTING:
         hits.append(
             (
