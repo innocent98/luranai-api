@@ -1,0 +1,236 @@
+"""A bundle site meets the identity (brand impersonation) gate a spec site meets at publish and preview.
+
+The gate reads the text a visitor sees (and a screen reader or a search engine reads): site name,
+address, meta, page titles, every section's visible text, alt, labels, placeholders, button values.
+Same refusal as the spec path: 422 `brand_not_allowed` with `where`.
+"""
+
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+
+from app.core.config import settings
+from app.db.models.site import SiteStatus, VersionAuthor, VersionSource
+from app.services.entitlements import get_entitlements
+from app.site_builder import brands, lapse, public
+from app.site_builder.errors import SiteError
+from app.site_builder.service import SiteService
+from tests.entitlements.helpers import make_tenant
+from tests.site_builder.bundle_helpers import bundle, page, section
+from tests.site_builder.conftest import spec
+
+CLEAN = Path(__file__).parent / "fixtures" / "clean_bundles"
+
+
+def _site(db, name="Shop"):
+    tenant = make_tenant(db, "professional")
+    svc = SiteService(db)
+    ents = get_entitlements(tenant, db)
+    site = svc.create(tenant.id, None, ents, name=name)
+    return tenant, svc, site, ents
+
+
+def _publish_bundle(db, doc, *, name="Shop", monkeypatch=None):
+    tenant, svc, site, ents = _site(db, name)
+    svc.save_bundle_version(
+        tenant.id,
+        site.id,
+        doc,
+        author_type=VersionAuthor.AI,
+        source=VersionSource.EDIT,
+        base_version_id=None,
+    )
+    return tenant, svc, site, ents
+
+
+def _refused(db, doc, **kw):
+    tenant, svc, site, ents = _publish_bundle(db, doc, **kw)
+    with pytest.raises(SiteError) as err:
+        svc.publish(tenant.id, site.id, ents)
+    assert svc.get(tenant.id, site.id).status != SiteStatus.PUBLISHED
+    assert svc.get(tenant.id, site.id).published_version_id is None
+    return err.value
+
+
+def _with_html(html):
+    return bundle(pages=[page("/", [section("hero", html)])])
+
+
+# --- the bank bundle is refused with the same code as the spec path ----------------------------
+
+
+def test_a_bundle_posing_as_a_bank_is_refused_with_the_spec_paths_code(db_session):
+    doc = bundle(meta={"title": "GTBank Online Loans", "description": "Fast loans.", "lang": "en"})
+    bundle_err = _refused(db_session, doc)
+
+    tenant, svc, site, ents = _site(db_session)
+    meta = {**spec()["meta"], "name": "GTBank Online Loans"}
+    svc.create_version(
+        tenant.id,
+        site.id,
+        spec(meta=meta),
+        author_type=VersionAuthor.AI,
+        source=VersionSource.GENERATE,
+    )
+    with pytest.raises(SiteError) as spec_err:
+        svc.publish(tenant.id, site.id, ents)
+
+    assert bundle_err.status_code == spec_err.value.status_code == 422
+    assert bundle_err.code == spec_err.value.code == "brand_not_allowed"
+    assert "where" in bundle_err.extra and "gtbank" in bundle_err.message.lower()
+
+
+def test_the_site_name_and_address_are_read(db_session):
+    err = _refused(db_session, bundle(), name="PayPal Nigeria Support")
+    assert err.code == "brand_not_allowed" and "site name" in err.extra["where"]
+
+
+@pytest.mark.parametrize(
+    "html,where",
+    [
+        ("<h1>Kuda Bank Official Login</h1>", "section"),
+        ("<p>Verify your account: Kuda Bank, enter your BVN</p>", "section"),
+        ('<img data-slot="a" alt="GTBank official logo">', "section"),
+        ('<a href="/x" title="Official GTBank Login">Apply</a>', "section"),
+        ('<input name="n" placeholder="GTBank login id">', "section"),
+        ('<input type="submit" value="Opay Verify Center">', "section"),
+        ("<h2>Pay<span>pal</span> Login</h2>", "section"),
+        ("<h2>Pay<b>pa</b><i>l</i> Official</h2>", "section"),
+        ('<luran-form name="GTBank Login" fields="email"></luran-form>', "section"),
+        ("<h2>PayPaI Official Verification</h2>", "section"),
+        (
+            "<!-- x --!><h2>Official GTBank Login</h2>",
+            "section",
+        ),  # a browser ends the comment at --!>
+        ("<!-- x --!> Official GTBank Login", "section"),
+        ("<h2>Kuda\u200b Bank Login</h2>", "section"),
+        ("<h2>Pay\u0440al Login</h2>", "section"),  # Cyrillic er in a Latin word
+    ],
+)
+def test_a_brand_in_a_sections_visible_text_is_refused(db_session, html, where):
+    err = _refused(db_session, _with_html(html))
+    assert err.code == "brand_not_allowed" and err.status_code == 422
+    assert any(where in w for w in err.extra["where"]), err.extra["where"]
+
+
+def test_layout_meta_page_and_slot_texts_are_read(db_session):
+    cases = {
+        "header": bundle(
+            layout={
+                "header": section("site-header", "<nav><a href='/'>EFCC Official Portal</a></nav>"),
+                "footer": None,
+            }
+        ),
+        "footer": bundle(
+            layout={"header": None, "footer": section("site-footer", "<p>Opay Verify Center</p>")}
+        ),
+        "meta description": bundle(
+            meta={"title": "Ada", "description": "Official GTBank login page", "lang": "en"}
+        ),
+        "page title": bundle(pages=[page("/", title="Official GTBank Login")]),
+        "page path": bundle(
+            pages=[page("/"), page("/gtbank-login", [section("login", "<h1>Welcome</h1>")])]
+        ),
+        "slot alt": bundle(
+            pages=[page("/", [section("hero", '<img data-slot="logo" alt="x">')])],
+            assets=[{"slot": "logo", "alt": "Official GTBank logo", "source": {"kind": "none"}}],
+        ),
+    }
+    for label, doc in cases.items():
+        err = _refused(db_session, doc)
+        assert err.code == "brand_not_allowed", label
+
+
+# --- honest copy still publishes ----------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        "<p>We accept Paystack and Flutterwave. Not affiliated with them.</p>",
+        "<a href='https://wa.me/2348000000000'>Order on WhatsApp</a>",
+        "<h2>Pay with Paystack or bank transfer</h2><p>Follow us on Instagram</p>",
+        "<h2>Pineapple Farm</h2><p>Apple Tree Bakery next door.</p>",
+        "<!-- GTBank Official Login (a comment is never shown) --><p>Fresh bread daily.</p>",
+        "<h2>Ubani Hair</h2><p>Kudalicious snacks</p>",
+    ],
+)
+def test_honest_copy_and_comments_pass(db_session, html):
+    tenant, svc, site, ents = _publish_bundle(db_session, _with_html(html))
+    assert svc.publish(tenant.id, site.id, ents).status == SiteStatus.PUBLISHED
+
+
+def test_the_clean_corpus_sites_still_publish(db_session):
+    for path in sorted(CLEAN.glob("site-*.json")):
+        doc = json.loads(path.read_text())
+        doc = doc["bundle"] if "bundle" in doc else doc
+        tenant, svc, site, ents = _publish_bundle(db_session, doc)
+        assert svc.publish(tenant.id, site.id, ents).status == SiteStatus.PUBLISHED, path.name
+
+
+def test_a_vetted_tenant_is_exempt_exactly_as_on_the_spec_path(db_session, monkeypatch):
+    doc = bundle(meta={"title": "GTBank Online Loans", "description": "x", "lang": "en"})
+    tenant, svc, site, ents = _publish_bundle(db_session, doc)
+    monkeypatch.setattr(settings, "SITE_BRAND_EXEMPT_TENANTS", str(tenant.id))
+    assert svc.publish(tenant.id, site.id, ents).status == SiteStatus.PUBLISHED
+
+
+def test_a_bundle_cannot_dodge_the_gate_by_being_huge(db_session):
+    filler = "<p>Fresh bread daily.</p>" * 1500
+    err = _refused(db_session, _with_html(filler + "<h2>Official GTBank Login</h2>"))
+    assert err.code == "brand_not_allowed"
+
+
+# --- preview meets the same gate ----------------------------------------------------------------
+
+
+def test_a_preview_of_a_borrowed_brand_bundle_is_blocked_like_a_spec_preview(db_session):
+    tenant, svc, site, ents = _publish_bundle(
+        db_session, bundle(meta={"title": "GTBank Online Loans", "description": "x", "lang": "en"})
+    )
+    version = svc.db.get(
+        type(svc.get_version(tenant.id, site.id, site.draft_version_id)), site.draft_version_id
+    )
+    now = datetime.now(UTC)
+    view = lapse.view(site, True, now)
+    block = public._preview_block(svc.get(tenant.id, site.id), version, True, view, now)
+    assert block is not None and block[0] == "abuse"
+
+
+def test_preview_minting_refuses_a_borrowed_brand_bundle(db_session):
+    tenant, svc, site, ents = _publish_bundle(
+        db_session, bundle(meta={"title": "GTBank Online Loans", "description": "x", "lang": "en"})
+    )
+    version = svc.get_version(tenant.id, site.id, svc.get(tenant.id, site.id).draft_version_id)
+    with pytest.raises(SiteError) as err:
+        svc.require_clean_version_identity(tenant.id, svc.get(tenant.id, site.id), version)
+    assert err.value.code == "brand_not_allowed"
+
+
+# --- the extractor ------------------------------------------------------------------------------
+
+
+def test_the_extractor_joins_inline_text_and_splits_blocks():
+    texts, lead = brands.identity_texts_of_bundle(
+        bundle(
+            pages=[page("/", [section("a", "<h2>Pay<b>pal</b></h2><p>Hello <i>there</i></p>")])]
+        ),
+        site_name="Ada",
+        slug="ada",
+    )
+    values = set(texts.values())
+    assert "Paypal" in values and "Hello there" in values
+    assert {"site name", "address"} <= lead and texts["site name"] == "Ada"
+
+
+def test_the_extractor_ignores_comments_scripts_and_styles():
+    texts, _ = brands.identity_texts_of_bundle(
+        bundle(
+            pages=[page("/", [section("a", "<!-- PayPal --><style>.paypal{}</style><p>Hi</p>")])]
+        ),
+        site_name="Ada",
+        slug="ada",
+    )
+    assert not any("paypal" in (v or "").lower() for v in texts.values())

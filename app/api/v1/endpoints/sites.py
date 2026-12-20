@@ -34,7 +34,6 @@ from app.schemas.site import (
 )
 from app.schemas.user import UserResponse
 from app.services.entitlements import get_entitlements_for_tenant_id
-from app.site_builder.spec_check import migrated_spec
 from app.site_builder import edits, jobs, ledger, preview, revalidate
 from app.site_builder.hosts import subdomain_host
 from app.site_builder.blueprints import BLUEPRINT_IDS
@@ -412,9 +411,7 @@ def mint_preview_token(
     # account, a plan that includes publishing, an identity that is not a borrowed brand).
     account_state.require_active(db, user.tenant_id, user.id)
     entitlements.require("site_publish")
-    spec, _errors = migrated_spec(version.spec)
-    if spec is not None:
-        service.require_clean_identity(user.tenant_id, spec)
+    service.require_clean_version_identity(user.tenant_id, site, version)
     minted = preview.mint(site, version_id, body.path)
     return {"data": {**minted, "version_id": str(version_id)}}
 

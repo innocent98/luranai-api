@@ -50,6 +50,7 @@ from uuid import UUID
 
 from app.core.config import settings
 from app.site_builder._confusables import CONFUSABLES
+from app.site_builder.bundle.text import visible_texts
 
 MAX_TEXT = 1000  # texts up to this long are cached whole; longer ones are scanned uncached
 MAX_SCANNED = 20_000  # characters scanned per text (every schema field is far shorter)
@@ -500,6 +501,64 @@ def identity_texts_of_spec(spec: dict[str, Any]) -> tuple[dict[str, str | None],
             if isinstance(badges, list):
                 for b, badge in enumerate(badges[:6]):
                     out[f"page {p + 1} section {s + 1} badge {b + 1}"] = _label(badge)
+    return out, lead
+
+
+_MAX_BUNDLE_FIELDS = 3000
+
+
+def identity_texts_of_bundle(
+    bundle: dict[str, Any], *, site_name: str | None, slug: str | None
+) -> tuple[dict[str, str | None], set[str]]:
+    """What a chat-built site says, and which of it says WHO the site is.
+
+    A bundle has no separate identity fields, so the site's name and address come from the site row;
+    the meta title and the page addresses lead too. Unlike a spec, a bundle's body copy is free text,
+    so every section's visible text is read: each block on its own (like a spec's headings), so a
+    brand mentioned as a channel ("Order on WhatsApp") passes and a borrowed identity ("Official
+    GTBank Login") does not. Past `_MAX_BUNDLE_FIELDS` blocks the rest is read in one text: a long
+    page cannot push a brand out of reach."""
+    meta = bundle.get("meta") or {}
+    out: dict[str, str | None] = {
+        "site name": _label(site_name),
+        "address": _label(slug),
+        "site title": _label(meta.get("title")),
+        "site description": _label(meta.get("description")),
+    }
+    lead = {"site name", "address", "site title"}
+    overflow: list[str] = []
+
+    def add(where: str, markup: Any) -> None:
+        if not isinstance(markup, str):
+            return
+        for n, text in enumerate(visible_texts(markup), start=1):
+            if len(out) < _MAX_BUNDLE_FIELDS:
+                out[f"{where} text {n}"] = text
+            else:
+                overflow.append(text)
+
+    layout = bundle.get("layout") or {}
+    for part in ("header", "footer"):
+        section = layout.get(part)
+        if isinstance(section, dict):
+            add(part, section.get("html"))
+    for p, page in enumerate(bundle.get("pages") or []):
+        if not isinstance(page, dict):
+            continue
+        path = page.get("path")
+        if isinstance(path, str) and path.strip("/"):
+            out[f"page {p + 1} address"] = path.strip("/")
+            lead.add(f"page {p + 1} address")
+        out[f"page {p + 1} title"] = _label(page.get("title"))
+        out[f"page {p + 1} description"] = _label(page.get("description"))
+        for s, section in enumerate(page.get("sections") or []):
+            if isinstance(section, dict):
+                add(f"page {p + 1} section {s + 1}", section.get("html"))
+    for a, slot in enumerate(bundle.get("assets") or []):
+        if isinstance(slot, dict):
+            out[f"image {a + 1} description"] = _label(slot.get("alt"))
+    if overflow:
+        out["the rest of the page text"] = "\n".join(overflow)
     return out, lead
 
 

@@ -105,7 +105,30 @@ JSON `None` must be SQL NULL, or the CHECK sees `'null'::jsonb` as a value: the 
 - **Roll back:** `alembic downgrade sb25_site_custom_domains`. It is **lossy**: versions that hold a bundle are deleted (they cannot exist where `spec` is NOT NULL), and sites pointing at them lose their draft/published pointer. Spec sites are untouched. Revert the code with it.
 
 ### Follow-ups (part 2)
-- Abuse and brand gates (S7) still read `spec`; they need a bundle path before a bundle site can be published with the builder switched on in production.
+- (Done in part 3.) Abuse and brand gates for bundles: see below. The QA gate, the account-state gate and the daily cap live in the endpoint and apply to bundle sites unchanged; the QA client itself still has to be built.
 - A production start-up check for `SITE_PARTS_HASH` (like the QA gate's) so a missing value fails at boot, not at the first publish.
 - `message_id` gets its FK when the chat messages table exists.
 - The `luran-chat` element needs the chat key in the public bundle payload (S3/S4).
+
+## Part 3: the identity (brand impersonation) gate for bundles (PR `feature/bundle-publish-gates`, stacked on part 2)
+
+**What shipped:** a chat-built site meets the same identity gate a spec site meets, at publish, at preview-link minting and when a preview is served. Same refusal: **422 `brand_not_allowed`** with `where` (up to 10 places), and the same message.
+
+**Why:** the spec path ran `require_clean_identity` on the spec's name, address, meta, headings and so on; a bundle has none of those fields, so a bundle publish skipped the gate entirely (an automated review found it): a site "GTBank Online Loans" could go live from a bundle.
+
+| Decision | Why |
+|---|---|
+| Text comes from `brands.identity_texts_of_bundle` (reads each section with `bundle/text.py`) and goes through the unchanged matcher `brands.check_fields` | one policy, no second matcher to drift. The staff exemption `SITE_BRAND_EXEMPT_TENANTS` works the same |
+| Read: the site name and address (from the site row), meta title and description, page addresses, titles and descriptions, header, footer and every section's visible text, plus `alt`, `title`, `aria-label`, `placeholder`, `value`, `label` and the label-like attributes of Luran's elements (`name`, `label`, `title`, `heading`, `text`, `fields`...), plus slot alts | what a visitor, a screen reader or a search engine reads |
+| Lead texts (a bare brand counts): site name, address, meta title, page addresses. Everything else is "soft": a brand needs an impersonation word beside it ("Official GTBank Login") | the spec path's rule. "Order on WhatsApp", "We accept Paystack", "Pineapple Farm" pass |
+| One block of text per element, inline tags do not split ("Pay<b>pal</b>" reads "Paypal"); comments, scripts and styles are not read | a visitor sees "Paypal"; a comment is never shown |
+| A second, tag-stripped read is added only when it holds words the parser's read lacks (a malformed comment a browser ends early, `--!>`) | parser/browser differences can only add text to check, never hide any |
+| Past 3000 blocks the rest is read as one text (chunked by the matcher) | a long page cannot push a brand out of reach |
+| Checked at: `SiteService.publish` (before the runtime pin, so a refusal stores nothing), preview minting (`SiteService.require_clean_version_identity`, used by the endpoint) and `public._preview_block` (a token minted earlier does not outlive a changed identity) | the three places the spec path checks |
+| Not checked at `save_bundle_version` or `restore` | the spec path does not gate saving either: a refused draft can be fixed by the next chat edit, and the gate runs before anything goes live or is previewed |
+
+**There is no separate "blocked category" gate on the spec publish path** (the only content gate there is the brand/identity one, plus the account-state gate, QA seam and daily cap in the endpoint), so none was added for bundles.
+
+**Verification:** `tests/site_builder/test_bundle_publish_gates.py` (30 cases): a bank bundle and a bank spec site are refused with the same status and code; each text source above (visible text, alt, title, placeholder, submit value, label attribute, a luran element's name, slot alt, header, footer, meta, page title, page address, site name); disguises (split by inline tags, look-alike letters, zero-width and Cyrillic characters, `--!>` comments); honest copy and the clean corpus sites still publish; exemption; a very long page; preview blocked and minting refused. The abuse-gate, storage, public API, preview and sites API tests still pass.
+
+**Known gaps:** a brand in running copy with no impersonation word beside it passes by design (the spec policy); text built by the page's JavaScript (`js`) or CSS `content:` is not read; an image whose pixels say "GTBank" is not read (a human or the report link is the backstop).

@@ -83,6 +83,13 @@ def _preview_block(
     """
     if not may_publish:
         return "plan_lapsed", view.offline_at or now
+    if version.bundle is not None:
+        texts, lead = brands.identity_texts_of_bundle(
+            version.bundle, site_name=site.name, slug=site.slug
+        )
+        if brands.check_fields(texts, site.tenant_id, lead):
+            return "abuse", now
+        return None
     spec, _errors = migrated_spec(version.spec)
     if spec is not None:
         texts, lead = brands.identity_texts_of_spec(spec)

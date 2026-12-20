@@ -120,6 +120,31 @@ class SiteService:
                 where=sorted({h.where for h in brand_hits})[:10],
             )
 
+    @staticmethod
+    def require_clean_bundle_identity(tenant_id: UUID, site: Site, bundle: dict) -> None:
+        """The same gate for a chat-built site, read from its visible text (`brands.identity_texts_of_bundle`):
+        422 `brand_not_allowed`, the same code and shape as the spec path."""
+        texts, lead = brands.identity_texts_of_bundle(bundle, site_name=site.name, slug=site.slug)
+        brand_hits = brands.check_fields(texts, tenant_id, lead)
+        if brand_hits:
+            raise SiteError(
+                422,
+                "brand_not_allowed",
+                brands.message_for(brand_hits),
+                where=sorted({h.where for h in brand_hits})[:10],
+            )
+
+    def require_clean_version_identity(
+        self, tenant_id: UUID, site: Site, version: SiteVersion
+    ) -> None:
+        """The identity gate for whichever shape a version has (spec or bundle)."""
+        if version.bundle is not None:
+            self.require_clean_bundle_identity(tenant_id, site, version.bundle)
+            return
+        spec, _errors = migrated_spec(version.spec)
+        if spec is not None:
+            self.require_clean_identity(tenant_id, spec)
+
     def version_numbers(self, ids: set[UUID | None]) -> dict[UUID, int]:
         ids = {i for i in ids if i is not None}
         if not ids:
@@ -649,6 +674,7 @@ class SiteService:
         if draft.bundle is not None:
             # A chat-built site: re-checked against today's contract and scan, then pinned to the
             # parts runtime the renderer image ships (see `_pin_bundle_for_publish`).
+            self.require_clean_bundle_identity(tenant_id, site, draft.bundle)
             draft = self._pin_bundle_for_publish(site, draft)
         else:
             # Re-checked against the CURRENT rules: a draft stored under older or looser rules (or an
