@@ -108,6 +108,15 @@ _DENY: dict[str, str] = {
             "SharedWorker",
             "serviceWorker",
             "execScript",
+            "getOwnPropertyDescriptor",
+            "getOwnPropertyDescriptors",
+            "getOwnPropertyNames",
+            "getOwnPropertySymbols",
+            "getPrototypeOf",
+            "__lookupGetter__",
+            "__lookupSetter__",
+            "__defineGetter__",
+            "__defineSetter__",
         ),
         _CODE,
     ),
@@ -178,8 +187,8 @@ _RESTRICTED: dict[str, str] = {
     "tabindex, aria-* or data-*, and its name must be a literal",
     "createElement": "createElement() needs a literal tag, and not an input, form, frame, script, "
     "link, meta, base, object, embed or style element",
-    "setProperty": "style.setProperty() needs a literal property name, and not one that sets "
-    "text-security or an image",
+    "setProperty": "style.setProperty() needs a literal property name (a --custom one, or layout "
+    "and colour: not background, cursor, content, mask, filter...)",
     "assign": "assign() is only allowed as Object.assign({...}, ...) onto an object literal",
     "fetch": "fetch() may only call a complete literal path that starts with /_luran/ (no + or ${})",
 }
@@ -207,13 +216,35 @@ _WRITE_DENY = frozenset(
         "hash",
         "origin",
         "httpEquiv",
-        "backgroundImage",
-        "borderImage",
-        "listStyleImage",
-        "maskImage",
-        "webkitMaskImage",
     }
 )
+# Builtins the key analysis trusts to return a number. A script may not assign them, declare a name
+# like them (a declared name shadows the builtin and is then judged like any other variable), or
+# write them as a property (`window.Math = ...`).
+_TRUSTED = frozenset({"Math", "Number", "parseInt", "parseFloat", "NaN", "Infinity"})
+_STYLE = "a style property can load a file; only layout and colour properties are allowed"
+# `x.style.<property>` writes and `setProperty('<name>')`: layout, colour and motion, nothing that
+# accepts a url() (background, mask, border-image, list-style, cursor, content, filter, clip-path).
+_STYLE_OK = frozenset(
+    {
+        "display", "visibility", "opacity", "transform", "transform-origin", "transition",
+        "transition-delay", "transition-duration", "transition-property", "animation",
+        "animation-delay", "animation-duration", "animation-name", "animation-play-state",
+        "width", "height", "min-width", "min-height", "max-width", "max-height", "top", "right",
+        "bottom", "left", "inset", "margin", "margin-top", "margin-right", "margin-bottom",
+        "margin-left", "padding", "padding-top", "padding-right", "padding-bottom",
+        "padding-left", "color", "background-color", "border", "border-top", "border-right",
+        "border-bottom", "border-left", "border-color", "border-width", "border-style",
+        "border-radius", "outline", "font-size", "font-weight", "font-style", "line-height",
+        "letter-spacing", "text-align", "text-decoration", "text-transform", "white-space",
+        "vertical-align", "z-index", "overflow", "overflow-x", "overflow-y", "flex",
+        "flex-grow", "flex-shrink", "flex-basis", "flex-direction", "flex-wrap", "gap",
+        "row-gap", "column-gap", "grid-template-columns", "grid-template-rows", "grid-column",
+        "grid-row", "justify-content", "align-items", "align-self", "order", "translate",
+        "scale", "rotate", "pointer-events", "position", "object-fit", "object-position",
+        "box-shadow", "will-change", "aspect-ratio", "scroll-behavior", "user-select",
+    }
+)  # fmt: skip
 _BAD_TAGS = frozenset(
     {
         "input",
@@ -281,8 +312,9 @@ _NUMBER_FUNCTIONS = frozenset({"Number", "parseInt", "parseFloat"})
 _ALWAYS_NUMERIC_ASSIGN = frozenset(
     {"-=", "*=", "/=", "%=", "**=", "<<=", ">>=", ">>>=", "&=", "|=", "^="}
 )
-_SAFE_LITERALS = frozenset({"number", "true", "false", "null", "undefined"})
-_PLAIN_VALUES = frozenset({"undefined", "NaN", "Infinity"})
+# not `undefined`: the parser reads the word as a literal even where a script has shadowed it
+_SAFE_LITERALS = frozenset({"number", "true", "false", "null"})
+_PLAIN_VALUES = frozenset({"NaN", "Infinity"})
 
 _ESCAPE = re.compile(
     r"\\(?:u\{([0-9a-fA-F]+)\}|u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|([0-7]{1,3})"
@@ -340,6 +372,16 @@ def _attribute_allowed(name: str) -> bool:
     return lowered in _ATTRIBUTES or lowered.startswith(("aria-", "data-")) and len(lowered) > 5
 
 
+def _style_property_ok(name: str) -> bool:
+    """A style property a script may set: a custom property (`--x`) or one on the allowlist."""
+    if name.startswith("--") and len(name) > 2:
+        return True
+    hyphenated = re.sub(r"[A-Z]", lambda m: "-" + m.group(0).lower(), name)
+    if hyphenated.startswith("webkit-"):
+        hyphenated = "-" + hyphenated
+    return hyphenated in _STYLE_OK
+
+
 def _refused_key(name: str) -> bool:
     """A quoted name that would bypass a rule if it were written as an identifier."""
     return (
@@ -353,21 +395,72 @@ def _refused_key(name: str) -> bool:
 
 # --- the walk -------------------------------------------------------------------------------------
 
+_FUNCTION_SCOPES = frozenset(
+    {
+        "function_declaration",
+        "function_expression",
+        "generator_function",
+        "generator_function_declaration",
+        "arrow_function",
+        "method_definition",
+        "class_static_block",
+    }
+)
+_BLOCK_SCOPES = frozenset(
+    {
+        "statement_block",
+        "for_statement",
+        "for_in_statement",
+        "switch_body",
+        "catch_clause",
+        "class_declaration",
+        "class",
+    }
+)
+_SCOPES = _FUNCTION_SCOPES | _BLOCK_SCOPES
+_PATTERNS = frozenset(
+    {
+        "parenthesized_expression",
+        "array_pattern",
+        "object_pattern",
+        "rest_pattern",
+        "spread_element",
+    }
+)
+_KEY_MESSAGE = (
+    "computed property access needs a key that is a number or a plain word, or a let/const/"
+    "function-local variable that only ever holds one (x[k] can spell any name at run time)"
+)
+
+
+class _Binding:
+    """One declared name in one scope, with every value the script can give it."""
+
+    __slots__ = ("tainted", "values")
+
+    def __init__(self, tainted: bool) -> None:
+        self.tainted = tainted  # a parameter, loop or catch variable, a function, a global var
+        self.values: list[tuple[str, object, object]] = []  # (kind, payload, scope chain)
+
 
 class _Walk:
-    """One pass over the syntax tree; keys and name bindings are judged after it (they need the
-    whole script: a key is fine if the variable only ever holds a number)."""
+    """One pass over the syntax tree. Declarations, writes and keys are collected as the walk goes
+    and judged after it, with scope resolution: a key is fine if the variable it names (resolved
+    through the scopes around the key, never by name alone) only ever holds a number or a word."""
 
     def __init__(self, deadline: float | None) -> None:
         self.deadline = deadline
         self.found: dict[tuple[str, str], None] = {}
         self.approved: set[int] = set()
-        self.written_subscripts: set[int] = set()
-        self.keys: list[tuple[Node, bool]] = []
-        self.bindings: list[tuple[str, str, object]] = []
-        self.tainted: set[str] = set()
         self.jsx = False
         self.nodes = 0
+        self.kinds: dict[int, str] = {}  # scope node id -> program | function | block
+        self.declared: dict[tuple[int, str], _Binding] = {}
+        self.writes: list[tuple[str, object, str, object]] = []  # name, chain, kind, payload
+        self.taints: list[tuple[str, object]] = []  # name, chain
+        self.written_subscripts: dict[int, bool] = {}  # subscript node id -> is on `.style`
+        self.keys: list[tuple[Node, bool, object, bool]] = []  # key, written, chain, on style
+        self.overwritten: set[str] = set()  # trusted globals the script assigns
 
     def add(self, message: str) -> None:
         self.found[("js-forbidden", message)] = None
@@ -377,6 +470,9 @@ class _Walk:
     def run(self, root: Node) -> None:
         cursor = root.walk()
         stack: list[Node] = []
+        chain: object = (root.id, None)
+        saved: list[object] = []
+        self.kinds[root.id] = "program"
         while True:
             node = cursor.node
             assert node is not None
@@ -387,17 +483,23 @@ class _Walk:
                 and time.monotonic() > self.deadline
             ):
                 raise ScanBudgetExceeded
-            self.visit(node, cursor.field_name, stack[-1] if stack else None)
+            self.visit(node, cursor.field_name, stack[-1] if stack else None, chain)
             if cursor.goto_first_child():
                 stack.append(node)
+                if node.type in _SCOPES and node.id != root.id:
+                    saved.append(chain)
+                    chain = (node.id, chain)
+                    self.kinds[node.id] = "function" if node.type in _FUNCTION_SCOPES else "block"
                 continue
             while not cursor.goto_next_sibling():
                 if not cursor.goto_parent():
-                    self.judge_keys()
+                    self.judge()
                     return
-                stack.pop()
+                done = stack.pop()
+                if done.type in _SCOPES and done.id != root.id:
+                    chain = saved.pop()
 
-    def visit(self, node: Node, field: str | None, parent: Node | None) -> None:
+    def visit(self, node: Node, field: str | None, parent: Node | None, chain: object) -> None:
         kind = node.type
         if kind in _NAME_NODES:
             self.name(node, kind, field, parent)
@@ -406,36 +508,44 @@ class _Walk:
         elif kind == "subscript_expression":
             index = node.child_by_field_name("index")
             if index is not None:
-                self.keys.append((index, node.id in self.written_subscripts))
+                written = node.id in self.written_subscripts
+                self.keys.append(
+                    (index, written, chain, self.written_subscripts.get(node.id, False))
+                )
         elif kind == "computed_property_name":
             if node.named_children:
-                self.keys.append((node.named_children[0], False))
+                self.keys.append((node.named_children[0], False, chain, False))
         elif kind == "assignment_expression":
-            self.assignment(node)
+            self.assignment(node, chain)
         elif kind == "augmented_assignment_expression":
-            self.augmented(node)
+            self.augmented(node, chain)
         elif kind == "update_expression":
             argument = node.child_by_field_name("argument")
             if argument is not None and argument.type != "identifier":
-                self.pattern(argument)
+                self.pattern(argument, chain)
         elif kind == "for_in_statement":
-            left = node.child_by_field_name("left")
-            if left is not None:
-                self.pattern(left)
+            self.loop_head(node, chain)
         elif kind == "variable_declarator":
-            self.declarator(node)
-        elif kind in ("formal_parameters", "catch_clause"):
-            self.parameters(node)
+            self.declarator(node, parent, chain)
+        elif kind == "formal_parameters":
+            for child in node.named_children:
+                self.declare_pattern(child, chain, 0, "param")
         elif kind == "arrow_function":
             single = node.child_by_field_name("parameter")
             if single is not None:
-                self.pattern(single)
+                self.declare_pattern(single, chain, node.id, "param")
+        elif kind == "catch_clause":
+            param = node.child_by_field_name("parameter")
+            if param is not None:
+                self.declare_pattern(param, chain, node.id, "param")
         elif kind in (
             "function_declaration",
             "generator_function_declaration",
             "class_declaration",
         ):
-            self.taint_name(node.child_by_field_name("name"))
+            self.declare_named(node, chain, outer=True)
+        elif kind in ("function_expression", "generator_function", "class"):
+            self.declare_named(node, chain, outer=False)
         elif kind in _NEVER:
             self.add(f"'{_NEVER[kind]}' is not allowed in a site script (it loads or scopes code)")
         elif kind.startswith("jsx_"):
@@ -459,6 +569,20 @@ class _Walk:
             )
             if not is_class_constructor:
                 self.add(f"'constructor' is not allowed in a site script ({_CODE})")
+        elif text == "Object":
+            # only `Object.x`: an alias (`const O = Object`) would hide `O.entries(window)`
+            as_object = (
+                kind == "identifier"
+                and parent is not None
+                and parent.type == "member_expression"
+                and field == "object"
+            )
+            if not as_object:
+                self.add(f"'Object' may only be used as Object.<method> ({_CODE})")
+        elif text in ("entries", "values") and kind == "property_identifier":
+            owner = parent.child_by_field_name("object") if parent is not None else None
+            if owner is not None and owner.type == "identifier" and _text(owner) == "Object":
+                self.add(f"'Object.{text}' is not allowed in a site script ({_CODE})")
         elif text in _DENY:
             self.add(f"'{text}' is not allowed in a site script ({_DENY[text]})")
         elif text in _RESTRICTED:
@@ -513,7 +637,7 @@ class _Walk:
             if value is not None and value.lower() not in _BAD_TAGS:
                 self.approved.add(prop.id)
         elif name == "setProperty":
-            if value is not None and not any(w in value.lower() for w in ("security", "image")):
+            if value is not None and _style_property_ok(value):
                 self.approved.add(prop.id)
         elif name == "assign":
             if (
@@ -533,26 +657,39 @@ class _Walk:
             ):
                 self.approved.add(obj.id)
 
-    # -- assignment targets and bindings
+    # -- scopes and bindings
 
-    def taint_name(self, node: Node | None) -> None:
-        if node is not None and node.type == "identifier":
-            self.tainted.add(_text(node))
+    def nearest(self, chain: object, kinds: tuple[str, ...]) -> int:
+        while chain:
+            scope, chain = chain  # type: ignore[misc]
+            if self.kinds[scope] in kinds:
+                return scope
+        return -1
 
-    def pattern(self, root: Node) -> None:
-        """Mark everything written to by a destructuring/loop target and taint plain names in it."""
+    def declare(self, scope: int, name: str, tainted: bool) -> _Binding:
+        binding = self.declared.get((scope, name))
+        if binding is None:
+            binding = self.declared[(scope, name)] = _Binding(tainted)
+        elif tainted:
+            binding.tainted = True
+        return binding
+
+    def resolve(self, name: str, chain: object) -> _Binding | None:
+        while chain:
+            scope, chain = chain  # type: ignore[misc]
+            binding = self.declared.get((scope, name))
+            if binding is not None:
+                return binding
+        return None
+
+    def declared_names(self, root: Node) -> list[str]:
+        names: list[str] = []
         work = [root]
         while work:
             node = work.pop()
             kind = node.type
-            if kind == "identifier" or kind == "shorthand_property_identifier_pattern":
-                self.tainted.add(_text(node))
-            elif kind == "member_expression":
-                prop = node.child_by_field_name("property")
-                if prop is not None and _text(prop) in _WRITE_DENY:
-                    self.add(f"writing '{_text(prop)}' is not allowed ({_NAV})")
-            elif kind == "subscript_expression":
-                self.written_subscripts.add(node.id)
+            if kind in ("identifier", "shorthand_property_identifier_pattern"):
+                names.append(_text(node))
             elif kind == "pair_pattern":
                 value = node.child_by_field_name("value")
                 if value is not None:
@@ -561,116 +698,204 @@ class _Walk:
                 left = node.child_by_field_name("left")
                 if left is not None:
                     work.append(left)
-            elif kind in (
-                "parenthesized_expression",
-                "array_pattern",
-                "object_pattern",
-                "rest_pattern",
-                "spread_element",
-            ):
+            elif kind in _PATTERNS:
+                work.extend(node.named_children)
+        return names
+
+    def declare_pattern(self, root: Node, chain: object, scope: int, why: str) -> None:
+        """Names that a parameter, catch or loop head introduces: never trusted as keys."""
+        target = scope or (chain[0] if chain else -1)  # type: ignore[index]
+        for name in self.declared_names(root):
+            self.declare(target, name, True)
+
+    def declare_named(self, node: Node, chain: object, *, outer: bool) -> None:
+        name = node.child_by_field_name("name")
+        if name is None or name.type != "identifier":
+            return
+        text = _text(name)
+        if outer:  # `function f(){}` / `class K {}` bind in the enclosing scope (and, being
+            # hoisted in a sloppy block, in the enclosing function)
+            self.declare(chain[0] if chain else -1, text, True)  # type: ignore[index]
+            self.declare(self.nearest(chain, ("function", "program")), text, True)
+        else:  # a named function/class expression binds its own name inside itself
+            self.declare(node.id, text, True)
+
+    def declarator(self, node: Node, parent: Node | None, chain: object) -> None:
+        target = node.child_by_field_name("name")
+        value = node.child_by_field_name("value")
+        if target is None:
+            return
+        is_var = parent is not None and parent.type == "variable_declaration"
+        scope = self.nearest(chain, ("function", "program")) if is_var else chain[0]  # type: ignore[index]
+        # a top-level `var` is a property of `window`: `window.n = 'x'` changes it
+        global_var = is_var and self.kinds.get(scope) == "program"
+        if target.type == "identifier":
+            binding = self.declare(scope, _text(target), global_var)
+            if value is not None:
+                binding.values.append(("value", value, chain))
+        else:
+            for name in self.declared_names(target):
+                self.declare(scope, name, True)
+
+    def loop_head(self, node: Node, chain: object) -> None:
+        left = node.child_by_field_name("left")
+        if left is None:
+            return
+        if node.child_by_field_name("kind") is not None:
+            is_var = _text(node.child_by_field_name("kind")) == "var"  # type: ignore[arg-type]
+            scope = self.nearest(chain, ("function", "program")) if is_var else node.id
+            for name in self.declared_names(left):
+                self.declare(scope, name, True)
+        else:
+            self.pattern(left, chain)
+
+    def pattern(self, root: Node, chain: object) -> None:
+        """Mark everything written to by a destructuring/loop target and taint plain names in it."""
+        work = [root]
+        while work:
+            node = work.pop()
+            kind = node.type
+            if kind in ("identifier", "shorthand_property_identifier_pattern"):
+                self.taints.append((_text(node), chain))
+            elif kind == "member_expression":
+                self.write_member(node)
+            elif kind == "subscript_expression":
+                owner = node.child_by_field_name("object")
+                self.written_subscripts[node.id] = self.is_style(owner)
+                self.write_base(owner)
+            elif kind == "pair_pattern":
+                value = node.child_by_field_name("value")
+                if value is not None:
+                    work.append(value)
+            elif kind in ("assignment_pattern", "object_assignment_pattern"):
+                left = node.child_by_field_name("left")
+                if left is not None:
+                    work.append(left)
+            elif kind in _PATTERNS:
                 work.extend(node.named_children)
 
-    def assignment(self, node: Node) -> None:
+    @staticmethod
+    def is_style(owner: Node | None) -> bool:
+        if owner is None or owner.type != "member_expression":
+            return False
+        prop = owner.child_by_field_name("property")
+        return prop is not None and _text(prop) == "style"
+
+    def write_base(self, owner: Node | None) -> None:
+        if owner is not None and owner.type == "identifier" and _text(owner) in _TRUSTED:
+            self.add(f"'{_text(owner)}' may not be changed ({_CODE})")
+
+    def write_member(self, node: Node) -> None:
+        prop = node.child_by_field_name("property")
+        self.write_base(node.child_by_field_name("object"))
+        if prop is None:
+            return
+        name = _text(prop)
+        if name in _WRITE_DENY:
+            self.add(f"writing '{name}' is not allowed ({_NAV})")
+        elif name in _TRUSTED:
+            self.add(f"'{name}' may not be changed ({_CODE})")
+        elif self.is_style(node.child_by_field_name("object")) and not _style_property_ok(name):
+            self.add(f"style.{name} may not be written from a script ({_STYLE})")
+
+    def assignment(self, node: Node, chain: object) -> None:
         left = node.child_by_field_name("left")
         right = node.child_by_field_name("right")
         if left is None:
             return
         if left.type == "identifier":
-            self.bindings.append((_text(left), "value", right))
-            return
-        # a member target is a write: one pass marks it, the identifier case above never reaches it
-        self.pattern(left)
-        if left.type == "member_expression":
-            return
+            self.writes.append((_text(left), chain, "value", right))
+        else:
+            self.pattern(left, chain)
 
-    def augmented(self, node: Node) -> None:
+    def augmented(self, node: Node, chain: object) -> None:
         left = node.child_by_field_name("left")
         right = node.child_by_field_name("right")
         operator = node.child_by_field_name("operator")
         if left is None:
             return
         if left.type == "identifier":
-            self.bindings.append((_text(left), "aug", (_text(operator) if operator else "", right)))
+            self.writes.append(
+                (_text(left), chain, "aug", (_text(operator) if operator else "", right))
+            )
         else:
-            self.pattern(left)
+            self.pattern(left, chain)
 
-    def declarator(self, node: Node) -> None:
-        target = node.child_by_field_name("name")
-        value = node.child_by_field_name("value")
-        if target is None:
-            return
-        if target.type == "identifier":
-            if value is not None:
-                self.bindings.append((_text(target), "value", value))
-        else:
-            self.pattern(target)
+    # -- judging (after the whole script has been read)
 
-    def parameters(self, node: Node) -> None:
-        if node.type == "catch_clause":
-            param = node.child_by_field_name("parameter")
-            if param is not None:
-                self.pattern(param)
-            return
-        for child in node.named_children:
-            self.pattern(child)
-
-    # -- keys (judged once the whole script is known)
-
-    def judge_keys(self) -> None:
-        numeric, plain = self.classify()
-        for key, written in self.keys:
+    def judge(self) -> None:
+        for name, chain, kind, payload in self.writes:
+            binding = self.resolve(name, chain)
+            if binding is None:
+                if name in _TRUSTED:
+                    self.overwritten.add(name)
+                    self.add(f"'{name}' may not be changed ({_CODE})")
+            elif kind == "value":
+                binding.values.append(("value", payload, chain))
+            else:
+                binding.values.append(("aug", payload, chain))
+        for name, chain in self.taints:
+            binding = self.resolve(name, chain)
+            if binding is not None:
+                binding.tainted = True
+            elif name in _TRUSTED:
+                self.overwritten.add(name)
+                self.add(f"'{name}' may not be changed ({_CODE})")
+        everything = [b for b in self.declared.values() if not b.tainted]
+        numeric = self.fixpoint(everything, lambda b, v, cur: self.binding_ok(v, cur, None))
+        plain = self.fixpoint(everything, lambda b, v, cur: self.binding_ok(v, numeric, cur))
+        for key, written, chain, on_style in self.keys:
             name = _literal(key)
             if name is not None:
-                if _refused_key(name) or (written and name in _WRITE_DENY):
+                if (
+                    _refused_key(name)
+                    or (written and (name in _WRITE_DENY or name in _TRUSTED))
+                    or (on_style and not _style_property_ok(name))
+                ):
                     self.add(f"a quoted property name '{name}' bypasses a rule")
-            elif not self.plain(key, numeric, plain, 0):
-                self.add(
-                    "computed property access needs a key that is a number or a plain word, or a "
-                    "variable that only holds one (x[k] can spell any name at run time)"
-                )
+            elif not self.plain(key, chain, numeric, plain, 0):
+                self.add(_KEY_MESSAGE)
 
-    def classify(self) -> tuple[set[str], set[str]]:
-        names = {name for name, _, _ in self.bindings} - self.tainted
-        numeric = self.fixpoint(
-            names, lambda kind, value, current: self.binding_ok(kind, value, current, None)
-        )
-        plain = self.fixpoint(
-            names, lambda kind, value, current: self.binding_ok(kind, value, numeric, current)
-        )
-        return numeric, plain
-
-    def fixpoint(self, names: set[str], ok) -> set[str]:  # type: ignore[no-untyped-def]
-        current = set(names)
+    def fixpoint(self, candidates, ok) -> set:  # type: ignore[no-untyped-def]
+        current = set(candidates)
         for _ in range(40):
             changed = False
-            for name, kind, value in self.bindings:
-                if name in current and not ok(kind, value, current):
-                    current.discard(name)
+            for binding in list(current):
+                if not all(ok(binding, value, current) for value in binding.values):
+                    current.discard(binding)
                     changed = True
             if not changed:
                 return current
         return set()
 
-    def binding_ok(
-        self, kind: str, value: object, numeric: set[str], plain: set[str] | None
-    ) -> bool:
+    def binding_ok(self, value: tuple, numeric: set, plain: set | None) -> bool:  # type: ignore[type-arg]
+        kind, payload, chain = value
         if kind == "value":
-            node = value  # type: ignore[assignment]
-            if node is None:
+            if payload is None:
                 return False
             if plain is None:
-                return self.numeric(node, numeric, 0)  # type: ignore[arg-type]
-            return self.plain(node, numeric, plain, 0)  # type: ignore[arg-type]
-        operator, right = value  # type: ignore[misc]
+                return self.numeric(payload, chain, numeric, 0)
+            return self.plain(payload, chain, numeric, plain, 0)
+        operator, right = payload
         if operator in _ALWAYS_NUMERIC_ASSIGN:
             return True
         if right is None:
             return False
         if operator == "+=" or plain is None:
-            return self.numeric(right, numeric, 0)
-        return self.plain(right, numeric, plain, 0)
+            return self.numeric(right, chain, numeric, 0)
+        return self.plain(right, chain, numeric, plain, 0)
 
-    def numeric(self, node: Node, names: set[str], depth: int) -> bool:
+    def builtin(self, node: Node, chain: object) -> str | None:
+        """The text of an identifier that names an untouched builtin (not declared in any scope
+        around it and never assigned), else None."""
+        if node.type != "identifier":
+            return None
+        text = _text(node)
+        if text in _TRUSTED and text not in self.overwritten and self.resolve(text, chain) is None:
+            return text
+        return None
+
+    def numeric(self, node: Node, chain: object, numeric: set, depth: int) -> bool:  # type: ignore[type-arg]
         """The value is always a number (or NaN): no text can be built from it."""
         if depth > _MAX_EXPR_DEPTH:
             return False
@@ -678,11 +903,13 @@ class _Walk:
         if kind == "number":
             return True
         if kind == "identifier":
-            text = _text(node)
-            return text in names or text in ("NaN", "Infinity")
+            binding = self.resolve(_text(node), chain)
+            if binding is not None:
+                return binding in numeric
+            return self.builtin(node, chain) in ("NaN", "Infinity")
         if kind == "parenthesized_expression":
             inner = node.named_children
-            return len(inner) == 1 and self.numeric(inner[0], names, depth + 1)
+            return len(inner) == 1 and self.numeric(inner[0], chain, numeric, depth + 1)
         if kind == "unary_expression":
             operator = node.child_by_field_name("operator")
             return operator is not None and _text(operator) in ("-", "+", "~")
@@ -696,8 +923,8 @@ class _Walk:
             if op in _ARITHMETIC:
                 return True
             if op == "+" and left is not None and right is not None:
-                return self.numeric(left, names, depth + 1) and self.numeric(
-                    right, names, depth + 1
+                return self.numeric(left, chain, numeric, depth + 1) and self.numeric(
+                    right, chain, numeric, depth + 1
                 )
             return False
         if kind == "ternary_expression":
@@ -706,21 +933,21 @@ class _Walk:
             return (
                 a is not None
                 and b is not None
-                and self.numeric(a, names, depth + 1)
-                and self.numeric(b, names, depth + 1)
+                and self.numeric(a, chain, numeric, depth + 1)
+                and self.numeric(b, chain, numeric, depth + 1)
             )
         if kind == "call_expression":
             function = node.child_by_field_name("function")
             if function is None:
                 return False
             if function.type == "identifier":
-                return _text(function) in _NUMBER_FUNCTIONS
+                return self.builtin(function, chain) in _NUMBER_FUNCTIONS
             if function.type == "member_expression":
                 obj = function.child_by_field_name("object")
-                return obj is not None and obj.type == "identifier" and _text(obj) == "Math"
+                return obj is not None and self.builtin(obj, chain) == "Math"
         return False
 
-    def plain(self, node: Node, numeric: set[str], plain: set[str], depth: int) -> bool:
+    def plain(self, node: Node, chain: object, numeric: set, plain: set, depth: int) -> bool:  # type: ignore[type-arg]
         """The value is a number, a flag, or a literal word that is on no refused list."""
         if depth > _MAX_EXPR_DEPTH:
             return False
@@ -731,21 +958,23 @@ class _Walk:
         if word is not None:
             return not _refused_key(word)
         if kind == "identifier":
-            text = _text(node)
-            return text in plain or text in _PLAIN_VALUES
-        if self.numeric(node, numeric, depth):
+            binding = self.resolve(_text(node), chain)
+            if binding is not None:
+                return binding in plain
+            return self.builtin(node, chain) in _PLAIN_VALUES
+        if self.numeric(node, chain, numeric, depth):
             return True
         if kind == "parenthesized_expression":
             inner = node.named_children
-            return len(inner) == 1 and self.plain(inner[0], numeric, plain, depth + 1)
+            return len(inner) == 1 and self.plain(inner[0], chain, numeric, plain, depth + 1)
         if kind == "ternary_expression":
             a = node.child_by_field_name("consequence")
             b = node.child_by_field_name("alternative")
             return (
                 a is not None
                 and b is not None
-                and self.plain(a, numeric, plain, depth + 1)
-                and self.plain(b, numeric, plain, depth + 1)
+                and self.plain(a, chain, numeric, plain, depth + 1)
+                and self.plain(b, chain, numeric, plain, depth + 1)
             )
         if kind == "binary_expression":
             operator = node.child_by_field_name("operator")
@@ -755,8 +984,8 @@ class _Walk:
             if op in _COMPARISON:
                 return True
             if op in ("&&", "||", "??") and left is not None and right is not None:
-                return self.plain(left, numeric, plain, depth + 1) and self.plain(
-                    right, numeric, plain, depth + 1
+                return self.plain(left, chain, numeric, plain, depth + 1) and self.plain(
+                    right, chain, numeric, plain, depth + 1
                 )
         if kind == "unary_expression":
             operator = node.child_by_field_name("operator")
