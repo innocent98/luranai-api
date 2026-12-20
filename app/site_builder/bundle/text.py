@@ -43,13 +43,23 @@ PART_STRUCTURAL_ATTRS = frozenset({"layout", "limit", "cta", "zoom"})
 _WORD = re.compile(r"\w+", re.UNICODE)
 _TAG = re.compile(r"<[^>]*>")
 _NO_TEXT = re.compile(r"<(script|style)\b.*?(?:</\1\s*>|$)", re.IGNORECASE | re.DOTALL)
-_HIDDEN_STYLE = re.compile(r"display\s*:\s*none|visibility\s*:\s*hidden", re.IGNORECASE)
+_HIDING = re.compile(
+    r"display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0(?![\d.]*[1-9])"
+    r"|font-size\s*:\s*0(?![\d.]*[1-9])|color\s*:\s*transparent|(?:left|top|text-indent)\s*:\s*-\d{3,}",
+    re.IGNORECASE,
+)
 _CSS_COMMENT = re.compile(r"/\*.*?(?:\*/|$)", re.DOTALL)
-_CSS_CONTENT = re.compile(r"(?<![\w-])content\s*:\s*([^;}]*)", re.IGNORECASE)
-_CSS_STRING = re.compile(r"\"((?:[^\"\\\n]|\\.)*)\"|'((?:[^'\\\n]|\\.)*)'", re.DOTALL)
+# A stylesheet's strings (an unterminated one runs to the line's end, as in a browser), `url("...")`
+# skipped, and `; { }` closing the declaration the strings belong to.
+_CSS_TOKEN = re.compile(
+    r"url\(\s*(?:\"(?:[^\"\\\n]|\\.)*\"?|'(?:[^'\\\n]|\\.)*'?)\s*\)"
+    r"|\"((?:[^\"\\\n]|\\.)*)\"?|'((?:[^'\\\n]|\\.)*)'?|([;{}])",
+    re.DOTALL | re.IGNORECASE,
+)
 _CSS_ESCAPE = re.compile(r"\\(?:([0-9a-fA-F]{1,6})[ \t\n\r\f]?|(.))", re.DOTALL)
-_MAX_CSS_TEXTS = 500
-_MAX_JOINED = 2000
+_CSS_RULE = re.compile(r"([^{}]+)\{([^{}]*)\}")
+_SELECTOR_CLASS = re.compile(r"\.([\w-]+)")
+_SELECTOR_ID = re.compile(r"#([\w-]+)")
 _FRAGMENT = 12
 _SPACE = re.compile(r"\s+")
 
@@ -76,25 +86,57 @@ def _unescape_css(value: str) -> str:
 
 
 def css_texts(css: str) -> list[str]:
-    """The strings of every `content:` declaration (comments removed, escapes decoded, adjacent
-    strings joined as a browser draws them): text a stylesheet puts on the page."""
-    out: list[str] = []
-    for match in _CSS_CONTENT.finditer(_CSS_COMMENT.sub("", css)):
-        strings = [
-            m.group(1) if m.group(1) is not None else m.group(2)
-            for m in _CSS_STRING.finditer(match.group(1))
-        ]
-        text = _clean(_unescape_css("".join(strings)))
+    """Every string in a stylesheet (`content`, `quotes`, `list-style-type`, counter symbols ...: any
+    of them can draw text), comments removed and escapes decoded. Strings of one declaration also
+    come joined, as a browser draws `content: "Official" " GTBank"`. `url(...)` strings are not text.
+    """
+    out: dict[str, None] = {}
+    group: list[str] = []
+
+    def close() -> None:
+        if len(group) > 1:
+            joined = _clean(_unescape_css("".join(group)))
+            if joined:
+                out[joined] = None
+        group.clear()
+
+    for match in _CSS_TOKEN.finditer(_CSS_COMMENT.sub("", css)):
+        if match.group(3):
+            close()
+            continue
+        value = match.group(1) if match.group(1) is not None else match.group(2)
+        if value is None:  # a url(...)
+            continue
+        text = _clean(_unescape_css(value))
         if text:
-            out.append(text)
-        if len(out) >= _MAX_CSS_TEXTS:
-            break
-    return out
+            out[text] = None
+        group.append(_unescape_css(value))
+    close()
+    return list(out)
+
+
+def hidden_selectors(css: str) -> tuple[frozenset[str], frozenset[str]]:
+    """(classes, ids) that a rule of the stylesheet hides or makes unreadable (`display:none`,
+    `font-size:0`, `opacity:0`, transparent colour, pushed off screen). Every class and id in the
+    selector counts, a wider net than the browser's: it is only used for an extra read."""
+    classes: set[str] = set()
+    ids: set[str] = set()
+    for selector, body in _CSS_RULE.findall(_CSS_COMMENT.sub("", css)):
+        if _HIDING.search(body):
+            classes.update(_SELECTOR_CLASS.findall(selector))
+            ids.update(_SELECTOR_ID.findall(selector))
+    return frozenset(classes), frozenset(ids)
 
 
 class _Reader(HTMLParser):
-    def __init__(self, *, drop_hidden: bool = False) -> None:
+    def __init__(
+        self,
+        *,
+        drop_hidden: bool = False,
+        hidden: tuple[frozenset[str], frozenset[str]] = (frozenset(), frozenset()),
+    ) -> None:
         super().__init__(convert_charrefs=True)
+        self._hidden_classes, self._hidden_ids = hidden
         self.blocks: list[str] = []
         self._buf: list[str] = []
         self._skip = 0
@@ -116,15 +158,22 @@ class _Reader(HTMLParser):
             self._flush()
         if tag in _SKIP_TEXT:
             self._skip += 1
-        hidden = self._drop_hidden and any(
-            name == "hidden" or (name == "style" and value and _HIDDEN_STYLE.search(value))
-            for name, value in attrs
-        )
+        hidden = self._drop_hidden and self._is_hidden(attrs)
         if self._hidden == 0 and not hidden:
             self._attribute_texts(tag, attrs)
         if push and tag not in _VOID:
             self._open.append((tag, hidden))
             self._hidden += hidden
+
+    def _is_hidden(self, attrs: list[tuple[str, str | None]]) -> bool:
+        for name, value in attrs:
+            if name == "hidden" or (name == "style" and value and _HIDING.search(value)):
+                return True
+            if name == "class" and value and self._hidden_classes.intersection(value.split()):
+                return True
+            if name == "id" and value and value.strip() in self._hidden_ids:
+                return True
+        return False
 
     def _attribute_texts(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         names = _ATTRS + (tuple(PART_TEXT_ATTRS) if tag.startswith("luran-") else ())
@@ -168,7 +217,7 @@ def _joined(blocks: list[str]) -> list[str]:
     """Short single-word blocks run together with what follows ("GT", "Bank", "Login"): once without
     spaces and once with, for every run of up to four blocks that starts on a fragment."""
     out: list[str] = []
-    for i, block in enumerate(blocks[:_MAX_JOINED]):
+    for i, block in enumerate(blocks):
         if " " in block or len(block) > _FRAGMENT:
             continue
         for size in (2, 3, 4):
@@ -180,17 +229,20 @@ def _joined(blocks: list[str]) -> list[str]:
     return out
 
 
-def _blocks_of(markup: str, *, drop_hidden: bool) -> list[str]:
-    reader = _Reader(drop_hidden=drop_hidden)
+def _blocks_of(markup: str, *, drop_hidden: bool, hidden) -> list[str]:
+    reader = _Reader(drop_hidden=drop_hidden, hidden=hidden)
     reader.feed(markup)
     reader.close()
     return reader.blocks
 
 
-def visible_texts(markup: str) -> list[str]:
-    """The distinct text blocks of a section, in order (attribute and stylesheet texts included)."""
-    everything = _blocks_of(markup, drop_hidden=False)
-    visible = _blocks_of(markup, drop_hidden=True)
+def visible_texts(
+    markup: str, hidden: tuple[frozenset[str], frozenset[str]] = (frozenset(), frozenset())
+) -> list[str]:
+    """The distinct text blocks of a section, in order (attribute texts included). `hidden` is
+    `hidden_selectors(stylesheet)`: classes and ids the stylesheet hides."""
+    everything = _blocks_of(markup, drop_hidden=False, hidden=hidden)
+    visible = _blocks_of(markup, drop_hidden=True, hidden=hidden)
     seen: set[str] = set()
     out: list[str] = []
     for block in [*everything, *visible, *_joined(everything), *_joined(visible)]:

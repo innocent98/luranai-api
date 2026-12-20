@@ -416,3 +416,65 @@ def test_ordinary_css_content_and_hidden_text_are_fine():
 def test_hidden_text_is_still_read_on_its_own_too():
     assert _gate("<p hidden>Official GTBank Login</p>")
     assert _gate('<p style="display:none">Sign in to Paystack</p>')
+
+
+# --- review of the round 2 reader: caps that were bypasses, strings with ';', other string properties,
+# --- and text hidden by the stylesheet ------------------------------------------------------------
+
+
+def test_a_hundred_stylesheet_texts_do_not_hide_the_next_one():
+    filler = "".join(f".c{n}::before{{content:'x{n}'}}\n" for n in range(1200))
+    assert _gate("<p>x</p>", css=filler + ".z::before{content:'GTBank Login'}")
+
+
+@pytest.mark.parametrize(
+    "css",
+    [
+        '.a::before{content:"x;y GTBank Login"}',
+        ".a::before{content:'x}y GTBank Login'}",
+        ".a::before{c\\6fntent:'GTBank Login'}",
+        "ul{list-style-type:'Official GTBank Login'}",
+        "@counter-style x{system:cyclic;symbols:'Sign in to Paystack';suffix:' '}",
+        "q{quotes:'Official GTBank' ' Login'}",
+        ".a::before{content:'Sign in to Paystack",
+        '.a::before{content:"Official" /* x */ " GTBank Login"}',
+    ],
+)
+def test_every_string_in_the_stylesheet_is_read(css):
+    assert _gate("<p>x</p>", css=css), css
+
+
+def test_urls_and_ordinary_strings_in_the_stylesheet_are_not_text():
+    css = (
+        "@font-face{font-family:'Sans One';src:url('/fonts/paystack-login.woff2')}"
+        " a[href^='https://example.com']{color:red} .a{font-family:'Open Sans',serif}"
+    )
+    assert _gate("<p>x</p>", css=css) == []
+
+
+def test_two_thousand_blocks_do_not_hide_a_split_name():
+    html = "<p>a</p>" * 2100 + "<div>GT</div><div>Bank</div><div>Login</div>"
+    assert _gate(html)
+
+
+@pytest.mark.parametrize(
+    ("html", "css"),
+    [
+        ("GT<span class=h>x</span>Bank Login", ".h{display:none}"),
+        ("GT<span class=h>x</span>Bank Login", ".h{font-size:0}"),
+        ("GT<span class='a h'>x</span>Bank Login", "@media (min-width:1px){.h{opacity:0}}"),
+        ("GT<span id=h>x</span>Bank Login", "#h{color:transparent}"),
+        ("GT<span class=h>x</span>Bank Login", ".h{position:absolute;left:-9999px}"),
+        ("GT<b style='font-size:0px'>x</b>Bank Login", ""),
+        ("GT<b style='opacity:0'>x</b>Bank Login", ""),
+    ],
+)
+def test_text_hidden_by_the_stylesheet_is_dropped_before_joining(html, css):
+    assert _gate(html, css=css)
+
+
+def test_a_hiding_class_does_not_hide_ordinary_text_from_the_check():
+    assert _gate("<p class=h>Official GTBank Login</p>", css=".h{display:none}")
+    assert (
+        _gate("<p class=h>Hello</p><p>Open daily</p>", css=".h{display:none} .x{opacity:.5}") == []
+    )

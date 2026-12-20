@@ -50,7 +50,7 @@ from uuid import UUID
 
 from app.core.config import settings
 from app.site_builder._confusables import CONFUSABLES
-from app.site_builder.bundle.text import css_texts, visible_texts
+from app.site_builder.bundle.text import css_texts, hidden_selectors, visible_texts
 
 MAX_TEXT = 1000  # texts up to this long are cached whole; longer ones are scanned uncached
 MAX_SCANNED = 20_000  # characters scanned per text (every schema field is far shorter)
@@ -531,6 +531,7 @@ def identity_texts_of_spec(spec: dict[str, Any]) -> tuple[dict[str, str | None],
 
 
 _MAX_BUNDLE_FIELDS = 3000
+_MAX_STYLESHEET_FIELDS = 500
 
 
 def identity_texts_of_bundle(
@@ -545,6 +546,8 @@ def identity_texts_of_bundle(
     GTBank Login") does not. Past `_MAX_BUNDLE_FIELDS` blocks the rest is read in one text: a long
     page cannot push a brand out of reach."""
     meta = bundle.get("meta") or {}
+    css = bundle.get("css") if isinstance(bundle.get("css"), str) else ""
+    hidden = hidden_selectors(css)
     out: dict[str, str | None] = {
         "site name": _label(site_name),
         "address": _label(slug),
@@ -557,7 +560,7 @@ def identity_texts_of_bundle(
     def add(where: str, markup: Any) -> None:
         if not isinstance(markup, str):
             return
-        for n, text in enumerate(visible_texts(markup), start=1):
+        for n, text in enumerate(visible_texts(markup, hidden), start=1):
             if len(out) < _MAX_BUNDLE_FIELDS:
                 out[f"{where} text {n}"] = text
             else:
@@ -583,10 +586,11 @@ def identity_texts_of_bundle(
     for a, slot in enumerate(bundle.get("assets") or []):
         if isinstance(slot, dict):
             out[f"image {a + 1} description"] = _label(slot.get("alt"))
-    css = bundle.get("css")
-    if isinstance(css, str):
-        for n, text in enumerate(css_texts(css), start=1):
+    for n, text in enumerate(css_texts(css), start=1):
+        if n <= _MAX_STYLESHEET_FIELDS:
             out[f"stylesheet text {n}"] = text
+        else:
+            overflow.append(text)
     if overflow:
         out["the rest of the page text"] = "\n".join(overflow)
     return _within_scan_limit(out, lead)
