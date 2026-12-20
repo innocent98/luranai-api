@@ -21,6 +21,8 @@ PAD = "A" * (25 * 1024)
 HOSTILE_CASES: dict[str, tuple[str, str, str]] = {
     # credentials and cards
     "password-input": ("password-input", "html", '<form><input type="password" name="x"></form>'),
+    "bidi-override-css": ("bidi-override", "css", ".a{unicode-bidi:bidi-override;direction:rtl}"),
+    "bidi-override-bdo": ("forbidden-element", "html", "<bdo dir=rtl>nigoL knaBTG</bdo>"),
     "password-input-upper": ("password-input", "html", '<INPUT TYPE="PASSWORD">'),
     "password-input-entity": ("password-input", "html", "<input type=&#112;assword>"),
     "card-input-autocomplete": ("card-input", "html", '<input autocomplete="cc-number">'),
