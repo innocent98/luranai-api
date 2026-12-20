@@ -101,17 +101,22 @@ def _skip_regex(js: str, i: int, budget: _Budget) -> int | None:
 
 def _scan_template(js: str, i: int, out: list[str], depth: int, mode: _Mode) -> int:
     i += 1  # past the opening backtick
+    seg = i
     while i < len(js):
         mode.budget.spend()
         ch = js[i]
         if ch == "\\":
             i += 2
         elif ch == "`":
+            mode.spans.append((seg, i))
             return i + 1
         elif ch == "$" and js.startswith("${", i) and depth < _MAX_NESTING:
+            mode.spans.append((seg, i))
             i = _scan_code(js, i + 2, out, depth + 1, mode, nested=True)
+            seg = i
         else:
             i += 1
+    mode.spans.append((seg, len(js)))
     return len(js)
 
 
@@ -121,12 +126,13 @@ class _Mode:
     by grammar the lexer does not have, so the script is read every way and each reading is scanned.
     """
 
-    __slots__ = ("budget", "regex_after_brace", "regex_after_paren")
+    __slots__ = ("budget", "regex_after_brace", "regex_after_paren", "spans")
 
     def __init__(self, budget: _Budget, regex_after_paren: bool, regex_after_brace: bool) -> None:
         self.budget = budget
         self.regex_after_paren = regex_after_paren
         self.regex_after_brace = regex_after_brace
+        self.spans: list[tuple[int, int]] = []  # strings, template text and regexes: not code
 
 
 def _scan_code(
@@ -155,7 +161,9 @@ def _scan_code(
                     out[k] = " "
             i = end
         elif ch in "'\"":
-            i, prev = _skip_string(js, i, mode.budget), "close"
+            end = _skip_string(js, i, mode.budget)
+            mode.spans.append((i, end))
+            i, prev = end, "close"
         elif ch == "`":
             i, prev = _scan_template(js, i, out, depth, mode), "close"
         elif ch == "/":
@@ -163,6 +171,7 @@ def _scan_code(
             if end is None:
                 i, prev = i + 1, "op"
             else:
+                mode.spans.append((i, end))
                 i, prev = end, "close"
         elif ch.isalnum() or ch in "_$" or ord(ch) > 0x7F:
             end = _word_end(js, i)
@@ -185,27 +194,38 @@ def _scan_code(
     return n
 
 
-def _blank(js: str, budget: _Budget, regex_after_paren: bool, regex_after_brace: bool) -> str:
+def _blank(
+    js: str, budget: _Budget, regex_after_paren: bool, regex_after_brace: bool
+) -> tuple[str, str]:
+    """(the script with comments blanked, the same with strings, template text and regexes blanked too)."""
     out = list(js)
-    _scan_code(js, 0, out, 0, _Mode(budget, regex_after_paren, regex_after_brace))
-    return "".join(out)
+    mode = _Mode(budget, regex_after_paren, regex_after_brace)
+    _scan_code(js, 0, out, 0, mode)
+    code = "".join(out)
+    masked = list(code)
+    for start, end in mode.spans:
+        for k in range(start, min(end, len(masked))):
+            if masked[k] != "\n":
+                masked[k] = " "
+    return code, "".join(masked)
 
 
 def blank_comments(js: str) -> str:
     """The script with every comment replaced by spaces (same length, newlines kept): the default
     reading. Raises `ScanBudgetExceeded` for a script that costs too much to read."""
-    return _blank(js, _budget_for(js), False, True)
+    return _blank(js, _budget_for(js), False, True)[0]
 
 
-def blanked_readings(js: str) -> list[str]:
-    """Every reading of the script's ambiguous slashes, comments blanked, without repeats."""
+def blanked_readings(js: str) -> list[tuple[str, str]]:
+    """Every reading of the script's ambiguous slashes as (code, code without string text), without
+    repeats."""
     budget = _budget_for(js)
-    seen: list[str] = []
+    seen: list[tuple[str, str]] = []
     for paren in (False, True):
         for brace in (True, False):
-            text = _blank(js, budget, paren, brace)
-            if text not in seen:
-                seen.append(text)
+            reading = _blank(js, budget, paren, brace)
+            if reading not in seen:
+                seen.append(reading)
     return seen
 
 
@@ -217,6 +237,7 @@ _ASSIGN = r"(?:\*\*|<<|>>>?|&&|\|\||\?\?|[-+*/%&|^])?=(?![=>])"
 _QUOTED_PROPS = (
     "cookie|write|writeln|eval|Function|constructor|fetch|WebSocket|XMLHttpRequest|localStorage"
     "|sessionStorage|open|location|href|assign|replace|submit|requestSubmit|forms|action|formAction"
+    "|host|hostname|protocol|port|origin|pathname|search|hash|setAttribute|setAttributeNS|attributes"
 )
 
 _SIMPLE: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
@@ -247,6 +268,11 @@ _SIMPLE: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
         ),
         ("submitting a form from script", r"\.\s*(?:submit|requestSubmit)\s*\("),
         ("document.forms", r"\bdocument\s*\.\s*forms\b"),
+        (
+            "attribute nodes and Reflect (they set attributes without setAttribute)",
+            r"\b(?:setAttributeNode(?:NS)?|createAttribute(?:NS)?|getAttributeNode(?:NS)?|"
+            r"defineProperty|defineProperties|Reflect)\b|\.\s*attributes\b",
+        ),
         ("changing where a form posts", r"\.\s*(?:action|formAction)\s*" + _ASSIGN),
     )
 )
@@ -343,8 +369,9 @@ _ONLY_IN_ONE_FORM: tuple[
         re.compile(r"\bsetAttribute(?:NS)?\b"),
         re.compile(
             # a literal name that is not a link, form target, srcdoc or event handler: harmless
-            r"\bsetAttribute\s*\(\s*([\"'`])"
+            r"\bsetAttribute\s*\(\s*([\"'])"
             r"(?!(?:xlink:)?(?:href|action|formaction|srcdoc|ping|on[a-z]*)\1)"
+            r"[a-z][a-z0-9-]*\1\s*,"
             r"|\bsetAttribute\s*\(\s*([\"'`])(?:xlink:)?href\2\s*,\s*([\"'`])(?:"
             + _REL
             + "|"
@@ -403,8 +430,15 @@ def scan_miner(text: str) -> list[tuple[str, str]]:
     return [("crypto-miner", f"contains the crypto-miner signature '{sig}'") for sig in hits]
 
 
-def _rules(code: str) -> list[tuple[str, str]]:
+_ESCAPED_IDENTIFIER = re.compile(r"\\u")
+
+
+def _rules(code: str, masked: str) -> list[tuple[str, str]]:
     found: list[tuple[str, str]] = []
+    if _ESCAPED_IDENTIFIER.search(masked):
+        found.append(
+            ("js-forbidden", "a \\u escape outside a string can spell a name the scan looks for")
+        )
     for label, pattern in _SIMPLE:
         if pattern.search(code):
             found.append(("js-forbidden", f"{label} is not allowed"))
@@ -420,8 +454,8 @@ def scan_js(js: str) -> list[tuple[str, str]]:
     costs more than the lexer's budget to read is refused (`scan-budget`)."""
     found: list[tuple[str, str]] = []
     try:
-        for code in blanked_readings(js):
-            found.extend(_rules(code))
+        for code, masked in blanked_readings(js):
+            found.extend(_rules(code, masked))
     except ScanBudgetExceeded:
         return [
             (
