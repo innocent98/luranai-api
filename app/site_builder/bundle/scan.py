@@ -44,6 +44,7 @@ RULES = (
     "css-import",
     "css-url-external",
     "js-forbidden",
+    "js-unparseable",
     "crypto-miner",
     "size-limit",
     "nesting-depth",
@@ -146,7 +147,7 @@ def scan_bundle(
     if js_size > MAX_JS_BYTES:
         add("size-limit", "js", None, f"script is {js_size} bytes; the limit is {MAX_JS_BYTES}")
     if js_size <= 2 * MAX_JS_BYTES:
-        for rule, message in scan_js(bundle.js):
+        for rule, message in scan_js(bundle.js, deadline=deadline):
             add(rule, "js", None, message)
 
     total = bundle_size(bundle)
