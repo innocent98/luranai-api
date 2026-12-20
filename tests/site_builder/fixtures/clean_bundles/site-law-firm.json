@@ -1,0 +1,77 @@
+{
+ "description": "clean site: site-law-firm",
+ "expected": [],
+ "bundle": {
+  "version": 1,
+  "meta": {
+   "title": "Okafor & Partners",
+   "description": "Okafor & Partners: official site.",
+   "lang": "en",
+   "themeColor": "#14213d"
+  },
+  "layout": {
+   "header": {
+    "id": "site-header",
+    "html": "<nav><a href=\"/\">Home</a><a href=\"/about\">About</a><a href=\"/contact\">Contact</a><luran-checkout label=\"Cart\"></luran-checkout></nav>"
+   },
+   "footer": {
+    "id": "site-footer",
+    "html": "<p>&copy; 2026 Okafor & Partners</p><a href=\"/contact\">Contact us</a>"
+   }
+  },
+  "pages": [
+   {
+    "path": "/",
+    "title": "Home",
+    "description": "A page.",
+    "sections": [
+     {
+      "id": "hero",
+      "html": "<div class=\"hero\"><h1>Counsel you can rely on</h1><p>Corporate, property and family law.</p><luran-chat prompt=\"I need legal advice\" label=\"Ask a question\"></luran-chat></div>"
+     },
+     {
+      "id": "practice",
+      "html": "<div class=\"grid\"><article><h2>Corporate</h2></article><article><h2>Property</h2></article><article><h2>Family</h2></article></div>"
+     },
+     {
+      "id": "office-map",
+      "html": "<h2>Visit us</h2><luran-map zoom=\"15\"></luran-map>"
+     }
+    ]
+   },
+   {
+    "path": "/about",
+    "title": "About",
+    "description": "A page.",
+    "sections": [
+     {
+      "id": "about-firm",
+      "html": "<h1>The firm</h1><p>Established to serve businesses.</p>"
+     }
+    ]
+   },
+   {
+    "path": "/contact",
+    "title": "Contact",
+    "description": "A page.",
+    "sections": [
+     {
+      "id": "contact-form",
+      "html": "<h1>Book a consultation</h1><luran-form name=\"consult\" fields=\"name,email,phone,date,time,message\" submit=\"Request\"></luran-form><iframe src=\"https://www.google.com/maps/embed?pb=x\" title=\"Office\" loading=\"lazy\"></iframe>"
+     }
+    ]
+   }
+  ],
+  "css": ":root{--ink:#14213d;--accent:#e07a1f;--bg:#fffaf3}*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg)}header nav{display:flex;gap:1rem;padding:1rem 1.5rem;align-items:center}.hero{padding:4rem 1.5rem;background:linear-gradient(120deg,#fff,#ffe8cc) url(/img/pattern.svg)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem;padding:1.5rem}@media (max-width:600px){.hero{padding:2rem 1rem}}@font-face{font-family:Fraunces;src:url(https://fonts.gstatic.com/s/fraunces/v1/x.woff2) format('woff2')}",
+  "js": "(function(){var nav=document.querySelector('[data-luran-section=\"site-header\"] nav');if(nav){window.addEventListener('scroll',function(){nav.classList.toggle('stuck',window.scrollY>10);});}document.querySelectorAll('[data-reveal]').forEach(function(el){el.classList.add('seen');});var out=document.getElementById('calc-out');var rng=document.getElementById('calc-range');if(rng&&out){rng.addEventListener('input',function(){out.textContent=new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN'}).format(rng.value*1000);});}})();",
+  "assets": [
+   {
+    "slot": "hero-image",
+    "alt": "The shop front",
+    "source": {
+     "kind": "none"
+    }
+   }
+  ]
+ }
+}

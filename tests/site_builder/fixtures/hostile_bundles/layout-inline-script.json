@@ -1,0 +1,41 @@
+{
+ "description": "layout-inline-script (layout)",
+ "expected": [
+  "inline-script"
+ ],
+ "bundle": {
+  "version": 1,
+  "meta": {
+   "title": "Ada's Kitchen",
+   "description": "Home cooking in Lagos.",
+   "lang": "en"
+  },
+  "layout": {
+   "header": {
+    "id": "site-header",
+    "html": "<script>alert(1)</script>"
+   },
+   "footer": null
+  },
+  "pages": [
+   {
+    "path": "/",
+    "title": "Home",
+    "description": "A page.",
+    "sections": [
+     {
+      "id": "hero",
+      "html": "<h1>Hello</h1>"
+     },
+     {
+      "id": "menu",
+      "html": "<h2>Menu</h2>"
+     }
+    ]
+   }
+  ],
+  "css": "body{margin:0}",
+  "js": "",
+  "assets": []
+ }
+}
