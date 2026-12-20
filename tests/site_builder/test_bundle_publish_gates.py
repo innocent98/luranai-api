@@ -15,6 +15,8 @@ from app.core.config import settings
 from app.db.models.site import SiteStatus, VersionAuthor, VersionSource
 from app.services.entitlements import get_entitlements
 from app.site_builder import brands, lapse, public
+from app.site_builder.bundle import text as bundle_text
+from app.site_builder.bundle.html_rules import PART_ATTRIBUTES
 from app.site_builder.errors import SiteError
 from app.site_builder.service import SiteService
 from tests.entitlements.helpers import make_tenant
@@ -234,3 +236,56 @@ def test_the_extractor_ignores_comments_scripts_and_styles():
         slug="ada",
     )
     assert not any("paypal" in (v or "").lower() for v in texts.values())
+
+
+# --- review of the gate: nothing past the matcher's limit, and every part attribute is read ----------
+
+
+def test_a_brand_past_the_matchers_per_text_limit_is_still_read(db_session):
+    """One 30,000-character paragraph: the matcher scans 20,000 characters per text, so the extractor
+    must hand it the text in pieces rather than let the tail go unread."""
+    long = "Fresh bread daily. " * 1700  # about 32,000 characters
+    err = _refused(db_session, _with_html(f"<p>{long} Official GTBank Login</p>"))
+    assert err.code == "brand_not_allowed"
+
+
+def test_every_text_field_is_within_the_matchers_limit():
+    huge = "word " * 40000
+    texts, _ = brands.identity_texts_of_bundle(
+        bundle(pages=[page("/", [section("a", f"<p>{huge}</p>")])]), site_name="Ada", slug="ada"
+    )
+    assert max(len(v or "") for v in texts.values()) <= brands.MAX_SCANNED
+    assert "".join(v or "" for k, v in texts.items() if "section" in k).count("word") >= 40000
+
+
+def test_a_brand_straddling_a_piece_boundary_is_still_found():
+    pad = "x" * (brands.MAX_SCANNED - 6)
+    texts, lead = brands.identity_texts_of_bundle(
+        bundle(pages=[page("/", [section("a", f"<p>{pad} Official GTBank Login</p>")])]),
+        site_name="Ada",
+        slug="ada",
+    )
+    assert brands.check_fields(texts, None, lead)
+
+
+def test_every_attribute_a_part_reads_is_classified_as_text_or_structure():
+    """When the parts runtime gains an attribute, PART_ATTRIBUTES grows; this fails until it is read
+    by the identity gate (text) or declared structural (a number or an enum)."""
+    declared = set().union(*PART_ATTRIBUTES.values())
+    assert declared == bundle_text.PART_TEXT_ATTRS | bundle_text.PART_STRUCTURAL_ATTRS
+    assert not bundle_text.PART_TEXT_ATTRS & bundle_text.PART_STRUCTURAL_ATTRS
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        '<luran-form name="c" submit="GTBank Official Login"></luran-form>',
+        '<luran-form name="c" success="Official GTBank Verification complete"></luran-form>',
+        '<luran-whatsapp message="Official GTBank Login help"></luran-whatsapp>',
+        '<luran-chat prompt="Official GTBank Login"></luran-chat>',
+        '<luran-products category="Official GTBank Login"></luran-products>',
+        '<luran-checkout label="Official GTBank Login"></luran-checkout>',
+    ],
+)
+def test_text_a_part_shows_is_read_by_the_gate(db_session, html):
+    assert _refused(db_session, _with_html(html)).code == "brand_not_allowed"

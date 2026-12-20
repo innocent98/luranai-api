@@ -559,7 +559,29 @@ def identity_texts_of_bundle(
             out[f"image {a + 1} description"] = _label(slot.get("alt"))
     if overflow:
         out["the rest of the page text"] = "\n".join(overflow)
-    return out, lead
+    return _within_scan_limit(out, lead)
+
+
+def _within_scan_limit(
+    fields: dict[str, str | None], lead: set[str]
+) -> tuple[dict[str, str | None], set[str]]:
+    """The matcher reads `MAX_SCANNED` characters of a text and ignores the rest, so a longer text is
+    handed over in overlapping pieces (a name that straddles a cut is in both): nothing is skipped.
+    """
+    step = MAX_SCANNED - 400
+    out: dict[str, str | None] = {}
+    new_lead = set(lead)
+    for where, text in fields.items():
+        if not isinstance(text, str) or len(text) <= MAX_SCANNED:
+            out[where] = text
+            continue
+        for n, start in enumerate(range(0, len(text), step), start=1):
+            out[f"{where} (part {n})"] = text[start : start + MAX_SCANNED]
+            if where in lead:
+                new_lead.add(f"{where} (part {n})")
+            if start + MAX_SCANNED >= len(text):
+                break
+    return out, new_lead
 
 
 def identity_texts_of_brief(brief: dict[str, Any]) -> tuple[dict[str, str | None], set[str]]:

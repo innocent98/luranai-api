@@ -25,7 +25,13 @@ _INLINE = frozenset(
 )
 _SKIP_TEXT = frozenset({"script", "style", "template"})
 _ATTRS = ("alt", "title", "aria-label", "aria-description", "placeholder", "value", "label")
-_PART_ATTRS = ("name", "label", "title", "heading", "text", "fields", "placeholder", "subject")
+# What each Luran part shows or posts (plan 2.3), by kind. `PART_ATTRIBUTES` (html_rules) lists every
+# attribute a part may carry; a test fails when one is in neither set, so a new text attribute cannot
+# be added to the parts without the identity gate reading it.
+PART_TEXT_ATTRS = frozenset(
+    {"name", "fields", "submit", "success", "category", "message", "label", "prompt"}
+)
+PART_STRUCTURAL_ATTRS = frozenset({"layout", "limit", "cta", "zoom"})
 _WORD = re.compile(r"\w+", re.UNICODE)
 _TAG = re.compile(r"<[^>]*>")
 _NO_TEXT = re.compile(r"<(script|style|template)\b.*?(?:</\1\s*>|$)", re.IGNORECASE | re.DOTALL)
@@ -54,7 +60,7 @@ class _Reader(HTMLParser):
             self._flush()
         if tag in _SKIP_TEXT:
             self._skip += 1
-        names = _ATTRS + (_PART_ATTRS if tag.startswith("luran-") else ())
+        names = _ATTRS + (tuple(PART_TEXT_ATTRS) if tag.startswith("luran-") else ())
         for name, value in attrs:
             if name in names and value and value.strip():
                 text = re.sub(r"[|,:]", " ", value) if name == "fields" else value
