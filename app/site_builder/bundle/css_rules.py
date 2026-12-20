@@ -14,6 +14,7 @@ any name is compared, so `@\\69mport` and `u\\72l(` are read as what the browser
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from app.site_builder.bundle.urls import (
@@ -170,6 +171,7 @@ def _judge_url(raw: str) -> tuple[str, str] | None:
     return "unsafe-url-scheme", f"stylesheet uses a {info.scheme}: URL"
 
 
+BIDI_CONTROLS = re.compile("[\u202a-\u202e\u2066-\u2069]")
 _MASKING = frozenset({"-webkit-text-security", "text-security"})
 
 
@@ -178,6 +180,13 @@ def scan_css(css: str) -> list[tuple[str, str]]:
     found: list[tuple[str, str]] = []
     stack: list[str] = []
     for token in _tokens(css):
+        if token.kind in ("string", "ident") and BIDI_CONTROLS.search(token.value):
+            found.append(
+                (
+                    "bidi-override",
+                    "a bidirectional control character reorders text on screen and is not allowed",
+                )
+            )
         if token.kind == "at" and token.value == "import":
             found.append(
                 ("css-import", "@import is not allowed; write the rules into the stylesheet")
