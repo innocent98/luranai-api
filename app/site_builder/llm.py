@@ -7,12 +7,16 @@ task is configuration (`SITE_BUILDER_*` in `app/core/config.py`), never a litera
 Providers
 * `openai`: live. Same call shape as `RAGService` and the knowledge writer (chat.completions;
   reasoning models take `reasoning_effort` and `max_completion_tokens`).
-* `anthropic`: the slot is wired (registry entry, config, `ProviderUnavailable` until the client is
-  enabled) so adding it later is a client class, not a refactor.
+* `anthropic`: live (Messages API). Structured output is a forced tool call whose `input_schema` is
+  the same strict JSON schema the OpenAI path sends as `response_format`; the tool input comes back
+  as the JSON text. No extended thinking, so `reasoning_effort` is ignored. Without a key the client
+  raises `ProviderUnavailable`, which fails the job with a clear code.
 """
 
 from __future__ import annotations
 
+import json
+import re
 import time
 from dataclasses import dataclass
 from typing import Any, Protocol
@@ -206,18 +210,160 @@ class OpenAIClient:
         )
 
 
-class AnthropicClient:
-    """The slot for Claude models. Not enabled: selecting it fails the job with a clear code.
+_TOOL_NAME_RE = re.compile(r"[^a-zA-Z0-9_-]")
+# Claude models that answered a forced `tool_choice` with a 400 (per process; see `complete`).
+_NO_FORCED_TOOL_CHOICE: set[str] = set()
+_ANTHROPIC_STOP_TO_FINISH = {
+    "max_tokens": "length",
+    "tool_use": "stop",
+    "end_turn": "stop",
+    "stop_sequence": "stop",
+}
 
-    To enable: implement `complete` with the `anthropic` SDK (structured output through a forced
-    tool call whose input_schema is the same derived strict schema), return the tool input as the
-    JSON text, and map `usage` to `Usage`. Nothing else changes.
+
+def _tool_from_response_format(response_format: dict[str, Any]) -> dict[str, Any]:
+    """The Anthropic tool definition for an OpenAI-shaped `response_format` (json_schema)."""
+    spec = response_format.get("json_schema") if isinstance(response_format, dict) else None
+    schema = spec.get("schema") if isinstance(spec, dict) else None
+    if not isinstance(schema, dict):
+        raise ModelCallError(
+            "response_format must be a json_schema with a schema object.",
+            status=400,
+            schema_rejected=True,
+        )
+    name = _TOOL_NAME_RE.sub("_", str(spec.get("name") or "structured_output"))[:64]
+    return {
+        "name": name or "structured_output",
+        "description": "Return the answer by calling this tool; the input is the answer.",
+        "input_schema": schema,
+    }
+
+
+def _split_messages(
+    messages: list[dict[str, str]],
+) -> tuple[str, list[dict[str, str]]]:
+    """Anthropic takes the system prompt as its own parameter, not as a message."""
+    system = "\n\n".join(m["content"] for m in messages if m.get("role") == "system")
+    rest = [
+        {"role": m["role"], "content": m["content"]} for m in messages if m.get("role") != "system"
+    ]
+    return system, rest
+
+
+class AnthropicClient:
+    """Claude models through the Anthropic Messages API (same `LLMClient` shape as OpenAI's).
+
+    Structured output: the OpenAI-shaped `response_format` is turned into one forced tool whose
+    `input_schema` is the same strict schema; the tool input is returned as JSON text, so callers
+    parse it exactly as they parse an OpenAI reply. `reasoning_effort` has no equivalent here (no
+    extended thinking is requested) and is ignored. Thinking tokens, if the SDK ever reports them,
+    are surfaced in `Usage.reasoning_tokens` (they are already inside `output_tokens`).
     """
 
     provider = "anthropic"
 
-    def complete(self, **_: Any) -> ModelResponse:
-        raise ProviderUnavailable("The anthropic provider is not enabled yet.")
+    def __init__(self, api_key: str | None = None, timeout: float | None = None):
+        key = api_key or settings.ANTHROPIC_API_KEY
+        if not key:
+            raise ProviderUnavailable(
+                "ANTHROPIC_API_KEY is not set; the anthropic provider is off."
+            )
+        import anthropic
+
+        self._anthropic = anthropic
+        # No SDK retries, for the same reason as `OpenAIClient`: one call = one bill, one timeout.
+        self._client = anthropic.Anthropic(
+            api_key=key,
+            timeout=timeout or float(settings.SITE_BUILDER_CALL_TIMEOUT_S),
+            max_retries=0,
+        )
+
+    @staticmethod
+    def _set_tool_choice(kwargs: dict[str, Any], tool_name: str, forced: bool, system: str) -> None:
+        if forced:
+            kwargs["tool_choice"] = {"type": "tool", "name": tool_name}
+            return
+        kwargs["tool_choice"] = {"type": "auto"}
+        note = f"Answer only by calling the `{tool_name}` tool; never reply in prose."
+        kwargs["system"] = f"{system}\n\n{note}" if system else note
+
+    def complete(
+        self,
+        *,
+        model: str,
+        messages: list[dict[str, str]],
+        response_format: dict[str, Any] | None,
+        reasoning_effort: str,
+        max_tokens: int,
+    ) -> ModelResponse:
+        system, chat = _split_messages(messages)
+        kwargs: dict[str, Any] = {"model": model, "messages": chat, "max_tokens": max_tokens}
+        if system:
+            kwargs["system"] = system
+        tool_name: str | None = None
+        forced = False
+        if response_format is not None:
+            tool = _tool_from_response_format(response_format)
+            tool_name = tool["name"]
+            kwargs["tools"] = [tool]
+            forced = model not in _NO_FORCED_TOOL_CHOICE
+            self._set_tool_choice(kwargs, tool_name, forced, system)
+        started = time.monotonic()
+        try:
+            try:
+                resp = self._client.messages.create(**kwargs)
+            except self._anthropic.BadRequestError as exc:
+                if not (forced and "tool_choice" in str(exc).lower()):
+                    raise
+                # Some Claude models (Sonnet and Opus 5.5 at the time of writing) refuse a forced
+                # tool. A rejected request is not billed: remember it and ask once with `auto`.
+                _NO_FORCED_TOOL_CHOICE.add(model)
+                self._set_tool_choice(kwargs, tool_name, False, system)
+                resp = self._client.messages.create(**kwargs)
+        except self._anthropic.BadRequestError as exc:
+            text = str(exc)
+            rejected = response_format is not None and any(
+                w in text.lower() for w in ("schema", "tool", "strict")
+            )
+            raise ModelCallError(text[:600], status=400, schema_rejected=rejected) from exc
+        except self._anthropic.APITimeoutError as exc:
+            raise ModelCallError(
+                str(exc)[:600], status=None, retryable=True, timed_out=True
+            ) from exc
+        except self._anthropic.APIError as exc:
+            status = getattr(exc, "status_code", None)
+            raise ModelCallError(
+                str(exc)[:600], status=status, retryable=status is None or status >= 429
+            ) from exc
+        elapsed = time.monotonic() - started
+
+        blocks = list(getattr(resp, "content", None) or [])
+        content = ""
+        if tool_name is not None:
+            tool_blocks = [b for b in blocks if getattr(b, "type", None) == "tool_use"]
+            if tool_blocks:
+                content = json.dumps(tool_blocks[0].input, ensure_ascii=False)
+        if not content:
+            content = "".join(
+                getattr(b, "text", "") or "" for b in blocks if getattr(b, "type", None) == "text"
+            )
+        usage = getattr(resp, "usage", None)
+        details = getattr(usage, "output_tokens_details", None)
+        stop = getattr(resp, "stop_reason", None)
+        return ModelResponse(
+            content=content,
+            usage=Usage(
+                # Cache reads/writes are billed at their own rates; counting them at the input rate
+                # is the same conservative approximation `cost.py` makes for OpenAI cached input.
+                input_tokens=int(getattr(usage, "input_tokens", 0) or 0)
+                + int(getattr(usage, "cache_creation_input_tokens", 0) or 0)
+                + int(getattr(usage, "cache_read_input_tokens", 0) or 0),
+                output_tokens=int(getattr(usage, "output_tokens", 0) or 0),
+                reasoning_tokens=int(getattr(details, "thinking_tokens", 0) or 0),
+            ),
+            seconds=elapsed,
+            finish_reason=_ANTHROPIC_STOP_TO_FINISH.get(stop or "", stop),
+        )
 
 
 _REGISTRY: dict[str, type] = {"openai": OpenAIClient, "anthropic": AnthropicClient}
@@ -237,6 +383,6 @@ def get_client(provider: str, timeout: float | None = None) -> LLMClient:
     cls = _REGISTRY.get(provider)
     if cls is None:
         raise ProviderUnavailable(f"Unknown model provider {provider!r}.")
-    if timeout is not None and cls is OpenAIClient:
-        return OpenAIClient(timeout=timeout)
+    if timeout is not None and cls in (OpenAIClient, AnthropicClient):
+        return cls(timeout=timeout)
     return cls()
