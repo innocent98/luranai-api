@@ -25,6 +25,7 @@ import html
 import re
 from html.parser import HTMLParser
 
+from app.site_builder.bundle.css_rules import _Token, _tokens
 from app.site_builder.bundle.html_rules import _VOID, strip_comments
 
 _INLINE = frozenset(
@@ -48,18 +49,6 @@ _HIDING = re.compile(
     r"|font-size\s*:\s*0(?![\d.]*[1-9])|color\s*:\s*transparent|(?:left|top|text-indent)\s*:\s*-\d{3,}",
     re.IGNORECASE,
 )
-_CSS_COMMENT = re.compile(r"/\*.*?(?:\*/|$)", re.DOTALL)
-# A stylesheet's strings (an unterminated one runs to the line's end, as in a browser), `url("...")`
-# skipped, and `; { }` closing the declaration the strings belong to.
-_CSS_TOKEN = re.compile(
-    r"url\(\s*(?:\"(?:[^\"\\\n]|\\.)*\"?|'(?:[^'\\\n]|\\.)*'?)\s*\)"
-    r"|\"((?:[^\"\\\n]|\\.)*)\"?|'((?:[^'\\\n]|\\.)*)'?|([;{}])",
-    re.DOTALL | re.IGNORECASE,
-)
-_CSS_ESCAPE = re.compile(r"\\(?:([0-9a-fA-F]{1,6})[ \t\n\r\f]?|(.))", re.DOTALL)
-_CSS_RULE = re.compile(r"([^{}]+)\{([^{}]*)\}")
-_SELECTOR_CLASS = re.compile(r"\.([\w-]+)")
-_SELECTOR_ID = re.compile(r"#([\w-]+)")
 _FRAGMENT = 12
 _SPACE = re.compile(r"\s+")
 
@@ -75,56 +64,80 @@ def _clean(text: str) -> str:
     return _SPACE.sub(" ", _RUN.sub(" ", text)).strip()
 
 
-def _unescape_css(value: str) -> str:
-    def one(match: re.Match[str]) -> str:
-        if match.group(1):
-            code = int(match.group(1), 16)
-            return chr(code) if 0 < code <= 0x10FFFF and not 0xD800 <= code <= 0xDFFF else "\ufffd"
-        return "" if match.group(2) == "\n" else match.group(2)
-
-    return _CSS_ESCAPE.sub(one, value)
-
-
 def css_texts(css: str) -> list[str]:
     """Every string in a stylesheet (`content`, `quotes`, `list-style-type`, counter symbols ...: any
-    of them can draw text), comments removed and escapes decoded. Strings of one declaration also
-    come joined, as a browser draws `content: "Official" " GTBank"`. `url(...)` strings are not text.
+    of them can draw text), as the stylesheet tokenizer of the scan reads them (comments gone, escapes
+    decoded, unterminated strings, unquoted and bad `url()`s). Strings of one declaration also come
+    joined, as a browser draws `content: "Official" " GTBank"`. `url("...")` strings are not text.
     """
     out: dict[str, None] = {}
     group: list[str] = []
 
     def close() -> None:
         if len(group) > 1:
-            joined = _clean(_unescape_css("".join(group)))
+            joined = _clean("".join(group))
             if joined:
                 out[joined] = None
         group.clear()
 
-    for match in _CSS_TOKEN.finditer(_CSS_COMMENT.sub("", css)):
-        if match.group(3):
+    previous: _Token | None = None
+    for token in _tokens(css):
+        if token.kind == "string" and not (
+            previous is not None and previous.kind == "func" and previous.value == "url"
+        ):
+            text = _clean(token.value)
+            if text:
+                out[text] = None
+            group.append(token.value)
+        elif token.kind == "punct" and token.value in ";{}":
             close()
-            continue
-        value = match.group(1) if match.group(1) is not None else match.group(2)
-        if value is None:  # a url(...)
-            continue
-        text = _clean(_unescape_css(value))
-        if text:
-            out[text] = None
-        group.append(_unescape_css(value))
+        previous = token
     close()
     return list(out)
+
+
+def _token_text(token: _Token) -> str:
+    return {
+        "string": f'"{token.value}"',
+        "func": f"{token.value}(",
+        "url": f"url({token.value})",
+        "at": f"@{token.value}",
+    }.get(token.kind, token.value)
 
 
 def hidden_selectors(css: str) -> tuple[frozenset[str], frozenset[str]]:
     """(classes, ids) that a rule of the stylesheet hides or makes unreadable (`display:none`,
     `font-size:0`, `opacity:0`, transparent colour, pushed off screen). Every class and id in the
-    selector counts, a wider net than the browser's: it is only used for an extra read."""
+    selector counts, a wider net than the browser's: it is only used for an extra read. One pass over
+    the same tokens the scan reads."""
     classes: set[str] = set()
     ids: set[str] = set()
-    for selector, body in _CSS_RULE.findall(_CSS_COMMENT.sub("", css)):
-        if _HIDING.search(body):
-            classes.update(_SELECTOR_CLASS.findall(selector))
-            ids.update(_SELECTOR_ID.findall(selector))
+    selector_classes: list[str] = []
+    selector_ids: list[str] = []
+    blocks: list[tuple[list[str], list[str], list[str]]] = []  # (classes, ids, body text)
+    previous: _Token | None = None
+    for token in _tokens(css):
+        if token.kind == "punct" and token.value == "{":
+            blocks.append((selector_classes, selector_ids, []))
+            selector_classes, selector_ids = [], []
+        elif token.kind == "punct" and token.value == "}":
+            if blocks:
+                found_classes, found_ids, body = blocks.pop()
+                if _HIDING.search("".join(body)):
+                    classes.update(found_classes)
+                    ids.update(found_ids)
+            selector_classes, selector_ids = [], []
+        else:
+            if token.kind == "punct" and token.value == ";":
+                selector_classes, selector_ids = [], []
+            elif token.kind == "ident" and previous is not None and previous.kind == "punct":
+                if previous.value == ".":
+                    selector_classes.append(token.value)
+                elif previous.value == "#":
+                    selector_ids.append(token.value)
+            if blocks:
+                blocks[-1][2].append(_token_text(token))
+        previous = token
     return frozenset(classes), frozenset(ids)
 
 

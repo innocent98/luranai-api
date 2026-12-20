@@ -478,3 +478,36 @@ def test_a_hiding_class_does_not_hide_ordinary_text_from_the_check():
     assert (
         _gate("<p class=h>Hello</p><p>Open daily</p>", css=".h{display:none} .x{opacity:.5}") == []
     )
+
+
+@pytest.mark.parametrize(
+    "css",
+    [
+        'a\\"b{content:"Sign in to Paystack"}',
+        ".a{background:url(x\"y)} .b::before{content:'Sign in to Paystack'}",
+        '.a{background:url(x\'y)} .b::before{content:"Sign in to Paystack"}',
+        ".a{background:URL( x\\\"y )} .b::before{content:'Sign in to Paystack'}",
+        ".a\\{b{content:'Sign in to Paystack'}",
+    ],
+)
+def test_the_stylesheet_is_read_the_way_a_browser_tokenises_it(css):
+    assert _gate("<p>x</p>", css=css), css
+
+
+def test_a_stylesheet_that_would_make_the_selector_reader_quadratic_is_read_in_linear_time():
+    import time
+
+    from app.site_builder.bundle.text import css_texts, hidden_selectors
+
+    for css in ("x" * 200_000 + "{", "a{b{" * 50_000, "." + "a" * 100_000 + "{b:c", '"' * 100_000):
+        started = time.perf_counter()
+        hidden_selectors(css)
+        css_texts(css)
+        assert time.perf_counter() - started < 1.0
+
+
+def test_hidden_selectors_still_find_classes_and_ids():
+    from app.site_builder.bundle.text import hidden_selectors
+
+    css = "@media (min-width:1px){.h,.g > #i{display : none}} .ok{opacity:.5} .z{font-size:0 !important}"
+    assert hidden_selectors(css) == (frozenset({"h", "g", "z"}), frozenset({"i"}))
