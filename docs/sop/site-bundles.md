@@ -57,7 +57,7 @@ Where a finding sits: `page` is the page path, `layout`, `css`, `js` or `bundle`
 
 ## Verification
 - `ruff check app/` and `black --check app/` clean (the CI commands, pinned toolchain).
-- The bundle tests (about 460) pass locally: every hostile fixture is refused with exactly its rule, every clean twin and the 4 corpus sites pass with no findings, 54 corpus parity cases match, patch ops are atomic and pure. CI runs the full suite.
+- The bundle tests (about 460) pass locally: every hostile fixture is refused with exactly its rule, every clean twin and the 4 corpus sites pass with no findings, the 4 valid and 50 invalid corpus bundles match, patch ops are atomic and pure. CI runs the full suite.
 
 ## Operate / roll back
 Nothing is served yet and nothing is migrated: revert the PR. When S3/S4 wire it, a scan or patch failure is data (`Finding`, `PatchError`), never an HTTP 500.
