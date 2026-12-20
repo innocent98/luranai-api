@@ -211,6 +211,9 @@ def blanked_readings(js: str) -> list[str]:
 
 # --- rules --------------------------------------------------------------------------------------
 
+# `=` and the compound forms (`+=`, `||=`, `??=`...) but not `==`/`===`/`=>`
+_ASSIGN = r"(?:\*\*|<<|>>>?|&&|\|\||\?\?|[-+*/%&|^])?=(?![=>])"
+
 _QUOTED_PROPS = (
     "cookie|write|writeln|eval|Function|constructor|fetch|WebSocket|XMLHttpRequest|localStorage"
     "|sessionStorage|open|location|href|assign|replace|submit|requestSubmit|forms|action|formAction"
@@ -244,16 +247,16 @@ _SIMPLE: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
         ),
         ("submitting a form from script", r"\.\s*(?:submit|requestSubmit)\s*\("),
         ("document.forms", r"\bdocument\s*\.\s*forms\b"),
-        ("changing where a form posts", r"\.\s*(?:action|formAction)\s*=(?!=)"),
+        ("changing where a form posts", r"\.\s*(?:action|formAction)\s*" + _ASSIGN),
     )
 )
 
 # A path on THIS site as one complete literal: `/x` (not `//x` or `/\x`) or `#x`, no `$` or `\`.
-_REL = r"(?:/(?![/\\])[^'\"`\\$]*|#[^'\"`\\$]*)"
+_REL = r"(?:/(?![/\\])[^'\"`\\$\x00-\x20]*|#[^'\"`\\$\x00-\x20]*)"
 # Fixed links that need no trust: a literal phone, mail, SMS or WhatsApp link, or a complete literal
 # https URL (as harmless as an <a href> to it, and unlike `location` it needs a click or other code).
-_SCHEME = r"(?:tel|mailto|sms|whatsapp):[^'\"`\\$]*"
-_ABS = r"https?://[^'\"`\\$\s]+"
+_SCHEME = r"(?:tel|mailto|sms|whatsapp):[^'\"`\\$\x00-\x1f]*"
+_ABS = r"https?://[^'\"`\\$\x00-\x20]+"
 _END = r"[ \t]*(?:[;)}]|\Z)"  # a statement must end: `'/a'\n+'/evil'` is not complete
 
 _LURAN_CALL = r"\s*\(\s*([\"'`])(/_luran/[^'\"`\\$]*)\1\s*[,)]"
@@ -328,7 +331,7 @@ _ONLY_IN_ONE_FORM: tuple[
     ),
     (
         "href",
-        re.compile(r"\.\s*href\s*=(?!=)"),
+        re.compile(r"\.\s*href\s*" + _ASSIGN),
         re.compile(
             r"\.\s*href\s*=(?!=)\s*([\"'`])(?:" + _REL + "|" + _SCHEME + "|" + _ABS + r")\1" + _END
         ),
@@ -337,18 +340,38 @@ _ONLY_IN_ONE_FORM: tuple[
     ),
     (
         "setAttribute",
+        re.compile(r"\bsetAttribute(?:NS)?\b"),
         re.compile(
-            r"\bsetAttribute\s*\(\s*[\"'`]?\s*(?:xlink:)?"
-            r"(?:href|action|formaction|srcdoc|ping)\b",
-            re.IGNORECASE,
-        ),
-        re.compile(
-            r"\bsetAttribute\s*\(\s*([\"'`])(?:xlink:)?(?:href|action|formaction|srcdoc|ping)\1\s*,"
-            r"\s*([\"'`])(?:" + _REL + "|" + _SCHEME + "|" + _ABS + r")\2\s*\)",
+            # a literal name that is not a link, form target, srcdoc or event handler: harmless
+            r"\bsetAttribute\s*\(\s*([\"'`])"
+            r"(?!(?:xlink:)?(?:href|action|formaction|srcdoc|ping|on[a-z]*)\1)"
+            r"|\bsetAttribute\s*\(\s*([\"'`])(?:xlink:)?href\2\s*,\s*([\"'`])(?:"
+            + _REL
+            + "|"
+            + _SCHEME
+            + "|"
+            + _ABS
+            + r")\3\s*\)"
+            r"|\bsetAttribute\s*\(\s*([\"'`])(?:action|formaction|ping)\4\s*,\s*([\"'`])"
+            + _REL
+            + r"\5\s*\)",
             re.IGNORECASE,
         ),
         None,
-        "setAttribute may only set a link to one complete literal link",
+        "setAttribute needs a literal attribute name; href takes one complete literal link, "
+        "action/formaction/ping a literal path on this site, and srcdoc, on* and setAttributeNS "
+        "are not allowed",
+    ),
+    (
+        "url part",
+        re.compile(
+            r"\.\s*(?:host|hostname|protocol|port|origin|pathname|search|hash)\s*" + _ASSIGN
+        ),
+        re.compile(
+            r"\.\s*(?:pathname|search|hash)\s*=(?![=>])\s*" r"([\"'`])[^'\"`\\$\x00-\x1f]*\1" + _END
+        ),
+        None,
+        "a link's path, search or hash may only be set to one complete literal; host, protocol and port may not be set",
     ),
 )
 
