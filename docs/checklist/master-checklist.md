@@ -593,21 +593,22 @@ SOP: `docs/sop/cd_drop_oneoff_backfills.md`.
 - [ ] Align `ENCRYPTION_MIGRATION_MODE` defaults (`config.py` True vs `encryption.py` env default false)
 - [ ] `load_only` on the `ActionSecret`, `Visitor`, `VisitorSession` selects in the backfills (restore runbook robustness)
 
-## Site Builder (AI website builder, hosted on a separate sites domain) — BACKEND MERGED to `develop` (staging) 2026-12-19; renderer code merged in `luran-sites` (not deployed); dashboard wave 1 merged (mocks only); NOTHING in production, `SITE_BUILDER_ENABLED=false` everywhere
+## Site Builder (AI website builder, hosted on a separate sites domain) — LIVE ON STAGING 2026-12-20 (backend develop c9d284fb, renderer sha-3920084, dashboard staging #182); wave 2 live test passed; NOTHING in production, `SITE_BUILDER_ENABLED=false` in production
 Design: `docs/superpowers/specs/2026-12-18-site-builder-design.md`. Plan: `docs/superpowers/plans/2026-12-18-site-builder.md` (gates G0 to G7, decisions O1 to O11).
 Spike evidence (local repo, not yet on GitHub, see O3): renderer (11 blocks, 4 style families, 3 showcase sites), generator (12/12 valid, about $0.0034 per site on `gpt-6-luna`), edit loop (12/12 held-out, about $0.0005 per edit).
 - [x] One-day spike: renderer, generator, edit loop (2026-12-18)
 - [x] Backend merged to `develop` 2026-12-19: core, generation, edit, public API (#283), collections + inbox + content export (#285), abuse gates (#286). Fixes from the end-of-phase Opus review (reports survive site delete, preview-token gates, per-visitor form share) merged as #288, migration sb24
-- [x] `luran-sites` merged 2026-12-19: renderer, QA harness and QA SSRF fix, form submit, "Report this site", preview-token hygiene, public-api contract (PRs 1-9). **Not deployed anywhere**
-- [x] Dashboard Websites wave 1 merged (#174): never run against a real backend
-- [ ] **Next: renderer deployment to staging** (Dockerfile, CI image, compose, edge, wildcard TLS, smoke); then staging end-to-end proof; QA service deploy; dashboard wave 2; custom domains; production promotion
+- [x] `luran-sites` merged 2026-12-19, extended 2026-12-20 (#12-#16): renderer, QA harness, form submit, signed `startedAt` client, preview hardening, QA worker draft fix. Deployed to staging 2026-12-20 on `sha-3920084`; smoke 22/22 passed
+- [x] Dashboard Websites wave 1 (#174) and wave 2 (#175-#182) merged to `staging`; wave 2 live test passed on staging 2026-12-20 (Professional plan: generate, preview, chat edit, publish, form submit to inbox, CSV); #182 fixed forms never being on a page; 16 real captures committed
+- [x] Backend follow-ups merged 2026-12-19/20: #293-#302 (staging builder flag, preview keys, backup cron per stack, form block contract, QA client with gate off, signed `startedAt` in monitor mode, custom domains backend with migration sb25, staging QA-gate start-up exemption). Staging deploy of c9d284fb green, sb25 applied
+- [ ] **Next: QA service VM and `SITE_QA_GATE=enforce` (needs a captured real draft round trip); dashboard Domains UI; edge TLS for custom domains; live checks not yet run (unpublish, address change, undo/redo, limit and lapse paths, form edit/delete, content-export buttons); production promotion (needs Adebayo's word), then production Paystack data move and #281**
 - [ ] Phase 0 foundations: billing fixed, `luran-sites` on GitHub, contract v1 and schema parity, hosting spike (D13), sites domain, model eval harness, benchmark set
 - [ ] Phase 1 platform core (backend): BUILT and merged to `develop` (tables, versions, entitlements, generation, edit, preview tokens, public read API, abuse gates, collections); not yet proven end to end on staging (renderer not deployed); custom-domain endpoints and real QA client still open
 - [ ] Phase 2 renderer to production grade: host routing and ISR, data-bound blocks, 20 fonts, more variants and blocks, SEO, accessibility, widget `open({prompt})` and real-tenant proof
 - [ ] Phase 3 quality loop: Chromium QA worker, render checks, vision critique, publish smoke checks, resource measurement
 - [ ] Phase 4 editor and wizard (dashboard): wizard, editor, theme and fonts, assets, versions, publish, domains, inbox, analytics
 - [ ] Phase 5 collections and commerce v1: forms to encrypted entries, inbox, content export BUILT and merged (#285); owner notifications, WhatsApp/chat order requests, bookings, Turnstile, per-plan limits not built
-- [ ] Phase 6 hosting and domains: production renderer, custom domains with TLS (backend BUILT on `feature/site-custom-domains`, PR open, not merged; edge TLS not built), atomic publish, rollback, takedown and restore drills, monitoring
+- [ ] Phase 6 hosting and domains: staging renderer live; custom domains backend MERGED (#300, TXT proof, SSRF-safe DNS, retirement hold, TLS ask endpoint); edge TLS and dashboard Domains UI not built; production renderer, atomic publish, rollback, takedown and restore drills, monitoring not done
 - [ ] Phase 7 hardening and design-partner beta, then GA
 - [ ] Release 2: code export, Paystack checkout via subaccounts, automations, blog/CMS, more blueprints
 
