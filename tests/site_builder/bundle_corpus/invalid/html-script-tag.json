@@ -1,0 +1,67 @@
+{
+ "description": "Section html with an inline <script>.",
+ "reason": "section html never contains <script>",
+ "expectedErrors": [
+  {
+   "code": "html_forbidden_tag",
+   "path": "pages.0.sections.0.html"
+  }
+ ],
+ "bundle": {
+  "version": 1,
+  "meta": {
+   "title": "Base",
+   "description": "A base bundle for the invalid corpus.",
+   "lang": "en"
+  },
+  "layout": {
+   "header": {
+    "id": "site-header",
+    "html": "<nav><a href=\"/\">Home</a><a href=\"/about\">About</a></nav>"
+   },
+   "footer": {
+    "id": "site-footer",
+    "html": "<p>Footer</p>"
+   }
+  },
+  "pages": [
+   {
+    "path": "/",
+    "title": "Home",
+    "description": "Home page.",
+    "sections": [
+     {
+      "id": "hero",
+      "html": "<h1>Hi</h1><script>alert(1)</script>"
+     },
+     {
+      "id": "intro",
+      "html": "<p>Welcome.</p>"
+     }
+    ]
+   },
+   {
+    "path": "/about",
+    "title": "About",
+    "description": "About page.",
+    "sections": [
+     {
+      "id": "about-text",
+      "html": "<p>About us.</p>"
+     }
+    ]
+   }
+  ],
+  "css": "body{margin:0}",
+  "js": "",
+  "assets": [
+   {
+    "slot": "hero-image",
+    "alt": "A hero image",
+    "source": {
+     "kind": "none"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,67 @@
+{
+ "description": "Slot alt text of 161 characters.",
+ "reason": "alt is at most 160 code points",
+ "expectedErrors": [
+  {
+   "code": "too_long",
+   "path": "assets.0.alt"
+  }
+ ],
+ "bundle": {
+  "version": 1,
+  "meta": {
+   "title": "Base",
+   "description": "A base bundle for the invalid corpus.",
+   "lang": "en"
+  },
+  "layout": {
+   "header": {
+    "id": "site-header",
+    "html": "<nav><a href=\"/\">Home</a><a href=\"/about\">About</a></nav>"
+   },
+   "footer": {
+    "id": "site-footer",
+    "html": "<p>Footer</p>"
+   }
+  },
+  "pages": [
+   {
+    "path": "/",
+    "title": "Home",
+    "description": "Home page.",
+    "sections": [
+     {
+      "id": "hero",
+      "html": "<h1>Hello</h1>"
+     },
+     {
+      "id": "intro",
+      "html": "<p>Welcome.</p>"
+     }
+    ]
+   },
+   {
+    "path": "/about",
+    "title": "About",
+    "description": "About page.",
+    "sections": [
+     {
+      "id": "about-text",
+      "html": "<p>About us.</p>"
+     }
+    ]
+   }
+  ],
+  "css": "body{margin:0}",
+  "js": "",
+  "assets": [
+   {
+    "slot": "hero-image",
+    "alt": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "source": {
+     "kind": "none"
+    }
+   }
+  ]
+ }
+}

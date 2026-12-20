@@ -35,3 +35,28 @@ def bundle(**changes: Any) -> dict[str, Any]:
     }
     doc.update(copy.deepcopy(changes))
     return doc
+
+
+def unchecked(doc: dict[str, Any]):
+    """A `Bundle` built WITHOUT validation, for documents the contract itself refuses (a `<script>` in
+    a section is a contract error), so the scan can be shown to refuse them as well (defence in depth).
+    """
+    from app.site_builder.bundle.model import Bundle, Layout, Meta, Page, Section, Slot
+
+    def sec(raw):
+        return None if raw is None else Section.model_construct(**raw)
+
+    return Bundle.model_construct(
+        version=doc["version"],
+        meta=Meta.model_construct(**doc["meta"]),
+        layout=Layout.model_construct(
+            header=sec(doc["layout"]["header"]), footer=sec(doc["layout"]["footer"])
+        ),
+        pages=[
+            Page.model_construct(**{**p, "sections": [sec(s) for s in p["sections"]]})
+            for p in doc["pages"]
+        ],
+        css=doc["css"],
+        js=doc["js"],
+        assets=[Slot.model_construct(**a) for a in doc["assets"]],
+    )

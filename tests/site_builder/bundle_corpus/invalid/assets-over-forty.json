@@ -1,0 +1,347 @@
+{
+ "description": "41 image slots.",
+ "reason": "at most 40 slots",
+ "expectedErrors": [
+  {
+   "code": "too_many",
+   "path": "assets"
+  }
+ ],
+ "bundle": {
+  "version": 1,
+  "meta": {
+   "title": "Base",
+   "description": "A base bundle for the invalid corpus.",
+   "lang": "en"
+  },
+  "layout": {
+   "header": {
+    "id": "site-header",
+    "html": "<nav><a href=\"/\">Home</a><a href=\"/about\">About</a></nav>"
+   },
+   "footer": {
+    "id": "site-footer",
+    "html": "<p>Footer</p>"
+   }
+  },
+  "pages": [
+   {
+    "path": "/",
+    "title": "Home",
+    "description": "Home page.",
+    "sections": [
+     {
+      "id": "hero",
+      "html": "<h1>Hello</h1>"
+     },
+     {
+      "id": "intro",
+      "html": "<p>Welcome.</p>"
+     }
+    ]
+   },
+   {
+    "path": "/about",
+    "title": "About",
+    "description": "About page.",
+    "sections": [
+     {
+      "id": "about-text",
+      "html": "<p>About us.</p>"
+     }
+    ]
+   }
+  ],
+  "css": "body{margin:0}",
+  "js": "",
+  "assets": [
+   {
+    "slot": "slot-0",
+    "alt": "x",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "slot": "slot-1",
+    "alt": "x",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "slot": "slot-2",
+    "alt": "x",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "slot": "slot-3",
+    "alt": "x",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "slot": "slot-4",
+    "alt": "x",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "slot": "slot-5",
+    "alt": "x",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "slot": "slot-6",
+    "alt": "x",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "slot": "slot-7",
+    "alt": "x",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "slot": "slot-8",
+    "alt": "x",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "slot": "slot-9",
+    "alt": "x",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "slot": "slot-10",
+    "alt": "x",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "slot": "slot-11",
+    "alt": "x",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "slot": "slot-12",
+    "alt": "x",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "slot": "slot-13",
+    "alt": "x",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "slot": "slot-14",
+    "alt": "x",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "slot": "slot-15",
+    "alt": "x",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "slot": "slot-16",
+    "alt": "x",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "slot": "slot-17",
+    "alt": "x",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "slot": "slot-18",
+    "alt": "x",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "slot": "slot-19",
+    "alt": "x",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "slot": "slot-20",
+    "alt": "x",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "slot": "slot-21",
+    "alt": "x",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "slot": "slot-22",
+    "alt": "x",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "slot": "slot-23",
+    "alt": "x",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "slot": "slot-24",
+    "alt": "x",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "slot": "slot-25",
+    "alt": "x",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "slot": "slot-26",
+    "alt": "x",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "slot": "slot-27",
+    "alt": "x",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "slot": "slot-28",
+    "alt": "x",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "slot": "slot-29",
+    "alt": "x",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "slot": "slot-30",
+    "alt": "x",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "slot": "slot-31",
+    "alt": "x",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "slot": "slot-32",
+    "alt": "x",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "slot": "slot-33",
+    "alt": "x",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "slot": "slot-34",
+    "alt": "x",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "slot": "slot-35",
+    "alt": "x",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "slot": "slot-36",
+    "alt": "x",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "slot": "slot-37",
+    "alt": "x",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "slot": "slot-38",
+    "alt": "x",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "slot": "slot-39",
+    "alt": "x",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "slot": "slot-40",
+    "alt": "x",
+    "source": {
+     "kind": "none"
+    }
+   }
+  ]
+ }
+}

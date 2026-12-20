@@ -12,7 +12,9 @@ Sizes are UTF-8 bytes, never characters, so a field of multi-byte text cannot sl
 from __future__ import annotations
 
 import json
-from typing import Annotated, Literal
+import re
+from dataclasses import dataclass
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from pydantic import (
@@ -21,9 +23,11 @@ from pydantic import (
     ConfigDict,
     Field,
     StringConstraints,
+    ValidationError,
     model_serializer,
     model_validator,
 )
+from pydantic_core import PydanticCustomError
 
 BUNDLE_VERSION = 1
 MAX_PAGES = 12
@@ -37,13 +41,19 @@ MAX_BUNDLE_BYTES = 600 * 1024
 
 _ID_PATTERN = r"^[a-z][a-z0-9-]{1,40}$"
 _PATH_PATTERN = r"^(?:/|/[a-z0-9-]+(?:/[a-z0-9-]+)?)$"
-_LANG_PATTERN = r"^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$"
+_LANG_PATTERN = r"^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$"
+# Section html never holds a document-level tag (explicit case classes: the contract forbids an
+# ignore-case flag so Python and JavaScript cannot disagree about non-ASCII letters).
+_FORBIDDEN_TAG = re.compile(
+    r"<\/?(?:[hH][tT][mM][lL]|[hH][eE][aA][dD]|[bB][oO][dD][yY]|[sS][cC][rR][iI][pP][tT]"
+    r"|[sS][tT][yY][lL][eE])(?![A-Za-z0-9_-])"
+)
 
 
-def _max_bytes(limit: int):
+def _max_bytes(limit: int, code: str):
     def check(value: str) -> str:
         if len(value.encode("utf-8")) > limit:
-            raise ValueError(f"must be at most {limit} bytes")
+            raise PydanticCustomError(code, "must be at most {limit} bytes", {"limit": limit})
         return value
 
     return AfterValidator(check)
@@ -51,10 +61,12 @@ def _max_bytes(limit: int):
 
 SectionId = Annotated[str, StringConstraints(pattern=_ID_PATTERN)]
 PagePath = Annotated[str, StringConstraints(pattern=_PATH_PATTERN, max_length=60)]
-Html = Annotated[str, _max_bytes(MAX_SECTION_HTML_BYTES)]
-Css = Annotated[str, _max_bytes(MAX_CSS_BYTES)]
-Js = Annotated[str, _max_bytes(MAX_JS_BYTES)]
-Title = Annotated[str, StringConstraints(max_length=70)]
+Html = Annotated[
+    str, StringConstraints(min_length=1), _max_bytes(MAX_SECTION_HTML_BYTES, "html_too_large")
+]
+Css = Annotated[str, _max_bytes(MAX_CSS_BYTES, "css_too_large")]
+Js = Annotated[str, _max_bytes(MAX_JS_BYTES, "js_too_large")]
+Title = Annotated[str, StringConstraints(min_length=1, max_length=70)]
 Description = Annotated[str, StringConstraints(max_length=200)]
 Lang = Annotated[str, StringConstraints(pattern=_LANG_PATTERN, max_length=35)]
 ThemeColor = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$")]
@@ -110,7 +122,7 @@ class SlotNone(_Strict):
 
 class SlotFilled(_Strict):
     kind: Literal["upload", "offering", "generated"]
-    ref: Annotated[str, StringConstraints(min_length=1, max_length=500)]
+    ref: Annotated[str, StringConstraints(min_length=1, max_length=200)]
 
 
 SlotSource = Annotated[SlotNone | SlotFilled, Field(discriminator="kind")]
@@ -122,7 +134,9 @@ class Slot(_Strict):
     source: SlotSource
 
 
-class Bundle(_Strict):
+class BundleStructure(_Strict):
+    """The shape and the per-field limits: what the JSON Schema of the contract can say."""
+
     version: Literal[1]
     meta: Meta
     layout: Layout
@@ -131,28 +145,108 @@ class Bundle(_Strict):
     js: Js
     assets: Annotated[list[Slot], Field(max_length=MAX_SLOTS)]
 
+
+@dataclass(frozen=True)
+class BundleError:
+    """A contract error as the shared corpus pins it: a stable `code` and a dotted `path`."""
+
+    code: str
+    path: str  # dotted, numeric array indices; "" is the root
+
+
+def cross_rule_errors(bundle: BundleStructure) -> list[BundleError]:
+    """The rules JSON Schema cannot express, in document order. Call on a valid structure."""
+    out: list[BundleError] = []
+    seen: set[str] = set()
+
+    def check(sec: Section, at: str) -> None:
+        if sec.id in seen:
+            out.append(BundleError("duplicate_section_id", f"{at}.id"))
+        seen.add(sec.id)
+        if _FORBIDDEN_TAG.search(sec.html):
+            out.append(BundleError("html_forbidden_tag", f"{at}.html"))
+
+    if bundle.layout.header is not None:
+        check(bundle.layout.header, "layout.header")
+    if bundle.layout.footer is not None:
+        check(bundle.layout.footer, "layout.footer")
+    paths: set[str] = set()
+    for i, page in enumerate(bundle.pages):
+        if i == 0 and page.path != "/":
+            out.append(BundleError("first_page_not_home", "pages.0.path"))
+        if page.path in paths:
+            out.append(BundleError("duplicate_page_path", f"pages.{i}.path"))
+        paths.add(page.path)
+        for j, sec in enumerate(page.sections):
+            check(sec, f"pages.{i}.sections.{j}")
+    slots: set[str] = set()
+    for i, slot in enumerate(bundle.assets):
+        if slot.slot in slots:
+            out.append(BundleError("duplicate_slot", f"assets.{i}.slot"))
+        slots.add(slot.slot)
+    if bundle_size(bundle) > MAX_BUNDLE_BYTES:
+        out.append(BundleError("total_too_large", ""))
+    return out
+
+
+class Bundle(BundleStructure):
+    """A valid bundle: structure plus the cross rules. This is the type everything else takes."""
+
     @model_validator(mode="after")
     def _cross_rules(self) -> Bundle:
-        if self.pages[0].path != "/":
-            raise ValueError("first page must be the home page at path '/'")
-        paths = [p.path for p in self.pages]
-        if len(set(paths)) != len(paths):
-            raise ValueError("duplicate page path")
-        ids = [s.id for s in section_list(self)]
-        seen: set[str] = set()
-        for sid in ids:
-            if sid in seen:
-                raise ValueError(f"duplicate section id '{sid}'")
-            seen.add(sid)
-        slots = [a.slot for a in self.assets]
-        if len(set(slots)) != len(slots):
-            raise ValueError("duplicate slot")
-        if bundle_size(self) > MAX_BUNDLE_BYTES:
-            raise ValueError(f"total size exceeds {MAX_BUNDLE_BYTES} bytes")
+        errors = cross_rule_errors(self)
+        if errors:
+            raise ValueError("; ".join(f"{e.code} at {e.path or '(root)'}" for e in errors))
         return self
 
 
-def section_list(bundle: Bundle) -> list[Section]:
+_TAGS = {"none", "upload", "offering", "generated"}
+_TYPE_CODES = {
+    "missing": "required",
+    "extra_forbidden": "unknown_field",
+    "string_too_short": "too_short",
+    "string_too_long": "too_long",
+    "too_short": "too_few",
+    "too_long": "too_many",
+    "string_pattern_mismatch": "pattern",
+    "literal_error": "invalid_value",
+    "union_tag_invalid": "invalid_value",
+    "union_tag_not_found": "required",
+}
+_SIZE_CODES = {"html_too_large", "css_too_large", "js_too_large"}
+
+
+def _structure_errors(err: ValidationError) -> list[BundleError]:
+    out: list[BundleError] = []
+    for item in err.errors():
+        loc = [
+            str(p)
+            for i, p in enumerate(item["loc"])
+            if not (i and item["loc"][i - 1] == "source" and p in _TAGS)
+        ]
+        kind = item["type"]
+        if kind in ("union_tag_invalid", "union_tag_not_found"):
+            loc.append("kind")
+        code = kind if kind in _SIZE_CODES else _TYPE_CODES.get(kind, "invalid_type")
+        found = BundleError(code, ".".join(loc))
+        if found not in out:
+            out.append(found)
+    return out
+
+
+def validate_bundle(doc: Any) -> tuple[Bundle | None, list[BundleError]]:
+    """Validate any JSON value; returns the bundle or the contract errors (never raises)."""
+    try:
+        structure = BundleStructure.model_validate(doc)
+    except ValidationError as err:
+        return None, _structure_errors(err)
+    errors = cross_rule_errors(structure)
+    if errors:
+        return None, errors
+    return Bundle.model_validate(doc), []
+
+
+def section_list(bundle: BundleStructure) -> list[Section]:
     """Every section of the bundle: layout header and footer first, then each page in order."""
     out: list[Section] = []
     if bundle.layout.header is not None:
@@ -164,12 +258,12 @@ def section_list(bundle: Bundle) -> list[Section]:
     return out
 
 
-def canonical_json(bundle: Bundle) -> str:
+def canonical_json(bundle: BundleStructure) -> str:
     """The bundle's canonical serialisation: compact, key order as declared, no ASCII escaping."""
     return json.dumps(bundle.model_dump(mode="json"), separators=(",", ":"), ensure_ascii=False)
 
 
-def bundle_size(bundle: Bundle) -> int:
+def bundle_size(bundle: BundleStructure) -> int:
     return len(canonical_json(bundle).encode("utf-8"))
 
 

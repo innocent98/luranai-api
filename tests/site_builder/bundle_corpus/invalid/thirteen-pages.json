@@ -1,0 +1,188 @@
+{
+ "description": "13 pages.",
+ "reason": "at most 12 pages",
+ "expectedErrors": [
+  {
+   "code": "too_many",
+   "path": "pages"
+  }
+ ],
+ "bundle": {
+  "version": 1,
+  "meta": {
+   "title": "Base",
+   "description": "A base bundle for the invalid corpus.",
+   "lang": "en"
+  },
+  "layout": {
+   "header": {
+    "id": "site-header",
+    "html": "<nav><a href=\"/\">Home</a><a href=\"/about\">About</a></nav>"
+   },
+   "footer": {
+    "id": "site-footer",
+    "html": "<p>Footer</p>"
+   }
+  },
+  "pages": [
+   {
+    "path": "/",
+    "title": "Home",
+    "description": "Home page.",
+    "sections": [
+     {
+      "id": "hero",
+      "html": "<h1>Hello</h1>"
+     },
+     {
+      "id": "intro",
+      "html": "<p>Welcome.</p>"
+     }
+    ]
+   },
+   {
+    "path": "/p0",
+    "title": "T",
+    "description": "",
+    "sections": [
+     {
+      "id": "sec-p0",
+      "html": "<p>x</p>"
+     }
+    ]
+   },
+   {
+    "path": "/p1",
+    "title": "T",
+    "description": "",
+    "sections": [
+     {
+      "id": "sec-p1",
+      "html": "<p>x</p>"
+     }
+    ]
+   },
+   {
+    "path": "/p2",
+    "title": "T",
+    "description": "",
+    "sections": [
+     {
+      "id": "sec-p2",
+      "html": "<p>x</p>"
+     }
+    ]
+   },
+   {
+    "path": "/p3",
+    "title": "T",
+    "description": "",
+    "sections": [
+     {
+      "id": "sec-p3",
+      "html": "<p>x</p>"
+     }
+    ]
+   },
+   {
+    "path": "/p4",
+    "title": "T",
+    "description": "",
+    "sections": [
+     {
+      "id": "sec-p4",
+      "html": "<p>x</p>"
+     }
+    ]
+   },
+   {
+    "path": "/p5",
+    "title": "T",
+    "description": "",
+    "sections": [
+     {
+      "id": "sec-p5",
+      "html": "<p>x</p>"
+     }
+    ]
+   },
+   {
+    "path": "/p6",
+    "title": "T",
+    "description": "",
+    "sections": [
+     {
+      "id": "sec-p6",
+      "html": "<p>x</p>"
+     }
+    ]
+   },
+   {
+    "path": "/p7",
+    "title": "T",
+    "description": "",
+    "sections": [
+     {
+      "id": "sec-p7",
+      "html": "<p>x</p>"
+     }
+    ]
+   },
+   {
+    "path": "/p8",
+    "title": "T",
+    "description": "",
+    "sections": [
+     {
+      "id": "sec-p8",
+      "html": "<p>x</p>"
+     }
+    ]
+   },
+   {
+    "path": "/p9",
+    "title": "T",
+    "description": "",
+    "sections": [
+     {
+      "id": "sec-p9",
+      "html": "<p>x</p>"
+     }
+    ]
+   },
+   {
+    "path": "/p10",
+    "title": "T",
+    "description": "",
+    "sections": [
+     {
+      "id": "sec-p10",
+      "html": "<p>x</p>"
+     }
+    ]
+   },
+   {
+    "path": "/p11",
+    "title": "T",
+    "description": "",
+    "sections": [
+     {
+      "id": "sec-p11",
+      "html": "<p>x</p>"
+     }
+    ]
+   }
+  ],
+  "css": "body{margin:0}",
+  "js": "",
+  "assets": [
+   {
+    "slot": "hero-image",
+    "alt": "A hero image",
+    "source": {
+     "kind": "none"
+    }
+   }
+  ]
+ }
+}

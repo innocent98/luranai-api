@@ -1,0 +1,294 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "number",
+      "const": 1
+    },
+    "meta": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "maxLength": 70,
+          "minLength": 1
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "lang": {
+          "default": "en",
+          "type": "string",
+          "pattern": "^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*(?![\\s\\S])",
+          "maxLength": 35
+        },
+        "themeColor": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}(?![\\s\\S])",
+          "maxLength": 7
+        }
+      },
+      "required": [
+        "title",
+        "description"
+      ],
+      "additionalProperties": false
+    },
+    "layout": {
+      "type": "object",
+      "properties": {
+        "header": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9-]{1,40}(?![\\s\\S])",
+                  "maxLength": 41
+                },
+                "html": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40960
+                }
+              },
+              "required": [
+                "id",
+                "html"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "footer": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9-]{1,40}(?![\\s\\S])",
+                  "maxLength": 41
+                },
+                "html": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40960
+                }
+              },
+              "required": [
+                "id",
+                "html"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "header",
+        "footer"
+      ],
+      "additionalProperties": false
+    },
+    "pages": {
+      "minItems": 1,
+      "maxItems": 12,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "pattern": "^/(?:[a-z0-9-]+(?:/[a-z0-9-]+)?)?(?![\\s\\S])",
+            "maxLength": 60
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 70,
+            "minLength": 1
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "sections": {
+            "minItems": 1,
+            "maxItems": 60,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9-]{1,40}(?![\\s\\S])",
+                  "maxLength": 41
+                },
+                "html": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40960
+                }
+              },
+              "required": [
+                "id",
+                "html"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "path",
+          "title",
+          "description",
+          "sections"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "css": {
+      "type": "string",
+      "maxLength": 153600
+    },
+    "js": {
+      "type": "string",
+      "maxLength": 102400
+    },
+    "assets": {
+      "maxItems": 40,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "slot": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{1,40}(?![\\s\\S])",
+            "maxLength": 41
+          },
+          "alt": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "source": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "none"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "upload"
+                  },
+                  "ref": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "kind",
+                  "ref"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "offering"
+                  },
+                  "ref": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "kind",
+                  "ref"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "generated"
+                  },
+                  "ref": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "kind",
+                  "ref"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": [
+          "slot",
+          "alt",
+          "source"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "version",
+    "meta",
+    "layout",
+    "pages",
+    "css",
+    "js",
+    "assets"
+  ],
+  "additionalProperties": false,
+  "title": "Bundle",
+  "$comment": "STRUCTURE PLUS A SOUND SUBSET OF THE LIMITS. JSON Schema cannot express: (1) duplicate_section_id (ids unique across layout.header, layout.footer and every page section, reported on the later occurrence), duplicate_page_path, duplicate_slot (assets[].slot unique), first_page_not_home (pages[0].path must be \"/\"); (2) html_forbidden_tag: section html matching the regex HTML_FORBIDDEN_TAG_PATTERN below (search, NO ignore-case flag; <html <head <body <script <style, open or close, followed by a non-name character); (3) byte limits: section html <= 40 KB, css <= 150 KB, js <= 100 KB, total compact JSON of the parsed bundle <= 600 KB (UTF-8 bytes, KB = 1024; the maxLength values here count code points, so they only reject what is certainly too big); (4) text limits count Unicode code points (len() in Python). Cross rules run only when the structure is valid. Verify with fixtures/bundles/invalid.",
+  "x-bundle-version": 1,
+  "x-html-forbidden-tag-pattern": "<\\/?(?:[hH][tT][mM][lL]|[hH][eE][aA][dD]|[bB][oO][dD][yY]|[sS][cC][rR][iI][pP][tT]|[sS][tT][yY][lL][eE])(?![A-Za-z0-9_-])",
+  "x-limits": {
+    "pages": 12,
+    "sectionsPerPage": 60,
+    "assets": 40,
+    "titleChars": 70,
+    "descriptionChars": 200,
+    "altChars": 160,
+    "slotRefChars": 200,
+    "pathChars": 60,
+    "sectionHtmlBytes": 40960,
+    "cssBytes": 153600,
+    "jsBytes": 102400,
+    "totalBytes": 614400
+  }
+}

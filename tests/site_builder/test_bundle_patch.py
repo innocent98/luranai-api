@@ -266,10 +266,12 @@ def test_the_result_is_revalidated():
 
 
 def test_the_result_is_rescanned():
-    err = fails({"op": "replace", "id": "menu", "html": "<script>alert(1)</script>"})
+    err = fails(
+        {"op": "replace", "id": "menu", "html": '<img data-slot="a" alt="x" onerror=alert(1)>'}
+    )
     assert err.code == "unsafe_bundle"
-    assert {f.rule for f in err.findings} == {"inline-script"}
-    assert "inline-script" in err.message
+    assert {f.rule for f in err.findings} == {"event-handler-attr"}
+    assert "event-handler-attr" in err.message
     assert fails({"op": "css_append", "css": "@import 'x.css';"}).findings[0].rule == "css-import"
     assert fails({"op": "js_replace", "js": "eval(1)"}).findings[0].rule == "js-forbidden"
     assert (
@@ -281,6 +283,11 @@ def test_the_result_is_rescanned():
         ).code
         == "unsafe_bundle"
     )
+
+
+def test_a_script_tag_is_refused_by_the_contract_before_the_scan_runs():
+    err = fails({"op": "replace", "id": "menu", "html": "<script>alert(1)</script>"})
+    assert err.code == "invalid_bundle" and "html_forbidden_tag" in err.message
 
 
 def test_errors_name_the_op_that_failed():

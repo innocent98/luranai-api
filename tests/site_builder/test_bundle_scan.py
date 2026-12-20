@@ -5,17 +5,27 @@ from pathlib import Path
 
 import pytest
 
-from app.site_builder.bundle.model import Bundle
+from app.site_builder.bundle.model import Bundle, validate_bundle
 from app.site_builder.bundle.scan import RULES, Finding, scan_bundle
-from tests.site_builder.bundle_helpers import bundle, page, section
+from tests.site_builder.bundle_helpers import bundle, page, section, unchecked
 
 FIXTURES = Path(__file__).parent / "fixtures"
 HOSTILE = sorted((FIXTURES / "hostile_bundles").glob("*.json"))
 CLEAN = sorted((FIXTURES / "clean_bundles").glob("*.json"))
 
 
+def load(doc: dict) -> Bundle:
+    """The bundle as the contract sees it; a document the contract refuses (a <script> in a section)
+    is built unvalidated, so the scan is shown to refuse it too."""
+    found, errors = validate_bundle(doc)
+    if found is not None:
+        return found
+    assert {e.code for e in errors} == {"html_forbidden_tag"}, errors
+    return unchecked(doc)
+
+
 def scan(doc: dict) -> list[Finding]:
-    return scan_bundle(Bundle.model_validate(doc))
+    return scan_bundle(load(doc))
 
 
 def rules_of(doc: dict) -> set[str]:
@@ -32,6 +42,18 @@ def test_every_hostile_fixture_is_refused_with_exactly_its_rule(path):
 def test_clean_fixtures_pass_with_no_findings(path):
     case = json.loads(path.read_text())
     assert scan(case["bundle"]) == [], case["description"]
+
+
+CORPUS_SITES = sorted((Path(__file__).parent / "bundle_corpus" / "valid").glob("*.json"))
+
+
+@pytest.mark.parametrize("path", CORPUS_SITES, ids=lambda p: p.stem)
+def test_the_clean_corpus_sites_pass_with_no_findings(path):
+    assert scan(json.loads(path.read_text())["bundle"]) == [], path.stem
+
+
+def test_the_corpus_has_four_sites():
+    assert len(CORPUS_SITES) == 4
 
 
 def test_there_are_four_clean_sites_and_every_rule_has_a_hostile_fixture():
@@ -163,3 +185,13 @@ def test_prose_that_mentions_dangerous_words_is_not_a_finding():
         "We never use eval, document.cookie or password fields.</p>"
     )
     assert scan(bundle(pages=[page("/", [section("hero", html)])])) == []
+
+
+def test_the_contract_already_refuses_document_tags_and_the_scan_agrees():
+    """`<script>`, `<style>`, `<head>`, `<body>` and `<html>` are contract errors; the scan is a second wall."""
+    walled = {"inline-script", "external-script", "forbidden-element"}
+    for path in HOSTILE:
+        case = json.loads(path.read_text())
+        found, errors = validate_bundle(case["bundle"])
+        if found is None:
+            assert set(case["expected"]) <= walled, path.stem

@@ -7,7 +7,7 @@ from uuid import uuid4
 import pytest
 from pydantic import ValidationError
 
-from app.site_builder.bundle.model import Bundle, Patch, bundle_size
+from app.site_builder.bundle.model import Bundle, Patch, bundle_size, validate_bundle
 from tests.site_builder.bundle_helpers import bundle, page, section
 
 
@@ -71,16 +71,16 @@ def test_good_section_ids_are_accepted(sid):
 
 def test_section_ids_are_unique_across_layout_and_pages():
     doc = bundle(pages=[page("/", [section("site-header")])])
-    rejects(doc, "duplicate section id")
+    rejects(doc, "duplicate_section_id")
     doc = bundle(pages=[page("/", [section("a1")]), page("/about", [section("a1")])])
-    rejects(doc, "duplicate section id")
+    rejects(doc, "duplicate_section_id")
 
 
 def test_first_page_must_be_home_and_paths_unique():
-    rejects(bundle(pages=[page("/about")]), "first page")
+    rejects(bundle(pages=[page("/about")]), "first_page_not_home")
     rejects(
         bundle(pages=[page("/"), page("/about"), page("/about", [section("other")])]),
-        "duplicate page",
+        "duplicate_page_path",
     )
 
 
@@ -118,7 +118,7 @@ def test_601kb_bundle_is_rejected():
         page("/", [section(f"a-{i:02d}", "x" * 39000) for i in range(8)]),
         page("/more", [section(f"b-{i:02d}", "x" * 39000) for i in range(8)]),
     ]
-    rejects(bundle(pages=pages), "total size")
+    rejects(bundle(pages=pages), "total_too_large")
 
 
 def test_size_counts_bytes_not_characters():
@@ -149,7 +149,7 @@ def test_slots():
     rejects(bundle(assets=[{**slot, "source": {"kind": "url", "ref": "x"}}]), "source")
     rejects(bundle(assets=[{**slot, "alt": "a" * 161}]), "alt")
     rejects(bundle(assets=[{**slot, "slot": "Hero"}]), "slot")
-    rejects(bundle(assets=[slot, slot]), "duplicate slot")
+    rejects(bundle(assets=[slot, slot]), "duplicate_slot")
     rejects(bundle(assets=[{**slot, "slot": f"s-{i:02d}"} for i in range(41)]), "assets")
 
 
@@ -220,3 +220,72 @@ def test_models_do_not_share_state_with_the_input():
     before = copy.deepcopy(doc)
     Bundle.model_validate(doc)
     assert doc == before
+
+
+# --- the contract's own rules (S2 corpus README): reported as (code, path) -----------------------
+
+
+def codes(doc) -> set[tuple[str, str]]:
+    found, errors = validate_bundle(doc)
+    assert found is None
+    return {(e.code, e.path) for e in errors}
+
+
+def test_validate_bundle_returns_the_bundle_or_the_errors():
+    found, errors = validate_bundle(bundle())
+    assert errors == [] and isinstance(found, Bundle)
+
+
+@pytest.mark.parametrize(
+    "tag",
+    [
+        "<script>",
+        "<SCRIPT src=x>",
+        "</script>",
+        "<style>",
+        "<head>",
+        "<body>",
+        "<html>",
+        "<script/x>",
+        "<Script",
+    ],
+)
+def test_document_level_tags_are_a_contract_error(tag):
+    doc = bundle(pages=[page("/", [section("hero", f"<p>x</p>{tag}")])])
+    assert codes(doc) == {("html_forbidden_tag", "pages.0.sections.0.html")}
+
+
+@pytest.mark.parametrize(
+    "tag", ["<header>", "<heading>", "<scripts>", "<style-guide>", "<bodyguard>", "&lt;script&gt;"]
+)
+def test_lookalike_tags_are_fine(tag):
+    Bundle.model_validate(bundle(pages=[page("/", [section("hero", f"<p>x</p>{tag}")])]))
+
+
+def test_forbidden_tag_in_the_layout_is_reported_at_its_path():
+    doc = bundle(layout={"header": section("site-header", "<script>x</script>"), "footer": None})
+    assert codes(doc) == {("html_forbidden_tag", "layout.header.html")}
+
+
+def test_empty_title_and_empty_section_html_are_refused():
+    assert codes(bundle(meta={"title": "", "description": "D"})) == {("too_short", "meta.title")}
+    assert codes(bundle(pages=[page("/", [section("hero", "")])])) == {
+        ("too_short", "pages.0.sections.0.html")
+    }
+
+
+def test_lang_is_lower_case_and_slot_ref_is_capped():
+    assert codes(bundle(meta={"title": "T", "description": "D", "lang": "EN"})) == {
+        ("pattern", "meta.lang")
+    }
+    slot = {"slot": "hero-image", "alt": "x", "source": {"kind": "upload", "ref": "r" * 201}}
+    assert codes(bundle(assets=[slot])) == {("too_long", "assets.0.source.ref")}
+
+
+def test_all_cross_errors_are_reported_in_document_order():
+    doc = bundle(pages=[page("/about", [section("site-header"), section("site-header")])])
+    assert [(e.code, e.path) for e in validate_bundle(doc)[1]] == [
+        ("first_page_not_home", "pages.0.path"),
+        ("duplicate_section_id", "pages.0.sections.0.id"),
+        ("duplicate_section_id", "pages.0.sections.1.id"),
+    ]

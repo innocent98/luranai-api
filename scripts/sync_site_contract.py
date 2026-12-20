@@ -8,6 +8,8 @@ What is copied (nothing else, never edited by hand):
 
 * `schema/*.json`              -> `app/site_builder/contract/schema/`  (the JSON Schemas the validator reads)
 * `fixtures/contract/**`       -> `tests/site_builder/contract_corpus/` (the shared proof corpus)
+* `schema/bundle-v1.schema.json` -> `app/site_builder/contract/schema/` (the chat-first bundle contract)
+* `fixtures/bundles/**`        -> `tests/site_builder/bundle_corpus/`   (its shared proof corpus)
 
 `SOURCE.json` records the luran-sites commit (and tag, once `contract-v1` exists) plus a sha256 for every
 copied file, so a drifted or hand-edited file is caught by `tests/site_builder/test_contract_vendoring.py`.
@@ -26,6 +28,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMA_DST = ROOT / "app" / "site_builder" / "contract" / "schema"
 CORPUS_DST = ROOT / "tests" / "site_builder" / "contract_corpus"
+BUNDLE_CORPUS_DST = ROOT / "tests" / "site_builder" / "bundle_corpus"
 SOURCE_FILE = ROOT / "app" / "site_builder" / "contract" / "SOURCE.json"
 SCHEMAS = (
     "site-spec.schema.json",
@@ -35,6 +38,7 @@ SCHEMAS = (
     "public-api-by-host.schema.json",
     "public-api-bound.schema.json",
     "public-api-revalidate.schema.json",
+    "bundle-v1.schema.json",
 )
 
 
@@ -59,12 +63,17 @@ def _plan(src: Path) -> dict[Path, Path]:
     corpus = src / "fixtures" / "contract"
     for f in sorted(p for p in corpus.rglob("*") if p.is_file()):
         plan[CORPUS_DST / f.relative_to(corpus)] = f
+    bundles = src / "fixtures" / "bundles"
+    for f in sorted(p for p in bundles.rglob("*") if p.is_file()):
+        plan[BUNDLE_CORPUS_DST / f.relative_to(bundles)] = f
     return plan
 
 
 def _hashes() -> dict[str, str]:
     out: dict[str, str] = {}
-    for base in (SCHEMA_DST, CORPUS_DST):
+    for base in (SCHEMA_DST, CORPUS_DST, BUNDLE_CORPUS_DST):
+        if not base.exists():
+            continue
         for f in sorted(p for p in base.rglob("*") if p.is_file()):
             out[str(f.relative_to(ROOT))] = _sha(f)
     return out
@@ -103,7 +112,7 @@ def main(argv: list[str]) -> int:
         extra = [k for k in _hashes() if ROOT / k not in plan]
         print("\n".join([f"differs: {d}" for d in drift] + [f"not upstream: {e}" for e in extra]))
         return 1 if drift or extra else 0
-    for base in (SCHEMA_DST, CORPUS_DST):
+    for base in (SCHEMA_DST, CORPUS_DST, BUNDLE_CORPUS_DST):
         if base.exists():
             shutil.rmtree(base)
     for dst, s in plan.items():
