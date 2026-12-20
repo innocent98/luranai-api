@@ -341,3 +341,114 @@ def test_valid_parts_pass(html):
 
 def test_the_model_type_is_unchanged():
     assert Bundle.__name__ == "Bundle"
+
+
+# === Round 2 (HTML): finding 4 look-alikes and nearby text, 7 luran-form values, 8 maps, 9 deadline ===
+
+
+@pytest.mark.parametrize(
+    ("html", "rule"),
+    [
+        # Cyrillic "а" in "Card"; the field itself has no telling name
+        ("<p>C\u0430rd number</p><input id=a inputmode=numeric>", "card-input"),
+        ("<p>Card number</p><input id=a inputmode=numeric>", "card-input"),
+        ("<div>Card number: <input name=x2 type=tel></div>", "card-input"),
+        ("<span>Num\u00e9ro de carte</span><input inputmode=numeric>", "card-input"),
+        ("<label id=l>C\u0430rd number</label><input id=f aria-labelledby=l>", "card-input"),
+        ("<label id=l>Card number</label><input id=f aria-labelledby=l>", "card-input"),
+        ("<p>P\u0430ssword</p><input id=a>", "password-input"),
+        ("<input placeholder='C\u0430rd number'>", "card-input"),
+        ("<input aria-label='\u0421VV'>", "card-input"),
+    ],
+)
+def test_lookalike_letters_and_nearby_text_cannot_hide_a_card_field(html, rule):
+    assert rule in html_rules_of(html)
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        "<p>We accept card payments</p><input name=email type=email>",
+        "<p>Your name</p><input name=name>",
+        "<label for=q>Quantity</label><input id=q inputmode=numeric name=qty>",
+        "<p>Phone</p><input type=tel name=phone>",
+        "<p>Pay by card at the shop, or transfer</p><button>Order</button>",
+        "<label id=l>Your message</label><textarea id=t aria-labelledby=l name=m></textarea>",
+    ],
+)
+def test_ordinary_text_near_ordinary_fields_is_fine(html):
+    assert html_rules_of(html) == set()
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        '<luran-form name="pay" fields="cc-number,cc-exp,cc-csc,pan"></luran-form>',
+        '<luran-form name="../../x"></luran-form>',
+        '<luran-form name="Pay Now"></luran-form>',
+        f'<luran-form name="{"a" * 41}"></luran-form>',
+        '<luran-form name="contact" fields="name,iban"></luran-form>',
+        '<luran-form name="contact" fields="name,select:"></luran-form>',
+        '<luran-form name="contact" fields="name,select:a|b|c,"></luran-form>',
+        '<luran-form name="contact" fields="html"></luran-form>',
+        '<luran-form fields="name"></luran-form>',
+    ],
+)
+def test_luran_form_name_and_fields_must_be_from_the_fixed_set(html):
+    assert html_rules_of(html) & {"luran-part-attr", "secret-field-name", "card-input"}
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        '<luran-form name="contact"></luran-form>',
+        '<luran-form name="book-a-table" fields="name,email,phone,date,time,number,message"></luran-form>',
+        '<luran-form name="quote" fields="name,select:Small|Medium|Large,message" submit="Send"></luran-form>',
+    ],
+)
+def test_valid_luran_forms_pass(html):
+    assert html_rules_of(html) == set()
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://www.google.com/maps/../url?q=https://evil.test",
+        "https://www.google.com/maps/%2e%2e/url?q=https://evil.test",
+        "https://www.google.com/maps/%2E%2E/url",
+        "https://www.google.com/maps/..%2furl",
+        "https://www.google.com/maps/./../url",
+        "https://www.google.com/maps\\..\\url",
+    ],
+)
+def test_a_maps_embed_cannot_climb_out_of_maps(url):
+    assert "external-iframe" in html_rules_of(f'<iframe src="{url}"></iframe>')
+
+
+def test_a_real_maps_embed_still_passes():
+    url = "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3963.9!2d3.4!3d6.5"
+    assert html_rules_of(f'<iframe src="{url}"></iframe>') == set()
+
+
+def test_many_unclosed_meta_tags_cannot_make_the_scan_quadratic():
+    started = time.perf_counter()
+    html_rules_of("<meta" * 8192)
+    assert time.perf_counter() - started < 0.3
+
+
+def test_scan_html_stops_at_the_deadline_itself():
+    from app.site_builder.bundle.html_rules import scan_html
+
+    started = time.perf_counter()
+    found = scan_html("<p>x</p>" * 200_000, deadline=time.monotonic())
+    assert [rule for rule, _ in found] == ["scan-budget"]
+    assert time.perf_counter() - started < 1.0
+
+
+@pytest.mark.parametrize("markup", ["<span id=a>x" * 30000, "<label>x" * 30000, "<div>" * 30000])
+def test_deep_nesting_stops_the_walk_instead_of_costing_quadratic_time(markup):
+    from app.site_builder.bundle.html_rules import scan_html
+
+    started = time.perf_counter()
+    assert "nesting-depth" in {rule for rule, _ in scan_html(markup)}
+    assert time.perf_counter() - started < 0.5

@@ -58,6 +58,16 @@ Where a finding sits: `page` is the page path, `layout`, `css`, `js` or `bundle`
 
 **Not stopped (the limit of a lexical scan; the CSP is the enforcement and cannot contain navigation):** an assignment hidden in a destructuring target (`({href: a.href} = o)`), `Object.assign(a, {href: u})`, or markup written with `innerHTML`; a script can still build those. What keeps card capture out is the HTML field rules plus the ban on `createElement('input'|'form'...)`; closing the rest means banning DOM-writing APIs outright or a real JS parser, a dependency change for S3/S4 to decide. Also: `innerHTML`, `insertAdjacentHTML` and a created element can still add markup from script that the HTML rules never see (the renderer's CSP still stops scripts, other hosts and form posts); text drawn by CSS `content:` is not read by the identity gate. Banning DOM-writing APIs outright was not asked for and would break ordinary scripts; the follow-up is to decide that with S3's design guide.
 
+## Review round 2, HTML part (Opus review of #306/#307/#308, findings 4, 7, 8, 9)
+| Finding | Fix |
+|---|---|
+| 4: look-alike letters (Cyrillic "а" in "Card") and field labels that are not `<label>` elements | `_plain` folds the UTS #39 confusables table (the one the brand matcher uses) before words are matched. `aria-labelledby` targets are read (text of any element with an `id`). The text just before a field is judged when the field is built for digits (`inputmode=numeric/decimal/tel`, `type=number/tel`) or has no `name`: `<p>Card number</p><input inputmode=numeric>` is a card field. A shop saying "we accept card payments" above `<input name=email>` is untouched |
+| 7: `luran-form` `name` and `fields` unchecked | `name` must match `[a-z0-9-]{1,40}` and is required; each field is one of `name,email,phone,message,date,time,number` or `select:a|b|c` (options 1-40 characters, none empty); `submit` is at most 40 and `success` 160 characters. Secret-like fields (`pan`, `cc-number`, `otp`) still report `secret-field-name`/`card-input` instead of the generic `luran-part-attr` |
+| 8: Maps iframe path not normalised | a `.` or `..` segment, however spelled (`%2e%2e`, `..%2f`, backslash; decoded up to 3 times), is refused for every allowed frame host |
+| 9: `<meta[^>]*refresh` quadratic, deadline only checked between sections | the backstop looks at most 2,000 characters after each `<meta`; `scan_html(markup, deadline=...)` checks the wall clock every 256 tags and returns `scan-budget`; the walk stops at 40 levels of nesting (each open element with an `id` or `<label>` collected text from every deeper one: 30,000 nested `<span id>` took 22 s, now 0.03 s) |
+
+**Known limit:** text next to a field is only the text node right before it; a field whose label sits further away, has a name, and is not built for digits is judged by its name, `id`, `placeholder`, `aria-label`, `title`, `label` and `aria-labelledby` as before.
+
 ## What the scan does not prove (read before relying on it)
 - It is lexical, not a sandbox. `window['ev'+'al']` and `document[k]` are refused as computed access, but JavaScript has endless ways to hide a call; **the CSP is the enforcement** (no `unsafe-eval`, `connect-src 'self'`, `form-action 'self'`, `default-src 'none'`). Test the renderer's CSP against the hostile fixtures (S2 T3).
 - `document tags` (`<script>`, `<style>`, `<head>`, `<body>`, `<html>`) are already a **contract error** (`html_forbidden_tag`), so on the normal path the contract refuses them before the scan runs; the scan's `inline-script`/`external-script`/`forbidden-element` rules are a second wall for a bundle built without validation, and in a patch they surface as `invalid_bundle`.
@@ -81,6 +91,7 @@ Where a finding sits: `page` is the page path, `layout`, `css`, `js` or `bundle`
 Part 1 serves nothing and migrates nothing: revert the PR (part 2 stores and serves bundles, see below). When S3/S4 wire it, a scan or patch failure is data (`Finding`, `PatchError`), never an HTTP 500.
 
 ## Follow-ups
+- `save_bundle_version` now scans before it takes the site row lock (round 2, finding 9). `restore` and `publish` still re-scan under the lock because they read the target version inside it; the 10 s scan budget bounds the hold. Moving them needs the target read before the lock: do it if restore latency shows up.
 - Re-sync the vendored contract whenever luran-sites changes it (`python scripts/sync_site_contract.py <luran-sites>`; `SOURCE.json` now names the merged luran-sites `main` commit `8c59a28`, and the files were identical to the PR #17 branch commit used first).
 - Consider `tinycss2` and `html5lib` (the plan's choice): a browser-grade HTML5 tree builder would let the backstop go. Needs a dependency change.
 - S2 T3 must prove the CSP stops the hostile fixtures in a real browser; S3's design guide should tell the model the literal-path rule for `fetch`/`import`.

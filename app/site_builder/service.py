@@ -437,10 +437,11 @@ class SiteService:
         `base_version_id` is the head the edit was made on (None for the first version). If the head
         has moved, nothing is stored: `SiteChanged` (409 `site_changed`). The bundle is re-validated
         and re-scanned here, whoever built it; a failure stores nothing (422)."""
+        self.get(tenant_id, site_id)  # an unknown site is a 404 before any scanning
+        checked = self._checked_bundle(bundle)  # may take seconds: done before the row is locked
         site = self.get(tenant_id, site_id, for_update=True)
         if base_version_id != site.draft_version_id:
             raise SiteChanged(site.draft_version_id)
-        checked = self._checked_bundle(bundle)
         return self._insert_bundle_version(
             site,
             checked,
