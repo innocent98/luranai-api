@@ -469,3 +469,17 @@ def test_repeated_ids_and_labelledby_references_cannot_multiply_the_work():
     started = time.perf_counter()
     scan_html("<b id=a>x</b>" + refs)
     assert time.perf_counter() - started < 1.0
+
+
+@pytest.mark.parametrize(
+    "markup",
+    [
+        "<label for=f>" + "x " * 400 + "Card number</label><input id=f name=n>",
+        "<b id=l>" + "x " * 400 + "Card number</b><input name=n aria-labelledby=l>",
+        "<b id=l>Card number</b>" + "<input name=n aria-labelledby='" + "q " * 30 + "l'>",
+    ],
+)
+def test_long_label_text_and_many_references_are_read_in_full(markup):
+    from app.site_builder.bundle.html_rules import scan_html
+
+    assert "card-input" in {rule for rule, _ in scan_html(markup)}
