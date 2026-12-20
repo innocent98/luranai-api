@@ -1,6 +1,6 @@
 # Site Builder: the Anthropic (Claude) model client
 
-**What shipped:** `AnthropicClient.complete` in `app/site_builder/llm.py` now works (it used to raise `ProviderUnavailable`), Claude prices are built into `app/site_builder/cost.py`, and a throwaway comparison harness lives in `scripts/spikes/site_model_compare.py`. Branch `feature/anthropic-client`, PR into `develop` (number added below once opened: see "PR"). **Nothing changes by default:** `SITE_BUILDER_GENERATE_PROVIDER` is still `openai`; the anthropic slot only runs when an operator sets the provider to `anthropic` and a Claude model name.
+**What shipped:** `AnthropicClient.complete` in `app/site_builder/llm.py` now works (it used to raise `ProviderUnavailable`), Claude prices are built into `app/site_builder/cost.py`, and a throwaway comparison harness lives in `scripts/spikes/site_model_compare.py`. Branch `feature/anthropic-client`, PR [#305](https://github.com/innocent98/luranai-api/pull/305) into `develop`. **Nothing changes by default:** `SITE_BUILDER_GENERATE_PROVIDER` is still `openai`; the anthropic slot only runs when an operator sets the provider to `anthropic` and a Claude model name.
 
 **Why:** the product owner is pivoting Site Builder to a chat-first, prompt-to-website builder (the model writes each site as HTML, CSS and light JS instead of a fixed 16-block spec) and asked for OpenAI and Claude to be compared on it. The `anthropic` slot already existed in the registry and config, so this is the client class the original docstring described, with no refactor.
 
