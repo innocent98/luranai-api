@@ -51,6 +51,10 @@ HOSTILE = {
     "redirect-window": "window.location = '//evil.test'",
     "redirect-assign": "location.assign('https://evil.test')",
     "redirect-replace": "document.location.replace('https://evil.test')",
+    # not part of the allowed subset since the parser rewrite: a site script does not navigate
+    "local-redirect": "location.href = '/about'",
+    "tel-link": "location.href = 'tel:+2348000000000'",
+    "open-external": "window.open('https://example.com/a', '_blank')",
 }
 
 
@@ -72,10 +76,7 @@ CLEAN = {
     "division-not-comment": "var a = 10 / 2; var b = a / 5; // half",
     "regex-with-slashes": "var r = /https?:\\/\\//; r.test(s);",
     "scroll": "window.addEventListener('scroll', () => { header.classList.toggle('stuck', scrollY > 10); });",
-    "local-redirect": "location.href = '/about'",
-    "tel-link": "location.href = 'tel:+2348000000000'",
     "wordlike": "const prefetched = true; const evaluate = x => x; const documents = 1; const fetched = 2;",
-    "open-external": "window.open('https://example.com/a', '_blank')",
     "template-text": "el.textContent = `Open ${hours} today`;",
     "intl": "new Intl.NumberFormat('en-NG', {style:'currency',currency:'NGN'}).format(n)",
     "form-data": "const d = new FormData(form); d.get('name')",

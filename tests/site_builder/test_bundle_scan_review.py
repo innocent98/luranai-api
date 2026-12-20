@@ -37,7 +37,8 @@ def test_a_quadratic_script_is_refused_quickly_not_scanned_for_ten_seconds():
 
 def test_scan_budget_is_a_rule_with_a_message_the_model_can_act_on():
     assert "scan-budget" in RULES
-    [(rule, message)] = scan_js("/[" * 5000)
+    big = "var a = 1;\n" * 3000  # more than one deadline check's worth of syntax nodes
+    [(rule, message)] = scan_js(big, deadline=time.monotonic() - 1.0)
     assert "too complex" in message and rule == "scan-budget"
 
 
@@ -179,33 +180,21 @@ def test_fake_password_dots_in_the_stylesheet_are_refused():
     ],
 )
 def test_navigation_and_form_exfiltration_is_refused(js):
-    assert "js-forbidden" in js_rules_of(js), js
+    # a raw carriage return inside a string is a syntax error in a browser too: refused as unparseable
+    assert js_rules_of(js) & {"js-forbidden", "js-unparseable"}, js
 
 
 @pytest.mark.parametrize(
     "js",
     [
-        "location = '/thanks';",
-        "location.href = '/thanks';",
-        "location.href='#contact';",
-        "location.assign('/menu');",
-        "location.hash = '#top'; var p = location.pathname; var s = location.search;",
-        "var h = location.hostname; var o = location.origin; if (location.href == x) {}",
-        "location.reload();",
-        "open('/menu');",
-        "window.open('https://example.com/a', '_blank');",
-        "location.href = 'tel:+2348000000000'; location = 'mailto:a@b.co';",
-        "a.href = 'https://example.com/a';",
-        "a.href = '/about';",
-        "el.setAttribute('href', '#top');",
         "var s = 'caf\\u00e9 \\u00a9 2025'; var t = `\\u2713 ${s}`; var r = /\\u00e9/;",
-        "el.setAttribute('class', 'a'); el.setAttribute('aria-label', 'x'); el.setAttribute('src', '/a.png');",
-        "a.hash = '#top'; a.search = '?a=1'; var q = a.search; var h = a.hostname;",
+        "el.setAttribute('class', 'a'); el.setAttribute('aria-label', 'x'); el.toggleAttribute('hidden');",
+        "var q = a.search; var h = a.hostname; var v = a.href;",
         "var form = document.querySelector('form'); form.addEventListener('input', function(){});",
         "var p = document.createElement('p'); p.textContent = 'x';",
     ],
 )
-def test_navigation_to_a_literal_path_on_this_site_is_fine(js):
+def test_reading_links_and_setting_plain_attributes_is_fine(js):
     assert js_rules_of(js) == set(), js
 
 

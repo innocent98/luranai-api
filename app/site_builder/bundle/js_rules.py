@@ -1,406 +1,770 @@
-"""Scan the bundle's one script for constructs a customer site must not use.
+"""Scan the bundle's one script: a real JavaScript parser and a small allowed subset.
 
-This is a lexical gate, not a sandbox: it cannot prove arbitrary JavaScript harmless. The real
-enforcement at serve time is the renderer's CSP (`script-src 'self'` without `unsafe-eval`,
-`connect-src 'self'`, `form-action 'self'`), which stops `eval`, `new Function`, string timers and
-any request to another host whatever the scan missed. The scan's job is to refuse the obvious and
-the obfuscated-but-simple cases early, with a message the model can act on in its one repair turn.
+The script is parsed with tree-sitter (`tree-sitter` + `tree-sitter-javascript`, pinned) and the
+syntax tree is checked, so there is no guessing whether a `/` starts a regex or divides, no comment
+lexer to confuse, and no pattern that a spelling trick (`\\u006f`, `'op'+'en'`, an alias, `?.()`,
+`(0, open)()`) can slip past. The tree is read iteratively (no recursion limit), the parse has a
+time limit and the walk a node budget, so no input makes the scan slow (`scan-budget`).
 
-Comments are blanked first (by a small lexer that knows strings, template literals and regex
-literals) so a sentence in a comment never trips a rule; everything else is searched as written.
-Identifiers that may only appear in one safe form (`fetch`, `import`, `localStorage`,
-`sessionStorage`) are checked by counting: every occurrence must be an allowed call, so aliasing
-(`const f = fetch`) fails too.
+A script the parser cannot read cleanly (`root_node.has_error`: tree-sitter recovers from errors,
+we never guess at what it recovered to) is refused as `js-unparseable`.
 
-Rules (all `js-forbidden` unless noted): `eval`, `new Function`/`Function(`, `.constructor(`,
-`document.cookie` and `document[...]`/`window[...]` computed access, `document.write`, `WebSocket`,
-`XMLHttpRequest`, `EventSource`, `sendBeacon`, `WebAssembly`, `importScripts`, string timers,
-`createElement` of script/iframe/object/embed/base/link, `fetch(`/`import(` to anything but a
-literal `/_luran/` path, storage keys other than `luran-cart`, and navigation to an absolute URL.
+This is still not a sandbox. The real enforcement at serve time is the renderer's CSP
+(`script-src 'self'` without `unsafe-eval`, `connect-src 'self'`, `form-action 'self'`). The scan
+keeps a customer script to what a small site needs, and refuses the rest with a message the model
+can act on in its one repair turn.
+
+What a site script may do (everything else that follows is refused, `js-forbidden`):
+  - read and change the page: `querySelector*`, `classList`, `textContent`, `dataset`, `hidden`,
+    `style.<property>`, `append`/`appendChild`/`remove`, `getAttribute`, `addEventListener`, timers,
+    `IntersectionObserver`, scrolling, `fetch('/_luran/…')` and `import('/_luran/…')` of one
+    complete literal path, and `luran-cart` in `localStorage`/`sessionStorage`;
+  - `setAttribute`/`toggleAttribute` for `class`, `id`, `role`, `title`, `alt`, `hidden`,
+    `tabindex`, `aria-*` and `data-*` (a literal name), `createElement` of any tag but the
+    form, frame, script, link, meta, base, object and embed families.
+
+What it may not do, wherever the word appears (as a variable, a property, a quoted key, an alias):
+  - navigate or open: `open`, `location`, `navigation`, `top`/`parent`/`opener`/`frames` (as
+    names), `click`, `submit`, `requestSubmit`, `forms`, `dispatchEvent`; write `href`, `src`,
+    `action`, `type`, `name`, `style`, `host`, ... on anything;
+  - run or build code: `eval`, `Function`, `constructor` (but for a class's own), `globalThis`,
+    `Reflect`, `defineProperty`, `prototype`, `import`/`export` statements, `with`, `Worker`;
+  - build markup: `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `DOMParser`,
+    `createContextualFragment`, `srcdoc`, `document.write`, `contentEditable`, `designMode`,
+    `style.webkitTextSecurity`, `createElementNS`, attribute nodes;
+  - reach the network or storage except as above: `XMLHttpRequest`, `WebSocket`, `EventSource`,
+    `sendBeacon`, `postMessage`, `indexedDB`, `caches`, `document.cookie`;
+  - spell a name at run time: `x[k]` is allowed only when `k` is a number, a plain word that is
+    not on these lists, or a variable that only ever holds such values (a `+` that joins pieces of
+    text is never accepted);
+  - `<!--` and `-->` anywhere in the script (HTML comment tokens are read differently by a
+    browser's HTML and script parsers), `</script`, and bidirectional control characters.
+
 `crypto-miner` is a signature list over the script, the stylesheet and the markup.
-
-Added after the Opus review: the lexer runs on a step budget (a script that costs more than the
-budget is refused, rule `scan-budget`, so no input can make the scan slow); it reads the script in
-four ways (a `/` after `)` or `}` is a division or a regex start: both readings are tried) and every
-rule runs on every reading, so an ambiguity cannot hide code in a "comment"; navigation (`location`,
-`open(`, `.href =`, `setAttribute('href'..)`, `.submit()`, `document.forms`) is allowed only to a
-literal path or `#hash` on this site, and `/_luran/` paths must be complete literals.
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+import time
+import warnings
 from urllib.parse import unquote
 
-_KEYWORDS_BEFORE_REGEX = frozenset(
-    {"return", "typeof", "instanceof", "in", "of", "new", "delete", "void", "throw", "case"}
-    | {"do", "else", "yield", "await", "default", "export", "extends", "with"}
-)
-_MAX_NESTING = 40
+import tree_sitter_javascript as tsjs
+from tree_sitter import Language, Node, Parser
+
+from app.site_builder.bundle.css_rules import BIDI_CONTROLS
+
+_LANGUAGE = Language(tsjs.language())
+
+PARSE_SECONDS = 2.0
+_MAX_NODES = 400_000
+_CHECK_EVERY = 1024
+_MAX_EXPR_DEPTH = 200
 
 
 class ScanBudgetExceeded(Exception):
-    """The script costs more to read than the budget allows."""
+    """The script costs more than the scan will spend on it."""
 
 
-class _Budget:
-    __slots__ = ("left",)
+# --- what is refused ------------------------------------------------------------------------------
 
-    def __init__(self, steps: int) -> None:
-        self.left = steps
+_NAV = "it can send the visitor, or what they typed, to another page"
+_CODE = "it can run or build code the scan cannot read"
+_NET = "the only network access is fetch('/_luran/…'); other requests and storage are not allowed"
+_MARKUP = "it can build markup, forms or fields the scan never saw"
+_DISGUISE = "it can disguise a field or reach another window or document"
 
-    def spend(self, n: int = 1) -> None:
-        self.left -= n
-        if self.left < 0:
-            raise ScanBudgetExceeded
+# name -> why. Refused wherever it appears: variable, property, shorthand key, quoted key.
+_DENY: dict[str, str] = {
+    **dict.fromkeys(
+        (
+            "open",
+            "location",
+            "navigation",
+            "click",
+            "submit",
+            "requestSubmit",
+            "forms",
+            "formAction",
+            "dispatchEvent",
+        ),
+        _NAV,
+    ),
+    **dict.fromkeys(
+        (
+            "eval",
+            "Function",
+            "globalThis",
+            "Reflect",
+            "defineProperty",
+            "defineProperties",
+            "setPrototypeOf",
+            "__proto__",
+            "prototype",
+            "WebAssembly",
+            "importScripts",
+            "Worker",
+            "SharedWorker",
+            "serviceWorker",
+            "execScript",
+        ),
+        _CODE,
+    ),
+    **dict.fromkeys(
+        (
+            "XMLHttpRequest",
+            "WebSocket",
+            "EventSource",
+            "sendBeacon",
+            "postMessage",
+            "indexedDB",
+            "caches",
+            "cookie",
+            "cookieStore",
+            "Audio",
+            "RTCPeerConnection",
+            "WebTransport",
+        ),
+        _NET,
+    ),
+    **dict.fromkeys(
+        (
+            "innerHTML",
+            "outerHTML",
+            "insertAdjacentHTML",
+            "DOMParser",
+            "createContextualFragment",
+            "setHTMLUnsafe",
+            "parseHTMLUnsafe",
+            "srcdoc",
+            "write",
+            "writeln",
+            "execCommand",
+            "designMode",
+            "contentEditable",
+            "createElementNS",
+            "setAttributeNS",
+            "setAttributeNode",
+            "setAttributeNodeNS",
+            "createAttribute",
+            "createAttributeNS",
+            "getAttributeNode",
+            "getAttributeNodeNS",
+            "attributes",
+        ),
+        _MARKUP,
+    ),
+    **dict.fromkeys(
+        (
+            "webkitTextSecurity",
+            "textSecurity",
+            "cssText",
+            "defaultView",
+            "contentWindow",
+            "contentDocument",
+        ),
+        _DISGUISE,
+    ),
+}
+# Names refused only as a bare variable: as a property (`rect.top`, `{top: 0}`) they are ordinary.
+_BARE_DENY = frozenset({"top", "parent", "opener", "frames"})
+# Allowed only in one checked form (see `_Walk.call`): the form approves the node, anything else
+# that spells the name is refused.
+_RESTRICTED: dict[str, str] = {
+    "setAttribute": "setAttribute() may only set class, id, role, title, alt, hidden, tabindex, "
+    "aria-* or data-*, and its name must be a literal",
+    "toggleAttribute": "toggleAttribute() may only toggle class, id, role, title, alt, hidden, "
+    "tabindex, aria-* or data-*, and its name must be a literal",
+    "createElement": "createElement() needs a literal tag, and not an input, form, frame, script, "
+    "link, meta, base, object, embed or style element",
+    "setProperty": "style.setProperty() needs a literal property name, and not one that sets "
+    "text-security or an image",
+    "assign": "assign() is only allowed as Object.assign({...}, ...) onto an object literal",
+    "fetch": "fetch() may only call a complete literal path that starts with /_luran/ (no + or ${})",
+}
+_STORAGE = frozenset({"localStorage", "sessionStorage"})
+_STORAGE_MESSAGE = "browser storage may only be used with the key 'luran-cart'"
+# Properties that may not be written on anything (`a.href = …`, `[a.href] = …`, `a['href'] = …`).
+_WRITE_DENY = frozenset(
+    {
+        "href",
+        "src",
+        "srcset",
+        "action",
+        "ping",
+        "poster",
+        "type",
+        "name",
+        "autocomplete",
+        "style",
+        "host",
+        "hostname",
+        "protocol",
+        "port",
+        "pathname",
+        "search",
+        "hash",
+        "origin",
+        "httpEquiv",
+        "backgroundImage",
+        "borderImage",
+        "listStyleImage",
+        "maskImage",
+        "webkitMaskImage",
+    }
+)
+_BAD_TAGS = frozenset(
+    {
+        "input",
+        "textarea",
+        "select",
+        "option",
+        "optgroup",
+        "form",
+        "iframe",
+        "frame",
+        "frameset",
+        "script",
+        "link",
+        "meta",
+        "base",
+        "object",
+        "embed",
+        "applet",
+        "param",
+        "style",
+        "portal",
+        "fencedframe",
+        "svg",
+        "math",
+    }
+)
+_ATTRIBUTES = frozenset(
+    {
+        "class",
+        "id",
+        "role",
+        "title",
+        "alt",
+        "hidden",
+        "tabindex",
+        "disabled",
+        "lang",
+        "width",
+        "height",
+        "loading",
+        "open",
+        "checked",
+        "selected",
+        "draggable",
+    }
+)
+_NAME_NODES = frozenset(
+    {
+        "identifier",
+        "property_identifier",
+        "shorthand_property_identifier",
+        "shorthand_property_identifier_pattern",
+        "private_property_identifier",
+    }
+)
+_NEVER = {
+    "import_statement": "import",
+    "export_statement": "export",
+    "meta_property": "import.meta",
+    "with_statement": "with",
+}
+_ARITHMETIC = frozenset({"-", "*", "/", "%", "**", "<<", ">>", ">>>", "&", "|", "^"})
+_COMPARISON = frozenset({"==", "!=", "===", "!==", "<", ">", "<=", ">=", "instanceof", "in"})
+_NUMBER_FUNCTIONS = frozenset({"Number", "parseInt", "parseFloat"})
+_ALWAYS_NUMERIC_ASSIGN = frozenset(
+    {"-=", "*=", "/=", "%=", "**=", "<<=", ">>=", ">>>=", "&=", "|=", "^="}
+)
+_SAFE_LITERALS = frozenset({"number", "true", "false", "null", "undefined"})
+_PLAIN_VALUES = frozenset({"undefined", "NaN", "Infinity"})
+
+_ESCAPE = re.compile(
+    r"\\(?:u\{([0-9a-fA-F]+)\}|u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|([0-7]{1,3})"
+    r"|(\r\n|\n|\r|\u2028|\u2029)|(.))",
+    re.DOTALL,
+)
+_SIMPLE_ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "b": "\b", "f": "\f", "v": "\v"}
+_HTML_TOKENS = re.compile(r"<!--|-->|</script", re.IGNORECASE)
 
 
-def _budget_for(js: str) -> _Budget:
-    return _Budget(12 * len(js) + 100_000)
+def _unescape(raw: str) -> str:
+    def one(m: re.Match[str]) -> str:
+        braced, four, two, octal, newline, other = m.groups()
+        if braced or four or two:
+            return chr(int(braced or four or two, 16))
+        if octal:
+            return chr(int(octal, 8))
+        if newline:
+            return ""
+        return _SIMPLE_ESCAPES.get(other, other)
+
+    return _ESCAPE.sub(one, raw)
 
 
-def _word_end(js: str, i: int) -> int:
-    while i < len(js) and (js[i].isalnum() or js[i] in "_$" or ord(js[i]) > 0x7F):
-        i += 1
-    return i
+def _text(node: Node) -> str:
+    return (node.text or b"").decode("utf-8", "replace")
 
 
-def _skip_string(js: str, i: int, budget: _Budget) -> int:
-    quote = js[i]
-    start = i
-    i += 1
-    while i < len(js) and js[i] != quote and js[i] != "\n":
-        i += 2 if js[i] == "\\" else 1
-    budget.spend(i - start + 1)
-    return min(i + 1, len(js))
-
-
-def _skip_regex(js: str, i: int, budget: _Budget) -> int | None:
-    """End index (after flags) of the regex literal starting at js[i], or None if it is not one.
-    Every character read is paid for from the budget: `/[/[/[...` costs a line per slash otherwise.
-    """
-    j, in_class = i + 1, False
-    while j < len(js):
-        budget.spend()
-        ch = js[j]
-        if ch == "\n":
+def _literal(node: Node | None) -> str | None:
+    """The value of a plain string, or of a template without `${}`; None for anything else."""
+    if node is None:
+        return None
+    if node.type == "template_string":
+        if any(child.type == "template_substitution" for child in node.children):
             return None
-        if ch == "\\":
-            j += 2
-            continue
-        if ch == "[":
-            in_class = True
-        elif ch == "]":
-            in_class = False
-        elif ch == "/" and not in_class:
-            return _word_end(js, j + 1)
-        j += 1
-    return None
+    elif node.type != "string":
+        return None
+    try:
+        return _unescape(_text(node)[1:-1])
+    except (ValueError, OverflowError):
+        return None
 
 
-def _scan_template(js: str, i: int, out: list[str], depth: int, mode: _Mode) -> int:
-    i += 1  # past the opening backtick
-    seg = i
-    while i < len(js):
-        mode.budget.spend()
-        ch = js[i]
-        if ch == "\\":
-            i += 2
-        elif ch == "`":
-            mode.spans.append((seg, i))
-            return i + 1
-        elif ch == "$" and js.startswith("${", i) and depth < _MAX_NESTING:
-            mode.spans.append((seg, i))
-            i = _scan_code(js, i + 2, out, depth + 1, mode, nested=True)
-            seg = i
-        else:
-            i += 1
-    mode.spans.append((seg, len(js)))
-    return len(js)
-
-
-class _Mode:
-    """How the lexer reads the two ambiguous places. `/` after `)` is a division in `if (a) / b` and
-    the start of a regex in `if (a) /re/.test(x)`; after `}` it is the same question. A browser decides
-    by grammar the lexer does not have, so the script is read every way and each reading is scanned.
-    """
-
-    __slots__ = ("budget", "regex_after_brace", "regex_after_paren", "spans")
-
-    def __init__(self, budget: _Budget, regex_after_paren: bool, regex_after_brace: bool) -> None:
-        self.budget = budget
-        self.regex_after_paren = regex_after_paren
-        self.regex_after_brace = regex_after_brace
-        self.spans: list[tuple[int, int]] = []  # strings, template text and regexes: not code
-
-
-def _scan_code(
-    js: str, i: int, out: list[str], depth: int, mode: _Mode, nested: bool = False
-) -> int:
-    prev = "start"  # start | op | kw | ident | close: decides whether `/` begins a regex
-    braces = 0
-    n = len(js)
-    while i < n:
-        mode.budget.spend()
-        ch = js[i]
-        if ch.isspace():
-            i += 1
-        elif js.startswith("//", i):
-            end = js.find("\n", i)
-            end = n if end < 0 else end
-            mode.budget.spend(end - i)
-            out[i:end] = " " * (end - i)
-            i = end
-        elif js.startswith("/*", i):
-            end = js.find("*/", i + 2)
-            end = n if end < 0 else end + 2
-            mode.budget.spend(end - i)
-            for k in range(i, end):
-                if out[k] != "\n":
-                    out[k] = " "
-            i = end
-        elif ch in "'\"":
-            end = _skip_string(js, i, mode.budget)
-            mode.spans.append((i, end))
-            i, prev = end, "close"
-        elif ch == "`":
-            i, prev = _scan_template(js, i, out, depth, mode), "close"
-        elif ch == "/":
-            end = _skip_regex(js, i, mode.budget) if prev in ("start", "op", "kw") else None
-            if end is None:
-                i, prev = i + 1, "op"
-            else:
-                mode.spans.append((i, end))
-                i, prev = end, "close"
-        elif ch.isalnum() or ch in "_$" or ord(ch) > 0x7F:
-            end = _word_end(js, i)
-            prev = "kw" if js[i:end] in _KEYWORDS_BEFORE_REGEX else "ident"
-            i = end
-        elif ch == "{":
-            braces += 1
-            i, prev = i + 1, "op"
-        elif ch == "}":
-            if nested and braces == 0:
-                return i + 1
-            braces = max(0, braces - 1)
-            i, prev = i + 1, ("op" if mode.regex_after_brace else "close")
-        elif ch == ")":
-            i, prev = i + 1, ("op" if mode.regex_after_paren else "close")
-        elif js.startswith(("++", "--"), i):
-            i, prev = i + 2, "close"  # `i++ / 2` divides
-        else:
-            i, prev = i + 1, ("close" if ch == "]" else "op")
-    return n
-
-
-def _blank(
-    js: str, budget: _Budget, regex_after_paren: bool, regex_after_brace: bool
-) -> tuple[str, str]:
-    """(the script with comments blanked, the same with strings, template text and regexes blanked too)."""
-    out = list(js)
-    mode = _Mode(budget, regex_after_paren, regex_after_brace)
-    _scan_code(js, 0, out, 0, mode)
-    code = "".join(out)
-    masked = list(code)
-    for start, end in mode.spans:
-        for k in range(start, min(end, len(masked))):
-            if masked[k] != "\n":
-                masked[k] = " "
-    return code, "".join(masked)
-
-
-def blank_comments(js: str) -> str:
-    """The script with every comment replaced by spaces (same length, newlines kept): the default
-    reading. Raises `ScanBudgetExceeded` for a script that costs too much to read."""
-    return _blank(js, _budget_for(js), False, True)[0]
-
-
-def blanked_readings(js: str) -> list[tuple[str, str]]:
-    """Every reading of the script's ambiguous slashes as (code, code without string text), without
-    repeats."""
-    budget = _budget_for(js)
-    seen: list[tuple[str, str]] = []
-    for paren in (False, True):
-        for brace in (True, False):
-            reading = _blank(js, budget, paren, brace)
-            if reading not in seen:
-                seen.append(reading)
-    return seen
-
-
-# --- rules --------------------------------------------------------------------------------------
-
-# `=` and the compound forms (`+=`, `||=`, `??=`...) but not `==`/`===`/`=>`
-_ASSIGN = r"(?:\*\*|<<|>>>?|&&|\|\||\?\?|[-+*/%&|^])?=(?![=>])"
-
-_QUOTED_PROPS = (
-    "cookie|write|writeln|eval|Function|constructor|fetch|WebSocket|XMLHttpRequest|localStorage"
-    "|sessionStorage|open|location|href|assign|replace|submit|requestSubmit|forms|action|formAction"
-    "|host|hostname|protocol|port|origin|pathname|search|hash|setAttribute|setAttributeNS|attributes"
-)
-
-_SIMPLE: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
-    (label, re.compile(pattern))
-    for label, pattern in (
-        ("eval", r"\beval\b"),
-        ("new Function", r"\bnew\s+Function\b"),
-        ("Function()", r"\bFunction\s*\("),
-        (".constructor()", r"\.\s*constructor\s*\("),
-        ("document.cookie", r"\bdocument\s*\.\s*cookie\b"),
-        ("a .cookie property", r"\.\s*cookie\b"),
-        ("computed access on document/window", r"\b(?:document|window|globalThis|self|top)\s*\["),
-        ("document.write", r"\bdocument\s*\.\s*write(?:ln)?\b"),
-        ("WebSocket", r"\bWebSocket\b"),
-        ("XMLHttpRequest", r"\bXMLHttpRequest\b"),
-        ("EventSource", r"\bEventSource\b"),
-        ("sendBeacon", r"\bsendBeacon\b"),
-        ("WebAssembly", r"\bWebAssembly\b"),
-        ("importScripts", r"\bimportScripts\b"),
-        ("a string passed to a timer", r"\bset(?:Timeout|Interval)\s*\(\s*[\"'`]"),
-        (
-            "createElement of a script-like or form element",
-            r"createElement\s*\(\s*[\"'`]\s*(?:script|iframe|object|embed|base|link|form|input|textarea|select)\b",
-        ),
-        (
-            "a quoted property name that bypasses a rule",
-            r"\[\s*[\"'`]\s*(?:" + _QUOTED_PROPS + r")\s*[\"'`]\s*\]",
-        ),
-        ("submitting a form from script", r"\.\s*(?:submit|requestSubmit)\s*\("),
-        ("document.forms", r"\bdocument\s*\.\s*forms\b"),
-        (
-            "attribute nodes and Reflect (they set attributes without setAttribute)",
-            r"\b(?:setAttributeNode(?:NS)?|createAttribute(?:NS)?|getAttributeNode(?:NS)?|"
-            r"defineProperty|defineProperties|Reflect)\b|\.\s*attributes\b",
-        ),
-        ("changing where a form posts", r"\.\s*(?:action|formAction)\s*" + _ASSIGN),
-    )
-)
-
-# A path on THIS site as one complete literal: `/x` (not `//x` or `/\x`) or `#x`, no `$` or `\`.
-_REL = r"(?:/(?![/\\])[^'\"`\\$\x00-\x20]*|#[^'\"`\\$\x00-\x20]*)"
-# Fixed links that need no trust: a literal phone, mail, SMS or WhatsApp link, or a complete literal
-# https URL (as harmless as an <a href> to it, and unlike `location` it needs a click or other code).
-_SCHEME = r"(?:tel|mailto|sms|whatsapp):[^'\"`\\$\x00-\x1f]*"
-_ABS = r"https?://[^'\"`\\$\x00-\x20]+"
-_END = r"[ \t]*(?:[;)}]|\Z)"  # a statement must end: `'/a'\n+'/evil'` is not complete
-
-_LURAN_CALL = r"\s*\(\s*([\"'`])(/_luran/[^'\"`\\$]*)\1\s*[,)]"
-
-
-def _safe_luran_path(match: re.Match[str]) -> bool:
-    path = match.group(2)
+def _safe_luran_path(path: str) -> bool:
+    if not path.startswith("/_luran/"):
+        return False
     decoded = path
     for _ in range(3):  # %252e and friends
         decoded = unquote(decoded)
     return ".." not in decoded and "\\" not in decoded and ".." not in path.lower()
 
 
-# name, every-use pattern, allowed-use pattern (starts with the same word), extra check, message.
-# Every occurrence must start an allowed use: aliasing (`const f = fetch`) fails too.
-_ONLY_IN_ONE_FORM: tuple[
-    tuple[str, re.Pattern[str], re.Pattern[str], Callable[[re.Match[str]], bool] | None, str], ...
-] = (
-    (
-        "fetch",
-        re.compile(r"\bfetch\b"),
-        re.compile(r"\bfetch" + _LURAN_CALL),
-        _safe_luran_path,
-        "fetch() may only call a complete literal path that starts with /_luran/ (no + or ${})",
-    ),
-    (
-        "import",
-        re.compile(r"\bimport\b"),
-        re.compile(r"\bimport" + _LURAN_CALL),
-        _safe_luran_path,
-        "import() may only load a complete literal path that starts with /_luran/ (no + or ${})",
-    ),
-    (
-        "storage",
-        re.compile(r"\b(?:localStorage|sessionStorage)\b"),
-        re.compile(
-            r"\b(?:localStorage|sessionStorage)\s*\.\s*(?:getItem|setItem|removeItem)\s*\(\s*"
-            r"([\"'`])luran-cart\1"
-        ),
-        None,
-        "browser storage may only be used with the key 'luran-cart'",
-    ),
-    (
-        "location",
-        re.compile(r"\blocation\b"),
-        re.compile(
-            r"\blocation\s*(?:\.\s*href\s*)?=(?!=)\s*([\"'`])(?:"
-            + _REL
-            + "|"
-            + _SCHEME
-            + r")\1"
-            + _END
-            + r"|\blocation\s*\.\s*(?:assign|replace)\s*\(\s*([\"'`])"
-            + _REL
-            + r"\2\s*\)"
-            + r"|\blocation\s*\.\s*(?:pathname|search|hash)\b"
-            + r"|\blocation\s*\.\s*(?:origin|host|hostname|protocol|port|href|reload|toString)\b"
-            + r"(?!\s*=(?!=))"
-        ),
-        None,
-        "navigation may only go to a literal path or #hash on this site (or a tel:/mailto: link), "
-        "for example location.href = '/thanks'",
-    ),
-    (
-        "open",
-        re.compile(r"\bopen\s*\("),
-        re.compile(
-            r"\bopen\s*\(\s*([\"'`])(?:" + _REL + "|" + _SCHEME + "|" + _ABS + r")\1\s*[,)]"
-        ),
-        None,
-        "open() may only open one complete literal link",
-    ),
-    (
-        "href",
-        re.compile(r"\.\s*href\s*" + _ASSIGN),
-        re.compile(
-            r"\.\s*href\s*=(?!=)\s*([\"'`])(?:" + _REL + "|" + _SCHEME + "|" + _ABS + r")\1" + _END
-        ),
-        None,
-        "an href may only be set to one complete literal link",
-    ),
-    (
-        "setAttribute",
-        re.compile(r"\bsetAttribute(?:NS)?\b"),
-        re.compile(
-            # a literal name that is not a link, form target, srcdoc or event handler: harmless
-            r"\bsetAttribute\s*\(\s*([\"'])"
-            r"(?!(?:xlink:)?(?:href|action|formaction|srcdoc|ping|on[a-z]*)\1)"
-            r"[a-z][a-z0-9-]*\1\s*,"
-            r"|\bsetAttribute\s*\(\s*([\"'`])(?:xlink:)?href\2\s*,\s*([\"'`])(?:"
-            + _REL
-            + "|"
-            + _SCHEME
-            + "|"
-            + _ABS
-            + r")\3\s*\)"
-            r"|\bsetAttribute\s*\(\s*([\"'`])(?:action|formaction|ping)\4\s*,\s*([\"'`])"
-            + _REL
-            + r"\5\s*\)",
-            re.IGNORECASE,
-        ),
-        None,
-        "setAttribute needs a literal attribute name; href takes one complete literal link, "
-        "action/formaction/ping a literal path on this site, and srcdoc, on* and setAttributeNS "
-        "are not allowed",
-    ),
-    (
-        "url part",
-        re.compile(
-            r"\.\s*(?:host|hostname|protocol|port|origin|pathname|search|hash)\s*" + _ASSIGN
-        ),
-        re.compile(
-            r"\.\s*(?:pathname|search|hash)\s*=(?![=>])\s*" r"([\"'`])[^'\"`\\$\x00-\x1f]*\1" + _END
-        ),
-        None,
-        "a link's path, search or hash may only be set to one complete literal; host, protocol and port may not be set",
-    ),
-)
+def _attribute_allowed(name: str) -> bool:
+    lowered = name.lower()
+    return lowered in _ATTRIBUTES or lowered.startswith(("aria-", "data-")) and len(lowered) > 5
+
+
+def _refused_key(name: str) -> bool:
+    """A quoted name that would bypass a rule if it were written as an identifier."""
+    return (
+        name in _DENY
+        or name in _RESTRICTED
+        or name in _STORAGE
+        or name == "constructor"
+        or name in _BARE_DENY
+    )
+
+
+# --- the walk -------------------------------------------------------------------------------------
+
+
+class _Walk:
+    """One pass over the syntax tree; keys and name bindings are judged after it (they need the
+    whole script: a key is fine if the variable only ever holds a number)."""
+
+    def __init__(self, deadline: float | None) -> None:
+        self.deadline = deadline
+        self.found: dict[tuple[str, str], None] = {}
+        self.approved: set[int] = set()
+        self.written_subscripts: set[int] = set()
+        self.keys: list[tuple[Node, bool]] = []
+        self.bindings: list[tuple[str, str, object]] = []
+        self.tainted: set[str] = set()
+        self.jsx = False
+        self.nodes = 0
+
+    def add(self, message: str) -> None:
+        self.found[("js-forbidden", message)] = None
+
+    # -- traversal
+
+    def run(self, root: Node) -> None:
+        cursor = root.walk()
+        stack: list[Node] = []
+        while True:
+            node = cursor.node
+            assert node is not None
+            self.nodes += 1
+            if self.nodes > _MAX_NODES or (
+                self.nodes % _CHECK_EVERY == 0
+                and self.deadline is not None
+                and time.monotonic() > self.deadline
+            ):
+                raise ScanBudgetExceeded
+            self.visit(node, cursor.field_name, stack[-1] if stack else None)
+            if cursor.goto_first_child():
+                stack.append(node)
+                continue
+            while not cursor.goto_next_sibling():
+                if not cursor.goto_parent():
+                    self.judge_keys()
+                    return
+                stack.pop()
+
+    def visit(self, node: Node, field: str | None, parent: Node | None) -> None:
+        kind = node.type
+        if kind in _NAME_NODES:
+            self.name(node, kind, field, parent)
+        elif kind == "call_expression":
+            self.call(node)
+        elif kind == "subscript_expression":
+            index = node.child_by_field_name("index")
+            if index is not None:
+                self.keys.append((index, node.id in self.written_subscripts))
+        elif kind == "computed_property_name":
+            if node.named_children:
+                self.keys.append((node.named_children[0], False))
+        elif kind == "assignment_expression":
+            self.assignment(node)
+        elif kind == "augmented_assignment_expression":
+            self.augmented(node)
+        elif kind == "update_expression":
+            argument = node.child_by_field_name("argument")
+            if argument is not None and argument.type != "identifier":
+                self.pattern(argument)
+        elif kind == "for_in_statement":
+            left = node.child_by_field_name("left")
+            if left is not None:
+                self.pattern(left)
+        elif kind == "variable_declarator":
+            self.declarator(node)
+        elif kind in ("formal_parameters", "catch_clause"):
+            self.parameters(node)
+        elif kind == "arrow_function":
+            single = node.child_by_field_name("parameter")
+            if single is not None:
+                self.pattern(single)
+        elif kind in (
+            "function_declaration",
+            "generator_function_declaration",
+            "class_declaration",
+        ):
+            self.taint_name(node.child_by_field_name("name"))
+        elif kind in _NEVER:
+            self.add(f"'{_NEVER[kind]}' is not allowed in a site script (it loads or scopes code)")
+        elif kind.startswith("jsx_"):
+            self.jsx = True
+
+    # -- names
+
+    def name(self, node: Node, kind: str, field: str | None, parent: Node | None) -> None:
+        text = _text(node)
+        if "\\" in text:
+            self.add("a \\u escape in a name can spell a word the scan looks for")
+            return
+        if kind == "identifier" and text in _BARE_DENY:
+            self.add(f"'{text}' is not allowed in a site script ({_NAV})")
+        elif text == "constructor":
+            is_class_constructor = (
+                kind == "property_identifier"
+                and field == "name"
+                and parent is not None
+                and parent.type == "method_definition"
+            )
+            if not is_class_constructor:
+                self.add(f"'constructor' is not allowed in a site script ({_CODE})")
+        elif text in _DENY:
+            self.add(f"'{text}' is not allowed in a site script ({_DENY[text]})")
+        elif text in _RESTRICTED:
+            if node.id not in self.approved:
+                self.add(_RESTRICTED[text])
+        elif text in _STORAGE and node.id not in self.approved:
+            self.add(_STORAGE_MESSAGE)
+
+    # -- calls
+
+    def call(self, node: Node) -> None:
+        function = node.child_by_field_name("function")
+        arguments = node.child_by_field_name("arguments")
+        if function is None:
+            return
+        listed = (
+            arguments.named_children
+            if arguments is not None and arguments.type == "arguments"
+            else None
+        )
+        first = listed[0] if listed else None
+        if function.type == "import":
+            value = _literal(first)
+            if value is None or not _safe_luran_path(value):
+                self.add(
+                    "import() may only load a complete literal path that starts with /_luran/ "
+                    "(no + or ${})"
+                )
+        elif function.type == "identifier":
+            name = _text(function)
+            if name == "fetch":
+                value = _literal(first)
+                if listed is not None and value is not None and _safe_luran_path(value):
+                    self.approved.add(function.id)
+            elif name in ("setTimeout", "setInterval") and first is not None:
+                if first.type in ("string", "template_string"):
+                    self.add("a string passed to a timer is not allowed (it is run as code)")
+        elif function.type == "member_expression":
+            self.method(function, listed, first)
+
+    def method(self, function: Node, listed: list[Node] | None, first: Node | None) -> None:
+        prop = function.child_by_field_name("property")
+        obj = function.child_by_field_name("object")
+        if prop is None or prop.type != "property_identifier" or listed is None:
+            return
+        name = _text(prop)
+        value = _literal(first)
+        if name in ("setAttribute", "toggleAttribute"):
+            if value is not None and _attribute_allowed(value):
+                self.approved.add(prop.id)
+        elif name == "createElement":
+            if value is not None and value.lower() not in _BAD_TAGS:
+                self.approved.add(prop.id)
+        elif name == "setProperty":
+            if value is not None and not any(w in value.lower() for w in ("security", "image")):
+                self.approved.add(prop.id)
+        elif name == "assign":
+            if (
+                obj is not None
+                and obj.type == "identifier"
+                and _text(obj) == "Object"
+                and first is not None
+                and first.type in ("object", "array")
+            ):
+                self.approved.add(prop.id)
+        elif name in ("getItem", "setItem", "removeItem"):
+            if (
+                obj is not None
+                and obj.type == "identifier"
+                and _text(obj) in _STORAGE
+                and value == "luran-cart"
+            ):
+                self.approved.add(obj.id)
+
+    # -- assignment targets and bindings
+
+    def taint_name(self, node: Node | None) -> None:
+        if node is not None and node.type == "identifier":
+            self.tainted.add(_text(node))
+
+    def pattern(self, root: Node) -> None:
+        """Mark everything written to by a destructuring/loop target and taint plain names in it."""
+        work = [root]
+        while work:
+            node = work.pop()
+            kind = node.type
+            if kind == "identifier" or kind == "shorthand_property_identifier_pattern":
+                self.tainted.add(_text(node))
+            elif kind == "member_expression":
+                prop = node.child_by_field_name("property")
+                if prop is not None and _text(prop) in _WRITE_DENY:
+                    self.add(f"writing '{_text(prop)}' is not allowed ({_NAV})")
+            elif kind == "subscript_expression":
+                self.written_subscripts.add(node.id)
+            elif kind == "pair_pattern":
+                value = node.child_by_field_name("value")
+                if value is not None:
+                    work.append(value)
+            elif kind in ("assignment_pattern", "object_assignment_pattern"):
+                left = node.child_by_field_name("left")
+                if left is not None:
+                    work.append(left)
+            elif kind in (
+                "parenthesized_expression",
+                "array_pattern",
+                "object_pattern",
+                "rest_pattern",
+                "spread_element",
+            ):
+                work.extend(node.named_children)
+
+    def assignment(self, node: Node) -> None:
+        left = node.child_by_field_name("left")
+        right = node.child_by_field_name("right")
+        if left is None:
+            return
+        if left.type == "identifier":
+            self.bindings.append((_text(left), "value", right))
+            return
+        # a member target is a write: one pass marks it, the identifier case above never reaches it
+        self.pattern(left)
+        if left.type == "member_expression":
+            return
+
+    def augmented(self, node: Node) -> None:
+        left = node.child_by_field_name("left")
+        right = node.child_by_field_name("right")
+        operator = node.child_by_field_name("operator")
+        if left is None:
+            return
+        if left.type == "identifier":
+            self.bindings.append((_text(left), "aug", (_text(operator) if operator else "", right)))
+        else:
+            self.pattern(left)
+
+    def declarator(self, node: Node) -> None:
+        target = node.child_by_field_name("name")
+        value = node.child_by_field_name("value")
+        if target is None:
+            return
+        if target.type == "identifier":
+            if value is not None:
+                self.bindings.append((_text(target), "value", value))
+        else:
+            self.pattern(target)
+
+    def parameters(self, node: Node) -> None:
+        if node.type == "catch_clause":
+            param = node.child_by_field_name("parameter")
+            if param is not None:
+                self.pattern(param)
+            return
+        for child in node.named_children:
+            self.pattern(child)
+
+    # -- keys (judged once the whole script is known)
+
+    def judge_keys(self) -> None:
+        numeric, plain = self.classify()
+        for key, written in self.keys:
+            name = _literal(key)
+            if name is not None:
+                if _refused_key(name) or (written and name in _WRITE_DENY):
+                    self.add(f"a quoted property name '{name}' bypasses a rule")
+            elif not self.plain(key, numeric, plain, 0):
+                self.add(
+                    "computed property access needs a key that is a number or a plain word, or a "
+                    "variable that only holds one (x[k] can spell any name at run time)"
+                )
+
+    def classify(self) -> tuple[set[str], set[str]]:
+        names = {name for name, _, _ in self.bindings} - self.tainted
+        numeric = self.fixpoint(
+            names, lambda kind, value, current: self.binding_ok(kind, value, current, None)
+        )
+        plain = self.fixpoint(
+            names, lambda kind, value, current: self.binding_ok(kind, value, numeric, current)
+        )
+        return numeric, plain
+
+    def fixpoint(self, names: set[str], ok) -> set[str]:  # type: ignore[no-untyped-def]
+        current = set(names)
+        for _ in range(40):
+            changed = False
+            for name, kind, value in self.bindings:
+                if name in current and not ok(kind, value, current):
+                    current.discard(name)
+                    changed = True
+            if not changed:
+                return current
+        return set()
+
+    def binding_ok(
+        self, kind: str, value: object, numeric: set[str], plain: set[str] | None
+    ) -> bool:
+        if kind == "value":
+            node = value  # type: ignore[assignment]
+            if node is None:
+                return False
+            if plain is None:
+                return self.numeric(node, numeric, 0)  # type: ignore[arg-type]
+            return self.plain(node, numeric, plain, 0)  # type: ignore[arg-type]
+        operator, right = value  # type: ignore[misc]
+        if operator in _ALWAYS_NUMERIC_ASSIGN:
+            return True
+        if right is None:
+            return False
+        if operator == "+=" or plain is None:
+            return self.numeric(right, numeric, 0)
+        return self.plain(right, numeric, plain, 0)
+
+    def numeric(self, node: Node, names: set[str], depth: int) -> bool:
+        """The value is always a number (or NaN): no text can be built from it."""
+        if depth > _MAX_EXPR_DEPTH:
+            return False
+        kind = node.type
+        if kind == "number":
+            return True
+        if kind == "identifier":
+            text = _text(node)
+            return text in names or text in ("NaN", "Infinity")
+        if kind == "parenthesized_expression":
+            inner = node.named_children
+            return len(inner) == 1 and self.numeric(inner[0], names, depth + 1)
+        if kind == "unary_expression":
+            operator = node.child_by_field_name("operator")
+            return operator is not None and _text(operator) in ("-", "+", "~")
+        if kind == "update_expression":
+            return True
+        if kind == "binary_expression":
+            operator = node.child_by_field_name("operator")
+            left = node.child_by_field_name("left")
+            right = node.child_by_field_name("right")
+            op = _text(operator) if operator is not None else ""
+            if op in _ARITHMETIC:
+                return True
+            if op == "+" and left is not None and right is not None:
+                return self.numeric(left, names, depth + 1) and self.numeric(
+                    right, names, depth + 1
+                )
+            return False
+        if kind == "ternary_expression":
+            a = node.child_by_field_name("consequence")
+            b = node.child_by_field_name("alternative")
+            return (
+                a is not None
+                and b is not None
+                and self.numeric(a, names, depth + 1)
+                and self.numeric(b, names, depth + 1)
+            )
+        if kind == "call_expression":
+            function = node.child_by_field_name("function")
+            if function is None:
+                return False
+            if function.type == "identifier":
+                return _text(function) in _NUMBER_FUNCTIONS
+            if function.type == "member_expression":
+                obj = function.child_by_field_name("object")
+                return obj is not None and obj.type == "identifier" and _text(obj) == "Math"
+        return False
+
+    def plain(self, node: Node, numeric: set[str], plain: set[str], depth: int) -> bool:
+        """The value is a number, a flag, or a literal word that is on no refused list."""
+        if depth > _MAX_EXPR_DEPTH:
+            return False
+        kind = node.type
+        if kind in _SAFE_LITERALS:
+            return True
+        word = _literal(node)
+        if word is not None:
+            return not _refused_key(word)
+        if kind == "identifier":
+            text = _text(node)
+            return text in plain or text in _PLAIN_VALUES
+        if self.numeric(node, numeric, depth):
+            return True
+        if kind == "parenthesized_expression":
+            inner = node.named_children
+            return len(inner) == 1 and self.plain(inner[0], numeric, plain, depth + 1)
+        if kind == "ternary_expression":
+            a = node.child_by_field_name("consequence")
+            b = node.child_by_field_name("alternative")
+            return (
+                a is not None
+                and b is not None
+                and self.plain(a, numeric, plain, depth + 1)
+                and self.plain(b, numeric, plain, depth + 1)
+            )
+        if kind == "binary_expression":
+            operator = node.child_by_field_name("operator")
+            left = node.child_by_field_name("left")
+            right = node.child_by_field_name("right")
+            op = _text(operator) if operator is not None else ""
+            if op in _COMPARISON:
+                return True
+            if op in ("&&", "||", "??") and left is not None and right is not None:
+                return self.plain(left, numeric, plain, depth + 1) and self.plain(
+                    right, numeric, plain, depth + 1
+                )
+        if kind == "unary_expression":
+            operator = node.child_by_field_name("operator")
+            return operator is not None and _text(operator) in ("!", "typeof", "void")
+        return False
+
+
+# --- crypto miners --------------------------------------------------------------------------------
 
 _MINER_SIGNATURES = (
     "coinhive",
@@ -430,40 +794,65 @@ def scan_miner(text: str) -> list[tuple[str, str]]:
     return [("crypto-miner", f"contains the crypto-miner signature '{sig}'") for sig in hits]
 
 
-_ESCAPED_IDENTIFIER = re.compile(r"\\u")
+# --- entry point ----------------------------------------------------------------------------------
+
+_TOO_COMPLEX = (
+    "scan-budget",
+    "this script is too complex to check safely; simplify it or split it into smaller parts",
+)
+_UNPARSEABLE = (
+    "js-unparseable",
+    "this script has a syntax error (or a construct the checker cannot read); fix or simplify it",
+)
 
 
-def _rules(code: str, masked: str) -> list[tuple[str, str]]:
-    found: list[tuple[str, str]] = []
-    if _ESCAPED_IDENTIFIER.search(masked):
-        found.append(
-            ("js-forbidden", "a \\u escape outside a string can spell a name the scan looks for")
-        )
-    for label, pattern in _SIMPLE:
-        if pattern.search(code):
-            found.append(("js-forbidden", f"{label} is not allowed"))
-    for _name, every, allowed, check, message in _ONLY_IN_ONE_FORM:
-        ok = {m.start() for m in allowed.finditer(code) if check is None or check(m)}
-        if any(m.start() not in ok for m in every.finditer(code)):
-            found.append(("js-forbidden", message))
-    return found
-
-
-def scan_js(js: str) -> list[tuple[str, str]]:
-    """(rule, message) pairs for the bundle's script; empty when clean. Never slow: a script that
-    costs more than the lexer's budget to read is refused (`scan-budget`)."""
-    found: list[tuple[str, str]] = []
+def _parse(js: str, deadline: float | None):  # type: ignore[no-untyped-def]
+    seconds = PARSE_SECONDS
+    if deadline is not None:
+        seconds = min(seconds, max(deadline - time.monotonic(), 0.05))
+    parser = Parser(_LANGUAGE)
+    # `timeout_micros` is deprecated but it is the one parse deadline that works in the pinned
+    # version: the `progress_callback` that replaces it crashes the interpreter when it cancels.
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeprecationWarning)
+        parser.timeout_micros = int(seconds * 1_000_000)
     try:
-        for code, masked in blanked_readings(js):
-            found.extend(_rules(code, masked))
-    except ScanBudgetExceeded:
-        return [
+        return parser.parse(js.encode("utf-8", "replace"))
+    except ValueError:  # the parse ran out of time
+        raise ScanBudgetExceeded from None
+
+
+def scan_js(js: str, *, deadline: float | None = None) -> list[tuple[str, str]]:
+    """(rule, message) pairs for the bundle's script; empty when clean. Never slow: a script that
+    takes longer than the parse or walk budget is refused (`scan-budget`); one the parser cannot
+    read cleanly is refused (`js-unparseable`)."""
+    found: dict[tuple[str, str], None] = {}
+    if _HTML_TOKENS.search(js):
+        found[
             (
-                "scan-budget",
-                "this script is too complex to check safely; simplify it or split it into smaller parts",
-            ),
-            *scan_miner(js),
-        ]
-    found.extend(scan_miner(js))
-    seen: set[tuple[str, str]] = set()
-    return [f for f in found if not (f in seen or seen.add(f))]
+                "js-forbidden",
+                "'<!--', '-->' and '</script' are not allowed in a script (a browser reads them "
+                "as an HTML comment or the end of the script)",
+            )
+        ] = None
+    if BIDI_CONTROLS.search(js):
+        found[
+            (
+                "bidi-override",
+                "the script contains a bidirectional control character, which can show code in a "
+                "different order from the one it runs in",
+            )
+        ] = None
+    try:
+        tree = _parse(js, deadline)
+        walk = _Walk(deadline)
+        if tree.root_node.has_error:
+            found[_UNPARSEABLE] = None
+        else:
+            walk.run(tree.root_node)
+            if walk.jsx:
+                found[_UNPARSEABLE] = None
+            found.update(walk.found)
+    except ScanBudgetExceeded:
+        return [_TOO_COMPLEX, *scan_miner(js)]
+    return [*found, *scan_miner(js)]
