@@ -63,6 +63,6 @@ Where a finding sits: `page` is the page path, `layout`, `css`, `js` or `bundle`
 Nothing is served yet and nothing is migrated: revert the PR. When S3/S4 wire it, a scan or patch failure is data (`Finding`, `PatchError`), never an HTTP 500.
 
 ## Follow-ups
-- Re-sync the vendored contract from `luran-sites` `main` (or tag) once S2's PR merges, so `SOURCE.json` names a merged commit (files are expected to be identical).
+- Re-sync the vendored contract whenever luran-sites changes it (`python scripts/sync_site_contract.py <luran-sites>`; `SOURCE.json` now names the merged luran-sites `main` commit `8c59a28`, and the files were identical to the PR #17 branch commit used first).
 - Consider `tinycss2` and `html5lib` (the plan's choice): a browser-grade HTML5 tree builder would let the backstop go. Needs a dependency change.
 - S2 T3 must prove the CSP stops the hostile fixtures in a real browser; S3's design guide should tell the model the literal-path rule for `fetch`/`import`.

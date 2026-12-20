@@ -1,5 +1,5 @@
 {
-  "commit": "c5d955ea9b98b8be47d2527c734615a18647c0a9",
+  "commit": "8c59a283349360e0b688a7d486902347b55c9012",
   "files": {
     "app/site_builder/contract/schema/brief.schema.json": "4f2a78deeffae7fdfd3e869c8dda6bcd300574c4abf2642e2085e2b21cc3f1d3",
     "app/site_builder/contract/schema/bundle-v1.schema.json": "66f3ee29dc3c15fc4d0c9c94880dfcf9e6dde1be80ddf7357c947ccce0d3f8df",
@@ -335,6 +335,6 @@
   },
   "note": "Vendored from a branch commit: re-sync from tag contract-v1 once it exists.",
   "repository": "innocent98/luran-sites",
-  "synced_at": "2026-12-20T21:22:52Z",
+  "synced_at": "2026-12-20T21:37:24Z",
   "tag": null
 }

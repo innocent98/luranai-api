@@ -35,7 +35,16 @@ def _cases(sub: str) -> list[Path]:
 
 
 def test_the_corpus_is_all_there():
-    assert len(_cases("valid")) == 4 and len(_cases("invalid")) >= 50
+    assert len(_cases("valid")) == 4 and len(_cases("invalid")) == 50
+
+
+@pytest.mark.parametrize("path", _cases("invalid"), ids=lambda p: p.stem)
+def test_every_invalid_case_says_why_and_what_it_expects(path):
+    case = json.loads(path.read_text())
+    assert case["reason"].strip() and case["description"].strip()
+    assert case["expectedErrors"] and all(
+        {"code", "path"} <= set(e) for e in case["expectedErrors"]
+    )
 
 
 @pytest.mark.parametrize("path", _cases("valid"), ids=lambda p: p.stem)
