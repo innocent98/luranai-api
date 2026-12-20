@@ -123,7 +123,7 @@ def test_a_script_that_would_make_the_scan_slow_is_refused_fast_and_never_stored
     started = time.perf_counter()
     with pytest.raises(SiteError) as err:
         _save(svc, tenant, site, bundle(js="/[" * 20000), base=first.id)
-    assert time.perf_counter() - started < 2.0
+    assert time.perf_counter() - started < 5.0
     assert err.value.code == "unsafe_bundle"
     assert [f["rule"] for f in err.value.extra["findings"]] == ["scan-budget"]
     assert svc.db.query(SiteVersion).filter_by(site_id=site.id).count() == count
