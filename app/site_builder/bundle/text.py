@@ -38,13 +38,15 @@ _NO_TEXT = re.compile(r"<(script|style|template)\b.*?(?:</\1\s*>|$)", re.IGNOREC
 _SPACE = re.compile(r"\s+")
 
 
-_RUN = re.compile(r"([^\w\s])\1{3,}")
+_RUN = re.compile(r"[\W_]{4,}")
 
 
 def _clean(text: str) -> str:
-    """Whitespace collapsed and a run of one punctuation mark cut to three: padding ("Official ....
-    ...... GTBank") cannot push two words of a name far enough apart to land in different pieces."""
-    return _RUN.sub(r"\1\1\1", _SPACE.sub(" ", text)).strip()
+    """Whitespace collapsed, and any run of four or more non-letter characters (punctuation, underscores,
+    spaces, in any mix) made one space: padding ("Official .,.,.,. GTBank") cannot push two words of
+    a name far enough apart to land in different pieces. Single separators stay, so "F.I.R.S" and
+    leet symbols ("p@ypa1") read as before."""
+    return _SPACE.sub(" ", _RUN.sub(" ", text)).strip()
 
 
 class _Reader(HTMLParser):

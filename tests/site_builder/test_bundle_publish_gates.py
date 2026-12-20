@@ -295,8 +295,28 @@ def test_padding_cannot_push_two_words_of_a_brand_apart_across_a_piece_boundary(
     """ "Official" before the cut, 600 dots, "GTBank" after it: runs of one punctuation mark are
     shortened before the text is cut, so the words stay together."""
     lead = "a " * 9750  # 19,500 characters
-    doc = bundle(
-        pages=[page("/", [section("a", f"<p>{lead}Official {'.' * 600} GTBank</p>")])]
-    )
+    doc = bundle(pages=[page("/", [section("a", f"<p>{lead}Official {'.' * 600} GTBank</p>")])])
     texts, text_lead = brands.identity_texts_of_bundle(doc, site_name="Ada", slug="ada")
     assert brands.check_fields(texts, None, text_lead)
+
+
+@pytest.mark.parametrize("pad", [".," * 300, "_" * 600, "-_." * 200, " . " * 200])
+def test_mixed_padding_cannot_split_a_brand_across_pieces_either(pad):
+    lead = "a " * 9750
+    doc = bundle(pages=[page("/", [section("a", f"<p>{lead}Official {pad} GTBank</p>")])])
+    texts, text_lead = brands.identity_texts_of_bundle(doc, site_name="Ada", slug="ada")
+    assert brands.check_fields(texts, None, text_lead)
+
+
+def test_leet_symbols_and_initials_still_read_as_before():
+    texts, text_lead = brands.identity_texts_of_bundle(
+        bundle(
+            pages=[
+                page("/", [section("a", "<h2>Official p@ypa1 login</h2><p>F.I.R.S Tax Refund</p>")])
+            ]
+        ),
+        site_name="Ada",
+        slug="ada",
+    )
+    assert any("p@ypa1" in (v or "") for v in texts.values())
+    assert any("F.I.R.S" in (v or "") for v in texts.values())
