@@ -115,6 +115,20 @@ def test_an_unsafe_bundle_is_refused_with_its_findings_and_never_stored(bundle_s
     assert svc.db.query(SiteVersion).filter_by(site_id=site.id).count() == count
 
 
+def test_a_script_that_would_make_the_scan_slow_is_refused_fast_and_never_stored(bundle_site):
+    import time
+
+    tenant, svc, site, first = bundle_site
+    count = svc.db.query(SiteVersion).filter_by(site_id=site.id).count()
+    started = time.perf_counter()
+    with pytest.raises(SiteError) as err:
+        _save(svc, tenant, site, bundle(js="/[" * 20000), base=first.id)
+    assert time.perf_counter() - started < 2.0
+    assert err.value.code == "unsafe_bundle"
+    assert [f["rule"] for f in err.value.extra["findings"]] == ["scan-budget"]
+    assert svc.db.query(SiteVersion).filter_by(site_id=site.id).count() == count
+
+
 def test_a_contract_violation_is_refused_as_invalid_bundle(bundle_site):
     tenant, svc, site, first = bundle_site
     with pytest.raises(SiteError) as err:

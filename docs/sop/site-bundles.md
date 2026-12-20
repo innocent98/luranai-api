@@ -18,8 +18,8 @@ The builder now writes each site as a **bundle**: pages of sections (HTML), one 
 ## What the scan checks (rule list)
 | Rule | Fires on |
 |---|---|
-| `password-input` | `<input type=password>` (any case, entity-encoded too) |
-| `card-input` | a control whose `name`/`autocomplete` is a card field (`cc-*`, `cardnumber`, `credit-card*`, `card-cvv`...) |
+| `password-input` | `<input type=password>` (any case, entity-encoded too); a field whose placeholder, `aria-label`, `title` or label asks for a password; `-webkit-text-security` in a stylesheet or `style` attribute (fake password dots) |
+| `card-input` | a control whose `name`, `autocomplete` or `id` is a card field (`cc-*`, `cardnumber`, `credit-card*`, `exp_month`, `expiry-year`, `numero_carte`, `tarjeta`...), or whose placeholder, `aria-label`, `title` or label text asks for a card, CVV or expiry (round 1) |
 | `secret-field-name` | a control (or a `<luran-form>` `name`/`fields` entry) named like a secret: password, pin, cvv, cvc, card, otp, bvn, ssn, passcode (matched on whole words, so `shipping`, `spinner`, `classname` pass) |
 | `inline-script`, `external-script` | any `<script>`; with `src` it is `external-script` |
 | `event-handler-attr` | any `on*` attribute; SVG `<animate>`/`<set>` targeting `on*` or `href` |
@@ -29,6 +29,10 @@ The builder now writes each site as a **bundle**: pages of sections (HTML), one 
 | `javascript-url` | `javascript:` or `vbscript:` in any URL attribute, `style` or stylesheet |
 | `data-url` | `data:` other than `data:image/*` under 20 KB in a resource (`img src`, CSS `url()`); `blob:`, `filesystem:` |
 | `svg-use-external` | `<use href>` that is not same-site |
+| `luran-part-attr` | an attribute a Luran part does not read (plan 2.3: `luran-form` takes `name fields submit success`, `luran-products` `layout category limit cta`, `luran-checkout` `label`, `luran-whatsapp` `message label`, `luran-chat` `prompt label`, `luran-reviews` `limit layout`, `luran-hours` none, `luran-map` `zoom`); `id class style title lang dir hidden role data-* aria-*` are allowed on every part |
+| `luran-part-in-form` | any Luran part with a `<form>` ancestor |
+| `editable-region` | any `contenteditable` other than `false`: a div can collect a card number as well as an input |
+| `scan-budget` | a script that costs more than the lexer's step budget to read (12 steps per character plus 100,000), or a scan that runs past 10 seconds: refused, never waited for |
 | `unknown-luran-element` | a `luran-*` tag outside the eight parts of plan 2.3 |
 | `css-import` | any `@import` (escapes decoded: `@\69mport`) |
 | `css-url-external` | `url()` (or a string inside `image-set()`/`src()`) outside same-origin, `res.cloudinary.com` (https) and Google Fonts hosts |
@@ -36,9 +40,23 @@ The builder now writes each site as a **bundle**: pages of sections (HTML), one 
 | `crypto-miner` | known miner signatures in the script, stylesheet or markup |
 | `size-limit` | section html, css, js or the whole bundle over its cap (a section more than twice the cap is refused without being parsed) |
 | `nesting-depth` | more than 40 open elements |
-| *additions to the plan's list* | `forbidden-element` (`html head body style link base object embed applet frame frameset meta xmp plaintext listing noembed noframes portal` in a section: they change how the rest parses or load code), `external-resource` (an `img`/`source`/`video` source that is not same-origin or Cloudinary: images must use `data-slot` or an upload), `unsafe-url-scheme` (`ftp:`, `file:`, `intent:`... in a link), `css-legacy-script` (`expression()`, `-moz-binding`, `behavior`) |
+| *additions to the plan's list* | `forbidden-element` (`html head body style link base object embed applet frame frameset meta xmp plaintext listing noembed noframes noscript portal` in a section, and any `<![` or `<?` declaration, which parsers and browsers read differently: they change how the rest parses or load code), `external-resource` (an `img`/`source`/`video` source that is not same-origin or Cloudinary: images must use `data-slot` or an upload), `unsafe-url-scheme` (`ftp:`, `file:`, `intent:`... in a link), `css-legacy-script` (`expression()`, `-moz-binding`, `behavior`) |
 
 Where a finding sits: `page` is the page path, `layout`, `css`, `js` or `bundle`; `section_id` is set for markup. A section fault is reported against its section; a hostile fixture is refused with exactly its own rule.
+
+
+## Review round 1 (Opus review of #306/#307): what changed and why
+| Finding | Fix |
+|---|---|
+| HIGH 1: `_skip_regex` read to end of line for every `/` that could start a regex: `'/['*20000` (40 KB) took 46 s | The lexer runs on a step budget (`12 x length + 100,000`, shared by all readings; every character a regex or string skip reads is paid for). Over budget the script is refused with `scan-budget` (one finding, in 0.16 s for the 40 KB case). `scan_bundle(time_budget=10.0)` adds a wall-clock stop, and `scan_bundle_in_thread` runs it off the event loop (S3/S4 must use it from async code) |
+| HIGH 2: card and password capture matched only `name`/`autocomplete`, and nothing stopped navigation as an exfiltration route (CSP has no navigation control) | Card, password and secret words are also read from `id`, `placeholder`, `aria-label`, `title` and the label text (a `<label for>` or a wrapping `<label>`), in English, French, Spanish, German and Portuguese words, accents dropped; `contenteditable` and `-webkit-text-security` are refused; `createElement` of `input`/`textarea`/`select`/`form` is refused. In the script, `location`, `open(`, `.href =`, `setAttribute('href'/'action'/...)`, `.submit()`, `requestSubmit`, `document.forms` and `.action =` are allowed only as one complete literal: a path or `#hash` on this site (plus `tel:`, `mailto:`, `sms:`, `whatsapp:` links; `open()`, `.href` and `setAttribute` also take a complete literal `https` URL, which is as harmless as an `<a href>`). Anything built with `+` or `${}` is refused, and a statement must end with `;`, `)`, `}` or the end of the script. **Decision:** a fixed redirect to another site by `location = 'https://...'` stays refused |
+| MEDIUM 3: the comment-blanking lexer read `/` after `)` as division, hiding `eval` behind a fake comment | The script is read four ways (a `/` after `)` or `}` as division or regex start) and every rule runs on every reading; findings are the union. `++`/`--` count as the end of an operand. We did not add a JS parser (a dependency change; `pyproject.toml` is not ours to change). Alternative rejected: refuse any rule hit found only in the raw text, which would refuse every comment that says "fetch" |
+| MEDIUM 4: `<noscript>` and `<![CDATA[` change what a browser sees as markup versus text | `noscript` joins the forbidden elements; `<![` and `<?` are refused anywhere in a section outside a comment. html5lib/selectolax would give a browser-grade tree, but they need a dependency change; the raw backstop stays |
+| LOW 5: the `/_luran/` limit was case-sensitive and allowed `+` and `${}` | The path must be one complete literal (`fetch('/_luran/x')` or ``fetch(`/_luran/x`)``, followed by `,` or `)`), percent-decoded up to three times before looking for `..` |
+| LOW 7: a Luran part nested in a plain `<form>` | `luran-part-in-form` |
+| LOW 6 (part): unknown attributes on a part | `luran-part-attr`, from the plan 2.3 table |
+
+**Not stopped (documented, not new):** `innerHTML`, `insertAdjacentHTML` and a created element can still add markup from script that the HTML rules never see (the renderer's CSP still stops scripts, other hosts and form posts); text drawn by CSS `content:` is not read by the identity gate. Banning DOM-writing APIs outright was not asked for and would break ordinary scripts; the follow-up is to decide that with S3's design guide.
 
 ## What the scan does not prove (read before relying on it)
 - It is lexical, not a sandbox. `window['ev'+'al']` and `document[k]` are refused as computed access, but JavaScript has endless ways to hide a call; **the CSP is the enforcement** (no `unsafe-eval`, `connect-src 'self'`, `form-action 'self'`, `default-src 'none'`). Test the renderer's CSP against the hostile fixtures (S2 T3).
@@ -108,6 +126,7 @@ JSON `None` must be SQL NULL, or the CHECK sees `'null'::jsonb` as a value: the 
 - (Done in part 3.) Abuse and brand gates for bundles: see below. The QA gate, the account-state gate and the daily cap live in the endpoint and apply to bundle sites unchanged; the QA client itself still has to be built.
 - A production start-up check for `SITE_PARTS_HASH` (like the QA gate's) so a missing value fails at boot, not at the first publish.
 - `message_id` gets its FK when the chat messages table exists.
+- **TODO (S4, when slots are set):** a slot's `source.ref` (an upload or offering id, `model.py` `SlotFilled`) is only a string of up to 200 characters here. When S4 sets a slot, it must check that the ref belongs to the SAME tenant (and site), or one tenant's bundle could show another's upload or offering. Nothing sets a slot yet, so nothing is exploitable today; do not build it before S4.
 - The `luran-chat` element needs the chat key in the public bundle payload (S3/S4).
 
 ## Part 3: the identity (brand impersonation) gate for bundles (PR `feature/bundle-publish-gates`, stacked on part 2)
