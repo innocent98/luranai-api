@@ -18,17 +18,46 @@ Rules (all `js-forbidden` unless noted): `eval`, `new Function`/`Function(`, `.c
 `createElement` of script/iframe/object/embed/base/link, `fetch(`/`import(` to anything but a
 literal `/_luran/` path, storage keys other than `luran-cart`, and navigation to an absolute URL.
 `crypto-miner` is a signature list over the script, the stylesheet and the markup.
+
+Added after the Opus review: the lexer runs on a step budget (a script that costs more than the
+budget is refused, rule `scan-budget`, so no input can make the scan slow); it reads the script in
+four ways (a `/` after `)` or `}` is a division or a regex start: both readings are tried) and every
+rule runs on every reading, so an ambiguity cannot hide code in a "comment"; navigation (`location`,
+`open(`, `.href =`, `setAttribute('href'..)`, `.submit()`, `document.forms`) is allowed only to a
+literal path or `#hash` on this site, and `/_luran/` paths must be complete literals.
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
+from urllib.parse import unquote
 
 _KEYWORDS_BEFORE_REGEX = frozenset(
     {"return", "typeof", "instanceof", "in", "of", "new", "delete", "void", "throw", "case"}
-    | {"do", "else", "yield", "await"}
+    | {"do", "else", "yield", "await", "default", "export", "extends", "with"}
 )
 _MAX_NESTING = 40
+
+
+class ScanBudgetExceeded(Exception):
+    """The script costs more to read than the budget allows."""
+
+
+class _Budget:
+    __slots__ = ("left",)
+
+    def __init__(self, steps: int) -> None:
+        self.left = steps
+
+    def spend(self, n: int = 1) -> None:
+        self.left -= n
+        if self.left < 0:
+            raise ScanBudgetExceeded
+
+
+def _budget_for(js: str) -> _Budget:
+    return _Budget(12 * len(js) + 100_000)
 
 
 def _word_end(js: str, i: int) -> int:
@@ -37,18 +66,23 @@ def _word_end(js: str, i: int) -> int:
     return i
 
 
-def _skip_string(js: str, i: int) -> int:
+def _skip_string(js: str, i: int, budget: _Budget) -> int:
     quote = js[i]
+    start = i
     i += 1
     while i < len(js) and js[i] != quote and js[i] != "\n":
         i += 2 if js[i] == "\\" else 1
+    budget.spend(i - start + 1)
     return min(i + 1, len(js))
 
 
-def _skip_regex(js: str, i: int) -> int | None:
-    """End index (after flags) of the regex literal starting at js[i], or None if it is not one."""
+def _skip_regex(js: str, i: int, budget: _Budget) -> int | None:
+    """End index (after flags) of the regex literal starting at js[i], or None if it is not one.
+    Every character read is paid for from the budget: `/[/[/[...` costs a line per slash otherwise.
+    """
     j, in_class = i + 1, False
     while j < len(js):
+        budget.spend()
         ch = js[j]
         if ch == "\n":
             return None
@@ -65,47 +99,67 @@ def _skip_regex(js: str, i: int) -> int | None:
     return None
 
 
-def _scan_template(js: str, i: int, out: list[str], depth: int) -> int:
+def _scan_template(js: str, i: int, out: list[str], depth: int, mode: _Mode) -> int:
     i += 1  # past the opening backtick
     while i < len(js):
+        mode.budget.spend()
         ch = js[i]
         if ch == "\\":
             i += 2
         elif ch == "`":
             return i + 1
         elif ch == "$" and js.startswith("${", i) and depth < _MAX_NESTING:
-            i = _scan_code(js, i + 2, out, depth + 1, nested=True)
+            i = _scan_code(js, i + 2, out, depth + 1, mode, nested=True)
         else:
             i += 1
     return len(js)
 
 
-def _scan_code(js: str, i: int, out: list[str], depth: int, nested: bool = False) -> int:
+class _Mode:
+    """How the lexer reads the two ambiguous places. `/` after `)` is a division in `if (a) / b` and
+    the start of a regex in `if (a) /re/.test(x)`; after `}` it is the same question. A browser decides
+    by grammar the lexer does not have, so the script is read every way and each reading is scanned.
+    """
+
+    __slots__ = ("budget", "regex_after_brace", "regex_after_paren")
+
+    def __init__(self, budget: _Budget, regex_after_paren: bool, regex_after_brace: bool) -> None:
+        self.budget = budget
+        self.regex_after_paren = regex_after_paren
+        self.regex_after_brace = regex_after_brace
+
+
+def _scan_code(
+    js: str, i: int, out: list[str], depth: int, mode: _Mode, nested: bool = False
+) -> int:
     prev = "start"  # start | op | kw | ident | close: decides whether `/` begins a regex
     braces = 0
     n = len(js)
     while i < n:
+        mode.budget.spend()
         ch = js[i]
         if ch.isspace():
             i += 1
         elif js.startswith("//", i):
             end = js.find("\n", i)
             end = n if end < 0 else end
+            mode.budget.spend(end - i)
             out[i:end] = " " * (end - i)
             i = end
         elif js.startswith("/*", i):
             end = js.find("*/", i + 2)
             end = n if end < 0 else end + 2
+            mode.budget.spend(end - i)
             for k in range(i, end):
                 if out[k] != "\n":
                     out[k] = " "
             i = end
         elif ch in "'\"":
-            i, prev = _skip_string(js, i), "close"
+            i, prev = _skip_string(js, i, mode.budget), "close"
         elif ch == "`":
-            i, prev = _scan_template(js, i, out, depth), "close"
+            i, prev = _scan_template(js, i, out, depth, mode), "close"
         elif ch == "/":
-            end = _skip_regex(js, i) if prev in ("start", "op", "kw") else None
+            end = _skip_regex(js, i, mode.budget) if prev in ("start", "op", "kw") else None
             if end is None:
                 i, prev = i + 1, "op"
             else:
@@ -121,20 +175,46 @@ def _scan_code(js: str, i: int, out: list[str], depth: int, nested: bool = False
             if nested and braces == 0:
                 return i + 1
             braces = max(0, braces - 1)
-            i, prev = i + 1, "op"
+            i, prev = i + 1, ("op" if mode.regex_after_brace else "close")
+        elif ch == ")":
+            i, prev = i + 1, ("op" if mode.regex_after_paren else "close")
+        elif js.startswith(("++", "--"), i):
+            i, prev = i + 2, "close"  # `i++ / 2` divides
         else:
-            i, prev = i + 1, ("close" if ch in ")]" else "op")
+            i, prev = i + 1, ("close" if ch == "]" else "op")
     return n
 
 
-def blank_comments(js: str) -> str:
-    """The script with every comment replaced by spaces (same length, newlines kept)."""
+def _blank(js: str, budget: _Budget, regex_after_paren: bool, regex_after_brace: bool) -> str:
     out = list(js)
-    _scan_code(js, 0, out, 0)
+    _scan_code(js, 0, out, 0, _Mode(budget, regex_after_paren, regex_after_brace))
     return "".join(out)
 
 
+def blank_comments(js: str) -> str:
+    """The script with every comment replaced by spaces (same length, newlines kept): the default
+    reading. Raises `ScanBudgetExceeded` for a script that costs too much to read."""
+    return _blank(js, _budget_for(js), False, True)
+
+
+def blanked_readings(js: str) -> list[str]:
+    """Every reading of the script's ambiguous slashes, comments blanked, without repeats."""
+    budget = _budget_for(js)
+    seen: list[str] = []
+    for paren in (False, True):
+        for brace in (True, False):
+            text = _blank(js, budget, paren, brace)
+            if text not in seen:
+                seen.append(text)
+    return seen
+
+
 # --- rules --------------------------------------------------------------------------------------
+
+_QUOTED_PROPS = (
+    "cookie|write|writeln|eval|Function|constructor|fetch|WebSocket|XMLHttpRequest|localStorage"
+    "|sessionStorage|open|location|href|assign|replace|submit|requestSubmit|forms|action|formAction"
+)
 
 _SIMPLE: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
     (label, re.compile(pattern))
@@ -155,38 +235,56 @@ _SIMPLE: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
         ("importScripts", r"\bimportScripts\b"),
         ("a string passed to a timer", r"\bset(?:Timeout|Interval)\s*\(\s*[\"'`]"),
         (
-            "createElement of a script-like element",
-            r"createElement\s*\(\s*[\"'`]\s*(?:script|iframe|object|embed|base|link)\b",
+            "createElement of a script-like or form element",
+            r"createElement\s*\(\s*[\"'`]\s*(?:script|iframe|object|embed|base|link|form|input|textarea|select)\b",
         ),
         (
             "a quoted property name that bypasses a rule",
-            r"\[\s*[\"'`]\s*(?:cookie|write|writeln|eval|Function|constructor|fetch|WebSocket"
-            r"|XMLHttpRequest|localStorage|sessionStorage)\s*[\"'`]\s*\]",
+            r"\[\s*[\"'`]\s*(?:" + _QUOTED_PROPS + r")\s*[\"'`]\s*\]",
         ),
-        (
-            "navigation to another site",
-            r"\blocation(?:\s*\.\s*href)?\s*=(?!=)\s*[\"'`]\s*(?:https?:)?[/\\]{2}",
-        ),
-        (
-            "navigation to another site",
-            r"\blocation\s*\.\s*(?:assign|replace)\s*\(\s*[\"'`]\s*(?:https?:)?[/\\]{2}",
-        ),
+        ("submitting a form from script", r"\.\s*(?:submit|requestSubmit)\s*\("),
+        ("document.forms", r"\bdocument\s*\.\s*forms\b"),
+        ("changing where a form posts", r"\.\s*(?:action|formAction)\s*=(?!=)"),
     )
 )
 
-# identifier, every-use pattern, allowed-use pattern, what to tell the model
-_ONLY_IN_ONE_FORM: tuple[tuple[str, re.Pattern[str], re.Pattern[str], str], ...] = (
+# A path on THIS site as one complete literal: `/x` (not `//x` or `/\x`) or `#x`, no `$` or `\`.
+_REL = r"(?:/(?![/\\])[^'\"`\\$]*|#[^'\"`\\$]*)"
+# Fixed links that need no trust: a literal phone, mail, SMS or WhatsApp link, or a complete literal
+# https URL (as harmless as an <a href> to it, and unlike `location` it needs a click or other code).
+_SCHEME = r"(?:tel|mailto|sms|whatsapp):[^'\"`\\$]*"
+_ABS = r"https?://[^'\"`\\$\s]+"
+_END = r"[ \t]*(?:[;)}]|\Z)"  # a statement must end: `'/a'\n+'/evil'` is not complete
+
+_LURAN_CALL = r"\s*\(\s*([\"'`])(/_luran/[^'\"`\\$]*)\1\s*[,)]"
+
+
+def _safe_luran_path(match: re.Match[str]) -> bool:
+    path = match.group(2)
+    decoded = path
+    for _ in range(3):  # %252e and friends
+        decoded = unquote(decoded)
+    return ".." not in decoded and "\\" not in decoded and ".." not in path.lower()
+
+
+# name, every-use pattern, allowed-use pattern (starts with the same word), extra check, message.
+# Every occurrence must start an allowed use: aliasing (`const f = fetch`) fails too.
+_ONLY_IN_ONE_FORM: tuple[
+    tuple[str, re.Pattern[str], re.Pattern[str], Callable[[re.Match[str]], bool] | None, str], ...
+] = (
     (
         "fetch",
         re.compile(r"\bfetch\b"),
-        re.compile(r"\bfetch\s*\(\s*([\"'`])/_luran/(?![^\"'`]*(?:\.\.|%2e))"),
-        "fetch() may only call a literal path that starts with /_luran/",
+        re.compile(r"\bfetch" + _LURAN_CALL),
+        _safe_luran_path,
+        "fetch() may only call a complete literal path that starts with /_luran/ (no + or ${})",
     ),
     (
         "import",
         re.compile(r"\bimport\b"),
-        re.compile(r"\bimport\s*\(\s*([\"'`])/_luran/(?![^\"'`]*(?:\.\.|%2e))"),
-        "import() may only load a literal path that starts with /_luran/",
+        re.compile(r"\bimport" + _LURAN_CALL),
+        _safe_luran_path,
+        "import() may only load a complete literal path that starts with /_luran/ (no + or ${})",
     ),
     (
         "storage",
@@ -195,7 +293,62 @@ _ONLY_IN_ONE_FORM: tuple[tuple[str, re.Pattern[str], re.Pattern[str], str], ...]
             r"\b(?:localStorage|sessionStorage)\s*\.\s*(?:getItem|setItem|removeItem)\s*\(\s*"
             r"([\"'`])luran-cart\1"
         ),
+        None,
         "browser storage may only be used with the key 'luran-cart'",
+    ),
+    (
+        "location",
+        re.compile(r"\blocation\b"),
+        re.compile(
+            r"\blocation\s*(?:\.\s*href\s*)?=(?!=)\s*([\"'`])(?:"
+            + _REL
+            + "|"
+            + _SCHEME
+            + r")\1"
+            + _END
+            + r"|\blocation\s*\.\s*(?:assign|replace)\s*\(\s*([\"'`])"
+            + _REL
+            + r"\2\s*\)"
+            + r"|\blocation\s*\.\s*(?:pathname|search|hash)\b"
+            + r"|\blocation\s*\.\s*(?:origin|host|hostname|protocol|port|href|reload|toString)\b"
+            + r"(?!\s*=(?!=))"
+        ),
+        None,
+        "navigation may only go to a literal path or #hash on this site (or a tel:/mailto: link), "
+        "for example location.href = '/thanks'",
+    ),
+    (
+        "open",
+        re.compile(r"\bopen\s*\("),
+        re.compile(
+            r"\bopen\s*\(\s*([\"'`])(?:" + _REL + "|" + _SCHEME + "|" + _ABS + r")\1\s*[,)]"
+        ),
+        None,
+        "open() may only open one complete literal link",
+    ),
+    (
+        "href",
+        re.compile(r"\.\s*href\s*=(?!=)"),
+        re.compile(
+            r"\.\s*href\s*=(?!=)\s*([\"'`])(?:" + _REL + "|" + _SCHEME + "|" + _ABS + r")\1" + _END
+        ),
+        None,
+        "an href may only be set to one complete literal link",
+    ),
+    (
+        "setAttribute",
+        re.compile(
+            r"\bsetAttribute\s*\(\s*[\"'`]?\s*(?:xlink:)?"
+            r"(?:href|action|formaction|srcdoc|ping)\b",
+            re.IGNORECASE,
+        ),
+        re.compile(
+            r"\bsetAttribute\s*\(\s*([\"'`])(?:xlink:)?(?:href|action|formaction|srcdoc|ping)\1\s*,"
+            r"\s*([\"'`])(?:" + _REL + "|" + _SCHEME + "|" + _ABS + r")\2\s*\)",
+            re.IGNORECASE,
+        ),
+        None,
+        "setAttribute may only set a link to one complete literal link",
     ),
 )
 
@@ -227,16 +380,33 @@ def scan_miner(text: str) -> list[tuple[str, str]]:
     return [("crypto-miner", f"contains the crypto-miner signature '{sig}'") for sig in hits]
 
 
-def scan_js(js: str) -> list[tuple[str, str]]:
-    """(rule, message) pairs for the bundle's script; empty when clean."""
-    code = blank_comments(js)
+def _rules(code: str) -> list[tuple[str, str]]:
     found: list[tuple[str, str]] = []
     for label, pattern in _SIMPLE:
         if pattern.search(code):
             found.append(("js-forbidden", f"{label} is not allowed"))
-    for _name, every, allowed, message in _ONLY_IN_ONE_FORM:
-        if len(every.findall(code)) > len(allowed.findall(code)):
+    for _name, every, allowed, check, message in _ONLY_IN_ONE_FORM:
+        ok = {m.start() for m in allowed.finditer(code) if check is None or check(m)}
+        if any(m.start() not in ok for m in every.finditer(code)):
             found.append(("js-forbidden", message))
+    return found
+
+
+def scan_js(js: str) -> list[tuple[str, str]]:
+    """(rule, message) pairs for the bundle's script; empty when clean. Never slow: a script that
+    costs more than the lexer's budget to read is refused (`scan-budget`)."""
+    found: list[tuple[str, str]] = []
+    try:
+        for code in blanked_readings(js):
+            found.extend(_rules(code))
+    except ScanBudgetExceeded:
+        return [
+            (
+                "scan-budget",
+                "this script is too complex to check safely; simplify it or split it into smaller parts",
+            ),
+            *scan_miner(js),
+        ]
     found.extend(scan_miner(js))
     seen: set[tuple[str, str]] = set()
     return [f for f in found if not (f in seen or seen.add(f))]

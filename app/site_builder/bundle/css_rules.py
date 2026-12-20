@@ -170,6 +170,9 @@ def _judge_url(raw: str) -> tuple[str, str] | None:
     return "unsafe-url-scheme", f"stylesheet uses a {info.scheme}: URL"
 
 
+_MASKING = frozenset({"-webkit-text-security", "text-security"})
+
+
 def scan_css(css: str) -> list[tuple[str, str]]:
     """(rule, message) pairs for one stylesheet or declaration list; empty when clean."""
     found: list[tuple[str, str]] = []
@@ -189,6 +192,13 @@ def scan_css(css: str) -> list[tuple[str, str]]:
                 hit = _judge_url(token.value)
                 if hit:
                     found.append(hit)
+        elif token.kind == "ident" and token.value.lower() in _MASKING:
+            found.append(
+                (
+                    "password-input",
+                    "'-webkit-text-security' draws password dots on an ordinary field and is not allowed",
+                )
+            )
         elif token.kind in ("ident", "func") and token.value in _LEGACY:
             found.append(("css-legacy-script", f"'{token.value}' is not allowed in a stylesheet"))
         if token.kind == "func":

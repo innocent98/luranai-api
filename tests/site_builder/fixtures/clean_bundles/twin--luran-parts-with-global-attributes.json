@@ -1,0 +1,38 @@
+{
+ "description": "clean twin: luran-parts-with-global-attributes",
+ "expected": [],
+ "bundle": {
+  "version": 1,
+  "meta": {
+   "title": "Ada's Kitchen",
+   "description": "Home cooking in Lagos.",
+   "lang": "en"
+  },
+  "layout": {
+   "header": {
+    "id": "site-header",
+    "html": "<nav><a href=\"/\">Home</a></nav>"
+   },
+   "footer": {
+    "id": "site-footer",
+    "html": "<p>Thanks for visiting.</p>"
+   }
+  },
+  "pages": [
+   {
+    "path": "/",
+    "title": "Home",
+    "description": "A page.",
+    "sections": [
+     {
+      "id": "hero",
+      "html": "<luran-form name=\"c\" id=\"f\" class=\"a\" data-x=\"1\" aria-label=\"Contact\" style=\"margin:0\"></luran-form><form action=\"/_luran/forms/x\"><input name=\"email\"></form><luran-hours></luran-hours>"
+     }
+    ]
+   }
+  ],
+  "css": "body{margin:0}",
+  "js": "",
+  "assets": []
+ }
+}

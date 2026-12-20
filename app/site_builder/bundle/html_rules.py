@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import html as html_lib
 import re
+import unicodedata
 from collections import Counter
 from html.parser import HTMLParser
 
@@ -69,6 +70,7 @@ FORBIDDEN_ELEMENTS = frozenset(
         "listing",
         "noembed",
         "noframes",
+        "noscript",
         "portal",
     }
 )
@@ -84,13 +86,49 @@ _RESOURCE_ATTRS = frozenset(
 _FORM_ATTRS = frozenset({"action", "formaction"})
 _SCRIPT_HOOK_ELEMENTS = frozenset({"animate", "set", "animatetransform", "animatemotion"})
 
+# The attributes each Luran part reads (plan 2.3); anything else on a part is refused, so a part cannot
+# be used to carry markup, URLs or behaviour the parts runtime was never reviewed for. Plain
+# presentation and accessibility attributes are allowed on every part.
+PART_ATTRIBUTES: dict[str, frozenset[str]] = {
+    "luran-form": frozenset({"name", "fields", "submit", "success"}),
+    "luran-products": frozenset({"layout", "category", "limit", "cta"}),
+    "luran-checkout": frozenset({"label"}),
+    "luran-whatsapp": frozenset({"message", "label"}),
+    "luran-chat": frozenset({"prompt", "label"}),
+    "luran-reviews": frozenset({"limit", "layout"}),
+    "luran-hours": frozenset(),
+    "luran-map": frozenset({"zoom"}),
+}
+_GLOBAL_ATTRIBUTES = frozenset({"id", "class", "style", "title", "lang", "dir", "hidden", "role"})
+_FIELD_INPUT_TYPES_WITHOUT_TEXT = frozenset(
+    {"submit", "button", "reset", "image", "checkbox", "radio", "file", "color", "range", "hidden"}
+)
+_DECLARATION = re.compile(r"<(?:\?|!\[)")
+
 _SECRET_TOKENS = frozenset(
     {"password", "passwd", "pwd", "pin", "cvv", "cvc", "card", "otp", "bvn", "ssn", "passcode"}
 )
-_SECRET_JOINED = ("password", "passcode", "securitycode")
+_SECRET_JOINED = ("password", "passcode", "securitycode", "motdepasse", "contrasena", "kennwort")
 _CARD_FIELD = re.compile(
     r"^(?:cc[-_ ]?[a-z]+|cc|(?:credit|debit)[-_ ]?card[\w-]*|card[-_ ]?(?:number|num|no|code|csc|cvv|cvc|exp\w*)|cardnumber)$"
 )
+
+# What a field's name or id, or the words around it (placeholder, aria-label, title, its label), say it
+# collects. Words are matched whole (so `pinterest` and `spinner` are not `pin`), after accents are
+# dropped ("contraseña" -> "contrasena"). English and the languages a Nigerian shop meets most.
+_CARD_WORDS = frozenset(
+    {"card", "cvv", "cvc", "csc", "expiry", "expiration", "carte", "tarjeta", "kreditkarte"}
+    | {"kartennummer", "cartao", "creditcard", "debitcard", "cardnumber"}
+)
+_PASSWORD_WORDS = frozenset(
+    {"password", "passwd", "pwd", "passcode", "passwort", "kennwort", "senha", "contrasena"}
+    | {"motdepasse", "passphrase"}
+)
+_PIN_WORDS = frozenset({"pin", "otp", "bvn", "nin", "ssn"})
+_EXPIRY_PARTS = frozenset({"month", "year", "date", "mm", "yy", "yyyy", "mon"})
+_FIELD_ONLY_CARD_WORDS = frozenset(
+    {"pan"}
+)  # a bare `pan` in a NAME is a card number; in prose it is a pan
 _TOKEN_SPLIT = re.compile(r"[^A-Za-z0-9]+|(?<=[a-z0-9])(?=[A-Z])")
 
 _COMMENT = re.compile(r"<!--(?:-?>|.*?(?:-->|--!>)|.*\Z)", re.DOTALL)
@@ -110,6 +148,11 @@ _RAW_FORM_TARGET = re.compile(
 _RAW_PASSWORD = re.compile(r"\btype\s*=\s*[\"']?\s*password\b", re.IGNORECASE)
 
 Hit = tuple[str, str]
+_SECRET_MESSAGE = {
+    "card-input": "payment card fields are not allowed",
+    "password-input": "password fields are not allowed",
+    "secret-field-name": "a field that asks for a secret is not allowed",
+}
 
 
 def strip_comments(markup: str) -> str:
@@ -138,6 +181,41 @@ def _card_field(name: str) -> bool:
     return bool(_CARD_FIELD.match(value)) or any(
         _CARD_FIELD.match(part) for part in value.split() if part
     )
+
+
+def _plain(text: str) -> str:
+    """Accents dropped, so "contraseña" reads "contrasena"."""
+    return "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
+
+
+def _signal(text: str, *, field: bool) -> tuple[str, str] | None:
+    """(rule, word) when a field's name/id (`field=True`) or the words around it say it collects a
+    card, a password or another secret; else None."""
+    tokens = _tokens(_plain(text))
+    if not tokens:
+        return None
+    joined = "".join(tokens)
+    words = set(tokens) | {joined}
+    if field and _card_field(text):
+        return "card-input", text.strip()[:30]
+    hit = words & _CARD_WORDS
+    if field:
+        hit |= set(tokens) & _FIELD_ONLY_CARD_WORDS
+        if "exp" in tokens and set(tokens) & _EXPIRY_PARTS:
+            hit.add("exp")
+        if any(part in joined for part in ("expmonth", "expyear", "expdate", "cardexp")):
+            hit.add("exp")
+    if hit:
+        return "card-input", sorted(hit)[0]
+    hit = words & _PASSWORD_WORDS
+    if not hit:
+        hit = {w for w in _SECRET_JOINED if w in joined}
+    if hit:
+        return "password-input" if not field else "secret-field-name", sorted(hit)[0]
+    hit = set(tokens) & _PIN_WORDS
+    if hit:
+        return "secret-field-name", sorted(hit)[0]
+    return None
 
 
 def _srcset_urls(value: str) -> list[str]:
@@ -177,6 +255,9 @@ class _Walker(HTMLParser):
         self.meta_refresh_hits = 0
         self.stack: list[str] = []
         self.max_depth = 0
+        self._labels: list[dict] = []  # open <label> frames: {"for", "text", "controls"}
+        self._label_text_for: dict[str, list[str]] = {}
+        self._controls: list[tuple[str, str]] = []  # (id, tag) of every field that has an id
 
     # -- HTMLParser hooks --------------------------------------------------------------------
 
@@ -192,9 +273,38 @@ class _Walker(HTMLParser):
         self._open(tag, attrs)
 
     def handle_endtag(self, tag: str) -> None:
+        if tag == "label" and self._labels:
+            self._close_label()
         if tag in self.stack:
             while self.stack and self.stack.pop() != tag:
                 pass
+
+    def handle_data(self, data: str) -> None:
+        for frame in self._labels:
+            frame["text"].append(data)
+
+    def finish(self) -> None:
+        """After the last tag: close labels left open, then read each field's label by `for`."""
+        while self._labels:
+            self._close_label()
+        for ident, _tag in self._controls:
+            for text in self._label_text_for.get(ident, ()):
+                self._judge_words(text)
+
+    def _close_label(self) -> None:
+        frame = self._labels.pop()
+        text = " ".join("".join(frame["text"]).split())
+        if not text:
+            return
+        if frame["for"]:
+            self._label_text_for.setdefault(frame["for"], []).append(text)
+        if frame["controls"]:
+            self._judge_words(text)
+
+    def _judge_words(self, text: str) -> None:
+        hit = _signal(text, field=False)
+        if hit:
+            self._hit(hit[0], _SECRET_MESSAGE[hit[0]] + f" ('{hit[1]}')")
 
     # -- one start tag -----------------------------------------------------------------------
 
@@ -218,8 +328,28 @@ class _Walker(HTMLParser):
                     self._hit(rule, f"style attribute: {message}")
             self._count_schemes(value)
 
+        if "contenteditable" in names and (get("contenteditable") or "").strip().lower() != "false":
+            self._hit("editable-region", "editable regions can collect secrets and are not allowed")
         if tag.startswith("luran-") and tag not in PARTS:
             self._hit("unknown-luran-element", f"<{tag}> is not a Luran part")
+        if tag in PARTS:
+            if "form" in self.stack:
+                self._hit(
+                    "luran-part-in-form", f"<{tag}> must not sit inside a <form>: it brings its own"
+                )
+            allowed = PART_ATTRIBUTES[tag]
+            for name in sorted(names):
+                if (
+                    name in allowed
+                    or name in _GLOBAL_ATTRIBUTES
+                    or name.startswith(("data-", "aria-", "on"))  # on*: refused as handlers
+                ):
+                    continue
+                self._hit("luran-part-attr", f"<{tag}> has no '{name}' attribute")
+        if tag == "label":
+            self._labels.append(
+                {"for": (get("for") or "").strip() or None, "text": [], "controls": []}
+            )
         if tag == "luran-form":
             for source in (get("name") or "", *(get("fields") or "").replace("|", ",").split(",")):
                 word = _secret_name(source.split(":")[0])
@@ -252,18 +382,32 @@ class _Walker(HTMLParser):
             self._url_attribute(tag, name, value, get)
 
     def _control(self, tag: str, get) -> None:
-        if tag == "input" and (get("type") or "").strip().lower() == "password":
+        kind = (get("type") or "").strip().lower()
+        if tag == "input" and kind == "password":
             self.password_hits += 1
             self._hit("password-input", "password fields are not allowed")
-        for source in (get("name"), get("autocomplete")):
+        for source in (get("name"), get("autocomplete"), get("id")):
             if not source:
                 continue
+            word = _secret_name(source)
             if _card_field(source):
-                self._hit("card-input", "payment card fields are not allowed")
+                hit = ("card-input", source.strip()[:30])
+            elif word:
+                hit = ("secret-field-name", word)
             else:
-                word = _secret_name(source)
-                if word:
-                    self._hit("secret-field-name", f"a field named like a secret ('{word}')")
+                hit = _signal(source, field=True)
+            if hit:
+                self._hit(hit[0], _SECRET_MESSAGE[hit[0]] + f" ('{hit[1]}')")
+        if tag == "button" or (tag == "input" and kind in _FIELD_INPUT_TYPES_WITHOUT_TEXT):
+            return
+        ident = (get("id") or "").strip()
+        if ident:
+            self._controls.append((ident, tag))
+        for frame in self._labels:
+            frame["controls"].append(tag)
+        for source in (get("placeholder"), get("aria-label"), get("title")):
+            if source:
+                self._judge_words(source)
 
     def _count_schemes(self, value: str) -> None:
         info = parse_url(value)
@@ -379,11 +523,19 @@ def scan_html(markup: str) -> list[Hit]:
     try:
         walker.feed(text)
         walker.close()
+        walker.finish()
     except Exception as exc:  # the parser must never decide a bundle's fate by crashing
         walker.hits.append(
             ("forbidden-element", f"markup the parser could not read ({type(exc).__name__})")
         )
     hits = list(walker.hits)
+    if _DECLARATION.search(text):
+        hits.append(
+            (
+                "forbidden-element",
+                "'<![' (CDATA) and '<?' declarations are not allowed: browsers and parsers read them differently",
+            )
+        )
     hits.extend(_backstop(text, walker))
     if walker.max_depth > MAX_NESTING:
         hits.append(
