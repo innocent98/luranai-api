@@ -7,6 +7,7 @@ tenant: a site that belongs to someone else is answered exactly like a site that
 """
 
 import copy
+import re
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -15,7 +16,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, defer
 
-from app.core.config import settings
+from app.core.config import _UNDEPLOYED_ENVIRONMENTS, settings
 from app.db.models.site import (
     AssetSource,
     Site,
@@ -29,7 +30,9 @@ from app.services.entitlements import Entitlements
 from app.site_builder import account_state, brands, domains, lapse, slugs
 from app.site_builder.chatkey import ensure_chat_key, set_chat_key_active
 from app.site_builder.cleanup import queue_asset_deletions
-from app.site_builder.errors import SiteError, site_not_found, version_not_found
+from app.site_builder.bundle.model import Bundle, bundle_size, validate_bundle
+from app.site_builder.bundle.scan import scan_bundle
+from app.site_builder.errors import SiteChanged, SiteError, site_not_found, version_not_found
 from app.site_builder.contract import LATEST_SCHEMA_VERSION
 from app.site_builder.spec_check import migrated_spec, spec_errors, spec_size
 from app.site_builder.usage import count_sites
@@ -46,6 +49,7 @@ KNOWN_BLUEPRINTS = (
 MAX_VERSIONS_PER_SITE = 100  # the oldest unpinned versions are pruned past this
 DEFAULT_VERSION_PAGE = 30
 MAX_VERSION_PAGE = 100
+_PARTS_HASH = re.compile(r"^[A-Za-z0-9_-]{6,64}$")
 
 
 def _lock_tenant(db: Session, tenant_id: UUID, scope: str) -> None:
@@ -301,6 +305,188 @@ class SiteService:
         self._prune(site)
         return version
 
+    # --- bundle versions (the chat-first builder) ----------------------------------------------
+
+    @staticmethod
+    def _bundle_problems(raw: dict | Bundle) -> list[dict]:
+        """Why `raw` may not be stored under today's rules: contract errors, else scan findings.
+        Empty means it may."""
+        doc = raw.model_dump(mode="json") if isinstance(raw, Bundle) else raw
+        bundle, errors = validate_bundle(doc)
+        if bundle is None:
+            return [{"code": e.code, "path": e.path} for e in errors[:25]]
+        return [
+            {"rule": f.rule, "page": f.page, "section_id": f.section_id, "message": f.message}
+            for f in scan_bundle(bundle)[:25]
+        ]
+
+    def _checked_bundle(self, raw: dict | Bundle) -> Bundle:
+        """The bundle, re-validated and re-scanned (never trust a caller's `Bundle`: it may have been
+        built without validation). 422 `invalid_bundle` or `unsafe_bundle` otherwise."""
+        doc = raw.model_dump(mode="json") if isinstance(raw, Bundle) else raw
+        bundle, errors = validate_bundle(doc)
+        if bundle is None:
+            raise SiteError(
+                422,
+                "invalid_bundle",
+                "The site content is not valid.",
+                errors=[{"code": e.code, "path": e.path} for e in errors[:25]],
+            )
+        findings = scan_bundle(bundle)
+        if findings:
+            raise SiteError(
+                422,
+                "unsafe_bundle",
+                "The site content did not pass the safety check.",
+                findings=[
+                    {
+                        "rule": f.rule,
+                        "page": f.page,
+                        "section_id": f.section_id,
+                        "message": f.message,
+                    }
+                    for f in findings[:25]
+                ],
+            )
+        return bundle
+
+    def _insert_bundle_version(
+        self,
+        site: Site,
+        bundle: Bundle,
+        *,
+        author_type: VersionAuthor,
+        source: VersionSource,
+        base_version_id: UUID | None,
+        author_user_id: UUID | None = None,
+        note: str | None = None,
+        summary: str | None = None,
+        message_id: UUID | None = None,
+        parts_hash: str | None = None,
+        parent_version_id: UUID | None = None,
+    ) -> SiteVersion:
+        site.last_version_no = (site.last_version_no or 0) + 1
+        version = SiteVersion(
+            site_id=site.id,
+            tenant_id=site.tenant_id,
+            version_no=site.last_version_no,
+            spec=None,
+            bundle=bundle.model_dump(mode="json"),
+            parts_hash=parts_hash,
+            base_version_id=base_version_id,
+            message_id=message_id,
+            schema_version=bundle.version,
+            spec_bytes=bundle_size(bundle),
+            author_type=author_type,
+            author_user_id=author_user_id,
+            source=source,
+            parent_version_id=(
+                parent_version_id if parent_version_id is not None else site.draft_version_id
+            ),
+            note=note[:240] if note else None,
+            summary=summary,
+        )
+        self.db.add(version)
+        self.db.flush()
+        site.draft_version_id = version.id
+        self.db.flush()
+        self._prune(site)
+        return version
+
+    def save_bundle_version(
+        self,
+        tenant_id: UUID,
+        site_id: UUID,
+        bundle: Bundle | dict,
+        *,
+        author_type: VersionAuthor,
+        source: VersionSource,
+        base_version_id: UUID | None,
+        author_user_id: UUID | None = None,
+        note: str | None = None,
+        summary: str | None = None,
+        message_id: UUID | None = None,
+    ) -> SiteVersion:
+        """Store a chat-built version and make it the draft head.
+
+        `base_version_id` is the head the edit was made on (None for the first version). If the head
+        has moved, nothing is stored: `SiteChanged` (409 `site_changed`). The bundle is re-validated
+        and re-scanned here, whoever built it; a failure stores nothing (422)."""
+        site = self.get(tenant_id, site_id, for_update=True)
+        if base_version_id != site.draft_version_id:
+            raise SiteChanged(site.draft_version_id)
+        checked = self._checked_bundle(bundle)
+        return self._insert_bundle_version(
+            site,
+            checked,
+            author_type=author_type,
+            source=source,
+            base_version_id=base_version_id,
+            author_user_id=author_user_id,
+            note=note,
+            summary=summary,
+            message_id=message_id,
+        )
+
+    def _restore_bundle(self, site: Site, target: SiteVersion, user_id: UUID | None) -> SiteVersion:
+        """A new head that copies an old bundle (history is never rewritten). The old bundle is
+        checked against TODAY's contract and scan: one stored under looser rules is not brought back.
+        """
+        try:
+            checked = self._checked_bundle(target.bundle)
+        except SiteError as err:
+            raise SiteError(
+                422,
+                "version_not_restorable",
+                "That version no longer meets the current site rules.",
+                **err.extra,
+            ) from err
+        return self._insert_bundle_version(
+            site,
+            checked,
+            author_type=VersionAuthor.USER,
+            source=VersionSource.RESTORE,
+            base_version_id=site.draft_version_id,
+            author_user_id=user_id,
+            note=f"Restored from version {target.version_no}",
+        )
+
+    @staticmethod
+    def _parts_hash_for_publish() -> str | None:
+        """The runtime build to pin on a published version: `SITE_PARTS_HASH`. Empty is allowed only
+        in dev and test (then nothing is pinned); anywhere else, or a malformed value, refuses the
+        publish rather than ship a site that cannot say which runtime it needs."""
+        value = (settings.SITE_PARTS_HASH or "").strip()
+        if not value and settings.ENVIRONMENT.strip().lower() in _UNDEPLOYED_ENVIRONMENTS:
+            return None
+        if not _PARTS_HASH.match(value):
+            logger.error("SITE_PARTS_HASH is unset or malformed: refusing to publish a bundle site")
+            raise SiteError(
+                503,
+                "parts_runtime_unavailable",
+                "Publishing is unavailable right now. Please try again later.",
+            )
+        return value
+
+    def _pin_bundle_for_publish(self, site: Site, draft: SiteVersion) -> SiteVersion:
+        """The version to publish: the draft itself when it already carries the current runtime pin,
+        else a new system version copying its bundle with the pin set (history stays immutable; the
+        pin is part of the published version, so it never changes after the setting does)."""
+        checked = self._checked_bundle(draft.bundle)
+        pin = self._parts_hash_for_publish()
+        if draft.parts_hash == pin:
+            return draft
+        return self._insert_bundle_version(
+            site,
+            checked,
+            author_type=VersionAuthor.SYSTEM,
+            source=VersionSource.DIRECT,
+            base_version_id=draft.id,
+            note="Published",
+            parts_hash=pin,
+            parent_version_id=draft.id,
+        )
+
     def _prune(self, site: Site) -> None:
         """Keep the newest MAX_VERSIONS_PER_SITE versions; the draft and published heads are never pruned."""
         total = int(
@@ -340,7 +526,7 @@ class SiteService:
         limit = max(1, min(limit, MAX_VERSION_PAGE))
         stmt = (
             select(SiteVersion)
-            .options(defer(SiteVersion.spec))
+            .options(defer(SiteVersion.spec), defer(SiteVersion.bundle))
             .where(SiteVersion.site_id == site.id, SiteVersion.tenant_id == tenant_id)
             .order_by(SiteVersion.version_no.desc())
             .limit(limit + 1)
@@ -376,6 +562,8 @@ class SiteService:
         target = self.get_version(tenant_id, site_id, version_id)
         if target.id == site.draft_version_id:
             raise SiteError(409, "already_current", "That version is already the current draft.")
+        if target.bundle is not None:
+            return self._restore_bundle(site, target, user_id)
         spec, errors = migrated_spec(target.spec)
         if errors:
             raise SiteError(
@@ -409,8 +597,13 @@ class SiteService:
                 current_version_id=str(site.draft_version_id) if site.draft_version_id else None,
             )
         target = self.get_version(tenant_id, site_id, target_id)
-        _spec, errors = migrated_spec(target.spec)
-        if errors or int(target.schema_version) != LATEST_SCHEMA_VERSION:
+        if target.bundle is not None:
+            _spec, errors = None, self._bundle_problems(target.bundle)
+            current = not errors
+        else:
+            _spec, errors = migrated_spec(target.spec)
+            current = not errors and int(target.schema_version) == LATEST_SCHEMA_VERSION
+        if not current:
             raise SiteError(
                 422,
                 "version_not_restorable",
@@ -453,28 +646,35 @@ class SiteService:
         draft = self.db.get(SiteVersion, site.draft_version_id)
         if draft is None or draft.site_id != site.id:  # pragma: no cover - FK guarantees it
             raise SiteError(409, "no_draft_version", "There is nothing to publish yet.")
-        # Re-checked against the CURRENT rules: a draft stored under older or looser rules (or an
-        # older schema version) never goes live unchecked.
-        spec, errors = migrated_spec(draft.spec)
-        if errors:
-            raise SiteError(422, "invalid_spec", "The site content is not valid.", errors=errors)
-        self.require_clean_identity(tenant_id, spec)
-        if spec.get("slug") != site.slug or draft.schema_version != spec["schema_version"]:
-            # The address was changed (or the contract moved on) after this draft was written:
-            # write the fixed-up spec as a new system version (history stays immutable) and
-            # publish that one.
-            draft = self.create_version(
-                tenant_id,
-                site_id,
-                spec,
-                author_type=VersionAuthor.SYSTEM,
-                source=VersionSource.DIRECT,
-                note=(
-                    "Address updated before publishing"
-                    if spec.get("slug") != site.slug
-                    else "Upgraded to the current site format before publishing"
-                ),
-            )
+        if draft.bundle is not None:
+            # A chat-built site: re-checked against today's contract and scan, then pinned to the
+            # parts runtime the renderer image ships (see `_pin_bundle_for_publish`).
+            draft = self._pin_bundle_for_publish(site, draft)
+        else:
+            # Re-checked against the CURRENT rules: a draft stored under older or looser rules (or an
+            # older schema version) never goes live unchecked.
+            spec, errors = migrated_spec(draft.spec)
+            if errors:
+                raise SiteError(
+                    422, "invalid_spec", "The site content is not valid.", errors=errors
+                )
+            self.require_clean_identity(tenant_id, spec)
+            if spec.get("slug") != site.slug or draft.schema_version != spec["schema_version"]:
+                # The address was changed (or the contract moved on) after this draft was written:
+                # write the fixed-up spec as a new system version (history stays immutable) and
+                # publish that one.
+                draft = self.create_version(
+                    tenant_id,
+                    site_id,
+                    spec,
+                    author_type=VersionAuthor.SYSTEM,
+                    source=VersionSource.DIRECT,
+                    note=(
+                        "Address updated before publishing"
+                        if spec.get("slug") != site.slug
+                        else "Upgraded to the current site format before publishing"
+                    ),
+                )
         if site.status == SiteStatus.PUBLISHED and site.published_version_id == draft.id:
             return site  # already live with exactly this version
         ensure_chat_key(self.db, site)  # the widget credentials the served spec carries
@@ -563,10 +763,13 @@ class SiteService:
             "summary": version.summary,
             "schema_version": version.schema_version,
             "spec_bytes": version.spec_bytes,
+            "base_version_id": str(version.base_version_id) if version.base_version_id else None,
+            "parts_hash": version.parts_hash,
             "is_draft": version.id == site.draft_version_id,
             "is_published": version.id == site.published_version_id,
             "created_at": version.created_at.isoformat() if version.created_at else None,
         }
         if with_spec:
             out["spec"] = version.spec
+            out["bundle"] = version.bundle
         return out

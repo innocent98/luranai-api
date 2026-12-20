@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models.site import Site, SiteStatus, SiteVersion
 from app.db.models.tenant import Tenant, TenantStatus
+from app.core.config import settings
 from app.site_builder import brands, lapse
 from app.site_builder.bound import bound_data, iso
 from app.site_builder.chatkey import stamp_chat
@@ -142,7 +143,21 @@ def build(
         state = "unpublished"
 
     live = state in ("published", "draft") and shown is not None
-    spec = _servable_spec(shown, site) if live else None
+    # A chat-built version carries a bundle and no spec; an old one the reverse. The renderer reads
+    # `bundle` and `partsHash` (null for a spec site). A published version serves the runtime it was
+    # pinned to at publish; a draft preview uses the runtime the image ships today.
+    is_bundle = live and shown.bundle is not None
+    spec = _servable_spec(shown, site) if live and not is_bundle else None
+    bundle = shown.bundle if is_bundle else None
+    parts_hash = (
+        (
+            shown.parts_hash
+            if state == "published"
+            else (settings.SITE_PARTS_HASH or "").strip() or None
+        )
+        if is_bundle
+        else None
+    )
     payload: dict[str, Any] = {
         "state": state,
         "siteId": str(site.id),
@@ -163,6 +178,8 @@ def build(
         # No plan-based way to remove the "Powered by Luran" mark exists yet, so every site shows it.
         "plan": {"poweredByRequired": True},
         "spec": spec,
+        "bundle": bundle,
+        "partsHash": parts_hash,
         "bound": bound_data(db, site.tenant_id, spec, site.id) if live else None,
     }
     payload["etag"] = _etag(payload)
