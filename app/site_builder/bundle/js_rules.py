@@ -136,6 +136,11 @@ _DENY: dict[str, str] = {
             "WebTransport",
             "fetchLater",
             "FontFace",
+            "paintWorklet",
+            "animationWorklet",
+            "layoutWorklet",
+            "addModule",
+            "registerProperty",
         ),
         _NET,
     ),
@@ -174,6 +179,9 @@ _DENY: dict[str, str] = {
             "replaceSync",
             "sheet",
             "cssRules",
+            "animate",
+            "KeyframeEffect",
+            "setKeyframes",
         ),
         _MARKUP,
     ),
@@ -236,7 +244,7 @@ _WRITE_DENY = frozenset(
 # Builtins the key analysis trusts to return a number. A script may not assign them, declare a name
 # like them (a declared name shadows the builtin and is then judged like any other variable), or
 # write them as a property (`window.Math = ...`).
-_TRUSTED = frozenset({"Math", "Number", "parseInt", "parseFloat", "NaN", "Infinity"})
+_TRUSTED = frozenset({"Math", "Number", "parseInt", "parseFloat", "NaN", "Infinity", "String"})
 _STYLE = "a style property can load a file; only layout and colour properties are allowed"
 # `x.style.<property>` writes and `setProperty('<name>')`: layout, colour and motion, nothing that
 # accepts a url() (background, mask, border-image, list-style, cursor, content, filter, clip-path).
@@ -442,6 +450,10 @@ _PATTERNS = frozenset(
         "spread_element",
     }
 )
+_CUSTOM_MESSAGE = (
+    "a --custom style property may be set to a number, text without a ( or String(number): a "
+    "value like url(...) could reach a rule that loads a file"
+)
 _KEY_MESSAGE = (
     "computed property access needs a key that is a number or a plain word, or a let/const/"
     "function-local variable that only ever holds one (x[k] can spell any name at run time)"
@@ -476,6 +488,7 @@ class _Walk:
         self.written_subscripts: dict[int, bool] = {}  # subscript node id -> is on `.style`
         self.keys: list[tuple[Node, bool, object, bool]] = []  # key, written, chain, on style
         self.overwritten: set[str] = set()  # trusted globals the script assigns
+        self.custom_values: list[tuple[Node, object]] = []  # setProperty('--x', value)
 
     def add(self, message: str) -> None:
         self.found[("js-forbidden", message)] = None
@@ -532,7 +545,7 @@ class _Walk:
         if kind in _NAME_NODES:
             self.name(node, kind, field, parent, grand)
         elif kind == "call_expression":
-            self.call(node)
+            self.call(node, chain)
         elif kind == "subscript_expression":
             index = node.child_by_field_name("index")
             if index is not None:
@@ -660,7 +673,7 @@ class _Walk:
 
     # -- calls
 
-    def call(self, node: Node) -> None:
+    def call(self, node: Node, chain: object) -> None:
         function = node.child_by_field_name("function")
         arguments = node.child_by_field_name("arguments")
         if function is None:
@@ -688,9 +701,11 @@ class _Walk:
                 if first.type in ("string", "template_string"):
                     self.add("a string passed to a timer is not allowed (it is run as code)")
         elif function.type == "member_expression":
-            self.method(function, listed, first)
+            self.method(function, listed, first, chain)
 
-    def method(self, function: Node, listed: list[Node] | None, first: Node | None) -> None:
+    def method(
+        self, function: Node, listed: list[Node] | None, first: Node | None, chain: object
+    ) -> None:
         prop = function.child_by_field_name("property")
         obj = function.child_by_field_name("object")
         if prop is None or prop.type != "property_identifier" or listed is None:
@@ -706,6 +721,9 @@ class _Walk:
         elif name == "setProperty":
             if value is not None and _style_property_ok(value):
                 self.approved.add(prop.id)
+                if value.startswith("--") and len(listed) > 1:
+                    # a custom property can carry a url() into a `background: var(--x)` rule
+                    self.custom_values.append((listed[1], chain))
         elif name == "assign":
             if (
                 obj is not None
@@ -911,10 +929,15 @@ class _Walk:
         everything = [b for b in self.declared.values() if not b.tainted]
         numeric = self.fixpoint(everything, lambda b, v, cur: self.binding_ok(v, cur, None))
         plain = self.fixpoint(everything, lambda b, v, cur: self.binding_ok(v, numeric, cur))
+        for value, chain in self.custom_values:
+            if not self.custom_ok(value, chain, numeric, 0):
+                self.add(_CUSTOM_MESSAGE)
         for key, written, chain, on_style in self.keys:
             name = _literal(key)
             if name is not None:
-                if (
+                if on_style and name.startswith("--"):
+                    self.add("a --custom style property is set with style.setProperty()")
+                elif (
                     _refused_key(name)
                     or (written and (name in _WRITE_DENY or name in _TRUSTED))
                     or (on_style and not _style_property_ok(name))
@@ -927,6 +950,53 @@ class _Walk:
                     self.add(_KEY_MESSAGE)
             elif not self.plain(key, chain, numeric, plain, 0):
                 self.add(_KEY_MESSAGE)
+
+    def custom_ok(self, node: Node, chain: object, numeric: set, depth: int) -> bool:  # type: ignore[type-arg]
+        """A value for a --custom property: a number, text with no `(` (so no url()), `String(number)`,
+        or those joined with `+` or in a template."""
+        if depth > _MAX_EXPR_DEPTH:
+            return False
+        kind = node.type
+        if self.numeric(node, chain, numeric, depth):
+            return True
+        if kind == "string":
+            text = _literal(node)
+            return text is not None and "(" not in text
+        if kind == "template_string":
+            for child in node.children:
+                if child.type == "template_substitution":
+                    inner = child.named_children
+                    if len(inner) != 1 or not self.custom_ok(inner[0], chain, numeric, depth + 1):
+                        return False
+                elif "(" in _text(child):
+                    return False
+            return True
+        if kind == "parenthesized_expression":
+            inner = node.named_children
+            return len(inner) == 1 and self.custom_ok(inner[0], chain, numeric, depth + 1)
+        if kind == "binary_expression":
+            operator = node.child_by_field_name("operator")
+            left = node.child_by_field_name("left")
+            right = node.child_by_field_name("right")
+            return (
+                operator is not None
+                and _text(operator) == "+"
+                and left is not None
+                and right is not None
+                and self.custom_ok(left, chain, numeric, depth + 1)
+                and self.custom_ok(right, chain, numeric, depth + 1)
+            )
+        if kind == "call_expression":
+            function = node.child_by_field_name("function")
+            arguments = node.child_by_field_name("arguments")
+            args = arguments.named_children if arguments is not None else []
+            return (
+                function is not None
+                and self.builtin(function, chain) == "String"
+                and len(args) == 1
+                and self.numeric(args[0], chain, numeric, depth + 1)
+            )
+        return False
 
     def fixpoint(self, candidates, ok) -> set:  # type: ignore[no-untyped-def]
         current = set(candidates)
