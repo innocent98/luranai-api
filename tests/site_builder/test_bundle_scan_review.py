@@ -483,3 +483,20 @@ def test_long_label_text_and_many_references_are_read_in_full(markup):
     from app.site_builder.bundle.html_rules import scan_html
 
     assert "card-input" in {rule for rule, _ in scan_html(markup)}
+
+
+def test_label_text_that_would_cost_too_much_is_refused_not_skipped_or_waited_for():
+    """Full text is judged (a cut text is a bypass), so the total judged is bounded and a section
+    over the bound is refused as `scan-budget` (fail closed)."""
+    from app.site_builder.bundle.html_rules import scan_html
+
+    # each of 40 nested labelled elements holds ever more distinct text
+    nested = "".join(f"<b id=i{n}>word{n} " * 1 for n in range(38)) + "x " * 100_000
+    refs = "<input name=n aria-labelledby='" + " ".join(f"i{n}" for n in range(38)) + "'>"
+    started = time.perf_counter()
+    found = {rule for rule, _ in scan_html(nested + refs)}
+    assert time.perf_counter() - started < 2.0
+    assert "scan-budget" in found
+    # an ordinary form is nowhere near the bound
+    ordinary = "<label for=a>Your name</label><input id=a name=n><b id=m>Message</b><textarea aria-labelledby=m name=t></textarea>"
+    assert scan_html(ordinary) == []

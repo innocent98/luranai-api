@@ -106,6 +106,7 @@ _FIELD_INPUT_TYPES_WITHOUT_TEXT = frozenset(
     {"submit", "button", "reset", "image", "checkbox", "radio", "file", "color", "range", "hidden"}
 )
 _DECLARATION = re.compile(r"<(?:\?|!\[)")
+_JUDGE_BUDGET = 1_000_000  # characters of label/placeholder text judged per section
 _FORM_NAME = re.compile(r"^[a-z0-9-]{1,40}$")
 _FORM_FIELDS = frozenset({"name", "email", "phone", "message", "date", "time", "number"})
 
@@ -281,6 +282,7 @@ class _Walker(HTMLParser):
         self._id_text: dict[str, dict[str, None]] = {}  # distinct texts only
         self._labelled_by: dict[str, None] = {}  # ids named by aria-labelledby on fields
         self._judged: set[str] = set()
+        self._judged_chars = 0
         self._ticks = 0
         self.deadline: float | None = None
 
@@ -366,6 +368,14 @@ class _Walker(HTMLParser):
         if text in self._judged:  # the same words repeated cost nothing more
             return
         self._judged.add(text)
+        # Full text is judged (a text cut to a prefix is a bypass), so the total is what is bounded:
+        # nested labelled elements each hold a copy of what is inside them. Over it, the section is
+        # refused (`scan-budget`), never skipped.
+        self._judged_chars += len(text)
+        if self._judged_chars > _JUDGE_BUDGET or (
+            self.deadline is not None and time.monotonic() >= self.deadline
+        ):
+            raise _OverBudget
         hit = _signal(text, field=False)
         if hit:
             self._hit(hit[0], _SECRET_MESSAGE[hit[0]] + f" ('{hit[1]}')")
