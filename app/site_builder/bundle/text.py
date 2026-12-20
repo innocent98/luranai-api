@@ -38,8 +38,13 @@ _NO_TEXT = re.compile(r"<(script|style|template)\b.*?(?:</\1\s*>|$)", re.IGNOREC
 _SPACE = re.compile(r"\s+")
 
 
+_RUN = re.compile(r"([^\w\s])\1{3,}")
+
+
 def _clean(text: str) -> str:
-    return _SPACE.sub(" ", text).strip()
+    """Whitespace collapsed and a run of one punctuation mark cut to three: padding ("Official ....
+    ...... GTBank") cannot push two words of a name far enough apart to land in different pieces."""
+    return _RUN.sub(r"\1\1\1", _SPACE.sub(" ", text)).strip()
 
 
 class _Reader(HTMLParser):

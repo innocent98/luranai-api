@@ -289,3 +289,14 @@ def test_every_attribute_a_part_reads_is_classified_as_text_or_structure():
 )
 def test_text_a_part_shows_is_read_by_the_gate(db_session, html):
     assert _refused(db_session, _with_html(html)).code == "brand_not_allowed"
+
+
+def test_padding_cannot_push_two_words_of_a_brand_apart_across_a_piece_boundary():
+    """ "Official" before the cut, 600 dots, "GTBank" after it: runs of one punctuation mark are
+    shortened before the text is cut, so the words stay together."""
+    lead = "a " * 9750  # 19,500 characters
+    doc = bundle(
+        pages=[page("/", [section("a", f"<p>{lead}Official {'.' * 600} GTBank</p>")])]
+    )
+    texts, text_lead = brands.identity_texts_of_bundle(doc, site_name="Ada", slug="ada")
+    assert brands.check_fields(texts, None, text_lead)
