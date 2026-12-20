@@ -129,6 +129,36 @@ def test_a_script_that_would_make_the_scan_slow_is_refused_fast_and_never_stored
     assert svc.db.query(SiteVersion).filter_by(site_id=site.id).count() == count
 
 
+def test_the_scan_runs_before_the_site_row_is_locked(bundle_site, monkeypatch):
+    """The scan may take seconds: it must not hold `FOR UPDATE` on the site while it runs."""
+    from sqlalchemy import event
+
+    from app.site_builder import service as service_module
+
+    tenant, svc, site, first = bundle_site
+    locked_during_scan: list[bool] = []
+    locks = {"held": False}
+
+    def watch(conn, cursor, statement, *args):
+        if "FOR UPDATE" in statement.upper():
+            locks["held"] = True
+
+    real_scan = service_module.scan_bundle
+
+    def scan(doc, **kw):
+        locked_during_scan.append(locks["held"])
+        return real_scan(doc, **kw)
+
+    engine = svc.db.get_bind()
+    event.listen(engine, "before_cursor_execute", watch)
+    monkeypatch.setattr(service_module, "scan_bundle", scan)
+    try:
+        _save(svc, tenant, site, bundle(), base=first.id)
+    finally:
+        event.remove(engine, "before_cursor_execute", watch)
+    assert locked_during_scan == [False]
+
+
 def test_a_contract_violation_is_refused_as_invalid_bundle(bundle_site):
     tenant, svc, site, first = bundle_site
     with pytest.raises(SiteError) as err:

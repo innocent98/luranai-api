@@ -91,6 +91,7 @@ Where a finding sits: `page` is the page path, `layout`, `css`, `js` or `bundle`
 Part 1 serves nothing and migrates nothing: revert the PR (part 2 stores and serves bundles, see below). When S3/S4 wire it, a scan or patch failure is data (`Finding`, `PatchError`), never an HTTP 500.
 
 ## Follow-ups
+- `save_bundle_version` now scans before it takes the site row lock (round 2, finding 9). `restore` and `publish` still re-scan under the lock because they read the target version inside it; the 10 s scan budget bounds the hold. Moving them needs the target read before the lock: do it if restore latency shows up.
 - Re-sync the vendored contract whenever luran-sites changes it (`python scripts/sync_site_contract.py <luran-sites>`; `SOURCE.json` now names the merged luran-sites `main` commit `8c59a28`, and the files were identical to the PR #17 branch commit used first).
 - Consider `tinycss2` and `html5lib` (the plan's choice): a browser-grade HTML5 tree builder would let the backstop go. Needs a dependency change.
 - S2 T3 must prove the CSP stops the hostile fixtures in a real browser; S3's design guide should tell the model the literal-path rule for `fetch`/`import`.
