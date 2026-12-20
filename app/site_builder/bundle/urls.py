@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 _DROPPED = re.compile(r"[\t\n\r\x00]")
 _SCHEME = re.compile(r"^([A-Za-z][A-Za-z0-9+.\-]*):")
@@ -64,8 +64,15 @@ def is_image_data_url(info: UrlInfo) -> bool:
     )
 
 
+def _climbs(path: str) -> bool:
+    """A `.` or `..` segment, however it is spelled (`%2e%2e`, `..%2f`, a backslash)."""
+    for _ in range(3):
+        path = unquote(path)
+    return any(segment in (".", "..") for segment in path.replace("\\", "/").split("/"))
+
+
 def is_frame_allowed(info: UrlInfo) -> bool:
-    if info.kind != "absolute" or info.scheme != "https":
+    if info.kind != "absolute" or info.scheme != "https" or _climbs(info.path):
         return False
     if info.host == "www.youtube-nocookie.com":
         return True

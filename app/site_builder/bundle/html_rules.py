@@ -21,10 +21,12 @@ from __future__ import annotations
 
 import html as html_lib
 import re
+import time
 import unicodedata
 from collections import Counter
 from html.parser import HTMLParser
 
+from app.site_builder._confusables import CONFUSABLES
 from app.site_builder.bundle.css_rules import scan_css
 from app.site_builder.bundle.urls import (
     IMAGE_HOSTS,
@@ -104,6 +106,17 @@ _FIELD_INPUT_TYPES_WITHOUT_TEXT = frozenset(
     {"submit", "button", "reset", "image", "checkbox", "radio", "file", "color", "range", "hidden"}
 )
 _DECLARATION = re.compile(r"<(?:\?|!\[)")
+_FORM_NAME = re.compile(r"^[a-z0-9-]{1,40}$")
+_FORM_FIELDS = frozenset({"name", "email", "phone", "message", "date", "time", "number"})
+
+
+class _TooDeep(Exception):
+    """Elements nested past the limit: the walk stops (the page is refused for it)."""
+
+
+class _OverBudget(Exception):
+    """The wall-clock allowance ran out inside the HTML walk."""
+
 
 _SECRET_TOKENS = frozenset(
     {"password", "passwd", "pwd", "pin", "cvv", "cvc", "card", "otp", "bvn", "ssn", "passcode"}
@@ -183,9 +196,14 @@ def _card_field(name: str) -> bool:
     )
 
 
+_FOLD = {code: letters for code, letters in CONFUSABLES.items() if code >= 128}
+
+
 def _plain(text: str) -> str:
-    """Accents dropped, so "contraseña" reads "contrasena"."""
-    return "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
+    """Look-alike letters read as the letters they imitate (Cyrillic "а" is "a") and accents dropped
+    ("contraseña" is "contrasena"), so a name cannot be spelled past the word lists."""
+    folded = text.translate(_FOLD)
+    return "".join(c for c in unicodedata.normalize("NFKD", folded) if not unicodedata.combining(c))
 
 
 def _signal(text: str, *, field: bool) -> tuple[str, str] | None:
@@ -258,18 +276,32 @@ class _Walker(HTMLParser):
         self._labels: list[dict] = []  # open <label> frames: {"for", "text", "controls"}
         self._label_text_for: dict[str, list[str]] = {}
         self._controls: list[tuple[str, str]] = []  # (id, tag) of every field that has an id
+        self._recent = ""  # the text just before the next field (a label that is not a <label>)
+        self._id_frames: list[tuple[int, str, list[str]]] = []  # open elements that have an id
+        self._id_text: dict[str, list[str]] = {}
+        self._labelled_by: list[str] = []  # ids named by aria-labelledby on fields
+        self._ticks = 0
+        self.deadline: float | None = None
 
     # -- HTMLParser hooks --------------------------------------------------------------------
 
     def handle_starttag(self, tag: str, attrs) -> None:
+        self._tick()
         self._open(tag, attrs)
         if tag not in _VOID:
             if tag in _IMPLIED_END and self.stack and self.stack[-1] == tag:
                 self.stack.pop()
+                self._close_id_frames()
             self.stack.append(tag)
             self.max_depth = max(self.max_depth, len(self.stack))
+            if len(self.stack) > MAX_NESTING:
+                raise _TooDeep  # nothing past this is worth reading, and each level costs more
+            ident = next((v for n, v in attrs if n == "id" and v), None)
+            if ident:
+                self._id_frames.append((len(self.stack), ident.strip(), []))
 
     def handle_startendtag(self, tag: str, attrs) -> None:
+        self._tick()
         self._open(tag, attrs)
 
     def handle_endtag(self, tag: str) -> None:
@@ -278,10 +310,30 @@ class _Walker(HTMLParser):
         if tag in self.stack:
             while self.stack and self.stack.pop() != tag:
                 pass
+            self._close_id_frames()
 
     def handle_data(self, data: str) -> None:
         for frame in self._labels:
             frame["text"].append(data)
+        for _depth, _ident, text in self._id_frames:
+            text.append(data)
+        if data.strip():
+            self._recent = " ".join(data.split())[-120:]
+
+    def _tick(self) -> None:
+        """The wall-clock stop, checked every few hundred tags."""
+        self._ticks += 1
+        if (
+            self.deadline is not None
+            and not self._ticks & 0xFF
+            and time.monotonic() >= self.deadline
+        ):
+            raise _OverBudget
+
+    def _close_id_frames(self) -> None:
+        while self._id_frames and self._id_frames[-1][0] > len(self.stack):
+            _depth, ident, text = self._id_frames.pop()
+            self._id_text.setdefault(ident, []).append(" ".join("".join(text).split()))
 
     def finish(self) -> None:
         """After the last tag: close labels left open, then read each field's label by `for`."""
@@ -290,6 +342,13 @@ class _Walker(HTMLParser):
         for ident, _tag in self._controls:
             for text in self._label_text_for.get(ident, ()):
                 self._judge_words(text)
+        while self._id_frames:
+            _depth, ident, text = self._id_frames.pop()
+            self._id_text.setdefault(ident, []).append(" ".join("".join(text).split()))
+        for ident in self._labelled_by:
+            for text in self._id_text.get(ident, ()):
+                if text:
+                    self._judge_words(text)
 
     def _close_label(self) -> None:
         frame = self._labels.pop()
@@ -351,10 +410,7 @@ class _Walker(HTMLParser):
                 {"for": (get("for") or "").strip() or None, "text": [], "controls": []}
             )
         if tag == "luran-form":
-            for source in (get("name") or "", *(get("fields") or "").replace("|", ",").split(",")):
-                word = _secret_name(source.split(":")[0])
-                if word:
-                    self._hit("secret-field-name", f"a form field named like a secret ('{word}')")
+            self._luran_form(get)
         if tag == "script":
             if "src" in names:
                 self._hit("external-script", "scripts are not allowed in sections (src found)")
@@ -380,6 +436,50 @@ class _Walker(HTMLParser):
 
         for name, value in values:
             self._url_attribute(tag, name, value, get)
+
+    def _luran_form(self, get) -> None:
+        name = (get("name") or "").strip()
+        if not _FORM_NAME.match(name):
+            self._hit(
+                "luran-part-attr",
+                "<luran-form> needs a name of 1 to 40 characters from a-z, 0-9 and '-'",
+            )
+        fields = get("fields")
+        pieces = [] if fields is None else fields.split(",")
+        for piece in pieces:
+            field = piece.strip()
+            if field.startswith("select:"):
+                options = field[len("select:") :].split("|")
+                if not all(o.strip() and len(o.strip()) <= 40 for o in options):
+                    self._hit(
+                        "luran-part-attr",
+                        "a select field needs options of 1 to 40 characters: select:a|b|c",
+                    )
+                checked = options
+            else:
+                checked = [field]
+            secret = False
+            for source in checked:
+                word = _secret_name(source)
+                if _card_field(source):
+                    hit = ("card-input", source.strip()[:30])
+                elif word:
+                    hit = ("secret-field-name", word)
+                else:
+                    hit = _signal(source, field=True)
+                if hit:
+                    secret = True
+                    self._hit(hit[0], _SECRET_MESSAGE[hit[0]] + f" ('{hit[1]}')")
+            if not secret and not field.startswith("select:") and field not in _FORM_FIELDS:
+                self._hit(
+                    "luran-part-attr",
+                    f"<luran-form> fields come from {', '.join(sorted(_FORM_FIELDS))} and "
+                    f"select:a|b|c, not {field[:30]!r}",
+                )
+        if len((get("submit") or "").strip()) > 40 or len((get("success") or "").strip()) > 160:
+            self._hit(
+                "luran-part-attr", "<luran-form> submit is at most 40 and success 160 characters"
+            )
 
     def _control(self, tag: str, get) -> None:
         kind = (get("type") or "").strip().lower()
@@ -408,6 +508,14 @@ class _Walker(HTMLParser):
         for source in (get("placeholder"), get("aria-label"), get("title")):
             if source:
                 self._judge_words(source)
+        self._labelled_by.extend((get("aria-labelledby") or "").split())
+        # Text next to a field that has no real name, or that is built for digits, is its label.
+        digits = (get("inputmode") or "").strip().lower() in ("numeric", "decimal", "tel") or (
+            tag == "input" and kind in ("number", "tel")
+        )
+        if self._recent and (digits or not (get("name") or "").strip()):
+            self._judge_words(self._recent)
+        self._recent = ""
 
     def _count_schemes(self, value: str) -> None:
         info = parse_url(value)
@@ -483,6 +591,15 @@ def _verdict(context: str, info: UrlInfo) -> Hit | None:
 # --- the backstop ----------------------------------------------------------------------------
 
 
+def _meta_refresh_near(text: str) -> bool:
+    """A `<meta ... refresh` within 2,000 characters and before the next `>` (a bounded look: an
+    unbounded `[^>]*` costs quadratic time on `<meta<meta<meta...`)."""
+    for match in re.finditer(r"<meta", text, re.IGNORECASE):
+        if "refresh" in text[match.end() : match.end() + 2000].split(">", 1)[0].lower():
+            return True
+    return False
+
+
 def _backstop(text: str, walker: _Walker) -> list[Hit]:
     hits: list[Hit] = []
     raw_tags = Counter(m.group(1).lower() for m in _RAW_TAG.finditer(text))
@@ -493,7 +610,7 @@ def _backstop(text: str, walker: _Walker) -> list[Hit]:
             hits.append(("inline-script", "a <script> the parser could not read reliably"))
         elif tag == "iframe":
             hits.append(("external-iframe", "an <iframe> the parser could not read reliably"))
-        elif tag == "meta" and re.search(r"<meta[^>]*refresh", text, re.IGNORECASE):
+        elif tag == "meta" and _meta_refresh_near(text):
             hits.append(("meta-refresh", "a meta refresh the parser could not read reliably"))
         else:
             hits.append(("forbidden-element", f"a <{tag}> the parser could not read reliably"))
@@ -516,14 +633,20 @@ def _backstop(text: str, walker: _Walker) -> list[Hit]:
     return hits
 
 
-def scan_html(markup: str) -> list[Hit]:
-    """(rule, message) pairs for one section's markup; empty when clean."""
+def scan_html(markup: str, *, deadline: float | None = None) -> list[Hit]:
+    """(rule, message) pairs for one section's markup; empty when clean. Past `deadline` (a
+    `time.monotonic()` value) it stops and reports `scan-budget`."""
     text = strip_comments(markup)
     walker = _Walker()
+    walker.deadline = deadline
     try:
         walker.feed(text)
         walker.close()
         walker.finish()
+    except _OverBudget:
+        return [("scan-budget", "the site took too long to check; make it smaller or simpler")]
+    except _TooDeep:
+        pass
     except Exception as exc:  # the parser must never decide a bundle's fate by crashing
         walker.hits.append(
             ("forbidden-element", f"markup the parser could not read ({type(exc).__name__})")

@@ -114,7 +114,7 @@ def scan_bundle(
             )
             if size > _SKIP_PARSING_ABOVE:
                 return
-        for rule, message in [*scan_html(sec.html), *scan_miner(sec.html)]:
+        for rule, message in [*scan_html(sec.html, deadline=deadline), *scan_miner(sec.html)]:
             add(rule, page, sec.id, message)
 
     if bundle.layout.header is not None:
