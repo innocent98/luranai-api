@@ -1,6 +1,8 @@
 {
- "description": "clean twin: navigation-to-this-site",
- "expected": [],
+ "description": "js-html-comment (js)",
+ "expected": [
+  "js-forbidden"
+ ],
  "bundle": {
   "version": 1,
   "meta": {
@@ -36,7 +38,7 @@
    }
   ],
   "css": "body{margin:0}",
-  "js": "location = '/thanks'; location.hash = '#top'; var p = location.pathname; open('/menu');window.open('https://example.com/a', '_blank'); document.querySelector('a').href = '#contact';",
+  "js": "var a = 1; <!-- location.href = u\n",
   "assets": []
  }
 }
