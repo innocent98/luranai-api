@@ -1,0 +1,68 @@
+# SOP: Site bundles (chat-first Site Builder, stream S1)
+
+**What shipped.** The backend half of the chat-first builder's data layer: the bundle contract as pydantic models, the static safety scan every bundle write must pass, and atomic patch application. (Part 1, this PR: `app/site_builder/bundle/`. Part 2, storage and publish, extends this SOP.) Branch `feature/bundle-storage-scan`, PRs into `develop`. No migration and no endpoint in part 1; nothing here is wired into a route yet (S3 and S4 call it).
+
+## Why
+The builder now writes each site as a **bundle**: pages of sections (HTML), one stylesheet, one script, and image slots. Model output is untrusted, and a customer site can be a phishing page, a card skimmer or a miner. The scan refuses the obvious and the simple-but-obfuscated early, with a message the model can use in its one repair turn; the renderer's CSP (`script-src 'self'`, `connect-src 'self'`, `form-action 'self'`, no `unsafe-eval`) is the enforcement that still holds if a rule has a gap. Patch ops keep an edit small and atomic, so a failed edit never leaves a half-changed site.
+
+## How
+| Piece | Decision / alternative rejected |
+|---|---|
+| Contract (`bundle/model.py`) | Built to plan 2.1 and to luran-sites' `src/bundle/schema.ts`. Structure and per-field limits are `BundleStructure`; the cross rules (duplicate ids/paths/slots, first page `/`, document tags in a section, 600 KB total) are `cross_rule_errors`, and `Bundle` = both. `validate_bundle(doc)` returns the bundle or `BundleError(code, path)` pairs exactly as the shared corpus pins them. Sizes are UTF-8 bytes (1 KB = 1024); text limits count code points; the total is the compact JSON of the parsed bundle. |
+| Parity | `scripts/sync_site_contract.py` now also vendors `bundle-v1.schema.json` and the corpus (`fixtures/bundles/**` into `tests/site_builder/bundle_corpus/`). `test_bundle_contract_parity.py`: 4 valid bundles accepted, 50 invalid ones produce exactly the expected `(code, path)` sets, and the vendored JSON Schema agrees on every structural case. |
+| Scan (`bundle/scan.py`, `html_rules.py`, `css_rules.py`, `js_rules.py`, `urls.py`) | `scan_bundle(bundle) -> list[Finding(rule, page, section_id, message)]`. No new dependency: the HTML pass uses the stdlib parser, the CSS pass is a small CSS-syntax tokenizer, the JS pass a lexical scan. `tinycss2`/`html5lib` from the plan would have needed `pyproject.toml` and lockfile edits that another stream owns; the follow-up below revisits it. |
+| HTML robustness | Parsers disagree with browsers (comments, `<![CDATA[`, `/` between attributes). Each section is read twice: structurally, and by a raw **backstop** that counts dangerous tokens (`<script`, `<iframe`, `on*=`, `javascript:`, `data:`, form targets, `type=password`) after removing comments the way a browser does; if the raw count exceeds what the parser accounted for, the section is refused. The backstop can only add findings. |
+| URLs | Read as a browser reads them: tabs, newlines and NULs dropped, control characters trimmed, backslash is a slash, entities decoded, userinfo tricks (`https://res.cloudinary.com@evil.test`) resolved to the real host. |
+| Patch (`bundle/patch.py`) | `apply_patch(bundle, patch) -> Bundle`: works on a deep copy, applies ops in order, then validates the result and scans it. Any failure raises `PatchError` and nothing else happens (the input is never touched). |
+
+## What the scan checks (rule list)
+| Rule | Fires on |
+|---|---|
+| `password-input` | `<input type=password>` (any case, entity-encoded too) |
+| `card-input` | a control whose `name`/`autocomplete` is a card field (`cc-*`, `cardnumber`, `credit-card*`, `card-cvv`...) |
+| `secret-field-name` | a control (or a `<luran-form>` `name`/`fields` entry) named like a secret: password, pin, cvv, cvc, card, otp, bvn, ssn, passcode (matched on whole words, so `shipping`, `spinner`, `classname` pass) |
+| `inline-script`, `external-script` | any `<script>`; with `src` it is `external-script` |
+| `event-handler-attr` | any `on*` attribute; SVG `<animate>`/`<set>` targeting `on*` or `href` |
+| `external-iframe` | `<iframe>` that is not `https://www.youtube-nocookie.com/...` or `https://www.google.com/maps/...`; any `srcdoc` |
+| `form-action-external` | `action`/`formaction` that is absolute or protocol-relative |
+| `meta-refresh` | `<meta http-equiv=refresh>` |
+| `javascript-url` | `javascript:` or `vbscript:` in any URL attribute, `style` or stylesheet |
+| `data-url` | `data:` other than `data:image/*` under 20 KB in a resource (`img src`, CSS `url()`); `blob:`, `filesystem:` |
+| `svg-use-external` | `<use href>` that is not same-site |
+| `unknown-luran-element` | a `luran-*` tag outside the eight parts of plan 2.3 |
+| `css-import` | any `@import` (escapes decoded: `@\69mport`) |
+| `css-url-external` | `url()` (or a string inside `image-set()`/`src()`) outside same-origin, `res.cloudinary.com` (https) and Google Fonts hosts |
+| `js-forbidden` | `eval`; `new Function`/`Function(`; `.constructor(`; `document.cookie`; computed access on `document`/`window`/`globalThis`/`self`/`top`; `document.write`; `WebSocket`; `XMLHttpRequest`; `EventSource`; `sendBeacon`; `WebAssembly`; `importScripts`; string timers; `createElement` of script/iframe/object/embed/base/link; `fetch(` or `import(` unless the argument is a literal `/_luran/...` path (every occurrence of the word must be such a call, so aliasing fails); storage unless the key is the literal `luran-cart`; navigating to an absolute URL |
+| `crypto-miner` | known miner signatures in the script, stylesheet or markup |
+| `size-limit` | section html, css, js or the whole bundle over its cap (a section more than twice the cap is refused without being parsed) |
+| `nesting-depth` | more than 40 open elements |
+| *additions to the plan's list* | `forbidden-element` (`html head body style link base object embed applet frame frameset meta xmp plaintext listing noembed noframes portal` in a section: they change how the rest parses or load code), `external-resource` (an `img`/`source`/`video` source that is not same-origin or Cloudinary: images must use `data-slot` or an upload), `unsafe-url-scheme` (`ftp:`, `file:`, `intent:`... in a link), `css-legacy-script` (`expression()`, `-moz-binding`, `behavior`) |
+
+Where a finding sits: `page` is the page path, `layout`, `css`, `js` or `bundle`; `section_id` is set for markup. A section fault is reported against its section; a hostile fixture is refused with exactly its own rule.
+
+## What the scan does not prove (read before relying on it)
+- It is lexical, not a sandbox. `window['ev'+'al']` and `document[k]` are refused as computed access, but JavaScript has endless ways to hide a call; **the CSP is the enforcement** (no `unsafe-eval`, `connect-src 'self'`, `form-action 'self'`, `default-src 'none'`). Test the renderer's CSP against the hostile fixtures (S2 T3).
+- `document tags` (`<script>`, `<style>`, `<head>`, `<body>`, `<html>`) are already a **contract error** (`html_forbidden_tag`), so on the normal path the contract refuses them before the scan runs; the scan's `inline-script`/`external-script`/`forbidden-element` rules are a second wall for a bundle built without validation, and in a patch they surface as `invalid_bundle`.
+- A comment is never scanned for markup (a browser ignores it), but a literal `<script` inside a comment or a `<textarea>` is refused anyway (the raw backstop errs towards refusing).
+- Prose that contains a rule's words is fine (`JavaScript: the good parts`), but code samples shown in a page (`&lt;button onclick=...&gt;`) can trip the handler backstop: the model has to describe them instead.
+- Field names are matched as words. A field named `business-card` is refused (`card`); `pincode` is not (`pin` is a whole word only).
+
+## Patch application: error codes
+`missing_section`, `missing_page`, `duplicate_id` (ids are unique across layout and every page), `duplicate_page`, `bad_reorder` (must be a permutation of the page's sections), `last_page` (the home page cannot be removed), `last_section` (a page keeps at least one section), `too_many_ops` (more than 40), `empty_patch`, `invalid_bundle` (the result breaks the contract, for example 13 pages), `unsafe_bundle` (the result fails the scan; `PatchError.findings` lists them). `PatchError.op_index` says which op failed. `set_layout` distinguishes an absent part (unchanged) from `null` (removed).
+
+## What's involved
+- New: `app/site_builder/bundle/{__init__,model,urls,css_rules,js_rules,html_rules,scan,patch}.py`.
+- Changed: `scripts/sync_site_contract.py` (also vendors the bundle schema and corpus), `app/site_builder/contract/SOURCE.json`, new `app/site_builder/contract/schema/bundle-v1.schema.json`, `tests/site_builder/bundle_corpus/` (vendored, never hand-edited).
+- Tests: `tests/site_builder/test_bundle_{model,contract_parity,scan,scan_urls,scan_css,scan_js,patch}.py`; fixtures `tests/site_builder/fixtures/hostile_bundles/*.json` (hostile, one rule each, `expected` lists exactly the rule) and `fixtures/clean_bundles/` (4 clean sites and the clean twins), written by `python -m tests.site_builder.make_bundle_fixtures`.
+
+## Verification
+- `ruff check app/` and `black --check app/` clean (the CI commands, pinned toolchain).
+- The bundle tests (about 460) pass locally: every hostile fixture is refused with exactly its rule, every clean twin and the 4 corpus sites pass with no findings, 54 corpus parity cases match, patch ops are atomic and pure. CI runs the full suite.
+
+## Operate / roll back
+Nothing is served yet and nothing is migrated: revert the PR. When S3/S4 wire it, a scan or patch failure is data (`Finding`, `PatchError`), never an HTTP 500.
+
+## Follow-ups
+- Re-sync the vendored contract from `luran-sites` `main` (or tag) once S2's PR merges, so `SOURCE.json` names a merged commit (files are expected to be identical).
+- Consider `tinycss2` and `html5lib` (the plan's choice): a browser-grade HTML5 tree builder would let the backstop go. Needs a dependency change.
+- S2 T3 must prove the CSP stops the hostile fixtures in a real browser; S3's design guide should tell the model the literal-path rule for `fetch`/`import`.
