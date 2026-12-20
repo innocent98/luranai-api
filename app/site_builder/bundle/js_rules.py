@@ -57,7 +57,7 @@ from app.site_builder.bundle.css_rules import BIDI_CONTROLS
 
 _LANGUAGE = Language(tsjs.language())
 
-PARSE_SECONDS = 2.0
+PARSE_SECONDS = 1.0
 _MAX_NODES = 400_000
 _CHECK_EVERY = 1024
 _MAX_EXPR_DEPTH = 200
