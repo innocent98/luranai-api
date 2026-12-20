@@ -452,3 +452,20 @@ def test_deep_nesting_stops_the_walk_instead_of_costing_quadratic_time(markup):
     started = time.perf_counter()
     assert "nesting-depth" in {rule for rule, _ in scan_html(markup)}
     assert time.perf_counter() - started < 0.5
+
+
+def test_repeated_ids_and_labelledby_references_cannot_multiply_the_work():
+    from app.site_builder.bundle.html_rules import scan_html
+
+    markup = "<b id=a>x</b>" * 8000 + "<input name=n aria-labelledby=a>" * 3000
+    started = time.perf_counter()
+    scan_html(markup)
+    assert time.perf_counter() - started < 1.0
+    many = "<label for=a>x</label>" * 5000 + "<input id=a name=n>" * 5000
+    started = time.perf_counter()
+    scan_html(many)
+    assert time.perf_counter() - started < 1.0
+    refs = "<input name=n aria-labelledby='" + "a " * 20000 + "'>"
+    started = time.perf_counter()
+    scan_html("<b id=a>x</b>" + refs)
+    assert time.perf_counter() - started < 1.0

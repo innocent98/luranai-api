@@ -274,12 +274,13 @@ class _Walker(HTMLParser):
         self.stack: list[str] = []
         self.max_depth = 0
         self._labels: list[dict] = []  # open <label> frames: {"for", "text", "controls"}
-        self._label_text_for: dict[str, list[str]] = {}
+        self._label_text_for: dict[str, dict[str, None]] = {}  # distinct texts only
         self._controls: list[tuple[str, str]] = []  # (id, tag) of every field that has an id
         self._recent = ""  # the text just before the next field (a label that is not a <label>)
         self._id_frames: list[tuple[int, str, list[str]]] = []  # open elements that have an id
-        self._id_text: dict[str, list[str]] = {}
-        self._labelled_by: list[str] = []  # ids named by aria-labelledby on fields
+        self._id_text: dict[str, dict[str, None]] = {}  # distinct texts only
+        self._labelled_by: dict[str, None] = {}  # ids named by aria-labelledby on fields
+        self._judged: set[str] = set()
         self._ticks = 0
         self.deadline: float | None = None
 
@@ -332,19 +333,20 @@ class _Walker(HTMLParser):
 
     def _close_id_frames(self) -> None:
         while self._id_frames and self._id_frames[-1][0] > len(self.stack):
-            _depth, ident, text = self._id_frames.pop()
-            self._id_text.setdefault(ident, []).append(" ".join("".join(text).split()))
+            self._keep_id_text(*self._id_frames.pop()[1:])
+
+    def _keep_id_text(self, ident: str, text: list[str]) -> None:
+        self._id_text.setdefault(ident, {})[" ".join("".join(text).split())[:500]] = None
 
     def finish(self) -> None:
         """After the last tag: close labels left open, then read each field's label by `for`."""
         while self._labels:
             self._close_label()
-        for ident, _tag in self._controls:
+        for ident in dict.fromkeys(ident for ident, _tag in self._controls):
             for text in self._label_text_for.get(ident, ()):
                 self._judge_words(text)
         while self._id_frames:
-            _depth, ident, text = self._id_frames.pop()
-            self._id_text.setdefault(ident, []).append(" ".join("".join(text).split()))
+            self._keep_id_text(*self._id_frames.pop()[1:])
         for ident in self._labelled_by:
             for text in self._id_text.get(ident, ()):
                 if text:
@@ -356,11 +358,15 @@ class _Walker(HTMLParser):
         if not text:
             return
         if frame["for"]:
-            self._label_text_for.setdefault(frame["for"], []).append(text)
+            self._label_text_for.setdefault(frame["for"], {})[text[:500]] = None
         if frame["controls"]:
             self._judge_words(text)
 
     def _judge_words(self, text: str) -> None:
+        text = text[:500]
+        if text in self._judged:  # the same words repeated cost nothing more
+            return
+        self._judged.add(text)
         hit = _signal(text, field=False)
         if hit:
             self._hit(hit[0], _SECRET_MESSAGE[hit[0]] + f" ('{hit[1]}')")
@@ -508,7 +514,8 @@ class _Walker(HTMLParser):
         for source in (get("placeholder"), get("aria-label"), get("title")):
             if source:
                 self._judge_words(source)
-        self._labelled_by.extend((get("aria-labelledby") or "").split())
+        for ref in (get("aria-labelledby") or "").split()[:20]:
+            self._labelled_by[ref] = None
         # Text next to a field that has no real name, or that is built for digits, is its label.
         digits = (get("inputmode") or "").strip().lower() in ("numeric", "decimal", "tel") or (
             tag == "input" and kind in ("number", "tel")
