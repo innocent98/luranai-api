@@ -511,3 +511,15 @@ def test_hidden_selectors_still_find_classes_and_ids():
 
     css = "@media (min-width:1px){.h,.g > #i{display : none}} .ok{opacity:.5} .z{font-size:0 !important}"
     assert hidden_selectors(css) == (frozenset({"h", "g", "z"}), frozenset({"i"}))
+
+
+@pytest.mark.parametrize(
+    ("html", "css"),
+    [
+        ("GT<span class=Hidden>x</span>Bank Login", ".Hidden{display:none}"),
+        ("GT<span class=hidden>x</span>Bank Login", ".HIDDEN{display:none}"),
+        ("GT<span id=Hid>x</span>Bank Login", "#hid{font-size:0}"),
+    ],
+)
+def test_class_and_id_names_are_matched_whatever_their_case(html, css):
+    assert _gate(html, css=css)

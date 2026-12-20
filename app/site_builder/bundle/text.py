@@ -110,7 +110,7 @@ def hidden_selectors(css: str) -> tuple[frozenset[str], frozenset[str]]:
     `font-size:0`, `opacity:0`, transparent colour, pushed off screen). Every class and id in the
     selector counts, a wider net than the browser's: it is only used for an extra read. One pass over
     the same tokens the scan reads."""
-    classes: set[str] = set()
+    classes: set[str] = set()  # lower case: the tokenizer lowers names, and a wider net is fine
     ids: set[str] = set()
     selector_classes: list[str] = []
     selector_ids: list[str] = []
@@ -182,9 +182,13 @@ class _Reader(HTMLParser):
         for name, value in attrs:
             if name == "hidden" or (name == "style" and value and _HIDING.search(value)):
                 return True
-            if name == "class" and value and self._hidden_classes.intersection(value.split()):
+            if (
+                name == "class"
+                and value
+                and self._hidden_classes.intersection(value.lower().split())
+            ):
                 return True
-            if name == "id" and value and value.strip() in self._hidden_ids:
+            if name == "id" and value and value.strip().lower() in self._hidden_ids:
                 return True
         return False
 
