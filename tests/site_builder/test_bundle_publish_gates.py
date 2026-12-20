@@ -320,3 +320,99 @@ def test_leet_symbols_and_initials_still_read_as_before():
     )
     assert any("p@ypa1" in (v or "") for v in texts.values())
     assert any("F.I.R.S" in (v or "") for v in texts.values())
+
+
+# === Round 2 (Opus review): impersonation words near a brand, and text the reader missed =============
+
+
+def _gate(html, *, css=""):
+    doc = bundle(pages=[page("/", [section("hero", html)])], css=css)
+    texts, lead = brands.identity_texts_of_bundle(doc, site_name="Ada", slug="ada")
+    return brands.check_fields(texts, None, lead)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "GTBank Internet Banking Login",
+        "GTBank Online Banking",
+        "Login to GTBank",
+        "Sign in to Paystack",
+        "Opay Wallet Sign In",
+        "PayPal Account Sign In",
+        "Verify your GTBank account",
+        "Zenith Bank Mobile Banking",
+        "Log in to your Flutterwave dashboard",
+    ],
+)
+def test_an_impersonation_word_within_a_few_tokens_of_a_financial_brand_is_refused(text):
+    assert _gate(f"<h1>{text}</h1>")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "We accept Paystack",
+        "Pay with GTBank transfer",
+        "Pay to our GTBank account: 0123456789",
+        "Secure checkout powered by Paystack",
+        "Refunds are processed through Paystack within 3 days",
+        "Order on WhatsApp",
+        "Sign in with Google",
+        "Sign in to see your orders. Pay with Paystack at checkout.",
+        "Track your parcel: we ship with DHL",
+        "Opay and Palmpay transfers welcome",
+    ],
+)
+def test_ordinary_payment_and_channel_copy_is_still_fine(text):
+    assert _gate(f"<p>{text}</p>") == []
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        '<div style="display:inline">GT</div><div style="display:inline">Bank</div> Login',
+        "<span>GT</span><div>Bank</div><div>Login</div>",
+        "GT<ins></ins>Bank Login",
+        "GT<span hidden>x</span>Bank Login",
+        '<span style="display:none">zzz</span>GT<span style="visibility:hidden">q</span>Bank Login',
+        "<template><h1>Official GTBank Login</h1></template>",
+        '<p data-x="Official GTBank Login" class="t"></p>',
+    ],
+)
+def test_text_a_visitor_sees_but_the_reader_missed_is_now_read(html):
+    assert _gate(html)
+
+
+def test_css_generated_text_is_read():
+    for css in (
+        "h1::before{content:'GTBank Login'}",
+        'h1::after { content : "Official" " GTBank" }',
+        "h1::before{content:'\\47 Tbank Login'}",
+        "h1::before{content:'GT\\000042ank Login'}",
+    ):
+        assert _gate("<h1>x</h1>", css=css), css
+    assert _gate(
+        '<p data-x="Official GTBank Login" class="t">x</p>', css="p::before{content:attr(data-x)}"
+    )
+    assert _gate(
+        '<h1 style="--x:1" class=a>x</h1>', css=".a::before{content:'Sign in to Paystack'}"
+    )
+    assert _gate("<h1 style=\"content:'Sign in to Paystack'\">x</h1>")
+
+
+def test_ordinary_css_content_and_hidden_text_are_fine():
+    assert (
+        _gate("<p>Hello</p>", css="p::before{content:'\\2022 ';} a::after{content:attr(href)}")
+        == []
+    )
+    assert (
+        _gate("<p>Open<span hidden> now</span> daily</p><template><p>Add to cart</p></template>")
+        == []
+    )
+    assert _gate("<p>We accept Paystack</p>", css="p::before{content:'Pay safely: '}") == []
+
+
+def test_hidden_text_is_still_read_on_its_own_too():
+    assert _gate("<p hidden>Official GTBank Login</p>")
+    assert _gate('<p style="display:none">Sign in to Paystack</p>')
