@@ -57,6 +57,7 @@ RULES = (
     "editable-region",
     "luran-part-attr",
     "luran-part-in-form",
+    "bidi-override",
 )
 MAX_FINDINGS = 200
 # Wall-clock allowance for one scan. The lexers and the HTML walk are bounded by their own budgets, so
