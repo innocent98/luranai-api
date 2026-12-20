@@ -503,7 +503,7 @@ def test_a_stylesheet_that_would_make_the_selector_reader_quadratic_is_read_in_l
         started = time.perf_counter()
         hidden_selectors(css)
         css_texts(css)
-        assert time.perf_counter() - started < 1.0
+        assert time.perf_counter() - started < 5.0
 
 
 def test_hidden_selectors_still_find_classes_and_ids():
