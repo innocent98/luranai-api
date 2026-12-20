@@ -50,7 +50,7 @@ from uuid import UUID
 
 from app.core.config import settings
 from app.site_builder._confusables import CONFUSABLES
-from app.site_builder.bundle.text import visible_texts
+from app.site_builder.bundle.text import css_texts, visible_texts
 
 MAX_TEXT = 1000  # texts up to this long are cached whole; longer ones are scanned uncached
 MAX_SCANNED = 20_000  # characters scanned per text (every schema field is far shorter)
@@ -118,6 +118,15 @@ EXTRA_WORDS = (
     pin otp bvn reactivate
     """.split()
     )
+)  # fmt: skip
+# Within a few words of a bank, payment service or regulator (not just beside it): "Login to GTBank",
+# "Sign in to your Paystack account". Strong words only: "refund", "secure", "account" or "tracking"
+# are ordinary in "pay to our GTBank account", "secure checkout by Paystack", "refunds via Paystack".
+NEAR_DISTANCE = 4
+NEAR_WORDS = frozenset("login logon signin verify verification portal".split())
+NEAR_PAIRS = frozenset(
+    {("sign", "in"), ("log", "in"), ("sign", "on"), ("log", "on")}
+    | {(a, "banking") for a in ("internet", "online", "mobile", "digital")}
 )  # fmt: skip
 # BVN / OTP style words that, with a financial brand anywhere in the site, read as phishing.
 SITE_WORDS = frozenset("bvn otp pin reactivate reactivation unblock".split())
@@ -253,6 +262,8 @@ _BEFORE = {_canon(w) for w in BEFORE_WORDS}
 _LEAD_AFTER = {_canon(w) for w in LEAD_AFTER_WORDS}
 _BARE = {_canon(w) for w in BARE_WORDS}
 _SITE = {_canon(w) for w in SITE_WORDS}
+_NEAR = {_canon(w) for w in NEAR_WORDS}
+_NEAR_PAIRS = {(_canon(a), _canon(b)) for a, b in NEAR_PAIRS}
 _PIECES: set[str] = (
     {_canon(w) for w in EXTRA_WORDS}
     | {_CANON[b] for b in _DISGUISABLE}
@@ -330,6 +341,19 @@ def _is_bare(tokens: list[str], occ: _Occurrence) -> bool:
     return all(w in _BARE for w in tokens[: occ.start] + tokens[occ.end :])
 
 
+def _near_login(tokens: list[str], occ: _Occurrence) -> bool:
+    """A sign-in or verification word (or "internet banking") within `NEAR_DISTANCE` words of a brand."""
+    for window in (
+        tokens[max(0, occ.start - NEAR_DISTANCE) : occ.start],
+        tokens[occ.end : occ.end + NEAR_DISTANCE],
+    ):
+        if any(word in _NEAR for word in window):
+            return True
+        if any(pair in _NEAR_PAIRS for pair in zip(window, window[1:], strict=False)):
+            return True
+    return False
+
+
 def _occurrence_hit(tokens: list[str], occ: _Occurrence, lead: bool) -> bool:
     kind = _CLASS[occ.brand]
     before = tokens[occ.start - 1] if occ.start > 0 else None
@@ -337,6 +361,8 @@ def _occurrence_hit(tokens: list[str], occ: _Occurrence, lead: bool) -> bool:
     if before in _BEFORE:
         return True
     if after is not None and (after in _AFTER or (kind == _G and after in _AFTER_GOV)):
+        return True
+    if occ.brand in FINANCIAL and _near_login(tokens, occ):
         return True
     if lead:
         if kind in (_D, _G) and _is_bare(tokens, occ):
@@ -557,6 +583,10 @@ def identity_texts_of_bundle(
     for a, slot in enumerate(bundle.get("assets") or []):
         if isinstance(slot, dict):
             out[f"image {a + 1} description"] = _label(slot.get("alt"))
+    css = bundle.get("css")
+    if isinstance(css, str):
+        for n, text in enumerate(css_texts(css), start=1):
+            out[f"stylesheet text {n}"] = text
     if overflow:
         out["the rest of the page text"] = "\n".join(overflow)
     return _within_scan_limit(out, lead)

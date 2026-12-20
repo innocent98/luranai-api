@@ -4,8 +4,16 @@ Used by the identity gate (`brands.identity_texts_of_bundle`). Pure: no database
 
 Inline tags (`<b>`, `<span>`, `<a>` ...) do not break a text, so "Pay<b>pal</b>" reads "Paypal", which is
 what a visitor sees; every other tag ends the text before it. Comments, scripts and styles are not read
-(a browser does not show them). Attributes a visitor or a screen reader meets are read: `alt`, `title`,
-`aria-label`, `placeholder`, `value`, `label`, and the label-like attributes of Luran's own elements.
+(a browser does not show them); a `<template>` is, because a script can clone it onto the page.
+Attributes a visitor or a screen reader meets are read: `alt`, `title`, `aria-label`, `placeholder`,
+`value`, `label`, every `data-*` (CSS `content: attr(data-x)` shows them) and the label-like attributes
+of Luran's own elements. Text a stylesheet draws (`content: "..."`, escapes decoded) is read too
+(`css_texts`).
+
+Two further reads of the same markup: one with hidden elements (`hidden`, `display:none`,
+`visibility:hidden`) left out, so text hidden between the halves of a name cannot keep them apart
+("GT<span hidden>x</span>Bank"); and one that joins neighbouring blocks that are short single words
+("GT" / "Bank" in two divs a stylesheet shows side by side). They only add texts to check.
 
 A second, tag-stripping read is added only when it holds words the parser's read does not (a parser/
 browser difference such as a malformed comment): it can only add text to check, never hide any.
@@ -17,13 +25,13 @@ import html
 import re
 from html.parser import HTMLParser
 
-from app.site_builder.bundle.html_rules import strip_comments
+from app.site_builder.bundle.html_rules import _VOID, strip_comments
 
 _INLINE = frozenset(
-    "a abbr b bdi bdo big cite code data dfn em font i kbd mark nobr q s samp small span strike "
-    "strong sub sup time tt u var wbr".split()
+    "a abbr acronym b bdi bdo big cite code data del dfn em font i ins kbd label mark nobr output q "
+    "rp rt ruby s samp slot small span strike strong sub sup time tt u var wbr".split()
 )
-_SKIP_TEXT = frozenset({"script", "style", "template"})
+_SKIP_TEXT = frozenset({"script", "style"})
 _ATTRS = ("alt", "title", "aria-label", "aria-description", "placeholder", "value", "label")
 # What each Luran part shows or posts (plan 2.3), by kind. `PART_ATTRIBUTES` (html_rules) lists every
 # attribute a part may carry; a test fails when one is in neither set, so a new text attribute cannot
@@ -34,7 +42,15 @@ PART_TEXT_ATTRS = frozenset(
 PART_STRUCTURAL_ATTRS = frozenset({"layout", "limit", "cta", "zoom"})
 _WORD = re.compile(r"\w+", re.UNICODE)
 _TAG = re.compile(r"<[^>]*>")
-_NO_TEXT = re.compile(r"<(script|style|template)\b.*?(?:</\1\s*>|$)", re.IGNORECASE | re.DOTALL)
+_NO_TEXT = re.compile(r"<(script|style)\b.*?(?:</\1\s*>|$)", re.IGNORECASE | re.DOTALL)
+_HIDDEN_STYLE = re.compile(r"display\s*:\s*none|visibility\s*:\s*hidden", re.IGNORECASE)
+_CSS_COMMENT = re.compile(r"/\*.*?(?:\*/|$)", re.DOTALL)
+_CSS_CONTENT = re.compile(r"(?<![\w-])content\s*:\s*([^;}]*)", re.IGNORECASE)
+_CSS_STRING = re.compile(r"\"((?:[^\"\\\n]|\\.)*)\"|'((?:[^'\\\n]|\\.)*)'", re.DOTALL)
+_CSS_ESCAPE = re.compile(r"\\(?:([0-9a-fA-F]{1,6})[ \t\n\r\f]?|(.))", re.DOTALL)
+_MAX_CSS_TEXTS = 500
+_MAX_JOINED = 2000
+_FRAGMENT = 12
 _SPACE = re.compile(r"\s+")
 
 
@@ -49,12 +65,42 @@ def _clean(text: str) -> str:
     return _SPACE.sub(" ", _RUN.sub(" ", text)).strip()
 
 
+def _unescape_css(value: str) -> str:
+    def one(match: re.Match[str]) -> str:
+        if match.group(1):
+            code = int(match.group(1), 16)
+            return chr(code) if 0 < code <= 0x10FFFF and not 0xD800 <= code <= 0xDFFF else "\ufffd"
+        return "" if match.group(2) == "\n" else match.group(2)
+
+    return _CSS_ESCAPE.sub(one, value)
+
+
+def css_texts(css: str) -> list[str]:
+    """The strings of every `content:` declaration (comments removed, escapes decoded, adjacent
+    strings joined as a browser draws them): text a stylesheet puts on the page."""
+    out: list[str] = []
+    for match in _CSS_CONTENT.finditer(_CSS_COMMENT.sub("", css)):
+        strings = [
+            m.group(1) if m.group(1) is not None else m.group(2)
+            for m in _CSS_STRING.finditer(match.group(1))
+        ]
+        text = _clean(_unescape_css("".join(strings)))
+        if text:
+            out.append(text)
+        if len(out) >= _MAX_CSS_TEXTS:
+            break
+    return out
+
+
 class _Reader(HTMLParser):
-    def __init__(self) -> None:
+    def __init__(self, *, drop_hidden: bool = False) -> None:
         super().__init__(convert_charrefs=True)
         self.blocks: list[str] = []
         self._buf: list[str] = []
         self._skip = 0
+        self._drop_hidden = drop_hidden
+        self._hidden = 0
+        self._open: list[tuple[str, bool]] = []
 
     def _flush(self) -> None:
         text = _clean("".join(self._buf))
@@ -63,30 +109,54 @@ class _Reader(HTMLParser):
             self.blocks.append(text)
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self._begin(tag, attrs, push=True)
+
+    def _begin(self, tag: str, attrs: list[tuple[str, str | None]], *, push: bool) -> None:
         if tag not in _INLINE:
             self._flush()
         if tag in _SKIP_TEXT:
             self._skip += 1
+        hidden = self._drop_hidden and any(
+            name == "hidden" or (name == "style" and value and _HIDDEN_STYLE.search(value))
+            for name, value in attrs
+        )
+        if self._hidden == 0 and not hidden:
+            self._attribute_texts(tag, attrs)
+        if push and tag not in _VOID:
+            self._open.append((tag, hidden))
+            self._hidden += hidden
+
+    def _attribute_texts(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         names = _ATTRS + (tuple(PART_TEXT_ATTRS) if tag.startswith("luran-") else ())
         for name, value in attrs:
-            if name in names and value and value.strip():
+            if not value or not value.strip():
+                continue
+            if name == "style":
+                self.blocks.extend(css_texts(value))
+            elif name in names or name.startswith("data-"):
                 text = re.sub(r"[|,:]", " ", value) if name == "fields" else value
                 cleaned = _clean(text)
                 if cleaned:
                     self.blocks.append(cleaned)
 
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        self.handle_starttag(tag, attrs)
+        self._begin(tag, attrs, push=False)
         self.handle_endtag(tag)
 
     def handle_endtag(self, tag: str) -> None:
         if tag in _SKIP_TEXT and self._skip:
             self._skip -= 1
+        if any(name == tag for name, _ in self._open):
+            while self._open:
+                name, hidden = self._open.pop()
+                self._hidden -= hidden
+                if name == tag:
+                    break
         if tag not in _INLINE:
             self._flush()
 
     def handle_data(self, data: str) -> None:
-        if not self._skip:
+        if not self._skip and not self._hidden:
             self._buf.append(data)
 
     def close(self) -> None:
@@ -94,14 +164,36 @@ class _Reader(HTMLParser):
         self._flush()
 
 
-def visible_texts(markup: str) -> list[str]:
-    """The distinct text blocks of a section, in order (attribute texts included)."""
-    reader = _Reader()
+def _joined(blocks: list[str]) -> list[str]:
+    """Short single-word blocks run together with what follows ("GT", "Bank", "Login"): once without
+    spaces and once with, for every run of up to four blocks that starts on a fragment."""
+    out: list[str] = []
+    for i, block in enumerate(blocks[:_MAX_JOINED]):
+        if " " in block or len(block) > _FRAGMENT:
+            continue
+        for size in (2, 3, 4):
+            run = blocks[i : i + size]
+            if len(run) < size:
+                break
+            out.append("".join(run))
+            out.append(" ".join(run))
+    return out
+
+
+def _blocks_of(markup: str, *, drop_hidden: bool) -> list[str]:
+    reader = _Reader(drop_hidden=drop_hidden)
     reader.feed(markup)
     reader.close()
+    return reader.blocks
+
+
+def visible_texts(markup: str) -> list[str]:
+    """The distinct text blocks of a section, in order (attribute and stylesheet texts included)."""
+    everything = _blocks_of(markup, drop_hidden=False)
+    visible = _blocks_of(markup, drop_hidden=True)
     seen: set[str] = set()
     out: list[str] = []
-    for block in reader.blocks:
+    for block in [*everything, *visible, *_joined(everything), *_joined(visible)]:
         if block not in seen:
             seen.add(block)
             out.append(block)

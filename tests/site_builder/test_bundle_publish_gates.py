@@ -100,7 +100,7 @@ def test_the_site_name_and_address_are_read(db_session):
         ('<input type="submit" value="Opay Verify Center">', "section"),
         ("<h2>Pay<span>pal</span> Login</h2>", "section"),
         ("<h2>Pay<b>pa</b><i>l</i> Official</h2>", "section"),
-        ('<luran-form name="GTBank Login" fields="email"></luran-form>', "section"),
+        ('<luran-form name="gtbank-login" fields="email"></luran-form>', "section"),
         ("<h2>PayPaI Official Verification</h2>", "section"),
         (
             "<!-- x --!><h2>Official GTBank Login</h2>",
