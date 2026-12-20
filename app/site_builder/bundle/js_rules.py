@@ -134,6 +134,8 @@ _DENY: dict[str, str] = {
             "Audio",
             "RTCPeerConnection",
             "WebTransport",
+            "fetchLater",
+            "FontFace",
         ),
         _NET,
     ),
@@ -161,6 +163,14 @@ _DENY: dict[str, str] = {
             "getAttributeNode",
             "getAttributeNodeNS",
             "attributes",
+            "attributeStyleMap",
+            "styleMap",
+            "adoptedStyleSheets",
+            "styleSheets",
+            "CSSStyleSheet",
+            "insertRule",
+            "addRule",
+            "replaceSync",
         ),
         _MARKUP,
     ),
@@ -172,6 +182,8 @@ _DENY: dict[str, str] = {
             "defaultView",
             "contentWindow",
             "contentDocument",
+            "credentials",
+            "PasswordCredential",
         ),
         _DISGUISE,
     ),
@@ -388,7 +400,7 @@ def _refused_key(name: str) -> bool:
         name in _DENY
         or name in _RESTRICTED
         or name in _STORAGE
-        or name == "constructor"
+        or name in ("constructor", "style", "Math", "Object")
         or name in _BARE_DENY
     )
 
@@ -483,7 +495,13 @@ class _Walk:
                 and time.monotonic() > self.deadline
             ):
                 raise ScanBudgetExceeded
-            self.visit(node, cursor.field_name, stack[-1] if stack else None, chain)
+            self.visit(
+                node,
+                cursor.field_name,
+                stack[-1] if stack else None,
+                stack[-2] if len(stack) > 1 else None,
+                chain,
+            )
             if cursor.goto_first_child():
                 stack.append(node)
                 if node.type in _SCOPES and node.id != root.id:
@@ -499,10 +517,17 @@ class _Walk:
                 if done.type in _SCOPES and done.id != root.id:
                     chain = saved.pop()
 
-    def visit(self, node: Node, field: str | None, parent: Node | None, chain: object) -> None:
+    def visit(
+        self,
+        node: Node,
+        field: str | None,
+        parent: Node | None,
+        grand: Node | None,
+        chain: object,
+    ) -> None:
         kind = node.type
         if kind in _NAME_NODES:
-            self.name(node, kind, field, parent)
+            self.name(node, kind, field, parent, grand)
         elif kind == "call_expression":
             self.call(node)
         elif kind == "subscript_expression":
@@ -553,7 +578,9 @@ class _Walk:
 
     # -- names
 
-    def name(self, node: Node, kind: str, field: str | None, parent: Node | None) -> None:
+    def name(
+        self, node: Node, kind: str, field: str | None, parent: Node | None, grand: Node | None
+    ) -> None:
         text = _text(node)
         if "\\" in text:
             self.add("a \\u escape in a name can spell a word the scan looks for")
@@ -569,8 +596,9 @@ class _Walk:
             )
             if not is_class_constructor:
                 self.add(f"'constructor' is not allowed in a site script ({_CODE})")
-        elif text == "Object":
-            # only `Object.x`: an alias (`const O = Object`) would hide `O.entries(window)`
+        elif text in ("Object", "Math"):
+            # only `Object.x` / `Math.x`: an alias (`const O = Object`, `const M = Math`) would hide
+            # `O.entries(window)` or `M.floor = () => 'open'` from the checks that look for them
             as_object = (
                 kind == "identifier"
                 and parent is not None
@@ -578,7 +606,9 @@ class _Walk:
                 and field == "object"
             )
             if not as_object:
-                self.add(f"'Object' may only be used as Object.<method> ({_CODE})")
+                self.add(f"'{text}' may only be used as {text}.<member> ({_CODE})")
+        elif text == "style":
+            self.style_name(node, kind, parent, grand)
         elif text in ("entries", "values") and kind == "property_identifier":
             owner = parent.child_by_field_name("object") if parent is not None else None
             if owner is not None and owner.type == "identifier" and _text(owner) == "Object":
@@ -590,6 +620,25 @@ class _Walk:
                 self.add(_RESTRICTED[text])
         elif text in _STORAGE and node.id not in self.approved:
             self.add(_STORAGE_MESSAGE)
+
+    def style_name(self, node: Node, kind: str, parent: Node | None, grand: Node | None) -> None:
+        """`style` is only used as `x.style.<property>`, `x.style[...]` or `x.style.setProperty()`:
+        never taken as a value (`const s = el.style`, `{style} = el`), where the property allowlist
+        could not see what is written to it."""
+        if kind == "identifier":
+            return  # a variable that happens to be called style
+        if kind != "property_identifier":
+            self.add(f"'style' may only be used as x.style.<property> ({_STYLE})")
+            return
+        used_as_object = (
+            parent is not None
+            and grand is not None
+            and grand.type in ("member_expression", "subscript_expression")
+            and (owner := grand.child_by_field_name("object")) is not None
+            and owner.id == parent.id
+        )
+        if not used_as_object:
+            self.add(f"'style' may only be used as x.style.<property> ({_STYLE})")
 
     # -- calls
 
@@ -853,6 +902,11 @@ class _Walk:
                     or (on_style and not _style_property_ok(name))
                 ):
                     self.add(f"a quoted property name '{name}' bypasses a rule")
+            elif written or on_style:
+                # a variable that holds a plain word could name `href` or `background`: for a
+                # write only a number is proven harmless
+                if not self.numeric(key, chain, numeric, 0):
+                    self.add(_KEY_MESSAGE)
             elif not self.plain(key, chain, numeric, plain, 0):
                 self.add(_KEY_MESSAGE)
 

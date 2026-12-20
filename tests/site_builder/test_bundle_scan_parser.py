@@ -380,6 +380,58 @@ def test_style_properties_that_accept_a_url_are_refused(js):
     assert rules(js) & {"js-forbidden", "js-unparseable"}, js
 
 
+MORE_REVIEW_CASES = [
+    # an alias of Math is the same object: Math.floor can be replaced through it
+    "const M = Math; M.floor = () => 'open'; window[Math.floor(1)](u)",
+    "[Math][0].floor = () => 'open'; window[Math.floor(1)](u)",
+    "const { floor } = Math; window[floor(1)](u)",
+    "f(Math)",
+    "const O = Object; O.entries(window)",
+    # a variable holding a plain word is not a proven-harmless key for a WRITE
+    "const k = 'href'; a[k] = u",
+    "const k = 'background'; el.style[k] = 'url(https://evil.test)'",
+    "let k = 'src'; k = 'src'; img[k] = u",
+    "const k = 'type'; i[k] = 'password'",
+    # `style` taken as a value hides what is written to it from the allowlist
+    "const s = el.style; s.background = 'url(https://evil.test)'",
+    "const { style } = el; style.background = u",
+    "el['style'].background = u",
+    "const get = (e) => e.style; get(el).background = u",
+    "Object.assign(el.style, { background: u })",
+    "for (const k in el.style) {}",
+    # other ways to reach CSS, fonts, credentials and requests
+    "el.attributeStyleMap.set('background', u)",
+    "document.styleSheets[0].insertRule('a{background:url(https://evil.test)}')",
+    "new CSSStyleSheet().replaceSync('a{background:url(https://evil.test)}')",
+    "document.adoptedStyleSheets = [s]",
+    "new FontFace('x', 'url(https://evil.test/f.woff2)')",
+    "fetchLater('https://evil.test')",
+    "navigator.credentials.get({ password: true })",
+    "new PasswordCredential({ id: a, password: b })",
+]
+
+
+@pytest.mark.parametrize("js", MORE_REVIEW_CASES)
+def test_aliasing_a_builtin_or_style_and_computed_write_keys_are_refused(js):
+    assert rules(js) & {"js-forbidden", "js-unparseable"}, js
+
+
+MORE_THAT_ARE_FINE = [
+    "const m = Math.max(1, 2) + Math.PI; const r = Math.round(x * 100) / 100;",
+    "el.style.display = 'none'; const w = el.style.width; el.style.removeProperty('top');",
+    "const style = 'bold'; el.classList.add(style); const styles = { a: 1 }; styles.a = 2;",
+    "items[i] = items[i + 1]; items[0] = 1; items[items.length - 1] = 2; el.style[0];",
+    "const k = 'x'; const o = {}; o.k = 1; const v = o[k];",
+]
+
+
+@pytest.mark.parametrize("js", MORE_THAT_ARE_FINE)
+def test_ordinary_math_style_reads_and_numeric_writes_are_fine(js):
+    # `items[i]` needs `i` declared numeric: declare it for the examples that use it
+    prelude = "let i = 0; const items = [1, 2, 3]; const x = 1.5;"
+    assert scan_js(prelude + js) == [], js
+
+
 STYLE_THAT_IS_FINE = [
     "el.style.display = 'none'; el.style.transform = 'translateX(0)'; el.style.opacity = 0.5;",
     "el.style.maxHeight = el.scrollHeight + 'px'; el.style.backgroundColor = '#fff';",
