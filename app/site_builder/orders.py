@@ -264,7 +264,9 @@ def price_cart(
 # --- creating a checkout -------------------------------------------------------------------------------
 
 
-def create_checkout(db: Session, site: Site, host: str, raw: dict[str, Any]) -> dict[str, str]:
+def create_checkout(
+    db: Session, site: Site, host: str, raw: dict[str, Any], visitor_hash: str | None = None
+) -> dict[str, str]:
     """Price the cart, store the order, start the Paystack payment. Returns what the buyer needs:
     `{authorization_url, reference}`. Nothing is stored for a refused cart. `host` is the (already
     verified) site host the buyer is on: Paystack sends them back to it."""
@@ -277,22 +279,26 @@ def create_checkout(db: Session, site: Site, host: str, raw: dict[str, Any]) -> 
     buyer = clean_buyer(raw.get("buyer"))
     items, currency, amount_minor = price_cart(db, site.tenant_id, lines)
 
-    pending = db.execute(
-        select(func.count())
-        .select_from(SiteOrder)
-        .where(
-            SiteOrder.site_id == site.id,
-            SiteOrder.status == OrderStatus.PENDING,
-            SiteOrder.created_at >= datetime.now(UTC) - timedelta(hours=24),
-        )
-    ).scalar_one()
-    if pending >= settings.SITE_CHECKOUT_MAX_PENDING_PER_SITE:
-        raise PublicApiError(
-            429,
-            "checkout_busy",
-            "This shop has too many unpaid orders right now. Please try again later.",
-            headers={"Retry-After": "600"},
-        )
+    # Cap per visitor, not per shop: a shop-wide cap on unpaid orders would let one abuser fill it
+    # (each order is a cheap, never-paid row) and lock every real buyer out of the shop.
+    if visitor_hash:
+        pending = db.execute(
+            select(func.count())
+            .select_from(SiteOrder)
+            .where(
+                SiteOrder.site_id == site.id,
+                SiteOrder.visitor_hash == visitor_hash,
+                SiteOrder.status == OrderStatus.PENDING,
+                SiteOrder.created_at >= datetime.now(UTC) - timedelta(hours=1),
+            )
+        ).scalar_one()
+        if pending >= settings.SITE_CHECKOUT_MAX_PENDING_PER_VISITOR:
+            raise PublicApiError(
+                429,
+                "checkout_busy",
+                "You have several unpaid orders open already. Finish one or try again later.",
+                headers={"Retry-After": "600"},
+            )
 
     reference = f"lo-{secrets.token_hex(16)}"
     order = SiteOrder(
@@ -305,6 +311,7 @@ def create_checkout(db: Session, site: Site, host: str, raw: dict[str, Any]) -> 
         amount_minor=amount_minor,
         buyer=buyer,
         items=items,
+        visitor_hash=visitor_hash,
     )
     db.add(order)
     db.commit()  # the order exists before Paystack hears of it, so a crash cannot lose a payment

@@ -85,7 +85,7 @@ Errors (public envelope, captures in brackets). Copy the `message` to the buyer 
 | 409 | `payments_not_configured` | "This shop is not set up to take payments yet." Render no checkout [`51`] |
 | 404 | `site_not_found` | host unknown, unpublished, suspended or lapsed |
 | 429 | `rate_limited` | "Too many attempts. Try again in a minute." `Retry-After: 60`, `details.retryAfterSeconds` [`17`]; limits: 6 per minute per visitor per site, 30 per minute per site |
-| 429 | `checkout_busy` | the shop has 300 unpaid orders in 24 h; try later (`Retry-After: 600`) |
+| 429 | `checkout_busy` | this visitor already has 10 unpaid orders open in the last hour; finish one or try later (`Retry-After: 600`) |
 | 502 | `payment_provider_error` | Paystack would not start the payment; the order is marked failed; let the buyer retry |
 | 503 | `payments_unavailable` | "This shop cannot take payments right now." (the owner's key was rejected) |
 | 415 / 422 / 413 | `unsupported_media_type`, `invalid_json`, `payload_too_large` | malformed request |

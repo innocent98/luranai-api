@@ -60,7 +60,7 @@ Mutation check done by hand before the PR: removing the amount comparison, the a
 | `app/workers/site_builder.py` | `poll_site_orders` cron |
 | `app/core/config.py`, `app/utils/http_rate_limiter.py` | `SITE_CHECKOUT_*`, `SITE_PAYMENT_KEYS_PER_HOUR`, five limiters |
 | `app/services/account_purge_service.py` | account deletion removes orders and keys |
-| `tests/site_builder/test_site_payment_settings.py`, `test_site_checkout.py`, `test_site_order_verification.py`, `test_site_orders.py`, `commerce_helpers.py` | 179 tests, Paystack mocked at the HTTP layer (`payments.TRANSPORT`) |
+| `tests/site_builder/test_site_payment_settings.py`, `test_site_checkout.py`, `test_site_order_verification.py`, `test_site_orders.py`, `commerce_helpers.py` | 181 tests, Paystack mocked at the HTTP layer (`payments.TRANSPORT`) |
 | `tests/site_builder/capture_site_payments.py` | writes `docs/fe-integration-captures/site-payments/*.json` (not collected by CI) |
 
 ## Verification
@@ -70,7 +70,7 @@ Run locally only: `ruff check app/`, `black --check app/` (the two lint commands
 ## Operate / roll back
 
 * No feature flag of its own: checkout exists only on a published site whose tenant saved keys. `SITE_BUILDER_ENABLED=false` stops saving keys; the public checkout, return page, webhook and poller keep working for live sites (like the rest of the public API).
-* Config (all optional): `SITE_CHECKOUT_IP_PER_MINUTE` (6), `SITE_CHECKOUT_SITE_PER_MINUTE` (30), `SITE_CHECKOUT_MAX_PENDING_PER_SITE` (300), `SITE_CHECKOUT_RETURN_IP_PER_MINUTE` (30), `SITE_CHECKOUT_RETURN_MIN_INTERVAL_S` (5), `SITE_CHECKOUT_WEBHOOK_IP_PER_MINUTE` (120), `SITE_CHECKOUT_CALLBACK_TEMPLATE` (`https://{host}/_luran/checkout/return`), `SITE_CHECKOUT_FALLBACK_EMAIL_DOMAIN` (empty: email required), `SITE_CHECKOUT_PENDING_TTL_HOURS` (24), `SITE_PAYMENT_KEYS_PER_HOUR` (10). The Site Builder worker must run for the poller.
+* Config (all optional): `SITE_CHECKOUT_IP_PER_MINUTE` (6), `SITE_CHECKOUT_SITE_PER_MINUTE` (30), `SITE_CHECKOUT_MAX_PENDING_PER_VISITOR` (10 unpaid orders per visitor per hour), `SITE_CHECKOUT_RETURN_IP_PER_MINUTE` (30), `SITE_CHECKOUT_RETURN_MIN_INTERVAL_S` (5), `SITE_CHECKOUT_WEBHOOK_IP_PER_MINUTE` (120), `SITE_CHECKOUT_CALLBACK_TEMPLATE` (`https://{host}/_luran/checkout/return`), `SITE_CHECKOUT_FALLBACK_EMAIL_DOMAIN` (empty: email required), `SITE_CHECKOUT_PENDING_TTL_HOURS` (24), `SITE_PAYMENT_KEYS_PER_HOUR` (10). The Site Builder worker must run for the poller.
 * Webhook URL a tenant pastes into Paystack: `<SERVER_HOST>/api/v1/public/site-checkout/webhook` (returned by `GET /site-payments` as `webhook_url`).
 * Roll back: revert the PR; `alembic downgrade sb25_site_custom_domains` drops both tables (**deletes every order and the stored keys**; export orders first). Existing paid orders stay paid on Paystack's side whatever happens here.
 * Stuck order: `pending` for a day and `expired` means Paystack never confirmed it; the owner checks their Paystack dashboard. A late payment on an `expired` or `failed` order is recorded the next time the buyer returns or the webhook fires.

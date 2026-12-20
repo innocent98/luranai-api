@@ -97,14 +97,15 @@ async def create_checkout(
     ip = _client_ip(x_luran_client_ip)
     site, clean_host = await run_in_threadpool(_site_for_host, db, host, serving=True)
 
-    visitor = f"{site.id}:{collections.ip_hash(ip)}"
+    ip_digest = collections.ip_hash(ip)
+    visitor = f"{site.id}:{ip_digest}"
     if not (
         await _take(site_checkout_ip_limiter, visitor)
         and await _take(site_checkout_site_limiter, str(site.id))
     ):
         raise _checkout_limited()
 
-    result = await run_in_threadpool(orders.create_checkout, db, site, clean_host, raw)
+    result = await run_in_threadpool(orders.create_checkout, db, site, clean_host, raw, ip_digest)
     return JSONResponse(result, status_code=201, headers=_NO_STORE)
 
 

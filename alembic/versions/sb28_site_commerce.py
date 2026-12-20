@@ -80,6 +80,7 @@ def upgrade() -> None:
             sa.Column("items", postgresql.JSONB(astext_type=sa.Text()), nullable=False),
             sa.Column("status_note", sa.String(40), nullable=True),
             sa.Column("verify_attempts", sa.Integer(), nullable=False, server_default="0"),
+            sa.Column("visitor_hash", sa.String(64), nullable=True),
             sa.Column("last_checked_at", sa.DateTime(timezone=True), nullable=True),
             sa.Column(
                 "created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False
@@ -98,6 +99,9 @@ def upgrade() -> None:
             "ix_site_orders_inbox", "site_orders", ["tenant_id", "site_id", "status", "created_at"]
         )
         op.create_index("ix_site_orders_status_created", "site_orders", ["status", "created_at"])
+        op.create_index(
+            "ix_site_orders_visitor", "site_orders", ["site_id", "visitor_hash", "created_at"]
+        )
 
 
 def downgrade() -> None:

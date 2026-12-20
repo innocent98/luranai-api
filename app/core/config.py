@@ -355,7 +355,9 @@ class Settings(BaseSettings):
     SITE_PAYMENT_KEYS_PER_HOUR: int = 10
     SITE_CHECKOUT_IP_PER_MINUTE: int = 6
     SITE_CHECKOUT_SITE_PER_MINUTE: int = 30
-    SITE_CHECKOUT_MAX_PENDING_PER_SITE: int = 300
+    # Unpaid orders one visitor (hashed address) may have open on a site within the last hour. Per visitor,
+    # never shop-wide: a shop-wide quota would let one abuser lock every real buyer out.
+    SITE_CHECKOUT_MAX_PENDING_PER_VISITOR: int = 10
     # The buyer's return page reads the order (and re-verifies it with Paystack at most every
     # SITE_CHECKOUT_RETURN_MIN_INTERVAL_S seconds per order, so it cannot be used to hammer the
     # tenant's Paystack account).

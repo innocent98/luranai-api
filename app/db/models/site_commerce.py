@@ -85,6 +85,7 @@ class SiteOrder(Base, UUIDMixin):
         CheckConstraint("amount_minor > 0", name="ck_site_orders_amount_positive"),
         Index("ix_site_orders_inbox", "tenant_id", "site_id", "status", "created_at"),
         Index("ix_site_orders_status_created", "status", "created_at"),
+        Index("ix_site_orders_visitor", "site_id", "visitor_hash", "created_at"),
     )
 
     tenant_id: Mapped[uuid.UUID] = mapped_column(
@@ -114,6 +115,9 @@ class SiteOrder(Base, UUIDMixin):
     verify_attempts: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default="0"
     )
+    # Keyed hash of the buyer's address (never the address): caps how many unpaid orders one visitor can
+    # leave open, so one abuser cannot fill a shop-wide quota and lock real buyers out.
+    visitor_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

@@ -584,17 +584,54 @@ def test_checkout_is_limited_per_site(pg_client, db_session, shop, monkeypatch):
     monkeypatch.setattr(limiters.site_checkout_site_limiter, "max_calls", 100)
 
 
-def test_a_site_stops_taking_checkouts_while_too_many_are_unpaid(
+def test_one_visitor_cannot_leave_unlimited_unpaid_orders_open(
     pg_client, db_session, shop, monkeypatch
 ):
     tenant, site, host, rice, cake = shop
-    monkeypatch.setattr(settings, "SITE_CHECKOUT_MAX_PENDING_PER_SITE", 2)
+    monkeypatch.setattr(settings, "SITE_CHECKOUT_MAX_PENDING_PER_VISITOR", 2)
+    ip = fresh_ip()
     codes = [
-        post_checkout(pg_client, host, checkout_body((rice, 1)), ip=fresh_ip()).status_code
+        post_checkout(pg_client, host, checkout_body((rice, 1)), ip=ip).status_code
         for _ in range(3)
     ]
     assert codes == [201, 201, 429]
     assert len(orders_of(db_session, tenant)) == 2
+
+
+def test_one_visitors_unpaid_orders_never_lock_other_buyers_out(
+    pg_client, db_session, shop, monkeypatch
+):
+    """The cap is per visitor: an abuser who fills their own share leaves the shop open to everyone else."""
+    tenant, site, host, rice, cake = shop
+    monkeypatch.setattr(settings, "SITE_CHECKOUT_MAX_PENDING_PER_VISITOR", 2)
+    abuser = fresh_ip()
+    for _ in range(2):
+        assert (
+            post_checkout(pg_client, host, checkout_body((rice, 1)), ip=abuser).status_code == 201
+        )
+    assert post_checkout(pg_client, host, checkout_body((rice, 1)), ip=abuser).status_code == 429
+    assert (
+        post_checkout(pg_client, host, checkout_body((rice, 1)), ip=fresh_ip()).status_code == 201
+    )
+    assert (
+        post_checkout(pg_client, host, checkout_body((cake, 1)), ip=fresh_ip()).status_code == 201
+    )
+
+
+def test_a_visitors_old_or_settled_orders_do_not_count_against_them(
+    pg_client, db_session, shop, monkeypatch
+):
+    from datetime import UTC, datetime, timedelta
+
+    tenant, site, host, rice, cake = shop
+    monkeypatch.setattr(settings, "SITE_CHECKOUT_MAX_PENDING_PER_VISITOR", 1)
+    ip = fresh_ip()
+    assert post_checkout(pg_client, host, checkout_body((rice, 1)), ip=ip).status_code == 201
+    assert post_checkout(pg_client, host, checkout_body((rice, 1)), ip=ip).status_code == 429
+    (order,) = orders_of(db_session, tenant)
+    order.created_at = datetime.now(UTC) - timedelta(hours=2)  # past the one-hour window
+    db_session.commit()
+    assert post_checkout(pg_client, host, checkout_body((rice, 1)), ip=ip).status_code == 201
 
 
 # --- the secret and the buyer's data stay out of the logs and the answer --------------------------------
