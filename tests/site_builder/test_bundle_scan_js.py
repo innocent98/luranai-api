@@ -62,7 +62,7 @@ def test_hostile_snippets_are_refused(name):
 CLEAN = {
     "plain": "document.querySelectorAll('.card').forEach(c => c.classList.add('x'));",
     "fetch-luran": "fetch('/_luran/data/products').then(r => r.json())",
-    "fetch-luran-template": "fetch(`/_luran/data/products?limit=${n}`)",
+    "fetch-luran-template": "fetch(`/_luran/data/products`)",
     "fetch-luran-double": 'fetch("/_luran/data/hours")',
     "import-luran": "import('/_luran/parts.abc123.js')",
     "cart": "localStorage.setItem('luran-cart', JSON.stringify(c)); localStorage.getItem('luran-cart'); localStorage.removeItem('luran-cart')",

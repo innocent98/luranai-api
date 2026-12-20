@@ -11,6 +11,7 @@ rule here has a gap (see SOP `docs/sop/site-bundles.md`, "what the scan does not
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
 
 from app.site_builder.bundle.css_rules import scan_css
@@ -51,8 +52,16 @@ RULES = (
     "external-resource",
     "unsafe-url-scheme",
     "css-legacy-script",
+    # added after the Opus review (see the SOP)
+    "scan-budget",
+    "editable-region",
+    "luran-part-attr",
+    "luran-part-in-form",
 )
 MAX_FINDINGS = 200
+# Wall-clock allowance for one scan. The lexers and the HTML walk are bounded by their own budgets, so
+# this is the last stop: a bundle that still takes longer is refused (`scan-budget`), never waited for.
+SCAN_TIME_BUDGET_SECONDS = 10.0
 # Anything this far over the cap is refused on size alone and not parsed (a 5 MB section must not
 # cost 5 MB of parsing to be told no).
 _SKIP_PARSING_ABOVE = 2 * MAX_SECTION_HTML_BYTES
@@ -66,8 +75,26 @@ class Finding:
     message: str
 
 
-def scan_bundle(bundle: Bundle) -> list[Finding]:
+def scan_bundle(
+    bundle: Bundle, *, time_budget: float | None = SCAN_TIME_BUDGET_SECONDS
+) -> list[Finding]:
+    """Every finding for the bundle. CPU-bound and synchronous: call it from a thread in async code
+    (`scan_bundle_in_thread`). Past `time_budget` seconds it stops and reports `scan-budget`."""
     found: list[Finding] = []
+    deadline = None if time_budget is None else time.monotonic() + time_budget
+    out_of_time = False
+
+    def over_budget() -> bool:
+        nonlocal out_of_time
+        if not out_of_time and deadline is not None and time.monotonic() >= deadline:
+            out_of_time = True
+            add(
+                "scan-budget",
+                "bundle",
+                None,
+                "the site took too long to check; make it smaller or simpler",
+            )
+        return out_of_time
 
     def add(rule: str, page: str, section_id: str | None, message: str) -> None:
         item = Finding(rule, page, section_id, message)
@@ -75,6 +102,8 @@ def scan_bundle(bundle: Bundle) -> list[Finding]:
             found.append(item)
 
     def section(page: str, sec: Section) -> None:
+        if over_budget():
+            return
         size = len(sec.html.encode("utf-8"))
         if size > MAX_SECTION_HTML_BYTES:
             add(
@@ -96,6 +125,8 @@ def scan_bundle(bundle: Bundle) -> list[Finding]:
         for sec in pg.sections:
             section(pg.path, sec)
 
+    if over_budget():
+        return found
     css_size = len(bundle.css.encode("utf-8"))
     if css_size > MAX_CSS_BYTES:
         add(
@@ -108,6 +139,8 @@ def scan_bundle(bundle: Bundle) -> list[Finding]:
         for rule, message in [*scan_css(bundle.css), *scan_miner(bundle.css)]:
             add(rule, "css", None, message)
 
+    if over_budget():
+        return found
     js_size = len(bundle.js.encode("utf-8"))
     if js_size > MAX_JS_BYTES:
         add("size-limit", "js", None, f"script is {js_size} bytes; the limit is {MAX_JS_BYTES}")
@@ -126,4 +159,18 @@ def scan_bundle(bundle: Bundle) -> list[Finding]:
     return found
 
 
-__all__ = ["MAX_NESTING", "RULES", "Finding", "scan_bundle"]
+async def scan_bundle_in_thread(bundle: Bundle) -> list[Finding]:
+    """`scan_bundle` off the event loop (the scan is CPU-bound and may take seconds)."""
+    import anyio
+
+    return await anyio.to_thread.run_sync(scan_bundle, bundle)
+
+
+__all__ = [
+    "MAX_NESTING",
+    "RULES",
+    "SCAN_TIME_BUDGET_SECONDS",
+    "Finding",
+    "scan_bundle",
+    "scan_bundle_in_thread",
+]
