@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import re
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -31,6 +32,12 @@ REASONING_HEADROOM = {"none": 0, "low": 1024, "medium": 2048, "high": 4096, "xhi
 TASK_GENERATE = "generate"
 TASK_REPAIR = "repair"
 TASK_EDIT = "edit"  # B3
+# Chat-first bundle engine (`app/site_builder/engine/`): provider follows the model name.
+TASK_BUILD = "build"
+TASK_BUNDLE_EDIT = "bundle_edit"
+TASK_BUNDLE_REPAIR = "bundle_repair"
+TASK_DIRECTION = "direction"
+TASK_MEMORY = "memory"
 
 
 class ModelCallError(Exception):
@@ -90,6 +97,16 @@ class LLMClient(Protocol):
         max_tokens: int,
     ) -> ModelResponse: ...
 
+    def stream(
+        self,
+        *,
+        model: str,
+        messages: list[dict[str, Any]],
+        reasoning_effort: str,
+        max_tokens: int,
+        on_text: Callable[[str], None],
+    ) -> ModelResponse: ...
+
 
 def is_reasoning_model(model: str) -> bool:
     return any((model or "").lower().startswith(p) for p in _REASONING_MODEL_PREFIXES)
@@ -118,8 +135,39 @@ def build_kwargs(
     return kwargs
 
 
+def provider_for_model(model: str) -> str:
+    """`claude-*` is served by Anthropic, anything else by OpenAI (the engine's tasks pick a model)."""
+    return "anthropic" if (model or "").lower().startswith("claude") else "openai"
+
+
+def _engine_choice(task: str) -> ModelChoice:
+    build = settings.SITE_ENGINE_BUILD_MODEL
+    small = settings.SITE_ENGINE_SMALL_MAX_OUTPUT_TOKENS
+    if task == TASK_BUILD:
+        model, tokens = build, settings.SITE_ENGINE_BUILD_MAX_OUTPUT_TOKENS
+    elif task == TASK_BUNDLE_EDIT:
+        model = settings.SITE_ENGINE_EDIT_MODEL or build
+        tokens = settings.SITE_ENGINE_EDIT_MAX_OUTPUT_TOKENS
+    elif task == TASK_BUNDLE_REPAIR:
+        model = settings.SITE_ENGINE_REPAIR_MODEL or build
+        tokens = settings.SITE_ENGINE_BUILD_MAX_OUTPUT_TOKENS
+    elif task == TASK_DIRECTION:
+        model, tokens = settings.SITE_ENGINE_DIRECTION_MODEL or build, small
+    else:  # TASK_MEMORY
+        model, tokens = settings.SITE_ENGINE_MEMORY_MODEL or build, small
+    return ModelChoice(
+        task=task,
+        provider=provider_for_model(model),
+        model=model,
+        effort="low",
+        max_tokens=tokens,
+    )
+
+
 def choose(task: str) -> ModelChoice:
     """Provider, model and effort for `task`, from settings (empty model = OPENAI_LLM_MODEL)."""
+    if task in (TASK_BUILD, TASK_BUNDLE_EDIT, TASK_BUNDLE_REPAIR, TASK_DIRECTION, TASK_MEMORY):
+        return _engine_choice(task)
     if task == TASK_EDIT:
         return ModelChoice(
             task=task,
@@ -209,6 +257,70 @@ class OpenAIClient:
             finish_reason=choice.finish_reason,
         )
 
+    def stream(
+        self,
+        *,
+        model: str,
+        messages: list[dict[str, Any]],
+        reasoning_effort: str,
+        max_tokens: int,
+        on_text: Callable[[str], None],
+    ) -> ModelResponse:
+        """Like `complete` without a response format, handing each piece of text to `on_text` as it
+        arrives. `on_text` may raise to stop the call; the exception passes through unchanged."""
+        plain = [{k: v for k, v in m.items() if k != "cache"} for m in messages]
+        kwargs = build_kwargs(
+            model=model,
+            messages=plain,
+            max_tokens=max_tokens,
+            response_format=None,
+            reasoning_effort=reasoning_effort,
+        )
+        kwargs["stream"] = True
+        kwargs["stream_options"] = {"include_usage": True}
+        started = time.monotonic()
+        limit = float(settings.SITE_ENGINE_CALL_TIMEOUT_S)
+        parts: list[str] = []
+        finish: str | None = None
+        usage = None
+        try:
+            for chunk in self._client.chat.completions.create(**kwargs):
+                if getattr(chunk, "usage", None) is not None:
+                    usage = chunk.usage
+                choices = getattr(chunk, "choices", None) or []
+                if not choices:
+                    continue
+                piece = getattr(choices[0].delta, "content", None)
+                if piece:
+                    parts.append(piece)
+                    on_text(piece)
+                if choices[0].finish_reason:
+                    finish = choices[0].finish_reason
+                if time.monotonic() - started > limit:
+                    raise ModelCallError(
+                        "The model took too long to answer.", retryable=True, timed_out=True
+                    )
+        except self._openai.APITimeoutError as exc:
+            raise ModelCallError(
+                str(exc)[:600], status=None, retryable=True, timed_out=True
+            ) from exc
+        except self._openai.APIError as exc:
+            status = getattr(exc, "status_code", None)
+            raise ModelCallError(
+                str(exc)[:600], status=status, retryable=status is None or status >= 429
+            ) from exc
+        details = getattr(usage, "completion_tokens_details", None)
+        return ModelResponse(
+            content="".join(parts),
+            usage=Usage(
+                input_tokens=int(getattr(usage, "prompt_tokens", 0) or 0),
+                output_tokens=int(getattr(usage, "completion_tokens", 0) or 0),
+                reasoning_tokens=int(getattr(details, "reasoning_tokens", 0) or 0),
+            ),
+            seconds=time.monotonic() - started,
+            finish_reason=finish,
+        )
+
 
 _TOOL_NAME_RE = re.compile(r"[^a-zA-Z0-9_-]")
 # Claude models that answered a forced `tool_choice` with a 400 (per process; see `complete`).
@@ -248,6 +360,39 @@ def _split_messages(
         {"role": m["role"], "content": m["content"]} for m in messages if m.get("role") != "system"
     ]
     return system, rest
+
+
+def _cache_blocks(text: str, cache: bool) -> list[dict[str, Any]]:
+    block: dict[str, Any] = {"type": "text", "text": text}
+    if cache:
+        block["cache_control"] = {"type": "ephemeral"}
+    return [block]
+
+
+def _split_messages_cached(
+    messages: list[dict[str, Any]],
+) -> tuple[str | list[dict[str, Any]], list[dict[str, Any]]]:
+    """Like `_split_messages`, but a message carrying `cache: True` becomes a text block with a prompt
+    cache breakpoint (everything up to and including it is cached for a few minutes). Anthropic allows
+    four breakpoints; the engine uses at most three (system prompt, project context, the site)."""
+    system_msgs = [m for m in messages if m.get("role") == "system"]
+    if any(m.get("cache") for m in system_msgs):
+        system: str | list[dict[str, Any]] = [
+            block
+            for m in system_msgs
+            for block in _cache_blocks(m["content"], bool(m.get("cache")))
+        ]
+    else:
+        system = "\n\n".join(m["content"] for m in system_msgs)
+    chat: list[dict[str, Any]] = []
+    for m in messages:
+        if m.get("role") == "system":
+            continue
+        content: Any = m["content"]
+        if m.get("cache"):
+            content = _cache_blocks(content, True)
+        chat.append({"role": m["role"], "content": content})
+    return system, chat
 
 
 class AnthropicClient:
@@ -362,6 +507,68 @@ class AnthropicClient:
                 reasoning_tokens=int(getattr(details, "thinking_tokens", 0) or 0),
             ),
             seconds=elapsed,
+            finish_reason=_ANTHROPIC_STOP_TO_FINISH.get(stop or "", stop),
+        )
+
+    def stream(
+        self,
+        *,
+        model: str,
+        messages: list[dict[str, Any]],
+        reasoning_effort: str,
+        max_tokens: int,
+        on_text: Callable[[str], None],
+    ) -> ModelResponse:
+        """A plain-text answer, handing each piece to `on_text` as it arrives (no tool call: the engine
+        reads a delimited text format, so a section is usable the moment its block closes). Prompt
+        cache breakpoints come from `cache: True` on a message. `on_text` may raise to stop the call;
+        the exception passes through unchanged."""
+        system, chat = _split_messages_cached(messages)
+        kwargs: dict[str, Any] = {"model": model, "messages": chat, "max_tokens": max_tokens}
+        if system:
+            kwargs["system"] = system
+        started = time.monotonic()
+        limit = float(settings.SITE_ENGINE_CALL_TIMEOUT_S)
+        try:
+            with self._client.messages.stream(**kwargs) as handle:
+                for piece in handle.text_stream:
+                    on_text(piece)
+                    if time.monotonic() - started > limit:
+                        raise ModelCallError(
+                            "The model took too long to answer.", retryable=True, timed_out=True
+                        )
+                resp = handle.get_final_message()
+        except self._anthropic.BadRequestError as exc:
+            raise ModelCallError(str(exc)[:600], status=400) from exc
+        except self._anthropic.APITimeoutError as exc:
+            raise ModelCallError(
+                str(exc)[:600], status=None, retryable=True, timed_out=True
+            ) from exc
+        except self._anthropic.APIError as exc:
+            status = getattr(exc, "status_code", None)
+            raise ModelCallError(
+                str(exc)[:600], status=status, retryable=status is None or status >= 429
+            ) from exc
+        content = "".join(
+            getattr(b, "text", "") or ""
+            for b in list(getattr(resp, "content", None) or [])
+            if getattr(b, "type", None) == "text"
+        )
+        usage = getattr(resp, "usage", None)
+        details = getattr(usage, "output_tokens_details", None)
+        stop = getattr(resp, "stop_reason", None)
+        return ModelResponse(
+            content=content,
+            usage=Usage(
+                # Billing-equivalent input tokens: a cache write costs 1.25x the input price and a
+                # cache read 0.1x, so the cost the meter computes is what Anthropic bills.
+                input_tokens=int(getattr(usage, "input_tokens", 0) or 0)
+                + round(1.25 * int(getattr(usage, "cache_creation_input_tokens", 0) or 0))
+                + round(0.1 * int(getattr(usage, "cache_read_input_tokens", 0) or 0)),
+                output_tokens=int(getattr(usage, "output_tokens", 0) or 0),
+                reasoning_tokens=int(getattr(details, "thinking_tokens", 0) or 0),
+            ),
+            seconds=time.monotonic() - started,
             finish_reason=_ANTHROPIC_STOP_TO_FINISH.get(stop or "", stop),
         )
 

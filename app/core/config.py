@@ -518,6 +518,35 @@ class Settings(BaseSettings):
     SITE_UPLOAD_MAX_PER_PROJECT: int = 100
     ANTHROPIC_API_KEY: str | None = None
 
+    # Chat-first bundle engine (stream S3, `app/site_builder/engine/`). The provider follows the model
+    # name (`claude-*` is Anthropic, anything else OpenAI). Measured defaults (docs/sop/site-bundle-engine.md):
+    # Sonnet 5.5 writes AND edits; a cheap model plans the design direction and keeps the project memory.
+    SITE_ENGINE_BUILD_MODEL: str = "claude-sonnet-5-5"
+    SITE_ENGINE_EDIT_MODEL: str = ""  # empty = the build model
+    SITE_ENGINE_REPAIR_MODEL: str = ""  # empty = the model of the call being repaired
+    SITE_ENGINE_DIRECTION_MODEL: str = "claude-haiku-5-5"
+    SITE_ENGINE_MEMORY_MODEL: str = "claude-haiku-5-5"
+    SITE_ENGINE_BUILD_MAX_OUTPUT_TOKENS: int = 32000
+    SITE_ENGINE_EDIT_MAX_OUTPUT_TOKENS: int = 16000
+    SITE_ENGINE_SMALL_MAX_OUTPUT_TOKENS: int = 2000  # direction and project memory calls
+    # One streamed call may take at most this long; it also bounds how long a job waits on a stalled
+    # stream (the SDK's own timeout only covers a silent socket).
+    SITE_ENGINE_CALL_TIMEOUT_S: int = 240
+    # A whole bundle is sent with an edit when it is smaller than this many tokens (estimated at 4
+    # characters per token); a larger one is sent as an outline plus the selected section and neighbours.
+    SITE_ENGINE_WHOLE_BUNDLE_TOKENS: int = 25000
+    SITE_ENGINE_PROJECT_BRIEF_TOKENS: int = 1500
+    SITE_ENGINE_EVENTS_TTL_S: int = 24 * 3600
+    # Credits: one credit is this much measured model cost (USD), rounded up per job. Set after the
+    # model comparison (docs/sop/site-bundle-engine.md has the measured costs the allowances rest on).
+    SITE_CREDIT_USD: float = 0.01
+    # What a job reserves at its start (USD of expected cost, deliberately above the measured mean).
+    SITE_CREDIT_RESERVE_BUILD_USD: float = 0.25
+    SITE_CREDIT_RESERVE_EDIT_USD: float = 0.15
+    # Monthly credit allowance by subscription tier, as JSON ({"lite": 1000}); a tier not listed (or an
+    # empty value) is unlimited. A plan column `max_site_credits_per_month`, once it exists, wins.
+    SITE_CREDITS_ALLOWANCE_JSON: str = ""
+
     # Knowledge Writer (AI interview that drafts a knowledge document). The caps are per message,
     # per request and per tenant per minute; the monthly turn caps live on the plan.
     # Ships dark: staging/prod switch it on in their own env file (spec §8).
