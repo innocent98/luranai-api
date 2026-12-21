@@ -1,0 +1,21 @@
+{
+  "scenario": "03-create-project-idempotency-key-required",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/projects",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    },
+    "body": {
+      "prompt": "A website for my home-cooking business in Lagos. We sell jollof rice and puff puff."
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "code": "idempotency_key_required",
+      "message": "Send an Idempotency-Key header (8 to 80 letters, digits or - _ . :) so a retry cannot use a second website."
+    }
+  }
+}

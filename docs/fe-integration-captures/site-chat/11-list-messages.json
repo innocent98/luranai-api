@@ -1,0 +1,46 @@
+{
+  "scenario": "11-list-messages",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/threads/452b49e0-8011-46de-aff9-14476332c275/messages",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "id": "1bafe21f-1565-4ccd-b468-7ecfed2bc6b0",
+          "thread_id": "452b49e0-8011-46de-aff9-14476332c275",
+          "role": "user",
+          "text": "A website for my home-cooking business in Lagos. We sell jollof rice and puff puff.",
+          "selected": null,
+          "version_id": null,
+          "version_no": null,
+          "job_id": "7c0c9c91-00da-4b42-b4a4-b97fd77fa2da",
+          "error_code": null,
+          "created_at": "2026-12-21T08:37:36.744132+00:00"
+        },
+        {
+          "id": "54bde8fe-ace5-4baf-9ae8-b283300c1bfc",
+          "thread_id": "452b49e0-8011-46de-aff9-14476332c275",
+          "role": "assistant",
+          "text": "Your website is ready. Tell me what to change.",
+          "selected": null,
+          "version_id": "d3553bf7-b211-4993-87b3-4b8f43567c31",
+          "version_no": 1,
+          "job_id": "7c0c9c91-00da-4b42-b4a4-b97fd77fa2da",
+          "error_code": null,
+          "created_at": "2026-12-21T08:37:37.080768+00:00"
+        }
+      ],
+      "meta": {
+        "next_before": null,
+        "active_job_id": null
+      }
+    }
+  }
+}

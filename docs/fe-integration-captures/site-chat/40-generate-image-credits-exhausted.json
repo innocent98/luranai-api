@@ -1,0 +1,30 @@
+{
+  "scenario": "40-generate-image-credits-exhausted",
+  "note": "Pictures need enough credits left, too.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/projects/c1c2b792-5d02-4fc0-be78-8a9f8f801aad/slots/hero/generate",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>",
+      "Idempotency-Key": "capture-x4-7362e3ed"
+    },
+    "body": {
+      "prompt": "Fresh jollof rice on a plate, warm light",
+      "alt": "Jollof rice on a plate"
+    }
+  },
+  "response": {
+    "status": 402,
+    "body": {
+      "code": "credits_exhausted",
+      "message": "You have used all of this month's website credits.",
+      "allowance": 1,
+      "spent": 2,
+      "remaining": 0,
+      "resets_at": "2027-01-01T00:00:00+00:00",
+      "subscription_tier": "professional",
+      "upgrade_tier": "growth",
+      "upgrade_url": "/dashboard/billing"
+    }
+  }
+}

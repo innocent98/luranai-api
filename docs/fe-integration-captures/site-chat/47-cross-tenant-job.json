@@ -1,0 +1,18 @@
+{
+  "scenario": "47-cross-tenant-job",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/jobs/7c0c9c91-00da-4b42-b4a4-b97fd77fa2da/status",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "code": "job_not_found",
+      "message": "Job not found"
+    }
+  }
+}

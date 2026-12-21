@@ -1,0 +1,18 @@
+{
+  "scenario": "46-cross-tenant-thread",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/threads/452b49e0-8011-46de-aff9-14476332c275/messages",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "code": "thread_not_found",
+      "message": "Thread not found"
+    }
+  }
+}

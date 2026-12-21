@@ -1,0 +1,23 @@
+{
+  "scenario": "38-generate-image-disabled",
+  "note": "The shipped default: `SITE_AI_IMAGES_ENABLED` is off.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/projects/8d00e40e-6238-4873-b6d4-9a7e19ee0e7e/slots/hero/generate",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>",
+      "Idempotency-Key": "capture-img0-e1d4a40f"
+    },
+    "body": {
+      "prompt": "Fresh jollof rice on a plate, warm light",
+      "alt": "Jollof rice on a plate"
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "code": "ai_images_disabled",
+      "message": "AI pictures are not available yet. Upload your own picture instead."
+    }
+  }
+}

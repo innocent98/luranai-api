@@ -1,0 +1,29 @@
+{
+  "scenario": "16-send-message-credits-exhausted",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/threads/dcff67eb-2d34-4095-81be-833a78e7fb2c/messages",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>",
+      "Idempotency-Key": "capture-x3-c1e4a02c"
+    },
+    "body": {
+      "text": "Change the colours."
+    }
+  },
+  "response": {
+    "status": 402,
+    "body": {
+      "code": "credits_exhausted",
+      "message": "You have used all of this month's website credits.",
+      "allowance": 1,
+      "spent": 2,
+      "remaining": 0,
+      "resets_at": "2027-01-01T00:00:00+00:00",
+      "subscription_tier": "professional",
+      "upgrade_tier": "growth",
+      "upgrade_url": "/dashboard/billing"
+    }
+  }
+}

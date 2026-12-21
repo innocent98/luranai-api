@@ -1,0 +1,30 @@
+{
+  "scenario": "41-credits",
+  "note": "After one scripted build, one scripted edit and one stubbed picture.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/credits",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "allowance": 2000,
+        "spent": 10,
+        "remaining": 1990,
+        "resets_at": "2027-01-01T00:00:00+00:00",
+        "subscription_tier": "professional",
+        "upgrade_tier": "growth",
+        "ai_images": {
+          "enabled": true,
+          "limit": 40,
+          "used": 1,
+          "credits_per_image": 4
+        }
+      }
+    }
+  }
+}

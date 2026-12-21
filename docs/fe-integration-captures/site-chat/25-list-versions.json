@@ -1,0 +1,47 @@
+{
+  "scenario": "25-list-versions",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/projects/8d00e40e-6238-4873-b6d4-9a7e19ee0e7e/versions",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "id": "d911abc0-fd52-4c86-a76b-ca09a8268347",
+          "version_no": 2,
+          "author_type": "ai",
+          "source": "edit",
+          "parent_version_id": "d3553bf7-b211-4993-87b3-4b8f43567c31",
+          "message_id": "d34c06fe-8618-490e-85fb-3931fc09d121",
+          "note": null,
+          "summary": "Scripted capture edit",
+          "is_draft": true,
+          "is_published": false,
+          "created_at": "2026-12-21T08:37:37.312776+00:00"
+        },
+        {
+          "id": "d3553bf7-b211-4993-87b3-4b8f43567c31",
+          "version_no": 1,
+          "author_type": "ai",
+          "source": "generate",
+          "parent_version_id": null,
+          "message_id": "1bafe21f-1565-4ccd-b468-7ecfed2bc6b0",
+          "note": null,
+          "summary": "Scripted capture build",
+          "is_draft": false,
+          "is_published": false,
+          "created_at": "2026-12-21T08:37:36.851216+00:00"
+        }
+      ],
+      "meta": {
+        "next_before": null
+      }
+    }
+  }
+}

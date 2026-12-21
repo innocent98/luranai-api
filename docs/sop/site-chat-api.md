@@ -1,55 +1,81 @@
-# Site Builder chat API: projects, threads, messages, history, images, credits (stream S4)
+# Site Builder chat API: projects, threads, messages, history, uploads, AI pictures, credits (stream S4)
 
-**Status: T1 (contract) only.** The routes, tables and engine wiring are tasks T2 to T8 and this SOP is extended as
-each lands. Branch `feature/site-chat-api`, base `develop`. Design:
-`docs/superpowers/specs/2026-12-20-site-builder-chat-first-design.md` (5.1, 5.4, 5.7, 6.1); plan section 7.
+**What shipped:** the backend of the chat-first builder, everything except the generation engine. Branch
+`feature/site-chat-api`, base `develop`. PRs: #310 (T1 contract), #311 (`JobRunner` seam and the `engine_unavailable`
+stub), and the PR(s) of T2 to T8 (see the checklist entry for the numbers). Design:
+`docs/superpowers/specs/2026-12-20-site-builder-chat-first-design.md` (5.1, 5.4, 5.7, 6.1); plan section 7. FE guide:
+`docs/fe-integration-guide-site-chat.md`, built from live captures in `docs/fe-integration-captures/site-chat/`.
 
-## What shipped (T1)
-The API contract the dashboard chat builder (stream S5) builds against, with no behaviour yet: Pydantic models,
-placeholder fixtures, an OpenAPI 3.1 file, the FE guide skeleton and a test that keeps them in step. It is a docs and
-test change; no route, table or migration.
+> **The engine is a stub.** `JobRunner` (`app/site_builder/chat/runner.py`) defaults to `UnavailableRunner`: every build
+> or edit job ends `failed` with `engine_unavailable` and costs nothing. Stream S3 must replace it
+> (`set_runner`) before this is used in production. AI pictures do **not** go through that seam: they run in
+> `app/site_builder/chat/images.py` (a thread runner of their own), because an image job needs no engine.
 
 ## Why
-S5 needs shapes to build and mock against while S3 (the engine) and S1 (bundle storage) are still being written.
-Pinning the contract first stops the dashboard from guessing, and gives the backend routes (T3) a fixed target.
+The pivot replaces the wizard and spec editor with a chat. The dashboard needs projects with saved threads, a linear
+version history, picture upload, AI pictures and a credit meter, while S3 builds the model side in parallel.
 
 ## How
 | Decision | Why | Rejected |
 |---|---|---|
-| **Pydantic models are the source of truth** (`app/schemas/site_chat.py`); the OpenAPI components are generated from them (`scripts/gen_site_chat_openapi.py`) and fixtures are validated against them | three artefacts cannot disagree silently: a test fails on any drift, including the guide's copy of each fixture | hand-written OpenAPI plus hand-written fixtures (drift) |
-| **Existing site API conventions**: `{"data": ...}` success, flat `{code, message, ...}` errors (`SiteError`), `Idempotency-Key` on job starts, cross-tenant 404, kill switch 503 | one error parser for the FE; the same behaviours the sites API has today | a new envelope |
-| **Response models forbid unknown fields** | a fixture cannot quietly widen what the FE may rely on | permissive models |
-| **SSE primary, polling fallback**: events are plan 2.5 verbatim; `GET /jobs/{id}/status` is the fallback | live text without polling cost; reload-safe because the stream replays from the start | WebSockets (no existing pattern for job streams), polling only |
-| **`409 site_changed`** (head moved) and **`409 job_in_progress`** (one job per project) carry the head or job id | lets the FE recover without a second request | reusing the old `stale_draft` |
-| **`402 credits_exhausted` is flat** with the plan-upgrade fields the conversation limit carries (`subscription_tier`, `upgrade_tier`, plus `upgrade_url`) | consistent with the site API; the nested `{"detail": {...}}` form is a trap noted in the guide | nesting under `detail` |
+| **Project = the existing `sites` row**; threads, messages and the brief hang off it | plan caps, domains, publish and purge keep working; `/projects/{id}` and `/sites/{id}` are the same id | a second table |
+| **Everything the AI does is a job** (`site_generation_jobs`, kinds generate/edit/qa/**image**); progress is a Redis stream `site-job:<id>` read over SSE, with a polling view | the existing ledger already meters, caps and reaps jobs; reload-safe | request/response waits; WebSockets |
+| **Credits are derived, not stored**: `ceil(cost_usd / SITE_CREDIT_USD)` summed over this month's SUCCEEDED non-QA jobs (`usage.credits_spent`) | a failed job stops counting, so "refund" is automatic and cannot drift; no second counter | a credits balance column |
+| **Allowances per plan** (`max_site_credits_per_month`, `max_site_ai_images_per_month` on `subscription_plans` and `tenant_capabilities`, entitlement features `site_credits`, `site_ai_images`) | same override mechanism as every other limit; NULL = unlimited, 0 = not in plan | hard-coded numbers |
+| **One in-flight job per project** (`409 job_in_progress`, checked under the tenant lock); the project's `site_changed` guard (`base_version_id`) | two writers can never race on the head | queueing |
+| **Idempotency-Key on the three job POSTs**; a replay returns 200 with the same job | safe retries; nothing is spent twice | client-side dedupe |
+| **Cross-tenant ids answer 404** on every route, including slot refs (an upload or offering of another tenant looks missing) | no existence oracle | 403 |
+| **Restore is a new head** (S1 `restore`), refused while a job runs or for the head itself | linear history, nothing deleted | rewinding |
+| **Uploads**: sniffed JPEG/PNG/WEBP (not the filename), 10 MB, 6000 px, 100 per project, stored in Cloudinary `luran/sites/<tenant>/<site>`; a Content-Length above the limit is refused before the body is parsed (`_CappedBody`), the quota is taken under a per-site lock | the review found both holes | trusting `Content-Type` |
+| **AI pictures off by default** (`SITE_AI_IMAGES_ENABLED=false`); a monthly cap per plan (a Free plan has 0), a credit cost, `image_failed` / `image_refused` are free | the owner picks provider and cap | on by default |
+| **Polling view is `GET /jobs/{id}/status`**, not `/jobs/{id}` | `GET/DELETE /jobs/{id}` already belong to the platform's generic jobs API and are registered first | reusing the path |
 
-**Additions beyond plan section 2.6** (needed by S5, flagged to the lead): `GET /jobs/{id}/status` (polling fallback; NOT `GET /jobs/{id}`, which the platform's generic jobs API already owns),
-`GET /projects/{id}/versions` (history list), `GET /projects/{id}/slots`, `POST /projects/{id}/uploads`, and extra
-response fields (`message_id` on the two job-starting POSTs, `ai_images` on `GET /credits`).
+**Provisional numbers (the owner decides):** `plan_catalog.py` freezes credits / pictures per month at free 100/0, trial
+200/2, lite 500/10, professional 2000/40, growth 6000/150, enterprise unlimited, and `SITE_CREDIT_USD=0.01`,
+`SITE_AI_IMAGE_COST_USD=0.04`. Migration `sb27` writes them into existing plan rows and capabilities (respecting
+`override_flags`).
 
 ## What's involved
 | Path | Role |
 |---|---|
-| `app/schemas/site_chat.py` | request and response models, event union, registries `CONTRACT_MODELS` / `REQUEST_MODELS` |
-| `tests/site_builder/fixtures/chat_api/*.json` | 51 placeholder bodies (ids `0a0a0a0a-...`, timestamps in 2099) |
-| `docs/openapi/site-chat.openapi.json` | generated; regenerate with `poetry run python scripts/gen_site_chat_openapi.py` |
-| `scripts/gen_site_chat_openapi.py` | the generator and the hand-written endpoint table |
-| `docs/fe-integration-guide-site-chat.md` | the guide; every endpoint section is marked "contract draft, real captures pending" |
-| `tests/site_builder/test_chat_api_contract.py` | the drift tests |
+| `alembic/versions/sb27_site_chat.py` | `site_threads`, `site_messages`, `site_briefs`; FK `site_versions.message_id`; job kind `image` and asset source `generated`; the two allowance columns on plans and capabilities |
+| `app/db/models/site_chat.py` | `SiteThread`, `SiteMessage`, `SiteBrief` |
+| `app/site_builder/chat/runner.py`, `events.py` | `JobRunner` seam, `UnavailableRunner`, the Redis-stream event store |
+| `app/site_builder/chat/sink.py` | `ChatJobSink`: emits events, closes the ledger row, writes the assistant message |
+| `app/site_builder/chat/service.py` | `ChatService`: projects, threads, messages, history, credits and the gates |
+| `app/site_builder/chat/slots.py`, `images.py` | uploads and slot fills; the AI picture job and its provider client |
+| `app/api/v1/endpoints/site_chat.py` | the routes (SSE included); mounted in `app/api/v1/api.py` |
+| `app/schemas/site_chat.py`, `docs/openapi/site-chat.openapi.json` | models (source of truth) and the generated OpenAPI |
+| `app/utils/cloudinary_client.py` | `upload_site_image` |
+| `app/services/account_purge_service.py` | deletes threads, messages, briefs, and the Cloudinary copies of uploads and generated pictures |
+| `app/core/config.py` | `SITE_CREDIT_USD`, `SITE_AI_IMAGES_ENABLED`, `SITE_AI_IMAGE_*`, `SITE_UPLOAD_*`, `CLOUDINARY_SITES_FOLDER` |
+| `scripts/capture_site_chat.py` | produces `docs/fe-integration-captures/site-chat/*.json` against a running app |
 
 ## Verification
-`tests/site_builder/test_chat_api_contract.py` (270 cases): every fixture validates against its model; every request body
-validates (or, for a 422 fixture, is refused) by its request model; SSE fixtures parse and follow the rules; every
-operation has a success fixture and every error the task lists has a fixture; the committed OpenAPI equals a fresh
-build; every `$ref` resolves; fixture values are obvious placeholders; the guide contains each fixture body verbatim.
-Mutating a fixture or the guide made the suite fail (checked by hand). **Not live:** nothing here was run against a server.
+* `tests/site_builder/test_chat_api.py` (59): create/replay/limits/credits, cross-tenant 404 on every route, threads,
+  message paging, one-job-in-flight, `site_changed`, SSE order and reconnect, closing events synthesized from the DB,
+  restore linearity, slots and uploads with tenant-checked refs, AI pictures (cap, plan without pictures, credit gate,
+  failures free, replay), kill switch, roles. `test_chat_runner.py` (15). `test_chat_api_contract.py` (376): placeholders,
+  captures, OpenAPI and guide agree, and the guide shows each live capture verbatim.
+* Migration: upgrade, downgrade, upgrade round trip on a scratch Postgres; one head.
+* **Live:** `scripts/capture_site_chat.py` drove the real API over HTTP (real Postgres, ledger, Redis streams, SSE) and wrote
+  52 captures. **Stand-ins, labelled in each capture:** the generation engine (a scripted runner that saves a real version),
+  Cloudinary, and the picture model. **Not exercised:** a real model, the OpenAI picture client, real Cloudinary, a
+  browser `EventSource` across origins, the SSE keep-alive after 15 s. The guide's section 11 lists each.
 
 ## Operate / roll back
-No runtime effect. Revert the PR. To change the contract: edit the model, the fixture (`tests/.../chat_api`) and the guide
-together, regenerate the OpenAPI file, run the contract test.
+* Kill switch: `SITE_BUILDER_ENABLED=false` answers 503 on every route. AI pictures: `SITE_AI_IMAGES_ENABLED` (default false).
+* Needs Redis (event streams) and Cloudinary credentials (uploads); without Cloudinary uploads answer `503 uploads_unavailable`.
+* To re-capture: see the docstring of `scripts/capture_site_chat.py` (scratch Postgres with the schema and plans, local Redis).
+* Roll back: revert the PRs; `alembic downgrade sb26_site_bundles` drops the new tables and columns (lossy: threads and
+  messages are deleted, the image and generated rows are removed to satisfy the restored checks).
 
 ## Follow-ups
-* T2 to T8 (tables, routes, restore, uploads, AI images, credits, real captures). Real captures replace the placeholders and
-  the guide's verification table flips from `DRAFT` to `LIVE`.
-* The `JobRunner` stub that answers `engine_unavailable` must be replaced by stream S3 before any production use.
-* Open: per-project upload cap, a way to clear a filled slot, chat markers for restores. None block S5.
+* **S3:** replace the `UnavailableRunner`; maintain `site_briefs` (the table exists, nothing writes it yet); decide whether the
+  per-plan `site_edits` / `site_generations` caps still apply now that credits are authoritative.
+* **S2 (renderer):** the public bundle payload does not resolve slot refs (`upload`, `offering`, `generated`) to URLs.
+* **Owner:** credit and picture allowances per plan, `SITE_CREDIT_USD`, picture provider and cap.
+* **Reaper:** an image job stuck `queued` between commit and thread start blocks its project for up to 24 h; consider a
+  shorter queued cut-off for that kind.
+* Chunked uploads without a Content-Length rely on the reverse proxy's body limit. A project with no head returns null
+  head ids in `site_changed`. Clearing a filled slot and chat markers for restores are not built.

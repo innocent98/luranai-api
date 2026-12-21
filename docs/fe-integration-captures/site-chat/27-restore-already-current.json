@@ -1,0 +1,18 @@
+{
+  "scenario": "27-restore-already-current",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/projects/8d00e40e-6238-4873-b6d4-9a7e19ee0e7e/versions/1a9f1400-e7ec-43e1-99e6-0eabbff5e90b/restore",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "code": "already_current",
+      "message": "That version is already the current draft."
+    }
+  }
+}

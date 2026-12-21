@@ -1,0 +1,26 @@
+{
+  "scenario": "20a-create-project-engine-unavailable",
+  "note": "No engine is wired: the shipped `UnavailableRunner` ends the job at once. The next capture reads it.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/projects",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>",
+      "Idempotency-Key": "capture-e1-54d9fd92"
+    },
+    "body": {
+      "prompt": "A website for my home-cooking business in Lagos. We sell jollof rice and puff puff."
+    }
+  },
+  "response": {
+    "status": 202,
+    "body": {
+      "data": {
+        "site_id": "2bdf47ba-d9c3-4453-a73a-54df719ff82e",
+        "thread_id": "9f030387-dfbb-415d-8332-ab1aac284ee9",
+        "job_id": "2513feaf-3e37-472c-b799-afec0b18917b",
+        "message_id": "d45cecaf-c728-4b59-88f2-e6be11bd9e80"
+      }
+    }
+  }
+}

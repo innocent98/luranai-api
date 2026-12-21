@@ -1,0 +1,23 @@
+{
+  "scenario": "14-send-message-job-in-progress",
+  "note": "One job per project at a time. `job_id` is the job to follow.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/threads/452b49e0-8011-46de-aff9-14476332c275/messages",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>",
+      "Idempotency-Key": "capture-msg-ae069338"
+    },
+    "body": {
+      "text": "Make the heading bigger."
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "code": "job_in_progress",
+      "message": "Your website is being updated. Wait for it to finish.",
+      "job_id": "7c0c9c91-00da-4b42-b4a4-b97fd77fa2da"
+    }
+  }
+}

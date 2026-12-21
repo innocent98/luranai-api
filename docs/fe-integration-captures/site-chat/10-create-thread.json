@@ -1,0 +1,25 @@
+{
+  "scenario": "10-create-thread",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/projects/8d00e40e-6238-4873-b6d4-9a7e19ee0e7e/threads",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    },
+    "body": {}
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "data": {
+        "id": "3c16c9b4-5bdb-459c-b991-0f4a4e3c4048",
+        "site_id": "8d00e40e-6238-4873-b6d4-9a7e19ee0e7e",
+        "title": "New chat",
+        "message_count": 0,
+        "last_message_at": null,
+        "created_at": "2026-12-21T08:37:37.252449+00:00"
+      }
+    }
+  }
+}

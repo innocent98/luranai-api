@@ -1,0 +1,31 @@
+{
+  "scenario": "18-job-running",
+  "note": "Queued: `poll_after_ms` is 2000.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/jobs/7c0c9c91-00da-4b42-b4a4-b97fd77fa2da/status",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "id": "7c0c9c91-00da-4b42-b4a4-b97fd77fa2da",
+        "kind": "generate",
+        "status": "queued",
+        "site_id": "8d00e40e-6238-4873-b6d4-9a7e19ee0e7e",
+        "thread_id": "452b49e0-8011-46de-aff9-14476332c275",
+        "result_version_id": null,
+        "result_version_no": null,
+        "error": null,
+        "duration_ms": null,
+        "poll_after_ms": 2000,
+        "created_at": "2026-12-21T08:37:36.674840+00:00",
+        "started_at": null,
+        "finished_at": null
+      }
+    }
+  }
+}

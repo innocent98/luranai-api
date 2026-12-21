@@ -1,0 +1,30 @@
+{
+  "scenario": "42-credits-unlimited",
+  "note": "An Enterprise tenant: `allowance` and `remaining` are null (unlimited).",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/credits",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "allowance": null,
+        "spent": 0,
+        "remaining": null,
+        "resets_at": "2027-01-01T00:00:00+00:00",
+        "subscription_tier": "enterprise",
+        "upgrade_tier": null,
+        "ai_images": {
+          "enabled": false,
+          "limit": null,
+          "used": 0,
+          "credits_per_image": null
+        }
+      }
+    }
+  }
+}

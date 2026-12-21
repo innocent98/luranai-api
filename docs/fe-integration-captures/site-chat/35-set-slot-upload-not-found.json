@@ -1,0 +1,23 @@
+{
+  "scenario": "35-set-slot-upload-not-found",
+  "note": "A random id, another project's upload and another tenant's upload all answer this.",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/projects/8d00e40e-6238-4873-b6d4-9a7e19ee0e7e/slots/hero",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    },
+    "body": {
+      "kind": "upload",
+      "ref": "d5106a69-7964-425a-814f-ba0b2392a484",
+      "alt": "x"
+    }
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "code": "upload_not_found",
+      "message": "That upload was not found."
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "scenario": "29-list-slots",
+  "note": "`hero` comes from the `data-slot` marker in the head's section; it has no picture yet.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/projects/8d00e40e-6238-4873-b6d4-9a7e19ee0e7e/slots",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "slot": "hero",
+          "alt": "",
+          "source": {
+            "kind": "none",
+            "ref": null,
+            "url": null
+          }
+        }
+      ]
+    }
+  }
+}

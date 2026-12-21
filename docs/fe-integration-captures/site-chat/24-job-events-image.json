@@ -1,0 +1,16 @@
+{
+  "scenario": "24-job-events-image",
+  "note": "A picture job: no message or section events. Picture model stubbed.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/jobs/7a377470-bede-4d6a-a406-97acc8cf1f06/events",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "content_type": "text/event-stream; charset=utf-8",
+    "stream": "retry: 3000\n\nid: 1797842258141-0\nevent: version_saved\ndata: {\"type\":\"version_saved\",\"version_id\":\"5842944d-583d-4bee-87d8-f443ebbd09c6\",\"number\":6}\n\nid: 1797842258142-0\nevent: credits\ndata: {\"type\":\"credits\",\"spent\":10,\"remaining\":1990}\n\nid: 1797842258143-0\nevent: done\ndata: {\"type\":\"done\"}\n\n"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "scenario": "45-cross-tenant-project",
+  "note": "Tenant B asks for tenant A's project: the same 404 as a missing id.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/projects/8d00e40e-6238-4873-b6d4-9a7e19ee0e7e",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "code": "site_not_found",
+      "message": "Site not found"
+    }
+  }
+}

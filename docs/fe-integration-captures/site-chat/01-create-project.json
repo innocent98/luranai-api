@@ -1,0 +1,26 @@
+{
+  "scenario": "01-create-project",
+  "note": "HoldingRunner: the job is accepted and left queued. The engine is a scripted stand-in (stream S3 is not built yet); the shape is the contract's.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/projects",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>",
+      "Idempotency-Key": "capture-create-61301793"
+    },
+    "body": {
+      "prompt": "A website for my home-cooking business in Lagos. We sell jollof rice and puff puff."
+    }
+  },
+  "response": {
+    "status": 202,
+    "body": {
+      "data": {
+        "site_id": "8d00e40e-6238-4873-b6d4-9a7e19ee0e7e",
+        "thread_id": "452b49e0-8011-46de-aff9-14476332c275",
+        "job_id": "7c0c9c91-00da-4b42-b4a4-b97fd77fa2da",
+        "message_id": "1bafe21f-1565-4ccd-b468-7ecfed2bc6b0"
+      }
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "scenario": "22-job-events-engine-unavailable",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/jobs/2513feaf-3e37-472c-b799-afec0b18917b/events",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "content_type": "text/event-stream; charset=utf-8",
+    "stream": "retry: 3000\n\nid: 1797842259101-0\nevent: error\ndata: {\"type\":\"error\",\"code\":\"engine_unavailable\",\"message\":\"The website builder is not available yet.\"}\n\n"
+  }
+}

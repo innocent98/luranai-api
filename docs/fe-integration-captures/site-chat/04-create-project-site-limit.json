@@ -1,0 +1,24 @@
+{
+  "scenario": "04-create-project-site-limit",
+  "note": "A Free plan allows one website.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/projects",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>",
+      "Idempotency-Key": "capture-f2-3d497159"
+    },
+    "body": {
+      "prompt": "A website for my home-cooking business in Lagos. We sell jollof rice and puff puff."
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "code": "site_limit_reached",
+      "message": "You have reached the number of websites your plan includes.",
+      "limit": 1,
+      "used": 1
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "scenario": "33-set-slot",
+  "note": "Writes a new head version (source `direct`). Cloudinary is stubbed in this capture (no network); the `url` is shaped like a real one.",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/projects/8d00e40e-6238-4873-b6d4-9a7e19ee0e7e/slots/hero",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    },
+    "body": {
+      "kind": "upload",
+      "ref": "3f49826e-f744-41bd-b8e6-72559f8c038f",
+      "alt": "Jollof rice served on a plate"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "slot": {
+          "slot": "hero",
+          "alt": "Jollof rice served on a plate",
+          "source": {
+            "kind": "upload",
+            "ref": "3f49826e-f744-41bd-b8e6-72559f8c038f",
+            "url": "https://res.cloudinary.com/demo/image/upload/luran/sites/c0978a38-c69d-45d9-9bf8-efb0c1580d7d/8d00e40e-6238-4873-b6d4-9a7e19ee0e7e/uploads/2b7eb9f08aa3.jpg"
+          }
+        },
+        "version": {
+          "id": "64f79b97-d277-4f4f-8cb4-4cc4eb76c577",
+          "version_no": 5
+        }
+      }
+    }
+  }
+}

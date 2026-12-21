@@ -1,0 +1,24 @@
+{
+  "scenario": "06-create-project-feature-not-in-plan",
+  "note": "This tenant's plan was set to 0 websites for the capture.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/projects",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>",
+      "Idempotency-Key": "capture-n1-18b9802b"
+    },
+    "body": {
+      "prompt": "A website for my home-cooking business in Lagos. We sell jollof rice and puff puff."
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "code": "feature_not_in_plan",
+      "feature": "sites",
+      "min_tier": "free",
+      "message": "Your account does not include the website builder."
+    }
+  }
+}
