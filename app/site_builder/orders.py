@@ -286,6 +286,57 @@ def next_check_delay(attempts: int) -> timedelta:
     return timedelta(minutes=minutes)
 
 
+def _lock_visitor(db: Session, site: Site, visitor_hash: str) -> None:
+    """Serialise one visitor's checkouts on one site until the transaction ends (Postgres advisory lock;
+    re-taking it in the same transaction is free)."""
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+            {"key": f"site-checkout:{site.id}:{visitor_hash}"},
+        )
+
+
+def _replay(
+    db: Session, site: Site, visitor_hash: str, idempotency_hash: str, lines: list
+) -> dict[str, str] | None:
+    """The answer to give again when this visitor already used this Idempotency-Key on this site in the
+    last SITE_CHECKOUT_IDEMPOTENCY_HOURS: the same order's `{authorization_url, reference}`. None when the
+    key is new (or its earlier order failed to start, so a retry is a fresh attempt)."""
+    _lock_visitor(db, site, visitor_hash)  # a double click's second request waits for the first
+    since = datetime.now(UTC) - timedelta(hours=settings.SITE_CHECKOUT_IDEMPOTENCY_HOURS)
+    earlier = db.execute(
+        select(SiteOrder)
+        .where(
+            SiteOrder.site_id == site.id,
+            SiteOrder.visitor_hash == visitor_hash,
+            SiteOrder.idempotency_hash == idempotency_hash,
+            SiteOrder.status != OrderStatus.FAILED,
+            SiteOrder.created_at >= since,
+        )
+        .order_by(SiteOrder.created_at.desc())
+        .limit(1)
+    ).scalar_one_or_none()
+    if earlier is None:
+        return None
+    sent = {str(offering_id): qty for offering_id, qty, _ in lines}
+    kept = {str(i.get("offering_id")): i.get("qty") for i in earlier.items}
+    if sent != kept:
+        raise PublicApiError(
+            422,
+            "idempotency_key_reused",
+            "That Idempotency-Key was already used for a different cart. Send a new key.",
+        )
+    if not earlier.authorization_url:
+        # the first request is still talking to Paystack (the order is committed before it does)
+        raise PublicApiError(
+            409,
+            "checkout_in_progress",
+            "This checkout is still being started. Try again in a moment.",
+            headers={"Retry-After": "2"},
+        )
+    return {"authorization_url": earlier.authorization_url, "reference": earlier.reference}
+
+
 def _enforce_caps(db: Session, site: Site, visitor_hash: str) -> None:
     """Bound the unpaid orders junk can leave open. Counted in the database, never in Redis, so the bound
     holds while Redis is down (the rate limiters fail open). Two layers, neither of which closes the shop:
@@ -297,11 +348,7 @@ def _enforce_caps(db: Session, site: Site, visitor_hash: str) -> None:
     Runs under an advisory lock on (site, visitor): two simultaneous checkouts from one visitor cannot
     both pass the count and then both insert.
     """
-    if db.get_bind().dialect.name == "postgresql":
-        db.execute(
-            text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
-            {"key": f"site-checkout:{site.id}:{visitor_hash}"},
-        )
+    _lock_visitor(db, site, visitor_hash)
     since = datetime.now(UTC) - CAP_WINDOW
     open_orders = (
         SiteOrder.site_id == site.id,
@@ -329,10 +376,16 @@ def _enforce_caps(db: Session, site: Site, visitor_hash: str) -> None:
 
 
 def create_checkout(
-    db: Session, site: Site, host: str, raw: dict[str, Any], visitor_hash: str
-) -> dict[str, str]:
+    db: Session,
+    site: Site,
+    host: str,
+    raw: dict[str, Any],
+    visitor_hash: str,
+    idempotency_hash: str | None = None,
+) -> tuple[dict[str, str], bool]:
     """Price the cart, store the order, start the Paystack payment. Returns what the buyer needs:
-    `{authorization_url, reference}`. Nothing is stored for a refused cart. `host` is the (already
+    `({authorization_url, reference}, replayed)`. Nothing is stored for a refused cart. With an
+    `idempotency_hash` the same key from the same visitor returns the first order again (`replayed`). `host` is the (already
     verified) site host the buyer is on: Paystack sends them back to it."""
     keys = payments.get_settings(db, site.tenant_id)
     if keys is None:
@@ -346,6 +399,10 @@ def create_checkout(
         )
     lines = parse_cart(raw.get("items"))
     buyer = clean_buyer(raw.get("buyer"))
+    if idempotency_hash:
+        replay = _replay(db, site, visitor_hash, idempotency_hash, lines)
+        if replay is not None:
+            return replay, True
     items, currency, amount_minor = price_cart(db, site.tenant_id, lines)
     _enforce_caps(db, site, visitor_hash)
 
@@ -362,6 +419,7 @@ def create_checkout(
         items=items,
         visitor_hash=visitor_hash,
         key_fingerprint=payments.key_fingerprint(keys.secret_key),
+        idempotency_hash=idempotency_hash,
         next_check_at=datetime.now(UTC) + next_check_delay(1),
     )
     db.add(order)
@@ -392,7 +450,27 @@ def create_checkout(
         raise PublicApiError(
             502, "payment_provider_error", "We could not start the payment. Please try again."
         ) from None
-    return {"authorization_url": url, "reference": reference}
+    if len(url) <= 500:
+        order.authorization_url = url  # kept so an idempotent retry gets the same payment link back
+        db.commit()
+    return {"authorization_url": url, "reference": reference}, False
+
+
+def checkout_config(db: Session, site: Site) -> dict[str, Any]:
+    """What the renderer needs to decide whether to show a cart: `{enabled, currency, mode_ok}`.
+
+    `enabled` = the tenant saved Paystack keys AND those keys may take payments here (live keys, or not
+    production) AND the shop's currency is one checkout can charge. Nothing about the keys is returned,
+    not even their mode: `mode_ok` equals `enabled`, so "no keys" and "test keys in production" look the
+    same from outside."""
+    keys = payments.get_settings(db, site.tenant_id)
+    usable = keys is not None and not (
+        keys.mode == PaymentMode.TEST and settings.ENVIRONMENT == "production"
+    )
+    currency = catalogue_currency(db, site.tenant_id) if usable else None
+    if currency is not None and currency not in payments.SUPPORTED_CURRENCIES:
+        usable, currency = False, None
+    return {"enabled": usable, "currency": currency, "mode_ok": usable}
 
 
 # --- verifying a payment -------------------------------------------------------------------------------

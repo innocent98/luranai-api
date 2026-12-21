@@ -9,11 +9,11 @@
     "body": {
       "items": [
         {
-          "offering_id": "e4b2b221-ba66-4a82-b942-e1e6ba4673eb",
+          "offering_id": "4b5d4a62-e8fa-438b-9168-e2efe32d1e8b",
           "qty": 2
         },
         {
-          "offering_id": "b1a1142a-e089-466b-ba75-052fd072247e",
+          "offering_id": "630e64f5-035b-4832-b8ca-4d3c9eb9e31d",
           "qty": 1
         }
       ],
@@ -32,7 +32,7 @@
     "content-type": "application/json"
   },
   "response": {
-    "authorization_url": "https://checkout.paystack.com/b10aca90",
-    "reference": "lo-8e067e64368bb1de3782976db10aca90"
+    "authorization_url": "https://checkout.paystack.com/7559250e",
+    "reference": "lo-3584d09505485263450ccafe7559250e"
   }
 }

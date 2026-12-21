@@ -363,6 +363,8 @@ class Settings(BaseSettings):
     # flood of junk cannot lock real buyers out. Counted in the database, so it holds when Redis is down.
     SITE_CHECKOUT_BACKSTOP_PENDING_PER_HOUR: int = 300
     SITE_CHECKOUT_BACKSTOP_VISITOR_CAP: int = 2
+    # How long the same `Idempotency-Key` returns the same order (a double-clicked cart makes one order).
+    SITE_CHECKOUT_IDEMPOTENCY_HOURS: int = 24
     # The buyer's return page reads the order (and re-verifies it with Paystack at most every
     # SITE_CHECKOUT_RETURN_MIN_INTERVAL_S seconds per order, so it cannot be used to hammer the
     # tenant's Paystack account).

@@ -2,6 +2,8 @@
 
 * `POST /api/v1/public/sites/{host}/checkout`: price the cart on the server and start a Paystack
   payment with the TENANT's key. The tenant is derived from the host, never from the request.
+* `GET /api/v1/public/sites/{host}/checkout/config`: `{enabled, currency, mode_ok}`, cacheable for a minute:
+  whether the renderer should show a cart at all (no key material, not even the key's mode).
 * `GET /api/v1/public/sites/{host}/checkout/return?reference=`: the buyer's return page asks for the
   order's state; the server verifies with Paystack before answering (a reference of another host is a
   404, and nothing personal beyond the buyer's own name is returned).
@@ -14,7 +16,9 @@ Renderer calls carry `X-Renderer-Key` (like every `/public/sites` route) and the
 
 from __future__ import annotations
 
+import hashlib
 import json
+import re
 from typing import Any
 
 from fastapi import APIRouter, Depends, Header, Query, Request
@@ -73,6 +77,9 @@ def _checkout_limited() -> PublicApiError:
     )
 
 
+IDEMPOTENCY_KEY = re.compile(r"^[A-Za-z0-9_.:\-]{8,100}$")
+
+
 def _json_object(body: bytes) -> dict[str, Any]:
     try:
         raw = json.loads(body)
@@ -89,6 +96,7 @@ async def create_checkout(
     request: Request,
     db: Session = Depends(get_db),
     x_luran_client_ip: str | None = Header(default=None),
+    idempotency_key: str | None = Header(default=None),
 ):
     if "application/json" not in (request.headers.get("content-type") or "").lower():
         raise PublicApiError(415, "unsupported_media_type", "Send application/json.")
@@ -96,6 +104,15 @@ async def create_checkout(
     raw = _json_object(body)
     ip = _client_ip(x_luran_client_ip)
     site, clean_host = await run_in_threadpool(_site_for_host, db, host, serving=True)
+    idempotency_hash = None
+    if idempotency_key is not None:
+        if not IDEMPOTENCY_KEY.match(idempotency_key.strip()):
+            raise PublicApiError(
+                422,
+                "invalid_idempotency_key",
+                "Idempotency-Key must be 8 to 100 letters, digits or - _ . : (a UUID works).",
+            )
+        idempotency_hash = hashlib.sha256(idempotency_key.strip().encode()).hexdigest()
 
     ip_digest = collections.ip_hash(ip)
     visitor = f"{site.id}:{ip_digest}"
@@ -105,8 +122,36 @@ async def create_checkout(
     ):
         raise _checkout_limited()
 
-    result = await run_in_threadpool(orders.create_checkout, db, site, clean_host, raw, ip_digest)
-    return JSONResponse(result, status_code=201, headers=_NO_STORE)
+    result, replayed = await run_in_threadpool(
+        orders.create_checkout, db, site, clean_host, raw, ip_digest, idempotency_hash
+    )
+    headers = {**_NO_STORE, **({"Idempotent-Replayed": "true"} if replayed else {})}
+    return JSONResponse(result, status_code=201, headers=headers)
+
+
+CONFIG_CACHE = {
+    "Cache-Control": "public, max-age=60",
+    **{k: v for k, v in _NO_STORE.items() if k != "Cache-Control"},
+}
+
+
+@router.get("/{host}/checkout/config")
+async def checkout_config(
+    host: str,
+    db: Session = Depends(get_db),
+    x_luran_client_ip: str | None = Header(default=None),
+):
+    """Should the renderer show a cart? Same host resolution as the checkout (404 for anything that is not
+    showing to visitors). Answers only `{enabled, currency, mode_ok}`; nothing about the keys."""
+    ip = _client_ip(x_luran_client_ip)
+    if not await _take(site_checkout_return_ip_limiter, collections.ip_hash(ip)):
+        raise _checkout_limited()
+
+    def _read() -> dict[str, Any]:
+        site, _ = _site_for_host(db, host, serving=True)
+        return orders.checkout_config(db, site)
+
+    return JSONResponse(await run_in_threadpool(_read), headers=CONFIG_CACHE)
 
 
 @router.get("/{host}/checkout/return")

@@ -97,6 +97,35 @@ Errors (public envelope, captures in brackets). Copy the `message` to the buyer 
 * Disable the pay button after a click (no idempotency key yet: a double click makes two orders, only the one actually paid counts).
 * Never put buyer data or the reference in a URL you share, log or send to analytics.
 
+## 4a. Renderer: should the page show a cart? (`GET /api/v1/public/sites/{host}/checkout/config`)
+
+Call it when the page is rendered; hide the cart and the "Buy" buttons unless `enabled` is `true`. Same auth (`X-Renderer-Key`) and the same host resolution as the checkout (a host that is not showing to visitors is a 404 `site_not_found`, capture `62`). Answer (captures `60`, `61`), status 200, `Cache-Control: public, max-age=60`:
+```json
+{"enabled": true, "currency": "NGN", "mode_ok": true}
+```
+and when the shop cannot take payments (no keys saved, **or** Paystack TEST keys on a production site, **or** a currency checkout cannot charge):
+```json
+{"enabled": false, "currency": null, "mode_ok": false}
+```
+* `enabled` is the only field to act on. `currency` is the shop's ISO currency when enabled, else `null`. `mode_ok` always equals `enabled` (it exists so the shape can grow): "no keys" and "test keys in production" look identical on purpose, and nothing about the keys, not even their mode, is ever returned.
+* Cached for a minute: after the owner saves keys the cart can take up to 60 seconds to appear. Do not retry in a loop; a 429 `rate_limited` (30 a minute per visitor) means wait.
+* Even when `enabled` is `true`, handle the checkout's own errors (section 4): the keys can be removed between the check and the click.
+
+**Idempotency-Key (optional header on the checkout POST)**
+
+Send `Idempotency-Key: <a fresh UUID per cart>` on `POST /checkout`, and send the **same** key if the buyer double-clicks or the request is retried. Within 24 hours the same key from the same visitor on the same site returns the **same** order: same status 201, same body, plus the response header `Idempotent-Replayed: true` on the repeat (captures `63`, `64`):
+```json
+{"authorization_url": "https://checkout.paystack.com/a6335091", "reference": "lo-cbc2262c6c975ecd7d429251a6335091"}
+```
+(The `authorization_url` is a Paystack-shaped placeholder from the mock: **real shape pending**.) Rules the renderer must follow:
+* The key is 8 to 100 characters of `A-Z a-z 0-9 - _ . :` (a UUID fits). Anything else is `422 invalid_idempotency_key` (capture `66`). Generate a new key when the cart changes.
+* The same key with a **different cart** (different items or quantities) is `422 idempotency_key_reused` (capture `65`): start a new key. Buyer fields are not compared.
+* `409 checkout_in_progress` with `Retry-After: 2` (capture `67`) means the first request is still talking to Paystack: wait the given seconds and send the same request again with the same key.
+* A key whose first attempt failed (502/503, order marked failed) is not remembered: a retry with the same key starts a fresh attempt.
+* The key is scoped to the visitor's address as well: another visitor sending the same key gets their own order and can never read yours. A buyer whose address changes between two clicks gets a second order.
+* A replay is not counted against the "unpaid orders" cap, but it still counts against the checkout rate limit.
+* Without the header nothing changes: two clicks make two orders.
+
 ## 5. Renderer: the return page (`GET /api/v1/public/sites/{host}/checkout/return?reference=...`)
 
 Paystack sends the buyer to `https://<host>/_luran/checkout/return?reference=lo-...&trxref=lo-...`. The renderer page reads `reference` and asks (each call verifies with Paystack server-side, at most once every 5 seconds per order). Same headers as above. A reference of another host, an unknown one and a malformed one are all the same 404 (capture `22`):
@@ -160,6 +189,7 @@ Paystack calls it (not the renderer or the dashboard): FE work is only to show `
 | Poller (every 2 min, 24 h expiry) | verified by tests that call the poller directly and by a test that the cron is registered; the arq schedule **not run live** |
 | Webhook signature, replay, never-trusted | verified live with signatures computed locally; **real Paystack events not live** |
 | Orders list, filters, paging, CSV, isolation between tenants | **verified live** (real app, Postgres) |
+| Cart config (`/checkout/config`) and `Idempotency-Key` replays, conflicts, in-progress and invalid keys | **verified live** (real app, Postgres; Paystack mocked; captures `60` to `67`); the `authorization_url` in a replay is the mock's placeholder, **real shape pending** |
 | Per-visitor cap, backstop, test keys refused in production, no-echo 422, identical webhook answers, key-change flag | **verified live** (real app, Postgres; captures `08`, `18`, `19`, `41`) |
 | Fee pass-through (`requested_amount` on a successful verify) | **not live, and not confirmed from Paystack's docs**: the field is present in Paystack's sample verify responses but its meaning when fees are passed on is inferred; tested with a hand-made fixture. The strict equality path is kept whenever the field is absent. Confirm with a TEST-mode payment |
 | A full test-mode payment through Paystack's hosted page | **not done**: planned by the lead (S6a T5) |

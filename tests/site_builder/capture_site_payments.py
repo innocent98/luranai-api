@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 from app.core.config import settings
+from app.db.models.site_commerce import SiteOrder
 from app.utils import http_rate_limiter as limiters
 from tests.site_builder.commerce_helpers import (
     BUYER,
@@ -29,6 +30,7 @@ from tests.site_builder.commerce_helpers import (
     SECRET,
     _checkout_settings,  # noqa: F401  (autouse fixture)
     checkout_body,
+    get_config,
     get_return,
     make_offering,
     paystack,  # noqa: F401  (fixture)
@@ -70,7 +72,14 @@ def rec(name, response, *, method, url, body=None, headers=None, host=""):
     keep = {
         k: v
         for k, v in response.headers.items()
-        if k in ("content-type", "cache-control", "retry-after", "content-disposition")
+        if k
+        in (
+            "content-type",
+            "cache-control",
+            "retry-after",
+            "content-disposition",
+            "idempotent-replayed",
+        )
     }
     shown_headers = {
         k: ("<renderer key>" if k.lower() == "x-renderer-key" else v)
@@ -243,6 +252,86 @@ def test_capture(pg_client, db_session, paystack, monkeypatch):
     monkeypatch.setattr(settings, "SITE_CHECKOUT_MAX_PENDING_PER_VISITOR", 10)
     monkeypatch.setattr(settings, "ENVIRONMENT", "production")
     refuse("19-checkout-test-keys-in-production-409", checkout_body((rice, 1)), ip="203.0.113.9")
+    monkeypatch.setattr(settings, "ENVIRONMENT", "test")
+    # the cart's visibility check, and a double-clicked cart
+    curl = f"{url}/config"
+    rec(
+        "60-checkout-config-enabled-200",
+        get_config(pg_client, host, ip="203.0.113.50"),
+        method="GET",
+        url=curl,
+        headers=shown,
+        host=host,
+    )
+    rec(
+        "62-checkout-config-unknown-host-404",
+        get_config(pg_client, "nobody-here.luran.site", ip="203.0.113.50"),
+        method="GET",
+        url="/api/v1/public/sites/nobody-here.luran.site/checkout/config",
+        headers=shown,
+    )
+    idem = {"Idempotency-Key": "cart-7f3a9c1e-0b52-4d1a-9a77-5e2f6c8d4b10"}
+    one = checkout_body((rice, 1))
+    sent = {**shown, **idem}
+    rec(
+        "63-checkout-idempotent-first-201",
+        post_checkout(pg_client, host, one, ip="203.0.113.51", **idem),
+        method="POST",
+        url=url,
+        body=one,
+        headers=sent,
+        host=host,
+    )
+    rec(
+        "64-checkout-idempotent-replay-201",
+        post_checkout(pg_client, host, one, ip="203.0.113.51", **idem),
+        method="POST",
+        url=url,
+        body=one,
+        headers=sent,
+        host=host,
+    )
+    other_cart = checkout_body((cake, 1))
+    rec(
+        "65-checkout-idempotent-different-cart-422",
+        post_checkout(pg_client, host, other_cart, ip="203.0.113.51", **idem),
+        method="POST",
+        url=url,
+        body=other_cart,
+        headers=sent,
+        host=host,
+    )
+    badkey = {"Idempotency-Key": "short"}
+    rec(
+        "66-checkout-idempotent-invalid-key-422",
+        post_checkout(pg_client, host, one, ip="203.0.113.52", **badkey),
+        method="POST",
+        url=url,
+        body=one,
+        headers={**shown, **badkey},
+        host=host,
+    )
+    for o in db_session.query(SiteOrder).filter(SiteOrder.idempotency_hash.isnot(None)).all():
+        o.authorization_url = None  # as if the first request were still talking to Paystack
+    db_session.commit()
+    rec(
+        "67-checkout-idempotent-in-progress-409",
+        post_checkout(pg_client, host, one, ip="203.0.113.51", **idem),
+        method="POST",
+        url=url,
+        body=one,
+        headers=sent,
+        host=host,
+    )
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    rec(
+        "61-checkout-config-test-keys-in-production-200",
+        get_config(pg_client, host, ip="203.0.113.50"),
+        method="GET",
+        url=curl,
+        headers=shown,
+        host=host,
+    )
     monkeypatch.setattr(settings, "ENVIRONMENT", "test")
 
     # --- return page ------------------------------------------------------------------------------

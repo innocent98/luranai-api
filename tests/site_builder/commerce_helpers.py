@@ -247,6 +247,13 @@ def post_checkout(client, host: str, body: dict, ip: str | None = None, **header
     )
 
 
+def get_config(client, host: str, ip: str | None = None, **headers):
+    return client.get(
+        f"/api/v1/public/sites/{host}/checkout/config",
+        headers={**renderer_headers(ip), **headers},
+    )
+
+
 def get_return(client, host: str, reference: str, ip: str | None = None):
     return client.get(
         f"/api/v1/public/sites/{host}/checkout/return",
@@ -281,6 +288,8 @@ def make_order(
     key_fingerprint=None,
     status_note=None,
     check_failed=False,
+    idempotency_hash=None,
+    authorization_url=None,
 ):
     """An order row as checkout would have made it (without calling Paystack)."""
     from uuid import UUID
@@ -314,6 +323,8 @@ def make_order(
         key_fingerprint=key_fingerprint,
         status_note=status_note,
         check_failed=check_failed,
+        idempotency_hash=idempotency_hash,
+        authorization_url=authorization_url,
     )
     if created_at is not None:
         order.created_at = created_at

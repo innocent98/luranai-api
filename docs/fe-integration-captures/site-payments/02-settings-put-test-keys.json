@@ -21,7 +21,7 @@
       "mode": "test",
       "public_key_last4": "QRST",
       "secret_key_last4": "WXYZ",
-      "verified_at": "2026-12-20T23:07:13.016470+00:00",
+      "verified_at": "2026-12-21T08:53:19.930074+00:00",
       "webhook_url": "http://localhost:8000/api/v1/public/site-checkout/webhook"
     }
   }

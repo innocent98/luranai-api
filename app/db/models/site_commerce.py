@@ -89,6 +89,7 @@ class SiteOrder(Base, UUIDMixin):
         Index("ix_site_orders_status_created", "status", "created_at"),
         Index("ix_site_orders_visitor", "site_id", "visitor_hash", "created_at"),
         Index("ix_site_orders_due", "status", "next_check_at"),
+        Index("ix_site_orders_idem", "site_id", "idempotency_hash"),
     )
 
     tenant_id: Mapped[uuid.UUID] = mapped_column(
@@ -121,6 +122,10 @@ class SiteOrder(Base, UUIDMixin):
     # Keyed hash of the buyer's address (never the address): caps how many unpaid orders one visitor can
     # leave open, so one abuser cannot fill a shop-wide quota and lock real buyers out.
     visitor_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # sha256 of the buyer's `Idempotency-Key` header (never the key): the same key from the same visitor
+    # on the same site within 24 h gets this order's `authorization_url` back instead of a second order.
+    idempotency_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    authorization_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # When the poller may look again (1, 2, 5, 15, 30 min, then hourly; null = never looked, due now).
     next_check_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

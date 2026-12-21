@@ -12,15 +12,18 @@ import pytest
 from app.core.config import settings
 from app.db.models.offering import OfferingAvailability, OfferingPriceMode, OfferingStatus
 from app.db.models.site import Site, SiteStatus
-from app.db.models.site_commerce import OrderStatus, SiteOrder
+from app.db.models.site_commerce import OrderStatus, SiteOrder, SitePaymentSettings
 from app.site_builder import orders
 from app.utils import http_rate_limiter as limiters
 from tests.site_builder.commerce_helpers import (
     BUYER,
+    LIVE_SECRET,
+    PUBLIC,
     SECRET,
     _checkout_settings,  # noqa: F401  (autouse fixture)
     checkout_body,
     fresh_ip,
+    get_config,
     make_offering,
     paystack,  # noqa: F401  (fixture)
     post_checkout,
@@ -797,3 +800,259 @@ def test_live_keys_work_in_production_and_the_order_records_the_mode(
     assert post_checkout(pg_client, host, checkout_body((rice, 1))).status_code == 201
     (order,) = orders_of(db_session, tenant)
     assert order.mode == PaymentMode.LIVE
+
+
+# --- GET /checkout/config: should the renderer show a cart? ----------------------------------------------
+
+
+def test_config_with_keys_is_enabled_and_names_the_currency(pg_client, shop):
+    tenant, site, host, rice, cake = shop
+    r = get_config(pg_client, host)
+    assert r.status_code == 200
+    assert r.json() == {"enabled": True, "currency": "NGN", "mode_ok": True}
+    assert r.headers["cache-control"] == "public, max-age=60"
+
+
+def test_config_without_keys_is_disabled(pg_client, db_session, shop):
+    tenant, site, host, rice, cake = shop
+    db_session.delete(db_session.get(SitePaymentSettings, tenant.id))
+    db_session.commit()
+    assert get_config(pg_client, host).json() == {
+        "enabled": False,
+        "currency": None,
+        "mode_ok": False,
+    }
+
+
+def test_config_with_test_keys_in_production_is_disabled(pg_client, shop, monkeypatch):
+    tenant, site, host, rice, cake = shop
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    assert get_config(pg_client, host).json() == {
+        "enabled": False,
+        "currency": None,
+        "mode_ok": False,
+    }
+
+
+def test_config_with_live_keys_in_production_is_enabled(pg_client, db_session, shop, monkeypatch):
+    from app.db.models.site_commerce import PaymentMode
+
+    tenant, site, host, rice, cake = shop
+    set_keys(db_session, tenant, mode=PaymentMode.LIVE, secret=LIVE_SECRET)
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    assert get_config(pg_client, host).json() == {
+        "enabled": True,
+        "currency": "NGN",
+        "mode_ok": True,
+    }
+
+
+def test_config_cannot_tell_no_keys_from_test_keys_in_production(
+    pg_client, db_session, shop, monkeypatch
+):
+    """Nothing about the key, not even its mode, is visible from outside."""
+    tenant, site, host, rice, cake = shop
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    with_test_keys = get_config(pg_client, host).json()
+    db_session.delete(db_session.get(SitePaymentSettings, tenant.id))
+    db_session.commit()
+    assert get_config(pg_client, host).json() == with_test_keys
+
+
+def test_config_for_an_unknown_host_is_404(pg_client, shop):
+    r = get_config(pg_client, "nobody-here.luran.site")
+    assert r.status_code == 404 and r.json()["error"]["code"] == "site_not_found"
+
+
+def test_config_for_a_site_that_is_not_showing_is_404(pg_client, db_session, shop):
+    tenant, site, host, rice, cake = shop
+    row = db_session.get(Site, UUID(site["id"]))
+    row.status = SiteStatus.SUSPENDED
+    db_session.commit()
+    assert get_config(pg_client, host).status_code == 404
+
+
+def test_config_needs_the_renderer_key(pg_client, shop):
+    tenant, site, host, rice, cake = shop
+    assert pg_client.get(f"/api/v1/public/sites/{host}/checkout/config").status_code in (401, 403)
+
+
+def test_config_body_holds_nothing_key_shaped(pg_client, shop):
+    tenant, site, host, rice, cake = shop
+    body = get_config(pg_client, host).text
+    assert set(get_config(pg_client, host).json()) == {"enabled", "currency", "mode_ok"}
+    for fragment in (SECRET, SECRET[-4:], PUBLIC, "sk_", "pk_", "test", "live", "paystack"):
+        assert fragment not in body
+
+
+def test_config_is_rate_limited_per_visitor(pg_client, shop, monkeypatch):
+    tenant, site, host, rice, cake = shop
+    monkeypatch.setattr(limiters.site_checkout_return_ip_limiter, "max_calls", 2)
+    ip = fresh_ip()
+    codes = [get_config(pg_client, host, ip=ip).status_code for _ in range(3)]
+    monkeypatch.setattr(limiters.site_checkout_return_ip_limiter, "max_calls", 100)
+    assert codes == [200, 200, 429]
+
+
+# --- Idempotency-Key: a double click makes one order ---------------------------------------------------------
+
+KEY = "cart-7f3a9c1e-0b52-4d1a-9a77-5e2f6c8d4b10"
+
+
+def test_the_same_key_returns_the_same_order_and_link(pg_client, db_session, shop, paystack):
+    tenant, site, host, rice, cake = shop
+    ip = fresh_ip()
+    first = post_checkout(
+        pg_client, host, checkout_body((rice, 2)), ip=ip, **{"Idempotency-Key": KEY}
+    )
+    second = post_checkout(
+        pg_client, host, checkout_body((rice, 2)), ip=ip, **{"Idempotency-Key": KEY}
+    )
+    assert first.status_code == second.status_code == 201
+    assert first.json() == second.json()
+    assert "idempotent-replayed" not in first.headers
+    assert second.headers["idempotent-replayed"] == "true"
+    assert len(orders_of(db_session, tenant)) == 1
+    assert len(paystack.calls_to("/transaction/initialize")) == 1
+
+
+def test_without_a_key_two_clicks_make_two_orders(pg_client, db_session, shop):
+    tenant, site, host, rice, cake = shop
+    ip = fresh_ip()
+    post_checkout(pg_client, host, checkout_body((rice, 1)), ip=ip)
+    post_checkout(pg_client, host, checkout_body((rice, 1)), ip=ip)
+    assert len(orders_of(db_session, tenant)) == 2
+
+
+def test_a_replay_is_not_held_back_by_the_unpaid_order_cap(
+    pg_client, db_session, shop, monkeypatch
+):
+    tenant, site, host, rice, cake = shop
+    monkeypatch.setattr(settings, "SITE_CHECKOUT_MAX_PENDING_PER_VISITOR", 1)
+    ip = fresh_ip()
+    first = post_checkout(
+        pg_client, host, checkout_body((rice, 1)), ip=ip, **{"Idempotency-Key": KEY}
+    )
+    again = post_checkout(
+        pg_client, host, checkout_body((rice, 1)), ip=ip, **{"Idempotency-Key": KEY}
+    )
+    other = post_checkout(
+        pg_client, host, checkout_body((rice, 1)), ip=ip, **{"Idempotency-Key": KEY + "x"}
+    )
+    assert (first.status_code, again.status_code, other.status_code) == (201, 201, 429)
+
+
+def test_the_same_key_with_a_different_cart_is_refused(pg_client, db_session, shop):
+    tenant, site, host, rice, cake = shop
+    ip = fresh_ip()
+    post_checkout(pg_client, host, checkout_body((rice, 1)), ip=ip, **{"Idempotency-Key": KEY})
+    for body in (
+        checkout_body((rice, 2)),
+        checkout_body((cake, 1)),
+        checkout_body((rice, 1), (cake, 1)),
+    ):
+        r = post_checkout(pg_client, host, body, ip=ip, **{"Idempotency-Key": KEY})
+        assert r.status_code == 422 and r.json()["error"]["code"] == "idempotency_key_reused"
+    assert len(orders_of(db_session, tenant)) == 1
+
+
+def test_another_visitor_cannot_fetch_a_payment_link_with_the_same_key(pg_client, db_session, shop):
+    tenant, site, host, rice, cake = shop
+    mine = post_checkout(
+        pg_client, host, checkout_body((rice, 1)), ip=fresh_ip(), **{"Idempotency-Key": KEY}
+    )
+    theirs = post_checkout(
+        pg_client, host, checkout_body((rice, 1)), ip=fresh_ip(), **{"Idempotency-Key": KEY}
+    )
+    assert theirs.status_code == 201
+    assert theirs.json()["reference"] != mine.json()["reference"]
+    assert len(orders_of(db_session, tenant)) == 2
+
+
+def test_a_key_older_than_24_hours_starts_a_new_order(pg_client, db_session, shop):
+    from datetime import UTC, datetime, timedelta
+
+    tenant, site, host, rice, cake = shop
+    ip = fresh_ip()
+    first = post_checkout(
+        pg_client, host, checkout_body((rice, 1)), ip=ip, **{"Idempotency-Key": KEY}
+    )
+    (order,) = orders_of(db_session, tenant)
+    order.created_at = datetime.now(UTC) - timedelta(hours=25)
+    db_session.commit()
+    again = post_checkout(
+        pg_client, host, checkout_body((rice, 1)), ip=ip, **{"Idempotency-Key": KEY}
+    )
+    assert again.status_code == 201 and again.json()["reference"] != first.json()["reference"]
+
+
+def test_a_key_whose_first_attempt_failed_gets_a_fresh_attempt(
+    pg_client, db_session, shop, paystack
+):
+    tenant, site, host, rice, cake = shop
+    ip = fresh_ip()
+    paystack.init_status = 400
+    bad = post_checkout(
+        pg_client, host, checkout_body((rice, 1)), ip=ip, **{"Idempotency-Key": KEY}
+    )
+    assert bad.status_code == 502
+    paystack.init_status = 200
+    good = post_checkout(
+        pg_client, host, checkout_body((rice, 1)), ip=ip, **{"Idempotency-Key": KEY}
+    )
+    assert good.status_code == 201 and "authorization_url" in good.json()
+
+
+def test_a_retry_while_the_first_is_still_starting_is_told_to_wait(pg_client, db_session, shop):
+    """The order is committed before Paystack is called: a second request in that gap has no link yet."""
+    import hashlib
+
+    tenant, site, host, rice, cake = shop
+    ip = fresh_ip()
+    first = post_checkout(
+        pg_client, host, checkout_body((rice, 1)), ip=ip, **{"Idempotency-Key": KEY}
+    )
+    (order,) = orders_of(db_session, tenant)
+    order.authorization_url = None  # as if Paystack had not answered yet
+    db_session.commit()
+    r = post_checkout(pg_client, host, checkout_body((rice, 1)), ip=ip, **{"Idempotency-Key": KEY})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "checkout_in_progress"
+    assert r.headers["retry-after"] == "2"
+    assert (
+        first.status_code == 201
+        and order.idempotency_hash == hashlib.sha256(KEY.encode()).hexdigest()
+    )
+
+
+@pytest.mark.parametrize(
+    "bad", ["short", "x" * 101, "has space in it", "semi;colon;key", "émoji-key-123456"]
+)
+def test_a_malformed_key_is_refused(pg_client, db_session, shop, bad):
+    tenant, site, host, rice, cake = shop
+    try:
+        r = post_checkout(pg_client, host, checkout_body((rice, 1)), **{"Idempotency-Key": bad})
+    except UnicodeEncodeError:  # a non-latin-1 header cannot even be sent
+        return
+    assert r.status_code == 422 and r.json()["error"]["code"] == "invalid_idempotency_key"
+    assert orders_of(db_session, tenant) == []
+
+
+def test_the_key_itself_is_never_stored(pg_client, db_session, shop):
+    tenant, site, host, rice, cake = shop
+    post_checkout(pg_client, host, checkout_body((rice, 1)), **{"Idempotency-Key": KEY})
+    (order,) = orders_of(db_session, tenant)
+    assert KEY not in str(order.idempotency_hash) and len(order.idempotency_hash) == 64
+
+
+def test_a_replay_does_not_bypass_the_limiter(pg_client, shop, monkeypatch):
+    tenant, site, host, rice, cake = shop
+    monkeypatch.setattr(limiters.site_checkout_ip_limiter, "max_calls", 2)
+    ip = fresh_ip()
+    codes = [
+        post_checkout(
+            pg_client, host, checkout_body((rice, 1)), ip=ip, **{"Idempotency-Key": KEY}
+        ).status_code
+        for _ in range(3)
+    ]
+    monkeypatch.setattr(limiters.site_checkout_ip_limiter, "max_calls", 100)
+    assert codes == [201, 201, 429]
