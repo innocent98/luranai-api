@@ -55,6 +55,7 @@ from app.site_builder.bundle.text import (
     hidden_selectors,
     js_texts,
     pseudo_texts,
+    TooComplexToRead,
     visible_texts,
 )
 
@@ -448,6 +449,8 @@ class BrandHit:
 
 
 UNUSUAL_CHARACTERS = "hidden or mixed-alphabet characters"
+TOO_COMPLEX = "too complex to check"
+_TOO_COMPLEX_TEXT = "\x00too complex to check"  # stands in for a page the reader gave up on
 
 
 def exempt(tenant_id: UUID | str | None) -> bool:
@@ -474,6 +477,9 @@ def check_fields(
     site_words = False
     for where, text in fields.items():
         if not isinstance(text, str) or not text:
+            continue
+        if text == _TOO_COMPLEX_TEXT:
+            hits.append(BrandHit(where, TOO_COMPLEX))
             continue
         if unsafe_text(text):
             hits.append(BrandHit(where, UNUSUAL_CHARACTERS))
@@ -554,7 +560,11 @@ def identity_texts_of_bundle(
     meta = bundle.get("meta") or {}
     css = bundle.get("css") if isinstance(bundle.get("css"), str) else ""
     hidden = hidden_selectors(css)
-    pseudo = pseudo_texts(css)
+    complex_page = False
+    try:
+        pseudo = pseudo_texts(css)
+    except TooComplexToRead:
+        pseudo, complex_page = {}, True
     out: dict[str, str | None] = {
         "site name": _label(site_name),
         "address": _label(slug),
@@ -567,7 +577,13 @@ def identity_texts_of_bundle(
     def add(where: str, markup: Any) -> None:
         if not isinstance(markup, str):
             return
-        for n, text in enumerate(visible_texts(markup, hidden, pseudo), start=1):
+        nonlocal complex_page
+        try:
+            texts = visible_texts(markup, hidden, pseudo)
+        except TooComplexToRead:
+            complex_page = True
+            return
+        for n, text in enumerate(texts, start=1):
             if len(out) < _MAX_BUNDLE_FIELDS:
                 out[f"{where} text {n}"] = text
             else:
@@ -606,6 +622,8 @@ def identity_texts_of_bundle(
             overflow.append(text)
     if overflow:
         out["the rest of the page text"] = "\n".join(overflow)
+    if complex_page:
+        out["the page"] = _TOO_COMPLEX_TEXT
     return _within_scan_limit(out, lead)
 
 
@@ -639,7 +657,12 @@ def identity_texts_of_brief(brief: dict[str, Any]) -> tuple[dict[str, str | None
 
 
 def message_for(hits: list[BrandHit]) -> str:
-    names = sorted({h.brand for h in hits if h.brand != UNUSUAL_CHARACTERS})
+    names = sorted({h.brand for h in hits if h.brand not in (UNUSUAL_CHARACTERS, TOO_COMPLEX)})
+    if not names and any(h.brand == TOO_COMPLEX for h in hits):
+        return (
+            "This page is too complex to check automatically (its styles draw or hide text in too "
+            "many places). Please simplify the styles and try again."
+        )
     if not names:
         return (
             "This text contains hidden or mixed-alphabet characters (for example a Cyrillic letter "

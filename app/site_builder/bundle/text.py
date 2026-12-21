@@ -133,20 +133,26 @@ _VAR_CHARS = 400_000  # characters produced, in all
 _EXTRA_BLOCKS = 3000  # candidate readings added for one section
 
 
+class TooComplexToRead(Exception):
+    """The stylesheet or the section needs more reading than the budget allows. The gate does not
+    skip what it could not read: the caller refuses the page (`brands.TOO_COMPLEX`)."""
+
+
 class _Budget:
     """One allowance shared by every `content` and `var()` of a stylesheet, so a chain of custom
     properties that expands into itself cannot run for long, however it is built (empty values cost
-    steps too). When it is spent the rest of the stylesheet's drawn text is not joined (the text on
-    its own is still read by `css_texts`)."""
+    steps too). When it is spent, `TooComplexToRead` is raised: the page is refused, never skipped.
+    """
 
     def __init__(self) -> None:
         self.steps = _VAR_STEPS
         self.chars = _VAR_CHARS
 
-    def spend(self, steps: int = 1, chars: int = 0) -> bool:
+    def spend(self, steps: int = 1, chars: int = 0) -> None:
         self.steps -= steps
         self.chars -= chars
-        return self.steps > 0 and self.chars > 0
+        if self.steps <= 0 or self.chars <= 0:
+            raise TooComplexToRead
 
 
 def _content_text(
@@ -159,12 +165,10 @@ def _content_text(
     i = 0
     while i < len(tokens):
         token = tokens[i]
-        if not budget.spend():
-            break
+        budget.spend()
         if token.kind == "string":
             out.append(token.value)
-            if not budget.spend(0, len(token.value)):
-                break
+            budget.spend(0, len(token.value))
         elif token.kind == "func" and token.value == "var":
             name = tokens[i + 1].value if i + 1 < len(tokens) else ""
             depth_in, j = 1, i + 1
@@ -178,8 +182,10 @@ def _content_text(
                 elif depth_in == 1 and inner.kind == "string":
                     fallback.append(inner)
                 j += 1
-            if depth < _VAR_DEPTH and budget.spend(5):
-                out.append(_content_text(custom.get(name, fallback), custom, budget, depth + 1))
+            if depth >= _VAR_DEPTH:
+                raise TooComplexToRead
+            budget.spend(5)
+            out.append(_content_text(custom.get(name, fallback), custom, budget, depth + 1))
             i = j
             continue
         i += 1
@@ -358,6 +364,28 @@ def hidden_selectors(css: str) -> tuple[frozenset[str], frozenset[str]]:
     return frozenset(classes), frozenset(ids)
 
 
+_MAX_WATCHES = (
+    64  # elements with drawn text open at once; deeper ones are not tried one rule at a time
+)
+_WATCH_CHARS = 2000
+
+
+class _Watch:
+    """The first characters of an element's own text, for the one-rule-at-a-time reading."""
+
+    def __init__(self) -> None:
+        self.parts: list[str] = []
+        self.size = 0
+
+    def add(self, data: str) -> None:
+        if self.size < _WATCH_CHARS:
+            self.parts.append(data[: _WATCH_CHARS - self.size])
+            self.size += len(self.parts[-1])
+
+    def text(self) -> str:
+        return "".join(self.parts)
+
+
 class _Reader(HTMLParser):
     def __init__(
         self,
@@ -368,7 +396,7 @@ class _Reader(HTMLParser):
         pseudo: dict[str, list[tuple[str, str]]] | None = None,
     ) -> None:
         super().__init__(convert_charrefs=True)
-        self._watching: list[list[str]] = []
+        self._watching: list[_Watch] = []
         self._extras = _EXTRA_BLOCKS
         self._drop_short = drop_short
         self._pseudo = pseudo or {}
@@ -407,7 +435,7 @@ class _Reader(HTMLParser):
         if self._drop_short and push and tag in _INLINE and tag not in _VOID:
             self._marks.append((tag, len(self._buf)))
         if push and tag not in _VOID:
-            watch: list[str] | None = [] if rules else None
+            watch = _Watch() if rules and len(self._watching) < _MAX_WATCHES else None
             if watch is not None:
                 self._watching.append(watch)
             self._open.append((tag, hidden, after, rules, watch))
@@ -431,15 +459,15 @@ class _Reader(HTMLParser):
         pairs = [pair for k in keys for pair in self._pseudo.get(k, [])]
         return "".join(p[0] for p in pairs), "".join(p[1] for p in pairs), pairs
 
-    def _alone(self, own: list[str], rules: list[tuple[str, str]]) -> None:
+    def _alone(self, own: str, rules: list[tuple[str, str]]) -> None:
         """Each rule's drawn text with the element's own text, one at a time: rules for the same
         element that pile up cannot push the one that matters away from it."""
-        text = _clean("".join(own)[:2000])
+        text = _clean(own)
         for before, after in rules:
             for candidate in (before + text, text + after, before + text + after):
-                if self._extras <= 0:
-                    return
                 self._extras -= 1
+                if self._extras < 0:
+                    raise TooComplexToRead
                 cleaned = _clean(candidate)
                 if cleaned:
                     self.blocks.append(cleaned)
@@ -485,9 +513,9 @@ class _Reader(HTMLParser):
                 name, hidden, after, rules, watch = self._open.pop()
                 self._hidden -= hidden
                 if watch is not None:
-                    self._watching.remove(watch)
+                    self._watching.pop()  # closed innermost first, like the elements
                     if not self._hidden:
-                        self._alone(watch, rules)
+                        self._alone(watch.text(), rules)
                 if after and not self._hidden:
                     self._buf.append(after)
                 if name == tag:
@@ -512,7 +540,7 @@ class _Reader(HTMLParser):
         if not self._skip and not self._hidden:
             self._buf.append(data)
             for watch in self._watching:
-                watch.append(data)
+                watch.add(data)
 
     def close(self) -> None:
         super().close()

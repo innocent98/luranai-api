@@ -162,7 +162,9 @@ def test_drawn_text_is_found_inside_at_rules_behind_pseudo_classes_and_odd_selec
 def test_a_huge_var_expansion_is_capped_not_built():
     big = "x" * 50_000
     css = ":root{--b:'" + big + "'} .a::before{content:" + " ".join(["var(--b)"] * 200) + "}"
-    assert not refused("<span class=a>Hello</span>", css=css)
+    assert refused(
+        "<span class=a>Hello</span>", css=css
+    )  # too much to expand: refused, not skipped
 
 
 def test_padding_on_the_far_side_does_not_push_the_halves_apart():
@@ -215,7 +217,7 @@ def test_an_exponential_var_chain_is_bounded():
     defs = "".join(f"--v{i}:{wide % tuple([i + 1] * 40)};" for i in range(8))
     css = ":root{" + defs + "--v8:''} .a::before{content:var(--v0)}"
     start = time.monotonic()
-    assert not refused("<span class=a>Hello</span>", css=css)
+    assert refused("<span class=a>Hello</span>", css=css)
     assert time.monotonic() - start < 2
 
 
@@ -235,3 +237,45 @@ def test_decoy_rules_for_the_same_element_do_not_push_the_real_one_out():
     assert refused("<span class=a>Bank Login</span>", css=css)
     css = decoys + ".a::before{content:'Official GT'}" + ".a::before{content:'tail '}"
     assert refused("<span class=a>Bank Login</span>", css=css)
+
+
+# --- third review: running out of budget refuses, it never skips ----------------------------------------------
+
+
+def _outcome(css: str, html: str = "<span class=a>Hello</span>"):
+    doc = bundle(pages=[page("/", [section("a", html)])], css=css)
+    texts, lead = brands.identity_texts_of_bundle(doc, site_name="Ada Bakes", slug="ada")
+    return brands.check_fields(texts, None, lead)
+
+
+def test_a_stylesheet_that_spends_the_reading_budget_is_refused_not_skipped():
+    wide = " ".join(["var(--v%d)"] * 40)
+    defs = "".join(f"--v{i}:{wide % tuple([i + 1] * 40)};" for i in range(8))
+    css = ":root{" + defs + "--v8:''} .a::before{content:var(--v0)}"
+    hits = _outcome(css)
+    assert hits and "too complex" in brands.message_for(hits)
+
+
+def test_a_section_that_spends_the_candidate_budget_is_refused():
+    rules = "".join(f".a::before{{content:'r{i} '}}" for i in range(40))
+    html = "<span class=a>x</span>" * 120
+    hits = _outcome(rules, html)
+    assert hits and "too complex" in brands.message_for(hits)
+
+
+def test_an_ordinary_stylesheet_with_icons_is_not_too_complex():
+    css = (
+        "".join(f".i{i}::before{{content:'\\2605'}}" for i in range(30)) + ".a::after{content:' >'}"
+    )
+    html = "".join(f"<span class=i{i}>Item</span>" for i in range(30)) + "<span class=a>More</span>"
+    assert not _outcome(css, html)
+
+
+def test_deeply_nested_elements_with_rules_stay_fast():
+    import time
+
+    css = ".a::before{content:'x'}"
+    html = "<span class=a>" * 3000 + "Hello" + "</span>" * 3000
+    start = time.monotonic()
+    _outcome(css, html)
+    assert time.monotonic() - start < 5
