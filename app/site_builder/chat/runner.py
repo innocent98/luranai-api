@@ -134,4 +134,6 @@ def set_runner(runner: JobRunner | None) -> None:
 
 
 def _default_runner() -> JobRunner:
-    return UnavailableRunner()
+    from app.site_builder.engine.jobs import EngineJobRunner
+
+    return EngineJobRunner()

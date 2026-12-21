@@ -1,51 +1,43 @@
 """Generation events (plan 2.5) and where they go.
 
-`emit(event)` is the only thing the engine knows. In a job it is a `RedisStreamEmitter` that appends
-each event to the Redis stream `site-job:<job id>` (one stream entry per event, fields `type` and
-`data` = the event as JSON), which the chat API's SSE endpoint replays and tails; the stream expires
-24 hours after its last event. Tests pass a `CollectingEmitter`. An emitter never raises into the
-engine: a lost progress event must not fail a job that is otherwise fine.
+The engine only knows `emit(event)`. In a job that is `safe_emit(sink)`: the chat API's `JobSink.emit`
+(`app.site_builder.chat.events.emit` writes the Redis stream `site-job:<id>`, validates the seven event
+shapes and closes the stream at the terminal event). The engine sends non-terminal events only; the
+terminal `done` / `error` come from `sink.finish_ok` / `sink.finish_failed`, called by the runner after
+the ledger row is closed. Tests use `CollectingSink`, which keeps every event and the ending in memory.
 """
 
 from __future__ import annotations
 
-import json
 import re
 from typing import Any
 from uuid import UUID
 
 from loguru import logger
 
-from app.core.config import settings
 from app.site_builder.engine.types import Emit, Event
 
-EVENT_TYPES = frozenset(
-    {
-        "design_direction",
-        "message_delta",
-        "section_ready",
-        "version_saved",
-        "credits",
-        "error",
-        "done",
-    }
-)
-TERMINAL = frozenset({"error", "done"})
-STREAM_MAXLEN = 5000
 
-
-def stream_key(job_id: UUID | str) -> str:
-    return f"site-job:{job_id}"
-
-
-class CollectingEmitter:
-    """Keeps the events in a list (tests, and the evidence runner)."""
+class CollectingSink:
+    """A `JobSink` that keeps what it is given (tests, and the evidence runner). Like the real sink, the
+    ending also appears as the terminal event (`done` or `error`)."""
 
     def __init__(self) -> None:
         self.events: list[Event] = []
+        self.finished: tuple[Any, ...] | None = None
 
-    def __call__(self, event: Event) -> None:
-        self.events.append(event)
+    def emit(self, event: Event) -> None:
+        self.events.append(dict(event))
+
+    __call__ = emit
+
+    def finish_ok(self, *, text: str, version_id: UUID | None) -> None:
+        self.finished = ("ok", text, version_id)
+        self.events.append({"type": "done"})
+
+    def finish_failed(self, *, code: str, message: str) -> None:
+        self.finished = ("failed", code, message)
+        self.events.append({"type": "error", "code": code, "message": message})
 
     def types(self) -> list[str]:
         return [e["type"] for e in self.events]
@@ -54,43 +46,19 @@ class CollectingEmitter:
         return "".join(e["text"] for e in self.events if e["type"] == "message_delta")
 
 
-class RedisStreamEmitter:
-    """Appends events to `site-job:<id>`. A second terminal event is dropped (the stream ends once)."""
+CollectingEmitter = CollectingSink
 
-    def __init__(
-        self, job_id: UUID | str, client: Any | None = None, ttl_s: int | None = None
-    ) -> None:
-        self.key = stream_key(job_id)
-        self._client = client
-        self._ttl = ttl_s if ttl_s is not None else settings.SITE_ENGINE_EVENTS_TTL_S
-        self._closed = False
 
-    def _redis(self) -> Any:
-        if self._client is None:
-            from redis import Redis
+def safe_emit(sink: Any) -> Emit:
+    """`sink.emit` that never raises into the engine: a lost progress event must not fail a job."""
 
-            self._client = Redis.from_url(settings.REDIS_URL, decode_responses=True)
-        return self._client
-
-    def __call__(self, event: Event) -> None:
-        if event.get("type") not in EVENT_TYPES:
-            logger.error("site engine: refusing to emit unknown event type {}", event.get("type"))
-            return
-        if self._closed:
-            return
+    def emit(event: Event) -> None:
         try:
-            client = self._redis()
-            client.xadd(
-                self.key,
-                {"type": event["type"], "data": json.dumps(event, ensure_ascii=False)},
-                maxlen=STREAM_MAXLEN,
-                approximate=True,
-            )
-            client.expire(self.key, self._ttl)
+            sink.emit(event)
         except Exception:  # noqa: BLE001 - progress is best effort, the job goes on
-            logger.exception("site engine: could not write event {} to {}", event["type"], self.key)
-        if event["type"] in TERMINAL:
-            self._closed = True
+            logger.exception("site engine: could not emit event {}", event.get("type"))
+
+    return emit
 
 
 _SENTENCE = re.compile(r"[^.!?\n]*[.!?]?\s*")
@@ -115,11 +83,3 @@ def version_saved(version_id: UUID | str, number: int) -> Event:
 
 def credits_event(spent: int, remaining: int | None) -> Event:
     return {"type": "credits", "spent": spent, "remaining": remaining}
-
-
-def error_event(code: str, message: str) -> Event:
-    return {"type": "error", "code": code, "message": message}
-
-
-def done_event() -> Event:
-    return {"type": "done"}

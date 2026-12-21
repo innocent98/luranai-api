@@ -17,8 +17,10 @@ except the text):
      "user_messages": ["...", ...],      the customer's recent messages
      "credits": {...}}                   written by credits.py
 
-Events go to the Redis stream `site-job:<job id>`. The engine sends `credits` then `done` after a success
-and a single `error` after a failure (the stream closes at the first of the two).
+Progress goes through the chat API's `JobSink` (`chat/runner.py`): non-terminal events with `sink.emit`;
+once the ledger row is closed and committed, exactly one `sink.finish_ok(text, version_id)` (after a
+`credits` event) or `sink.finish_failed(code, message)`. `run_chat_job` is the entry point for a `ChatJob`
+(its text, selection and message id override the request JSON).
 """
 
 from __future__ import annotations
@@ -53,21 +55,15 @@ from app.site_builder.engine.build import build_bundle
 from app.site_builder.engine.calls import Run
 from app.site_builder.engine.direction import plan_direction
 from app.site_builder.engine.edit import Saved, VersionInfo, edit_bundle
-from app.site_builder.engine.events import (
-    RedisStreamEmitter,
-    credits_event,
-    done_event,
-    error_event,
-    version_saved,
-)
+from app.site_builder.engine.events import CollectingSink, credits_event, safe_emit, version_saved
 from app.site_builder.engine.memory import update_project_brief
 from app.site_builder.engine.types import (
     CREDITS_EXHAUSTED,
     TIMED_OUT,
     Brief,
-    Emit,
     GenerationFailed,
 )
+from app.site_builder.chat.runner import ChatJob, JobSink
 from app.site_builder.errors import SiteChanged, SiteError
 from app.site_builder.llm import TASK_BUILD, TASK_BUNDLE_EDIT, choose
 from app.site_builder.service import SiteService
@@ -221,51 +217,74 @@ def _refused(db: Session, job: SiteGenerationJob) -> str | None:
 def run_generate(
     db: Session,
     job_id: UUID,
+    sink: JobSink | None = None,
     *,
-    emit: Emit | None = None,
     run: Run | None = None,
     thread: RequestThread | None = None,
+    overrides: dict[str, Any] | None = None,
 ) -> JobResult:
     """Build a whole site for a queued GENERATE job."""
-    return _run(db, job_id, SiteJobKind.GENERATE, emit=emit, run=run, thread=thread)
+    return _run(db, job_id, SiteJobKind.GENERATE, sink, run, thread, overrides)
 
 
 def run_edit(
     db: Session,
     job_id: UUID,
+    sink: JobSink | None = None,
     *,
-    emit: Emit | None = None,
     run: Run | None = None,
     thread: RequestThread | None = None,
+    overrides: dict[str, Any] | None = None,
 ) -> JobResult:
     """Change a site for a queued EDIT job."""
-    return _run(db, job_id, SiteJobKind.EDIT, emit=emit, run=run, thread=thread)
+    return _run(db, job_id, SiteJobKind.EDIT, sink, run, thread, overrides)
+
+
+UNSUPPORTED_KIND = "unsupported_job"
+
+
+def run_chat_job(db: Session, job: ChatJob, sink: JobSink, *, run: Run | None = None) -> JobResult:
+    """The worker's entry for one `ChatJob` from the chat API. Its text, selection and message id are
+    what the customer just sent; the project brief and recent messages come from the row's request.
+    """
+    if job.kind not in ("generate", "edit"):
+        message = "This kind of request is not handled by the site engine."
+        sink.finish_failed(code=UNSUPPORTED_KIND, message=message)
+        return JobResult("failed", code=UNSUPPORTED_KIND, message=message)
+    overrides: dict[str, Any] = {"prompt" if job.kind == "generate" else "text": job.text}
+    if job.selected:
+        overrides["selected"] = job.selected
+    if job.message_id:
+        overrides["message_id"] = str(job.message_id)
+    kind = SiteJobKind.GENERATE if job.kind == "generate" else SiteJobKind.EDIT
+    return _run(db, job.job_id, kind, sink, run, None, overrides)
 
 
 def _run(
     db: Session,
     job_id: UUID,
     kind: SiteJobKind,
-    *,
-    emit: Emit | None,
+    sink: JobSink | None,
     run: Run | None,
     thread: RequestThread | None,
+    overrides: dict[str, Any] | None,
 ) -> JobResult:
     job = db.get(SiteGenerationJob, job_id)
     if job is None or job.kind != kind:
         return JobResult("missing")
     if job.status != SiteJobStatus.QUEUED:
         return JobResult(job.status.value)  # redelivered or handled: never spend twice
+    sink = sink if sink is not None else CollectingSink()
     refused = _refused(db, job)
     if refused is not None:
+        _finish_failed_once(sink, refused, SERVICE_MESSAGES[refused])
         return JobResult(
             SiteJobStatus.CANCELED.value, code=refused, message=SERVICE_MESSAGES[refused]
         )
-    request = dict(job.request or {})
+    request = {**(job.request or {}), **(overrides or {})}
     tenant_id, site_id, user_id = job.tenant_id, job.site_id, job.requested_by_user_id
-    sink: Emit = emit if emit is not None else RedisStreamEmitter(job_id)
     run = run or Run()
-    run.emit = sink
+    run.emit = safe_emit(sink)
     run.guard = _deadline_guard(run)
     started = time.monotonic()
 
@@ -285,7 +304,7 @@ def _run(
             )
             credit_ledger.release_credits(db, locked)
             db.commit()
-        sink(error_event(code, message))
+        _finish_failed_once(sink, code, message)
         return JobResult(
             db.get(SiteGenerationJob, job_id).status.value,
             code=code,
@@ -321,13 +340,14 @@ def _run(
                 outcome = _generate(db, brief, store, run)
             else:
                 outcome = _edit(brief, store, run, text, request.get("selected"))
-            result = _finish_ok(db, job_id, kind, run, sink, outcome, thread, text, started)
+            result = _finish_ok(db, job_id, kind, run, outcome, thread, text, started)
         db.commit()
         _announce(db, job_id, sink, result)
         return result
     except JobClosed:
         logger.warning("site engine job {} was closed while it ran; its result is dropped", job_id)
         legacy._add_spend_to_closed_job(db, job_id, run.meter)
+        _finish_failed_once(sink, "job_closed", "This request was stopped before it finished.")
         return JobResult(
             db.get(SiteGenerationJob, job_id).status.value, usd=run.usd, seconds=run.seconds()
         )
@@ -412,7 +432,6 @@ def _finish_ok(
     job_id: UUID,
     kind: SiteJobKind,
     run: Run,
-    sink: Emit,
     outcome: _Outcome,
     thread: RequestThread,
     text: str,
@@ -466,10 +485,20 @@ def _finish_ok(
     )
 
 
-def _announce(db: Session, job_id: UUID, sink: Emit, result: JobResult) -> None:
-    """The closing events of a job that finished, sent once its row is committed: the credits the
-    customer has left, then `done`."""
+def _announce(db: Session, job_id: UUID, sink: JobSink, result: JobResult) -> None:
+    """The ending of a job that finished, sent once its row is committed: the credits the customer has
+    left, then the one terminal call that saves the reply and emits `done`."""
     job = db.get(SiteGenerationJob, job_id)
     snap = credit_ledger.snapshot(db, job.tenant_id)
-    sink(credits_event(snap.spent, snap.remaining))
-    sink(done_event())
+    safe_emit(sink)(credits_event(snap.spent, snap.remaining))
+    try:
+        sink.finish_ok(text=result.reply, version_id=result.version_id)
+    except Exception:  # noqa: BLE001 - the row is already closed; the customer can refetch
+        logger.exception("site engine job {}: finish_ok failed", job_id)
+
+
+def _finish_failed_once(sink: JobSink, code: str, message: str) -> None:
+    try:
+        sink.finish_failed(code=code, message=message)
+    except Exception:  # noqa: BLE001 - the row is already closed
+        logger.exception("site engine: finish_failed({}) failed", code)

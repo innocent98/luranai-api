@@ -133,8 +133,14 @@ class Timed:
         self.t0 = time.monotonic()
         self.events: list[dict] = []
 
-    def __call__(self, event: dict) -> None:
+    def emit(self, event: dict) -> None:
         self.events.append({"at": round(time.monotonic() - self.t0, 2), **event})
+
+    def finish_ok(self, *, text: str, version_id) -> None:
+        self.emit({"type": "done"})
+
+    def finish_failed(self, *, code: str, message: str) -> None:
+        self.emit({"type": "error", "code": code, "message": message})
 
     def first(self, kind: str) -> float | None:
         return next((e["at"] for e in self.events if e["type"] == kind), None)
@@ -209,7 +215,7 @@ def execute(
     run = Run()
     run_fn = runner.run_generate if kind == SiteJobKind.GENERATE else runner.run_edit
     started = time.monotonic()
-    out = run_fn(db, job.id, emit=timed, run=run)
+    out = run_fn(db, job.id, timed, run=run)
     seconds = round(time.monotonic() - started, 1)
     db.refresh(job)
     bundle_doc = head_bundle(db, site)

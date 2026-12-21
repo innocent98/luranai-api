@@ -536,10 +536,8 @@ class Settings(BaseSettings):
     # characters per token); a larger one is sent as an outline plus the selected section and neighbours.
     SITE_ENGINE_WHOLE_BUNDLE_TOKENS: int = 25000
     SITE_ENGINE_PROJECT_BRIEF_TOKENS: int = 1500
-    SITE_ENGINE_EVENTS_TTL_S: int = 24 * 3600
-    # Credits: one credit is this much measured model cost (USD), rounded up per job. Set after the
-    # model comparison (docs/sop/site-bundle-engine.md has the measured costs the allowances rest on).
-    SITE_CREDIT_USD: float = 0.01
+    # (`SITE_CREDIT_USD`, the model cost of one credit, is defined by the chat API's config; the engine
+    # reads it through `engine.credits.unit_usd()`.)
     # What a job reserves at its start (USD of expected cost, deliberately above the measured mean).
     SITE_CREDIT_RESERVE_BUILD_USD: float = 0.25
     SITE_CREDIT_RESERVE_EDIT_USD: float = 0.15

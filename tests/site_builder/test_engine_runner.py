@@ -2,6 +2,7 @@
 versions it writes and the events it sends (a scripted model, no network)."""
 
 import json
+import uuid
 
 import pytest
 from sqlalchemy import select
@@ -90,7 +91,7 @@ def test_a_generation_job_builds_saves_settles_credits_and_closes_the_stream(db_
     job = queue(db_session, tenant, site)
     assert "credits" not in job.request  # nothing held until the worker starts it
     run, fake, sink = run_with(DIRECTION, answer(corpus("portfolio-developer")), MEMORY)
-    out = runner.run_generate(db_session, job.id, emit=sink, run=run)
+    out = runner.run_generate(db_session, job.id, sink=sink, run=run)
     assert out.status == "succeeded" and out.code is None
     rows = versions(db_session, site)
     assert len(rows) == 1 and rows[0].bundle is not None and rows[0].spec is None
@@ -119,7 +120,7 @@ def test_a_failed_generation_costs_the_customer_nothing_but_the_provider_cost_is
     job = queue(db_session, tenant, site)
     restaurant = answer(corpus("restaurant"))  # refused by the scan, twice
     run, fake, sink = run_with(DIRECTION, restaurant, restaurant)
-    out = runner.run_generate(db_session, job.id, emit=sink, run=run)
+    out = runner.run_generate(db_session, job.id, sink=sink, run=run)
     assert out.status == "failed" and out.code == "unsafe_output"
     db_session.refresh(job)
     assert job.status == SiteJobStatus.FAILED and job.error_code == "unsafe_output"
@@ -137,9 +138,9 @@ def test_a_job_that_already_ran_is_never_run_again(db_session, world):
     tenant, site = world
     job = queue(db_session, tenant, site)
     run, fake, sink = run_with(DIRECTION, answer(corpus("portfolio-developer")), MEMORY)
-    runner.run_generate(db_session, job.id, emit=sink, run=run)
+    runner.run_generate(db_session, job.id, sink=sink, run=run)
     before = len(fake.calls)
-    again = runner.run_generate(db_session, job.id, emit=CollectingEmitter(), run=run)
+    again = runner.run_generate(db_session, job.id, sink=CollectingEmitter(), run=run)
     assert again.status == "succeeded" and len(fake.calls) == before
 
 
@@ -162,7 +163,7 @@ def test_an_edit_job_changes_one_section_and_is_billed_by_what_it_cost(db_sessio
         ),
         MEMORY,
     )
-    out = runner.run_edit(db_session, job.id, emit=sink, run=run)
+    out = runner.run_edit(db_session, job.id, sink=sink, run=run)
     assert out.status == "succeeded"
     rows = versions(db_session, site)
     assert [r.version_no for r in rows] == [1, 2]
@@ -186,7 +187,7 @@ def test_a_question_instead_of_an_edit_is_free_and_changes_nothing(db_session, w
     seed_head(db_session, tenant, site)
     job = queue(db_session, tenant, site, SiteJobKind.EDIT, text="make it pop")
     run, fake, sink = run_with("@@reply\nWhich part should pop?\n@@end\n", MEMORY)
-    out = runner.run_edit(db_session, job.id, emit=sink, run=run)
+    out = runner.run_edit(db_session, job.id, sink=sink, run=run)
     assert out.status == "canceled" and len(versions(db_session, site)) == 1
     db_session.refresh(job)
     assert job.cost_usd > 0 and job.request["credits"]["spent"] == 0
@@ -207,7 +208,7 @@ def test_going_back_in_chat_restores_a_version_and_spends_nothing(db_session, wo
     )
     job = queue(db_session, tenant, site, SiteJobKind.EDIT, text="go back")
     run, fake, sink = run_with("never used")
-    out = runner.run_edit(db_session, job.id, emit=sink, run=run)
+    out = runner.run_edit(db_session, job.id, sink=sink, run=run)
     assert out.status == "succeeded" and fake.calls == []
     rows = versions(db_session, site)
     assert len(rows) == 3 and rows[2].source == VersionSource.RESTORE
@@ -220,7 +221,7 @@ def test_an_edit_on_a_site_with_no_draft_says_so(db_session, world):
     tenant, site = world
     job = queue(db_session, tenant, site, SiteJobKind.EDIT, text="make it blue")
     run, fake, sink = run_with("never used")
-    out = runner.run_edit(db_session, job.id, emit=sink, run=run)
+    out = runner.run_edit(db_session, job.id, sink=sink, run=run)
     assert out.status == "failed" and out.code == "edit_not_applicable" and fake.calls == []
 
 
@@ -311,7 +312,7 @@ def test_a_job_started_with_no_credits_left_fails_free_and_calls_no_model(
     spent_job(db_session, tenant, site, 3)
     job = queue(db_session, tenant, site)
     run, fake, sink = run_with("never used")
-    out = runner.run_generate(db_session, job.id, emit=sink, run=run)
+    out = runner.run_generate(db_session, job.id, sink=sink, run=run)
     assert out.status == "failed" and out.code == "credits_exhausted" and fake.calls == []
     assert sink.events[-1]["type"] == "error" and sink.events[-1]["code"] == "credits_exhausted"
     assert credits.snapshot(db_session, tenant.id).reserved == 0
@@ -324,7 +325,7 @@ def test_a_job_that_uses_up_its_credits_mid_run_stops_before_the_next_call(
     set_allowance(monkeypatch, 1)  # one credit held: the direction step alone uses it
     job = queue(db_session, tenant, site)
     run, fake, sink = run_with(DIRECTION, answer(corpus("portfolio-developer")), MEMORY)
-    out = runner.run_generate(db_session, job.id, emit=sink, run=run)
+    out = runner.run_generate(db_session, job.id, sink=sink, run=run)
     assert out.status == "failed" and out.code == "credits_exhausted"
     assert len(fake.calls) == 1 and versions(db_session, site) == []
     db_session.refresh(job)
@@ -341,7 +342,7 @@ def test_the_kill_switch_and_a_deleted_site_close_the_job_without_spending(
     job = queue(db_session, tenant, site)
     monkeypatch.setattr(settings, "SITE_BUILDER_ENABLED", False)
     run, fake, sink = run_with("never used")
-    out = runner.run_generate(db_session, job.id, emit=sink, run=run)
+    out = runner.run_generate(db_session, job.id, sink=sink, run=run)
     assert out.status == "canceled" and out.code == "feature_disabled" and fake.calls == []
 
 
@@ -354,7 +355,7 @@ def test_a_crash_inside_the_engine_ends_the_job_failed_and_free(db_session, worl
 
     monkeypatch.setattr(runner, "build_bundle", boom)
     run, fake, sink = run_with(DIRECTION)
-    out = runner.run_generate(db_session, job.id, emit=sink, run=run)
+    out = runner.run_generate(db_session, job.id, sink=sink, run=run)
     assert out.status == "failed" and out.code == "internal_error"
     db_session.refresh(job)
     assert job.status == SiteJobStatus.FAILED and job.request["credits"]["reserved"] == 0
@@ -365,8 +366,101 @@ def test_a_job_of_the_other_kind_or_a_missing_one_is_left_alone(db_session, worl
     tenant, site = world
     job = queue(db_session, tenant, site)
     run, fake, sink = run_with("never used")
-    assert runner.run_edit(db_session, job.id, emit=sink, run=run).status == "missing"
+    assert runner.run_edit(db_session, job.id, sink=sink, run=run).status == "missing"
     import uuid
 
-    assert runner.run_generate(db_session, uuid.uuid4(), emit=sink, run=run).status == "missing"
+    assert runner.run_generate(db_session, uuid.uuid4(), sink=sink, run=run).status == "missing"
     assert db_session.get(SiteGenerationJob, job.id).status == SiteJobStatus.QUEUED
+
+
+# --- the chat API's seam -----------------------------------------------------------------------
+
+
+def chat_job(job, kind="edit", **kw):
+    from app.site_builder.chat.runner import ChatJob
+
+    return ChatJob(
+        job_id=job.id, tenant_id=job.tenant_id, site_id=job.site_id, kind=kind, text="x", **kw
+    )
+
+
+def test_the_default_runner_queues_the_job_without_a_model_call_and_without_the_sink():
+    from app.site_builder.chat import runner as chat_runner
+    from app.site_builder.engine.jobs import EngineJobRunner
+
+    queued = []
+    engine = EngineJobRunner(queued.append)
+    job = chat_job(
+        type("J", (), {"id": uuid.uuid4(), "tenant_id": uuid.uuid4(), "site_id": uuid.uuid4()})
+    )
+    sink = CollectingEmitter()
+    engine.submit(job, sink)
+    assert queued == [job] and sink.events == [] and engine.is_stub is False
+    assert isinstance(chat_runner.get_runner(), EngineJobRunner)
+
+
+def test_the_worker_rebuilds_the_job_from_its_dict_and_runs_it(db_session, world):
+    from app.site_builder.engine.jobs import run_queued_job
+
+    tenant, site = world
+    job = queue(db_session, tenant, site)
+    queued = chat_job(job, "generate", message_id=uuid.uuid4())
+    run, _fake, sink = run_with(DIRECTION, answer(corpus("portfolio-developer")), MEMORY)
+
+    class NoClose:  # the worker closes its own session; the test session must stay open
+        def __init__(self, db):
+            self.db = db
+
+        def __getattr__(self, name):
+            return getattr(self.db, name)
+
+        def close(self):
+            pass
+
+    out = run_queued_job(
+        queued.to_dict(),
+        session_factory=lambda: NoClose(db_session),
+        make_sink=lambda _job: sink,
+        run=run,
+    )
+    assert out == "succeeded" and sink.finished[0] == "ok"
+    db_session.refresh(job)
+    assert job.status == SiteJobStatus.SUCCEEDED
+
+
+def test_a_chat_job_text_is_what_the_customer_just_sent(db_session, world):
+    tenant, site = world
+    job = queue(db_session, tenant, site)
+    job.request = {"prompt": "STALE"}
+    db_session.commit()
+    run, fake, sink = run_with(DIRECTION, answer(corpus("portfolio-developer")), MEMORY)
+    chat = chat_job(job, "generate")
+    chat = type(chat)(
+        **{
+            **chat.to_dict(),
+            "text": "A site for my bakery",
+            "job_id": job.id,
+            "tenant_id": job.tenant_id,
+            "site_id": job.site_id,
+        }
+    )
+    out = runner.run_chat_job(db_session, chat, sink, run=run)
+    assert out.status == "succeeded"
+    assert "A site for my bakery" in str(fake.calls[0]["messages"]) or "bakery" in str(fake.calls)
+
+
+def test_an_image_job_is_not_the_engines_and_ends_through_the_sink(db_session, world):
+    tenant, site = world
+    job = queue(db_session, tenant, site)
+    sink = CollectingEmitter()
+    out = runner.run_chat_job(db_session, chat_job(job, "image"), sink)
+    assert out.code == "unsupported_job" and sink.finished[:2] == ("failed", "unsupported_job")
+
+
+def test_a_kill_switch_cancel_still_ends_the_stream(db_session, world, monkeypatch):
+    tenant, site = world
+    job = queue(db_session, tenant, site)
+    monkeypatch.setattr(settings, "SITE_BUILDER_ENABLED", False)
+    sink = CollectingEmitter()
+    runner.run_generate(db_session, job.id, sink=sink)
+    assert sink.finished[:2] == ("failed", "feature_disabled")

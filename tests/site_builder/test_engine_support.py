@@ -13,11 +13,15 @@ from app.site_builder.bundle.model import Bundle
 from app.site_builder.cost import Usage
 from app.site_builder.engine import credits
 from app.site_builder.engine.direction import clean_direction, contrast_ratio, plan_direction
+from app.site_builder.chat import events as chat_events
 from app.site_builder.engine.events import (
     CollectingEmitter,
-    RedisStreamEmitter,
+    CollectingSink,
+    credits_event,
     emit_reply,
-    stream_key,
+    safe_emit,
+    section_ready,
+    version_saved,
 )
 from app.site_builder.engine.fonts import FONT_ALLOW_LIST, canonical_font
 from app.site_builder.engine.grounding import find_ungrounded_claims
@@ -180,12 +184,12 @@ def test_the_cap_keeps_the_newest_lines():
     [(0, 0), (0.0004, 1), (0.01, 1), (0.03, 3), (0.0301, 4), (0.09, 9), (0.0912, 10), (0.242, 25)],
 )
 def test_a_credit_is_a_cent_of_provider_cost_rounded_up(usd, expected, monkeypatch):
-    monkeypatch.setattr(settings, "SITE_CREDIT_USD", 0.01)
+    monkeypatch.setattr(credits, "unit_usd", lambda: 0.01)
     assert credits.credits_for_usd(usd) == expected
 
 
 def test_the_unit_follows_the_setting(monkeypatch):
-    monkeypatch.setattr(settings, "SITE_CREDIT_USD", 0.02)
+    monkeypatch.setattr(credits, "unit_usd", lambda: 0.02)
     assert credits.credits_for_usd(0.09) == 5
 
 
@@ -223,42 +227,35 @@ def test_a_reply_is_sent_in_sentences_that_join_back_to_the_reply():
     assert sink.text() == reply and len(sink.events) >= 4
 
 
-class FakeRedis:
-    def __init__(self):
-        self.added, self.expired = [], []
-
-    def xadd(self, key, fields, maxlen=None, approximate=None):
-        self.added.append((key, fields))
-
-    def expire(self, key, seconds):
-        self.expired.append((key, seconds))
+class _Broken:
+    def emit(self, event):
+        raise ConnectionError("redis down")
 
 
-def test_events_go_to_the_job_stream_with_a_day_of_life_and_it_closes_once():
-    job_id = uuid4()
-    fake = FakeRedis()
-    emit = RedisStreamEmitter(job_id, client=fake)
-    emit({"type": "message_delta", "text": "Hi"})
-    emit({"type": "done"})
-    emit({"type": "message_delta", "text": "after the end"})  # dropped
-    assert [f["type"] for _k, f in fake.added] == ["message_delta", "done"]
-    assert all(k == stream_key(job_id) == f"site-job:{job_id}" for k, _f in fake.added)
-    assert json.loads(fake.added[0][1]["data"]) == {"type": "message_delta", "text": "Hi"}
-    assert fake.expired[0][1] == 86400
+def test_a_failing_sink_does_not_fail_the_job():
+    safe_emit(_Broken())({"type": "message_delta", "text": "Hi"})
 
 
-def test_a_broken_redis_does_not_fail_the_job():
-    class Broken:
-        def xadd(self, *a, **k):
-            raise ConnectionError("redis down")
+def test_every_event_the_engine_sends_is_one_the_chat_stream_accepts():
+    d = clean_direction(
+        {"palette": ["#112233", "#ffffff"], "fonts": ["Fraunces"], "pages": ["/"], "tone": "warm"},
+        brief("a bakery"),
+    )
+    sent = CollectingSink()
+    sent.emit(d.event())
+    emit_reply(sent.emit, "Here it is. Tell me what to change!")
+    sent.emit(section_ready("/", "hero"))
+    sent.emit(section_ready("/menu", "menu-list"))
+    sent.emit(version_saved(uuid4(), 3))
+    sent.emit(credits_event(11, None))
+    for event in sent.events:
+        chat_events.validate_event(event)
 
-    RedisStreamEmitter(uuid4(), client=Broken())({"type": "done"})
 
-
-def test_an_unknown_event_type_is_refused():
-    fake = FakeRedis()
-    RedisStreamEmitter(uuid4(), client=fake)({"type": "surprise"})
-    assert fake.added == []
+def test_a_collecting_sink_ends_like_the_real_one():
+    sink = CollectingSink()
+    sink.finish_ok(text="Done", version_id=None)
+    assert sink.finished == ("ok", "Done", None) and sink.types() == ["done"]
 
 
 # --- the streaming client ----------------------------------------------------------------------

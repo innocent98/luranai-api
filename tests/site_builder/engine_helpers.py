@@ -50,7 +50,9 @@ def response(text: str, finish: str = "stop", usage: Usage | None = None) -> Mod
     )
 
 
-def run_with(*script, emit: CollectingEmitter | None = None) -> tuple[Run, FakeLLM, CollectingEmitter]:
+def run_with(
+    *script, emit: CollectingEmitter | None = None
+) -> tuple[Run, FakeLLM, CollectingEmitter]:
     fake = FakeLLM(script=list(script), provider="anthropic")
     sink = emit or CollectingEmitter()
     return Run(emit=sink, client_for=lambda _provider: fake), fake, sink
@@ -94,7 +96,8 @@ class MemoryStore:
     def versions(self):
         last = len(self.versions_) - 1
         return [
-            VersionInfo(vid, i + 1, is_head=i == last) for i, (vid, _b) in reversed(list(enumerate(self.versions_)))
+            VersionInfo(vid, i + 1, is_head=i == last)
+            for i, (vid, _b) in reversed(list(enumerate(self.versions_)))
         ]
 
     def save(self, bundle, base_version_id, *, note, summary):

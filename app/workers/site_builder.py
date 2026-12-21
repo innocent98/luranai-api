@@ -44,6 +44,15 @@ async def run_site_generation(ctx: dict, job_id: str) -> str:
     return status
 
 
+async def run_site_chat_job(ctx: dict, job: dict) -> str:
+    """Run one chat-built generate or edit job (the engine). Blocking work runs in a thread."""
+    from app.site_builder.engine import jobs as engine_jobs
+
+    status = await asyncio.to_thread(engine_jobs.run_queued_job, job)
+    logger.info("site chat job {} finished: {}", job.get("job_id"), status)
+    return status
+
+
 async def reap_stalled_site_jobs(ctx: dict) -> int:
     reaped = await asyncio.to_thread(_reap_sync)
     if reaped:
@@ -157,6 +166,7 @@ async def poll_site_orders(ctx: dict) -> dict[str, int]:
 class WorkerSettings:
     functions = [
         run_site_generation,
+        run_site_chat_job,
         func(
             deliver_site_revalidation,
             max_tries=len(revalidate.BACKOFF) + 1,

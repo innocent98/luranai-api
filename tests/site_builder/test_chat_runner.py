@@ -140,8 +140,8 @@ def test_chat_job_survives_a_json_round_trip():
     assert runner.ChatJob.from_dict(json.loads(json.dumps(job.to_dict()))) == job
 
 
-def test_the_default_runner_is_the_stub_and_it_ends_the_job_with_engine_unavailable():
-    r = runner.get_runner()
+def test_the_unavailable_stub_ends_the_job_with_engine_unavailable():
+    r = runner.UnavailableRunner()
     assert r.is_stub is True
     sink = FakeSink()
     job = runner.ChatJob(
@@ -163,4 +163,4 @@ def test_a_runner_can_be_installed_and_removed():
     runner.set_runner(Real())
     assert runner.get_runner().is_stub is False
     runner.set_runner(None)
-    assert runner.get_runner().is_stub is True
+    assert runner.get_runner().is_stub is False  # the default is the site engine (stream S3)
