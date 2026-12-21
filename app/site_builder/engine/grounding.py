@@ -220,6 +220,8 @@ def _claims_in_text(
             add("address", m.group(0))
     for m in _STATS.finditer(folded):
         figure = (m.group(1) or m.group(2) or "").replace(",", "").rstrip(".")
+        if m.group(2) and len(figure) > 1 and figure.startswith("0"):
+            continue  # "01 Weddings", "02 Portraits": a zero-padded list label, never a count
         if figure and figure not in figures:
             add("statistic", m.group(0))
     for m in _SINCE.finditer(folded):

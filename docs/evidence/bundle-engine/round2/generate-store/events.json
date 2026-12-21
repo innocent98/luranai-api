@@ -1,0 +1,166 @@
+[
+ {
+  "at": 5.17,
+  "type": "design_direction",
+  "palette": [
+   "#fbf6ef",
+   "#2b1d14",
+   "#8a4b2a",
+   "#c9a227",
+   "#6e5a4b",
+   "#f1e6d8"
+  ],
+  "fonts": [
+   "DM Serif Display",
+   "Work Sans"
+  ],
+  "pages": [
+   "/",
+   "/shop",
+   "/about"
+  ],
+  "tone": "warm, premium and personal: a craftsman's workshop voice that feels handmade and"
+ },
+ {
+  "at": 30.62,
+  "type": "section_ready",
+  "page": "/",
+  "id": "site-header"
+ },
+ {
+  "at": 32.41,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-hero"
+ },
+ {
+  "at": 34.74,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-featured"
+ },
+ {
+  "at": 35.74,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-craft"
+ },
+ {
+  "at": 36.73,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-delivery"
+ },
+ {
+  "at": 38.18,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-steps"
+ },
+ {
+  "at": 39.25,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-cta"
+ },
+ {
+  "at": 40.16,
+  "type": "section_ready",
+  "page": "/shop",
+  "id": "shop-intro"
+ },
+ {
+  "at": 41.98,
+  "type": "section_ready",
+  "page": "/shop",
+  "id": "shop-prices"
+ },
+ {
+  "at": 42.54,
+  "type": "section_ready",
+  "page": "/shop",
+  "id": "shop-catalogue"
+ },
+ {
+  "at": 43.81,
+  "type": "section_ready",
+  "page": "/shop",
+  "id": "shop-delivery"
+ },
+ {
+  "at": 44.88,
+  "type": "section_ready",
+  "page": "/about",
+  "id": "about-hero"
+ },
+ {
+  "at": 46.34,
+  "type": "section_ready",
+  "page": "/about",
+  "id": "about-story"
+ },
+ {
+  "at": 47.76,
+  "type": "section_ready",
+  "page": "/about",
+  "id": "about-steps"
+ },
+ {
+  "at": 49.11,
+  "type": "section_ready",
+  "page": "/about",
+  "id": "about-contact"
+ },
+ {
+  "at": 49.96,
+  "type": "section_ready",
+  "page": "/",
+  "id": "site-footer"
+ },
+ {
+  "at": 71.06,
+  "type": "message_delta",
+  "text": "I built three pages: Home, Shop and About, in a warm dark-brown, cream and gold look with a rounded hero for the bag photo. "
+ },
+ {
+  "at": 71.06,
+  "type": "message_delta",
+  "text": "All prices and the 3 to 5 working day delivery come from what you told me, and ordering runs through WhatsApp buttons. "
+ },
+ {
+  "at": 71.06,
+  "type": "message_delta",
+  "text": "WhatsApp is not linked to your account yet, so link your number or the buttons will have nowhere to go. "
+ },
+ {
+  "at": 71.06,
+  "type": "message_delta",
+  "text": "I did not add opening hours, an address, reviews or named products because I do not have them. "
+ },
+ {
+  "at": 71.06,
+  "type": "message_delta",
+  "text": "Add your products to the catalogue and they will appear on the Shop page with live prices, and add your photos to fill the image spaces. "
+ },
+ {
+  "at": 71.06,
+  "type": "message_delta",
+  "text": "If you tell me how long a piece takes to make, what the leather is, or who is behind the shop, I can add that to the About page."
+ },
+ {
+  "at": 71.12,
+  "type": "version_saved",
+  "version_id": "8c41ae12-b873-4f5e-8f9c-59ad6c5bbff8",
+  "number": 1
+ },
+ {
+  "at": 73.12,
+  "type": "credits",
+  "spent": 13,
+  "remaining": null
+ },
+ {
+  "at": 73.12,
+  "type": "done"
+ }
+]

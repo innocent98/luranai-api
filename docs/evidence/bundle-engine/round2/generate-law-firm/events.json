@@ -1,0 +1,169 @@
+[
+ {
+  "at": 2.72,
+  "type": "design_direction",
+  "palette": [
+   "#fbfaf7",
+   "#14213d",
+   "#1d3557",
+   "#b08d57",
+   "#5c6675",
+   "#eef1f5"
+  ],
+  "fonts": [
+   "Libre Baskerville",
+   "Source Sans 3"
+  ],
+  "pages": [
+   "/",
+   "/practice-areas",
+   "/about",
+   "/contact"
+  ],
+  "tone": "serious, measured and trustworthy"
+ },
+ {
+  "at": 21.07,
+  "type": "section_ready",
+  "page": "/",
+  "id": "site-header"
+ },
+ {
+  "at": 22.88,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-hero"
+ },
+ {
+  "at": 25.3,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-practice"
+ },
+ {
+  "at": 26.61,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-about"
+ },
+ {
+  "at": 27.46,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-hours"
+ },
+ {
+  "at": 28.45,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-cta"
+ },
+ {
+  "at": 29.37,
+  "type": "section_ready",
+  "page": "/practice-areas",
+  "id": "pa-intro"
+ },
+ {
+  "at": 31.0,
+  "type": "section_ready",
+  "page": "/practice-areas",
+  "id": "pa-land"
+ },
+ {
+  "at": 32.46,
+  "type": "section_ready",
+  "page": "/practice-areas",
+  "id": "pa-tenancy"
+ },
+ {
+  "at": 33.91,
+  "type": "section_ready",
+  "page": "/practice-areas",
+  "id": "pa-contracts"
+ },
+ {
+  "at": 34.91,
+  "type": "section_ready",
+  "page": "/practice-areas",
+  "id": "pa-free"
+ },
+ {
+  "at": 35.71,
+  "type": "section_ready",
+  "page": "/about",
+  "id": "about-intro"
+ },
+ {
+  "at": 37.53,
+  "type": "section_ready",
+  "page": "/about",
+  "id": "about-values"
+ },
+ {
+  "at": 39.16,
+  "type": "section_ready",
+  "page": "/about",
+  "id": "about-steps"
+ },
+ {
+  "at": 39.98,
+  "type": "section_ready",
+  "page": "/about",
+  "id": "about-cta"
+ },
+ {
+  "at": 40.72,
+  "type": "section_ready",
+  "page": "/contact",
+  "id": "contact-intro"
+ },
+ {
+  "at": 42.43,
+  "type": "section_ready",
+  "page": "/contact",
+  "id": "contact-form"
+ },
+ {
+  "at": 43.49,
+  "type": "section_ready",
+  "page": "/",
+  "id": "site-footer"
+ },
+ {
+  "at": 66.33,
+  "type": "message_delta",
+  "text": "I built four pages in navy and muted gold with a serious, measured tone: Home, Practice Areas, About the Firm and Contact and Enquiry. "
+ },
+ {
+  "at": 66.33,
+  "type": "message_delta",
+  "text": "The enquiry form on the contact page goes to your inbox, and the free 20-minute consultation and the Monday to Friday, 9am to 5pm hours appear on the home page and on the pages that follow it. "
+ },
+ {
+  "at": 66.33,
+  "type": "message_delta",
+  "text": "I left out phone number, e-mail, street address and map because I do not have them; send them and I will connect them, and I can add a WhatsApp button once it is linked. "
+ },
+ {
+  "at": 66.33,
+  "type": "message_delta",
+  "text": "I also left out lawyer names, photos, years in practice and reviews, and the practice area descriptions are kept general, so tell me more about the kinds of matters you take and I will make them more specific."
+ },
+ {
+  "at": 66.37,
+  "type": "version_saved",
+  "version_id": "23db4f51-8849-4766-b51d-c5ac9989a70d",
+  "number": 1
+ },
+ {
+  "at": 68.76,
+  "type": "credits",
+  "spent": 11,
+  "remaining": null
+ },
+ {
+  "at": 68.76,
+  "type": "done"
+ }
+]

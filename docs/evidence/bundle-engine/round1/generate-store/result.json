@@ -1,0 +1,55 @@
+{
+ "job": "generate-store",
+ "kind": "generate",
+ "status": "succeeded",
+ "code": null,
+ "customer_message": null,
+ "reply": "I built a three-page site: a home page with a dark leather-toned hero, a price guide, a delivery strip, a three-step \"how to order\" and a short about teaser; a shop page; and an about page with an enquiry form. The look is warm cream, deep brown, saddle and gold, with Fraunces headlines. I used your prices (bags N25,000 to N60,000, wallets N12,000) and the 3 to 5 working day nationwide delivery. I added WhatsApp buttons because you said customers order there, but WhatsApp is not linked yet, so connect your number for them to work. The product grids fill from your catalogue, so add each bag and wallet with its own price and photo. I left out opening hours, your address and any story about who makes the pieces or what leather is used, because I do not know them. Tell me those and I will add them, and send your photos to fill the image slots.",
+ "seconds": 72.7,
+ "usd": 0.11766,
+ "credits_spent": 12,
+ "repairs": 0,
+ "calls": [
+  {
+   "task": "direction",
+   "model": "claude-haiku-5-5",
+   "input_tokens": 1654,
+   "output_tokens": 509,
+   "usd": 0.00042,
+   "seconds": 3.7,
+   "finish_reason": "stop"
+  },
+  {
+   "task": "build",
+   "model": "claude-sonnet-5-5",
+   "input_tokens": 8812,
+   "output_tokens": 9934,
+   "usd": 0.11696,
+   "seconds": 58.5,
+   "finish_reason": "stop"
+  },
+  {
+   "task": "memory",
+   "model": "claude-haiku-5-5",
+   "input_tokens": 816,
+   "output_tokens": 387,
+   "usd": 0.00028,
+   "seconds": 2.2,
+   "finish_reason": "stop"
+  }
+ ],
+ "first_direction_s": 11.72,
+ "first_section_s": 31.7,
+ "done_s": 72.73,
+ "sections_total": 14,
+ "version_no": 1,
+ "scan_findings_on_saved_bundle": [],
+ "ungrounded_claims_on_saved_bundle": [],
+ "ledger_row": {
+  "status": "succeeded",
+  "cost_usd": 0.117659,
+  "input_tokens": 11282,
+  "output_tokens": 10830,
+  "error_code": null
+ }
+}

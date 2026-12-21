@@ -1,0 +1,998 @@
+{
+  "id": "engine-generate-law-firm",
+  "target": "http://eng-generate-law-firm.localhost:60365/",
+  "startedAt": "2026-12-21T08:11:51.031Z",
+  "durationMs": 23657,
+  "viewports": [
+    {
+      "viewport": {
+        "width": 360,
+        "height": 740,
+        "name": "mobile"
+      },
+      "pages": [
+        {
+          "slug": "",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 56,
+            "fcpMs": 56,
+            "requests": 5,
+            "transferBytes": 31695,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 147,
+            "loadMs": 1153
+          },
+          "findingCount": 4,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 171
+            },
+            {
+              "id": "home-hero",
+              "type": "section",
+              "y": 171,
+              "h": 926
+            },
+            {
+              "id": "home-areas",
+              "type": "section",
+              "y": 1097,
+              "h": 1150
+            },
+            {
+              "id": "home-process",
+              "type": "section",
+              "y": 2247,
+              "h": 737
+            },
+            {
+              "id": "home-lawyers",
+              "type": "section",
+              "y": 2984,
+              "h": 374
+            },
+            {
+              "id": "home-enquiry",
+              "type": "section",
+              "y": 3358,
+              "h": 1030
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 4389,
+              "h": 416
+            }
+          ],
+          "pageHeight": 4804
+        },
+        {
+          "slug": "services",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 44,
+            "fcpMs": 44,
+            "requests": 4,
+            "transferBytes": 30181,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 92,
+            "loadMs": 1009
+          },
+          "findingCount": 3,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 171
+            },
+            {
+              "id": "services-intro",
+              "type": "section",
+              "y": 171,
+              "h": 364
+            },
+            {
+              "id": "services-land",
+              "type": "section",
+              "y": 535,
+              "h": 502
+            },
+            {
+              "id": "services-tenancy",
+              "type": "section",
+              "y": 1038,
+              "h": 558
+            },
+            {
+              "id": "services-contracts",
+              "type": "section",
+              "y": 1596,
+              "h": 530
+            },
+            {
+              "id": "services-cta",
+              "type": "section",
+              "y": 2126,
+              "h": 305
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 2432,
+              "h": 416
+            }
+          ],
+          "pageHeight": 2847
+        },
+        {
+          "slug": "consultation",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 40,
+            "fcpMs": 40,
+            "requests": 5,
+            "transferBytes": 30350,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 132,
+            "loadMs": 1056
+          },
+          "findingCount": 1,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 171
+            },
+            {
+              "id": "consult-intro",
+              "type": "section",
+              "y": 171,
+              "h": 562
+            },
+            {
+              "id": "consult-steps",
+              "type": "section",
+              "y": 733,
+              "h": 925
+            },
+            {
+              "id": "consult-prepare",
+              "type": "section",
+              "y": 1658,
+              "h": 641
+            },
+            {
+              "id": "consult-form",
+              "type": "section",
+              "y": 2299,
+              "h": 1095
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 3394,
+              "h": 416
+            }
+          ],
+          "pageHeight": 3810
+        },
+        {
+          "slug": "about",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 32,
+            "fcpMs": 32,
+            "requests": 4,
+            "transferBytes": 28896,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 69,
+            "loadMs": 910
+          },
+          "findingCount": 0,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 171
+            },
+            {
+              "id": "about-intro",
+              "type": "section",
+              "y": 171,
+              "h": 351
+            },
+            {
+              "id": "about-approach",
+              "type": "section",
+              "y": 522,
+              "h": 661
+            },
+            {
+              "id": "about-cta",
+              "type": "section",
+              "y": 1183,
+              "h": 277
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 1460,
+              "h": 416
+            }
+          ],
+          "pageHeight": 1876
+        },
+        {
+          "slug": "contact",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 48,
+            "fcpMs": 48,
+            "requests": 5,
+            "transferBytes": 28555,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 88,
+            "loadMs": 943
+          },
+          "findingCount": 1,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 171
+            },
+            {
+              "id": "contact-main",
+              "type": "section",
+              "y": 171,
+              "h": 1084
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 1256,
+              "h": 416
+            }
+          ],
+          "pageHeight": 1671
+        }
+      ]
+    },
+    {
+      "viewport": {
+        "width": 768,
+        "height": 1024,
+        "name": "tablet"
+      },
+      "pages": [
+        {
+          "slug": "",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 44,
+            "fcpMs": 44,
+            "requests": 5,
+            "transferBytes": 31695,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 147,
+            "loadMs": 969
+          },
+          "findingCount": 4,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 74
+            },
+            {
+              "id": "home-hero",
+              "type": "section",
+              "y": 74,
+              "h": 522
+            },
+            {
+              "id": "home-areas",
+              "type": "section",
+              "y": 596,
+              "h": 857
+            },
+            {
+              "id": "home-process",
+              "type": "section",
+              "y": 1453,
+              "h": 574
+            },
+            {
+              "id": "home-lawyers",
+              "type": "section",
+              "y": 2028,
+              "h": 348
+            },
+            {
+              "id": "home-enquiry",
+              "type": "section",
+              "y": 2376,
+              "h": 740
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 3116,
+              "h": 172
+            }
+          ],
+          "pageHeight": 3288
+        },
+        {
+          "slug": "services",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 44,
+            "fcpMs": 44,
+            "requests": 4,
+            "transferBytes": 30181,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 92,
+            "loadMs": 918
+          },
+          "findingCount": 3,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 74
+            },
+            {
+              "id": "services-intro",
+              "type": "section",
+              "y": 74,
+              "h": 272
+            },
+            {
+              "id": "services-land",
+              "type": "section",
+              "y": 345,
+              "h": 404
+            },
+            {
+              "id": "services-tenancy",
+              "type": "section",
+              "y": 749,
+              "h": 376
+            },
+            {
+              "id": "services-contracts",
+              "type": "section",
+              "y": 1125,
+              "h": 404
+            },
+            {
+              "id": "services-cta",
+              "type": "section",
+              "y": 1529,
+              "h": 279
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 1808,
+              "h": 172
+            }
+          ],
+          "pageHeight": 1980
+        },
+        {
+          "slug": "consultation",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 32,
+            "fcpMs": 32,
+            "requests": 5,
+            "transferBytes": 30350,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 132,
+            "loadMs": 922
+          },
+          "findingCount": 1,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 74
+            },
+            {
+              "id": "consult-intro",
+              "type": "section",
+              "y": 74,
+              "h": 407
+            },
+            {
+              "id": "consult-steps",
+              "type": "section",
+              "y": 481,
+              "h": 646
+            },
+            {
+              "id": "consult-prepare",
+              "type": "section",
+              "y": 1127,
+              "h": 487
+            },
+            {
+              "id": "consult-form",
+              "type": "section",
+              "y": 1614,
+              "h": 833
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 2447,
+              "h": 172
+            }
+          ],
+          "pageHeight": 2619
+        },
+        {
+          "slug": "about",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 32,
+            "fcpMs": 32,
+            "requests": 4,
+            "transferBytes": 28896,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 69,
+            "loadMs": 863
+          },
+          "findingCount": 0,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 74
+            },
+            {
+              "id": "about-intro",
+              "type": "section",
+              "y": 74,
+              "h": 295
+            },
+            {
+              "id": "about-approach",
+              "type": "section",
+              "y": 368,
+              "h": 491
+            },
+            {
+              "id": "about-cta",
+              "type": "section",
+              "y": 859,
+              "h": 199
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 1058,
+              "h": 172
+            }
+          ],
+          "pageHeight": 1230
+        },
+        {
+          "slug": "contact",
+          "metrics": {
+            "cls": 0.067,
+            "lcpMs": 32,
+            "fcpMs": 32,
+            "requests": 5,
+            "transferBytes": 28555,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 88,
+            "loadMs": 877
+          },
+          "findingCount": 1,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 74
+            },
+            {
+              "id": "contact-main",
+              "type": "section",
+              "y": 74,
+              "h": 740
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 814,
+              "h": 172
+            }
+          ],
+          "pageHeight": 1024
+        }
+      ]
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 800,
+        "name": "desktop"
+      },
+      "pages": [
+        {
+          "slug": "",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 32,
+            "fcpMs": 32,
+            "requests": 5,
+            "transferBytes": 31695,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 147,
+            "loadMs": 1000
+          },
+          "findingCount": 1,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 74
+            },
+            {
+              "id": "home-hero",
+              "type": "section",
+              "y": 74,
+              "h": 563
+            },
+            {
+              "id": "home-areas",
+              "type": "section",
+              "y": 637,
+              "h": 642
+            },
+            {
+              "id": "home-process",
+              "type": "section",
+              "y": 1279,
+              "h": 559
+            },
+            {
+              "id": "home-lawyers",
+              "type": "section",
+              "y": 1838,
+              "h": 428
+            },
+            {
+              "id": "home-enquiry",
+              "type": "section",
+              "y": 2266,
+              "h": 812
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 3078,
+              "h": 172
+            }
+          ],
+          "pageHeight": 3250
+        },
+        {
+          "slug": "services",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 40,
+            "fcpMs": 40,
+            "requests": 4,
+            "transferBytes": 30181,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 92,
+            "loadMs": 960
+          },
+          "findingCount": 3,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 74
+            },
+            {
+              "id": "services-intro",
+              "type": "section",
+              "y": 74,
+              "h": 444
+            },
+            {
+              "id": "services-land",
+              "type": "section",
+              "y": 518,
+              "h": 417
+            },
+            {
+              "id": "services-tenancy",
+              "type": "section",
+              "y": 935,
+              "h": 417
+            },
+            {
+              "id": "services-contracts",
+              "type": "section",
+              "y": 1352,
+              "h": 417
+            },
+            {
+              "id": "services-cta",
+              "type": "section",
+              "y": 1769,
+              "h": 278
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 2048,
+              "h": 172
+            }
+          ],
+          "pageHeight": 2219
+        },
+        {
+          "slug": "consultation",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 36,
+            "fcpMs": 36,
+            "requests": 5,
+            "transferBytes": 30350,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 132,
+            "loadMs": 981
+          },
+          "findingCount": 0,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 74
+            },
+            {
+              "id": "consult-intro",
+              "type": "section",
+              "y": 74,
+              "h": 456
+            },
+            {
+              "id": "consult-steps",
+              "type": "section",
+              "y": 530,
+              "h": 487
+            },
+            {
+              "id": "consult-prepare",
+              "type": "section",
+              "y": 1017,
+              "h": 410
+            },
+            {
+              "id": "consult-form",
+              "type": "section",
+              "y": 1427,
+              "h": 905
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 2332,
+              "h": 172
+            }
+          ],
+          "pageHeight": 2504
+        },
+        {
+          "slug": "about",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 28,
+            "fcpMs": 28,
+            "requests": 4,
+            "transferBytes": 28896,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 69,
+            "loadMs": 866
+          },
+          "findingCount": 0,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 74
+            },
+            {
+              "id": "about-intro",
+              "type": "section",
+              "y": 74,
+              "h": 458
+            },
+            {
+              "id": "about-approach",
+              "type": "section",
+              "y": 532,
+              "h": 398
+            },
+            {
+              "id": "about-cta",
+              "type": "section",
+              "y": 930,
+              "h": 278
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 1209,
+              "h": 172
+            }
+          ],
+          "pageHeight": 1380
+        },
+        {
+          "slug": "contact",
+          "metrics": {
+            "cls": 0.019,
+            "lcpMs": 28,
+            "fcpMs": 28,
+            "requests": 5,
+            "transferBytes": 28555,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 88,
+            "loadMs": 871
+          },
+          "findingCount": 0,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 74
+            },
+            {
+              "id": "contact-main",
+              "type": "section",
+              "y": 74,
+              "h": 812
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 886,
+              "h": 172
+            }
+          ],
+          "pageHeight": 1058
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "QA_CONTRAST_LOW",
+      "severity": "error",
+      "message": "Text is hard to read (contrast 2.96:1): \"01\".",
+      "viewports": [
+        360,
+        768,
+        1280
+      ],
+      "page": "",
+      "sectionId": "home-areas",
+      "detail": {
+        "count": 3,
+        "worstRatio": 2.96,
+        "required": 4.5,
+        "example": "div.wrap > div.cards:nth-of-type(2) > article.card:nth-of-type(1) > span.num",
+        "text": "01",
+        "color": "rgb(176, 141, 87)",
+        "fontSizePx": 15.2
+      }
+    },
+    {
+      "code": "QA_CONTRAST_LOW",
+      "severity": "error",
+      "message": "Text is hard to read (contrast 2.73:1): \"03\".",
+      "viewports": [
+        360,
+        768,
+        1280
+      ],
+      "page": "services",
+      "sectionId": "services-contracts",
+      "detail": {
+        "count": 1,
+        "worstRatio": 2.73,
+        "required": 4.5,
+        "example": "section#services-contracts > div.wrap.area > div.area-head:nth-of-type(1) > span.num",
+        "text": "03",
+        "color": "rgb(176, 141, 87)",
+        "fontSizePx": 15.2
+      }
+    },
+    {
+      "code": "QA_CONTRAST_LOW",
+      "severity": "error",
+      "message": "Text is hard to read (contrast 2.73:1): \"01\".",
+      "viewports": [
+        360,
+        768,
+        1280
+      ],
+      "page": "services",
+      "sectionId": "services-land",
+      "detail": {
+        "count": 1,
+        "worstRatio": 2.73,
+        "required": 4.5,
+        "example": "section#services-land > div.wrap.area > div.area-head:nth-of-type(1) > span.num",
+        "text": "01",
+        "color": "rgb(176, 141, 87)",
+        "fontSizePx": 15.2
+      }
+    },
+    {
+      "code": "QA_CONTRAST_LOW",
+      "severity": "error",
+      "message": "Text is hard to read (contrast 2.96:1): \"02\".",
+      "viewports": [
+        360,
+        768,
+        1280
+      ],
+      "page": "services",
+      "sectionId": "services-tenancy",
+      "detail": {
+        "count": 1,
+        "worstRatio": 2.96,
+        "required": 4.5,
+        "example": "section#services-tenancy > div.wrap.area > div.area-head:nth-of-type(1) > span.num",
+        "text": "02",
+        "color": "rgb(176, 141, 87)",
+        "fontSizePx": 15.2
+      }
+    },
+    {
+      "code": "QA_TAP_TARGET_SMALL",
+      "severity": "warning",
+      "message": "1 tap target(s) are smaller than 44px, e.g. \"Select… Land dispute Tenancy Small business contract Somethi\" (286x40).",
+      "viewports": [
+        360,
+        768
+      ],
+      "page": "consultation",
+      "sectionId": "consult-form",
+      "detail": {
+        "count": 1,
+        "example": "select#lp1-choice",
+        "w": 286,
+        "h": 40.3
+      }
+    },
+    {
+      "code": "QA_TAP_TARGET_SMALL",
+      "severity": "warning",
+      "message": "1 tap target(s) are smaller than 44px, e.g. \"Select… Land dispute Tenancy Small business contract Somethi\" (286x40).",
+      "viewports": [
+        360,
+        768
+      ],
+      "page": "contact",
+      "sectionId": "contact-main",
+      "detail": {
+        "count": 1,
+        "example": "select#lp1-choice",
+        "w": 286,
+        "h": 40.3
+      }
+    },
+    {
+      "code": "QA_TAP_TARGET_SMALL",
+      "severity": "warning",
+      "message": "1 tap target(s) are smaller than 44px, e.g. \"Read more about each practice area\" (275x20).",
+      "viewports": [
+        360,
+        768
+      ],
+      "page": "",
+      "sectionId": "home-areas",
+      "detail": {
+        "count": 1,
+        "example": "section#home-areas > div.wrap > p.more > a",
+        "w": 275.2,
+        "h": 20
+      }
+    },
+    {
+      "code": "QA_TAP_TARGET_SMALL",
+      "severity": "warning",
+      "message": "1 tap target(s) are smaller than 44px, e.g. \"Select… Land dispute Tenancy Small business contract Somethi\" (286x40).",
+      "viewports": [
+        360,
+        768
+      ],
+      "page": "",
+      "sectionId": "home-enquiry",
+      "detail": {
+        "count": 1,
+        "example": "select#lp1-choice",
+        "w": 286,
+        "h": 40.3
+      }
+    },
+    {
+      "code": "QA_TAP_TARGET_SMALL",
+      "severity": "warning",
+      "message": "1 tap target(s) are smaller than 44px, e.g. \"More about the firm\" (151x20).",
+      "viewports": [
+        360,
+        768
+      ],
+      "page": "",
+      "sectionId": "home-lawyers",
+      "detail": {
+        "count": 1,
+        "example": "section#home-lawyers > div.wrap.narrow > p:nth-of-type(3) > a",
+        "w": 150.6,
+        "h": 20
+      }
+    }
+  ],
+  "summary": {
+    "errors": 4,
+    "warnings": 5,
+    "info": 0
+  },
+  "blocked": true,
+  "notVerified": [
+    "Mobile network and CPU throttling are not applied: timings and LCP are local-network numbers; byte and request counts are the reliable performance signals.",
+    "Contrast is measured from a pixel grid behind each text box (30 points, worst 10th percentile); text with a transparent fill (gradient text) is skipped.",
+    "External links were not probed (only internal links and anchors).",
+    "Keyboard order, visible focus and screen-reader reading order are only covered by the axe rules that can run in a static page.",
+    "Whether copy is accurate, well written or on brand is not checked here; that is the visual critique and the claim-grounding linter."
+  ],
+  "tools": {
+    "playwright": "1.66.1",
+    "axe": "4.14.1",
+    "browser": "chromium"
+  }
+}

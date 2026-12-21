@@ -1,0 +1,161 @@
+[
+ {
+  "at": 2.54,
+  "type": "design_direction",
+  "palette": [
+   "#0f0e0d",
+   "#f5f1ea",
+   "#c9a46a",
+   "#8c3b2e",
+   "#a8a097",
+   "#1e1c1a"
+  ],
+  "fonts": [
+   "Bodoni Moda",
+   "Inter"
+  ],
+  "pages": [
+   "/",
+   "/gallery",
+   "/about",
+   "/contact"
+  ],
+  "tone": "dark, editorial and restrained; personal and warm without fuss"
+ },
+ {
+  "at": 32.22,
+  "type": "section_ready",
+  "page": "/",
+  "id": "site-header"
+ },
+ {
+  "at": 33.73,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-hero"
+ },
+ {
+  "at": 35.33,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-gallery"
+ },
+ {
+  "at": 36.61,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-bio"
+ },
+ {
+  "at": 37.36,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-cta"
+ },
+ {
+  "at": 38.41,
+  "type": "section_ready",
+  "page": "/gallery",
+  "id": "gallery-intro"
+ },
+ {
+  "at": 39.69,
+  "type": "section_ready",
+  "page": "/gallery",
+  "id": "gallery-weddings"
+ },
+ {
+  "at": 40.97,
+  "type": "section_ready",
+  "page": "/gallery",
+  "id": "gallery-portraits"
+ },
+ {
+  "at": 41.67,
+  "type": "section_ready",
+  "page": "/gallery",
+  "id": "gallery-cta"
+ },
+ {
+  "at": 43.63,
+  "type": "section_ready",
+  "page": "/about",
+  "id": "about-intro"
+ },
+ {
+  "at": 45.12,
+  "type": "section_ready",
+  "page": "/about",
+  "id": "about-work"
+ },
+ {
+  "at": 45.93,
+  "type": "section_ready",
+  "page": "/about",
+  "id": "about-cta"
+ },
+ {
+  "at": 46.61,
+  "type": "section_ready",
+  "page": "/contact",
+  "id": "contact-intro"
+ },
+ {
+  "at": 48.66,
+  "type": "section_ready",
+  "page": "/contact",
+  "id": "contact-form"
+ },
+ {
+  "at": 49.58,
+  "type": "section_ready",
+  "page": "/",
+  "id": "site-footer"
+ },
+ {
+  "at": 70.67,
+  "type": "message_delta",
+  "text": "I built four pages: a home page with a full-bleed hero, a selected-work grid, a short bio and a booking call-to-action; a Gallery page split into weddings and portraits; an About page; and a Book a Session page with an enquiry form that goes to your inbox. "
+ },
+ {
+  "at": 70.67,
+  "type": "message_delta",
+  "text": "The look is dark and editorial, with Bodoni Moda headings, gold accents and plenty of space around the photos. "
+ },
+ {
+  "at": 70.67,
+  "type": "message_delta",
+  "text": "Every photo spot is empty for now and will take your images once added; I used 8 slots in total. "
+ },
+ {
+  "at": 70.67,
+  "type": "message_delta",
+  "text": "I wrote the bio from only what you told me (freelance, Enugu, weddings and portraits), so tell me more if you want it fuller: how long you have shot, your style, packages or prices, and whether you travel. "
+ },
+ {
+  "at": 70.67,
+  "type": "message_delta",
+  "text": "I left out contact numbers, opening hours, a map and reviews because I do not have them. "
+ },
+ {
+  "at": 70.67,
+  "type": "message_delta",
+  "text": "If you link WhatsApp, I can add a button next to the form."
+ },
+ {
+  "at": 70.72,
+  "type": "version_saved",
+  "version_id": "3e1e14bf-7b6e-4505-8e44-62199b03d059",
+  "number": 1
+ },
+ {
+  "at": 72.81,
+  "type": "credits",
+  "spent": 11,
+  "remaining": null
+ },
+ {
+  "at": 72.81,
+  "type": "done"
+ }
+]

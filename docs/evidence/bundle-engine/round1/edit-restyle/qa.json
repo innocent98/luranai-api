@@ -1,0 +1,669 @@
+{
+  "id": "engine-edit-restyle",
+  "target": "http://eng-edit-restyle.localhost:60266/",
+  "startedAt": "2026-12-21T08:11:36.068Z",
+  "durationMs": 14950,
+  "viewports": [
+    {
+      "viewport": {
+        "width": 360,
+        "height": 740,
+        "name": "mobile"
+      },
+      "pages": [
+        {
+          "slug": "",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 36,
+            "fcpMs": 36,
+            "requests": 6,
+            "transferBytes": 33134,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 135,
+            "loadMs": 1130
+          },
+          "findingCount": 3,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 111
+            },
+            {
+              "id": "home-hero",
+              "type": "section",
+              "y": 111,
+              "h": 987
+            },
+            {
+              "id": "home-featured",
+              "type": "section",
+              "y": 1098,
+              "h": 1636
+            },
+            {
+              "id": "home-delivery",
+              "type": "section",
+              "y": 2734,
+              "h": 158
+            },
+            {
+              "id": "home-steps",
+              "type": "section",
+              "y": 2891,
+              "h": 789
+            },
+            {
+              "id": "home-about",
+              "type": "section",
+              "y": 3681,
+              "h": 819
+            },
+            {
+              "id": "home-cta",
+              "type": "section",
+              "y": 4500,
+              "h": 268
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 4767,
+              "h": 244
+            }
+          ],
+          "pageHeight": 5011
+        },
+        {
+          "slug": "shop",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 28,
+            "fcpMs": 28,
+            "requests": 6,
+            "transferBytes": 30012,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 100,
+            "loadMs": 999
+          },
+          "findingCount": 0,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 111
+            },
+            {
+              "id": "shop-intro",
+              "type": "section",
+              "y": 111,
+              "h": 315
+            },
+            {
+              "id": "shop-catalogue",
+              "type": "section",
+              "y": 426,
+              "h": 1239
+            },
+            {
+              "id": "shop-prices",
+              "type": "section",
+              "y": 1666,
+              "h": 649
+            },
+            {
+              "id": "shop-delivery",
+              "type": "section",
+              "y": 2315,
+              "h": 328
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 2643,
+              "h": 244
+            }
+          ],
+          "pageHeight": 2887
+        },
+        {
+          "slug": "about",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 28,
+            "fcpMs": 28,
+            "requests": 6,
+            "transferBytes": 30139,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 97,
+            "loadMs": 997
+          },
+          "findingCount": 1,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 111
+            },
+            {
+              "id": "about-intro",
+              "type": "section",
+              "y": 111,
+              "h": 288
+            },
+            {
+              "id": "about-story",
+              "type": "section",
+              "y": 399,
+              "h": 834
+            },
+            {
+              "id": "about-promise",
+              "type": "section",
+              "y": 1233,
+              "h": 692
+            },
+            {
+              "id": "about-contact",
+              "type": "section",
+              "y": 1925,
+              "h": 808
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 2733,
+              "h": 244
+            }
+          ],
+          "pageHeight": 2977
+        }
+      ]
+    },
+    {
+      "viewport": {
+        "width": 768,
+        "height": 1024,
+        "name": "tablet"
+      },
+      "pages": [
+        {
+          "slug": "",
+          "metrics": {
+            "cls": 0.262,
+            "lcpMs": 36,
+            "fcpMs": 36,
+            "requests": 6,
+            "transferBytes": 33134,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 135,
+            "loadMs": 969
+          },
+          "findingCount": 4,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 63
+            },
+            {
+              "id": "home-hero",
+              "type": "section",
+              "y": 63,
+              "h": 608
+            },
+            {
+              "id": "home-featured",
+              "type": "section",
+              "y": 671,
+              "h": 1060
+            },
+            {
+              "id": "home-delivery",
+              "type": "section",
+              "y": 1731,
+              "h": 118
+            },
+            {
+              "id": "home-steps",
+              "type": "section",
+              "y": 1849,
+              "h": 592
+            },
+            {
+              "id": "home-about",
+              "type": "section",
+              "y": 2441,
+              "h": 543
+            },
+            {
+              "id": "home-cta",
+              "type": "section",
+              "y": 2984,
+              "h": 275
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 3259,
+              "h": 176
+            }
+          ],
+          "pageHeight": 3435
+        },
+        {
+          "slug": "shop",
+          "metrics": {
+            "cls": 0.162,
+            "lcpMs": 32,
+            "fcpMs": 32,
+            "requests": 6,
+            "transferBytes": 30012,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 100,
+            "loadMs": 915
+          },
+          "findingCount": 1,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 63
+            },
+            {
+              "id": "shop-intro",
+              "type": "section",
+              "y": 63,
+              "h": 347
+            },
+            {
+              "id": "shop-catalogue",
+              "type": "section",
+              "y": 410,
+              "h": 727
+            },
+            {
+              "id": "shop-prices",
+              "type": "section",
+              "y": 1136,
+              "h": 456
+            },
+            {
+              "id": "shop-delivery",
+              "type": "section",
+              "y": 1592,
+              "h": 275
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 1867,
+              "h": 176
+            }
+          ],
+          "pageHeight": 2043
+        },
+        {
+          "slug": "about",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 32,
+            "fcpMs": 32,
+            "requests": 6,
+            "transferBytes": 30139,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 97,
+            "loadMs": 915
+          },
+          "findingCount": 1,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 63
+            },
+            {
+              "id": "about-intro",
+              "type": "section",
+              "y": 63,
+              "h": 320
+            },
+            {
+              "id": "about-story",
+              "type": "section",
+              "y": 383,
+              "h": 543
+            },
+            {
+              "id": "about-promise",
+              "type": "section",
+              "y": 926,
+              "h": 397
+            },
+            {
+              "id": "about-contact",
+              "type": "section",
+              "y": 1323,
+              "h": 604
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 1927,
+              "h": 176
+            }
+          ],
+          "pageHeight": 2103
+        }
+      ]
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 800,
+        "name": "desktop"
+      },
+      "pages": [
+        {
+          "slug": "",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 36,
+            "fcpMs": 36,
+            "requests": 6,
+            "transferBytes": 33134,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 135,
+            "loadMs": 1054
+          },
+          "findingCount": 2,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 63
+            },
+            {
+              "id": "home-hero",
+              "type": "section",
+              "y": 63,
+              "h": 777
+            },
+            {
+              "id": "home-featured",
+              "type": "section",
+              "y": 840,
+              "h": 910
+            },
+            {
+              "id": "home-delivery",
+              "type": "section",
+              "y": 1750,
+              "h": 115
+            },
+            {
+              "id": "home-steps",
+              "type": "section",
+              "y": 1865,
+              "h": 475
+            },
+            {
+              "id": "home-about",
+              "type": "section",
+              "y": 2340,
+              "h": 872
+            },
+            {
+              "id": "home-cta",
+              "type": "section",
+              "y": 3212,
+              "h": 331
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 3543,
+              "h": 176
+            }
+          ],
+          "pageHeight": 3719
+        },
+        {
+          "slug": "shop",
+          "metrics": {
+            "cls": 0.002,
+            "lcpMs": 32,
+            "fcpMs": 32,
+            "requests": 6,
+            "transferBytes": 30012,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 100,
+            "loadMs": 967
+          },
+          "findingCount": 0,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 63
+            },
+            {
+              "id": "shop-intro",
+              "type": "section",
+              "y": 63,
+              "h": 395
+            },
+            {
+              "id": "shop-catalogue",
+              "type": "section",
+              "y": 458,
+              "h": 749
+            },
+            {
+              "id": "shop-prices",
+              "type": "section",
+              "y": 1208,
+              "h": 510
+            },
+            {
+              "id": "shop-delivery",
+              "type": "section",
+              "y": 1718,
+              "h": 331
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 2049,
+              "h": 176
+            }
+          ],
+          "pageHeight": 2224
+        },
+        {
+          "slug": "about",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 48,
+            "fcpMs": 48,
+            "requests": 6,
+            "transferBytes": 30139,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 97,
+            "loadMs": 972
+          },
+          "findingCount": 1,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 63
+            },
+            {
+              "id": "about-intro",
+              "type": "section",
+              "y": 63,
+              "h": 363
+            },
+            {
+              "id": "about-story",
+              "type": "section",
+              "y": 426,
+              "h": 872
+            },
+            {
+              "id": "about-promise",
+              "type": "section",
+              "y": 1298,
+              "h": 425
+            },
+            {
+              "id": "about-contact",
+              "type": "section",
+              "y": 1723,
+              "h": 673
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 2396,
+              "h": 176
+            }
+          ],
+          "pageHeight": 2572
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "QA_CLS_HIGH",
+      "severity": "error",
+      "message": "The page shifts while loading (CLS 0.26).",
+      "viewports": [
+        768
+      ],
+      "page": "",
+      "detail": {
+        "cls": 0.262
+      }
+    },
+    {
+      "code": "QA_CLS_HIGH",
+      "severity": "warning",
+      "message": "The page shifts while loading (CLS 0.16).",
+      "viewports": [
+        768
+      ],
+      "page": "shop",
+      "detail": {
+        "cls": 0.162
+      }
+    },
+    {
+      "code": "QA_TAP_TARGET_SMALL",
+      "severity": "warning",
+      "message": "1 tap target(s) are smaller than 44px, e.g. \"More about Hajiya Leather\" (209x20).",
+      "viewports": [
+        360,
+        768
+      ],
+      "page": "",
+      "sectionId": "home-about",
+      "detail": {
+        "count": 1,
+        "example": "div.wrap.split > div.split-copy:nth-of-type(2) > p:nth-of-type(3) > a.link",
+        "w": 208.8,
+        "h": 20
+      }
+    },
+    {
+      "code": "QA_UNFILLED_IMAGE_SLOT",
+      "severity": "warning",
+      "message": "The picture spot \"about-photo\" has no image bound, so a placeholder shows.",
+      "viewports": [
+        360,
+        768,
+        1280
+      ],
+      "page": "about",
+      "sectionId": "about-story",
+      "selector": "div.band > div.wrap.split > div.split-media:nth-of-type(1) > img",
+      "detail": {
+        "slot": "about-photo",
+        "src": "data:image/svg+xml,%3Csvg%20xmlns%3D%22h"
+      }
+    },
+    {
+      "code": "QA_UNFILLED_IMAGE_SLOT",
+      "severity": "warning",
+      "message": "The picture spot \"home-about-photo\" has no image bound, so a placeholder shows.",
+      "viewports": [
+        360,
+        768,
+        1280
+      ],
+      "page": "",
+      "sectionId": "home-about",
+      "selector": "div.band > div.wrap.split > div.split-media:nth-of-type(1) > img",
+      "detail": {
+        "slot": "home-about-photo",
+        "src": "data:image/svg+xml,%3Csvg%20xmlns%3D%22h"
+      }
+    },
+    {
+      "code": "QA_UNFILLED_IMAGE_SLOT",
+      "severity": "warning",
+      "message": "The picture spot \"hero-photo\" has no image bound, so a placeholder shows.",
+      "viewports": [
+        360,
+        768,
+        1280
+      ],
+      "page": "",
+      "sectionId": "home-hero",
+      "selector": "div.hero > div.wrap.hero-in > div.hero-media:nth-of-type(2) > img",
+      "detail": {
+        "slot": "hero-photo",
+        "src": "data:image/svg+xml,%3Csvg%20xmlns%3D%22h"
+      }
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 5,
+    "info": 0
+  },
+  "blocked": true,
+  "notVerified": [
+    "Mobile network and CPU throttling are not applied: timings and LCP are local-network numbers; byte and request counts are the reliable performance signals.",
+    "Contrast is measured from a pixel grid behind each text box (30 points, worst 10th percentile); text with a transparent fill (gradient text) is skipped.",
+    "External links were not probed (only internal links and anchors).",
+    "Keyboard order, visible focus and screen-reader reading order are only covered by the axe rules that can run in a static page.",
+    "Whether copy is accurate, well written or on brand is not checked here; that is the visual critique and the claim-grounding linter."
+  ],
+  "tools": {
+    "playwright": "1.66.1",
+    "axe": "4.14.1",
+    "browser": "chromium"
+  }
+}

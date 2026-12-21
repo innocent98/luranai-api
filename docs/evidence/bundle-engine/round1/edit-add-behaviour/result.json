@@ -1,0 +1,46 @@
+{
+ "job": "edit-add-behaviour",
+ "kind": "edit",
+ "status": "succeeded",
+ "code": null,
+ "customer_message": null,
+ "reply": "The home page already had an enquiry form near the bottom, reached by the \"Send an enquiry\" button at the top. I simplified it to just name, phone number and message, as you asked, and reworded the text beside it to match. The Contact and Consultation pages keep their longer forms with email and the type of matter.",
+ "seconds": 7.3,
+ "usd": 0.03488,
+ "credits_spent": 4,
+ "repairs": 0,
+ "calls": [
+  {
+   "task": "bundle_edit",
+   "model": "claude-sonnet-5-5",
+   "input_tokens": 13663,
+   "output_tokens": 741,
+   "usd": 0.03474,
+   "seconds": 5.9,
+   "finish_reason": "stop"
+  },
+  {
+   "task": "memory",
+   "model": "claude-haiku-5-5",
+   "input_tokens": 559,
+   "output_tokens": 182,
+   "usd": 0.00015,
+   "seconds": 1.3,
+   "finish_reason": "stop"
+  }
+ ],
+ "first_direction_s": null,
+ "first_section_s": 6.0,
+ "done_s": 7.28,
+ "sections_total": 18,
+ "version_no": 2,
+ "scan_findings_on_saved_bundle": [],
+ "ungrounded_claims_on_saved_bundle": [],
+ "ledger_row": {
+  "status": "succeeded",
+  "cost_usd": 0.034883,
+  "input_tokens": 14222,
+  "output_tokens": 923,
+  "error_code": null
+ }
+}

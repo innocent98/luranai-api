@@ -40,6 +40,7 @@ from app.site_builder.engine.prompts import (
     repair_message,
 )
 from app.site_builder.engine.repair import (
+    REFUSED_MESSAGE,
     Checked,
     apply_answer_ops,
     check_bundle,
@@ -133,6 +134,8 @@ def _judge(response: ModelResponse, parser: DirectiveParser, brief: Brief) -> At
     """What a finished answer is worth: complete, a readable bundle, safe, grounded."""
     reply = reply_text(parser.blocks)
     cut = looks_cut_off(response, parser.ended)
+    if cut == REQUEST_DECLINED:
+        return Attempt(text=response.content, reply=REFUSED_MESSAGE, declined=True)
     if cut is not None:
         return Attempt(text=response.content, reply=reply, cut_off=cut)
     kinds = {b.kind for b in parser.blocks}
@@ -178,6 +181,10 @@ def _repair_ops(
     parser = DirectiveParser()
     response = run.stream(choice, conversation, parser.feed)
     parser.finish()
+    if response.finish_reason == "refusal":
+        raise GenerationFailed(
+            REQUEST_DECLINED, REFUSED_MESSAGE, detail="refused in the repair turn"
+        )
     if any(block.kind == "page" for block in parser.blocks):
         # The model wrote the whole site again instead of replacing sections: judge it as a site.
         second = _judge(response, parser, brief)
@@ -223,6 +230,11 @@ def repair_once(
     gate objected to is fixed by a few replaced sections; an answer that was cut off, empty or invalid is
     written again. Whatever is still wrong afterwards raises `GenerationFailed`; there is no third call.
     """
+    logger.info(
+        "site engine: repairing the first answer: cut_off={} problems={}",
+        first.cut_off,
+        issue_lines(first.problems, first.checked)[:8],
+    )
     if first.bundle is not None and not first.problems and first.cut_off is None:
         return _repair_ops(run, brief, messages, first)
     return _repair_whole(run, brief, messages, first)

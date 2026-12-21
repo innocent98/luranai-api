@@ -336,6 +336,7 @@ def _run(
     except credit_ledger.CreditsExhausted as exc:
         return close_failed(CREDITS_EXHAUSTED, exc.message)
     except GenerationFailed as exc:
+        logger.warning("site engine job {} failed: {} ({})", job_id, exc.code, exc.detail[:500])
         return close_failed(exc.code, exc.customer_message)
     except SiteChanged:
         return close_failed(

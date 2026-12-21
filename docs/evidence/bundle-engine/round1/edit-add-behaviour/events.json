@@ -1,0 +1,39 @@
+[
+ {
+  "at": 6.0,
+  "type": "message_delta",
+  "text": "The home page already had an enquiry form near the bottom, reached by the \"Send an enquiry\" button at the top. "
+ },
+ {
+  "at": 6.0,
+  "type": "message_delta",
+  "text": "I simplified it to just name, phone number and message, as you asked, and reworded the text beside it to match. "
+ },
+ {
+  "at": 6.0,
+  "type": "message_delta",
+  "text": "The Contact and Consultation pages keep their longer forms with email and the type of matter."
+ },
+ {
+  "at": 6.0,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-enquiry"
+ },
+ {
+  "at": 6.0,
+  "type": "version_saved",
+  "version_id": "619ee6a6-540a-42bc-9808-734f384ddaa5",
+  "number": 2
+ },
+ {
+  "at": 7.28,
+  "type": "credits",
+  "spent": 4,
+  "remaining": null
+ },
+ {
+  "at": 7.28,
+  "type": "done"
+ }
+]

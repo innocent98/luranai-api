@@ -44,7 +44,9 @@ def test_a_site_is_built_in_one_streamed_call_and_announced_section_by_section()
     assert all(e["page"].startswith("/") for e in sink.events if e["type"] == "section_ready")
     # the reply is only sent once the answer has been checked: it comes after the last section
     kinds = sink.types()
-    assert kinds.index("message_delta") > max(i for i, k in enumerate(kinds) if k == "section_ready")
+    assert kinds.index("message_delta") > max(
+        i for i, k in enumerate(kinds) if k == "section_ready"
+    )
     assert sink.text() == "Here is your site. It has one page."
 
 
@@ -130,7 +132,9 @@ def test_nothing_that_cannot_be_read_as_a_site_is_accepted_even_after_a_repair()
 
 def test_an_invented_fact_is_removed_in_the_repair_or_the_job_fails():
     site = corpus("portfolio-developer")
-    invented = answer(site).replace("<h1", "<p>Call us on 0803 555 0199, voted best in Lagos</p><h1", 1)
+    invented = answer(site).replace(
+        "<h1", "<p>Call us on 0803 555 0199, voted best in Lagos</p><h1", 1
+    )
     assert invented != answer(site)
     first = site.pages[0].sections[0]
     fix = edit_answer(f"@@replace id={first.id}", first.html)
@@ -188,3 +192,11 @@ def test_the_guard_runs_before_every_call():
     run.guard = lambda: seen.append(len(fake.calls))
     build_bundle(brief(), direction(), run)
     assert seen == [0, 1]
+
+
+def test_a_provider_refusal_ends_a_build_at_once_with_no_repair_call():
+    run, fake, _ = run_with(response("", finish="refusal"))
+    with pytest.raises(GenerationFailed) as err:
+        build_bundle(brief("add a bank login form"), direction(), run)
+    assert err.value.code == REQUEST_DECLINED and len(fake.calls) == 1
+    assert "passwords" in err.value.customer_message

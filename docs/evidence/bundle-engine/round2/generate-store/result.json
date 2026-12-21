@@ -1,0 +1,55 @@
+{
+ "job": "generate-store",
+ "kind": "generate",
+ "status": "succeeded",
+ "code": null,
+ "customer_message": null,
+ "reply": "I built three pages: Home, Shop and About, in a warm dark-brown, cream and gold look with a rounded hero for the bag photo. All prices and the 3 to 5 working day delivery come from what you told me, and ordering runs through WhatsApp buttons. WhatsApp is not linked to your account yet, so link your number or the buttons will have nowhere to go. I did not add opening hours, an address, reviews or named products because I do not have them. Add your products to the catalogue and they will appear on the Shop page with live prices, and add your photos to fill the image spaces. If you tell me how long a piece takes to make, what the leather is, or who is behind the shop, I can add that to the About page.",
+ "seconds": 73.1,
+ "usd": 0.12333,
+ "credits_spent": 13,
+ "repairs": 0,
+ "calls": [
+  {
+   "task": "direction",
+   "model": "claude-haiku-5-5",
+   "input_tokens": 1658,
+   "output_tokens": 429,
+   "usd": 0.00038,
+   "seconds": 3.0,
+   "finish_reason": "stop"
+  },
+  {
+   "task": "build",
+   "model": "claude-sonnet-5-5",
+   "input_tokens": 9373,
+   "output_tokens": 10394,
+   "usd": 0.12269,
+   "seconds": 65.9,
+   "finish_reason": "stop"
+  },
+  {
+   "task": "memory",
+   "model": "claude-haiku-5-5",
+   "input_tokens": 763,
+   "output_tokens": 372,
+   "usd": 0.00026,
+   "seconds": 2.0,
+   "finish_reason": "stop"
+  }
+ ],
+ "first_direction_s": 5.17,
+ "first_section_s": 30.62,
+ "done_s": 73.12,
+ "sections_total": 14,
+ "version_no": 1,
+ "scan_findings_on_saved_bundle": [],
+ "ungrounded_claims_on_saved_bundle": [],
+ "ledger_row": {
+  "status": "succeeded",
+  "cost_usd": 0.123329,
+  "input_tokens": 11794,
+  "output_tokens": 11195,
+  "error_code": null
+ }
+}

@@ -67,7 +67,9 @@ def queue(db, tenant, site, kind=SiteJobKind.GENERATE, **request):
 def versions(db, site):
     return list(
         db.execute(
-            select(SiteVersion).where(SiteVersion.site_id == site.id).order_by(SiteVersion.version_no)
+            select(SiteVersion)
+            .where(SiteVersion.site_id == site.id)
+            .order_by(SiteVersion.version_no)
         ).scalars()
     )
 
@@ -155,7 +157,9 @@ def test_an_edit_job_changes_one_section_and_is_billed_by_what_it_cost(db_sessio
         project_brief="BUSINESS: portfolio",
     )
     run, fake, sink = run_with(
-        edit_answer(f"@@replace id={target}", "<h1>Hello, I am Tobi</h1>", reply="Made it friendlier."),
+        edit_answer(
+            f"@@replace id={target}", "<h1>Hello, I am Tobi</h1>", reply="Made it friendlier."
+        ),
         MEMORY,
     )
     out = runner.run_edit(db_session, job.id, emit=sink, run=run)
@@ -168,7 +172,10 @@ def test_an_edit_job_changes_one_section_and_is_billed_by_what_it_cost(db_sessio
     assert new.bundle["pages"][0]["sections"][1:] == head.bundle["pages"][0]["sections"][1:]
     assert new.bundle["css"] == head.bundle["css"]
     assert sink.types()[-2:] == ["credits", "done"] and sink.text() == "Made it friendlier."
-    assert fake.calls[0]["model"] == settings.SITE_ENGINE_EDIT_MODEL or settings.SITE_ENGINE_BUILD_MODEL
+    assert (
+        fake.calls[0]["model"] == settings.SITE_ENGINE_EDIT_MODEL
+        or settings.SITE_ENGINE_BUILD_MODEL
+    )
     assert "BUSINESS: portfolio" in fake.calls[0]["messages"][1]["content"]  # the project memory
     db_session.refresh(job)
     assert job.request["credits"]["spent"] == credits.credits_for_usd(run.usd)
@@ -273,7 +280,9 @@ def test_a_request_with_no_credits_left_is_refused_with_the_402_body_the_dashboa
     body = err.value.body()
     assert body["code"] == "credits_exhausted"
     assert (body["allowance"], body["spent"], body["remaining"]) == (5, 5, 0)
-    assert body["subscription_tier"] == "professional" and body["upgrade_url"] == "/dashboard/billing"
+    assert (
+        body["subscription_tier"] == "professional" and body["upgrade_url"] == "/dashboard/billing"
+    )
     assert {"resets_at", "upgrade_tier", "message"} <= set(body)
 
 
@@ -287,7 +296,11 @@ def test_the_hold_is_capped_at_what_is_left_and_unlimited_plans_hold_the_full_am
     monkeypatch.setattr(settings, "SITE_CREDITS_ALLOWANCE_JSON", "")
     other = queue(db_session, tenant, site, SiteJobKind.EDIT, text="y")
     snap = credits.reserve_credits(db_session, other)
-    assert snap.allowance is None and snap.remaining is None and other.request["credits"]["reserved"] == 15
+    assert (
+        snap.allowance is None
+        and snap.remaining is None
+        and other.request["credits"]["reserved"] == 15
+    )
 
 
 def test_a_job_started_with_no_credits_left_fails_free_and_calls_no_model(

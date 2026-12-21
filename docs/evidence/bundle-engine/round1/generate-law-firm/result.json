@@ -1,0 +1,64 @@
+{
+ "job": "generate-law-firm",
+ "kind": "generate",
+ "status": "succeeded",
+ "code": null,
+ "customer_message": null,
+ "reply": "I built five pages in a navy, ivory and gold palette with a serious, plainspoken tone: Home, Practice Areas, Free Consultation, About and Contact. Each page has an enquiry route. The home, consultation and contact pages each carry an enquiry form that goes to your inbox, and the office hours (Monday to Friday, 9am to 5pm) are written in the copy. I did not type any phone number, email or address, and I left out lawyer names, qualifications, years in practice, reviews and photos because none were provided. Send me each lawyer's name and background, your address, and any photos, and I will add a team section, a map and images. I also assumed that tenancy work covers both landlords and tenants, and that you will reply to an enquiry to arrange the time; tell me if either is wrong.",
+ "seconds": 101.2,
+ "usd": 0.17239,
+ "credits_spent": 18,
+ "repairs": 1,
+ "calls": [
+  {
+   "task": "direction",
+   "model": "claude-haiku-5-5",
+   "input_tokens": 1659,
+   "output_tokens": 460,
+   "usd": 0.0004,
+   "seconds": 2.9,
+   "finish_reason": "stop"
+  },
+  {
+   "task": "build",
+   "model": "claude-sonnet-5-5",
+   "input_tokens": 1285,
+   "output_tokens": 13820,
+   "usd": 0.14077,
+   "seconds": 86.9,
+   "finish_reason": "stop"
+  },
+  {
+   "task": "bundle_repair",
+   "model": "claude-sonnet-5-5",
+   "input_tokens": 11996,
+   "output_tokens": 692,
+   "usd": 0.03091,
+   "seconds": 5.3,
+   "finish_reason": "stop"
+  },
+  {
+   "task": "memory",
+   "model": "claude-haiku-5-5",
+   "input_tokens": 801,
+   "output_tokens": 469,
+   "usd": 0.00031,
+   "seconds": 2.4,
+   "finish_reason": "stop"
+  }
+ ],
+ "first_direction_s": 6.39,
+ "first_section_s": 36.71,
+ "done_s": 101.18,
+ "sections_total": 18,
+ "version_no": 1,
+ "scan_findings_on_saved_bundle": [],
+ "ungrounded_claims_on_saved_bundle": [],
+ "ledger_row": {
+  "status": "succeeded",
+  "cost_usd": 0.172392,
+  "input_tokens": 15741,
+  "output_tokens": 15441,
+  "error_code": null
+ }
+}

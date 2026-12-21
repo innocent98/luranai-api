@@ -1,0 +1,144 @@
+[
+ {
+  "at": 4.64,
+  "type": "design_direction",
+  "palette": [
+   "#0f0f0f",
+   "#f5f2ec",
+   "#c9a96e",
+   "#e07a5f",
+   "#9a9590",
+   "#1c1c1c"
+  ],
+  "fonts": [
+   "Bodoni Moda",
+   "Manrope"
+  ],
+  "pages": [
+   "/",
+   "/gallery",
+   "/about",
+   "/contact"
+  ],
+  "tone": "dark, editorial and calm; personal and warm without being loud"
+ },
+ {
+  "at": 29.04,
+  "type": "section_ready",
+  "page": "/",
+  "id": "site-header"
+ },
+ {
+  "at": 30.27,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-hero"
+ },
+ {
+  "at": 31.9,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-work"
+ },
+ {
+  "at": 33.4,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-services"
+ },
+ {
+  "at": 34.65,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-about"
+ },
+ {
+  "at": 35.45,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-cta"
+ },
+ {
+  "at": 36.09,
+  "type": "section_ready",
+  "page": "/gallery",
+  "id": "gallery-intro"
+ },
+ {
+  "at": 37.36,
+  "type": "section_ready",
+  "page": "/gallery",
+  "id": "gallery-grid"
+ },
+ {
+  "at": 38.16,
+  "type": "section_ready",
+  "page": "/gallery",
+  "id": "gallery-cta"
+ },
+ {
+  "at": 39.95,
+  "type": "section_ready",
+  "page": "/about",
+  "id": "about-bio"
+ },
+ {
+  "at": 41.48,
+  "type": "section_ready",
+  "page": "/about",
+  "id": "about-focus"
+ },
+ {
+  "at": 42.83,
+  "type": "section_ready",
+  "page": "/contact",
+  "id": "contact-form"
+ },
+ {
+  "at": 43.71,
+  "type": "section_ready",
+  "page": "/",
+  "id": "site-footer"
+ },
+ {
+  "at": 70.34,
+  "type": "message_delta",
+  "text": "I built four pages in a dark, editorial look with Bodoni Moda headings and warm gold accents: a home page with a full-screen hero, a selected-work grid, a short description of weddings and portraits, a bio and a booking call-to-action, plus Gallery, About and Book a Session pages. "
+ },
+ {
+  "at": 70.34,
+  "type": "message_delta",
+  "text": "Booking is a form that sends the date, type of session and message to your inbox. "
+ },
+ {
+  "at": 70.34,
+  "type": "message_delta",
+  "text": "There are no photos yet, so every picture is a reserved placeholder; once you upload your work it will fill those spaces. "
+ },
+ {
+  "at": 70.34,
+  "type": "message_delta",
+  "text": "I left out prices, packages, opening hours, reviews, phone and WhatsApp because I do not have them. "
+ },
+ {
+  "at": 70.34,
+  "type": "message_delta",
+  "text": "Tell me your services and prices, your WhatsApp number, or a few lines about your story, and I will add those sections."
+ },
+ {
+  "at": 70.4,
+  "type": "version_saved",
+  "version_id": "1535432f-9865-44ae-b713-21ecea2948fb",
+  "number": 1
+ },
+ {
+  "at": 72.47,
+  "type": "credits",
+  "spent": 14,
+  "remaining": null
+ },
+ {
+  "at": 72.47,
+  "type": "done"
+ }
+]

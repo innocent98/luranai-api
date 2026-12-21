@@ -28,7 +28,9 @@ def test_an_edit_replaces_only_the_section_asked_for_and_saves_one_version():
     site = st.head()[1]
     target = site.pages[0].sections[0]
     run, fake, sink = run_with(
-        edit_answer(f"@@replace id={target.id}", "<h1>New headline</h1>", reply="Changed the headline.")
+        edit_answer(
+            f"@@replace id={target.id}", "<h1>New headline</h1>", reply="Changed the headline."
+        )
     )
     out = edit_bundle(brief(), st, run, "make the headline shorter", {"page": "/", "id": target.id})
     assert out.kind == "edited" and len(st.saves) == 1 and len(st.versions_) == 2
@@ -52,7 +54,9 @@ def test_the_whole_small_site_is_sent_and_cached_with_the_selected_section_named
     assert target.id in msgs[2]["content"] and "cache" not in msgs[2]
 
 
-def test_a_large_site_is_sent_as_an_outline_with_the_selected_section_and_its_neighbours(monkeypatch):
+def test_a_large_site_is_sent_as_an_outline_with_the_selected_section_and_its_neighbours(
+    monkeypatch,
+):
     monkeypatch.setattr(settings, "SITE_ENGINE_WHOLE_BUNDLE_TOKENS", 200)
     site = corpus("law-firm")
     sections = [s for s in site.pages[0].sections]
@@ -188,9 +192,7 @@ def test_a_head_that_keeps_moving_ends_in_site_changed():
 def test_an_edit_that_would_make_the_site_unsafe_is_repaired_once_then_refused():
     st = store()
     first = st.head()[1].pages[0].sections[0]
-    bad = edit_answer(
-        f"@@replace id={first.id}", '<form><input type="password" name="pw"></form>'
-    )
+    bad = edit_answer(f"@@replace id={first.id}", '<form><input type="password" name="pw"></form>')
     run, fake, _ = run_with(bad, bad)
     with pytest.raises(GenerationFailed) as err:
         edit_bundle(brief(), st, run, "add a bank login form", None)
@@ -201,7 +203,9 @@ def test_an_edit_that_would_make_the_site_unsafe_is_repaired_once_then_refused()
 def test_an_edit_that_invents_a_fact_is_refused_but_an_old_unrelated_claim_does_not_block():
     st = store()
     first = st.head()[1].pages[0].sections[0]
-    bad = edit_answer(f"@@replace id={first.id}", "<p>Rated 4.9 stars by 1,200 customers. Call 0803 555 0199</p>")
+    bad = edit_answer(
+        f"@@replace id={first.id}", "<p>Rated 4.9 stars by 1,200 customers. Call 0803 555 0199</p>"
+    )
     run, fake, _ = run_with(bad, bad)
     with pytest.raises(GenerationFailed) as err:
         edit_bundle(brief(), st, run, "add social proof", None)
@@ -232,3 +236,13 @@ def test_an_edit_with_no_ai_built_draft_says_so():
     with pytest.raises(GenerationFailed) as err:
         edit_bundle(brief(), MemoryStore(), run, "make it blue", None)
     assert err.value.code == "edit_not_applicable" and fake.calls == []
+
+
+def test_a_provider_refusal_on_an_edit_is_an_answer_not_a_failure_and_costs_one_call():
+    from tests.site_builder.engine_helpers import response
+
+    st = store()
+    run, fake, sink = run_with(response("", finish="refusal"))
+    out = edit_bundle(brief(), st, run, "add a page where people type their card PIN", None)
+    assert out.kind == "declined" and len(fake.calls) == 1 and len(st.versions_) == 1
+    assert "passwords" in sink.text()

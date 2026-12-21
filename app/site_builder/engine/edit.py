@@ -31,6 +31,7 @@ from app.site_builder.engine.prompts import (
     request_block,
 )
 from app.site_builder.engine.repair import (
+    REFUSED_MESSAGE,
     Checked,
     apply_answer_ops,
     conversation_for_repair,
@@ -41,6 +42,7 @@ from app.site_builder.engine.repair import (
 from app.site_builder.engine.directives import DirectiveParser, Problem
 from app.site_builder.engine.types import (
     EDIT_NOT_APPLICABLE,
+    REQUEST_DECLINED,
     SITE_CHANGED,
     Brief,
     GenerationFailed,
@@ -387,6 +389,10 @@ def _ask(
     response = run.stream(choice, messages, parser.feed)
     parser.finish()
     cut = looks_cut_off(response, parser.ended)
+    if cut == REQUEST_DECLINED:
+        return _Proposal(
+            None, None, REFUSED_MESSAGE
+        )  # the provider refused: an answer, not a failure
     problems: list[Problem] = []
     checked: Checked | None = None
     if cut is None:
@@ -416,6 +422,8 @@ def _ask(
     second = run.stream(repair_choice, conversation, parser.feed)
     parser.finish()
     cut = looks_cut_off(second, parser.ended)
+    if cut == REQUEST_DECLINED:
+        return _Proposal(None, None, REFUSED_MESSAGE)
     if cut is not None:
         raise failure_for([], None, cut)
     again = apply_answer_ops(bundle, second.content, base_version=base_version)

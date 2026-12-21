@@ -1,0 +1,46 @@
+{
+ "job": "edit-add-section",
+ "kind": "edit",
+ "status": "succeeded",
+ "code": null,
+ "customer_message": null,
+ "reply": "I added an \"Our story\" section right after the hero on the home page, with a large 1994 beside a short paragraph saying Mama Titi started cooking for her neighbours that year. I kept it to what you told me. If you tell me more, such as how the buka began or where the recipes come from, I can add it to the story.",
+ "seconds": 11.8,
+ "usd": 0.03038,
+ "credits_spent": 4,
+ "repairs": 0,
+ "calls": [
+  {
+   "task": "bundle_edit",
+   "model": "claude-sonnet-5-5",
+   "input_tokens": 8988,
+   "output_tokens": 1228,
+   "usd": 0.03026,
+   "seconds": 10.5,
+   "finish_reason": "stop"
+  },
+  {
+   "task": "memory",
+   "model": "claude-haiku-5-5",
+   "input_tokens": 569,
+   "output_tokens": 141,
+   "usd": 0.00013,
+   "seconds": 1.2,
+   "finish_reason": "stop"
+  }
+ ],
+ "first_direction_s": null,
+ "first_section_s": 10.6,
+ "done_s": 11.81,
+ "sections_total": 13,
+ "version_no": 2,
+ "scan_findings_on_saved_bundle": [],
+ "ungrounded_claims_on_saved_bundle": [],
+ "ledger_row": {
+  "status": "succeeded",
+  "cost_usd": 0.030383,
+  "input_tokens": 9557,
+  "output_tokens": 1369,
+  "error_code": null
+ }
+}

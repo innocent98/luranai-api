@@ -330,6 +330,7 @@ _ANTHROPIC_STOP_TO_FINISH = {
     "tool_use": "stop",
     "end_turn": "stop",
     "stop_sequence": "stop",
+    "refusal": "refusal",  # the provider's own safety stop: empty or partial text, nothing to retry
 }
 
 

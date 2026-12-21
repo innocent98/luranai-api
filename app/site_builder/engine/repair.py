@@ -36,6 +36,7 @@ from app.site_builder.engine.types import (
     EMPTY_OUTPUT,
     INVALID_OUTPUT,
     OUTPUT_TRUNCATED,
+    REQUEST_DECLINED,
     UNSAFE_OUTPUT,
     Brief,
     Claim,
@@ -72,6 +73,11 @@ MESSAGES = {
         "request, then try again."
     ),
 }
+REFUSED_MESSAGE = (
+    "I cannot build that. Sites made here cannot ask visitors for passwords, PINs or card details, "
+    "or pretend to be another business or bank. Tell me what the page should do instead and I "
+    "will build that."
+)
 CREDENTIAL_MESSAGE = (
     "Sites built here cannot ask visitors for passwords, PINs or card details. Describe what the "
     "page should do instead (an enquiry form, ordering on WhatsApp, or payment through Luran "
@@ -98,7 +104,10 @@ def check_bundle(bundle: Bundle, brief: Brief) -> Checked:
 
 
 def looks_cut_off(response: ModelResponse, ended: bool) -> str | None:
-    """`output_truncated` / `empty_output` when the answer cannot be trusted to be whole, else None."""
+    """`request_declined` when the provider refused, `output_truncated` / `empty_output` when the answer
+    cannot be trusted to be whole, else None."""
+    if response.finish_reason == "refusal":
+        return REQUEST_DECLINED  # the provider's safety stop: asking again would be refused again
     if not (response.content or "").strip():
         return EMPTY_OUTPUT
     if response.finish_reason == "length" or not ended:
@@ -127,7 +136,7 @@ def failure_for(
     """The customer-facing failure for whatever is still wrong after the repair."""
     detail = "; ".join(issue_lines(problems, checked))[:600]
     if cut_off is not None:
-        return GenerationFailed(cut_off, MESSAGES[cut_off], detail=detail)
+        return GenerationFailed(cut_off, MESSAGES.get(cut_off, REFUSED_MESSAGE), detail=detail)
     if checked is not None and checked.findings:
         if any(f.rule in CREDENTIAL_RULES for f in checked.findings):
             return GenerationFailed(UNSAFE_OUTPUT, CREDENTIAL_MESSAGE, detail=detail)

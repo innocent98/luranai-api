@@ -43,7 +43,9 @@ def test_the_parser_hands_over_a_block_as_soon_as_the_next_one_starts():
 
 
 def test_an_answer_without_end_is_marked_as_cut_off():
-    parsed = parse_directives("@@meta\n{}\n@@page path=/ title=\"x\" description=\"y\"\n@@section id=hero\n<h1>")
+    parsed = parse_directives(
+        '@@meta\n{}\n@@page path=/ title="x" description="y"\n@@section id=hero\n<h1>'
+    )
     assert not parsed.ended
 
 
@@ -85,9 +87,13 @@ def test_remove_add_after_and_css_append():
 
 
 def test_an_edit_that_names_nothing_it_can_do_is_reported_in_words_for_the_model():
-    ops, problems = ops_from_blocks(parse_directives(edit_answer("@@frobnicate id=x", "<p>")).blocks)
+    ops, problems = ops_from_blocks(
+        parse_directives(edit_answer("@@frobnicate id=x", "<p>")).blocks
+    )
     assert ops == [] and problems and "frobnicate" in problems[0].message
-    ops, problems = ops_from_blocks(parse_directives(edit_answer("@@replace", "<p>no id</p>")).blocks)
+    ops, problems = ops_from_blocks(
+        parse_directives(edit_answer("@@replace", "<p>no id</p>")).blocks
+    )
     assert problems
 
 

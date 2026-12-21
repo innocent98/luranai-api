@@ -1,0 +1,227 @@
+[
+ {
+  "at": 2.72,
+  "type": "design_direction",
+  "palette": [
+   "#fbf6ee",
+   "#2b1d14",
+   "#b5541c",
+   "#e0a526",
+   "#6e5a4b",
+   "#f3e6d3"
+  ],
+  "fonts": [
+   "Fraunces",
+   "Work Sans"
+  ],
+  "pages": [
+   "/",
+   "/menu",
+   "/visit"
+  ],
+  "tone": "warm, welcoming and familiar, like a family kitchen in Ibadan"
+ },
+ {
+  "at": 21.05,
+  "type": "section_ready",
+  "page": "/",
+  "id": "site-header"
+ },
+ {
+  "at": 23.62,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-hero"
+ },
+ {
+  "at": 26.16,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-dishes"
+ },
+ {
+  "at": 27.06,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-hours"
+ },
+ {
+  "at": 28.67,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-find"
+ },
+ {
+  "at": 29.3,
+  "type": "section_ready",
+  "page": "/menu",
+  "id": "menu-intro"
+ },
+ {
+  "at": 30.6,
+  "type": "section_ready",
+  "page": "/menu",
+  "id": "menu-dishes"
+ },
+ {
+  "at": 31.79,
+  "type": "section_ready",
+  "page": "/menu",
+  "id": "menu-reserve"
+ },
+ {
+  "at": 32.38,
+  "type": "section_ready",
+  "page": "/visit",
+  "id": "visit-intro"
+ },
+ {
+  "at": 33.84,
+  "type": "section_ready",
+  "page": "/visit",
+  "id": "visit-reserve"
+ },
+ {
+  "at": 34.56,
+  "type": "section_ready",
+  "page": "/visit",
+  "id": "visit-hours"
+ },
+ {
+  "at": 35.15,
+  "type": "section_ready",
+  "page": "/visit",
+  "id": "visit-map"
+ },
+ {
+  "at": 35.98,
+  "type": "section_ready",
+  "page": "/",
+  "id": "site-footer"
+ },
+ {
+  "at": 57.57,
+  "type": "section_ready",
+  "page": "/",
+  "id": "site-header"
+ },
+ {
+  "at": 59.64,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-hero"
+ },
+ {
+  "at": 61.48,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-dishes"
+ },
+ {
+  "at": 62.23,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-hours"
+ },
+ {
+  "at": 63.56,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-find"
+ },
+ {
+  "at": 64.03,
+  "type": "section_ready",
+  "page": "/menu",
+  "id": "menu-intro"
+ },
+ {
+  "at": 65.14,
+  "type": "section_ready",
+  "page": "/menu",
+  "id": "menu-dishes"
+ },
+ {
+  "at": 65.46,
+  "type": "section_ready",
+  "page": "/menu",
+  "id": "menu-list"
+ },
+ {
+  "at": 66.26,
+  "type": "section_ready",
+  "page": "/menu",
+  "id": "menu-reserve"
+ },
+ {
+  "at": 66.77,
+  "type": "section_ready",
+  "page": "/visit",
+  "id": "visit-intro"
+ },
+ {
+  "at": 67.86,
+  "type": "section_ready",
+  "page": "/visit",
+  "id": "visit-reserve"
+ },
+ {
+  "at": 68.49,
+  "type": "section_ready",
+  "page": "/visit",
+  "id": "visit-hours"
+ },
+ {
+  "at": 69.0,
+  "type": "section_ready",
+  "page": "/visit",
+  "id": "visit-map"
+ },
+ {
+  "at": 69.82,
+  "type": "section_ready",
+  "page": "/",
+  "id": "site-footer"
+ },
+ {
+  "at": 86.31,
+  "type": "message_delta",
+  "text": "I built three pages: a warm home page with the dish preview, signature dishes, opening hours and a map, a Menu page, and a Visit and Reserve page with a reservation form. "
+ },
+ {
+  "at": 86.31,
+  "type": "message_delta",
+  "text": "The look is cream, brown and burnt orange with Fraunces headings. "
+ },
+ {
+  "at": 86.31,
+  "type": "message_delta",
+  "text": "I did not type a phone number or address because I do not have them, so \"call to reserve\" is a reservation request form instead of a call button. "
+ },
+ {
+  "at": 86.31,
+  "type": "message_delta",
+  "text": "If you send me the phone number I can see how best to show it, and the map will show your address once it is set. "
+ },
+ {
+  "at": 86.31,
+  "type": "message_delta",
+  "text": "Your menu list stays empty until dishes and prices are added to your catalogue, and I left out photos, reviews and any story about the restaurant since I do not know those details yet."
+ },
+ {
+  "at": 86.35,
+  "type": "version_saved",
+  "version_id": "3763d9f2-c6cb-47b6-8f82-e4658ee8ce78",
+  "number": 1
+ },
+ {
+  "at": 88.58,
+  "type": "credits",
+  "spent": 18,
+  "remaining": null
+ },
+ {
+  "at": 88.58,
+  "type": "done"
+ }
+]

@@ -1,0 +1,64 @@
+{
+ "job": "generate-portfolio",
+ "kind": "generate",
+ "status": "succeeded",
+ "code": null,
+ "customer_message": null,
+ "reply": "I built four pages in a dark, editorial look with Bodoni Moda headings and warm gold accents: a home page with a full-screen hero, a selected-work grid, a short description of weddings and portraits, a bio and a booking call-to-action, plus Gallery, About and Book a Session pages. Booking is a form that sends the date, type of session and message to your inbox. There are no photos yet, so every picture is a reserved placeholder; once you upload your work it will fill those spaces. I left out prices, packages, opening hours, reviews, phone and WhatsApp because I do not have them. Tell me your services and prices, your WhatsApp number, or a few lines about your story, and I will add those sections.",
+ "seconds": 72.5,
+ "usd": 0.13636,
+ "credits_spent": 14,
+ "repairs": 1,
+ "calls": [
+  {
+   "task": "direction",
+   "model": "claude-haiku-5-5",
+   "input_tokens": 1618,
+   "output_tokens": 442,
+   "usd": 0.00038,
+   "seconds": 2.9,
+   "finish_reason": "stop"
+  },
+  {
+   "task": "build",
+   "model": "claude-sonnet-5-5",
+   "input_tokens": 8879,
+   "output_tokens": 9395,
+   "usd": 0.11171,
+   "seconds": 59.5,
+   "finish_reason": "stop"
+  },
+  {
+   "task": "bundle_repair",
+   "model": "claude-sonnet-5-5",
+   "input_tokens": 8277,
+   "output_tokens": 746,
+   "usd": 0.02401,
+   "seconds": 6.1,
+   "finish_reason": "stop"
+  },
+  {
+   "task": "memory",
+   "model": "claude-haiku-5-5",
+   "input_tokens": 728,
+   "output_tokens": 368,
+   "usd": 0.00026,
+   "seconds": 2.0,
+   "finish_reason": "stop"
+  }
+ ],
+ "first_direction_s": 4.64,
+ "first_section_s": 29.04,
+ "done_s": 72.47,
+ "sections_total": 11,
+ "version_no": 1,
+ "scan_findings_on_saved_bundle": [],
+ "ungrounded_claims_on_saved_bundle": [],
+ "ledger_row": {
+  "status": "succeeded",
+  "cost_usd": 0.136362,
+  "input_tokens": 19502,
+  "output_tokens": 10951,
+  "error_code": null
+ }
+}

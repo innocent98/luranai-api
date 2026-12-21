@@ -68,6 +68,7 @@ def test_invented_facts_are_found(html, kind):
         "<p>Order on WhatsApp.</p><luran-whatsapp label='Chat'></luran-whatsapp>",
         '<a href="/menu">Menu</a><a href="#contact">Contact</a>',
         "<p>Open every day.</p>",
+        "<h3>01 Weddings</h3><h3>02 Portraits</h3>",
     ],
 )
 def test_ordinary_copy_is_not_flagged(html):
@@ -327,7 +328,9 @@ def test_the_stream_hands_text_over_as_it_arrives_and_bills_cache_use_at_its_rea
     # input 1000 + 1.25 x cache writes 2000 + 0.1 x cache reads 4000
     assert out.usage.input_tokens == 1000 + 2500 + 400 and out.usage.output_tokens == 500
     kw = sent[0]
-    assert kw["system"] == [{"type": "text", "text": "guide", "cache_control": {"type": "ephemeral"}}]
+    assert kw["system"] == [
+        {"type": "text", "text": "guide", "cache_control": {"type": "ephemeral"}}
+    ]
     assert kw["messages"][0]["content"][0]["cache_control"] == {"type": "ephemeral"}
     assert kw["messages"][1] == {"role": "user", "content": "request"}
     assert "tools" not in kw and "tool_choice" not in kw and "thinking" not in kw
@@ -363,7 +366,9 @@ def test_sdk_errors_in_a_stream_become_model_call_errors():
     import anthropic
 
     req = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
-    boom = anthropic.RateLimitError("slow down", response=httpx.Response(429, request=req), body=None)
+    boom = anthropic.RateLimitError(
+        "slow down", response=httpx.Response(429, request=req), body=None
+    )
     client, _ = _stream_client(_Handle(["a"], _final(), boom=boom))
     with pytest.raises(ModelCallError) as err:
         client.stream(
