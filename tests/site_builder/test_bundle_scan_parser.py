@@ -417,6 +417,13 @@ MORE_REVIEW_CASES = [
     "el.style.setProperty('--bg', String(u))",
     "el.style.setProperty('--bg', `url(${u})`)",
     "el.style['--bg'] = 'url(https://evil.test)'",
+    "el.style.setProperty('--bg', `url\\x28https://evil.test/x.png\\x29`)",
+    "el.style.setProperty('--bg', `u${'r'}l\\x28x`)",
+    "el.style.setProperty('--bg', 'url\\x28https://evil.test\\x29')",
+    "el.style.setProperty('--bg', '\"https://evil.test/x.png\"')",
+    "el.style.setProperty('--bg', \"'//evil.test/x.png'\")",
+    "el.style.setProperty('--bg', 'https://evil.test/x.png')",
+    "el.style.setProperty('--bg', `\"${'a'}\"`)",
     "Object.assign(el.style, { background: u })",
     "for (const k in el.style) {}",
     # other ways to reach CSS, fonts, credentials and requests
