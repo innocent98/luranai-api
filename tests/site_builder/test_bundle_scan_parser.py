@@ -713,7 +713,7 @@ const last = items[items.length - 1];
 
 PARTS = """
 fetch('/_luran/data/products').then((r) => r.json()).then((items) => { console.log(items.length); });
-fetch(`/_luran/data/hours`, { method: 'GET', headers: { Accept: 'application/json' } });
+fetch(`/_luran/data/hours`);
 import('/_luran/parts.abc123.js');
 localStorage.setItem('luran-cart', JSON.stringify([1]));
 const cart = JSON.parse(localStorage.getItem('luran-cart') || '[]');

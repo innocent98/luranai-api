@@ -59,6 +59,8 @@ RULES = (
     "luran-part-attr",
     "luran-part-in-form",
     "bidi-override",
+    # added after the Opus round 3 review
+    "unsafe-referrer",
 )
 MAX_FINDINGS = 200
 # Wall-clock allowance for one scan. The lexers and the HTML walk are bounded by their own budgets, so

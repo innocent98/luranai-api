@@ -102,6 +102,16 @@ PART_ATTRIBUTES: dict[str, frozenset[str]] = {
     "luran-hours": frozenset(),
     "luran-map": frozenset({"zoom"}),
 }
+# A link or image may send the address of this page to the site it points to only as far as the origin:
+# `unsafe-url` and its kin send the whole address, which can carry what a visitor typed.
+_REFERRER_OK = frozenset(
+    {"no-referrer", "same-origin", "origin", "strict-origin", "strict-origin-when-cross-origin"}
+)
+# Text in these elements names what a field after it collects; an ordinary paragraph ("we accept card
+# payments") does not, and is left alone.
+_NEAR_TAGS = frozenset(
+    {"h1", "h2", "h3", "h4", "h5", "h6", "legend", "label", "caption", "th", "dt", "summary"}
+)
 _GLOBAL_ATTRIBUTES = frozenset({"id", "class", "style", "title", "lang", "dir", "hidden", "role"})
 _FIELD_INPUT_TYPES_WITHOUT_TEXT = frozenset(
     {"submit", "button", "reset", "image", "checkbox", "radio", "file", "color", "range", "hidden"}
@@ -279,6 +289,9 @@ class _Walker(HTMLParser):
         self._label_text_for: dict[str, dict[str, None]] = {}  # distinct texts only
         self._controls: list[tuple[str, str]] = []  # (id, tag) of every field that has an id
         self._recent = ""  # the text just before the next field (a label that is not a <label>)
+        self._window: list[str] = (
+            []
+        )  # the last few pieces of text: the heading and words near a field
         self._id_frames: list[tuple[int, str, list[str]]] = []  # open elements that have an id
         self._id_text: dict[str, dict[str, None]] = {}  # distinct texts only
         self._labelled_by: dict[str, None] = {}  # ids named by aria-labelledby on fields
@@ -323,6 +336,9 @@ class _Walker(HTMLParser):
             text.append(data)
         if data.strip():
             self._recent = " ".join(data.split())[-120:]
+            if any(open_tag in _NEAR_TAGS for open_tag in self.stack[-4:]):
+                self._window.append(" ".join(data.split())[-160:])
+                del self._window[:-3]
 
     def _tick(self) -> None:
         """The wall-clock stop, checked every few hundred tags."""
@@ -403,6 +419,13 @@ class _Walker(HTMLParser):
                     self._hit(rule, f"style attribute: {message}")
             self._count_schemes(value)
 
+        if "referrerpolicy" in names and (get("referrerpolicy") or "").strip().lower() not in (
+            _REFERRER_OK
+        ):
+            self._hit(
+                "unsafe-referrer",
+                f"<{tag}> referrerpolicy may only be one of {', '.join(sorted(_REFERRER_OK))}",
+            )
         if "contenteditable" in names and (get("contenteditable") or "").strip().lower() != "false":
             self._hit("editable-region", "editable regions can collect secrets and are not allowed")
         if tag.startswith("luran-") and tag not in PARTS:
@@ -453,7 +476,18 @@ class _Walker(HTMLParser):
         for name, value in values:
             self._url_attribute(tag, name, value, get)
 
+    def _near_text(self) -> None:
+        """A field is read by the words around it: the heading and sentence just before it ("Pay by
+        card ... Enter your 16-digit card number") say what it collects even when its name does not.
+        """
+        if self._window:
+            self._judge_words(" ".join(self._window))
+
     def _luran_form(self, get) -> None:
+        for source in (get("aria-label"), get("submit"), get("name"), get("title")):
+            if source and source.strip():
+                self._judge_words(source)
+        self._near_text()
         name = (get("name") or "").strip()
         if not _FORM_NAME.match(name):
             self._hit(
@@ -524,8 +558,9 @@ class _Walker(HTMLParser):
         for source in (get("placeholder"), get("aria-label"), get("title")):
             if source:
                 self._judge_words(source)
-        for ref in (get("aria-labelledby") or "").split():
+        for ref in ((get("aria-labelledby") or "") + " " + (get("aria-describedby") or "")).split():
             self._labelled_by[ref] = None
+        self._near_text()
         # Text next to a field that has no real name, or that is built for digits, is its label.
         digits = (get("inputmode") or "").strip().lower() in ("numeric", "decimal", "tel") or (
             tag == "input" and kind in ("number", "tel")
