@@ -42,9 +42,14 @@ def _bundle_version(conn, tenant_id, site_id, n):
 
 
 def test_single_head_and_sb26_sits_on_sb25():
+    """Exactly one head, and sb26 sits on sb25 and is an ancestor of that head. Which revision is the head
+    is not pinned: any later migration (sb27, sb28, ...) moves it."""
     scripts = ScriptDirectory.from_config(_cfg())
-    assert scripts.get_heads() == [NEW]
+    heads = scripts.get_heads()
+    assert len(heads) == 1
     assert scripts.get_revision(NEW).down_revision == PRIOR
+    ancestors = {rev.revision for rev in scripts.walk_revisions(base="base", head=heads[0])}
+    assert NEW in ancestors
 
 
 def test_upgrade_downgrade_round_trip_keeps_spec_versions_and_drops_bundle_ones(scratch_db):
