@@ -16,6 +16,7 @@ from contextlib import contextmanager
 from typing import Any
 from uuid import UUID
 
+from fastapi.routing import APIRoute
 from fastapi import APIRouter, Depends, File, Header, Query, Request, Response, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
@@ -34,12 +35,14 @@ from app.core.config import settings
 from app.schemas.site_chat import (
     CreateProjectRequest,
     CreateThreadRequest,
+    GenerateImageRequest,
     SendMessageRequest,
     SetSlotRequest,
 )
 from app.schemas.user import UserResponse
 from app.site_builder.chat import events
 from app.site_builder.chat.events import TERMINAL_TYPES
+from app.site_builder.chat.images import start_image_job
 from app.site_builder.chat.service import MESSAGE_PAGE, ChatService
 from app.site_builder.chat.slots import SlotService
 from app.site_builder.errors import SiteError
@@ -57,6 +60,31 @@ _upload_limit = _limited(site_ops_rate_limiter, "upload")
 READ_BLOCK_MS = 15_000
 MAX_STREAM_S = 20 * 60
 RETRY_MS = 3000
+
+
+class _CappedBody(APIRoute):
+    """Refuse an upload whose declared size is far over the limit BEFORE the form is parsed (the
+    parser would otherwise spool the whole body to disk first). A request with no Content-Length
+    (chunked) is still bounded by the reverse proxy's body limit and by the read cap below."""
+
+    def get_route_handler(self):
+        original = super().get_route_handler()
+
+        async def handler(request: Request):
+            declared = request.headers.get("content-length", "")
+            cap = settings.SITE_UPLOAD_MAX_MB * 1024 * 1024 + 64 * 1024  # multipart overhead
+            if declared.isdigit() and int(declared) > cap:
+                raise SiteError(
+                    413,
+                    "file_too_large",
+                    f"That picture is too big. The limit is {settings.SITE_UPLOAD_MAX_MB} MB.",
+                )
+            return await original(request)
+
+        return handler
+
+
+upload_router = APIRouter(route_class=_CappedBody)
 
 
 def _require_key(idempotency_key: str | None, what: str) -> str:
@@ -343,7 +371,7 @@ def list_slots(site_id: UUID, chat: ChatService = Depends(reader)):
     return {"data": SlotService(chat).list_slots(site_id)}
 
 
-@router.post(
+@upload_router.post(
     "/projects/{site_id}/uploads",
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(_upload_limit)],
@@ -364,3 +392,30 @@ def upload_picture(
 def set_slot(site_id: UUID, slot: str, body: SetSlotRequest, chat: ChatService = Depends(writer)):
     """Put an upload or an offering photo into a slot. Writes a new head version."""
     return {"data": SlotService(chat).set_slot(site_id, slot, body.kind, body.ref, body.alt)}
+
+
+@router.post(
+    "/projects/{site_id}/slots/{slot}/generate",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(_edit_limit)],
+)
+def generate_picture(
+    site_id: UUID,
+    slot: str,
+    body: GenerateImageRequest,
+    response: Response,
+    idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
+    chat: ChatService = Depends(writer),
+):
+    """Make a picture with AI and put it in the slot. Follow `GET /jobs/{id}/events`.
+
+    Off unless the platform enables it (`GET /credits` -> `ai_images.enabled`): 403 `ai_images_disabled`.
+    """
+    key = _require_key(idempotency_key, "picture")
+    result, created = start_image_job(chat, site_id, slot, body.prompt, body.alt, key)
+    if not created:
+        response.status_code = status.HTTP_200_OK
+    return {"data": result}
+
+
+router.include_router(upload_router)

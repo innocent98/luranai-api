@@ -78,6 +78,47 @@ def slot_ids(bundle: Bundle) -> list[str]:
     return list(found)
 
 
+def write_slot(
+    sites,
+    site: Site,
+    version: SiteVersion,
+    bundle: Bundle,
+    name: str,
+    kind: str,
+    ref: str,
+    alt: str,
+    *,
+    user_id: UUID | None,
+    author: VersionAuthor = VersionAuthor.USER,
+    note: str | None = None,
+) -> tuple[Bundle, SiteVersion]:
+    """Fill one slot and store the result as the new head (a `set_slot` patch on the current head)."""
+    patch = Patch(
+        base_version=version.id,
+        ops=[
+            OpSetSlot(
+                op="set_slot",
+                slot=Slot(slot=name, alt=alt.strip(), source=SlotFilled(kind=kind, ref=ref)),
+            )
+        ],
+    )
+    try:
+        patched = apply_patch(bundle, patch)
+    except PatchError as err:
+        raise SiteError(422, err.code, str(err)) from err
+    saved = sites.save_bundle_version(
+        site.tenant_id,
+        site.id,
+        patched,
+        author_type=author,
+        source=VersionSource.DIRECT,
+        base_version_id=version.id,
+        author_user_id=user_id,
+        note=note or f"Picture set for {name}",
+    )
+    return patched, saved
+
+
 class SlotService:
     def __init__(self, chat: ChatService) -> None:
         self.chat = chat
@@ -198,30 +239,16 @@ class SlotService:
         self.chat.require_idle(site.id)
         stored_kind = self._check_ref(site, kind, ref)
         version, bundle = head
-        patch = Patch(
-            base_version=version.id,
-            ops=[
-                OpSetSlot(
-                    op="set_slot",
-                    slot=Slot(
-                        slot=name, alt=alt.strip(), source=SlotFilled(kind=stored_kind, ref=ref)
-                    ),
-                )
-            ],
-        )
-        try:
-            patched = apply_patch(bundle, patch)
-        except PatchError as err:
-            raise SiteError(422, err.code, str(err)) from err
-        saved = self.chat.sites.save_bundle_version(
-            self.tenant_id,
-            site.id,
-            patched,
-            author_type=VersionAuthor.USER,
-            source=VersionSource.DIRECT,
-            base_version_id=version.id,
-            author_user_id=self.chat.user.id,
-            note=f"Picture set for {name}",
+        patched, saved = write_slot(
+            self.chat.sites,
+            site,
+            version,
+            bundle,
+            name,
+            stored_kind,
+            ref,
+            alt,
+            user_id=self.chat.user.id,
         )
         self.db.commit()
         filled = next(s for s in patched.assets if s.slot == name)
@@ -259,6 +286,10 @@ class SlotService:
                 "image_too_large_dimensions",
                 f"That picture is larger than {MAX_DIMENSION} pixels on a side. Resize it and try again.",
             )
+        # Serialise one project's uploads so two at once cannot both pass the count (Postgres).
+        from app.site_builder import ledger
+
+        ledger.lock_tenant(self.db, self.tenant_id, f"uploads:{site.id}")
         used = self.db.scalar(
             select(func.count())
             .select_from(SiteAsset)

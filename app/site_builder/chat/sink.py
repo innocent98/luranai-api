@@ -47,7 +47,7 @@ class ChatJobSink:
         self._factory = factory or _session_factory
 
     @contextmanager
-    def _session(self):
+    def session(self):
         if self._db is not None:
             yield self._db
             return
@@ -68,13 +68,13 @@ class ChatJobSink:
             logger.warning("job {} emitted after its end; dropped", self._job.job_id)
 
     def finish_ok(self, *, text: str, version_id: UUID | None) -> None:
-        with self._session() as db:
+        with self.session() as db:
             self._write_assistant(db, text=text, version_id=version_id, error_code=None)
             db.commit()
         self._terminal({"type": "done"})
 
     def finish_failed(self, *, code: str, message: str) -> None:
-        with self._session() as db:
+        with self.session() as db:
             job = db.get(SiteGenerationJob, self._job.job_id)
             if job is not None and job.status in _ACTIVE:
                 ledger.record_failure(db, job, code=code, message=message)

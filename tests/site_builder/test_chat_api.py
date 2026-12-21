@@ -1014,3 +1014,231 @@ def test_slots_and_uploads_are_tenant_scoped(pg_client, db_session, built, fake_
     r = put_slot(pg_client, theirs, site, kind="upload", ref=str(uuid4()))
     assert r.status_code == 404 and r.json()["code"] == "site_not_found"
     assert fake_cloudinary == []
+
+
+# --- AI pictures ------------------------------------------------------------------------------
+
+from decimal import Decimal  # noqa: E402
+
+from app.site_builder.chat import images  # noqa: E402
+from app.site_builder.chat.images import GeneratedImage, ImageError  # noqa: E402
+
+
+class FakeImages:
+    def __init__(self, fail: str | None = None) -> None:
+        self.prompts: list[str] = []
+        self.fail = fail
+
+    def generate(self, prompt: str) -> GeneratedImage:
+        self.prompts.append(prompt)
+        if self.fail:
+            raise ImageError(self.fail)
+        return GeneratedImage(png(), Decimal("0.04"), "fake", "fake-image-1")
+
+
+class InlineImageRunner:
+    """Runs the picture job in the request, on the test's own transaction."""
+
+    def __init__(self, db) -> None:
+        self.db = db
+
+    def submit(self, job, sink) -> None:
+        images.run_image_job(job, sink_for(job, db=self.db))
+
+
+@pytest.fixture
+def ai_on(monkeypatch, db_session, fake_cloudinary):
+    monkeypatch.setattr(images.settings, "SITE_AI_IMAGES_ENABLED", True)
+    fake = FakeImages()
+    images.set_image_client(fake)
+    images.set_image_runner(InlineImageRunner(db_session))
+    yield fake
+    images.set_image_client(None)
+    images.set_image_runner(None)
+
+
+def gen(pg_client, headers, site_id, slot="hero", key="img-key-0001", **body):
+    body.setdefault("prompt", "Fresh bread on a wooden table")
+    body.setdefault("alt", "Fresh bread")
+    return pg_client.post(
+        f"{P}/{site_id}/slots/{slot}/generate",
+        json=body,
+        headers={**headers, "Idempotency-Key": key},
+    )
+
+
+def test_ai_images_are_off_by_default(pg_client, built):
+    data, _, headers, _ = built
+    r = gen(pg_client, headers, data["site_id"])
+    assert r.status_code == 403 and r.json()["code"] == "ai_images_disabled"
+    assert ErrorBody.model_validate(r.json())
+    credits = pg_client.get("/api/v1/credits", headers=headers).json()["data"]
+    assert (
+        credits["ai_images"]["enabled"] is False
+        and credits["ai_images"]["credits_per_image"] is None
+    )
+
+
+def test_a_generated_picture_fills_the_slot_and_costs_credits(pg_client, db_session, built, ai_on):
+    data, head, headers, tenant = built
+    r = gen(pg_client, headers, data["site_id"])
+    assert r.status_code == 202, r.text
+    job_id = check(r.json(), "Envelope[ImageJobAccepted]")["data"]["job_id"]
+    assert ai_on.prompts == ["Fresh bread on a wooden table"]
+    job = db_session.get(SiteGenerationJob, UUID(job_id))
+    db_session.refresh(job)
+    assert job.kind == SiteJobKind.IMAGE and job.status == SiteJobStatus.SUCCEEDED
+    assert job.cost_usd == Decimal("0.04") and job.provider == "fake"
+    slots = pg_client.get(f"{P}/{data['site_id']}/slots", headers=headers).json()["data"]
+    assert slots[0]["source"]["kind"] == "generated" and slots[0]["alt"] == "Fresh bread"
+    assert slots[0]["source"]["url"].startswith("https://res.cloudinary.com/")
+    asset = db_session.get(SiteAsset, UUID(slots[0]["source"]["ref"]))
+    assert asset.source == AssetSource.GENERATED and asset.tenant_id == tenant.id
+    got = [(e[1], e[2]) for e in parse(sse(pg_client, f"/api/v1/jobs/{job_id}/events", headers))]
+    assert [t for t, _ in got] == ["version_saved", "credits", "done"]
+    assert got[1][1] == {"type": "credits", "spent": 4, "remaining": 1996}  # ceil(0.04 / 0.01)
+    credits = pg_client.get("/api/v1/credits", headers=headers).json()["data"]
+    assert credits["spent"] == 4 and credits["ai_images"] == {
+        "enabled": True,
+        "limit": 40,
+        "used": 1,
+        "credits_per_image": 4,
+    }
+    status_view = check(
+        pg_client.get(f"/api/v1/jobs/{job_id}/status", headers=headers).json(), "Envelope[JobOut]"
+    )["data"]
+    assert status_view["kind"] == "image" and status_view["thread_id"] is None
+    assert status_view["result_version_no"] == 2
+    versions = pg_client.get(f"{P}/{data['site_id']}/versions", headers=headers).json()["data"]
+    assert versions[0]["author_type"] == "ai" and versions[1]["id"] == str(head.id)
+
+
+def test_a_failed_picture_is_free_and_can_be_retried(pg_client, db_session, built, ai_on):
+    data, _, headers, _ = built
+    ai_on.fail = "image_refused"
+    r = gen(pg_client, headers, data["site_id"])
+    assert r.status_code == 202
+    job = db_session.get(SiteGenerationJob, UUID(r.json()["data"]["job_id"]))
+    db_session.refresh(job)
+    assert job.status == SiteJobStatus.FAILED and job.error_code == "image_refused"
+    credits = pg_client.get("/api/v1/credits", headers=headers).json()["data"]
+    assert credits["spent"] == 0 and credits["ai_images"]["used"] == 0  # nothing to refund
+    events_seen = parse(sse(pg_client, f"/api/v1/jobs/{job.id}/events", headers))
+    assert events_seen[-1][1] == "error" and events_seen[-1][2]["code"] == "image_refused"
+    ai_on.fail = None
+    again = gen(pg_client, headers, data["site_id"], key="img-key-0002")
+    assert again.status_code == 202
+    assert (
+        pg_client.get("/api/v1/credits", headers=headers).json()["data"]["ai_images"]["used"] == 1
+    )
+
+
+def test_a_failed_upload_after_a_made_picture_keeps_the_cost_but_not_the_charge(
+    pg_client, db_session, built, ai_on, monkeypatch
+):
+    data, _, headers, _ = built
+    monkeypatch.setattr(
+        cloudinary_manager, "upload_site_image", lambda *a, **k: (None, "Failed to upload image")
+    )
+    r = gen(pg_client, headers, data["site_id"])
+    job = db_session.get(SiteGenerationJob, UUID(r.json()["data"]["job_id"]))
+    db_session.refresh(job)
+    assert job.status == SiteJobStatus.FAILED and job.error_code == "upload_failed"
+    assert job.cost_usd == Decimal("0.04")  # what the provider charged us stays on the row
+    assert pg_client.get("/api/v1/credits", headers=headers).json()["data"]["spent"] == 0
+
+
+def test_the_monthly_picture_cap_is_enforced(pg_client, db_session, built, ai_on):
+    data, _, headers, tenant = built
+    caps = db_session.query(TenantCapabilities).filter_by(tenant_id=tenant.id).one()
+    caps.max_site_ai_images_per_month = 1
+    caps.override_flags = {"max_site_ai_images_per_month": True}
+    db_session.commit()
+    assert gen(pg_client, headers, data["site_id"]).status_code == 202
+    r = gen(pg_client, headers, data["site_id"], key="img-key-0002")
+    assert r.status_code == 403
+    body = check(r.json(), "AiImageLimitBody")
+    assert body["code"] == "ai_image_limit_reached" and body["limit"] == 1 and body["used"] == 1
+
+
+def test_a_plan_without_pictures_answers_feature_not_in_plan(pg_client, db_session, ai_on):
+    tenant, _, headers = new_tenant(db_session, "free")
+    data = make_project(pg_client, headers)
+    ledger.record_failure(
+        db_session, db_session.get(SiteGenerationJob, UUID(data["job_id"])), code="x", message="y"
+    )
+    SiteService(db_session).save_bundle_version(
+        tenant.id,
+        UUID(data["site_id"]),
+        slotted_bundle(),
+        author_type=VersionAuthor.AI,
+        source=VersionSource.GENERATE,
+        base_version_id=None,
+    )
+    db_session.commit()
+    r = gen(pg_client, headers, data["site_id"])
+    assert (
+        r.status_code == 403
+        and check(r.json(), "FeatureNotInPlanBody")["feature"] == "site_ai_images"
+    )
+    assert ai_on.prompts == []
+
+
+def test_pictures_need_enough_credits_left(pg_client, built, ai_on, monkeypatch):
+    data, _, headers, _ = built
+    monkeypatch.setattr(
+        "app.site_builder.usage.credits_spent", lambda *a, **k: 1998
+    )  # 2 left, needs 4
+    r = gen(pg_client, headers, data["site_id"])
+    assert r.status_code == 402 and r.json()["remaining"] == 2
+    assert ai_on.prompts == []
+
+
+def test_picture_guards_and_replay(pg_client, db_session, built, ai_on, holding):
+    data, _, headers, _ = built
+    r = gen(pg_client, headers, data["site_id"], slot="nope")
+    assert r.status_code == 404 and r.json()["code"] == "slot_not_found"
+    r = pg_client.post(
+        f"{P}/{data['site_id']}/slots/hero/generate",
+        json={"prompt": "x", "alt": "y"},
+        headers=headers,
+    )
+    assert r.status_code == 422 and r.json()["code"] == "idempotency_key_required"
+    first = gen(pg_client, headers, data["site_id"])
+    again = gen(pg_client, headers, data["site_id"])
+    assert first.status_code == 202 and again.status_code == 200 and again.json() == first.json()
+    assert len(ai_on.prompts) == 1
+    other = gen(pg_client, headers, data["site_id"], prompt="Something else")
+    assert other.status_code == 409 and other.json()["code"] == "idempotency_key_reused"
+
+
+def test_a_picture_is_refused_while_another_job_runs(pg_client, built, ai_on, holding):
+    data, _, headers, _ = built
+    assert send(pg_client, headers, data["thread_id"]).status_code == 202
+    r = gen(pg_client, headers, data["site_id"])
+    assert r.status_code == 409 and r.json()["code"] == "job_in_progress"
+
+
+def test_picture_endpoints_are_tenant_scoped(pg_client, db_session, built, ai_on):
+    data, _, _, _ = built
+    _, _, theirs = new_tenant(db_session, "professional")
+    r = gen(pg_client, theirs, data["site_id"])
+    assert r.status_code == 404 and r.json()["code"] == "site_not_found"
+
+
+def test_an_oversized_upload_is_refused_before_the_body_is_read(
+    pg_client, built, fake_cloudinary, monkeypatch
+):
+    data, _, headers, _ = built
+    monkeypatch.setattr("app.api.v1.endpoints.site_chat.settings.SITE_UPLOAD_MAX_MB", 1)
+    r = pg_client.post(
+        f"{P}/{data['site_id']}/uploads",
+        content=b"x",
+        headers={
+            **headers,
+            "Content-Type": "multipart/form-data; boundary=x",
+            "Content-Length": str(50 * 1024 * 1024),
+        },
+    )
+    assert r.status_code == 413 and r.json()["code"] == "file_too_large"
+    assert fake_cloudinary == []
