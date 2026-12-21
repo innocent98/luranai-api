@@ -1,0 +1,14 @@
+{
+  "jobs": [
+    {
+      "job": "generate-store",
+      "usd": 0.11871,
+      "seconds": 68.5,
+      "status": "succeeded",
+      "code": null
+    }
+  ],
+  "total_usd": 0.11871,
+  "stop_at_usd": 2.5,
+  "hard_cap_usd": 3.0
+}

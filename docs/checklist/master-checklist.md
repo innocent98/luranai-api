@@ -627,7 +627,7 @@ Decisions 2026-12-20 (Adebayo): chat can change anything, so the AI writes HTML,
   - [x] Project brief memory (at most 1,500 tokens, flat over 60 messages)
   - [x] Streaming (`llm.stream` on both providers) and Redis stream `site-job:<id>` (24 h)
   - [x] Credits metering on the job ledger (reserve / settle / release, 402 `credits_exhausted`); allowances by tier from `SITE_CREDITS_ALLOWANCE_JSON`, no migration
-  - [x] Real run, USD 1.36 total: a site costs about USD 0.10 to 0.12 (10 to 13 credits) and takes 65 to 73 s; an edit USD 0.03 to 0.07 and 7 to 33 s; no 390 px overflow in any of 12 saved sites; hostile "bank login form" refused free in 4 s (evidence in `docs/evidence/bundle-engine/`)
+  - [x] Real run, USD 1.48 total: a site costs about USD 0.10 to 0.12 (10 to 13 credits) and takes 65 to 73 s; an edit USD 0.03 to 0.07 and 7 to 33 s; no 390 px overflow in any of 12 saved sites; hostile "bank login form" refused free in 4 s (evidence in `docs/evidence/bundle-engine/`)
   - [x] Wired as the chat API's `JobRunner` (`EngineJobRunner` queues on the Site Builder arq queue; worker `run_site_chat_job`); needs S4's `chat/sink.py` (`sink_for`) to run end to end
   - [ ] Allowances per plan and a plan column (Adebayo's decision); engine-side contrast pass for gold accents (2 of 4 sites still have one QA contrast error)
 - [ ] **S4 Projects, threads, messages, history API** (backend): projects as sites, threads, messages tied to versions, restore, uploads, AI image generation with per-plan caps, credits API

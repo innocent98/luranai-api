@@ -21,12 +21,15 @@ CORPUS = Path(__file__).parent / "bundle_corpus" / "valid"
 NAMES = ["law-firm", "portfolio-developer", "restaurant", "store-fashion"]
 
 
-def corpus(name: str, *, clean_js: bool = False) -> Bundle:
-    """A corpus bundle. Three of them carry a script the scan's allowed subset now refuses (see
-    test_bundle_scan.SUBSET_CONFLICTS); `clean_js=True` drops the script so the rest can be used."""
+def corpus(name: str, *, clean_js: bool = False, unsafe: bool = False) -> Bundle:
+    """A corpus bundle (all four pass the scan now). `clean_js=True` drops the script; `unsafe=True` adds
+    a script the scan refuses (`location` is read), the stand-in for a model that wrote unsafe code.
+    """
     doc = json.loads((CORPUS / f"{name}.json").read_text())["bundle"]
     if clean_js:
         doc["js"] = ""
+    if unsafe:
+        doc["js"] = "(function(){ if (location.pathname === '/') { document.title = 'x'; } })();"
     bundle, errors = validate_bundle(doc)
     assert bundle is not None, errors
     return bundle

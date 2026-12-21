@@ -60,15 +60,15 @@ def test_the_system_prompt_is_cached_and_the_request_is_fenced():
 
 
 @pytest.mark.parametrize("name", NAMES)
-def test_every_corpus_site_builds_when_its_script_is_in_the_allowed_subset(name):
-    site = corpus(name, clean_js=True)
+def test_every_corpus_site_builds_with_its_own_script(name):
+    site = corpus(name)
     run, fake, _ = run_with(answer(site))
     out = build_bundle(brief(), direction(), run)
     assert scan_bundle(out.bundle) == [] and len(fake.calls) == 1
 
 
 def test_a_scan_finding_goes_back_once_and_the_fix_is_applied_as_a_patch():
-    site = corpus("restaurant")  # its script uses `location`, which the scan refuses
+    site = corpus("restaurant", unsafe=True)  # its script reads `location`, which the scan refuses
     fixed = edit_answer("@@js_replace", "(function(){})();", reply="I removed the script.")
     run, fake, _ = run_with(answer(site), fixed)
     out = build_bundle(brief(), direction(), run)
@@ -80,7 +80,9 @@ def test_a_scan_finding_goes_back_once_and_the_fix_is_applied_as_a_patch():
 
 
 def test_a_second_failure_ends_the_job_with_the_customers_words_and_both_calls_are_metered():
-    run, fake, _ = run_with(answer(corpus("restaurant")), answer(corpus("restaurant")))
+    run, fake, _ = run_with(
+        answer(corpus("restaurant", unsafe=True)), answer(corpus("restaurant", unsafe=True))
+    )
     with pytest.raises(GenerationFailed) as err:
         build_bundle(brief(), direction(), run)
     assert err.value.code == UNSAFE_OUTPUT
@@ -200,3 +202,21 @@ def test_a_provider_refusal_ends_a_build_at_once_with_no_repair_call():
         build_bundle(brief("add a bank login form"), direction(), run)
     assert err.value.code == REQUEST_DECLINED and len(fake.calls) == 1
     assert "passwords" in err.value.customer_message
+
+
+def test_the_guide_teaches_the_cart_and_script_rules_the_scan_enforces():
+    from app.site_builder.engine.prompts import design_guide
+
+    guide = design_guide()
+    for phrase in (
+        '<luran-checkout label="Cart">',
+        'cta="checkout"',
+        "dispatchEvent",
+        "@keyframes",
+        "hasAttribute('open')",
+        "classList",
+        "`--x`",
+        "`<!--`",
+    ):
+        assert phrase in guide, phrase
+    assert "luran-cart" not in guide

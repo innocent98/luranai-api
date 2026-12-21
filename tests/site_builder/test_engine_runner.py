@@ -118,7 +118,7 @@ def test_a_failed_generation_costs_the_customer_nothing_but_the_provider_cost_is
 ):
     tenant, site = world
     job = queue(db_session, tenant, site)
-    restaurant = answer(corpus("restaurant"))  # refused by the scan, twice
+    restaurant = answer(corpus("restaurant", unsafe=True))  # refused by the scan, twice
     run, fake, sink = run_with(DIRECTION, restaurant, restaurant)
     out = runner.run_generate(db_session, job.id, sink=sink, run=run)
     assert out.status == "failed" and out.code == "unsafe_output"
