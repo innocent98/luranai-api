@@ -1,0 +1,38 @@
+{
+ "description": "clean twin: luran-parts",
+ "expected": [],
+ "bundle": {
+  "version": 1,
+  "meta": {
+   "title": "Ada's Kitchen",
+   "description": "Home cooking in Lagos.",
+   "lang": "en"
+  },
+  "layout": {
+   "header": {
+    "id": "site-header",
+    "html": "<nav><a href=\"/\">Home</a></nav>"
+   },
+   "footer": {
+    "id": "site-footer",
+    "html": "<p>Thanks for visiting.</p>"
+   }
+  },
+  "pages": [
+   {
+    "path": "/",
+    "title": "Home",
+    "description": "A page.",
+    "sections": [
+     {
+      "id": "hero",
+      "html": "<luran-products layout=\"grid\" limit=\"8\" cta=\"whatsapp\"></luran-products><luran-checkout label=\"Cart\"></luran-checkout><luran-whatsapp message=\"Hi\" label=\"Chat\"></luran-whatsapp><luran-chat prompt=\"Help\"></luran-chat><luran-reviews limit=\"3\"></luran-reviews><luran-hours></luran-hours><luran-map zoom=\"14\"></luran-map>"
+     }
+    ]
+   }
+  ],
+  "css": "body{margin:0}",
+  "js": "",
+  "assets": []
+ }
+}

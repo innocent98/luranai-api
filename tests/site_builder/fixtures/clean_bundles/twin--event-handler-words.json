@@ -1,0 +1,38 @@
+{
+ "description": "clean twin: event-handler-words",
+ "expected": [],
+ "bundle": {
+  "version": 1,
+  "meta": {
+   "title": "Ada's Kitchen",
+   "description": "Home cooking in Lagos.",
+   "lang": "en"
+  },
+  "layout": {
+   "header": {
+    "id": "site-header",
+    "html": "<nav><a href=\"/\">Home</a></nav>"
+   },
+   "footer": {
+    "id": "site-footer",
+    "html": "<p>Thanks for visiting.</p>"
+   }
+  },
+  "pages": [
+   {
+    "path": "/",
+    "title": "Home",
+    "description": "A page.",
+    "sections": [
+     {
+      "id": "hero",
+      "html": "<a href=\"/x\" data-online=\"1\" title=\"once = twice\">go</a><p>Come on = ok</p>"
+     }
+    ]
+   }
+  ],
+  "css": "body{margin:0}",
+  "js": "",
+  "assets": []
+ }
+}

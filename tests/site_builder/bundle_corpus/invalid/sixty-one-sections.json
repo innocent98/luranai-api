@@ -1,0 +1,307 @@
+{
+ "description": "61 sections on one page.",
+ "reason": "at most 60 sections per page",
+ "expectedErrors": [
+  {
+   "code": "too_many",
+   "path": "pages.1.sections"
+  }
+ ],
+ "bundle": {
+  "version": 1,
+  "meta": {
+   "title": "Base",
+   "description": "A base bundle for the invalid corpus.",
+   "lang": "en"
+  },
+  "layout": {
+   "header": {
+    "id": "site-header",
+    "html": "<nav><a href=\"/\">Home</a><a href=\"/about\">About</a></nav>"
+   },
+   "footer": {
+    "id": "site-footer",
+    "html": "<p>Footer</p>"
+   }
+  },
+  "pages": [
+   {
+    "path": "/",
+    "title": "Home",
+    "description": "Home page.",
+    "sections": [
+     {
+      "id": "hero",
+      "html": "<h1>Hello</h1>"
+     },
+     {
+      "id": "intro",
+      "html": "<p>Welcome.</p>"
+     }
+    ]
+   },
+   {
+    "path": "/about",
+    "title": "About",
+    "description": "About page.",
+    "sections": [
+     {
+      "id": "part-0",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-1",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-2",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-3",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-4",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-5",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-6",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-7",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-8",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-9",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-10",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-11",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-12",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-13",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-14",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-15",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-16",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-17",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-18",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-19",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-20",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-21",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-22",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-23",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-24",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-25",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-26",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-27",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-28",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-29",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-30",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-31",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-32",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-33",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-34",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-35",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-36",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-37",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-38",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-39",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-40",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-41",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-42",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-43",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-44",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-45",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-46",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-47",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-48",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-49",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-50",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-51",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-52",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-53",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-54",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-55",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-56",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-57",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-58",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-59",
+      "html": "<p>x</p>"
+     },
+     {
+      "id": "part-60",
+      "html": "<p>x</p>"
+     }
+    ]
+   }
+  ],
+  "css": "body{margin:0}",
+  "js": "",
+  "assets": [
+   {
+    "slot": "hero-image",
+    "alt": "A hero image",
+    "source": {
+     "kind": "none"
+    }
+   }
+  ]
+ }
+}

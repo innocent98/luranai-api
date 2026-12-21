@@ -1,0 +1,38 @@
+{
+ "description": "clean twin: images-ok",
+ "expected": [],
+ "bundle": {
+  "version": 1,
+  "meta": {
+   "title": "Ada's Kitchen",
+   "description": "Home cooking in Lagos.",
+   "lang": "en"
+  },
+  "layout": {
+   "header": {
+    "id": "site-header",
+    "html": "<nav><a href=\"/\">Home</a></nav>"
+   },
+   "footer": {
+    "id": "site-footer",
+    "html": "<p>Thanks for visiting.</p>"
+   }
+  },
+  "pages": [
+   {
+    "path": "/",
+    "title": "Home",
+    "description": "A page.",
+    "sections": [
+     {
+      "id": "hero",
+      "html": "<img src=\"/a.png\" alt=\"a\"><img data-slot=\"hero\" alt=\"h\"><img src=\"https://res.cloudinary.com/demo/image/upload/a.png\" srcset=\"https://res.cloudinary.com/a.png 1x, /b.png 2x\" alt=\"c\"><img src=\"data:image/png;base64,iVBORw0KGgo=\" alt=\"d\"><img src=\"data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27/%3E\" alt=\"s\">"
+     }
+    ]
+   }
+  ],
+  "css": "body{margin:0}",
+  "js": "",
+  "assets": []
+ }
+}

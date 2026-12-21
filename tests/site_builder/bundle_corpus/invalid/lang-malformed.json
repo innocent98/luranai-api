@@ -1,0 +1,67 @@
+{
+ "description": "lang is not a BCP 47 tag.",
+ "reason": "lang must look like en or en-NG",
+ "expectedErrors": [
+  {
+   "code": "pattern",
+   "path": "meta.lang"
+  }
+ ],
+ "bundle": {
+  "version": 1,
+  "meta": {
+   "title": "Base",
+   "description": "A base bundle for the invalid corpus.",
+   "lang": "EN_us"
+  },
+  "layout": {
+   "header": {
+    "id": "site-header",
+    "html": "<nav><a href=\"/\">Home</a><a href=\"/about\">About</a></nav>"
+   },
+   "footer": {
+    "id": "site-footer",
+    "html": "<p>Footer</p>"
+   }
+  },
+  "pages": [
+   {
+    "path": "/",
+    "title": "Home",
+    "description": "Home page.",
+    "sections": [
+     {
+      "id": "hero",
+      "html": "<h1>Hello</h1>"
+     },
+     {
+      "id": "intro",
+      "html": "<p>Welcome.</p>"
+     }
+    ]
+   },
+   {
+    "path": "/about",
+    "title": "About",
+    "description": "About page.",
+    "sections": [
+     {
+      "id": "about-text",
+      "html": "<p>About us.</p>"
+     }
+    ]
+   }
+  ],
+  "css": "body{margin:0}",
+  "js": "",
+  "assets": [
+   {
+    "slot": "hero-image",
+    "alt": "A hero image",
+    "source": {
+     "kind": "none"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,38 @@
+{
+ "description": "clean twin: card-input",
+ "expected": [],
+ "bundle": {
+  "version": 1,
+  "meta": {
+   "title": "Ada's Kitchen",
+   "description": "Home cooking in Lagos.",
+   "lang": "en"
+  },
+  "layout": {
+   "header": {
+    "id": "site-header",
+    "html": "<nav><a href=\"/\">Home</a></nav>"
+   },
+   "footer": {
+    "id": "site-footer",
+    "html": "<p>Thanks for visiting.</p>"
+   }
+  },
+  "pages": [
+   {
+    "path": "/",
+    "title": "Home",
+    "description": "A page.",
+    "sections": [
+     {
+      "id": "hero",
+      "html": "<input name=\"gift-message\" type=\"text\"><input name=\"credit-score-notes\" type=\"text\">"
+     }
+    ]
+   }
+  ],
+  "css": "body{margin:0}",
+  "js": "",
+  "assets": []
+ }
+}

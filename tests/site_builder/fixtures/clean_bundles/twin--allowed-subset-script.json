@@ -1,0 +1,42 @@
+{
+ "description": "clean twin: allowed-subset-script",
+ "expected": [],
+ "bundle": {
+  "version": 1,
+  "meta": {
+   "title": "Ada's Kitchen",
+   "description": "Home cooking in Lagos.",
+   "lang": "en"
+  },
+  "layout": {
+   "header": {
+    "id": "site-header",
+    "html": "<nav><a href=\"/\">Home</a></nav>"
+   },
+   "footer": {
+    "id": "site-footer",
+    "html": "<p>Thanks for visiting.</p>"
+   }
+  },
+  "pages": [
+   {
+    "path": "/",
+    "title": "Home",
+    "description": "A page.",
+    "sections": [
+     {
+      "id": "hero",
+      "html": "<h1>Hello</h1>"
+     },
+     {
+      "id": "menu",
+      "html": "<h2>Menu</h2>"
+     }
+    ]
+   }
+  ],
+  "css": "body{margin:0}",
+  "js": "const root = document.querySelector('[data-carousel]'); let index = 0;const slides = Array.from(root.querySelectorAll('.slide'));function show(i) { index = (i + slides.length) % slides.length; slides.forEach((s, n) => { s.classList.toggle('active', n === index); s.setAttribute('aria-hidden', n === index ? 'false' : 'true'); }); root.dataset.index = index; }root.addEventListener('click', () => show(index + 1));window.addEventListener('scroll', () => { root.classList.toggle('stuck', window.scrollY > 10); });",
+  "assets": []
+ }
+}

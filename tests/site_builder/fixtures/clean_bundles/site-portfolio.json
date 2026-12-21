@@ -1,0 +1,77 @@
+{
+ "description": "clean site: site-portfolio",
+ "expected": [],
+ "bundle": {
+  "version": 1,
+  "meta": {
+   "title": "Tobi Adeyemi, Software Developer",
+   "description": "Tobi Adeyemi, Software Developer: official site.",
+   "lang": "en",
+   "themeColor": "#14213d"
+  },
+  "layout": {
+   "header": {
+    "id": "site-header",
+    "html": "<nav><a href=\"/\">Home</a><a href=\"/about\">About</a><a href=\"/contact\">Contact</a><luran-checkout label=\"Cart\"></luran-checkout></nav>"
+   },
+   "footer": {
+    "id": "site-footer",
+    "html": "<p>&copy; 2026 Tobi Adeyemi, Software Developer</p><a href=\"/contact\">Contact us</a>"
+   }
+  },
+  "pages": [
+   {
+    "path": "/",
+    "title": "Home",
+    "description": "A page.",
+    "sections": [
+     {
+      "id": "hero",
+      "html": "<div class=\"hero\" data-reveal><h1>I build reliable web software</h1><p>Backend, APIs and clean interfaces.</p><a href=\"/projects\">See my work</a></div>"
+     },
+     {
+      "id": "skills",
+      "html": "<ul class=\"grid\"><li>Python</li><li>TypeScript</li><li>PostgreSQL</li></ul>"
+     },
+     {
+      "id": "calculator",
+      "html": "<h2>Project estimate</h2><label for=\"calc-range\">Weeks</label><input id=\"calc-range\" type=\"range\" min=\"1\" max=\"20\" value=\"4\"><p id=\"calc-out\" aria-live=\"polite\">&#8358;4,000</p>"
+     }
+    ]
+   },
+   {
+    "path": "/projects",
+    "title": "Projects",
+    "description": "A page.",
+    "sections": [
+     {
+      "id": "project-list",
+      "html": "<h1>Projects</h1><article><h2>Invoice app</h2><p>Billing for small shops.</p><a href=\"https://github.com/example/invoice\">Source</a></article>"
+     }
+    ]
+   },
+   {
+    "path": "/contact",
+    "title": "Contact",
+    "description": "A page.",
+    "sections": [
+     {
+      "id": "contact-form",
+      "html": "<h1>Hire me</h1><luran-form name=\"hire\" fields=\"name,email,message\" submit=\"Send\"></luran-form><luran-chat prompt=\"Tell me about your project\" label=\"Chat\"></luran-chat>"
+     }
+    ]
+   }
+  ],
+  "css": ":root{--ink:#14213d;--accent:#e07a1f;--bg:#fffaf3}*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg)}header nav{display:flex;gap:1rem;padding:1rem 1.5rem;align-items:center}.hero{padding:4rem 1.5rem;background:linear-gradient(120deg,#fff,#ffe8cc) url(/img/pattern.svg)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem;padding:1.5rem}@media (max-width:600px){.hero{padding:2rem 1rem}}@font-face{font-family:Fraunces;src:url(https://fonts.gstatic.com/s/fraunces/v1/x.woff2) format('woff2')}",
+  "js": "(function(){var nav=document.querySelector('[data-luran-section=\"site-header\"] nav');if(nav){window.addEventListener('scroll',function(){nav.classList.toggle('stuck',window.scrollY>10);});}document.querySelectorAll('[data-reveal]').forEach(function(el){el.classList.add('seen');});var out=document.getElementById('calc-out');var rng=document.getElementById('calc-range');if(rng&&out){rng.addEventListener('input',function(){out.textContent=new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN'}).format(rng.value*1000);});}})();",
+  "assets": [
+   {
+    "slot": "hero-image",
+    "alt": "The shop front",
+    "source": {
+     "kind": "none"
+    }
+   }
+  ]
+ }
+}

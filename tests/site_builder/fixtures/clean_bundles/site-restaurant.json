@@ -1,0 +1,77 @@
+{
+ "description": "clean site: site-restaurant",
+ "expected": [],
+ "bundle": {
+  "version": 1,
+  "meta": {
+   "title": "Mama Put Kitchen",
+   "description": "Mama Put Kitchen: official site.",
+   "lang": "en",
+   "themeColor": "#14213d"
+  },
+  "layout": {
+   "header": {
+    "id": "site-header",
+    "html": "<nav><a href=\"/\">Home</a><a href=\"/about\">About</a><a href=\"/contact\">Contact</a><luran-checkout label=\"Cart\"></luran-checkout></nav>"
+   },
+   "footer": {
+    "id": "site-footer",
+    "html": "<p>&copy; 2026 Mama Put Kitchen</p><a href=\"/contact\">Contact us</a>"
+   }
+  },
+  "pages": [
+   {
+    "path": "/",
+    "title": "Home",
+    "description": "A page.",
+    "sections": [
+     {
+      "id": "hero",
+      "html": "<div class=\"hero\" data-reveal><h1>Home cooking, served warm</h1><luran-whatsapp message=\"I would like to reserve\" label=\"Reserve a table\"></luran-whatsapp></div>"
+     },
+     {
+      "id": "menu",
+      "html": "<h2>Today</h2><luran-products layout=\"list\" category=\"Mains\" limit=\"12\" cta=\"chat\"></luran-products>"
+     },
+     {
+      "id": "opening",
+      "html": "<h2>Opening hours</h2><luran-hours></luran-hours>"
+     }
+    ]
+   },
+   {
+    "path": "/gallery",
+    "title": "Gallery",
+    "description": "A page.",
+    "sections": [
+     {
+      "id": "gallery",
+      "html": "<h1>Gallery</h1><img data-slot=\"hero-image\" alt=\"Our dining room\"><iframe src=\"https://www.youtube-nocookie.com/embed/abc123\" title=\"Kitchen tour\" loading=\"lazy\"></iframe>"
+     }
+    ]
+   },
+   {
+    "path": "/contact",
+    "title": "Contact",
+    "description": "A page.",
+    "sections": [
+     {
+      "id": "contact-form",
+      "html": "<h1>Book</h1><luran-form name=\"booking\" fields=\"name,phone,date,time,number,select:Lunch|Dinner\" submit=\"Book\" success=\"See you soon.\"></luran-form>"
+     }
+    ]
+   }
+  ],
+  "css": ":root{--ink:#14213d;--accent:#e07a1f;--bg:#fffaf3}*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg)}header nav{display:flex;gap:1rem;padding:1rem 1.5rem;align-items:center}.hero{padding:4rem 1.5rem;background:linear-gradient(120deg,#fff,#ffe8cc) url(/img/pattern.svg)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem;padding:1.5rem}@media (max-width:600px){.hero{padding:2rem 1rem}}@font-face{font-family:Fraunces;src:url(https://fonts.gstatic.com/s/fraunces/v1/x.woff2) format('woff2')}",
+  "js": "(function(){var nav=document.querySelector('[data-luran-section=\"site-header\"] nav');if(nav){window.addEventListener('scroll',function(){nav.classList.toggle('stuck',window.scrollY>10);});}document.querySelectorAll('[data-reveal]').forEach(function(el){el.classList.add('seen');});var out=document.getElementById('calc-out');var rng=document.getElementById('calc-range');if(rng&&out){rng.addEventListener('input',function(){out.textContent=new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN'}).format(rng.value*1000);});}})();",
+  "assets": [
+   {
+    "slot": "hero-image",
+    "alt": "The shop front",
+    "source": {
+     "kind": "none"
+    }
+   }
+  ]
+ }
+}
