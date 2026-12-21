@@ -112,6 +112,10 @@ _REFERRER_OK = frozenset(
 _NEAR_TAGS = frozenset(
     {"h1", "h2", "h3", "h4", "h5", "h6", "legend", "label", "caption", "th", "dt", "summary"}
 )
+_CARD_ASKS = frozenset(
+    {"number", "numbers", "digit", "digits", "enter", "expiry", "expiration", "cvv", "cvc", "csc"}
+    | {"details", "security", "code", "type", "provide", "input", "fill"}
+)
 _GLOBAL_ATTRIBUTES = frozenset({"id", "class", "style", "title", "lang", "dir", "hidden", "role"})
 _FIELD_INPUT_TYPES_WITHOUT_TEXT = frozenset(
     {"submit", "button", "reset", "image", "checkbox", "radio", "file", "color", "range", "hidden"}
@@ -289,9 +293,8 @@ class _Walker(HTMLParser):
         self._label_text_for: dict[str, dict[str, None]] = {}  # distinct texts only
         self._controls: list[tuple[str, str]] = []  # (id, tag) of every field that has an id
         self._recent = ""  # the text just before the next field (a label that is not a <label>)
-        self._window: list[str] = (
-            []
-        )  # the last few pieces of text: the heading and words near a field
+        self._near_strong: list[str] = []  # heading, label and legend text since the last field
+        self._near_weak: list[str] = []  # the last few other pieces of text
         self._id_frames: list[tuple[int, str, list[str]]] = []  # open elements that have an id
         self._id_text: dict[str, dict[str, None]] = {}  # distinct texts only
         self._labelled_by: dict[str, None] = {}  # ids named by aria-labelledby on fields
@@ -336,9 +339,12 @@ class _Walker(HTMLParser):
             text.append(data)
         if data.strip():
             self._recent = " ".join(data.split())[-120:]
-            if any(open_tag in _NEAR_TAGS for open_tag in self.stack[-4:]):
-                self._window.append(" ".join(data.split())[-160:])
-                del self._window[:-3]
+            text = " ".join(data.split())
+            if any(open_tag in _NEAR_TAGS for open_tag in self.stack):
+                self._near_strong.append(text)
+            else:
+                self._near_weak.append(text)
+                del self._near_weak[:-3]
 
     def _tick(self) -> None:
         """The wall-clock stop, checked every few hundred tags."""
@@ -381,10 +387,11 @@ class _Walker(HTMLParser):
         if frame["controls"]:
             self._judge_words(text)
 
-    def _judge_words(self, text: str) -> None:
-        if text in self._judged:  # the same words repeated cost nothing more
+    def _judge_words(self, text: str, *, asks: bool = False) -> None:
+        key = "\x00" + text if asks else text
+        if key in self._judged:  # the same words repeated cost nothing more
             return
-        self._judged.add(text)
+        self._judged.add(key)
         # Full text is judged (a text cut to a prefix is a bypass), so the total is what is bounded:
         # nested labelled elements each hold a copy of what is inside them. Over it, the section is
         # refused (`scan-budget`), never skipped.
@@ -394,6 +401,12 @@ class _Walker(HTMLParser):
         ):
             raise _OverBudget
         hit = _signal(text, field=False)
+        if (
+            hit
+            and asks
+            and not (hit[0] == "card-input" and set(_tokens(_plain(text))) & _CARD_ASKS)
+        ):
+            hit = None  # ordinary text is only a card form when it asks for the number or the code
         if hit:
             self._hit(hit[0], _SECRET_MESSAGE[hit[0]] + f" ('{hit[1]}')")
 
@@ -477,11 +490,17 @@ class _Walker(HTMLParser):
             self._url_attribute(tag, name, value, get)
 
     def _near_text(self) -> None:
-        """A field is read by the words around it: the heading and sentence just before it ("Pay by
-        card ... Enter your 16-digit card number") say what it collects even when its name does not.
-        """
-        if self._window:
-            self._judge_words(" ".join(self._window))
+        """A field is read by the words around it: the heading, legend and label text since the last
+        field (all of it, so junk headings cannot push the words out of view, and a heading split over
+        inline tags is read whole), and the last pieces of ordinary text when they ask for card
+        details ("Enter your card number"; not "we accept card payments")."""
+        pieces, self._near_strong = self._near_strong, []
+        for piece in pieces:
+            self._judge_words(piece)
+        if len(pieces) > 1:
+            self._judge_words(" ".join(pieces))
+        for piece in self._near_weak:
+            self._judge_words(piece, asks=True)
 
     def _luran_form(self, get) -> None:
         for source in (get("aria-label"), get("submit"), get("name"), get("title")):
