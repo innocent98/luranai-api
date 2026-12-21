@@ -1,7 +1,7 @@
 """Chat-first Site Builder: threads, messages, project brief, picture jobs and plan allowances
 
 Revision ID: sb27_site_chat
-Revises: sb26_site_bundles
+Revises: sb28_site_commerce
 Create Date: 2026-12-21
 
 Docs: docs/sop/site-chat-api.md.
@@ -30,7 +30,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "sb27_site_chat"
-down_revision: str | Sequence[str] | None = "sb26_site_bundles"
+down_revision: str | Sequence[str] | None = "sb28_site_commerce"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

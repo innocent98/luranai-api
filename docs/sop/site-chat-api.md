@@ -68,7 +68,7 @@ version history, picture upload, AI pictures and a credit meter, while S3 builds
 * Kill switch: `SITE_BUILDER_ENABLED=false` answers 503 on every route. AI pictures: `SITE_AI_IMAGES_ENABLED` (default false).
 * Needs Redis (event streams) and Cloudinary credentials (uploads); without Cloudinary uploads answer `503 uploads_unavailable`.
 * To re-capture: see the docstring of `scripts/capture_site_chat.py` (scratch Postgres with the schema and plans, local Redis).
-* Roll back: revert the PRs; `alembic downgrade sb26_site_bundles` drops the new tables and columns (lossy: threads and
+* Roll back: revert the PRs; `alembic downgrade sb28_site_commerce` drops the new tables and columns (lossy: threads and
   messages are deleted, the image and generated rows are removed to satisfy the restored checks).
 
 ## Follow-ups

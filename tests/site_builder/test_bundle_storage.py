@@ -3,7 +3,6 @@
 import copy
 import json
 from pathlib import Path
-from uuid import uuid4
 
 import pytest
 from sqlalchemy.exc import DBAPIError
@@ -17,6 +16,7 @@ from app.db.models.site import (
     VersionAuthor,
     VersionSource,
 )
+from app.db.models.site_chat import ChatRole, SiteMessage, SiteThread
 from app.services.entitlements import get_entitlements
 from app.site_builder import public
 from app.site_builder.bundle.model import Bundle
@@ -69,8 +69,17 @@ def test_a_saved_bundle_becomes_the_draft_head_and_round_trips(bundle_site):
 
 def test_a_new_version_records_its_base_and_parent(bundle_site):
     tenant, svc, site, first = bundle_site
+    # `message_id` has a foreign key to the chat messages (migration sb27), so it names a real one
+    thread = SiteThread(tenant_id=tenant.id, site_id=site.id, title="Chat")
+    svc.db.add(thread)
+    svc.db.flush()
+    message = SiteMessage(
+        thread_id=thread.id, tenant_id=tenant.id, role=ChatRole.USER, text="make it darker"
+    )
+    svc.db.add(message)
+    svc.db.flush()
     second = _save(
-        svc, tenant, site, bundle(css="a{}"), base=first.id, note="darker", message_id=uuid4()
+        svc, tenant, site, bundle(css="a{}"), base=first.id, note="darker", message_id=message.id
     )
     assert second.version_no == first.version_no + 1
     assert second.base_version_id == first.id and second.parent_version_id == first.id
