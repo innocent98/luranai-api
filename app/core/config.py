@@ -332,6 +332,10 @@ class Settings(BaseSettings):
     # while the QA worker is not deployed); `enforce` = a publish needs a passing report, and an
     # unreachable worker refuses the publish (never "passed"). The URL and token wire the real client.
     SITE_QA_GATE: str = "off"
+    # The parts-runtime build the renderer image ships (`/_luran/parts.<hash>.js`, 12 hex characters
+    # as luran-sites writes it). Publishing a chat-built site copies it onto the published version, so
+    # the site keeps loading the runtime it was published with. Empty is allowed only in dev and test.
+    SITE_PARTS_HASH: str = ""
     SITE_QA_URL: str = ""
     SITE_QA_TOKEN: str = ""
     # How long one QA call may take (the worker's own job timeout is 60 s: always wait longer), and

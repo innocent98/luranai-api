@@ -47,6 +47,9 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.db.base import Base, TimestampMixin, UUIDMixin
 
 SPEC_JSON = JSONB().with_variant(JSON(), "sqlite")
+# For columns where Python None must be SQL NULL (not the JSON value `null`): `spec` and `bundle`
+# are mutually exclusive and the `ck_site_versions_content` check tests them with IS NULL.
+OPTIONAL_JSON = JSONB(none_as_null=True).with_variant(JSON(none_as_null=True), "sqlite")
 
 
 class SiteStatus(str, enum.Enum):
@@ -214,6 +217,7 @@ class SiteVersion(Base, UUIDMixin):
     __table_args__ = (
         UniqueConstraint("site_id", "version_no", name="uq_site_versions_site_no"),
         Index("ix_site_versions_site_created", "site_id", "created_at"),
+        CheckConstraint("(spec IS NULL) <> (bundle IS NULL)", name="ck_site_versions_content"),
     )
 
     site_id: Mapped[uuid.UUID] = mapped_column(
@@ -223,7 +227,18 @@ class SiteVersion(Base, UUIDMixin):
         ForeignKey("tenants.id", ondelete="CASCADE"), index=True, nullable=False
     )
     version_no: Mapped[int] = mapped_column(Integer, nullable=False)
-    spec: Mapped[dict] = mapped_column(SPEC_JSON, nullable=False)
+    # Exactly one of `spec` (the old wizard builder) and `bundle` (the chat-first builder) is set; the
+    # `ck_site_versions_content` check enforces it. `spec` goes away with the old path (stream S8).
+    spec: Mapped[dict | None] = mapped_column(OPTIONAL_JSON, nullable=True)
+    bundle: Mapped[dict | None] = mapped_column(OPTIONAL_JSON, nullable=True)
+    # The parts-runtime build a PUBLISHED bundle version loads; NULL on drafts.
+    parts_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # The head this version was made on (the stale-edit check); `message_id` is the chat message that
+    # caused it (filled by the chat API; no foreign key until that table exists).
+    base_version_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("site_versions.id", ondelete="SET NULL"), nullable=True
+    )
+    message_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
     schema_version: Mapped[int] = mapped_column(Integer, nullable=False)
     spec_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
     author_type: Mapped[VersionAuthor] = mapped_column(
@@ -252,6 +267,9 @@ IMMUTABLE_VERSION_FIELDS = (
     "tenant_id",
     "version_no",
     "spec",
+    "bundle",
+    "parts_hash",
+    "base_version_id",
     "schema_version",
     "spec_bytes",
     "author_type",

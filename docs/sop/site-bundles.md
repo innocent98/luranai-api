@@ -130,10 +130,55 @@ Round 3 found no Critical. The script and HTML parts are in the scan (#306); the
 - The bundle scan tests (about 980) pass locally: every hostile fixture is refused with exactly its rule, every clean twin and the 4 corpus sites pass with no findings, the 4 valid and 50 invalid corpus bundles match, patch ops are atomic and pure. CI runs the full suite.
 
 ## Operate / roll back
-Nothing is served yet and nothing is migrated: revert the PR. When S3/S4 wire it, a scan or patch failure is data (`Finding`, `PatchError`), never an HTTP 500.
+Part 1 serves nothing and migrates nothing: revert the PR (part 2 stores and serves bundles, see below). When S3/S4 wire it, a scan or patch failure is data (`Finding`, `PatchError`), never an HTTP 500.
 
 ## Follow-ups
+- `save_bundle_version` now scans before it takes the site row lock (round 2, finding 9). `restore` and `publish` still re-scan under the lock because they read the target version inside it; the 10 s scan budget bounds the hold. Moving them needs the target read before the lock: do it if restore latency shows up.
 - Re-sync the vendored contract whenever luran-sites changes it (`python scripts/sync_site_contract.py <luran-sites>`; `SOURCE.json` now names the merged luran-sites `main` commit `8c59a28`, and the files were identical to the PR #17 branch commit used first).
 - luran-sites: regenerate the vendored corpus with scripts inside the allowed JS subset, then delete `SUBSET_CONFLICTS` (see round 2, JS part).
 - Consider `tinycss2` and `html5lib` (the plan's choice): a browser-grade HTML5 tree builder would let the backstop go. Needs a dependency change.
 - S2 T3 must prove the CSP stops the hostile fixtures in a real browser; S3's design guide should tell the model the literal-path rule for `fetch`/`import`.
+
+## Part 2: storing, restoring and publishing bundles (PR `feature/bundle-storage`, stacked on part 1)
+
+**What shipped:** migration `sb26_site_bundles`, `SiteService.save_bundle_version` (stale-base check, scan, store, move the draft head), bundle-aware `restore` and `publish` (the runtime pin), `SITE_PARTS_HASH`, and the public payload keys `bundle` and `partsHash`.
+
+### Storage (migration `sb26_site_bundles`, one head, reversible)
+| Change | Why |
+|---|---|
+| `site_versions.bundle jsonb null` | the chat-built site. `spec` stays for the wizard path until it is retired |
+| `spec` becomes nullable + `ck_site_versions_content`: `(spec IS NULL) <> (bundle IS NULL)` | a version holds exactly one of the two; the database refuses none or both |
+| `parts_hash varchar(64) null` | the parts-runtime build a PUBLISHED version loads, pinned at publish |
+| `base_version_id uuid null` FK `site_versions` ON DELETE SET NULL | the head the edit was made on (what the stale check compares) |
+| `message_id uuid null`, no FK | the chat message that caused the version; the chat tables do not exist yet |
+| trigger `site_versions_immutable` replaced | `bundle`, `parts_hash`, `base_version_id` can never change once written (a base may become NULL: that is what ON DELETE SET NULL does when an old version is pruned) |
+
+JSON `None` must be SQL NULL, or the CHECK sees `'null'::jsonb` as a value: the columns use `JSONB(none_as_null=True)` (`OPTIONAL_JSON` in `app/db/models/site.py`).
+
+### Behaviour
+| Call | Result |
+|---|---|
+| `save_bundle_version(..., base_version_id)` | `base_version_id` must equal the site's draft head (`None` for a site with no version yet). Otherwise **409 `site_changed`** with `current_version_id`, and nothing is stored. The bundle is re-validated (**422 `invalid_bundle`**, `errors: [{code, path}]`) and re-scanned (**422 `unsafe_bundle`**, `findings: [{rule, page, section_id, message}]`) on every save, whatever the caller already did. Stores the version (`spec=NULL`), links parent and base, moves the draft head, prunes like any version |
+| `restore(version)` for a bundle version | a NEW head copying that bundle (history is never rewritten). The old bundle is checked against today's contract and scan: if it no longer passes, **422 `version_not_restorable`** (with the invalid/unsafe detail) |
+| `publish()` for a bundle draft | publishes a version with `parts_hash` set. If the draft already carries the current pin it is published as is, else a new SYSTEM version (note "Published") copies the bundle with the pin. A second publish of the same draft is a no-op. Spec sites are untouched |
+| `SITE_PARTS_HASH` | the runtime build to pin (6 to 64 of `A-Za-z0-9_-`). Empty is allowed only in dev/test (nothing pinned); anywhere else, or a malformed value, refuses the publish: **503 `parts_runtime_unavailable`**, nothing published |
+| public payload (`public.build`) | always has `bundle` and `partsHash`. Published: the pinned `parts_hash` (a later change of the setting does not touch a live site). Draft preview: the current `SITE_PARTS_HASH` (or null). Spec sites: both null, and `spec` is null for a bundle version. The renderer's schema is not strict about extra keys, so spec sites are unaffected |
+
+### Involved
+`alembic/versions/sb26_site_bundles.py`; `app/db/models/site.py` (columns, CHECK, `IMMUTABLE_VERSION_FIELDS`); `app/core/config.py` (`SITE_PARTS_HASH`); `app/site_builder/errors.py` (`SiteChanged`); `app/site_builder/service.py` (`save_bundle_version`, `_checked_bundle`, `_restore_bundle`, `_pin_bundle_for_publish`, `_parts_hash_for_publish`, bundle-aware `move_draft`, `version_dict`, `list_versions`); `app/site_builder/public.py`; tests `tests/site_builder/test_bundle_storage.py` (43) and `tests/migrations/test_sb26_site_bundles.py` (6, on a real Postgres: single head, round trip, CHECK, trigger).
+
+### Verification (part 2)
+- 43 storage tests and 6 migration tests pass; the 177 existing tests of the files this touches (versions ledger, public API, sites API, review fixes, vendoring, cleanup, sb10 and sb25 migrations) still pass. CI runs the full suite.
+- Migration: upgrade, downgrade (spec versions kept, bundle versions deleted, site pointers SET NULL) and upgrade again on a scratch Postgres; the trigger refuses `bundle`/`parts_hash`/`base_version_id` edits and allows notes and the ON DELETE SET NULL of a pruned base.
+- The 4 clean corpus sites save and publish through the service.
+
+### Operate / roll back (part 2)
+- **Config:** set `SITE_PARTS_HASH` to the deployed parts-runtime build before any bundle site is published outside dev/test (S2 owns the build; the value is its hash). Not set: publishes of bundle sites answer 503, spec sites are unaffected. Nothing writes bundles until the chat stream (S3/S4) calls `save_bundle_version`.
+- **Roll back:** `alembic downgrade sb25_site_custom_domains`. It is **lossy**: versions that hold a bundle are deleted (they cannot exist where `spec` is NOT NULL), and sites pointing at them lose their draft/published pointer. Spec sites are untouched. Revert the code with it.
+
+### Follow-ups (part 2)
+- Abuse and brand gates (S7) still read `spec`; they need a bundle path before a bundle site can be published with the builder switched on in production.
+- A production start-up check for `SITE_PARTS_HASH` (like the QA gate's) so a missing value fails at boot, not at the first publish.
+- `message_id` gets its FK when the chat messages table exists.
+- **TODO (S4, when slots are set):** a slot's `source.ref` (an upload or offering id, `model.py` `SlotFilled`) is only a string of up to 200 characters here. When S4 sets a slot, it must check that the ref belongs to the SAME tenant (and site), or one tenant's bundle could show another's upload or offering. Nothing sets a slot yet, so nothing is exploitable today; do not build it before S4.
+- The `luran-chat` element needs the chat key in the public bundle payload (S3/S4).
