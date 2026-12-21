@@ -1,11 +1,11 @@
 {
-  "commit": "8c59a283349360e0b688a7d486902347b55c9012",
+  "commit": "4306ec617bc8351eb73f4830aec1ee7ef332487a",
   "files": {
     "app/site_builder/contract/schema/brief.schema.json": "4f2a78deeffae7fdfd3e869c8dda6bcd300574c4abf2642e2085e2b21cc3f1d3",
     "app/site_builder/contract/schema/bundle-v1.schema.json": "66f3ee29dc3c15fc4d0c9c94880dfcf9e6dde1be80ddf7357c947ccce0d3f8df",
     "app/site_builder/contract/schema/edit-ops.schema.json": "71ed2491143c6751da2cedcbdb452e93e8fd9067fad408c6c62cb8cfee134a58",
     "app/site_builder/contract/schema/public-api-bound.schema.json": "e1d0366faf853dce14b991d3314d95170b5ab984df571e01bf4d031522db1205",
-    "app/site_builder/contract/schema/public-api-by-host.schema.json": "9def1d39e4c2e3c3ccc84851d4fffa792be490d4fcd70cac7ef705f9f7e45fca",
+    "app/site_builder/contract/schema/public-api-by-host.schema.json": "e811c90945931dbce5b927206c625e9465b332bec4007e972a223cd2a2f228b5",
     "app/site_builder/contract/schema/public-api-revalidate.schema.json": "cc22feba4fdde797b9f4c84dfb585717b9a9ea7f1405c83ce71989d9c320db36",
     "app/site_builder/contract/schema/site-spec.schema.json": "368610bf73616ecc7d93853c6326e1355ff8b42f17017b84cc6f89362d1e199f",
     "tests/site_builder/bundle_corpus/README.md": "8bab6d9998b5c4e78cb22d3fabecb5ec7b8887669e7c6e3aa812ccca82ba7071",
@@ -59,10 +59,10 @@
     "tests/site_builder/bundle_corpus/invalid/unknown-section-key.json": "a1d5722a45c3b63125de92bd2a98b7dc3ffd9a2b5e26859747a32db0ca94e75a",
     "tests/site_builder/bundle_corpus/invalid/unknown-top-level-key.json": "ad5d9650d3ee9f77853b3fad619ec7b20b0bde53a40b338b4616e173715247fd",
     "tests/site_builder/bundle_corpus/invalid/wrong-version.json": "2839b30f6c55254985d545afdecc308b1f63e86caf5bb2479bae43bdcaa861ba",
-    "tests/site_builder/bundle_corpus/valid/law-firm.json": "196b64209e13614b52b696a5a38063eea0cb0ab1399e8cc73a6df44d730c6dd8",
-    "tests/site_builder/bundle_corpus/valid/portfolio-developer.json": "bc23664e199ad30ca3e6f186af6f988a0dc6b40bd3c0a9d403ca99fa6ba955aa",
-    "tests/site_builder/bundle_corpus/valid/restaurant.json": "4bab71c884a79141a5aac6ea2c19f31a6fc396993c12922ab733c5712f4c5fc7",
-    "tests/site_builder/bundle_corpus/valid/store-fashion.json": "29cb4181a2881e5382fd6fc6ae954010bfec045775bbd204bbf771908b9f8120",
+    "tests/site_builder/bundle_corpus/valid/law-firm.json": "afa24e9cf5e7722c2c14623bd3f553cb8755a0f613fe57ae947fccbf188f0ce6",
+    "tests/site_builder/bundle_corpus/valid/portfolio-developer.json": "1487133a21b7a59b8322765a6ed6c27b83114cba2e54215f5ad7c406c5cd7cd6",
+    "tests/site_builder/bundle_corpus/valid/restaurant.json": "20faa7a64282c9d088f5344ef34626507305ee7d1947b26919beb20925f465e3",
+    "tests/site_builder/bundle_corpus/valid/store-fashion.json": "bb98a4f4bb0e8d577dd8df50273676ce2c84ae7b4500d9e12b262bd10e79c054",
     "tests/site_builder/contract_corpus/README.md": "e93cfcf15f1ff56dea3cfff9687eed667c3b7f80b9caa407783a963b1724d7cc",
     "tests/site_builder/contract_corpus/invalid/cross-duplicate-page-id.json": "935ad2f9b7cd06d168d3132bc866361f219f6f65878bbb39d821593e77c62149",
     "tests/site_builder/contract_corpus/invalid/cross-duplicate-page-slug.json": "4fae8c1d4e18ec803f00a74217383d6b5006fbdfd74d4d45f42e637dc9c771e0",
@@ -335,6 +335,6 @@
   },
   "note": "Vendored from a branch commit: re-sync from tag contract-v1 once it exists.",
   "repository": "innocent98/luran-sites",
-  "synced_at": "2026-12-20T21:37:24Z",
+  "synced_at": "2026-12-21T08:00:25Z",
   "tag": null
 }

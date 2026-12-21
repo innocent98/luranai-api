@@ -93,7 +93,7 @@ Review exploits are tests, each one refused: `tests/site_builder/test_bundle_sca
 
 **Policy for the next reviewer (decided with the lead after four automated review rounds):** a script or style route that can only cause an **image, font or stylesheet fetch** is **contained by the CSP** (`default-src 'none'`, `img-src 'self' res.cloudinary.com data:`, `connect-src 'self'`), so no further deny-list rules are added for `url()`-loading style routes. A finding is fixed only when it is **credential or card capture, navigation or data exfiltration, a DOM sink that builds such elements, a bypass of the HTML or URL rules, or a parser or budget denial of service**. A finding of the first kind (a style route that merely loads a file) is acknowledged, not patched.
 
-**Corpus conflict (needs luran-sites):** three of the four vendored corpus sites use names the subset refuses (`details.open` in `law-firm`, `location.pathname` in `restaurant`, a variable called `open` in `store-fashion`). The vendored files are never hand-edited, so `test_the_clean_corpus_sites_pass_with_no_findings` expects exactly that one `js-forbidden` finding for those three and nothing for the fourth. Once luran-sites regenerates its corpus with scripts inside the subset, delete `SUBSET_CONFLICTS` in `test_bundle_scan.py`. S3/S4's design guide and generation prompt must teach the subset, or the model's first script will be refused.
+**Corpus (resolved):** the vendored corpus was regenerated in luran-sites (PR #24) with scripts inside the subset and re-vendored here (`scripts/sync_site_contract.py`, `SOURCE.json` commit `4306ec617bc8351eb73f4830aec1ee7ef332487a`). `SUBSET_CONFLICTS` and its handling are gone: `test_the_clean_corpus_sites_pass_with_no_findings` expects ZERO findings for all four sites, and the storage test saves and publishes all four. The generation guide must teach the subset (see "Generation guide rules" below), or the model's first script will be refused.
 
 **Known limits:** a parser can differ from a browser on exotic input (the fail-closed `has_error` and the CSP are the backstops); name tracking is scope-insensitive (a name used as a number in one function and as a parameter in another is simply not trusted as a key, which can refuse a legitimate script); a `--custom` style property can still carry a `url()` that the stylesheet then uses (CSP `img-src` governs); text built by script is not read by the identity gate (S3's follow-up, unchanged); `alert`/`confirm`/`prompt` are not refused.
 
@@ -135,7 +135,7 @@ Part 1 serves nothing and migrates nothing: revert the PR (part 2 stores and ser
 ## Follow-ups
 - `save_bundle_version` now scans before it takes the site row lock (round 2, finding 9). `restore` and `publish` still re-scan under the lock because they read the target version inside it; the 10 s scan budget bounds the hold. Moving them needs the target read before the lock: do it if restore latency shows up.
 - Re-sync the vendored contract whenever luran-sites changes it (`python scripts/sync_site_contract.py <luran-sites>`; `SOURCE.json` now names the merged luran-sites `main` commit `8c59a28`, and the files were identical to the PR #17 branch commit used first).
-- luran-sites: regenerate the vendored corpus with scripts inside the allowed JS subset, then delete `SUBSET_CONFLICTS` (see round 2, JS part).
+- (Done: corpus regenerated and re-vendored; see round 2, JS part.) The generation guide and prompt (S3/S4) must teach the rules under "Generation guide rules" below.
 - Consider `tinycss2` and `html5lib` (the plan's choice): a browser-grade HTML5 tree builder would let the backstop go. Needs a dependency change.
 - S2 T3 must prove the CSP stops the hostile fixtures in a real browser; S3's design guide should tell the model the literal-path rule for `fetch`/`import`.
 
@@ -226,3 +226,20 @@ JSON `None` must be SQL NULL, or the CHECK sees `'null'::jsonb` as a value: the 
 **Verification:** `test_identity_round3.py` (script strings, annotations, hiding rules, drawn text, templates, budgets, false-positive pairs such as "We accept Paystack" and "Pay with GTBank transfer"), `test_card_backstop.py`, `test_lock_order.py` (the event order scan, identity, lock; the draft moving between pre-check and lock; scan refusals on restore and preview), and two endpoint tests in `test_collections.py`.
 
 **Known gaps (accepted):** the extra reads are a wider net than a browser's and only add texts, so they cannot hide a text; a page that needs more than the budget is refused, so a legitimate page that draws text from dozens of rules on one element would have to be simplified; a card number typed as words ("four one one one ...") or with letters between the digits is not caught by the backstop; the value a keystroke handler reads from an input event (`e.data`) is not refused by the scan.
+
+## Generation guide rules (what the model must write so the scan accepts it)
+
+The scan refuses what it cannot prove safe, so the generation guide and prompt must steer the model to the allowed subset. Teach these as rules, not as error messages:
+
+| Do | Do not (refused rule) |
+|---|---|
+| Drive state with **classes and data attributes** (`el.classList.add('open')`, `el.dataset.state = 'ready'`, `el.setAttribute('aria-expanded', 'true')`) and let CSS draw it | Write styles from script: any `--custom` property write, `el.style.cssText`, `setProperty` of a custom property |
+| Animate with CSS: `@keyframes`, `transition` | `el.animate()` (the Web Animations API) |
+| Ask a `<details>` whether it is open with `el.hasAttribute('open')` | Read `details.open`, name a variable `open`, read `location.pathname` or `location` at all |
+| Compare a key only with control keys (`'Escape'`, `'Enter'`, `'Tab'`, arrows, `' '`, `'Home'`, `'End'`, `'Backspace'`) | Read or log what the visitor types (`e.key` compared with a letter, `keypress`, `beforeinput`, `textInput` listeners) |
+| Show data with `textContent` and CSS-built elements; fetch data with `fetch('/_luran/data/...')` (GET, one argument, a literal path) | Build markup: `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `setHTML`, `parseHTML`, `Sanitizer`, `DOMParser`, `createContextualFragment`; any other `fetch`, `XMLHttpRequest`, `WebSocket`, `sendBeacon`, `eval`, `new Function`, timers given a string |
+| Set only plain aria states (`aria-hidden`, `-expanded`, `-controls`, `-current`, `-selected`, `-pressed`, `-checked`, `-disabled`, `-live`, `-busy`, `-haspopup`, `-modal`, `-level`, `-valuenow/min/max`) | Set `aria-label`, `-description`, `placeholder`, `title`-style text that relabels a field; `rel`, `referrerPolicy`, `username`, `password` |
+| Use `history.pushState`/`replaceState` with no address or a literal address on this site (`'#tab-2'`, `'/menu'`) | `pushState` with a computed address or spread arguments |
+| Keep the text of the page (headings, labels, script strings) free of bank, payment-service and government names next to a sign-in word | Pages the identity gate reads as impersonation, or that draw text from so many `::before`/`::after` rules that the gate refuses them as too complex |
+
+When a refusal comes back (`unsafe_bundle` with `findings`), the generation loop should feed the finding's `message` back to the model as the repair instruction; the messages name the replacement for each rule.
