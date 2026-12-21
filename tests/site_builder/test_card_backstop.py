@@ -110,7 +110,7 @@ def test_a_security_code_written_in_prose_is_found(text):
         {"qty": 123456789012},  # twelve digits that are not a card number
         {"code": "Back office"},
         {"code": "ABC"},
-        {"mail": CARD + "@example.org"},
+        {"mail": "ada.lovelace@example.org"},
         {"message": "My postcode is 100001 and my account is 0123456789"},
         {"message": f"0{CARD[:15]}"},  # starts with zero: no card does
         {"message": "no digits at all, just words about cards and codes"},
@@ -118,6 +118,34 @@ def test_a_security_code_written_in_prose_is_found(text):
 )
 def test_phone_numbers_references_and_ordinary_text_pass(payload):
     assert found(**payload) == [], payload
+
+
+def test_a_card_number_in_an_email_field_is_found():
+    assert found(mail=CARD + "@example.org") == ["mail"]
+
+
+def test_a_card_number_split_over_several_fields_is_found():
+    fields = [
+        {"name": n, "type": "text", "label": "Part", "required": False}
+        for n in ("a", "b", "c", "d", "e")
+    ]
+    four = [CARD[i : i + 4] for i in range(0, 16, 4)]
+    payload = dict(zip("abcd", four, strict=True))
+    assert coll.card_details_in(fields, payload) == ["a", "b", "c", "d"]
+    # with the security code in a fifth field, and a name before it that is not part of the number
+    payload = {"a": "Ada", **dict(zip("bcde", four, strict=True))}
+    fields = [{"name": "a", "type": "text", "label": "Name", "required": False}, *fields[1:5]]
+    assert set(coll.card_details_in(fields, payload)) == {"b", "c", "d", "e"}
+    two = {"a": CARD[:8], "b": CARD[8:]}
+    assert coll.card_details_in(fields[:2], two) == ["a", "b"]
+
+
+def test_short_numbers_in_neighbouring_fields_are_not_a_card_unless_they_pass_the_check():
+    fields = [
+        {"name": n, "type": "number", "label": "n", "required": False} for n in ("a", "b", "c")
+    ]
+    assert coll.card_details_in(fields, {"a": 2026, "b": 1, "c": 15}) == []
+    assert coll.card_details_in(fields, {"a": 4, "b": 8, "c": 2}) == []
 
 
 def test_the_check_is_not_run_on_a_dropdown_a_date_or_a_checkbox():

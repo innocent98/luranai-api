@@ -348,7 +348,7 @@ _CVV_JOINED = ("securitycode", "cardcode", "cardverification")
 _CVV_IN_TEXT = re.compile(
     r"(?:\bcvv2?|\bcvc2?|\bcsc|security[ _-]?code)\b\D{0,8}\d{3,4}(?!\d)", re.IGNORECASE
 )
-_EXEMPT_FROM_CARD_CHECK = frozenset({"email", "date", "select", "checkbox"})
+_EXEMPT_FROM_CARD_CHECK = frozenset({"date", "select", "checkbox"})
 
 
 def _luhn(digits: str) -> bool:
@@ -365,9 +365,9 @@ def _luhn(digits: str) -> bool:
 
 def _says_cvv(text: str) -> bool:
     lowered = text.lower()
-    tokens = {t for t in re.split(r"[^a-z0-9]+", lowered) if t}
-    joined = "".join(tokens)
-    return bool(tokens & _CVV_TOKENS) or any(word in joined for word in _CVV_JOINED)
+    ordered = [t for t in re.split(r"[^a-z0-9]+", lowered) if t]  # in order: "security" then "code"
+    joined = "".join(ordered)
+    return bool(set(ordered) & _CVV_TOKENS) or any(word in joined for word in _CVV_JOINED)
 
 
 def card_details_in(fields_def: list[dict[str, Any]], payload: dict[str, Any]) -> list[str]:
@@ -395,7 +395,37 @@ def card_details_in(fields_def: list[dict[str, Any]], payload: dict[str, Any]) -
             if 12 <= len(digits) <= 19 and digits[0] != "0" and _luhn(digits):
                 found.append(name)
                 break
-    return found
+    return found + _split_card(fields_def, payload, set(found))
+
+
+def _split_card(
+    fields_def: list[dict[str, Any]], payload: dict[str, Any], already: set[str]
+) -> list[str]:
+    """A number cut over neighbouring fields (4-4-4-4, or the number and then the code): digit-only values
+    next to each other, joined in field order, that make up a card number."""
+    parts: list[tuple[str, str]] = []  # (field, digits) in the form's order
+    for field in fields_def:
+        name = field["name"]
+        value = payload.get(name)
+        if field.get("type") in _EXEMPT_FROM_CARD_CHECK or isinstance(value, bool):
+            parts.append(("", ""))  # a break: not part of a number
+        elif isinstance(value, str | int | float) and re.fullmatch(r"\s*\d+\s*", str(value)):
+            parts.append((name, str(value).strip()))
+        else:
+            parts.append(("", ""))
+    flagged: list[str] = []
+    for start in range(len(parts)):
+        digits = ""
+        for end in range(start, len(parts)):
+            name, chunk = parts[end]
+            if not name or len(digits) + len(chunk) > 19:
+                break
+            digits += chunk
+            if end > start and len(digits) >= 12 and digits[0] != "0" and _luhn(digits):
+                for member, _ in parts[start : end + 1]:
+                    if member not in already and member not in flagged:
+                        flagged.append(member)
+    return flagged
 
 
 def spam_score(payload: dict[str, Any]) -> int:
