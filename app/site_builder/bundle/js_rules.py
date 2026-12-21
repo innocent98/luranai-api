@@ -450,8 +450,12 @@ _PATTERNS = frozenset(
         "spread_element",
     }
 )
+# text set on a --custom property: no function call, escape (a JS `\x28` is `(` at run time), quote,
+# scheme or path, so it cannot become a url() or an image-set() string through var()
+_CUSTOM_TEXT = re.compile(r"[()\\\"'/:;{}<>@]")
 _CUSTOM_MESSAGE = (
-    "a --custom style property may be set to a number, text without a ( or String(number): a "
+    "a --custom style property may be set to a number, plain text (no brackets, quotes, : or /) or "
+    "String(number): a "
     "value like url(...) could reach a rule that loads a file"
 )
 _KEY_MESSAGE = (
@@ -961,14 +965,14 @@ class _Walk:
             return True
         if kind == "string":
             text = _literal(node)
-            return text is not None and "(" not in text
+            return text is not None and _CUSTOM_TEXT.search(text) is None
         if kind == "template_string":
             for child in node.children:
                 if child.type == "template_substitution":
                     inner = child.named_children
                     if len(inner) != 1 or not self.custom_ok(inner[0], chain, numeric, depth + 1):
                         return False
-                elif "(" in _text(child):
+                elif _CUSTOM_TEXT.search(_text(child)):
                     return False
             return True
         if kind == "parenthesized_expression":
