@@ -29,7 +29,7 @@ The builder now writes each site as a **bundle**: pages of sections (HTML), one 
 | `javascript-url` | `javascript:` or `vbscript:` in any URL attribute, `style` or stylesheet |
 | `data-url` | `data:` other than `data:image/*` under 20 KB in a resource (`img src`, CSS `url()`); `blob:`, `filesystem:` |
 | `svg-use-external` | `<use href>` that is not same-site |
-| `luran-part-attr` | an attribute a Luran part does not read (plan 2.3: `luran-form` takes `name fields submit success`, `luran-products` `layout category limit cta`, `luran-checkout` `label`, `luran-whatsapp` `message label`, `luran-chat` `prompt label`, `luran-reviews` `limit layout`, `luran-hours` none, `luran-map` `zoom`); `id class style title lang dir hidden role data-* aria-*` are allowed on every part |
+| `luran-part-attr` | an attribute a Luran part does not read (plan 2.3: `luran-form` takes `name fields submit success`, `luran-products` `layout category limit cta`, `luran-checkout` `label` (plain text, at most 40 characters), `luran-whatsapp` `message label cart` (`cart` is `auto` or `none`), `luran-chat` `prompt label`, `luran-reviews` `limit layout`, `luran-hours` none, `luran-map` `zoom`); `id class style title lang dir hidden role data-* aria-*` are allowed on every part |
 | `luran-part-in-form` | any Luran part with a `<form>` ancestor |
 | `unsafe-referrer` | a `referrerpolicy` that is not `no-referrer`, `same-origin`, `origin`, `strict-origin` or `strict-origin-when-cross-origin` (the others send the whole page address, which can carry what a visitor typed) |
 | `editable-region` | any `contenteditable` other than `false`: a div can collect a card number as well as an input |
@@ -243,3 +243,21 @@ The scan refuses what it cannot prove safe, so the generation guide and prompt m
 | Keep the text of the page (headings, labels, script strings) free of bank, payment-service and government names next to a sign-in word | Pages the identity gate reads as impersonation, or that draw text from so many `::before`/`::after` rules that the gate refuses them as too complex |
 
 When a refusal comes back (`unsafe_bundle` with `findings`), the generation loop should feed the finding's `message` back to the model as the repair instruction; the messages name the replacement for each rule.
+
+## The checkout part (luran-sites S6b, `<luran-checkout>`)
+
+luran-sites PR #25 ships the cart and checkout part (its SOP: `docs/sop/site-checkout-part.md` on `feature/site-checkout-part`). The backend scan learns its contract; the part itself (cart drawer, buyer form, the `POST /_luran/checkout` route, the Paystack redirect, the return page) is the renderer's and is not touched here.
+
+| Rule | What the scan does |
+|---|---|
+| `<luran-checkout label>` | allowed; `label` is plain text of at most 40 characters (no `<`, `>` or control characters, counted after trimming). Any other attribute (`amount`, `currency`, `href`, `action`, `cart` ...) is `luran-part-attr`. The part may not sit inside a `<form>` (`luran-part-in-form`, as for every part) |
+| `<luran-whatsapp cart>` | allowed; `auto` (the default) or `none`, any case. Any other value, or an empty one, is `luran-part-attr`. `message` and `label` are unchanged |
+| `<luran-products cta="checkout">` | unchanged (`cta` values are not checked by the scan; the part reads `whatsapp \| chat \| checkout \| none`) |
+| `<luran-checkout-return>` and every other `luran-*` name | still `unknown-luran-element`: the return element is the renderer's own, drawn on its own page |
+| Storage | tenant script may call `localStorage`/`sessionStorage` `getItem`/`setItem`/`removeItem` with the literal key `luran-cart` and no other; the parts runtime owns the value (it re-validates everything it reads). A computed key, an alias, `window.localStorage`, `key()`, `clear()` and enumeration stay refused. Unchanged by this PR; the tests now pin it with a near-miss list (`luran-cart-2`, `Luran-Cart`, `luran-cart `, concatenated keys) |
+| Routes | tenant script may not reach `/_luran/checkout`, `/_luran/checkout/status` or the return page: `fetch` takes only a GET to a literal `/_luran/data/...`, `sendBeacon` and `location` are refused. The part is the only caller |
+| Identity and card rules | the part's buyer fields (name, phone, email, address, note) are drawn by the runtime, not written by the tenant, so the markup around the part is not read as a form: delivery wording near `<luran-checkout>` passes. A tenant who adds card or password inputs of their own is read as any other form (`card-input`, `password-input`). The gate still reads the `label` (`brands`: `PART_TEXT_ATTRS`), and `cart` is structural (`PART_STRUCTURAL_ATTRS`, no words of its own); `test_every_part_attribute_is_read_by_the_identity_gate` fails when a part attribute is in neither set |
+
+**Tests:** `tests/site_builder/test_checkout_part.py`; fixtures `luran-checkout-return-element`, `luran-checkout-label-too-long`, `luran-checkout-label-markup`, `luran-checkout-amount`, `luran-whatsapp-cart-value`, `js-checkout-route`, `js-storage-cart-lookalike-key` (hostile) and `twin--luran-checkout-part`, `twin--luran-cart-storage` (clean).
+
+**Not verified / for the generation guide:** nothing here was run against the real part (luran-sites PR #25 is not merged and the Paystack round trip is unverified there). luran-sites' SOP suggests tenant script can open the drawer with `document.dispatchEvent(new Event("luran:open-cart"))`; the scan refuses `dispatchEvent` in every form, so a tenant "open cart" button cannot use it. Either the part's own button is used (the guide should say: put `<luran-checkout>` once in the header and `cta="checkout"` on the products part, never build a cart by hand), or the scan grows a narrow allowance for that one literal event name (a decision for the owner, not made here).
