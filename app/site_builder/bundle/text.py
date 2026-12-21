@@ -435,8 +435,10 @@ class _Reader(HTMLParser):
         if self._drop_short and push and tag in _INLINE and tag not in _VOID:
             self._marks.append((tag, len(self._buf)))
         if push and tag not in _VOID:
-            watch = _Watch() if rules and len(self._watching) < _MAX_WATCHES else None
+            watch = _Watch() if rules else None
             if watch is not None:
+                if len(self._watching) >= _MAX_WATCHES:
+                    raise TooComplexToRead
                 self._watching.append(watch)
             self._open.append((tag, hidden, after, rules, watch))
             self._hidden += hidden

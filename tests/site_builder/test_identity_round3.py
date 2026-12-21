@@ -271,11 +271,16 @@ def test_an_ordinary_stylesheet_with_icons_is_not_too_complex():
     assert not _outcome(css, html)
 
 
-def test_deeply_nested_elements_with_rules_stay_fast():
+def test_deeply_nested_elements_with_rules_are_refused_quickly():
     import time
 
     css = ".a::before{content:'x'}"
     html = "<span class=a>" * 3000 + "Hello" + "</span>" * 3000
     start = time.monotonic()
-    _outcome(css, html)
+    assert _outcome(css, html)
     assert time.monotonic() - start < 5
+
+
+def test_a_few_nested_elements_with_rules_are_fine():
+    css = ".a::before{content:'x'}"
+    assert not _outcome(css, "<span class=a>" * 20 + "Hello" + "</span>" * 20)
