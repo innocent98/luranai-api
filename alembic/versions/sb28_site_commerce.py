@@ -1,7 +1,7 @@
 """Site commerce: site_payment_settings (the tenant's own Paystack keys) and site_orders
 
 Revision ID: sb28_site_commerce
-Revises: sb25_site_custom_domains
+Revises: sb26_site_bundles
 Create Date: 2026-12-20
 
 Docs: docs/sop/site-payments.md and docs/fe-integration-guide-site-payments.md.
@@ -27,7 +27,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "sb28_site_commerce"
-down_revision: str | Sequence[str] | None = "sb25_site_custom_domains"
+down_revision: str | Sequence[str] | None = "sb26_site_bundles"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

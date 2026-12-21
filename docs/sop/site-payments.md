@@ -58,7 +58,7 @@ Mutation check done by hand before the PR: removing the amount comparison, the a
 | File | Change |
 |---|---|
 | `app/db/models/site_commerce.py` | `SitePaymentSettings`, `SiteOrder`, `OrderStatus`, `PaymentMode` |
-| `alembic/versions/sb28_site_commerce.py` | two new tables (head after `sb25_site_custom_domains`; S1's `sb26_site_bundles` is not merged yet, re-point `down_revision` when it is) |
+| `alembic/versions/sb28_site_commerce.py` | two new tables (revises `sb26_site_bundles`) |
 | `app/site_builder/payments.py` | Paystack calls (`check_keys`, `initialize_transaction`, `verify_transaction`), key parsing and masking, signature check |
 | `app/site_builder/orders.py` | cart parsing and pricing, `create_checkout`, `verify_order`, `verify_for_buyer`, `poll_pending`, owner list and CSV |
 | `app/api/v1/endpoints/site_payments.py`, `site_orders.py`, `site_checkout.py`, `app/api/v1/api.py` | `/site-payments`, `/site-orders`, `/public/sites/{host}/checkout`, `/public/sites/{host}/checkout/return`, `/public/site-checkout/webhook` |
@@ -70,14 +70,14 @@ Mutation check done by hand before the PR: removing the amount comparison, the a
 
 ## Verification
 
-Run locally only: `ruff check app/`, `black --check app/` (the two lint commands CI runs; CI has no type-check step), the four test files above plus the account-purge completeness test, the `sb28` upgrade from an empty database, downgrade to `sb25`, upgrade again on a scratch Postgres, and a model-vs-migration comparison of both tables (only the `id` index the other site tables also lack differs). CI runs the full suite. **Not verified live:** nothing here has called the real Paystack API (no keys, by rule). The shapes of Paystack's answers (`/balance`, `transaction/initialize`, `transaction/verify`, webhook events) come from Paystack's documentation and the repo's existing billing code, and the mock replays exactly those. A Paystack **test-mode** capture of a full payment is the lead's next step (S6a T5).
+Run locally only: `ruff check app/`, `black --check app/` (the two lint commands CI runs; CI has no type-check step), the four test files above plus the account-purge completeness test, the `sb28` upgrade from an empty database, downgrade to `sb26`, upgrade again on a scratch Postgres, and a model-vs-migration comparison of both tables (only the `id` index the other site tables also lack differs). CI runs the full suite. **Not verified live:** nothing here has called the real Paystack API (no keys, by rule). The shapes of Paystack's answers (`/balance`, `transaction/initialize`, `transaction/verify`, webhook events) come from Paystack's documentation and the repo's existing billing code, and the mock replays exactly those. A Paystack **test-mode** capture of a full payment is the lead's next step (S6a T5).
 
 ## Operate / roll back
 
 * No feature flag of its own: checkout exists only on a published site whose tenant saved keys. `SITE_BUILDER_ENABLED=false` stops saving keys; the public checkout, return page, webhook and poller keep working for live sites (like the rest of the public API).
 * Config (all optional): `SITE_CHECKOUT_IP_PER_MINUTE` (6), `SITE_CHECKOUT_SITE_PER_MINUTE` (30), `SITE_CHECKOUT_MAX_PENDING_PER_VISITOR` (10 unpaid orders per visitor per hour), `SITE_CHECKOUT_BACKSTOP_PENDING_PER_HOUR` (300) and `SITE_CHECKOUT_BACKSTOP_VISITOR_CAP` (2), `SITE_CHECKOUT_RETURN_IP_PER_MINUTE` (30), `SITE_CHECKOUT_RETURN_MIN_INTERVAL_S` (5), `SITE_CHECKOUT_WEBHOOK_IP_PER_MINUTE` (120), `SITE_CHECKOUT_CALLBACK_TEMPLATE` (`https://{host}/_luran/checkout/return`), `SITE_CHECKOUT_FALLBACK_EMAIL_DOMAIN` (empty: email required), `SITE_CHECKOUT_PENDING_TTL_HOURS` (24), `SITE_PAYMENT_KEYS_PER_HOUR` (10). The Site Builder worker must run for the poller.
 * Webhook URL a tenant pastes into Paystack: `<SERVER_HOST>/api/v1/public/site-checkout/webhook` (returned by `GET /site-payments` as `webhook_url`).
-* Roll back: revert the PR; `alembic downgrade sb25_site_custom_domains` drops both tables (**deletes every order and the stored keys**; export orders first). Existing paid orders stay paid on Paystack's side whatever happens here.
+* Roll back: revert the PR; `alembic downgrade sb26_site_bundles` drops both tables (**deletes every order and the stored keys**; export orders first). Existing paid orders stay paid on Paystack's side whatever happens here.
 * Stuck order: `pending` for a day and `expired` means Paystack never confirmed it; the owner checks their Paystack dashboard. A late payment on an `expired` or `failed` order is recorded the next time the buyer returns or the webhook fires.
 
 ## Follow-ups
@@ -92,4 +92,3 @@ Run locally only: `ruff check app/`, `black --check app/` (the two lint commands
 * Owners must re-check `expired` orders in their Paystack dashboard before fulfilling them elsewhere: only `pending` orders are polled.
 * **Renderer (S6b):** the checkout return page must send `Referrer-Policy: no-referrer`; the order reference is in its query string and must not leak through the Referer header.
 * Confirm the Paystack verify fields (`requested_amount`, `fees`) with a TEST-mode payment; the FE guide marks every shape that is still contract draft.
-* Re-point the migration's `down_revision` at `sb26_site_bundles` once it merges (both branch from `sb25_site_custom_domains`).
