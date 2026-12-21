@@ -182,6 +182,12 @@ _DENY: dict[str, str] = {
             "animate",
             "KeyframeEffect",
             "setKeyframes",
+            "setHTML",
+            "parseHTML",
+            "Sanitizer",
+            "onkeypress",
+            "onbeforeinput",
+            "ontextinput",
         ),
         _MARKUP,
     ),
@@ -213,7 +219,11 @@ _RESTRICTED: dict[str, str] = {
     "setProperty": "style.setProperty() needs a literal layout or colour property name (not a --custom "
     "one, background, cursor, content, mask, filter...)",
     "assign": "assign() is only allowed as Object.assign({...}, ...) onto an object literal",
-    "fetch": "fetch() may only call a complete literal path that starts with /_luran/ (no + or ${})",
+    "fetch": "fetch() may only GET a complete literal path that starts with /_luran/data/ (no "
+    "+ or ${}, no second argument): form posts are made by the form part, not by a script",
+    "pushState": "history.pushState() may only be given no address or a literal one like '#tab-2'",
+    "replaceState": "history.replaceState() may only be given no address or a literal one like "
+    "'#tab-2'",
 }
 _STORAGE = frozenset({"localStorage", "sessionStorage"})
 _STORAGE_MESSAGE = "browser storage may only be used with the key 'luran-cart'"
@@ -239,8 +249,24 @@ _WRITE_DENY = frozenset(
         "hash",
         "origin",
         "httpEquiv",
+        # data can leave through a link the HTML rules allow, and a field can be relabelled as a card
+        "username",
+        "password",
+        "referrerPolicy",
+        "rel",
+        "placeholder",
+        "ariaLabel",
+        "ariaPlaceholder",
     }
 )
+# The keys of a keyboard event: reading them is how a div that shows dots captures a card number, so
+# they are only ever compared with a literal (`e.key === 'ArrowRight'`).
+_KEYSTROKE = frozenset({"key", "code", "keyCode", "charCode", "which", "keyIdentifier"})
+_KEYSTROKE_MESSAGE = (
+    "a key of a keyboard event may only be compared with a literal (e.key === 'ArrowRight'): "
+    "reading it any other way can capture what is typed"
+)
+_CAPTURE_EVENTS = frozenset({"keypress", "beforeinput", "textinput"})
 # Builtins the key analysis trusts to return a number. A script may not assign them, declare a name
 # like them (a declared name shadows the builtin and is then judged like any other variable), or
 # write them as a property (`window.Math = ...`).
@@ -392,7 +418,18 @@ def _safe_luran_path(path: str) -> bool:
 
 def _attribute_allowed(name: str) -> bool:
     lowered = name.lower()
+    if lowered in ("aria-label", "aria-placeholder"):  # a field relabelled as a card field
+        return False
     return lowered in _ATTRIBUTES or lowered.startswith(("aria-", "data-")) and len(lowered) > 5
+
+
+def _safe_history_url(value: str | None) -> bool:
+    """A literal address for history.pushState/replaceState that stays on this site."""
+    if value is None:
+        return False
+    if value == "":
+        return True
+    return value[0] in "#?/" and not value.startswith(("//", "/\\")) and "\\" not in value
 
 
 def _style_property_ok(name: str) -> bool:
@@ -411,6 +448,7 @@ def _refused_key(name: str) -> bool:
         or name in _RESTRICTED
         or name in _STORAGE
         or name in ("constructor", "style", "Math", "Object")
+        or name in _KEYSTROKE
         or name in _BARE_DENY
     )
 
@@ -474,6 +512,7 @@ class _Walk:
         self.deadline = deadline
         self.found: dict[tuple[str, str], None] = {}
         self.approved: set[int] = set()
+        self.compared: set[int] = set()  # key reads that are compared with a literal
         self.jsx = False
         self.nodes = 0
         self.kinds: dict[int, str] = {}  # scope node id -> program | function | block
@@ -552,6 +591,10 @@ class _Walk:
                 self.keys.append((node.named_children[0], False, chain, False))
         elif kind == "pair_pattern":
             self.quoted_pattern_key(node)
+        elif kind == "binary_expression":
+            self.comparison(node)
+        elif kind == "switch_statement":
+            self.switch_on(node)
         elif kind == "assignment_expression":
             self.assignment(node, chain)
         elif kind == "augmented_assignment_expression":
@@ -625,6 +668,8 @@ class _Walk:
             owner = parent.child_by_field_name("object") if parent is not None else None
             if owner is not None and owner.type == "identifier" and _text(owner) == "Object":
                 self.add(f"'Object.{text}' is not allowed in a site script ({_CODE})")
+        elif text in _KEYSTROKE:
+            self.keystroke(node, kind, field, parent)
         elif text in _DENY:
             self.add(f"'{text}' is not allowed in a site script ({_DENY[text]})")
         elif text in _RESTRICTED:
@@ -632,6 +677,49 @@ class _Walk:
                 self.add(_RESTRICTED[text])
         elif text in _STORAGE and node.id not in self.approved:
             self.add(_STORAGE_MESSAGE)
+
+    def comparison(self, node: Node) -> None:
+        """`e.key === 'ArrowRight'` (either side): the one way a key of a keyboard event is read."""
+        operator = node.child_by_field_name("operator")
+        left = node.child_by_field_name("left")
+        right = node.child_by_field_name("right")
+        if operator is None or left is None or right is None:
+            return
+        if _text(operator) not in ("===", "!==", "==", "!="):
+            return
+        for member, other in ((left, right), (right, left)):
+            literal = other.type in ("string", "number") or (
+                other.type == "template_string" and _literal(other) is not None
+            )
+            if literal and member.type == "member_expression":
+                prop = member.child_by_field_name("property")
+                if prop is not None and _text(prop) in _KEYSTROKE:
+                    self.compared.add(prop.id)
+
+    def switch_on(self, node: Node) -> None:
+        """`switch (e.key) { case 'ArrowLeft': ... }` compares the key with each literal case."""
+        value = node.child_by_field_name("value")
+        inner = value.named_children[0] if value is not None and value.named_children else None
+        if inner is not None and inner.type == "member_expression":
+            prop = inner.child_by_field_name("property")
+            if prop is not None and _text(prop) in _KEYSTROKE:
+                self.compared.add(prop.id)
+
+    def keystroke(self, node: Node, kind: str, field: str | None, parent: Node | None) -> None:
+        read = (
+            kind == "property_identifier"
+            and parent is not None
+            and parent.type == "member_expression"
+            and field == "property"
+        )
+        pattern = kind == "shorthand_property_identifier_pattern" or (
+            kind == "property_identifier"
+            and parent is not None
+            and parent.type == "pair_pattern"
+            and field == "key"
+        )
+        if (read and node.id not in self.compared) or pattern:
+            self.add(_KEYSTROKE_MESSAGE)
 
     def quoted_pattern_key(self, node: Node) -> None:
         """`const { 'open': go } = window` reads a property by a quoted name: judge it like any
@@ -689,7 +777,13 @@ class _Walk:
             name = _text(function)
             if name == "fetch":
                 value = _literal(first)
-                if listed is not None and value is not None and _safe_luran_path(value):
+                if (
+                    listed is not None
+                    and len(listed) == 1
+                    and value is not None
+                    and value.startswith("/_luran/data/")
+                    and _safe_luran_path(value)
+                ):
                     self.approved.add(function.id)
             elif name in ("setTimeout", "setInterval") and first is not None:
                 if first.type in ("string", "template_string"):
@@ -715,6 +809,12 @@ class _Walk:
         elif name == "setProperty":
             if value is not None and _style_property_ok(value):
                 self.approved.add(prop.id)
+        elif name in ("pushState", "replaceState"):
+            if len(listed) < 3 or _safe_history_url(_literal(listed[2])):
+                self.approved.add(prop.id)
+        elif name == "addEventListener":
+            if value is not None and value.lower() in _CAPTURE_EVENTS:
+                self.add(f"a '{value}' listener can capture what is typed ({_KEYSTROKE_MESSAGE})")
         elif name == "assign":
             if (
                 obj is not None
