@@ -121,6 +121,8 @@ FEATURES: dict[str, FeatureDef] = {
             limit="max_site_generations_per_month",
         ),
         FeatureDef("site_edits", "AI website edits", limit="max_site_edits_per_month"),
+        FeatureDef("site_credits", "website-builder credits", limit="max_site_credits_per_month"),
+        FeatureDef("site_ai_images", "AI website pictures", limit="max_site_ai_images_per_month"),
         FeatureDef("site_publish", "publishing a website", flag="can_publish_site"),
         FeatureDef("custom_domain", "custom domains for websites", flag="can_use_custom_domain"),
         FeatureDef("site_export", "website code export", flag="can_export_site"),
@@ -286,7 +288,7 @@ class Entitlements:
                     )
                 ).scalar_one()
             )
-        if key in ("sites", "site_generations", "site_edits"):
+        if key in ("sites", "site_generations", "site_edits", "site_credits", "site_ai_images"):
             from app.site_builder.usage import usage_for
 
             return usage_for(self._db, self.tenant_id, key)
@@ -324,6 +326,8 @@ _CLOSED_WITHOUT_PLAN = (
     "max_sites",
     "max_site_generations_per_month",
     "max_site_edits_per_month",
+    "max_site_credits_per_month",
+    "max_site_ai_images_per_month",
 )
 
 

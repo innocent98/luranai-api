@@ -1,0 +1,62 @@
+{
+  "scenario": "26-restore",
+  "note": "Restoring version 1 writes version 3 (a copy); nothing is deleted.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/versions/cf3aeeea-7775-447e-9380-afdb3e9cf71c/restore",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "data": {
+        "version": {
+          "id": "ae188cb6-0617-4026-8f37-dc645cfbd70f",
+          "version_no": 3,
+          "author_type": "user",
+          "source": "restore",
+          "parent_version_id": "b9e15e79-1a3d-4350-af2b-7a452286fbec",
+          "message_id": null,
+          "note": "Restored from version 1",
+          "summary": null,
+          "is_draft": true,
+          "is_published": false,
+          "created_at": "2026-12-21T08:47:53.733267+00:00"
+        },
+        "project": {
+          "id": "65455bf7-a140-49d7-9cb3-a2a463bc4c2f",
+          "name": "A website for my home-cooking business in Lagos. We sell jol",
+          "slug": "a-website-for-my-home-cooking-business-i",
+          "status": "draft",
+          "draft_version_id": "ae188cb6-0617-4026-8f37-dc645cfbd70f",
+          "draft_version_no": 3,
+          "published_version_id": null,
+          "published_version_no": null,
+          "has_unpublished_changes": false,
+          "public_url": null,
+          "published_at": null,
+          "plan_lapse": null,
+          "suspended_at": null,
+          "suspended_reason": null,
+          "created_at": "2026-12-21T08:47:53.156802+00:00",
+          "updated_at": "2026-12-21T08:47:53.733267+00:00",
+          "thread_count": 2,
+          "last_message_at": "2026-12-21T08:47:53.593425+00:00",
+          "active_job_id": null,
+          "pages": [
+            {
+              "path": "/",
+              "title": "Home"
+            },
+            {
+              "path": "/menu",
+              "title": "Menu"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

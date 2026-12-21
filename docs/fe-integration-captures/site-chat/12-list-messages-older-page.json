@@ -1,0 +1,49 @@
+{
+  "scenario": "12-list-messages-older-page",
+  "note": "`before` is the oldest message the previous page showed.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/threads/9d99be71-4f14-4f1c-aec5-90bb7f910462/messages?limit=2&before=4f3d851d-0a76-47c5-9ecd-3a2bb3d7ad15",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "id": "3f9fed50-c731-434a-8351-0cf107ee5c1a",
+          "thread_id": "9d99be71-4f14-4f1c-aec5-90bb7f910462",
+          "role": "assistant",
+          "text": "Your website is ready. Tell me what to change.",
+          "selected": null,
+          "version_id": "cf3aeeea-7775-447e-9380-afdb3e9cf71c",
+          "version_no": 1,
+          "job_id": "e6415e81-9fd8-4bd5-a560-d310a9e98845",
+          "error_code": null,
+          "created_at": "2026-12-21T08:47:53.409740+00:00"
+        },
+        {
+          "id": "44a744a1-9d4e-4f28-9420-4ab34a79cfe2",
+          "thread_id": "9d99be71-4f14-4f1c-aec5-90bb7f910462",
+          "role": "user",
+          "text": "Make the heading friendlier.",
+          "selected": {
+            "id": "hero",
+            "page": "/"
+          },
+          "version_id": "cf3aeeea-7775-447e-9380-afdb3e9cf71c",
+          "version_no": 1,
+          "job_id": "2c9ae08a-3fa4-4c9c-955e-d5b4157a34d9",
+          "error_code": null,
+          "created_at": "2026-12-21T08:47:53.576116+00:00"
+        }
+      ],
+      "meta": {
+        "next_before": "3f9fed50-c731-434a-8351-0cf107ee5c1a",
+        "active_job_id": null
+      }
+    }
+  }
+}

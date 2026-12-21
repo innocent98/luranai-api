@@ -46,10 +46,7 @@ def convert_edges_to_next_node_id(template_nodes: dict) -> dict:
             # This is a conditional edge (from QUESTION node option)
             if from_node not in conditional_edges:
                 conditional_edges[from_node] = []
-            conditional_edges[from_node].append({
-                "condition": condition,
-                "next_node_id": to_node
-            })
+            conditional_edges[from_node].append({"condition": condition, "next_node_id": to_node})
         else:
             # Simple edge
             edge_map[from_node] = to_node
@@ -100,7 +97,7 @@ def convert_edges_to_next_node_id(template_nodes: dict) -> dict:
     return {
         "start_node_id": template_nodes.get("start_node_id"),
         "nodes": updated_nodes,
-        "edges": edges  # Keep edges for backward compatibility
+        "edges": edges,  # Keep edges for backward compatibility
     }
 
 
@@ -195,9 +192,9 @@ def fix_template(db: Session, template: FlowTemplate) -> bool:
 
 def main():
     """Main execution."""
-    print("\n" + "="*70)
+    print("\n" + "=" * 70)
     print("Flow Template Fix Script")
-    print("="*70)
+    print("=" * 70)
     print("\nThis script converts flow templates from edge-based to next_node_id-based format.")
     print("This fixes the loop bug where flows repeat the same message.\n")
 
@@ -227,22 +224,23 @@ def main():
         # Commit all changes
         if fixed_count > 0:
             db.commit()
-            print("\n" + "="*70)
+            print("\n" + "=" * 70)
             print("SUMMARY")
-            print("="*70)
+            print("=" * 70)
             print(f"✅ Fixed: {fixed_count} templates")
             print(f"⏭️  Skipped: {skipped_count} templates (already correct)")
             print(f"\n✅ All changes committed to database!")
         else:
-            print("\n" + "="*70)
+            print("\n" + "=" * 70)
             print("SUMMARY")
-            print("="*70)
+            print("=" * 70)
             print(f"✅ All {len(templates)} templates are already correct!")
             print(f"No changes needed.")
 
     except Exception as e:
         print(f"\n❌ Error: {e}")
         import traceback
+
         traceback.print_exc()
         sys.exit(1)
     finally:

@@ -1,0 +1,18 @@
+{
+  "scenario": "48-version-not-found",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/versions/9910f38d-e86e-4fc9-9866-58561f0b4c70/restore",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "code": "version_not_found",
+      "message": "Version not found"
+    }
+  }
+}

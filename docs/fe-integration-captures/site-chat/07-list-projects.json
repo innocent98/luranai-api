@@ -1,0 +1,49 @@
+{
+  "scenario": "07-list-projects",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/projects",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "id": "65455bf7-a140-49d7-9cb3-a2a463bc4c2f",
+          "name": "A website for my home-cooking business in Lagos. We sell jol",
+          "slug": "a-website-for-my-home-cooking-business-i",
+          "status": "draft",
+          "draft_version_id": "cf3aeeea-7775-447e-9380-afdb3e9cf71c",
+          "draft_version_no": 1,
+          "published_version_id": null,
+          "published_version_no": null,
+          "has_unpublished_changes": false,
+          "public_url": null,
+          "published_at": null,
+          "plan_lapse": null,
+          "suspended_at": null,
+          "suspended_reason": null,
+          "created_at": "2026-12-21T08:47:53.156802+00:00",
+          "updated_at": "2026-12-21T08:47:53.361432+00:00",
+          "thread_count": 1,
+          "last_message_at": "2026-12-21T08:47:53.409740+00:00",
+          "active_job_id": null,
+          "pages": [
+            {
+              "path": "/",
+              "title": "Home"
+            },
+            {
+              "path": "/menu",
+              "title": "Menu"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

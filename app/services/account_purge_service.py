@@ -281,6 +281,7 @@ from app.db.models.site import (
     SiteReport,
     SiteVersion,
 )
+from app.db.models.site_chat import SiteBrief, SiteMessage, SiteThread
 from app.services.offering_media import destroy_assets
 from app.db.models.site_commerce import SiteOrder, SitePaymentSettings
 from app.site_builder.cleanup import queue_asset_deletions
@@ -410,7 +411,7 @@ class AccountPurgeService:
             self.db.execute(
                 select(SiteAsset.cloudinary_public_id).where(
                     SiteAsset.tenant_id == tenant_id,
-                    SiteAsset.source == AssetSource.UPLOAD,
+                    SiteAsset.source.in_((AssetSource.UPLOAD, AssetSource.GENERATED)),
                     SiteAsset.cloudinary_public_id.is_not(None),
                 )
             )
@@ -418,6 +419,10 @@ class AccountPurgeService:
             .all()
         )
         queue_asset_deletions(self.db, [a for a in site_assets if a])
+        # Chat history (the tenant's own words) goes first: messages point at versions and jobs.
+        self.db.execute(delete(SiteMessage).where(SiteMessage.tenant_id == tenant_id))
+        self.db.execute(delete(SiteThread).where(SiteThread.tenant_id == tenant_id))
+        self.db.execute(delete(SiteBrief).where(SiteBrief.tenant_id == tenant_id))
         self.db.execute(delete(SiteGenerationJob).where(SiteGenerationJob.tenant_id == tenant_id))
         for owned in self.db.execute(select(Site).where(Site.tenant_id == tenant_id)).scalars():
             retire_site_domains(

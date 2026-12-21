@@ -72,9 +72,9 @@ def main():
     offset = 0
     total = 0
     while True:
-        sessions = session.execute(
-            select(VisitorSession).offset(offset).limit(batch_size)
-        ).scalars().all()
+        sessions = (
+            session.execute(select(VisitorSession).offset(offset).limit(batch_size)).scalars().all()
+        )
         if not sessions:
             break
         for s in sessions:

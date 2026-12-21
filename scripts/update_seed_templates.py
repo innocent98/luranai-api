@@ -36,10 +36,7 @@ def convert_template_edges_to_next_node_id(template_data: dict) -> dict:
         if condition:
             if from_node not in conditional_edges:
                 conditional_edges[from_node] = []
-            conditional_edges[from_node].append({
-                "condition": condition,
-                "next_node_id": to_node
-            })
+            conditional_edges[from_node].append({"condition": condition, "next_node_id": to_node})
         else:
             edge_map[from_node] = to_node
 
@@ -78,7 +75,7 @@ def convert_template_edges_to_next_node_id(template_data: dict) -> dict:
             "id": node.get("id"),
             "type": node.get("type"),
             "config": config,
-            "position": node.get("position", {})
+            "position": node.get("position", {}),
         }
         updated_nodes.append(updated_node)
 
@@ -91,26 +88,26 @@ def main():
     """Main execution - read, fix, and write seed file."""
     seed_file = "scripts/seed_flow_templates.py"
 
-    print("="*70)
+    print("=" * 70)
     print("Updating seed_flow_templates.py")
-    print("="*70)
+    print("=" * 70)
     print()
 
     # Read the file
-    with open(seed_file, 'r') as f:
+    with open(seed_file, "r") as f:
         content = f.read()
 
     print(f"✅ Read {seed_file}")
 
     # Extract TEMPLATES array using regex
     # Find the TEMPLATES = [ ... ] section
-    match = re.search(r'TEMPLATES\s*=\s*\[(.*?)\n\]', content, re.DOTALL)
+    match = re.search(r"TEMPLATES\s*=\s*\[(.*?)\n\]", content, re.DOTALL)
 
     if not match:
         print("❌ Could not find TEMPLATES array in seed file")
         return
 
-    templates_str = '[' + match.group(1) + '\n]'
+    templates_str = "[" + match.group(1) + "\n]"
 
     # Parse templates (this is tricky because it's Python code, not JSON)
     # We'll use ast.literal_eval to safely parse the Python data structure
@@ -141,27 +138,23 @@ def main():
 
     # Replace in original content
     new_content = re.sub(
-        r'TEMPLATES\s*=\s*\[.*?\n\]',
-        fixed_templates_str,
-        content,
-        count=1,
-        flags=re.DOTALL
+        r"TEMPLATES\s*=\s*\[.*?\n\]", fixed_templates_str, content, count=1, flags=re.DOTALL
     )
 
     # Write back to file
     backup_file = seed_file + ".backup"
-    with open(backup_file, 'w') as f:
+    with open(backup_file, "w") as f:
         f.write(content)
     print(f"✅ Created backup: {backup_file}")
 
-    with open(seed_file, 'w') as f:
+    with open(seed_file, "w") as f:
         f.write(new_content)
     print(f"✅ Updated {seed_file}")
 
     print()
-    print("="*70)
+    print("=" * 70)
     print("✅ DONE - Seed file updated successfully!")
-    print("="*70)
+    print("=" * 70)
     print()
     print("Next steps:")
     print("1. Review the changes in scripts/seed_flow_templates.py")

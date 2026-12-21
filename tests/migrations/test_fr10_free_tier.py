@@ -26,7 +26,7 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__
 _MIGRATION = os.path.join(_ROOT, "alembic", "versions", "fr10_free_tier.py")
 REV = "fr10_free_tier"
 PRIOR = "explore_b2_reactions"
-# Capability columns added by later migrations (sb20: the Site Builder). fr10 froze the Free row
+# Capability columns added by later migrations (sb20, sb27: the Site Builder). fr10 froze the Free row
 # before they existed, so everything below compares only what fr10 itself owns.
 LATER_FIELDS = frozenset(
     {
@@ -36,6 +36,8 @@ LATER_FIELDS = frozenset(
         "can_publish_site",
         "can_use_custom_domain",
         "can_export_site",
+        "max_site_credits_per_month",
+        "max_site_ai_images_per_month",
     }
 )
 FREE_CATALOG = {

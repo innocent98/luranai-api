@@ -214,11 +214,21 @@ def main() -> int:
         cap, "a", {"max_knowledge_sources": 50, "can_upload_knowledge": True}
     )
 
-    cap.call("onboarding-fresh", "Brand-new tenant: nothing done.", "GET", "/tenant/onboarding", token=tok)
+    cap.call(
+        "onboarding-fresh",
+        "Brand-new tenant: nothing done.",
+        "GET",
+        "/tenant/onboarding",
+        token=tok,
+    )
 
     print("== upload traps")
     for scenario, text, note in (
-        ("text-upload-too-short", "hello", "Below the 20 character minimum: 422, NO source created."),
+        (
+            "text-upload-too-short",
+            "hello",
+            "Below the 20 character minimum: 422, NO source created.",
+        ),
         ("text-upload-empty", "   ", "Whitespace only: same code."),
         ("text-upload-no-letters", "-" * 40, "Long enough but nothing readable."),
     ):
@@ -286,9 +296,21 @@ def main() -> int:
             "source_type": "faq",
         },
     )
-    cap.call("sources-list", "Source list with chunk counts.", "GET", f"/knowledge/tenants/{tid}/sources", token=tok)
+    cap.call(
+        "sources-list",
+        "Source list with chunk counts.",
+        "GET",
+        f"/knowledge/tenants/{tid}/sources",
+        token=tok,
+    )
     faq_id = r.json()["id"]
-    cap.call("source-chunks", "The four topical chunks.", "GET", f"/knowledge/sources/{faq_id}/chunks", token=tok)
+    cap.call(
+        "source-chunks",
+        "The four topical chunks.",
+        "GET",
+        f"/knowledge/sources/{faq_id}/chunks",
+        token=tok,
+    )
 
     print("== file uploads (worker)")
     r = cap.call(
@@ -301,7 +323,10 @@ def main() -> int:
         data={"tenant_id": tid, "source_type": "faq"},
     )
     wait_job(
-        cap, tok, r.json()["job_id"], "job-failed-document-too-short",
+        cap,
+        tok,
+        r.json()["job_id"],
+        "job-failed-document-too-short",
         "Job status exposes failure_reason; no source was created.",
     )
     r = cap.call(
@@ -313,7 +338,13 @@ def main() -> int:
         files={"file": ("menu.txt", BAKERY_FAQ.encode(), "text/plain")},
         data={"tenant_id": tid, "source_type": "faq"},
     )
-    wait_job(cap, tok, r.json()["job_id"], "job-completed", "Completed job: result_data, failure_reason null.")
+    wait_job(
+        cap,
+        tok,
+        r.json()["job_id"],
+        "job-completed",
+        "Completed job: result_data, failure_reason null.",
+    )
     cap.call(
         "file-upload-no-text",
         "Nothing readable at all (e.g. a scanned PDF): rejected immediately, no job.",
@@ -326,8 +357,13 @@ def main() -> int:
 
     print("== widget seen")
     r = cap.call(
-        "api-key-create", "setup", "POST", "/api-keys", token=tok,
-        json_body={"name": "capture key", "key_type": "public"}, capture=False,
+        "api-key-create",
+        "setup",
+        "POST",
+        "/api-keys",
+        token=tok,
+        json_body={"name": "capture key", "key_type": "public"},
+        capture=False,
     )
     assert r.status_code == 201, r.text
     key = r.json()["full_key"]
@@ -335,22 +371,47 @@ def main() -> int:
     cap.call(
         "widget-config-from-dashboard-origin",
         "Luran's own origin (FRONTEND_URL) is ignored: nothing recorded.",
-        "GET", cfg_path, api_key=key, headers={"Origin": args.dashboard_origin},
+        "GET",
+        cfg_path,
+        api_key=key,
+        headers={"Origin": args.dashboard_origin},
     )
-    cap.call("onboarding-widget-not-seen", "Still not seen.", "GET", "/tenant/onboarding", token=tok)
+    cap.call(
+        "onboarding-widget-not-seen", "Still not seen.", "GET", "/tenant/onboarding", token=tok
+    )
     cap.call(
         "widget-config-from-customer-site",
         "Origin has a port, path and query on purpose: only the hostname is stored.",
-        "GET", cfg_path, api_key=key,
-        headers={"Origin": "https://demo-bakery.example.com:8443", "Referer": "https://demo-bakery.example.com/order?email=x@y.z"},
+        "GET",
+        cfg_path,
+        api_key=key,
+        headers={
+            "Origin": "https://demo-bakery.example.com:8443",
+            "Referer": "https://demo-bakery.example.com/order?email=x@y.z",
+        },
     )
-    cap.call("onboarding-widget-seen", "widget.done, hostname only.", "GET", "/tenant/onboarding", token=tok)
+    cap.call(
+        "onboarding-widget-seen",
+        "widget.done, hostname only.",
+        "GET",
+        "/tenant/onboarding",
+        token=tok,
+    )
     cap.call(
         "widget-config-second-site-within-10-min",
         "Throttled: a second fetch inside 10 minutes writes nothing.",
-        "GET", cfg_path, api_key=key, headers={"Origin": "https://other-site.example.org"},
+        "GET",
+        cfg_path,
+        api_key=key,
+        headers={"Origin": "https://other-site.example.org"},
     )
-    cap.call("onboarding-widget-throttled", "last_seen_at / host unchanged.", "GET", "/tenant/onboarding", token=tok)
+    cap.call(
+        "onboarding-widget-throttled",
+        "last_seen_at / host unchanged.",
+        "GET",
+        "/tenant/onboarding",
+        token=tok,
+    )
 
     print("== test conversation")
     r = cap.call(
@@ -367,16 +428,22 @@ def main() -> int:
     cap.call("onboarding-all-done", "All three steps done.", "GET", "/tenant/onboarding", token=tok)
 
     print("== tenant isolation")
-    tid_b, tok_b = register_and_login(cap, "b", {"max_knowledge_sources": 5, "can_upload_knowledge": True})
+    tid_b, tok_b = register_and_login(
+        cap, "b", {"max_knowledge_sources": 5, "can_upload_knowledge": True}
+    )
     cap.call(
         "onboarding-other-tenant-sees-only-itself",
         "Tenant B, same moment: zeros. Tenant A's activity is invisible to B.",
-        "GET", "/tenant/onboarding", token=tok_b,
+        "GET",
+        "/tenant/onboarding",
+        token=tok_b,
     )
     cap.call(
         "upload-into-other-tenant-forbidden",
         "B uploading into A's tenant id is refused.",
-        "POST", "/knowledge/upload", token=tok_b,
+        "POST",
+        "/knowledge/upload",
+        token=tok_b,
         json_body={"tenant_id": tid, "document_name": "x", "document_text": "x" * 40},
     )
     cap.call("onboarding-no-auth", "No token.", "GET", "/tenant/onboarding")
@@ -400,7 +467,9 @@ def main() -> int:
     cap.call(
         "onboarding-active-source-without-vectors",
         "Simulated pre-fix row (inserted directly): ACTIVE but nothing in the vector store.",
-        "GET", "/tenant/onboarding", token=tok_b,
+        "GET",
+        "/tenant/onboarding",
+        token=tok_b,
     )
 
     if args.qdrant_container:
@@ -410,14 +479,28 @@ def main() -> int:
             cap.call(
                 "text-upload-vector-store-down",
                 "Qdrant unreachable: 503, source is kept as FAILED with a reason.",
-                "POST", "/knowledge/upload", token=tok,
-                json_body={"tenant_id": tid, "document_name": "during-outage", "document_text": BAKERY_FAQ},
+                "POST",
+                "/knowledge/upload",
+                token=tok,
+                json_body={
+                    "tenant_id": tid,
+                    "document_name": "during-outage",
+                    "document_text": BAKERY_FAQ,
+                },
             )
-            cap.call("sources-list-with-failed", "The failed source shows failure_reason.", "GET", f"/knowledge/tenants/{tid}/sources", token=tok)
+            cap.call(
+                "sources-list-with-failed",
+                "The failed source shows failure_reason.",
+                "GET",
+                f"/knowledge/tenants/{tid}/sources",
+                token=tok,
+            )
             cap.call(
                 "onboarding-vector-store-down",
                 "Cannot verify the vectors: knowledge is NOT claimed done (no 500).",
-                "GET", "/tenant/onboarding", token=tok,
+                "GET",
+                "/tenant/onboarding",
+                token=tok,
             )
         finally:
             docker("start", args.qdrant_container)
@@ -429,10 +512,19 @@ def main() -> int:
         cap.call(
             "text-upload-embedding-failed",
             "Embeddings unavailable: 502, source kept as FAILED with a reason.",
-            "POST", "/knowledge/upload", token=tok, api=bad_api,
+            "POST",
+            "/knowledge/upload",
+            token=tok,
+            api=bad_api,
             json_body={"tenant_id": tid, "document_name": "bad-embed", "document_text": BAKERY_FAQ},
         )
-        cap.call("sources-list-embedding-failed", "Listing shows failure_reason.", "GET", f"/knowledge/tenants/{tid}/sources", token=tok)
+        cap.call(
+            "sources-list-embedding-failed",
+            "Listing shows failure_reason.",
+            "GET",
+            f"/knowledge/tenants/{tid}/sources",
+            token=tok,
+        )
 
     print("== failed sources do not consume the plan cap")
     db = SessionLocal()
@@ -440,9 +532,13 @@ def main() -> int:
 
     from app.db.models.tenant import TenantCapabilities
 
-    caps_row = db.execute(select(TenantCapabilities).where(TenantCapabilities.tenant_id == uuid.UUID(tid))).scalar_one()
+    caps_row = db.execute(
+        select(TenantCapabilities).where(TenantCapabilities.tenant_id == uuid.UUID(tid))
+    ).scalar_one()
     active_or_processing = db.execute(
-        text("SELECT count(*) FROM knowledge_sources WHERE tenant_id=:t AND status IN ('ACTIVE','PROCESSING')"),
+        text(
+            "SELECT count(*) FROM knowledge_sources WHERE tenant_id=:t AND status IN ('ACTIVE','PROCESSING')"
+        ),
         {"t": tid},
     ).scalar()
     caps_row.max_knowledge_sources = active_or_processing  # cap == exactly the live sources
@@ -451,13 +547,17 @@ def main() -> int:
     cap.call(
         "file-upload-at-cap",
         "At the cap with FAILED sources present: a new file is refused (cap counts live sources only).",
-        "POST", "/knowledge/upload-file", token=tok,
+        "POST",
+        "/knowledge/upload-file",
+        token=tok,
         files={"file": ("one-more.txt", BAKERY_FAQ.encode(), "text/plain")},
         data={"tenant_id": tid, "source_type": "faq"},
     )
 
     print("== consent copy")
-    cap.call("whatsapp-consent", "New approved copy and version.", "GET", "/whatsapp/consent", token=tok)
+    cap.call(
+        "whatsapp-consent", "New approved copy and version.", "GET", "/whatsapp/consent", token=tok
+    )
     print(f"\nwrote {_counter['n']} captures to {OUT}")
     return 0
 

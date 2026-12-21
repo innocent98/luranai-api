@@ -3,7 +3,7 @@
   "contract_draft": true,
   "real_capture": false,
   "method": "GET",
-  "path": "/api/v1/jobs/0d0d0d0d-0000-4000-8000-000000000001",
+  "path": "/api/v1/jobs/0d0d0d0d-0000-4000-8000-000000000001/status",
   "status": 200,
   "model": "Envelope[JobOut]",
   "request": {

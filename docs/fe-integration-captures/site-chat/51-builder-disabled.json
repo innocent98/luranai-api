@@ -1,0 +1,18 @@
+{
+  "scenario": "51-builder-disabled",
+  "note": "The kill switch answers before authentication.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/projects",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "response": {
+    "status": 503,
+    "body": {
+      "code": "site_builder_disabled",
+      "message": "The website builder is not available yet."
+    }
+  }
+}

@@ -3,7 +3,7 @@
   "contract_draft": true,
   "real_capture": false,
   "method": "GET",
-  "path": "/api/v1/jobs/0d0d0d0d-0000-4000-8000-000000000099",
+  "path": "/api/v1/jobs/0d0d0d0d-0000-4000-8000-000000000099/status",
   "status": 404,
   "model": "ErrorBody",
   "request": {

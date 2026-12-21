@@ -76,6 +76,7 @@ class SiteJobKind(str, enum.Enum):
     GENERATE = "generate"
     EDIT = "edit"
     QA = "qa"
+    IMAGE = "image"  # an AI picture for a slot (chat-first builder)
 
 
 class SiteJobStatus(str, enum.Enum):
@@ -116,6 +117,7 @@ class AssetSource(str, enum.Enum):
     UPLOAD = "upload"
     OFFERING = "offering"
     ILLUSTRATION = "illustration"
+    GENERATED = "generated"  # an AI picture (chat-first builder)
 
 
 class ReportReason(str, enum.Enum):
@@ -234,7 +236,9 @@ class SiteVersion(Base, UUIDMixin):
     # The parts-runtime build a PUBLISHED bundle version loads; NULL on drafts.
     parts_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     # The head this version was made on (the stale-edit check); `message_id` is the chat message that
-    # caused it (filled by the chat API; no foreign key until that table exists).
+    # caused it (the chat API fills it). It carries NO ForeignKey in the model on purpose: the FK to
+    # `site_messages` (ON DELETE SET NULL) is added by migration sb27_site_chat, and declaring it here
+    # made `create_all` of `site_versions` alone (older migration tests do that) fail on a missing table.
     base_version_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("site_versions.id", ondelete="SET NULL"), nullable=True
     )

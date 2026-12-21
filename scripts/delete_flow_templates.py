@@ -11,6 +11,7 @@ from app.db.session import SessionLocal
 from app.db.models.flow import FlowTemplate
 from sqlalchemy import delete
 
+
 def delete_all_templates():
     """Delete all flow templates from database."""
     db = SessionLocal()
@@ -30,6 +31,7 @@ def delete_all_templates():
         raise
     finally:
         db.close()
+
 
 if __name__ == "__main__":
     delete_all_templates()

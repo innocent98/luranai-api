@@ -1,0 +1,29 @@
+{
+  "scenario": "05-create-project-credits-exhausted",
+  "note": "This tenant's allowance was set to 1 credit for the capture; one scripted build spent 2.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/projects",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>",
+      "Idempotency-Key": "capture-x2-60056183"
+    },
+    "body": {
+      "prompt": "A website for my home-cooking business in Lagos. We sell jollof rice and puff puff."
+    }
+  },
+  "response": {
+    "status": 402,
+    "body": {
+      "code": "credits_exhausted",
+      "message": "You have used all of this month's website credits.",
+      "allowance": 1,
+      "spent": 2,
+      "remaining": 0,
+      "resets_at": "2027-01-01T00:00:00+00:00",
+      "subscription_tier": "professional",
+      "upgrade_tier": "growth",
+      "upgrade_url": "/dashboard/billing"
+    }
+  }
+}

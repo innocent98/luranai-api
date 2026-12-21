@@ -1,0 +1,23 @@
+{
+  "scenario": "49-slot-not-found",
+  "note": "",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/slots/not-a-slot",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    },
+    "body": {
+      "kind": "upload",
+      "ref": "fa64ffdd-de4c-407b-b7e3-76f7aa174f0c",
+      "alt": "x"
+    }
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "code": "slot_not_found",
+      "message": "That image place is not on your website."
+    }
+  }
+}

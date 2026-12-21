@@ -203,6 +203,7 @@ class Settings(BaseSettings):
     CLOUDINARY_PLATFORM_EMAIL_FOLDER: str = "luran/platform_email_images"
     CLOUDINARY_CHAT_FOLDER: str = "luran/chat_images"
     CLOUDINARY_OFFERINGS_FOLDER: str = "luran/offerings"
+    CLOUDINARY_SITES_FOLDER: str = "luran/sites"
 
     # Chat attachment retention (screen recording spec SR-D5) + video limits (SR-D10)
     ATTACHMENT_RETENTION_DAYS: int = 30
@@ -499,6 +500,22 @@ class Settings(BaseSettings):
     # and declined (unsupported, clarify, no change). Both are free for the tenant, so both are capped.
     SITE_BUILDER_MONTHLY_FAILED_EDITS_CAP: int = 30
     SITE_BUILDER_MONTHLY_DECLINED_EDITS_CAP: int = 200
+    # Chat-first builder credits: one credit is this many US dollars of measured model cost (a job
+    # costs ceil(cost_usd / SITE_CREDIT_USD) credits; a failed job costs none). The per-plan monthly
+    # allowances are `max_site_credits_per_month`. Set from the model comparison (owner's call).
+    SITE_CREDIT_USD: float = 0.01
+    # AI pictures for image slots. OFF until the owner picks a provider and a monthly cap per plan
+    # (`max_site_ai_images_per_month`); while off, the endpoint answers 403 `ai_images_disabled` and the
+    # dashboard hides the button. `SITE_AI_IMAGE_COST_USD` is what one picture is recorded as costing
+    # (the credit price follows from it).
+    SITE_AI_IMAGES_ENABLED: bool = False
+    SITE_AI_IMAGE_PROVIDER: str = "openai"
+    SITE_AI_IMAGE_MODEL: str = ""
+    SITE_AI_IMAGE_SIZE: str = "1024x1024"
+    SITE_AI_IMAGE_COST_USD: float = 0.04
+    # Customer uploads into a project (stream S4): one file's size and how many a project may keep.
+    SITE_UPLOAD_MAX_MB: int = 10
+    SITE_UPLOAD_MAX_PER_PROJECT: int = 100
     ANTHROPIC_API_KEY: str | None = None
 
     # Knowledge Writer (AI interview that drafts a knowledge document). The caps are per message,

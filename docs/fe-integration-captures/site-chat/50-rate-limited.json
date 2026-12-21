@@ -1,0 +1,26 @@
+{
+  "scenario": "50-rate-limited",
+  "note": "The same request sent 11 times in a minute; the replays count toward the limit.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/threads/9d99be71-4f14-4f1c-aec5-90bb7f910462/messages",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>",
+      "Idempotency-Key": "capture-rate-0001"
+    },
+    "body": {
+      "text": "x"
+    }
+  },
+  "response": {
+    "status": 429,
+    "body": {
+      "code": "rate_limited",
+      "message": "Too many edit requests. Try again in a minute.",
+      "retry_after_seconds": 60
+    },
+    "headers": {
+      "retry-after": "60"
+    }
+  }
+}

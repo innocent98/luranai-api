@@ -35,18 +35,18 @@ def fix_self_referencing_nodes(nodes: list) -> tuple[list, list]:
     fixed_nodes = []
 
     for node in nodes:
-        node_id = node.get('id')
-        config = node.get('config', {})
-        next_node_id = config.get('next_node_id')
+        node_id = node.get("id")
+        config = node.get("config", {})
+        next_node_id = config.get("next_node_id")
 
         # Check for self-reference
         if next_node_id == node_id:
             # Remove self-reference (let flow end)
             config_copy = config.copy()
-            del config_copy['next_node_id']
+            del config_copy["next_node_id"]
 
             node_copy = node.copy()
-            node_copy['config'] = config_copy
+            node_copy["config"] = config_copy
 
             fixed_nodes.append(node_copy)
             fixes.append(f"Removed self-reference from node '{node_id}'")
@@ -69,19 +69,11 @@ def suggest_question_node_addition(nodes: list, start_node_id: str) -> dict:
         "config": {
             "question": "What would you like to know?",
             "options": [
-                {
-                    "label": "General information",
-                    "value": "general",
-                    "next_node_id": "end"
-                },
-                {
-                    "label": "Something else",
-                    "value": "other",
-                    "next_node_id": "end"
-                }
-            ]
+                {"label": "General information", "value": "general", "next_node_id": "end"},
+                {"label": "Something else", "value": "other", "next_node_id": "end"},
+            ],
         },
-        "position": {"x": 200, "y": 100}
+        "position": {"x": 200, "y": 100},
     }
 
 
@@ -101,18 +93,18 @@ def fix_flow(db: Session, flow_id: UUID, dry_run: bool = True):
         print(f"❌ Flow with ID {flow_id} not found")
         return
 
-    print("\n" + "="*70)
+    print("\n" + "=" * 70)
     print(f"🔧 Analyzing Flow: {flow.name}")
     print(f"   ID: {flow.id}")
-    print("="*70 + "\n")
+    print("=" * 70 + "\n")
 
     if not flow.nodes:
         print("❌ ERROR: No nodes configured in this flow!")
         return
 
-    nodes = flow.nodes.get('nodes', [])
-    start_node_id = flow.nodes.get('start_node_id')
-    edges = flow.nodes.get('edges', [])
+    nodes = flow.nodes.get("nodes", [])
+    start_node_id = flow.nodes.get("start_node_id")
+    edges = flow.nodes.get("edges", [])
 
     print(f"Current configuration:")
     print(f"  - Start Node: {start_node_id}")
@@ -128,13 +120,13 @@ def fix_flow(db: Session, flow_id: UUID, dry_run: bool = True):
     all_fixes.extend(fixes)
 
     # Fix 2: Check if start node needs next_node_id
-    start_node = next((n for n in fixed_nodes if n.get('id') == start_node_id), None)
+    start_node = next((n for n in fixed_nodes if n.get("id") == start_node_id), None)
     if start_node:
-        config = start_node.get('config', {})
-        node_type = start_node.get('type')
-        next_node_id = config.get('next_node_id')
+        config = start_node.get("config", {})
+        node_type = start_node.get("type")
+        next_node_id = config.get("next_node_id")
 
-        if node_type == 'message' and not next_node_id:
+        if node_type == "message" and not next_node_id:
             # Start message node has no next node - suggest adding question
             suggestions.append(
                 "Start MESSAGE node has no next_node_id. "
@@ -142,17 +134,17 @@ def fix_flow(db: Session, flow_id: UUID, dry_run: bool = True):
             )
 
             # Check if there's already a question node
-            question_nodes = [n for n in fixed_nodes if n.get('type') == 'question']
+            question_nodes = [n for n in fixed_nodes if n.get("type") == "question"]
 
             if question_nodes:
                 # Use existing question node
                 first_question = question_nodes[0]
-                question_id = first_question.get('id')
+                question_id = first_question.get("id")
 
                 # Update start node to point to question
                 for node in fixed_nodes:
-                    if node.get('id') == start_node_id:
-                        node['config']['next_node_id'] = question_id
+                    if node.get("id") == start_node_id:
+                        node["config"]["next_node_id"] = question_id
                         all_fixes.append(
                             f"Updated start node to point to existing question node '{question_id}'"
                         )
@@ -165,9 +157,9 @@ def fix_flow(db: Session, flow_id: UUID, dry_run: bool = True):
                 )
 
     # Print results
-    print("\n" + "="*70)
+    print("\n" + "=" * 70)
     print("FIXES APPLIED" if not dry_run else "FIXES TO BE APPLIED")
-    print("="*70 + "\n")
+    print("=" * 70 + "\n")
 
     if all_fixes:
         for fix in all_fixes:
@@ -176,21 +168,21 @@ def fix_flow(db: Session, flow_id: UUID, dry_run: bool = True):
         print("No automatic fixes needed.")
 
     if suggestions:
-        print("\n" + "="*70)
+        print("\n" + "=" * 70)
         print("SUGGESTIONS")
-        print("="*70 + "\n")
+        print("=" * 70 + "\n")
         for suggestion in suggestions:
             print(f"💡 {suggestion}")
 
     # Show what changed
     if all_fixes:
-        print("\n" + "="*70)
+        print("\n" + "=" * 70)
         print("BEFORE vs AFTER")
-        print("="*70 + "\n")
+        print("=" * 70 + "\n")
 
         for node in nodes:
-            node_id = node.get('id')
-            fixed_node = next((n for n in fixed_nodes if n.get('id') == node_id), None)
+            node_id = node.get("id")
+            fixed_node = next((n for n in fixed_nodes if n.get("id") == node_id), None)
 
             if fixed_node and node != fixed_node:
                 print(f"Node: {node_id}")
@@ -200,20 +192,20 @@ def fix_flow(db: Session, flow_id: UUID, dry_run: bool = True):
 
     # Save changes if not dry run
     if not dry_run and (all_fixes or suggestions):
-        print("\n" + "="*70)
+        print("\n" + "=" * 70)
         print("SAVING CHANGES")
-        print("="*70 + "\n")
+        print("=" * 70 + "\n")
 
         # Update flow nodes
-        flow.nodes['nodes'] = fixed_nodes
+        flow.nodes["nodes"] = fixed_nodes
         db.commit()
 
         print("✅ Changes saved to database!")
         print(f"\nUpdated flow: {flow.name} (ID: {flow.id})")
     elif dry_run:
-        print("\n" + "="*70)
+        print("\n" + "=" * 70)
         print("DRY RUN - No changes saved")
-        print("="*70)
+        print("=" * 70)
         print("\nTo apply these fixes, run with --apply flag:")
         print(f"python scripts/fix_flow_loop.py --flow-id {flow_id} --apply")
 
@@ -222,24 +214,10 @@ def fix_flow(db: Session, flow_id: UUID, dry_run: bool = True):
 
 def main():
     """Main execution."""
-    parser = argparse.ArgumentParser(
-        description="Fix flow loop issues"
-    )
-    parser.add_argument(
-        "--flow-id",
-        help="Flow ID to fix",
-        default=None
-    )
-    parser.add_argument(
-        "--flow-name",
-        help="Flow name to fix (partial match)",
-        default=None
-    )
-    parser.add_argument(
-        "--apply",
-        action="store_true",
-        help="Apply fixes (default is dry-run)"
-    )
+    parser = argparse.ArgumentParser(description="Fix flow loop issues")
+    parser.add_argument("--flow-id", help="Flow ID to fix", default=None)
+    parser.add_argument("--flow-name", help="Flow name to fix (partial match)", default=None)
+    parser.add_argument("--apply", action="store_true", help="Apply fixes (default is dry-run)")
 
     args = parser.parse_args()
 
@@ -256,7 +234,7 @@ def main():
             fix_flow(db, flow_id, dry_run=not args.apply)
         else:
             # Find flow by name
-            stmt = select(Flow).where(Flow.name.ilike(f'%{args.flow_name}%'))
+            stmt = select(Flow).where(Flow.name.ilike(f"%{args.flow_name}%"))
             flows = db.execute(stmt).scalars().all()
 
             if not flows:
@@ -274,6 +252,7 @@ def main():
     except Exception as e:
         print(f"\n❌ Error: {e}")
         import traceback
+
         traceback.print_exc()
         sys.exit(1)
     finally:

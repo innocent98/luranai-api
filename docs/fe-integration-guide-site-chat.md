@@ -1,14 +1,16 @@
 # FE integration guide: Site Builder chat API (projects, threads, messages, history, images, credits)
 
-> **CONTRACT DRAFT, real captures pending.** Every body below is a **placeholder** copied from
-> `tests/site_builder/fixtures/chat_api/*.json`, a file validated against the Pydantic models in
-> `app/schemas/site_chat.py` (so the *shape* is checked by a test) but **never returned by a running server**.
-> Ids start `0a0a0a0a-`, `0b0b0b0b-` ... and timestamps are in 2099 on purpose: if you see one of those in a real
-> response, something is wrong. The backend routes do not exist yet (stream S4 tasks T2 to T8); this document and the
-> OpenAPI file `docs/openapi/site-chat.openapi.json` exist so the dashboard chat builder (stream S5) can be built and
-> mocked now. When the routes ship, this guide is rewritten from real captures and each row of the verification
-> table (section 11) flips from `DRAFT` to `LIVE`. Until then, build against the shapes, not against the exact
-> copy of the `message` strings.
+> **Verified live, with stand-ins.** Every body below was captured from a running API (real routing, auth, Postgres, the
+> credits ledger, Redis event streams and the SSE endpoint), by `scripts/capture_site_chat.py`, and is copied verbatim from
+> `docs/fe-integration-captures/site-chat/*.json`. Re-run the script to re-derive any of it.
+> **Three things were not real**, and each capture says so in its note: (1) the **generation engine** (stream S3) does not exist
+> yet, so the captures use a *scripted* engine behind the `JobRunner` seam (it plays the contract's events and saves a real
+> version, but the text and sections are scripted, not model output) and the shipped default stub (`engine_unavailable`);
+> (2) **Cloudinary** and (3) the **picture model** are stubbed (no network). Plan numbers and credit prices are
+> **provisional** (the owner sets them), so do not hard-code any number you see here.
+> The placeholder fixtures in `tests/site_builder/fixtures/chat_api/` (ids from `0a0a0a0a-`, timestamps in 2099) are the
+> mock data for the dashboard's tests; they are validated against the same models as the captures. Section 11 says how far
+> to trust each part.
 
 **Audience:** the dashboard team. **Backend branch:** `feature/site-chat-api`. **Design:**
 `docs/superpowers/specs/2026-12-20-site-builder-chat-first-design.md` (sections 5.1, 5.4, 5.7, 6.1).
@@ -65,51 +67,31 @@ GET  /credits                           -> the meter at the top
 
 ## 4. Endpoints
 
-Every endpoint section starts with who may call it and ends with the fixtures it is built from. Each says **contract
-draft, real captures pending** because that is the honest state today.
+Every endpoint section starts with who may call it and shows live captures. The line `Fixtures:` under each names the
+placeholder mock files for the same routes.
 
 ### GET /api/v1/projects
 
-*contract draft, real captures pending.* Any staff role. Lists the tenant's projects, **most recent activity first**.
+*verified live.* Any staff role. Lists the tenant's projects, **most recent activity first**.
 Not paged (a plan allows a handful). For the "2 of 3 websites" counter use the existing `GET /api/v1/sites/usage`
 (`data.sites.used` / `data.sites.limit`; `limit: null` means unlimited).
 
-*Fixture `07-list-projects.json` (placeholder)*
+*Live capture `07-list-projects.json`*
 
 ```
 GET /api/v1/projects
+Cookie: access_token=<placeholder-jwt>
 
 HTTP 200
 {
   "data": [
     {
-      "id": "0a0a0a0a-0000-4000-8000-000000000001",
-      "name": "Placeholder Bakery",
-      "slug": "placeholder-bakery",
-      "status": "published",
-      "draft_version_id": "0e0e0e0e-0000-4000-8000-000000000002",
-      "draft_version_no": 2,
-      "published_version_id": "0e0e0e0e-0000-4000-8000-000000000002",
-      "published_version_no": 2,
-      "has_unpublished_changes": false,
-      "public_url": "https://placeholder-bakery.sites.example.test",
-      "published_at": "2099-01-15T09:01:30+00:00",
-      "plan_lapse": null,
-      "suspended_at": null,
-      "suspended_reason": null,
-      "created_at": "2099-01-15T09:00:00+00:00",
-      "updated_at": "2099-01-15T09:01:30+00:00",
-      "thread_count": 1,
-      "last_message_at": "2099-01-15T09:01:30+00:00",
-      "active_job_id": null
-    },
-    {
-      "id": "0a0a0a0a-0000-4000-8000-000000000002",
-      "name": "Placeholder Portfolio",
-      "slug": "placeholder-portfolio",
+      "id": "65455bf7-a140-49d7-9cb3-a2a463bc4c2f",
+      "name": "A website for my home-cooking business in Lagos. We sell jol",
+      "slug": "a-website-for-my-home-cooking-business-i",
       "status": "draft",
-      "draft_version_id": null,
-      "draft_version_no": null,
+      "draft_version_id": "cf3aeeea-7775-447e-9380-afdb3e9cf71c",
+      "draft_version_no": 1,
       "published_version_id": null,
       "published_version_no": null,
       "has_unpublished_changes": false,
@@ -118,143 +100,161 @@ HTTP 200
       "plan_lapse": null,
       "suspended_at": null,
       "suspended_reason": null,
-      "created_at": "2099-01-15T09:00:00+00:00",
-      "updated_at": "2099-01-15T09:01:30+00:00",
-      "thread_count": 0,
-      "last_message_at": null,
-      "active_job_id": null
+      "created_at": "2026-12-21T08:47:53.156802+00:00",
+      "updated_at": "2026-12-21T08:47:53.361432+00:00",
+      "thread_count": 1,
+      "last_message_at": "2026-12-21T08:47:53.409740+00:00",
+      "active_job_id": null,
+      "pages": [
+        {
+          "path": "/",
+          "title": "Home"
+        },
+        {
+          "path": "/menu",
+          "title": "Menu"
+        }
+      ]
     }
   ]
 }
 ```
 
-> Newest activity first. Not paged: a plan allows at most a few projects. For "2 of 3" use GET /api/v1/sites/usage (unchanged).
-
-`ProjectOut` carries the `/sites` fields **flat** (`draft_version_id`, `published_version_id`, ...) plus three chat
-fields: `thread_count`, `last_message_at`, `active_job_id`. A project with no build yet has `draft_version_id: null`.
+`ProjectOut` carries the `/sites` fields **flat** (`draft_version_id`, `published_version_id`, ...) plus four chat
+fields: `thread_count`, `last_message_at`, `active_job_id` and `pages`. A project with no build yet has `draft_version_id: null` and
+`pages: []`. **`pages` is `[{path, title}]` of the current head, in the site's order** (read it again after every
+`version_saved`: an edit can add or remove a page); use `path` as the preview's `path` (below) for the page picker.
 Fixtures: `07-list-projects.json`, `43-unauthenticated.json`, `51-builder-disabled.json`.
 
 ### POST /api/v1/projects
 
-*contract draft, real captures pending.* Tenant admin. Needs `Idempotency-Key`. Creates the project (the `sites` row),
+*verified live.* Tenant admin. Needs `Idempotency-Key`. Creates the project (the `sites` row),
 its first thread, saves the prompt as the first user message and starts the build job, all in one call.
 `prompt` is 1 to 4000 characters. A thin prompt is fine: the AI builds with sensible assumptions and says so in its
 reply. **The project's `name` starts as a short title taken from the prompt and the build may rename it** once the AI
 knows the business name: refresh the project when the job is done.
 
-*Fixture `01-create-project.json` (placeholder)*
+*Live capture `01-create-project.json`*
 
 ```
 POST /api/v1/projects
-Idempotency-Key: placeholder-key-0001
+Cookie: access_token=<placeholder-jwt>
+Idempotency-Key: capture-create-8a8ba93c
 {
-  "prompt": "I run a bakery in Lagos. Build me a store site."
+  "prompt": "A website for my home-cooking business in Lagos. We sell jollof rice and puff puff."
 }
 
 HTTP 202
 {
   "data": {
-    "site_id": "0a0a0a0a-0000-4000-8000-000000000001",
-    "thread_id": "0b0b0b0b-0000-4000-8000-000000000001",
-    "job_id": "0d0d0d0d-0000-4000-8000-000000000001",
-    "message_id": "0c0c0c0c-0000-4000-8000-000000000001"
+    "site_id": "65455bf7-a140-49d7-9cb3-a2a463bc4c2f",
+    "thread_id": "9d99be71-4f14-4f1c-aec5-90bb7f910462",
+    "job_id": "e6415e81-9fd8-4bd5-a560-d310a9e98845",
+    "message_id": "65f74658-b14c-45c8-9fd1-95431eb8c05a"
   }
 }
 ```
 
-> First prompt. 202: the build runs as a job; open GET /jobs/{job_id}/events.
+> HoldingRunner: the job is accepted and left queued. The engine is a scripted stand-in (stream S3 is not built yet); the shape is the contract's.
 
 A replay of the same key and body returns **200** with the same ids:
 
-*Fixture `02-create-project-replay.json` (placeholder)*
+*Live capture `02-create-project-replay.json`*
 
 ```
 POST /api/v1/projects
-Idempotency-Key: placeholder-key-0001
+Cookie: access_token=<placeholder-jwt>
+Idempotency-Key: capture-create-8a8ba93c
 {
-  "prompt": "I run a bakery in Lagos. Build me a store site."
+  "prompt": "A website for my home-cooking business in Lagos. We sell jollof rice and puff puff."
 }
 
 HTTP 200
 {
   "data": {
-    "site_id": "0a0a0a0a-0000-4000-8000-000000000001",
-    "thread_id": "0b0b0b0b-0000-4000-8000-000000000001",
-    "job_id": "0d0d0d0d-0000-4000-8000-000000000001",
-    "message_id": "0c0c0c0c-0000-4000-8000-000000000001"
+    "site_id": "65455bf7-a140-49d7-9cb3-a2a463bc4c2f",
+    "thread_id": "9d99be71-4f14-4f1c-aec5-90bb7f910462",
+    "job_id": "e6415e81-9fd8-4bd5-a560-d310a9e98845",
+    "message_id": "65f74658-b14c-45c8-9fd1-95431eb8c05a"
   }
 }
 ```
 
-> Same Idempotency-Key and same body: 200 with the SAME ids, nothing is spent twice.
+> Same Idempotency-Key and body: HTTP 200 and the same ids; nothing is spent twice.
 
 Errors you must handle here:
 
-*Fixture `03-create-project-idempotency-key-required.json` (placeholder)*
+*Live capture `03-create-project-idempotency-key-required.json`*
 
 ```
 POST /api/v1/projects
+Cookie: access_token=<placeholder-jwt>
 {
-  "prompt": "A portfolio for a software developer."
+  "prompt": "A website for my home-cooking business in Lagos. We sell jollof rice and puff puff."
 }
 
 HTTP 422
 {
   "code": "idempotency_key_required",
-  "message": "Send an Idempotency-Key header (8 to 80 letters, digits or - _ . :) so a retry cannot use a second generation."
+  "message": "Send an Idempotency-Key header (8 to 80 letters, digits or - _ . :) so a retry cannot use a second website."
 }
 ```
 
-*Fixture `04-create-project-site-limit.json` (placeholder)*
+*Live capture `04-create-project-site-limit.json`*
 
 ```
 POST /api/v1/projects
-Idempotency-Key: placeholder-key-0001
+Cookie: access_token=<placeholder-jwt>
+Idempotency-Key: capture-f2-4061c594
 {
-  "prompt": "Another site."
+  "prompt": "A website for my home-cooking business in Lagos. We sell jollof rice and puff puff."
 }
 
 HTTP 403
 {
   "code": "site_limit_reached",
   "message": "You have reached the number of websites your plan includes.",
-  "limit": 3,
-  "used": 3
+  "limit": 1,
+  "used": 1
 }
 ```
 
-> `max_sites` counts projects. Same code and fields as POST /sites today.
+> A Free plan allows one website.
 
-*Fixture `05-create-project-credits-exhausted.json` (placeholder)*
+*Live capture `05-create-project-credits-exhausted.json`*
 
 ```
 POST /api/v1/projects
-Idempotency-Key: placeholder-key-0001
+Cookie: access_token=<placeholder-jwt>
+Idempotency-Key: capture-x2-60056183
 {
-  "prompt": "Another site."
+  "prompt": "A website for my home-cooking business in Lagos. We sell jollof rice and puff puff."
 }
 
 HTTP 402
 {
   "code": "credits_exhausted",
   "message": "You have used all of this month's website credits.",
-  "allowance": 1000,
-  "spent": 1000,
+  "allowance": 1,
+  "spent": 2,
   "remaining": 0,
-  "resets_at": "2099-02-01T00:00:00+00:00",
-  "subscription_tier": "lite",
-  "upgrade_tier": "professional",
+  "resets_at": "2027-01-01T00:00:00+00:00",
+  "subscription_tier": "professional",
+  "upgrade_tier": "growth",
   "upgrade_url": "/dashboard/billing"
 }
 ```
 
-*Fixture `06-create-project-feature-not-in-plan.json` (placeholder)*
+> This tenant's allowance was set to 1 credit for the capture; one scripted build spent 2.
+
+*Live capture `06-create-project-feature-not-in-plan.json`*
 
 ```
 POST /api/v1/projects
-Idempotency-Key: placeholder-key-0001
+Cookie: access_token=<placeholder-jwt>
+Idempotency-Key: capture-n1-942d3a67
 {
-  "prompt": "A site."
+  "prompt": "A website for my home-cooking business in Lagos. We sell jollof rice and puff puff."
 }
 
 HTTP 403
@@ -262,11 +262,11 @@ HTTP 403
   "code": "feature_not_in_plan",
   "feature": "sites",
   "min_tier": "free",
-  "message": "Websites are not included in your current plan."
+  "message": "Your account does not include the website builder."
 }
 ```
 
-> Lapsed account or a plan with a 0 allowance. Placeholder copy: the real `message` is built by the entitlements module.
+> This tenant's plan was set to 0 websites for the capture.
 
 Fixtures: `01-create-project.json`, `02-create-project-replay.json`, `03-create-project-idempotency-key-required.json`,
 `04-create-project-site-limit.json`, `05-create-project-credits-exhausted.json`,
@@ -274,23 +274,24 @@ Fixtures: `01-create-project.json`, `02-create-project-replay.json`, `03-create-
 
 ### GET /api/v1/projects/{site_id}
 
-*contract draft, real captures pending.* Any staff role. One project. **`active_job_id` non-null means a job is running
+*verified live.* Any staff role. One project. **`active_job_id` non-null means a job is running
 right now** (a build, an edit or an image): show the working state and open its events (section 5).
 
-*Fixture `08-get-project-job-running.json` (placeholder)*
+*Live capture `08-get-project-job-running.json`*
 
 ```
-GET /api/v1/projects/0a0a0a0a-0000-4000-8000-000000000001
+GET /api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f
+Cookie: access_token=<placeholder-jwt>
 
 HTTP 200
 {
   "data": {
-    "id": "0a0a0a0a-0000-4000-8000-000000000001",
-    "name": "Placeholder Bakery",
-    "slug": "placeholder-bakery",
+    "id": "65455bf7-a140-49d7-9cb3-a2a463bc4c2f",
+    "name": "A website for my home-cooking business in Lagos. We sell jol",
+    "slug": "a-website-for-my-home-cooking-business-i",
     "status": "draft",
-    "draft_version_id": "0e0e0e0e-0000-4000-8000-000000000002",
-    "draft_version_no": 2,
+    "draft_version_id": null,
+    "draft_version_no": null,
     "published_version_id": null,
     "published_version_no": null,
     "has_unpublished_changes": false,
@@ -299,188 +300,167 @@ HTTP 200
     "plan_lapse": null,
     "suspended_at": null,
     "suspended_reason": null,
-    "created_at": "2099-01-15T09:00:00+00:00",
-    "updated_at": "2099-01-15T09:01:30+00:00",
+    "created_at": "2026-12-21T08:47:53.156802+00:00",
+    "updated_at": "2026-12-21T08:47:53.156802+00:00",
     "thread_count": 1,
-    "last_message_at": "2099-01-15T09:01:30+00:00",
-    "active_job_id": "0d0d0d0d-0000-4000-8000-000000000001"
+    "last_message_at": "2026-12-21T08:47:53.203497+00:00",
+    "active_job_id": "e6415e81-9fd8-4bd5-a560-d310a9e98845",
+    "pages": []
   }
 }
 ```
 
-> `active_job_id` non-null means a job is running: show the working state and open its events.
+> `active_job_id` is the in-flight job; the project has no version yet.
 
 Fixtures: `08-get-project-job-running.json`, `45-cross-tenant-project.json`.
 
 ### GET /api/v1/projects/{site_id}/threads
 
-*contract draft, real captures pending.* Any staff role. Threads of a project, most recently active first.
+*verified live.* Any staff role. Threads of a project, most recently active first.
 
-*Fixture `09-list-threads.json` (placeholder)*
+*Live capture `09-list-threads.json`*
 
 ```
-GET /api/v1/projects/0a0a0a0a-0000-4000-8000-000000000001/threads
+GET /api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/threads
+Cookie: access_token=<placeholder-jwt>
 
 HTTP 200
 {
   "data": [
     {
-      "id": "0b0b0b0b-0000-4000-8000-000000000002",
-      "site_id": "0a0a0a0a-0000-4000-8000-000000000001",
-      "title": "Add a lookbook",
-      "message_count": 4,
-      "last_message_at": "2099-01-16T10:00:00+00:00",
-      "created_at": "2099-01-16T10:00:00+00:00"
-    },
-    {
-      "id": "0b0b0b0b-0000-4000-8000-000000000001",
-      "site_id": "0a0a0a0a-0000-4000-8000-000000000001",
-      "title": "Placeholder first chat",
+      "id": "9d99be71-4f14-4f1c-aec5-90bb7f910462",
+      "site_id": "65455bf7-a140-49d7-9cb3-a2a463bc4c2f",
+      "title": "A website for my home-cooking business in Lagos. We sell jollof rice and puff pu",
       "message_count": 2,
-      "last_message_at": "2099-01-15T09:01:30+00:00",
-      "created_at": "2099-01-15T09:00:00+00:00"
+      "last_message_at": "2026-12-21T08:47:53.409740+00:00",
+      "created_at": "2026-12-21T08:47:53.201972+00:00"
     }
   ]
 }
 ```
 
-> Most recently active first.
-
 Fixture: `09-list-threads.json`.
 
 ### POST /api/v1/projects/{site_id}/threads
 
-*contract draft, real captures pending.* Tenant admin. Starts another chat on the same project. Body `{}` or
+*verified live.* Tenant admin. Starts another chat on the same project. Body `{}` or
 `{"title": "..."}` (1 to 80 characters; default `New chat`). The project's brief (what the AI remembers about the
 business) is shared by all threads, so a new thread does not start from scratch.
 
-*Fixture `10-create-thread.json` (placeholder)*
+*Live capture `10-create-thread.json`*
 
 ```
-POST /api/v1/projects/0a0a0a0a-0000-4000-8000-000000000001/threads
+POST /api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/threads
+Cookie: access_token=<placeholder-jwt>
 {}
 
 HTTP 201
 {
   "data": {
-    "id": "0b0b0b0b-0000-4000-8000-000000000003",
-    "site_id": "0a0a0a0a-0000-4000-8000-000000000001",
+    "id": "974ce4df-d497-41ca-bfc9-b394e75b8ea6",
+    "site_id": "65455bf7-a140-49d7-9cb3-a2a463bc4c2f",
     "title": "New chat",
     "message_count": 0,
     "last_message_at": null,
-    "created_at": "2099-01-16T10:00:00+00:00"
+    "created_at": "2026-12-21T08:47:53.553893+00:00"
   }
 }
 ```
-
-> `title` is optional; the default is `New chat`.
 
 Fixture: `10-create-thread.json`.
 
 ### GET /api/v1/threads/{thread_id}/messages
 
-*contract draft, real captures pending.* Any staff role. `?limit=` (1 to 100, default 50) and `?before=<message id>`.
+*verified live.* Any staff role. `?limit=` (1 to 100, default 50) and `?before=<message id>`.
 **The first page is the newest messages; inside a page messages are oldest first.** To load earlier history call again
 with `before` = `meta.next_before` until it is `null`.
 
-*Fixture `11-list-messages.json` (placeholder)*
+*Live capture `11-list-messages.json`*
 
 ```
-GET /api/v1/threads/0b0b0b0b-0000-4000-8000-000000000001/messages?limit=50
+GET /api/v1/threads/9d99be71-4f14-4f1c-aec5-90bb7f910462/messages
+Cookie: access_token=<placeholder-jwt>
 
 HTTP 200
 {
   "data": [
     {
-      "id": "0c0c0c0c-0000-4000-8000-000000000001",
-      "thread_id": "0b0b0b0b-0000-4000-8000-000000000001",
+      "id": "65f74658-b14c-45c8-9fd1-95431eb8c05a",
+      "thread_id": "9d99be71-4f14-4f1c-aec5-90bb7f910462",
       "role": "user",
-      "text": "I run a bakery in Lagos. Build me a store site.",
+      "text": "A website for my home-cooking business in Lagos. We sell jollof rice and puff puff.",
       "selected": null,
-      "version_id": "0e0e0e0e-0000-4000-8000-000000000001",
-      "version_no": 1,
-      "job_id": "0d0d0d0d-0000-4000-8000-000000000001",
+      "version_id": null,
+      "version_no": null,
+      "job_id": "e6415e81-9fd8-4bd5-a560-d310a9e98845",
       "error_code": null,
-      "created_at": "2099-01-15T09:00:00+00:00"
+      "created_at": "2026-12-21T08:47:53.203497+00:00"
     },
     {
-      "id": "0c0c0c0c-0000-4000-8000-000000000002",
-      "thread_id": "0b0b0b0b-0000-4000-8000-000000000001",
+      "id": "3f9fed50-c731-434a-8351-0cf107ee5c1a",
+      "thread_id": "9d99be71-4f14-4f1c-aec5-90bb7f910462",
       "role": "assistant",
-      "text": "Built 4 pages: Home, Menu, About and Contact. I assumed you take orders on WhatsApp. Add your opening hours and I will add that section.",
+      "text": "Your website is ready. Tell me what to change.",
       "selected": null,
-      "version_id": "0e0e0e0e-0000-4000-8000-000000000002",
-      "version_no": 2,
-      "job_id": "0d0d0d0d-0000-4000-8000-000000000001",
+      "version_id": "cf3aeeea-7775-447e-9380-afdb3e9cf71c",
+      "version_no": 1,
+      "job_id": "e6415e81-9fd8-4bd5-a560-d310a9e98845",
       "error_code": null,
-      "created_at": "2099-01-15T09:01:30+00:00"
-    },
-    {
-      "id": "0c0c0c0c-0000-4000-8000-000000000003",
-      "thread_id": "0b0b0b0b-0000-4000-8000-000000000001",
-      "role": "user",
-      "text": "Make the hero darker.",
-      "selected": {
-        "page": "/",
-        "id": "hero"
-      },
-      "version_id": "0e0e0e0e-0000-4000-8000-000000000002",
-      "version_no": 2,
-      "job_id": "0d0d0d0d-0000-4000-8000-000000000002",
-      "error_code": null,
-      "created_at": "2099-01-16T10:00:00+00:00"
+      "created_at": "2026-12-21T08:47:53.409740+00:00"
     }
   ],
   "meta": {
     "next_before": null,
-    "active_job_id": "0d0d0d0d-0000-4000-8000-000000000002"
-  }
-}
-```
-
-> Oldest first inside the page. `meta.active_job_id` is the project's in-flight job.
-
-*Fixture `12-list-messages-older-page.json` (placeholder)*
-
-```
-GET /api/v1/threads/0b0b0b0b-0000-4000-8000-000000000001/messages?limit=2&before=0c0c0c0c-0000-4000-8000-000000000003
-
-HTTP 200
-{
-  "data": [
-    {
-      "id": "0c0c0c0c-0000-4000-8000-000000000001",
-      "thread_id": "0b0b0b0b-0000-4000-8000-000000000001",
-      "role": "user",
-      "text": "First message.",
-      "selected": null,
-      "version_id": null,
-      "version_no": null,
-      "job_id": null,
-      "error_code": null,
-      "created_at": "2099-01-15T09:00:00+00:00"
-    },
-    {
-      "id": "0c0c0c0c-0000-4000-8000-000000000002",
-      "thread_id": "0b0b0b0b-0000-4000-8000-000000000001",
-      "role": "assistant",
-      "text": "First reply.",
-      "selected": null,
-      "version_id": null,
-      "version_no": null,
-      "job_id": null,
-      "error_code": null,
-      "created_at": "2099-01-15T09:01:30+00:00"
-    }
-  ],
-  "meta": {
-    "next_before": "0c0c0c0c-0000-4000-8000-000000000001",
     "active_job_id": null
   }
 }
 ```
 
-> `next_before` is a message id, not a number (unlike GET /sites/{id}/versions). Null on the last page.
+*Live capture `12-list-messages-older-page.json`*
+
+```
+GET /api/v1/threads/9d99be71-4f14-4f1c-aec5-90bb7f910462/messages?limit=2&before=4f3d851d-0a76-47c5-9ecd-3a2bb3d7ad15
+Cookie: access_token=<placeholder-jwt>
+
+HTTP 200
+{
+  "data": [
+    {
+      "id": "3f9fed50-c731-434a-8351-0cf107ee5c1a",
+      "thread_id": "9d99be71-4f14-4f1c-aec5-90bb7f910462",
+      "role": "assistant",
+      "text": "Your website is ready. Tell me what to change.",
+      "selected": null,
+      "version_id": "cf3aeeea-7775-447e-9380-afdb3e9cf71c",
+      "version_no": 1,
+      "job_id": "e6415e81-9fd8-4bd5-a560-d310a9e98845",
+      "error_code": null,
+      "created_at": "2026-12-21T08:47:53.409740+00:00"
+    },
+    {
+      "id": "44a744a1-9d4e-4f28-9420-4ab34a79cfe2",
+      "thread_id": "9d99be71-4f14-4f1c-aec5-90bb7f910462",
+      "role": "user",
+      "text": "Make the heading friendlier.",
+      "selected": {
+        "id": "hero",
+        "page": "/"
+      },
+      "version_id": "cf3aeeea-7775-447e-9380-afdb3e9cf71c",
+      "version_no": 1,
+      "job_id": "2c9ae08a-3fa4-4c9c-955e-d5b4157a34d9",
+      "error_code": null,
+      "created_at": "2026-12-21T08:47:53.576116+00:00"
+    }
+  ],
+  "meta": {
+    "next_before": "3f9fed50-c731-434a-8351-0cf107ee5c1a",
+    "active_job_id": null
+  }
+}
+```
+
+> `before` is the oldest message the previous page showed.
 
 * `selected` is the section the customer had clicked in the preview when they sent the message (`{page, id}`).
 * `version_no` on an **assistant** message is the version that reply produced: render the inline
@@ -492,101 +472,109 @@ Fixtures: `11-list-messages.json`, `12-list-messages-older-page.json`, `46-cross
 
 ### POST /api/v1/threads/{thread_id}/messages
 
-*contract draft, real captures pending.* Tenant admin. Needs `Idempotency-Key`. Saves the customer's message and
+*verified live.* Tenant admin. Needs `Idempotency-Key`. Saves the customer's message and
 starts an edit job. `text` is 1 to 4000 characters. `selected` is optional (`{page, id}` straight from the renderer's
 `luran:select` message). `base_version_id` is optional but **send it**: it is the `draft_version_id` your screen is
 showing, and if the site moved since (another tab, a restore) the call answers `409 site_changed` instead of editing
 a stale page.
 
-*Fixture `13-send-message.json` (placeholder)*
+*Live capture `13-send-message.json`*
 
 ```
-POST /api/v1/threads/0b0b0b0b-0000-4000-8000-000000000001/messages
-Idempotency-Key: placeholder-key-0001
+POST /api/v1/threads/9d99be71-4f14-4f1c-aec5-90bb7f910462/messages
+Cookie: access_token=<placeholder-jwt>
+Idempotency-Key: capture-edit-9e18355c
 {
-  "text": "Make the hero darker.",
+  "text": "Make the heading friendlier.",
   "selected": {
     "page": "/",
     "id": "hero"
-  },
-  "base_version_id": "0e0e0e0e-0000-4000-8000-000000000002"
+  }
 }
 
 HTTP 202
 {
   "data": {
-    "job_id": "0d0d0d0d-0000-4000-8000-000000000002",
-    "message_id": "0c0c0c0c-0000-4000-8000-000000000003"
+    "job_id": "2c9ae08a-3fa4-4c9c-955e-d5b4157a34d9",
+    "message_id": "44a744a1-9d4e-4f28-9420-4ab34a79cfe2"
   }
 }
 ```
 
-*Fixture `14-send-message-job-in-progress.json` (placeholder)*
+> The engine is a scripted stand-in (stream S3 is not built yet); the shape is the contract's. The engine ran inside the request, so the job is already done.
+
+*Live capture `14-send-message-job-in-progress.json`*
 
 ```
-POST /api/v1/threads/0b0b0b0b-0000-4000-8000-000000000001/messages
-Idempotency-Key: placeholder-key-0001
+POST /api/v1/threads/9d99be71-4f14-4f1c-aec5-90bb7f910462/messages
+Cookie: access_token=<placeholder-jwt>
+Idempotency-Key: capture-msg-1fd8bc8a
 {
-  "text": "Another change."
+  "text": "Make the heading bigger."
 }
 
 HTTP 409
 {
   "code": "job_in_progress",
-  "message": "This website is already being changed. Wait for it to finish.",
-  "job_id": "0d0d0d0d-0000-4000-8000-000000000001"
+  "message": "Your website is being updated. Wait for it to finish.",
+  "job_id": "e6415e81-9fd8-4bd5-a560-d310a9e98845"
 }
 ```
 
-> One job per project, across all its threads. Open `job_id`'s events instead of sending.
+> One job per project at a time. `job_id` is the job to follow.
 
-*Fixture `15-send-message-site-changed.json` (placeholder)*
+*Live capture `15-send-message-site-changed.json`*
 
 ```
-POST /api/v1/threads/0b0b0b0b-0000-4000-8000-000000000001/messages
-Idempotency-Key: placeholder-key-0001
+POST /api/v1/threads/9d99be71-4f14-4f1c-aec5-90bb7f910462/messages
+Cookie: access_token=<placeholder-jwt>
+Idempotency-Key: capture-stale-f2b8882b
 {
-  "text": "Make it greener.",
-  "base_version_id": "0e0e0e0e-0000-4000-8000-000000000002"
+  "text": "Make the footer shorter.",
+  "base_version_id": "cf3aeeea-7775-447e-9380-afdb3e9cf71c"
 }
 
 HTTP 409
 {
   "code": "site_changed",
-  "message": "The site changed since you last looked. Reload and try again.",
-  "head_version_id": "0e0e0e0e-0000-4000-8000-000000000005",
-  "head_version_no": 5
+  "message": "The site changed since you started this edit. Reload and try again.",
+  "head_version_id": "b9e15e79-1a3d-4350-af2b-7a452286fbec",
+  "head_version_no": 2
 }
 ```
 
-*Fixture `16-send-message-credits-exhausted.json` (placeholder)*
+> `base_version_id` is the first version, but the head is version 2: nothing is spent.
+
+*Live capture `16-send-message-credits-exhausted.json`*
 
 ```
-POST /api/v1/threads/0b0b0b0b-0000-4000-8000-000000000001/messages
-Idempotency-Key: placeholder-key-0001
+POST /api/v1/threads/095e8823-d50e-4d66-b2e0-e1bf68f3894c/messages
+Cookie: access_token=<placeholder-jwt>
+Idempotency-Key: capture-x3-1de27e6b
 {
-  "text": "Make it greener."
+  "text": "Change the colours."
 }
 
 HTTP 402
 {
   "code": "credits_exhausted",
   "message": "You have used all of this month's website credits.",
-  "allowance": 1000,
-  "spent": 1000,
+  "allowance": 1,
+  "spent": 2,
   "remaining": 0,
-  "resets_at": "2099-02-01T00:00:00+00:00",
-  "subscription_tier": "lite",
-  "upgrade_tier": "professional",
+  "resets_at": "2027-01-01T00:00:00+00:00",
+  "subscription_tier": "professional",
+  "upgrade_tier": "growth",
   "upgrade_url": "/dashboard/billing"
 }
 ```
 
-*Fixture `17-send-message-validation.json` (placeholder)*
+*Live capture `17-send-message-validation.json`*
 
 ```
-POST /api/v1/threads/0b0b0b0b-0000-4000-8000-000000000001/messages
-Idempotency-Key: placeholder-key-0001
+POST /api/v1/threads/9d99be71-4f14-4f1c-aec5-90bb7f910462/messages
+Cookie: access_token=<placeholder-jwt>
+Idempotency-Key: capture-empty-0a99f789
 {
   "text": ""
 }
@@ -610,18 +598,18 @@ HTTP 422
 }
 ```
 
-> Malformed bodies use FastAPI's `{detail:[...]}`, NOT the flat `{code,message}`.
-
-*Fixture `50-rate-limited.json` (placeholder)*
+*Live capture `50-rate-limited.json`*
 
 ```
-POST /api/v1/threads/0b0b0b0b-0000-4000-8000-000000000001/messages
-Idempotency-Key: placeholder-key-0001
+POST /api/v1/threads/9d99be71-4f14-4f1c-aec5-90bb7f910462/messages
+Cookie: access_token=<placeholder-jwt>
+Idempotency-Key: capture-rate-0001
 {
   "text": "x"
 }
 
 HTTP 429
+retry-after: 60
 {
   "code": "rate_limited",
   "message": "Too many edit requests. Try again in a minute.",
@@ -629,7 +617,7 @@ HTTP 429
 }
 ```
 
-> Also sends a `Retry-After: 60` response header.
+> The same request sent 11 times in a minute; the replays count toward the limit.
 
 **Never put secrets in the chat** (Paystack keys, passwords): the text goes to a third-party model. Show a one-line
 notice under the composer saying so.
@@ -637,268 +625,288 @@ notice under the composer saying so.
 Fixtures: `13-send-message.json`, `14-send-message-job-in-progress.json`, `15-send-message-site-changed.json`,
 `16-send-message-credits-exhausted.json`, `17-send-message-validation.json`, `50-rate-limited.json`.
 
-### GET /api/v1/jobs/{job_id}
+### GET /api/v1/jobs/{job_id}/status
 
-*contract draft, real captures pending.* Any staff role. The **polling fallback** for the event stream (section 5).
+*verified live.* Any staff role. The **polling fallback** for the event stream (section 5). (The path ends in `/status` because `GET /api/v1/jobs/{id}` already belongs to the platform's generic background-job API and is not for this builder.)
 `status` is `queued`, `running`, `succeeded`, `failed` or `canceled` (one `l`, as in the existing site jobs). A failed
 job is still **HTTP 200**: read `status` and `error`.
 
-*Fixture `18-job-running.json` (placeholder)*
+*Live capture `18-job-running.json`*
 
 ```
-GET /api/v1/jobs/0d0d0d0d-0000-4000-8000-000000000001
+GET /api/v1/jobs/e6415e81-9fd8-4bd5-a560-d310a9e98845/status
+Cookie: access_token=<placeholder-jwt>
 
 HTTP 200
 {
   "data": {
-    "id": "0d0d0d0d-0000-4000-8000-000000000001",
+    "id": "e6415e81-9fd8-4bd5-a560-d310a9e98845",
     "kind": "generate",
-    "status": "running",
-    "site_id": "0a0a0a0a-0000-4000-8000-000000000001",
-    "thread_id": "0b0b0b0b-0000-4000-8000-000000000001",
+    "status": "queued",
+    "site_id": "65455bf7-a140-49d7-9cb3-a2a463bc4c2f",
+    "thread_id": "9d99be71-4f14-4f1c-aec5-90bb7f910462",
     "result_version_id": null,
     "result_version_no": null,
     "error": null,
     "duration_ms": null,
     "poll_after_ms": 2000,
-    "created_at": "2099-01-15T09:00:00+00:00",
-    "started_at": "2099-01-15T09:00:00+00:00",
+    "created_at": "2026-12-21T08:47:53.156802+00:00",
+    "started_at": null,
     "finished_at": null
   }
 }
 ```
 
-> Polling fallback. Poll every `poll_after_ms`.
+> Queued: `poll_after_ms` is 2000.
 
-*Fixture `19-job-succeeded.json` (placeholder)*
+*Live capture `19-job-succeeded.json`*
 
 ```
-GET /api/v1/jobs/0d0d0d0d-0000-4000-8000-000000000001
+GET /api/v1/jobs/e6415e81-9fd8-4bd5-a560-d310a9e98845/status
+Cookie: access_token=<placeholder-jwt>
 
 HTTP 200
 {
   "data": {
-    "id": "0d0d0d0d-0000-4000-8000-000000000001",
+    "id": "e6415e81-9fd8-4bd5-a560-d310a9e98845",
     "kind": "generate",
     "status": "succeeded",
-    "site_id": "0a0a0a0a-0000-4000-8000-000000000001",
-    "thread_id": "0b0b0b0b-0000-4000-8000-000000000001",
-    "result_version_id": "0e0e0e0e-0000-4000-8000-000000000002",
-    "result_version_no": 2,
+    "site_id": "65455bf7-a140-49d7-9cb3-a2a463bc4c2f",
+    "thread_id": "9d99be71-4f14-4f1c-aec5-90bb7f910462",
+    "result_version_id": "cf3aeeea-7775-447e-9380-afdb3e9cf71c",
+    "result_version_no": 1,
     "error": null,
-    "duration_ms": 84000,
+    "duration_ms": 40,
     "poll_after_ms": null,
-    "created_at": "2099-01-15T09:00:00+00:00",
-    "started_at": "2099-01-15T09:00:00+00:00",
-    "finished_at": "2099-01-15T09:01:30+00:00"
+    "created_at": "2026-12-21T08:47:53.156802+00:00",
+    "started_at": "2026-12-21T08:47:53.341619+00:00",
+    "finished_at": "2026-12-21T08:47:53.387773+00:00"
   }
 }
 ```
 
-*Fixture `20-job-failed-engine-unavailable.json` (placeholder)*
+> The engine is a scripted stand-in (stream S3 is not built yet); the shape is the contract's.
+
+The shipped stub, end to end (`POST /projects` while no engine is wired, then the job):
+
+*Live capture `20a-create-project-engine-unavailable.json`*
 
 ```
-GET /api/v1/jobs/0d0d0d0d-0000-4000-8000-000000000001
+POST /api/v1/projects
+Cookie: access_token=<placeholder-jwt>
+Idempotency-Key: capture-e1-8a60feb8
+{
+  "prompt": "A website for my home-cooking business in Lagos. We sell jollof rice and puff puff."
+}
+
+HTTP 202
+{
+  "data": {
+    "site_id": "75bf8cd2-f2bd-41a4-a31c-af4a93ec03a2",
+    "thread_id": "e40d12c8-692e-45fa-b753-e9883b4ec1bb",
+    "job_id": "aaff3d35-bf45-40fc-a36d-76a997737f31",
+    "message_id": "c4c65ee4-1ea4-4392-aa90-115d31b411c0"
+  }
+}
+```
+
+> No engine is wired: the shipped `UnavailableRunner` ends the job at once. The next capture reads it.
+
+*Live capture `20-job-failed-engine-unavailable.json`*
+
+```
+GET /api/v1/jobs/aaff3d35-bf45-40fc-a36d-76a997737f31/status
+Cookie: access_token=<placeholder-jwt>
 
 HTTP 200
 {
   "data": {
-    "id": "0d0d0d0d-0000-4000-8000-000000000001",
+    "id": "aaff3d35-bf45-40fc-a36d-76a997737f31",
     "kind": "generate",
     "status": "failed",
-    "site_id": "0a0a0a0a-0000-4000-8000-000000000001",
-    "thread_id": "0b0b0b0b-0000-4000-8000-000000000001",
+    "site_id": "75bf8cd2-f2bd-41a4-a31c-af4a93ec03a2",
+    "thread_id": "e40d12c8-692e-45fa-b753-e9883b4ec1bb",
     "result_version_id": null,
     "result_version_no": null,
     "error": {
       "code": "engine_unavailable",
       "message": "The website builder is not available yet."
     },
-    "duration_ms": 40,
+    "duration_ms": null,
     "poll_after_ms": null,
-    "created_at": "2099-01-15T09:00:00+00:00",
-    "started_at": "2099-01-15T09:00:00+00:00",
-    "finished_at": "2099-01-15T09:00:00+00:00"
+    "created_at": "2026-12-21T08:47:54.916993+00:00",
+    "started_at": null,
+    "finished_at": "2026-12-21T08:47:54.951900+00:00"
   }
 }
 ```
 
-> A failed job is still HTTP 200: read `status` and `error`. `engine_unavailable` is what the stub engine answers until stream S3 lands.
+> HTTP 200 with `status: failed`: the failure is in the body. This is what every job returns until the engine (stream S3) replaces the stub.
 
 Fixtures: `18-job-running.json`, `19-job-succeeded.json`, `20-job-failed-engine-unavailable.json`,
 `47-cross-tenant-job.json`.
 
 ### GET /api/v1/jobs/{job_id}/events
 
-*contract draft, real captures pending.* Any staff role. A **server-sent events** stream (`Content-Type:
+*verified live.* Any staff role. A **server-sent events** stream (`Content-Type:
 text/event-stream`). Each event has an `id:` (a Redis stream id), an `event:` name equal to `data.type`, and a
 one-line JSON `data:`. Details, reconnect and the event table are in section 5.
 
-*Fixture `21-job-events-build.json` (placeholder)*
+*Live capture `21-job-events-build.json`*
 
 ```
-GET /api/v1/jobs/0d0d0d0d-0000-4000-8000-000000000001/events
-Accept: text/event-stream
+GET /api/v1/jobs/e6415e81-9fd8-4bd5-a560-d310a9e98845/events
+Cookie: access_token=<placeholder-jwt>
 
 HTTP 200
-Content-Type: text/event-stream
+Content-Type: text/event-stream; charset=utf-8
 
-id: 1900000000001-0
+retry: 3000
+
+id: 1797842873352-0
 event: design_direction
-data: {"type":"design_direction","palette":["#1f3d2b","#f6efe3","#c8873a"],"fonts":["Playfair Display","Inter"],"pages":["/","/menu","/about","/contact"],"tone":"warm and local"}
+data: {"type":"design_direction","palette":["#fff7ed","#9a3412","#1c1917"],"fonts":["Fraunces","Inter"],"pages":["/"],"tone":"warm and homely"}
 
-id: 1900000000002-0
+id: 1797842873354-0
 event: message_delta
-data: {"type":"message_delta","text":"Building your bakery site"}
+data: {"type":"message_delta","text":"Working on your site. "}
 
-id: 1900000000003-0
-event: message_delta
-data: {"type":"message_delta","text":" with four pages. "}
-
-id: 1900000000004-0
+id: 1797842873358-0
 event: section_ready
 data: {"type":"section_ready","page":"/","id":"hero"}
 
-id: 1900000000005-0
-event: section_ready
-data: {"type":"section_ready","page":"/","id":"featured-products"}
-
-id: 1900000000006-0
+id: 1797842873403-0
 event: version_saved
-data: {"type":"version_saved","version_id":"0e0e0e0e-0000-4000-8000-000000000002","number":2}
+data: {"type":"version_saved","version_id":"cf3aeeea-7775-447e-9380-afdb3e9cf71c","number":1}
 
-id: 1900000000007-0
+id: 1797842873404-0
 event: credits
-data: {"type":"credits","spent":38,"remaining":962}
+data: {"type":"credits","spent":2,"remaining":1998}
 
-id: 1900000000008-0
+id: 1797842873412-0
 event: done
 data: {"type":"done"}
 ```
 
-> `id:` is the Redis stream id; `event:` equals `data.type`; the stream closes after `done` or `error`.
+> The engine is a scripted stand-in (stream S3 is not built yet); the shape is the contract's. The stream ends after `done`.
 
-*Fixture `22-job-events-engine-unavailable.json` (placeholder)*
+*Live capture `22-job-events-engine-unavailable.json`*
 
 ```
-GET /api/v1/jobs/0d0d0d0d-0000-4000-8000-000000000001/events
-Accept: text/event-stream
+GET /api/v1/jobs/aaff3d35-bf45-40fc-a36d-76a997737f31/events
+Cookie: access_token=<placeholder-jwt>
 
 HTTP 200
-Content-Type: text/event-stream
+Content-Type: text/event-stream; charset=utf-8
 
-id: 1900000000001-0
+retry: 3000
+
+id: 1797842874954-0
 event: error
 data: {"type":"error","code":"engine_unavailable","message":"The website builder is not available yet."}
 ```
 
-> What the stub engine emits until stream S3 replaces it. An `error` is terminal: no `done` follows.
-
-*Fixture `23-job-events-reconnect.json` (placeholder)*
+*Live capture `23-job-events-reconnect.json`*
 
 ```
-GET /api/v1/jobs/0d0d0d0d-0000-4000-8000-000000000001/events
-Accept: text/event-stream
-Last-Event-ID: 1900000000005-0
+GET /api/v1/jobs/e6415e81-9fd8-4bd5-a560-d310a9e98845/events
+Cookie: access_token=<placeholder-jwt>
+Last-Event-ID: 1797842873354-0
 
 HTTP 200
-Content-Type: text/event-stream
+Content-Type: text/event-stream; charset=utf-8
 
-id: 1900000000006-0
+retry: 3000
+
+id: 1797842873358-0
+event: section_ready
+data: {"type":"section_ready","page":"/","id":"hero"}
+
+id: 1797842873403-0
 event: version_saved
-data: {"type":"version_saved","version_id":"0e0e0e0e-0000-4000-8000-000000000002","number":2}
+data: {"type":"version_saved","version_id":"cf3aeeea-7775-447e-9380-afdb3e9cf71c","number":1}
 
-id: 1900000000007-0
+id: 1797842873404-0
 event: credits
-data: {"type":"credits","spent":38,"remaining":962}
+data: {"type":"credits","spent":2,"remaining":1998}
 
-id: 1900000000008-0
+id: 1797842873412-0
 event: done
 data: {"type":"done"}
 ```
 
-> Reconnect with the last `id` seen: only later events are sent. Without the header the stream replays from the start.
+> A reconnect with the `Last-Event-ID` the browser sends: only the events after it arrive.
 
-*Fixture `24-job-events-image.json` (placeholder)*
+*Live capture `24-job-events-image.json`*
 
 ```
-GET /api/v1/jobs/0d0d0d0d-0000-4000-8000-000000000003/events
-Accept: text/event-stream
+GET /api/v1/jobs/2d99392b-c875-4254-b927-5f884d6e201d/events
+Cookie: access_token=<placeholder-jwt>
 
 HTTP 200
-Content-Type: text/event-stream
+Content-Type: text/event-stream; charset=utf-8
 
-id: 1900000000001-0
+retry: 3000
+
+id: 1797842874215-0
 event: version_saved
-data: {"type":"version_saved","version_id":"0e0e0e0e-0000-4000-8000-000000000003","number":3}
+data: {"type":"version_saved","version_id":"805dddf8-9807-42e4-84c4-cd98ffb772d0","number":6}
 
-id: 1900000000002-0
+id: 1797842874216-0
 event: credits
-data: {"type":"credits","spent":45,"remaining":955}
+data: {"type":"credits","spent":10,"remaining":1990}
 
-id: 1900000000003-0
+id: 1797842874216-1
 event: done
 data: {"type":"done"}
 ```
 
-> An AI image job reuses the same event set: no `message_delta`, no `section_ready`.
+> A picture job: no message or section events. Picture model stubbed.
 
 Fixtures: `21-job-events-build.json`, `22-job-events-engine-unavailable.json`, `23-job-events-reconnect.json`,
 `24-job-events-image.json`.
 
 ### GET /api/v1/projects/{site_id}/versions
 
-*contract draft, real captures pending.* Any staff role. The linear history, **newest first**, paged by version
+*verified live.* Any staff role. The linear history, **newest first**, paged by version
 **number**: `?limit=` (1 to 100, default 30) and `?before=<version_no>`; `meta.next_before` is the next `before`.
 `is_draft` marks the head; `is_published` marks what visitors see. `message_id` links a version to the chat message
 that caused it. (This is the chat view of `GET /sites/{id}/versions`; it has no `spec`.)
 
-*Fixture `25-list-versions.json` (placeholder)*
+*Live capture `25-list-versions.json`*
 
 ```
-GET /api/v1/projects/0a0a0a0a-0000-4000-8000-000000000001/versions?limit=20
+GET /api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/versions
+Cookie: access_token=<placeholder-jwt>
 
 HTTP 200
 {
   "data": [
     {
-      "id": "0e0e0e0e-0000-4000-8000-000000000003",
-      "version_no": 3,
-      "author_type": "ai",
-      "source": "restore",
-      "parent_version_id": "0e0e0e0e-0000-4000-8000-000000000002",
-      "message_id": null,
-      "note": "Restored version 1",
-      "summary": null,
-      "is_draft": true,
-      "is_published": false,
-      "created_at": "2099-01-15T09:00:00+00:00"
-    },
-    {
-      "id": "0e0e0e0e-0000-4000-8000-000000000002",
+      "id": "b9e15e79-1a3d-4350-af2b-7a452286fbec",
       "version_no": 2,
       "author_type": "ai",
       "source": "edit",
-      "parent_version_id": "0e0e0e0e-0000-4000-8000-000000000001",
-      "message_id": "0c0c0c0c-0000-4000-8000-000000000002",
+      "parent_version_id": "cf3aeeea-7775-447e-9380-afdb3e9cf71c",
+      "message_id": "44a744a1-9d4e-4f28-9420-4ab34a79cfe2",
       "note": null,
-      "summary": "Darker hero",
-      "is_draft": false,
-      "is_published": true,
-      "created_at": "2099-01-15T09:00:00+00:00"
+      "summary": "Scripted capture edit",
+      "is_draft": true,
+      "is_published": false,
+      "created_at": "2026-12-21T08:47:53.581179+00:00"
     },
     {
-      "id": "0e0e0e0e-0000-4000-8000-000000000001",
+      "id": "cf3aeeea-7775-447e-9380-afdb3e9cf71c",
       "version_no": 1,
       "author_type": "ai",
       "source": "generate",
       "parent_version_id": null,
-      "message_id": "0c0c0c0c-0000-4000-8000-000000000001",
+      "message_id": "65f74658-b14c-45c8-9fd1-95431eb8c05a",
       "note": null,
-      "summary": "First build",
+      "summary": "Scripted capture build",
       "is_draft": false,
       "is_published": false,
-      "created_at": "2099-01-15T09:00:00+00:00"
+      "created_at": "2026-12-21T08:47:53.361432+00:00"
     }
   ],
   "meta": {
@@ -907,43 +915,42 @@ HTTP 200
 }
 ```
 
-> Newest first. `meta.next_before` is a version NUMBER (like GET /sites/{id}/versions); on messages it is a message id.
-
 Fixture: `25-list-versions.json`.
 
 ### POST /api/v1/projects/{site_id}/versions/{version_id}/restore
 
-*contract draft, real captures pending.* Tenant admin. **History is never rewritten**: restoring version 1 when the head
+*verified live.* Tenant admin. **History is never rewritten**: restoring version 1 when the head
 is 2 creates version **3**, a copy of 1, and makes it the head. Nothing is published. No body. Refused while a job is
 running (`409 job_in_progress`) and for the head itself (`409 already_current`).
 
-*Fixture `26-restore.json` (placeholder)*
+*Live capture `26-restore.json`*
 
 ```
-POST /api/v1/projects/0a0a0a0a-0000-4000-8000-000000000001/versions/0e0e0e0e-0000-4000-8000-000000000001/restore
+POST /api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/versions/cf3aeeea-7775-447e-9380-afdb3e9cf71c/restore
+Cookie: access_token=<placeholder-jwt>
 
 HTTP 201
 {
   "data": {
     "version": {
-      "id": "0e0e0e0e-0000-4000-8000-000000000003",
+      "id": "ae188cb6-0617-4026-8f37-dc645cfbd70f",
       "version_no": 3,
-      "author_type": "ai",
+      "author_type": "user",
       "source": "restore",
-      "parent_version_id": "0e0e0e0e-0000-4000-8000-000000000002",
+      "parent_version_id": "b9e15e79-1a3d-4350-af2b-7a452286fbec",
       "message_id": null,
-      "note": "Restored version 1",
+      "note": "Restored from version 1",
       "summary": null,
       "is_draft": true,
       "is_published": false,
-      "created_at": "2099-01-15T09:00:00+00:00"
+      "created_at": "2026-12-21T08:47:53.733267+00:00"
     },
     "project": {
-      "id": "0a0a0a0a-0000-4000-8000-000000000001",
-      "name": "Placeholder Bakery",
-      "slug": "placeholder-bakery",
+      "id": "65455bf7-a140-49d7-9cb3-a2a463bc4c2f",
+      "name": "A website for my home-cooking business in Lagos. We sell jol",
+      "slug": "a-website-for-my-home-cooking-business-i",
       "status": "draft",
-      "draft_version_id": "0e0e0e0e-0000-4000-8000-000000000003",
+      "draft_version_id": "ae188cb6-0617-4026-8f37-dc645cfbd70f",
       "draft_version_no": 3,
       "published_version_id": null,
       "published_version_no": null,
@@ -953,22 +960,33 @@ HTTP 201
       "plan_lapse": null,
       "suspended_at": null,
       "suspended_reason": null,
-      "created_at": "2099-01-15T09:00:00+00:00",
-      "updated_at": "2099-01-15T09:01:30+00:00",
-      "thread_count": 1,
-      "last_message_at": "2099-01-15T09:01:30+00:00",
-      "active_job_id": null
+      "created_at": "2026-12-21T08:47:53.156802+00:00",
+      "updated_at": "2026-12-21T08:47:53.733267+00:00",
+      "thread_count": 2,
+      "last_message_at": "2026-12-21T08:47:53.593425+00:00",
+      "active_job_id": null,
+      "pages": [
+        {
+          "path": "/",
+          "title": "Home"
+        },
+        {
+          "path": "/menu",
+          "title": "Menu"
+        }
+      ]
     }
   }
 }
 ```
 
-> History is never rewritten: restoring version 1 creates version 3 as the new head.
+> Restoring version 1 writes version 3 (a copy); nothing is deleted.
 
-*Fixture `27-restore-already-current.json` (placeholder)*
+*Live capture `27-restore-already-current.json`*
 
 ```
-POST /api/v1/projects/0a0a0a0a-0000-4000-8000-000000000001/versions/0e0e0e0e-0000-4000-8000-000000000003/restore
+POST /api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/versions/ae188cb6-0617-4026-8f37-dc645cfbd70f/restore
+Cookie: access_token=<placeholder-jwt>
 
 HTTP 409
 {
@@ -977,23 +995,27 @@ HTTP 409
 }
 ```
 
-*Fixture `28-restore-job-in-progress.json` (placeholder)*
+*Live capture `28-restore-job-in-progress.json`*
 
 ```
-POST /api/v1/projects/0a0a0a0a-0000-4000-8000-000000000001/versions/0e0e0e0e-0000-4000-8000-000000000001/restore
+POST /api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/versions/b9e15e79-1a3d-4350-af2b-7a452286fbec/restore
+Cookie: access_token=<placeholder-jwt>
 
 HTTP 409
 {
   "code": "job_in_progress",
-  "message": "This website is already being changed. Wait for it to finish.",
-  "job_id": "0d0d0d0d-0000-4000-8000-000000000001"
+  "message": "Your website is being updated. Wait for it to finish.",
+  "job_id": "dfae7c7a-bda6-4aee-b759-9aae4d60fe7b"
 }
 ```
 
-*Fixture `48-version-not-found.json` (placeholder)*
+> A message job is running (held), so history cannot change under it.
+
+*Live capture `48-version-not-found.json`*
 
 ```
-POST /api/v1/projects/0a0a0a0a-0000-4000-8000-000000000001/versions/0e0e0e0e-0000-4000-8000-000000000099/restore
+POST /api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/versions/9910f38d-e86e-4fc9-9866-58561f0b4c70/restore
+Cookie: access_token=<placeholder-jwt>
 
 HTTP 404
 {
@@ -1007,30 +1029,22 @@ Fixtures: `26-restore.json`, `27-restore-already-current.json`, `28-restore-job-
 
 ### GET /api/v1/projects/{site_id}/slots
 
-*contract draft, real captures pending.* Any staff role. The picture slots of the **current head** (the `<img
+*verified live.* Any staff role. The picture slots of the **current head** (the `<img
 data-slot>` places the AI left). `source.kind` is `none` (empty: the preview shows a neutral pattern and **publish warns
 about it**, it does not block), `upload`, `offering` or `generated`.
 
-*Fixture `29-list-slots.json` (placeholder)*
+*Live capture `29-list-slots.json`*
 
 ```
-GET /api/v1/projects/0a0a0a0a-0000-4000-8000-000000000001/slots
+GET /api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/slots
+Cookie: access_token=<placeholder-jwt>
 
 HTTP 200
 {
   "data": [
     {
       "slot": "hero",
-      "alt": "Fresh loaves on a wooden counter",
-      "source": {
-        "kind": "upload",
-        "ref": "placeholder-upload-0001",
-        "url": "https://res.cloudinary.com/example-placeholder/image/upload/placeholder/hero.jpg"
-      }
-    },
-    {
-      "slot": "about-team",
-      "alt": "The bakery team",
+      "alt": "",
       "source": {
         "kind": "none",
         "ref": null,
@@ -1041,60 +1055,67 @@ HTTP 200
 }
 ```
 
-> Slots of the current head. `kind: none` renders a neutral pattern and warns at publish.
+> `hero` comes from the `data-slot` marker in the head's section; it has no picture yet.
 
 Fixture: `29-list-slots.json`.
 
 ### POST /api/v1/projects/{site_id}/uploads
 
-*contract draft, real captures pending.* Tenant admin. `multipart/form-data` with one `file`. Limits (same as the chat
+*verified live.* Tenant admin. `multipart/form-data` with one `file`. Limits (same as the chat
 image upload): **at most 10 MB**, JPEG, PNG or WebP. Set `accept="image/jpeg,image/png,image/webp"` on the input so
-iOS converts HEIC.
+iOS converts HEIC. Other limits: a side of **at most 6000 px** (`422 image_too_large_dimensions`), **at most 100 uploads per
+project** (`409 upload_limit_reached`, with `limit`), and `503 uploads_unavailable` when the image host is down (retry). The
+server checks the file's real content, not its name or `Content-Type`. The stored copy is a JPEG of at most 2000 px.
 
-*Fixture `30-upload.json` (placeholder)*
+*Live capture `30-upload.json`*
 
 ```
-POST /api/v1/projects/0a0a0a0a-0000-4000-8000-000000000001/uploads
-multipart: {"file": "<binary image/jpeg|png|webp, at most 10 MB>"}
+POST /api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/uploads
+Cookie: access_token=<placeholder-jwt>
+multipart: {"file": "<hero.png, image/png, 1487 bytes>"}
 
 HTTP 201
 {
   "data": {
-    "id": "placeholder-upload-0001",
-    "url": "https://res.cloudinary.com/example-placeholder/image/upload/placeholder/hero.jpg",
+    "id": "fa64ffdd-de4c-407b-b7e3-76f7aa174f0c",
+    "url": "https://res.cloudinary.com/demo/image/upload/luran/sites/e403ae31-711c-4811-a5e1-c9913f3cc7f2/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/uploads/66ad933bddf5.jpg",
     "content_type": "image/png",
     "width": 1600,
     "height": 900,
-    "bytes": 245760
+    "bytes": 1487
   }
 }
 ```
 
-> Same limits as the chat image upload. `url` is Cloudinary and may end in .jpg whatever `content_type` says: render from `url`.
+> Cloudinary is stubbed in this capture (no network); the `url` is shaped like a real one.
 
-*Fixture `31-upload-too-large.json` (placeholder)*
+*Live capture `31-upload-too-large.json`*
 
 ```
-POST /api/v1/projects/0a0a0a0a-0000-4000-8000-000000000001/uploads
-multipart: {"file": "<binary, over 10 MB>"}
+POST /api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/uploads
+Cookie: access_token=<placeholder-jwt>
+multipart: {"file": "<big.png, image/png, 1048586 bytes>"}
 
 HTTP 413
 {
   "code": "file_too_large",
-  "message": "That image is larger than 10 MB."
+  "message": "That picture is too big. The limit is 1 MB."
 }
 ```
 
-*Fixture `32-upload-unsupported-type.json` (placeholder)*
+> The limit was lowered to 1 MB for this capture (production default 10 MB); the body is not an image.
+
+*Live capture `32-upload-unsupported-type.json`*
 
 ```
-POST /api/v1/projects/0a0a0a0a-0000-4000-8000-000000000001/uploads
-multipart: {"file": "<binary application/pdf>"}
+POST /api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/uploads
+Cookie: access_token=<placeholder-jwt>
+multipart: {"file": "<notes.txt, text/plain, 13 bytes>"}
 
 HTTP 415
 {
   "code": "unsupported_media_type",
-  "message": "Upload a JPEG, PNG or WebP image."
+  "message": "Upload a JPEG, PNG or WebP picture."
 }
 ```
 
@@ -1102,19 +1123,22 @@ Fixtures: `30-upload.json`, `31-upload-too-large.json`, `32-upload-unsupported-t
 
 ### PUT /api/v1/projects/{site_id}/slots/{slot}
 
-*contract draft, real captures pending.* Tenant admin. Fills a slot with an upload (`ref` = the upload `id`) or one of
+*verified live.* Tenant admin. Fills a slot with an upload (`ref` = the upload `id`) or one of
 the business's offerings (`ref` = the offering id). **`alt` is required** (1 to 160 characters). It is an edit: it saves a
 **new head version**, so refresh the preview and the version list. The `ref` must belong to the same tenant (and the
-upload to the same project) or the answer is a 404.
+upload to the same project) or the answer is a 404. An offering with **no photo** answers `422 offering_has_no_image`
+(add one in the catalog first). A `kind: upload` ref may also be a picture the AI made earlier; the slot then reports
+`kind: generated`. Refused with `409 job_in_progress` while a job runs.
 
-*Fixture `33-set-slot.json` (placeholder)*
+*Live capture `33-set-slot.json`*
 
 ```
-PUT /api/v1/projects/0a0a0a0a-0000-4000-8000-000000000001/slots/hero
+PUT /api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/slots/hero
+Cookie: access_token=<placeholder-jwt>
 {
   "kind": "upload",
-  "ref": "placeholder-upload-0001",
-  "alt": "Fresh loaves on a wooden counter"
+  "ref": "fa64ffdd-de4c-407b-b7e3-76f7aa174f0c",
+  "alt": "Jollof rice served on a plate"
 }
 
 HTTP 200
@@ -1122,30 +1146,31 @@ HTTP 200
   "data": {
     "slot": {
       "slot": "hero",
-      "alt": "Fresh loaves on a wooden counter",
+      "alt": "Jollof rice served on a plate",
       "source": {
         "kind": "upload",
-        "ref": "placeholder-upload-0001",
-        "url": "https://res.cloudinary.com/example-placeholder/image/upload/placeholder/hero.jpg"
+        "ref": "fa64ffdd-de4c-407b-b7e3-76f7aa174f0c",
+        "url": "https://res.cloudinary.com/demo/image/upload/luran/sites/e403ae31-711c-4811-a5e1-c9913f3cc7f2/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/uploads/66ad933bddf5.jpg"
       }
     },
     "version": {
-      "id": "0e0e0e0e-0000-4000-8000-000000000004",
-      "version_no": 4
+      "id": "753494ea-1a90-4972-b563-38685395cb34",
+      "version_no": 5
     }
   }
 }
 ```
 
-> Filling a slot is an edit: it saves a new head version, so the preview must refresh.
+> Writes a new head version (source `direct`). Cloudinary is stubbed in this capture (no network); the `url` is shaped like a real one.
 
-*Fixture `34-set-slot-alt-required.json` (placeholder)*
+*Live capture `34-set-slot-alt-required.json`*
 
 ```
-PUT /api/v1/projects/0a0a0a0a-0000-4000-8000-000000000001/slots/hero
+PUT /api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/slots/hero
+Cookie: access_token=<placeholder-jwt>
 {
   "kind": "upload",
-  "ref": "placeholder-upload-0001"
+  "ref": "fa64ffdd-de4c-407b-b7e3-76f7aa174f0c"
 }
 
 HTTP 422
@@ -1160,65 +1185,66 @@ HTTP 422
       "msg": "Field required",
       "input": {
         "kind": "upload",
-        "ref": "placeholder-upload-0001"
+        "ref": "fa64ffdd-de4c-407b-b7e3-76f7aa174f0c"
       }
     }
   ]
 }
 ```
 
-*Fixture `35-set-slot-upload-not-found.json` (placeholder)*
+*Live capture `35-set-slot-upload-not-found.json`*
 
 ```
-PUT /api/v1/projects/0a0a0a0a-0000-4000-8000-000000000001/slots/hero
+PUT /api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/slots/hero
+Cookie: access_token=<placeholder-jwt>
 {
   "kind": "upload",
-  "ref": "someone-elses-upload",
+  "ref": "673aee84-0c4c-48a8-ae4f-26dff5e8c85d",
   "alt": "x"
 }
 
 HTTP 404
 {
   "code": "upload_not_found",
-  "message": "Upload not found"
+  "message": "That upload was not found."
 }
 ```
 
-> Also the answer for an upload that belongs to another tenant or project.
+> A random id, another project's upload and another tenant's upload all answer this.
 
-*Fixture `36-set-slot-offering-not-found.json` (placeholder)*
+*Live capture `36-set-slot-offering-not-found.json`*
 
 ```
-PUT /api/v1/projects/0a0a0a0a-0000-4000-8000-000000000001/slots/hero
+PUT /api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/slots/hero
+Cookie: access_token=<placeholder-jwt>
 {
   "kind": "offering",
-  "ref": "0f0f0f0f-0000-4000-8000-000000000009",
+  "ref": "c35c4a71-48da-4369-89f6-b0577d073a76",
   "alt": "x"
 }
 
 HTTP 404
 {
   "code": "offering_not_found",
-  "message": "Offering not found"
+  "message": "That product or service was not found."
 }
 ```
 
-> Also the answer for an offering that belongs to another tenant.
-
-*Fixture `49-slot-not-found.json` (placeholder)*
+*Live capture `49-slot-not-found.json`*
 
 ```
-PUT /api/v1/projects/0a0a0a0a-0000-4000-8000-000000000001/slots/not-a-slot
+PUT /api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/slots/not-a-slot
+Cookie: access_token=<placeholder-jwt>
 {
   "kind": "upload",
-  "ref": "placeholder-upload-0001",
+  "ref": "fa64ffdd-de4c-407b-b7e3-76f7aa174f0c",
   "alt": "x"
 }
 
 HTTP 404
 {
   "code": "slot_not_found",
-  "message": "That picture slot does not exist on the current site."
+  "message": "That image place is not on your website."
 }
 ```
 
@@ -1227,122 +1253,158 @@ Fixtures: `33-set-slot.json`, `34-set-slot-alt-required.json`, `35-set-slot-uplo
 
 ### POST /api/v1/projects/{site_id}/slots/{slot}/generate
 
-*contract draft, real captures pending.* Tenant admin. Needs `Idempotency-Key`. Generates a picture with AI into the slot.
+*verified live.* Tenant admin. Needs `Idempotency-Key`. Generates a picture with AI into the slot.
 It is a **job** (it takes seconds): follow it exactly like a chat job. **AI pictures are OFF by default**
 (`SITE_AI_IMAGES_ENABLED=false` until the owner chooses a provider and a monthly cap): read `GET /credits` and
 **hide the button when `ai_images.enabled` is false**. The call is still safe to make then: it answers
-`403 ai_images_disabled`. Each picture costs credits, and a failed picture is refunded.
+`403 ai_images_disabled`. Each picture costs credits (`ai_images.credits_per_image` is the typical cost) and a **failed picture is free**: it stops counting at once, so there is nothing to refund. **Also hide the button when `ai_images.limit` is `0`** (a plan with no pictures, such as Free): the call then answers `403 feature_not_in_plan` (`feature: site_ai_images`).
 
-*Fixture `37-generate-image.json` (placeholder)*
+*Live capture `37-generate-image.json`*
 
 ```
-POST /api/v1/projects/0a0a0a0a-0000-4000-8000-000000000001/slots/hero/generate
-Idempotency-Key: placeholder-key-0001
+POST /api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/slots/hero/generate
+Cookie: access_token=<placeholder-jwt>
+Idempotency-Key: capture-img1-6866a358
 {
-  "prompt": "Golden loaves on a rustic wooden table, soft morning light",
-  "alt": "Golden loaves on a wooden table"
+  "prompt": "Fresh jollof rice on a plate, warm light",
+  "alt": "Jollof rice on a plate"
 }
 
 HTTP 202
 {
   "data": {
-    "job_id": "0d0d0d0d-0000-4000-8000-000000000003"
+    "job_id": "2d99392b-c875-4254-b927-5f884d6e201d"
   }
 }
 ```
 
-> Only when GET /credits says `ai_images.enabled`. Follow the job like any other.
+> Flag on for this capture. The picture model and Cloudinary are stubbed.
 
-*Fixture `38-generate-image-disabled.json` (placeholder)*
+*Live capture `38-generate-image-disabled.json`*
 
 ```
-POST /api/v1/projects/0a0a0a0a-0000-4000-8000-000000000001/slots/hero/generate
-Idempotency-Key: placeholder-key-0001
+POST /api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/slots/hero/generate
+Cookie: access_token=<placeholder-jwt>
+Idempotency-Key: capture-img0-f8e5d0c7
 {
-  "prompt": "x",
-  "alt": "x"
+  "prompt": "Fresh jollof rice on a plate, warm light",
+  "alt": "Jollof rice on a plate"
 }
 
 HTTP 403
 {
   "code": "ai_images_disabled",
-  "message": "Picture generation is not available yet."
+  "message": "AI pictures are not available yet. Upload your own picture instead."
 }
 ```
 
-> The default until the owner enables a provider. The FE hides the button when `ai_images.enabled` is false.
+> The shipped default: `SITE_AI_IMAGES_ENABLED` is off.
 
-*Fixture `39-generate-image-limit.json` (placeholder)*
+*Live capture `39-generate-image-limit.json`*
 
 ```
-POST /api/v1/projects/0a0a0a0a-0000-4000-8000-000000000001/slots/hero/generate
-Idempotency-Key: placeholder-key-0001
+POST /api/v1/projects/d20d7e8a-7739-4ea2-ba74-d8278fdfcb83/slots/hero/generate
+Cookie: access_token=<placeholder-jwt>
+Idempotency-Key: capture-l3-400d5710
 {
-  "prompt": "x",
-  "alt": "x"
+  "prompt": "Fresh jollof rice on a plate, warm light",
+  "alt": "Jollof rice on a plate"
 }
 
 HTTP 403
 {
   "code": "ai_image_limit_reached",
   "message": "You have used all of this month's generated pictures on your plan.",
-  "limit": 10,
-  "used": 10,
-  "resets_at": "2099-02-01T00:00:00+00:00"
+  "limit": 1,
+  "used": 1,
+  "resets_at": "2027-01-01T00:00:00+00:00"
 }
 ```
 
-*Fixture `40-generate-image-credits-exhausted.json` (placeholder)*
+> This tenant's plan was set to 1 picture a month for the capture and one is already used.
+
+*Live capture `40-generate-image-credits-exhausted.json`*
 
 ```
-POST /api/v1/projects/0a0a0a0a-0000-4000-8000-000000000001/slots/hero/generate
-Idempotency-Key: placeholder-key-0001
+POST /api/v1/projects/a88b5471-3587-42c2-80aa-64892031720d/slots/hero/generate
+Cookie: access_token=<placeholder-jwt>
+Idempotency-Key: capture-x4-001e8f97
 {
-  "prompt": "x",
-  "alt": "x"
+  "prompt": "Fresh jollof rice on a plate, warm light",
+  "alt": "Jollof rice on a plate"
 }
 
 HTTP 402
 {
   "code": "credits_exhausted",
   "message": "You have used all of this month's website credits.",
-  "allowance": 1000,
-  "spent": 1000,
+  "allowance": 1,
+  "spent": 2,
   "remaining": 0,
-  "resets_at": "2099-02-01T00:00:00+00:00",
-  "subscription_tier": "lite",
-  "upgrade_tier": "professional",
+  "resets_at": "2027-01-01T00:00:00+00:00",
+  "subscription_tier": "professional",
+  "upgrade_tier": "growth",
   "upgrade_url": "/dashboard/billing"
 }
 ```
+
+> Pictures need enough credits left, too.
 
 Fixtures: `37-generate-image.json`, `38-generate-image-disabled.json`, `39-generate-image-limit.json`,
 `40-generate-image-credits-exhausted.json`.
 
 ### GET /api/v1/credits
 
-*contract draft, real captures pending.* Any staff role. The meter. A credit is a fixed amount of **measured** model
-cost, so a full build, a small edit and a picture cost different amounts. `allowance` and `remaining` are **`null` on an
+*verified live.* Any staff role. The meter. A credit is a fixed amount of **measured** model
+cost (`SITE_CREDIT_USD`, provisional), so a full build, a small edit and a picture cost different amounts. `allowance` and `remaining` are **`null` on an
 unlimited plan: never render null as 0**. `ai_images` tells you whether to show the picture button and the plan's
 monthly picture cap (`limit: null` is unlimited).
 
-*Fixture `41-credits.json` (placeholder)*
+*Live capture `41-credits.json`*
 
 ```
 GET /api/v1/credits
+Cookie: access_token=<placeholder-jwt>
 
 HTTP 200
 {
   "data": {
-    "allowance": 1000,
-    "spent": 38,
-    "remaining": 962,
-    "resets_at": "2099-02-01T00:00:00+00:00",
-    "subscription_tier": "lite",
-    "upgrade_tier": "professional",
+    "allowance": 2000,
+    "spent": 10,
+    "remaining": 1990,
+    "resets_at": "2027-01-01T00:00:00+00:00",
+    "subscription_tier": "professional",
+    "upgrade_tier": "growth",
+    "ai_images": {
+      "enabled": true,
+      "limit": 40,
+      "used": 1,
+      "credits_per_image": 4
+    }
+  }
+}
+```
+
+> After one scripted build, one scripted edit and one stubbed picture.
+
+*Live capture `42-credits-unlimited.json`*
+
+```
+GET /api/v1/credits
+Cookie: access_token=<placeholder-jwt>
+
+HTTP 200
+{
+  "data": {
+    "allowance": null,
+    "spent": 0,
+    "remaining": null,
+    "resets_at": "2027-01-01T00:00:00+00:00",
+    "subscription_tier": "enterprise",
+    "upgrade_tier": null,
     "ai_images": {
       "enabled": false,
-      "limit": 10,
+      "limit": null,
       "used": 0,
       "credits_per_image": null
     }
@@ -1350,37 +1412,96 @@ HTTP 200
 }
 ```
 
-> `ai_images.enabled` false is the shipped default.
-
-*Fixture `42-credits-unlimited.json` (placeholder)*
-
-```
-GET /api/v1/credits
-
-HTTP 200
-{
-  "data": {
-    "allowance": null,
-    "spent": 4200,
-    "remaining": null,
-    "resets_at": "2099-02-01T00:00:00+00:00",
-    "subscription_tier": "enterprise",
-    "upgrade_tier": null,
-    "ai_images": {
-      "enabled": true,
-      "limit": null,
-      "used": 3,
-      "credits_per_image": 8
-    }
-  }
-}
-```
-
-> Unlimited plan: `allowance` and `remaining` are null. Never render null as 0.
+> An Enterprise tenant: `allowance` and `remaining` are null (unlimited).
 
 Refresh it after every job ends (the `credits` event also carries the new numbers).
 
 Fixtures: `41-credits.json`, `42-credits-unlimited.json`.
+
+### POST /api/v1/sites/{site_id}/preview-token
+
+*verified live.* **Not a new route**: the existing signed-preview endpoint (tenant admin; see the sites guide). It is repeated here
+because the chat builder must call it **after every `version_saved`**. Body: `version_id` (optional; the head when omitted)
+and `path` (optional, default `/`; take it from `pages[].path`). The answer's `url` is the iframe `src`.
+
+**How the preview follows the head (decided, nothing new to build on the API):** a token is signed for **one version** and
+lives `SITE_PREVIEW_TTL_SECONDS` (900 s in the captured run; at most 1800 s). It does **not** follow the head by itself.
+So the FE does this:
+
+1. On `version_saved` (and on `done`, and when it opens a project whose `draft_version_id` is not null), call
+   `POST /sites/{id}/preview-token` with `{"version_id": <the event's version_id>, "path": <the page the customer is on>}`
+   and set the iframe `src` to the returned `url`. Sending the version id (rather than omitting it) means the iframe shows
+   exactly the version the event named, even if another save lands first.
+2. When the customer picks another page, mint again with that `path` (same `version_id`), or reuse the token's host with a
+   new path only if the renderer's bridge supports it (that is stream S2's contract, not this API's).
+3. Before `expiresAt` passes (about 1 minute early) mint a fresh token for the same version and swap the `src`.
+4. Do not mint per `section_ready`: the preview bridge (stream S2) refreshes a section in place; a new token is for a new version.
+5. The route is rate limited per user (`429 rate_limited`, section 8): one mint per `version_saved` plus a page change is far
+   under the limit; never mint on a timer faster than the expiry.
+
+A project with no version yet answers `409 no_draft_version`: show the "building" state, not the iframe. A token that follows
+the head on its own would need the renderer (a separate repository) to accept a token without a `ver` claim; that is a possible
+later change for stream S2, not needed for the flow above.
+
+*Live capture `53-preview-token.json`*
+
+```
+POST /api/v1/sites/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/preview-token
+Cookie: access_token=<placeholder-jwt>
+{
+  "version_id": "b9e15e79-1a3d-4350-af2b-7a452286fbec",
+  "path": "/menu"
+}
+
+HTTP 200
+{
+  "data": {
+    "url": "https://a-website-for-my-home-cooking-business-i.sites.example.test/menu?preview=1&pt=<redacted-token>",
+    "expiresAt": "2026-12-21T09:02:53Z",
+    "version_id": "b9e15e79-1a3d-4350-af2b-7a452286fbec"
+  }
+}
+```
+
+> The existing preview route, called the way the chat builder must after each `version_saved`. The token is redacted (it was signed with a throwaway key) and the host is a fake domain.
+
+*Live capture `54-preview-token-default-head.json`*
+
+```
+POST /api/v1/sites/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/preview-token
+Cookie: access_token=<placeholder-jwt>
+{}
+
+HTTP 200
+{
+  "data": {
+    "url": "https://a-website-for-my-home-cooking-business-i.sites.example.test/?preview=1&pt=<redacted-token>",
+    "expiresAt": "2026-12-21T09:02:53Z",
+    "version_id": "b9e15e79-1a3d-4350-af2b-7a452286fbec"
+  }
+}
+```
+
+> Without `version_id` the server previews the current draft head. The token is redacted.
+
+*Live capture `52-preview-token-no-version.json`*
+
+```
+POST /api/v1/sites/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/preview-token
+Cookie: access_token=<placeholder-jwt>
+{}
+
+HTTP 409
+{
+  "code": "no_draft_version",
+  "message": "There is nothing to preview yet."
+}
+```
+
+> Before the first build has saved a version there is nothing to preview.
+
+The token in the captures is redacted (`<redacted-token>`: it was signed with a throwaway key) and the host is a fake domain;
+a real response carries a real JWT in `pt=` and the project's `slug.<sites domain>` host.
 
 ## 5. Watching a job: SSE first, polling as the fallback
 
@@ -1404,22 +1525,28 @@ Rules:
 * The stream **closes itself** after `done` or `error`. Exactly one of the two arrives; `error` is not followed by `done`.
 * **Reconnect** with the browser's built-in `EventSource` (it sends `Last-Event-ID` for you) or send the header
   yourself: only later events are returned. Back off 1 s, 2 s, 4 s.
-* The server sends a `: keepalive` comment line about every 15 s; ignore it.
-* If the job already ended and its events expired, the stream returns one synthesized terminal event and closes.
+* The first line of the stream is `retry: 3000` (reconnect after 3 s); then events. The server sends a `: keepalive`
+  comment line about every 15 s while a job is quiet; ignore it.
+* If the job already ended and its events expired (or Redis lost them), the stream returns the missing closing events
+  (a `version_saved` and `done` for a success, one `error` for a failure) **without an `id:`** and closes. Unit-tested,
+  not captured live.
 * **Auth caveat:** `EventSource` cannot send an `Authorization` header. It works with the `access_token` cookie
   (`new EventSource(url, { withCredentials: true })`; the API origin must allow credentials). If the dashboard session is
-  bearer-only, read the stream with `fetch` and a `ReadableStream` and send the header yourself. **This has not been
-  tried across the real dashboard and API origins** (section 11).
+  bearer-only, read the stream with `fetch` and a `ReadableStream` and send the header yourself. The captures were read
+  with the cookie over plain HTTP from a script: **a browser `EventSource` across the real dashboard and API origins has not
+  been tried** (section 11).
 * **Polling fallback:** if the stream fails three times in a row or never delivers an event, poll
-  `GET /jobs/{id}` every `poll_after_ms` (2000) until `status` is terminal, then refetch the messages. Polling gives
+  `GET /jobs/{id}/status` every `poll_after_ms` (2000) until `status` is terminal, then refetch the messages. Polling gives
   you the outcome but **no live text**, so say "Working on it..." instead of streaming.
 * After `done`: the assistant reply is stored as a message. Refetch `GET /threads/{id}/messages` rather than trusting
   the text you accumulated.
 
-**The engine is a stub until stream S3 lands.** Until then every job ends with
+**The engine is a stub until stream S3 lands.** The shipped default runner ends every job with
 `{"type":"error","code":"engine_unavailable","message":"The website builder is not available yet."}` (fixture
 `22-job-events-engine-unavailable.json`) and the job is `failed` with the same code. Build the failure UI for it now; it
-is also what a real outage looks like.
+is also what a real outage looks like. The success-path captures (`21-job-events-build.json`, `19-job-succeeded.json`, ...)
+come from a **scripted** engine: the event types, ids, ordering, credits arithmetic and saved versions are real, the words
+and sections are not.
 
 ## 6. State machines
 
@@ -1454,7 +1581,7 @@ assistant message with `error_code` set.
 6. A stale edit is `409 site_changed` here (with `head_version_id`). The older `POST /sites/{id}/edit` says
    `409 stale_draft` with `current_version_id`. Do not mix the two screens.
 7. `allowance` / `remaining` / `limit`: **null means unlimited**, not zero.
-8. A **failed job is HTTP 200** on `GET /jobs/{id}`; the failure is in `status` and `error`.
+8. A **failed job is HTTP 200** on `GET /jobs/{id}/status`; the failure is in `status` and `error`.
 9. Upload `url` ends in `.jpg` whatever `content_type` says (Cloudinary normalises); render from `url`.
 10. On `GET /threads/{id}/messages` the **first page is the newest**, and each page is oldest first.
 
@@ -1474,16 +1601,20 @@ assistant message with `error_code` set.
 | 409 | `job_in_progress` | POST messages, restore, slots, generate | `job_id` | attach to that job's events |
 | 409 | `site_changed` | POST messages | `head_version_id`, `head_version_no` | "The site changed. Showing the latest": reload, keep the typed text, let them resend |
 | 409 | `already_current` | restore | | nothing to do |
+| 409 | `upload_limit_reached` | upload | `limit` | "remove a picture you no longer use" |
+| 409 | `idempotency_key_reused` | the three job POSTs | | a client bug: one key per user action |
 | 413 | `file_too_large` | upload | | "10 MB at most" |
 | 415 | `unsupported_media_type` | upload | | "JPEG, PNG or WebP" |
 | 422 | `idempotency_key_required` | the three job POSTs | | a client bug: always send the key |
+| 422 | `image_too_large_dimensions`, `offering_has_no_image` | upload, PUT slot | | say which picture to fix |
+| 503 | `uploads_unavailable` | upload | | "try again in a moment" |
 | 422 | none (`{"detail": [...]}`) | any body | `detail[].loc`, `msg` | field-level hint; a client bug for most |
 | 429 | `rate_limited` | POSTs | `retry_after_seconds` | wait, then allow resend |
 | 503 | `site_builder_disabled` | any | | "not available yet" |
 
 The cross-cutting shapes, as placeholders:
 
-*Fixture `43-unauthenticated.json` (placeholder)*
+*Live capture `43-unauthenticated.json`*
 
 ```
 GET /api/v1/projects
@@ -1494,13 +1625,14 @@ HTTP 401
 }
 ```
 
-*Fixture `44-not-admin.json` (placeholder)*
+*Live capture `44-not-admin.json`*
 
 ```
 POST /api/v1/projects
-Idempotency-Key: placeholder-key-0001
+Cookie: access_token=<placeholder-jwt>
+Idempotency-Key: capture-a1-3ce24e85
 {
-  "prompt": "x"
+  "prompt": "A website for my home-cooking business in Lagos. We sell jollof rice and puff puff."
 }
 
 HTTP 403
@@ -1509,12 +1641,13 @@ HTTP 403
 }
 ```
 
-> Reads work for any staff role; every write needs a tenant admin. No `code` on this one.
+> A support agent may read but not write.
 
-*Fixture `45-cross-tenant-project.json` (placeholder)*
+*Live capture `45-cross-tenant-project.json`*
 
 ```
-GET /api/v1/projects/0a0a0a0a-0000-4000-8000-000000000099
+GET /api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f
+Cookie: access_token=<placeholder-jwt>
 
 HTTP 404
 {
@@ -1523,12 +1656,13 @@ HTTP 404
 }
 ```
 
-> Another tenant's project answers 404, exactly like a missing one. Never 403. Same for every /projects/{id}/... route.
+> Tenant B asks for tenant A's project: the same 404 as a missing id.
 
-*Fixture `46-cross-tenant-thread.json` (placeholder)*
+*Live capture `46-cross-tenant-thread.json`*
 
 ```
-GET /api/v1/threads/0b0b0b0b-0000-4000-8000-000000000099/messages
+GET /api/v1/threads/9d99be71-4f14-4f1c-aec5-90bb7f910462/messages
+Cookie: access_token=<placeholder-jwt>
 
 HTTP 404
 {
@@ -1537,10 +1671,11 @@ HTTP 404
 }
 ```
 
-*Fixture `47-cross-tenant-job.json` (placeholder)*
+*Live capture `47-cross-tenant-job.json`*
 
 ```
-GET /api/v1/jobs/0d0d0d0d-0000-4000-8000-000000000099
+GET /api/v1/jobs/e6415e81-9fd8-4bd5-a560-d310a9e98845/status
+Cookie: access_token=<placeholder-jwt>
 
 HTTP 404
 {
@@ -1549,12 +1684,11 @@ HTTP 404
 }
 ```
 
-> Also the answer for GET /jobs/{id}/events.
-
-*Fixture `51-builder-disabled.json` (placeholder)*
+*Live capture `51-builder-disabled.json`*
 
 ```
 GET /api/v1/projects
+Cookie: access_token=<placeholder-jwt>
 
 HTTP 503
 {
@@ -1563,9 +1697,11 @@ HTTP 503
 }
 ```
 
-> The kill switch (`SITE_BUILDER_ENABLED=false`): every route in this contract answers it, including /credits.
+> The kill switch answers before authentication.
 
-**Error codes inside an `error` event** (and in `JobOut.error.code`): `engine_unavailable` (stub, see section 5),
+**Error codes inside an `error` event** (and in `JobOut.error.code`): `engine_unavailable` (stub, see section 5), the picture
+job's `image_failed`, `image_refused` (the provider's content policy said no: ask for a different description) and
+`upload_failed`,
 `credits_exhausted` (the allowance ran out **during** the run: same prompt as the 402), `site_changed` (a second tab moved the
 head and the one retry also failed), and the engine's own failure codes (stream S3 pins them, for example a build that
 could not be made safe after one repair: **no credits are charged for a failed job**). Treat unknown codes as a failure and
@@ -1596,15 +1732,26 @@ spec-era `POST /sites/{id}/generate`, `/edit` and `/ops` are replaced by this AP
 
 ## 11. Verification table
 
-Nothing in this guide has been exercised against a running server yet.
+How far to trust each part. **LIVE** = captured from the running API by `scripts/capture_site_chat.py` (the capture file is
+named in each row). **LIVE (stand-in)** = the route is real but a dependency was replaced, as stated. **NOT EXERCISED** = no
+live capture; the basis is given. Re-run the script (see its docstring) to re-derive every LIVE row.
 
 | Section | Status | Basis |
 |---|---|---|
-| Models, fixtures and OpenAPI agree | **verified by test** (not live) | `tests/site_builder/test_chat_api_contract.py` validates all fixtures against `app/schemas/site_chat.py`, rebuilds the OpenAPI file and compares |
-| Every route and status in section 4 | `DRAFT` | placeholder bodies; no route exists yet |
-| Error codes shared with the existing site API (`site_limit_reached`, `feature_not_in_plan`, `already_current`, `site_not_found`, `job_not_found`, `version_not_found`, `rate_limited`, `idempotency_key_required`, `site_builder_disabled`, 401, role 403) | `DRAFT`, shape copied from `app/site_builder/errors.py` and the existing site guides | not re-captured for the new routes |
-| New codes (`credits_exhausted` here, `site_changed`, `job_in_progress`, `thread_not_found`, `slot_not_found`, `upload_not_found`, `offering_not_found`, `file_too_large`, `unsupported_media_type`, `ai_images_disabled`, `ai_image_limit_reached`) | `DRAFT` | invented by this contract |
-| SSE framing, reconnect, keep-alive | `DRAFT` | designed, not run; the cookie-auth `EventSource` path across origins is untested |
-| Credits arithmetic and `resets_at` | `DRAFT` | S3 owns the metering |
-| AI pictures | `DRAFT`, **off by default** | needs a provider and a cap from the owner |
-| Engine events | `DRAFT` | the stub emits only `engine_unavailable` until S3 |
+| Models, fixtures, captures and OpenAPI agree | **verified by test** | `tests/site_builder/test_chat_api_contract.py`: placeholder fixtures and live captures validate against `app/schemas/site_chat.py`; the OpenAPI file is rebuilt and compared; every capture body appears in this guide verbatim |
+| Projects: create, replay, list, get (`01`, `02`, `03`, `07`, `08`) | **LIVE** | real DB and ledger; the build job was held to show `active_job_id` |
+| Threads and messages: list, create, send, paging (`09` to `13`) | **LIVE (stand-in)** | real DB; the engine that answers is scripted |
+| `job_in_progress`, `site_changed`, `credits_exhausted`, plan limits, validation, rate limit (`04`, `05`, `06`, `14` to `17`, `50`) | **LIVE** | real gates. The exhausted allowance and the 0-website plan were set on the capture tenants through the capability override |
+| Job status and failure (`18`, `19`, `20`) | **LIVE (stand-in)** | `19` comes from the scripted engine; `20` is the shipped stub, so it is real for what ships today |
+| Event stream: framing, ids, ordering, `Last-Event-ID` reconnect, terminal close (`21`, `22`, `23`, `24`) | **LIVE (stand-in)** | real Redis stream and SSE endpoint; the events were emitted by the scripted engine and the stubbed picture job |
+| SSE keep-alive comment and the synthesized closing events after the stream expired | **NOT EXERCISED live** | unit-tested (`tests/site_builder/test_chat_api.py`); a 15 s wait is not captured |
+| `EventSource` with the cookie across the dashboard and API origins | **NOT EXERCISED** | the captures sent the cookie from a script; CORS and credentials need a browser check by S5 |
+| Versions and restore (`25` to `28`, `48`) | **LIVE (stand-in)** | real storage from stream S1; the versions were written by the scripted engine and a direct slot fill |
+| Slots, uploads, set slot (`29` to `36`, `49`) | **LIVE (stand-in)** | real validation and tenant checks; **Cloudinary is stubbed** (the `url` is shaped like a real one and never fetched). The offering success path and cross-tenant refs are unit-tested only |
+| AI pictures (`24`, `37` to `40`) | **LIVE (stand-in)**, **off by default** | real job, ledger, cap and credit gate; the **picture model and Cloudinary are stubbed**. The OpenAI client has never run against the real service |
+| Credits (`41`, `42`) | **LIVE** | `spent` is measured from the jobs' recorded cost; the scripted engine records a flat 2 credits per job, so the numbers are not what a real build costs |
+| Plan numbers (credits, pictures per month) | **provisional** | `app/services/plan_catalog.py`; the owner decides |
+| Preview token flow (`52` to `54`) | **LIVE (stand-in)** | real route, gates and signing with a throwaway key on a fake domain; the token is redacted. **Whether the renderer shows the page, and the bridge refresh, are not exercised** (stream S2) |
+| `pages` on the project payload (`07`, `08`, `26`) | **LIVE** | read from the saved head bundle; the scripted engine's two pages |
+| Access: 401, role 403, cross-tenant 404, kill switch (`43` to `47`, `51`) | **LIVE** | cross-tenant: tenant B reads tenant A's ids |
+| Real model output, build duration, a build that fails inside the engine | **NOT EXERCISED** | needs stream S3 |

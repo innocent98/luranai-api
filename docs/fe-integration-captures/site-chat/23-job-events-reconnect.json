@@ -1,0 +1,17 @@
+{
+  "scenario": "23-job-events-reconnect",
+  "note": "A reconnect with the `Last-Event-ID` the browser sends: only the events after it arrive.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/jobs/e6415e81-9fd8-4bd5-a560-d310a9e98845/events",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>",
+      "Last-Event-ID": "1797842873354-0"
+    }
+  },
+  "response": {
+    "status": 200,
+    "content_type": "text/event-stream; charset=utf-8",
+    "stream": "retry: 3000\n\nid: 1797842873358-0\nevent: section_ready\ndata: {\"type\":\"section_ready\",\"page\":\"/\",\"id\":\"hero\"}\n\nid: 1797842873403-0\nevent: version_saved\ndata: {\"type\":\"version_saved\",\"version_id\":\"cf3aeeea-7775-447e-9380-afdb3e9cf71c\",\"number\":1}\n\nid: 1797842873404-0\nevent: credits\ndata: {\"type\":\"credits\",\"spent\":2,\"remaining\":1998}\n\nid: 1797842873412-0\nevent: done\ndata: {\"type\":\"done\"}\n\n"
+  }
+}

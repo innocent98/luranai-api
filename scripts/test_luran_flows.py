@@ -45,13 +45,17 @@ def resolve_tenant_id(tenant_id: str | None, tenant_name: str | None) -> UUID:
     db = SessionLocal()
     try:
         if tenant_id:
-            tenant = db.execute(select(Tenant).where(Tenant.id == UUID(tenant_id))).scalar_one_or_none()
+            tenant = db.execute(
+                select(Tenant).where(Tenant.id == UUID(tenant_id))
+            ).scalar_one_or_none()
             if not tenant:
                 raise ValueError(f"Tenant not found for id={tenant_id}")
             return tenant.id
 
         if tenant_name:
-            tenant = db.execute(select(Tenant).where(Tenant.name == tenant_name)).scalar_one_or_none()
+            tenant = db.execute(
+                select(Tenant).where(Tenant.name == tenant_name)
+            ).scalar_one_or_none()
             if not tenant:
                 raise ValueError(f"Tenant not found for name={tenant_name}")
             return tenant.id

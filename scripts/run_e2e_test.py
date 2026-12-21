@@ -17,12 +17,12 @@ WS_URL = "ws://localhost:8000"
 API_V1 = f"{BASE_URL}/api/v1"
 
 # Colors
-GREEN = '\033[92m'
-RED = '\033[91m'
-BLUE = '\033[94m'
-YELLOW = '\033[93m'
-END = '\033[0m'
-BOLD = '\033[1m'
+GREEN = "\033[92m"
+RED = "\033[91m"
+BLUE = "\033[94m"
+YELLOW = "\033[93m"
+END = "\033[0m"
+BOLD = "\033[1m"
 
 # Test data
 TENANT_ID = "bb24bf9e-63c2-4497-b5f5-e46dd916f7ea"
@@ -91,6 +91,7 @@ def make_request(method, endpoint, data=None, token=None):
 # STEP 1: Login
 # ==============================================================================
 
+
 def test_login():
     global admin_token, agent_token, agent_id
 
@@ -113,10 +114,9 @@ def test_login():
 
     # Login as admin
     log("Logging in as admin...")
-    admin_response = make_request("POST", "/auth/login", {
-        "email": ADMIN_EMAIL,
-        "password": admin_password
-    })
+    admin_response = make_request(
+        "POST", "/auth/login", {"email": ADMIN_EMAIL, "password": admin_password}
+    )
 
     if not admin_response:
         log_error("Admin login failed")
@@ -127,10 +127,9 @@ def test_login():
 
     # Login as agent
     log("Logging in as agent...")
-    agent_response = make_request("POST", "/auth/login", {
-        "email": AGENT_EMAIL,
-        "password": agent_password
-    })
+    agent_response = make_request(
+        "POST", "/auth/login", {"email": AGENT_EMAIL, "password": agent_password}
+    )
 
     if not agent_response:
         log_error("Agent login failed")
@@ -155,17 +154,22 @@ def test_login():
 # STEP 2: Normal AI Chat
 # ==============================================================================
 
+
 def test_normal_chat():
     global session_id
 
     log_step(2, "Normal AI Chat (No Escalation)")
 
     log("Sending normal message...")
-    response = make_request("POST", "/chat/message", {
-        "message": "What services do you offer?",
-        "tenant_id": TENANT_ID,
-        "user_identifier": USER_IDENTIFIER
-    })
+    response = make_request(
+        "POST",
+        "/chat/message",
+        {
+            "message": "What services do you offer?",
+            "tenant_id": TENANT_ID,
+            "user_identifier": USER_IDENTIFIER,
+        },
+    )
 
     if not response:
         return False
@@ -175,7 +179,10 @@ def test_normal_chat():
     log_success(f"AI responded: {response['message']['content'][:100]}...")
 
     if response.get("should_escalate"):
-        log(f"⚠️  Escalation on normal message (possibly due to low confidence/no knowledge base)", YELLOW)
+        log(
+            f"⚠️  Escalation on normal message (possibly due to low confidence/no knowledge base)",
+            YELLOW,
+        )
         log(f"Reason: {response.get('escalation_reason')}", YELLOW)
         log("This is OK - we'll test explicit escalation next", YELLOW)
     else:
@@ -188,18 +195,23 @@ def test_normal_chat():
 # STEP 3: Trigger Escalation
 # ==============================================================================
 
+
 def test_escalation():
     global ticket_id
 
     log_step(3, "Trigger Escalation with Urgent Keyword")
 
     log("Sending message with escalation keywords...")
-    response = make_request("POST", "/chat/message", {
-        "message": "I need urgent help from a human agent immediately!",
-        "session_id": session_id,
-        "tenant_id": TENANT_ID,
-        "user_identifier": USER_IDENTIFIER
-    })
+    response = make_request(
+        "POST",
+        "/chat/message",
+        {
+            "message": "I need urgent help from a human agent immediately!",
+            "session_id": session_id,
+            "tenant_id": TENANT_ID,
+            "user_identifier": USER_IDENTIFIER,
+        },
+    )
 
     if not response:
         return False
@@ -229,6 +241,7 @@ def test_escalation():
 # STEP 4: Verify Ticket
 # ==============================================================================
 
+
 def test_verify_ticket():
     log_step(4, "Verify Ticket Details")
 
@@ -253,6 +266,7 @@ def test_verify_ticket():
 # ==============================================================================
 # STEP 5: Agent Takeover
 # ==============================================================================
+
 
 def test_agent_takeover():
     log_step(5, "Agent Takeover")
@@ -294,6 +308,7 @@ def test_agent_takeover():
 # STEP 6: WebSocket Real-Time Messaging
 # ==============================================================================
 
+
 async def test_websocket():
     log_step(6, "WebSocket Real-Time Messaging")
 
@@ -320,10 +335,11 @@ async def test_websocket():
 
                 # Customer sends message
                 log("Customer sending message...")
-                await customer_ws.send(json.dumps({
-                    "type": "message",
-                    "content": "Thanks for taking over! Can you help me?"
-                }))
+                await customer_ws.send(
+                    json.dumps(
+                        {"type": "message", "content": "Thanks for taking over! Can you help me?"}
+                    )
+                )
                 log_success("Customer message sent")
 
                 # Agent receives it
@@ -338,10 +354,9 @@ async def test_websocket():
 
                 # Agent sends response
                 log("Agent sending response...")
-                await agent_ws.send(json.dumps({
-                    "type": "message",
-                    "content": "Of course! I'm here to help you."
-                }))
+                await agent_ws.send(
+                    json.dumps({"type": "message", "content": "Of course! I'm here to help you."})
+                )
                 log_success("Agent message sent")
 
                 # Customer receives it
@@ -369,16 +384,22 @@ async def test_websocket():
 # STEP 7: HTTP Agent Message
 # ==============================================================================
 
+
 def test_http_agent_message():
     log_step(7, "HTTP Agent Message (Alternative)")
 
     log("Sending agent message via HTTP...")
-    response = make_request("POST", f"/chat/sessions/{session_id}/agent-message", {
-        "message": "This is sent via HTTP, not WebSocket",
-        "session_id": session_id,
-        "tenant_id": TENANT_ID,
-        "user_identifier": USER_IDENTIFIER
-    }, token=agent_token)
+    response = make_request(
+        "POST",
+        f"/chat/sessions/{session_id}/agent-message",
+        {
+            "message": "This is sent via HTTP, not WebSocket",
+            "session_id": session_id,
+            "tenant_id": TENANT_ID,
+            "user_identifier": USER_IDENTIFIER,
+        },
+        token=agent_token,
+    )
 
     if not response:
         return False
@@ -397,13 +418,17 @@ def test_http_agent_message():
 # STEP 8: Resolve Ticket
 # ==============================================================================
 
+
 def test_resolve_ticket():
     log_step(8, "Resolve Ticket")
 
     log("Resolving ticket...")
-    response = make_request("POST", f"/tickets/{ticket_id}/resolve", {
-        "resolution_notes": "Customer issue resolved successfully via live chat."
-    }, token=agent_token)
+    response = make_request(
+        "POST",
+        f"/tickets/{ticket_id}/resolve",
+        {"resolution_notes": "Customer issue resolved successfully via live chat."},
+        token=agent_token,
+    )
 
     if not response:
         return False
@@ -421,6 +446,7 @@ def test_resolve_ticket():
 # ==============================================================================
 # STEP 9: Close Ticket
 # ==============================================================================
+
 
 def test_close_ticket():
     log_step(9, "Close Ticket")
@@ -444,6 +470,7 @@ def test_close_ticket():
 # ==============================================================================
 # STEP 10: Verify Complete History
 # ==============================================================================
+
 
 def test_verify_history():
     log_step(10, "Verify Complete Message History")
@@ -471,12 +498,7 @@ def test_verify_history():
     # Display some messages
     print(f"\n{BLUE}Recent Message History:{END}")
     for i, msg in enumerate(messages[-10:], 1):  # Last 10 messages
-        role_colors = {
-            "user": BLUE,
-            "assistant": GREEN,
-            "human_agent": YELLOW,
-            "system": END
-        }
+        role_colors = {"user": BLUE, "assistant": GREEN, "human_agent": YELLOW, "system": END}
         color = role_colors.get(msg["role"], END)
         print(f"{color}{i}. [{msg['role'].upper()}] {msg['content'][:80]}{END}")
 
@@ -486,6 +508,7 @@ def test_verify_history():
 # ==============================================================================
 # Run All Tests
 # ==============================================================================
+
 
 async def run_all_tests():
     print(f"\n{BOLD}{'='*80}{END}")

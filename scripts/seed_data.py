@@ -34,9 +34,9 @@ def create_subscription_plans(db):
 
     for plan_data in plans_data:
         # Check if plan already exists
-        existing = db.query(SubscriptionPlan).filter(
-            SubscriptionPlan.tier == plan_data["tier"]
-        ).first()
+        existing = (
+            db.query(SubscriptionPlan).filter(SubscriptionPlan.tier == plan_data["tier"]).first()
+        )
 
         if existing:
             # Update existing plan
@@ -89,9 +89,7 @@ def main():
         # Step 1: Create subscription plans
         logger.info("Creating subscription plans...")
         created, updated = create_subscription_plans(db)
-        logger.success(
-            f"Subscription plans: {created} created, {updated} updated"
-        )
+        logger.success(f"Subscription plans: {created} created, {updated} updated")
 
         # Step 2: Create platform admin
         logger.info("Creating platform admin...")

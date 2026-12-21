@@ -1,0 +1,31 @@
+{
+  "scenario": "19-job-succeeded",
+  "note": "The engine is a scripted stand-in (stream S3 is not built yet); the shape is the contract's.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/jobs/e6415e81-9fd8-4bd5-a560-d310a9e98845/status",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "id": "e6415e81-9fd8-4bd5-a560-d310a9e98845",
+        "kind": "generate",
+        "status": "succeeded",
+        "site_id": "65455bf7-a140-49d7-9cb3-a2a463bc4c2f",
+        "thread_id": "9d99be71-4f14-4f1c-aec5-90bb7f910462",
+        "result_version_id": "cf3aeeea-7775-447e-9380-afdb3e9cf71c",
+        "result_version_no": 1,
+        "error": null,
+        "duration_ms": 40,
+        "poll_after_ms": null,
+        "created_at": "2026-12-21T08:47:53.156802+00:00",
+        "started_at": "2026-12-21T08:47:53.341619+00:00",
+        "finished_at": "2026-12-21T08:47:53.387773+00:00"
+      }
+    }
+  }
+}

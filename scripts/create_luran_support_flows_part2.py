@@ -119,7 +119,11 @@ def build_account_subscription_flow() -> dict[str, Any]:
                     "question": "What account or subscription help do you need?",
                     "save_to": "billing_topic",
                     "options": [
-                        {"label": "See plans and pricing", "value": "plans", "next_node_id": "plans_message"},
+                        {
+                            "label": "See plans and pricing",
+                            "value": "plans",
+                            "next_node_id": "plans_message",
+                        },
                         {
                             "label": "Trial details",
                             "value": "trial",

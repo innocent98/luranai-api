@@ -12,6 +12,8 @@ from uuid import UUID
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
+
 from app.db.models.site import (
     CHARGEABLE_JOB_STATUSES,
     SiteJobKind,
@@ -21,7 +23,11 @@ from app.db.models.site import (
 )
 
 # entitlement key -> job kind
-_JOB_KEYS = {"site_generations": SiteJobKind.GENERATE, "site_edits": SiteJobKind.EDIT}
+_JOB_KEYS = {
+    "site_generations": SiteJobKind.GENERATE,
+    "site_edits": SiteJobKind.EDIT,
+    "site_ai_images": SiteJobKind.IMAGE,
+}
 
 
 def month_bounds(now: datetime | None = None) -> tuple[datetime, datetime]:
@@ -42,6 +48,25 @@ def count_sites(db: Session, tenant_id: UUID) -> int:
             select(func.count()).select_from(Site).where(Site.tenant_id == tenant_id)
         ).scalar_one()
     )
+
+
+def credits_spent(db: Session, tenant_id: UUID, now: datetime | None = None) -> int:
+    """Credits used this month: each succeeded job costs ceil(cost_usd / SITE_CREDIT_USD). A failed or
+    cancelled job costs none (its provider cost is still on the row for the cost report)."""
+    start, end = month_bounds(now)
+    credit_usd = Decimal(str(settings.SITE_CREDIT_USD))
+    total = db.execute(
+        select(
+            func.coalesce(func.sum(func.ceil(SiteGenerationJob.cost_usd / credit_usd)), 0)
+        ).where(
+            SiteGenerationJob.tenant_id == tenant_id,
+            SiteGenerationJob.status == SiteJobStatus.SUCCEEDED,
+            SiteGenerationJob.kind != SiteJobKind.QA,
+            SiteGenerationJob.created_at >= start,
+            SiteGenerationJob.created_at < end,
+        )
+    ).scalar_one()
+    return int(total)
 
 
 def count_jobs(db: Session, tenant_id: UUID, kind: SiteJobKind, now: datetime | None = None) -> int:
@@ -150,6 +175,8 @@ def usage_for(db: Session, tenant_id: UUID, key: str) -> int | None:
     """Current consumption for the entitlement keys the builder owns (see entitlements.FEATURES)."""
     if key == "sites":
         return count_sites(db, tenant_id)
+    if key == "site_credits":
+        return credits_spent(db, tenant_id)
     kind = _JOB_KEYS.get(key)
     return count_jobs(db, tenant_id, kind) if kind is not None else None
 

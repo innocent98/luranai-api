@@ -1,0 +1,26 @@
+{
+  "scenario": "09-list-threads",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/threads",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "id": "9d99be71-4f14-4f1c-aec5-90bb7f910462",
+          "site_id": "65455bf7-a140-49d7-9cb3-a2a463bc4c2f",
+          "title": "A website for my home-cooking business in Lagos. We sell jollof rice and puff pu",
+          "message_count": 2,
+          "last_message_at": "2026-12-21T08:47:53.409740+00:00",
+          "created_at": "2026-12-21T08:47:53.201972+00:00"
+        }
+      ]
+    }
+  }
+}

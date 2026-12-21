@@ -46,7 +46,17 @@
         "updated_at": "2099-01-15T09:01:30+00:00",
         "thread_count": 1,
         "last_message_at": "2099-01-15T09:01:30+00:00",
-        "active_job_id": null
+        "active_job_id": null,
+        "pages": [
+          {
+            "path": "/",
+            "title": "Home"
+          },
+          {
+            "path": "/menu",
+            "title": "Menu"
+          }
+        ]
       }
     }
   }

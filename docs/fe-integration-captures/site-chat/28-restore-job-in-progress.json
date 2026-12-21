@@ -1,0 +1,19 @@
+{
+  "scenario": "28-restore-job-in-progress",
+  "note": "A message job is running (held), so history cannot change under it.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/versions/b9e15e79-1a3d-4350-af2b-7a452286fbec/restore",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "code": "job_in_progress",
+      "message": "Your website is being updated. Wait for it to finish.",
+      "job_id": "dfae7c7a-bda6-4aee-b759-9aae4d60fe7b"
+    }
+  }
+}

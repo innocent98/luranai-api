@@ -54,7 +54,7 @@ def add_next_node_id_to_option(option_str: str, next_node_id: str) -> str:
         return option_str
 
     # Add before closing brace
-    return option_str.replace('}', f', "next_node_id": "{next_node_id}"}}')
+    return option_str.replace("}", f', "next_node_id": "{next_node_id}"}}')
 
 
 def process_template(template_content: str) -> str:
@@ -79,7 +79,7 @@ def process_template(template_content: str) -> str:
     conditional_edges = []  # (from, to, condition_value)
 
     # Match edge dictionaries
-    for edge_match in re.finditer(r'\{[^}]+\}', edges_str):
+    for edge_match in re.finditer(r"\{[^}]+\}", edges_str):
         edge = edge_match.group(0)
 
         from_match = re.search(r'"from":\s*"([^"]+)"', edge)
@@ -114,12 +114,18 @@ def process_template(template_content: str) -> str:
             node = match.group(1)
 
             # Skip if it's a question node or terminal node
-            if '"type": "question"' in node or '"type": "end"' in node or '"type": "escalate"' in node:
+            if (
+                '"type": "question"' in node
+                or '"type": "end"' in node
+                or '"type": "escalate"' in node
+            ):
                 return node
 
             return add_next_node_id_to_node(node, to_id)
 
-        updated_nodes_str = re.sub(node_pattern, update_node, updated_nodes_str, count=1, flags=re.DOTALL)
+        updated_nodes_str = re.sub(
+            node_pattern, update_node, updated_nodes_str, count=1, flags=re.DOTALL
+        )
 
     # Process conditional edges (QUESTION nodes)
     # Group by from_id
@@ -131,7 +137,9 @@ def process_template(template_content: str) -> str:
 
     for from_id, edges in question_edges.items():
         # Find the QUESTION node
-        question_pattern = rf'(\{{\s*"id":\s*"{from_id}".*?"type":\s*"question".*?"options":\s*\[)(.*?)(\])'
+        question_pattern = (
+            rf'(\{{\s*"id":\s*"{from_id}".*?"type":\s*"question".*?"options":\s*\[)(.*?)(\])'
+        )
 
         def update_question_options(match):
             prefix = match.group(1)
@@ -152,7 +160,9 @@ def process_template(template_content: str) -> str:
 
             return prefix + updated_options + suffix
 
-        updated_nodes_str = re.sub(question_pattern, update_question_options, updated_nodes_str, count=1, flags=re.DOTALL)
+        updated_nodes_str = re.sub(
+            question_pattern, update_question_options, updated_nodes_str, count=1, flags=re.DOTALL
+        )
 
     # Replace the nodes section
     return template_content.replace(nodes_str, updated_nodes_str)
@@ -161,20 +171,20 @@ def process_template(template_content: str) -> str:
 def main():
     filepath = "scripts/seed_flow_templates.py"
 
-    print("="*70)
+    print("=" * 70)
     print("Fixing seed_flow_templates.py")
-    print("="*70)
+    print("=" * 70)
     print()
 
     # Read file
-    with open(filepath, 'r') as f:
+    with open(filepath, "r") as f:
         content = f.read()
 
     print(f"✅ Read {filepath}")
 
     # Extract templates section (from first { to the closing ] of get_template_data)
     # Find all template dictionaries
-    templates_match = re.search(r'templates = \[(.*?)\n    \]\n\n    return', content, re.DOTALL)
+    templates_match = re.search(r"templates = \[(.*?)\n    \]\n\n    return", content, re.DOTALL)
 
     if not templates_match:
         print("❌ Could not find templates array")
@@ -187,7 +197,7 @@ def main():
 
     # Process each template
     # Split by template boundaries (each starts with # and a number)
-    template_sections = re.split(r'\n\s*# \d+\.', templates_str)
+    template_sections = re.split(r"\n\s*# \d+\.", templates_str)
 
     updated_sections = []
     for i, section in enumerate(template_sections):
@@ -199,7 +209,7 @@ def main():
             # First section doesn't need the comment added back
             updated = section
         else:
-            comment_match = re.search(r'^([^\n]+)', section)
+            comment_match = re.search(r"^([^\n]+)", section)
             comment = comment_match.group(1) if comment_match else ""
             updated = section
 
@@ -217,21 +227,21 @@ def main():
 
     # Backup
     backup_path = filepath + ".backup"
-    with open(backup_path, 'w') as f:
+    with open(backup_path, "w") as f:
         f.write(content)
 
     print()
     print(f"✅ Created backup: {backup_path}")
 
     # Write updated file
-    with open(filepath, 'w') as f:
+    with open(filepath, "w") as f:
         f.write(new_content)
 
     print(f"✅ Updated {filepath}")
     print()
-    print("="*70)
+    print("=" * 70)
     print("DONE!")
-    print("="*70)
+    print("=" * 70)
     print()
     print("Next: Run 'poetry run python scripts/seed_flow_templates.py' to reseed the database")
 

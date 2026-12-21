@@ -622,9 +622,13 @@ Decisions 2026-12-20 (Adebayo): chat can change anything, so the AI writes HTML,
 - [ ] **S3 Generation and edit engine** (backend): brief assembly, design direction step, build (one call or parallel sections, decided by S0), claim grounding, patch ops, repair turn, project brief memory, streaming progress, credits metering in the usage ledger
 - [ ] **S4 Projects, threads, messages, history API** (backend): projects as sites, threads, messages tied to versions, restore, uploads, AI image generation with per-plan caps, credits API
   - [x] T1 Contract first (branch `feature/site-chat-api`, 2026-12-21): `app/schemas/site_chat.py` models, 51 placeholder fixtures in `tests/site_builder/fixtures/chat_api/`, OpenAPI `docs/openapi/site-chat.openapi.json`, guide skeleton `docs/fe-integration-guide-site-chat.md`, contract test. **Contract draft: no routes exist yet; S5 builds against this.**
-  - [ ] T2 tables and migration `sb27_site_chat` (after S1 merges)
-  - [ ] T3 endpoints (projects, threads, messages, SSE) with cross-tenant 404 tests; `JobRunner` seam with the `engine_unavailable` stub (S3 must replace it before any production use)
-  - [ ] T4 restore via S1 `restore_version`; T5 uploads and slots; T6 AI images (`SITE_AI_IMAGES_ENABLED=false` by default, owner picks provider and cap); T7 `GET /credits`; T8 SOP and guide from real captures
+  - [x] T1b `JobRunner` seam, job event stream, `engine_unavailable` stub (PR #311). **The stub must be replaced by S3 before production.**
+  - [x] T2 tables and migration `sb27_site_chat` (threads, messages, briefs, image kind, generated source, plan allowances); round trip on a scratch Postgres
+  - [x] T3 endpoints (projects, threads, messages, jobs, SSE) with cross-tenant 404 tests
+  - [x] T4 history and restore (`GET /projects/{id}/versions`, restore as a new head)
+  - [x] T5 uploads and slots (tenant-checked refs); T6 AI images (`SITE_AI_IMAGES_ENABLED=false` by default, plan cap, credits, failures free); T7 `GET /credits`
+  - [x] T8 SOP `docs/sop/site-chat-api.md`; FE guide `docs/fe-integration-guide-site-chat.md` from 55 live captures (`docs/fe-integration-captures/site-chat/`, engine/Cloudinary/picture model stubbed and labelled)
+  - [ ] Merged to `develop`; engine (S3) wired; real Cloudinary and picture provider verified; plan numbers decided by the owner
 - [ ] **S5 Chat builder UI** (dashboard): projects sidebar, chat, live preview, click-to-select, versions, publish, credits meter, empty-state prompt box; Luran design system; replaces wizard and editor
 - [ ] **S6 Commerce** (backend + luran-sites + dashboard): Settings > Payments (encrypted keys, validated), `luran-checkout`, server-side cart pricing, Paystack webhook, orders view and CSV, WhatsApp cart order; Opus review; Paystack test-mode proof
   - **S6a backend** (branch `feature/site-payments-backend`, migration `sb28_site_commerce`, SOP `docs/sop/site-payments.md`, FE guide `docs/fe-integration-guide-site-payments.md`): built and verified locally 2026-12-20, PR open to `develop`, CI and the Opus money-path review pending; boxes below tick when it merges

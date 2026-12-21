@@ -168,7 +168,10 @@ def main():
     create_subscription_plans(s)
     create_platform_admin(s)
     s.close()
-    ids = {tag: make_tenant(tag, tier) for tag, tier in (("a", "trial"), ("b", "lite"), ("c", "professional"), ("d", "growth"))}
+    ids = {
+        tag: make_tenant(tag, tier)
+        for tag, tier in (("a", "trial"), ("b", "lite"), ("c", "professional"), ("d", "growth"))
+    }
     ta, tb, tc, td = (login(f"owner-{t}@example.com") for t in "abcd")
     platform = login(
         os.environ["FIRST_SUPERUSER_EMAIL"],
@@ -191,8 +194,11 @@ def main():
         "SELECT t.name, c.can_use_whatsapp AS stored_flag, c.override_flags "
         "FROM tenant_capabilities c JOIN tenants t ON t.id = c.tenant_id ORDER BY t.name"
     )
-    save("db-state-before-any-admin-action", {"tenant_capabilities": stored},
-         "Four new tenants (trial, lite, professional, growth). No admin grant exists; override_flags is empty.")
+    save(
+        "db-state-before-any-admin-action",
+        {"tenant_capabilities": stored},
+        "Four new tenants (trial, lite, professional, growth). No admin grant exists; override_flags is empty.",
+    )
     record("entitlements-trial-kill-switch-on", "GET", API, "/api/v1/tenant/entitlements", token=ta)
     record("entitlements-lite", "GET", API, "/api/v1/tenant/entitlements", token=tb)
     record("entitlements-professional", "GET", API, "/api/v1/tenant/entitlements", token=tc)
@@ -200,50 +206,118 @@ def main():
 
     mails_before = len(mails())
     # --- 2. plan-only tenant can create (no grant), plan limits apply ------------------------
-    record("create-trial-plan-only-201", "POST", API, "/api/v1/whatsapp/connections", token=ta,
-           body=create_body(PHONES["a"]), note="Trial tenant, never granted: allowed by plan.")
-    record("create-trial-over-plan-limit-409", "POST", API, "/api/v1/whatsapp/connections", token=ta,
-           body=create_body(PHONES["b"]), note="Trial allows 1 number.")
+    record(
+        "create-trial-plan-only-201",
+        "POST",
+        API,
+        "/api/v1/whatsapp/connections",
+        token=ta,
+        body=create_body(PHONES["a"]),
+        note="Trial tenant, never granted: allowed by plan.",
+    )
+    record(
+        "create-trial-over-plan-limit-409",
+        "POST",
+        API,
+        "/api/v1/whatsapp/connections",
+        token=ta,
+        body=create_body(PHONES["b"]),
+        note="Trial allows 1 number.",
+    )
     record("entitlements-trial-after-create", "GET", API, "/api/v1/tenant/entitlements", token=ta)
 
     # --- 3. capacity: backend limit is 2 live connections; the 2nd create reaches 100% -------
-    record("create-lite-201", "POST", API, "/api/v1/whatsapp/connections", token=tb,
-           body=create_body(PHONES["c"]))
+    record(
+        "create-lite-201",
+        "POST",
+        API,
+        "/api/v1/whatsapp/connections",
+        token=tb,
+        body=create_body(PHONES["c"]),
+    )
     for _ in range(40):  # the post-create check is fire-and-forget
         if len(mails()) > mails_before:
             break
         time.sleep(0.25)
-    save("operator-alert-mail-first-warning",
-         {"mails_received_by_local_sink_since_before_first_create": len(mails()) - mails_before,
-          "last_mail": mail_summary(mails()[-1]) if mails() else None},
-         "WHATSAPP_MAX_CONNECTIONS=2: the warning fires with the FIRST live connection (one slot short of "
-         "the limit), once; the second connection sends nothing (6-hour dedupe). Local SMTP sink; the "
-         "recipient comes from PLATFORM_ALERT_EMAILS (a placeholder address).")
-    record("create-capacity-exceeded-503", "POST", API, "/api/v1/whatsapp/connections", token=tc,
-           body=create_body(PHONES["d"]), note="WHATSAPP_MAX_CONNECTIONS=2 and both slots are live.")
+    save(
+        "operator-alert-mail-first-warning",
+        {
+            "mails_received_by_local_sink_since_before_first_create": len(mails()) - mails_before,
+            "last_mail": mail_summary(mails()[-1]) if mails() else None,
+        },
+        "WHATSAPP_MAX_CONNECTIONS=2: the warning fires with the FIRST live connection (one slot short of "
+        "the limit), once; the second connection sends nothing (6-hour dedupe). Local SMTP sink; the "
+        "recipient comes from PLATFORM_ALERT_EMAILS (a placeholder address).",
+    )
+    record(
+        "create-capacity-exceeded-503",
+        "POST",
+        API,
+        "/api/v1/whatsapp/connections",
+        token=tc,
+        body=create_body(PHONES["d"]),
+        note="WHATSAPP_MAX_CONNECTIONS=2 and both slots are live.",
+    )
 
     # --- 4. platform admin override: revoke, then restore ------------------------------------
-    record("platform-revoke-professional", "PUT", API,
-           f"/api/v1/platform/tenants/{ids['c']}/capabilities", token=platform,
-           body={"can_use_whatsapp": False},
-           note="The dashboard's 'WhatsApp grant' control sending false.")
+    record(
+        "platform-revoke-professional",
+        "PUT",
+        API,
+        f"/api/v1/platform/tenants/{ids['c']}/capabilities",
+        token=platform,
+        body={"can_use_whatsapp": False},
+        note="The dashboard's 'WhatsApp grant' control sending false.",
+    )
     record("entitlements-professional-revoked", "GET", API, "/api/v1/tenant/entitlements", token=tc)
-    record("create-revoked-403", "POST", API, "/api/v1/whatsapp/connections", token=tc,
-           body=create_body(PHONES["d"]))
-    save("db-state-after-revoke", {"tenant_capabilities": db(
-        "SELECT t.name, c.can_use_whatsapp AS stored_flag, c.override_flags "
-        "FROM tenant_capabilities c JOIN tenants t ON t.id = c.tenant_id "
-        "WHERE t.id = :i", i=ids["c"])})
-    record("platform-restore-professional", "PUT", API,
-           f"/api/v1/platform/tenants/{ids['c']}/capabilities", token=platform,
-           body={"can_use_whatsapp": True})
-    record("entitlements-professional-restored", "GET", API, "/api/v1/tenant/entitlements", token=tc)
+    record(
+        "create-revoked-403",
+        "POST",
+        API,
+        "/api/v1/whatsapp/connections",
+        token=tc,
+        body=create_body(PHONES["d"]),
+    )
+    save(
+        "db-state-after-revoke",
+        {
+            "tenant_capabilities": db(
+                "SELECT t.name, c.can_use_whatsapp AS stored_flag, c.override_flags "
+                "FROM tenant_capabilities c JOIN tenants t ON t.id = c.tenant_id "
+                "WHERE t.id = :i",
+                i=ids["c"],
+            )
+        },
+    )
+    record(
+        "platform-restore-professional",
+        "PUT",
+        API,
+        f"/api/v1/platform/tenants/{ids['c']}/capabilities",
+        token=platform,
+        body={"can_use_whatsapp": True},
+    )
+    record(
+        "entitlements-professional-restored", "GET", API, "/api/v1/tenant/entitlements", token=tc
+    )
 
     # --- 5. kill switch off (second API process, WHATSAPP_ENABLED=false) ---------------------
-    record("entitlements-kill-switch-off", "GET", API_OFF, "/api/v1/tenant/entitlements", token=td,
-           note="Growth tenant on the API whose WHATSAPP_ENABLED is false: plan says yes, platform says no.")
-    record("create-kill-switch-off-403", "POST", API_OFF, "/api/v1/whatsapp/connections", token=td,
-           body=create_body(PHONES["d"]))
+    record(
+        "entitlements-kill-switch-off",
+        "GET",
+        API_OFF,
+        "/api/v1/tenant/entitlements",
+        token=td,
+        note="Growth tenant on the API whose WHATSAPP_ENABLED is false: plan says yes, platform says no.",
+    )
+    record(
+        "create-kill-switch-off-403",
+        "POST",
+        API_OFF,
+        "/api/v1/whatsapp/connections",
+        token=td,
+        body=create_body(PHONES["d"]),
+    )
     record("list-kill-switch-off", "GET", API_OFF, "/api/v1/whatsapp/connections", token=td)
 
 
@@ -267,46 +341,77 @@ def ops():
 
     r = redis.Redis.from_url(os.environ["REDIS_URL"])
     ttls = {k.decode(): r.ttl(k) for k in r.scan_iter("wa:capacity_alert:*")}
-    save("cron-run-twice", {
-        "first_run": first, "second_run_inside_6h": second, "redis_key_ttl_seconds": ttls,
-        "mails_in_local_sink": len(mails()),
-        "last_mail": mail_summary(mails()[-1]) if mails() else None,
-    }, "Cron function called twice. The 'connections' condition was already alerted when the 2nd "
-       "connection was created, so only sidecar_memory is new on the first run; the second run sends nothing.")
+    save(
+        "cron-run-twice",
+        {
+            "first_run": first,
+            "second_run_inside_6h": second,
+            "redis_key_ttl_seconds": ttls,
+            "mails_in_local_sink": len(mails()),
+            "last_mail": mail_summary(mails()[-1]) if mails() else None,
+        },
+        "Cron function called twice. The 'connections' condition was already alerted when the 2nd "
+        "connection was created, so only sidecar_memory is new on the first run; the second run sends nothing.",
+    )
     assert redis_before
 
     # Migration round trip on real data: old grant-model state -> upgrade backfill.
     state = db("SELECT t.name, t.subscription_tier AS tier FROM tenants t ORDER BY t.name")
     names = {row["name"].split("_")[1]: row["name"] for row in state}
-    def set_caps(tag, stored, flags):
-        db("UPDATE tenant_capabilities SET can_use_whatsapp = :v, override_flags = CAST(:f AS JSON) "
-           "WHERE tenant_id = (SELECT id FROM tenants WHERE name = :n)",
-           v=stored, f=json.dumps(flags), n=names[tag])
-    set_caps("a", False, {})                           # never granted (old default)
-    set_caps("b", True, {"can_use_whatsapp": True, "max_whatsapp_numbers": True})  # hand-granted
-    set_caps("c", False, {"can_use_whatsapp": True})   # admin revoked
-    db("UPDATE tenant_capabilities SET override_flags = NULL "
-       "WHERE tenant_id = (SELECT id FROM tenants WHERE name = :n)", n=names["d"])  # NULL flags
-    db("UPDATE tenant_capabilities SET can_use_whatsapp = FALSE "
-       "WHERE tenant_id = (SELECT id FROM tenants WHERE name = :n)", n=names["d"])
 
-    q = ("SELECT t.name, t.subscription_tier AS tier, c.can_use_whatsapp AS stored_flag, c.override_flags "
-         "FROM tenant_capabilities c JOIN tenants t ON t.id = c.tenant_id ORDER BY t.name")
+    def set_caps(tag, stored, flags):
+        db(
+            "UPDATE tenant_capabilities SET can_use_whatsapp = :v, override_flags = CAST(:f AS JSON) "
+            "WHERE tenant_id = (SELECT id FROM tenants WHERE name = :n)",
+            v=stored,
+            f=json.dumps(flags),
+            n=names[tag],
+        )
+
+    set_caps("a", False, {})  # never granted (old default)
+    set_caps("b", True, {"can_use_whatsapp": True, "max_whatsapp_numbers": True})  # hand-granted
+    set_caps("c", False, {"can_use_whatsapp": True})  # admin revoked
+    db(
+        "UPDATE tenant_capabilities SET override_flags = NULL "
+        "WHERE tenant_id = (SELECT id FROM tenants WHERE name = :n)",
+        n=names["d"],
+    )  # NULL flags
+    db(
+        "UPDATE tenant_capabilities SET can_use_whatsapp = FALSE "
+        "WHERE tenant_id = (SELECT id FROM tenants WHERE name = :n)",
+        n=names["d"],
+    )
+
+    q = (
+        "SELECT t.name, t.subscription_tier AS tier, c.can_use_whatsapp AS stored_flag, c.override_flags "
+        "FROM tenant_capabilities c JOIN tenants t ON t.id = c.tenant_id ORDER BY t.name"
+    )
     steps = {"0_seeded_old_state": db(q)}
     env = {**os.environ}
+
     def alembic(*args):
         out = subprocess.run(["alembic", *args], capture_output=True, text=True, env=env, cwd=ROOT)
-        return [l for l in (out.stdout + out.stderr).splitlines() if "Running" in l or "WARNING" in l or "Error" in l]
+        return [
+            l
+            for l in (out.stdout + out.stderr).splitlines()
+            if "Running" in l or "WARNING" in l or "Error" in l
+        ]
+
     steps["1_alembic_downgrade_-1"] = alembic("downgrade", "-1")
     steps["1_after_downgrade"] = db(q)
     steps["2_alembic_upgrade_head"] = alembic("upgrade", "head")
     steps["2_after_upgrade"] = db(q)
     steps["3_alembic_upgrade_head_again"] = alembic("upgrade", "head")
     steps["3_after_second_upgrade"] = db(q)
-    steps["plan_flags"] = db("SELECT tier, can_use_whatsapp, features FROM subscription_plans ORDER BY sort_order")
-    save("migration-round-trip", steps,
-         "a: never granted, b: hand-granted by an admin, c: admin revoked, d: NULL override_flags. "
-         "Tenant names carry the tag (wdo_<tag>_...).")
+    steps["plan_flags"] = db(
+        "SELECT tier, can_use_whatsapp, features FROM subscription_plans ORDER BY sort_order"
+    )
+    save(
+        "migration-round-trip",
+        steps,
+        "a: never granted, b: hand-granted by an admin, c: admin revoked, d: NULL override_flags. "
+        "Tenant names carry the tag (wdo_<tag>_...).",
+    )
 
 
 if __name__ == "__main__":

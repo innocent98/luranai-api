@@ -7,7 +7,10 @@ Nothing here touches a database or the network. Four things are kept in step:
 * `docs/openapi/site-chat.openapi.json`: generated from the models by `scripts/gen_site_chat_openapi.py`;
 * `docs/fe-integration-guide-site-chat.md`: the prose, which must name every fixture and endpoint.
 
-The fixtures are placeholders ("contract draft"); real captures replace them in the stream's last task.
+The fixtures are placeholders ("contract draft", the dashboard's mock data). The guide itself quotes the LIVE captures in
+`docs/fe-integration-captures/site-chat/` (written by `scripts/capture_site_chat.py` against a running app); this module
+checks that every capture agrees with the models and the placeholder of the same name, and that the guide shows each one
+verbatim.
 """
 
 import importlib.util
@@ -24,7 +27,9 @@ ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = Path(__file__).parent / "fixtures" / "chat_api"
 OPENAPI = ROOT / "docs" / "openapi" / "site-chat.openapi.json"
 GUIDE = ROOT / "docs" / "fe-integration-guide-site-chat.md"
-DRAFT_MARK = "contract draft, real captures pending"
+LIVE_MARK = "verified live"
+CAPTURES = ROOT / "docs" / "fe-integration-captures" / "site-chat"
+CAPTURE_FILES = sorted(CAPTURES.glob("*.json"))
 
 FIXTURE_FILES = sorted(FIXTURES.glob("*.json"))
 
@@ -317,23 +322,69 @@ def test_the_guide_names_every_fixture_and_every_endpoint():
             assert f"{method.upper()} /api/v1{template}" in guide, f"{method.upper()} {template}"
 
 
-@pytest.mark.parametrize("path", FIXTURE_FILES, ids=[p.stem for p in FIXTURE_FILES])
-def test_the_guide_shows_each_fixture_body_verbatim(path):
-    """The guide must not drift from the fixtures it was built from (and, later, from real captures)."""
-    fx = _fixture(path)
+def _shown(capture: dict) -> str:
+    response = capture["response"]
+    if "stream" in response:
+        return response["stream"].rstrip("\n")
+    return json.dumps(response["body"], indent=2)
+
+
+@pytest.mark.parametrize("path", CAPTURE_FILES, ids=[p.stem for p in CAPTURE_FILES])
+def test_the_guide_shows_each_live_capture_verbatim(path):
+    """The guide must not drift from the captures it was built from."""
+    capture = json.loads(path.read_text())
     guide = GUIDE.read_text()
-    shown = (
-        fx["response"]["stream"].rstrip("\n")
-        if fx["model"] == "SSE"
-        else json.dumps(fx["response"], indent=2)
-    )
-    assert shown in guide, f"{path.name}: the guide's copy differs from the fixture"
-    assert f"{path.name}" in guide
+    if capture["response"].get("body") is None and "stream" not in capture["response"]:
+        return
+    assert _shown(capture) in guide, f"{path.name}: the guide's copy differs from the capture"
+    assert f"`{path.stem}.json`" in guide
 
 
-def test_every_endpoint_section_of_the_guide_is_marked_a_draft():
+def test_every_endpoint_section_of_the_guide_is_marked_live():
     sections = re.split(r"\n### ", GUIDE.read_text())[1:]
     endpoint_sections = [s for s in sections if re.match(r"(GET|POST|PUT|DELETE) /", s)]
     assert len(endpoint_sections) >= 16
     for section in endpoint_sections:
-        assert DRAFT_MARK in section, f"section not marked: {section.splitlines()[0]}"
+        assert LIVE_MARK in section, f"section not marked: {section.splitlines()[0]}"
+    assert "real captures pending" not in GUIDE.read_text()
+
+
+# --- the live captures ---------------------------------------------------------------------------
+
+
+def test_the_capture_set_covers_every_placeholder_fixture():
+    assert {p.stem for p in FIXTURE_FILES} <= {p.stem for p in CAPTURE_FILES}
+
+
+@pytest.mark.parametrize("path", CAPTURE_FILES, ids=[p.stem for p in CAPTURE_FILES])
+def test_every_live_capture_agrees_with_its_model_and_its_placeholder(path):
+    capture = json.loads(path.read_text())
+    assert set(capture) == {"scenario", "note", "request", "response"}
+    assert capture["scenario"] == path.stem
+    response = capture["response"]
+    placeholder_path = FIXTURES / path.name
+    if (
+        not placeholder_path.exists()
+    ):  # extra captures (for example the stub's create call) have no mock
+        return
+    placeholder = _fixture(placeholder_path)
+    assert response["status"] == placeholder["status"], "a live status differs from the contract"
+    assert capture["request"]["method"] == placeholder["method"]
+    if placeholder["model"] == "SSE":
+        assert response["content_type"].startswith("text/event-stream")
+        events = [e for e in parse_sse(response["stream"]) if "event" in e]
+        assert events and events[-1]["event"] in {"done", "error"}
+        for event in events:
+            assert json.loads(event["data"])["type"] == event["event"]
+        return
+    TypeAdapter(models.CONTRACT_MODELS[placeholder["model"]]).validate_python(response["body"])
+
+
+@pytest.mark.parametrize("path", CAPTURE_FILES, ids=[p.stem for p in CAPTURE_FILES])
+def test_live_captures_carry_no_secrets(path):
+    text = path.read_text()
+    assert not re.search(r"eyJ[A-Za-z0-9_-]{10,}", text), "a real-looking JWT"
+    assert "@" not in text, "an e-mail address"
+    assert "Bearer " not in text
+    for key in re.findall(r'"Cookie": "([^"]+)"', text):
+        assert key == "access_token=<placeholder-jwt>"

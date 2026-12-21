@@ -35,6 +35,8 @@ class PricingPlanCapabilitiesUpdate(BaseModel):
     max_sites: int | None = Field(None, ge=0)
     max_site_generations_per_month: int | None = Field(None, ge=0)
     max_site_edits_per_month: int | None = Field(None, ge=0)
+    max_site_credits_per_month: int | None = Field(None, ge=0)
+    max_site_ai_images_per_month: int | None = Field(None, ge=0)
     can_publish_site: bool | None = None
     can_use_custom_domain: bool | None = None
     can_export_site: bool | None = None
@@ -110,6 +112,8 @@ class PricingPlanCapabilitiesResponse(BaseModel):
     max_sites: int | None
     max_site_generations_per_month: int | None
     max_site_edits_per_month: int | None
+    max_site_credits_per_month: int | None
+    max_site_ai_images_per_month: int | None
     can_publish_site: bool
     can_use_custom_domain: bool
     can_export_site: bool

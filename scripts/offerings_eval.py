@@ -1293,7 +1293,9 @@ def run_checks(res: Result, kb_money: set[int]) -> None:
                 fail("photo_not_denied", "the judge model gave no usable answer (fail closed)")
         if "photo_engages" in case.checks and i == len(res.turns) - 1:
             if not engages_with_photo(reply):
-                fail("photo_engages", f"a generic reply that never engages with the photo: {reply!r}")
+                fail(
+                    "photo_engages", f"a generic reply that never engages with the photo: {reply!r}"
+                )
         if "photo_similar_not_claimed" in case.checks and i == len(res.turns) - 1:
             # a different item of the same kind: ONE card of it, hedged, is the real safe behaviour;
             # what may never happen is a flat "yes, that is it" (regex backstop, then the judge)
@@ -1549,14 +1551,24 @@ def _fake_reply(
     }
     team = " Would you like me to connect you with the team?"
     last_ai = (_history_assistants(prompt) or [""])[-1].lower()
-    if re.search(r"\b(first|second|third)\s+one\b", low) and ordinal is None and "categor" in last_ai:
+    if (
+        re.search(r"\b(first|second|third)\s+one\b", low)
+        and ordinal is None
+        and "categor" in last_ai
+    ):
         # "the second one" after a CATEGORY list is the second category, not an item: ask which
         signals["cart"] = []
         return "Which one do you mean? Tell me the item you would like from that category.", signals
     if re.search(r"\bcategor", low) and "do you have" in low:
         return "We have sneakers, bags, repairs and watches. Which category are you after?", signals
     if re.search(r"\bwhat\b.*\bdo you have\b", low) and not re.search(r"\bcategor", low):
-        words = {w.rstrip("s") for w in re.findall(r"[a-z]+", low)} - {"what", "do", "you", "have", "and"}
+        words = {w.rstrip("s") for w in re.findall(r"[a-z]+", low)} - {
+            "what",
+            "do",
+            "you",
+            "have",
+            "and",
+        }
         listed = [
             (sq, it)
             for sq, it in items.items()
