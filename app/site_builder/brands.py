@@ -50,7 +50,13 @@ from uuid import UUID
 
 from app.core.config import settings
 from app.site_builder._confusables import CONFUSABLES
-from app.site_builder.bundle.text import css_texts, hidden_selectors, visible_texts
+from app.site_builder.bundle.text import (
+    css_texts,
+    hidden_selectors,
+    js_texts,
+    pseudo_texts,
+    visible_texts,
+)
 
 MAX_TEXT = 1000  # texts up to this long are cached whole; longer ones are scanned uncached
 MAX_SCANNED = 20_000  # characters scanned per text (every schema field is far shorter)
@@ -548,6 +554,7 @@ def identity_texts_of_bundle(
     meta = bundle.get("meta") or {}
     css = bundle.get("css") if isinstance(bundle.get("css"), str) else ""
     hidden = hidden_selectors(css)
+    pseudo = pseudo_texts(css)
     out: dict[str, str | None] = {
         "site name": _label(site_name),
         "address": _label(slug),
@@ -560,7 +567,7 @@ def identity_texts_of_bundle(
     def add(where: str, markup: Any) -> None:
         if not isinstance(markup, str):
             return
-        for n, text in enumerate(visible_texts(markup, hidden), start=1):
+        for n, text in enumerate(visible_texts(markup, hidden, pseudo), start=1):
             if len(out) < _MAX_BUNDLE_FIELDS:
                 out[f"{where} text {n}"] = text
             else:
@@ -589,6 +596,12 @@ def identity_texts_of_bundle(
     for n, text in enumerate(css_texts(css), start=1):
         if n <= _MAX_STYLESHEET_FIELDS:
             out[f"stylesheet text {n}"] = text
+        else:
+            overflow.append(text)
+    script = bundle.get("js") if isinstance(bundle.get("js"), str) else ""
+    for n, text in enumerate(js_texts(script), start=1):
+        if n <= _MAX_STYLESHEET_FIELDS:
+            out[f"script text {n}"] = text
         else:
             overflow.append(text)
     if overflow:
