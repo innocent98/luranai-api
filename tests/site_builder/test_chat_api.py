@@ -31,7 +31,7 @@ from app.schemas.site_chat import (
     SiteChangedBody,
 )
 from app.site_builder import ledger
-from app.site_builder.chat import events, runner as runner_module
+from app.site_builder.chat import events
 from app.site_builder.chat.events import MemoryEventStore
 from app.site_builder.chat.runner import ChatJob, set_runner
 from app.site_builder.chat.sink import sink_for
