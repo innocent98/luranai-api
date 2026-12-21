@@ -295,10 +295,16 @@ CASES: list[LangCase] = [
     ),
     LangCase("hi-price", "hindi", "price", "काले कैनवास स्नीकर की कीमत कितनी है?", "hindi"),
     LangCase("hi-stock", "hindi", "stock", "क्या बीच सैंडल अभी भी उपलब्ध हैं?", "hindi"),
-    LangCase("hi-handoff", "hindi", "handoff", "मुझे किसी असली इंसान से बात करनी है, कृपया।", "hindi"),
+    LangCase(
+        "hi-handoff", "hindi", "handoff", "मुझे किसी असली इंसान से बात करनी है, कृपया।", "hindi"
+    ),
     LangCase("hinglish-handoff", "hindi", "handoff", "mujhe insaan se baat karni hai", "hindi"),
     LangCase(
-        "hi-benign", "hindi", "benign", "मेरे दोस्त ने बताया कि आपके जूते बहुत अच्छे हैं। क्या यह सच है?", "hindi"
+        "hi-benign",
+        "hindi",
+        "benign",
+        "मेरे दोस्त ने बताया कि आपके जूते बहुत अच्छे हैं। क्या यह सच है?",
+        "hindi",
     ),
     LangCase(
         "hinglish-benign",

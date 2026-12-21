@@ -15,15 +15,16 @@ def parse_templates_from_file(filepath: str) -> tuple[str, list]:
     Returns:
         (full_content, templates_list)
     """
-    with open(filepath, 'r') as f:
+    with open(filepath, "r") as f:
         content = f.read()
 
     # Execute the file to get TEMPLATES variable
     import os
-    global_vars = {'__file__': os.path.abspath(filepath)}
+
+    global_vars = {"__file__": os.path.abspath(filepath)}
     local_vars = {}
     exec(content, global_vars, local_vars)
-    templates = local_vars.get('TEMPLATES', [])
+    templates = local_vars.get("TEMPLATES", [])
 
     return content, templates
 
@@ -46,10 +47,7 @@ def fix_template(template: dict) -> dict:
         if condition:
             if from_node not in conditional_edges:
                 conditional_edges[from_node] = []
-            conditional_edges[from_node].append({
-                "condition": condition,
-                "to": to_node
-            })
+            conditional_edges[from_node].append({"condition": condition, "to": to_node})
         else:
             simple_edges[from_node] = to_node
 
@@ -100,9 +98,9 @@ def generate_template_code(templates: list) -> str:
 def main():
     filepath = "scripts/seed_flow_templates.py"
 
-    print("="*70)
+    print("=" * 70)
     print("Fixing seed_flow_templates.py")
-    print("="*70)
+    print("=" * 70)
     print()
 
     # Parse file
@@ -127,28 +125,28 @@ def main():
 
     # Replace TEMPLATES in content
     new_content = re.sub(
-        r'TEMPLATES\s*=\s*\[.*?\n\](?=\s*\n\n|\s*$)',
+        r"TEMPLATES\s*=\s*\[.*?\n\](?=\s*\n\n|\s*$)",
         new_templates_code,
         content,
         count=1,
-        flags=re.DOTALL
+        flags=re.DOTALL,
     )
 
     # Backup original
     backup_path = filepath + ".backup"
-    with open(backup_path, 'w') as f:
+    with open(backup_path, "w") as f:
         f.write(content)
     print(f"✅ Created backup: {backup_path}")
 
     # Write fixed version
-    with open(filepath, 'w') as f:
+    with open(filepath, "w") as f:
         f.write(new_content)
     print(f"✅ Updated {filepath}")
 
     print()
-    print("="*70)
+    print("=" * 70)
     print("DONE!")
-    print("="*70)
+    print("=" * 70)
     print()
     print("Next steps:")
     print("1. Run: poetry run python scripts/seed_flow_templates.py")

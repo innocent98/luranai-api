@@ -20,7 +20,6 @@ from app.utils.embedding import embedding_service
 from app.utils.qdrant_client import qdrant_manager
 from loguru import logger
 
-
 # Sample documents for testing
 SAMPLE_DOCUMENTS = {
     "insurance_faq": """
@@ -76,7 +75,6 @@ If you miss a payment, here's what happens:
 
 We'll send multiple reminders via email and text. Set up autopay to avoid missing payments!
 """,
-
     "product_help": """
 Getting Started with Aegiscribe
 
@@ -173,7 +171,7 @@ Need help? We're here for you:
 - Email: support@aegiscribe.com
 - Phone: 1-800-AEGIS-01
 - Help center: help.aegiscribe.com
-"""
+""",
 }
 
 
@@ -187,7 +185,7 @@ async def test_chunking():
         logger.info(f"\nProcessing: {doc_name}")
         logger.info(f"Document length: {len(doc_text)} characters")
 
-        chunks = text_chunker.chunk_text(doc_text, metadata={'source': doc_name})
+        chunks = text_chunker.chunk_text(doc_text, metadata={"source": doc_name})
 
         logger.info(f"Created {len(chunks)} chunks")
         for i, chunk in enumerate(chunks[:3]):  # Show first 3 chunks
@@ -205,7 +203,7 @@ async def test_embedding():
     test_texts = [
         "What is covered under comprehensive insurance?",
         "Getting started with our product is easy and takes just 5 minutes.",
-        "You can file a claim online, by phone, or through our mobile app."
+        "You can file a claim online, by phone, or through our mobile app.",
     ]
 
     for text in test_texts:
@@ -252,7 +250,7 @@ async def test_full_pipeline():
 
     # Step 2: Generate embeddings
     logger.info("\nStep 2: Generating embeddings...")
-    chunk_texts = [c['content'] for c in chunks[:3]]  # Test with first 3
+    chunk_texts = [c["content"] for c in chunks[:3]]  # Test with first 3
     embeddings = await embedding_service.generate_batch_embeddings(chunk_texts)
     success_count = sum(1 for e in embeddings if e is not None)
     logger.info(f"✓ Generated {success_count}/{len(chunk_texts)} embeddings")
@@ -282,6 +280,7 @@ async def main():
     except Exception as e:
         logger.error(f"Test failed: {e}")
         import traceback
+
         traceback.print_exc()
 
 

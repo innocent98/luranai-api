@@ -161,7 +161,7 @@ ENDPOINTS = [
     ),
     (
         "get",
-        "/jobs/{job_id}",
+        "/jobs/{job_id}/status",
         "getJob",
         "Poll a job (fallback to the event stream)",
         "read",

@@ -165,7 +165,9 @@ def db_seed_booking(tenant_id: str) -> str:
             "tenant_timezone": "UTC",
         }
         conv = uuid.uuid4()
-        db.add(Lead(tenant_id=uuid.UUID(tenant_id), conversation_id=conv, email="visitor@example.com"))
+        db.add(
+            Lead(tenant_id=uuid.UUID(tenant_id), conversation_id=conv, email="visitor@example.com")
+        )
         db.commit()
         return str(conv)
     finally:
@@ -228,7 +230,11 @@ def register(cap: Capturer, label: str):
 
 def login(cap: Capturer, email: str) -> str:
     r = cap.call(
-        "login", "setup", "POST", "/auth/login", json_body={"email": email, "password": PASSWORD},
+        "login",
+        "setup",
+        "POST",
+        "/auth/login",
+        json_body={"email": email, "password": PASSWORD},
         capture=False,
     )
     assert r.status_code == 200, r.text
@@ -242,108 +248,247 @@ def main() -> int:
     cap = Capturer(args.base + "/api/v1")
 
     print("== public plans")
-    cap.call("public-plans", "Prices and generated feature strings (Enterprise is not listed).",
-             "GET", "/subscription/plans")
+    cap.call(
+        "public-plans",
+        "Prices and generated feature strings (Enterprise is not listed).",
+        "GET",
+        "/subscription/plans",
+    )
 
     print("== tenant A: trial -> lite")
     a_id, a_email = register(cap, "a")
     a = login(cap, a_email)
     cap.call("entitlements-unauthenticated", "No token.", "GET", "/tenant/entitlements")
-    cap.call("entitlements-trial", "A brand-new trial tenant: everything on except lookup chains, "
-             "webhooks and analytics. WhatsApp shows enabled=false: the platform grant is not set.",
-             "GET", "/tenant/entitlements", token=a)
-    cap.call("sales-config-trial-enable-quotes-and-booking",
-             "Trial includes the sales features, so the save succeeds.", "PATCH", "/sales/config",
-             token=a, json_body={"agent_enabled": True, "meeting_booking_enabled": True,
-                                 "quotation_enabled": True})
-    cap.call("sales-config-trial-enable-slack",
-             "Trial includes Slack and CRM notifications.", "PATCH", "/sales/config", token=a,
-             json_body={"slack_webhook_url": "https://hooks.slack.com/services/T000/B000/placeholder",
-                        "notify_channels": {"email": True, "slack": True, "in_app": False, "crm": False}})
+    cap.call(
+        "entitlements-trial",
+        "A brand-new trial tenant: everything on except lookup chains, "
+        "webhooks and analytics. WhatsApp shows enabled=false: the platform grant is not set.",
+        "GET",
+        "/tenant/entitlements",
+        token=a,
+    )
+    cap.call(
+        "sales-config-trial-enable-quotes-and-booking",
+        "Trial includes the sales features, so the save succeeds.",
+        "PATCH",
+        "/sales/config",
+        token=a,
+        json_body={
+            "agent_enabled": True,
+            "meeting_booking_enabled": True,
+            "quotation_enabled": True,
+        },
+    )
+    cap.call(
+        "sales-config-trial-enable-slack",
+        "Trial includes Slack and CRM notifications.",
+        "PATCH",
+        "/sales/config",
+        token=a,
+        json_body={
+            "slack_webhook_url": "https://hooks.slack.com/services/T000/B000/placeholder",
+            "notify_channels": {"email": True, "slack": True, "in_app": False, "crm": False},
+        },
+    )
 
     # Switch every gated option off again, then downgrade to Lite the way the sync does.
-    cap.call("sales-config-turn-gated-options-off",
-             "Switch the gated options off (a downgrade is blocked while they are on).",
-             "PATCH", "/sales/config", token=a,
-             json_body={"meeting_booking_enabled": False, "quotation_enabled": False,
-                        "notify_channels": {"email": True, "slack": False, "in_app": False, "crm": False}})
+    cap.call(
+        "sales-config-turn-gated-options-off",
+        "Switch the gated options off (a downgrade is blocked while they are on).",
+        "PATCH",
+        "/sales/config",
+        token=a,
+        json_body={
+            "meeting_booking_enabled": False,
+            "quotation_enabled": False,
+            "notify_channels": {"email": True, "slack": False, "in_app": False, "crm": False},
+        },
+    )
     db_set_tier(a_id, "lite")
-    cap.call("entitlements-lite", "Same tenant after the move to Lite.", "GET",
-             "/tenant/entitlements", token=a)
-    cap.call("sales-config-lite-enable-booking", "Gate error for a gated save.", "PATCH",
-             "/sales/config", token=a, json_body={"meeting_booking_enabled": True})
-    cap.call("sales-config-lite-enable-quotes", "Same gate, other option.", "PATCH",
-             "/sales/config", token=a, json_body={"quotation_enabled": True})
-    cap.call("sales-config-lite-enable-slack-url", "Slack URL is the crm_notifications gate.",
-             "PATCH", "/sales/config", token=a,
-             json_body={"slack_webhook_url": "https://hooks.slack.com/services/T111/B111/other-placeholder"})
-    cap.call("sales-config-lite-enable-crm-channel", "Turning the CRM channel on is the same gate.",
-             "PATCH", "/sales/config", token=a,
-             json_body={"notify_channels": {"email": True, "crm": True}})
-    cap.call("sales-config-lite-ungated-save", "Everything not gated still saves on Lite.",
-             "PATCH", "/sales/config", token=a,
-             json_body={"notification_email": "sales@example.com", "currency": "NGN"})
-    cap.call("ratings-list-lite-admin", "Admin ratings breakdown on Lite.", "GET",
-             "/reviews/session", token=a)
-    cap.call("ratings-export-lite-admin", "CSV export on Lite.", "GET",
-             "/reviews/session/export", token=a)
-    cap.call("analytics-agents-lite", "Analytics stays open on Lite; the ratings columns are "
-             "zero/null (empty list here because the tenant has no agents with ratings).",
-             "GET", "/analytics/agents", token=a)
-    cap.call("widget-config-lite-admin", "Dashboard widget settings: can_use_screen_recording is "
-             "the plan decision.", "GET", "/widget/config", token=a)
+    cap.call(
+        "entitlements-lite",
+        "Same tenant after the move to Lite.",
+        "GET",
+        "/tenant/entitlements",
+        token=a,
+    )
+    cap.call(
+        "sales-config-lite-enable-booking",
+        "Gate error for a gated save.",
+        "PATCH",
+        "/sales/config",
+        token=a,
+        json_body={"meeting_booking_enabled": True},
+    )
+    cap.call(
+        "sales-config-lite-enable-quotes",
+        "Same gate, other option.",
+        "PATCH",
+        "/sales/config",
+        token=a,
+        json_body={"quotation_enabled": True},
+    )
+    cap.call(
+        "sales-config-lite-enable-slack-url",
+        "Slack URL is the crm_notifications gate.",
+        "PATCH",
+        "/sales/config",
+        token=a,
+        json_body={
+            "slack_webhook_url": "https://hooks.slack.com/services/T111/B111/other-placeholder"
+        },
+    )
+    cap.call(
+        "sales-config-lite-enable-crm-channel",
+        "Turning the CRM channel on is the same gate.",
+        "PATCH",
+        "/sales/config",
+        token=a,
+        json_body={"notify_channels": {"email": True, "crm": True}},
+    )
+    cap.call(
+        "sales-config-lite-ungated-save",
+        "Everything not gated still saves on Lite.",
+        "PATCH",
+        "/sales/config",
+        token=a,
+        json_body={"notification_email": "sales@example.com", "currency": "NGN"},
+    )
+    cap.call(
+        "ratings-list-lite-admin",
+        "Admin ratings breakdown on Lite.",
+        "GET",
+        "/reviews/session",
+        token=a,
+    )
+    cap.call(
+        "ratings-export-lite-admin",
+        "CSV export on Lite.",
+        "GET",
+        "/reviews/session/export",
+        token=a,
+    )
+    cap.call(
+        "analytics-agents-lite",
+        "Analytics stays open on Lite; the ratings columns are "
+        "zero/null (empty list here because the tenant has no agents with ratings).",
+        "GET",
+        "/analytics/agents",
+        token=a,
+    )
+    cap.call(
+        "widget-config-lite-admin",
+        "Dashboard widget settings: can_use_screen_recording is " "the plan decision.",
+        "GET",
+        "/widget/config",
+        token=a,
+    )
     conv = db_seed_booking(a_id)
-    cap.call("public-meeting-availability-lite",
-             "Runtime path, public widget endpoint: booking is still switched on in the stored config "
-             "but the plan lacks it. The visitor gets an empty picker, never a plan error.",
-             "GET", f"/chat/meetings/availability?conversation_id={conv}&days=2")
-    cap.call("public-meeting-book-lite",
-             "Same tenant: booking is refused exactly like a tenant that switched it off (BOOKING_DISABLED).",
-             "POST", "/chat/meetings",
-             json_body={"conversation_id": conv, "scheduled_at": "2030-01-07T10:00:00Z",
-                        "visitor_timezone": "UTC"})
+    cap.call(
+        "public-meeting-availability-lite",
+        "Runtime path, public widget endpoint: booking is still switched on in the stored config "
+        "but the plan lacks it. The visitor gets an empty picker, never a plan error.",
+        "GET",
+        f"/chat/meetings/availability?conversation_id={conv}&days=2",
+    )
+    cap.call(
+        "public-meeting-book-lite",
+        "Same tenant: booking is refused exactly like a tenant that switched it off (BOOKING_DISABLED).",
+        "POST",
+        "/chat/meetings",
+        json_body={
+            "conversation_id": conv,
+            "scheduled_at": "2030-01-07T10:00:00Z",
+            "visitor_timezone": "UTC",
+        },
+    )
     agent_email = db_add_agent(a_id, "a")
     agent_token = login(cap, agent_email)
-    cap.call("entitlements-lite-support-agent", "Any tenant role can read it.", "GET",
-             "/tenant/entitlements", token=agent_token)
-    cap.call("ratings-list-lite-agent-self-view", "A support agent still sees their own ratings "
-             "on Lite.", "GET", "/reviews/session", token=agent_token)
+    cap.call(
+        "entitlements-lite-support-agent",
+        "Any tenant role can read it.",
+        "GET",
+        "/tenant/entitlements",
+        token=agent_token,
+    )
+    cap.call(
+        "ratings-list-lite-agent-self-view",
+        "A support agent still sees their own ratings " "on Lite.",
+        "GET",
+        "/reviews/session",
+        token=agent_token,
+    )
 
     print("== tenant B: professional")
     b_id, b_email = register(cap, "b")
     db_set_tier(b_id, "professional")
     b = login(cap, b_email)
-    cap.call("entitlements-professional", "Professional tenant.", "GET", "/tenant/entitlements",
-             token=b)
-    cap.call("sales-config-professional-enable-all", "All gated options save.", "PATCH",
-             "/sales/config", token=b,
-             json_body={"meeting_booking_enabled": True, "quotation_enabled": True,
-                        "notify_channels": {"email": True, "slack": True, "crm": True}})
-    cap.call("ratings-list-professional-admin", "Empty list, 200.", "GET", "/reviews/session", token=b)
-    cap.call("ratings-export-professional-admin", "CSV header row only (no ratings yet).", "GET",
-             "/reviews/session/export", token=b)
-    cap.call("downgrade-blocked-by-gated-options",
-             "Downgrade to Lite while booking/quotes/Slack/CRM are on: 400 with violations. "
-             "(Nothing is sent to Paystack: validation runs first.)", "POST",
-             "/subscription/downgrade", token=b, json_body={"tier": "lite"})
+    cap.call(
+        "entitlements-professional", "Professional tenant.", "GET", "/tenant/entitlements", token=b
+    )
+    cap.call(
+        "sales-config-professional-enable-all",
+        "All gated options save.",
+        "PATCH",
+        "/sales/config",
+        token=b,
+        json_body={
+            "meeting_booking_enabled": True,
+            "quotation_enabled": True,
+            "notify_channels": {"email": True, "slack": True, "crm": True},
+        },
+    )
+    cap.call(
+        "ratings-list-professional-admin", "Empty list, 200.", "GET", "/reviews/session", token=b
+    )
+    cap.call(
+        "ratings-export-professional-admin",
+        "CSV header row only (no ratings yet).",
+        "GET",
+        "/reviews/session/export",
+        token=b,
+    )
+    cap.call(
+        "downgrade-blocked-by-gated-options",
+        "Downgrade to Lite while booking/quotes/Slack/CRM are on: 400 with violations. "
+        "(Nothing is sent to Paystack: validation runs first.)",
+        "POST",
+        "/subscription/downgrade",
+        token=b,
+        json_body={"tier": "lite"},
+    )
 
     print("== tenant C: lite with a platform override, then trial expired")
     c_id, c_email = register(cap, "c")
     db_set_tier(c_id, "lite")
     db_override(c_id, can_use_sales_close=True)
     c = login(cap, c_email)
-    cap.call("entitlements-lite-with-override",
-             "Lite plus a manual platform override of one feature: enabled=true, min_tier unchanged.",
-             "GET", "/tenant/entitlements", token=c)
-    cap.call("sales-config-lite-override-enable-quotes", "The override unlocks the gated save.",
-             "PATCH", "/sales/config", token=c, json_body={"quotation_enabled": True})
+    cap.call(
+        "entitlements-lite-with-override",
+        "Lite plus a manual platform override of one feature: enabled=true, min_tier unchanged.",
+        "GET",
+        "/tenant/entitlements",
+        token=c,
+    )
+    cap.call(
+        "sales-config-lite-override-enable-quotes",
+        "The override unlocks the gated save.",
+        "PATCH",
+        "/sales/config",
+        token=c,
+        json_body={"quotation_enabled": True},
+    )
 
     d_id, d_email = register(cap, "d")
     d = login(cap, d_email)
     db_set_tier(d_id, "trial", status="trial_expired")
-    cap.call("entitlements-trial-expired",
-             "Readable after the trial expires (no 402): the dashboard needs it for the upgrade view.",
-             "GET", "/tenant/entitlements", token=d)
+    cap.call(
+        "entitlements-trial-expired",
+        "Readable after the trial expires (no 402): the dashboard needs it for the upgrade view.",
+        "GET",
+        "/tenant/entitlements",
+        token=d,
+    )
 
     print("done:", _counter["n"], "captures in", OUT)
     return 0

@@ -4,7 +4,7 @@ Add enhanced validation to flow_service.py to prevent loop bugs.
 This script shows the code that needs to be added to app/services/flow_service.py
 """
 
-VALIDATION_CODE = '''
+VALIDATION_CODE = """
     # NEW: Validate next_node_id exists for non-terminal nodes (prevents loop bugs)
     TERMINAL_NODE_TYPES = {"end", "escalate"}
     BRANCHING_NODE_TYPES = {"question", "condition"}
@@ -66,21 +66,22 @@ VALIDATION_CODE = '''
                     f"Without this, the flow will loop indefinitely on this node.\\n"
                     f"Tip: Set 'next_node_id' to the ID of the next node in the flow."
                 )
-'''
+"""
+
 
 def main():
-    print("="*70)
+    print("=" * 70)
     print("Enhanced Flow Validation Code")
-    print("="*70)
+    print("=" * 70)
     print()
     print("Add this code to app/services/flow_service.py")
     print("Location: Inside _validate_nodes() method, after line 348")
     print()
-    print("="*70)
+    print("=" * 70)
     print()
     print(VALIDATION_CODE)
     print()
-    print("="*70)
+    print("=" * 70)
     print()
     print("After adding this code:")
     print("1. Restart your API server")
@@ -88,6 +89,7 @@ def main():
     print("3. Try creating a flow with next_node_id (should succeed)")
     print()
     print("See docs/PREVENT_FLOW_LOOP_BUG.md for full implementation guide")
+
 
 if __name__ == "__main__":
     main()

@@ -338,11 +338,15 @@ def main() -> int:
         expect("detail" in downgrade_payload, f"Unexpected downgrade payload: {downgrade_payload}")
         downgrade_detail = downgrade_payload["detail"]
         expect(
-            isinstance(downgrade_detail, dict) and downgrade_detail.get("error") == "data_exceeds_limits",
+            isinstance(downgrade_detail, dict)
+            and downgrade_detail.get("error") == "data_exceeds_limits",
             f"Expected structured downgrade violation payload, got: {pretty(downgrade_payload)}",
         )
         violation_fields = {item.get("field") for item in downgrade_detail.get("violations", [])}
-        expect("flows" in violation_fields, f"Expected flow limit violation, got: {pretty(downgrade_payload)}")
+        expect(
+            "flows" in violation_fields,
+            f"Expected flow limit violation, got: {pretty(downgrade_payload)}",
+        )
         print("Downgrade validation now blocks over-limit tenants correctly.")
 
         print("\n=== LITE-LIKE CAPABILITY OVERRIDES ON REAL TENANT ===")

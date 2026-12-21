@@ -637,7 +637,7 @@ notice under the composer saying so.
 Fixtures: `13-send-message.json`, `14-send-message-job-in-progress.json`, `15-send-message-site-changed.json`,
 `16-send-message-credits-exhausted.json`, `17-send-message-validation.json`, `50-rate-limited.json`.
 
-### GET /api/v1/jobs/{job_id}
+### GET /api/v1/jobs/{job_id}/status
 
 *contract draft, real captures pending.* Any staff role. The **polling fallback** for the event stream (section 5).
 `status` is `queued`, `running`, `succeeded`, `failed` or `canceled` (one `l`, as in the existing site jobs). A failed
@@ -646,7 +646,7 @@ job is still **HTTP 200**: read `status` and `error`.
 *Fixture `18-job-running.json` (placeholder)*
 
 ```
-GET /api/v1/jobs/0d0d0d0d-0000-4000-8000-000000000001
+GET /api/v1/jobs/0d0d0d0d-0000-4000-8000-000000000001/status
 
 HTTP 200
 {
@@ -673,7 +673,7 @@ HTTP 200
 *Fixture `19-job-succeeded.json` (placeholder)*
 
 ```
-GET /api/v1/jobs/0d0d0d0d-0000-4000-8000-000000000001
+GET /api/v1/jobs/0d0d0d0d-0000-4000-8000-000000000001/status
 
 HTTP 200
 {
@@ -698,7 +698,7 @@ HTTP 200
 *Fixture `20-job-failed-engine-unavailable.json` (placeholder)*
 
 ```
-GET /api/v1/jobs/0d0d0d0d-0000-4000-8000-000000000001
+GET /api/v1/jobs/0d0d0d0d-0000-4000-8000-000000000001/status
 
 HTTP 200
 {
@@ -1411,7 +1411,7 @@ Rules:
   bearer-only, read the stream with `fetch` and a `ReadableStream` and send the header yourself. **This has not been
   tried across the real dashboard and API origins** (section 11).
 * **Polling fallback:** if the stream fails three times in a row or never delivers an event, poll
-  `GET /jobs/{id}` every `poll_after_ms` (2000) until `status` is terminal, then refetch the messages. Polling gives
+  `GET /jobs/{id}/status` every `poll_after_ms` (2000) until `status` is terminal, then refetch the messages. Polling gives
   you the outcome but **no live text**, so say "Working on it..." instead of streaming.
 * After `done`: the assistant reply is stored as a message. Refetch `GET /threads/{id}/messages` rather than trusting
   the text you accumulated.
@@ -1454,7 +1454,7 @@ assistant message with `error_code` set.
 6. A stale edit is `409 site_changed` here (with `head_version_id`). The older `POST /sites/{id}/edit` says
    `409 stale_draft` with `current_version_id`. Do not mix the two screens.
 7. `allowance` / `remaining` / `limit`: **null means unlimited**, not zero.
-8. A **failed job is HTTP 200** on `GET /jobs/{id}`; the failure is in `status` and `error`.
+8. A **failed job is HTTP 200** on `GET /jobs/{id}/status`; the failure is in `status` and `error`.
 9. Upload `url` ends in `.jpg` whatever `content_type` says (Cloudinary normalises); render from `url`.
 10. On `GET /threads/{id}/messages` the **first page is the newest**, and each page is oldest first.
 
@@ -1540,7 +1540,7 @@ HTTP 404
 *Fixture `47-cross-tenant-job.json` (placeholder)*
 
 ```
-GET /api/v1/jobs/0d0d0d0d-0000-4000-8000-000000000099
+GET /api/v1/jobs/0d0d0d0d-0000-4000-8000-000000000099/status
 
 HTTP 404
 {

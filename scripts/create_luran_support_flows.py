@@ -475,7 +475,12 @@ def create_flows(db: Session, tenant: Tenant) -> list[Flow]:
             "name": "Knowledge Upload Issues",
             "description": "Troubleshoot file upload, processing, and response-quality issues.",
             "priority": 90,
-            "trigger_keywords": ["knowledge upload", "upload failed", "document issue", "faq upload"],
+            "trigger_keywords": [
+                "knowledge upload",
+                "upload failed",
+                "document issue",
+                "faq upload",
+            ],
             "menu_label": "Knowledge Upload",
             "menu_description": "Fix document upload and answer quality issues.",
             "nodes": build_knowledge_upload_issues_flow(),

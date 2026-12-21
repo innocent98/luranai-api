@@ -42,6 +42,7 @@ def main():
     except Exception as e:
         logger.error(f"Error initializing Qdrant: {e}")
         import traceback
+
         traceback.print_exc()
         sys.exit(1)
 

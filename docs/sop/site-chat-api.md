@@ -19,11 +19,11 @@ Pinning the contract first stops the dashboard from guessing, and gives the back
 | **Pydantic models are the source of truth** (`app/schemas/site_chat.py`); the OpenAPI components are generated from them (`scripts/gen_site_chat_openapi.py`) and fixtures are validated against them | three artefacts cannot disagree silently: a test fails on any drift, including the guide's copy of each fixture | hand-written OpenAPI plus hand-written fixtures (drift) |
 | **Existing site API conventions**: `{"data": ...}` success, flat `{code, message, ...}` errors (`SiteError`), `Idempotency-Key` on job starts, cross-tenant 404, kill switch 503 | one error parser for the FE; the same behaviours the sites API has today | a new envelope |
 | **Response models forbid unknown fields** | a fixture cannot quietly widen what the FE may rely on | permissive models |
-| **SSE primary, polling fallback**: events are plan 2.5 verbatim; `GET /jobs/{id}` is the fallback | live text without polling cost; reload-safe because the stream replays from the start | WebSockets (no existing pattern for job streams), polling only |
+| **SSE primary, polling fallback**: events are plan 2.5 verbatim; `GET /jobs/{id}/status` is the fallback | live text without polling cost; reload-safe because the stream replays from the start | WebSockets (no existing pattern for job streams), polling only |
 | **`409 site_changed`** (head moved) and **`409 job_in_progress`** (one job per project) carry the head or job id | lets the FE recover without a second request | reusing the old `stale_draft` |
 | **`402 credits_exhausted` is flat** with the plan-upgrade fields the conversation limit carries (`subscription_tier`, `upgrade_tier`, plus `upgrade_url`) | consistent with the site API; the nested `{"detail": {...}}` form is a trap noted in the guide | nesting under `detail` |
 
-**Additions beyond plan section 2.6** (needed by S5, flagged to the lead): `GET /jobs/{id}` (polling fallback),
+**Additions beyond plan section 2.6** (needed by S5, flagged to the lead): `GET /jobs/{id}/status` (polling fallback; NOT `GET /jobs/{id}`, which the platform's generic jobs API already owns),
 `GET /projects/{id}/versions` (history list), `GET /projects/{id}/slots`, `POST /projects/{id}/uploads`, and extra
 response fields (`message_id` on the two job-starting POSTs, `ai_images` on `GET /credits`).
 

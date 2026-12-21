@@ -2073,69 +2073,6 @@
         "x-auth": "any staff role"
       }
     },
-    "/jobs/{job_id}": {
-      "get": {
-        "operationId": "getJob",
-        "parameters": [
-          {
-            "description": "The job id",
-            "in": "path",
-            "name": "job_id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Envelope_JobOut_"
-                }
-              }
-            },
-            "description": "Success"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DetailErrorBody"
-                }
-              }
-            },
-            "description": "not signed in"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "job_not_found (also another tenant's job)"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "site_builder_disabled"
-          }
-        },
-        "summary": "Poll a job (fallback to the event stream)",
-        "tags": [
-          "site-chat"
-        ],
-        "x-auth": "any staff role"
-      }
-    },
     "/jobs/{job_id}/events": {
       "get": {
         "operationId": "streamJobEvents",
@@ -2205,6 +2142,69 @@
           }
         },
         "summary": "Server-sent events of a job; resume with Last-Event-ID",
+        "tags": [
+          "site-chat"
+        ],
+        "x-auth": "any staff role"
+      }
+    },
+    "/jobs/{job_id}/status": {
+      "get": {
+        "operationId": "getJob",
+        "parameters": [
+          {
+            "description": "The job id",
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_JobOut_"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailErrorBody"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "job_not_found (also another tenant's job)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "site_builder_disabled"
+          }
+        },
+        "summary": "Poll a job (fallback to the event stream)",
         "tags": [
           "site-chat"
         ],
