@@ -16,7 +16,7 @@ from contextlib import contextmanager
 from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Query, Request, Response, status
+from fastapi import APIRouter, Depends, File, Header, Query, Request, Response, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from loguru import logger
@@ -30,22 +30,26 @@ from app.api.v1.endpoints.sites import (
     require_site_builder_enabled,
 )
 from app.db.models.site import SiteGenerationJob, SiteJobStatus
+from app.core.config import settings
 from app.schemas.site_chat import (
     CreateProjectRequest,
     CreateThreadRequest,
     SendMessageRequest,
+    SetSlotRequest,
 )
 from app.schemas.user import UserResponse
 from app.site_builder.chat import events
 from app.site_builder.chat.events import TERMINAL_TYPES
 from app.site_builder.chat.service import MESSAGE_PAGE, ChatService
+from app.site_builder.chat.slots import SlotService
 from app.site_builder.errors import SiteError
 from app.site_builder.service import DEFAULT_VERSION_PAGE, MAX_VERSION_PAGE
-from app.utils.http_rate_limiter import site_edit_rate_limiter
+from app.utils.http_rate_limiter import site_edit_rate_limiter, site_ops_rate_limiter
 
 router = APIRouter(dependencies=[Depends(require_site_builder_enabled)])
 
 _edit_limit = _limited(site_edit_rate_limiter, "edit")
+_upload_limit = _limited(site_ops_rate_limiter, "upload")
 
 # SSE tuning. A read blocks up to READ_BLOCK_MS; a quiet stream gets a comment line so proxies keep
 # the connection; the whole stream ends after MAX_STREAM_S and the browser reconnects with its
@@ -329,3 +333,34 @@ def restore_version(site_id: UUID, version_id: UUID, chat: ChatService = Depends
 @router.get("/credits")
 def get_credits(chat: ChatService = Depends(reader)):
     return {"data": chat.credits()}
+
+
+# --- pictures: slots and uploads ----------------------------------------------------------------
+
+
+@router.get("/projects/{site_id}/slots")
+def list_slots(site_id: UUID, chat: ChatService = Depends(reader)):
+    return {"data": SlotService(chat).list_slots(site_id)}
+
+
+@router.post(
+    "/projects/{site_id}/uploads",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(_upload_limit)],
+)
+def upload_picture(
+    site_id: UUID,
+    file: UploadFile = File(...),
+    chat: ChatService = Depends(writer),
+):
+    """Upload a picture (multipart field `file`). Use the returned `id` as `ref` with `kind: upload`."""
+    chat.sites.get(chat.tenant_id, site_id)  # 404 before reading the body
+    limit = settings.SITE_UPLOAD_MAX_MB * 1024 * 1024
+    data = file.file.read(limit + 1)  # never hold more than one byte over the limit
+    return {"data": SlotService(chat).upload(site_id, data)}
+
+
+@router.put("/projects/{site_id}/slots/{slot}")
+def set_slot(site_id: UUID, slot: str, body: SetSlotRequest, chat: ChatService = Depends(writer)):
+    """Put an upload or an offering photo into a slot. Writes a new head version."""
+    return {"data": SlotService(chat).set_slot(site_id, slot, body.kind, body.ref, body.alt)}

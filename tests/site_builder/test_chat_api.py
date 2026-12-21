@@ -727,3 +727,290 @@ def test_error_bodies_are_flat_codes(pg_client, owner):
     _, _, headers = owner
     r = pg_client.get(f"{P}/{uuid4()}", headers=headers)
     assert ErrorBody.model_validate(r.json()) and r.status_code == 404
+
+
+# --- slots and uploads ------------------------------------------------------------------------
+
+import io  # noqa: E402
+
+from PIL import Image  # noqa: E402
+
+from app.db.models.offering import Offering, OfferingImage  # noqa: E402
+from app.db.models.site import AssetSource, SiteAsset  # noqa: E402
+from app.utils.cloudinary_client import cloudinary_manager  # noqa: E402
+
+
+def png(width=40, height=30) -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGB", (width, height), "red").save(buf, "PNG")
+    return buf.getvalue()
+
+
+@pytest.fixture
+def fake_cloudinary(monkeypatch):
+    calls = []
+
+    def upload(data, tenant_id, site_id, *, generated=False):
+        calls.append((tenant_id, site_id, len(data)))
+        return {
+            "url": f"https://res.cloudinary.com/example/image/upload/{len(calls)}.jpg",
+            "public_id": f"luran/sites/{tenant_id}/{site_id}/uploads/{len(calls)}",
+            "width": 40,
+            "height": 30,
+            "bytes": 1234,
+        }, None
+
+    monkeypatch.setattr(cloudinary_manager, "upload_site_image", upload)
+    return calls
+
+
+def slotted_bundle():
+    doc = bundle()
+    doc["pages"][0]["sections"][0]["html"] = '<h1>Hi</h1><img data-slot="hero" alt="">'
+    return doc
+
+
+@pytest.fixture
+def built(pg_client, db_session, owner, holding):
+    """A project whose build job is closed and whose head has a `hero` slot marker."""
+    tenant, user, headers = owner
+    data = make_project(pg_client, headers)
+    ledger.record_failure(
+        db_session, db_session.get(SiteGenerationJob, UUID(data["job_id"])), code="x", message="y"
+    )
+    head = SiteService(db_session).save_bundle_version(
+        tenant.id,
+        UUID(data["site_id"]),
+        slotted_bundle(),
+        author_type=VersionAuthor.AI,
+        source=VersionSource.GENERATE,
+        base_version_id=None,
+    )
+    db_session.commit()
+    return data, head, headers, tenant
+
+
+def upload(pg_client, headers, site_id, content=None, name="a.png", ctype="image/png"):
+    return pg_client.post(
+        f"{P}/{site_id}/uploads",
+        files={"file": (name, content if content is not None else png(), ctype)},
+        headers=headers,
+    )
+
+
+def test_slots_list_the_markers_of_the_head(pg_client, built):
+    data, _, headers, _ = built
+    body = check(
+        pg_client.get(f"{P}/{data['site_id']}/slots", headers=headers).json(),
+        "ListEnvelope[SlotOut]",
+    )
+    assert body["data"] == [
+        {"slot": "hero", "alt": "", "source": {"kind": "none", "ref": None, "url": None}}
+    ]
+
+
+def test_slots_are_empty_before_the_first_version(pg_client, owner, holding):
+    _, _, headers = owner
+    data = make_project(pg_client, headers)
+    assert pg_client.get(f"{P}/{data['site_id']}/slots", headers=headers).json() == {"data": []}
+
+
+def test_upload_stores_an_asset_and_returns_the_ref(pg_client, db_session, built, fake_cloudinary):
+    data, _, headers, tenant = built
+    r = upload(pg_client, headers, data["site_id"])
+    assert r.status_code == 201, r.text
+    out = check(r.json(), "Envelope[UploadOut]")["data"]
+    assert out["content_type"] == "image/png" and out["url"].startswith(
+        "https://res.cloudinary.com/"
+    )
+    asset = db_session.get(SiteAsset, UUID(out["id"]))
+    assert asset.tenant_id == tenant.id and asset.source == AssetSource.UPLOAD
+    assert asset.cloudinary_public_id and str(tenant.id) in asset.cloudinary_public_id
+
+
+def test_upload_limits(pg_client, built, fake_cloudinary, monkeypatch):
+    data, _, headers, _ = built
+    monkeypatch.setattr("app.site_builder.chat.slots.settings.SITE_UPLOAD_MAX_MB", 1)
+    big = upload(pg_client, headers, data["site_id"], content=b"0" * (1024 * 1024 + 5))
+    assert big.status_code == 413 and big.json()["code"] == "file_too_large"
+    text = upload(
+        pg_client,
+        headers,
+        data["site_id"],
+        content=b"not a picture",
+        name="a.txt",
+        ctype="text/plain",
+    )
+    assert text.status_code == 415 and text.json()["code"] == "unsupported_media_type"
+    gif = io.BytesIO()
+    Image.new("RGB", (4, 4)).save(gif, "GIF")
+    assert upload(pg_client, headers, data["site_id"], content=gif.getvalue()).status_code == 415
+    assert fake_cloudinary == []  # nothing reached Cloudinary
+    monkeypatch.setattr("app.site_builder.chat.slots.settings.SITE_UPLOAD_MAX_PER_PROJECT", 1)
+    assert upload(pg_client, headers, data["site_id"]).status_code == 201
+    again = upload(pg_client, headers, data["site_id"])
+    assert again.status_code == 409 and again.json()["code"] == "upload_limit_reached"
+
+
+def test_upload_when_cloudinary_fails(pg_client, built, monkeypatch):
+    data, _, headers, _ = built
+    monkeypatch.setattr(
+        cloudinary_manager, "upload_site_image", lambda *a, **k: (None, "Failed to upload image")
+    )
+    r = upload(pg_client, headers, data["site_id"])
+    assert r.status_code == 503 and r.json()["code"] == "uploads_unavailable"
+
+
+def put_slot(pg_client, headers, site_id, slot="hero", **body):
+    body.setdefault("alt", "Fresh loaves")
+    return pg_client.put(f"{P}/{site_id}/slots/{slot}", json=body, headers=headers)
+
+
+def test_setting_a_slot_writes_a_new_head(pg_client, db_session, built, fake_cloudinary):
+    data, head, headers, _ = built
+    up = upload(pg_client, headers, data["site_id"]).json()["data"]
+    r = put_slot(pg_client, headers, data["site_id"], kind="upload", ref=up["id"])
+    assert r.status_code == 200, r.text
+    out = check(r.json(), "Envelope[SlotSet]")["data"]
+    assert out["version"]["version_no"] == 2
+    assert out["slot"] == {
+        "slot": "hero",
+        "alt": "Fresh loaves",
+        "source": {"kind": "upload", "ref": up["id"], "url": up["url"]},
+    }
+    listed = pg_client.get(f"{P}/{data['site_id']}/slots", headers=headers).json()["data"]
+    assert listed[0]["source"]["url"] == up["url"]
+    versions = pg_client.get(f"{P}/{data['site_id']}/versions", headers=headers).json()["data"]
+    assert versions[0]["source"] == "direct" and versions[0]["parent_version_id"] == str(head.id)
+
+
+def test_slot_refs_are_checked_against_the_tenant(pg_client, db_session, built, fake_cloudinary):
+    """Another tenant's upload or offering id can never be written into this project's bundle."""
+    data, head, headers, tenant = built
+    other, _, other_headers = new_tenant(db_session, "professional")
+    foreign = make_project(pg_client, other_headers, key="chat-key-other")
+    ledger.record_failure(
+        db_session,
+        db_session.get(SiteGenerationJob, UUID(foreign["job_id"])),
+        code="x",
+        message="y",
+    )
+    db_session.commit()
+    theirs = upload(pg_client, other_headers, foreign["site_id"]).json()["data"]
+    r = put_slot(pg_client, headers, data["site_id"], kind="upload", ref=theirs["id"])
+    assert r.status_code == 404 and r.json()["code"] == "upload_not_found"
+    own_other_project = make_project(pg_client, headers, key="chat-key-second")
+    mine_elsewhere = upload(pg_client, headers, own_other_project["site_id"]).json()["data"]
+    r = put_slot(pg_client, headers, data["site_id"], kind="upload", ref=mine_elsewhere["id"])
+    assert r.status_code == 404 and r.json()["code"] == "upload_not_found"  # another project
+    offering = Offering(
+        tenant_id=other.id,
+        seq=1,
+        kind="product",
+        availability="in_stock",
+        name="Cake",
+        price_mode="fixed",
+        price=100,
+    )
+    db_session.add(offering)
+    db_session.flush()
+    db_session.add(
+        OfferingImage(
+            offering_id=offering.id,
+            tenant_id=other.id,
+            url="https://x/y.jpg",
+            cloudinary_public_id="p",
+            position=0,
+        )
+    )
+    db_session.commit()
+    r = put_slot(pg_client, headers, data["site_id"], kind="offering", ref=str(offering.id))
+    assert r.status_code == 404 and r.json()["code"] == "offering_not_found"
+    for ref in ("not-a-uuid", str(uuid4())):
+        for kind, code in (("upload", "upload_not_found"), ("offering", "offering_not_found")):
+            r = put_slot(pg_client, headers, data["site_id"], kind=kind, ref=ref)
+            assert r.status_code == 404 and r.json()["code"] == code
+    db_session.expire_all()
+    assert (
+        db_session.get(Site, UUID(data["site_id"])).draft_version_id == head.id
+    )  # nothing written
+
+
+def test_an_offering_photo_fills_a_slot(pg_client, db_session, built):
+    data, _, headers, tenant = built
+    offering = Offering(
+        tenant_id=tenant.id,
+        seq=1,
+        kind="product",
+        availability="in_stock",
+        name="Cake",
+        price_mode="fixed",
+        price=100,
+    )
+    bare = Offering(
+        tenant_id=tenant.id,
+        seq=2,
+        kind="product",
+        availability="in_stock",
+        name="Bare",
+        price_mode="fixed",
+        price=100,
+    )
+    db_session.add_all([offering, bare])
+    db_session.flush()
+    db_session.add(
+        OfferingImage(
+            offering_id=offering.id,
+            tenant_id=tenant.id,
+            url="https://x/cake.jpg",
+            cloudinary_public_id="p",
+            position=0,
+        )
+    )
+    db_session.commit()
+    r = put_slot(pg_client, headers, data["site_id"], kind="offering", ref=str(offering.id))
+    assert r.status_code == 200, r.text
+    assert r.json()["data"]["slot"]["source"] == {
+        "kind": "offering",
+        "ref": str(offering.id),
+        "url": "https://x/cake.jpg",
+    }
+    r = put_slot(pg_client, headers, data["site_id"], kind="offering", ref=str(bare.id))
+    assert r.status_code == 422 and r.json()["code"] == "offering_has_no_image"
+
+
+def test_slot_errors(pg_client, built, fake_cloudinary):
+    data, _, headers, _ = built
+    up = upload(pg_client, headers, data["site_id"]).json()["data"]
+    r = put_slot(
+        pg_client, headers, data["site_id"], slot="not-a-slot", kind="upload", ref=up["id"]
+    )
+    assert r.status_code == 404 and r.json()["code"] == "slot_not_found"
+    r = pg_client.put(
+        f"{P}/{data['site_id']}/slots/hero",
+        json={"kind": "upload", "ref": up["id"]},
+        headers=headers,
+    )
+    assert r.status_code == 422 and isinstance(r.json()["detail"], list)  # alt is required
+    r = put_slot(pg_client, headers, data["site_id"], kind="upload", ref=up["id"], alt="")
+    assert r.status_code == 422
+
+
+def test_a_slot_cannot_change_while_a_job_runs(pg_client, built, fake_cloudinary):
+    data, _, headers, _ = built
+    up = upload(pg_client, headers, data["site_id"]).json()["data"]
+    sent = send(pg_client, headers, data["thread_id"])
+    assert sent.status_code == 202
+    r = put_slot(pg_client, headers, data["site_id"], kind="upload", ref=up["id"])
+    assert r.status_code == 409 and r.json()["code"] == "job_in_progress"
+
+
+def test_slots_and_uploads_are_tenant_scoped(pg_client, db_session, built, fake_cloudinary):
+    data, _, _, _ = built
+    _, _, theirs = new_tenant(db_session, "professional")
+    site = data["site_id"]
+    assert pg_client.get(f"{P}/{site}/slots", headers=theirs).status_code == 404
+    assert upload(pg_client, theirs, site).status_code == 404
+    r = put_slot(pg_client, theirs, site, kind="upload", ref=str(uuid4()))
+    assert r.status_code == 404 and r.json()["code"] == "site_not_found"
+    assert fake_cloudinary == []

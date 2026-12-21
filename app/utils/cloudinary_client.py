@@ -370,6 +370,50 @@ class CloudinaryManager:
             logger.error(f"Offering image upload failed: {type(e).__name__}")
             return None, "Failed to upload image"
 
+    def upload_site_image(
+        self, file_content: bytes, tenant_id: UUID, site_id: UUID, *, generated: bool = False
+    ) -> tuple[dict | None, str | None]:
+        """Upload a picture for a website slot (a customer upload or an AI-generated one).
+
+        Stored as a JPEG capped at 2000 px on the long edge with the metadata profile stripped, in a
+        per-tenant, per-site folder. Returns `(info, error)`; `info` holds url, public_id, width,
+        height, bytes. NOT verified against the real service (as for the offering photos): the
+        failure path is a generic message and the cause goes to the log.
+        """
+        if not self.enabled:
+            return None, "Image upload is not configured"
+        kind = "generated" if generated else "uploads"
+        try:
+            result = cloudinary.uploader.upload(
+                file_content,
+                folder=f"{settings.CLOUDINARY_SITES_FOLDER}/{tenant_id}/{site_id}/{kind}",
+                public_id=uuid4().hex,
+                overwrite=False,
+                resource_type="image",
+                format="jpg",
+                transformation=[
+                    {
+                        "width": 2000,
+                        "height": 2000,
+                        "crop": "limit",
+                        "quality": "auto",
+                        "flags": "strip_profile",
+                    }
+                ],
+                image_metadata=False,
+                tags=["site", kind, str(tenant_id)],
+            )
+            return {
+                "url": result.get("secure_url"),
+                "public_id": result.get("public_id"),
+                "width": result.get("width"),
+                "height": result.get("height"),
+                "bytes": result.get("bytes"),
+            }, None
+        except Exception as e:
+            logger.error(f"Site image upload failed: {type(e).__name__}")
+            return None, "Failed to upload image"
+
     def destroy(self, public_id: str, *, resource_type: str) -> tuple[bool, str | None]:
         """Delete an asset; resource_type ("image"|"video") is required. 'not found' = success."""
         if not self.enabled:
