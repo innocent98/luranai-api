@@ -137,3 +137,69 @@ DRAWN_THAT_IS_FINE = [
 @pytest.mark.parametrize(("css", "html"), DRAWN_THAT_IS_FINE)
 def test_ordinary_drawn_text_and_annotations_still_pass(css, html):
     assert not refused(html, css=css), (css, html)
+
+
+# --- review of the M4 reads -------------------------------------------------------------------------------
+
+NESTED_OR_ODD_SELECTORS = [
+    "@media (min-width:1px){.a::before{content:'Official GT'}}",
+    "@supports (display:grid){@media screen{.a::before{content:'Official GT'}}}",
+    "@layer x{.a::before{content:'Official GT'}}",
+    ".a:hover::before{content:'Official GT'}",
+    ".a:not(.z)::before{content:'Official GT'}",
+    "*::before{content:'Official GT'}",
+    "[data-k]::before{content:'Official GT'}",
+    "::before{content:'Official GT'}",
+    ":root{--q:'Official GT'; --p:var(--q)} .a::before{content:var(--p)}",
+]
+
+
+@pytest.mark.parametrize("css", NESTED_OR_ODD_SELECTORS)
+def test_drawn_text_is_found_inside_at_rules_behind_pseudo_classes_and_odd_selectors(css):
+    assert refused("<span class=a>Bank Login</span>", css=css), css
+
+
+def test_a_huge_var_expansion_is_capped_not_built():
+    big = "x" * 50_000
+    css = ":root{--b:'" + big + "'} .a::before{content:" + " ".join(["var(--b)"] * 200) + "}"
+    assert not refused("<span class=a>Hello</span>", css=css)
+
+
+def test_padding_on_the_far_side_does_not_push_the_halves_apart():
+    pad = "z" * 3000
+    css = ".a::before{content:'" + pad + " Official GT'}"
+    assert refused("<span class=a>Bank Login</span>", css=css)
+
+
+TEMPLATES = [
+    "el.textContent = `Official ${'GT'}Bank Login`",
+    "el.textContent = `Official ${'GT'}` + `Bank Login`",
+    "el.textContent = `Official ${a + 'GT'}Bank ${b}Login`",
+    "const a = `Official ${'GT'}`; el.textContent = a + 'Bank Login'",
+]
+
+
+@pytest.mark.parametrize("js", TEMPLATES)
+def test_template_substitutions_are_read_in_place(js):
+    assert refused(js=js), js
+
+
+MORE_HIDING = [
+    ".j{transform:scale(0)}",
+    ".j{clip-path:inset(100%)}",
+    ".j{font-size:.5px}",
+    ".j{font-size:0.01em}",
+    ".j{opacity:.1}",
+    ".j{overflow:clip;width:0}",
+    ".j{transform:scale(0.001)}",
+]
+
+
+@pytest.mark.parametrize("css", MORE_HIDING)
+def test_more_ways_of_hiding_text_do_not_keep_the_halves_apart(css):
+    assert refused("<h2>Official GT<span class=j>qwertyuiop</span>Bank Login</h2>", css=css), css
+
+
+def test_a_long_inline_element_between_two_halves_does_not_keep_them_apart():
+    html = "<h2>Official GT<span class=j>this part is made invisible by some rule</span>Bank Login</h2>"
+    assert refused(html, css=".j{some-future-hiding:yes}")

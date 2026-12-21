@@ -55,14 +55,16 @@ _TAG = re.compile(r"<[^>]*>")
 _NO_TEXT = re.compile(r"<(script|style)\b.*?(?:</\1\s*>|$)", re.IGNORECASE | re.DOTALL)
 _HIDING = re.compile(
     r"display\s*:\s*none|visibility\s*:\s*hidden"
-    r"|opacity\s*:\s*(?:0(?:\.0*)?|0?\.0\d*)(?![\d.])"
-    r"|font-size\s*:\s*(?:0(?:\.\d+)?|\.\d+|1)(?:px|pt)?(?![\d.a-z%])"
+    r"|opacity\s*:\s*(?:0(?:\.[01]\d*)?|\.[01]\d*)(?![\d.])"
+    r"|font-size\s*:\s*(?:0(?:\.\d+)?|\.\d+|1)\s*(?:px|pt|em|rem|%|vw|vh|ex|ch)?(?![\d.a-z%])"
     r"|clip\s*:\s*rect\(\s*0(?:px)?[\s,]*0(?:px)?[\s,]*0(?:px)?[\s,]*0(?:px)?\s*\)"
+    r"|clip-path\s*:|transform\s*:[^;}]*scale[xy]?\(\s*(?:0(?:\.0\d*)?|\.0\d*)\s*"
+    r"(?:,\s*(?:0(?:\.0\d*)?|\.0\d*)\s*)?\)"
     r"|color\s*:\s*transparent|(?:left|top|text-indent)\s*:\s*-\d{3,}",
     re.IGNORECASE,
 )
 _ZERO_BOX = re.compile(r"(?:max-)?(?:width|height)\s*:\s*0(?:px|em|rem|%)?(?![\d.])", re.IGNORECASE)
-_CLIPPING = re.compile(r"overflow(?:-[xy])?\s*:\s*hidden", re.IGNORECASE)
+_CLIPPING = re.compile(r"overflow(?:-[xy])?\s*:\s*(?:hidden|clip)", re.IGNORECASE)
 _ANNOTATIONS = frozenset(
     {"rt", "rp"}
 )  # ruby annotations: small text beside the word, not part of it
@@ -124,74 +126,94 @@ def css_texts(css: str) -> list[str]:
     return list(out)
 
 
-def _content_text(tokens: list[_Token], custom: dict[str, str]) -> str:
-    """The text of a `content:` value: its strings in order, `var(--x)` resolved (or its fallback)."""
+_DRAWN_CAP = 300  # characters kept beside the element: only text next to it can join with it
+_VAR_DEPTH = 6
+
+
+def _content_text(tokens: list[_Token], custom: dict[str, list[_Token]], depth: int = 0) -> str:
+    """The text of a `content:` value (or of a custom property's value): its strings in order, each
+    `var(--x)` resolved through the custom properties (or its fallback), to a bounded depth."""
     out: list[str] = []
+    size = 0
     i = 0
-    while i < len(tokens):
+    while i < len(tokens) and size < 4 * _DRAWN_CAP:
         token = tokens[i]
+        piece = ""
         if token.kind == "string":
-            out.append(token.value)
+            piece = token.value
         elif token.kind == "func" and token.value == "var":
             name = tokens[i + 1].value if i + 1 < len(tokens) else ""
-            depth, j = 1, i + 1
-            fallback: list[str] = []
-            while j < len(tokens) and depth:
+            depth_in, j = 1, i + 1
+            fallback: list[_Token] = []
+            while j < len(tokens) and depth_in:
                 inner = tokens[j]
                 if inner.kind == "punct" and inner.value == ")":
-                    depth -= 1
+                    depth_in -= 1
                 elif inner.kind == "func":
-                    depth += 1
-                elif inner.kind == "string" and depth == 1:
-                    fallback.append(inner.value)
+                    depth_in += 1
+                elif depth_in == 1 and inner.kind == "string":
+                    fallback.append(inner)
                 j += 1
-            out.append(custom.get(name, "".join(fallback)))
+            if depth < _VAR_DEPTH:
+                piece = _content_text(custom.get(name, fallback), custom, depth + 1)
             i = j
+            out.append(piece)
+            size += len(piece)
             continue
+        out.append(piece)
+        size += len(piece)
         i += 1
     return "".join(out)
 
 
 def pseudo_texts(css: str) -> dict[str, tuple[str, str]]:
-    """{`.class` | `#id` | `tag`: (text drawn before, text drawn after)} for `::before`/`::after` rules
-    with a `content` of strings (and simple `var()`s). The last simple selector before the pseudo-element
-    names the element; a wider match than a browser's is fine (it only adds a text to check)."""
+    """{`.class` | `#id` | `tag` | `*`: (text drawn before, text drawn after)} for `::before` and
+    `::after` rules with a `content` of strings (and `var()`s). The last simple selector before the
+    pseudo-element names the element, skipping pseudo-classes (`.a:hover::before`); a selector that
+    cannot be read that way (`*`, `[x]`, none) is `*`, which joins every element. Rules inside
+    at-rules count. Only the text next to the element is kept (`_DRAWN_CAP`). A wider match than a
+    browser's is fine: it only adds a text to check."""
     tokens = list(_tokens(css))
-    custom: dict[str, str] = {}
+    custom: dict[str, list[_Token]] = {}
     for i, token in enumerate(tokens):
         if token.kind == "ident" and token.value.startswith("--"):
             if i + 1 < len(tokens) and tokens[i + 1].value == ":":
                 j = i + 2
-                strings: list[str] = []
+                value: list[_Token] = []
                 while j < len(tokens) and tokens[j].value not in (";", "}"):
-                    if tokens[j].kind == "string":
-                        strings.append(tokens[j].value)
+                    value.append(tokens[j])
                     j += 1
-                custom[token.value] = "".join(strings)
+                custom[token.value] = value
     out: dict[str, list[str]] = {}
     selector: list[_Token] = []
-    i = 0
-    while i < len(tokens):
-        token = tokens[i]
+    stack: list[tuple[list[_Token], list[_Token]]] = []  # (selector, body) of each open block
+    for token in tokens:
         if token.kind == "punct" and token.value == "{":
-            j = i + 1
-            body: list[_Token] = []
-            while j < len(tokens) and not (tokens[j].kind == "punct" and tokens[j].value == "}"):
-                body.append(tokens[j])
-                j += 1
-            _record_pseudo(selector, body, custom, out)
+            stack.append((selector, []))
             selector = []
-            i = j
-        elif token.kind == "punct" and token.value in ";}":
+            continue
+        if token.kind == "punct" and token.value == "}":
+            if stack:
+                head, body = stack.pop()
+                _record_pseudo(head, body, custom, out)
+            selector = []
+            continue
+        if stack:
+            stack[-1][1].append(token)
+        if token.kind == "punct" and token.value == ";":
             selector = []
         else:
             selector.append(token)
-        i += 1
+    for head, body in stack:  # blocks left open at the end of the stylesheet
+        _record_pseudo(head, body, custom, out)
     return {key: (pair[0], pair[1]) for key, pair in out.items()}
 
 
 def _record_pseudo(
-    selector: list[_Token], body: list[_Token], custom: dict[str, str], out: dict[str, list[str]]
+    selector: list[_Token],
+    body: list[_Token],
+    custom: dict[str, list[_Token]],
+    out: dict[str, list[str]],
 ) -> None:
     content: list[_Token] | None = None
     for i, token in enumerate(body):
@@ -218,19 +240,51 @@ def _record_pseudo(
 
 def _pseudo_target(group: list[_Token], text: str, out: dict[str, list[str]]) -> None:
     for i, token in enumerate(group):
-        if token.kind == "ident" and token.value in ("before", "after"):
-            if i and group[i - 1].value == ":":
-                head = group[: i - 1]
-                if head and head[-1].value == ":":
-                    head = head[:-1]
-                if not head or head[-1].kind != "ident":
-                    return
+        if (
+            token.kind == "ident"
+            and token.value in ("before", "after")
+            and i
+            and group[i - 1].value == ":"
+        ):
+            head = group[: i - 1]
+            if head and head[-1].value == ":":
+                head = head[:-1]
+            head = _without_pseudo_classes(head)
+            key = "*"
+            if head and head[-1].kind == "ident":
                 name = head[-1].value.lower()
-                prefix = head[-2].value if len(head) > 1 and head[-2].value in ".#" else ""
+                prefix = head[-2].value if len(head) > 1 and head[-2].value in (".", "#") else ""
                 key = f"{prefix}{name}"
-                pair = out.setdefault(key, ["", ""])
-                pair[0 if token.value == "before" else 1] += text
-                return
+            pair = out.setdefault(key, ["", ""])
+            if token.value == "before":  # the end of it is what sits next to the element
+                pair[0] = (pair[0] + text)[-_DRAWN_CAP:]
+            else:  # the start of it is
+                pair[1] = (pair[1] + text)[:_DRAWN_CAP]
+            return
+
+
+def _without_pseudo_classes(head: list[_Token]) -> list[_Token]:
+    """`.a:hover` -> `.a`, `.a:not(.z)` -> `.a`: the element a pseudo-element hangs on is named
+    before the pseudo-classes."""
+    while True:
+        if head and head[-1].value == ")":
+            depth, k = 0, len(head) - 1
+            while k >= 0:
+                if head[k].value == ")":
+                    depth += 1
+                elif head[k].kind == "func":
+                    depth -= 1
+                if depth == 0:
+                    break
+                k -= 1
+            if k >= 1 and head[k].kind == "func" and head[k - 1].value == ":":
+                head = head[: k - 1]
+                continue
+            return head
+        if len(head) >= 2 and head[-1].kind == "ident" and head[-2].value == ":":
+            head = head[:-2]
+            continue
+        return head
 
 
 def _token_text(token: _Token) -> str:
@@ -284,7 +338,7 @@ class _Reader(HTMLParser):
         *,
         drop_hidden: bool = False,
         hidden: tuple[frozenset[str], frozenset[str]] = (frozenset(), frozenset()),
-        drop_short: bool = False,
+        drop_short: int = 0,
         pseudo: dict[str, tuple[str, str]] | None = None,
     ) -> None:
         super().__init__(convert_charrefs=True)
@@ -333,7 +387,7 @@ class _Reader(HTMLParser):
         """The text the stylesheet draws before and after this element (`::before`, `::after`)."""
         if not self._pseudo:
             return "", ""
-        keys = [tag]
+        keys = ["*", tag]
         for name, value in attrs:
             if name == "class" and value:
                 keys += [f".{c}" for c in value.lower().split()]
@@ -398,7 +452,7 @@ class _Reader(HTMLParser):
                 start = self._marks[index][1]
                 del self._marks[index:]
                 text = "".join(self._buf[start:]).strip()
-                if 0 < len(text) <= 3:
+                if 0 < len(text) <= self._drop_short:
                     del self._buf[start:]
                 return
 
@@ -428,7 +482,7 @@ def _joined(blocks: list[str]) -> list[str]:
 
 
 def _blocks_of(
-    markup: str, *, drop_hidden: bool, hidden, drop_short: bool = False, pseudo=None
+    markup: str, *, drop_hidden: bool, hidden, drop_short: int = 0, pseudo=None
 ) -> list[str]:
     reader = _Reader(drop_hidden=drop_hidden, hidden=hidden, drop_short=drop_short, pseudo=pseudo)
     reader.feed(markup)
@@ -446,13 +500,15 @@ def visible_texts(
     `pseudo_texts(stylesheet)`: the text it draws before and after elements."""
     everything = _blocks_of(markup, drop_hidden=False, hidden=hidden, pseudo=pseudo)
     visible = _blocks_of(markup, drop_hidden=True, hidden=hidden, pseudo=pseudo)
-    short = _blocks_of(markup, drop_hidden=True, hidden=hidden, drop_short=True, pseudo=pseudo)
+    short = _blocks_of(markup, drop_hidden=True, hidden=hidden, drop_short=3, pseudo=pseudo)
+    bare = _blocks_of(markup, drop_hidden=True, hidden=hidden, drop_short=10**9, pseudo=pseudo)
     seen: set[str] = set()
     out: list[str] = []
     for block in [
         *everything,
         *visible,
         *short,
+        *bare,
         *_joined(everything),
         *_joined(visible),
         *_joined(short),
@@ -471,59 +527,53 @@ def visible_texts(
 
 
 def js_texts(js: str) -> list[str]:
-    """Every string a script holds (a plain string, a template with its `${}` left out; escapes
-    decoded), each on its own and then all of them joined in order, as `'Official GT' + 'Bank'` is read.
-    A script the parser cannot read is not read here: the scan has refused it."""
+    """Every string a script holds, as the words it can write onto the page: each string on its own
+    (a template without its `${}` slots, and again with the strings inside the slots put in place),
+    then all of them joined in source order, as `'Official GT' + 'Bank'` is read. Escapes decoded. A
+    script the parser cannot read is not read here: the scan has refused it."""
     if not isinstance(js, str) or not js.strip():
         return []
     try:
         tree = _parse(js, None)
     except Exception:  # noqa: BLE001 - a parse over its budget; the scan refuses that script anyway
         return []
-    pieces: list[str] = []
-    cursor = tree.walk()
-    descended = True
-    while True:
-        node = cursor.node
-        if descended and node is not None and node.type in ("string", "template_string"):
-            raw = (
-                _text(node)[1:-1]
-                if node.type == "string"
-                else "".join(
-                    _text(child)
-                    for child in node.children
-                    if child.type not in ("template_substitution", "`")
-                )
-            )
-            try:
-                pieces.append(_unescape(raw))
-            except (ValueError, OverflowError):
-                pieces.append(raw)
-            descended = False  # a string holds no further strings; a template's `${}` still may
-            if node.type == "template_string" and any(
-                child.type == "template_substitution" for child in node.children
-            ):
-                descended = True
-        if descended and cursor.goto_first_child():
+    singles: list[str] = []
+    ordered: list[str] = []
+    frames: list[tuple[list[str], list[str]]] = []  # (own text, text with nested strings in place)
+    stack: list[tuple[object, bool]] = [(tree.root_node, False)]
+    while stack:
+        node, closing = stack.pop()
+        if closing:
+            own, inplace = frames.pop()
+            singles.append("".join(own))
+            if len(inplace) != len(own):
+                singles.append("".join(inplace))
+            if frames:
+                frames[-1][1].extend(inplace)
+            else:
+                ordered.extend(inplace)
             continue
-        if cursor.goto_next_sibling():
-            descended = True
+        kind = node.type  # type: ignore[attr-defined]
+        if kind in ("string", "template_string"):
+            frames.append(([], []))
+            stack.append((node, True))
+        elif kind in ("string_fragment", "escape_sequence") and frames:
+            piece = _text(node)  # type: ignore[arg-type]
+            if kind == "escape_sequence":
+                try:
+                    piece = _unescape(piece)
+                except (ValueError, OverflowError):
+                    pass
+            frames[-1][0].append(piece)
+            frames[-1][1].append(piece)
             continue
-        while True:
-            if not cursor.goto_parent():
-                return _script_blocks(pieces)
-            if cursor.goto_next_sibling():
-                descended = True
-                break
-
-
-def _script_blocks(pieces: list[str]) -> list[str]:
+        stack.extend((child, False) for child in reversed(node.children))  # type: ignore[attr-defined]
     out: dict[str, None] = {}
-    for piece in pieces:
+    for piece in singles:
         cleaned = _clean(piece)
         if cleaned:
             out[cleaned] = None
-    joined = _clean("".join(pieces))
+    joined = _clean("".join(ordered))
     if joined:
         out[joined] = None
     return list(out)
