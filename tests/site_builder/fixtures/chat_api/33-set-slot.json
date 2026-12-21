@@ -1,0 +1,37 @@
+{
+  "name": "33-set-slot",
+  "contract_draft": true,
+  "real_capture": false,
+  "method": "PUT",
+  "path": "/api/v1/projects/0a0a0a0a-0000-4000-8000-000000000001/slots/hero",
+  "status": 200,
+  "model": "Envelope[SlotSet]",
+  "request": {
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    },
+    "body": {
+      "kind": "upload",
+      "ref": "placeholder-upload-0001",
+      "alt": "Fresh loaves on a wooden counter"
+    }
+  },
+  "note": "Filling a slot is an edit: it saves a new head version, so the preview must refresh.",
+  "response": {
+    "data": {
+      "slot": {
+        "slot": "hero",
+        "alt": "Fresh loaves on a wooden counter",
+        "source": {
+          "kind": "upload",
+          "ref": "placeholder-upload-0001",
+          "url": "https://res.cloudinary.com/example-placeholder/image/upload/placeholder/hero.jpg"
+        }
+      },
+      "version": {
+        "id": "0e0e0e0e-0000-4000-8000-000000000004",
+        "version_no": 4
+      }
+    }
+  }
+}

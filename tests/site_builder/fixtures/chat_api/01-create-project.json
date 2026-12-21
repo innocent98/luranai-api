@@ -1,0 +1,27 @@
+{
+  "name": "01-create-project",
+  "contract_draft": true,
+  "real_capture": false,
+  "method": "POST",
+  "path": "/api/v1/projects",
+  "status": 202,
+  "model": "Envelope[ProjectCreated]",
+  "request": {
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>",
+      "Idempotency-Key": "placeholder-key-0001"
+    },
+    "body": {
+      "prompt": "I run a bakery in Lagos. Build me a store site."
+    }
+  },
+  "note": "First prompt. 202: the build runs as a job; open GET /jobs/{job_id}/events.",
+  "response": {
+    "data": {
+      "site_id": "0a0a0a0a-0000-4000-8000-000000000001",
+      "thread_id": "0b0b0b0b-0000-4000-8000-000000000001",
+      "job_id": "0d0d0d0d-0000-4000-8000-000000000001",
+      "message_id": "0c0c0c0c-0000-4000-8000-000000000001"
+    }
+  }
+}

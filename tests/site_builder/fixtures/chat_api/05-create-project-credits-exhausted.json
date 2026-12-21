@@ -1,0 +1,29 @@
+{
+  "name": "05-create-project-credits-exhausted",
+  "contract_draft": true,
+  "real_capture": false,
+  "method": "POST",
+  "path": "/api/v1/projects",
+  "status": 402,
+  "model": "CreditsExhaustedBody",
+  "request": {
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>",
+      "Idempotency-Key": "placeholder-key-0001"
+    },
+    "body": {
+      "prompt": "Another site."
+    }
+  },
+  "response": {
+    "code": "credits_exhausted",
+    "message": "You have used all of this month's website credits.",
+    "allowance": 1000,
+    "spent": 1000,
+    "remaining": 0,
+    "resets_at": "2099-02-01T00:00:00+00:00",
+    "subscription_tier": "lite",
+    "upgrade_tier": "professional",
+    "upgrade_url": "/dashboard/billing"
+  }
+}

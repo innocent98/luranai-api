@@ -1,0 +1,32 @@
+{
+  "name": "18-job-running",
+  "contract_draft": true,
+  "real_capture": false,
+  "method": "GET",
+  "path": "/api/v1/jobs/0d0d0d0d-0000-4000-8000-000000000001",
+  "status": 200,
+  "model": "Envelope[JobOut]",
+  "request": {
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "note": "Polling fallback. Poll every `poll_after_ms`.",
+  "response": {
+    "data": {
+      "id": "0d0d0d0d-0000-4000-8000-000000000001",
+      "kind": "generate",
+      "status": "running",
+      "site_id": "0a0a0a0a-0000-4000-8000-000000000001",
+      "thread_id": "0b0b0b0b-0000-4000-8000-000000000001",
+      "result_version_id": null,
+      "result_version_no": null,
+      "error": null,
+      "duration_ms": null,
+      "poll_after_ms": 2000,
+      "created_at": "2099-01-15T09:00:00+00:00",
+      "started_at": "2099-01-15T09:00:00+00:00",
+      "finished_at": null
+    }
+  }
+}

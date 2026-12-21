@@ -1,0 +1,19 @@
+{
+  "name": "28-restore-job-in-progress",
+  "contract_draft": true,
+  "real_capture": false,
+  "method": "POST",
+  "path": "/api/v1/projects/0a0a0a0a-0000-4000-8000-000000000001/versions/0e0e0e0e-0000-4000-8000-000000000001/restore",
+  "status": 409,
+  "model": "JobInProgressBody",
+  "request": {
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "response": {
+    "code": "job_in_progress",
+    "message": "This website is already being changed. Wait for it to finish.",
+    "job_id": "0d0d0d0d-0000-4000-8000-000000000001"
+  }
+}

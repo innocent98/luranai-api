@@ -1,0 +1,20 @@
+{
+  "name": "21-job-events-build",
+  "contract_draft": true,
+  "real_capture": false,
+  "method": "GET",
+  "path": "/api/v1/jobs/0d0d0d0d-0000-4000-8000-000000000001/events",
+  "status": 200,
+  "model": "SSE",
+  "request": {
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>",
+      "Accept": "text/event-stream"
+    }
+  },
+  "note": "`id:` is the Redis stream id; `event:` equals `data.type`; the stream closes after `done` or `error`.",
+  "response": {
+    "content_type": "text/event-stream",
+    "stream": "id: 1900000000001-0\nevent: design_direction\ndata: {\"type\":\"design_direction\",\"palette\":[\"#1f3d2b\",\"#f6efe3\",\"#c8873a\"],\"fonts\":[\"Playfair Display\",\"Inter\"],\"pages\":[\"/\",\"/menu\",\"/about\",\"/contact\"],\"tone\":\"warm and local\"}\n\nid: 1900000000002-0\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"text\":\"Building your bakery site\"}\n\nid: 1900000000003-0\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"text\":\" with four pages. \"}\n\nid: 1900000000004-0\nevent: section_ready\ndata: {\"type\":\"section_ready\",\"page\":\"/\",\"id\":\"hero\"}\n\nid: 1900000000005-0\nevent: section_ready\ndata: {\"type\":\"section_ready\",\"page\":\"/\",\"id\":\"featured-products\"}\n\nid: 1900000000006-0\nevent: version_saved\ndata: {\"type\":\"version_saved\",\"version_id\":\"0e0e0e0e-0000-4000-8000-000000000002\",\"number\":2}\n\nid: 1900000000007-0\nevent: credits\ndata: {\"type\":\"credits\",\"spent\":38,\"remaining\":962}\n\nid: 1900000000008-0\nevent: done\ndata: {\"type\":\"done\"}\n\n"
+  }
+}

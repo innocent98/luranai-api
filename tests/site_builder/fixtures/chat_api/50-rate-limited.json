@@ -1,0 +1,24 @@
+{
+  "name": "50-rate-limited",
+  "contract_draft": true,
+  "real_capture": false,
+  "method": "POST",
+  "path": "/api/v1/threads/0b0b0b0b-0000-4000-8000-000000000001/messages",
+  "status": 429,
+  "model": "RateLimitedBody",
+  "request": {
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>",
+      "Idempotency-Key": "placeholder-key-0001"
+    },
+    "body": {
+      "text": "x"
+    }
+  },
+  "note": "Also sends a `Retry-After: 60` response header.",
+  "response": {
+    "code": "rate_limited",
+    "message": "Too many edit requests. Try again in a minute.",
+    "retry_after_seconds": 60
+  }
+}

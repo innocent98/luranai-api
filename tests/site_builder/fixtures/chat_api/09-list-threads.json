@@ -1,0 +1,35 @@
+{
+  "name": "09-list-threads",
+  "contract_draft": true,
+  "real_capture": false,
+  "method": "GET",
+  "path": "/api/v1/projects/0a0a0a0a-0000-4000-8000-000000000001/threads",
+  "status": 200,
+  "model": "ListEnvelope[ThreadOut]",
+  "request": {
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "note": "Most recently active first.",
+  "response": {
+    "data": [
+      {
+        "id": "0b0b0b0b-0000-4000-8000-000000000002",
+        "site_id": "0a0a0a0a-0000-4000-8000-000000000001",
+        "title": "Add a lookbook",
+        "message_count": 4,
+        "last_message_at": "2099-01-16T10:00:00+00:00",
+        "created_at": "2099-01-16T10:00:00+00:00"
+      },
+      {
+        "id": "0b0b0b0b-0000-4000-8000-000000000001",
+        "site_id": "0a0a0a0a-0000-4000-8000-000000000001",
+        "title": "Placeholder first chat",
+        "message_count": 2,
+        "last_message_at": "2099-01-15T09:01:30+00:00",
+        "created_at": "2099-01-15T09:00:00+00:00"
+      }
+    ]
+  }
+}

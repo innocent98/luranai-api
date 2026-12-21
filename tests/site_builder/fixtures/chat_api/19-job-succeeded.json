@@ -1,0 +1,31 @@
+{
+  "name": "19-job-succeeded",
+  "contract_draft": true,
+  "real_capture": false,
+  "method": "GET",
+  "path": "/api/v1/jobs/0d0d0d0d-0000-4000-8000-000000000001",
+  "status": 200,
+  "model": "Envelope[JobOut]",
+  "request": {
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "response": {
+    "data": {
+      "id": "0d0d0d0d-0000-4000-8000-000000000001",
+      "kind": "generate",
+      "status": "succeeded",
+      "site_id": "0a0a0a0a-0000-4000-8000-000000000001",
+      "thread_id": "0b0b0b0b-0000-4000-8000-000000000001",
+      "result_version_id": "0e0e0e0e-0000-4000-8000-000000000002",
+      "result_version_no": 2,
+      "error": null,
+      "duration_ms": 84000,
+      "poll_after_ms": null,
+      "created_at": "2099-01-15T09:00:00+00:00",
+      "started_at": "2099-01-15T09:00:00+00:00",
+      "finished_at": "2099-01-15T09:01:30+00:00"
+    }
+  }
+}

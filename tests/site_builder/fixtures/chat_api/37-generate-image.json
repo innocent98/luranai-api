@@ -1,0 +1,25 @@
+{
+  "name": "37-generate-image",
+  "contract_draft": true,
+  "real_capture": false,
+  "method": "POST",
+  "path": "/api/v1/projects/0a0a0a0a-0000-4000-8000-000000000001/slots/hero/generate",
+  "status": 202,
+  "model": "Envelope[ImageJobAccepted]",
+  "request": {
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>",
+      "Idempotency-Key": "placeholder-key-0001"
+    },
+    "body": {
+      "prompt": "Golden loaves on a rustic wooden table, soft morning light",
+      "alt": "Golden loaves on a wooden table"
+    }
+  },
+  "note": "Only when GET /credits says `ai_images.enabled`. Follow the job like any other.",
+  "response": {
+    "data": {
+      "job_id": "0d0d0d0d-0000-4000-8000-000000000003"
+    }
+  }
+}

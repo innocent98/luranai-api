@@ -1,0 +1,26 @@
+{
+  "name": "39-generate-image-limit",
+  "contract_draft": true,
+  "real_capture": false,
+  "method": "POST",
+  "path": "/api/v1/projects/0a0a0a0a-0000-4000-8000-000000000001/slots/hero/generate",
+  "status": 403,
+  "model": "AiImageLimitBody",
+  "request": {
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>",
+      "Idempotency-Key": "placeholder-key-0001"
+    },
+    "body": {
+      "prompt": "x",
+      "alt": "x"
+    }
+  },
+  "response": {
+    "code": "ai_image_limit_reached",
+    "message": "You have used all of this month's generated pictures on your plan.",
+    "limit": 10,
+    "used": 10,
+    "resets_at": "2099-02-01T00:00:00+00:00"
+  }
+}

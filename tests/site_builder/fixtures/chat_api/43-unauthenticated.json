@@ -1,0 +1,12 @@
+{
+  "name": "43-unauthenticated",
+  "contract_draft": true,
+  "real_capture": false,
+  "method": "GET",
+  "path": "/api/v1/projects",
+  "status": 401,
+  "model": "DetailErrorBody",
+  "response": {
+    "detail": "Could not validate credentials"
+  }
+}

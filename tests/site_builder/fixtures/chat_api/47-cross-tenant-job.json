@@ -1,0 +1,19 @@
+{
+  "name": "47-cross-tenant-job",
+  "contract_draft": true,
+  "real_capture": false,
+  "method": "GET",
+  "path": "/api/v1/jobs/0d0d0d0d-0000-4000-8000-000000000099",
+  "status": 404,
+  "model": "ErrorBody",
+  "request": {
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "note": "Also the answer for GET /jobs/{id}/events.",
+  "response": {
+    "code": "job_not_found",
+    "message": "Job not found"
+  }
+}

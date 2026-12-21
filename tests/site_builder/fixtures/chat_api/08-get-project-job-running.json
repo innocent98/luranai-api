@@ -1,0 +1,38 @@
+{
+  "name": "08-get-project-job-running",
+  "contract_draft": true,
+  "real_capture": false,
+  "method": "GET",
+  "path": "/api/v1/projects/0a0a0a0a-0000-4000-8000-000000000001",
+  "status": 200,
+  "model": "Envelope[ProjectOut]",
+  "request": {
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "note": "`active_job_id` non-null means a job is running: show the working state and open its events.",
+  "response": {
+    "data": {
+      "id": "0a0a0a0a-0000-4000-8000-000000000001",
+      "name": "Placeholder Bakery",
+      "slug": "placeholder-bakery",
+      "status": "draft",
+      "draft_version_id": "0e0e0e0e-0000-4000-8000-000000000002",
+      "draft_version_no": 2,
+      "published_version_id": null,
+      "published_version_no": null,
+      "has_unpublished_changes": false,
+      "public_url": null,
+      "published_at": null,
+      "plan_lapse": null,
+      "suspended_at": null,
+      "suspended_reason": null,
+      "created_at": "2099-01-15T09:00:00+00:00",
+      "updated_at": "2099-01-15T09:01:30+00:00",
+      "thread_count": 1,
+      "last_message_at": "2099-01-15T09:01:30+00:00",
+      "active_job_id": "0d0d0d0d-0000-4000-8000-000000000001"
+    }
+  }
+}

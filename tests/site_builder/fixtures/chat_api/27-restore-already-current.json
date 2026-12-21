@@ -1,0 +1,18 @@
+{
+  "name": "27-restore-already-current",
+  "contract_draft": true,
+  "real_capture": false,
+  "method": "POST",
+  "path": "/api/v1/projects/0a0a0a0a-0000-4000-8000-000000000001/versions/0e0e0e0e-0000-4000-8000-000000000003/restore",
+  "status": 409,
+  "model": "AlreadyCurrentBody",
+  "request": {
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "response": {
+    "code": "already_current",
+    "message": "That version is already the current draft."
+  }
+}

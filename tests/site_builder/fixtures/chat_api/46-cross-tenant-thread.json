@@ -1,0 +1,18 @@
+{
+  "name": "46-cross-tenant-thread",
+  "contract_draft": true,
+  "real_capture": false,
+  "method": "GET",
+  "path": "/api/v1/threads/0b0b0b0b-0000-4000-8000-000000000099/messages",
+  "status": 404,
+  "model": "ErrorBody",
+  "request": {
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "response": {
+    "code": "thread_not_found",
+    "message": "Thread not found"
+  }
+}

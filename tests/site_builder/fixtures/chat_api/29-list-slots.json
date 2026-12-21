@@ -1,0 +1,37 @@
+{
+  "name": "29-list-slots",
+  "contract_draft": true,
+  "real_capture": false,
+  "method": "GET",
+  "path": "/api/v1/projects/0a0a0a0a-0000-4000-8000-000000000001/slots",
+  "status": 200,
+  "model": "ListEnvelope[SlotOut]",
+  "request": {
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "note": "Slots of the current head. `kind: none` renders a neutral pattern and warns at publish.",
+  "response": {
+    "data": [
+      {
+        "slot": "hero",
+        "alt": "Fresh loaves on a wooden counter",
+        "source": {
+          "kind": "upload",
+          "ref": "placeholder-upload-0001",
+          "url": "https://res.cloudinary.com/example-placeholder/image/upload/placeholder/hero.jpg"
+        }
+      },
+      {
+        "slot": "about-team",
+        "alt": "The bakery team",
+        "source": {
+          "kind": "none",
+          "ref": null,
+          "url": null
+        }
+      }
+    ]
+  }
+}

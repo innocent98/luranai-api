@@ -1,0 +1,25 @@
+{
+  "name": "04-create-project-site-limit",
+  "contract_draft": true,
+  "real_capture": false,
+  "method": "POST",
+  "path": "/api/v1/projects",
+  "status": 403,
+  "model": "SiteLimitReachedBody",
+  "request": {
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>",
+      "Idempotency-Key": "placeholder-key-0001"
+    },
+    "body": {
+      "prompt": "Another site."
+    }
+  },
+  "note": "`max_sites` counts projects. Same code and fields as POST /sites today.",
+  "response": {
+    "code": "site_limit_reached",
+    "message": "You have reached the number of websites your plan includes.",
+    "limit": 3,
+    "used": 3
+  }
+}

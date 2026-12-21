@@ -1,0 +1,34 @@
+{
+  "name": "34-set-slot-alt-required",
+  "contract_draft": true,
+  "real_capture": false,
+  "method": "PUT",
+  "path": "/api/v1/projects/0a0a0a0a-0000-4000-8000-000000000001/slots/hero",
+  "status": 422,
+  "model": "ValidationErrorBody",
+  "request": {
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    },
+    "body": {
+      "kind": "upload",
+      "ref": "placeholder-upload-0001"
+    }
+  },
+  "response": {
+    "detail": [
+      {
+        "type": "missing",
+        "loc": [
+          "body",
+          "alt"
+        ],
+        "msg": "Field required",
+        "input": {
+          "kind": "upload",
+          "ref": "placeholder-upload-0001"
+        }
+      }
+    ]
+  }
+}
