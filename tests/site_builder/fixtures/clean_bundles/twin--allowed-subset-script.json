@@ -36,7 +36,7 @@
    }
   ],
   "css": "body{margin:0}",
-  "js": "const root = document.querySelector('[data-carousel]'); let index = 0;const slides = Array.from(root.querySelectorAll('.slide'));function show(i) { index = (i + slides.length) % slides.length; slides.forEach((s, n) => { s.classList.toggle('active', n === index); s.setAttribute('aria-hidden', n === index ? 'false' : 'true'); }); root.style.setProperty('--index', String(index)); root.dataset.index = index; }root.addEventListener('click', () => show(index + 1));window.addEventListener('scroll', () => { root.classList.toggle('stuck', window.scrollY > 10); });",
+  "js": "const root = document.querySelector('[data-carousel]'); let index = 0;const slides = Array.from(root.querySelectorAll('.slide'));function show(i) { index = (i + slides.length) % slides.length; slides.forEach((s, n) => { s.classList.toggle('active', n === index); s.setAttribute('aria-hidden', n === index ? 'false' : 'true'); }); root.dataset.index = index; }root.addEventListener('click', () => show(index + 1));window.addEventListener('scroll', () => { root.classList.toggle('stuck', window.scrollY > 10); });",
   "assets": []
  }
 }

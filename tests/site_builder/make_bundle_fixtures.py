@@ -483,7 +483,7 @@ CLEAN_TWINS: dict[str, tuple[str, str]] = {
         "function show(i) { index = (i + slides.length) % slides.length;"
         " slides.forEach((s, n) => { s.classList.toggle('active', n === index);"
         " s.setAttribute('aria-hidden', n === index ? 'false' : 'true'); });"
-        " root.style.setProperty('--index', String(index)); root.dataset.index = index; }"
+        " root.dataset.index = index; }"
         "root.addEventListener('click', () => show(index + 1));"
         "window.addEventListener('scroll', () => { root.classList.toggle('stuck', window.scrollY > 10); });",
     ),
