@@ -96,7 +96,7 @@ PART_ATTRIBUTES: dict[str, frozenset[str]] = {
     "luran-form": frozenset({"name", "fields", "submit", "success"}),
     "luran-products": frozenset({"layout", "category", "limit", "cta"}),
     "luran-checkout": frozenset({"label"}),
-    "luran-whatsapp": frozenset({"message", "label"}),
+    "luran-whatsapp": frozenset({"message", "label", "cart"}),
     "luran-chat": frozenset({"prompt", "label"}),
     "luran-reviews": frozenset({"limit", "layout"}),
     "luran-hours": frozenset(),
@@ -122,6 +122,8 @@ _FIELD_INPUT_TYPES_WITHOUT_TEXT = frozenset(
 )
 _DECLARATION = re.compile(r"<(?:\?|!\[)")
 _JUDGE_BUDGET = 1_000_000  # characters of label/placeholder text judged per section
+_CHECKOUT_LABEL_MAX = 40
+_NOT_PLAIN_LABEL = re.compile(r"[<>\x00-\x1f\x7f-\x9f\u2028\u2029]")
 _FORM_NAME = re.compile(r"^[a-z0-9-]{1,40}$")
 _FORM_FIELDS = frozenset({"name", "email", "phone", "message", "date", "time", "number"})
 
@@ -457,6 +459,7 @@ class _Walker(HTMLParser):
                 ):
                     continue
                 self._hit("luran-part-attr", f"<{tag}> has no '{name}' attribute")
+            self._part_values(tag, get)
         if tag == "label":
             self._labels.append(
                 {"for": (get("for") or "").strip() or None, "text": [], "controls": []}
@@ -503,6 +506,23 @@ class _Walker(HTMLParser):
             self._judge_words(piece, asks=True)
         if len(self._near_weak) > 1:  # an ask split over paragraphs
             self._judge_words(" ".join(self._near_weak), asks=True)
+
+    def _part_values(self, tag: str, get) -> None:
+        """The values of the checkout part's attributes: its own runtime draws the cart, the buyer's
+        fields and the payment redirect, so a tenant only names the button and the cart summary."""
+        if tag == "luran-checkout":
+            label = get("label")
+            if label is not None and (
+                len(label.strip()) > _CHECKOUT_LABEL_MAX or _NOT_PLAIN_LABEL.search(label)
+            ):
+                self._hit(
+                    "luran-part-attr",
+                    f"<luran-checkout> label is plain text of at most {_CHECKOUT_LABEL_MAX} characters",
+                )
+        elif tag == "luran-whatsapp":
+            cart = get("cart")
+            if cart is not None and cart.strip().lower() not in ("auto", "none"):
+                self._hit("luran-part-attr", "<luran-whatsapp> cart is 'auto' or 'none'")
 
     def _luran_form(self, get) -> None:
         for source in (get("aria-label"), get("submit"), get("name"), get("title")):

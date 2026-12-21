@@ -416,6 +416,41 @@ HOSTILE_CASES: dict[str, tuple[str, str, str]] = {
         "html",
         '<luran-form name="c" evil="1"></luran-form>',
     ),
+    "luran-checkout-return-element": (
+        "unknown-luran-element",
+        "html",
+        '<luran-checkout-return reference="x"></luran-checkout-return>',
+    ),
+    "luran-checkout-label-too-long": (
+        "luran-part-attr",
+        "html",
+        '<luran-checkout label="' + "Open your basket and pay now " * 2 + '"></luran-checkout>',
+    ),
+    "luran-checkout-label-markup": (
+        "luran-part-attr",
+        "html",
+        '<luran-checkout label="<b>Cart</b>"></luran-checkout>',
+    ),
+    "luran-whatsapp-cart-value": (
+        "luran-part-attr",
+        "html",
+        '<luran-whatsapp cart="yes"></luran-whatsapp>',
+    ),
+    "luran-checkout-amount": (
+        "luran-part-attr",
+        "html",
+        '<luran-checkout label="Pay" amount="100"></luran-checkout>',
+    ),
+    "js-checkout-route": (
+        "js-forbidden",
+        "js",
+        "fetch('/_luran/checkout', {method: 'POST', body: '{}'})",
+    ),
+    "js-storage-cart-lookalike-key": (
+        "js-forbidden",
+        "js",
+        "localStorage.setItem('luran-cart-2', 'x')",
+    ),
     "luran-part-attr-url": (
         "luran-part-attr",
         "html",
@@ -473,6 +508,19 @@ CLEAN_TWINS: dict[str, tuple[str, str]] = {
         '<luran-products layout="grid" limit="8" cta="whatsapp"></luran-products><luran-checkout label="Cart"></luran-checkout>'
         '<luran-whatsapp message="Hi" label="Chat"></luran-whatsapp><luran-chat prompt="Help"></luran-chat>'
         '<luran-reviews limit="3"></luran-reviews><luran-hours></luran-hours><luran-map zoom="14"></luran-map>',
+    ),
+    "luran-checkout-part": (
+        "html",
+        '<nav><a href="/">Home</a><luran-checkout label="Basket (2)"></luran-checkout></nav>'
+        '<luran-products layout="grid" limit="8" cta="checkout"></luran-products>'
+        '<luran-whatsapp cart="none" message="Hi" label="Chat"></luran-whatsapp>'
+        '<luran-whatsapp cart="auto"></luran-whatsapp>',
+    ),
+    "luran-cart-storage": (
+        "js",
+        "const c = JSON.parse(localStorage.getItem('luran-cart') || 'null');"
+        "localStorage.setItem('luran-cart', JSON.stringify(c));"
+        "sessionStorage.removeItem('luran-cart');",
     ),
     "style-attr-ok": (
         "html",

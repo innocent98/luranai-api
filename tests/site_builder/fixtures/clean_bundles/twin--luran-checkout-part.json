@@ -1,0 +1,38 @@
+{
+ "description": "clean twin: luran-checkout-part",
+ "expected": [],
+ "bundle": {
+  "version": 1,
+  "meta": {
+   "title": "Ada's Kitchen",
+   "description": "Home cooking in Lagos.",
+   "lang": "en"
+  },
+  "layout": {
+   "header": {
+    "id": "site-header",
+    "html": "<nav><a href=\"/\">Home</a></nav>"
+   },
+   "footer": {
+    "id": "site-footer",
+    "html": "<p>Thanks for visiting.</p>"
+   }
+  },
+  "pages": [
+   {
+    "path": "/",
+    "title": "Home",
+    "description": "A page.",
+    "sections": [
+     {
+      "id": "hero",
+      "html": "<nav><a href=\"/\">Home</a><luran-checkout label=\"Basket (2)\"></luran-checkout></nav><luran-products layout=\"grid\" limit=\"8\" cta=\"checkout\"></luran-products><luran-whatsapp cart=\"none\" message=\"Hi\" label=\"Chat\"></luran-whatsapp><luran-whatsapp cart=\"auto\"></luran-whatsapp>"
+     }
+    ]
+   }
+  ],
+  "css": "body{margin:0}",
+  "js": "",
+  "assets": []
+ }
+}

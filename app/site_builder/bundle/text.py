@@ -49,7 +49,7 @@ _ATTRS = ("alt", "title", "aria-label", "aria-description", "placeholder", "valu
 PART_TEXT_ATTRS = frozenset(
     {"name", "fields", "submit", "success", "category", "message", "label", "prompt"}
 )
-PART_STRUCTURAL_ATTRS = frozenset({"layout", "limit", "cta", "zoom"})
+PART_STRUCTURAL_ATTRS = frozenset({"layout", "limit", "cta", "zoom", "cart"})
 _WORD = re.compile(r"\w+", re.UNICODE)
 _TAG = re.compile(r"<[^>]*>")
 _NO_TEXT = re.compile(r"<(script|style)\b.*?(?:</\1\s*>|$)", re.IGNORECASE | re.DOTALL)
