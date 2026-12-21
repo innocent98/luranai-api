@@ -47,22 +47,9 @@ def test_clean_fixtures_pass_with_no_findings(path):
 CORPUS_SITES = sorted((Path(__file__).parent / "bundle_corpus" / "valid").glob("*.json"))
 
 
-# luran-sites' vendored corpus (never hand-edited here) was written before the script scan became an
-# allowed subset. Three of its scripts use a name the subset refuses: `details.open`, a local
-# variable called `open`, `location.pathname`. Until the corpus is regenerated to use
-# `hasAttribute('open')` and the like, exactly that one finding is expected, and nothing else.
-SUBSET_CONFLICTS = {"law-firm": "'open'", "restaurant": "'location'", "store-fashion": "'open'"}
-
-
 @pytest.mark.parametrize("path", CORPUS_SITES, ids=lambda p: p.stem)
 def test_the_clean_corpus_sites_pass_with_no_findings(path):
-    found = scan(json.loads(path.read_text())["bundle"])
-    word = SUBSET_CONFLICTS.get(path.stem)
-    if word is None:
-        assert found == [], path.stem
-    else:
-        assert [(f.rule, f.page) for f in found] == [("js-forbidden", "js")], (path.stem, found)
-        assert found[0].message.startswith(word), found[0].message
+    assert scan(json.loads(path.read_text())["bundle"]) == [], path.stem
 
 
 def test_the_corpus_has_four_sites():

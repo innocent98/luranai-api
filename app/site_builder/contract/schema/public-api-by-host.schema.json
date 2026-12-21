@@ -99,6 +99,61 @@
         }
       ]
     },
+    "bundle": {
+      "anyOf": [
+        {},
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "partsHash": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{12}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "parts_hash": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{12}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "widget": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "tenantId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{8,64}$"
+            },
+            "publicKey": {
+              "type": "string",
+              "pattern": "^pk_live_[A-Za-z0-9_-]{8,128}$"
+            }
+          },
+          "required": [
+            "tenantId",
+            "publicKey"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "bound": {
       "anyOf": [
         {

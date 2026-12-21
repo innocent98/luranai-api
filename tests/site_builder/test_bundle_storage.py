@@ -451,22 +451,12 @@ def test_pruning_keeps_working_with_bundle_versions(bundle_site, monkeypatch):
     assert svc.get(tenant.id, site.id).draft_version_id == head
 
 
-# luran-sites' vendored corpus predates the script subset: these three scripts use `details.open`,
-# `location.pathname` or a variable called `open` (see SUBSET_CONFLICTS in test_bundle_scan.py).
-_SUBSET_CONFLICTS = {"law-firm", "restaurant", "store-fashion"}
-
-
 def test_the_corpus_sites_store_and_publish(db_session, monkeypatch):
     monkeypatch.setattr(settings, "SITE_PARTS_HASH", "abc123def456")
     for path in sorted(CORPUS.glob("*.json")):
         tenant, svc, site = _site(db_session)
         head = svc.get(tenant.id, site.id).draft_version_id
         doc = json.loads(path.read_text())["bundle"]
-        if path.stem in _SUBSET_CONFLICTS:
-            with pytest.raises(SiteError) as err:
-                _save(svc, tenant, site, doc, base=head)
-            assert err.value.code == "unsafe_bundle", path.stem
-            continue
         _save(svc, tenant, site, doc, base=head)
         svc.publish(tenant.id, site.id, get_entitlements(tenant, db_session))
         assert svc.db.get(Site, site.id).status == SiteStatus.PUBLISHED, path.stem
