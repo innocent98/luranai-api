@@ -141,6 +141,30 @@ CAPTURE = [
 ]
 
 
+CAPTURE += [
+    # ten comparisons with printable keys rebuild what is typed, one literal at a time
+    "document.addEventListener('keydown', (e) => { if (e.key === '1') s += '1'; })",
+    "document.addEventListener('keydown', (e) => { if (e.key === 'a') s += 'a'; })",
+    "document.addEventListener('keydown', (e) => { if ('7' == e.key) s += '7'; })",
+    "document.addEventListener('keydown', (e) => { if (e.keyCode === 55) s += '7'; })",
+    "document.addEventListener('keydown', (e) => { if (e.code === 'Digit7') s += '7'; })",
+    "document.addEventListener('keydown', (e) => { switch (e.key) { case '1': s += '1'; break; "
+    "case '2': s += '2'; break; } })",
+    "document.addEventListener('keydown', (e) => { switch (e.key) { case 'ArrowLeft': prev(); "
+    "break; case '9': s += '9'; } })",
+    # a spread can carry a third argument the check never sees
+    "history.pushState(...args)",
+    "history.replaceState(...[0, '', '/?c=' + v])",
+    # other labels of a field
+    "el.ariaDescription = 'Card number'",
+    "el.ariaRoleDescription = 'Card number'",
+    "el.ariaValueText = 'Card number'",
+    "el.setAttribute('aria-description', 'Card number')",
+    "el.setAttribute('aria-roledescription', 'Card number')",
+    "el.setAttribute('aria-valuetext', 'Card number')",
+]
+
+
 @pytest.mark.parametrize("js", CAPTURE)
 def test_card_capture_built_in_script_is_refused(js):
     assert js_refused(js), js
@@ -168,6 +192,29 @@ def test_data_fetches_and_key_comparisons_are_fine(js):
     assert scan_js(js) == [], js
 
 
+# --- the heading before a field cannot be pushed out of view or hidden by nesting ----------------------
+
+HEADING_TRICKS = [
+    # junk headings between the words and the field
+    "<h2>Pay by card</h2><h6>.</h6><h6>.</h6><h6>.</h6><h6>.</h6><input name=n>",
+    "<h2>Card number</h2>" + "<h6>x</h6>" * 40 + '<luran-form name="p" fields="name"></luran-form>',
+    # nested deeper than any fixed look-back
+    "<h2><span><b><i><u><em>Card number</em></u></i></b></span></h2><input name=n>",
+    "<label><span><b><i><u><em>CVV</em></u></i></b></span></label><input name=c>",
+    # a heading split over inline tags
+    "<h2>Security <b>code</b></h2><input name=n>",
+    # an ordinary element that asks for the number is read too
+    "<p>Enter your card number</p><input name=n>",
+    "<div>Please enter your CVV and expiry date</div><luran-form name=p fields=name></luran-form>",
+    "<p>Card details</p><input name=n>",
+]
+
+
+@pytest.mark.parametrize("html", HEADING_TRICKS)
+def test_the_words_before_a_field_cannot_be_hidden_from_the_scan(html):
+    assert html_rules_of(html) & {"card-input", "password-input", "secret-field-name"}, html
+
+
 # --- M5: card look-alikes in the HTML -----------------------------------------------------------------
 
 CARD_LOOKALIKES = [
@@ -189,6 +236,9 @@ def test_card_look_alikes_are_refused(html):
 
 
 ORDINARY_FORMS = [
+    "<p>We accept card payments</p><input name=email type=email>",
+    "<p>Pay by transfer or at the door</p><input name=email type=email>",
+    "<h2>Order</h2><p>Cards and gifts wrapped free.</p><input name=email type=email>",
     "<h2>Get in touch</h2><p>We reply within a day.</p>"
     '<luran-form name="contact" fields="name,email,message" submit="Send message"></luran-form>',
     "<h2>Payment</h2><p>We accept Paystack and pay with GTBank transfer.</p>"

@@ -257,14 +257,25 @@ _WRITE_DENY = frozenset(
         "placeholder",
         "ariaLabel",
         "ariaPlaceholder",
+        "ariaDescription",
+        "ariaRoleDescription",
+        "ariaValueText",
     }
 )
+# Keys a keyboard handler may compare with: moving, closing and acting, never a character that is typed.
+_CONTROL_KEYS = frozenset(
+    {"ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Escape", "Esc", "Tab", "Enter", "Home"}
+    | {"End", "PageUp", "PageDown", " ", "Space", "Spacebar", "Backspace", "Delete", "Left"}
+    | {"Right", "Up", "Down", "Shift", "Control", "Alt", "Meta"}
+)
+_CONTROL_KEY_CODES = frozenset({8, 9, 13, 16, 17, 18, 27, 32, 33, 34, 35, 36, 37, 38, 39, 40, 46})
 # The keys of a keyboard event: reading them is how a div that shows dots captures a card number, so
 # they are only ever compared with a literal (`e.key === 'ArrowRight'`).
 _KEYSTROKE = frozenset({"key", "code", "keyCode", "charCode", "which", "keyIdentifier"})
 _KEYSTROKE_MESSAGE = (
-    "a key of a keyboard event may only be compared with a literal (e.key === 'ArrowRight'): "
-    "reading it any other way can capture what is typed"
+    "a key of a keyboard event may only be compared with a control key (e.key === 'ArrowRight', "
+    "'Escape', 'Tab', 'Enter', ' ', Home, End, PageUp, PageDown): reading it any other way, or "
+    "comparing it with a character, can capture what is typed"
 )
 _CAPTURE_EVENTS = frozenset({"keypress", "beforeinput", "textinput"})
 # Builtins the key analysis trusts to return a number. A script may not assign them, declare a name
@@ -418,7 +429,13 @@ def _safe_luran_path(path: str) -> bool:
 
 def _attribute_allowed(name: str) -> bool:
     lowered = name.lower()
-    if lowered in ("aria-label", "aria-placeholder"):  # a field relabelled as a card field
+    if lowered in (  # a field relabelled as a card field
+        "aria-label",
+        "aria-placeholder",
+        "aria-description",
+        "aria-roledescription",
+        "aria-valuetext",
+    ):
         return False
     return lowered in _ATTRIBUTES or lowered.startswith(("aria-", "data-")) and len(lowered) > 5
 
@@ -678,6 +695,20 @@ class _Walk:
         elif text in _STORAGE and node.id not in self.approved:
             self.add(_STORAGE_MESSAGE)
 
+    @staticmethod
+    def _control_key(node: Node | None) -> bool:
+        """A literal naming a key that moves, closes or acts, never one that types a character."""
+        if node is None:
+            return False
+        if node.type == "number":
+            try:
+                return int(_text(node)) in _CONTROL_KEY_CODES
+            except ValueError:
+                return False
+        if node.type in ("string", "template_string"):
+            return _literal(node) in _CONTROL_KEYS
+        return False
+
     def comparison(self, node: Node) -> None:
         """`e.key === 'ArrowRight'` (either side): the one way a key of a keyboard event is read."""
         operator = node.child_by_field_name("operator")
@@ -688,22 +719,26 @@ class _Walk:
         if _text(operator) not in ("===", "!==", "==", "!="):
             return
         for member, other in ((left, right), (right, left)):
-            literal = other.type in ("string", "number") or (
-                other.type == "template_string" and _literal(other) is not None
-            )
-            if literal and member.type == "member_expression":
+            if member.type == "member_expression" and self._control_key(other):
                 prop = member.child_by_field_name("property")
                 if prop is not None and _text(prop) in _KEYSTROKE:
                     self.compared.add(prop.id)
 
     def switch_on(self, node: Node) -> None:
-        """`switch (e.key) { case 'ArrowLeft': ... }` compares the key with each literal case."""
+        """`switch (e.key) { case 'ArrowLeft': ... }`: every case is a control key."""
         value = node.child_by_field_name("value")
         inner = value.named_children[0] if value is not None and value.named_children else None
-        if inner is not None and inner.type == "member_expression":
-            prop = inner.child_by_field_name("property")
-            if prop is not None and _text(prop) in _KEYSTROKE:
-                self.compared.add(prop.id)
+        if inner is None or inner.type != "member_expression":
+            return
+        prop = inner.child_by_field_name("property")
+        if prop is None or _text(prop) not in _KEYSTROKE:
+            return
+        body = node.child_by_field_name("body")
+        cases = [
+            c for c in (body.named_children if body is not None else []) if c.type == "switch_case"
+        ]
+        if all(self._control_key(c.child_by_field_name("value")) for c in cases):
+            self.compared.add(prop.id)
 
     def keystroke(self, node: Node, kind: str, field: str | None, parent: Node | None) -> None:
         read = (
@@ -810,7 +845,8 @@ class _Walk:
             if value is not None and _style_property_ok(value):
                 self.approved.add(prop.id)
         elif name in ("pushState", "replaceState"):
-            if len(listed) < 3 or _safe_history_url(_literal(listed[2])):
+            spread = any(item.type == "spread_element" for item in listed)
+            if not spread and (len(listed) < 3 or _safe_history_url(_literal(listed[2]))):
                 self.approved.add(prop.id)
         elif name == "addEventListener":
             if value is not None and value.lower() in _CAPTURE_EVENTS:
