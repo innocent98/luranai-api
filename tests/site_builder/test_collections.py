@@ -728,3 +728,36 @@ def test_the_definition_helpers_cover_the_contract_field_types():
          "checkbox": True, "number": "4.5", "date": "2026-12-25"},
     )  # fmt: skip
     assert errors == {} and clean["number"] == 4.5 and clean["checkbox"] is True
+
+
+# --- card details are refused on the way in (Opus round 3) --------------------------------------------------
+
+
+def test_a_submission_holding_a_card_number_is_refused_and_never_stored(
+    pg_client, db_session, live
+):
+    from tests.site_builder.test_card_backstop import with_check_digit
+
+    _, _, site, _ = live
+    number = with_check_digit("4" + "24242424242424")
+    r = submit(pg_client, site, fields={"name": "Ada", "message": f"card {number} exp 12/29"})
+    assert r.status_code == 422, r.text
+    error = r.json()["error"]
+    assert error["code"] == "validation_failed"
+    assert error["message"] == "Please do not enter card details here."
+    assert error["details"]["fields"] == {"message": "invalid"}
+    assert number not in r.text  # the value is never echoed back
+    assert entries(db_session, site) == []
+
+
+def test_an_ordinary_message_with_a_phone_number_and_a_reference_is_stored(
+    pg_client, db_session, live
+):
+    _, _, site, _ = live
+    r = submit(
+        pg_client,
+        site,
+        fields={"name": "Ada", "message": "Call +2348012345678 about order ORD-20260115-0042"},
+    )
+    assert r.status_code == 202, r.text
+    assert len(entries(db_session, site)) == 1
