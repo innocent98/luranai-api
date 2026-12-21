@@ -3,10 +3,10 @@
   "note": "",
   "request": {
     "method": "POST",
-    "path": "/api/v1/threads/452b49e0-8011-46de-aff9-14476332c275/messages",
+    "path": "/api/v1/threads/9d99be71-4f14-4f1c-aec5-90bb7f910462/messages",
     "headers": {
       "Cookie": "access_token=<placeholder-jwt>",
-      "Idempotency-Key": "capture-empty-cb83819e"
+      "Idempotency-Key": "capture-empty-0a99f789"
     },
     "body": {
       "text": ""

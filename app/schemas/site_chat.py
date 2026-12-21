@@ -156,6 +156,13 @@ class PlanLapse(_Strict):
     offline: bool
 
 
+class PageRef(_Strict):
+    """One page of the head bundle, for the preview's page picker."""
+
+    path: str = Field(description="The page's path on the site, like `/` or `/about`.")
+    title: str
+
+
 class ProjectOut(_Strict):
     """A website. The site fields are exactly the `/sites` ones (flat); the last three are chat's."""
 
@@ -179,6 +186,10 @@ class ProjectOut(_Strict):
     last_message_at: datetime | None
     active_job_id: UUID | None = Field(
         None, description="The in-flight job (build, edit or image), or null."
+    )
+    pages: list[PageRef] = Field(
+        description="The pages of the current head, in the site's order. Empty until the first "
+        "build has saved a version."
     )
 
 

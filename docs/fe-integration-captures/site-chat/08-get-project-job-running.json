@@ -3,7 +3,7 @@
   "note": "`active_job_id` is the in-flight job; the project has no version yet.",
   "request": {
     "method": "GET",
-    "path": "/api/v1/projects/8d00e40e-6238-4873-b6d4-9a7e19ee0e7e",
+    "path": "/api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f",
     "headers": {
       "Cookie": "access_token=<placeholder-jwt>"
     }
@@ -12,7 +12,7 @@
     "status": 200,
     "body": {
       "data": {
-        "id": "8d00e40e-6238-4873-b6d4-9a7e19ee0e7e",
+        "id": "65455bf7-a140-49d7-9cb3-a2a463bc4c2f",
         "name": "A website for my home-cooking business in Lagos. We sell jol",
         "slug": "a-website-for-my-home-cooking-business-i",
         "status": "draft",
@@ -26,11 +26,12 @@
         "plan_lapse": null,
         "suspended_at": null,
         "suspended_reason": null,
-        "created_at": "2026-12-21T08:37:36.674840+00:00",
-        "updated_at": "2026-12-21T08:37:36.674840+00:00",
+        "created_at": "2026-12-21T08:47:53.156802+00:00",
+        "updated_at": "2026-12-21T08:47:53.156802+00:00",
         "thread_count": 1,
-        "last_message_at": "2026-12-21T08:37:36.744132+00:00",
-        "active_job_id": "7c0c9c91-00da-4b42-b4a4-b97fd77fa2da"
+        "last_message_at": "2026-12-21T08:47:53.203497+00:00",
+        "active_job_id": "e6415e81-9fd8-4bd5-a560-d310a9e98845",
+        "pages": []
       }
     }
   }

@@ -1,0 +1,22 @@
+{
+  "scenario": "54-preview-token-default-head",
+  "note": "Without `version_id` the server previews the current draft head. The token is redacted.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/preview-token",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    },
+    "body": {}
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "url": "https://a-website-for-my-home-cooking-business-i.sites.example.test/?preview=1&pt=<redacted-token>",
+        "expiresAt": "2026-12-21T09:02:53Z",
+        "version_id": "b9e15e79-1a3d-4350-af2b-7a452286fbec"
+      }
+    }
+  }
+}

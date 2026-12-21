@@ -3,7 +3,7 @@
   "note": "The limit was lowered to 1 MB for this capture (production default 10 MB); the body is not an image.",
   "request": {
     "method": "POST",
-    "path": "/api/v1/projects/8d00e40e-6238-4873-b6d4-9a7e19ee0e7e/uploads",
+    "path": "/api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/uploads",
     "headers": {
       "Cookie": "access_token=<placeholder-jwt>"
     },

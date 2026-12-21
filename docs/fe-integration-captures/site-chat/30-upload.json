@@ -3,7 +3,7 @@
   "note": "Cloudinary is stubbed in this capture (no network); the `url` is shaped like a real one.",
   "request": {
     "method": "POST",
-    "path": "/api/v1/projects/8d00e40e-6238-4873-b6d4-9a7e19ee0e7e/uploads",
+    "path": "/api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/uploads",
     "headers": {
       "Cookie": "access_token=<placeholder-jwt>"
     },
@@ -15,8 +15,8 @@
     "status": 201,
     "body": {
       "data": {
-        "id": "3f49826e-f744-41bd-b8e6-72559f8c038f",
-        "url": "https://res.cloudinary.com/demo/image/upload/luran/sites/c0978a38-c69d-45d9-9bf8-efb0c1580d7d/8d00e40e-6238-4873-b6d4-9a7e19ee0e7e/uploads/2b7eb9f08aa3.jpg",
+        "id": "fa64ffdd-de4c-407b-b7e3-76f7aa174f0c",
+        "url": "https://res.cloudinary.com/demo/image/upload/luran/sites/e403ae31-711c-4811-a5e1-c9913f3cc7f2/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/uploads/66ad933bddf5.jpg",
         "content_type": "image/png",
         "width": 1600,
         "height": 900,

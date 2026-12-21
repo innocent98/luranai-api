@@ -6,7 +6,7 @@
     "path": "/api/v1/projects",
     "headers": {
       "Cookie": "access_token=<placeholder-jwt>",
-      "Idempotency-Key": "capture-create-61301793"
+      "Idempotency-Key": "capture-create-8a8ba93c"
     },
     "body": {
       "prompt": "A website for my home-cooking business in Lagos. We sell jollof rice and puff puff."
@@ -16,10 +16,10 @@
     "status": 202,
     "body": {
       "data": {
-        "site_id": "8d00e40e-6238-4873-b6d4-9a7e19ee0e7e",
-        "thread_id": "452b49e0-8011-46de-aff9-14476332c275",
-        "job_id": "7c0c9c91-00da-4b42-b4a4-b97fd77fa2da",
-        "message_id": "1bafe21f-1565-4ccd-b468-7ecfed2bc6b0"
+        "site_id": "65455bf7-a140-49d7-9cb3-a2a463bc4c2f",
+        "thread_id": "9d99be71-4f14-4f1c-aec5-90bb7f910462",
+        "job_id": "e6415e81-9fd8-4bd5-a560-d310a9e98845",
+        "message_id": "65f74658-b14c-45c8-9fd1-95431eb8c05a"
       }
     }
   }

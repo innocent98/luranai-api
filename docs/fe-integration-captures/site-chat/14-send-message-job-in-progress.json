@@ -3,10 +3,10 @@
   "note": "One job per project at a time. `job_id` is the job to follow.",
   "request": {
     "method": "POST",
-    "path": "/api/v1/threads/452b49e0-8011-46de-aff9-14476332c275/messages",
+    "path": "/api/v1/threads/9d99be71-4f14-4f1c-aec5-90bb7f910462/messages",
     "headers": {
       "Cookie": "access_token=<placeholder-jwt>",
-      "Idempotency-Key": "capture-msg-ae069338"
+      "Idempotency-Key": "capture-msg-1fd8bc8a"
     },
     "body": {
       "text": "Make the heading bigger."
@@ -17,7 +17,7 @@
     "body": {
       "code": "job_in_progress",
       "message": "Your website is being updated. Wait for it to finish.",
-      "job_id": "7c0c9c91-00da-4b42-b4a4-b97fd77fa2da"
+      "job_id": "e6415e81-9fd8-4bd5-a560-d310a9e98845"
     }
   }
 }

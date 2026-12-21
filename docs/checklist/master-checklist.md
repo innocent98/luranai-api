@@ -627,7 +627,7 @@ Decisions 2026-12-20 (Adebayo): chat can change anything, so the AI writes HTML,
   - [x] T3 endpoints (projects, threads, messages, jobs, SSE) with cross-tenant 404 tests
   - [x] T4 history and restore (`GET /projects/{id}/versions`, restore as a new head)
   - [x] T5 uploads and slots (tenant-checked refs); T6 AI images (`SITE_AI_IMAGES_ENABLED=false` by default, plan cap, credits, failures free); T7 `GET /credits`
-  - [x] T8 SOP `docs/sop/site-chat-api.md`; FE guide `docs/fe-integration-guide-site-chat.md` from 52 live captures (`docs/fe-integration-captures/site-chat/`, engine/Cloudinary/picture model stubbed and labelled)
+  - [x] T8 SOP `docs/sop/site-chat-api.md`; FE guide `docs/fe-integration-guide-site-chat.md` from 55 live captures (`docs/fe-integration-captures/site-chat/`, engine/Cloudinary/picture model stubbed and labelled)
   - [ ] Merged to `develop`; engine (S3) wired; real Cloudinary and picture provider verified; plan numbers decided by the owner
 - [ ] **S5 Chat builder UI** (dashboard): projects sidebar, chat, live preview, click-to-select, versions, publish, credits meter, empty-state prompt box; Luran design system; replaces wizard and editor
 - [ ] **S6 Commerce** (backend + luran-sites + dashboard): Settings > Payments (encrypted keys, validated), `luran-checkout`, server-side cart pricing, Paystack webhook, orders view and CSV, WhatsApp cart order; Opus review; Paystack test-mode proof

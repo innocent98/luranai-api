@@ -3,10 +3,10 @@
   "note": "Pictures need enough credits left, too.",
   "request": {
     "method": "POST",
-    "path": "/api/v1/projects/c1c2b792-5d02-4fc0-be78-8a9f8f801aad/slots/hero/generate",
+    "path": "/api/v1/projects/a88b5471-3587-42c2-80aa-64892031720d/slots/hero/generate",
     "headers": {
       "Cookie": "access_token=<placeholder-jwt>",
-      "Idempotency-Key": "capture-x4-7362e3ed"
+      "Idempotency-Key": "capture-x4-001e8f97"
     },
     "body": {
       "prompt": "Fresh jollof rice on a plate, warm light",

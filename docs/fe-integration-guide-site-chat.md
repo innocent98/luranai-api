@@ -86,11 +86,11 @@ HTTP 200
 {
   "data": [
     {
-      "id": "8d00e40e-6238-4873-b6d4-9a7e19ee0e7e",
+      "id": "65455bf7-a140-49d7-9cb3-a2a463bc4c2f",
       "name": "A website for my home-cooking business in Lagos. We sell jol",
       "slug": "a-website-for-my-home-cooking-business-i",
       "status": "draft",
-      "draft_version_id": "d3553bf7-b211-4993-87b3-4b8f43567c31",
+      "draft_version_id": "cf3aeeea-7775-447e-9380-afdb3e9cf71c",
       "draft_version_no": 1,
       "published_version_id": null,
       "published_version_no": null,
@@ -100,18 +100,30 @@ HTTP 200
       "plan_lapse": null,
       "suspended_at": null,
       "suspended_reason": null,
-      "created_at": "2026-12-21T08:37:36.674840+00:00",
-      "updated_at": "2026-12-21T08:37:36.851216+00:00",
+      "created_at": "2026-12-21T08:47:53.156802+00:00",
+      "updated_at": "2026-12-21T08:47:53.361432+00:00",
       "thread_count": 1,
-      "last_message_at": "2026-12-21T08:37:37.080768+00:00",
-      "active_job_id": null
+      "last_message_at": "2026-12-21T08:47:53.409740+00:00",
+      "active_job_id": null,
+      "pages": [
+        {
+          "path": "/",
+          "title": "Home"
+        },
+        {
+          "path": "/menu",
+          "title": "Menu"
+        }
+      ]
     }
   ]
 }
 ```
 
-`ProjectOut` carries the `/sites` fields **flat** (`draft_version_id`, `published_version_id`, ...) plus three chat
-fields: `thread_count`, `last_message_at`, `active_job_id`. A project with no build yet has `draft_version_id: null`.
+`ProjectOut` carries the `/sites` fields **flat** (`draft_version_id`, `published_version_id`, ...) plus four chat
+fields: `thread_count`, `last_message_at`, `active_job_id` and `pages`. A project with no build yet has `draft_version_id: null` and
+`pages: []`. **`pages` is `[{path, title}]` of the current head, in the site's order** (read it again after every
+`version_saved`: an edit can add or remove a page); use `path` as the preview's `path` (below) for the page picker.
 Fixtures: `07-list-projects.json`, `43-unauthenticated.json`, `51-builder-disabled.json`.
 
 ### POST /api/v1/projects
@@ -127,7 +139,7 @@ knows the business name: refresh the project when the job is done.
 ```
 POST /api/v1/projects
 Cookie: access_token=<placeholder-jwt>
-Idempotency-Key: capture-create-61301793
+Idempotency-Key: capture-create-8a8ba93c
 {
   "prompt": "A website for my home-cooking business in Lagos. We sell jollof rice and puff puff."
 }
@@ -135,10 +147,10 @@ Idempotency-Key: capture-create-61301793
 HTTP 202
 {
   "data": {
-    "site_id": "8d00e40e-6238-4873-b6d4-9a7e19ee0e7e",
-    "thread_id": "452b49e0-8011-46de-aff9-14476332c275",
-    "job_id": "7c0c9c91-00da-4b42-b4a4-b97fd77fa2da",
-    "message_id": "1bafe21f-1565-4ccd-b468-7ecfed2bc6b0"
+    "site_id": "65455bf7-a140-49d7-9cb3-a2a463bc4c2f",
+    "thread_id": "9d99be71-4f14-4f1c-aec5-90bb7f910462",
+    "job_id": "e6415e81-9fd8-4bd5-a560-d310a9e98845",
+    "message_id": "65f74658-b14c-45c8-9fd1-95431eb8c05a"
   }
 }
 ```
@@ -152,7 +164,7 @@ A replay of the same key and body returns **200** with the same ids:
 ```
 POST /api/v1/projects
 Cookie: access_token=<placeholder-jwt>
-Idempotency-Key: capture-create-61301793
+Idempotency-Key: capture-create-8a8ba93c
 {
   "prompt": "A website for my home-cooking business in Lagos. We sell jollof rice and puff puff."
 }
@@ -160,10 +172,10 @@ Idempotency-Key: capture-create-61301793
 HTTP 200
 {
   "data": {
-    "site_id": "8d00e40e-6238-4873-b6d4-9a7e19ee0e7e",
-    "thread_id": "452b49e0-8011-46de-aff9-14476332c275",
-    "job_id": "7c0c9c91-00da-4b42-b4a4-b97fd77fa2da",
-    "message_id": "1bafe21f-1565-4ccd-b468-7ecfed2bc6b0"
+    "site_id": "65455bf7-a140-49d7-9cb3-a2a463bc4c2f",
+    "thread_id": "9d99be71-4f14-4f1c-aec5-90bb7f910462",
+    "job_id": "e6415e81-9fd8-4bd5-a560-d310a9e98845",
+    "message_id": "65f74658-b14c-45c8-9fd1-95431eb8c05a"
   }
 }
 ```
@@ -193,7 +205,7 @@ HTTP 422
 ```
 POST /api/v1/projects
 Cookie: access_token=<placeholder-jwt>
-Idempotency-Key: capture-f2-3d497159
+Idempotency-Key: capture-f2-4061c594
 {
   "prompt": "A website for my home-cooking business in Lagos. We sell jollof rice and puff puff."
 }
@@ -214,7 +226,7 @@ HTTP 403
 ```
 POST /api/v1/projects
 Cookie: access_token=<placeholder-jwt>
-Idempotency-Key: capture-x2-ea776a9e
+Idempotency-Key: capture-x2-60056183
 {
   "prompt": "A website for my home-cooking business in Lagos. We sell jollof rice and puff puff."
 }
@@ -240,7 +252,7 @@ HTTP 402
 ```
 POST /api/v1/projects
 Cookie: access_token=<placeholder-jwt>
-Idempotency-Key: capture-n1-18b9802b
+Idempotency-Key: capture-n1-942d3a67
 {
   "prompt": "A website for my home-cooking business in Lagos. We sell jollof rice and puff puff."
 }
@@ -268,13 +280,13 @@ right now** (a build, an edit or an image): show the working state and open its 
 *Live capture `08-get-project-job-running.json`*
 
 ```
-GET /api/v1/projects/8d00e40e-6238-4873-b6d4-9a7e19ee0e7e
+GET /api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f
 Cookie: access_token=<placeholder-jwt>
 
 HTTP 200
 {
   "data": {
-    "id": "8d00e40e-6238-4873-b6d4-9a7e19ee0e7e",
+    "id": "65455bf7-a140-49d7-9cb3-a2a463bc4c2f",
     "name": "A website for my home-cooking business in Lagos. We sell jol",
     "slug": "a-website-for-my-home-cooking-business-i",
     "status": "draft",
@@ -288,11 +300,12 @@ HTTP 200
     "plan_lapse": null,
     "suspended_at": null,
     "suspended_reason": null,
-    "created_at": "2026-12-21T08:37:36.674840+00:00",
-    "updated_at": "2026-12-21T08:37:36.674840+00:00",
+    "created_at": "2026-12-21T08:47:53.156802+00:00",
+    "updated_at": "2026-12-21T08:47:53.156802+00:00",
     "thread_count": 1,
-    "last_message_at": "2026-12-21T08:37:36.744132+00:00",
-    "active_job_id": "7c0c9c91-00da-4b42-b4a4-b97fd77fa2da"
+    "last_message_at": "2026-12-21T08:47:53.203497+00:00",
+    "active_job_id": "e6415e81-9fd8-4bd5-a560-d310a9e98845",
+    "pages": []
   }
 }
 ```
@@ -308,19 +321,19 @@ Fixtures: `08-get-project-job-running.json`, `45-cross-tenant-project.json`.
 *Live capture `09-list-threads.json`*
 
 ```
-GET /api/v1/projects/8d00e40e-6238-4873-b6d4-9a7e19ee0e7e/threads
+GET /api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/threads
 Cookie: access_token=<placeholder-jwt>
 
 HTTP 200
 {
   "data": [
     {
-      "id": "452b49e0-8011-46de-aff9-14476332c275",
-      "site_id": "8d00e40e-6238-4873-b6d4-9a7e19ee0e7e",
+      "id": "9d99be71-4f14-4f1c-aec5-90bb7f910462",
+      "site_id": "65455bf7-a140-49d7-9cb3-a2a463bc4c2f",
       "title": "A website for my home-cooking business in Lagos. We sell jollof rice and puff pu",
       "message_count": 2,
-      "last_message_at": "2026-12-21T08:37:37.080768+00:00",
-      "created_at": "2026-12-21T08:37:36.742171+00:00"
+      "last_message_at": "2026-12-21T08:47:53.409740+00:00",
+      "created_at": "2026-12-21T08:47:53.201972+00:00"
     }
   ]
 }
@@ -337,19 +350,19 @@ business) is shared by all threads, so a new thread does not start from scratch.
 *Live capture `10-create-thread.json`*
 
 ```
-POST /api/v1/projects/8d00e40e-6238-4873-b6d4-9a7e19ee0e7e/threads
+POST /api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/threads
 Cookie: access_token=<placeholder-jwt>
 {}
 
 HTTP 201
 {
   "data": {
-    "id": "3c16c9b4-5bdb-459c-b991-0f4a4e3c4048",
-    "site_id": "8d00e40e-6238-4873-b6d4-9a7e19ee0e7e",
+    "id": "974ce4df-d497-41ca-bfc9-b394e75b8ea6",
+    "site_id": "65455bf7-a140-49d7-9cb3-a2a463bc4c2f",
     "title": "New chat",
     "message_count": 0,
     "last_message_at": null,
-    "created_at": "2026-12-21T08:37:37.252449+00:00"
+    "created_at": "2026-12-21T08:47:53.553893+00:00"
   }
 }
 ```
@@ -365,35 +378,35 @@ with `before` = `meta.next_before` until it is `null`.
 *Live capture `11-list-messages.json`*
 
 ```
-GET /api/v1/threads/452b49e0-8011-46de-aff9-14476332c275/messages
+GET /api/v1/threads/9d99be71-4f14-4f1c-aec5-90bb7f910462/messages
 Cookie: access_token=<placeholder-jwt>
 
 HTTP 200
 {
   "data": [
     {
-      "id": "1bafe21f-1565-4ccd-b468-7ecfed2bc6b0",
-      "thread_id": "452b49e0-8011-46de-aff9-14476332c275",
+      "id": "65f74658-b14c-45c8-9fd1-95431eb8c05a",
+      "thread_id": "9d99be71-4f14-4f1c-aec5-90bb7f910462",
       "role": "user",
       "text": "A website for my home-cooking business in Lagos. We sell jollof rice and puff puff.",
       "selected": null,
       "version_id": null,
       "version_no": null,
-      "job_id": "7c0c9c91-00da-4b42-b4a4-b97fd77fa2da",
+      "job_id": "e6415e81-9fd8-4bd5-a560-d310a9e98845",
       "error_code": null,
-      "created_at": "2026-12-21T08:37:36.744132+00:00"
+      "created_at": "2026-12-21T08:47:53.203497+00:00"
     },
     {
-      "id": "54bde8fe-ace5-4baf-9ae8-b283300c1bfc",
-      "thread_id": "452b49e0-8011-46de-aff9-14476332c275",
+      "id": "3f9fed50-c731-434a-8351-0cf107ee5c1a",
+      "thread_id": "9d99be71-4f14-4f1c-aec5-90bb7f910462",
       "role": "assistant",
       "text": "Your website is ready. Tell me what to change.",
       "selected": null,
-      "version_id": "d3553bf7-b211-4993-87b3-4b8f43567c31",
+      "version_id": "cf3aeeea-7775-447e-9380-afdb3e9cf71c",
       "version_no": 1,
-      "job_id": "7c0c9c91-00da-4b42-b4a4-b97fd77fa2da",
+      "job_id": "e6415e81-9fd8-4bd5-a560-d310a9e98845",
       "error_code": null,
-      "created_at": "2026-12-21T08:37:37.080768+00:00"
+      "created_at": "2026-12-21T08:47:53.409740+00:00"
     }
   ],
   "meta": {
@@ -406,42 +419,42 @@ HTTP 200
 *Live capture `12-list-messages-older-page.json`*
 
 ```
-GET /api/v1/threads/452b49e0-8011-46de-aff9-14476332c275/messages?limit=2&before=b39af39a-b0af-485c-b53d-9e768b688b49
+GET /api/v1/threads/9d99be71-4f14-4f1c-aec5-90bb7f910462/messages?limit=2&before=4f3d851d-0a76-47c5-9ecd-3a2bb3d7ad15
 Cookie: access_token=<placeholder-jwt>
 
 HTTP 200
 {
   "data": [
     {
-      "id": "54bde8fe-ace5-4baf-9ae8-b283300c1bfc",
-      "thread_id": "452b49e0-8011-46de-aff9-14476332c275",
+      "id": "3f9fed50-c731-434a-8351-0cf107ee5c1a",
+      "thread_id": "9d99be71-4f14-4f1c-aec5-90bb7f910462",
       "role": "assistant",
       "text": "Your website is ready. Tell me what to change.",
       "selected": null,
-      "version_id": "d3553bf7-b211-4993-87b3-4b8f43567c31",
+      "version_id": "cf3aeeea-7775-447e-9380-afdb3e9cf71c",
       "version_no": 1,
-      "job_id": "7c0c9c91-00da-4b42-b4a4-b97fd77fa2da",
+      "job_id": "e6415e81-9fd8-4bd5-a560-d310a9e98845",
       "error_code": null,
-      "created_at": "2026-12-21T08:37:37.080768+00:00"
+      "created_at": "2026-12-21T08:47:53.409740+00:00"
     },
     {
-      "id": "d34c06fe-8618-490e-85fb-3931fc09d121",
-      "thread_id": "452b49e0-8011-46de-aff9-14476332c275",
+      "id": "44a744a1-9d4e-4f28-9420-4ab34a79cfe2",
+      "thread_id": "9d99be71-4f14-4f1c-aec5-90bb7f910462",
       "role": "user",
       "text": "Make the heading friendlier.",
       "selected": {
         "id": "hero",
         "page": "/"
       },
-      "version_id": "d3553bf7-b211-4993-87b3-4b8f43567c31",
+      "version_id": "cf3aeeea-7775-447e-9380-afdb3e9cf71c",
       "version_no": 1,
-      "job_id": "5a999621-904f-4252-9ca1-cc6430ab053e",
+      "job_id": "2c9ae08a-3fa4-4c9c-955e-d5b4157a34d9",
       "error_code": null,
-      "created_at": "2026-12-21T08:37:37.303902+00:00"
+      "created_at": "2026-12-21T08:47:53.576116+00:00"
     }
   ],
   "meta": {
-    "next_before": "54bde8fe-ace5-4baf-9ae8-b283300c1bfc",
+    "next_before": "3f9fed50-c731-434a-8351-0cf107ee5c1a",
     "active_job_id": null
   }
 }
@@ -468,9 +481,9 @@ a stale page.
 *Live capture `13-send-message.json`*
 
 ```
-POST /api/v1/threads/452b49e0-8011-46de-aff9-14476332c275/messages
+POST /api/v1/threads/9d99be71-4f14-4f1c-aec5-90bb7f910462/messages
 Cookie: access_token=<placeholder-jwt>
-Idempotency-Key: capture-edit-6c3757ff
+Idempotency-Key: capture-edit-9e18355c
 {
   "text": "Make the heading friendlier.",
   "selected": {
@@ -482,8 +495,8 @@ Idempotency-Key: capture-edit-6c3757ff
 HTTP 202
 {
   "data": {
-    "job_id": "5a999621-904f-4252-9ca1-cc6430ab053e",
-    "message_id": "d34c06fe-8618-490e-85fb-3931fc09d121"
+    "job_id": "2c9ae08a-3fa4-4c9c-955e-d5b4157a34d9",
+    "message_id": "44a744a1-9d4e-4f28-9420-4ab34a79cfe2"
   }
 }
 ```
@@ -493,9 +506,9 @@ HTTP 202
 *Live capture `14-send-message-job-in-progress.json`*
 
 ```
-POST /api/v1/threads/452b49e0-8011-46de-aff9-14476332c275/messages
+POST /api/v1/threads/9d99be71-4f14-4f1c-aec5-90bb7f910462/messages
 Cookie: access_token=<placeholder-jwt>
-Idempotency-Key: capture-msg-ae069338
+Idempotency-Key: capture-msg-1fd8bc8a
 {
   "text": "Make the heading bigger."
 }
@@ -504,7 +517,7 @@ HTTP 409
 {
   "code": "job_in_progress",
   "message": "Your website is being updated. Wait for it to finish.",
-  "job_id": "7c0c9c91-00da-4b42-b4a4-b97fd77fa2da"
+  "job_id": "e6415e81-9fd8-4bd5-a560-d310a9e98845"
 }
 ```
 
@@ -513,19 +526,19 @@ HTTP 409
 *Live capture `15-send-message-site-changed.json`*
 
 ```
-POST /api/v1/threads/452b49e0-8011-46de-aff9-14476332c275/messages
+POST /api/v1/threads/9d99be71-4f14-4f1c-aec5-90bb7f910462/messages
 Cookie: access_token=<placeholder-jwt>
-Idempotency-Key: capture-stale-bfc052b1
+Idempotency-Key: capture-stale-f2b8882b
 {
   "text": "Make the footer shorter.",
-  "base_version_id": "d3553bf7-b211-4993-87b3-4b8f43567c31"
+  "base_version_id": "cf3aeeea-7775-447e-9380-afdb3e9cf71c"
 }
 
 HTTP 409
 {
   "code": "site_changed",
   "message": "The site changed since you started this edit. Reload and try again.",
-  "head_version_id": "d911abc0-fd52-4c86-a76b-ca09a8268347",
+  "head_version_id": "b9e15e79-1a3d-4350-af2b-7a452286fbec",
   "head_version_no": 2
 }
 ```
@@ -535,9 +548,9 @@ HTTP 409
 *Live capture `16-send-message-credits-exhausted.json`*
 
 ```
-POST /api/v1/threads/dcff67eb-2d34-4095-81be-833a78e7fb2c/messages
+POST /api/v1/threads/095e8823-d50e-4d66-b2e0-e1bf68f3894c/messages
 Cookie: access_token=<placeholder-jwt>
-Idempotency-Key: capture-x3-c1e4a02c
+Idempotency-Key: capture-x3-1de27e6b
 {
   "text": "Change the colours."
 }
@@ -559,9 +572,9 @@ HTTP 402
 *Live capture `17-send-message-validation.json`*
 
 ```
-POST /api/v1/threads/452b49e0-8011-46de-aff9-14476332c275/messages
+POST /api/v1/threads/9d99be71-4f14-4f1c-aec5-90bb7f910462/messages
 Cookie: access_token=<placeholder-jwt>
-Idempotency-Key: capture-empty-cb83819e
+Idempotency-Key: capture-empty-0a99f789
 {
   "text": ""
 }
@@ -588,7 +601,7 @@ HTTP 422
 *Live capture `50-rate-limited.json`*
 
 ```
-POST /api/v1/threads/452b49e0-8011-46de-aff9-14476332c275/messages
+POST /api/v1/threads/9d99be71-4f14-4f1c-aec5-90bb7f910462/messages
 Cookie: access_token=<placeholder-jwt>
 Idempotency-Key: capture-rate-0001
 {
@@ -621,23 +634,23 @@ job is still **HTTP 200**: read `status` and `error`.
 *Live capture `18-job-running.json`*
 
 ```
-GET /api/v1/jobs/7c0c9c91-00da-4b42-b4a4-b97fd77fa2da/status
+GET /api/v1/jobs/e6415e81-9fd8-4bd5-a560-d310a9e98845/status
 Cookie: access_token=<placeholder-jwt>
 
 HTTP 200
 {
   "data": {
-    "id": "7c0c9c91-00da-4b42-b4a4-b97fd77fa2da",
+    "id": "e6415e81-9fd8-4bd5-a560-d310a9e98845",
     "kind": "generate",
     "status": "queued",
-    "site_id": "8d00e40e-6238-4873-b6d4-9a7e19ee0e7e",
-    "thread_id": "452b49e0-8011-46de-aff9-14476332c275",
+    "site_id": "65455bf7-a140-49d7-9cb3-a2a463bc4c2f",
+    "thread_id": "9d99be71-4f14-4f1c-aec5-90bb7f910462",
     "result_version_id": null,
     "result_version_no": null,
     "error": null,
     "duration_ms": null,
     "poll_after_ms": 2000,
-    "created_at": "2026-12-21T08:37:36.674840+00:00",
+    "created_at": "2026-12-21T08:47:53.156802+00:00",
     "started_at": null,
     "finished_at": null
   }
@@ -649,25 +662,25 @@ HTTP 200
 *Live capture `19-job-succeeded.json`*
 
 ```
-GET /api/v1/jobs/7c0c9c91-00da-4b42-b4a4-b97fd77fa2da/status
+GET /api/v1/jobs/e6415e81-9fd8-4bd5-a560-d310a9e98845/status
 Cookie: access_token=<placeholder-jwt>
 
 HTTP 200
 {
   "data": {
-    "id": "7c0c9c91-00da-4b42-b4a4-b97fd77fa2da",
+    "id": "e6415e81-9fd8-4bd5-a560-d310a9e98845",
     "kind": "generate",
     "status": "succeeded",
-    "site_id": "8d00e40e-6238-4873-b6d4-9a7e19ee0e7e",
-    "thread_id": "452b49e0-8011-46de-aff9-14476332c275",
-    "result_version_id": "d3553bf7-b211-4993-87b3-4b8f43567c31",
+    "site_id": "65455bf7-a140-49d7-9cb3-a2a463bc4c2f",
+    "thread_id": "9d99be71-4f14-4f1c-aec5-90bb7f910462",
+    "result_version_id": "cf3aeeea-7775-447e-9380-afdb3e9cf71c",
     "result_version_no": 1,
     "error": null,
     "duration_ms": 40,
     "poll_after_ms": null,
-    "created_at": "2026-12-21T08:37:36.674840+00:00",
-    "started_at": "2026-12-21T08:37:36.842003+00:00",
-    "finished_at": "2026-12-21T08:37:36.902756+00:00"
+    "created_at": "2026-12-21T08:47:53.156802+00:00",
+    "started_at": "2026-12-21T08:47:53.341619+00:00",
+    "finished_at": "2026-12-21T08:47:53.387773+00:00"
   }
 }
 ```
@@ -681,7 +694,7 @@ The shipped stub, end to end (`POST /projects` while no engine is wired, then th
 ```
 POST /api/v1/projects
 Cookie: access_token=<placeholder-jwt>
-Idempotency-Key: capture-e1-54d9fd92
+Idempotency-Key: capture-e1-8a60feb8
 {
   "prompt": "A website for my home-cooking business in Lagos. We sell jollof rice and puff puff."
 }
@@ -689,10 +702,10 @@ Idempotency-Key: capture-e1-54d9fd92
 HTTP 202
 {
   "data": {
-    "site_id": "2bdf47ba-d9c3-4453-a73a-54df719ff82e",
-    "thread_id": "9f030387-dfbb-415d-8332-ab1aac284ee9",
-    "job_id": "2513feaf-3e37-472c-b799-afec0b18917b",
-    "message_id": "d45cecaf-c728-4b59-88f2-e6be11bd9e80"
+    "site_id": "75bf8cd2-f2bd-41a4-a31c-af4a93ec03a2",
+    "thread_id": "e40d12c8-692e-45fa-b753-e9883b4ec1bb",
+    "job_id": "aaff3d35-bf45-40fc-a36d-76a997737f31",
+    "message_id": "c4c65ee4-1ea4-4392-aa90-115d31b411c0"
   }
 }
 ```
@@ -702,17 +715,17 @@ HTTP 202
 *Live capture `20-job-failed-engine-unavailable.json`*
 
 ```
-GET /api/v1/jobs/2513feaf-3e37-472c-b799-afec0b18917b/status
+GET /api/v1/jobs/aaff3d35-bf45-40fc-a36d-76a997737f31/status
 Cookie: access_token=<placeholder-jwt>
 
 HTTP 200
 {
   "data": {
-    "id": "2513feaf-3e37-472c-b799-afec0b18917b",
+    "id": "aaff3d35-bf45-40fc-a36d-76a997737f31",
     "kind": "generate",
     "status": "failed",
-    "site_id": "2bdf47ba-d9c3-4453-a73a-54df719ff82e",
-    "thread_id": "9f030387-dfbb-415d-8332-ab1aac284ee9",
+    "site_id": "75bf8cd2-f2bd-41a4-a31c-af4a93ec03a2",
+    "thread_id": "e40d12c8-692e-45fa-b753-e9883b4ec1bb",
     "result_version_id": null,
     "result_version_no": null,
     "error": {
@@ -721,9 +734,9 @@ HTTP 200
     },
     "duration_ms": null,
     "poll_after_ms": null,
-    "created_at": "2026-12-21T08:37:39.074161+00:00",
+    "created_at": "2026-12-21T08:47:54.916993+00:00",
     "started_at": null,
-    "finished_at": "2026-12-21T08:37:39.098637+00:00"
+    "finished_at": "2026-12-21T08:47:54.951900+00:00"
   }
 }
 ```
@@ -742,7 +755,7 @@ one-line JSON `data:`. Details, reconnect and the event table are in section 5.
 *Live capture `21-job-events-build.json`*
 
 ```
-GET /api/v1/jobs/7c0c9c91-00da-4b42-b4a4-b97fd77fa2da/events
+GET /api/v1/jobs/e6415e81-9fd8-4bd5-a560-d310a9e98845/events
 Cookie: access_token=<placeholder-jwt>
 
 HTTP 200
@@ -750,27 +763,27 @@ Content-Type: text/event-stream; charset=utf-8
 
 retry: 3000
 
-id: 1797842256846-0
+id: 1797842873352-0
 event: design_direction
 data: {"type":"design_direction","palette":["#fff7ed","#9a3412","#1c1917"],"fonts":["Fraunces","Inter"],"pages":["/"],"tone":"warm and homely"}
 
-id: 1797842256847-0
+id: 1797842873354-0
 event: message_delta
 data: {"type":"message_delta","text":"Working on your site. "}
 
-id: 1797842256849-0
+id: 1797842873358-0
 event: section_ready
 data: {"type":"section_ready","page":"/","id":"hero"}
 
-id: 1797842257073-0
+id: 1797842873403-0
 event: version_saved
-data: {"type":"version_saved","version_id":"d3553bf7-b211-4993-87b3-4b8f43567c31","number":1}
+data: {"type":"version_saved","version_id":"cf3aeeea-7775-447e-9380-afdb3e9cf71c","number":1}
 
-id: 1797842257074-0
+id: 1797842873404-0
 event: credits
 data: {"type":"credits","spent":2,"remaining":1998}
 
-id: 1797842257084-0
+id: 1797842873412-0
 event: done
 data: {"type":"done"}
 ```
@@ -780,7 +793,7 @@ data: {"type":"done"}
 *Live capture `22-job-events-engine-unavailable.json`*
 
 ```
-GET /api/v1/jobs/2513feaf-3e37-472c-b799-afec0b18917b/events
+GET /api/v1/jobs/aaff3d35-bf45-40fc-a36d-76a997737f31/events
 Cookie: access_token=<placeholder-jwt>
 
 HTTP 200
@@ -788,7 +801,7 @@ Content-Type: text/event-stream; charset=utf-8
 
 retry: 3000
 
-id: 1797842259101-0
+id: 1797842874954-0
 event: error
 data: {"type":"error","code":"engine_unavailable","message":"The website builder is not available yet."}
 ```
@@ -796,28 +809,28 @@ data: {"type":"error","code":"engine_unavailable","message":"The website builder
 *Live capture `23-job-events-reconnect.json`*
 
 ```
-GET /api/v1/jobs/7c0c9c91-00da-4b42-b4a4-b97fd77fa2da/events
+GET /api/v1/jobs/e6415e81-9fd8-4bd5-a560-d310a9e98845/events
 Cookie: access_token=<placeholder-jwt>
-Last-Event-ID: 1797842256847-0
+Last-Event-ID: 1797842873354-0
 
 HTTP 200
 Content-Type: text/event-stream; charset=utf-8
 
 retry: 3000
 
-id: 1797842256849-0
+id: 1797842873358-0
 event: section_ready
 data: {"type":"section_ready","page":"/","id":"hero"}
 
-id: 1797842257073-0
+id: 1797842873403-0
 event: version_saved
-data: {"type":"version_saved","version_id":"d3553bf7-b211-4993-87b3-4b8f43567c31","number":1}
+data: {"type":"version_saved","version_id":"cf3aeeea-7775-447e-9380-afdb3e9cf71c","number":1}
 
-id: 1797842257074-0
+id: 1797842873404-0
 event: credits
 data: {"type":"credits","spent":2,"remaining":1998}
 
-id: 1797842257084-0
+id: 1797842873412-0
 event: done
 data: {"type":"done"}
 ```
@@ -827,7 +840,7 @@ data: {"type":"done"}
 *Live capture `24-job-events-image.json`*
 
 ```
-GET /api/v1/jobs/7a377470-bede-4d6a-a406-97acc8cf1f06/events
+GET /api/v1/jobs/2d99392b-c875-4254-b927-5f884d6e201d/events
 Cookie: access_token=<placeholder-jwt>
 
 HTTP 200
@@ -835,15 +848,15 @@ Content-Type: text/event-stream; charset=utf-8
 
 retry: 3000
 
-id: 1797842258141-0
+id: 1797842874215-0
 event: version_saved
-data: {"type":"version_saved","version_id":"5842944d-583d-4bee-87d8-f443ebbd09c6","number":6}
+data: {"type":"version_saved","version_id":"805dddf8-9807-42e4-84c4-cd98ffb772d0","number":6}
 
-id: 1797842258142-0
+id: 1797842874216-0
 event: credits
 data: {"type":"credits","spent":10,"remaining":1990}
 
-id: 1797842258143-0
+id: 1797842874216-1
 event: done
 data: {"type":"done"}
 ```
@@ -863,37 +876,37 @@ that caused it. (This is the chat view of `GET /sites/{id}/versions`; it has no 
 *Live capture `25-list-versions.json`*
 
 ```
-GET /api/v1/projects/8d00e40e-6238-4873-b6d4-9a7e19ee0e7e/versions
+GET /api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/versions
 Cookie: access_token=<placeholder-jwt>
 
 HTTP 200
 {
   "data": [
     {
-      "id": "d911abc0-fd52-4c86-a76b-ca09a8268347",
+      "id": "b9e15e79-1a3d-4350-af2b-7a452286fbec",
       "version_no": 2,
       "author_type": "ai",
       "source": "edit",
-      "parent_version_id": "d3553bf7-b211-4993-87b3-4b8f43567c31",
-      "message_id": "d34c06fe-8618-490e-85fb-3931fc09d121",
+      "parent_version_id": "cf3aeeea-7775-447e-9380-afdb3e9cf71c",
+      "message_id": "44a744a1-9d4e-4f28-9420-4ab34a79cfe2",
       "note": null,
       "summary": "Scripted capture edit",
       "is_draft": true,
       "is_published": false,
-      "created_at": "2026-12-21T08:37:37.312776+00:00"
+      "created_at": "2026-12-21T08:47:53.581179+00:00"
     },
     {
-      "id": "d3553bf7-b211-4993-87b3-4b8f43567c31",
+      "id": "cf3aeeea-7775-447e-9380-afdb3e9cf71c",
       "version_no": 1,
       "author_type": "ai",
       "source": "generate",
       "parent_version_id": null,
-      "message_id": "1bafe21f-1565-4ccd-b468-7ecfed2bc6b0",
+      "message_id": "65f74658-b14c-45c8-9fd1-95431eb8c05a",
       "note": null,
       "summary": "Scripted capture build",
       "is_draft": false,
       "is_published": false,
-      "created_at": "2026-12-21T08:37:36.851216+00:00"
+      "created_at": "2026-12-21T08:47:53.361432+00:00"
     }
   ],
   "meta": {
@@ -913,31 +926,31 @@ running (`409 job_in_progress`) and for the head itself (`409 already_current`).
 *Live capture `26-restore.json`*
 
 ```
-POST /api/v1/projects/8d00e40e-6238-4873-b6d4-9a7e19ee0e7e/versions/d3553bf7-b211-4993-87b3-4b8f43567c31/restore
+POST /api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/versions/cf3aeeea-7775-447e-9380-afdb3e9cf71c/restore
 Cookie: access_token=<placeholder-jwt>
 
 HTTP 201
 {
   "data": {
     "version": {
-      "id": "1a9f1400-e7ec-43e1-99e6-0eabbff5e90b",
+      "id": "ae188cb6-0617-4026-8f37-dc645cfbd70f",
       "version_no": 3,
       "author_type": "user",
       "source": "restore",
-      "parent_version_id": "d911abc0-fd52-4c86-a76b-ca09a8268347",
+      "parent_version_id": "b9e15e79-1a3d-4350-af2b-7a452286fbec",
       "message_id": null,
       "note": "Restored from version 1",
       "summary": null,
       "is_draft": true,
       "is_published": false,
-      "created_at": "2026-12-21T08:37:37.449936+00:00"
+      "created_at": "2026-12-21T08:47:53.733267+00:00"
     },
     "project": {
-      "id": "8d00e40e-6238-4873-b6d4-9a7e19ee0e7e",
+      "id": "65455bf7-a140-49d7-9cb3-a2a463bc4c2f",
       "name": "A website for my home-cooking business in Lagos. We sell jol",
       "slug": "a-website-for-my-home-cooking-business-i",
       "status": "draft",
-      "draft_version_id": "1a9f1400-e7ec-43e1-99e6-0eabbff5e90b",
+      "draft_version_id": "ae188cb6-0617-4026-8f37-dc645cfbd70f",
       "draft_version_no": 3,
       "published_version_id": null,
       "published_version_no": null,
@@ -947,11 +960,21 @@ HTTP 201
       "plan_lapse": null,
       "suspended_at": null,
       "suspended_reason": null,
-      "created_at": "2026-12-21T08:37:36.674840+00:00",
-      "updated_at": "2026-12-21T08:37:37.449936+00:00",
+      "created_at": "2026-12-21T08:47:53.156802+00:00",
+      "updated_at": "2026-12-21T08:47:53.733267+00:00",
       "thread_count": 2,
-      "last_message_at": "2026-12-21T08:37:37.330902+00:00",
-      "active_job_id": null
+      "last_message_at": "2026-12-21T08:47:53.593425+00:00",
+      "active_job_id": null,
+      "pages": [
+        {
+          "path": "/",
+          "title": "Home"
+        },
+        {
+          "path": "/menu",
+          "title": "Menu"
+        }
+      ]
     }
   }
 }
@@ -962,7 +985,7 @@ HTTP 201
 *Live capture `27-restore-already-current.json`*
 
 ```
-POST /api/v1/projects/8d00e40e-6238-4873-b6d4-9a7e19ee0e7e/versions/1a9f1400-e7ec-43e1-99e6-0eabbff5e90b/restore
+POST /api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/versions/ae188cb6-0617-4026-8f37-dc645cfbd70f/restore
 Cookie: access_token=<placeholder-jwt>
 
 HTTP 409
@@ -975,14 +998,14 @@ HTTP 409
 *Live capture `28-restore-job-in-progress.json`*
 
 ```
-POST /api/v1/projects/8d00e40e-6238-4873-b6d4-9a7e19ee0e7e/versions/d911abc0-fd52-4c86-a76b-ca09a8268347/restore
+POST /api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/versions/b9e15e79-1a3d-4350-af2b-7a452286fbec/restore
 Cookie: access_token=<placeholder-jwt>
 
 HTTP 409
 {
   "code": "job_in_progress",
   "message": "Your website is being updated. Wait for it to finish.",
-  "job_id": "9f062ea1-5747-4028-b83e-a678fa3f896e"
+  "job_id": "dfae7c7a-bda6-4aee-b759-9aae4d60fe7b"
 }
 ```
 
@@ -991,7 +1014,7 @@ HTTP 409
 *Live capture `48-version-not-found.json`*
 
 ```
-POST /api/v1/projects/8d00e40e-6238-4873-b6d4-9a7e19ee0e7e/versions/8ff9586b-7d6f-4e54-a323-567e896fdc0e/restore
+POST /api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/versions/9910f38d-e86e-4fc9-9866-58561f0b4c70/restore
 Cookie: access_token=<placeholder-jwt>
 
 HTTP 404
@@ -1013,7 +1036,7 @@ about it**, it does not block), `upload`, `offering` or `generated`.
 *Live capture `29-list-slots.json`*
 
 ```
-GET /api/v1/projects/8d00e40e-6238-4873-b6d4-9a7e19ee0e7e/slots
+GET /api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/slots
 Cookie: access_token=<placeholder-jwt>
 
 HTTP 200
@@ -1047,15 +1070,15 @@ server checks the file's real content, not its name or `Content-Type`. The store
 *Live capture `30-upload.json`*
 
 ```
-POST /api/v1/projects/8d00e40e-6238-4873-b6d4-9a7e19ee0e7e/uploads
+POST /api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/uploads
 Cookie: access_token=<placeholder-jwt>
 multipart: {"file": "<hero.png, image/png, 1487 bytes>"}
 
 HTTP 201
 {
   "data": {
-    "id": "3f49826e-f744-41bd-b8e6-72559f8c038f",
-    "url": "https://res.cloudinary.com/demo/image/upload/luran/sites/c0978a38-c69d-45d9-9bf8-efb0c1580d7d/8d00e40e-6238-4873-b6d4-9a7e19ee0e7e/uploads/2b7eb9f08aa3.jpg",
+    "id": "fa64ffdd-de4c-407b-b7e3-76f7aa174f0c",
+    "url": "https://res.cloudinary.com/demo/image/upload/luran/sites/e403ae31-711c-4811-a5e1-c9913f3cc7f2/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/uploads/66ad933bddf5.jpg",
     "content_type": "image/png",
     "width": 1600,
     "height": 900,
@@ -1069,7 +1092,7 @@ HTTP 201
 *Live capture `31-upload-too-large.json`*
 
 ```
-POST /api/v1/projects/8d00e40e-6238-4873-b6d4-9a7e19ee0e7e/uploads
+POST /api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/uploads
 Cookie: access_token=<placeholder-jwt>
 multipart: {"file": "<big.png, image/png, 1048586 bytes>"}
 
@@ -1085,7 +1108,7 @@ HTTP 413
 *Live capture `32-upload-unsupported-type.json`*
 
 ```
-POST /api/v1/projects/8d00e40e-6238-4873-b6d4-9a7e19ee0e7e/uploads
+POST /api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/uploads
 Cookie: access_token=<placeholder-jwt>
 multipart: {"file": "<notes.txt, text/plain, 13 bytes>"}
 
@@ -1110,11 +1133,11 @@ upload to the same project) or the answer is a 404. An offering with **no photo*
 *Live capture `33-set-slot.json`*
 
 ```
-PUT /api/v1/projects/8d00e40e-6238-4873-b6d4-9a7e19ee0e7e/slots/hero
+PUT /api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/slots/hero
 Cookie: access_token=<placeholder-jwt>
 {
   "kind": "upload",
-  "ref": "3f49826e-f744-41bd-b8e6-72559f8c038f",
+  "ref": "fa64ffdd-de4c-407b-b7e3-76f7aa174f0c",
   "alt": "Jollof rice served on a plate"
 }
 
@@ -1126,12 +1149,12 @@ HTTP 200
       "alt": "Jollof rice served on a plate",
       "source": {
         "kind": "upload",
-        "ref": "3f49826e-f744-41bd-b8e6-72559f8c038f",
-        "url": "https://res.cloudinary.com/demo/image/upload/luran/sites/c0978a38-c69d-45d9-9bf8-efb0c1580d7d/8d00e40e-6238-4873-b6d4-9a7e19ee0e7e/uploads/2b7eb9f08aa3.jpg"
+        "ref": "fa64ffdd-de4c-407b-b7e3-76f7aa174f0c",
+        "url": "https://res.cloudinary.com/demo/image/upload/luran/sites/e403ae31-711c-4811-a5e1-c9913f3cc7f2/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/uploads/66ad933bddf5.jpg"
       }
     },
     "version": {
-      "id": "64f79b97-d277-4f4f-8cb4-4cc4eb76c577",
+      "id": "753494ea-1a90-4972-b563-38685395cb34",
       "version_no": 5
     }
   }
@@ -1143,11 +1166,11 @@ HTTP 200
 *Live capture `34-set-slot-alt-required.json`*
 
 ```
-PUT /api/v1/projects/8d00e40e-6238-4873-b6d4-9a7e19ee0e7e/slots/hero
+PUT /api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/slots/hero
 Cookie: access_token=<placeholder-jwt>
 {
   "kind": "upload",
-  "ref": "3f49826e-f744-41bd-b8e6-72559f8c038f"
+  "ref": "fa64ffdd-de4c-407b-b7e3-76f7aa174f0c"
 }
 
 HTTP 422
@@ -1162,7 +1185,7 @@ HTTP 422
       "msg": "Field required",
       "input": {
         "kind": "upload",
-        "ref": "3f49826e-f744-41bd-b8e6-72559f8c038f"
+        "ref": "fa64ffdd-de4c-407b-b7e3-76f7aa174f0c"
       }
     }
   ]
@@ -1172,11 +1195,11 @@ HTTP 422
 *Live capture `35-set-slot-upload-not-found.json`*
 
 ```
-PUT /api/v1/projects/8d00e40e-6238-4873-b6d4-9a7e19ee0e7e/slots/hero
+PUT /api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/slots/hero
 Cookie: access_token=<placeholder-jwt>
 {
   "kind": "upload",
-  "ref": "d5106a69-7964-425a-814f-ba0b2392a484",
+  "ref": "673aee84-0c4c-48a8-ae4f-26dff5e8c85d",
   "alt": "x"
 }
 
@@ -1192,11 +1215,11 @@ HTTP 404
 *Live capture `36-set-slot-offering-not-found.json`*
 
 ```
-PUT /api/v1/projects/8d00e40e-6238-4873-b6d4-9a7e19ee0e7e/slots/hero
+PUT /api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/slots/hero
 Cookie: access_token=<placeholder-jwt>
 {
   "kind": "offering",
-  "ref": "b35733b0-9a6a-40a7-88c9-3e3da68327cd",
+  "ref": "c35c4a71-48da-4369-89f6-b0577d073a76",
   "alt": "x"
 }
 
@@ -1210,11 +1233,11 @@ HTTP 404
 *Live capture `49-slot-not-found.json`*
 
 ```
-PUT /api/v1/projects/8d00e40e-6238-4873-b6d4-9a7e19ee0e7e/slots/not-a-slot
+PUT /api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/slots/not-a-slot
 Cookie: access_token=<placeholder-jwt>
 {
   "kind": "upload",
-  "ref": "3f49826e-f744-41bd-b8e6-72559f8c038f",
+  "ref": "fa64ffdd-de4c-407b-b7e3-76f7aa174f0c",
   "alt": "x"
 }
 
@@ -1239,9 +1262,9 @@ It is a **job** (it takes seconds): follow it exactly like a chat job. **AI pict
 *Live capture `37-generate-image.json`*
 
 ```
-POST /api/v1/projects/8d00e40e-6238-4873-b6d4-9a7e19ee0e7e/slots/hero/generate
+POST /api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/slots/hero/generate
 Cookie: access_token=<placeholder-jwt>
-Idempotency-Key: capture-img1-f00140f7
+Idempotency-Key: capture-img1-6866a358
 {
   "prompt": "Fresh jollof rice on a plate, warm light",
   "alt": "Jollof rice on a plate"
@@ -1250,7 +1273,7 @@ Idempotency-Key: capture-img1-f00140f7
 HTTP 202
 {
   "data": {
-    "job_id": "7a377470-bede-4d6a-a406-97acc8cf1f06"
+    "job_id": "2d99392b-c875-4254-b927-5f884d6e201d"
   }
 }
 ```
@@ -1260,9 +1283,9 @@ HTTP 202
 *Live capture `38-generate-image-disabled.json`*
 
 ```
-POST /api/v1/projects/8d00e40e-6238-4873-b6d4-9a7e19ee0e7e/slots/hero/generate
+POST /api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/slots/hero/generate
 Cookie: access_token=<placeholder-jwt>
-Idempotency-Key: capture-img0-e1d4a40f
+Idempotency-Key: capture-img0-f8e5d0c7
 {
   "prompt": "Fresh jollof rice on a plate, warm light",
   "alt": "Jollof rice on a plate"
@@ -1280,9 +1303,9 @@ HTTP 403
 *Live capture `39-generate-image-limit.json`*
 
 ```
-POST /api/v1/projects/3769473a-58a6-4e19-b19a-e79a6ed2389a/slots/hero/generate
+POST /api/v1/projects/d20d7e8a-7739-4ea2-ba74-d8278fdfcb83/slots/hero/generate
 Cookie: access_token=<placeholder-jwt>
-Idempotency-Key: capture-l3-2c08f116
+Idempotency-Key: capture-l3-400d5710
 {
   "prompt": "Fresh jollof rice on a plate, warm light",
   "alt": "Jollof rice on a plate"
@@ -1303,9 +1326,9 @@ HTTP 403
 *Live capture `40-generate-image-credits-exhausted.json`*
 
 ```
-POST /api/v1/projects/c1c2b792-5d02-4fc0-be78-8a9f8f801aad/slots/hero/generate
+POST /api/v1/projects/a88b5471-3587-42c2-80aa-64892031720d/slots/hero/generate
 Cookie: access_token=<placeholder-jwt>
-Idempotency-Key: capture-x4-7362e3ed
+Idempotency-Key: capture-x4-001e8f97
 {
   "prompt": "Fresh jollof rice on a plate, warm light",
   "alt": "Jollof rice on a plate"
@@ -1394,6 +1417,91 @@ HTTP 200
 Refresh it after every job ends (the `credits` event also carries the new numbers).
 
 Fixtures: `41-credits.json`, `42-credits-unlimited.json`.
+
+### POST /api/v1/sites/{site_id}/preview-token
+
+*verified live.* **Not a new route**: the existing signed-preview endpoint (tenant admin; see the sites guide). It is repeated here
+because the chat builder must call it **after every `version_saved`**. Body: `version_id` (optional; the head when omitted)
+and `path` (optional, default `/`; take it from `pages[].path`). The answer's `url` is the iframe `src`.
+
+**How the preview follows the head (decided, nothing new to build on the API):** a token is signed for **one version** and
+lives `SITE_PREVIEW_TTL_SECONDS` (900 s in the captured run; at most 1800 s). It does **not** follow the head by itself.
+So the FE does this:
+
+1. On `version_saved` (and on `done`, and when it opens a project whose `draft_version_id` is not null), call
+   `POST /sites/{id}/preview-token` with `{"version_id": <the event's version_id>, "path": <the page the customer is on>}`
+   and set the iframe `src` to the returned `url`. Sending the version id (rather than omitting it) means the iframe shows
+   exactly the version the event named, even if another save lands first.
+2. When the customer picks another page, mint again with that `path` (same `version_id`), or reuse the token's host with a
+   new path only if the renderer's bridge supports it (that is stream S2's contract, not this API's).
+3. Before `expiresAt` passes (about 1 minute early) mint a fresh token for the same version and swap the `src`.
+4. Do not mint per `section_ready`: the preview bridge (stream S2) refreshes a section in place; a new token is for a new version.
+5. The route is rate limited per user (`429 rate_limited`, section 8): one mint per `version_saved` plus a page change is far
+   under the limit; never mint on a timer faster than the expiry.
+
+A project with no version yet answers `409 no_draft_version`: show the "building" state, not the iframe. A token that follows
+the head on its own would need the renderer (a separate repository) to accept a token without a `ver` claim; that is a possible
+later change for stream S2, not needed for the flow above.
+
+*Live capture `53-preview-token.json`*
+
+```
+POST /api/v1/sites/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/preview-token
+Cookie: access_token=<placeholder-jwt>
+{
+  "version_id": "b9e15e79-1a3d-4350-af2b-7a452286fbec",
+  "path": "/menu"
+}
+
+HTTP 200
+{
+  "data": {
+    "url": "https://a-website-for-my-home-cooking-business-i.sites.example.test/menu?preview=1&pt=<redacted-token>",
+    "expiresAt": "2026-12-21T09:02:53Z",
+    "version_id": "b9e15e79-1a3d-4350-af2b-7a452286fbec"
+  }
+}
+```
+
+> The existing preview route, called the way the chat builder must after each `version_saved`. The token is redacted (it was signed with a throwaway key) and the host is a fake domain.
+
+*Live capture `54-preview-token-default-head.json`*
+
+```
+POST /api/v1/sites/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/preview-token
+Cookie: access_token=<placeholder-jwt>
+{}
+
+HTTP 200
+{
+  "data": {
+    "url": "https://a-website-for-my-home-cooking-business-i.sites.example.test/?preview=1&pt=<redacted-token>",
+    "expiresAt": "2026-12-21T09:02:53Z",
+    "version_id": "b9e15e79-1a3d-4350-af2b-7a452286fbec"
+  }
+}
+```
+
+> Without `version_id` the server previews the current draft head. The token is redacted.
+
+*Live capture `52-preview-token-no-version.json`*
+
+```
+POST /api/v1/sites/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/preview-token
+Cookie: access_token=<placeholder-jwt>
+{}
+
+HTTP 409
+{
+  "code": "no_draft_version",
+  "message": "There is nothing to preview yet."
+}
+```
+
+> Before the first build has saved a version there is nothing to preview.
+
+The token in the captures is redacted (`<redacted-token>`: it was signed with a throwaway key) and the host is a fake domain;
+a real response carries a real JWT in `pt=` and the project's `slug.<sites domain>` host.
 
 ## 5. Watching a job: SSE first, polling as the fallback
 
@@ -1522,7 +1630,7 @@ HTTP 401
 ```
 POST /api/v1/projects
 Cookie: access_token=<placeholder-jwt>
-Idempotency-Key: capture-a1-059f47ae
+Idempotency-Key: capture-a1-3ce24e85
 {
   "prompt": "A website for my home-cooking business in Lagos. We sell jollof rice and puff puff."
 }
@@ -1538,7 +1646,7 @@ HTTP 403
 *Live capture `45-cross-tenant-project.json`*
 
 ```
-GET /api/v1/projects/8d00e40e-6238-4873-b6d4-9a7e19ee0e7e
+GET /api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f
 Cookie: access_token=<placeholder-jwt>
 
 HTTP 404
@@ -1553,7 +1661,7 @@ HTTP 404
 *Live capture `46-cross-tenant-thread.json`*
 
 ```
-GET /api/v1/threads/452b49e0-8011-46de-aff9-14476332c275/messages
+GET /api/v1/threads/9d99be71-4f14-4f1c-aec5-90bb7f910462/messages
 Cookie: access_token=<placeholder-jwt>
 
 HTTP 404
@@ -1566,7 +1674,7 @@ HTTP 404
 *Live capture `47-cross-tenant-job.json`*
 
 ```
-GET /api/v1/jobs/7c0c9c91-00da-4b42-b4a4-b97fd77fa2da/status
+GET /api/v1/jobs/e6415e81-9fd8-4bd5-a560-d310a9e98845/status
 Cookie: access_token=<placeholder-jwt>
 
 HTTP 404
@@ -1643,5 +1751,7 @@ live capture; the basis is given. Re-run the script (see its docstring) to re-de
 | AI pictures (`24`, `37` to `40`) | **LIVE (stand-in)**, **off by default** | real job, ledger, cap and credit gate; the **picture model and Cloudinary are stubbed**. The OpenAI client has never run against the real service |
 | Credits (`41`, `42`) | **LIVE** | `spent` is measured from the jobs' recorded cost; the scripted engine records a flat 2 credits per job, so the numbers are not what a real build costs |
 | Plan numbers (credits, pictures per month) | **provisional** | `app/services/plan_catalog.py`; the owner decides |
+| Preview token flow (`52` to `54`) | **LIVE (stand-in)** | real route, gates and signing with a throwaway key on a fake domain; the token is redacted. **Whether the renderer shows the page, and the bridge refresh, are not exercised** (stream S2) |
+| `pages` on the project payload (`07`, `08`, `26`) | **LIVE** | read from the saved head bundle; the scripted engine's two pages |
 | Access: 401, role 403, cross-tenant 404, kill switch (`43` to `47`, `51`) | **LIVE** | cross-tenant: tenant B reads tenant A's ids |
 | Real model output, build duration, a build that fails inside the engine | **NOT EXERCISED** | needs stream S3 |

@@ -1112,6 +1112,27 @@
         "title": "MessagePageMeta",
         "type": "object"
       },
+      "PageRef": {
+        "additionalProperties": false,
+        "description": "One page of the head bundle, for the preview's page picker.",
+        "properties": {
+          "path": {
+            "description": "The page's path on the site, like `/` or `/about`.",
+            "title": "Path",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "title"
+        ],
+        "title": "PageRef",
+        "type": "object"
+      },
       "PlanLapse": {
         "additionalProperties": false,
         "description": "Set while a published site's plan lost the right to publish (same object as `/sites`).",
@@ -1245,6 +1266,14 @@
             "title": "Name",
             "type": "string"
           },
+          "pages": {
+            "description": "The pages of the current head, in the site's order. Empty until the first build has saved a version.",
+            "items": {
+              "$ref": "#/components/schemas/PageRef"
+            },
+            "title": "Pages",
+            "type": "array"
+          },
           "plan_lapse": {
             "anyOf": [
               {
@@ -1365,7 +1394,8 @@
           "created_at",
           "updated_at",
           "thread_count",
-          "last_message_at"
+          "last_message_at",
+          "pages"
         ],
         "title": "ProjectOut",
         "type": "object"

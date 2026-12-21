@@ -250,6 +250,40 @@ def test_list_and_get_project_carry_the_chat_fields(pg_client, owner, holding):
     assert "blueprint" not in one["data"]
 
 
+def test_projects_list_the_pages_of_their_head(pg_client, owner, holding, db_session):
+    """`pages` feeds the preview's page picker: empty before the first version, then the head's pages."""
+    tenant, _, headers = owner
+    data = make_project(pg_client, headers)
+    before = pg_client.get(f"{P}/{data['site_id']}", headers=headers).json()["data"]
+    assert before["pages"] == []
+    ledger.record_failure(
+        db_session, db_session.get(SiteGenerationJob, UUID(data["job_id"])), code="x", message="y"
+    )
+    doc = slotted_bundle()
+    doc["pages"].append(
+        {
+            "path": "/about",
+            "title": "About us",
+            "description": "Who we are.",
+            "sections": [{"id": "story", "html": "<h2>Our story</h2>"}],
+        }
+    )
+    SiteService(db_session).save_bundle_version(
+        tenant.id,
+        UUID(data["site_id"]),
+        doc,
+        author_type=VersionAuthor.AI,
+        source=VersionSource.GENERATE,
+        base_version_id=None,
+    )
+    db_session.commit()
+    expected = [{"path": p["path"], "title": p["title"]} for p in doc["pages"]]
+    one = pg_client.get(f"{P}/{data['site_id']}", headers=headers).json()["data"]
+    listed = pg_client.get(P, headers=headers).json()["data"][0]
+    assert one["pages"] == expected and listed["pages"] == expected
+    assert [p["path"] for p in expected] == ["/", "/about"]
+
+
 def test_another_tenants_ids_answer_404_on_every_endpoint(pg_client, db_session, owner, holding):
     """Cross-tenant: 404 with the same body as a missing id, never 403, on every route."""
     _, _, mine = owner

@@ -3,10 +3,10 @@
   "note": "This tenant's plan was set to 1 picture a month for the capture and one is already used.",
   "request": {
     "method": "POST",
-    "path": "/api/v1/projects/3769473a-58a6-4e19-b19a-e79a6ed2389a/slots/hero/generate",
+    "path": "/api/v1/projects/d20d7e8a-7739-4ea2-ba74-d8278fdfcb83/slots/hero/generate",
     "headers": {
       "Cookie": "access_token=<placeholder-jwt>",
-      "Idempotency-Key": "capture-l3-2c08f116"
+      "Idempotency-Key": "capture-l3-400d5710"
     },
     "body": {
       "prompt": "Fresh jollof rice on a plate, warm light",

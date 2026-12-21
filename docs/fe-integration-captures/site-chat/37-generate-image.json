@@ -3,10 +3,10 @@
   "note": "Flag on for this capture. The picture model and Cloudinary are stubbed.",
   "request": {
     "method": "POST",
-    "path": "/api/v1/projects/8d00e40e-6238-4873-b6d4-9a7e19ee0e7e/slots/hero/generate",
+    "path": "/api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/slots/hero/generate",
     "headers": {
       "Cookie": "access_token=<placeholder-jwt>",
-      "Idempotency-Key": "capture-img1-f00140f7"
+      "Idempotency-Key": "capture-img1-6866a358"
     },
     "body": {
       "prompt": "Fresh jollof rice on a plate, warm light",
@@ -17,7 +17,7 @@
     "status": 202,
     "body": {
       "data": {
-        "job_id": "7a377470-bede-4d6a-a406-97acc8cf1f06"
+        "job_id": "2d99392b-c875-4254-b927-5f884d6e201d"
       }
     }
   }

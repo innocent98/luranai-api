@@ -6,7 +6,7 @@
     "path": "/api/v1/projects",
     "headers": {
       "Cookie": "access_token=<placeholder-jwt>",
-      "Idempotency-Key": "capture-a1-059f47ae"
+      "Idempotency-Key": "capture-a1-3ce24e85"
     },
     "body": {
       "prompt": "A website for my home-cooking business in Lagos. We sell jollof rice and puff puff."

@@ -3,10 +3,10 @@
   "note": "The shipped default: `SITE_AI_IMAGES_ENABLED` is off.",
   "request": {
     "method": "POST",
-    "path": "/api/v1/projects/8d00e40e-6238-4873-b6d4-9a7e19ee0e7e/slots/hero/generate",
+    "path": "/api/v1/projects/65455bf7-a140-49d7-9cb3-a2a463bc4c2f/slots/hero/generate",
     "headers": {
       "Cookie": "access_token=<placeholder-jwt>",
-      "Idempotency-Key": "capture-img0-e1d4a40f"
+      "Idempotency-Key": "capture-img0-f8e5d0c7"
     },
     "body": {
       "prompt": "Fresh jollof rice on a plate, warm light",

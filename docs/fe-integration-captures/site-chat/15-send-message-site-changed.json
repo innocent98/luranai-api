@@ -3,14 +3,14 @@
   "note": "`base_version_id` is the first version, but the head is version 2: nothing is spent.",
   "request": {
     "method": "POST",
-    "path": "/api/v1/threads/452b49e0-8011-46de-aff9-14476332c275/messages",
+    "path": "/api/v1/threads/9d99be71-4f14-4f1c-aec5-90bb7f910462/messages",
     "headers": {
       "Cookie": "access_token=<placeholder-jwt>",
-      "Idempotency-Key": "capture-stale-bfc052b1"
+      "Idempotency-Key": "capture-stale-f2b8882b"
     },
     "body": {
       "text": "Make the footer shorter.",
-      "base_version_id": "d3553bf7-b211-4993-87b3-4b8f43567c31"
+      "base_version_id": "cf3aeeea-7775-447e-9380-afdb3e9cf71c"
     }
   },
   "response": {
@@ -18,7 +18,7 @@
     "body": {
       "code": "site_changed",
       "message": "The site changed since you started this edit. Reload and try again.",
-      "head_version_id": "d911abc0-fd52-4c86-a76b-ca09a8268347",
+      "head_version_id": "b9e15e79-1a3d-4350-af2b-7a452286fbec",
       "head_version_no": 2
     }
   }

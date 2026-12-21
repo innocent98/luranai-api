@@ -3,10 +3,10 @@
   "note": "",
   "request": {
     "method": "POST",
-    "path": "/api/v1/threads/dcff67eb-2d34-4095-81be-833a78e7fb2c/messages",
+    "path": "/api/v1/threads/095e8823-d50e-4d66-b2e0-e1bf68f3894c/messages",
     "headers": {
       "Cookie": "access_token=<placeholder-jwt>",
-      "Idempotency-Key": "capture-x3-c1e4a02c"
+      "Idempotency-Key": "capture-x3-1de27e6b"
     },
     "body": {
       "text": "Change the colours."

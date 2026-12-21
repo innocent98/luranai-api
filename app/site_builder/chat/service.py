@@ -134,13 +134,38 @@ class ChatService:
 
     # --- projects -----------------------------------------------------------------------------
 
-    def project_dict(self, site: Site, extras: dict | None = None) -> dict:
-        out = self.sites.site_dict(site)
+    def project_dict(
+        self,
+        site: Site,
+        extras: dict | None = None,
+        pages: list[dict] | None = None,
+        numbers: dict | None = None,
+    ) -> dict:
+        out = self.sites.site_dict(site, numbers)
         out.pop("blueprint", None)
-        extras = extras or self._extras([site.id]).get(site.id, {})
+        if extras is None:
+            extras = self._extras([site.id]).get(site.id, {})
         out["thread_count"] = extras.get("thread_count", 0)
         out["last_message_at"] = _iso(extras.get("last_message_at"))
         out["active_job_id"] = str(extras["active_job_id"]) if extras.get("active_job_id") else None
+        out["pages"] = self._pages([site]).get(site.id, []) if pages is None else pages
+        return out
+
+    def _pages(self, sites: list[Site]) -> dict[UUID, list[dict]]:
+        """`[{path, title}]` of each project's head bundle, in the bundle's order. A project with no
+        head, or a head the old spec generator wrote (no bundle), has none. The stored bundle was
+        validated when it was saved, so it is read as plain data."""
+        heads = {s.draft_version_id: s.id for s in sites if s.draft_version_id}
+        out: dict[UUID, list[dict]] = {s.id: [] for s in sites}
+        if not heads:
+            return out
+        for version_id, bundle in self.db.execute(
+            select(SiteVersion.id, SiteVersion.bundle).where(SiteVersion.id.in_(list(heads)))
+        ):
+            pages = (bundle or {}).get("pages") or []
+            out[heads[version_id]] = [
+                {"path": page["path"], "title": page["title"]} for page in pages
+            ]
         return out
 
     def _extras(self, site_ids: list[UUID]) -> dict[UUID, dict]:
@@ -176,20 +201,13 @@ class ChatService:
     def list_projects(self) -> list[dict]:
         sites = self.sites.list_sites(self.tenant_id)
         extras = self._extras([s.id for s in sites])
+        pages = self._pages(sites)
         numbers = self.sites.version_numbers(
             {v for s in sites for v in (s.draft_version_id, s.published_version_id)}
         )
-        rows = []
-        for site in sites:
-            out = self.sites.site_dict(site, numbers)
-            out.pop("blueprint", None)
-            extra = extras.get(site.id, {})
-            out["thread_count"] = extra.get("thread_count", 0)
-            out["last_message_at"] = _iso(extra.get("last_message_at"))
-            out["active_job_id"] = (
-                str(extra["active_job_id"]) if extra.get("active_job_id") else None
-            )
-            rows.append(out)
+        rows = [
+            self.project_dict(s, extras.get(s.id, {}), pages.get(s.id, []), numbers) for s in sites
+        ]
         rows.sort(key=lambda r: r["last_message_at"] or r["created_at"] or "", reverse=True)
         return rows
 

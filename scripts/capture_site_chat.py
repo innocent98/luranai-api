@@ -27,6 +27,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import re
 import socket
 import sys
 import threading
@@ -75,7 +76,19 @@ def main() -> None:
 
     assert os.environ.get("REDIS_URL", "").startswith("redis://localhost"), "local Redis only"
     settings.SITE_BUILDER_ENABLED = True
-    settings.SITES_BASE_DOMAIN = ""
+    settings.SITES_BASE_DOMAIN = "sites.example.test"  # a fake domain: nothing is fetched
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+    settings.SITE_PREVIEW_PRIVATE_KEY = (
+        Ed25519PrivateKey.generate()
+        .private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        )
+        .decode()
+    )  # a throwaway key made for this run
     settings.SITE_AI_IMAGES_ENABLED = False
 
     OUT.mkdir(parents=True, exist_ok=True)
@@ -112,6 +125,14 @@ def main() -> None:
             '<img data-slot="hero" alt="">'
         )
         doc["pages"][0]["sections"][0]["html"] = hero
+        doc["pages"].append(
+            {
+                "path": "/menu",
+                "title": "Menu",
+                "description": "What we cook.",
+                "sections": [{"id": "dishes", "html": "<h2>Jollof rice and puff puff</h2>"}],
+            }
+        )
         return doc
 
     class HoldingRunner:
@@ -275,6 +296,11 @@ def main() -> None:
                 body = r.json() if r.content else None
             except ValueError:
                 body = r.text
+            if isinstance(body, dict) and "pt=" in json.dumps(body):
+                # a signed preview link: keep its shape, never publish a token (signed with a throwaway key)
+                body = json.loads(
+                    re.sub(r"pt=[A-Za-z0-9_.-]+", "pt=<redacted-token>", json.dumps(body))
+                )
             payload = {"status": r.status_code, "body": body}
             extra = {k: v for k, v in r.headers.items() if k.lower() == "retry-after"}
             if extra:
@@ -350,6 +376,14 @@ def main() -> None:
         f"{P}/{site_id}",
         who=A,
         note="`active_job_id` is the in-flight job; the project has no version yet.",
+    )
+    cap(
+        "52-preview-token-no-version",
+        "POST",
+        f"/api/v1/sites/{site_id}/preview-token",
+        who=A,
+        json_body={},
+        note="Before the first build has saved a version there is nothing to preview.",
     )
     cap(
         "18-job-running",
@@ -442,6 +476,23 @@ def main() -> None:
 
     # --- 4. history ---------------------------------------------------------------------------------
     cap("25-list-versions", "GET", f"{P}/{site_id}/versions", who=A)
+    cap(
+        "53-preview-token",
+        "POST",
+        f"/api/v1/sites/{site_id}/preview-token",
+        who=A,
+        json_body={"version_id": v2, "path": "/menu"},
+        note="The existing preview route, called the way the chat builder must after each `version_saved`. "
+        "The token is redacted (it was signed with a throwaway key) and the host is a fake domain.",
+    )
+    cap(
+        "54-preview-token-default-head",
+        "POST",
+        f"/api/v1/sites/{site_id}/preview-token",
+        who=A,
+        json_body={},
+        note="Without `version_id` the server previews the current draft head. The token is redacted.",
+    )
     cap(
         "26-restore",
         "POST",

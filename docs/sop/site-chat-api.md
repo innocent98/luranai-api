@@ -28,6 +28,7 @@ version history, picture upload, AI pictures and a credit meter, while S3 builds
 | **Restore is a new head** (S1 `restore`), refused while a job runs or for the head itself | linear history, nothing deleted | rewinding |
 | **Uploads**: sniffed JPEG/PNG/WEBP (not the filename), 10 MB, 6000 px, 100 per project, stored in Cloudinary `luran/sites/<tenant>/<site>`; a Content-Length above the limit is refused before the body is parsed (`_CappedBody`), the quota is taken under a per-site lock | the review found both holes | trusting `Content-Type` |
 | **AI pictures off by default** (`SITE_AI_IMAGES_ENABLED=false`); a monthly cap per plan (a Free plan has 0), a credit cost, `image_failed` / `image_refused` are free | the owner picks provider and cap | on by default |
+| **`pages: [{path, title}]` on the project payload**, read from the head bundle (empty before the first version); **the preview follows the head by the FE minting a token per `version_saved`** (existing `POST /sites/{id}/preview-token`, documented in the guide) | the token is verified by the renderer in another repository, which expects a `ver` claim, so a self-following token is a stream-S2 change, not needed for the flow | a head-following token minted here |
 | **Polling view is `GET /jobs/{id}/status`**, not `/jobs/{id}` | `GET/DELETE /jobs/{id}` already belong to the platform's generic jobs API and are registered first | reusing the path |
 
 **Provisional numbers (the owner decides):** `plan_catalog.py` freezes credits / pictures per month at free 100/0, trial
@@ -59,7 +60,7 @@ version history, picture upload, AI pictures and a credit meter, while S3 builds
   captures, OpenAPI and guide agree, and the guide shows each live capture verbatim.
 * Migration: upgrade, downgrade, upgrade round trip on a scratch Postgres; one head.
 * **Live:** `scripts/capture_site_chat.py` drove the real API over HTTP (real Postgres, ledger, Redis streams, SSE) and wrote
-  52 captures. **Stand-ins, labelled in each capture:** the generation engine (a scripted runner that saves a real version),
+  55 captures. **Stand-ins, labelled in each capture:** the generation engine (a scripted runner that saves a real version),
   Cloudinary, and the picture model. **Not exercised:** a real model, the OpenAI picture client, real Cloudinary, a
   browser `EventSource` across origins, the SSE keep-alive after 15 s. The guide's section 11 lists each.
 
