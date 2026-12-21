@@ -162,6 +162,14 @@ CAPTURE += [
     "el.setAttribute('aria-description', 'Card number')",
     "el.setAttribute('aria-roledescription', 'Card number')",
     "el.setAttribute('aria-valuetext', 'Card number')",
+    # any aria name that is not a plain state is refused, including the ones nobody has listed yet
+    "el.ariaBrailleLabel = 'Card number'",
+    "el.setAttribute('aria-braillelabel', 'Card number')",
+    "el.setAttribute('aria-brailleroledescription', 'x')",
+    "el.setAttribute('aria-errormessage', 'x')",
+    "el.setAttribute('aria-owns', 'x')",
+    "el.ariaFutureThing = 'x'",
+    "el['aria' + 'Label'] = 'Card number'",
 ]
 
 
@@ -184,6 +192,12 @@ KEYS_AND_FETCH_THAT_ARE_FINE = [
     "el.addEventListener('click', go); el.addEventListener('keydown', (e) => e.preventDefault())",
     "el.setAttribute('aria-hidden', 'true'); el.setAttribute('aria-expanded', 'false'); el.title = 'Close';",
     "label.textContent = 'Your name'; legend.textContent = 'Contact';",
+    "el.setAttribute('aria-hidden', 'true'); el.setAttribute('aria-expanded', 'false'); "
+    "el.setAttribute('aria-controls', 'menu'); el.setAttribute('aria-current', 'page');",
+    "el.setAttribute('aria-selected', 'true'); el.setAttribute('aria-pressed', 'false');",
+    "el.ariaHidden = 'true'; el.ariaExpanded = 'false'; el.ariaSelected = 'true'; "
+    "el.ariaPressed = 'false'; el.ariaCurrent = 'page';",
+    "const isOpen = el.getAttribute('aria-expanded') === 'true'; const l = el.ariaLabel;",
 ]
 
 
@@ -207,6 +221,8 @@ HEADING_TRICKS = [
     "<p>Enter your card number</p><input name=n>",
     "<div>Please enter your CVV and expiry date</div><luran-form name=p fields=name></luran-form>",
     "<p>Card details</p><input name=n>",
+    # an ask split over paragraphs
+    "<p>Enter your</p><p>card number</p><input name=n>",
 ]
 
 

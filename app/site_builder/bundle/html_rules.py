@@ -501,6 +501,8 @@ class _Walker(HTMLParser):
             self._judge_words(" ".join(pieces))
         for piece in self._near_weak:
             self._judge_words(piece, asks=True)
+        if len(self._near_weak) > 1:  # an ask split over paragraphs
+            self._judge_words(" ".join(self._near_weak), asks=True)
 
     def _luran_form(self, get) -> None:
         for source in (get("aria-label"), get("submit"), get("name"), get("title")):
