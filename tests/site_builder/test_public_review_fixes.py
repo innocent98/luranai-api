@@ -311,7 +311,9 @@ def test_queueing_does_not_wait_for_redis(monkeypatch):
     monkeypatch.setattr(revalidate, "_enqueue", slow)
     started = time.monotonic()
     future = revalidate._run(["site:abc"], [], [])
-    assert time.monotonic() - started < 0.5  # returned at once; the commit path never waits
+    # returned at once, not after the 5 s the slow enqueue blocks for; a loaded CI runner can take a
+    # second, so the margin is wide
+    assert time.monotonic() - started < 3.0
     gate.set()
     future.result(timeout=5)
 

@@ -210,8 +210,8 @@ _RESTRICTED: dict[str, str] = {
     "tabindex, aria-* or data-*, and its name must be a literal",
     "createElement": "createElement() needs a literal tag, and not an input, form, frame, script, "
     "link, meta, base, object, embed or style element",
-    "setProperty": "style.setProperty() needs a literal property name (a --custom one, or layout "
-    "and colour: not background, cursor, content, mask, filter...)",
+    "setProperty": "style.setProperty() needs a literal layout or colour property name (not a --custom "
+    "one, background, cursor, content, mask, filter...)",
     "assign": "assign() is only allowed as Object.assign({...}, ...) onto an object literal",
     "fetch": "fetch() may only call a complete literal path that starts with /_luran/ (no + or ${})",
 }
@@ -244,7 +244,7 @@ _WRITE_DENY = frozenset(
 # Builtins the key analysis trusts to return a number. A script may not assign them, declare a name
 # like them (a declared name shadows the builtin and is then judged like any other variable), or
 # write them as a property (`window.Math = ...`).
-_TRUSTED = frozenset({"Math", "Number", "parseInt", "parseFloat", "NaN", "Infinity", "String"})
+_TRUSTED = frozenset({"Math", "Number", "parseInt", "parseFloat", "NaN", "Infinity"})
 _STYLE = "a style property can load a file; only layout and colour properties are allowed"
 # `x.style.<property>` writes and `setProperty('<name>')`: layout, colour and motion, nothing that
 # accepts a url() (background, mask, border-image, list-style, cursor, content, filter, clip-path).
@@ -396,9 +396,8 @@ def _attribute_allowed(name: str) -> bool:
 
 
 def _style_property_ok(name: str) -> bool:
-    """A style property a script may set: a custom property (`--x`) or one on the allowlist."""
-    if name.startswith("--") and len(name) > 2:
-        return True
+    """A style property a script may set: one on the allowlist. A `--custom` property is never set
+    from script (state goes through classes and data-attributes), so it is not on the list."""
     hyphenated = re.sub(r"[A-Z]", lambda m: "-" + m.group(0).lower(), name)
     if hyphenated.startswith("webkit-"):
         hyphenated = "-" + hyphenated
@@ -450,14 +449,6 @@ _PATTERNS = frozenset(
         "spread_element",
     }
 )
-# text set on a --custom property: no function call, escape (a JS `\x28` is `(` at run time), quote,
-# scheme or path, so it cannot become a url() or an image-set() string through var()
-_CUSTOM_TEXT = re.compile(r"[()\\\"'/:;{}<>@]")
-_CUSTOM_MESSAGE = (
-    "a --custom style property may be set to a number, plain text (no brackets, quotes, : or /) or "
-    "String(number): a "
-    "value like url(...) could reach a rule that loads a file"
-)
 _KEY_MESSAGE = (
     "computed property access needs a key that is a number or a plain word, or a let/const/"
     "function-local variable that only ever holds one (x[k] can spell any name at run time)"
@@ -492,7 +483,6 @@ class _Walk:
         self.written_subscripts: dict[int, bool] = {}  # subscript node id -> is on `.style`
         self.keys: list[tuple[Node, bool, object, bool]] = []  # key, written, chain, on style
         self.overwritten: set[str] = set()  # trusted globals the script assigns
-        self.custom_values: list[tuple[Node, object]] = []  # setProperty('--x', value)
 
     def add(self, message: str) -> None:
         self.found[("js-forbidden", message)] = None
@@ -725,9 +715,6 @@ class _Walk:
         elif name == "setProperty":
             if value is not None and _style_property_ok(value):
                 self.approved.add(prop.id)
-                if value.startswith("--") and len(listed) > 1:
-                    # a custom property can carry a url() into a `background: var(--x)` rule
-                    self.custom_values.append((listed[1], chain))
         elif name == "assign":
             if (
                 obj is not None
@@ -933,15 +920,10 @@ class _Walk:
         everything = [b for b in self.declared.values() if not b.tainted]
         numeric = self.fixpoint(everything, lambda b, v, cur: self.binding_ok(v, cur, None))
         plain = self.fixpoint(everything, lambda b, v, cur: self.binding_ok(v, numeric, cur))
-        for value, chain in self.custom_values:
-            if not self.custom_ok(value, chain, numeric, 0):
-                self.add(_CUSTOM_MESSAGE)
         for key, written, chain, on_style in self.keys:
             name = _literal(key)
             if name is not None:
-                if on_style and name.startswith("--"):
-                    self.add("a --custom style property is set with style.setProperty()")
-                elif (
+                if (
                     _refused_key(name)
                     or (written and (name in _WRITE_DENY or name in _TRUSTED))
                     or (on_style and not _style_property_ok(name))
@@ -954,53 +936,6 @@ class _Walk:
                     self.add(_KEY_MESSAGE)
             elif not self.plain(key, chain, numeric, plain, 0):
                 self.add(_KEY_MESSAGE)
-
-    def custom_ok(self, node: Node, chain: object, numeric: set, depth: int) -> bool:  # type: ignore[type-arg]
-        """A value for a --custom property: a number, text with no `(` (so no url()), `String(number)`,
-        or those joined with `+` or in a template."""
-        if depth > _MAX_EXPR_DEPTH:
-            return False
-        kind = node.type
-        if self.numeric(node, chain, numeric, depth):
-            return True
-        if kind == "string":
-            text = _literal(node)
-            return text is not None and _CUSTOM_TEXT.search(text) is None
-        if kind == "template_string":
-            for child in node.children:
-                if child.type == "template_substitution":
-                    inner = child.named_children
-                    if len(inner) != 1 or not self.custom_ok(inner[0], chain, numeric, depth + 1):
-                        return False
-                elif _CUSTOM_TEXT.search(_text(child)):
-                    return False
-            return True
-        if kind == "parenthesized_expression":
-            inner = node.named_children
-            return len(inner) == 1 and self.custom_ok(inner[0], chain, numeric, depth + 1)
-        if kind == "binary_expression":
-            operator = node.child_by_field_name("operator")
-            left = node.child_by_field_name("left")
-            right = node.child_by_field_name("right")
-            return (
-                operator is not None
-                and _text(operator) == "+"
-                and left is not None
-                and right is not None
-                and self.custom_ok(left, chain, numeric, depth + 1)
-                and self.custom_ok(right, chain, numeric, depth + 1)
-            )
-        if kind == "call_expression":
-            function = node.child_by_field_name("function")
-            arguments = node.child_by_field_name("arguments")
-            args = arguments.named_children if arguments is not None else []
-            return (
-                function is not None
-                and self.builtin(function, chain) == "String"
-                and len(args) == 1
-                and self.numeric(args[0], chain, numeric, depth + 1)
-            )
-        return False
 
     def fixpoint(self, candidates, ok) -> set:  # type: ignore[no-untyped-def]
         current = set(candidates)
