@@ -8,6 +8,7 @@ tenant: a site that belongs to someone else is answered exactly like a site that
 
 import copy
 import re
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -63,6 +64,21 @@ def public_url(site: Site) -> str | None:
     if not base or site.status != SiteStatus.PUBLISHED:
         return None
     return f"https://{site.slug}.{base}"
+
+
+@dataclass(frozen=True)
+class _PublishPrecheck:
+    """What a publish found out about the draft before it took the row lock (see `publish`)."""
+
+    draft_id: UUID
+    name: str | None
+    slug: str | None
+    error: SiteError | None
+    checked: Bundle | None
+
+    def matches(self, site: Site, draft: SiteVersion) -> bool:
+        """Still about the same draft, under the same name and address (the identity gate reads both)."""
+        return (self.draft_id, self.name, self.slug) == (draft.id, site.name, site.slug)
 
 
 class SiteService:
@@ -454,12 +470,37 @@ class SiteService:
             message_id=message_id,
         )
 
-    def _restore_bundle(self, site: Site, target: SiteVersion, user_id: UUID | None) -> SiteVersion:
-        """A new head that copies an old bundle (history is never rewritten). The old bundle is
-        checked against TODAY's contract and scan: one stored under looser rules is not brought back.
+    def _precheck_bundle_publish(self, tenant_id: UUID, site_id: UUID) -> "_PublishPrecheck | None":
+        """The checks a publish makes of a chat-built draft, run without the row lock: the identity gate
+        and the scan, as an error to raise or the checked bundle. None for a site with no bundle draft.
         """
+        site = self.get(tenant_id, site_id)
+        if site.draft_version_id is None:
+            return None
+        draft = self.db.get(SiteVersion, site.draft_version_id)
+        if draft is None or draft.site_id != site.id or draft.bundle is None:
+            return None
+        error: SiteError | None = None
+        checked: Bundle | None = None
         try:
-            checked = self._checked_bundle(target.bundle)
+            self.require_clean_bundle_identity(tenant_id, site, draft.bundle)
+            checked = self._checked_bundle(draft.bundle)
+        except SiteError as err:
+            error = err
+        return _PublishPrecheck(draft.id, site.name, site.slug, error, checked)
+
+    def require_scanned_version(self, version: SiteVersion) -> None:
+        """A chat-built version is shown (previewed) only if it passes TODAY's contract and scan: one
+        stored under looser rules is not served. 422 `invalid_bundle` / `unsafe_bundle`. A spec
+        version has nothing to scan here."""
+        if version.bundle is not None:
+            self._checked_bundle(version.bundle)
+
+    def _restorable_bundle(self, target: SiteVersion) -> Bundle:
+        """The old bundle, checked against TODAY's contract and scan: one stored under looser rules is
+        not brought back. Run before the site row is locked (a scan can take a while)."""
+        try:
+            return self._checked_bundle(target.bundle)
         except SiteError as err:
             raise SiteError(
                 422,
@@ -467,6 +508,12 @@ class SiteService:
                 "That version no longer meets the current site rules.",
                 **err.extra,
             ) from err
+
+    def _restore_bundle(
+        self, site: Site, target: SiteVersion, user_id: UUID | None, checked: Bundle
+    ) -> SiteVersion:
+        """A new head that copies an old bundle (history is never rewritten); `checked` is the result of
+        `_restorable_bundle`."""
         return self._insert_bundle_version(
             site,
             checked,
@@ -494,11 +541,15 @@ class SiteService:
             )
         return value
 
-    def _pin_bundle_for_publish(self, site: Site, draft: SiteVersion) -> SiteVersion:
+    def _pin_bundle_for_publish(
+        self, site: Site, draft: SiteVersion, checked: Bundle | None = None
+    ) -> SiteVersion:
         """The version to publish: the draft itself when it already carries the current runtime pin,
         else a new system version copying its bundle with the pin set (history stays immutable; the
-        pin is part of the published version, so it never changes after the setting does)."""
-        checked = self._checked_bundle(draft.bundle)
+        pin is part of the published version, so it never changes after the setting does). `checked`
+        is the draft's bundle when it was already checked (before the row was locked)."""
+        if checked is None:
+            checked = self._checked_bundle(draft.bundle)
         pin = self._parts_hash_for_publish()
         if draft.parts_hash == pin:
             return draft
@@ -584,12 +635,18 @@ class SiteService:
         The old spec is checked against TODAY's contract (and upgraded if it predates the latest
         schema version): a version stored under looser rules cannot be brought back unchecked.
         """
-        site = self.get(tenant_id, site_id, for_update=True)
+        # The scan of an old bundle runs BEFORE the row is locked, then the head is checked again
+        # under the lock (a version is immutable, so what was scanned is still what is restored).
+        site = self.get(tenant_id, site_id)
         target = self.get_version(tenant_id, site_id, version_id)
         if target.id == site.draft_version_id:
             raise SiteError(409, "already_current", "That version is already the current draft.")
-        if target.bundle is not None:
-            return self._restore_bundle(site, target, user_id)
+        checked = self._restorable_bundle(target) if target.bundle is not None else None
+        site = self.get(tenant_id, site_id, for_update=True)
+        if target.id == site.draft_version_id:
+            raise SiteError(409, "already_current", "That version is already the current draft.")
+        if checked is not None:
+            return self._restore_bundle(site, target, user_id, checked)
         spec, errors = migrated_spec(target.spec)
         if errors:
             raise SiteError(
@@ -614,14 +671,27 @@ class SiteService:
         """Point the draft at an existing version of this site (undo and redo). No version is
         written: history stays as it was. `expected_current` makes it safe against a concurrent
         edit: the move happens only if the draft is still the version the caller saw."""
-        site = self.get(tenant_id, site_id, for_update=True)
-        if site.draft_version_id != expected_current:
-            raise SiteError(
+        stale = SiteError(
+            409,
+            "stale_draft",
+            "The site changed since you loaded it. Reload and try again.",
+        )
+
+        def stale_for(row: Site) -> SiteError | None:
+            if row.draft_version_id == expected_current:
+                return None
+            return SiteError(
                 409,
-                "stale_draft",
+                stale.code,
                 "The site changed since you loaded it. Reload and try again.",
-                current_version_id=str(site.draft_version_id) if site.draft_version_id else None,
+                current_version_id=str(row.draft_version_id) if row.draft_version_id else None,
             )
+
+        # The target is checked (a bundle is scanned) BEFORE the row is locked; the stale check is
+        # made again under the lock, and only the move itself happens inside it.
+        site = self.get(tenant_id, site_id)
+        if (err := stale_for(site)) is not None:
+            raise err
         target = self.get_version(tenant_id, site_id, target_id)
         if target.bundle is not None:
             _spec, errors = None, self._bundle_problems(target.bundle)
@@ -629,6 +699,9 @@ class SiteService:
         else:
             _spec, errors = migrated_spec(target.spec)
             current = not errors and int(target.schema_version) == LATEST_SCHEMA_VERSION
+        site = self.get(tenant_id, site_id, for_update=True)
+        if (err := stale_for(site)) is not None:
+            raise err
         if not current:
             raise SiteError(
                 422,
@@ -653,7 +726,12 @@ class SiteService:
 
         `expected_version_id` is the draft a pre-publish check (the QA gate) looked at: if the draft
         changed in between, nothing is published (409 `draft_changed`), so an unchecked draft can
-        never go live on the strength of another one's verdict."""
+        never go live on the strength of another one's verdict.
+
+        A chat-built draft is scanned and read by the identity gate BEFORE the site row is locked (both
+        can take a while); under the lock the draft and the site's name and address are compared with
+        what was checked, and a change means the checks run again."""
+        precheck = self._precheck_bundle_publish(tenant_id, site_id)
         site = self.get(tenant_id, site_id, for_update=True)
         if site.status == SiteStatus.SUSPENDED:
             raise SiteError(
@@ -675,8 +753,14 @@ class SiteService:
         if draft.bundle is not None:
             # A chat-built site: re-checked against today's contract and scan, then pinned to the
             # parts runtime the renderer image ships (see `_pin_bundle_for_publish`).
-            self.require_clean_bundle_identity(tenant_id, site, draft.bundle)
-            draft = self._pin_bundle_for_publish(site, draft)
+            checked = None
+            if precheck is not None and precheck.matches(site, draft):
+                if precheck.error is not None:
+                    raise precheck.error
+                checked = precheck.checked
+            else:
+                self.require_clean_bundle_identity(tenant_id, site, draft.bundle)
+            draft = self._pin_bundle_for_publish(site, draft, checked)
         else:
             # Re-checked against the CURRENT rules: a draft stored under older or looser rules (or an
             # older schema version) never goes live unchecked.

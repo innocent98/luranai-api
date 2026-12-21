@@ -412,6 +412,7 @@ def mint_preview_token(
     account_state.require_active(db, user.tenant_id, user.id)
     entitlements.require("site_publish")
     service.require_clean_version_identity(user.tenant_id, site, version)
+    service.require_scanned_version(version)  # a version stored under looser rules is not shown
     minted = preview.mint(site, version_id, body.path)
     return {"data": {**minted, "version_id": str(version_id)}}
 

@@ -128,19 +128,43 @@ def css_texts(css: str) -> list[str]:
 
 _DRAWN_CAP = 300  # characters kept beside the element: only text next to it can join with it
 _VAR_DEPTH = 6
+_VAR_STEPS = 20_000  # tokens read, in all, to work out every `content` of one stylesheet
+_VAR_CHARS = 400_000  # characters produced, in all
+_EXTRA_BLOCKS = 3000  # candidate readings added for one section
 
 
-def _content_text(tokens: list[_Token], custom: dict[str, list[_Token]], depth: int = 0) -> str:
+class _Budget:
+    """One allowance shared by every `content` and `var()` of a stylesheet, so a chain of custom
+    properties that expands into itself cannot run for long, however it is built (empty values cost
+    steps too). When it is spent the rest of the stylesheet's drawn text is not joined (the text on
+    its own is still read by `css_texts`)."""
+
+    def __init__(self) -> None:
+        self.steps = _VAR_STEPS
+        self.chars = _VAR_CHARS
+
+    def spend(self, steps: int = 1, chars: int = 0) -> bool:
+        self.steps -= steps
+        self.chars -= chars
+        return self.steps > 0 and self.chars > 0
+
+
+def _content_text(
+    tokens: list[_Token], custom: dict[str, list[_Token]], budget: _Budget, depth: int = 0
+) -> str:
     """The text of a `content:` value (or of a custom property's value): its strings in order, each
-    `var(--x)` resolved through the custom properties (or its fallback), to a bounded depth."""
+    `var(--x)` resolved through the custom properties (or its fallback), to a bounded depth and within
+    the shared budget."""
     out: list[str] = []
-    size = 0
     i = 0
-    while i < len(tokens) and size < 4 * _DRAWN_CAP:
+    while i < len(tokens):
         token = tokens[i]
-        piece = ""
+        if not budget.spend():
+            break
         if token.kind == "string":
-            piece = token.value
+            out.append(token.value)
+            if not budget.spend(0, len(token.value)):
+                break
         elif token.kind == "func" and token.value == "var":
             name = tokens[i + 1].value if i + 1 < len(tokens) else ""
             depth_in, j = 1, i + 1
@@ -154,19 +178,15 @@ def _content_text(tokens: list[_Token], custom: dict[str, list[_Token]], depth: 
                 elif depth_in == 1 and inner.kind == "string":
                     fallback.append(inner)
                 j += 1
-            if depth < _VAR_DEPTH:
-                piece = _content_text(custom.get(name, fallback), custom, depth + 1)
+            if depth < _VAR_DEPTH and budget.spend(5):
+                out.append(_content_text(custom.get(name, fallback), custom, budget, depth + 1))
             i = j
-            out.append(piece)
-            size += len(piece)
             continue
-        out.append(piece)
-        size += len(piece)
         i += 1
     return "".join(out)
 
 
-def pseudo_texts(css: str) -> dict[str, tuple[str, str]]:
+def pseudo_texts(css: str) -> dict[str, list[tuple[str, str]]]:
     """{`.class` | `#id` | `tag` | `*`: (text drawn before, text drawn after)} for `::before` and
     `::after` rules with a `content` of strings (and `var()`s). The last simple selector before the
     pseudo-element names the element, skipping pseudo-classes (`.a:hover::before`); a selector that
@@ -184,7 +204,8 @@ def pseudo_texts(css: str) -> dict[str, tuple[str, str]]:
                     value.append(tokens[j])
                     j += 1
                 custom[token.value] = value
-    out: dict[str, list[str]] = {}
+    out: dict[str, list[tuple[str, str]]] = {}
+    budget = _Budget()
     selector: list[_Token] = []
     stack: list[tuple[list[_Token], list[_Token]]] = []  # (selector, body) of each open block
     for token in tokens:
@@ -195,7 +216,7 @@ def pseudo_texts(css: str) -> dict[str, tuple[str, str]]:
         if token.kind == "punct" and token.value == "}":
             if stack:
                 head, body = stack.pop()
-                _record_pseudo(head, body, custom, out)
+                _record_pseudo(head, body, custom, out, budget)
             selector = []
             continue
         if stack:
@@ -205,15 +226,16 @@ def pseudo_texts(css: str) -> dict[str, tuple[str, str]]:
         else:
             selector.append(token)
     for head, body in stack:  # blocks left open at the end of the stylesheet
-        _record_pseudo(head, body, custom, out)
-    return {key: (pair[0], pair[1]) for key, pair in out.items()}
+        _record_pseudo(head, body, custom, out, budget)
+    return out
 
 
 def _record_pseudo(
     selector: list[_Token],
     body: list[_Token],
     custom: dict[str, list[_Token]],
-    out: dict[str, list[str]],
+    out: dict[str, list[tuple[str, str]]],
+    budget: _Budget,
 ) -> None:
     content: list[_Token] | None = None
     for i, token in enumerate(body):
@@ -226,7 +248,7 @@ def _record_pseudo(
                     j += 1
     if content is None:
         return
-    text = _content_text(content, custom)
+    text = _content_text(content, custom, budget)
     if not text:
         return
     group: list[_Token] = []
@@ -238,7 +260,7 @@ def _record_pseudo(
             group.append(token)
 
 
-def _pseudo_target(group: list[_Token], text: str, out: dict[str, list[str]]) -> None:
+def _pseudo_target(group: list[_Token], text: str, out: dict[str, list[tuple[str, str]]]) -> None:
     for i, token in enumerate(group):
         if (
             token.kind == "ident"
@@ -255,11 +277,15 @@ def _pseudo_target(group: list[_Token], text: str, out: dict[str, list[str]]) ->
                 name = head[-1].value.lower()
                 prefix = head[-2].value if len(head) > 1 and head[-2].value in (".", "#") else ""
                 key = f"{prefix}{name}"
-            pair = out.setdefault(key, ["", ""])
-            if token.value == "before":  # the end of it is what sits next to the element
-                pair[0] = (pair[0] + text)[-_DRAWN_CAP:]
-            else:  # the start of it is
-                pair[1] = (pair[1] + text)[:_DRAWN_CAP]
+            # one pair per rule, each capped on its own: the end of a `::before` text and the start of an
+            # `::after` text are the parts that sit next to the element
+            if token.value == "before":
+                pair = (text[-_DRAWN_CAP:], "")
+            else:
+                pair = ("", text[:_DRAWN_CAP])
+            candidates = out.setdefault(key, [])
+            if pair not in candidates:
+                candidates.append(pair)
             return
 
 
@@ -339,9 +365,11 @@ class _Reader(HTMLParser):
         drop_hidden: bool = False,
         hidden: tuple[frozenset[str], frozenset[str]] = (frozenset(), frozenset()),
         drop_short: int = 0,
-        pseudo: dict[str, tuple[str, str]] | None = None,
+        pseudo: dict[str, list[tuple[str, str]]] | None = None,
     ) -> None:
         super().__init__(convert_charrefs=True)
+        self._watching: list[list[str]] = []
+        self._extras = _EXTRA_BLOCKS
         self._drop_short = drop_short
         self._pseudo = pseudo or {}
         self._marks: list[tuple[str, int]] = []
@@ -351,7 +379,8 @@ class _Reader(HTMLParser):
         self._skip = 0
         self._drop_hidden = drop_hidden
         self._hidden = 0
-        self._open: list[tuple[str, bool, str]] = []  # (tag, hidden, text drawn after it)
+        # (tag, hidden, text drawn after it, the stylesheet's rules for it, its own text so far)
+        self._open: list[tuple[str, bool, str, list[tuple[str, str]], list[str] | None]] = []
 
     def _flush(self) -> None:
         text = _clean("".join(self._buf))
@@ -372,29 +401,48 @@ class _Reader(HTMLParser):
         shown = self._hidden == 0 and not hidden
         if shown:
             self._attribute_texts(tag, attrs)
-        before, after = self._drawn(tag, attrs) if shown else ("", "")
+        before, after, rules = self._drawn(tag, attrs) if shown else ("", "", [])
         if before:
             self._buf.append(before)
         if self._drop_short and push and tag in _INLINE and tag not in _VOID:
             self._marks.append((tag, len(self._buf)))
         if push and tag not in _VOID:
-            self._open.append((tag, hidden, after))
+            watch: list[str] | None = [] if rules else None
+            if watch is not None:
+                self._watching.append(watch)
+            self._open.append((tag, hidden, after, rules, watch))
             self._hidden += hidden
         elif after:
             self._buf.append(after)
 
-    def _drawn(self, tag: str, attrs: list[tuple[str, str | None]]) -> tuple[str, str]:
-        """The text the stylesheet draws before and after this element (`::before`, `::after`)."""
+    def _drawn(
+        self, tag: str, attrs: list[tuple[str, str | None]]
+    ) -> tuple[str, str, list[tuple[str, str]]]:
+        """The text the stylesheet draws before and after this element (`::before`, `::after`), all
+        rules together, and the rules one by one (each is also tried alone: see `_alone`)."""
         if not self._pseudo:
-            return "", ""
+            return "", "", []
         keys = ["*", tag]
         for name, value in attrs:
             if name == "class" and value:
                 keys += [f".{c}" for c in value.lower().split()]
             elif name == "id" and value:
                 keys.append(f"#{value.strip().lower()}")
-        pairs = [self._pseudo[k] for k in keys if k in self._pseudo]
-        return "".join(p[0] for p in pairs), "".join(p[1] for p in pairs)
+        pairs = [pair for k in keys for pair in self._pseudo.get(k, [])]
+        return "".join(p[0] for p in pairs), "".join(p[1] for p in pairs), pairs
+
+    def _alone(self, own: list[str], rules: list[tuple[str, str]]) -> None:
+        """Each rule's drawn text with the element's own text, one at a time: rules for the same
+        element that pile up cannot push the one that matters away from it."""
+        text = _clean("".join(own)[:2000])
+        for before, after in rules:
+            for candidate in (before + text, text + after, before + text + after):
+                if self._extras <= 0:
+                    return
+                self._extras -= 1
+                cleaned = _clean(candidate)
+                if cleaned:
+                    self.blocks.append(cleaned)
 
     def _is_hidden(self, tag: str, attrs: list[tuple[str, str | None]]) -> bool:
         if tag in _ANNOTATIONS:
@@ -432,10 +480,14 @@ class _Reader(HTMLParser):
     def handle_endtag(self, tag: str) -> None:
         if tag in _SKIP_TEXT and self._skip:
             self._skip -= 1
-        if any(name == tag for name, _, _ in self._open):
+        if any(entry[0] == tag for entry in self._open):
             while self._open:
-                name, hidden, after = self._open.pop()
+                name, hidden, after, rules, watch = self._open.pop()
                 self._hidden -= hidden
+                if watch is not None:
+                    self._watching.remove(watch)
+                    if not self._hidden:
+                        self._alone(watch, rules)
                 if after and not self._hidden:
                     self._buf.append(after)
                 if name == tag:
@@ -459,6 +511,8 @@ class _Reader(HTMLParser):
     def handle_data(self, data: str) -> None:
         if not self._skip and not self._hidden:
             self._buf.append(data)
+            for watch in self._watching:
+                watch.append(data)
 
     def close(self) -> None:
         super().close()
@@ -493,7 +547,7 @@ def _blocks_of(
 def visible_texts(
     markup: str,
     hidden: tuple[frozenset[str], frozenset[str]] = (frozenset(), frozenset()),
-    pseudo: dict[str, tuple[str, str]] | None = None,
+    pseudo: dict[str, list[tuple[str, str]]] | None = None,
 ) -> list[str]:
     """The distinct text blocks of a section, in order (attribute texts included). `hidden` is
     `hidden_selectors(stylesheet)`: classes and ids the stylesheet hides; `pseudo` is

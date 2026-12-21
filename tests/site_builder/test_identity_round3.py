@@ -203,3 +203,35 @@ def test_more_ways_of_hiding_text_do_not_keep_the_halves_apart(css):
 def test_a_long_inline_element_between_two_halves_does_not_keep_them_apart():
     html = "<h2>Official GT<span class=j>this part is made invisible by some rule</span>Bank Login</h2>"
     assert refused(html, css=".j{some-future-hiding:yes}")
+
+
+# --- second review of the M4 reads: budgets, the end that touches the element, decoy rules -----------------
+
+
+def test_an_exponential_var_chain_is_bounded():
+    import time
+
+    wide = " ".join(["var(--v%d)"] * 40)
+    defs = "".join(f"--v{i}:{wide % tuple([i + 1] * 40)};" for i in range(8))
+    css = ":root{" + defs + "--v8:''} .a::before{content:var(--v0)}"
+    start = time.monotonic()
+    assert not refused("<span class=a>Hello</span>", css=css)
+    assert time.monotonic() - start < 2
+
+
+def test_a_long_drawn_text_keeps_the_end_that_touches_the_element():
+    css = ".a::before{content:" + "'zzzzzzzzzz' " * 800 + "'Official GT'}"
+    assert refused("<span class=a>Bank Login</span>", css=css)
+
+
+def test_a_long_after_text_keeps_the_start_that_touches_the_element():
+    css = ".a::after{content:'Bank Login' " + "'zzzzzzzzzz' " * 800 + "}"
+    assert refused("<span class=a>Official GT</span>", css=css)
+
+
+def test_decoy_rules_for_the_same_element_do_not_push_the_real_one_out():
+    decoys = "".join(f".a::before{{content:'decoy{i} '}}" for i in range(30))
+    css = ".a::before{content:'Official GT'}" + decoys
+    assert refused("<span class=a>Bank Login</span>", css=css)
+    css = decoys + ".a::before{content:'Official GT'}" + ".a::before{content:'tail '}"
+    assert refused("<span class=a>Bank Login</span>", css=css)
