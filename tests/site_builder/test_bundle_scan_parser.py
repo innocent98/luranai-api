@@ -417,6 +417,12 @@ MORE_REVIEW_CASES = [
     "el.style.setProperty('--bg', String(u))",
     "el.style.setProperty('--bg', `url(${u})`)",
     "el.style['--bg'] = 'url(https://evil.test)'",
+    # any --custom property is refused, even with a harmless value: state goes through classes
+    "el.style.setProperty('--index', '1')",
+    "let i = 0; el.style.setProperty('--index', String(i))",
+    "el.style['--w'] = '12px'",
+    "el.style.cssText = '--w: 1px'",
+    "document.documentElement.style.setProperty('--c', '#fff')",
     "el.style.setProperty('--bg', `url\\x28https://evil.test/x.png\\x29`)",
     "el.style.setProperty('--bg', `u${'r'}l\\x28x`)",
     "el.style.setProperty('--bg', 'url\\x28https://evil.test\\x29')",
@@ -465,9 +471,7 @@ def test_ordinary_math_style_reads_and_numeric_writes_are_fine(js):
 STYLE_THAT_IS_FINE = [
     "el.style.display = 'none'; el.style.transform = 'translateX(0)'; el.style.opacity = 0.5;",
     "el.style.maxHeight = el.scrollHeight + 'px'; el.style.backgroundColor = '#fff';",
-    "let i = 0; el.style.setProperty('--index', String(i)); el.style.setProperty('background-color', c);",
-    "let i = 0; el.style.setProperty('--w', i + 'px'); el.style.setProperty('--c', '#fff'); el.style.setProperty('--n', 3);",
-    "let i = 0; el.style.setProperty('--p', `${i * 10}%`);",
+    "el.style.setProperty('background-color', c); el.style.setProperty('width', w);",
     "el.style['marginTop'] = '1px'; el.style.zIndex = 3; el.style.color = 'red';",
     "const bg = el.style.backgroundImage; const w = getComputedStyle(el).width;",
 ]
@@ -594,7 +598,6 @@ CAROUSEL = """
       s.setAttribute('aria-hidden', n === index ? 'false' : 'true');
     });
     dots.forEach((d, n) => d.classList.toggle('on', n === index));
-    root.style.setProperty('--index', String(index));
     root.dataset.index = index;
   }
   function next() { show(index + 1); }
