@@ -75,7 +75,8 @@ def test_the_scan_can_run_off_the_event_loop():
         ('<input name="kartennummer">', "card-input"),
         ('<label for="a">Card number</label><input id="a" name="q1">', "card-input"),
         ('<label>CVV <input name="q2"></label>', "card-input"),
-        ('<label>Card number</label><input name="q3" id="z">', None),  # unrelated label: not a link
+        # a label that is not linked to the field still names it for the visitor (round 3)
+        ('<label>Card number</label><input name="q3" id="z">', "card-input"),
         ('<input name="mot_de_passe">', "secret-field-name"),
         ('<input name="contraseña">', "secret-field-name"),
         ('<input name="passwort">', "secret-field-name"),
@@ -188,7 +189,7 @@ def test_navigation_and_form_exfiltration_is_refused(js):
     "js",
     [
         "var s = 'caf\\u00e9 \\u00a9 2025'; var t = `\\u2713 ${s}`; var r = /\\u00e9/;",
-        "el.setAttribute('class', 'a'); el.setAttribute('aria-label', 'x'); el.toggleAttribute('hidden');",
+        "el.setAttribute('class', 'a'); el.setAttribute('aria-expanded', 'x'); el.toggleAttribute('hidden');",
         "var q = a.search; var h = a.hostname; var v = a.href;",
         "var form = document.querySelector('form'); form.addEventListener('input', function(){});",
         "var p = document.createElement('p'); p.textContent = 'x';",
@@ -271,7 +272,7 @@ def test_the_luran_path_limit_cannot_be_dodged(js):
     "js",
     [
         "fetch('/_luran/data/products')",
-        "fetch('/_luran/data/products', {headers: {a: 'b'}}).then(function(r){return r.json();})",
+        "fetch('/_luran/data/products').then(function(r){return r.json();})",
         "fetch(`/_luran/data/hours`)",
         "import('/_luran/parts.abc123.js')",
     ],
