@@ -27,14 +27,20 @@ from app.site_builder.usage import (
     month_bounds,
 )
 
-_FEATURE_FOR_KIND = {SiteJobKind.GENERATE: "site_generations", SiteJobKind.EDIT: "site_edits"}
+_FEATURE_FOR_KIND = {
+    SiteJobKind.GENERATE: "site_generations",
+    SiteJobKind.EDIT: "site_edits",
+    SiteJobKind.IMAGE: "site_ai_images",
+}
 _LIMIT_CODE = {
     SiteJobKind.GENERATE: "generation_limit_reached",
     SiteJobKind.EDIT: "edit_limit_reached",
+    SiteJobKind.IMAGE: "ai_image_limit_reached",
 }
 _LIMIT_TEXT = {
     SiteJobKind.GENERATE: "You have used all of this month's website generations on your plan.",
     SiteJobKind.EDIT: "You have used all of this month's AI website edits on your plan.",
+    SiteJobKind.IMAGE: "You have used all of this month's generated pictures on your plan.",
 }
 
 

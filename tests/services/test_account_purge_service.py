@@ -54,6 +54,7 @@ from app.db.models.kb_writer_usage import KbWriterUsage
 from app.db.models.knowledge import KnowledgeChunk, KnowledgeSource, SourceType
 from app.db.models.lead import Lead
 from app.db.models.meeting import Meeting
+from app.db.models.site_chat import ChatRole, SiteBrief, SiteMessage, SiteThread
 from app.db.models.site_collection import SiteCollection, SiteEntry
 from app.db.models.site_commerce import (
     OrderStatus,
@@ -1122,6 +1123,16 @@ def _seed_every_tenant_scoped_table(db_session, tenant: Tenant, agent: User) -> 
         SiteReport(site_id=site.id, tenant_id=tenant.id, reason=ReportReason.SPAM),
         "site_reports",
     )
+    thread = _add(
+        SiteThread(site_id=site.id, tenant_id=tenant.id, title="Purge chat"), "site_threads"
+    )
+    _add(
+        SiteMessage(
+            thread_id=thread.id, tenant_id=tenant.id, role=ChatRole.USER, text="make it blue"
+        ),
+        "site_messages",
+    )
+    _add(SiteBrief(site_id=site.id, tenant_id=tenant.id, text="A bakery."), "site_briefs")
     collection = _add(
         SiteCollection(
             tenant_id=tenant.id,

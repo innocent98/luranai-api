@@ -214,6 +214,12 @@ class TenantCapabilitiesBase(BaseModel):
     max_site_edits_per_month: int | None = Field(
         default=None, ge=0, description="AI site edits per month; null = unlimited"
     )
+    max_site_credits_per_month: int | None = Field(
+        default=None, ge=0, description="Website-builder credits per month; null = unlimited"
+    )
+    max_site_ai_images_per_month: int | None = Field(
+        default=None, ge=0, description="AI website pictures per month; null = unlimited"
+    )
     can_publish_site: bool = Field(default=False, description="May publish a site (plan-driven)")
     can_use_custom_domain: bool = Field(
         default=False, description="May attach a custom domain (plan-driven)"
@@ -337,6 +343,8 @@ class TenantCapabilitiesUpdate(BaseModel):
     max_sites: int | None = Field(None, ge=0)
     max_site_generations_per_month: int | None = Field(None, ge=0)
     max_site_edits_per_month: int | None = Field(None, ge=0)
+    max_site_credits_per_month: int | None = Field(None, ge=0)
+    max_site_ai_images_per_month: int | None = Field(None, ge=0)
     can_publish_site: bool | None = None
     can_use_custom_domain: bool | None = None
     can_export_site: bool | None = None

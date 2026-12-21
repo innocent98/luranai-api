@@ -46,6 +46,9 @@ def _plan(**kwargs: Any) -> dict[str, Any]:
 # but cannot publish; Lite 1 site, Professional 3, Growth 10. The monthly allowances are generous
 # (an edit costs about $0.0005, a generation about $0.0035): they exist for abuse control, not margin.
 # `can_export_site` is off everywhere until code export ships (Release 2).
+# Chat-first builder (2026-12-21): `max_site_credits_per_month` (credit = measured model cost /
+# SITE_CREDIT_USD) and `max_site_ai_images_per_month` are PROVISIONAL numbers, set so the limits can be
+# built and tested; the owner decides the real allowances after the model comparison (open item 1).
 
 # Capability values only. Marketing fields (display name, price, extras) follow in PLAN_CATALOG.
 _CAPABILITIES: dict[str, dict[str, Any]] = {
@@ -81,6 +84,8 @@ _CAPABILITIES: dict[str, dict[str, Any]] = {
         max_sites=1,
         max_site_generations_per_month=3,
         max_site_edits_per_month=30,
+        max_site_credits_per_month=100,
+        max_site_ai_images_per_month=0,
         can_publish_site=False,
         can_use_custom_domain=False,
         can_export_site=False,
@@ -115,6 +120,8 @@ _CAPABILITIES: dict[str, dict[str, Any]] = {
         max_sites=1,
         max_site_generations_per_month=5,
         max_site_edits_per_month=60,
+        max_site_credits_per_month=200,
+        max_site_ai_images_per_month=2,
         can_publish_site=False,
         can_use_custom_domain=False,
         can_export_site=False,
@@ -149,6 +156,8 @@ _CAPABILITIES: dict[str, dict[str, Any]] = {
         max_sites=1,
         max_site_generations_per_month=10,
         max_site_edits_per_month=300,
+        max_site_credits_per_month=500,
+        max_site_ai_images_per_month=10,
         can_publish_site=True,
         can_use_custom_domain=False,
         can_export_site=False,
@@ -183,6 +192,8 @@ _CAPABILITIES: dict[str, dict[str, Any]] = {
         max_sites=3,
         max_site_generations_per_month=30,
         max_site_edits_per_month=1000,
+        max_site_credits_per_month=2000,
+        max_site_ai_images_per_month=40,
         can_publish_site=True,
         can_use_custom_domain=True,
         can_export_site=False,
@@ -217,6 +228,8 @@ _CAPABILITIES: dict[str, dict[str, Any]] = {
         max_sites=10,
         max_site_generations_per_month=100,
         max_site_edits_per_month=3000,
+        max_site_credits_per_month=6000,
+        max_site_ai_images_per_month=150,
         can_publish_site=True,
         can_use_custom_domain=True,
         can_export_site=False,
@@ -251,6 +264,8 @@ _CAPABILITIES: dict[str, dict[str, Any]] = {
         max_sites=None,
         max_site_generations_per_month=None,
         max_site_edits_per_month=None,
+        max_site_credits_per_month=None,
+        max_site_ai_images_per_month=None,
         can_publish_site=True,
         can_use_custom_domain=True,
         can_export_site=False,

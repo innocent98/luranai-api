@@ -645,6 +645,8 @@ class TenantCapabilities(Base, UUIDMixin, TimestampMixin):
         nullable=True,
         comment="AI site generations per calendar month; plan-driven, null = unlimited",
     )
+    max_site_credits_per_month: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    max_site_ai_images_per_month: Mapped[int | None] = mapped_column(Integer, nullable=True)
     max_site_edits_per_month: Mapped[int | None] = mapped_column(
         Integer,
         nullable=True,

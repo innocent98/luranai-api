@@ -33,7 +33,8 @@ _FR_MIGRATION = _MIGRATION.replace("ent10_plan_entitlements.py", "fr10_free_tier
 _SB_MIGRATION = _MIGRATION.replace(
     "ent10_plan_entitlements.py", "sb20_site_builder_entitlements.py"
 )
-# Columns sb20 added after fr10 froze the Free row.
+_CHAT_MIGRATION = _MIGRATION.replace("ent10_plan_entitlements.py", "sb27_site_chat.py")
+# Columns sb20 and sb27 added after fr10 froze the Free row.
 _SITE_FIELDS = (
     "max_sites",
     "max_site_generations_per_month",
@@ -41,6 +42,8 @@ _SITE_FIELDS = (
     "can_publish_site",
     "can_use_custom_domain",
     "can_export_site",
+    "max_site_credits_per_month",
+    "max_site_ai_images_per_month",
 )
 
 
@@ -263,6 +266,18 @@ def test_sb20_froze_the_site_builder_numbers_of_the_catalog():
             row["can_use_custom_domain"],
         ) == (sites, gens, edits, publish, domain), tier
         assert row["can_export_site"] is False, tier  # export is a later release, off everywhere
+
+
+def test_sb27_froze_the_site_chat_allowances_of_the_catalog():
+    """sb27 carries its own copy of the (provisional) credit and picture numbers."""
+    sb27 = _load(_CHAT_MIGRATION, "sb27")
+    rows = {r["tier"]: r for r in build_plan_rows()}
+    assert set(sb27.LIMITS) == set(rows)
+    for tier, (credits, images) in sb27.LIMITS.items():
+        assert (
+            rows[tier]["max_site_credits_per_month"],
+            rows[tier]["max_site_ai_images_per_month"],
+        ) == (credits, images), tier
 
 
 def test_wa30_froze_the_whatsapp_flag_and_feature_lines_of_the_catalog():

@@ -208,6 +208,9 @@ def test_min_tier_is_the_lowest_tier_from_which_the_feature_stays_included(db_se
         "site_publish": "lite",
         "custom_domain": "professional",
         "site_export": None,
+        # Chat builder allowances: every tier has credits; Free has no AI pictures (limit 0).
+        "site_credits": "free",
+        "site_ai_images": "lite",
     }
     assert {key: min_tier_for(db_session, key) for key in FEATURES} == expected
 

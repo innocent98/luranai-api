@@ -130,6 +130,16 @@ class SubscriptionPlan(Base, UUIDMixin, TimestampMixin):
     max_site_generations_per_month: Mapped[int | None] = mapped_column(Integer, nullable=True)
     max_site_edits_per_month: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # Free and Trial generate and preview a draft but cannot put a site on the public internet.
+    max_site_credits_per_month: Mapped[int | None] = mapped_column(
+        Integer,
+        nullable=True,
+        comment="Website-builder credits per calendar month (measured model cost); null = unlimited",
+    )
+    max_site_ai_images_per_month: Mapped[int | None] = mapped_column(
+        Integer,
+        nullable=True,
+        comment="AI-generated website pictures per calendar month; null = unlimited",
+    )
     can_publish_site: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false"
     )
