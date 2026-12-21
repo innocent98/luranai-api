@@ -50,6 +50,14 @@ from uuid import UUID
 
 from app.core.config import settings
 from app.site_builder._confusables import CONFUSABLES
+from app.site_builder.bundle.text import (
+    css_texts,
+    hidden_selectors,
+    js_texts,
+    pseudo_texts,
+    TooComplexToRead,
+    visible_texts,
+)
 
 MAX_TEXT = 1000  # texts up to this long are cached whole; longer ones are scanned uncached
 MAX_SCANNED = 20_000  # characters scanned per text (every schema field is far shorter)
@@ -117,6 +125,15 @@ EXTRA_WORDS = (
     pin otp bvn reactivate
     """.split()
     )
+)  # fmt: skip
+# Within a few words of a bank, payment service or regulator (not just beside it): "Login to GTBank",
+# "Sign in to your Paystack account". Strong words only: "refund", "secure", "account" or "tracking"
+# are ordinary in "pay to our GTBank account", "secure checkout by Paystack", "refunds via Paystack".
+NEAR_DISTANCE = 4
+NEAR_WORDS = frozenset("login logon signin verify verification portal".split())
+NEAR_PAIRS = frozenset(
+    {("sign", "in"), ("log", "in"), ("sign", "on"), ("log", "on")}
+    | {(a, "banking") for a in ("internet", "online", "mobile", "digital")}
 )  # fmt: skip
 # BVN / OTP style words that, with a financial brand anywhere in the site, read as phishing.
 SITE_WORDS = frozenset("bvn otp pin reactivate reactivation unblock".split())
@@ -252,6 +269,8 @@ _BEFORE = {_canon(w) for w in BEFORE_WORDS}
 _LEAD_AFTER = {_canon(w) for w in LEAD_AFTER_WORDS}
 _BARE = {_canon(w) for w in BARE_WORDS}
 _SITE = {_canon(w) for w in SITE_WORDS}
+_NEAR = {_canon(w) for w in NEAR_WORDS}
+_NEAR_PAIRS = {(_canon(a), _canon(b)) for a, b in NEAR_PAIRS}
 _PIECES: set[str] = (
     {_canon(w) for w in EXTRA_WORDS}
     | {_CANON[b] for b in _DISGUISABLE}
@@ -329,6 +348,19 @@ def _is_bare(tokens: list[str], occ: _Occurrence) -> bool:
     return all(w in _BARE for w in tokens[: occ.start] + tokens[occ.end :])
 
 
+def _near_login(tokens: list[str], occ: _Occurrence) -> bool:
+    """A sign-in or verification word (or "internet banking") within `NEAR_DISTANCE` words of a brand."""
+    for window in (
+        tokens[max(0, occ.start - NEAR_DISTANCE) : occ.start],
+        tokens[occ.end : occ.end + NEAR_DISTANCE],
+    ):
+        if any(word in _NEAR for word in window):
+            return True
+        if any(pair in _NEAR_PAIRS for pair in zip(window, window[1:], strict=False)):
+            return True
+    return False
+
+
 def _occurrence_hit(tokens: list[str], occ: _Occurrence, lead: bool) -> bool:
     kind = _CLASS[occ.brand]
     before = tokens[occ.start - 1] if occ.start > 0 else None
@@ -336,6 +368,8 @@ def _occurrence_hit(tokens: list[str], occ: _Occurrence, lead: bool) -> bool:
     if before in _BEFORE:
         return True
     if after is not None and (after in _AFTER or (kind == _G and after in _AFTER_GOV)):
+        return True
+    if occ.brand in FINANCIAL and _near_login(tokens, occ):
         return True
     if lead:
         if kind in (_D, _G) and _is_bare(tokens, occ):
@@ -415,6 +449,8 @@ class BrandHit:
 
 
 UNUSUAL_CHARACTERS = "hidden or mixed-alphabet characters"
+TOO_COMPLEX = "too complex to check"
+_TOO_COMPLEX_TEXT = "\x00too complex to check"  # stands in for a page the reader gave up on
 
 
 def exempt(tenant_id: UUID | str | None) -> bool:
@@ -441,6 +477,9 @@ def check_fields(
     site_words = False
     for where, text in fields.items():
         if not isinstance(text, str) or not text:
+            continue
+        if text == _TOO_COMPLEX_TEXT:
+            hits.append(BrandHit(where, TOO_COMPLEX))
             continue
         if unsafe_text(text):
             hits.append(BrandHit(where, UNUSUAL_CHARACTERS))
@@ -503,6 +542,113 @@ def identity_texts_of_spec(spec: dict[str, Any]) -> tuple[dict[str, str | None],
     return out, lead
 
 
+_MAX_BUNDLE_FIELDS = 3000
+_MAX_STYLESHEET_FIELDS = 500
+
+
+def identity_texts_of_bundle(
+    bundle: dict[str, Any], *, site_name: str | None, slug: str | None
+) -> tuple[dict[str, str | None], set[str]]:
+    """What a chat-built site says, and which of it says WHO the site is.
+
+    A bundle has no separate identity fields, so the site's name and address come from the site row;
+    the meta title and the page addresses lead too. Unlike a spec, a bundle's body copy is free text,
+    so every section's visible text is read: each block on its own (like a spec's headings), so a
+    brand mentioned as a channel ("Order on WhatsApp") passes and a borrowed identity ("Official
+    GTBank Login") does not. Past `_MAX_BUNDLE_FIELDS` blocks the rest is read in one text: a long
+    page cannot push a brand out of reach."""
+    meta = bundle.get("meta") or {}
+    css = bundle.get("css") if isinstance(bundle.get("css"), str) else ""
+    hidden = hidden_selectors(css)
+    complex_page = False
+    try:
+        pseudo = pseudo_texts(css)
+    except TooComplexToRead:
+        pseudo, complex_page = {}, True
+    out: dict[str, str | None] = {
+        "site name": _label(site_name),
+        "address": _label(slug),
+        "site title": _label(meta.get("title")),
+        "site description": _label(meta.get("description")),
+    }
+    lead = {"site name", "address", "site title"}
+    overflow: list[str] = []
+
+    def add(where: str, markup: Any) -> None:
+        if not isinstance(markup, str):
+            return
+        nonlocal complex_page
+        try:
+            texts = visible_texts(markup, hidden, pseudo)
+        except TooComplexToRead:
+            complex_page = True
+            return
+        for n, text in enumerate(texts, start=1):
+            if len(out) < _MAX_BUNDLE_FIELDS:
+                out[f"{where} text {n}"] = text
+            else:
+                overflow.append(text)
+
+    layout = bundle.get("layout") or {}
+    for part in ("header", "footer"):
+        section = layout.get(part)
+        if isinstance(section, dict):
+            add(part, section.get("html"))
+    for p, page in enumerate(bundle.get("pages") or []):
+        if not isinstance(page, dict):
+            continue
+        path = page.get("path")
+        if isinstance(path, str) and path.strip("/"):
+            out[f"page {p + 1} address"] = path.strip("/")
+            lead.add(f"page {p + 1} address")
+        out[f"page {p + 1} title"] = _label(page.get("title"))
+        out[f"page {p + 1} description"] = _label(page.get("description"))
+        for s, section in enumerate(page.get("sections") or []):
+            if isinstance(section, dict):
+                add(f"page {p + 1} section {s + 1}", section.get("html"))
+    for a, slot in enumerate(bundle.get("assets") or []):
+        if isinstance(slot, dict):
+            out[f"image {a + 1} description"] = _label(slot.get("alt"))
+    for n, text in enumerate(css_texts(css), start=1):
+        if n <= _MAX_STYLESHEET_FIELDS:
+            out[f"stylesheet text {n}"] = text
+        else:
+            overflow.append(text)
+    script = bundle.get("js") if isinstance(bundle.get("js"), str) else ""
+    for n, text in enumerate(js_texts(script), start=1):
+        if n <= _MAX_STYLESHEET_FIELDS:
+            out[f"script text {n}"] = text
+        else:
+            overflow.append(text)
+    if overflow:
+        out["the rest of the page text"] = "\n".join(overflow)
+    if complex_page:
+        out["the page"] = _TOO_COMPLEX_TEXT
+    return _within_scan_limit(out, lead)
+
+
+def _within_scan_limit(
+    fields: dict[str, str | None], lead: set[str]
+) -> tuple[dict[str, str | None], set[str]]:
+    """The matcher reads `MAX_SCANNED` characters of a text and ignores the rest, so a longer text is
+    handed over in overlapping pieces (a name that straddles a cut is in both): nothing is skipped.
+    """
+    step = MAX_SCANNED - 400
+    out: dict[str, str | None] = {}
+    new_lead = set(lead)
+    for where, text in fields.items():
+        if not isinstance(text, str) or len(text) <= MAX_SCANNED:
+            out[where] = text
+            continue
+        for n, start in enumerate(range(0, len(text), step), start=1):
+            out[f"{where} (part {n})"] = text[start : start + MAX_SCANNED]
+            if where in lead:
+                new_lead.add(f"{where} (part {n})")
+            if start + MAX_SCANNED >= len(text):
+                break
+    return out, new_lead
+
+
 def identity_texts_of_brief(brief: dict[str, Any]) -> tuple[dict[str, str | None], set[str]]:
     """The business name only (a lead text): the description is running copy ("we accept
     Paystack")."""
@@ -511,7 +657,12 @@ def identity_texts_of_brief(brief: dict[str, Any]) -> tuple[dict[str, str | None
 
 
 def message_for(hits: list[BrandHit]) -> str:
-    names = sorted({h.brand for h in hits if h.brand != UNUSUAL_CHARACTERS})
+    names = sorted({h.brand for h in hits if h.brand not in (UNUSUAL_CHARACTERS, TOO_COMPLEX)})
+    if not names and any(h.brand == TOO_COMPLEX for h in hits):
+        return (
+            "This page is too complex to check automatically (its styles draw or hide text in too "
+            "many places). Please simplify the styles and try again."
+        )
     if not names:
         return (
             "This text contains hidden or mixed-alphabet characters (for example a Cyrillic letter "

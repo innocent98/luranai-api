@@ -331,6 +331,103 @@ def validate_submission(
     return clean, errors
 
 
+# --- card details typed into a form that was never meant to take them -------------------------------------
+#
+# A look-alike payment form on a customer site can post a card number to the site's own inbox (the
+# form part makes the POST, the tenant reads the entry). The scans stop most of those; this is the
+# backstop on the way in: a submission holding what is plainly a card number or its security code is
+# refused, never stored.
+
+# 12 to 19 digits as one run, or grouped the way a card is printed (4-4-4-4, 4-6-5 for Amex): a run that
+# follows a "+" or a digit, or starts with 0, is a phone number or a reference, not a card.
+_CARD_RUN = re.compile(
+    r"(?<![\d+])(?:\d{4}[ -]\d{4}[ -]\d{4}[ -]\d{1,7}|\d{4}[ -]\d{6}[ -]\d{4,5}|\d{12,19})(?!\d)"
+)
+_CVV_TOKENS = frozenset({"cvv", "cvv2", "cvc", "cvc2", "csc"})
+_CVV_JOINED = ("securitycode", "cardcode", "cardverification")
+_CVV_IN_TEXT = re.compile(
+    r"(?:\bcvv2?|\bcvc2?|\bcsc|security[ _-]?code)\b\D{0,8}\d{3,4}(?!\d)", re.IGNORECASE
+)
+_EXEMPT_FROM_CARD_CHECK = frozenset({"date", "select", "checkbox"})
+
+
+def _luhn(digits: str) -> bool:
+    total = 0
+    for index, char in enumerate(reversed(digits)):
+        n = ord(char) - 48
+        if index % 2:
+            n *= 2
+            if n > 9:
+                n -= 9
+        total += n
+    return total % 10 == 0
+
+
+def _says_cvv(text: str) -> bool:
+    lowered = text.lower()
+    ordered = [t for t in re.split(r"[^a-z0-9]+", lowered) if t]  # in order: "security" then "code"
+    joined = "".join(ordered)
+    return bool(set(ordered) & _CVV_TOKENS) or any(word in joined for word in _CVV_JOINED)
+
+
+def card_details_in(fields_def: list[dict[str, Any]], payload: dict[str, Any]) -> list[str]:
+    """Names of the fields of an accepted submission that hold a card number (12 to 19 digits that pass
+    the Luhn check) or a security code (3 or 4 digits in a field that says cvv, cvc or security code, or
+    written next to those words). Never stores or returns the values."""
+    by_name = {f["name"]: f for f in fields_def}
+    found: list[str] = []
+    for name, value in payload.items():
+        field = by_name.get(name, {})
+        if field.get("type") in _EXEMPT_FROM_CARD_CHECK:
+            continue
+        if isinstance(value, bool) or not isinstance(value, str | int | float):
+            continue
+        text = str(value)
+        if _says_cvv(name) or _says_cvv(str(field.get("label", ""))):
+            if re.fullmatch(r"\s*\d{3,4}\s*", text):
+                found.append(name)
+                continue
+        if _CVV_IN_TEXT.search(text):
+            found.append(name)
+            continue
+        for run in _CARD_RUN.finditer(text):
+            digits = re.sub(r"\D", "", run.group(0))
+            if 12 <= len(digits) <= 19 and digits[0] != "0" and _luhn(digits):
+                found.append(name)
+                break
+    return found + _split_card(fields_def, payload, set(found))
+
+
+def _split_card(
+    fields_def: list[dict[str, Any]], payload: dict[str, Any], already: set[str]
+) -> list[str]:
+    """A number cut over neighbouring fields (4-4-4-4, or the number and then the code): digit-only values
+    next to each other, joined in field order, that make up a card number."""
+    parts: list[tuple[str, str]] = []  # (field, digits) in the form's order
+    for field in fields_def:
+        name = field["name"]
+        value = payload.get(name)
+        if field.get("type") in _EXEMPT_FROM_CARD_CHECK or isinstance(value, bool):
+            parts.append(("", ""))  # a break: not part of a number
+        elif isinstance(value, str | int | float) and re.fullmatch(r"\s*\d+\s*", str(value)):
+            parts.append((name, str(value).strip()))
+        else:
+            parts.append(("", ""))
+    flagged: list[str] = []
+    for start in range(len(parts)):
+        digits = ""
+        for end in range(start, len(parts)):
+            name, chunk = parts[end]
+            if not name or len(digits) + len(chunk) > 19:
+                break
+            digits += chunk
+            if end > start and len(digits) >= 12 and digits[0] != "0" and _luhn(digits):
+                for member, _ in parts[start : end + 1]:
+                    if member not in already and member not in flagged:
+                        flagged.append(member)
+    return flagged
+
+
 def spam_score(payload: dict[str, Any]) -> int:
     """How many links the visitor's text carries (a person asking a question rarely sends three)."""
     return sum(len(_URL.findall(v)) for v in payload.values() if isinstance(v, str))

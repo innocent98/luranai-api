@@ -423,6 +423,15 @@ async def submit_entry(
     payload, errors = collections.validate_submission(collection.fields, submit.fields)
     if errors:
         raise _validation(errors)
+    card_fields = collections.card_details_in(collection.fields, payload)
+    if card_fields:
+        # Names only: the values are never logged or stored.
+        raise PublicApiError(
+            422,
+            "validation_failed",
+            "Please do not enter card details here.",
+            details={"fields": {name: "invalid" for name in card_fields}},
+        )
 
     # One visitor may take only a share of the form's day (fail-open like the other visitor limiters):
     # checked BEFORE the shared allowance, so a rival over their share spends none of it.
