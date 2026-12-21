@@ -427,17 +427,34 @@ def _safe_luran_path(path: str) -> bool:
     return ".." not in decoded and "\\" not in decoded and ".." not in path.lower()
 
 
+# The aria attributes a script may set: plain states. Every other aria name (labels, descriptions,
+# braille variants, whatever the next spec adds) could relabel a field, so a list of the allowed ones
+# stays shorter and safer than a list of the refused.
+_ARIA_STATES = frozenset(
+    {"hidden", "expanded", "controls", "current", "selected", "pressed", "checked", "disabled"}
+    | {"live", "busy", "haspopup", "modal", "atomic", "orientation", "level", "posinset", "setsize"}
+    | {"valuenow", "valuemin", "valuemax"}
+)
+_ARIA_PROPERTIES = frozenset("aria" + word[0].upper() + word[1:] for word in _ARIA_STATES) | {
+    "ariaHasPopup",
+    "ariaValueNow",
+    "ariaValueMin",
+    "ariaValueMax",
+    "ariaPosInSet",
+    "ariaSetSize",
+}
+
+
 def _attribute_allowed(name: str) -> bool:
     lowered = name.lower()
-    if lowered in (  # a field relabelled as a card field
-        "aria-label",
-        "aria-placeholder",
-        "aria-description",
-        "aria-roledescription",
-        "aria-valuetext",
-    ):
-        return False
-    return lowered in _ATTRIBUTES or lowered.startswith(("aria-", "data-")) and len(lowered) > 5
+    if lowered.startswith("aria-"):
+        return lowered[5:] in _ARIA_STATES or lowered == "aria-posinset"
+    return lowered in _ATTRIBUTES or lowered.startswith("data-") and len(lowered) > 5
+
+
+def _write_denied(name: str) -> bool:
+    """A property that may not be assigned: the named ones, and any `aria*` that is not a plain state."""
+    return name in _WRITE_DENY or (name.startswith("aria") and name not in _ARIA_PROPERTIES)
 
 
 def _safe_history_url(value: str | None) -> bool:
@@ -1003,7 +1020,7 @@ class _Walk:
         if prop is None:
             return
         name = _text(prop)
-        if name in _WRITE_DENY:
+        if _write_denied(name):
             self.add(f"writing '{name}' is not allowed ({_NAV})")
         elif name in _TRUSTED:
             self.add(f"'{name}' may not be changed ({_CODE})")
@@ -1061,7 +1078,7 @@ class _Walk:
             if name is not None:
                 if (
                     _refused_key(name)
-                    or (written and (name in _WRITE_DENY or name in _TRUSTED))
+                    or (written and (_write_denied(name) or name in _TRUSTED))
                     or (on_style and not _style_property_ok(name))
                 ):
                     self.add(f"a quoted property name '{name}' bypasses a rule")
