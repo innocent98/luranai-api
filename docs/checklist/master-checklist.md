@@ -627,6 +627,13 @@ Decisions 2026-12-20 (Adebayo): chat can change anything, so the AI writes HTML,
   - [ ] T4 restore via S1 `restore_version`; T5 uploads and slots; T6 AI images (`SITE_AI_IMAGES_ENABLED=false` by default, owner picks provider and cap); T7 `GET /credits`; T8 SOP and guide from real captures
 - [ ] **S5 Chat builder UI** (dashboard): projects sidebar, chat, live preview, click-to-select, versions, publish, credits meter, empty-state prompt box; Luran design system; replaces wizard and editor
 - [ ] **S6 Commerce** (backend + luran-sites + dashboard): Settings > Payments (encrypted keys, validated), `luran-checkout`, server-side cart pricing, Paystack webhook, orders view and CSV, WhatsApp cart order; Opus review; Paystack test-mode proof
+  - **S6a backend** (branch `feature/site-payments-backend`, migration `sb28_site_commerce`, SOP `docs/sop/site-payments.md`, FE guide `docs/fe-integration-guide-site-payments.md`): built and verified locally 2026-12-20, PR open to `develop`, CI and the Opus money-path review pending; boxes below tick when it merges
+    - [ ] T1 payment settings: `PUT/GET/DELETE /site-payments` (encrypted secret, read-only Paystack check on save, mode from key prefix, masked reads, plan gate `site_publish` on save, 10 saves per hour, audit); secret absent from responses and logs (test)
+    - [ ] T2 orders: `site_orders`, `GET /site-orders` (status and site filters, cursor paging), CSV export with formula guard, owner notice (audit log) on paid and mismatch
+    - [ ] T3 checkout: `POST /public/sites/{host}/checkout` (catalogue pricing only, qty 1..50, 40 lines, one currency, refusals pinned by tests, per-visitor and per-site limits, pending-flood cap)
+    - [ ] T4 verification: `verify_order` (success AND amount AND currency; idempotent; mismatch terminal; errors leave pending), buyer return endpoint, arq poller every 2 min for 24 h then `expired`, optional signed webhook that only triggers a verify
+    - [ ] T5 docs done (SOP, FE guide with captures, this list); Paystack TEST-mode capture of a full payment (lead) and Opus review of the money path still open
+    - [ ] S6b: `<luran-checkout>` part, return page, Settings > Payments and Orders UI (after S2 and S6a)
 - [ ] **S7 QA and abuse adaptation**: render QA checks on bundles, lookalike text scan, takedown unchanged
 - [ ] **S8 Removal and close-out**: delete `SiteSpec`, linter, blueprints, 16 section renderers, wizard and style panel; delete the staging test site; docs, SOPs, FE integration guide from real captures; live staging test of three edit kinds, a test-mode payment, close and reopen a project
 - [ ] Credit allowances and top-up prices per plan (after S0 numbers; Adebayo decides)

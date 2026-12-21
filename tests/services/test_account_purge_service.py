@@ -55,6 +55,12 @@ from app.db.models.knowledge import KnowledgeChunk, KnowledgeSource, SourceType
 from app.db.models.lead import Lead
 from app.db.models.meeting import Meeting
 from app.db.models.site_collection import SiteCollection, SiteEntry
+from app.db.models.site_commerce import (
+    OrderStatus,
+    PaymentMode,
+    SiteOrder,
+    SitePaymentSettings,
+)
 from app.db.models.site import (
     AssetSource,
     DomainKind,
@@ -1136,6 +1142,30 @@ def _seed_every_tenant_scoped_table(db_session, tenant: Tenant, agent: User) -> 
             payload={"name": "Ada"},
         ),
         "site_entries",
+    )
+    _add(
+        SitePaymentSettings(
+            tenant_id=tenant.id,
+            provider="paystack",
+            public_key="pk" + "_test_PLACEHOLDERpublic0123456789",
+            secret_key="sk" + "_test_PLACEHOLDERsecret0123456789",
+            mode=PaymentMode.TEST,
+        ),
+        "site_payment_settings",
+    )
+    _add(
+        SiteOrder(
+            tenant_id=tenant.id,
+            site_id=site.id,
+            reference=f"lo-{uuid4().hex}",
+            status=OrderStatus.PAID,
+            mode=PaymentMode.TEST,
+            currency="NGN",
+            amount_minor=500_000,
+            buyer={"name": "Ada", "phone": "+2348012345678"},
+            items=[],
+        ),
+        "site_orders",
     )
     _add(
         OfferingActivityDay(tenant_id=tenant.id, day=utcnow_aware().date()),

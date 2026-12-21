@@ -1,0 +1,21 @@
+{
+  "request": {
+    "method": "PUT",
+    "url": "/api/v1/site-payments",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": {
+      "public_key": "<test public key>",
+      "secret_key": "<secret key, never echoed>"
+    }
+  },
+  "status": 502,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "code": "paystack_unavailable",
+    "message": "We could not reach Paystack to check your keys. Try again in a minute."
+  }
+}

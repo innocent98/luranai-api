@@ -1,0 +1,21 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/api/v1/public/site-checkout/webhook",
+    "headers": {},
+    "body": {
+      "event": "charge.success",
+      "data": {
+        "reference": "lo-00000000000000000000000000000000"
+      }
+    }
+  },
+  "status": 200,
+  "response_headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json"
+  },
+  "response": {
+    "status": "ignored"
+  }
+}

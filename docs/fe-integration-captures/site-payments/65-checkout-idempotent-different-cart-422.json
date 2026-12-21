@@ -1,0 +1,36 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/api/v1/public/sites/mama-nkechi.sites.test/checkout",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>",
+      "X-Luran-Client-Ip": "203.0.113.7",
+      "Idempotency-Key": "cart-7f3a9c1e-0b52-4d1a-9a77-5e2f6c8d4b10"
+    },
+    "body": {
+      "items": [
+        {
+          "offering_id": "630e64f5-035b-4832-b8ca-4d3c9eb9e31d",
+          "qty": 1
+        }
+      ],
+      "buyer": {
+        "name": "Ada Obi",
+        "phone": "+2348012345678",
+        "email": "ada@example.com",
+        "address": "12 Allen Avenue, Ikeja",
+        "note": "Call at the gate"
+      }
+    }
+  },
+  "status": 422,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "error": {
+      "code": "idempotency_key_reused",
+      "message": "That Idempotency-Key was already used for a different cart. Send a new key."
+    }
+  }
+}

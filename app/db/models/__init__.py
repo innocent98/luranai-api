@@ -130,6 +130,12 @@ from app.db.models.site_collection import (
     SiteCollection,
     SiteEntry,
 )
+from app.db.models.site_commerce import (
+    OrderStatus,
+    PaymentMode,
+    SiteOrder,
+    SitePaymentSettings,
+)
 from app.db.models.kb_writer_usage import KbWriterUsage
 from app.db.models.sales_agent_config import TenantSalesAgentConfig
 from app.db.models.visit_analytics import DailyVisit
@@ -311,6 +317,10 @@ __all__ = [
     "EntryStatus",
     "SiteCollection",
     "SiteEntry",
+    "OrderStatus",
+    "PaymentMode",
+    "SiteOrder",
+    "SitePaymentSettings",
     "VersionAuthor",
     "VersionSource",
     "SiteJobKind",

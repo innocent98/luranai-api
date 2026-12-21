@@ -1,0 +1,36 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/api/v1/public/sites/mama-nkechi.sites.test/checkout",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>",
+      "X-Luran-Client-Ip": "203.0.113.7",
+      "Idempotency-Key": "short"
+    },
+    "body": {
+      "items": [
+        {
+          "offering_id": "4b5d4a62-e8fa-438b-9168-e2efe32d1e8b",
+          "qty": 1
+        }
+      ],
+      "buyer": {
+        "name": "Ada Obi",
+        "phone": "+2348012345678",
+        "email": "ada@example.com",
+        "address": "12 Allen Avenue, Ikeja",
+        "note": "Call at the gate"
+      }
+    }
+  },
+  "status": 422,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "error": {
+      "code": "invalid_idempotency_key",
+      "message": "Idempotency-Key must be 8 to 100 letters, digits or - _ . : (a UUID works)."
+    }
+  }
+}

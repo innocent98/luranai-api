@@ -1,0 +1,21 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "/api/v1/public/sites/mama-nkechi.sites.test/checkout/config",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>",
+      "X-Luran-Client-Ip": "203.0.113.7"
+    },
+    "body": null
+  },
+  "status": 200,
+  "response_headers": {
+    "cache-control": "public, max-age=60",
+    "content-type": "application/json"
+  },
+  "response": {
+    "enabled": true,
+    "currency": "NGN",
+    "mode_ok": true
+  }
+}

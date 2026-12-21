@@ -1,0 +1,142 @@
+"""Site Builder commerce: a tenant's own Paystack keys and the orders placed on their sites.
+
+Money goes straight to the tenant's Paystack account (their keys, their disputes); Luran never holds
+funds. See docs/sop/site-payments.md.
+
+* `site_payment_settings` holds the keys. The secret key is `EncryptedString` and is only ever
+  decrypted inside `app.site_builder.payments` for the two Paystack calls (initialise, verify) and
+  the webhook signature check. It is never returned by an API, logged or sent to a browser.
+* `site_orders` is the order: a server-priced snapshot of the cart. `amount_minor` is an integer in
+  the currency's minor unit (kobo for NGN); there is no float anywhere on the money path. The buyer's
+  details are customer PII, so they are `EncryptedJSON`; `items` carries only catalogue facts.
+* Both tables carry `tenant_id` (ON DELETE CASCADE) like every Site Builder table.
+"""
+
+import enum
+import uuid
+from datetime import datetime
+
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    false as sa_false,
+    func,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.core.encryption import EncryptedJSON, EncryptedString
+from app.db.base import Base, UUIDMixin
+from app.db.models.site import _str_enum
+
+ITEMS_JSON = JSONB().with_variant(JSON(), "sqlite")
+
+
+class PaymentMode(str, enum.Enum):
+    TEST = "test"
+    LIVE = "live"
+
+
+class OrderStatus(str, enum.Enum):
+    PENDING = "pending"  # created, not (yet) confirmed paid by a server-side verify
+    PAID = "paid"  # verify said success AND amount and currency equal the stored total
+    FAILED = (
+        "failed"  # Paystack said failed or reversed (a later successful verify can still flip it)
+    )
+    EXPIRED = "expired"  # still pending after 24 hours (a late successful verify can still flip it)
+    MISMATCH = "mismatch"  # Paystack took money but amount or currency differ from our total
+
+
+class SitePaymentSettings(Base):
+    """One row per tenant: the keys the tenant's sites take payments with."""
+
+    __tablename__ = "site_payment_settings"
+    __table_args__ = (
+        CheckConstraint("provider = 'paystack'", name="ck_site_payment_settings_provider"),
+    )
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True
+    )
+    provider: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="paystack", server_default="paystack"
+    )
+    public_key: Mapped[str] = mapped_column(String(200), nullable=False)
+    secret_key: Mapped[str] = mapped_column(EncryptedString, nullable=False)
+    mode: Mapped[PaymentMode] = mapped_column(
+        _str_enum(PaymentMode, "ck_site_payment_settings_mode")
+    )
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class SiteOrder(Base, UUIDMixin):
+    """One checkout. Priced on the server from the catalogue; `status` only moves on a verify."""
+
+    __tablename__ = "site_orders"
+    __table_args__ = (
+        CheckConstraint("amount_minor > 0", name="ck_site_orders_amount_positive"),
+        Index("ix_site_orders_inbox", "tenant_id", "site_id", "status", "created_at"),
+        Index("ix_site_orders_status_created", "status", "created_at"),
+        Index("ix_site_orders_visitor", "site_id", "visitor_hash", "created_at"),
+        Index("ix_site_orders_due", "status", "next_check_at"),
+        Index("ix_site_orders_idem", "site_id", "idempotency_hash"),
+    )
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("tenants.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    site_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("sites.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    # The Paystack reference. Unguessable (128 random bits): the buyer's return page is keyed by it.
+    reference: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    status: Mapped[OrderStatus] = mapped_column(
+        _str_enum(OrderStatus, "ck_site_orders_status"),
+        nullable=False,
+        default=OrderStatus.PENDING,
+        server_default=OrderStatus.PENDING.value,
+    )
+    # test or live, copied from the tenant's settings when the order was made (so a test order stays
+    # recognisable after the owner swaps keys).
+    mode: Mapped[PaymentMode] = mapped_column(_str_enum(PaymentMode, "ck_site_orders_mode"))
+    currency: Mapped[str] = mapped_column(String(3), nullable=False)
+    amount_minor: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    buyer: Mapped[dict] = mapped_column(EncryptedJSON, nullable=False)
+    # [{offering_id, name, qty, unit_amount_minor, line_amount_minor}] as priced when the order was made.
+    items: Mapped[list] = mapped_column(ITEMS_JSON, nullable=False)
+    # Why a non-paid terminal state was reached: amount_mismatch, currency_mismatch, init_failed, ...
+    status_note: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    verify_attempts: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    # Keyed hash of the buyer's address (never the address): caps how many unpaid orders one visitor can
+    # leave open, so one abuser cannot fill a shop-wide quota and lock real buyers out.
+    visitor_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # sha256 of the buyer's `Idempotency-Key` header (never the key): the same key from the same visitor
+    # on the same site within 24 h gets this order's `authorization_url` back instead of a second order.
+    idempotency_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    authorization_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # When the poller may look again (1, 2, 5, 15, 30 min, then hourly; null = never looked, due now).
+    next_check_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # The last look ended in an error (Paystack down, bad answer): an outage must never expire an order.
+    check_failed: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=sa_false()
+    )
+    # Fingerprint of the secret key the order was started with (never the key): if the tenant swaps
+    # keys, the order cannot be checked with the new ones and is flagged `key_changed`, not expired.
+    key_fingerprint: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

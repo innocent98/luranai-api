@@ -1,0 +1,36 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/api/v1/public/sites/mama-nkechi.sites.test/checkout",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>",
+      "X-Luran-Client-Ip": "203.0.113.7",
+      "Idempotency-Key": "cart-7f3a9c1e-0b52-4d1a-9a77-5e2f6c8d4b10"
+    },
+    "body": {
+      "items": [
+        {
+          "offering_id": "4b5d4a62-e8fa-438b-9168-e2efe32d1e8b",
+          "qty": 1
+        }
+      ],
+      "buyer": {
+        "name": "Ada Obi",
+        "phone": "+2348012345678",
+        "email": "ada@example.com",
+        "address": "12 Allen Avenue, Ikeja",
+        "note": "Call at the gate"
+      }
+    }
+  },
+  "status": 201,
+  "response_headers": {
+    "cache-control": "no-store",
+    "idempotent-replayed": "true",
+    "content-type": "application/json"
+  },
+  "response": {
+    "authorization_url": "https://checkout.paystack.com/a6335091",
+    "reference": "lo-cbc2262c6c975ecd7d429251a6335091"
+  }
+}

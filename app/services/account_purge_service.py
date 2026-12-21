@@ -282,6 +282,7 @@ from app.db.models.site import (
     SiteVersion,
 )
 from app.services.offering_media import destroy_assets
+from app.db.models.site_commerce import SiteOrder, SitePaymentSettings
 from app.site_builder.cleanup import queue_asset_deletions
 from app.site_builder.domains import retire_site_domains
 from app.site_builder.slugs import retire_slug
@@ -434,6 +435,11 @@ class AccountPurgeService:
         for site in self.db.execute(select(Site).where(Site.tenant_id == tenant_id)).scalars():
             retire_slug(self.db, site)  # reads the site's open reports to decide on an abuse hold
         self.db.execute(delete(SiteReport).where(SiteReport.tenant_id == tenant_id))
+        # Orders carry the buyers' details and the payment settings the tenant's Paystack secret key.
+        self.db.execute(delete(SiteOrder).where(SiteOrder.tenant_id == tenant_id))
+        self.db.execute(
+            delete(SitePaymentSettings).where(SitePaymentSettings.tenant_id == tenant_id)
+        )
         self.db.execute(delete(Site).where(Site.tenant_id == tenant_id))
 
         self.db.execute(delete(Quote).where(Quote.tenant_id == tenant_id))

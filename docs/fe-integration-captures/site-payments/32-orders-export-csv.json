@@ -1,0 +1,17 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "/api/v1/site-orders/export.csv",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": null
+  },
+  "status": 200,
+  "response_headers": {
+    "content-disposition": "attachment; filename=\"orders.csv\"",
+    "cache-control": "no-store",
+    "content-type": "text/csv; charset=utf-8"
+  },
+  "response": "reference,created_at,paid_at,status,mode,currency,amount,items,buyer_name,buyer_phone,buyer_email,buyer_address,buyer_note\r\nlo-3584d09505485263450ccafe7559250e,2026-12-21T08:53:19.132031+00:00,2026-12-21T08:53:20.303664+00:00,paid,test,NGN,20999.00,2 x Jollof rice (family pack); 1 x Birthday cake,Ada Obi,+2348012345678,ada@example.com,\"12 Allen Avenue, Ikeja\",Call at the gate\r\nlo-cbc2262c6c975ecd7d429251a6335091,2026-12-21T08:53:19.132031+00:00,,pending,test,NGN,2500.00,1 x Jollof rice (family pack),Ada Obi,+2348012345678,ada@example.com,\"12 Allen Avenue, Ikeja\",Call at the gate\r\n"
+}

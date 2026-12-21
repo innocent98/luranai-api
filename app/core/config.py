@@ -347,6 +347,38 @@ class Settings(BaseSettings):
     SITE_FORM_IP_PER_MINUTE: int = 5
     SITE_FORM_IP_PER_DAY: int = 30
     SITE_FORM_COLLECTION_PER_DAY: int = 200
+    # Site checkout (tenants' own Paystack keys). Creating a checkout calls Paystack with the tenant's
+    # key, so it is limited per visitor address and per site; a site also stops taking new checkouts
+    # while it has this many unpaid ones in the last 24 hours (a flood of junk orders).
+    # Saving payment keys makes a call to Paystack with whatever key was typed, so it is limited per tenant
+    # (otherwise a signed-in admin could use it to test stolen keys).
+    SITE_PAYMENT_KEYS_PER_HOUR: int = 10
+    SITE_CHECKOUT_IP_PER_MINUTE: int = 6
+    SITE_CHECKOUT_SITE_PER_MINUTE: int = 30
+    # Unpaid orders one visitor (hashed address) may have open on a site within the last hour. Per visitor,
+    # never shop-wide: a shop-wide quota would let one abuser lock every real buyer out.
+    SITE_CHECKOUT_MAX_PENDING_PER_VISITOR: int = 10
+    # A high shop-wide backstop on unpaid orders in the last hour. Once past it the shop does NOT close:
+    # only visitors who already hold SITE_CHECKOUT_BACKSTOP_VISITOR_CAP unpaid orders are refused, so a
+    # flood of junk cannot lock real buyers out. Counted in the database, so it holds when Redis is down.
+    SITE_CHECKOUT_BACKSTOP_PENDING_PER_HOUR: int = 300
+    SITE_CHECKOUT_BACKSTOP_VISITOR_CAP: int = 2
+    # How long the same `Idempotency-Key` returns the same order (a double-clicked cart makes one order).
+    SITE_CHECKOUT_IDEMPOTENCY_HOURS: int = 24
+    # The buyer's return page reads the order (and re-verifies it with Paystack at most every
+    # SITE_CHECKOUT_RETURN_MIN_INTERVAL_S seconds per order, so it cannot be used to hammer the
+    # tenant's Paystack account).
+    SITE_CHECKOUT_RETURN_IP_PER_MINUTE: int = 30
+    SITE_CHECKOUT_RETURN_MIN_INTERVAL_S: int = 5
+    SITE_CHECKOUT_WEBHOOK_IP_PER_MINUTE: int = 120
+    # Where Paystack sends the buyer after paying. `{host}` is the site host the checkout was made on
+    # (a platform subdomain or a custom domain), which the renderer serves at `/_luran/checkout/return`.
+    SITE_CHECKOUT_CALLBACK_TEMPLATE: str = "https://{host}/_luran/checkout/return"
+    # Paystack insists on an email. A buyer who gave none gets `<reference>@<this domain>` when it is
+    # set (a mailbox the platform controls); left empty, an email is required at checkout.
+    SITE_CHECKOUT_FALLBACK_EMAIL_DOMAIN: str = ""
+    # A pending order is re-verified every poll (2 minutes) for this long, then marked expired.
+    SITE_CHECKOUT_PENDING_TTL_HOURS: int = 24
     # One visitor may use at most this percentage of a form's daily allowance, so a rival cannot use
     # the whole day up from a handful of addresses.
     SITE_FORM_VISITOR_SHARE_PERCENT: int = 10

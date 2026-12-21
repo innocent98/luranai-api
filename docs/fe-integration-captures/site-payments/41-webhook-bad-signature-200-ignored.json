@@ -1,0 +1,26 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/api/v1/public/site-checkout/webhook",
+    "headers": {
+      "x-paystack-signature": "<wrong>"
+    },
+    "body": {
+      "event": "charge.success",
+      "data": {
+        "reference": "lo-3584d09505485263450ccafe7559250e",
+        "status": "success",
+        "amount": 2099900,
+        "currency": "NGN"
+      }
+    }
+  },
+  "status": 200,
+  "response_headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json"
+  },
+  "response": {
+    "status": "ignored"
+  }
+}

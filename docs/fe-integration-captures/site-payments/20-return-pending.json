@@ -1,0 +1,41 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "/api/v1/public/sites/mama-nkechi.sites.test/checkout/return?reference=lo-3584d09505485263450ccafe7559250e",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>",
+      "X-Luran-Client-Ip": "203.0.113.7"
+    },
+    "body": null
+  },
+  "status": 200,
+  "response_headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json"
+  },
+  "response": {
+    "order": {
+      "reference": "lo-3584d09505485263450ccafe7559250e",
+      "status": "pending",
+      "currency": "NGN",
+      "amount_minor": 2099900,
+      "items": [
+        {
+          "name": "Jollof rice (family pack)",
+          "qty": 2,
+          "unit_amount_minor": 250000,
+          "line_amount_minor": 500000
+        },
+        {
+          "name": "Birthday cake",
+          "qty": 1,
+          "unit_amount_minor": 1599900,
+          "line_amount_minor": 1599900
+        }
+      ],
+      "buyer_name": "Ada Obi",
+      "created_at": "2026-12-21T08:53:19.132031+00:00",
+      "paid_at": null
+    }
+  }
+}
