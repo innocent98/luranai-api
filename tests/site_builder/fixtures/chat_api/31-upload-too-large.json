@@ -1,0 +1,21 @@
+{
+  "name": "31-upload-too-large",
+  "contract_draft": true,
+  "real_capture": false,
+  "method": "POST",
+  "path": "/api/v1/projects/0a0a0a0a-0000-4000-8000-000000000001/uploads",
+  "status": 413,
+  "model": "ErrorBody",
+  "request": {
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    },
+    "multipart": {
+      "file": "<binary, over 10 MB>"
+    }
+  },
+  "response": {
+    "code": "file_too_large",
+    "message": "That image is larger than 10 MB."
+  }
+}

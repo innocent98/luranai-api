@@ -1,0 +1,31 @@
+{
+  "name": "42-credits-unlimited",
+  "contract_draft": true,
+  "real_capture": false,
+  "method": "GET",
+  "path": "/api/v1/credits",
+  "status": 200,
+  "model": "Envelope[CreditsOut]",
+  "request": {
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "note": "Unlimited plan: `allowance` and `remaining` are null. Never render null as 0.",
+  "response": {
+    "data": {
+      "allowance": null,
+      "spent": 4200,
+      "remaining": null,
+      "resets_at": "2099-02-01T00:00:00+00:00",
+      "subscription_tier": "enterprise",
+      "upgrade_tier": null,
+      "ai_images": {
+        "enabled": true,
+        "limit": null,
+        "used": 3,
+        "credits_per_image": 8
+      }
+    }
+  }
+}

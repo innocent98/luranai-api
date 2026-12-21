@@ -1,0 +1,24 @@
+{
+  "name": "36-set-slot-offering-not-found",
+  "contract_draft": true,
+  "real_capture": false,
+  "method": "PUT",
+  "path": "/api/v1/projects/0a0a0a0a-0000-4000-8000-000000000001/slots/hero",
+  "status": 404,
+  "model": "ErrorBody",
+  "request": {
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    },
+    "body": {
+      "kind": "offering",
+      "ref": "0f0f0f0f-0000-4000-8000-000000000009",
+      "alt": "x"
+    }
+  },
+  "note": "Also the answer for an offering that belongs to another tenant.",
+  "response": {
+    "code": "offering_not_found",
+    "message": "Offering not found"
+  }
+}

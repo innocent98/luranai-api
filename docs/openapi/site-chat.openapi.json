@@ -1,0 +1,3471 @@
+{
+  "components": {
+    "schemas": {
+      "AiImageLimitBody": {
+        "additionalProperties": false,
+        "description": "403 `ai_image_limit_reached`: the plan's monthly image cap (shape of `generation_limit_reached`).",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "resets_at": {
+            "format": "date-time",
+            "title": "Resets At",
+            "type": "string"
+          },
+          "used": {
+            "title": "Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "limit",
+          "used",
+          "resets_at"
+        ],
+        "title": "AiImageLimitBody",
+        "type": "object"
+      },
+      "AiImagesOut": {
+        "additionalProperties": false,
+        "description": "`enabled` is the platform switch (`SITE_AI_IMAGES_ENABLED`). Hide the button when false.",
+        "properties": {
+          "credits_per_image": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Typical cost shown before generating; the real cost is metered.",
+            "title": "Credits Per Image"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Images per month on this plan; null = unlimited",
+            "title": "Limit"
+          },
+          "used": {
+            "title": "Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "used"
+        ],
+        "title": "AiImagesOut",
+        "type": "object"
+      },
+      "AlreadyCurrentBody": {
+        "additionalProperties": false,
+        "description": "409 `already_current` (existing code): restoring the head version is refused.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "AlreadyCurrentBody",
+        "type": "object"
+      },
+      "CreateProjectRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "prompt": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Prompt",
+            "type": "string"
+          }
+        },
+        "required": [
+          "prompt"
+        ],
+        "title": "CreateProjectRequest",
+        "type": "object"
+      },
+      "CreateThreadRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Default: `New chat`",
+            "title": "Title"
+          }
+        },
+        "title": "CreateThreadRequest",
+        "type": "object"
+      },
+      "CreditsEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "remaining": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining"
+          },
+          "spent": {
+            "title": "Spent",
+            "type": "integer"
+          },
+          "type": {
+            "const": "credits",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "spent",
+          "remaining"
+        ],
+        "title": "CreditsEvent",
+        "type": "object"
+      },
+      "CreditsExhaustedBody": {
+        "additionalProperties": false,
+        "description": "402 `credits_exhausted`. Show the upgrade or top-up prompt; the customer never sees a silent stop.",
+        "properties": {
+          "allowance": {
+            "title": "Allowance",
+            "type": "integer"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "remaining": {
+            "title": "Remaining",
+            "type": "integer"
+          },
+          "resets_at": {
+            "format": "date-time",
+            "title": "Resets At",
+            "type": "string"
+          },
+          "spent": {
+            "title": "Spent",
+            "type": "integer"
+          },
+          "subscription_tier": {
+            "title": "Subscription Tier",
+            "type": "string"
+          },
+          "upgrade_tier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upgrade Tier"
+          },
+          "upgrade_url": {
+            "title": "Upgrade Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "allowance",
+          "spent",
+          "remaining",
+          "resets_at",
+          "subscription_tier",
+          "upgrade_tier",
+          "upgrade_url"
+        ],
+        "title": "CreditsExhaustedBody",
+        "type": "object"
+      },
+      "CreditsOut": {
+        "additionalProperties": false,
+        "description": "`allowance` and `remaining` are null on an unlimited plan: never render null as 0.",
+        "properties": {
+          "ai_images": {
+            "$ref": "#/components/schemas/AiImagesOut"
+          },
+          "allowance": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowance"
+          },
+          "remaining": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining"
+          },
+          "resets_at": {
+            "format": "date-time",
+            "title": "Resets At",
+            "type": "string"
+          },
+          "spent": {
+            "title": "Spent",
+            "type": "integer"
+          },
+          "subscription_tier": {
+            "title": "Subscription Tier",
+            "type": "string"
+          },
+          "upgrade_tier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upgrade Tier"
+          }
+        },
+        "required": [
+          "allowance",
+          "spent",
+          "remaining",
+          "resets_at",
+          "subscription_tier",
+          "upgrade_tier",
+          "ai_images"
+        ],
+        "title": "CreditsOut",
+        "type": "object"
+      },
+      "DesignDirection": {
+        "additionalProperties": false,
+        "properties": {
+          "fonts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Fonts",
+            "type": "array"
+          },
+          "pages": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Pages",
+            "type": "array"
+          },
+          "palette": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Palette",
+            "type": "array"
+          },
+          "tone": {
+            "title": "Tone",
+            "type": "string"
+          },
+          "type": {
+            "const": "design_direction",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "palette",
+          "fonts",
+          "pages",
+          "tone"
+        ],
+        "title": "DesignDirection",
+        "type": "object"
+      },
+      "DetailErrorBody": {
+        "additionalProperties": false,
+        "description": "401 and the role 403 are FastAPI `HTTPException`s: `{\"detail\": \"...\"}`, no `code`.",
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "DetailErrorBody",
+        "type": "object"
+      },
+      "DoneEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "const": "done",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "DoneEvent",
+        "type": "object"
+      },
+      "Envelope_CreditsOut_": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CreditsOut"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "Envelope[CreditsOut]",
+        "type": "object"
+      },
+      "Envelope_ImageJobAccepted_": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ImageJobAccepted"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "Envelope[ImageJobAccepted]",
+        "type": "object"
+      },
+      "Envelope_JobOut_": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/JobOut"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "Envelope[JobOut]",
+        "type": "object"
+      },
+      "Envelope_MessageAccepted_": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MessageAccepted"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "Envelope[MessageAccepted]",
+        "type": "object"
+      },
+      "Envelope_ProjectCreated_": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ProjectCreated"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "Envelope[ProjectCreated]",
+        "type": "object"
+      },
+      "Envelope_ProjectOut_": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ProjectOut"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "Envelope[ProjectOut]",
+        "type": "object"
+      },
+      "Envelope_RestoreResult_": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/RestoreResult"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "Envelope[RestoreResult]",
+        "type": "object"
+      },
+      "Envelope_SlotSet_": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SlotSet"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "Envelope[SlotSet]",
+        "type": "object"
+      },
+      "Envelope_ThreadOut_": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ThreadOut"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "Envelope[ThreadOut]",
+        "type": "object"
+      },
+      "Envelope_UploadOut_": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/UploadOut"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "Envelope[UploadOut]",
+        "type": "object"
+      },
+      "ErrorBody": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorBody",
+        "type": "object"
+      },
+      "ErrorEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "const": "error",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "code",
+          "message"
+        ],
+        "title": "ErrorEvent",
+        "type": "object"
+      },
+      "FeatureNotInPlanBody": {
+        "additionalProperties": false,
+        "description": "403 `feature_not_in_plan`: the plan has no website builder (lapsed account or 0 allowance).",
+        "properties": {
+          "code": {
+            "const": "feature_not_in_plan",
+            "title": "Code",
+            "type": "string"
+          },
+          "feature": {
+            "title": "Feature",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "min_tier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Tier"
+          }
+        },
+        "required": [
+          "code",
+          "feature",
+          "min_tier",
+          "message"
+        ],
+        "title": "FeatureNotInPlanBody",
+        "type": "object"
+      },
+      "GenerateImageRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "alt": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Alt",
+            "type": "string"
+          },
+          "prompt": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Prompt",
+            "type": "string"
+          }
+        },
+        "required": [
+          "prompt",
+          "alt"
+        ],
+        "title": "GenerateImageRequest",
+        "type": "object"
+      },
+      "ImageJobAccepted": {
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "title": "ImageJobAccepted",
+        "type": "object"
+      },
+      "JobError": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "JobError",
+        "type": "object"
+      },
+      "JobEvent": {
+        "discriminator": {
+          "mapping": {
+            "credits": "#/components/schemas/CreditsEvent",
+            "design_direction": "#/components/schemas/DesignDirection",
+            "done": "#/components/schemas/DoneEvent",
+            "error": "#/components/schemas/ErrorEvent",
+            "message_delta": "#/components/schemas/MessageDelta",
+            "section_ready": "#/components/schemas/SectionReady",
+            "version_saved": "#/components/schemas/VersionSaved"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/DesignDirection"
+          },
+          {
+            "$ref": "#/components/schemas/MessageDelta"
+          },
+          {
+            "$ref": "#/components/schemas/SectionReady"
+          },
+          {
+            "$ref": "#/components/schemas/VersionSaved"
+          },
+          {
+            "$ref": "#/components/schemas/CreditsEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ErrorEvent"
+          },
+          {
+            "$ref": "#/components/schemas/DoneEvent"
+          }
+        ]
+      },
+      "JobInProgressBody": {
+        "additionalProperties": false,
+        "description": "409 `job_in_progress`: one build, edit or image job per project at a time.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "job_id"
+        ],
+        "title": "JobInProgressBody",
+        "type": "object"
+      },
+      "JobOut": {
+        "additionalProperties": false,
+        "description": "The polling view of a job: the fallback when SSE is unavailable.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Ms"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobError"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "generate",
+              "edit",
+              "image"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "poll_after_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "2000 while queued or running, else null",
+            "title": "Poll After Ms"
+          },
+          "result_version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Version Id"
+          },
+          "result_version_no": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Version No"
+          },
+          "site_id": {
+            "format": "uuid",
+            "title": "Site Id",
+            "type": "string"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed",
+              "canceled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "thread_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thread Id"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "site_id",
+          "thread_id",
+          "result_version_id",
+          "result_version_no",
+          "error",
+          "duration_ms",
+          "created_at",
+          "started_at",
+          "finished_at"
+        ],
+        "title": "JobOut",
+        "type": "object"
+      },
+      "ListEnvelope_ProjectOut_": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectOut"
+            },
+            "title": "Data",
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "ListEnvelope[ProjectOut]",
+        "type": "object"
+      },
+      "ListEnvelope_SlotOut_": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/SlotOut"
+            },
+            "title": "Data",
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "ListEnvelope[SlotOut]",
+        "type": "object"
+      },
+      "ListEnvelope_ThreadOut_": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/ThreadOut"
+            },
+            "title": "Data",
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "ListEnvelope[ThreadOut]",
+        "type": "object"
+      },
+      "MessageAccepted": {
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "message_id": {
+            "description": "The saved user message",
+            "format": "uuid",
+            "title": "Message Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "message_id"
+        ],
+        "title": "MessageAccepted",
+        "type": "object"
+      },
+      "MessageDelta": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "type": {
+            "const": "message_delta",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "text"
+        ],
+        "title": "MessageDelta",
+        "type": "object"
+      },
+      "MessageOut": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Set on an assistant message that reports a failed job (`text` says why).",
+            "title": "Error Code"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "role": {
+            "enum": [
+              "user",
+              "assistant"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "selected": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SelectedSection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "thread_id": {
+            "format": "uuid",
+            "title": "Thread Id",
+            "type": "string"
+          },
+          "version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The version this message produced (assistant) or was made against (user).",
+            "title": "Version Id"
+          },
+          "version_no": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version No"
+          }
+        },
+        "required": [
+          "id",
+          "thread_id",
+          "role",
+          "text",
+          "selected",
+          "version_no",
+          "job_id",
+          "created_at"
+        ],
+        "title": "MessageOut",
+        "type": "object"
+      },
+      "MessagePage": {
+        "additionalProperties": false,
+        "description": "Messages come oldest first within a page; the first page is the newest messages.",
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/MessageOut"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/MessagePageMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "MessagePage",
+        "type": "object"
+      },
+      "MessagePageMeta": {
+        "additionalProperties": false,
+        "properties": {
+          "active_job_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The project's in-flight job, if any. On a reload, open `GET /jobs/{id}/events` with it to resume the live view.",
+            "title": "Active Job Id"
+          },
+          "next_before": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "A message id: pass as `before` for the next older page; null on the last.",
+            "title": "Next Before"
+          }
+        },
+        "title": "MessagePageMeta",
+        "type": "object"
+      },
+      "PlanLapse": {
+        "additionalProperties": false,
+        "description": "Set while a published site's plan lost the right to publish (same object as `/sites`).",
+        "properties": {
+          "offline": {
+            "title": "Offline",
+            "type": "boolean"
+          },
+          "offline_at": {
+            "format": "date-time",
+            "title": "Offline At",
+            "type": "string"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          }
+        },
+        "required": [
+          "since",
+          "offline_at",
+          "offline"
+        ],
+        "title": "PlanLapse",
+        "type": "object"
+      },
+      "ProjectCreated": {
+        "additionalProperties": false,
+        "description": "`POST /projects`. NOTE the key is `site_id`; the project object itself uses `id`.",
+        "properties": {
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "message_id": {
+            "description": "The saved first user message",
+            "format": "uuid",
+            "title": "Message Id",
+            "type": "string"
+          },
+          "site_id": {
+            "format": "uuid",
+            "title": "Site Id",
+            "type": "string"
+          },
+          "thread_id": {
+            "format": "uuid",
+            "title": "Thread Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id",
+          "thread_id",
+          "job_id",
+          "message_id"
+        ],
+        "title": "ProjectCreated",
+        "type": "object"
+      },
+      "ProjectOut": {
+        "additionalProperties": false,
+        "description": "A website. The site fields are exactly the `/sites` ones (flat); the last three are chat's.",
+        "properties": {
+          "active_job_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The in-flight job (build, edit or image), or null.",
+            "title": "Active Job Id"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "draft_version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draft Version Id"
+          },
+          "draft_version_no": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draft Version No"
+          },
+          "has_unpublished_changes": {
+            "title": "Has Unpublished Changes",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_message_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Message At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "plan_lapse": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanLapse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "public_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Url"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "published_version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Version Id"
+          },
+          "published_version_no": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Version No"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "published",
+              "suspended"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "suspended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suspended At"
+          },
+          "suspended_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suspended Reason"
+          },
+          "thread_count": {
+            "title": "Thread Count",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "status",
+          "draft_version_id",
+          "draft_version_no",
+          "published_version_id",
+          "published_version_no",
+          "has_unpublished_changes",
+          "public_url",
+          "published_at",
+          "plan_lapse",
+          "suspended_at",
+          "suspended_reason",
+          "created_at",
+          "updated_at",
+          "thread_count",
+          "last_message_at"
+        ],
+        "title": "ProjectOut",
+        "type": "object"
+      },
+      "RateLimitedBody": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "retry_after_seconds": {
+            "title": "Retry After Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "retry_after_seconds"
+        ],
+        "title": "RateLimitedBody",
+        "type": "object"
+      },
+      "RestoreResult": {
+        "additionalProperties": false,
+        "properties": {
+          "project": {
+            "$ref": "#/components/schemas/ProjectOut"
+          },
+          "version": {
+            "$ref": "#/components/schemas/VersionOut"
+          }
+        },
+        "required": [
+          "version",
+          "project"
+        ],
+        "title": "RestoreResult",
+        "type": "object"
+      },
+      "SectionReady": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "pattern": "^[a-z][a-z0-9-]{1,40}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "page": {
+            "pattern": "^/$|^/[a-z0-9-]{1,60}(/[a-z0-9-]{1,60})?$",
+            "title": "Page",
+            "type": "string"
+          },
+          "type": {
+            "const": "section_ready",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "page",
+          "id"
+        ],
+        "title": "SectionReady",
+        "type": "object"
+      },
+      "SelectedSection": {
+        "additionalProperties": false,
+        "description": "The section the customer clicked in the preview (`luran:select` message from the renderer).",
+        "properties": {
+          "id": {
+            "pattern": "^[a-z][a-z0-9-]{1,40}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "page": {
+            "pattern": "^/$|^/[a-z0-9-]{1,60}(/[a-z0-9-]{1,60})?$",
+            "title": "Page",
+            "type": "string"
+          }
+        },
+        "required": [
+          "page",
+          "id"
+        ],
+        "title": "SelectedSection",
+        "type": "object"
+      },
+      "SendMessageRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "base_version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The head the screen showed. If the head moved since, the request answers 409 `site_changed` and nothing is spent. Omit to build on whatever the head is now.",
+            "title": "Base Version Id"
+          },
+          "selected": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SelectedSection"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "text": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "SendMessageRequest",
+        "type": "object"
+      },
+      "SetSlotRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "alt": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Alt",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "upload",
+              "offering"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "ref": {
+            "description": "`upload`: an `id` from `POST /projects/{id}/uploads`; `offering`: an offering id.",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Ref",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "ref",
+          "alt"
+        ],
+        "title": "SetSlotRequest",
+        "type": "object"
+      },
+      "SiteChangedBody": {
+        "additionalProperties": false,
+        "description": "409 `site_changed`: the head moved since `base_version_id`. Reload, then ask again.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "head_version_id": {
+            "format": "uuid",
+            "title": "Head Version Id",
+            "type": "string"
+          },
+          "head_version_no": {
+            "title": "Head Version No",
+            "type": "integer"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "head_version_id",
+          "head_version_no"
+        ],
+        "title": "SiteChangedBody",
+        "type": "object"
+      },
+      "SiteLimitReachedBody": {
+        "additionalProperties": false,
+        "description": "403 `site_limit_reached`: the plan's project count (existing code and fields).",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "used": {
+            "title": "Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "limit",
+          "used"
+        ],
+        "title": "SiteLimitReachedBody",
+        "type": "object"
+      },
+      "SlotOut": {
+        "additionalProperties": false,
+        "properties": {
+          "alt": {
+            "title": "Alt",
+            "type": "string"
+          },
+          "slot": {
+            "pattern": "^[a-z][a-z0-9-]{1,40}$",
+            "title": "Slot",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SlotSource"
+          }
+        },
+        "required": [
+          "slot",
+          "alt",
+          "source"
+        ],
+        "title": "SlotOut",
+        "type": "object"
+      },
+      "SlotSet": {
+        "additionalProperties": false,
+        "properties": {
+          "slot": {
+            "$ref": "#/components/schemas/SlotOut"
+          },
+          "version": {
+            "$ref": "#/components/schemas/VersionRef"
+          }
+        },
+        "required": [
+          "slot",
+          "version"
+        ],
+        "title": "SlotSet",
+        "type": "object"
+      },
+      "SlotSource": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "none",
+              "upload",
+              "offering",
+              "generated"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "A displayable image URL; null while `kind` is none.",
+            "title": "Url"
+          }
+        },
+        "required": [
+          "kind",
+          "ref"
+        ],
+        "title": "SlotSource",
+        "type": "object"
+      },
+      "ThreadOut": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_message_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Message At"
+          },
+          "message_count": {
+            "title": "Message Count",
+            "type": "integer"
+          },
+          "site_id": {
+            "format": "uuid",
+            "title": "Site Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "site_id",
+          "title",
+          "message_count",
+          "last_message_at",
+          "created_at"
+        ],
+        "title": "ThreadOut",
+        "type": "object"
+      },
+      "UploadOut": {
+        "additionalProperties": false,
+        "properties": {
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "content_type": {
+            "title": "Content Type",
+            "type": "string"
+          },
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "id": {
+            "description": "Pass as `ref` with `kind: upload`",
+            "title": "Id",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "content_type",
+          "width",
+          "height",
+          "bytes"
+        ],
+        "title": "UploadOut",
+        "type": "object"
+      },
+      "ValidationErrorBody": {
+        "additionalProperties": false,
+        "description": "422 from a malformed body or path: FastAPI's own `{\"detail\": [...]}`, no `code`.",
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationItem"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "ValidationErrorBody",
+        "type": "object"
+      },
+      "ValidationItem": {
+        "additionalProperties": true,
+        "description": "One FastAPI validation entry. Loose on purpose: FastAPI owns this shape (`ctx` varies).",
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Loc",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Msg",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "loc",
+          "msg"
+        ],
+        "title": "ValidationItem",
+        "type": "object"
+      },
+      "VersionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "author_type": {
+            "enum": [
+              "user",
+              "ai",
+              "system"
+            ],
+            "title": "Author Type",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_draft": {
+            "description": "True for the head of the linear history",
+            "title": "Is Draft",
+            "type": "boolean"
+          },
+          "is_published": {
+            "title": "Is Published",
+            "type": "boolean"
+          },
+          "message_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message Id"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "parent_version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Version Id"
+          },
+          "source": {
+            "enum": [
+              "generate",
+              "edit",
+              "direct",
+              "restore",
+              "import"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "version_no": {
+            "title": "Version No",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version_no",
+          "author_type",
+          "source",
+          "parent_version_id",
+          "message_id",
+          "note",
+          "summary",
+          "is_draft",
+          "is_published",
+          "created_at"
+        ],
+        "title": "VersionOut",
+        "type": "object"
+      },
+      "VersionPage": {
+        "additionalProperties": false,
+        "description": "Newest first.",
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/VersionOut"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/VersionPageMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "VersionPage",
+        "type": "object"
+      },
+      "VersionPageMeta": {
+        "additionalProperties": false,
+        "properties": {
+          "next_before": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "A version NUMBER, as `GET /sites/{id}/versions` does; null on the last page.",
+            "title": "Next Before"
+          }
+        },
+        "title": "VersionPageMeta",
+        "type": "object"
+      },
+      "VersionRef": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "version_no": {
+            "title": "Version No",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version_no"
+        ],
+        "title": "VersionRef",
+        "type": "object"
+      },
+      "VersionSaved": {
+        "additionalProperties": false,
+        "properties": {
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "type": {
+            "const": "version_saved",
+            "title": "Type",
+            "type": "string"
+          },
+          "version_id": {
+            "format": "uuid",
+            "title": "Version Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "version_id",
+          "number"
+        ],
+        "title": "VersionSaved",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "CONTRACT DRAFT: shapes are final intent, bodies in the fixtures are placeholders until real captures replace them (docs/fe-integration-guide-site-chat.md).",
+    "title": "Luran Site Builder chat API (contract draft)",
+    "version": "0.1.0-draft"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/credits": {
+      "get": {
+        "operationId": "getCredits",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_CreditsOut_"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailErrorBody"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "site_builder_disabled"
+          }
+        },
+        "summary": "Monthly credits and whether AI pictures are on",
+        "tags": [
+          "site-chat"
+        ],
+        "x-auth": "any staff role"
+      }
+    },
+    "/jobs/{job_id}": {
+      "get": {
+        "operationId": "getJob",
+        "parameters": [
+          {
+            "description": "The job id",
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_JobOut_"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailErrorBody"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "job_not_found (also another tenant's job)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "site_builder_disabled"
+          }
+        },
+        "summary": "Poll a job (fallback to the event stream)",
+        "tags": [
+          "site-chat"
+        ],
+        "x-auth": "any staff role"
+      }
+    },
+    "/jobs/{job_id}/events": {
+      "get": {
+        "operationId": "streamJobEvents",
+        "parameters": [
+          {
+            "description": "The job id",
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The last SSE `id` received; only later events are sent.",
+            "in": "header",
+            "name": "Last-Event-ID",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                },
+                "x-event-schema": {
+                  "$ref": "#/components/schemas/JobEvent"
+                }
+              }
+            },
+            "description": "An SSE stream; each `data:` line is a `JobEvent` JSON object."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailErrorBody"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "job_not_found (also another tenant's job)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "site_builder_disabled"
+          }
+        },
+        "summary": "Server-sent events of a job; resume with Last-Event-ID",
+        "tags": [
+          "site-chat"
+        ],
+        "x-auth": "any staff role"
+      }
+    },
+    "/projects": {
+      "get": {
+        "operationId": "listProjects",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListEnvelope_ProjectOut_"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailErrorBody"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "site_builder_disabled"
+          }
+        },
+        "summary": "List the tenant's projects",
+        "tags": [
+          "site-chat"
+        ],
+        "x-auth": "any staff role"
+      },
+      "post": {
+        "operationId": "createProject",
+        "parameters": [
+          {
+            "description": "8 to 80 letters, digits or - _ . :. A retry with the same key and body returns the same job (200) and never spends twice.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_.:-]{8,80}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateProjectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_ProjectCreated_"
+                }
+              }
+            },
+            "description": "Replay of an earlier identical request"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_ProjectCreated_"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailErrorBody"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditsExhaustedBody"
+                }
+              }
+            },
+            "description": "credits_exhausted"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/SiteLimitReachedBody"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FeatureNotInPlanBody"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DetailErrorBody"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "feature_not_in_plan; not a tenant admin (writes only); site_limit_reached"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorBody"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorBody"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "idempotency_key_required; malformed body or path"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "site_builder_disabled"
+          }
+        },
+        "summary": "Start a project from a prompt and build it",
+        "tags": [
+          "site-chat"
+        ],
+        "x-auth": "tenant admin"
+      }
+    },
+    "/projects/{site_id}": {
+      "get": {
+        "operationId": "getProject",
+        "parameters": [
+          {
+            "description": "The project (site) id",
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_ProjectOut_"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailErrorBody"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "site_not_found (also another tenant's project)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "site_builder_disabled"
+          }
+        },
+        "summary": "One project",
+        "tags": [
+          "site-chat"
+        ],
+        "x-auth": "any staff role"
+      }
+    },
+    "/projects/{site_id}/slots": {
+      "get": {
+        "operationId": "listSlots",
+        "parameters": [
+          {
+            "description": "The project (site) id",
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListEnvelope_SlotOut_"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailErrorBody"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "site_not_found (also another tenant's project)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "site_builder_disabled"
+          }
+        },
+        "summary": "Picture slots of the current head",
+        "tags": [
+          "site-chat"
+        ],
+        "x-auth": "any staff role"
+      }
+    },
+    "/projects/{site_id}/slots/{slot}": {
+      "put": {
+        "operationId": "setSlot",
+        "parameters": [
+          {
+            "description": "The project (site) id",
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The slot id",
+            "in": "path",
+            "name": "slot",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSlotRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_SlotSet_"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailErrorBody"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailErrorBody"
+                }
+              }
+            },
+            "description": "not a tenant admin (writes only)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "site_not_found, slot_not_found, upload_not_found or offering_not_found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobInProgressBody"
+                }
+              }
+            },
+            "description": "job_in_progress"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorBody"
+                }
+              }
+            },
+            "description": "malformed body or path"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "site_builder_disabled"
+          }
+        },
+        "summary": "Fill a picture slot (saves a new head)",
+        "tags": [
+          "site-chat"
+        ],
+        "x-auth": "tenant admin"
+      }
+    },
+    "/projects/{site_id}/slots/{slot}/generate": {
+      "post": {
+        "operationId": "generateImage",
+        "parameters": [
+          {
+            "description": "The project (site) id",
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The slot id",
+            "in": "path",
+            "name": "slot",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "8 to 80 letters, digits or - _ . :. A retry with the same key and body returns the same job (200) and never spends twice.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_.:-]{8,80}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateImageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_ImageJobAccepted_"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailErrorBody"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditsExhaustedBody"
+                }
+              }
+            },
+            "description": "credits_exhausted"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/AiImageLimitBody"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorBody"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DetailErrorBody"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "ai_image_limit_reached; ai_images_disabled; not a tenant admin (writes only)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "site_not_found or slot_not_found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobInProgressBody"
+                }
+              }
+            },
+            "description": "job_in_progress"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorBody"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorBody"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "idempotency_key_required; malformed body or path"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "site_builder_disabled"
+          }
+        },
+        "summary": "Generate a picture with AI for a slot (a job)",
+        "tags": [
+          "site-chat"
+        ],
+        "x-auth": "tenant admin"
+      }
+    },
+    "/projects/{site_id}/threads": {
+      "get": {
+        "operationId": "listThreads",
+        "parameters": [
+          {
+            "description": "The project (site) id",
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListEnvelope_ThreadOut_"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailErrorBody"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "site_not_found (also another tenant's project)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "site_builder_disabled"
+          }
+        },
+        "summary": "A project's chat threads",
+        "tags": [
+          "site-chat"
+        ],
+        "x-auth": "any staff role"
+      },
+      "post": {
+        "operationId": "createThread",
+        "parameters": [
+          {
+            "description": "The project (site) id",
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateThreadRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_ThreadOut_"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailErrorBody"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailErrorBody"
+                }
+              }
+            },
+            "description": "not a tenant admin (writes only)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "site_not_found (also another tenant's project)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorBody"
+                }
+              }
+            },
+            "description": "malformed body or path"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "site_builder_disabled"
+          }
+        },
+        "summary": "Start another chat thread",
+        "tags": [
+          "site-chat"
+        ],
+        "x-auth": "tenant admin"
+      }
+    },
+    "/projects/{site_id}/uploads": {
+      "post": {
+        "operationId": "uploadImage",
+        "parameters": [
+          {
+            "description": "The project (site) id",
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_UploadOut_"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailErrorBody"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailErrorBody"
+                }
+              }
+            },
+            "description": "not a tenant admin (writes only)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "site_not_found (also another tenant's project)"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "file_too_large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "unsupported_media_type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorBody"
+                }
+              }
+            },
+            "description": "malformed body or path"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "site_builder_disabled"
+          }
+        },
+        "summary": "Upload an image (multipart `file`)",
+        "tags": [
+          "site-chat"
+        ],
+        "x-auth": "tenant admin"
+      }
+    },
+    "/projects/{site_id}/versions": {
+      "get": {
+        "operationId": "listVersions",
+        "parameters": [
+          {
+            "description": "The project (site) id",
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 100",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "A version number",
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionPage"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailErrorBody"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "site_not_found (also another tenant's project)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorBody"
+                }
+              }
+            },
+            "description": "malformed body or path"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "site_builder_disabled"
+          }
+        },
+        "summary": "Linear version history, newest first",
+        "tags": [
+          "site-chat"
+        ],
+        "x-auth": "any staff role"
+      }
+    },
+    "/projects/{site_id}/versions/{version_id}/restore": {
+      "post": {
+        "operationId": "restoreVersion",
+        "parameters": [
+          {
+            "description": "The project (site) id",
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The version to copy",
+            "in": "path",
+            "name": "version_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_RestoreResult_"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailErrorBody"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailErrorBody"
+                }
+              }
+            },
+            "description": "not a tenant admin (writes only)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "site_not_found or version_not_found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/JobInProgressBody"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AlreadyCurrentBody"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "already_current; job_in_progress"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "site_builder_disabled"
+          }
+        },
+        "summary": "Restore an older version as a NEW head",
+        "tags": [
+          "site-chat"
+        ],
+        "x-auth": "tenant admin"
+      }
+    },
+    "/threads/{thread_id}/messages": {
+      "get": {
+        "operationId": "listMessages",
+        "parameters": [
+          {
+            "description": "The thread id",
+            "in": "path",
+            "name": "thread_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 100, default 50",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "A message id",
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessagePage"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailErrorBody"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "thread_not_found (also another tenant's thread)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorBody"
+                }
+              }
+            },
+            "description": "malformed body or path"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "site_builder_disabled"
+          }
+        },
+        "summary": "A thread's messages, newest page first",
+        "tags": [
+          "site-chat"
+        ],
+        "x-auth": "any staff role"
+      },
+      "post": {
+        "operationId": "sendMessage",
+        "parameters": [
+          {
+            "description": "The thread id",
+            "in": "path",
+            "name": "thread_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "8 to 80 letters, digits or - _ . :. A retry with the same key and body returns the same job (200) and never spends twice.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_.:-]{8,80}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendMessageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_MessageAccepted_"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailErrorBody"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditsExhaustedBody"
+                }
+              }
+            },
+            "description": "credits_exhausted"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailErrorBody"
+                }
+              }
+            },
+            "description": "not a tenant admin (writes only)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "thread_not_found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/JobInProgressBody"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SiteChangedBody"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "job_in_progress; site_changed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorBody"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorBody"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "idempotency_key_required; malformed body or path"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitedBody"
+                }
+              }
+            },
+            "description": "rate_limited"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "site_builder_disabled"
+          }
+        },
+        "summary": "Say something: starts an edit job",
+        "tags": [
+          "site-chat"
+        ],
+        "x-auth": "tenant admin"
+      }
+    }
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ]
+}

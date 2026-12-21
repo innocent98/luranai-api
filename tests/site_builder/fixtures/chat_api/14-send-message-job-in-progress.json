@@ -1,0 +1,24 @@
+{
+  "name": "14-send-message-job-in-progress",
+  "contract_draft": true,
+  "real_capture": false,
+  "method": "POST",
+  "path": "/api/v1/threads/0b0b0b0b-0000-4000-8000-000000000001/messages",
+  "status": 409,
+  "model": "JobInProgressBody",
+  "request": {
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>",
+      "Idempotency-Key": "placeholder-key-0001"
+    },
+    "body": {
+      "text": "Another change."
+    }
+  },
+  "note": "One job per project, across all its threads. Open `job_id`'s events instead of sending.",
+  "response": {
+    "code": "job_in_progress",
+    "message": "This website is already being changed. Wait for it to finish.",
+    "job_id": "0d0d0d0d-0000-4000-8000-000000000001"
+  }
+}

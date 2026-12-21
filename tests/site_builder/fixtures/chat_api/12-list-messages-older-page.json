@@ -1,0 +1,51 @@
+{
+  "name": "12-list-messages-older-page",
+  "contract_draft": true,
+  "real_capture": false,
+  "method": "GET",
+  "path": "/api/v1/threads/0b0b0b0b-0000-4000-8000-000000000001/messages",
+  "status": 200,
+  "model": "MessagePage",
+  "request": {
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    },
+    "query": {
+      "limit": 2,
+      "before": "0c0c0c0c-0000-4000-8000-000000000003"
+    }
+  },
+  "note": "`next_before` is a message id, not a number (unlike GET /sites/{id}/versions). Null on the last page.",
+  "response": {
+    "data": [
+      {
+        "id": "0c0c0c0c-0000-4000-8000-000000000001",
+        "thread_id": "0b0b0b0b-0000-4000-8000-000000000001",
+        "role": "user",
+        "text": "First message.",
+        "selected": null,
+        "version_id": null,
+        "version_no": null,
+        "job_id": null,
+        "error_code": null,
+        "created_at": "2099-01-15T09:00:00+00:00"
+      },
+      {
+        "id": "0c0c0c0c-0000-4000-8000-000000000002",
+        "thread_id": "0b0b0b0b-0000-4000-8000-000000000001",
+        "role": "assistant",
+        "text": "First reply.",
+        "selected": null,
+        "version_id": null,
+        "version_no": null,
+        "job_id": null,
+        "error_code": null,
+        "created_at": "2099-01-15T09:01:30+00:00"
+      }
+    ],
+    "meta": {
+      "next_before": "0c0c0c0c-0000-4000-8000-000000000001",
+      "active_job_id": null
+    }
+  }
+}

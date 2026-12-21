@@ -1,0 +1,28 @@
+{
+  "name": "30-upload",
+  "contract_draft": true,
+  "real_capture": false,
+  "method": "POST",
+  "path": "/api/v1/projects/0a0a0a0a-0000-4000-8000-000000000001/uploads",
+  "status": 201,
+  "model": "Envelope[UploadOut]",
+  "request": {
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    },
+    "multipart": {
+      "file": "<binary image/jpeg|png|webp, at most 10 MB>"
+    }
+  },
+  "note": "Same limits as the chat image upload. `url` is Cloudinary and may end in .jpg whatever `content_type` says: render from `url`.",
+  "response": {
+    "data": {
+      "id": "placeholder-upload-0001",
+      "url": "https://res.cloudinary.com/example-placeholder/image/upload/placeholder/hero.jpg",
+      "content_type": "image/png",
+      "width": 1600,
+      "height": 900,
+      "bytes": 245760
+    }
+  }
+}

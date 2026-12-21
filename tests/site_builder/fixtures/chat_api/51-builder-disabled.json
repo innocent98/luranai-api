@@ -1,0 +1,19 @@
+{
+  "name": "51-builder-disabled",
+  "contract_draft": true,
+  "real_capture": false,
+  "method": "GET",
+  "path": "/api/v1/projects",
+  "status": 503,
+  "model": "ErrorBody",
+  "request": {
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "note": "The kill switch (`SITE_BUILDER_ENABLED=false`): every route in this contract answers it, including /credits.",
+  "response": {
+    "code": "site_builder_disabled",
+    "message": "The website builder is not available yet."
+  }
+}

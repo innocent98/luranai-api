@@ -1,0 +1,35 @@
+{
+  "name": "17-send-message-validation",
+  "contract_draft": true,
+  "real_capture": false,
+  "method": "POST",
+  "path": "/api/v1/threads/0b0b0b0b-0000-4000-8000-000000000001/messages",
+  "status": 422,
+  "model": "ValidationErrorBody",
+  "request": {
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>",
+      "Idempotency-Key": "placeholder-key-0001"
+    },
+    "body": {
+      "text": ""
+    }
+  },
+  "note": "Malformed bodies use FastAPI's `{detail:[...]}`, NOT the flat `{code,message}`.",
+  "response": {
+    "detail": [
+      {
+        "type": "string_too_short",
+        "loc": [
+          "body",
+          "text"
+        ],
+        "msg": "String should have at least 1 character",
+        "input": "",
+        "ctx": {
+          "min_length": 1
+        }
+      }
+    ]
+  }
+}

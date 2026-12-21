@@ -1,0 +1,35 @@
+{
+  "name": "20-job-failed-engine-unavailable",
+  "contract_draft": true,
+  "real_capture": false,
+  "method": "GET",
+  "path": "/api/v1/jobs/0d0d0d0d-0000-4000-8000-000000000001",
+  "status": 200,
+  "model": "Envelope[JobOut]",
+  "request": {
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "note": "A failed job is still HTTP 200: read `status` and `error`. `engine_unavailable` is what the stub engine answers until stream S3 lands.",
+  "response": {
+    "data": {
+      "id": "0d0d0d0d-0000-4000-8000-000000000001",
+      "kind": "generate",
+      "status": "failed",
+      "site_id": "0a0a0a0a-0000-4000-8000-000000000001",
+      "thread_id": "0b0b0b0b-0000-4000-8000-000000000001",
+      "result_version_id": null,
+      "result_version_no": null,
+      "error": {
+        "code": "engine_unavailable",
+        "message": "The website builder is not available yet."
+      },
+      "duration_ms": 40,
+      "poll_after_ms": null,
+      "created_at": "2099-01-15T09:00:00+00:00",
+      "started_at": "2099-01-15T09:00:00+00:00",
+      "finished_at": "2099-01-15T09:00:00+00:00"
+    }
+  }
+}

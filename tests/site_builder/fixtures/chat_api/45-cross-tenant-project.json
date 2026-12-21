@@ -1,0 +1,19 @@
+{
+  "name": "45-cross-tenant-project",
+  "contract_draft": true,
+  "real_capture": false,
+  "method": "GET",
+  "path": "/api/v1/projects/0a0a0a0a-0000-4000-8000-000000000099",
+  "status": 404,
+  "model": "ErrorBody",
+  "request": {
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "note": "Another tenant's project answers 404, exactly like a missing one. Never 403. Same for every /projects/{id}/... route.",
+  "response": {
+    "code": "site_not_found",
+    "message": "Site not found"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "name": "15-send-message-site-changed",
+  "contract_draft": true,
+  "real_capture": false,
+  "method": "POST",
+  "path": "/api/v1/threads/0b0b0b0b-0000-4000-8000-000000000001/messages",
+  "status": 409,
+  "model": "SiteChangedBody",
+  "request": {
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>",
+      "Idempotency-Key": "placeholder-key-0001"
+    },
+    "body": {
+      "text": "Make it greener.",
+      "base_version_id": "0e0e0e0e-0000-4000-8000-000000000002"
+    }
+  },
+  "response": {
+    "code": "site_changed",
+    "message": "The site changed since you last looked. Reload and try again.",
+    "head_version_id": "0e0e0e0e-0000-4000-8000-000000000005",
+    "head_version_no": 5
+  }
+}

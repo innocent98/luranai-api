@@ -1,0 +1,18 @@
+{
+  "name": "48-version-not-found",
+  "contract_draft": true,
+  "real_capture": false,
+  "method": "POST",
+  "path": "/api/v1/projects/0a0a0a0a-0000-4000-8000-000000000001/versions/0e0e0e0e-0000-4000-8000-000000000099/restore",
+  "status": 404,
+  "model": "ErrorBody",
+  "request": {
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "response": {
+    "code": "version_not_found",
+    "message": "Version not found"
+  }
+}

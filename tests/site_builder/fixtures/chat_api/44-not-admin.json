@@ -1,0 +1,22 @@
+{
+  "name": "44-not-admin",
+  "contract_draft": true,
+  "real_capture": false,
+  "method": "POST",
+  "path": "/api/v1/projects",
+  "status": 403,
+  "model": "DetailErrorBody",
+  "request": {
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>",
+      "Idempotency-Key": "placeholder-key-0001"
+    },
+    "body": {
+      "prompt": "x"
+    }
+  },
+  "note": "Reads work for any staff role; every write needs a tenant admin. No `code` on this one.",
+  "response": {
+    "detail": "Not enough permissions. Tenant admin access required."
+  }
+}

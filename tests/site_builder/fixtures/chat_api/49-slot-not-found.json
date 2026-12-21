@@ -1,0 +1,23 @@
+{
+  "name": "49-slot-not-found",
+  "contract_draft": true,
+  "real_capture": false,
+  "method": "PUT",
+  "path": "/api/v1/projects/0a0a0a0a-0000-4000-8000-000000000001/slots/not-a-slot",
+  "status": 404,
+  "model": "ErrorBody",
+  "request": {
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    },
+    "body": {
+      "kind": "upload",
+      "ref": "placeholder-upload-0001",
+      "alt": "x"
+    }
+  },
+  "response": {
+    "code": "slot_not_found",
+    "message": "That picture slot does not exist on the current site."
+  }
+}

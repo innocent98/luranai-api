@@ -1,0 +1,21 @@
+{
+  "name": "23-job-events-reconnect",
+  "contract_draft": true,
+  "real_capture": false,
+  "method": "GET",
+  "path": "/api/v1/jobs/0d0d0d0d-0000-4000-8000-000000000001/events",
+  "status": 200,
+  "model": "SSE",
+  "request": {
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>",
+      "Accept": "text/event-stream",
+      "Last-Event-ID": "1900000000005-0"
+    }
+  },
+  "note": "Reconnect with the last `id` seen: only later events are sent. Without the header the stream replays from the start.",
+  "response": {
+    "content_type": "text/event-stream",
+    "stream": "id: 1900000000006-0\nevent: version_saved\ndata: {\"type\":\"version_saved\",\"version_id\":\"0e0e0e0e-0000-4000-8000-000000000002\",\"number\":2}\n\nid: 1900000000007-0\nevent: credits\ndata: {\"type\":\"credits\",\"spent\":38,\"remaining\":962}\n\nid: 1900000000008-0\nevent: done\ndata: {\"type\":\"done\"}\n\n"
+  }
+}

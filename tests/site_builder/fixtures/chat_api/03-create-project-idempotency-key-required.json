@@ -1,0 +1,21 @@
+{
+  "name": "03-create-project-idempotency-key-required",
+  "contract_draft": true,
+  "real_capture": false,
+  "method": "POST",
+  "path": "/api/v1/projects",
+  "status": 422,
+  "model": "ErrorBody",
+  "request": {
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    },
+    "body": {
+      "prompt": "A portfolio for a software developer."
+    }
+  },
+  "response": {
+    "code": "idempotency_key_required",
+    "message": "Send an Idempotency-Key header (8 to 80 letters, digits or - _ . :) so a retry cannot use a second generation."
+  }
+}

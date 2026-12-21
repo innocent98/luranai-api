@@ -1,0 +1,64 @@
+{
+  "name": "25-list-versions",
+  "contract_draft": true,
+  "real_capture": false,
+  "method": "GET",
+  "path": "/api/v1/projects/0a0a0a0a-0000-4000-8000-000000000001/versions",
+  "status": 200,
+  "model": "VersionPage",
+  "request": {
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    },
+    "query": {
+      "limit": 20
+    }
+  },
+  "note": "Newest first. `meta.next_before` is a version NUMBER (like GET /sites/{id}/versions); on messages it is a message id.",
+  "response": {
+    "data": [
+      {
+        "id": "0e0e0e0e-0000-4000-8000-000000000003",
+        "version_no": 3,
+        "author_type": "ai",
+        "source": "restore",
+        "parent_version_id": "0e0e0e0e-0000-4000-8000-000000000002",
+        "message_id": null,
+        "note": "Restored version 1",
+        "summary": null,
+        "is_draft": true,
+        "is_published": false,
+        "created_at": "2099-01-15T09:00:00+00:00"
+      },
+      {
+        "id": "0e0e0e0e-0000-4000-8000-000000000002",
+        "version_no": 2,
+        "author_type": "ai",
+        "source": "edit",
+        "parent_version_id": "0e0e0e0e-0000-4000-8000-000000000001",
+        "message_id": "0c0c0c0c-0000-4000-8000-000000000002",
+        "note": null,
+        "summary": "Darker hero",
+        "is_draft": false,
+        "is_published": true,
+        "created_at": "2099-01-15T09:00:00+00:00"
+      },
+      {
+        "id": "0e0e0e0e-0000-4000-8000-000000000001",
+        "version_no": 1,
+        "author_type": "ai",
+        "source": "generate",
+        "parent_version_id": null,
+        "message_id": "0c0c0c0c-0000-4000-8000-000000000001",
+        "note": null,
+        "summary": "First build",
+        "is_draft": false,
+        "is_published": false,
+        "created_at": "2099-01-15T09:00:00+00:00"
+      }
+    ],
+    "meta": {
+      "next_before": null
+    }
+  }
+}

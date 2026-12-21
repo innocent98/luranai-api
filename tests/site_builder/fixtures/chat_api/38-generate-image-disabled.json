@@ -1,0 +1,24 @@
+{
+  "name": "38-generate-image-disabled",
+  "contract_draft": true,
+  "real_capture": false,
+  "method": "POST",
+  "path": "/api/v1/projects/0a0a0a0a-0000-4000-8000-000000000001/slots/hero/generate",
+  "status": 403,
+  "model": "ErrorBody",
+  "request": {
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>",
+      "Idempotency-Key": "placeholder-key-0001"
+    },
+    "body": {
+      "prompt": "x",
+      "alt": "x"
+    }
+  },
+  "note": "The default until the owner enables a provider. The FE hides the button when `ai_images.enabled` is false.",
+  "response": {
+    "code": "ai_images_disabled",
+    "message": "Picture generation is not available yet."
+  }
+}
