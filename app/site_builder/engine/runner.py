@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
@@ -56,7 +56,11 @@ from app.site_builder.engine.calls import Run
 from app.site_builder.engine.direction import plan_direction
 from app.site_builder.engine.edit import Saved, VersionInfo, edit_bundle
 from app.site_builder.engine.events import CollectingSink, credits_event, safe_emit, version_saved
-from app.site_builder.engine.memory import update_project_brief
+from app.site_builder.engine.memory import (
+    load_site_brief,
+    save_site_brief,
+    update_project_brief,
+)
 from app.site_builder.engine.types import (
     CREDITS_EXHAUSTED,
     TIMED_OUT,
@@ -321,6 +325,8 @@ def _run(
         db.commit()
         run.guard = _compose(_deadline_guard(run), credit_ledger.spend_guard(job, lambda: run.usd))
         thread = thread or thread_from_request(request)
+        if not thread.project_brief:
+            thread = replace(thread, project_brief=load_site_brief(db, tenant_id, site_id))
         text = str(request.get("prompt" if kind == SiteJobKind.GENERATE else "text") or "")
         if not text.strip():
             return close_failed("invalid_request", "There was no request to work on.")
@@ -447,6 +453,8 @@ def _finish_ok(
     seconds = time.monotonic() - started
     if locked is None:
         raise JobClosed()  # reaped or cancelled while it ran: that state stands
+    if brief_text != thread.project_brief:
+        save_site_brief(db, locked.tenant_id, locked.site_id, brief_text)
     usage = run.meter.usage
     who = _who(kind)
     spend = {

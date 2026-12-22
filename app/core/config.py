@@ -536,13 +536,11 @@ class Settings(BaseSettings):
     # characters per token); a larger one is sent as an outline plus the selected section and neighbours.
     SITE_ENGINE_WHOLE_BUNDLE_TOKENS: int = 25000
     SITE_ENGINE_PROJECT_BRIEF_TOKENS: int = 1500
-    # (`SITE_CREDIT_USD`, the model cost of one credit, is defined by the chat API's config; the engine
-    # reads it through `engine.credits.unit_usd()`.)
     # What a job reserves at its start (USD of expected cost, deliberately above the measured mean).
     SITE_CREDIT_RESERVE_BUILD_USD: float = 0.25
     SITE_CREDIT_RESERVE_EDIT_USD: float = 0.15
     # Monthly credit allowance by subscription tier, as JSON ({"lite": 1000}); a tier not listed (or an
-    # empty value) is unlimited. A plan column `max_site_credits_per_month`, once it exists, wins.
+    # empty value) is unlimited. The plan's `max_site_credits_per_month` wins.
     SITE_CREDITS_ALLOWANCE_JSON: str = ""
 
     # Knowledge Writer (AI interview that drafts a knowledge document). The caps are per message,

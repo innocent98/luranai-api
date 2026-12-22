@@ -9,15 +9,22 @@ itself is capped at `SITE_ENGINE_PROJECT_BRIEF_TOKENS` (1,500).
 
 If the model call fails the brief is updated without it (the request is appended as a line and the cap
 applied), so memory never blocks a finished edit.
+
+The brief lives in `site_briefs` (one row per site, owned by the chat API's schema): the runner reads it
+before a job (`load_site_brief`) and writes the new one in the same transaction that closes the job
+(`save_site_brief`), so a job that fails or is cancelled leaves the brief as it was.
 """
 
 from __future__ import annotations
 
 import re
+from uuid import UUID
 
 from loguru import logger
+from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.db.models.site_chat import SiteBrief
 from app.site_builder.engine.calls import Run
 from app.site_builder.engine.prompts import new_nonce
 from app.site_builder.engine.types import GenerationFailed
@@ -100,3 +107,20 @@ def update_project_brief(
     if not text or response.finish_reason == "length" and len(text) < 40:
         return _fallback(previous, request)
     return cap_brief(text)
+
+
+def load_site_brief(db: Session, tenant_id: UUID, site_id: UUID) -> str:
+    """The site's stored brief ("" when it has none yet)."""
+    row = db.get(SiteBrief, site_id)
+    return cap_brief(row.text) if row is not None and row.tenant_id == tenant_id else ""
+
+
+def save_site_brief(db: Session, tenant_id: UUID, site_id: UUID, text: str) -> None:
+    """Store the brief (flush only: the caller commits with the rest of its job)."""
+    text = cap_brief(text)
+    row = db.get(SiteBrief, site_id)
+    if row is None:
+        db.add(SiteBrief(site_id=site_id, tenant_id=tenant_id, text=text))
+    elif row.tenant_id == tenant_id:
+        row.text = text
+    db.flush()

@@ -73,7 +73,7 @@ class EngineJobRunner:
 
 
 def sink_for(job: ChatJob) -> JobSink:
-    from app.site_builder.chat.sink import sink_for as make_sink  # lands with the chat API
+    from app.site_builder.chat.sink import sink_for as make_sink
 
     return make_sink(job)
 

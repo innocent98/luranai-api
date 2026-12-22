@@ -33,7 +33,7 @@ from app.schemas.site_chat import (
 from app.site_builder import ledger
 from app.site_builder.chat import events
 from app.site_builder.chat.events import MemoryEventStore
-from app.site_builder.chat.runner import ChatJob, set_runner
+from app.site_builder.chat.runner import ChatJob, UnavailableRunner, set_runner
 from app.site_builder.chat.sink import sink_for
 from app.site_builder.service import SiteService
 from tests.site_builder.bundle_helpers import bundle
@@ -66,6 +66,9 @@ class ExplodingRunner:
 def isolated_engine(monkeypatch, db_session):
     store = MemoryEventStore()
     events.set_store(store)
+    # The default runner is the real engine, which queues onto Redis; these tests that nothing runs get
+    # the stand-in that ends every job as `engine_unavailable` (`holding` replaces it where needed).
+    set_runner(UnavailableRunner())
 
     @contextmanager
     def shared_session():

@@ -96,13 +96,9 @@ class Snapshot:
         }
 
 
-DEFAULT_CREDIT_USD = 0.01
-
-
 def unit_usd() -> float:
-    """What one credit is worth in provider cost. The ONE place that reads `SITE_CREDIT_USD`, which the
-    chat API's config owns; the default applies until that setting exists."""
-    return max(float(getattr(settings, "SITE_CREDIT_USD", DEFAULT_CREDIT_USD)), 1e-6)
+    """What one credit is worth in provider cost (`SITE_CREDIT_USD`, owned by the chat API's config)."""
+    return max(float(settings.SITE_CREDIT_USD), 1e-6)
 
 
 def credits_for_usd(usd: float) -> int:

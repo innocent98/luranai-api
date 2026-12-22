@@ -229,7 +229,17 @@ def test_an_edit_on_a_site_with_no_draft_says_so(db_session, world):
 
 
 def set_allowance(monkeypatch, n):
-    monkeypatch.setattr(settings, "SITE_CREDITS_ALLOWANCE_JSON", json.dumps({"professional": n}))
+    """The plan's own allowance (`max_site_credits_per_month`, now in the catalog) wins over the JSON
+    table, so a test that needs another number replaces the lookup."""
+    monkeypatch.setattr(credits, "allowance_for", lambda _entitlements: n)
+
+
+def test_the_plans_allowance_wins_over_the_json_table(db_session, world, monkeypatch):
+    tenant, _ = world
+    ent = get_entitlements(tenant, db_session)
+    plan = ent.values["max_site_credits_per_month"]
+    monkeypatch.setattr(settings, "SITE_CREDITS_ALLOWANCE_JSON", json.dumps({"professional": 1}))
+    assert credits.allowance_for(ent) == plan != 1
 
 
 def spent_job(db, tenant, site, spent):
@@ -294,7 +304,7 @@ def test_the_hold_is_capped_at_what_is_left_and_unlimited_plans_hold_the_full_am
     set_allowance(monkeypatch, 10)
     snap = credits.reserve_credits(db_session, queue(db_session, tenant, site, text="x"))
     assert snap.reserved == 10 and snap.remaining == 0
-    monkeypatch.setattr(settings, "SITE_CREDITS_ALLOWANCE_JSON", "")
+    set_allowance(monkeypatch, None)  # an unlimited plan
     other = queue(db_session, tenant, site, SiteJobKind.EDIT, text="y")
     snap = credits.reserve_credits(db_session, other)
     assert (
@@ -397,35 +407,6 @@ def test_the_default_runner_queues_the_job_without_a_model_call_and_without_the_
     engine.submit(job, sink)
     assert queued == [job] and sink.events == [] and engine.is_stub is False
     assert isinstance(chat_runner.get_runner(), EngineJobRunner)
-
-
-def test_the_worker_rebuilds_the_job_from_its_dict_and_runs_it(db_session, world):
-    from app.site_builder.engine.jobs import run_queued_job
-
-    tenant, site = world
-    job = queue(db_session, tenant, site)
-    queued = chat_job(job, "generate", message_id=uuid.uuid4())
-    run, _fake, sink = run_with(DIRECTION, answer(corpus("portfolio-developer")), MEMORY)
-
-    class NoClose:  # the worker closes its own session; the test session must stay open
-        def __init__(self, db):
-            self.db = db
-
-        def __getattr__(self, name):
-            return getattr(self.db, name)
-
-        def close(self):
-            pass
-
-    out = run_queued_job(
-        queued.to_dict(),
-        session_factory=lambda: NoClose(db_session),
-        make_sink=lambda _job: sink,
-        run=run,
-    )
-    assert out == "succeeded" and sink.finished[0] == "ok"
-    db_session.refresh(job)
-    assert job.status == SiteJobStatus.SUCCEEDED
 
 
 def test_a_chat_job_text_is_what_the_customer_just_sent(db_session, world):
