@@ -146,6 +146,12 @@ def test_a_project_is_built_and_then_edited_through_the_api_and_the_real_sink(
     )
     assert work(db_session, queue.jobs[1], run) == "succeeded"
     assert BRIEF_1 in fake.calls[0]["messages"][1]["content"]
+    # the customer's own words from the chat (not the brief) are what grounding accepts as their facts
+    assert memory.load_customer_messages(db_session, tenant.id, UUID(data["site_id"])) == [
+        "A bakery in Lagos that sells puff puff.",
+        "Make the headline friendlier",
+    ]
+    assert memory.load_customer_messages(db_session, UUID(int=1), UUID(data["site_id"])) == []
     db_session.expire_all()
     assert db_session.get(SiteBrief, UUID(data["site_id"])).text == BRIEF_2
     edit_row = db_session.get(SiteGenerationJob, edit_id)

@@ -57,6 +57,7 @@ from app.site_builder.engine.direction import plan_direction
 from app.site_builder.engine.edit import Saved, VersionInfo, edit_bundle
 from app.site_builder.engine.events import CollectingSink, credits_event, safe_emit, version_saved
 from app.site_builder.engine.memory import (
+    load_customer_messages,
     load_site_brief,
     save_site_brief,
     update_project_brief,
@@ -327,6 +328,8 @@ def _run(
         thread = thread or thread_from_request(request)
         if not thread.project_brief:
             thread = replace(thread, project_brief=load_site_brief(db, tenant_id, site_id))
+        if not thread.user_messages:
+            thread = replace(thread, user_messages=load_customer_messages(db, tenant_id, site_id))
         text = str(request.get("prompt" if kind == SiteJobKind.GENERATE else "text") or "")
         if not text.strip():
             return close_failed("invalid_request", "There was no request to work on.")

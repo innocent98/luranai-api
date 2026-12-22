@@ -44,6 +44,16 @@ def claims(html: str, b: Brief | None = None) -> list[str]:
 # --- grounding ---------------------------------------------------------------------------------
 
 
+def test_the_project_brief_is_not_evidence_for_a_claim():
+    """A model wrote the brief (from an exchange with the assistant's own reply), so a phone number that is
+    only in it must still be refused; the same number in the customer's own message is accepted."""
+    page = "<p>Call 0803 555 0199</p>"
+    in_brief = brief("a site", project_brief="BUSINESS: bakery, phone 0803 555 0199")
+    assert claims(page, in_brief) == ["phone"]
+    said = Brief(prompt="a site", user_messages=["my number is 0803 555 0199"])
+    assert claims(page, said) == []
+
+
 @pytest.mark.parametrize(
     "html, kind",
     [

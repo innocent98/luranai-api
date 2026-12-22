@@ -159,11 +159,13 @@ def _strings(node: Any) -> list[str]:
 
 
 def facts_corpus(brief: Brief) -> str:
-    """Everything the customer supplied, folded and lower-cased: the structured brief, their own
-    messages (the request included) and the project memory."""
+    """Everything the customer supplied, folded and lower-cased: the structured brief and their own
+    messages (the request included). The project brief is NOT evidence: a model wrote it, from an
+    exchange that includes the assistant's own reply, so a claim the model invented must not be able to
+    vouch for itself on the next job (it is prompt context only)."""
     parts = _strings(brief.business) + _strings(brief.offerings) + _strings(brief.faqs)
     parts += _strings(brief.hours) + _strings(brief.reviews)
-    parts += list(brief.user_messages) + [brief.prompt, brief.project_brief]
+    parts += list(brief.user_messages) + [brief.prompt]
     if brief.whatsapp_number:
         parts.append(brief.whatsapp_number)
     return fold("\n".join(p for p in parts if p)).lower()
