@@ -34,6 +34,9 @@ _SB_MIGRATION = _MIGRATION.replace(
     "ent10_plan_entitlements.py", "sb20_site_builder_entitlements.py"
 )
 _CHAT_MIGRATION = _MIGRATION.replace("ent10_plan_entitlements.py", "sb27_site_chat.py")
+_ALLOWANCES_MIGRATION = _MIGRATION.replace(
+    "ent10_plan_entitlements.py", "sb29_site_plan_allowances.py"
+)
 # Columns sb20 and sb27 added after fr10 froze the Free row.
 _SITE_FIELDS = (
     "max_sites",
@@ -251,11 +254,29 @@ def test_latest_plan_migration_froze_the_same_numbers_as_the_catalog():
     assert rows["lite"]["max_automation_actions"] == mod.LITE_ACTIONS["new"]
 
 
+def _owners_over(frozen: dict[str, dict[str, int | None]]) -> dict[str, dict[str, int | None]]:
+    """What the catalog must hold: a migration's frozen values with sb29 (the owner's numbers) on top.
+
+    sb29 must start from exactly the value the earlier migration froze, so the chain is checked
+    link by link instead of the old migrations being edited.
+    """
+    sb29 = _load(_ALLOWANCES_MIGRATION, "sb29")
+    out = {tier: dict(values) for tier, values in frozen.items()}
+    for tier, changes in sb29.CHANGES.items():
+        for column, (provisional, owners) in changes.items():
+            if column in out[tier]:
+                assert out[tier][column] == provisional, (tier, column)
+                out[tier][column] = owners
+    return out
+
+
 def test_sb20_froze_the_site_builder_numbers_of_the_catalog():
-    """sb20 carries its own copy of the site numbers; changing the catalog needs a new migration."""
+    """sb20 carries its own copy of the site numbers; sb29 moved the ones the owner changed."""
     sb20 = _load(_SB_MIGRATION, "sb20")
     rows = {r["tier"]: r for r in build_plan_rows()}
     assert set(sb20.LIMITS) == set(rows)
+    frozen = {tier: {"max_sites": values[0]} for tier, values in sb20.LIMITS.items()}
+    expected_sites = _owners_over(frozen)
     for tier, (sites, gens, edits, publish, domain) in sb20.LIMITS.items():
         row = rows[tier]
         assert (
@@ -264,20 +285,43 @@ def test_sb20_froze_the_site_builder_numbers_of_the_catalog():
             row["max_site_edits_per_month"],
             row["can_publish_site"],
             row["can_use_custom_domain"],
-        ) == (sites, gens, edits, publish, domain), tier
+        ) == (expected_sites[tier]["max_sites"], gens, edits, publish, domain), tier
         assert row["can_export_site"] is False, tier  # export is a later release, off everywhere
 
 
 def test_sb27_froze_the_site_chat_allowances_of_the_catalog():
-    """sb27 carries its own copy of the (provisional) credit and picture numbers."""
+    """sb27 carries its own copy of the (provisional) credit and picture numbers; sb29 replaced them."""
     sb27 = _load(_CHAT_MIGRATION, "sb27")
     rows = {r["tier"]: r for r in build_plan_rows()}
     assert set(sb27.LIMITS) == set(rows)
-    for tier, (credits, images) in sb27.LIMITS.items():
+    frozen = {
+        tier: {"max_site_credits_per_month": c, "max_site_ai_images_per_month": i}
+        for tier, (c, i) in sb27.LIMITS.items()
+    }
+    expected = _owners_over(frozen)
+    for tier in sb27.LIMITS:
         assert (
             rows[tier]["max_site_credits_per_month"],
             rows[tier]["max_site_ai_images_per_month"],
-        ) == (credits, images), tier
+        ) == (
+            expected[tier]["max_site_credits_per_month"],
+            expected[tier]["max_site_ai_images_per_month"],
+        ), tier
+
+
+def test_sb29_changes_name_only_real_columns_and_move_every_value():
+    sb29 = _load(_ALLOWANCES_MIGRATION, "sb29")
+    assert set(sb29.CHANGES) == {
+        "free",
+        "trial",
+        "lite",
+        "professional",
+        "growth",
+    }  # enterprise (unlimited): same
+    for tier, changes in sb29.CHANGES.items():
+        for column, (provisional, owners) in changes.items():
+            assert column in _SITE_FIELDS, (tier, column)
+            assert provisional != owners, (tier, column)
 
 
 def test_wa30_froze_the_whatsapp_flag_and_feature_lines_of_the_catalog():

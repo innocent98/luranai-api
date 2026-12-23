@@ -11,6 +11,6 @@
   "response": {
     "status": 200,
     "content_type": "text/event-stream; charset=utf-8",
-    "stream": "retry: 3000\n\nid: 1797842874215-0\nevent: version_saved\ndata: {\"type\":\"version_saved\",\"version_id\":\"805dddf8-9807-42e4-84c4-cd98ffb772d0\",\"number\":6}\n\nid: 1797842874216-0\nevent: credits\ndata: {\"type\":\"credits\",\"spent\":10,\"remaining\":1990}\n\nid: 1797842874216-1\nevent: done\ndata: {\"type\":\"done\"}\n\n"
+    "stream": "retry: 3000\n\nid: 1797842874215-0\nevent: version_saved\ndata: {\"type\":\"version_saved\",\"version_id\":\"805dddf8-9807-42e4-84c4-cd98ffb772d0\",\"number\":6}\n\nid: 1797842874216-0\nevent: credits\ndata: {\"type\":\"credits\",\"spent\":10,\"remaining\":1490}\n\nid: 1797842874216-1\nevent: done\ndata: {\"type\":\"done\"}\n\n"
   }
 }

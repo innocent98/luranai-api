@@ -12,6 +12,6 @@
   "response": {
     "status": 200,
     "content_type": "text/event-stream; charset=utf-8",
-    "stream": "retry: 3000\n\nid: 1797842873358-0\nevent: section_ready\ndata: {\"type\":\"section_ready\",\"page\":\"/\",\"id\":\"hero\"}\n\nid: 1797842873403-0\nevent: version_saved\ndata: {\"type\":\"version_saved\",\"version_id\":\"cf3aeeea-7775-447e-9380-afdb3e9cf71c\",\"number\":1}\n\nid: 1797842873404-0\nevent: credits\ndata: {\"type\":\"credits\",\"spent\":2,\"remaining\":1998}\n\nid: 1797842873412-0\nevent: done\ndata: {\"type\":\"done\"}\n\n"
+    "stream": "retry: 3000\n\nid: 1797842873358-0\nevent: section_ready\ndata: {\"type\":\"section_ready\",\"page\":\"/\",\"id\":\"hero\"}\n\nid: 1797842873403-0\nevent: version_saved\ndata: {\"type\":\"version_saved\",\"version_id\":\"cf3aeeea-7775-447e-9380-afdb3e9cf71c\",\"number\":1}\n\nid: 1797842873404-0\nevent: credits\ndata: {\"type\":\"credits\",\"spent\":2,\"remaining\":1498}\n\nid: 1797842873412-0\nevent: done\ndata: {\"type\":\"done\"}\n\n"
   }
 }

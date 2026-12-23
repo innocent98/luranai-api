@@ -23,6 +23,7 @@ from app.db.models.site import (
 from app.db.models.site_chat import ChatRole, SiteMessage, SiteThread
 from app.db.models.tenant import TenantCapabilities
 from app.db.models.user import UserRole
+from app.services.plan_catalog import build_plan_rows
 from app.schemas.site_chat import (
     CONTRACT_MODELS,
     CreditsExhaustedBody,
@@ -38,6 +39,12 @@ from app.site_builder.chat.sink import sink_for
 from app.site_builder.service import SiteService
 from tests.site_builder.bundle_helpers import bundle
 from tests.site_builder.conftest import new_tenant
+
+# The `owner` fixture is a Professional tenant: its allowances are read from the plan catalog, never
+# written out, so a change of the plan numbers cannot break these tests.
+_PRO = next(row for row in build_plan_rows() if row["tier"] == "professional")
+ALLOWANCE = _PRO["max_site_credits_per_month"]
+PICTURES = _PRO["max_site_ai_images_per_month"]
 
 KEY = "chat-key-0001"
 P = "/api/v1/projects"
@@ -228,11 +235,15 @@ def test_a_plan_without_the_builder_is_refused(pg_client, db_session, owner):
 
 def test_exhausted_credits_answer_402_and_create_nothing(pg_client, db_session, owner, monkeypatch):
     tenant, _, headers = owner
-    monkeypatch.setattr("app.site_builder.usage.credits_spent", lambda *a, **k: 2000)
+    monkeypatch.setattr("app.site_builder.usage.credits_spent", lambda *a, **k: ALLOWANCE)
     r = post_project(pg_client, headers)
     assert r.status_code == 402
     body = check(r.json(), "CreditsExhaustedBody")
-    assert body["remaining"] == 0 and body["allowance"] == 2000 and body["upgrade_tier"] == "growth"
+    assert (
+        body["remaining"] == 0
+        and body["allowance"] == ALLOWANCE
+        and body["upgrade_tier"] == "growth"
+    )
     assert db_session.query(Site).filter_by(tenant_id=tenant.id).count() == 0
 
 
@@ -714,9 +725,10 @@ def test_credits_shape_and_unlimited_plan(pg_client, db_session, owner):
     body = check(pg_client.get("/api/v1/credits", headers=headers).json(), "Envelope[CreditsOut]")[
         "data"
     ]
-    assert body["allowance"] == 2000 and body["spent"] == 0 and body["remaining"] == 2000
+    assert body["allowance"] == ALLOWANCE and body["spent"] == 0
+    assert body["remaining"] == ALLOWANCE
     assert body["subscription_tier"] == "professional" and body["upgrade_tier"] == "growth"
-    assert body["ai_images"]["enabled"] is False and body["ai_images"]["limit"] == 40
+    assert body["ai_images"]["enabled"] is False and body["ai_images"]["limit"] == PICTURES
     _, _, ent_headers = new_tenant(db_session, "enterprise")
     unlimited = check(
         pg_client.get("/api/v1/credits", headers=ent_headers).json(), "Envelope[CreditsOut]"
@@ -743,7 +755,7 @@ def test_credits_spent_counts_succeeded_jobs_by_cost(pg_client, db_session, owne
     )
     db_session.commit()
     body = pg_client.get("/api/v1/credits", headers=headers).json()["data"]
-    assert body["spent"] == 26 and body["remaining"] == 1974  # ceil(0.255 / 0.01)
+    assert body["spent"] == 26 and body["remaining"] == ALLOWANCE - 26  # ceil(0.255 / 0.01)
 
 
 # --- access -----------------------------------------------------------------------------------
@@ -1133,11 +1145,15 @@ def test_a_generated_picture_fills_the_slot_and_costs_credits(pg_client, db_sess
     assert asset.source == AssetSource.GENERATED and asset.tenant_id == tenant.id
     got = [(e[1], e[2]) for e in parse(sse(pg_client, f"/api/v1/jobs/{job_id}/events", headers))]
     assert [t for t, _ in got] == ["version_saved", "credits", "done"]
-    assert got[1][1] == {"type": "credits", "spent": 4, "remaining": 1996}  # ceil(0.04 / 0.01)
+    assert got[1][1] == {
+        "type": "credits",
+        "spent": 4,
+        "remaining": ALLOWANCE - 4,
+    }  # ceil(0.04 / 0.01)
     credits = pg_client.get("/api/v1/credits", headers=headers).json()["data"]
     assert credits["spent"] == 4 and credits["ai_images"] == {
         "enabled": True,
-        "limit": 40,
+        "limit": PICTURES,
         "used": 1,
         "credits_per_image": 4,
     }
@@ -1224,7 +1240,7 @@ def test_a_plan_without_pictures_answers_feature_not_in_plan(pg_client, db_sessi
 def test_pictures_need_enough_credits_left(pg_client, built, ai_on, monkeypatch):
     data, _, headers, _ = built
     monkeypatch.setattr(
-        "app.site_builder.usage.credits_spent", lambda *a, **k: 1998
+        "app.site_builder.usage.credits_spent", lambda *a, **k: ALLOWANCE - 2
     )  # 2 left, needs 4
     r = gen(pg_client, headers, data["site_id"])
     assert r.status_code == 402 and r.json()["remaining"] == 2

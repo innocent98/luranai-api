@@ -18,7 +18,7 @@ WHAT IS REAL AND WHAT IS NOT (every capture says which in its `note`):
   storage; its text and sections are scripted, not model output). The shipped default,
   `UnavailableRunner`, is captured too (`engine_unavailable`).
 * Cloudinary and the image model are stubbed (`stub: true` in the notes): no network call is made.
-* the plan numbers and credit prices are the provisional ones from `plan_catalog.py`.
+* the plan numbers and credit prices are the ones in `plan_catalog.py` (the owner's, 2026-12-23).
 """
 
 # ruff: noqa: N806

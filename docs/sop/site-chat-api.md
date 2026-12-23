@@ -31,10 +31,12 @@ version history, picture upload, AI pictures and a credit meter, while S3 builds
 | **`pages: [{path, title}]` on the project payload**, read from the head bundle (empty before the first version); **the preview follows the head by the FE minting a token per `version_saved`** (existing `POST /sites/{id}/preview-token`, documented in the guide) | the token is verified by the renderer in another repository, which expects a `ver` claim, so a self-following token is a stream-S2 change, not needed for the flow | a head-following token minted here |
 | **Polling view is `GET /jobs/{id}/status`**, not `/jobs/{id}` | `GET/DELETE /jobs/{id}` already belong to the platform's generic jobs API and are registered first | reusing the path |
 
-**Provisional numbers (the owner decides):** `plan_catalog.py` freezes credits / pictures per month at free 100/0, trial
-200/2, lite 500/10, professional 2000/40, growth 6000/150, enterprise unlimited, and `SITE_CREDIT_USD=0.01`,
-`SITE_AI_IMAGE_COST_USD=0.04`. Migration `sb27` writes them into existing plan rows and capabilities (respecting
-`override_flags`).
+**Allowances (the owner's numbers, 2026-12-23):** `plan_catalog.py` holds credits / pictures per month at free 50/0, trial
+100/2, lite 500/8, professional 1500/50, growth 3000/80, enterprise unlimited; sites free 1, trial 1, lite 1,
+professional 3, growth 8, enterprise unlimited; `SITE_CREDIT_USD=0.01`, `SITE_AI_IMAGE_COST_USD=0.04`. Migration `sb27`
+first wrote provisional numbers (free 100/0, trial 200/2, lite 500/10, professional 2000/40, growth 6000/150) into plan rows and
+capabilities (respecting `override_flags`); `sb29_site_plan_allowances` replaced them, only where a value still held the
+provisional number. See `docs/sop/site-plan-allowances.md` (including why lowering Growth's site cap deletes nothing).
 
 ## What's involved
 | Path | Role |
