@@ -247,7 +247,7 @@ def test_free_may_create_one_draft_and_cannot_publish(pg_client, db_session):
     assert pg_client.get(f"{URL}/{site['id']}", headers=headers).json()["data"]["status"] == "draft"
 
 
-@pytest.mark.parametrize("tier,limit", [("lite", 1), ("professional", 3), ("growth", 10)])
+@pytest.mark.parametrize("tier,limit", [("lite", 1), ("professional", 3), ("growth", 8)])
 def test_site_cap_per_paid_tier(pg_client, db_session, tier, limit):
     _, _, headers = new_tenant(db_session, tier)
     for i in range(limit):

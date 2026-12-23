@@ -12,7 +12,7 @@ EXPECTED = {
     "trial": (1, 5, 60, False, False, False),
     "lite": (1, 10, 300, True, False, False),
     "professional": (3, 30, 1000, True, True, False),
-    "growth": (10, 100, 3000, True, True, False),
+    "growth": (8, 100, 3000, True, True, False),
     "enterprise": (None, None, None, True, True, False),
 }
 FIELDS = (

@@ -7,7 +7,7 @@
 > yet, so the captures use a *scripted* engine behind the `JobRunner` seam (it plays the contract's events and saves a real
 > version, but the text and sections are scripted, not model output) and the shipped default stub (`engine_unavailable`);
 > (2) **Cloudinary** and (3) the **picture model** are stubbed (no network). Plan numbers and credit prices are
-> **provisional** (the owner sets them), so do not hard-code any number you see here.
+> the owner's and **can change** (the last change was 2026-12-23), so do not hard-code any number you see here.
 > **The publish captures (`55` to `60`, section 4 "POST /sites/{site_id}/publish") have a fourth stand-in:** the **QA worker** is a
 > local stub that answers `POST /qa` as luran-sites `docs/qa/service.md` says, serving the real worker's own reports for bundle
 > sites with a deliberate defect (copied unchanged from luran-sites `docs/evidence/bundle-qa/`). The API side (the shipped
@@ -1361,7 +1361,7 @@ Fixtures: `37-generate-image.json`, `38-generate-image-disabled.json`, `39-gener
 ### GET /api/v1/credits
 
 *verified live.* Any staff role. The meter. A credit is a fixed amount of **measured** model
-cost (`SITE_CREDIT_USD`, provisional), so a full build, a small edit and a picture cost different amounts. `allowance` and `remaining` are **`null` on an
+cost (`SITE_CREDIT_USD`, set by the owner and changeable), so a full build, a small edit and a picture cost different amounts. `allowance` and `remaining` are **`null` on an
 unlimited plan: never render null as 0**. `ai_images` tells you whether to show the picture button and the plan's
 monthly picture cap (`limit: null` is unlimited).
 
@@ -2039,7 +2039,7 @@ live capture; the basis is given. Re-run the script (see its docstring) to re-de
 | Slots, uploads, set slot (`29` to `36`, `49`) | **LIVE (stand-in)** | real validation and tenant checks; **Cloudinary is stubbed** (the `url` is shaped like a real one and never fetched). The offering success path and cross-tenant refs are unit-tested only |
 | AI pictures (`24`, `37` to `40`) | **LIVE (stand-in)**, **off by default** | real job, ledger, cap and credit gate; the **picture model and Cloudinary are stubbed**. The OpenAI client has never run against the real service |
 | Credits (`41`, `42`) | **LIVE** | `spent` is measured from the jobs' recorded cost; the scripted engine records a flat 2 credits per job, so the numbers are not what a real build costs |
-| Plan numbers (credits, pictures per month) | **provisional** | `app/services/plan_catalog.py`; the owner decides |
+| Plan numbers (credits, pictures per month) | the owner's (2026-12-23); **can change**: read them from the API, never hard-code | `app/services/plan_catalog.py`, migration `sb29_site_plan_allowances` |
 | Publish with the quality check (`55` to `60`) | **LIVE (stand-in worker)** | the real route, gate client, signing, mapping and tenant check; **the QA worker is a local stub** serving the luran-sites worker's own reports for bundle sites with a deliberate defect (a CSP violation, an overflow, an unfilled picture spot). **Not exercised: the real worker rendering the real renderer's draft through our signed preview link** (a luran-sites run on the QA VM), and a finding the worker has never produced |
 | The `qa_unavailable` timeout path (a worker that accepts and never answers, up to about 100 s) | **NOT EXERCISED live** | unit-tested with an `httpx.MockTransport` (`tests/site_builder/test_qa_client.py`, `test_bundle_qa_gate.py`); capture `58` is a refused connection |
 | Preview token flow (`52` to `54`) | **LIVE (stand-in)** | real route, gates and signing with a throwaway key on a fake domain; the token is redacted. **Whether the renderer shows the page, and the bridge refresh, are not exercised** (stream S2) |

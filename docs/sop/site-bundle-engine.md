@@ -89,7 +89,7 @@ What the numbers say:
 ## Operate / roll back
 - The engine runs only when S4's chat API submits a job and `SITE_BUILDER_ENABLED` is on; a queued job is run by the Site Builder worker (`arq app.workers.site_builder.WorkerSettings`). The API process queues through `EngineJobRunner` (the default runner; it needs only `REDIS_URL` and `SITE_BUILDER_QUEUE_NAME`, the same queue the worker listens on); `UnavailableRunner` is no longer reachable unless a test installs it. To stop spend, set `SITE_BUILDER_ENABLED=false` (a queued job is cancelled before it spends) or point `SITE_ENGINE_BUILD_MODEL` at a cheaper model.
 - Model change: set the three `SITE_ENGINE_*_MODEL` values; prices must exist in `cost.py` (an unknown model records tokens but a cost of 0, which makes credits 0: add its price first).
-- Credits: the plan's `max_site_credits_per_month` wins; `SITE_CREDITS_ALLOWANCE_JSON` (by tier) only fills in for a plan without one. Allowances are Adebayo's decision; the measured costs above are the inputs: at USD 0.01 a credit, a site is about 11 credits and an edit about 4, so 300 credits a month is roughly 3 sites plus 60 edits.
+- Credits: the plan's `max_site_credits_per_month` wins; `SITE_CREDITS_ALLOWANCE_JSON` (by tier) only fills in for a plan without one. Allowances are Adebayo's (free 50, trial 100, lite 500, professional 1500, growth 3000 credits a month; a credit is USD 0.01, a build about 9 credits, an edit about 6; the engine's measured costs, about 11 and 4 at the time of the real run, were the inputs).
 - Roll back: revert the PR; no data or migration is involved. Versions the engine wrote are ordinary bundle versions.
 - A stuck job is failed free by the existing reaper (`reap_stalled_jobs`); the provider cost of a run that died is recorded as an estimate on the row.
 
@@ -98,4 +98,4 @@ What the numbers say:
 - Two counters of credits spent exist: S4's `usage.credits_spent` (ceil of each succeeded job's `cost_usd` / `SITE_CREDIT_USD`, behind `GET /credits` and its 402 gate) and the engine's `credits.snapshot()` (the settled value on the job, behind the `credits` event). They agree per job; S4's gate only checks and holds nothing, so there is no double reservation. A later change to `SITE_CREDIT_USD` re-prices S4's history but not settled jobs.
 - `ChatJob.base_version_id` (the head the customer was looking at) is not used yet: an edit applies to the head it reads, with the stale-head retry.
 - Model-drift watch: rerun `scripts/spikes/engine_real_run.py` after a model change and compare repairs, QA errors and cost per site.
-- The allowances per plan are provisional numbers in the plan catalog (Adebayo).
+- The allowances per plan are Adebayo's numbers in the plan catalog (set 2026-12-23, migration `sb29_site_plan_allowances`; see `docs/sop/site-plan-allowances.md`).

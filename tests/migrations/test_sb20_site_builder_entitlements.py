@@ -15,6 +15,8 @@ from tests.migrations.test_wa10_whatsapp_channel import (  # noqa: F401  (fixtur
 )
 
 PRIOR = "sb10_site_builder_tables"
+# These tests are about sb20 itself: later migrations (sb27, sb29) move the numbers they pin.
+THIS = "sb20_site_builder_entitlements"
 TABLES = ("subscription_plans", "tenant_capabilities")
 INTS = ("max_sites", "max_site_generations_per_month", "max_site_edits_per_month")
 BOOLS = ("can_publish_site", "can_use_custom_domain", "can_export_site")
@@ -65,7 +67,7 @@ def test_upgrade_adds_columns_matching_the_models_and_backfills_every_plan(scrat
     command.upgrade(cfg, PRIOR)
     with scratch_db.begin() as conn:
         _seed_plans(conn)
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, THIS)
 
     for table in TABLES:
         cols = _cols(scratch_db, table)
@@ -87,7 +89,7 @@ def test_a_plan_row_an_admin_already_changed_is_left_alone(scratch_db):
         _seed_plans(conn)
     command.upgrade(cfg, "sb20_site_builder_entitlements")
     command.downgrade(cfg, PRIOR)
-    command.upgrade(cfg, "head")  # a second run changes nothing
+    command.upgrade(cfg, THIS)  # a second run changes nothing
     with scratch_db.connect() as conn:
         assert _row(conn, "subscription_plans", "tier", "professional") == EXPECTED["professional"]
 
@@ -125,7 +127,7 @@ def test_tenants_get_their_plan_values_but_an_overridden_field_is_kept(scratch_d
         _insert(conn, "tenant_capabilities", {"tenant_id": overridden})
     # The columns do not exist before sb20, so set the override after upgrading, then re-run the
     # backfill with a downgrade/upgrade round trip.
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, THIS)
     with scratch_db.begin() as conn:
         conn.execute(
             text(
@@ -135,7 +137,7 @@ def test_tenants_get_their_plan_values_but_an_overridden_field_is_kept(scratch_d
             {"f": '{"can_publish_site": true}', "t": overridden},
         )
     command.downgrade(cfg, PRIOR)
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, THIS)
 
     with scratch_db.connect() as conn:
         for tier, tenant_id in tenants.items():
@@ -182,7 +184,7 @@ def test_override_is_respected_when_the_columns_already_exist(scratch_db):
             ),
             {"t": tenant_id},
         )
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, THIS)
     with scratch_db.connect() as conn:
         got = _row(conn, "tenant_capabilities", "tenant_id", tenant_id)
     # max_sites / can_publish_site were overridden (kept); the other fields came from the Free plan

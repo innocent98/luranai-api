@@ -629,7 +629,8 @@ Decisions 2026-12-20 (Adebayo): chat can change anything, so the AI writes HTML,
   - [x] Credits metering on the job ledger (reserve / settle / release, 402 `credits_exhausted`); allowance from the plan's `max_site_credits_per_month` (JSON by tier as a fallback), no migration
   - [x] Real run, USD 1.48 total: a site costs about USD 0.10 to 0.12 (10 to 13 credits) and takes 65 to 73 s; an edit USD 0.03 to 0.07 and 7 to 33 s; no 390 px overflow in any of 12 saved sites; hostile "bank login form" refused free in 4 s (evidence in `docs/evidence/bundle-engine/`)
   - [x] Wired as the chat API's `JobRunner` (`EngineJobRunner` queues on the Site Builder arq queue; worker `run_site_chat_job`); it is the default runner (`UnavailableRunner` only when a test installs it); tested end to end with the real `sink_for` (`tests/site_builder/test_engine_e2e.py`)
-  - [ ] Allowances per plan (provisional, Adebayo's decision); engine-side contrast pass for gold accents (2 of 4 sites still have one QA contrast error)
+  - [x] Allowances per plan set to Adebayo's numbers (2026-12-23, branch `chore/site-plan-allowances`, migration `sb29_site_plan_allowances`, `docs/sop/site-plan-allowances.md`; Growth sites 10 -> 8 removes nothing, the cap is create-time only)
+  - [ ] Engine-side contrast pass for gold accents (2 of 4 sites still have one QA contrast error)
 - [ ] **S4 Projects, threads, messages, history API** (backend): projects as sites, threads, messages tied to versions, restore, uploads, AI image generation with per-plan caps, credits API
   - [x] T1 Contract first (branch `feature/site-chat-api`, 2026-12-21): `app/schemas/site_chat.py` models, 51 placeholder fixtures in `tests/site_builder/fixtures/chat_api/`, OpenAPI `docs/openapi/site-chat.openapi.json`, guide skeleton `docs/fe-integration-guide-site-chat.md`, contract test. **Contract draft: no routes exist yet; S5 builds against this.**
   - [x] T1b `JobRunner` seam, job event stream, `engine_unavailable` stub (PR #311). **The stub must be replaced by S3 before production.**
@@ -764,7 +765,7 @@ Docs: plan `docs/superpowers/plans/2026-10-30-sidecar-redis-isolation.md`; SOP `
 Docs: SOP `docs/sop/site_builder_core.md`; FE guide `docs/fe-integration-guide-site-builder-core.md` (58 live captures). Branch `feature/site-builder-core`. Ships dark: `SITE_BUILDER_ENABLED=false`.
 - [x] Migrations `sb10` (eight tables, immutability trigger, `site_retired_slugs` tombstone: permanent for published addresses, 30 days otherwise; `site_pending_asset_deletions`) and `sb20` (six capability columns, backfill respecting overrides); single head; real up/down/up on a scratch Postgres
 - [x] Immutable version store, draft and published pointers, restore-as-new-version, publish/unpublish, retention of 100 versions
-- [x] Plan entitlements (Free preview-only via `can_publish_site`, Lite 1 / Professional 3 / Growth 10 sites, monthly generation and edit allowances), plan catalog, parity tests
+- [x] Plan entitlements (Free preview-only via `can_publish_site`, Lite 1 / Professional 3 / Growth 10 sites (8 since 2026-12-23, sb29), monthly generation and edit allowances), plan catalog, parity tests
 - [x] Credits ledger (`site_generation_jobs`): idempotency key, failed jobs free, advisory-locked limit check, per-tenant cost metric and platform cost view
 - [x] Slug allocation: reserved words, brand tokens, platform-wide unique, locked after first publish, suggestions
 - [x] Tenant API `/api/v1/sites` with cross-tenant 404 tests on every endpoint; kill switch
