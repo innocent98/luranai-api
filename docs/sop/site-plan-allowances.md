@@ -15,7 +15,7 @@ credits and an edit about 6.
 |---|---|---|---|---|
 | free | 100 -> **50** | 0 | 1 | no |
 | trial | 200 -> **100** | 2 | 1 | no |
-| lite | 500 | 10 | 1 | yes |
+| lite | 500 | 10 -> **8** | 1 | yes |
 | professional | 2000 -> **1500** | 40 -> **50** | 3 | yes |
 | growth | 6000 -> **3000** | 150 -> **80** | 10 -> **8** | yes |
 | enterprise | unlimited | unlimited | unlimited | yes |
@@ -46,7 +46,7 @@ change, no API change, no env change. Provider and model settings untouched.
 
 ## Verification
 * `tests/migrations/test_sb29_site_plan_allowances.py` (real Postgres): plan rows move, tenant snapshots follow,
-  overrides kept, hand-edited values untouched, second run is a no-op, downgrade restores sb27, Lite and Enterprise
+  overrides kept, hand-edited values untouched, second run is a no-op, downgrade restores sb27, Enterprise
   untouched. CLI round trip `alembic upgrade head` -> `downgrade sb27_site_chat` -> `upgrade head` on a scratch DB.
 * `tests/site_builder/test_site_plan_allowances.py`: hand-written per-tier numbers against the catalog and the
   resolver; a Growth tenant with 10 sites keeps all, can read and rename them, cannot create, and can create again

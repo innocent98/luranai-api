@@ -314,9 +314,10 @@ def test_sb29_changes_name_only_real_columns_and_move_every_value():
     assert set(sb29.CHANGES) == {
         "free",
         "trial",
+        "lite",
         "professional",
         "growth",
-    }  # lite, enterprise: same
+    }  # enterprise (unlimited): same
     for tier, changes in sb29.CHANGES.items():
         for column, (provisional, owners) in changes.items():
             assert column in _SITE_FIELDS, (tier, column)

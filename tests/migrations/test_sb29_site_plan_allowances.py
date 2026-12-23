@@ -32,7 +32,7 @@ SB27 = {
 OWNERS = {
     "free": (50, 0, 1),
     "trial": (100, 2, 1),
-    "lite": (500, 10, 1),
+    "lite": (500, 8, 1),
     "professional": (1500, 50, 3),
     "growth": (3000, 80, 8),
     "enterprise": (None, None, None),
@@ -197,7 +197,7 @@ def test_the_downgrade_leaves_a_hand_edited_value_alone(scratch_db):
         assert _row(conn, "subscription_plans", "tier", "growth") == (3500, 150, 10)
 
 
-@pytest.mark.parametrize("tier", ["lite", "enterprise"])
+@pytest.mark.parametrize("tier", ["enterprise"])
 def test_unchanged_tiers_are_untouched(scratch_db, tier):
     cfg, _ = _at_sb27(scratch_db)
     command.upgrade(cfg, REVISION)

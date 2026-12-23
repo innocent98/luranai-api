@@ -7,12 +7,13 @@ Create Date: 2026-12-23
 Docs: docs/sop/site-plan-allowances.md.
 
 Moves four tiers off the provisional builder numbers frozen by sb20 (`max_sites`) and sb27 (credits,
-AI pictures). Lite and Enterprise are unchanged.
+AI pictures). Enterprise (unlimited) is unchanged; Lite changes only its AI pictures.
 
 | tier         | credits / month | AI pictures / month | sites       |
 |--------------|-----------------|---------------------|-------------|
 | free         | 100 -> 50       | 0                   | 1           |
 | trial        | 200 -> 100      | 2                   | 1           |
+| lite         | 500             | 10 -> 8             | 1           |
 | professional | 2000 -> 1500    | 40 -> 50            | 3           |
 | growth       | 6000 -> 3000    | 150 -> 80           | 10 -> 8     |
 
@@ -46,6 +47,7 @@ TABLES = ("subscription_plans", "tenant_capabilities")
 CHANGES: dict[str, dict[str, tuple[int, int]]] = {
     "free": {"max_site_credits_per_month": (100, 50)},
     "trial": {"max_site_credits_per_month": (200, 100)},
+    "lite": {"max_site_ai_images_per_month": (10, 8)},
     "professional": {
         "max_site_credits_per_month": (2000, 1500),
         "max_site_ai_images_per_month": (40, 50),

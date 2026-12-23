@@ -16,7 +16,7 @@ from tests.site_builder.conftest import URL, new_tenant
 EXPECTED = {
     "free": (50, 0, 1),
     "trial": (100, 2, 1),
-    "lite": (500, 10, 1),
+    "lite": (500, 8, 1),
     "professional": (1500, 50, 3),
     "growth": (3000, 80, 8),
     "enterprise": (None, None, None),
