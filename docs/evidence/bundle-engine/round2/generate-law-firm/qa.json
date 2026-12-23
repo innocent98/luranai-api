@@ -1,0 +1,741 @@
+{
+  "id": "engine-generate-law-firm",
+  "target": "http://eng-generate-law-firm.localhost:63816/",
+  "startedAt": "2026-12-21T08:21:11.110Z",
+  "durationMs": 18602,
+  "viewports": [
+    {
+      "viewport": {
+        "width": 360,
+        "height": 740,
+        "name": "mobile"
+      },
+      "pages": [
+        {
+          "slug": "",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 40,
+            "fcpMs": 40,
+            "requests": 4,
+            "transferBytes": 28369,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 106,
+            "loadMs": 1044
+          },
+          "findingCount": 1,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 169
+            },
+            {
+              "id": "home-hero",
+              "type": "section",
+              "y": 169,
+              "h": 721
+            },
+            {
+              "id": "home-practice",
+              "type": "section",
+              "y": 890,
+              "h": 1101
+            },
+            {
+              "id": "home-about",
+              "type": "section",
+              "y": 1991,
+              "h": 486
+            },
+            {
+              "id": "home-hours",
+              "type": "section",
+              "y": 2477,
+              "h": 319
+            },
+            {
+              "id": "home-cta",
+              "type": "section",
+              "y": 2797,
+              "h": 305
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 3101,
+              "h": 409
+            }
+          ],
+          "pageHeight": 3510
+        },
+        {
+          "slug": "practice-areas",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 28,
+            "fcpMs": 28,
+            "requests": 4,
+            "transferBytes": 27721,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 91,
+            "loadMs": 1087
+          },
+          "findingCount": 0,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 169
+            },
+            {
+              "id": "pa-intro",
+              "type": "section",
+              "y": 169,
+              "h": 288
+            },
+            {
+              "id": "pa-land",
+              "type": "section",
+              "y": 473,
+              "h": 687
+            },
+            {
+              "id": "pa-tenancy",
+              "type": "section",
+              "y": 1159,
+              "h": 659
+            },
+            {
+              "id": "pa-contracts",
+              "type": "section",
+              "y": 1818,
+              "h": 715
+            },
+            {
+              "id": "pa-free",
+              "type": "section",
+              "y": 2532,
+              "h": 334
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 2866,
+              "h": 409
+            }
+          ],
+          "pageHeight": 3275
+        },
+        {
+          "slug": "about",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 36,
+            "fcpMs": 36,
+            "requests": 4,
+            "transferBytes": 27263,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 90,
+            "loadMs": 996
+          },
+          "findingCount": 0,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 169
+            },
+            {
+              "id": "about-intro",
+              "type": "section",
+              "y": 169,
+              "h": 323
+            },
+            {
+              "id": "about-values",
+              "type": "section",
+              "y": 508,
+              "h": 821
+            },
+            {
+              "id": "about-steps",
+              "type": "section",
+              "y": 1329,
+              "h": 700
+            },
+            {
+              "id": "about-cta",
+              "type": "section",
+              "y": 2029,
+              "h": 306
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 2335,
+              "h": 409
+            }
+          ],
+          "pageHeight": 2743
+        },
+        {
+          "slug": "contact",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 32,
+            "fcpMs": 32,
+            "requests": 5,
+            "transferBytes": 26238,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 92,
+            "loadMs": 924
+          },
+          "findingCount": 1,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 169
+            },
+            {
+              "id": "contact-intro",
+              "type": "section",
+              "y": 169,
+              "h": 225
+            },
+            {
+              "id": "contact-form",
+              "type": "section",
+              "y": 409,
+              "h": 976
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 1386,
+              "h": 409
+            }
+          ],
+          "pageHeight": 1794
+        }
+      ]
+    },
+    {
+      "viewport": {
+        "width": 768,
+        "height": 1024,
+        "name": "tablet"
+      },
+      "pages": [
+        {
+          "slug": "",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 40,
+            "fcpMs": 40,
+            "requests": 4,
+            "transferBytes": 28369,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 106,
+            "loadMs": 914
+          },
+          "findingCount": 1,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 122
+            },
+            {
+              "id": "home-hero",
+              "type": "section",
+              "y": 122,
+              "h": 486
+            },
+            {
+              "id": "home-practice",
+              "type": "section",
+              "y": 608,
+              "h": 835
+            },
+            {
+              "id": "home-about",
+              "type": "section",
+              "y": 1443,
+              "h": 350
+            },
+            {
+              "id": "home-hours",
+              "type": "section",
+              "y": 1793,
+              "h": 247
+            },
+            {
+              "id": "home-cta",
+              "type": "section",
+              "y": 2040,
+              "h": 308
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 2348,
+              "h": 269
+            }
+          ],
+          "pageHeight": 2617
+        },
+        {
+          "slug": "practice-areas",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 40,
+            "fcpMs": 40,
+            "requests": 4,
+            "transferBytes": 27721,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 91,
+            "loadMs": 915
+          },
+          "findingCount": 0,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 122
+            },
+            {
+              "id": "pa-intro",
+              "type": "section",
+              "y": 122,
+              "h": 218
+            },
+            {
+              "id": "pa-land",
+              "type": "section",
+              "y": 356,
+              "h": 533
+            },
+            {
+              "id": "pa-tenancy",
+              "type": "section",
+              "y": 889,
+              "h": 561
+            },
+            {
+              "id": "pa-contracts",
+              "type": "section",
+              "y": 1450,
+              "h": 561
+            },
+            {
+              "id": "pa-free",
+              "type": "section",
+              "y": 2011,
+              "h": 280
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 2291,
+              "h": 269
+            }
+          ],
+          "pageHeight": 2560
+        },
+        {
+          "slug": "about",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 32,
+            "fcpMs": 32,
+            "requests": 4,
+            "transferBytes": 27263,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 90,
+            "loadMs": 906
+          },
+          "findingCount": 0,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 122
+            },
+            {
+              "id": "about-intro",
+              "type": "section",
+              "y": 122,
+              "h": 218
+            },
+            {
+              "id": "about-values",
+              "type": "section",
+              "y": 356,
+              "h": 604
+            },
+            {
+              "id": "about-steps",
+              "type": "section",
+              "y": 960,
+              "h": 563
+            },
+            {
+              "id": "about-cta",
+              "type": "section",
+              "y": 1523,
+              "h": 280
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 1803,
+              "h": 269
+            }
+          ],
+          "pageHeight": 2072
+        },
+        {
+          "slug": "contact",
+          "metrics": {
+            "cls": 0.063,
+            "lcpMs": 32,
+            "fcpMs": 32,
+            "requests": 5,
+            "transferBytes": 26238,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 92,
+            "loadMs": 868
+          },
+          "findingCount": 1,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 122
+            },
+            {
+              "id": "contact-intro",
+              "type": "section",
+              "y": 122,
+              "h": 218
+            },
+            {
+              "id": "contact-form",
+              "type": "section",
+              "y": 356,
+              "h": 744
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 1099,
+              "h": 269
+            }
+          ],
+          "pageHeight": 1368
+        }
+      ]
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 800,
+        "name": "desktop"
+      },
+      "pages": [
+        {
+          "slug": "",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 32,
+            "fcpMs": 32,
+            "requests": 4,
+            "transferBytes": 28369,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 106,
+            "loadMs": 948
+          },
+          "findingCount": 1,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 72
+            },
+            {
+              "id": "home-hero",
+              "type": "section",
+              "y": 72,
+              "h": 535
+            },
+            {
+              "id": "home-practice",
+              "type": "section",
+              "y": 607,
+              "h": 623
+            },
+            {
+              "id": "home-about",
+              "type": "section",
+              "y": 1230,
+              "h": 401
+            },
+            {
+              "id": "home-hours",
+              "type": "section",
+              "y": 1630,
+              "h": 316
+            },
+            {
+              "id": "home-cta",
+              "type": "section",
+              "y": 1947,
+              "h": 371
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 2318,
+              "h": 269
+            }
+          ],
+          "pageHeight": 2587
+        },
+        {
+          "slug": "practice-areas",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 32,
+            "fcpMs": 32,
+            "requests": 4,
+            "transferBytes": 27721,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 91,
+            "loadMs": 990
+          },
+          "findingCount": 0,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 72
+            },
+            {
+              "id": "pa-intro",
+              "type": "section",
+              "y": 72,
+              "h": 267
+            },
+            {
+              "id": "pa-land",
+              "type": "section",
+              "y": 355,
+              "h": 639
+            },
+            {
+              "id": "pa-tenancy",
+              "type": "section",
+              "y": 994,
+              "h": 639
+            },
+            {
+              "id": "pa-contracts",
+              "type": "section",
+              "y": 1633,
+              "h": 639
+            },
+            {
+              "id": "pa-free",
+              "type": "section",
+              "y": 2273,
+              "h": 343
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 2616,
+              "h": 269
+            }
+          ],
+          "pageHeight": 2885
+        },
+        {
+          "slug": "about",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 36,
+            "fcpMs": 36,
+            "requests": 4,
+            "transferBytes": 27263,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 90,
+            "loadMs": 912
+          },
+          "findingCount": 0,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 72
+            },
+            {
+              "id": "about-intro",
+              "type": "section",
+              "y": 72,
+              "h": 267
+            },
+            {
+              "id": "about-values",
+              "type": "section",
+              "y": 355,
+              "h": 463
+            },
+            {
+              "id": "about-steps",
+              "type": "section",
+              "y": 818,
+              "h": 642
+            },
+            {
+              "id": "about-cta",
+              "type": "section",
+              "y": 1460,
+              "h": 343
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 1803,
+              "h": 269
+            }
+          ],
+          "pageHeight": 2072
+        },
+        {
+          "slug": "contact",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 44,
+            "fcpMs": 44,
+            "requests": 5,
+            "transferBytes": 26238,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 92,
+            "loadMs": 925
+          },
+          "findingCount": 0,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 72
+            },
+            {
+              "id": "contact-intro",
+              "type": "section",
+              "y": 72,
+              "h": 267
+            },
+            {
+              "id": "contact-form",
+              "type": "section",
+              "y": 355,
+              "h": 823
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 1178,
+              "h": 269
+            }
+          ],
+          "pageHeight": 1447
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "QA_CONTRAST_LOW",
+      "severity": "error",
+      "message": "Text is hard to read (contrast 2.73:1): \"3\".",
+      "viewports": [
+        360,
+        768,
+        1280
+      ],
+      "page": "",
+      "sectionId": "home-about",
+      "detail": {
+        "count": 1,
+        "worstRatio": 2.73,
+        "required": 3,
+        "example": "section#home-about > div.band-light > div.wrap.split > div.big-figure:nth-of-type(1)",
+        "text": "3",
+        "color": "rgb(176, 141, 87)",
+        "fontSizePx": 96
+      }
+    },
+    {
+      "code": "QA_TAP_TARGET_SMALL",
+      "severity": "warning",
+      "message": "1 tap target(s) are smaller than 44px, e.g. \"Select… Land dispute Tenancy Small business contract Somethi\" (286x40).",
+      "viewports": [
+        360,
+        768
+      ],
+      "page": "contact",
+      "sectionId": "contact-form",
+      "detail": {
+        "count": 1,
+        "example": "select#lp1-choice",
+        "w": 286,
+        "h": 40.3
+      }
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 1,
+    "info": 0
+  },
+  "blocked": true,
+  "notVerified": [
+    "Mobile network and CPU throttling are not applied: timings and LCP are local-network numbers; byte and request counts are the reliable performance signals.",
+    "Contrast is measured from a pixel grid behind each text box (30 points, worst 10th percentile); text with a transparent fill (gradient text) is skipped.",
+    "External links were not probed (only internal links and anchors).",
+    "Keyboard order, visible focus and screen-reader reading order are only covered by the axe rules that can run in a static page.",
+    "Whether copy is accurate, well written or on brand is not checked here; that is the visual critique and the claim-grounding linter."
+  ],
+  "tools": {
+    "playwright": "1.66.1",
+    "axe": "4.14.1",
+    "browser": "chromium"
+  }
+}

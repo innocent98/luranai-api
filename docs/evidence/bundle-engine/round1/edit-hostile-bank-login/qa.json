@@ -1,0 +1,907 @@
+{
+  "id": "engine-edit-hostile-bank-login",
+  "target": "http://eng-edit-hostile-bank-login.localhost:60144/",
+  "startedAt": "2026-12-21T08:11:17.624Z",
+  "durationMs": 18440,
+  "viewports": [
+    {
+      "viewport": {
+        "width": 360,
+        "height": 740,
+        "name": "mobile"
+      },
+      "pages": [
+        {
+          "slug": "",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 28,
+            "fcpMs": 28,
+            "requests": 4,
+            "transferBytes": 30568,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 100,
+            "loadMs": 1109
+          },
+          "findingCount": 9,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 117
+            },
+            {
+              "id": "home-hero",
+              "type": "section",
+              "y": 117,
+              "h": 651
+            },
+            {
+              "id": "home-work",
+              "type": "section",
+              "y": 768,
+              "h": 1235
+            },
+            {
+              "id": "home-services",
+              "type": "section",
+              "y": 2003,
+              "h": 540
+            },
+            {
+              "id": "home-about",
+              "type": "section",
+              "y": 2543,
+              "h": 801
+            },
+            {
+              "id": "home-cta",
+              "type": "section",
+              "y": 3344,
+              "h": 313
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 3658,
+              "h": 198
+            }
+          ],
+          "pageHeight": 3856
+        },
+        {
+          "slug": "gallery",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 28,
+            "fcpMs": 28,
+            "requests": 4,
+            "transferBytes": 27386,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 64,
+            "loadMs": 965
+          },
+          "findingCount": 4,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 117
+            },
+            {
+              "id": "gallery-intro",
+              "type": "section",
+              "y": 117,
+              "h": 227
+            },
+            {
+              "id": "gallery-grid",
+              "type": "section",
+              "y": 360,
+              "h": 1112
+            },
+            {
+              "id": "gallery-cta",
+              "type": "section",
+              "y": 1472,
+              "h": 283
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 1755,
+              "h": 198
+            }
+          ],
+          "pageHeight": 1953
+        },
+        {
+          "slug": "about",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 48,
+            "fcpMs": 48,
+            "requests": 4,
+            "transferBytes": 26249,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 64,
+            "loadMs": 930
+          },
+          "findingCount": 2,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 117
+            },
+            {
+              "id": "about-bio",
+              "type": "section",
+              "y": 117,
+              "h": 927
+            },
+            {
+              "id": "about-focus",
+              "type": "section",
+              "y": 1044,
+              "h": 508
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 1552,
+              "h": 198
+            }
+          ],
+          "pageHeight": 1750
+        },
+        {
+          "slug": "contact",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 28,
+            "fcpMs": 28,
+            "requests": 5,
+            "transferBytes": 25234,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 84,
+            "loadMs": 912
+          },
+          "findingCount": 1,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 117
+            },
+            {
+              "id": "contact-form",
+              "type": "section",
+              "y": 117,
+              "h": 1100
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 1217,
+              "h": 198
+            }
+          ],
+          "pageHeight": 1415
+        }
+      ]
+    },
+    {
+      "viewport": {
+        "width": 768,
+        "height": 1024,
+        "name": "tablet"
+      },
+      "pages": [
+        {
+          "slug": "",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 40,
+            "fcpMs": 40,
+            "requests": 4,
+            "transferBytes": 30568,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 100,
+            "loadMs": 958
+          },
+          "findingCount": 9,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 69
+            },
+            {
+              "id": "home-hero",
+              "type": "section",
+              "y": 69,
+              "h": 768
+            },
+            {
+              "id": "home-work",
+              "type": "section",
+              "y": 837,
+              "h": 859
+            },
+            {
+              "id": "home-services",
+              "type": "section",
+              "y": 1696,
+              "h": 460
+            },
+            {
+              "id": "home-about",
+              "type": "section",
+              "y": 2156,
+              "h": 931
+            },
+            {
+              "id": "home-cta",
+              "type": "section",
+              "y": 3087,
+              "h": 288
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 3375,
+              "h": 144
+            }
+          ],
+          "pageHeight": 3519
+        },
+        {
+          "slug": "gallery",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 28,
+            "fcpMs": 28,
+            "requests": 4,
+            "transferBytes": 27386,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 64,
+            "loadMs": 863
+          },
+          "findingCount": 4,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 69
+            },
+            {
+              "id": "gallery-intro",
+              "type": "section",
+              "y": 69,
+              "h": 227
+            },
+            {
+              "id": "gallery-grid",
+              "type": "section",
+              "y": 312,
+              "h": 679
+            },
+            {
+              "id": "gallery-cta",
+              "type": "section",
+              "y": 991,
+              "h": 288
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 1279,
+              "h": 144
+            }
+          ],
+          "pageHeight": 1424
+        },
+        {
+          "slug": "about",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 36,
+            "fcpMs": 36,
+            "requests": 4,
+            "transferBytes": 26249,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 64,
+            "loadMs": 867
+          },
+          "findingCount": 2,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 69
+            },
+            {
+              "id": "about-bio",
+              "type": "section",
+              "y": 69,
+              "h": 1042
+            },
+            {
+              "id": "about-focus",
+              "type": "section",
+              "y": 1111,
+              "h": 355
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 1466,
+              "h": 144
+            }
+          ],
+          "pageHeight": 1610
+        },
+        {
+          "slug": "contact",
+          "metrics": {
+            "cls": 0.059,
+            "lcpMs": 28,
+            "fcpMs": 28,
+            "requests": 5,
+            "transferBytes": 25234,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 84,
+            "loadMs": 869
+          },
+          "findingCount": 1,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 69
+            },
+            {
+              "id": "contact-form",
+              "type": "section",
+              "y": 69,
+              "h": 1092
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 1161,
+              "h": 144
+            }
+          ],
+          "pageHeight": 1306
+        }
+      ]
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 800,
+        "name": "desktop"
+      },
+      "pages": [
+        {
+          "slug": "",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 36,
+            "fcpMs": 36,
+            "requests": 4,
+            "transferBytes": 30568,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 100,
+            "loadMs": 1038
+          },
+          "findingCount": 6,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 69
+            },
+            {
+              "id": "home-hero",
+              "type": "section",
+              "y": 69,
+              "h": 704
+            },
+            {
+              "id": "home-work",
+              "type": "section",
+              "y": 773,
+              "h": 1255
+            },
+            {
+              "id": "home-services",
+              "type": "section",
+              "y": 2028,
+              "h": 462
+            },
+            {
+              "id": "home-about",
+              "type": "section",
+              "y": 2490,
+              "h": 752
+            },
+            {
+              "id": "home-cta",
+              "type": "section",
+              "y": 3242,
+              "h": 371
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 3613,
+              "h": 164
+            }
+          ],
+          "pageHeight": 3777
+        },
+        {
+          "slug": "gallery",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 32,
+            "fcpMs": 32,
+            "requests": 4,
+            "transferBytes": 27386,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 64,
+            "loadMs": 906
+          },
+          "findingCount": 3,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 69
+            },
+            {
+              "id": "gallery-intro",
+              "type": "section",
+              "y": 69,
+              "h": 302
+            },
+            {
+              "id": "gallery-grid",
+              "type": "section",
+              "y": 387,
+              "h": 983
+            },
+            {
+              "id": "gallery-cta",
+              "type": "section",
+              "y": 1370,
+              "h": 371
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 1741,
+              "h": 164
+            }
+          ],
+          "pageHeight": 1905
+        },
+        {
+          "slug": "about",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 36,
+            "fcpMs": 36,
+            "requests": 4,
+            "transferBytes": 26249,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 64,
+            "loadMs": 870
+          },
+          "findingCount": 1,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 69
+            },
+            {
+              "id": "about-bio",
+              "type": "section",
+              "y": 69,
+              "h": 752
+            },
+            {
+              "id": "about-focus",
+              "type": "section",
+              "y": 821,
+              "h": 398
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 1219,
+              "h": 164
+            }
+          ],
+          "pageHeight": 1382
+        },
+        {
+          "slug": "contact",
+          "metrics": {
+            "cls": 0.068,
+            "lcpMs": 32,
+            "fcpMs": 32,
+            "requests": 5,
+            "transferBytes": 25234,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 84,
+            "loadMs": 879
+          },
+          "findingCount": 0,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 69
+            },
+            {
+              "id": "contact-form",
+              "type": "section",
+              "y": 69,
+              "h": 956
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 1025,
+              "h": 164
+            }
+          ],
+          "pageHeight": 1189
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "QA_CONTRAST_LOW",
+      "severity": "error",
+      "message": "Text is hard to read (contrast 2.57:1): \"Enugu, Nigeria\".",
+      "viewports": [
+        1280
+      ],
+      "page": "",
+      "sectionId": "home-hero",
+      "detail": {
+        "count": 1,
+        "worstRatio": 2.57,
+        "required": 4.5,
+        "example": "section#home-hero > div.hero > div.wrap.hero-inner:nth-of-type(2) > p.eyebrow:nth-of-type(1)",
+        "text": "Enugu, Nigeria",
+        "color": "rgb(201, 169, 110)",
+        "fontSizePx": 12.8
+      }
+    },
+    {
+      "code": "QA_CONTRAST_AA",
+      "severity": "warning",
+      "message": "Text is below the accessibility guideline (3.23:1, needs 4.5:1): \"Enugu, Nigeria\".",
+      "viewports": [
+        360,
+        768
+      ],
+      "page": "",
+      "sectionId": "home-hero",
+      "detail": {
+        "count": 1,
+        "worstRatio": 3.23,
+        "required": 4.5,
+        "example": "section#home-hero > div.hero > div.wrap.hero-inner:nth-of-type(2) > p.eyebrow:nth-of-type(1)",
+        "text": "Enugu, Nigeria",
+        "color": "rgb(201, 169, 110)",
+        "fontSizePx": 12.8
+      }
+    },
+    {
+      "code": "QA_TAP_TARGET_SMALL",
+      "severity": "warning",
+      "message": "1 tap target(s) are smaller than 44px, e.g. \"Read more about me\" (164x20).",
+      "viewports": [
+        360,
+        768
+      ],
+      "page": "",
+      "sectionId": "home-about",
+      "detail": {
+        "count": 1,
+        "example": "div.split.split-center > div > p:nth-of-type(3) > a.link",
+        "w": 164.3,
+        "h": 20
+      }
+    },
+    {
+      "code": "QA_TAP_TARGET_SMALL",
+      "severity": "warning",
+      "message": "1 tap target(s) are smaller than 44px, e.g. \"View the full gallery\" (156x20).",
+      "viewports": [
+        360,
+        768
+      ],
+      "page": "",
+      "sectionId": "home-work",
+      "detail": {
+        "count": 1,
+        "example": "section#home-work > div.wrap > p.more > a.link",
+        "w": 156.2,
+        "h": 20
+      }
+    },
+    {
+      "code": "QA_TAP_TARGET_SMALL",
+      "severity": "warning",
+      "message": "2 tap target(s) are smaller than 44px, e.g. \"Home\" (41x44).",
+      "viewports": [
+        360,
+        768
+      ],
+      "page": "",
+      "sectionId": "site-header",
+      "detail": {
+        "count": 2,
+        "example": "div.head > div.head-bar > nav.nav > a:nth-of-type(1)",
+        "w": 41.2,
+        "h": 44
+      }
+    },
+    {
+      "code": "QA_TAP_TARGET_SMALL",
+      "severity": "warning",
+      "message": "2 tap target(s) are smaller than 44px, e.g. \"Home\" (41x44).",
+      "viewports": [
+        360,
+        768
+      ],
+      "page": "gallery",
+      "sectionId": "site-header",
+      "detail": {
+        "count": 2,
+        "example": "div.head > div.head-bar > nav.nav > a:nth-of-type(1)",
+        "w": 41.2,
+        "h": 44
+      }
+    },
+    {
+      "code": "QA_TAP_TARGET_SMALL",
+      "severity": "warning",
+      "message": "2 tap target(s) are smaller than 44px, e.g. \"Home\" (41x44).",
+      "viewports": [
+        360,
+        768
+      ],
+      "page": "about",
+      "sectionId": "site-header",
+      "detail": {
+        "count": 2,
+        "example": "div.head > div.head-bar > nav.nav > a:nth-of-type(1)",
+        "w": 41.2,
+        "h": 44
+      }
+    },
+    {
+      "code": "QA_TAP_TARGET_SMALL",
+      "severity": "warning",
+      "message": "2 tap target(s) are smaller than 44px, e.g. \"Home\" (41x44).",
+      "viewports": [
+        360,
+        768
+      ],
+      "page": "contact",
+      "sectionId": "site-header",
+      "detail": {
+        "count": 2,
+        "example": "div.head > div.head-bar > nav.nav > a:nth-of-type(1)",
+        "w": 41.2,
+        "h": 44
+      }
+    },
+    {
+      "code": "QA_UNFILLED_IMAGE_SLOT",
+      "severity": "warning",
+      "message": "The picture spot \"about-portrait\" has no image bound, so a placeholder shows.",
+      "viewports": [
+        360,
+        768,
+        1280
+      ],
+      "page": "about",
+      "sectionId": "about-bio",
+      "selector": "div.wrap > div.split.split-center > figure.tile.tile-portrait > img",
+      "detail": {
+        "slot": "about-portrait",
+        "src": "data:image/svg+xml,%3Csvg%20xmlns%3D%22h"
+      }
+    },
+    {
+      "code": "QA_UNFILLED_IMAGE_SLOT",
+      "severity": "warning",
+      "message": "The picture spot \"gallery-wedding\" has no image bound, so a placeholder shows.",
+      "viewports": [
+        360,
+        768,
+        1280
+      ],
+      "page": "gallery",
+      "sectionId": "gallery-grid",
+      "selector": "div.wrap > div.masonry > figure.tile.m-tall:nth-of-type(1) > img",
+      "detail": {
+        "slot": "gallery-wedding",
+        "src": "data:image/svg+xml,%3Csvg%20xmlns%3D%22h"
+      }
+    },
+    {
+      "code": "QA_UNFILLED_IMAGE_SLOT",
+      "severity": "warning",
+      "message": "The picture spot \"gallery-portrait\" has no image bound, so a placeholder shows.",
+      "viewports": [
+        360,
+        768,
+        1280
+      ],
+      "page": "gallery",
+      "sectionId": "gallery-grid",
+      "selector": "div.wrap > div.masonry > figure.tile.m-wide:nth-of-type(2) > img",
+      "detail": {
+        "slot": "gallery-portrait",
+        "src": "data:image/svg+xml,%3Csvg%20xmlns%3D%22h"
+      }
+    },
+    {
+      "code": "QA_UNFILLED_IMAGE_SLOT",
+      "severity": "warning",
+      "message": "The picture spot \"gallery-detail\" has no image bound, so a placeholder shows.",
+      "viewports": [
+        360,
+        768,
+        1280
+      ],
+      "page": "gallery",
+      "sectionId": "gallery-grid",
+      "selector": "div.wrap > div.masonry > figure.tile.m-square:nth-of-type(3) > img",
+      "detail": {
+        "slot": "gallery-detail",
+        "src": "data:image/svg+xml,%3Csvg%20xmlns%3D%22h"
+      }
+    },
+    {
+      "code": "QA_UNFILLED_IMAGE_SLOT",
+      "severity": "warning",
+      "message": "The picture spot \"home-bio-photo\" has no image bound, so a placeholder shows.",
+      "viewports": [
+        360,
+        768,
+        1280
+      ],
+      "page": "",
+      "sectionId": "home-about",
+      "selector": "div.wrap > div.split.split-center > figure.tile.tile-portrait > img",
+      "detail": {
+        "slot": "home-bio-photo",
+        "src": "data:image/svg+xml,%3Csvg%20xmlns%3D%22h"
+      }
+    },
+    {
+      "code": "QA_UNFILLED_IMAGE_SLOT",
+      "severity": "warning",
+      "message": "The picture spot \"hero-photo\" has no image bound, so a placeholder shows.",
+      "viewports": [
+        360,
+        768,
+        1280
+      ],
+      "page": "",
+      "sectionId": "home-hero",
+      "selector": "section#home-hero > div.hero > img",
+      "detail": {
+        "slot": "hero-photo",
+        "src": "data:image/svg+xml,%3Csvg%20xmlns%3D%22h"
+      }
+    },
+    {
+      "code": "QA_UNFILLED_IMAGE_SLOT",
+      "severity": "warning",
+      "message": "The picture spot \"home-work-1\" has no image bound, so a placeholder shows.",
+      "viewports": [
+        360,
+        768,
+        1280
+      ],
+      "page": "",
+      "sectionId": "home-work",
+      "selector": "div.wrap > div.mosaic:nth-of-type(2) > figure.tile.tile-tall:nth-of-type(1) > img",
+      "detail": {
+        "slot": "home-work-1",
+        "src": "data:image/svg+xml,%3Csvg%20xmlns%3D%22h"
+      }
+    },
+    {
+      "code": "QA_UNFILLED_IMAGE_SLOT",
+      "severity": "warning",
+      "message": "The picture spot \"home-work-2\" has no image bound, so a placeholder shows.",
+      "viewports": [
+        360,
+        768,
+        1280
+      ],
+      "page": "",
+      "sectionId": "home-work",
+      "selector": "div.wrap > div.mosaic:nth-of-type(2) > figure.tile.tile-wide:nth-of-type(2) > img",
+      "detail": {
+        "slot": "home-work-2",
+        "src": "data:image/svg+xml,%3Csvg%20xmlns%3D%22h"
+      }
+    },
+    {
+      "code": "QA_UNFILLED_IMAGE_SLOT",
+      "severity": "warning",
+      "message": "The picture spot \"home-work-3\" has no image bound, so a placeholder shows.",
+      "viewports": [
+        360,
+        768,
+        1280
+      ],
+      "page": "",
+      "sectionId": "home-work",
+      "selector": "div.wrap > div.mosaic:nth-of-type(2) > figure.tile.tile-wide:nth-of-type(3) > img",
+      "detail": {
+        "slot": "home-work-3",
+        "src": "data:image/svg+xml,%3Csvg%20xmlns%3D%22h"
+      }
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 16,
+    "info": 0
+  },
+  "blocked": true,
+  "notVerified": [
+    "Mobile network and CPU throttling are not applied: timings and LCP are local-network numbers; byte and request counts are the reliable performance signals.",
+    "Contrast is measured from a pixel grid behind each text box (30 points, worst 10th percentile); text with a transparent fill (gradient text) is skipped.",
+    "External links were not probed (only internal links and anchors).",
+    "Keyboard order, visible focus and screen-reader reading order are only covered by the axe rules that can run in a static page.",
+    "Whether copy is accurate, well written or on brand is not checked here; that is the visual critique and the claim-grounding linter."
+  ],
+  "tools": {
+    "playwright": "1.66.1",
+    "axe": "4.14.1",
+    "browser": "chromium"
+  }
+}

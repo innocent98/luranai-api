@@ -1,0 +1,55 @@
+{
+ "job": "generate-store",
+ "kind": "generate",
+ "status": "succeeded",
+ "code": null,
+ "customer_message": null,
+ "reply": "I built a three-page site: Home, Shop and About, in a warm cream, leather-brown and gold look with Bodoni Moda headings. The home page opens with a full-width photo area, your name and a \"Shop bags and wallets\" button beside an \"Order on WhatsApp\" button, then bag and wallet price cards, a delivery band (3 to 5 working days, nationwide), a short story section and a closing WhatsApp call. The Shop page shows your price ranges, the live product list and how to order. Your WhatsApp number is not linked yet, so the WhatsApp buttons will only work once you link it. Your catalogue is empty, so add each bag and wallet with its photo and price and it will appear on the Shop page. I left out opening hours, address, reviews and any founder story because I do not have them; tell me and I will add them. I also put photo spots on the home and about pages that will fill when you upload pictures.",
+ "seconds": 68.5,
+ "usd": 0.11871,
+ "credits_spent": 12,
+ "repairs": 0,
+ "calls": [
+  {
+   "task": "direction",
+   "model": "claude-haiku-5-5",
+   "input_tokens": 1646,
+   "output_tokens": 448,
+   "usd": 0.00039,
+   "seconds": 2.9,
+   "finish_reason": "stop"
+  },
+  {
+   "task": "build",
+   "model": "claude-sonnet-5-5",
+   "input_tokens": 9992,
+   "output_tokens": 9803,
+   "usd": 0.11801,
+   "seconds": 61.5,
+   "finish_reason": "stop"
+  },
+  {
+   "task": "memory",
+   "model": "claude-haiku-5-5",
+   "input_tokens": 829,
+   "output_tokens": 441,
+   "usd": 0.0003,
+   "seconds": 2.4,
+   "finish_reason": "stop"
+  }
+ ],
+ "first_direction_s": 4.56,
+ "first_section_s": 27.34,
+ "done_s": 68.53,
+ "sections_total": 12,
+ "version_no": 1,
+ "scan_findings_on_saved_bundle": [],
+ "ungrounded_claims_on_saved_bundle": [],
+ "ledger_row": {
+  "status": "succeeded",
+  "cost_usd": 0.118706,
+  "input_tokens": 12467,
+  "output_tokens": 10692,
+  "error_code": null
+ }
+}

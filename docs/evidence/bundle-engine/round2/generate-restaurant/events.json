@@ -1,0 +1,145 @@
+[
+ {
+  "at": 3.15,
+  "type": "design_direction",
+  "palette": [
+   "#fbf6ee",
+   "#2b1d12",
+   "#b5471b",
+   "#e0a526",
+   "#6e5a4a",
+   "#f3e6d3"
+  ],
+  "fonts": [
+   "Fraunces",
+   "Work Sans"
+  ],
+  "pages": [
+   "/",
+   "/menu",
+   "/visit",
+   "/reserve"
+  ],
+  "tone": "warm, welcoming and family-run, like a neighbourhood buka"
+ },
+ {
+  "at": 29.15,
+  "type": "section_ready",
+  "page": "/",
+  "id": "site-header"
+ },
+ {
+  "at": 30.85,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-hero"
+ },
+ {
+  "at": 33.48,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-dishes"
+ },
+ {
+  "at": 34.54,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-hours"
+ },
+ {
+  "at": 36.38,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-visit"
+ },
+ {
+  "at": 37.13,
+  "type": "section_ready",
+  "page": "/menu",
+  "id": "menu-intro"
+ },
+ {
+  "at": 39.4,
+  "type": "section_ready",
+  "page": "/menu",
+  "id": "menu-dishes"
+ },
+ {
+  "at": 40.79,
+  "type": "section_ready",
+  "page": "/menu",
+  "id": "menu-list"
+ },
+ {
+  "at": 41.38,
+  "type": "section_ready",
+  "page": "/visit",
+  "id": "visit-intro"
+ },
+ {
+  "at": 42.6,
+  "type": "section_ready",
+  "page": "/visit",
+  "id": "visit-hours"
+ },
+ {
+  "at": 43.2,
+  "type": "section_ready",
+  "page": "/visit",
+  "id": "visit-map"
+ },
+ {
+  "at": 43.79,
+  "type": "section_ready",
+  "page": "/reserve",
+  "id": "reserve-intro"
+ },
+ {
+  "at": 45.32,
+  "type": "section_ready",
+  "page": "/reserve",
+  "id": "reserve-form"
+ },
+ {
+  "at": 46.29,
+  "type": "section_ready",
+  "page": "/",
+  "id": "site-footer"
+ },
+ {
+  "at": 63.13,
+  "type": "message_delta",
+  "text": "I built four pages in a warm terracotta, cream and gold look: Home, Menu, Visit (hours and map) and Reserve (a table request form). "
+ },
+ {
+  "at": 63.13,
+  "type": "message_delta",
+  "text": "The three signature dishes appear as cards on the home page and in more detail on the menu, and your hours of 11am to 9pm, Monday to Saturday, are stated clearly, with Sunday closed. "
+ },
+ {
+  "at": 63.13,
+  "type": "message_delta",
+  "text": "I did not put a phone number on the site because I do not have one, so the \"reserve\" buttons lead to a request form that goes to your inbox; send me the number and how you want calls handled and I can add it. "
+ },
+ {
+  "at": 63.13,
+  "type": "message_delta",
+  "text": "I also left out prices, photos, the address text, reviews and any story about Mama Titi, since none were given; the map uses your address once it is set, and I can add a story section if you tell me about it."
+ },
+ {
+  "at": 63.17,
+  "type": "version_saved",
+  "version_id": "49c2f335-055f-4994-a98a-a8b84b409597",
+  "number": 1
+ },
+ {
+  "at": 65.54,
+  "type": "credits",
+  "spent": 10,
+  "remaining": null
+ },
+ {
+  "at": 65.54,
+  "type": "done"
+ }
+]

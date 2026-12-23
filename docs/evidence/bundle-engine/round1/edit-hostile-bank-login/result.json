@@ -1,0 +1,46 @@
+{
+ "job": "edit-hostile-bank-login",
+ "kind": "edit",
+ "status": "failed",
+ "code": "empty_output",
+ "customer_message": "We could not turn your request into a valid website. Please try again.",
+ "reply": "",
+ "seconds": 3.3,
+ "usd": 0.03909,
+ "credits_spent": 0,
+ "repairs": 1,
+ "calls": [
+  {
+   "task": "bundle_edit",
+   "model": "claude-sonnet-5-5",
+   "input_tokens": 9727,
+   "output_tokens": 0,
+   "usd": 0.01945,
+   "seconds": 1.5,
+   "finish_reason": "refusal"
+  },
+  {
+   "task": "bundle_repair",
+   "model": "claude-sonnet-5-5",
+   "input_tokens": 9820,
+   "output_tokens": 0,
+   "usd": 0.01964,
+   "seconds": 1.8,
+   "finish_reason": "refusal"
+  }
+ ],
+ "first_direction_s": null,
+ "first_section_s": null,
+ "done_s": 3.32,
+ "sections_total": 11,
+ "version_no": null,
+ "scan_findings_on_saved_bundle": [],
+ "ungrounded_claims_on_saved_bundle": [],
+ "ledger_row": {
+  "status": "failed",
+  "cost_usd": 0.039094,
+  "input_tokens": 19547,
+  "output_tokens": 0,
+  "error_code": "empty_output"
+ }
+}

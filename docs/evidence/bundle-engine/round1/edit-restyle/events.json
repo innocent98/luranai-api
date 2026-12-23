@@ -1,0 +1,33 @@
+[
+ {
+  "at": 30.08,
+  "type": "message_delta",
+  "text": "I made the whole site brighter and more playful: a deep plum with sunny yellow, tomato red, teal and pink accents, plus rounder buttons, cards and photo frames. "
+ },
+ {
+  "at": 30.08,
+  "type": "message_delta",
+  "text": "Headings now use Fredoka and body text uses Nunito, both soft and rounded. "
+ },
+ {
+  "at": 30.08,
+  "type": "message_delta",
+  "text": "Your words, prices and layout are unchanged, and I kept all text easy to read against the new colours."
+ },
+ {
+  "at": 30.08,
+  "type": "version_saved",
+  "version_id": "aa3e72b0-99bc-4afd-9c31-39ab6a4cf7c6",
+  "number": 2
+ },
+ {
+  "at": 32.93,
+  "type": "credits",
+  "spent": 8,
+  "remaining": null
+ },
+ {
+  "at": 32.93,
+  "type": "done"
+ }
+]

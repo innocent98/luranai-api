@@ -1,0 +1,39 @@
+[
+ {
+  "at": 10.6,
+  "type": "message_delta",
+  "text": "I added an \"Our story\" section right after the hero on the home page, with a large 1994 beside a short paragraph saying Mama Titi started cooking for her neighbours that year. "
+ },
+ {
+  "at": 10.6,
+  "type": "message_delta",
+  "text": "I kept it to what you told me. "
+ },
+ {
+  "at": 10.6,
+  "type": "message_delta",
+  "text": "If you tell me more, such as how the buka began or where the recipes come from, I can add it to the story."
+ },
+ {
+  "at": 10.6,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-story"
+ },
+ {
+  "at": 10.6,
+  "type": "version_saved",
+  "version_id": "1860f255-2d93-4f70-ac47-c53d468301b5",
+  "number": 2
+ },
+ {
+  "at": 11.81,
+  "type": "credits",
+  "spent": 4,
+  "remaining": null
+ },
+ {
+  "at": 11.81,
+  "type": "done"
+ }
+]

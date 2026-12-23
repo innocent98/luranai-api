@@ -37,6 +37,36 @@ class FakeLLM:
         text = step if isinstance(step, str) else json.dumps(step, ensure_ascii=False)
         return ModelResponse(content=text, usage=self.usage, seconds=0.5, finish_reason="stop")
 
+    def stream(self, *, model, messages, reasoning_effort, max_tokens, on_text):
+        """Same script as `complete`; the text reaches `on_text` in small pieces, like a real stream."""
+        self.calls.append(
+            {
+                "model": model,
+                "messages": list(messages),
+                "response_format": None,
+                "reasoning_effort": reasoning_effort,
+                "max_tokens": max_tokens,
+                "streamed": True,
+            }
+        )
+        step = self.script[min(len(self.calls) - 1, len(self.script) - 1)]
+        if isinstance(step, Exception):
+            raise step
+        response = (
+            step
+            if isinstance(step, ModelResponse)
+            else ModelResponse(
+                content=step if isinstance(step, str) else json.dumps(step, ensure_ascii=False),
+                usage=self.usage,
+                seconds=0.5,
+                finish_reason="stop",
+            )
+        )
+        text = response.content
+        for start in range(0, len(text), 37):
+            on_text(text[start : start + 37])
+        return response
+
 
 def rejected_schema(message: str = "Invalid schema for response_format") -> ModelCallError:
     return ModelCallError(message, status=400, schema_rejected=True)

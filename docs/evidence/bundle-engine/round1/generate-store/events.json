@@ -1,0 +1,171 @@
+[
+ {
+  "at": 11.72,
+  "type": "design_direction",
+  "palette": [
+   "#fbf6ef",
+   "#2b1d14",
+   "#8a4b2a",
+   "#c9a24a",
+   "#7a6a5e",
+   "#f1e6d8"
+  ],
+  "fonts": [
+   "Fraunces",
+   "Work Sans"
+  ],
+  "pages": [
+   "/",
+   "/shop",
+   "/about"
+  ],
+  "tone": "warm, premium and personal; handcrafted craftsmanship with a trustworthy, local "
+ },
+ {
+  "at": 31.7,
+  "type": "section_ready",
+  "page": "/",
+  "id": "site-header"
+ },
+ {
+  "at": 33.55,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-hero"
+ },
+ {
+  "at": 35.26,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-featured"
+ },
+ {
+  "at": 35.86,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-delivery"
+ },
+ {
+  "at": 37.52,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-steps"
+ },
+ {
+  "at": 38.86,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-about"
+ },
+ {
+  "at": 40.0,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-cta"
+ },
+ {
+  "at": 40.68,
+  "type": "section_ready",
+  "page": "/shop",
+  "id": "shop-intro"
+ },
+ {
+  "at": 41.18,
+  "type": "section_ready",
+  "page": "/shop",
+  "id": "shop-catalogue"
+ },
+ {
+  "at": 42.52,
+  "type": "section_ready",
+  "page": "/shop",
+  "id": "shop-prices"
+ },
+ {
+  "at": 43.57,
+  "type": "section_ready",
+  "page": "/shop",
+  "id": "shop-delivery"
+ },
+ {
+  "at": 44.22,
+  "type": "section_ready",
+  "page": "/about",
+  "id": "about-intro"
+ },
+ {
+  "at": 45.54,
+  "type": "section_ready",
+  "page": "/about",
+  "id": "about-story"
+ },
+ {
+  "at": 46.97,
+  "type": "section_ready",
+  "page": "/about",
+  "id": "about-promise"
+ },
+ {
+  "at": 48.29,
+  "type": "section_ready",
+  "page": "/about",
+  "id": "about-contact"
+ },
+ {
+  "at": 49.11,
+  "type": "section_ready",
+  "page": "/",
+  "id": "site-footer"
+ },
+ {
+  "at": 70.26,
+  "type": "message_delta",
+  "text": "I built a three-page site: a home page with a dark leather-toned hero, a price guide, a delivery strip, a three-step \"how to order\" and a short about teaser; a shop page; and an about page with an enquiry form. "
+ },
+ {
+  "at": 70.26,
+  "type": "message_delta",
+  "text": "The look is warm cream, deep brown, saddle and gold, with Fraunces headlines. "
+ },
+ {
+  "at": 70.26,
+  "type": "message_delta",
+  "text": "I used your prices (bags N25,000 to N60,000, wallets N12,000) and the 3 to 5 working day nationwide delivery. "
+ },
+ {
+  "at": 70.26,
+  "type": "message_delta",
+  "text": "I added WhatsApp buttons because you said customers order there, but WhatsApp is not linked yet, so connect your number for them to work. "
+ },
+ {
+  "at": 70.26,
+  "type": "message_delta",
+  "text": "The product grids fill from your catalogue, so add each bag and wallet with its own price and photo. "
+ },
+ {
+  "at": 70.26,
+  "type": "message_delta",
+  "text": "I left out opening hours, your address and any story about who makes the pieces or what leather is used, because I do not know them. "
+ },
+ {
+  "at": 70.26,
+  "type": "message_delta",
+  "text": "Tell me those and I will add them, and send your photos to fill the image slots."
+ },
+ {
+  "at": 70.49,
+  "type": "version_saved",
+  "version_id": "ee8e7013-4560-479c-bca9-2df83245904c",
+  "number": 1
+ },
+ {
+  "at": 72.73,
+  "type": "credits",
+  "spent": 12,
+  "remaining": null
+ },
+ {
+  "at": 72.73,
+  "type": "done"
+ }
+]

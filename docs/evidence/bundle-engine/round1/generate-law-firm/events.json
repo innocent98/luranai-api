@@ -1,0 +1,192 @@
+[
+ {
+  "at": 6.39,
+  "type": "design_direction",
+  "palette": [
+   "#fbfaf7",
+   "#14213d",
+   "#1d3557",
+   "#b08d57",
+   "#5b6577",
+   "#eef1f5"
+  ],
+  "fonts": [
+   "Libre Baskerville",
+   "Source Sans 3"
+  ],
+  "pages": [
+   "/",
+   "/services",
+   "/consultation",
+   "/about",
+   "/contact"
+  ],
+  "tone": "serious, trustworthy and plainspoken"
+ },
+ {
+  "at": 36.71,
+  "type": "section_ready",
+  "page": "/",
+  "id": "site-header"
+ },
+ {
+  "at": 39.08,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-hero"
+ },
+ {
+  "at": 41.49,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-areas"
+ },
+ {
+  "at": 43.37,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-process"
+ },
+ {
+  "at": 44.87,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-lawyers"
+ },
+ {
+  "at": 46.57,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-enquiry"
+ },
+ {
+  "at": 47.43,
+  "type": "section_ready",
+  "page": "/services",
+  "id": "services-intro"
+ },
+ {
+  "at": 48.86,
+  "type": "section_ready",
+  "page": "/services",
+  "id": "services-land"
+ },
+ {
+  "at": 50.21,
+  "type": "section_ready",
+  "page": "/services",
+  "id": "services-tenancy"
+ },
+ {
+  "at": 51.68,
+  "type": "section_ready",
+  "page": "/services",
+  "id": "services-contracts"
+ },
+ {
+  "at": 52.67,
+  "type": "section_ready",
+  "page": "/services",
+  "id": "services-cta"
+ },
+ {
+  "at": 53.87,
+  "type": "section_ready",
+  "page": "/consultation",
+  "id": "consult-intro"
+ },
+ {
+  "at": 55.62,
+  "type": "section_ready",
+  "page": "/consultation",
+  "id": "consult-steps"
+ },
+ {
+  "at": 57.07,
+  "type": "section_ready",
+  "page": "/consultation",
+  "id": "consult-prepare"
+ },
+ {
+  "at": 58.78,
+  "type": "section_ready",
+  "page": "/consultation",
+  "id": "consult-form"
+ },
+ {
+  "at": 59.43,
+  "type": "section_ready",
+  "page": "/about",
+  "id": "about-intro"
+ },
+ {
+  "at": 61.21,
+  "type": "section_ready",
+  "page": "/about",
+  "id": "about-approach"
+ },
+ {
+  "at": 62.13,
+  "type": "section_ready",
+  "page": "/about",
+  "id": "about-cta"
+ },
+ {
+  "at": 63.95,
+  "type": "section_ready",
+  "page": "/contact",
+  "id": "contact-main"
+ },
+ {
+  "at": 65.09,
+  "type": "section_ready",
+  "page": "/",
+  "id": "site-footer"
+ },
+ {
+  "at": 98.7,
+  "type": "message_delta",
+  "text": "I built five pages in a navy, ivory and gold palette with a serious, plainspoken tone: Home, Practice Areas, Free Consultation, About and Contact. "
+ },
+ {
+  "at": 98.7,
+  "type": "message_delta",
+  "text": "Each page has an enquiry route. "
+ },
+ {
+  "at": 98.7,
+  "type": "message_delta",
+  "text": "The home, consultation and contact pages each carry an enquiry form that goes to your inbox, and the office hours (Monday to Friday, 9am to 5pm) are written in the copy. "
+ },
+ {
+  "at": 98.7,
+  "type": "message_delta",
+  "text": "I did not type any phone number, email or address, and I left out lawyer names, qualifications, years in practice, reviews and photos because none were provided. "
+ },
+ {
+  "at": 98.7,
+  "type": "message_delta",
+  "text": "Send me each lawyer's name and background, your address, and any photos, and I will add a team section, a map and images. "
+ },
+ {
+  "at": 98.7,
+  "type": "message_delta",
+  "text": "I also assumed that tenancy work covers both landlords and tenants, and that you will reply to an enquiry to arrange the time; tell me if either is wrong."
+ },
+ {
+  "at": 98.73,
+  "type": "version_saved",
+  "version_id": "d0aa793c-48de-498d-b747-e8aa5ff83969",
+  "number": 1
+ },
+ {
+  "at": 101.18,
+  "type": "credits",
+  "spent": 18,
+  "remaining": null
+ },
+ {
+  "at": 101.18,
+  "type": "done"
+ }
+]

@@ -1,0 +1,55 @@
+{
+ "job": "generate-law-firm",
+ "kind": "generate",
+ "status": "succeeded",
+ "code": null,
+ "customer_message": null,
+ "reply": "I built four pages in navy and muted gold with a serious, measured tone: Home, Practice Areas, About the Firm and Contact and Enquiry. The enquiry form on the contact page goes to your inbox, and the free 20-minute consultation and the Monday to Friday, 9am to 5pm hours appear on the home page and on the pages that follow it. I left out phone number, e-mail, street address and map because I do not have them; send them and I will connect them, and I can add a WhatsApp button once it is linked. I also left out lawyer names, photos, years in practice and reviews, and the practice area descriptions are kept general, so tell me more about the kinds of matters you take and I will make them more specific.",
+ "seconds": 68.8,
+ "usd": 0.1046,
+ "credits_spent": 11,
+ "repairs": 0,
+ "calls": [
+  {
+   "task": "direction",
+   "model": "claude-haiku-5-5",
+   "input_tokens": 1647,
+   "output_tokens": 443,
+   "usd": 0.00039,
+   "seconds": 2.7,
+   "finish_reason": "stop"
+  },
+  {
+   "task": "build",
+   "model": "claude-sonnet-5-5",
+   "input_tokens": 1322,
+   "output_tokens": 10127,
+   "usd": 0.10391,
+   "seconds": 63.6,
+   "finish_reason": "stop"
+  },
+  {
+   "task": "memory",
+   "model": "claude-haiku-5-5",
+   "input_tokens": 770,
+   "output_tokens": 442,
+   "usd": 0.0003,
+   "seconds": 2.4,
+   "finish_reason": "stop"
+  }
+ ],
+ "first_direction_s": 2.72,
+ "first_section_s": 21.07,
+ "done_s": 68.76,
+ "sections_total": 16,
+ "version_no": 1,
+ "scan_findings_on_saved_bundle": [],
+ "ungrounded_claims_on_saved_bundle": [],
+ "ledger_row": {
+  "status": "succeeded",
+  "cost_usd": 0.104598,
+  "input_tokens": 3739,
+  "output_tokens": 11012,
+  "error_code": null
+ }
+}

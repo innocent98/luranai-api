@@ -1,0 +1,153 @@
+{
+ "description": "generate-restaurant",
+ "bundle": {
+  "js": "",
+  "css": "*,*::before,*::after{box-sizing:border-box}\nhtml{-webkit-text-size-adjust:100%;scroll-behavior:smooth}\nbody{margin:0;overflow-x:clip}\nimg,video,svg{max-width:100%;height:auto}\np,h1,h2,h3,li{overflow-wrap:anywhere}\n:root{\n  --bg:#fbf6ee;--ink:#2b1d12;--primary:#b5471b;--primary-ink:#9a3a14;--accent:#e0a526;--muted:#6e5a4a;--soft:#f3e6d3;\n  --head:\"Fraunces\",Georgia,serif;--body:\"Work Sans\",system-ui,sans-serif;\n}\nbody{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:1.0625rem;line-height:1.65}\nh1,h2,h3{font-family:var(--head);line-height:1.12;margin:0 0 .75rem;font-weight:700;letter-spacing:-.01em}\nh1{font-size:clamp(2.2rem,6vw,4rem)}\nh2{font-size:clamp(1.7rem,4vw,2.6rem)}\nh3{font-size:1.3rem}\np{margin:0 0 1rem;max-width:65ch}\na{color:var(--primary-ink)}\n.wrap{width:min(100% - 2rem,72rem);margin-inline:auto}\nmain > [data-luran-section]{padding-block:clamp(3rem,8vw,6rem)}\nmain > [data-luran-section]:first-child{padding-top:clamp(2rem,6vw,4.5rem)}\n:focus-visible{outline:3px solid var(--primary);outline-offset:3px}\n.eyebrow{font-size:.85rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--primary-ink);margin-bottom:.75rem}\n.eyebrow-light{color:var(--accent)}\n.lead{font-size:1.2rem;color:var(--muted)}\n.small{font-size:.95rem;color:var(--muted);margin-top:1.25rem}\n\n/* header */\n.head{background:var(--bg);border-bottom:1px solid var(--soft)}\n.head-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.25rem 1.5rem;padding-block:.5rem}\n.brand{font-family:var(--head);font-weight:700;font-size:1.35rem;color:var(--ink);text-decoration:none;min-height:44px;display:inline-flex;align-items:center}\n.nav{display:flex;flex-wrap:wrap;gap:0 .5rem}\n.nav a{display:inline-flex;align-items:center;min-height:44px;padding:.4rem .7rem;color:var(--ink);text-decoration:none;font-weight:500;border-radius:6px}\n.nav a:hover{background:var(--soft);color:var(--primary-ink)}\n\n/* buttons */\n.actions{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:1.5rem}\n.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:.75rem 1.4rem;border-radius:999px;font-weight:600;text-decoration:none;border:2px solid var(--primary);transition:transform .2s,background-color .2s}\n.btn-primary{background:var(--primary);color:#fff}\n.btn-primary:hover{background:var(--primary-ink);border-color:var(--primary-ink);transform:translateY(-2px)}\n.btn-ghost{background:transparent;color:var(--primary-ink)}\n.btn-ghost:hover{background:var(--soft);transform:translateY(-2px)}\n.textlink{display:inline-block;min-height:44px;padding-block:.6rem;font-weight:600}\n.more{margin:1.5rem 0 0}\n\n/* hero */\n.hero{display:grid;gap:2rem;align-items:center}\n.hero-text,.hero-media{min-width:0}\n.hero-media img,.card img,.row img{display:block;width:100%;object-fit:cover;background:var(--soft)}\n.hero-media img{aspect-ratio:4/5;border-radius:240px 240px 24px 24px}\n@media (min-width:1000px){.hero{grid-template-columns:1.1fr .9fr;gap:4rem}}\n\n/* cards */\n.cards{display:grid;gap:1.5rem;margin-top:2rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))}\n.card{background:var(--soft);border-radius:18px;overflow:hidden;min-width:0}\n.card img{aspect-ratio:4/3}\n.card-body{padding:1.25rem 1.25rem 1.5rem}\n.card-body p{margin:0;color:var(--muted)}\n\n/* band */\n.band{background:var(--ink);color:var(--bg);padding-block:clamp(3rem,8vw,5rem)}\n.band-grid{display:grid;gap:1.5rem;align-items:center}\n.band h2{margin:0;color:var(--bg)}\n.band-text{margin:0;color:#e9dccb;font-size:1.1rem}\n@media (min-width:1000px){.band-grid{grid-template-columns:1fr 1fr;gap:4rem}}\n#home-hours{padding:0!important}\n\n/* split */\n.split{display:grid;gap:2rem;align-items:start}\n.split>*{min-width:0}\n@media (min-width:1000px){.split{grid-template-columns:1fr 1fr;gap:4rem}.split-form{grid-template-columns:1.2fr .8fr}}\n.note-card{background:var(--soft);border-left:6px solid var(--accent);border-radius:14px;padding:1.5rem}\n.note-card p:last-child{margin-bottom:0}\n.note-card p{color:var(--ink)}\n.menu-cta{margin-top:3rem}\n\n/* inner pages */\n.page-intro{max-width:48rem;margin-inline:auto 0}\n.rows{display:grid;gap:3rem}\n.row{display:grid;gap:1.25rem;align-items:center}\n.row>*{min-width:0}\n.row img{aspect-ratio:4/3;border-radius:18px}\n.num{font-family:var(--head);font-size:1.5rem;font-weight:700;color:var(--primary-ink);margin-bottom:.25rem}\n@media (min-width:700px){\n  .row{grid-template-columns:1fr 1fr;gap:3rem}\n  .row:nth-child(even) img{order:2}\n}\nluran-products{display:block;min-height:6rem}\nluran-form{display:block;min-height:16rem}\nluran-map{display:block;min-height:22rem;border-radius:18px;overflow:hidden;margin-top:1rem}\nluran-hours{display:block;min-height:8rem}\nluran-chat{display:inline-block}\n.form-box{background:#fff;border:1px solid var(--soft);border-radius:18px;padding:1.25rem;color:var(--ink);font-family:var(--body)}\n.hours{margin:1rem 0 0;max-width:26rem}\n.hours div{display:flex;justify-content:space-between;gap:1rem;padding:.9rem 0;border-bottom:1px solid var(--soft)}\n.hours dt{font-weight:600}\n.hours dd{margin:0;color:var(--muted)}\n\n/* footer */\n.foot{background:var(--soft);padding-block:2.5rem;border-top:4px solid var(--accent)}\n.foot-grid{display:grid;gap:1.5rem}\n.foot-name{font-family:var(--head);font-weight:700;font-size:1.3rem;margin-bottom:.25rem}\n.foot-text{color:var(--muted);margin:0}\n.foot-nav{display:flex;flex-wrap:wrap;gap:0 1rem}\n.foot-nav a{display:inline-flex;align-items:center;min-height:44px;padding-block:.5rem;color:var(--ink);font-weight:500}\n@media (min-width:700px){.foot-grid{grid-template-columns:1fr auto;align-items:center}}\n\n@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}",
+  "meta": {
+   "lang": "en",
+   "title": "Mama Titi's Buka | Yoruba kitchen in Ibadan",
+   "themeColor": "#b5471b",
+   "description": "Amala with ewedu and gbegiri, pounded yam with egusi and pepper soup. Open 11am to 9pm, Monday to Saturday, in Ibadan."
+  },
+  "pages": [
+   {
+    "path": "/",
+    "title": "Mama Titi's Buka: Yoruba Kitchen in Ibadan",
+    "sections": [
+     {
+      "id": "home-hero",
+      "html": "<div class=\"wrap hero\">\n  <div class=\"hero-text\">\n    <p class=\"eyebrow\">Yoruba kitchen, Ibadan</p>\n    <h1>Amala, ewedu and gbegiri, served warm.</h1>\n    <p class=\"lead\">Mama Titi's Buka is a Yoruba restaurant in Ibadan. Come hungry, sit down, and eat the soups that taste like home.</p>\n    <div class=\"actions\">\n      <a class=\"btn btn-primary\" href=\"/menu\">View the menu</a>\n      <a class=\"btn btn-ghost\" href=\"/reserve\">Reserve a table</a>\n    </div>\n    <p class=\"small\">Open 11am to 9pm, every day except Sunday.</p>\n  </div>\n  <div class=\"hero-media\">\n    <img data-slot=\"hero-photo\" alt=\"A plate of amala with ewedu and gbegiri at Mama Titi's Buka\">\n  </div>\n</div>"
+     },
+     {
+      "id": "home-dishes",
+      "html": "<div class=\"wrap\">\n  <p class=\"eyebrow\">Signature dishes</p>\n  <h2>Three plates people come back for</h2>\n  <div class=\"cards\">\n    <article class=\"card\">\n      <img data-slot=\"dish-amala\" alt=\"Amala served with green ewedu and orange gbegiri soup\">\n      <div class=\"card-body\">\n        <h3>Amala with ewedu and gbegiri</h3>\n        <p>Soft amala with silky ewedu and rich bean gbegiri, the classic Ibadan pairing.</p>\n      </div>\n    </article>\n    <article class=\"card\">\n      <img data-slot=\"dish-egusi\" alt=\"Pounded yam served with egusi soup\">\n      <div class=\"card-body\">\n        <h3>Pounded yam with egusi</h3>\n        <p>Smooth pounded yam with egusi, the hearty soup made from ground melon seeds.</p>\n      </div>\n    </article>\n    <article class=\"card\">\n      <img data-slot=\"dish-pepper-soup\" alt=\"A hot bowl of pepper soup\">\n      <div class=\"card-body\">\n        <h3>Pepper soup</h3>\n        <p>A hot, peppery broth to start a meal or to warm you up on its own.</p>\n      </div>\n    </article>\n  </div>\n  <p class=\"more\"><a class=\"textlink\" href=\"/menu\">See the full menu</a></p>\n</div>"
+     },
+     {
+      "id": "home-hours",
+      "html": "<div class=\"band\">\n  <div class=\"wrap band-grid\">\n    <div>\n      <p class=\"eyebrow eyebrow-light\">Opening hours</p>\n      <h2>11am to 9pm. Closed on Sundays.</h2>\n    </div>\n    <p class=\"band-text\">We cook and serve every day from Monday to Saturday. Lunch, an early supper or a long table with family, there is room for you.</p>\n  </div>\n</div>"
+     },
+     {
+      "id": "home-visit",
+      "html": "<div class=\"wrap split\">\n  <div>\n    <p class=\"eyebrow\">Find us</p>\n    <h2>Easy to find, easy to book</h2>\n    <p>See where we are on the map, check the hours, and send us a table request when you know the day and the number of people.</p>\n    <div class=\"actions\">\n      <a class=\"btn btn-primary\" href=\"/visit\">Map and hours</a>\n      <a class=\"btn btn-ghost\" href=\"/reserve\">Reserve a table</a>\n    </div>\n  </div>\n  <div class=\"note-card\">\n    <h3>Coming with a group?</h3>\n    <p>Tell us the date, the time and how many of you are coming. We will get back to you about your table.</p>\n  </div>\n</div>"
+     }
+    ],
+    "description": "Amala with ewedu and gbegiri, pounded yam with egusi and pepper soup in Ibadan. Open 11am to 9pm, Monday to Saturday."
+   },
+   {
+    "path": "/menu",
+    "title": "Menu",
+    "sections": [
+     {
+      "id": "menu-intro",
+      "html": "<div class=\"wrap page-intro\">\n  <p class=\"eyebrow\">Menu</p>\n  <h1>What we cook</h1>\n  <p class=\"lead\">Yoruba food, made the way it is meant to be eaten: with your hands, with good company, and with plenty of soup.</p>\n</div>"
+     },
+     {
+      "id": "menu-dishes",
+      "html": "<div class=\"wrap rows\">\n  <article class=\"row\">\n    <img data-slot=\"menu-amala\" alt=\"Amala with ewedu and gbegiri in a bowl\">\n    <div>\n      <p class=\"num\">01</p>\n      <h2>Amala with ewedu and gbegiri</h2>\n      <p>Soft amala served with two soups together: green, silky ewedu and golden gbegiri made from beans. It is the plate Ibadan is known for.</p>\n    </div>\n  </article>\n  <article class=\"row\">\n    <img data-slot=\"menu-egusi\" alt=\"Pounded yam with egusi soup\">\n    <div>\n      <p class=\"num\">02</p>\n      <h2>Pounded yam with egusi</h2>\n      <p>Smooth, stretchy pounded yam with egusi, the rich soup made from ground melon seeds. Made for sharing, or not.</p>\n    </div>\n  </article>\n  <article class=\"row\">\n    <img data-slot=\"menu-pepper-soup\" alt=\"A steaming bowl of pepper soup\">\n    <div>\n      <p class=\"num\">03</p>\n      <h2>Pepper soup</h2>\n      <p>A hot, peppery broth. Start with it, or make it the whole meal.</p>\n    </div>\n  </article>\n</div>"
+     },
+     {
+      "id": "menu-list",
+      "html": "<div class=\"wrap\">\n  <luran-products layout=\"list\" cta=\"none\"></luran-products>\n  <div class=\"note-card menu-cta\">\n    <h2>Ready to eat with us?</h2>\n    <p>Open 11am to 9pm, Monday to Saturday. Send a table request and we will get back to you.</p>\n    <div class=\"actions\">\n      <a class=\"btn btn-primary\" href=\"/reserve\">Reserve a table</a>\n      <a class=\"btn btn-ghost\" href=\"/visit\">Find us</a>\n    </div>\n  </div>\n</div>"
+     }
+    ],
+    "description": "The menu at Mama Titi's Buka: amala with ewedu and gbegiri, pounded yam with egusi, and pepper soup."
+   },
+   {
+    "path": "/visit",
+    "title": "Visit and Hours",
+    "sections": [
+     {
+      "id": "visit-intro",
+      "html": "<div class=\"wrap page-intro\">\n  <p class=\"eyebrow\">Visit</p>\n  <h1>Come and eat in Ibadan</h1>\n  <p class=\"lead\">Find us on the map, see when we are open, and plan your visit.</p>\n</div>"
+     },
+     {
+      "id": "visit-hours",
+      "html": "<div class=\"wrap split\">\n  <div>\n    <h2>Opening hours</h2>\n    <dl class=\"hours\">\n      <div><dt>Monday to Saturday</dt><dd>11am to 9pm</dd></div>\n      <div><dt>Sunday</dt><dd>Closed</dd></div>\n    </dl>\n  </div>\n  <div class=\"note-card\">\n    <h3>Planning a bigger table?</h3>\n    <p>Send us the day, the time and the number of guests, and we will get back to you.</p>\n    <div class=\"actions\">\n      <a class=\"btn btn-primary\" href=\"/reserve\">Reserve a table</a>\n    </div>\n  </div>\n</div>"
+     },
+     {
+      "id": "visit-map",
+      "html": "<div class=\"wrap\">\n  <h2>Where to find us</h2>\n  <luran-map zoom=\"16\"></luran-map>\n</div>"
+     }
+    ],
+    "description": "Find Mama Titi's Buka in Ibadan on the map. Open 11am to 9pm, Monday to Saturday, closed Sundays."
+   },
+   {
+    "path": "/reserve",
+    "title": "Reserve a Table",
+    "sections": [
+     {
+      "id": "reserve-intro",
+      "html": "<div class=\"wrap page-intro\">\n  <p class=\"eyebrow\">Reserve</p>\n  <h1>Save your table</h1>\n  <p class=\"lead\">Tell us when you are coming and how many you are. We are open 11am to 9pm, Monday to Saturday.</p>\n</div>"
+     },
+     {
+      "id": "reserve-form",
+      "html": "<div class=\"wrap split split-form\">\n  <div class=\"form-box\">\n    <luran-form name=\"reservation\" fields=\"name,phone,date,time,number,message\" submit=\"Request a table\" success=\"Thank you. We have your request and will get back to you.\"></luran-form>\n  </div>\n  <div class=\"note-card\">\n    <h3>Good to know</h3>\n    <p>We do not open on Sundays, so please choose a day from Monday to Saturday, between 11am and 9pm.</p>\n    <p>Have a question first? Ask here.</p>\n    <div class=\"actions\">\n      <luran-chat prompt=\"Hello, I would like to ask about Mama Titi's Buka before I reserve a table.\" label=\"Ask a question\"></luran-chat>\n    </div>\n  </div>\n</div>"
+     }
+    ],
+    "description": "Request a table at Mama Titi's Buka in Ibadan. Tell us the date, time and number of guests."
+   }
+  ],
+  "assets": [
+   {
+    "alt": "A plate of amala with ewedu and gbegiri at Mama Titi's Buka",
+    "slot": "hero-photo",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "alt": "Amala served with green ewedu and orange gbegiri soup",
+    "slot": "dish-amala",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "alt": "Pounded yam served with egusi soup",
+    "slot": "dish-egusi",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "alt": "A hot bowl of pepper soup",
+    "slot": "dish-pepper-soup",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "alt": "Amala with ewedu and gbegiri in a bowl",
+    "slot": "menu-amala",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "alt": "Pounded yam with egusi soup",
+    "slot": "menu-egusi",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "alt": "A steaming bowl of pepper soup",
+    "slot": "menu-pepper-soup",
+    "source": {
+     "kind": "none"
+    }
+   }
+  ],
+  "layout": {
+   "footer": {
+    "id": "site-footer",
+    "html": "<div class=\"foot\">\n  <div class=\"wrap foot-grid\">\n    <div>\n      <p class=\"foot-name\">Mama Titi's Buka</p>\n      <p class=\"foot-text\">Yoruba kitchen in Ibadan. Open 11am to 9pm, Monday to Saturday.</p>\n    </div>\n    <nav class=\"foot-nav\" aria-label=\"Footer\">\n      <a href=\"/\">Home</a>\n      <a href=\"/menu\">Menu</a>\n      <a href=\"/visit\">Visit</a>\n      <a href=\"/reserve\">Reserve</a>\n    </nav>\n  </div>\n</div>"
+   },
+   "header": {
+    "id": "site-header",
+    "html": "<div class=\"head\">\n  <div class=\"wrap head-row\">\n    <a class=\"brand\" href=\"/\">Mama Titi's Buka</a>\n    <nav class=\"nav\" aria-label=\"Main\">\n      <a href=\"/\">Home</a>\n      <a href=\"/menu\">Menu</a>\n      <a href=\"/visit\">Visit</a>\n      <a href=\"/reserve\">Reserve</a>\n    </nav>\n  </div>\n</div>"
+   }
+  },
+  "version": 1
+ }
+}

@@ -1,0 +1,64 @@
+{
+ "job": "generate-restaurant",
+ "kind": "generate",
+ "status": "succeeded",
+ "code": null,
+ "customer_message": null,
+ "reply": "I built three pages: a warm home page with the dish preview, signature dishes, opening hours and a map, a Menu page, and a Visit and Reserve page with a reservation form. The look is cream, brown and burnt orange with Fraunces headings. I did not type a phone number or address because I do not have them, so \"call to reserve\" is a reservation request form instead of a call button. If you send me the phone number I can see how best to show it, and the map will show your address once it is set. Your menu list stays empty until dishes and prices are added to your catalogue, and I left out photos, reviews and any story about the restaurant since I do not know those details yet.",
+ "seconds": 88.6,
+ "usd": 0.17204,
+ "credits_spent": 18,
+ "repairs": 1,
+ "calls": [
+  {
+   "task": "direction",
+   "model": "claude-haiku-5-5",
+   "input_tokens": 1662,
+   "output_tokens": 428,
+   "usd": 0.00038,
+   "seconds": 2.7,
+   "finish_reason": "stop"
+  },
+  {
+   "task": "build",
+   "model": "claude-sonnet-5-5",
+   "input_tokens": 1271,
+   "output_tokens": 8626,
+   "usd": 0.0888,
+   "seconds": 51.5,
+   "finish_reason": "stop"
+  },
+  {
+   "task": "bundle_repair",
+   "model": "claude-sonnet-5-5",
+   "input_tokens": 7957,
+   "output_tokens": 6668,
+   "usd": 0.08259,
+   "seconds": 32.0,
+   "finish_reason": "stop"
+  },
+  {
+   "task": "memory",
+   "model": "claude-haiku-5-5",
+   "input_tokens": 746,
+   "output_tokens": 384,
+   "usd": 0.00027,
+   "seconds": 2.2,
+   "finish_reason": "stop"
+  }
+ ],
+ "first_direction_s": 2.72,
+ "first_section_s": 21.05,
+ "done_s": 88.58,
+ "sections_total": 12,
+ "version_no": 1,
+ "scan_findings_on_saved_bundle": [],
+ "ungrounded_claims_on_saved_bundle": [],
+ "ledger_row": {
+  "status": "succeeded",
+  "cost_usd": 0.172043,
+  "input_tokens": 11636,
+  "output_tokens": 16106,
+  "error_code": null
+ }
+}

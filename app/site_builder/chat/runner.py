@@ -3,8 +3,8 @@
 S4 owns everything that must be atomic with the request: the idempotency key, the one-job-per-project
 lock, the plan and credit gates, the ledger row, the saved user message. When all of that is committed it
 calls `JobRunner.submit(job, sink)` and answers 202. The runner owns the model work; it reports back
-through a `JobSink`. S3 implements `JobRunner`; until it lands, `UnavailableRunner` answers every job with
-`engine_unavailable` so nothing half-works.
+through a `JobSink`. S3's `EngineJobRunner` (`app/site_builder/engine/jobs.py`) is the default; `UnavailableRunner`
+answers every job with `engine_unavailable` and is installed explicitly (`set_runner`), by tests only.
 
 Runner contract (S3 reads this):
 
@@ -97,11 +97,10 @@ class JobRunner(Protocol):
 
 
 class UnavailableRunner:
-    """The stand-in until stream S3 lands: every job ends with `error{code:'engine_unavailable'}`.
+    """A stand-in that ends every job with `error{code:'engine_unavailable'}`.
 
-    NOT a production state. `app.site_builder.chat.runner.get_runner()` logs a warning whenever it is the
-    runner in use outside tests; the rollout checklist must show S3's runner in place before
-    `SITE_BUILDER_ENABLED` is turned on anywhere customers can reach.
+    NOT a production state, and no longer the default (`_default_runner` is the engine); tests install
+    it with `set_runner`. `get_runner()` logs a warning whenever it is the runner in use.
     """
 
     is_stub = True
@@ -134,4 +133,6 @@ def set_runner(runner: JobRunner | None) -> None:
 
 
 def _default_runner() -> JobRunner:
-    return UnavailableRunner()
+    from app.site_builder.engine.jobs import EngineJobRunner
+
+    return EngineJobRunner()

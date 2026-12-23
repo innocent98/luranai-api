@@ -1,0 +1,132 @@
+{
+ "description": "generate-store",
+ "bundle": {
+  "js": "",
+  "css": "*,*::before,*::after{box-sizing:border-box}\nhtml{-webkit-text-size-adjust:100%;scroll-behavior:smooth}\nbody{margin:0;overflow-x:clip}\nimg,video,svg{max-width:100%;height:auto}\np,h1,h2,h3,li{overflow-wrap:anywhere}\n:root{\n  --bg:#fbf6ef;--ink:#2b1d14;--primary:#8b4a2b;--accent:#c9a227;--muted:#6e5c4f;--sand:#f1e6d8;\n  --accent-ink:#8b4a2b;\n  --head:\"Bodoni Moda\",Georgia,serif;\n  --body:\"Karla\",system-ui,sans-serif;\n}\nbody{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:1.0625rem;line-height:1.65}\nh1,h2,h3{font-family:var(--head);font-weight:600;line-height:1.12;margin:0 0 1rem;letter-spacing:-.01em}\nh1{font-size:clamp(2.2rem,6vw,4.25rem)}\nh2{font-size:clamp(1.7rem,4vw,2.75rem)}\nh3{font-size:clamp(1.3rem,2.5vw,1.65rem)}\np{margin:0 0 1rem;max-width:65ch}\na{color:var(--primary)}\n.wrap{width:min(100% - 2rem,72rem);margin-inline:auto}\nmain > [data-luran-section]{padding-block:clamp(3rem,8vw,6rem)}\nmain > #home-hero,main > #home-delivery,main > #home-cta,main > #shop-order{padding-block:0}\n.muted{color:var(--muted)}\n.lead{font-size:1.2rem;color:var(--muted);max-width:60ch}\n.eyebrow{font-size:.85rem;text-transform:uppercase;letter-spacing:.14em;font-weight:700;color:var(--accent-ink);margin-bottom:.75rem}\n.eyebrow-light{font-size:.85rem;text-transform:uppercase;letter-spacing:.14em;font-weight:700;color:var(--accent);margin-bottom:.75rem}\n\n/* header */\n.head{background:var(--bg);border-bottom:1px solid var(--sand)}\n.head-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.25rem 1.5rem;padding-block:.5rem}\n.brand{font-family:var(--head);font-weight:700;font-size:1.4rem;color:var(--ink);text-decoration:none;display:inline-flex;align-items:center;min-height:44px}\n.nav{display:flex;flex-wrap:wrap;gap:0 1.25rem}\n.nav a{display:inline-flex;align-items:center;min-height:44px;padding-inline:.25rem;color:var(--ink);text-decoration:none;font-weight:600}\n.nav a:hover{color:var(--primary);text-decoration:underline}\n\n/* buttons */\n.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:.75rem 1.4rem;border-radius:2px;font-weight:700;text-decoration:none;border:2px solid transparent;font-family:var(--body);font-size:1rem;cursor:pointer;transition:transform .2s,background-color .2s}\n.btn:hover{transform:translateY(-2px)}\n.btn-gold{background:var(--accent);color:var(--ink)}\n.btn-gold:hover{background:#d8b43a}\n.btn-ghost{border-color:var(--bg);color:var(--bg);background:transparent}\n.btn-ghost:hover{background:rgba(251,246,239,.12)}\n.link{display:inline-block;min-height:44px;padding-block:.6rem;font-weight:700;color:var(--primary);text-decoration:underline;text-underline-offset:.25em}\na:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:3px}\n.actions{display:flex;flex-wrap:wrap;gap:.75rem 1rem;align-items:center;margin-top:1.5rem}\n.actions.center{justify-content:center}\nluran-whatsapp{display:inline-block}\nluran-whatsapp :is(a,button){display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:.75rem 1.4rem;border-radius:2px;font:700 1rem var(--body);text-decoration:none;cursor:pointer}\n.wa-light luran-whatsapp :is(a,button){background:transparent;color:var(--bg);border:2px solid var(--bg)}\n.wa-dark luran-whatsapp :is(a,button){background:var(--primary);color:var(--bg);border:2px solid var(--primary)}\n\n/* hero */\n.hero{position:relative;display:flex;align-items:flex-end;min-height:clamp(32rem,88vh,46rem);background:var(--ink);color:var(--bg);overflow:hidden}\n.hero-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#3a2a1f}\n.hero-shade{position:absolute;inset:0;background:linear-gradient(to top,rgba(43,29,20,.92) 0%,rgba(43,29,20,.7) 50%,rgba(43,29,20,.45) 100%)}\n.hero-copy{position:relative;padding-block:clamp(2.5rem,8vw,5rem)}\n.hero h1{max-width:16ch;color:var(--bg)}\n.hero-lead{font-size:1.2rem;max-width:44ch;color:var(--bg)}\n\n/* featured */\n.section-head{max-width:40rem;margin-bottom:2rem}\n.duo{display:grid;gap:1.5rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr))}\n.card{background:var(--sand);display:flex;flex-direction:column;min-width:0}\n.card-img{width:100%;aspect-ratio:4/3;object-fit:cover;background:#e0cfba;display:block}\n.card-body{padding:1.5rem}\n.price{font-family:var(--head);font-size:clamp(1.5rem,3.5vw,2rem);color:var(--primary);font-weight:600;margin-bottom:.5rem}\n\n/* bands */\n.band-dark{background:var(--ink);color:var(--bg);padding-block:clamp(3rem,8vw,6rem)}\n.band-rust{background:var(--primary);color:var(--bg);padding-block:clamp(3rem,8vw,6rem)}\n.band-dark p,.band-rust p{color:var(--bg)}\n.delivery{display:grid;gap:1rem 3rem;align-items:center}\n.big-figure{font-family:var(--head);font-size:clamp(4rem,14vw,8rem);line-height:1;color:var(--accent);margin:0}\n.delivery h2{margin-bottom:.75rem}\n.cta{text-align:center}\n.cta h2{max-width:22ch;margin-inline:auto}\n.cta p{margin-inline:auto}\n\n/* split */\n.split{display:grid;gap:2rem;align-items:center}\n.split > div{min-width:0}\n.split-img{width:100%;aspect-ratio:4/5;object-fit:cover;background:#e0cfba;display:block}\n\n/* shop */\n.price-grid{display:grid;gap:1.5rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr))}\n.price-card{background:var(--sand);padding:1.75rem;border-left:4px solid var(--accent)}\n.price-card h2{font-size:1.5rem;margin-bottom:.5rem}\n.cat-title{margin-bottom:1.5rem}\nluran-products{display:block;min-height:12rem}\nluran-form{display:block;min-height:16rem}\n.steps{list-style:none;padding:0;margin:1.5rem auto 0;display:grid;gap:1rem;max-width:36rem;text-align:left}\n.steps li{display:flex;gap:1rem;align-items:baseline}\n.step-n{font-family:var(--head);font-size:1.5rem;color:var(--accent);flex:none}\n\n/* about */\n.trio{display:grid;gap:1.5rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr))}\n.value{border-top:3px solid var(--accent);padding-top:1rem;min-width:0}\n#about-contact{background:var(--sand)}\n.contact{display:grid;gap:2rem}\n.contact > div{min-width:0}\n.form-box{background:var(--bg);padding:1.5rem;color:var(--ink);font-family:var(--body)}\n.form-box luran-form :is(input,textarea,select){font:inherit;max-width:100%}\n\n/* footer */\n.foot{background:var(--ink);color:var(--bg);padding-block:2.5rem}\n.foot-row{display:grid;gap:1.5rem}\n.foot-brand{font-family:var(--head);font-size:1.5rem;font-weight:700;margin-bottom:.5rem}\n.foot-note{color:var(--sand);margin:0}\n.foot-nav{display:flex;flex-wrap:wrap;gap:0 1.25rem}\n.foot-nav a{display:inline-flex;align-items:center;min-height:44px;color:var(--bg);text-decoration:underline;text-underline-offset:.2em}\n\n@media (min-width:700px){\n  .delivery{grid-template-columns:auto 1fr}\n  .split{grid-template-columns:1fr 1fr;gap:4rem}\n  .contact{grid-template-columns:1fr 1fr;gap:4rem}\n  .foot-row{grid-template-columns:1fr auto;align-items:start}\n}\n@media (min-width:1000px){\n  .hero-copy{padding-bottom:5rem}\n}\n@media (prefers-reduced-motion:reduce){\n  *,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}\n}",
+  "meta": {
+   "lang": "en",
+   "title": "Hajiya Leather | Handmade leather bags and wallets, Abuja",
+   "themeColor": "#2b1d14",
+   "description": "Handmade leather bags and wallets from Abuja. Bags N25,000 to N60,000, wallets N12,000. Order on WhatsApp, nationwide delivery in 3 to 5 working days."
+  },
+  "pages": [
+   {
+    "path": "/",
+    "title": "Hajiya Leather",
+    "sections": [
+     {
+      "id": "home-hero",
+      "html": "<div class=\"hero\">\n  <img class=\"hero-img\" data-slot=\"hero-photo\" alt=\"A handmade leather bag from Hajiya Leather resting on a workbench\">\n  <div class=\"hero-shade\"></div>\n  <div class=\"wrap hero-copy\">\n    <p class=\"eyebrow-light\">Handmade in Abuja</p>\n    <h1>Leather bags and wallets, made by hand.</h1>\n    <p class=\"hero-lead\">Bags from N25,000. Wallets at N12,000. Pick yours and message us on WhatsApp to order.</p>\n    <div class=\"actions\">\n      <a class=\"btn btn-gold\" href=\"/shop\">Shop bags and wallets</a>\n      <span class=\"wa-light\"><luran-whatsapp message=\"Hello Hajiya Leather, I would like to order a bag or wallet.\" label=\"Order on WhatsApp\"></luran-whatsapp></span>\n    </div>\n  </div>\n</div>"
+     },
+     {
+      "id": "home-featured",
+      "html": "<div class=\"wrap\">\n  <div class=\"section-head\">\n    <p class=\"eyebrow\">The collection</p>\n    <h2>Two things, done properly.</h2>\n    <p class=\"muted\">Every bag and wallet is made by hand in Abuja. Here is where the range starts and stops.</p>\n  </div>\n  <div class=\"duo\">\n    <article class=\"card\">\n      <img class=\"card-img\" data-slot=\"home-bags\" alt=\"Handmade leather handbags lined up together\">\n      <div class=\"card-body\">\n        <h3>Bags</h3>\n        <p class=\"price\">N25,000 to N60,000</p>\n        <p class=\"muted\">For work, for weekends, for carrying everything. The price depends on the style you choose.</p>\n        <a class=\"link\" href=\"/shop\">See the bags</a>\n      </div>\n    </article>\n    <article class=\"card\">\n      <img class=\"card-img\" data-slot=\"home-wallets\" alt=\"Handmade leather wallets stacked on a table\">\n      <div class=\"card-body\">\n        <h3>Wallets</h3>\n        <p class=\"price\">N12,000</p>\n        <p class=\"muted\">Small, sturdy and made to be used every day. A good first piece or an easy gift.</p>\n        <a class=\"link\" href=\"/shop\">See the wallets</a>\n      </div>\n    </article>\n  </div>\n</div>"
+     },
+     {
+      "id": "home-delivery",
+      "html": "<div class=\"band-dark\">\n  <div class=\"wrap delivery\">\n    <p class=\"big-figure\">3 to 5</p>\n    <div>\n      <h2>Working days to your door, anywhere in Nigeria.</h2>\n      <p>We deliver nationwide. Tell us where you are when you message us on WhatsApp and we take it from there.</p>\n    </div>\n  </div>\n</div>"
+     },
+     {
+      "id": "home-craft",
+      "html": "<div class=\"wrap split\">\n  <img class=\"split-img\" data-slot=\"home-craft\" alt=\"Hands stitching a piece of leather in the Abuja studio\">\n  <div>\n    <p class=\"eyebrow\">Small studio, Abuja</p>\n    <h2>Made in small batches, not on a conveyor belt.</h2>\n    <p>Hajiya Leather is a small online shop. Each bag and wallet is handmade, and every order is a conversation with a real person on WhatsApp, not a checkout form.</p>\n    <a class=\"link\" href=\"/about\">More about the shop</a>\n  </div>\n</div>"
+     },
+     {
+      "id": "home-cta",
+      "html": "<div class=\"band-rust\">\n  <div class=\"wrap cta\">\n    <h2>Found one you like? Just say hello.</h2>\n    <p>Send us a message on WhatsApp and we will help you order.</p>\n    <div class=\"actions center\">\n      <span class=\"wa-light\"><luran-whatsapp message=\"Hello Hajiya Leather, I saw your website and I would like to order.\" label=\"Order on WhatsApp\"></luran-whatsapp></span>\n      <a class=\"btn btn-ghost\" href=\"/shop\">Browse the shop</a>\n    </div>\n  </div>\n</div>"
+     }
+    ],
+    "description": "Handmade leather bags and wallets from Abuja. Order on WhatsApp and get nationwide delivery in 3 to 5 working days."
+   },
+   {
+    "path": "/shop",
+    "title": "Shop",
+    "sections": [
+     {
+      "id": "shop-intro",
+      "html": "<div class=\"wrap\">\n  <p class=\"eyebrow\">The shop</p>\n  <h1>Bags and wallets, ready to order.</h1>\n  <p class=\"lead\">Choose what you like, message us on WhatsApp, and we deliver anywhere in Nigeria in 3 to 5 working days.</p>\n</div>"
+     },
+     {
+      "id": "shop-prices",
+      "html": "<div class=\"wrap\">\n  <div class=\"price-grid\">\n    <div class=\"price-card\">\n      <h2>Bags</h2>\n      <p class=\"price\">N25,000 to N60,000</p>\n      <p class=\"muted\">The price depends on the style and size you pick.</p>\n    </div>\n    <div class=\"price-card\">\n      <h2>Wallets</h2>\n      <p class=\"price\">N12,000</p>\n      <p class=\"muted\">One price for a handmade leather wallet.</p>\n    </div>\n  </div>\n</div>"
+     },
+     {
+      "id": "shop-catalogue",
+      "html": "<div class=\"wrap\">\n  <h2 class=\"cat-title\">Current pieces</h2>\n  <luran-products layout=\"grid\" limit=\"24\" cta=\"whatsapp\"></luran-products>\n</div>"
+     },
+     {
+      "id": "shop-order",
+      "html": "<div class=\"band-dark\">\n  <div class=\"wrap cta\">\n    <h2>How to order</h2>\n    <ol class=\"steps\">\n      <li><span class=\"step-n\">01</span><span>Pick a bag or wallet you like.</span></li>\n      <li><span class=\"step-n\">02</span><span>Message us on WhatsApp with what you want and where you are.</span></li>\n      <li><span class=\"step-n\">03</span><span>Receive it in 3 to 5 working days, nationwide.</span></li>\n    </ol>\n    <div class=\"actions center\">\n      <span class=\"wa-light\"><luran-whatsapp message=\"Hello Hajiya Leather, I would like to place an order.\" label=\"Order on WhatsApp\"></luran-whatsapp></span>\n    </div>\n  </div>\n</div>"
+     }
+    ],
+    "description": "Handmade leather bags from N25,000 to N60,000 and wallets at N12,000. Order on WhatsApp, delivered nationwide."
+   },
+   {
+    "path": "/about",
+    "title": "About",
+    "sections": [
+     {
+      "id": "about-intro",
+      "html": "<div class=\"wrap split\">\n  <div>\n    <p class=\"eyebrow\">About Hajiya Leather</p>\n    <h1>Handmade leather, from Abuja to your door.</h1>\n    <p class=\"lead\">We are a small online shop making leather bags and wallets by hand. No big showroom, no middlemen: you talk to us on WhatsApp and we send your order to you.</p>\n  </div>\n  <img class=\"split-img\" data-slot=\"about-studio\" alt=\"The Hajiya Leather workspace in Abuja with leather and tools on the table\">\n</div>"
+     },
+     {
+      "id": "about-values",
+      "html": "<div class=\"wrap\">\n  <div class=\"section-head\">\n    <h2>What you can expect</h2>\n  </div>\n  <div class=\"trio\">\n    <div class=\"value\">\n      <h3>Made by hand</h3>\n      <p>Each bag and wallet is handmade, so you are buying something crafted, not something mass produced.</p>\n    </div>\n    <div class=\"value\">\n      <h3>Fair, clear prices</h3>\n      <p>Bags are N25,000 to N60,000 and wallets are N12,000. You know the range before you message us.</p>\n    </div>\n    <div class=\"value\">\n      <h3>Delivered nationwide</h3>\n      <p>Wherever you are in Nigeria, your order arrives in 3 to 5 working days.</p>\n    </div>\n  </div>\n</div>"
+     },
+     {
+      "id": "about-contact",
+      "html": "<div class=\"wrap contact\">\n  <div>\n    <p class=\"eyebrow\">Get in touch</p>\n    <h2>Ask us anything before you order.</h2>\n    <p>The fastest way is WhatsApp. If you prefer, leave a message and we will get back to you.</p>\n    <div class=\"actions\">\n      <span class=\"wa-dark\"><luran-whatsapp message=\"Hello Hajiya Leather, I have a question.\" label=\"Chat on WhatsApp\"></luran-whatsapp></span>\n    </div>\n  </div>\n  <div class=\"form-box\">\n    <luran-form name=\"enquiry\" fields=\"name,phone,message\" submit=\"Send message\" success=\"Thank you. We have your message and will reply soon.\"></luran-form>\n  </div>\n</div>"
+     }
+    ],
+    "description": "Hajiya Leather is a small Abuja shop making leather bags and wallets by hand, sold on WhatsApp and delivered nationwide."
+   }
+  ],
+  "assets": [
+   {
+    "alt": "A handmade leather bag from Hajiya Leather resting on a workbench",
+    "slot": "hero-photo",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "alt": "Handmade leather handbags lined up together",
+    "slot": "home-bags",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "alt": "Handmade leather wallets stacked on a table",
+    "slot": "home-wallets",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "alt": "Hands stitching a piece of leather in the Abuja studio",
+    "slot": "home-craft",
+    "source": {
+     "kind": "none"
+    }
+   },
+   {
+    "alt": "The Hajiya Leather workspace in Abuja with leather and tools on the table",
+    "slot": "about-studio",
+    "source": {
+     "kind": "none"
+    }
+   }
+  ],
+  "layout": {
+   "footer": {
+    "id": "site-footer",
+    "html": "<div class=\"foot\">\n  <div class=\"wrap foot-row\">\n    <div>\n      <p class=\"foot-brand\">Hajiya Leather</p>\n      <p class=\"foot-note\">Handmade leather bags and wallets, Abuja. Nationwide delivery in 3 to 5 working days.</p>\n    </div>\n    <nav class=\"foot-nav\" aria-label=\"Footer\">\n      <a href=\"/\">Home</a>\n      <a href=\"/shop\">Shop</a>\n      <a href=\"/about\">About</a>\n    </nav>\n  </div>\n</div>"
+   },
+   "header": {
+    "id": "site-header",
+    "html": "<div class=\"head\">\n  <div class=\"wrap head-row\">\n    <a class=\"brand\" href=\"/\">Hajiya Leather</a>\n    <nav class=\"nav\" aria-label=\"Main\">\n      <a href=\"/\">Home</a>\n      <a href=\"/shop\">Shop</a>\n      <a href=\"/about\">About</a>\n    </nav>\n  </div>\n</div>"
+   }
+  },
+  "version": 1
+ }
+}

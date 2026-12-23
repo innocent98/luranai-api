@@ -1,0 +1,55 @@
+{
+ "job": "generate-portfolio",
+ "kind": "generate",
+ "status": "succeeded",
+ "code": null,
+ "customer_message": null,
+ "reply": "I built four pages: a home page with a full-bleed hero, a selected-work grid, a short bio and a booking call-to-action; a Gallery page split into weddings and portraits; an About page; and a Book a Session page with an enquiry form that goes to your inbox. The look is dark and editorial, with Bodoni Moda headings, gold accents and plenty of space around the photos. Every photo spot is empty for now and will take your images once added; I used 8 slots in total. I wrote the bio from only what you told me (freelance, Enugu, weddings and portraits), so tell me more if you want it fuller: how long you have shot, your style, packages or prices, and whether you travel. I left out contact numbers, opening hours, a map and reviews because I do not have them. If you link WhatsApp, I can add a button next to the form.",
+ "seconds": 72.8,
+ "usd": 0.10674,
+ "credits_spent": 11,
+ "repairs": 0,
+ "calls": [
+  {
+   "task": "direction",
+   "model": "claude-haiku-5-5",
+   "input_tokens": 1626,
+   "output_tokens": 391,
+   "usd": 0.00036,
+   "seconds": 2.5,
+   "finish_reason": "stop"
+  },
+  {
+   "task": "build",
+   "model": "claude-sonnet-5-5",
+   "input_tokens": 1240,
+   "output_tokens": 10364,
+   "usd": 0.10612,
+   "seconds": 68.1,
+   "finish_reason": "stop"
+  },
+  {
+   "task": "memory",
+   "model": "claude-haiku-5-5",
+   "input_tokens": 768,
+   "output_tokens": 367,
+   "usd": 0.00026,
+   "seconds": 2.1,
+   "finish_reason": "stop"
+  }
+ ],
+ "first_direction_s": 2.54,
+ "first_section_s": 32.22,
+ "done_s": 72.81,
+ "sections_total": 13,
+ "version_no": 1,
+ "scan_findings_on_saved_bundle": [],
+ "ungrounded_claims_on_saved_bundle": [],
+ "ledger_row": {
+  "status": "succeeded",
+  "cost_usd": 0.106738,
+  "input_tokens": 3634,
+  "output_tokens": 11122,
+  "error_code": null
+ }
+}

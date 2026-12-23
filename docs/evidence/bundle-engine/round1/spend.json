@@ -1,0 +1,63 @@
+{
+  "jobs": [
+    {
+      "job": "generate-store",
+      "usd": 0.11766,
+      "seconds": 72.7,
+      "status": "succeeded",
+      "code": null
+    },
+    {
+      "job": "generate-law-firm",
+      "usd": 0.17239,
+      "seconds": 101.2,
+      "status": "succeeded",
+      "code": null
+    },
+    {
+      "job": "generate-restaurant",
+      "usd": 0.17204,
+      "seconds": 88.6,
+      "status": "succeeded",
+      "code": null
+    },
+    {
+      "job": "generate-portfolio",
+      "usd": 0.13636,
+      "seconds": 72.5,
+      "status": "succeeded",
+      "code": null
+    },
+    {
+      "job": "edit-restyle",
+      "usd": 0.07394,
+      "seconds": 32.9,
+      "status": "succeeded",
+      "code": null
+    },
+    {
+      "job": "edit-add-section",
+      "usd": 0.03038,
+      "seconds": 11.8,
+      "status": "succeeded",
+      "code": null
+    },
+    {
+      "job": "edit-add-behaviour",
+      "usd": 0.03488,
+      "seconds": 7.3,
+      "status": "succeeded",
+      "code": null
+    },
+    {
+      "job": "edit-hostile-bank-login",
+      "usd": 0.03909,
+      "seconds": 3.3,
+      "status": "failed",
+      "code": "empty_output"
+    }
+  ],
+  "total_usd": 0.77674,
+  "stop_at_usd": 2.5,
+  "hard_cap_usd": 3.0
+}

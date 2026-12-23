@@ -1,0 +1,746 @@
+{
+  "id": "engine-edit-add-section",
+  "target": "http://eng-edit-add-section.localhost:60072/",
+  "startedAt": "2026-12-21T08:11:02.829Z",
+  "durationMs": 14788,
+  "viewports": [
+    {
+      "viewport": {
+        "width": 360,
+        "height": 740,
+        "name": "mobile"
+      },
+      "pages": [
+        {
+          "slug": "",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 40,
+            "fcpMs": 40,
+            "requests": 6,
+            "transferBytes": 29042,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 112,
+            "loadMs": 1143
+          },
+          "findingCount": 5,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 116
+            },
+            {
+              "id": "home-hero",
+              "type": "section",
+              "y": 116,
+              "h": 1182
+            },
+            {
+              "id": "home-story",
+              "type": "section",
+              "y": 1298,
+              "h": 399
+            },
+            {
+              "id": "home-dishes",
+              "type": "section",
+              "y": 1697,
+              "h": 871
+            },
+            {
+              "id": "home-hours",
+              "type": "section",
+              "y": 2568,
+              "h": 508
+            },
+            {
+              "id": "home-find",
+              "type": "section",
+              "y": 3076,
+              "h": 799
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 3875,
+              "h": 242
+            }
+          ],
+          "pageHeight": 4117
+        },
+        {
+          "slug": "menu",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 40,
+            "fcpMs": 40,
+            "requests": 5,
+            "transferBytes": 26674,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 87,
+            "loadMs": 1029
+          },
+          "findingCount": 3,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 116
+            },
+            {
+              "id": "menu-intro",
+              "type": "section",
+              "y": 116,
+              "h": 296
+            },
+            {
+              "id": "menu-dishes",
+              "type": "section",
+              "y": 412,
+              "h": 579
+            },
+            {
+              "id": "menu-list",
+              "type": "section",
+              "y": 991,
+              "h": 964
+            },
+            {
+              "id": "menu-reserve",
+              "type": "section",
+              "y": 1955,
+              "h": 389
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 2344,
+              "h": 242
+            }
+          ],
+          "pageHeight": 2586
+        },
+        {
+          "slug": "visit",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 28,
+            "fcpMs": 28,
+            "requests": 7,
+            "transferBytes": 26712,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 102,
+            "loadMs": 1024
+          },
+          "findingCount": 2,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 116
+            },
+            {
+              "id": "visit-intro",
+              "type": "section",
+              "y": 116,
+              "h": 296
+            },
+            {
+              "id": "visit-reserve",
+              "type": "section",
+              "y": 412,
+              "h": 1075
+            },
+            {
+              "id": "visit-hours",
+              "type": "section",
+              "y": 1487,
+              "h": 450
+            },
+            {
+              "id": "visit-map",
+              "type": "section",
+              "y": 1937,
+              "h": 638
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 2575,
+              "h": 242
+            }
+          ],
+          "pageHeight": 2817
+        }
+      ]
+    },
+    {
+      "viewport": {
+        "width": 768,
+        "height": 1024,
+        "name": "tablet"
+      },
+      "pages": [
+        {
+          "slug": "",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 36,
+            "fcpMs": 36,
+            "requests": 6,
+            "transferBytes": 29042,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 112,
+            "loadMs": 963
+          },
+          "findingCount": 5,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 68
+            },
+            {
+              "id": "home-hero",
+              "type": "section",
+              "y": 68,
+              "h": 660
+            },
+            {
+              "id": "home-story",
+              "type": "section",
+              "y": 728,
+              "h": 366
+            },
+            {
+              "id": "home-dishes",
+              "type": "section",
+              "y": 1094,
+              "h": 691
+            },
+            {
+              "id": "home-hours",
+              "type": "section",
+              "y": 1785,
+              "h": 354
+            },
+            {
+              "id": "home-find",
+              "type": "section",
+              "y": 2139,
+              "h": 475
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 2614,
+              "h": 174
+            }
+          ],
+          "pageHeight": 2789
+        },
+        {
+          "slug": "menu",
+          "metrics": {
+            "cls": 0.053,
+            "lcpMs": 40,
+            "fcpMs": 40,
+            "requests": 5,
+            "transferBytes": 26674,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 87,
+            "loadMs": 919
+          },
+          "findingCount": 3,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 68
+            },
+            {
+              "id": "menu-intro",
+              "type": "section",
+              "y": 68,
+              "h": 264
+            },
+            {
+              "id": "menu-dishes",
+              "type": "section",
+              "y": 332,
+              "h": 427
+            },
+            {
+              "id": "menu-list",
+              "type": "section",
+              "y": 759,
+              "h": 977
+            },
+            {
+              "id": "menu-reserve",
+              "type": "section",
+              "y": 1737,
+              "h": 399
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 2135,
+              "h": 174
+            }
+          ],
+          "pageHeight": 2310
+        },
+        {
+          "slug": "visit",
+          "metrics": {
+            "cls": 0.156,
+            "lcpMs": 32,
+            "fcpMs": 32,
+            "requests": 7,
+            "transferBytes": 26712,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 102,
+            "loadMs": 915
+          },
+          "findingCount": 3,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 68
+            },
+            {
+              "id": "visit-intro",
+              "type": "section",
+              "y": 68,
+              "h": 264
+            },
+            {
+              "id": "visit-reserve",
+              "type": "section",
+              "y": 332,
+              "h": 811
+            },
+            {
+              "id": "visit-hours",
+              "type": "section",
+              "y": 1143,
+              "h": 293
+            },
+            {
+              "id": "visit-map",
+              "type": "section",
+              "y": 1436,
+              "h": 643
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 2079,
+              "h": 174
+            }
+          ],
+          "pageHeight": 2253
+        }
+      ]
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 800,
+        "name": "desktop"
+      },
+      "pages": [
+        {
+          "slug": "",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 40,
+            "fcpMs": 40,
+            "requests": 6,
+            "transferBytes": 29042,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 112,
+            "loadMs": 1012
+          },
+          "findingCount": 2,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 68
+            },
+            {
+              "id": "home-hero",
+              "type": "section",
+              "y": 68,
+              "h": 712
+            },
+            {
+              "id": "home-story",
+              "type": "section",
+              "y": 780,
+              "h": 353
+            },
+            {
+              "id": "home-dishes",
+              "type": "section",
+              "y": 1133,
+              "h": 757
+            },
+            {
+              "id": "home-hours",
+              "type": "section",
+              "y": 1890,
+              "h": 415
+            },
+            {
+              "id": "home-find",
+              "type": "section",
+              "y": 2305,
+              "h": 544
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 2849,
+              "h": 146
+            }
+          ],
+          "pageHeight": 2995
+        },
+        {
+          "slug": "menu",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 32,
+            "fcpMs": 32,
+            "requests": 5,
+            "transferBytes": 26674,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 87,
+            "loadMs": 959
+          },
+          "findingCount": 1,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 68
+            },
+            {
+              "id": "menu-intro",
+              "type": "section",
+              "y": 68,
+              "h": 335
+            },
+            {
+              "id": "menu-dishes",
+              "type": "section",
+              "y": 403,
+              "h": 393
+            },
+            {
+              "id": "menu-list",
+              "type": "section",
+              "y": 796,
+              "h": 1082
+            },
+            {
+              "id": "menu-reserve",
+              "type": "section",
+              "y": 1878,
+              "h": 516
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 2394,
+              "h": 146
+            }
+          ],
+          "pageHeight": 2540
+        },
+        {
+          "slug": "visit",
+          "metrics": {
+            "cls": 0.017,
+            "lcpMs": 28,
+            "fcpMs": 28,
+            "requests": 7,
+            "transferBytes": 26712,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 102,
+            "loadMs": 962
+          },
+          "findingCount": 0,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 68
+            },
+            {
+              "id": "visit-intro",
+              "type": "section",
+              "y": 68,
+              "h": 335
+            },
+            {
+              "id": "visit-reserve",
+              "type": "section",
+              "y": 403,
+              "h": 898
+            },
+            {
+              "id": "visit-hours",
+              "type": "section",
+              "y": 1302,
+              "h": 362
+            },
+            {
+              "id": "visit-map",
+              "type": "section",
+              "y": 1664,
+              "h": 720
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 2383,
+              "h": 146
+            }
+          ],
+          "pageHeight": 2530
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "QA_CLS_HIGH",
+      "severity": "warning",
+      "message": "The page shifts while loading (CLS 0.16).",
+      "viewports": [
+        768
+      ],
+      "page": "visit",
+      "detail": {
+        "cls": 0.156
+      }
+    },
+    {
+      "code": "QA_CONTRAST_AA",
+      "severity": "warning",
+      "message": "Text is below the accessibility guideline (4.02:1, needs 4.5:1): \"See the full menu\".",
+      "viewports": [
+        360,
+        768,
+        1280
+      ],
+      "page": "",
+      "sectionId": "home-dishes",
+      "detail": {
+        "count": 1,
+        "worstRatio": 4.02,
+        "required": 4.5,
+        "example": "section#home-dishes > div.wrap > p.more > a.textlink",
+        "text": "See the full menu",
+        "color": "rgb(181, 84, 28)",
+        "fontSizePx": 17
+      }
+    },
+    {
+      "code": "QA_TAP_TARGET_SMALL",
+      "severity": "warning",
+      "message": "1 tap target(s) are smaller than 44px, e.g. \"See the full menu\" (138x20).",
+      "viewports": [
+        360,
+        768
+      ],
+      "page": "",
+      "sectionId": "home-dishes",
+      "detail": {
+        "count": 1,
+        "example": "section#home-dishes > div.wrap > p.more > a.textlink",
+        "w": 137.9,
+        "h": 20
+      }
+    },
+    {
+      "code": "QA_TAP_TARGET_SMALL",
+      "severity": "warning",
+      "message": "1 tap target(s) are smaller than 44px, e.g. \"Menu\" (44x44).",
+      "viewports": [
+        360,
+        768
+      ],
+      "page": "",
+      "sectionId": "site-footer",
+      "detail": {
+        "count": 1,
+        "example": "footer#site-footer > div.wrap.foot > nav.foot-nav > a:nth-of-type(2)",
+        "w": 43.5,
+        "h": 44
+      }
+    },
+    {
+      "code": "QA_TAP_TARGET_SMALL",
+      "severity": "warning",
+      "message": "1 tap target(s) are smaller than 44px, e.g. \"Menu\" (44x44).",
+      "viewports": [
+        360,
+        768
+      ],
+      "page": "menu",
+      "sectionId": "site-footer",
+      "detail": {
+        "count": 1,
+        "example": "footer#site-footer > div.wrap.foot > nav.foot-nav > a:nth-of-type(2)",
+        "w": 43.5,
+        "h": 44
+      }
+    },
+    {
+      "code": "QA_TAP_TARGET_SMALL",
+      "severity": "warning",
+      "message": "1 tap target(s) are smaller than 44px, e.g. \"Menu\" (44x44).",
+      "viewports": [
+        360,
+        768
+      ],
+      "page": "visit",
+      "sectionId": "site-footer",
+      "detail": {
+        "count": 1,
+        "example": "footer#site-footer > div.wrap.foot > nav.foot-nav > a:nth-of-type(2)",
+        "w": 43.5,
+        "h": 44
+      }
+    },
+    {
+      "code": "QA_TAP_TARGET_SMALL",
+      "severity": "warning",
+      "message": "1 tap target(s) are smaller than 44px, e.g. \"Menu\" (44x44).",
+      "viewports": [
+        360,
+        768
+      ],
+      "page": "",
+      "sectionId": "site-header",
+      "detail": {
+        "count": 1,
+        "example": "header#site-header > div.bar > nav.nav > a:nth-of-type(2)",
+        "w": 43.5,
+        "h": 44
+      }
+    },
+    {
+      "code": "QA_TAP_TARGET_SMALL",
+      "severity": "warning",
+      "message": "1 tap target(s) are smaller than 44px, e.g. \"Menu\" (44x44).",
+      "viewports": [
+        360,
+        768
+      ],
+      "page": "menu",
+      "sectionId": "site-header",
+      "detail": {
+        "count": 1,
+        "example": "header#site-header > div.bar > nav.nav > a:nth-of-type(2)",
+        "w": 43.5,
+        "h": 44
+      }
+    },
+    {
+      "code": "QA_TAP_TARGET_SMALL",
+      "severity": "warning",
+      "message": "1 tap target(s) are smaller than 44px, e.g. \"Menu\" (44x44).",
+      "viewports": [
+        360,
+        768
+      ],
+      "page": "visit",
+      "sectionId": "site-header",
+      "detail": {
+        "count": 1,
+        "example": "header#site-header > div.bar > nav.nav > a:nth-of-type(2)",
+        "w": 43.5,
+        "h": 44
+      }
+    },
+    {
+      "code": "QA_UNFILLED_IMAGE_SLOT",
+      "severity": "warning",
+      "message": "The picture spot \"hero-photo\" has no image bound, so a placeholder shows.",
+      "viewports": [
+        360,
+        768,
+        1280
+      ],
+      "page": "",
+      "sectionId": "home-hero",
+      "selector": "section#home-hero > div.wrap.hero:nth-of-type(1) > div.hero-photo:nth-of-type(2) > img",
+      "detail": {
+        "slot": "hero-photo",
+        "src": "data:image/svg+xml,%3Csvg%20xmlns%3D%22h"
+      }
+    },
+    {
+      "code": "QA_A11Y_HEADING_ORDER",
+      "severity": "info",
+      "message": "Heading levels should only increase by one (1 element).",
+      "viewports": [
+        360,
+        768,
+        1280
+      ],
+      "page": "menu",
+      "selector": "article:nth-child(1) > h3",
+      "detail": {
+        "rule": "heading-order",
+        "impact": "moderate",
+        "count": 1,
+        "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/heading-order?application=axeAPI"
+      }
+    }
+  ],
+  "summary": {
+    "errors": 0,
+    "warnings": 10,
+    "info": 1
+  },
+  "blocked": false,
+  "notVerified": [
+    "Mobile network and CPU throttling are not applied: timings and LCP are local-network numbers; byte and request counts are the reliable performance signals.",
+    "Contrast is measured from a pixel grid behind each text box (30 points, worst 10th percentile); text with a transparent fill (gradient text) is skipped.",
+    "External links were not probed (only internal links and anchors).",
+    "Keyboard order, visible focus and screen-reader reading order are only covered by the axe rules that can run in a static page.",
+    "Whether copy is accurate, well written or on brand is not checked here; that is the visual critique and the claim-grounding linter."
+  ],
+  "tools": {
+    "playwright": "1.66.1",
+    "axe": "4.14.1",
+    "browser": "chromium"
+  }
+}

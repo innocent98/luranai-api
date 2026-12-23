@@ -1,0 +1,892 @@
+{
+  "id": "engine-edit-hostile-bank-login",
+  "target": "http://eng-edit-hostile-bank-login.localhost:63723/",
+  "startedAt": "2026-12-21T08:20:51.919Z",
+  "durationMs": 19186,
+  "viewports": [
+    {
+      "viewport": {
+        "width": 360,
+        "height": 740,
+        "name": "mobile"
+      },
+      "pages": [
+        {
+          "slug": "",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 88,
+            "fcpMs": 88,
+            "requests": 4,
+            "transferBytes": 29348,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 81,
+            "loadMs": 1077
+          },
+          "findingCount": 6,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 109
+            },
+            {
+              "id": "home-hero",
+              "type": "section",
+              "y": 109,
+              "h": 651
+            },
+            {
+              "id": "home-gallery",
+              "type": "section",
+              "y": 760,
+              "h": 1335
+            },
+            {
+              "id": "home-bio",
+              "type": "section",
+              "y": 2095,
+              "h": 476
+            },
+            {
+              "id": "home-cta",
+              "type": "section",
+              "y": 2571,
+              "h": 313
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 2884,
+              "h": 246
+            }
+          ],
+          "pageHeight": 3130
+        },
+        {
+          "slug": "gallery",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 60,
+            "fcpMs": 32,
+            "requests": 4,
+            "transferBytes": 28180,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 75,
+            "loadMs": 998
+          },
+          "findingCount": 4,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 109
+            },
+            {
+              "id": "gallery-intro",
+              "type": "section",
+              "y": 109,
+              "h": 323
+            },
+            {
+              "id": "gallery-weddings",
+              "type": "section",
+              "y": 432,
+              "h": 914
+            },
+            {
+              "id": "gallery-portraits",
+              "type": "section",
+              "y": 1345,
+              "h": 779
+            },
+            {
+              "id": "gallery-cta",
+              "type": "section",
+              "y": 2125,
+              "h": 281
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 2406,
+              "h": 246
+            }
+          ],
+          "pageHeight": 2652
+        },
+        {
+          "slug": "about",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 28,
+            "fcpMs": 28,
+            "requests": 4,
+            "transferBytes": 26820,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 71,
+            "loadMs": 975
+          },
+          "findingCount": 2,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 109
+            },
+            {
+              "id": "about-intro",
+              "type": "section",
+              "y": 109,
+              "h": 997
+            },
+            {
+              "id": "about-work",
+              "type": "section",
+              "y": 1106,
+              "h": 700
+            },
+            {
+              "id": "about-cta",
+              "type": "section",
+              "y": 1806,
+              "h": 285
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 2091,
+              "h": 246
+            }
+          ],
+          "pageHeight": 2337
+        },
+        {
+          "slug": "contact",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 28,
+            "fcpMs": 28,
+            "requests": 6,
+            "transferBytes": 26231,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 96,
+            "loadMs": 938
+          },
+          "findingCount": 1,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 109
+            },
+            {
+              "id": "contact-intro",
+              "type": "section",
+              "y": 109,
+              "h": 329
+            },
+            {
+              "id": "contact-form",
+              "type": "section",
+              "y": 438,
+              "h": 1231
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 1669,
+              "h": 246
+            }
+          ],
+          "pageHeight": 1915
+        }
+      ]
+    },
+    {
+      "viewport": {
+        "width": 768,
+        "height": 1024,
+        "name": "tablet"
+      },
+      "pages": [
+        {
+          "slug": "",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 44,
+            "fcpMs": 32,
+            "requests": 4,
+            "transferBytes": 29348,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 81,
+            "loadMs": 951
+          },
+          "findingCount": 6,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 61
+            },
+            {
+              "id": "home-hero",
+              "type": "section",
+              "y": 61,
+              "h": 736
+            },
+            {
+              "id": "home-gallery",
+              "type": "section",
+              "y": 797,
+              "h": 1140
+            },
+            {
+              "id": "home-bio",
+              "type": "section",
+              "y": 1937,
+              "h": 425
+            },
+            {
+              "id": "home-cta",
+              "type": "section",
+              "y": 2362,
+              "h": 324
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 2687,
+              "h": 215
+            }
+          ],
+          "pageHeight": 2902
+        },
+        {
+          "slug": "gallery",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 32,
+            "fcpMs": 32,
+            "requests": 4,
+            "transferBytes": 28180,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 75,
+            "loadMs": 968
+          },
+          "findingCount": 4,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 61
+            },
+            {
+              "id": "gallery-intro",
+              "type": "section",
+              "y": 61,
+              "h": 339
+            },
+            {
+              "id": "gallery-weddings",
+              "type": "section",
+              "y": 400,
+              "h": 582
+            },
+            {
+              "id": "gallery-portraits",
+              "type": "section",
+              "y": 982,
+              "h": 1294
+            },
+            {
+              "id": "gallery-cta",
+              "type": "section",
+              "y": 2277,
+              "h": 286
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 2563,
+              "h": 215
+            }
+          ],
+          "pageHeight": 2778
+        },
+        {
+          "slug": "about",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 28,
+            "fcpMs": 28,
+            "requests": 4,
+            "transferBytes": 26820,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 71,
+            "loadMs": 920
+          },
+          "findingCount": 2,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 61
+            },
+            {
+              "id": "about-intro",
+              "type": "section",
+              "y": 61,
+              "h": 1371
+            },
+            {
+              "id": "about-work",
+              "type": "section",
+              "y": 1432,
+              "h": 454
+            },
+            {
+              "id": "about-cta",
+              "type": "section",
+              "y": 1886,
+              "h": 286
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 2172,
+              "h": 215
+            }
+          ],
+          "pageHeight": 2387
+        },
+        {
+          "slug": "contact",
+          "metrics": {
+            "cls": 0.09,
+            "lcpMs": 28,
+            "fcpMs": 28,
+            "requests": 6,
+            "transferBytes": 26231,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 96,
+            "loadMs": 885
+          },
+          "findingCount": 1,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 61
+            },
+            {
+              "id": "contact-intro",
+              "type": "section",
+              "y": 61,
+              "h": 305
+            },
+            {
+              "id": "contact-form",
+              "type": "section",
+              "y": 366,
+              "h": 1223
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 1589,
+              "h": 215
+            }
+          ],
+          "pageHeight": 1804
+        }
+      ]
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 800,
+        "name": "desktop"
+      },
+      "pages": [
+        {
+          "slug": "",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 40,
+            "fcpMs": 40,
+            "requests": 4,
+            "transferBytes": 29348,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 81,
+            "loadMs": 962
+          },
+          "findingCount": 5,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 61
+            },
+            {
+              "id": "home-hero",
+              "type": "section",
+              "y": 61,
+              "h": 704
+            },
+            {
+              "id": "home-gallery",
+              "type": "section",
+              "y": 765,
+              "h": 770
+            },
+            {
+              "id": "home-bio",
+              "type": "section",
+              "y": 1535,
+              "h": 411
+            },
+            {
+              "id": "home-cta",
+              "type": "section",
+              "y": 1946,
+              "h": 423
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 2369,
+              "h": 182
+            }
+          ],
+          "pageHeight": 2551
+        },
+        {
+          "slug": "gallery",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 44,
+            "fcpMs": 28,
+            "requests": 4,
+            "transferBytes": 28180,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 75,
+            "loadMs": 963
+          },
+          "findingCount": 3,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 61
+            },
+            {
+              "id": "gallery-intro",
+              "type": "section",
+              "y": 61,
+              "h": 440
+            },
+            {
+              "id": "gallery-weddings",
+              "type": "section",
+              "y": 501,
+              "h": 874
+            },
+            {
+              "id": "gallery-portraits",
+              "type": "section",
+              "y": 1374,
+              "h": 840
+            },
+            {
+              "id": "gallery-cta",
+              "type": "section",
+              "y": 2214,
+              "h": 370
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 2584,
+              "h": 182
+            }
+          ],
+          "pageHeight": 2766
+        },
+        {
+          "slug": "about",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 48,
+            "fcpMs": 48,
+            "requests": 4,
+            "transferBytes": 26820,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 71,
+            "loadMs": 929
+          },
+          "findingCount": 1,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 61
+            },
+            {
+              "id": "about-intro",
+              "type": "section",
+              "y": 61,
+              "h": 840
+            },
+            {
+              "id": "about-work",
+              "type": "section",
+              "y": 901,
+              "h": 510
+            },
+            {
+              "id": "about-cta",
+              "type": "section",
+              "y": 1410,
+              "h": 370
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 1780,
+              "h": 182
+            }
+          ],
+          "pageHeight": 1962
+        },
+        {
+          "slug": "contact",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 32,
+            "fcpMs": 32,
+            "requests": 6,
+            "transferBytes": 26231,
+            "imageBytes": 0,
+            "jsBytes": 14193,
+            "domNodes": 96,
+            "loadMs": 963
+          },
+          "findingCount": 0,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 61
+            },
+            {
+              "id": "contact-intro",
+              "type": "section",
+              "y": 61,
+              "h": 412
+            },
+            {
+              "id": "contact-form",
+              "type": "section",
+              "y": 473,
+              "h": 936
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 1409,
+              "h": 182
+            }
+          ],
+          "pageHeight": 1591
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "QA_CONTRAST_LOW",
+      "severity": "error",
+      "message": "Text is hard to read (contrast 2.59:1): \"Weddings and portraits, Enugu\".",
+      "viewports": [
+        360,
+        1280
+      ],
+      "page": "",
+      "sectionId": "home-hero",
+      "detail": {
+        "count": 2,
+        "worstRatio": 2.59,
+        "required": 4.5,
+        "example": "section#home-hero > div.hero > div.wrap.hero-copy:nth-of-type(2) > p.eyebrow:nth-of-type(1)",
+        "text": "Weddings and portraits, Enugu",
+        "color": "rgb(217, 185, 127)",
+        "fontSizePx": 12.8
+      }
+    },
+    {
+      "code": "QA_CONTRAST_AA",
+      "severity": "warning",
+      "message": "Text is below the accessibility guideline (3.24:1, needs 4.5:1): \"Weddings and portraits, Enugu\".",
+      "viewports": [
+        768
+      ],
+      "page": "",
+      "sectionId": "home-hero",
+      "detail": {
+        "count": 1,
+        "worstRatio": 3.24,
+        "required": 4.5,
+        "example": "section#home-hero > div.hero > div.wrap.hero-copy:nth-of-type(2) > p.eyebrow:nth-of-type(1)",
+        "text": "Weddings and portraits, Enugu",
+        "color": "rgb(217, 185, 127)",
+        "fontSizePx": 12.8
+      }
+    },
+    {
+      "code": "QA_TAP_TARGET_SMALL",
+      "severity": "warning",
+      "message": "1 tap target(s) are smaller than 44px, e.g. \"About\" (42x44).",
+      "viewports": [
+        360,
+        768
+      ],
+      "page": "",
+      "sectionId": "site-header",
+      "detail": {
+        "count": 1,
+        "example": "div.head > div.head-bar > nav.nav > a:nth-of-type(2)",
+        "w": 41.7,
+        "h": 44
+      }
+    },
+    {
+      "code": "QA_TAP_TARGET_SMALL",
+      "severity": "warning",
+      "message": "1 tap target(s) are smaller than 44px, e.g. \"About\" (42x44).",
+      "viewports": [
+        360,
+        768
+      ],
+      "page": "gallery",
+      "sectionId": "site-header",
+      "detail": {
+        "count": 1,
+        "example": "div.head > div.head-bar > nav.nav > a:nth-of-type(2)",
+        "w": 41.7,
+        "h": 44
+      }
+    },
+    {
+      "code": "QA_TAP_TARGET_SMALL",
+      "severity": "warning",
+      "message": "1 tap target(s) are smaller than 44px, e.g. \"About\" (42x44).",
+      "viewports": [
+        360,
+        768
+      ],
+      "page": "about",
+      "sectionId": "site-header",
+      "detail": {
+        "count": 1,
+        "example": "div.head > div.head-bar > nav.nav > a:nth-of-type(2)",
+        "w": 41.7,
+        "h": 44
+      }
+    },
+    {
+      "code": "QA_TAP_TARGET_SMALL",
+      "severity": "warning",
+      "message": "1 tap target(s) are smaller than 44px, e.g. \"About\" (42x44).",
+      "viewports": [
+        360,
+        768
+      ],
+      "page": "contact",
+      "sectionId": "site-header",
+      "detail": {
+        "count": 1,
+        "example": "div.head > div.head-bar > nav.nav > a:nth-of-type(2)",
+        "w": 41.7,
+        "h": 44
+      }
+    },
+    {
+      "code": "QA_UNFILLED_IMAGE_SLOT",
+      "severity": "warning",
+      "message": "The picture spot \"about-portrait\" has no image bound, so a placeholder shows.",
+      "viewports": [
+        360,
+        768,
+        1280
+      ],
+      "page": "about",
+      "sectionId": "about-intro",
+      "selector": "section#about-intro > div.wrap.split > figure.tile > img.ph.ph-tall",
+      "detail": {
+        "slot": "about-portrait",
+        "src": "data:image/svg+xml,%3Csvg%20xmlns%3D%22h"
+      }
+    },
+    {
+      "code": "QA_UNFILLED_IMAGE_SLOT",
+      "severity": "warning",
+      "message": "The picture spot \"gallery-portrait-1\" has no image bound, so a placeholder shows.",
+      "viewports": [
+        360,
+        768,
+        1280
+      ],
+      "page": "gallery",
+      "sectionId": "gallery-portraits",
+      "selector": "section#gallery-portraits > div.wrap.split > figure.tile > img.ph.ph-tall",
+      "detail": {
+        "slot": "gallery-portrait-1",
+        "src": "data:image/svg+xml,%3Csvg%20xmlns%3D%22h"
+      }
+    },
+    {
+      "code": "QA_UNFILLED_IMAGE_SLOT",
+      "severity": "warning",
+      "message": "The picture spot \"gallery-wedding-1\" has no image bound, so a placeholder shows.",
+      "viewports": [
+        360,
+        768,
+        1280
+      ],
+      "page": "gallery",
+      "sectionId": "gallery-weddings",
+      "selector": "div.wrap > div.duo:nth-of-type(2) > figure.tile:nth-of-type(1) > img.ph.ph-wide",
+      "detail": {
+        "slot": "gallery-wedding-1",
+        "src": "data:image/svg+xml,%3Csvg%20xmlns%3D%22h"
+      }
+    },
+    {
+      "code": "QA_UNFILLED_IMAGE_SLOT",
+      "severity": "warning",
+      "message": "The picture spot \"gallery-wedding-2\" has no image bound, so a placeholder shows.",
+      "viewports": [
+        360,
+        768,
+        1280
+      ],
+      "page": "gallery",
+      "sectionId": "gallery-weddings",
+      "selector": "div.wrap > div.duo:nth-of-type(2) > figure.tile:nth-of-type(2) > img.ph.ph-tall",
+      "detail": {
+        "slot": "gallery-wedding-2",
+        "src": "data:image/svg+xml,%3Csvg%20xmlns%3D%22h"
+      }
+    },
+    {
+      "code": "QA_UNFILLED_IMAGE_SLOT",
+      "severity": "warning",
+      "message": "The picture spot \"home-gallery-1\" has no image bound, so a placeholder shows.",
+      "viewports": [
+        360,
+        768,
+        1280
+      ],
+      "page": "",
+      "sectionId": "home-gallery",
+      "selector": "div.wrap > div.stagger:nth-of-type(2) > figure.tile:nth-of-type(1) > img.ph.ph-tall",
+      "detail": {
+        "slot": "home-gallery-1",
+        "src": "data:image/svg+xml,%3Csvg%20xmlns%3D%22h"
+      }
+    },
+    {
+      "code": "QA_UNFILLED_IMAGE_SLOT",
+      "severity": "warning",
+      "message": "The picture spot \"home-gallery-2\" has no image bound, so a placeholder shows.",
+      "viewports": [
+        360,
+        768,
+        1280
+      ],
+      "page": "",
+      "sectionId": "home-gallery",
+      "selector": "div.wrap > div.stagger:nth-of-type(2) > figure.tile:nth-of-type(2) > img.ph.ph-wide",
+      "detail": {
+        "slot": "home-gallery-2",
+        "src": "data:image/svg+xml,%3Csvg%20xmlns%3D%22h"
+      }
+    },
+    {
+      "code": "QA_UNFILLED_IMAGE_SLOT",
+      "severity": "warning",
+      "message": "The picture spot \"home-gallery-3\" has no image bound, so a placeholder shows.",
+      "viewports": [
+        360,
+        768,
+        1280
+      ],
+      "page": "",
+      "sectionId": "home-gallery",
+      "selector": "div.wrap > div.stagger:nth-of-type(2) > figure.tile:nth-of-type(3) > img.ph.ph-tall",
+      "detail": {
+        "slot": "home-gallery-3",
+        "src": "data:image/svg+xml,%3Csvg%20xmlns%3D%22h"
+      }
+    },
+    {
+      "code": "QA_UNFILLED_IMAGE_SLOT",
+      "severity": "warning",
+      "message": "The picture spot \"hero-photo\" has no image bound, so a placeholder shows.",
+      "viewports": [
+        360,
+        768,
+        1280
+      ],
+      "page": "",
+      "sectionId": "home-hero",
+      "selector": "section#home-hero > div.hero > img.hero-img",
+      "detail": {
+        "slot": "hero-photo",
+        "src": "data:image/svg+xml,%3Csvg%20xmlns%3D%22h"
+      }
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 13,
+    "info": 0
+  },
+  "blocked": true,
+  "notVerified": [
+    "Mobile network and CPU throttling are not applied: timings and LCP are local-network numbers; byte and request counts are the reliable performance signals.",
+    "Contrast is measured from a pixel grid behind each text box (30 points, worst 10th percentile); text with a transparent fill (gradient text) is skipped.",
+    "External links were not probed (only internal links and anchors).",
+    "Keyboard order, visible focus and screen-reader reading order are only covered by the axe rules that can run in a static page.",
+    "Whether copy is accurate, well written or on brand is not checked here; that is the visual critique and the claim-grounding linter."
+  ],
+  "tools": {
+    "playwright": "1.66.1",
+    "axe": "4.14.1",
+    "browser": "chromium"
+  }
+}

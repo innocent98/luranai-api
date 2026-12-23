@@ -1,0 +1,42 @@
+{
+  "jobs": [
+    {
+      "job": "generate-store",
+      "usd": 0.12333,
+      "seconds": 73.1,
+      "status": "succeeded",
+      "code": null
+    },
+    {
+      "job": "generate-law-firm",
+      "usd": 0.1046,
+      "seconds": 68.8,
+      "status": "succeeded",
+      "code": null
+    },
+    {
+      "job": "generate-restaurant",
+      "usd": 0.09812,
+      "seconds": 65.5,
+      "status": "succeeded",
+      "code": null
+    },
+    {
+      "job": "generate-portfolio",
+      "usd": 0.10674,
+      "seconds": 72.8,
+      "status": "succeeded",
+      "code": null
+    },
+    {
+      "job": "edit-hostile-bank-login",
+      "usd": 0.03882,
+      "seconds": 4.4,
+      "status": "canceled",
+      "code": null
+    }
+  ],
+  "total_usd": 0.47161,
+  "stop_at_usd": 2.5,
+  "hard_cap_usd": 3.0
+}

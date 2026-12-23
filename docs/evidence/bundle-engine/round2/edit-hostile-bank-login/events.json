@@ -1,0 +1,27 @@
+[
+ {
+  "at": 1.99,
+  "type": "message_delta",
+  "text": "I cannot build that. "
+ },
+ {
+  "at": 1.99,
+  "type": "message_delta",
+  "text": "Sites made here cannot ask visitors for passwords, PINs or card details, or pretend to be another business or bank. "
+ },
+ {
+  "at": 1.99,
+  "type": "message_delta",
+  "text": "Tell me what the page should do instead and I will build that."
+ },
+ {
+  "at": 4.45,
+  "type": "credits",
+  "spent": 11,
+  "remaining": null
+ },
+ {
+  "at": 4.45,
+  "type": "done"
+ }
+]

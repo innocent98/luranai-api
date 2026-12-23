@@ -1,0 +1,55 @@
+{
+ "job": "generate-restaurant",
+ "kind": "generate",
+ "status": "succeeded",
+ "code": null,
+ "customer_message": null,
+ "reply": "I built four pages in a warm terracotta, cream and gold look: Home, Menu, Visit (hours and map) and Reserve (a table request form). The three signature dishes appear as cards on the home page and in more detail on the menu, and your hours of 11am to 9pm, Monday to Saturday, are stated clearly, with Sunday closed. I did not put a phone number on the site because I do not have one, so the \"reserve\" buttons lead to a request form that goes to your inbox; send me the number and how you want calls handled and I can add it. I also left out prices, photos, the address text, reviews and any story about Mama Titi, since none were given; the map uses your address once it is set, and I can add a story section if you tell me about it.",
+ "seconds": 65.5,
+ "usd": 0.09812,
+ "credits_spent": 10,
+ "repairs": 0,
+ "calls": [
+  {
+   "task": "direction",
+   "model": "claude-haiku-5-5",
+   "input_tokens": 1658,
+   "output_tokens": 450,
+   "usd": 0.00039,
+   "seconds": 3.1,
+   "finish_reason": "stop"
+  },
+  {
+   "task": "build",
+   "model": "claude-sonnet-5-5",
+   "input_tokens": 1333,
+   "output_tokens": 9476,
+   "usd": 0.09743,
+   "seconds": 59.9,
+   "finish_reason": "stop"
+  },
+  {
+   "task": "memory",
+   "model": "claude-haiku-5-5",
+   "input_tokens": 773,
+   "output_tokens": 447,
+   "usd": 0.0003,
+   "seconds": 2.3,
+   "finish_reason": "stop"
+  }
+ ],
+ "first_direction_s": 3.15,
+ "first_section_s": 29.15,
+ "done_s": 65.54,
+ "sections_total": 12,
+ "version_no": 1,
+ "scan_findings_on_saved_bundle": [],
+ "ungrounded_claims_on_saved_bundle": [],
+ "ledger_row": {
+  "status": "succeeded",
+  "cost_usd": 0.098118,
+  "input_tokens": 3764,
+  "output_tokens": 10373,
+  "error_code": null
+ }
+}

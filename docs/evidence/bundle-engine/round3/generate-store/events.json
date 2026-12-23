@@ -1,0 +1,159 @@
+[
+ {
+  "at": 4.56,
+  "type": "design_direction",
+  "palette": [
+   "#fbf6ef",
+   "#2b1d14",
+   "#8b4a2b",
+   "#c9a227",
+   "#6e5c4f",
+   "#f1e6d8"
+  ],
+  "fonts": [
+   "Bodoni Moda",
+   "Karla"
+  ],
+  "pages": [
+   "/",
+   "/shop",
+   "/about"
+  ],
+  "tone": "warm, premium and personal, like a craftsperson's studio in Abuja"
+ },
+ {
+  "at": 27.34,
+  "type": "section_ready",
+  "page": "/",
+  "id": "site-header"
+ },
+ {
+  "at": 29.15,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-hero"
+ },
+ {
+  "at": 32.12,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-featured"
+ },
+ {
+  "at": 33.06,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-delivery"
+ },
+ {
+  "at": 34.42,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-craft"
+ },
+ {
+  "at": 36.07,
+  "type": "section_ready",
+  "page": "/",
+  "id": "home-cta"
+ },
+ {
+  "at": 36.81,
+  "type": "section_ready",
+  "page": "/shop",
+  "id": "shop-intro"
+ },
+ {
+  "at": 37.79,
+  "type": "section_ready",
+  "page": "/shop",
+  "id": "shop-prices"
+ },
+ {
+  "at": 38.19,
+  "type": "section_ready",
+  "page": "/shop",
+  "id": "shop-catalogue"
+ },
+ {
+  "at": 39.97,
+  "type": "section_ready",
+  "page": "/shop",
+  "id": "shop-order"
+ },
+ {
+  "at": 41.41,
+  "type": "section_ready",
+  "page": "/about",
+  "id": "about-intro"
+ },
+ {
+  "at": 43.11,
+  "type": "section_ready",
+  "page": "/about",
+  "id": "about-values"
+ },
+ {
+  "at": 44.57,
+  "type": "section_ready",
+  "page": "/about",
+  "id": "about-contact"
+ },
+ {
+  "at": 45.45,
+  "type": "section_ready",
+  "page": "/",
+  "id": "site-footer"
+ },
+ {
+  "at": 66.11,
+  "type": "message_delta",
+  "text": "I built a three-page site: Home, Shop and About, in a warm cream, leather-brown and gold look with Bodoni Moda headings. "
+ },
+ {
+  "at": 66.11,
+  "type": "message_delta",
+  "text": "The home page opens with a full-width photo area, your name and a \"Shop bags and wallets\" button beside an \"Order on WhatsApp\" button, then bag and wallet price cards, a delivery band (3 to 5 working days, nationwide), a short story section and a closing WhatsApp call. "
+ },
+ {
+  "at": 66.11,
+  "type": "message_delta",
+  "text": "The Shop page shows your price ranges, the live product list and how to order. "
+ },
+ {
+  "at": 66.11,
+  "type": "message_delta",
+  "text": "Your WhatsApp number is not linked yet, so the WhatsApp buttons will only work once you link it. "
+ },
+ {
+  "at": 66.11,
+  "type": "message_delta",
+  "text": "Your catalogue is empty, so add each bag and wallet with its photo and price and it will appear on the Shop page. "
+ },
+ {
+  "at": 66.11,
+  "type": "message_delta",
+  "text": "I left out opening hours, address, reviews and any founder story because I do not have them; tell me and I will add them. "
+ },
+ {
+  "at": 66.11,
+  "type": "message_delta",
+  "text": "I also put photo spots on the home and about pages that will fill when you upload pictures."
+ },
+ {
+  "at": 66.14,
+  "type": "version_saved",
+  "version_id": "930ff674-08c3-4d9b-aade-110e63131491",
+  "number": 1
+ },
+ {
+  "at": 68.53,
+  "type": "credits",
+  "spent": 12,
+  "remaining": null
+ },
+ {
+  "at": 68.53,
+  "type": "done"
+ }
+]
