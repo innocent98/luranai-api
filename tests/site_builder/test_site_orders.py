@@ -9,6 +9,7 @@ import pytest
 from sqlalchemy import text
 
 from app.db.models.user import UserRole
+from app.site_builder.collections import _csv_cell
 from tests.site_builder.commerce_helpers import (
     BUYER,
     ORDERS_URL,
@@ -184,6 +185,94 @@ def test_csv_export_cannot_be_used_to_run_a_formula_in_the_owners_spreadsheet(
     row = next(csv.DictReader(io.StringIO(text_)))
     assert row["buyer_name"].startswith("'=") and row["buyer_note"].startswith("'+")
     assert row["buyer_address"].startswith("'@")
+
+
+# Cells a spreadsheet may run as a formula (OWASP CSV injection): a leading = + - @, a leading TAB or
+# CARRIAGE RETURN, and any of those after leading whitespace (a space, TAB, newline, no-break space).
+HOSTILE_CELLS = [
+    "=1+1",
+    "+1+1",
+    "-1+1",
+    "@SUM(1)",
+    "\t=1+1",
+    "\r=1+1",
+    "\tplain after a tab",
+    "\rplain after a carriage return",
+    " =1+1",
+    "  +cmd|' /C calc'!A0",
+    " \t-2+3",
+    '\n=HYPERLINK("https://evil.test","x")',
+    "\u00a0@SUM(1)",
+    "\u2003=1+1",
+]
+CLEAN_CELLS = [
+    "Ada Obi",
+    "Jollof rice - family pack",
+    "5 - 3 portions",
+    "Please call me @ 5pm",
+    "a=b",
+    " leading space only",
+    "\nleading newline only",
+    "Ọlá & Sons (Lagos)",
+    "",
+]
+
+
+@pytest.mark.parametrize("cell", HOSTILE_CELLS)
+def test_a_hostile_cell_is_defused_with_a_leading_apostrophe(cell):
+    out = _csv_cell(cell)
+    assert out == "'" + cell
+
+
+@pytest.mark.parametrize("cell", CLEAN_CELLS)
+def test_a_clean_cell_is_exported_as_typed(cell):
+    assert _csv_cell(cell) == cell
+
+
+def test_the_cell_guard_handles_none_and_booleans_without_breaking_them():
+    assert (_csv_cell(None), _csv_cell(True), _csv_cell(False), _csv_cell(0)) == (
+        "",
+        "yes",
+        "no",
+        "0",
+    )
+
+
+def test_csv_export_defuses_whitespace_led_and_control_led_formulas(pg_client, db_session, owner):
+    tenant, headers, site = owner
+    evil = {
+        **BUYER,
+        "name": " =1+1",
+        "note": "\t+cmd|' /C calc'!A0",
+        "address": "\r@SUM(1)",
+        "email": "\u00a0-2+3",
+        "phone": " =HYPERLINK(1)",
+    }
+    make_order(db_session, tenant, site, buyer=evil)
+    text_ = pg_client.get(f"{ORDERS_URL}/export.csv", headers=headers).text
+    row = next(csv.DictReader(io.StringIO(text_, newline="")))
+    assert row["buyer_name"] == "' =1+1"
+    assert row["buyer_note"] == "'\t+cmd|' /C calc'!A0"
+    assert row["buyer_address"] == "'\r@SUM(1)"
+    assert row["buyer_email"] == "'\u00a0-2+3"
+    assert row["buyer_phone"] == "' =HYPERLINK(1)"
+
+
+def test_csv_export_leaves_clean_buyer_text_alone(pg_client, db_session, owner):
+    tenant, headers, site = owner
+    clean = {
+        **BUYER,
+        "name": "Ada Obi",
+        "note": "Call me @ 5pm - gate is blue",
+        "address": " 12 Allen Avenue",
+    }
+    make_order(db_session, tenant, site, buyer=clean)
+    text_ = pg_client.get(f"{ORDERS_URL}/export.csv", headers=headers).text
+    row = next(csv.DictReader(io.StringIO(text_, newline="")))
+    assert row["buyer_name"] == "Ada Obi"
+    assert row["buyer_note"] == "Call me @ 5pm - gate is blue"
+    assert row["buyer_address"] == " 12 Allen Avenue"
+    assert row["buyer_phone"] == BUYER["phone"]  # a plain +234 number stays a number
 
 
 def test_csv_export_honours_the_filters(pg_client, db_session, owner):

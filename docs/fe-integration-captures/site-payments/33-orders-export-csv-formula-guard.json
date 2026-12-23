@@ -1,0 +1,17 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "/api/v1/site-orders/export.csv",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": null
+  },
+  "status": 200,
+  "response_headers": {
+    "content-disposition": "attachment; filename=\"orders.csv\"",
+    "cache-control": "no-store",
+    "content-type": "text/csv; charset=utf-8"
+  },
+  "response": "reference,created_at,paid_at,status,mode,currency,amount,items,buyer_name,buyer_phone,buyer_email,buyer_address,buyer_note\r\nlo-bcf34a7b2e514f9ebe8bb82027c2ae62,2026-12-23T08:59:42.752820+00:00,,pending,test,NGN,5000.00,2 x Jollof rice (family pack),' =1+1,'\t+2348012345678,ada@example.com,\"'\r@SUM(1)\",'-2+3\r\n"
+}
