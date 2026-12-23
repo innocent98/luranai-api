@@ -31,6 +31,7 @@ from tests.site_builder.commerce_helpers import (
     _checkout_settings,  # noqa: F401  (autouse fixture)
     checkout_body,
     get_config,
+    make_order,
     get_return,
     make_offering,
     paystack,  # noqa: F401  (fixture)
@@ -445,3 +446,27 @@ def test_capture(pg_client, db_session, paystack, monkeypatch):
         host=host,
     )
     assert gone.status_code == 409
+
+
+def test_capture_csv_formula_guard(pg_client, db_session, monkeypatch):
+    """Capture `33`: the CSV export when buyer text would run as a formula in a spreadsheet. Run alone:
+    `pytest tests/site_builder/capture_site_payments.py::test_capture_csv_formula_guard`."""
+    tenant, user, headers, site = published_site(pg_client, db_session, name="Mama Nkechi Kitchen")
+    host = host_of(site)
+    auth = {"Authorization": "Bearer <tenant admin token>"}
+    hostile = {
+        "name": " =1+1",
+        "phone": "\t+2348012345678",
+        "email": "ada@example.com",
+        "address": "\r@SUM(1)",
+        "note": "-2+3",
+    }
+    make_order(db_session, tenant, site, buyer=hostile)
+    rec(
+        "33-orders-export-csv-formula-guard",
+        pg_client.get(f"{ORDERS_URL}/export.csv", headers=headers),
+        method="GET",
+        url=f"{ORDERS_URL}/export.csv",
+        headers=auth,
+        host=host,
+    )

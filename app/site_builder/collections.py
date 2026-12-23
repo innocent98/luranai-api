@@ -963,14 +963,23 @@ class CollectionService:
             last = (rows[-1].created_at, rows[-1].id)
 
 
+_FORMULA_LEADS = ("=", "+", "-", "@")
+_CONTROL_LEADS = ("\t", "\r")
+
+
 def _csv_cell(value: Any) -> str:
-    """A spreadsheet-safe cell: a leading = + - @ (or tab/CR) would be run as a formula."""
+    """A spreadsheet-safe cell (OWASP CSV injection): a cell that starts with `=`, `+`, `-` or `@`, or
+    with a TAB or CARRIAGE RETURN, or with any of the four after leading whitespace (` =1+1`), would be
+    run as a formula, so it gets a leading apostrophe. Text that merely contains these characters, or
+    starts with whitespace and then ordinary text, is exported as typed."""
     text = (
         ""
         if value is None
         else ("yes" if value is True else "no" if value is False else str(value))
     )
-    return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
+    if text[:1] in _CONTROL_LEADS or text.lstrip()[:1] in _FORMULA_LEADS:
+        return "'" + text
+    return text
 
 
 def export_json(service: CollectionService, collection: SiteCollection) -> Iterator[str]:
