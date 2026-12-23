@@ -59,5 +59,6 @@ Deploy runs `alembic upgrade head` (nothing else). Roll back with `alembic downg
 provisional numbers where the values are still the owner's). Changing the numbers again needs a new migration.
 
 ## Follow-ups
+* Chat tests that use the Professional `owner` fixture (`tests/site_builder/test_chat_api.py`) now read the allowance and picture cap from the plan catalog, so the next allowance change cannot break them. Only capture `41` was regenerated from a live run (`scripts/capture_site_chat.py`: allowance 1500, remaining 1490, pictures 50); the credits events in captures `21`, `23`, `24` and the guide were shifted by the 500-credit difference by hand, because the script does not finish on current `develop` (it stops after capture `54`, at the first publish step, so a full regeneration is not possible until that is fixed). The next full regeneration replaces them.
 Dashboard copy that names a plan's site count or credits should read from `GET /sites/usage` / the plan endpoints,
 never a hard-coded number. Growth tenants above 8 sites should be told they cannot add more.

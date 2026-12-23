@@ -786,7 +786,7 @@ data: {"type":"version_saved","version_id":"cf3aeeea-7775-447e-9380-afdb3e9cf71c
 
 id: 1797842873404-0
 event: credits
-data: {"type":"credits","spent":2,"remaining":1998}
+data: {"type":"credits","spent":2,"remaining":1498}
 
 id: 1797842873412-0
 event: done
@@ -833,7 +833,7 @@ data: {"type":"version_saved","version_id":"cf3aeeea-7775-447e-9380-afdb3e9cf71c
 
 id: 1797842873404-0
 event: credits
-data: {"type":"credits","spent":2,"remaining":1998}
+data: {"type":"credits","spent":2,"remaining":1498}
 
 id: 1797842873412-0
 event: done
@@ -859,7 +859,7 @@ data: {"type":"version_saved","version_id":"805dddf8-9807-42e4-84c4-cd98ffb772d0
 
 id: 1797842874216-0
 event: credits
-data: {"type":"credits","spent":10,"remaining":1990}
+data: {"type":"credits","spent":10,"remaining":1490}
 
 id: 1797842874216-1
 event: done
@@ -1374,15 +1374,15 @@ Cookie: access_token=<placeholder-jwt>
 HTTP 200
 {
   "data": {
-    "allowance": 2000,
+    "allowance": 1500,
     "spent": 10,
-    "remaining": 1990,
+    "remaining": 1490,
     "resets_at": "2027-01-01T00:00:00+00:00",
     "subscription_tier": "professional",
     "upgrade_tier": "growth",
     "ai_images": {
       "enabled": true,
-      "limit": 40,
+      "limit": 50,
       "used": 1,
       "credits_per_image": 4
     }
