@@ -1,0 +1,42 @@
+{
+  "scenario": "59-publish-qa-not-run",
+  "note": "`SITE_QA_GATE=off` (the default until the QA worker is deployed; staging only): no check ran, the slot says `not_run`.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/7281f2ca-4cd9-4ad5-b36e-956f1df40272/publish",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "id": "7281f2ca-4cd9-4ad5-b36e-956f1df40272",
+        "name": "Ada's Kitchen",
+        "slug": "adas-kitchen-5",
+        "status": "published",
+        "blueprint": null,
+        "draft_version_id": "c20f80d1-fb66-4666-83d1-a0988a543824",
+        "draft_version_no": 1,
+        "published_version_id": "c20f80d1-fb66-4666-83d1-a0988a543824",
+        "published_version_no": 1,
+        "has_unpublished_changes": false,
+        "public_url": "https://adas-kitchen-5.sites.example.test",
+        "published_at": "2026-12-23T08:16:40.520374+00:00",
+        "plan_lapse": null,
+        "suspended_at": null,
+        "suspended_reason": null,
+        "created_at": "2026-12-23T08:16:40.082146+00:00",
+        "updated_at": "2026-12-23T08:16:40.205315+00:00"
+      },
+      "quality_check": {
+        "status": "not_run",
+        "errors": 0,
+        "warnings": 0,
+        "findings": [],
+        "not_verified": []
+      }
+    }
+  }
+}

@@ -8,6 +8,11 @@
 > version, but the text and sections are scripted, not model output) and the shipped default stub (`engine_unavailable`);
 > (2) **Cloudinary** and (3) the **picture model** are stubbed (no network). Plan numbers and credit prices are
 > **provisional** (the owner sets them), so do not hard-code any number you see here.
+> **The publish captures (`55` to `60`, section 4 "POST /sites/{site_id}/publish") have a fourth stand-in:** the **QA worker** is a
+> local stub that answers `POST /qa` as luran-sites `docs/qa/service.md` says, serving the real worker's own reports for bundle
+> sites with a deliberate defect (copied unchanged from luran-sites `docs/evidence/bundle-qa/`). The API side (the shipped
+> `HttpQaGate` over a real HTTP socket, the publish route, the signing of the draft's preview link, the mapping to the
+> findings below) is real. They come from `scripts/capture_site_qa_gate.py`.
 > The placeholder fixtures in `tests/site_builder/fixtures/chat_api/` (ids from `0a0a0a0a-`, timestamps in 2099) are the
 > mock data for the dashboard's tests; they are validated against the same models as the captures. Section 11 says how far
 > to trust each part.
@@ -1503,6 +1508,269 @@ HTTP 409
 The token in the captures is redacted (`<redacted-token>`: it was signed with a throwaway key) and the host is a fake domain;
 a real response carries a real JWT in `pt=` and the project's `slug.<sites domain>` host.
 
+### POST /api/v1/sites/{site_id}/publish
+
+*verified live (stand-in QA worker, see the note under section 11).* **Not a new route**: the existing publish endpoint (tenant
+admin), repeated here because publishing a chat-built site now runs a **quality check** first and the answer says what it
+found. `data` is exactly the old body (the site, flat, as `/sites` returns it); **`quality_check` is new, and it is a
+sibling of `data`, not a field inside it.**
+
+**What happens.** The server asks the QA worker to open this exact draft in a browser at phone, tablet and desktop widths
+and to look for what breaks (a page that scrolls sideways on a phone, a script the security policy blocks, a dead link,
+unreadable text, a picture spot with no photo). **An error stops the publish; a warning does not.** Nothing is
+published when it stops, and `has_unpublished_changes` is unchanged. The check takes **5 to 20 seconds, and up to about
+100 seconds** when the worker is busy: show a progress state on the Publish button for the whole call and keep it disabled.
+
+| Outcome | HTTP | Body | UI |
+|---|---|---|---|
+| Live, nothing to say | 200 | `quality_check.status` `passed`, `findings: []` | "Your site is live" |
+| Live, with warnings | 200 | `quality_check.findings` lists them (warnings only) | "Your site is live. N things to improve", each with a fix |
+| Not checked | 200 | `quality_check.status` `not_run` | say nothing about a check: the server's gate is off (staging before the QA worker exists) |
+| Blocked | 422 `qa_blocked` | `findings` (errors first), `summary`, `not_verified` | "Fix these before publishing", each with a fix; the site stays as it was |
+| Worker unavailable | 503 `qa_unavailable` | `retryable: true`, `retry_after_seconds` (also the `Retry-After` header) | "We could not check your site just now. Try again in a minute." **Not the site's fault.** Keep Publish enabled |
+
+**A finding**, in the order the fields appear: `code` (`QA_...`, stable; key icons and links off it; **a code you do not
+know is normal**, the worker adds codes, so fall back to `severity` and `message`), `severity` (`error` or `warning`),
+`message` (a sentence **written by the backend for that code**; it never quotes the site's own text, so it is safe to show),
+`page` (a path: `/` for the home page, `/menu` for another one), `section_id` and `element`. **`section_id` and `element`
+are ABSENT, not null,** when the finding is about the whole page. `page` and `section_id` have the same shape as the chat's
+`selected` object (`{page, id}`), so "Fix this with the AI" can send them as `selected` with a message built from `message`.
+`element` is a CSS selector for the AI's repair prompt and a debug view: **do not show it to the owner.**
+
+**The codes you will meet most**, with the meaning the backend gives them (the full list is `app/site_builder/qa_findings.py`):
+
+| `code` | Severity (as sent) | Gate | What it means for the owner |
+|---|---|---|---|
+| `QA_CSP_VIOLATION` | error | blocks | something on the page (a script, style or picture from another website) was blocked for visitors' safety, so part of the page will not work |
+| `QA_OVERFLOW_X` | error | blocks | something is wider than a phone screen, visitors can scroll sideways; `section_id` and `element` name it |
+| `QA_UNFILLED_IMAGE_SLOT` | warning | does not block | a picture spot has no photo yet and shows a grey placeholder: offer "Add a photo" (the slots routes) |
+| anything else | whatever the worker says | by that severity | the generic sentence for the severity (or the code's own sentence when the backend has one) |
+
+`summary.errors` and `quality_check.warnings` are the **worker's counts**, and the worker counts one finding per blocked
+load; `findings` lists each distinct problem once per page, so **the list can be shorter than the count** (capture 56: 4 errors,
+3 listed). Show the list, not the count, as the number of things to fix. `not_verified` says what the check cannot prove (and,
+for a site with more than 6 pages, that only the first 6 were checked): show it in a "what we did not check" fold-out; never
+imply a clean pass beyond it. A QA check costs no credits.
+
+*Live capture `55-publish-with-warnings.json`*
+
+```
+POST /api/v1/sites/0d4bae53-b574-433b-bfdf-22a071d58a9c/publish
+Cookie: access_token=<placeholder-jwt>
+
+HTTP 200
+{
+  "data": {
+    "id": "0d4bae53-b574-433b-bfdf-22a071d58a9c",
+    "name": "Ada's Kitchen",
+    "slug": "adas-kitchen",
+    "status": "published",
+    "blueprint": null,
+    "draft_version_id": "9c9ba389-eccf-4880-94bc-93d303a7cc0f",
+    "draft_version_no": 1,
+    "published_version_id": "9c9ba389-eccf-4880-94bc-93d303a7cc0f",
+    "published_version_no": 1,
+    "has_unpublished_changes": false,
+    "public_url": "https://adas-kitchen.sites.example.test",
+    "published_at": "2026-12-23T08:16:37.614540+00:00",
+    "plan_lapse": null,
+    "suspended_at": null,
+    "suspended_reason": null,
+    "created_at": "2026-12-23T08:16:37.219097+00:00",
+    "updated_at": "2026-12-23T08:16:37.282125+00:00"
+  },
+  "quality_check": {
+    "status": "passed",
+    "errors": 0,
+    "warnings": 1,
+    "findings": [
+      {
+        "code": "QA_UNFILLED_IMAGE_SLOT",
+        "severity": "warning",
+        "message": "A picture spot on this page has no photo yet, so a grey placeholder shows. Add a photo or remove the spot.",
+        "page": "/",
+        "section_id": "chef",
+        "element": "section#chef > div.wrap > div.chef-card > img"
+      }
+    ],
+    "not_verified": [
+      "Mobile network and CPU throttling are not applied: timings and LCP are local-network numbers; byte and request counts are the reliable performance signals.",
+      "Contrast is measured from a pixel grid behind each text box (30 points, worst 10th percentile); text with a transparent fill (gradient text) is skipped.",
+      "External links were not probed (only internal links and anchors).",
+      "Keyboard order, visible focus and screen-reader reading order are only covered by the axe rules that can run in a static page.",
+      "Whether copy is accurate, well written or on brand is not checked here; that is the visual critique and the claim-grounding linter."
+    ]
+  }
+}
+```
+
+> The QA worker is a LOCAL STUB serving a report copied unchanged from luran-sites `docs/evidence/bundle-qa/seeded-unfilled-slot.json` (the real worker's own output for a bundle site with a deliberate defect). Everything else is the shipped API and the real `HttpQaGate` over a real HTTP socket. One warning (an empty picture spot), no errors: the site goes live and the warning rides along.
+
+*Live capture `56-publish-qa-blocked-csp.json`*
+
+```
+POST /api/v1/sites/0d8a5e7d-3298-482f-bb6f-f5dbaa3ee335/publish
+Cookie: access_token=<placeholder-jwt>
+
+HTTP 422
+{
+  "code": "qa_blocked",
+  "message": "The quality check found problems that must be fixed before this site can go live.",
+  "findings": [
+    {
+      "code": "QA_CSP_VIOLATION",
+      "severity": "error",
+      "message": "Something on this page (a script, style or picture from another website) was blocked for your visitors' safety, so part of the page will not work.",
+      "page": "/"
+    },
+    {
+      "code": "QA_CSP_VIOLATION",
+      "severity": "error",
+      "message": "Something on this page (a script, style or picture from another website) was blocked for your visitors' safety, so part of the page will not work.",
+      "page": "/menu"
+    },
+    {
+      "code": "QA_CSP_VIOLATION",
+      "severity": "error",
+      "message": "Something on this page (a script, style or picture from another website) was blocked for your visitors' safety, so part of the page will not work.",
+      "page": "/visit"
+    }
+  ],
+  "summary": {
+    "errors": 4,
+    "warnings": 0
+  },
+  "not_verified": [
+    "Mobile network and CPU throttling are not applied: timings and LCP are local-network numbers; byte and request counts are the reliable performance signals.",
+    "Contrast is measured from a pixel grid behind each text box (30 points, worst 10th percentile); text with a transparent fill (gradient text) is skipped.",
+    "External links were not probed (only internal links and anchors).",
+    "Keyboard order, visible focus and screen-reader reading order are only covered by the axe rules that can run in a static page.",
+    "Whether copy is accurate, well written or on brand is not checked here; that is the visual critique and the claim-grounding linter."
+  ]
+}
+```
+
+> The QA worker is a LOCAL STUB serving a report copied unchanged from luran-sites `docs/evidence/bundle-qa/seeded-csp.json` (the real worker's own output for a bundle site with a deliberate defect). Everything else is the shipped API and the real `HttpQaGate` over a real HTTP socket. Two blocked loads (a picture and a fetch from another website) on three pages: publish refused.
+
+*Live capture `57-publish-qa-blocked-overflow.json`*
+
+```
+POST /api/v1/sites/99e55f90-935e-48ea-9554-83450dcac5be/publish
+Cookie: access_token=<placeholder-jwt>
+
+HTTP 422
+{
+  "code": "qa_blocked",
+  "message": "The quality check found problems that must be fixed before this site can go live.",
+  "findings": [
+    {
+      "code": "QA_OVERFLOW_X",
+      "severity": "error",
+      "message": "Something on this page is wider than a phone screen, so visitors can scroll sideways. Make it narrower or let it wrap.",
+      "page": "/",
+      "section_id": "promo",
+      "element": "section#promo > div.wrap > div.promo-banner"
+    },
+    {
+      "code": "QA_TEXT_OFFSCREEN",
+      "severity": "error",
+      "message": "A word or line on this page is too long for the screen and gets cut off.",
+      "page": "/",
+      "section_id": "promo"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0
+  },
+  "not_verified": [
+    "Mobile network and CPU throttling are not applied: timings and LCP are local-network numbers; byte and request counts are the reliable performance signals.",
+    "Contrast is measured from a pixel grid behind each text box (30 points, worst 10th percentile); text with a transparent fill (gradient text) is skipped.",
+    "External links were not probed (only internal links and anchors).",
+    "Keyboard order, visible focus and screen-reader reading order are only covered by the axe rules that can run in a static page.",
+    "Whether copy is accurate, well written or on brand is not checked here; that is the visual critique and the claim-grounding linter."
+  ]
+}
+```
+
+> The QA worker is a LOCAL STUB serving a report copied unchanged from luran-sites `docs/evidence/bundle-qa/seeded-overflow.json` (the real worker's own output for a bundle site with a deliberate defect). Everything else is the shipped API and the real `HttpQaGate` over a real HTTP socket. A promo banner wider than a phone: the finding names the section and the element.
+
+*Live capture `58-publish-qa-unavailable.json`*
+
+```
+POST /api/v1/sites/d5ac001f-a19e-4226-91ca-81e3bfb35f8c/publish
+Cookie: access_token=<placeholder-jwt>
+
+HTTP 503
+Retry-After: 30
+{
+  "code": "qa_unavailable",
+  "message": "The quality check is not available right now, so the site was not published. Try again shortly.",
+  "retryable": true,
+  "retry_after_seconds": 30
+}
+```
+
+> The worker is not running (a real refused connection). The API retries once, then fails closed: nothing is published and the answer says it is safe to try again.
+
+*Live capture `59-publish-qa-not-run.json`*
+
+```
+POST /api/v1/sites/7281f2ca-4cd9-4ad5-b36e-956f1df40272/publish
+Cookie: access_token=<placeholder-jwt>
+
+HTTP 200
+{
+  "data": {
+    "id": "7281f2ca-4cd9-4ad5-b36e-956f1df40272",
+    "name": "Ada's Kitchen",
+    "slug": "adas-kitchen-5",
+    "status": "published",
+    "blueprint": null,
+    "draft_version_id": "c20f80d1-fb66-4666-83d1-a0988a543824",
+    "draft_version_no": 1,
+    "published_version_id": "c20f80d1-fb66-4666-83d1-a0988a543824",
+    "published_version_no": 1,
+    "has_unpublished_changes": false,
+    "public_url": "https://adas-kitchen-5.sites.example.test",
+    "published_at": "2026-12-23T08:16:40.520374+00:00",
+    "plan_lapse": null,
+    "suspended_at": null,
+    "suspended_reason": null,
+    "created_at": "2026-12-23T08:16:40.082146+00:00",
+    "updated_at": "2026-12-23T08:16:40.205315+00:00"
+  },
+  "quality_check": {
+    "status": "not_run",
+    "errors": 0,
+    "warnings": 0,
+    "findings": [],
+    "not_verified": []
+  }
+}
+```
+
+> `SITE_QA_GATE=off` (the default until the QA worker is deployed; staging only): no check ran, the slot says `not_run`.
+
+*Live capture `60-publish-cross-tenant.json`*
+
+```
+POST /api/v1/sites/f5524762-6f3d-46aa-9b74-089f97a658a6/publish
+Cookie: access_token=<placeholder-jwt>
+
+HTTP 404
+{
+  "code": "site_not_found",
+  "message": "Site not found"
+}
+```
+
+> Tenant B publishes tenant A's site id: 404 exactly like a missing site, and the QA worker is never called.
+
+The other answers of this route are unchanged: `409 draft_changed` (the draft moved during the check: tell the owner and let them
+publish again, do not retry silently), `409 no_draft_version`, `403 site_suspended`, `422 brand_not_allowed`, `422 invalid_spec`,
+`429 rate_limited` and `429 publish_limit_reached` (both with `retry_after_seconds`).
+
 ## 5. Watching a job: SSE first, polling as the fallback
 
 **Use `GET /jobs/{id}/events`.** Open it right after the POST returns a `job_id`, and also whenever a project
@@ -1584,6 +1852,13 @@ assistant message with `error_code` set.
 8. A **failed job is HTTP 200** on `GET /jobs/{id}/status`; the failure is in `status` and `error`.
 9. Upload `url` ends in `.jpg` whatever `content_type` says (Cloudinary normalises); render from `url`.
 10. On `GET /threads/{id}/messages` the **first page is the newest**, and each page is oldest first.
+11. **`quality_check` is a sibling of `data`** on the publish answer (`{"data": {...site...}, "quality_check": {...}}`), not a field
+    of the site; `GET /sites/{id}` and `GET /projects/{id}` have no such field. A 422 `qa_blocked` is flat
+    (`{code, message, findings, summary, not_verified}`), and its `findings` are the same objects as `quality_check.findings`.
+12. In a finding, **`section_id` and `element` are absent, not null,** for a page-wide problem; `page` is always present and is
+    `/` for the home page (the worker's own value is the empty string; the backend turns it into a path).
+13. `summary.errors` and `quality_check.warnings` count what the worker counted; `findings` lists each distinct problem once per
+    page, so the list can be shorter. Never show the count as the number of rows.
 
 ## 8. Every error you must handle
 
@@ -1601,12 +1876,15 @@ assistant message with `error_code` set.
 | 409 | `job_in_progress` | POST messages, restore, slots, generate | `job_id` | attach to that job's events |
 | 409 | `site_changed` | POST messages | `head_version_id`, `head_version_no` | "The site changed. Showing the latest": reload, keep the typed text, let them resend |
 | 409 | `already_current` | restore | | nothing to do |
+| 409 | `draft_changed` | POST /sites/{id}/publish | | the draft moved while it was being checked: "The site changed while we checked it. Publish again." Do not retry silently |
 | 409 | `upload_limit_reached` | upload | `limit` | "remove a picture you no longer use" |
 | 409 | `idempotency_key_reused` | the three job POSTs | | a client bug: one key per user action |
 | 413 | `file_too_large` | upload | | "10 MB at most" |
 | 415 | `unsupported_media_type` | upload | | "JPEG, PNG or WebP" |
 | 422 | `idempotency_key_required` | the three job POSTs | | a client bug: always send the key |
 | 422 | `image_too_large_dimensions`, `offering_has_no_image` | upload, PUT slot | | say which picture to fix |
+| 422 | `qa_blocked` | POST /sites/{id}/publish | `findings`, `summary`, `not_verified` | list the findings with a fix for each; nothing was published |
+| 503 | `qa_unavailable` | POST /sites/{id}/publish | `retryable`, `retry_after_seconds` (and the `Retry-After` header) | "We could not check your site just now. Try again in a minute." Not a problem with the site; keep Publish enabled |
 | 503 | `uploads_unavailable` | upload | | "try again in a moment" |
 | 422 | none (`{"detail": [...]}`) | any body | `detail[].loc`, `msg` | field-level hint; a client bug for most |
 | 429 | `rate_limited` | POSTs | `retry_after_seconds` | wait, then allow resend |
@@ -1729,6 +2007,17 @@ spec-era `POST /sites/{id}/generate`, `/edit` and `/ops` are replaced by this AP
 7. **The AI picture button follows `GET /credits` `ai_images.enabled`.** Hidden when false, never a dead button.
 8. **Secrets never go in chat.** Say so under the composer.
 9. **A failed job is free.** Say "Nothing was charged" in the failure message when the job failed.
+10. **Publish waits for a quality check: 5 to 20 seconds, up to about 100.** Show progress on the Publish button for the whole
+    call and keep it disabled; a second click is a second publish.
+11. **A blocked publish is not an error screen.** Say "Your site was not published yet. Fix these first" and list the findings
+    (our `message`, plus the page; never `code` or `element`). Offer "Fix with the AI" on each, sending `{page, id}` from the finding
+    as the chat message's `selected` when `section_id` is present. The site stays exactly as it was; the draft is unchanged.
+12. **"We could not check your site" is not the site's fault.** `503 qa_unavailable` means the checker was down or slow:
+    say so, wait `retry_after_seconds`, let them try again. Never describe it as a problem with their website, and never offer to
+    publish without the check.
+13. **Warnings arrive with a success.** After a 200, show `quality_check.findings` next to "Your site is live" (for example
+    "A picture spot has no photo yet"; offer "Add a photo"). Show `not_verified` in a "what we did not check" fold-out. When
+    `status` is `not_run`, say nothing about a check.
 
 ## 11. Verification table
 
@@ -1751,6 +2040,8 @@ live capture; the basis is given. Re-run the script (see its docstring) to re-de
 | AI pictures (`24`, `37` to `40`) | **LIVE (stand-in)**, **off by default** | real job, ledger, cap and credit gate; the **picture model and Cloudinary are stubbed**. The OpenAI client has never run against the real service |
 | Credits (`41`, `42`) | **LIVE** | `spent` is measured from the jobs' recorded cost; the scripted engine records a flat 2 credits per job, so the numbers are not what a real build costs |
 | Plan numbers (credits, pictures per month) | **provisional** | `app/services/plan_catalog.py`; the owner decides |
+| Publish with the quality check (`55` to `60`) | **LIVE (stand-in worker)** | the real route, gate client, signing, mapping and tenant check; **the QA worker is a local stub** serving the luran-sites worker's own reports for bundle sites with a deliberate defect (a CSP violation, an overflow, an unfilled picture spot). **Not exercised: the real worker rendering the real renderer's draft through our signed preview link** (a luran-sites run on the QA VM), and a finding the worker has never produced |
+| The `qa_unavailable` timeout path (a worker that accepts and never answers, up to about 100 s) | **NOT EXERCISED live** | unit-tested with an `httpx.MockTransport` (`tests/site_builder/test_qa_client.py`, `test_bundle_qa_gate.py`); capture `58` is a refused connection |
 | Preview token flow (`52` to `54`) | **LIVE (stand-in)** | real route, gates and signing with a throwaway key on a fake domain; the token is redacted. **Whether the renderer shows the page, and the bridge refresh, are not exercised** (stream S2) |
 | `pages` on the project payload (`07`, `08`, `26`) | **LIVE** | read from the saved head bundle; the scripted engine's two pages |
 | Access: 401, role 403, cross-tenant 404, kill switch (`43` to `47`, `51`) | **LIVE** | cross-tenant: tenant B reads tenant A's ids |

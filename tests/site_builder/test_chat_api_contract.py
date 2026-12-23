@@ -156,7 +156,7 @@ def test_every_operation_has_a_success_fixture():
     ok = {_operation_for(fx)["operationId"] for fx in _all_fixtures() if fx["status"] < 300}
     every = {op["operationId"] for item in _openapi()["paths"].values() for op in item.values()}
     assert every - ok == set()
-    assert len(every) == 16
+    assert len(every) == 17
 
 
 # status -> the error codes a fixture must demonstrate (the task's list of error shapes)
@@ -343,7 +343,7 @@ def test_the_guide_shows_each_live_capture_verbatim(path):
 def test_every_endpoint_section_of_the_guide_is_marked_live():
     sections = re.split(r"\n### ", GUIDE.read_text())[1:]
     endpoint_sections = [s for s in sections if re.match(r"(GET|POST|PUT|DELETE) /", s)]
-    assert len(endpoint_sections) >= 16
+    assert len(endpoint_sections) >= 17
     for section in endpoint_sections:
         assert LIVE_MARK in section, f"section not marked: {section.splitlines()[0]}"
     assert "real captures pending" not in GUIDE.read_text()

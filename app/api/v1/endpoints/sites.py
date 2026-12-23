@@ -37,7 +37,7 @@ from app.services.entitlements import get_entitlements_for_tenant_id
 from app.site_builder import edits, jobs, ledger, preview, revalidate
 from app.site_builder.hosts import subdomain_host
 from app.site_builder.blueprints import BLUEPRINT_IDS
-from app.site_builder import account_state, brands, qa
+from app.site_builder import account_state, brands, qa, qa_findings
 from app.site_builder.brief import check_brief, normalise_with_notices
 from app.site_builder.cleanup import flush_pending
 from app.site_builder.errors import SiteError, site_not_found
@@ -340,6 +340,7 @@ def publish_site(
     # The draft this request is about: `publish` refuses (409 `draft_changed`) if it moved before the
     # lock, whether or not a QA check ran, so an edit racing a publish is never published unseen.
     verified = current.draft_version_id
+    verdict = None  # None = no check ran (gate off, or nothing new to publish): `quality_check.status` says so
     if verified and (
         verified != current.published_version_id or current.status != SiteStatus.PUBLISHED
     ):
@@ -352,12 +353,14 @@ def publish_site(
         # (`publish` below re-reads the site under its own lock, and nothing here is used after).
         qa_site_id, qa_slug = current.id, current.slug
         db.commit()
-        qa.require_pass(site_id=qa_site_id, slug=qa_slug, version_id=verified)
+        verdict = qa.require_pass(site_id=qa_site_id, slug=qa_slug, version_id=verified)
     site = service.publish(user.tenant_id, site_id, entitlements, expected_version_id=verified)
     db.commit()
     request.state.publish_went_through = True
     revalidate.site_changed(db, site.id)
-    return {"data": service.site_dict(site)}
+    # `quality_check` is a sibling of `data`, not a field of the site: warnings of THIS publish (an
+    # unfilled picture spot, a small tap target) that did not block it.
+    return {"data": service.site_dict(site), "quality_check": qa_findings.quality_check(verdict)}
 
 
 @router.post("/{site_id}/unpublish")

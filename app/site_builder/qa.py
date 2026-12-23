@@ -13,6 +13,10 @@ Policy (`settings.SITE_QA_GATE`):
   `qa_unavailable`: it is its own state and is never treated as "passed", exactly as the QA contract
   requires ("`QaUnavailable` is a separate state from failed and from passed").
 
+What the owner is told is `qa_findings` (docs/sop/site-bundle-qa-gate.md): one sentence per finding
+code, never the worker's own text; severity is the worker's, so an unknown code still blocks or warns as
+the worker said. A pass is returned to the publish endpoint, which hands its warnings to the owner.
+
 The real client is `HttpQaGate` below. It asks the QA worker (luran-sites `src/qa/server.ts`, run per
 `docs/runbook/qa-service.md`) to render the exact DRAFT through a short-lived signed preview URL on
 the site's own host, so the worker needs no database access and the sites domain is the only host it
@@ -37,7 +41,7 @@ import httpx
 from loguru import logger
 
 from app.core.config import _UNDEPLOYED_ENVIRONMENTS, settings
-from app.site_builder import preview
+from app.site_builder import preview, qa_findings
 from app.site_builder.errors import SiteError
 
 Status = Literal["passed", "blocked", "unavailable"]
@@ -108,6 +112,9 @@ VIEWPORTS = [360, 768, 1280]
 MAX_PAGES = 6
 MAX_BODY_BYTES = 2 * 1024 * 1024  # a real report is about 12 to 60 kB; more than this is not one
 MAX_FINDINGS_KEPT = 50
+RETRY_AFTER_SECONDS = (
+    30  # what a refused publish tells the owner (the breaker's own cooldown is 30 s)
+)
 TOTAL_BUDGET_SECONDS = 100.0  # the whole call, retries included (the API's request limit is 120 s)
 MIN_ATTEMPT_SECONDS = 10.0  # a retry with less than this left is pointless: give up instead
 _TOKEN_IN_TEXT = re.compile(
@@ -369,6 +376,9 @@ def _parse_report(raw: bytes) -> QaVerdict | None:
                 "message": _scrub(item.get("message", "")),
                 "page": _scrub(item.get("page", ""), 120),
                 **({"section_id": _scrub(item["sectionId"], 80)} if item.get("sectionId") else {}),
+                # Where, not what: the CSS selector of the element. `qa_findings.present` keeps it only
+                # when it is made of tag/id/class and combinators (an attribute value could be text).
+                **({"selector": _scrub(item["selector"], 200)} if item.get("selector") else {}),
             }
         )
     summary = data.get("summary")
@@ -384,6 +394,13 @@ def _parse_report(raw: bytes) -> QaVerdict | None:
     if not isinstance(not_verified, list):
         return None
     kept_nv = [_scrub(n, 300) for n in not_verified[:20] if isinstance(n, str)]
+    crawled = _pages_crawled(data.get("viewports"))
+    if crawled >= MAX_PAGES:
+        # A bundle can have 12 pages and the worker is asked for at most MAX_PAGES (its job timeout is
+        # 60 s; about 40 s for 6 pages). Say it rather than let a pass read as "the whole site".
+        kept_nv.append(
+            f"Only the first {MAX_PAGES} pages of the site were checked; later pages were not."
+        )
     order = {"error": 0, "warning": 1}
     findings.sort(key=lambda f: order.get(f["severity"], 2))
     blocked = data["blocked"] or errors > 0
@@ -394,6 +411,18 @@ def _parse_report(raw: bytes) -> QaVerdict | None:
         findings=findings[:MAX_FINDINGS_KEPT],
         not_verified=kept_nv,
     )
+
+
+def _pages_crawled(viewports: Any) -> int:
+    """The most pages the worker reports for any viewport (0 when the report does not say)."""
+    if not isinstance(viewports, list):
+        return 0
+    counts = [
+        len(v["pages"])
+        for v in viewports
+        if isinstance(v, dict) and isinstance(v.get("pages"), list)
+    ]
+    return max(counts, default=0)
 
 
 def mode() -> str:
@@ -425,12 +454,15 @@ def require_pass(*, site_id: UUID, slug: str, version_id: UUID) -> QaVerdict | N
             422,
             "qa_blocked",
             "The quality check found problems that must be fixed before this site can go live.",
-            findings=verdict.findings[:25],
+            findings=qa_findings.present_all(verdict.findings),
             summary={"errors": verdict.errors, "warnings": verdict.warnings},
-            not_verified=verdict.not_verified[:10],
+            not_verified=verdict.not_verified[: qa_findings.MAX_NOT_VERIFIED],
         )
     raise SiteError(
         503,
         "qa_unavailable",
         "The quality check is not available right now, so the site was not published. Try again shortly.",
+        headers={"Retry-After": str(RETRY_AFTER_SECONDS)},
+        retryable=True,
+        retry_after_seconds=RETRY_AFTER_SECONDS,
     )

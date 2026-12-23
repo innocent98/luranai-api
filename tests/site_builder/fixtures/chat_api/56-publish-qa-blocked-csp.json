@@ -1,0 +1,50 @@
+{
+  "name": "56-publish-qa-blocked-csp",
+  "contract_draft": true,
+  "real_capture": false,
+  "method": "POST",
+  "path": "/api/v1/sites/0a0a0a0a-0000-4000-8000-000000000001/publish",
+  "status": 422,
+  "model": "QaBlockedBody",
+  "request": {
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "note": "Blocked by the quality check (a security-policy violation on the page). Nothing was published. The same problem on one page is listed once.",
+  "response": {
+    "code": "qa_blocked",
+    "message": "The quality check found problems that must be fixed before this site can go live.",
+    "findings": [
+      {
+        "code": "QA_CSP_VIOLATION",
+        "severity": "error",
+        "message": "Something on this page (a script, style or picture from another website) was blocked for your visitors' safety, so part of the page will not work.",
+        "page": "/"
+      },
+      {
+        "code": "QA_CSP_VIOLATION",
+        "severity": "error",
+        "message": "Something on this page (a script, style or picture from another website) was blocked for your visitors' safety, so part of the page will not work.",
+        "page": "/menu"
+      },
+      {
+        "code": "QA_CSP_VIOLATION",
+        "severity": "error",
+        "message": "Something on this page (a script, style or picture from another website) was blocked for your visitors' safety, so part of the page will not work.",
+        "page": "/visit"
+      }
+    ],
+    "summary": {
+      "errors": 4,
+      "warnings": 0
+    },
+    "not_verified": [
+      "Mobile network and CPU throttling are not applied: timings and LCP are local-network numbers; byte and request counts are the reliable performance signals.",
+      "Contrast is measured from a pixel grid behind each text box (30 points, worst 10th percentile); text with a transparent fill (gradient text) is skipped.",
+      "External links were not probed (only internal links and anchors).",
+      "Keyboard order, visible focus and screen-reader reading order are only covered by the axe rules that can run in a static page.",
+      "Whether copy is accurate, well written or on brand is not checked here; that is the visual critique and the claim-grounding linter."
+    ]
+  }
+}

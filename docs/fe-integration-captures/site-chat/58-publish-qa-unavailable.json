@@ -1,0 +1,23 @@
+{
+  "scenario": "58-publish-qa-unavailable",
+  "note": "The worker is not running (a real refused connection). The API retries once, then fails closed: nothing is published and the answer says it is safe to try again.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/d5ac001f-a19e-4226-91ca-81e3bfb35f8c/publish",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "response": {
+    "status": 503,
+    "body": {
+      "code": "qa_unavailable",
+      "message": "The quality check is not available right now, so the site was not published. Try again shortly.",
+      "retryable": true,
+      "retry_after_seconds": 30
+    },
+    "headers": {
+      "retry-after": "30"
+    }
+  }
+}

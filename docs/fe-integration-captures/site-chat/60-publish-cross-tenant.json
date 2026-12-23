@@ -1,0 +1,18 @@
+{
+  "scenario": "60-publish-cross-tenant",
+  "note": "Tenant B publishes tenant A's site id: 404 exactly like a missing site, and the QA worker is never called.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/f5524762-6f3d-46aa-9b74-089f97a658a6/publish",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "code": "site_not_found",
+      "message": "Site not found"
+    }
+  }
+}

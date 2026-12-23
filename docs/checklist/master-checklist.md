@@ -649,6 +649,9 @@ Decisions 2026-12-20 (Adebayo): chat can change anything, so the AI writes HTML,
     - [ ] T5 docs done (SOP, FE guide with captures, this list); Paystack TEST-mode capture of a full payment (lead) and Opus review of the money path still open
     - [ ] S6b: `<luran-checkout>` part, return page, Settings > Payments and Orders UI (after S2 and S6a)
 - [ ] **S7 QA and abuse adaptation**: render QA checks on bundles, lookalike text scan, takedown unchanged
+  - [x] T1 QA worker renders bundles (luran-sites `feature/bundle-qa`: `QA_CSP_VIOLATION`, `QA_UNFILLED_IMAGE_SLOT`, element-naming overflow; SOP `bundle-qa.md` there)
+  - [ ] T2 backend gate for bundles: PR `feature/bundle-qa-gate` (2026-12-23, not merged): error blocks with a 422 listing code, page, section, element and our own sentence (no worker text echoed), warnings return as `quality_check` beside `data` on `POST /sites/{id}/publish`, unknown codes follow the worker's severity, worker down is a retryable 503; 29 tests, live capture 55 to 60 against a STUB worker; SOP `docs/sop/site-bundle-qa-gate.md`. **Open:** a real worker round trip on a bundle draft (needs the QA VM), page cap 6 vs 12-page bundles
+  - [ ] T3 runbook update and QA VM (Adebayo's item); the gate stays `off` on staging until then
 - [ ] **S8 Removal and close-out**: delete `SiteSpec`, linter, blueprints, 16 section renderers, wizard and style panel; delete the staging test site; docs, SOPs, FE integration guide from real captures; live staging test of three edit kinds, a test-mode payment, close and reopen a project
 - [ ] Credit allowances and top-up prices per plan (after S0 numbers; Adebayo decides)
 - [ ] Owner items: sites domain to the Public Suffix List after O1; image-generation provider and monthly cap; whether Free keeps one draft
