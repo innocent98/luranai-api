@@ -1,0 +1,35 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/<site id>/entries"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "id": "0ba34e57-f826-4d40-96ce-ad71ea9f18e8",
+          "collection_key": "enquiry",
+          "collection_title": "Enquiry",
+          "status": "new",
+          "source": "form",
+          "page": "/enquiry",
+          "note": null,
+          "is_test": false,
+          "fields": {
+            "name": "Ada Placeholder",
+            "phone": "+2348000000000",
+            "email": "ada@example.com",
+            "date": "2027-01-15",
+            "choice": "Cake",
+            "message": "A two tier cake please."
+          },
+          "created_at": "2026-12-23T10:00:59.852868+00:00",
+          "status_changed_at": null,
+          "expires_at": "2027-12-23T10:00:59.846509+00:00"
+        }
+      ],
+      "next_cursor": null
+    }
+  }
+}

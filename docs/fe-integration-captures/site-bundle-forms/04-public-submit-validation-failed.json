@@ -1,0 +1,41 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/public/sites/<site id>/collections/enquiry/entries",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>",
+      "X-Luran-Client-Ip": "203.0.113.7",
+      "X-Luran-Host": "mama-tolu.sites.test"
+    },
+    "body": {
+      "fields": {
+        "name": "Ada Placeholder",
+        "phone": "+2348000000000",
+        "email": "not-an-email",
+        "date": "2027-01-15",
+        "choice": "Pizza",
+        "message": "A two tier cake please.",
+        "colour": "red"
+      },
+      "hp": "",
+      "startedAt": "2026-01-01T00:00:00Z",
+      "page": "/enquiry"
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "error": {
+        "code": "validation_failed",
+        "message": "Please check the highlighted fields.",
+        "details": {
+          "fields": {
+            "colour": "unknown_field",
+            "email": "invalid_email",
+            "choice": "invalid_choice"
+          }
+        }
+      }
+    }
+  }
+}

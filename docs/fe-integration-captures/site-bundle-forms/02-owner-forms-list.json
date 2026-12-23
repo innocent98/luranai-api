@@ -1,0 +1,74 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/<site id>/collections"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "id": "7f5ddea3-0577-4e49-83e1-3ea0d0713bf2",
+          "site_id": "1cd0ef4c-f178-4baf-b4c2-f8719d6675e7",
+          "key": "enquiry",
+          "kind": "form",
+          "title": "Enquiry",
+          "submit_label": "Send enquiry",
+          "success_message": "Thanks, we will call you.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "text",
+              "label": "Name",
+              "required": false,
+              "maxLength": 200
+            },
+            {
+              "name": "phone",
+              "type": "phone",
+              "label": "Phone",
+              "required": false,
+              "maxLength": 30
+            },
+            {
+              "name": "email",
+              "type": "email",
+              "label": "Email",
+              "required": false,
+              "maxLength": 254
+            },
+            {
+              "name": "date",
+              "type": "date",
+              "label": "Date",
+              "required": false
+            },
+            {
+              "name": "choice",
+              "type": "select",
+              "label": "Choose one",
+              "choices": [
+                "Cake",
+                "Bread",
+                "Other"
+              ],
+              "required": false
+            },
+            {
+              "name": "message",
+              "type": "textarea",
+              "label": "Message",
+              "required": false,
+              "maxLength": 2000
+            }
+          ],
+          "status": "active",
+          "retention_days": 365,
+          "entry_counts": {},
+          "created_at": "2026-12-23T10:00:58.907201+00:00",
+          "updated_at": "2026-12-23T10:00:58.907201+00:00"
+        }
+      ]
+    }
+  }
+}

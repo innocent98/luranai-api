@@ -1,0 +1,37 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/<site id>/publish"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "id": "1cd0ef4c-f178-4baf-b4c2-f8719d6675e7",
+        "name": "Mama Tolu Bakery",
+        "slug": "mama-tolu",
+        "status": "published",
+        "blueprint": null,
+        "draft_version_id": "a25ea3f6-dcc9-4bf3-b2d5-415f659da5a8",
+        "draft_version_no": 1,
+        "published_version_id": "a25ea3f6-dcc9-4bf3-b2d5-415f659da5a8",
+        "published_version_no": 1,
+        "has_unpublished_changes": false,
+        "public_url": "https://mama-tolu.sites.test",
+        "published_at": "2026-12-23T10:00:59.749821+00:00",
+        "plan_lapse": null,
+        "suspended_at": null,
+        "suspended_reason": null,
+        "created_at": "2026-12-23T10:00:58.907201+00:00",
+        "updated_at": "2026-12-23T10:00:58.907201+00:00"
+      },
+      "quality_check": {
+        "status": "not_run",
+        "errors": 0,
+        "warnings": 0,
+        "findings": [],
+        "not_verified": []
+      }
+    }
+  }
+}

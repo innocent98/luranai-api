@@ -1,0 +1,18 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/<site id>/publish"
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "code": "form_fields_conflict",
+      "message": "Two forms on this site are both named 'enquiry' but ask for different fields (on the page /enquiry and on the page /p1). Give each form its own name, or ask for the same fields in both.",
+      "form": "enquiry",
+      "where": [
+        "/enquiry",
+        "/p1"
+      ]
+    }
+  }
+}

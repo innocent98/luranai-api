@@ -261,3 +261,6 @@ luran-sites PR #25 ships the cart and checkout part (its SOP: `docs/sop/site-che
 **Tests:** `tests/site_builder/test_checkout_part.py`; fixtures `luran-checkout-return-element`, `luran-checkout-label-too-long`, `luran-checkout-label-markup`, `luran-checkout-amount`, `luran-whatsapp-cart-value`, `js-checkout-route`, `js-storage-cart-lookalike-key` (hostile) and `twin--luran-checkout-part`, `twin--luran-cart-storage` (clean).
 
 **Not verified / for the generation guide:** nothing here was run against the real part (luran-sites PR #25 is not merged and the Paystack round trip is unverified there). luran-sites' SOP suggests tenant script can open the drawer with `document.dispatchEvent(new Event("luran:open-cart"))`; the scan refuses `dispatchEvent` in every form, so a tenant "open cart" button cannot use it. Either the part's own button is used (the guide should say: put `<luran-checkout>` once in the header and `cta="checkout"` on the products part, never build a cart by hand), or the scan grows a narrow allowance for that one literal event name (a decision for the owner, not made here).
+
+## Later
+- Forms on a bundle site take entries since 2026-12-23: publishing creates one collection per `<luran-form name>`; see `site-bundle-form-intake.md`.

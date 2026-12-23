@@ -124,7 +124,9 @@ _DECLARATION = re.compile(r"<(?:\?|!\[)")
 _JUDGE_BUDGET = 1_000_000  # characters of label/placeholder text judged per section
 _CHECKOUT_LABEL_MAX = 40
 _NOT_PLAIN_LABEL = re.compile(r"[<>\x00-\x1f\x7f-\x9f\u2028\u2029]")
-_FORM_NAME = re.compile(r"^[a-z0-9-]{1,40}$")
+# The name is the form's collection key and the renderer's route (`/_luran/forms/<name>`), which both
+# start with a letter: a form named "2024" or "-x" could draw but never be submitted.
+_FORM_NAME = re.compile(r"^[a-z][a-z0-9-]{0,39}$")
 _FORM_FIELDS = frozenset({"name", "email", "phone", "message", "date", "time", "number"})
 
 
@@ -533,7 +535,7 @@ class _Walker(HTMLParser):
         if not _FORM_NAME.match(name):
             self._hit(
                 "luran-part-attr",
-                "<luran-form> needs a name of 1 to 40 characters from a-z, 0-9 and '-'",
+                "<luran-form> needs a name of 1 to 40 characters from a-z, 0-9 and '-', starting with a letter",
             )
         fields = get("fields")
         pieces = [] if fields is None else fields.split(",")

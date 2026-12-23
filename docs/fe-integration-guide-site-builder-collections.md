@@ -22,6 +22,8 @@ Two audiences:
 The tenant API answers with `{ "data": ... }`; its errors are flat `{ "code", "message", ... }`. The renderer endpoint
 answers with the public envelope `{ "error": { "code", "message", "details"? } }` (luran-sites `docs/public-api.md` section 4).
 
+> **Chat-built (bundle) sites:** their forms are created automatically when the site is published, one per `<luran-form name>`; see `fe-integration-guide-site-bundles.md`, section "Forms on a chat-built site". They appear in the lists below like any other form.
+
 ## 2. Forms (dashboard)
 
 `GET /sites/{siteId}/collections/templates` lists ready-made forms (`enquiry`, `quote_request`, `booking_request`, `order`).
@@ -136,7 +138,7 @@ content-type: application/json
 ```
 
 **Field definitions** (the same shape the renderer receives): `name` (lowercase letters, digits, `_`, starts with a letter, unique in the form),
-`type` (`text | textarea | email | phone | select | checkbox | number | date`), `label`, `required`, `maxLength` (text-like types;
+`type` (`text | textarea | email | phone | select | checkbox | number | date | time`; `time` is `HH:MM`, added 2026-12-23 for chat-built sites), `label`, `required`, `maxLength` (text-like types;
 defaults 200 / 2000 / 254 / 30, hard caps 1000 / 5000), `choices` (select only, 1-20 items of up to 80 characters). At most 20 fields per form
 and 10 forms per site. `retention_days` is 7 to 3650 (default 365): entries older than that are deleted automatically. Shortening or lengthening it applies to entries already stored (their `expires_at` is recomputed from when they arrived), so shortening it can delete old entries at the next nightly job.
 
@@ -435,7 +437,7 @@ content-type: application/json
 }
 ```
 
-Field codes: `required`, `too_long`, `too_short`, `invalid_email`, `invalid_phone`, `invalid_choice`, `invalid_number`, `invalid_date`, `unknown_field`.
+Field codes: `required`, `too_long`, `too_short`, `invalid_email`, `invalid_phone`, `invalid_choice`, `invalid_number`, `invalid_date`, `invalid_time`, `unknown_field`.
 `too_short` and `captcha_failed` are never produced yet. Submitted values are never echoed back.
 
 *Capture `10-submit-unknown-field-at-top-level.json`. Unknown request keys are 422.*
