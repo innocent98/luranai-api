@@ -1,0 +1,46 @@
+{
+  "scenario": "57-publish-qa-blocked-overflow",
+  "note": "The QA worker is a LOCAL STUB serving a report copied unchanged from luran-sites `docs/evidence/bundle-qa/seeded-overflow.json` (the real worker's own output for a bundle site with a deliberate defect). Everything else is the shipped API and the real `HttpQaGate` over a real HTTP socket. A promo banner wider than a phone: the finding names the section and the element.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/99e55f90-935e-48ea-9554-83450dcac5be/publish",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "code": "qa_blocked",
+      "message": "The quality check found problems that must be fixed before this site can go live.",
+      "findings": [
+        {
+          "code": "QA_OVERFLOW_X",
+          "severity": "error",
+          "message": "Something on this page is wider than a phone screen, so visitors can scroll sideways. Make it narrower or let it wrap.",
+          "page": "/",
+          "section_id": "promo",
+          "element": "section#promo > div.wrap > div.promo-banner"
+        },
+        {
+          "code": "QA_TEXT_OFFSCREEN",
+          "severity": "error",
+          "message": "A word or line on this page is too long for the screen and gets cut off.",
+          "page": "/",
+          "section_id": "promo"
+        }
+      ],
+      "summary": {
+        "errors": 2,
+        "warnings": 0
+      },
+      "not_verified": [
+        "Mobile network and CPU throttling are not applied: timings and LCP are local-network numbers; byte and request counts are the reliable performance signals.",
+        "Contrast is measured from a pixel grid behind each text box (30 points, worst 10th percentile); text with a transparent fill (gradient text) is skipped.",
+        "External links were not probed (only internal links and anchors).",
+        "Keyboard order, visible focus and screen-reader reading order are only covered by the axe rules that can run in a static page.",
+        "Whether copy is accurate, well written or on brand is not checked here; that is the visual critique and the claim-grounding linter."
+      ]
+    }
+  }
+}

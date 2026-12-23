@@ -1,0 +1,21 @@
+{
+  "name": "58-publish-qa-unavailable",
+  "contract_draft": true,
+  "real_capture": false,
+  "method": "POST",
+  "path": "/api/v1/sites/0a0a0a0a-0000-4000-8000-000000000001/publish",
+  "status": 503,
+  "model": "QaUnavailableBody",
+  "request": {
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "note": "The quality check could not answer. Nothing was published; wait `retry_after_seconds` and publish again.",
+  "response": {
+    "code": "qa_unavailable",
+    "message": "The quality check is not available right now, so the site was not published. Try again shortly.",
+    "retryable": true,
+    "retry_after_seconds": 30
+  }
+}

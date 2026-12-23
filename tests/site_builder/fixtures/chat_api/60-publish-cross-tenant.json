@@ -1,0 +1,19 @@
+{
+  "name": "60-publish-cross-tenant",
+  "contract_draft": true,
+  "real_capture": false,
+  "method": "POST",
+  "path": "/api/v1/sites/0a0a0a0a-0000-4000-8000-000000000001/publish",
+  "status": 404,
+  "model": "ErrorBody",
+  "request": {
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "note": "Another tenant's site id: 404 exactly like a missing one.",
+  "response": {
+    "code": "site_not_found",
+    "message": "Site not found"
+  }
+}

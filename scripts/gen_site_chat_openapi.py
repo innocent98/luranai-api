@@ -301,6 +301,38 @@ ENDPOINTS = [
         [],
         False,
     ),
+    (
+        "post",
+        "/sites/{site_id}/publish",
+        "publishSite",
+        "Publish the current draft (the existing route; runs the quality check first)",
+        "admin",
+        [PROJECT],
+        None,
+        [],
+        [(200, "PublishResult")],
+        [
+            NOT_FOUND,
+            (
+                409,
+                "ErrorBody",
+                "draft_changed (the draft moved during the check: publish again) or no_draft_version",
+            ),
+            (422, "QaBlockedBody", "qa_blocked: an error finding; nothing published"),
+            (
+                422,
+                "ErrorBody",
+                "brand_not_allowed or invalid_spec: a refusal of the draft itself",
+            ),
+            (429, "RateLimitedBody", "rate_limited or publish_limit_reached"),
+            (
+                503,
+                "QaUnavailableBody",
+                "qa_unavailable: the worker could not answer; nothing published; retry",
+            ),
+        ],
+        False,
+    ),
 ]
 
 

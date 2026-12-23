@@ -1400,6 +1400,228 @@
         "title": "ProjectOut",
         "type": "object"
       },
+      "PublishResult": {
+        "additionalProperties": false,
+        "description": "`POST /sites/{id}/publish` (existing route): `data` is unchanged, `quality_check` is new.",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SiteOut"
+          },
+          "quality_check": {
+            "$ref": "#/components/schemas/QualityCheck"
+          }
+        },
+        "required": [
+          "data",
+          "quality_check"
+        ],
+        "title": "PublishResult",
+        "type": "object"
+      },
+      "QaBlockedBody": {
+        "additionalProperties": false,
+        "description": "422 `qa_blocked`: the quality check found an error. Nothing was published.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "findings": {
+            "description": "Errors first, then warnings; at most 25; the same problem on the same page once.",
+            "items": {
+              "$ref": "#/components/schemas/QualityFinding"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "not_verified": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Not Verified",
+            "type": "array"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/QaSummary"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "findings",
+          "summary",
+          "not_verified"
+        ],
+        "title": "QaBlockedBody",
+        "type": "object"
+      },
+      "QaSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "errors": {
+            "description": "The worker's count of error findings (one per blocked load).",
+            "title": "Errors",
+            "type": "integer"
+          },
+          "warnings": {
+            "title": "Warnings",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "errors",
+          "warnings"
+        ],
+        "title": "QaSummary",
+        "type": "object"
+      },
+      "QaUnavailableBody": {
+        "additionalProperties": false,
+        "description": "503 `qa_unavailable`: the worker is down, slow or refused. Nothing was published. Also sent as\nthe `Retry-After` header.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "retry_after_seconds": {
+            "title": "Retry After Seconds",
+            "type": "integer"
+          },
+          "retryable": {
+            "const": true,
+            "title": "Retryable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "retryable",
+          "retry_after_seconds"
+        ],
+        "title": "QaUnavailableBody",
+        "type": "object"
+      },
+      "QualityCheck": {
+        "additionalProperties": false,
+        "description": "The `quality_check` of a publish that went through (a sibling of `data`, not a field of it).",
+        "properties": {
+          "errors": {
+            "description": "Always 0 here: an error blocks the publish (422 `qa_blocked`).",
+            "title": "Errors",
+            "type": "integer"
+          },
+          "findings": {
+            "description": "The WARNINGS (at most 25). Show them next to the live site, with a fix for each.",
+            "items": {
+              "$ref": "#/components/schemas/QualityFinding"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "not_verified": {
+            "description": "What the check could not prove. Show it; never imply a clean pass beyond it.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Not Verified",
+            "type": "array"
+          },
+          "status": {
+            "description": "`not_run`: no check was made (the server's gate is off, or there was nothing new to publish). `passed`: the worker looked at this exact draft and found no error.",
+            "enum": [
+              "passed",
+              "not_run"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "warnings": {
+            "description": "The worker's count; `findings` lists each distinct problem once per page.",
+            "title": "Warnings",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "status",
+          "errors",
+          "warnings",
+          "findings",
+          "not_verified"
+        ],
+        "title": "QualityCheck",
+        "type": "object"
+      },
+      "QualityFinding": {
+        "additionalProperties": false,
+        "description": "One thing the quality check found, in the owner's words. `message` is OUR sentence for the\n`code`: it never quotes the site's text. An unknown `code` still has a generic `message`.",
+        "properties": {
+          "code": {
+            "description": "`QA_...`. Key icons and links off it; unknown codes are normal.",
+            "title": "Code",
+            "type": "string"
+          },
+          "element": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "A CSS selector for the element, for the AI's repair prompt and a debug view; do not show it to the owner as is. ABSENT (not null) when there is none.",
+            "title": "Element"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "page": {
+            "description": "A path: `/` for the home page, `/menu` for another page.",
+            "title": "Page",
+            "type": "string"
+          },
+          "section_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The bundle section it is in. ABSENT (not null) when the finding is page-wide.",
+            "title": "Section Id"
+          },
+          "severity": {
+            "enum": [
+              "error",
+              "warning"
+            ],
+            "title": "Severity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "severity",
+          "message",
+          "page"
+        ],
+        "title": "QualityFinding",
+        "type": "object"
+      },
       "RateLimitedBody": {
         "additionalProperties": false,
         "properties": {
@@ -1623,6 +1845,183 @@
           "used"
         ],
         "title": "SiteLimitReachedBody",
+        "type": "object"
+      },
+      "SiteOut": {
+        "additionalProperties": false,
+        "description": "The existing `/sites` site object (flat): what `POST /sites/{id}/publish` returns under `data`.\n(`ProjectOut` above is the same object without `blueprint`, plus the chat fields.)",
+        "properties": {
+          "blueprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The legacy template the site was started from; null for chat-built sites.",
+            "title": "Blueprint"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "draft_version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draft Version Id"
+          },
+          "draft_version_no": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draft Version No"
+          },
+          "has_unpublished_changes": {
+            "title": "Has Unpublished Changes",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "plan_lapse": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanLapse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "public_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Url"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "published_version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Version Id"
+          },
+          "published_version_no": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Version No"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "published",
+              "suspended"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "suspended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suspended At"
+          },
+          "suspended_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suspended Reason"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "status",
+          "blueprint",
+          "draft_version_id",
+          "draft_version_no",
+          "published_version_id",
+          "published_version_no",
+          "has_unpublished_changes",
+          "public_url",
+          "published_at",
+          "plan_lapse",
+          "suspended_at",
+          "suspended_reason",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "SiteOut",
         "type": "object"
       },
       "SlotOut": {
@@ -3250,6 +3649,123 @@
           }
         },
         "summary": "Restore an older version as a NEW head",
+        "tags": [
+          "site-chat"
+        ],
+        "x-auth": "tenant admin"
+      }
+    },
+    "/sites/{site_id}/publish": {
+      "post": {
+        "operationId": "publishSite",
+        "parameters": [
+          {
+            "description": "The project (site) id",
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishResult"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailErrorBody"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailErrorBody"
+                }
+              }
+            },
+            "description": "not a tenant admin (writes only)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "site_not_found (also another tenant's project)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "draft_changed (the draft moved during the check: publish again) or no_draft_version"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/QaBlockedBody"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorBody"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "brand_not_allowed or invalid_spec: a refusal of the draft itself; qa_blocked: an error finding; nothing published"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitedBody"
+                }
+              }
+            },
+            "description": "rate_limited or publish_limit_reached"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/QaUnavailableBody"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorBody"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "qa_unavailable: the worker could not answer; nothing published; retry; site_builder_disabled"
+          }
+        },
+        "summary": "Publish the current draft (the existing route; runs the quality check first)",
         "tags": [
           "site-chat"
         ],

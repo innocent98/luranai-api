@@ -193,6 +193,78 @@ class ProjectOut(_Strict):
     )
 
 
+class SiteOut(_Strict):
+    """The existing `/sites` site object (flat): what `POST /sites/{id}/publish` returns under `data`.
+    (`ProjectOut` above is the same object without `blueprint`, plus the chat fields.)"""
+
+    id: UUID
+    name: str
+    slug: str
+    status: Literal["draft", "published", "suspended"]
+    blueprint: str | None = Field(
+        description="The legacy template the site was started from; null for chat-built sites."
+    )
+    draft_version_id: UUID | None
+    draft_version_no: int | None
+    published_version_id: UUID | None
+    published_version_no: int | None
+    has_unpublished_changes: bool
+    public_url: str | None
+    published_at: datetime | None
+    plan_lapse: PlanLapse | None
+    suspended_at: datetime | None
+    suspended_reason: str | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class QualityFinding(_Strict):
+    """One thing the quality check found, in the owner's words. `message` is OUR sentence for the
+    `code`: it never quotes the site's text. An unknown `code` still has a generic `message`."""
+
+    code: str = Field(description="`QA_...`. Key icons and links off it; unknown codes are normal.")
+    severity: Literal["error", "warning"]
+    message: str
+    page: str = Field(description="A path: `/` for the home page, `/menu` for another page.")
+    section_id: str | None = Field(
+        None,
+        description="The bundle section it is in. ABSENT (not null) when the finding is page-wide.",
+    )
+    element: str | None = Field(
+        None,
+        description="A CSS selector for the element, for the AI's repair prompt and a debug view; do not "
+        "show it to the owner as is. ABSENT (not null) when there is none.",
+    )
+
+
+class QualityCheck(_Strict):
+    """The `quality_check` of a publish that went through (a sibling of `data`, not a field of it)."""
+
+    status: Literal["passed", "not_run"] = Field(
+        description="`not_run`: no check was made (the server's gate is off, or there was nothing new "
+        "to publish). `passed`: the worker looked at this exact draft and found no error."
+    )
+    errors: int = Field(
+        description="Always 0 here: an error blocks the publish (422 `qa_blocked`)."
+    )
+    warnings: int = Field(
+        description="The worker's count; `findings` lists each distinct problem once per page."
+    )
+    findings: list[QualityFinding] = Field(
+        description="The WARNINGS (at most 25). Show them next to the live site, with a fix for each."
+    )
+    not_verified: list[str] = Field(
+        description="What the check could not prove. Show it; never imply a clean pass beyond it."
+    )
+
+
+class PublishResult(_Strict):
+    """`POST /sites/{id}/publish` (existing route): `data` is unchanged, `quality_check` is new."""
+
+    data: SiteOut
+    quality_check: QualityCheck
+
+
 class ThreadOut(_Strict):
     id: UUID
     site_id: UUID
@@ -331,6 +403,29 @@ class CreditsOut(_Strict):
 class ErrorBody(_Strict):
     code: str
     message: str
+
+
+class QaSummary(_Strict):
+    errors: int = Field(description="The worker's count of error findings (one per blocked load).")
+    warnings: int
+
+
+class QaBlockedBody(ErrorBody):
+    """422 `qa_blocked`: the quality check found an error. Nothing was published."""
+
+    findings: list[QualityFinding] = Field(
+        description="Errors first, then warnings; at most 25; the same problem on the same page once."
+    )
+    summary: QaSummary
+    not_verified: list[str]
+
+
+class QaUnavailableBody(ErrorBody):
+    """503 `qa_unavailable`: the worker is down, slow or refused. Nothing was published. Also sent as
+    the `Retry-After` header."""
+
+    retryable: Literal[True]
+    retry_after_seconds: int
 
 
 class SiteLimitReachedBody(ErrorBody):
@@ -498,6 +593,9 @@ CONTRACT_MODELS: dict[str, object] = {
     "Envelope[SlotSet]": Envelope[SlotSet],
     "Envelope[ImageJobAccepted]": Envelope[ImageJobAccepted],
     "Envelope[CreditsOut]": Envelope[CreditsOut],
+    "PublishResult": PublishResult,
+    "QaBlockedBody": QaBlockedBody,
+    "QaUnavailableBody": QaUnavailableBody,
     "ErrorBody": ErrorBody,
     "SiteLimitReachedBody": SiteLimitReachedBody,
     "FeatureNotInPlanBody": FeatureNotInPlanBody,

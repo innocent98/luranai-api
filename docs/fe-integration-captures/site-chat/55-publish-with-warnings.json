@@ -1,0 +1,57 @@
+{
+  "scenario": "55-publish-with-warnings",
+  "note": "The QA worker is a LOCAL STUB serving a report copied unchanged from luran-sites `docs/evidence/bundle-qa/seeded-unfilled-slot.json` (the real worker's own output for a bundle site with a deliberate defect). Everything else is the shipped API and the real `HttpQaGate` over a real HTTP socket. One warning (an empty picture spot), no errors: the site goes live and the warning rides along.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/0d4bae53-b574-433b-bfdf-22a071d58a9c/publish",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "id": "0d4bae53-b574-433b-bfdf-22a071d58a9c",
+        "name": "Ada's Kitchen",
+        "slug": "adas-kitchen",
+        "status": "published",
+        "blueprint": null,
+        "draft_version_id": "9c9ba389-eccf-4880-94bc-93d303a7cc0f",
+        "draft_version_no": 1,
+        "published_version_id": "9c9ba389-eccf-4880-94bc-93d303a7cc0f",
+        "published_version_no": 1,
+        "has_unpublished_changes": false,
+        "public_url": "https://adas-kitchen.sites.example.test",
+        "published_at": "2026-12-23T08:16:37.614540+00:00",
+        "plan_lapse": null,
+        "suspended_at": null,
+        "suspended_reason": null,
+        "created_at": "2026-12-23T08:16:37.219097+00:00",
+        "updated_at": "2026-12-23T08:16:37.282125+00:00"
+      },
+      "quality_check": {
+        "status": "passed",
+        "errors": 0,
+        "warnings": 1,
+        "findings": [
+          {
+            "code": "QA_UNFILLED_IMAGE_SLOT",
+            "severity": "warning",
+            "message": "A picture spot on this page has no photo yet, so a grey placeholder shows. Add a photo or remove the spot.",
+            "page": "/",
+            "section_id": "chef",
+            "element": "section#chef > div.wrap > div.chef-card > img"
+          }
+        ],
+        "not_verified": [
+          "Mobile network and CPU throttling are not applied: timings and LCP are local-network numbers; byte and request counts are the reliable performance signals.",
+          "Contrast is measured from a pixel grid behind each text box (30 points, worst 10th percentile); text with a transparent fill (gradient text) is skipped.",
+          "External links were not probed (only internal links and anchors).",
+          "Keyboard order, visible focus and screen-reader reading order are only covered by the axe rules that can run in a static page.",
+          "Whether copy is accurate, well written or on brand is not checked here; that is the visual critique and the claim-grounding linter."
+        ]
+      }
+    }
+  }
+}

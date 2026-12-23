@@ -1,0 +1,540 @@
+{
+  "id": "evidence-seeded-unfilled-slot",
+  "target": "http://ev-seeded-unfilled-slot.localhost:62810/",
+  "startedAt": "2026-12-21T06:36:36.471Z",
+  "durationMs": 15149,
+  "viewports": [
+    {
+      "viewport": {
+        "width": 360,
+        "height": 740,
+        "name": "mobile"
+      },
+      "pages": [
+        {
+          "slug": "",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 28,
+            "fcpMs": 28,
+            "requests": 9,
+            "transferBytes": 25726,
+            "imageBytes": 128,
+            "jsBytes": 14969,
+            "domNodes": 103,
+            "loadMs": 1054
+          },
+          "findingCount": 1,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 72
+            },
+            {
+              "id": "hero",
+              "type": "section",
+              "y": 72,
+              "h": 799
+            },
+            {
+              "id": "strip",
+              "type": "section",
+              "y": 871,
+              "h": 126
+            },
+            {
+              "id": "chef",
+              "type": "section",
+              "y": 997,
+              "h": 407
+            },
+            {
+              "id": "popular",
+              "type": "section",
+              "y": 1404,
+              "h": 985
+            },
+            {
+              "id": "reviews",
+              "type": "section",
+              "y": 2389,
+              "h": 733
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 3122,
+              "h": 243
+            }
+          ],
+          "pageHeight": 3365
+        },
+        {
+          "slug": "menu",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 28,
+            "fcpMs": 28,
+            "requests": 7,
+            "transferBytes": 23138,
+            "imageBytes": 0,
+            "jsBytes": 14969,
+            "domNodes": 64,
+            "loadMs": 939
+          },
+          "findingCount": 1,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 72
+            },
+            {
+              "id": "menu-intro",
+              "type": "section",
+              "y": 72,
+              "h": 265
+            },
+            {
+              "id": "menu-list",
+              "type": "section",
+              "y": 337,
+              "h": 859
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 1197,
+              "h": 243
+            }
+          ],
+          "pageHeight": 1440
+        },
+        {
+          "slug": "visit",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 24,
+            "fcpMs": 24,
+            "requests": 9,
+            "transferBytes": 23505,
+            "imageBytes": 0,
+            "jsBytes": 14969,
+            "domNodes": 90,
+            "loadMs": 978
+          },
+          "findingCount": 1,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 72
+            },
+            {
+              "id": "visit-info",
+              "type": "section",
+              "y": 72,
+              "h": 759
+            },
+            {
+              "id": "book",
+              "type": "section",
+              "y": 831,
+              "h": 971
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 1802,
+              "h": 243
+            }
+          ],
+          "pageHeight": 2045
+        }
+      ]
+    },
+    {
+      "viewport": {
+        "width": 768,
+        "height": 1024,
+        "name": "tablet"
+      },
+      "pages": [
+        {
+          "slug": "",
+          "metrics": {
+            "cls": 0.006,
+            "lcpMs": 32,
+            "fcpMs": 32,
+            "requests": 9,
+            "transferBytes": 25726,
+            "imageBytes": 128,
+            "jsBytes": 14969,
+            "domNodes": 103,
+            "loadMs": 969
+          },
+          "findingCount": 1,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 72
+            },
+            {
+              "id": "hero",
+              "type": "section",
+              "y": 72,
+              "h": 726
+            },
+            {
+              "id": "strip",
+              "type": "section",
+              "y": 798,
+              "h": 126
+            },
+            {
+              "id": "chef",
+              "type": "section",
+              "y": 924,
+              "h": 384
+            },
+            {
+              "id": "popular",
+              "type": "section",
+              "y": 1307,
+              "h": 869
+            },
+            {
+              "id": "reviews",
+              "type": "section",
+              "y": 2176,
+              "h": 534
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 2710,
+              "h": 173
+            }
+          ],
+          "pageHeight": 2882
+        },
+        {
+          "slug": "menu",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 28,
+            "fcpMs": 28,
+            "requests": 7,
+            "transferBytes": 23138,
+            "imageBytes": 0,
+            "jsBytes": 14969,
+            "domNodes": 64,
+            "loadMs": 874
+          },
+          "findingCount": 1,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 72
+            },
+            {
+              "id": "menu-intro",
+              "type": "section",
+              "y": 72,
+              "h": 254
+            },
+            {
+              "id": "menu-list",
+              "type": "section",
+              "y": 326,
+              "h": 770
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 1096,
+              "h": 173
+            }
+          ],
+          "pageHeight": 1269
+        },
+        {
+          "slug": "visit",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 28,
+            "fcpMs": 28,
+            "requests": 9,
+            "transferBytes": 23505,
+            "imageBytes": 0,
+            "jsBytes": 14969,
+            "domNodes": 90,
+            "loadMs": 933
+          },
+          "findingCount": 1,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 72
+            },
+            {
+              "id": "visit-info",
+              "type": "section",
+              "y": 72,
+              "h": 1037
+            },
+            {
+              "id": "book",
+              "type": "section",
+              "y": 1109,
+              "h": 944
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 2052,
+              "h": 173
+            }
+          ],
+          "pageHeight": 2225
+        }
+      ]
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 800,
+        "name": "desktop"
+      },
+      "pages": [
+        {
+          "slug": "",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 32,
+            "fcpMs": 32,
+            "requests": 9,
+            "transferBytes": 25726,
+            "imageBytes": 128,
+            "jsBytes": 14969,
+            "domNodes": 103,
+            "loadMs": 1049
+          },
+          "findingCount": 1,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 72
+            },
+            {
+              "id": "hero",
+              "type": "section",
+              "y": 72,
+              "h": 1607
+            },
+            {
+              "id": "strip",
+              "type": "section",
+              "y": 1679,
+              "h": 170
+            },
+            {
+              "id": "chef",
+              "type": "section",
+              "y": 1849,
+              "h": 428
+            },
+            {
+              "id": "popular",
+              "type": "section",
+              "y": 2276,
+              "h": 967
+            },
+            {
+              "id": "reviews",
+              "type": "section",
+              "y": 3243,
+              "h": 441
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 3684,
+              "h": 173
+            }
+          ],
+          "pageHeight": 3856
+        },
+        {
+          "slug": "menu",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 28,
+            "fcpMs": 28,
+            "requests": 7,
+            "transferBytes": 23138,
+            "imageBytes": 0,
+            "jsBytes": 14969,
+            "domNodes": 64,
+            "loadMs": 913
+          },
+          "findingCount": 1,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 72
+            },
+            {
+              "id": "menu-intro",
+              "type": "section",
+              "y": 72,
+              "h": 328
+            },
+            {
+              "id": "menu-list",
+              "type": "section",
+              "y": 400,
+              "h": 842
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 1242,
+              "h": 173
+            }
+          ],
+          "pageHeight": 1415
+        },
+        {
+          "slug": "visit",
+          "metrics": {
+            "cls": 0,
+            "lcpMs": 28,
+            "fcpMs": 28,
+            "requests": 9,
+            "transferBytes": 23505,
+            "imageBytes": 0,
+            "jsBytes": 14969,
+            "domNodes": 90,
+            "loadMs": 929
+          },
+          "findingCount": 1,
+          "sections": [
+            {
+              "id": "site-header",
+              "type": "header",
+              "y": 0,
+              "h": 72
+            },
+            {
+              "id": "visit-info",
+              "type": "section",
+              "y": 72,
+              "h": 584
+            },
+            {
+              "id": "book",
+              "type": "section",
+              "y": 656,
+              "h": 1014
+            },
+            {
+              "id": "site-footer",
+              "type": "footer",
+              "y": 1670,
+              "h": 173
+            }
+          ],
+          "pageHeight": 1842
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "QA_UNFILLED_IMAGE_SLOT",
+      "severity": "warning",
+      "message": "The picture spot \"chef-portrait\" has no image bound, so a placeholder shows.",
+      "viewports": [
+        360,
+        768,
+        1280
+      ],
+      "page": "",
+      "sectionId": "chef",
+      "selector": "section#chef > div.wrap > div.chef-card > img",
+      "detail": {
+        "slot": "chef-portrait",
+        "src": "data:image/svg+xml,%3Csvg%20xmlns%3D%22h"
+      }
+    },
+    {
+      "code": "QA_A11Y_HEADING_ORDER",
+      "severity": "info",
+      "message": "Heading levels should only increase by one (1 element).",
+      "viewports": [
+        360,
+        768,
+        1280
+      ],
+      "page": "menu",
+      "selector": "li[data-id=\"off_jollof\"] > h3",
+      "detail": {
+        "rule": "heading-order",
+        "impact": "moderate",
+        "count": 1,
+        "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/heading-order?application=axeAPI"
+      }
+    },
+    {
+      "code": "QA_A11Y_PAGE_HAS_HEADING_ONE",
+      "severity": "info",
+      "message": "Page should contain a level-one heading (1 element).",
+      "viewports": [
+        360,
+        768,
+        1280
+      ],
+      "page": "visit",
+      "selector": "html",
+      "detail": {
+        "rule": "page-has-heading-one",
+        "impact": "moderate",
+        "count": 1,
+        "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/page-has-heading-one?application=axeAPI"
+      }
+    }
+  ],
+  "summary": {
+    "errors": 0,
+    "warnings": 1,
+    "info": 2
+  },
+  "blocked": false,
+  "notVerified": [
+    "Mobile network and CPU throttling are not applied: timings and LCP are local-network numbers; byte and request counts are the reliable performance signals.",
+    "Contrast is measured from a pixel grid behind each text box (30 points, worst 10th percentile); text with a transparent fill (gradient text) is skipped.",
+    "External links were not probed (only internal links and anchors).",
+    "Keyboard order, visible focus and screen-reader reading order are only covered by the axe rules that can run in a static page.",
+    "Whether copy is accurate, well written or on brand is not checked here; that is the visual critique and the claim-grounding linter."
+  ],
+  "tools": {
+    "playwright": "1.66.1",
+    "axe": "4.14.1",
+    "browser": "chromium"
+  }
+}
