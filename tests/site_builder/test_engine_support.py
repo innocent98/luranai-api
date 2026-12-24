@@ -2,7 +2,6 @@
 events, and the streaming client (no network, no key)."""
 
 import json
-from datetime import datetime
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -216,64 +215,32 @@ def test_allowance_comes_from_the_plan_value_then_the_tier_table_then_unlimited(
     assert credits.allowance_for(SimpleNamespace(values={}, tier="lite")) is None
 
 
-def _snap(allowance, spent=0, reserved=0):
-    return credits.Snapshot(
-        allowance=allowance,
-        spent=spent,
-        reserved=reserved,
-        resets_at=datetime(2027, 1, 1),
-        tier="lite",
-        upgrade_tier=None,
-    )
-
-
-def test_the_hold_is_not_the_limit_a_job_runs_on_until_it_reaches_its_real_headroom(monkeypatch):
-    monkeypatch.setattr(settings, "SITE_CREDIT_JOB_CAP_EDIT_USD", 50.0)  # out of the way here
+def test_neither_the_hold_nor_a_low_allowance_stops_a_running_job():
     job = SimpleNamespace(kind=SiteJobKind.EDIT, request={"credits": {"reserved": 15}})
     spent = {"usd": 0.0}
-    # 1,419 credits left before this job took its 15-credit hold: it may spend up to 1,419, not 15.
-    guard = credits.spend_guard(job, lambda: spent["usd"], _snap(1500, spent=81, reserved=15))
-    spent["usd"] = 0.40  # 40 credits, well past the 15 it holds
-    guard()
-    spent["usd"] = 14.18
-    guard()
-    spent["usd"] = 14.19
-    with pytest.raises(credits.CreditsRanOut) as stopped:
+    guard = credits.spend_guard(job, lambda: spent["usd"])
+    for usd in (0.14, 0.15, 0.40, 1.50, 1.99):  # past the 15 credits held, up to just under 2.00
+        spent["usd"] = usd
         guard()
-    assert stopped.value.reason == credits.STOPPED_BY_ALLOWANCE and stopped.value.limit == 1419
 
 
-def test_a_job_is_stopped_with_the_allowance_reason_when_the_allowance_is_what_ran_out():
-    job = SimpleNamespace(kind=SiteJobKind.EDIT, request={"credits": {"reserved": 5}})
-    spent = {"usd": 0.0}
-    guard = credits.spend_guard(job, lambda: spent["usd"], _snap(5, spent=0, reserved=5))
-    spent["usd"] = 0.04
-    guard()
-    spent["usd"] = 0.05
-    with pytest.raises(credits.CreditsRanOut) as stopped:
-        guard()
-    assert stopped.value.reason == credits.STOPPED_BY_ALLOWANCE and stopped.value.limit == 5
-
-
-def test_a_job_is_stopped_with_the_job_limit_reason_even_when_the_allowance_has_room(monkeypatch):
-    monkeypatch.setattr(settings, "SITE_CREDIT_JOB_CAP_EDIT_USD", 0.50)
-    job = SimpleNamespace(kind=SiteJobKind.EDIT, request={"credits": {"reserved": 15}})
-    spent = {"usd": 0.49}
-    guard = credits.spend_guard(job, lambda: spent["usd"], _snap(1500, reserved=15))
-    guard()
-    spent["usd"] = 0.50
-    with pytest.raises(credits.CreditsRanOut) as stopped:
-        guard()
-    assert stopped.value.reason == credits.STOPPED_BY_JOB_LIMIT and stopped.value.limit == 50
-
-
-def test_an_unlimited_plan_is_held_to_the_job_ceiling_only_and_no_hold_means_no_guard():
+def test_the_runaway_backstop_stops_a_job_and_follows_its_setting(monkeypatch):
     job = SimpleNamespace(kind=SiteJobKind.GENERATE, request={"credits": {"reserved": 25}})
-    guard = credits.spend_guard(job, lambda: 1.99, _snap(None, reserved=25))
-    guard()  # 199 credits: past the 25 held, under the 200 ceiling
-    with pytest.raises(credits.CreditsRanOut):
-        credits.spend_guard(job, lambda: 2.0, _snap(None, reserved=25))()
-    credits.spend_guard(SimpleNamespace(request={}), lambda: 99.0)()  # nothing held: no guard
+    spent = {"usd": 1.99}
+    guard = credits.spend_guard(job, lambda: spent["usd"])
+    guard()
+    spent["usd"] = 2.0
+    with pytest.raises(credits.RunawayJob) as stopped:
+        guard()
+    assert stopped.value.limit == 200
+    monkeypatch.setattr(settings, "SITE_CREDIT_RUNAWAY_USD", 5.0)
+    credits.spend_guard(job, lambda: 4.99)()
+    with pytest.raises(credits.RunawayJob):
+        credits.spend_guard(job, lambda: 5.0)()
+
+
+def test_a_job_with_no_hold_has_no_guard():
+    credits.spend_guard(SimpleNamespace(request={}), lambda: 99.0)()
 
 
 # --- events ------------------------------------------------------------------------------------

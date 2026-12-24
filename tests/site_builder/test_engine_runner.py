@@ -328,20 +328,34 @@ def test_a_job_started_with_no_credits_left_fails_free_and_calls_no_model(
     assert credits.snapshot(db_session, tenant.id).reserved == 0
 
 
-def test_a_job_that_uses_up_the_whole_allowance_mid_run_stops_before_the_next_call(
+def test_a_job_that_outgrows_the_last_of_the_allowance_finishes_and_the_next_request_is_refused(
     db_session, world, monkeypatch
 ):
+    """A small overdraft is allowed: the job is charged its actual cost, then nothing is left."""
     tenant, site = world
     set_allowance(monkeypatch, 1)  # one credit left: the direction step alone uses it
     job = queue(db_session, tenant, site)
     run, fake, sink = run_with(DIRECTION, answer(corpus("portfolio-developer")), MEMORY)
     out = runner.run_generate(db_session, job.id, sink=sink, run=run)
-    assert out.status == "failed" and out.code == "credits_exhausted"
-    assert out.message == credits.MESSAGE  # the allowance really is gone, so it says so
-    assert sink.events[-1]["code"] == "credits_exhausted"
-    assert len(fake.calls) == 1 and versions(db_session, site) == []
+    assert out.status == "succeeded" and out.code is None
+    assert len(fake.calls) == 3 and len(versions(db_session, site)) == 1
     db_session.refresh(job)
-    assert job.cost_usd > 0 and job.request["credits"]["spent"] == 0
+    actual = credits.credits_for_usd(run.usd)
+    assert actual > 1 and job.request["credits"] == {
+        "reserved": 0,
+        "spent": actual,
+        "unit_usd": 0.01,
+    }
+    snap = credits.snapshot(db_session, tenant.id)
+    assert snap.spent == actual and snap.remaining == 0  # overdrawn: the meter clamps at 0
+    assert sink.types()[-2:] == ["credits", "done"] and sink.events[-2]["remaining"] == 0
+    # the NEXT request is refused before it starts: no model call, free, the exhausted message
+    next_job = queue(db_session, tenant, site, SiteJobKind.EDIT, text="one more change")
+    run2, fake2, sink2 = run_with("never used")
+    refused = runner.run_edit(db_session, next_job.id, sink=sink2, run=run2)
+    assert refused.status == "failed" and refused.code == "credits_exhausted"
+    assert refused.message == credits.MESSAGE
+    assert fake2.calls == [] and sink2.events[-1]["code"] == "credits_exhausted"
     assert credits.snapshot(db_session, tenant.id).reserved == 0
 
 
@@ -368,12 +382,12 @@ def test_a_job_that_costs_more_than_its_hold_finishes_while_the_allowance_has_ro
     assert sink.types()[-2:] == ["credits", "done"] and sink.events[-2]["spent"] == snap.spent
 
 
-def test_a_job_stopped_by_its_per_job_limit_says_so_and_never_blames_the_allowance(
+def test_a_job_that_trips_the_runaway_backstop_says_so_and_never_blames_the_allowance(
     db_session, world, monkeypatch
 ):
     tenant, site = world
     set_allowance(monkeypatch, 1500)
-    monkeypatch.setattr(settings, "SITE_CREDIT_JOB_CAP_BUILD_USD", 0.01)  # one credit per job
+    monkeypatch.setattr(settings, "SITE_CREDIT_RUNAWAY_USD", 0.01)  # one credit: trips at once
     job = queue(db_session, tenant, site)
     run, fake, sink = run_with(DIRECTION, answer(corpus("portfolio-developer")), MEMORY)
     out = runner.run_generate(db_session, job.id, sink=sink, run=run)

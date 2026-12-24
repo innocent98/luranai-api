@@ -12,17 +12,12 @@ in `request["credits"] = {"reserved": int, "spent": int, "unit_usd": float}`:
              of the allowance if that is less, and refuses with 402 `credits_exhausted` when none are left;
     settle   on success: `reserved` -> 0, `spent` = ceil(actual USD / unit), at least 1;
     release  on failure, decline or cancel: `reserved` -> 0, `spent` stays 0;
-    guard    the hold is what the job is expected to cost, NOT how much it may spend. A running job is
-             stopped before a model call only when its cost so far reaches (a) the tenant's real headroom
-             (what is left of the allowance, counting this job's own hold) or (b) a per-job safety ceiling
-             (`SITE_CREDIT_JOB_CAP_BUILD_USD` / `..._EDIT_USD`, far above any normal request). A creative
-             edit that costs more than its hold therefore finishes and settles at its actual cost.
-
-`spent` this month = sum of `spent` over the tenant's succeeded jobs created this month, `reserved` = sum
-of `reserved` over its queued or running jobs. A job older than the stall window is not counted as
-reserved (the reaper fails it, which releases it). The allowance comes from the entitlement value
-`max_site_credits_per_month` when the plan has one, else from `SITE_CREDITS_ALLOWANCE_JSON`
-(`{"lite": 300, ...}` by tier), else it is unlimited (`None`).
+    guard    the hold is what the job is expected to cost, NOT how much it may spend. A running job is never
+             stopped because it cost more than its hold or because the allowance is running low: it
+             finishes and settles at its ACTUAL cost, so a small overdraft below zero is possible and the
+             NEXT request is refused before it starts (`reserve_credits` raises `CreditsExhausted` when
+             nothing is left). Only a very high runaway backstop (`SITE_CREDIT_RUNAWAY_USD`, a stuck loop
+             guard, never reached by a normal request) stops a job, free, with its own message.
 """
 
 from __future__ import annotations
@@ -50,14 +45,12 @@ from app.site_builder.usage import month_bounds
 ENTITLEMENT_KEY = "max_site_credits_per_month"
 UPGRADE_URL = "/dashboard/billing"
 MESSAGE = "You have used all of this month's website credits."
-# A job that hit the per-job ceiling while the allowance still had room. It never claims the allowance
-# is gone, and it is free (a failed job is released), so it says so.
+# A job that tripped the runaway backstop. It never claims the allowance is gone, and it is free (a
+# failed job is released), so it says so.
 JOB_LIMIT_MESSAGE = (
-    "This request needed more work than a single request may use, so it was stopped and you were not "
-    "charged. Try a smaller change, or ask for it in steps."
+    "This request needed far more work than a single request may use, so it was stopped and you were "
+    "not charged. Try a smaller change, or ask for it in steps."
 )
-STOPPED_BY_ALLOWANCE = "allowance"
-STOPPED_BY_JOB_LIMIT = "job_limit"
 _CREDIT_KINDS = (SiteJobKind.GENERATE, SiteJobKind.EDIT)
 
 
@@ -131,14 +124,10 @@ def reserve_amount(kind: SiteJobKind) -> int:
     return max(credits_for_usd(float(usd)), 1)
 
 
-def job_ceiling(kind: SiteJobKind) -> int:
-    """The most credits one job may use, whatever the allowance (a runaway guard, not a price)."""
-    usd = (
-        settings.SITE_CREDIT_JOB_CAP_BUILD_USD
-        if kind == SiteJobKind.GENERATE
-        else settings.SITE_CREDIT_JOB_CAP_EDIT_USD
-    )
-    return max(credits_for_usd(float(usd)), 1)
+def runaway_limit() -> int:
+    """Credits at which a single job is stopped as a runaway (`SITE_CREDIT_RUNAWAY_USD`), whatever the
+    allowance. Far above any real request: it is not a price and not a per-request cap."""
+    return max(credits_for_usd(float(settings.SITE_CREDIT_RUNAWAY_USD)), 1)
 
 
 def _allowance_table() -> dict[str, int]:
@@ -243,40 +232,27 @@ def release_credits(db: Session, job: SiteGenerationJob) -> None:
         db.flush()
 
 
-def spend_guard(
-    job: SiteGenerationJob, usd_so_far: Callable[[], float], snap: Snapshot | None = None
-) -> Callable[[], None]:
-    """A `Run.guard`: stop before a model call when the job has used up what it may spend.
-
-    The hold (`reserved`) is only the expected cost, so it is not the limit. The limit is the smaller of
-    the tenant's headroom (`snap.remaining` plus this job's own hold, which `remaining` already
-    subtracts; None on an unlimited plan) and the per-job ceiling. `CreditsRanOut.reason` says which one
-    stopped the job, so the customer is only told "allowance used" when that is true.
+def spend_guard(job: SiteGenerationJob, usd_so_far: Callable[[], float]) -> Callable[[], None]:
+    """A `Run.guard`: stop before a model call only when the job's cost so far has reached the runaway
+    backstop. Neither the hold nor the allowance is a limit while a job runs (see the module docstring).
 
     With no hold (a job started without a reservation) there is nothing to hold it to.
     """
     held = int(_credits(job).get("reserved") or 0)
-    ceiling = job_ceiling(getattr(job, "kind", SiteJobKind.EDIT))
-    headroom = None if snap is None or snap.remaining is None else snap.remaining + held
-    if headroom is not None and headroom <= ceiling:
-        limit, reason = headroom, STOPPED_BY_ALLOWANCE
-    else:
-        limit, reason = ceiling, STOPPED_BY_JOB_LIMIT
+    limit = runaway_limit()
 
     def guard() -> None:
         if held and credits_for_usd(usd_so_far()) >= limit:
-            raise CreditsRanOut(held, limit, reason)
+            raise RunawayJob(held, limit)
 
     return guard
 
 
-class CreditsRanOut(Exception):
-    """The job reached the most it may spend before it finished. The runner turns this into a failed,
-    free job: `credits_exhausted` (the allowance really is used up; the next request is refused with
-    the 402) or `job_credit_limit` (the per-job ceiling; the allowance still has room)."""
+class RunawayJob(Exception):
+    """The job's cost reached the runaway backstop before it finished. The runner turns this into a failed,
+    free job with code `job_credit_limit`; the allowance is not blamed."""
 
-    def __init__(self, held: int, limit: int, reason: str) -> None:
-        super().__init__(f"the job reached its limit of {limit} credits ({reason}); it held {held}")
+    def __init__(self, held: int, limit: int) -> None:
+        super().__init__(f"the job reached the runaway limit of {limit} credits; it held {held}")
         self.held = held
         self.limit = limit
-        self.reason = reason
