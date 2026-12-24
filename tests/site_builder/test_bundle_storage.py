@@ -24,6 +24,7 @@ from app.site_builder.errors import SiteChanged, SiteError
 from app.site_builder.service import SiteService
 from tests.entitlements.helpers import make_tenant
 from tests.site_builder.bundle_helpers import bundle, page, section
+from tests.site_builder.renderer_stub import FakeRenderer
 
 CORPUS = Path(__file__).parent / "bundle_corpus" / "valid"
 
@@ -325,6 +326,107 @@ def test_publish_is_refused_outside_dev_without_a_valid_runtime_pin(
         svc.publish(tenant.id, site.id, ents)
     assert err.value.status_code == 503 and err.value.code == "parts_runtime_unavailable"
     assert svc.get(tenant.id, site.id).status != SiteStatus.PUBLISHED
+
+
+@pytest.fixture
+def renderer(monkeypatch):
+    """A renderer that serves its manifest, and a production-shaped config that points at it with NO
+    hand-set SITE_PARTS_HASH."""
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(settings, "SITE_PARTS_HASH", "")
+    monkeypatch.setattr(settings, "SITE_RENDERER_PARTS_MANIFEST_URL", "")
+    with FakeRenderer() as fake:
+        monkeypatch.setattr(settings, "SITE_RENDERER_REVALIDATE_URL", f"{fake.base}/api/revalidate")
+        yield fake
+
+
+def test_publish_pins_the_runtime_the_renderer_serves_with_no_setting(bundle_site, ents, renderer):
+    tenant, svc, site, first = bundle_site
+    renderer.serve("74966c6664c9", "964b9d424c38")
+    published = svc.publish(tenant.id, site.id, ents)
+    live = svc.db.get(SiteVersion, published.published_version_id)
+    assert live.parts_hash == "74966c6664c9"
+    body = public.build(svc.db, svc.get(tenant.id, site.id), "shop.example.test")
+    assert body["partsHash"] == "74966c6664c9"
+
+
+def test_a_renderer_deploy_does_not_move_a_published_site_and_a_republish_repins(
+    bundle_site, ents, renderer
+):
+    from app.site_builder import parts_runtime
+
+    tenant, svc, site, first = bundle_site
+    renderer.serve("74966c6664c9")
+    old = svc.publish(tenant.id, site.id, ents).published_version_id
+    renderer.serve("0123456789ab", "74966c6664c9")  # a new renderer image, cache expired
+    parts_runtime.reset_cache()
+    live = public.build(svc.db, svc.get(tenant.id, site.id), "shop.example.test")
+    assert svc.db.get(SiteVersion, old).parts_hash == "74966c6664c9"
+    assert (
+        live["partsHash"] == "74966c6664c9"
+    )  # the live site still loads the runtime it was pinned to
+    new = svc.publish(tenant.id, site.id, ents).published_version_id
+    assert new != old and svc.db.get(SiteVersion, new).parts_hash == "0123456789ab"
+    assert svc.db.get(SiteVersion, old).parts_hash == "74966c6664c9"
+
+
+def test_an_explicit_setting_still_wins_over_the_renderer(bundle_site, ents, renderer, monkeypatch):
+    tenant, svc, site, first = bundle_site
+    renderer.serve("74966c6664c9")
+    monkeypatch.setattr(settings, "SITE_PARTS_HASH", "abc123def456")
+    live = svc.publish(tenant.id, site.id, ents).published_version_id
+    assert svc.db.get(SiteVersion, live).parts_hash == "abc123def456"
+    assert renderer.calls == []
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        (404, b"Not found", {}),
+        (500, b"{}", {}),
+        (200, b"<html>landing</html>", {}),
+        (200, b'{"current": "NOT-A-HASH", "hashes": ["NOT-A-HASH"]}', {}),
+    ],
+    ids=["not-found", "server-error", "not-json", "malformed-hash"],
+)
+def test_production_fails_closed_when_the_renderer_gives_no_usable_runtime(
+    bundle_site, ents, renderer, answer
+):
+    tenant, svc, site, first = bundle_site
+    renderer.answer = answer
+    with pytest.raises(SiteError) as err:
+        svc.publish(tenant.id, site.id, ents)
+    assert err.value.status_code == 503 and err.value.code == "parts_runtime_unavailable"
+    assert svc.get(tenant.id, site.id).status != SiteStatus.PUBLISHED
+    assert svc.db.query(SiteVersion).filter_by(site_id=site.id).count() == 1  # nothing was written
+
+
+def test_production_fails_closed_when_the_renderer_is_unreachable(bundle_site, ents, monkeypatch):
+    tenant, svc, site, first = bundle_site
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(settings, "SITE_PARTS_HASH", "")
+    monkeypatch.setattr(settings, "SITE_RENDERER_PARTS_MANIFEST_URL", "")
+    with FakeRenderer() as fake:
+        dead = fake.base
+    monkeypatch.setattr(settings, "SITE_RENDERER_REVALIDATE_URL", f"{dead}/api/revalidate")
+    with pytest.raises(SiteError) as err:
+        svc.publish(tenant.id, site.id, ents)
+    assert err.value.status_code == 503 and err.value.code == "parts_runtime_unavailable"
+
+
+def test_the_runtime_is_asked_for_before_the_row_is_locked(bundle_site, ents, renderer):
+    """The renderer call can take seconds when it is unwell: it is made by the precheck, not under the
+    site row lock."""
+    tenant, svc, site, first = bundle_site
+    renderer.serve("74966c6664c9")
+    precheck = svc._precheck_bundle_publish(tenant.id, site.id)
+    assert precheck.pin == "74966c6664c9" and precheck.pin_error is None
+    renderer.answer = (500, b"{}", {})
+    from app.site_builder import parts_runtime
+
+    parts_runtime.reset_cache()
+    bad = svc._precheck_bundle_publish(tenant.id, site.id)
+    assert bad.pin is None and bad.pin_error.code == "parts_runtime_unavailable"
 
 
 def test_in_test_and_dev_an_empty_setting_publishes_without_a_pin(bundle_site, ents, monkeypatch):

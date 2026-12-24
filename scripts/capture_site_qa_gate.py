@@ -1,6 +1,6 @@
 """Capture REAL responses of `POST /api/v1/sites/{id}/publish` on a BUNDLE site with the QA gate on.
 
-Writes `docs/fe-integration-captures/site-chat/55-*.json` to `60-*.json`. Every body quoted in
+Writes `docs/fe-integration-captures/site-chat/55-*.json` to `61-*.json`. Every body quoted in
 `docs/fe-integration-guide-site-chat.md` section 4b is copied from these files; re-run to re-derive them.
 It touches only its own files (the other captures come from `scripts/capture_site_chat.py`).
 
@@ -23,7 +23,10 @@ WHAT IS REAL AND WHAT IS NOT (every capture says which in its `note`):
   preview token redemption. Whether the real worker accepts our preview link is the luran-sites
   `qa-draft-live` check, not this script;
 * "the worker is down" is a real refused connection (a port nothing listens on);
-* the plan numbers are the provisional ones from `plan_catalog.py`.
+* the plan numbers are the provisional ones from `plan_catalog.py`;
+* the run is isolated from whatever environment was sourced (`scripts/_capture_local.py`): `ENVIRONMENT=test`,
+  a placeholder `SITE_PARTS_HASH`, no renderer URL. Without that, a staging env made the first publish (55)
+  answer 503 `parts_runtime_unavailable` and the run stopped there.
 """
 
 # ruff: noqa: N806
@@ -43,6 +46,8 @@ import httpx
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+from scripts._capture_local import PLACEHOLDER_PARTS_HASH, isolate  # noqa: E402
+
 OUT = ROOT / "docs" / "fe-integration-captures" / "site-chat"
 REPORTS = ROOT / "tests" / "site_builder" / "fixtures" / "qa_worker"
 COOKIE_PLACEHOLDER = "access_token=<placeholder-jwt>"
@@ -70,6 +75,8 @@ def main() -> None:
     from tests.site_builder.bundle_helpers import bundle as make_bundle
 
     assert os.environ.get("REDIS_URL", "").startswith("redis://localhost"), "local Redis only"
+    for change in isolate(settings):
+        print("note:", change, flush=True)
     settings.SITE_BUILDER_ENABLED = True
     settings.SITES_BASE_DOMAIN = "sites.example.test"  # a fake domain: nothing is fetched
     settings.SITE_PREVIEW_PRIVATE_KEY = (
@@ -85,7 +92,7 @@ def main() -> None:
     settings.SITE_QA_TOKEN = STUB_TOKEN
 
     OUT.mkdir(parents=True, exist_ok=True)
-    for old in list(OUT.glob("5[5-9]-publish-*.json")) + list(OUT.glob("60-publish-*.json")):
+    for old in list(OUT.glob("5[5-9]-publish-*.json")) + list(OUT.glob("6[0-1]-publish-*.json")):
         old.unlink()
 
     # --- the stub QA worker (a real HTTP server; the reports are the worker's own) -----------------
@@ -287,6 +294,35 @@ def main() -> None:
         "never called.",
     )
     assert r.status_code == 404 and len(stub_state["calls"]) == calls_before
+
+    # 61: a deployed environment that cannot say which parts runtime to pin ------------------------------
+    who = tenant_of()
+    site = bundle_site(who)
+    settings.SITE_QA_GATE = (
+        "off"  # `http` stubs are refused outside dev and test; this capture is not about QA
+    )
+    settings.ENVIRONMENT = "production"
+    settings.SITE_PARTS_HASH = ""
+    settings.SITE_RENDERER_REVALIDATE_URL = (
+        f"http://127.0.0.1:{_free_port()}/api/revalidate"  # a renderer that is not there: refused
+    )
+    try:
+        r = cap(
+            "61-publish-parts-runtime-unavailable",
+            who,
+            site["id"],
+            note="A deployed environment (`ENVIRONMENT=production`) with no `SITE_PARTS_HASH` whose renderer cannot "
+            "be reached (a real refused connection), so the API cannot tell which parts runtime to pin on the "
+            "published site. It refuses and publishes nothing, rather than pin a site to a runtime nobody "
+            "confirmed. The answer carries no `retryable` flag and no `Retry-After`. Not the owner's doing: the "
+            "operator fixes it.",
+        )
+    finally:
+        settings.ENVIRONMENT = "test"
+        settings.SITE_PARTS_HASH = PLACEHOLDER_PARTS_HASH
+        settings.SITE_RENDERER_REVALIDATE_URL = ""
+        settings.SITE_QA_GATE = "enforce"
+    assert r.status_code == 503 and r.json()["code"] == "parts_runtime_unavailable"
 
     qa.set_gate(None)
     print(f"wrote {OUT}", flush=True)

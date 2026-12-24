@@ -219,9 +219,11 @@ jobs:
             (crontab -l 2>/dev/null | grep -v -F "${{ secrets.DEPLOY_PATH }}/scripts/backup_cron.sh" | grep -v "scripts/backup_db.sh"; echo "0 2 * * * ${{ secrets.DEPLOY_PATH }}/scripts/backup_cron.sh >> ${{ secrets.DEPLOY_PATH }}/backups/backup.log 2>&1") | crontab -
             echo "Backup cron installed: daily at 2 AM"
 
-      # The sites renderer sits on its own network with the API. Recreating the API above detached it; attach it again. A no-op until the
-      # renderer has been deployed once (the network does not exist yet). Never fails the deploy: the API is already live and healthy.
-      - name: Re-attach API to the renderer network (staging)
+      # The sites renderer sits on its own network with the API. docker-compose.prod.yml declares that network on the api service, so the
+      # `up -d` above already keeps the API on it: this step is a repair, not the mechanism. It moves a renderer that was started on the old
+      # hand-made network onto the new one (once) and fixes an API that predates the declaration. A no-op until the renderer has been
+      # deployed once. Never fails the deploy: the API is already live and healthy.
+      - name: Check the API's link to the renderer (staging)
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.VPS_HOST }}
@@ -231,7 +233,7 @@ jobs:
           port: ${{ secrets.VPS_PORT || 22 }}
           script: |
             cd "${{ secrets.DEPLOY_PATH }}"
-            bash scripts/deploy_renderer_staging.sh --attach-if-exists || echo "WARNING: could not re-attach the API to the renderer network; sites will answer 503 until: bash scripts/deploy_renderer_staging.sh --attach-if-exists"
+            bash scripts/deploy_renderer_staging.sh --attach-if-exists || echo "WARNING: could not check the API's link to the renderer; if sites answer 503 run: bash scripts/deploy_renderer_staging.sh --attach-if-exists"
 
       # WhatsApp sidecar (staging only, optional). Runs only when the gate step found every required name. A failure
       # here is reported as a warning and never fails the staging deploy: the API above is already live and healthy.

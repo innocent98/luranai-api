@@ -3,7 +3,7 @@
   "note": "The worker is not running (a real refused connection). The API retries once, then fails closed: nothing is published and the answer says it is safe to try again.",
   "request": {
     "method": "POST",
-    "path": "/api/v1/sites/d5ac001f-a19e-4226-91ca-81e3bfb35f8c/publish",
+    "path": "/api/v1/sites/1cc24692-ca54-48a1-a787-b1b6fa56049e/publish",
     "headers": {
       "Cookie": "access_token=<placeholder-jwt>"
     }

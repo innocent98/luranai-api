@@ -1,5 +1,8 @@
+import re
 from typing import Literal
+from urllib.parse import urlsplit
 
+from loguru import logger
 from pydantic import EmailStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -24,6 +27,8 @@ _UNDEPLOYED_ENVIRONMENTS = frozenset({"test", "testing", "ci", "dev", "developme
 # A deployed environment that exists to test releases: it may run the Site Builder with the publish-time QA
 # gate off (the QA service is its own VM, not built on every stack). Production and anything unrecognised may not.
 _STAGING_ENVIRONMENTS = frozenset({"staging", "stage"})
+# What an operator may set as SITE_PARTS_HASH (the renderer itself writes 12 hex characters).
+_PARTS_HASH_OVERRIDE = re.compile(r"^[A-Za-z0-9_-]{6,64}$")
 
 
 class Settings(BaseSettings):
@@ -333,10 +338,15 @@ class Settings(BaseSettings):
     # while the QA worker is not deployed); `enforce` = a publish needs a passing report, and an
     # unreachable worker refuses the publish (never "passed"). The URL and token wire the real client.
     SITE_QA_GATE: str = "off"
-    # The parts-runtime build the renderer image ships (`/_luran/parts.<hash>.js`, 12 hex characters
-    # as luran-sites writes it). Publishing a chat-built site copies it onto the published version, so
-    # the site keeps loading the runtime it was published with. Empty is allowed only in dev and test.
+    # The parts-runtime build a published chat-built site is pinned to (`/_luran/parts.<hash>.js`).
+    # Normally LEFT EMPTY: the API then asks the deployed renderer which build it serves
+    # (`app/site_builder/parts_runtime.py`: `/parts/manifest.json` on `SITE_RENDERER_PARTS_MANIFEST_URL`,
+    # or on the origin of `SITE_RENDERER_REVALIDATE_URL` when that is empty), so a renderer deploy needs
+    # no env change. A value set here WINS over the renderer (an emergency pin, or a stack with no
+    # reachable renderer) and keeps winning after the renderer moves on. With no value and no readable
+    # renderer, a publish is refused (503 `parts_runtime_unavailable`) outside dev and test.
     SITE_PARTS_HASH: str = ""
+    SITE_RENDERER_PARTS_MANIFEST_URL: str = ""
     SITE_QA_URL: str = ""
     SITE_QA_TOKEN: str = ""
     # How long one QA call may take (the worker's own job timeout is 60 s: always wait longer), and
@@ -773,6 +783,38 @@ class Settings(BaseSettings):
         short = [k for k in self.SITE_RENDERER_KEYS.split(",") if k.strip() and len(k.strip()) < 32]
         if short:
             raise ValueError("every SITE_RENDERER_KEYS entry must be at least 32 characters")
+        return self
+
+    @model_validator(mode="after")
+    def _parts_runtime_settings_are_well_formed(self) -> "Settings":
+        """A malformed explicit pin or manifest URL is found at start-up, not at the first publish.
+        A missing source is NOT a start-up error: a stack with no renderer is legitimate, spec sites
+        publish without one, and a chat-built site's publish fails closed (503) instead. It is logged,
+        once, where the builder is switched on outside dev and test."""
+        pin = (self.SITE_PARTS_HASH or "").strip()
+        if pin and not _PARTS_HASH_OVERRIDE.match(pin):
+            raise ValueError(
+                "SITE_PARTS_HASH must be 6 to 64 letters, digits, '-' or '_' (or empty: the API then "
+                "asks the renderer which parts runtime it serves)"
+            )
+        url = (self.SITE_RENDERER_PARTS_MANIFEST_URL or "").strip()
+        if url:
+            parts = urlsplit(url)
+            if parts.scheme not in ("http", "https") or not parts.netloc:
+                raise ValueError("SITE_RENDERER_PARTS_MANIFEST_URL must be an http(s) URL")
+        renderer = urlsplit((self.SITE_RENDERER_REVALIDATE_URL or "").strip())
+        if (
+            self.SITE_BUILDER_ENABLED
+            and self.ENVIRONMENT.strip().lower() not in _UNDEPLOYED_ENVIRONMENTS
+            and not pin
+            and not url
+            and not (renderer.scheme in ("http", "https") and renderer.netloc)
+        ):
+            logger.warning(
+                "SITE_BUILDER_ENABLED=true but there is no parts runtime source (SITE_PARTS_HASH, "
+                "SITE_RENDERER_PARTS_MANIFEST_URL or SITE_RENDERER_REVALIDATE_URL): chat-built sites "
+                "cannot be published (503 parts_runtime_unavailable) until one is set"
+            )
         return self
 
     @model_validator(mode="after")

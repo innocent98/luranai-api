@@ -3,12 +3,14 @@
 > **Verified live, with stand-ins.** Every body below was captured from a running API (real routing, auth, Postgres, the
 > credits ledger, Redis event streams and the SSE endpoint), by `scripts/capture_site_chat.py`, and is copied verbatim from
 > `docs/fe-integration-captures/site-chat/*.json`. Re-run the script to re-derive any of it.
-> **Three things were not real**, and each capture says so in its note: (1) the **generation engine** (stream S3) does not exist
-> yet, so the captures use a *scripted* engine behind the `JobRunner` seam (it plays the contract's events and saves a real
-> version, but the text and sections are scripted, not model output) and the shipped default stub (`engine_unavailable`);
+> **Three things were not real**, and each capture says so in its note: (1) the **generation engine** (stream S3, merged since)
+> needs a model and a queue worker, which the capture run does not have, so the captures use a *scripted* engine behind the
+> `JobRunner` seam (it plays the contract's events and saves a real version, but the text and sections are scripted, not
+> model output) and the test-only runner that ends every job as `engine_unavailable` (some capture notes still say "stream
+> S3 is not built yet": they predate its merge);
 > (2) **Cloudinary** and (3) the **picture model** are stubbed (no network). Plan numbers and credit prices are
 > the owner's and **can change** (the last change was 2026-12-23), so do not hard-code any number you see here.
-> **The publish captures (`55` to `60`, section 4 "POST /sites/{site_id}/publish") have a fourth stand-in:** the **QA worker** is a
+> **The publish captures (`55` to `61`, section 4 "POST /sites/{site_id}/publish") have a fourth stand-in:** the **QA worker** is a
 > local stub that answers `POST /qa` as luran-sites `docs/qa/service.md` says, serving the real worker's own reports for bundle
 > sites with a deliberate defect (copied unchanged from luran-sites `docs/evidence/bundle-qa/`). The API side (the shipped
 > `HttpQaGate` over a real HTTP socket, the publish route, the signing of the draft's preview link, the mapping to the
@@ -1555,29 +1557,29 @@ imply a clean pass beyond it. A QA check costs no credits.
 *Live capture `55-publish-with-warnings.json`*
 
 ```
-POST /api/v1/sites/0d4bae53-b574-433b-bfdf-22a071d58a9c/publish
+POST /api/v1/sites/2caac30b-1615-4496-94a5-8c0fee4b02d1/publish
 Cookie: access_token=<placeholder-jwt>
 
 HTTP 200
 {
   "data": {
-    "id": "0d4bae53-b574-433b-bfdf-22a071d58a9c",
+    "id": "2caac30b-1615-4496-94a5-8c0fee4b02d1",
     "name": "Ada's Kitchen",
     "slug": "adas-kitchen",
     "status": "published",
     "blueprint": null,
-    "draft_version_id": "9c9ba389-eccf-4880-94bc-93d303a7cc0f",
-    "draft_version_no": 1,
-    "published_version_id": "9c9ba389-eccf-4880-94bc-93d303a7cc0f",
-    "published_version_no": 1,
+    "draft_version_id": "1a6d2d39-7d8d-4872-8139-5f09b056791c",
+    "draft_version_no": 2,
+    "published_version_id": "1a6d2d39-7d8d-4872-8139-5f09b056791c",
+    "published_version_no": 2,
     "has_unpublished_changes": false,
     "public_url": "https://adas-kitchen.sites.example.test",
-    "published_at": "2026-12-23T08:16:37.614540+00:00",
+    "published_at": "2026-12-23T10:19:40.468001+00:00",
     "plan_lapse": null,
     "suspended_at": null,
     "suspended_reason": null,
-    "created_at": "2026-12-23T08:16:37.219097+00:00",
-    "updated_at": "2026-12-23T08:16:37.282125+00:00"
+    "created_at": "2026-12-23T10:19:40.073986+00:00",
+    "updated_at": "2026-12-23T10:19:40.215812+00:00"
   },
   "quality_check": {
     "status": "passed",
@@ -1609,7 +1611,7 @@ HTTP 200
 *Live capture `56-publish-qa-blocked-csp.json`*
 
 ```
-POST /api/v1/sites/0d8a5e7d-3298-482f-bb6f-f5dbaa3ee335/publish
+POST /api/v1/sites/42ad036e-138d-4f8c-ae41-1ccd6914dc92/publish
 Cookie: access_token=<placeholder-jwt>
 
 HTTP 422
@@ -1655,7 +1657,7 @@ HTTP 422
 *Live capture `57-publish-qa-blocked-overflow.json`*
 
 ```
-POST /api/v1/sites/99e55f90-935e-48ea-9554-83450dcac5be/publish
+POST /api/v1/sites/959a4420-b254-47ed-a300-4ed44f2b394d/publish
 Cookie: access_token=<placeholder-jwt>
 
 HTTP 422
@@ -1698,7 +1700,7 @@ HTTP 422
 *Live capture `58-publish-qa-unavailable.json`*
 
 ```
-POST /api/v1/sites/d5ac001f-a19e-4226-91ca-81e3bfb35f8c/publish
+POST /api/v1/sites/1cc24692-ca54-48a1-a787-b1b6fa56049e/publish
 Cookie: access_token=<placeholder-jwt>
 
 HTTP 503
@@ -1716,29 +1718,29 @@ Retry-After: 30
 *Live capture `59-publish-qa-not-run.json`*
 
 ```
-POST /api/v1/sites/7281f2ca-4cd9-4ad5-b36e-956f1df40272/publish
+POST /api/v1/sites/67255c01-2593-49d8-b937-5589e16d897c/publish
 Cookie: access_token=<placeholder-jwt>
 
 HTTP 200
 {
   "data": {
-    "id": "7281f2ca-4cd9-4ad5-b36e-956f1df40272",
+    "id": "67255c01-2593-49d8-b937-5589e16d897c",
     "name": "Ada's Kitchen",
     "slug": "adas-kitchen-5",
     "status": "published",
     "blueprint": null,
-    "draft_version_id": "c20f80d1-fb66-4666-83d1-a0988a543824",
-    "draft_version_no": 1,
-    "published_version_id": "c20f80d1-fb66-4666-83d1-a0988a543824",
-    "published_version_no": 1,
+    "draft_version_id": "a4c1ff4f-e1e1-4deb-88e9-534e07cb154a",
+    "draft_version_no": 2,
+    "published_version_id": "a4c1ff4f-e1e1-4deb-88e9-534e07cb154a",
+    "published_version_no": 2,
     "has_unpublished_changes": false,
     "public_url": "https://adas-kitchen-5.sites.example.test",
-    "published_at": "2026-12-23T08:16:40.520374+00:00",
+    "published_at": "2026-12-23T10:19:42.922364+00:00",
     "plan_lapse": null,
     "suspended_at": null,
     "suspended_reason": null,
-    "created_at": "2026-12-23T08:16:40.082146+00:00",
-    "updated_at": "2026-12-23T08:16:40.205315+00:00"
+    "created_at": "2026-12-23T10:19:42.649673+00:00",
+    "updated_at": "2026-12-23T10:19:42.681653+00:00"
   },
   "quality_check": {
     "status": "not_run",
@@ -1755,7 +1757,7 @@ HTTP 200
 *Live capture `60-publish-cross-tenant.json`*
 
 ```
-POST /api/v1/sites/f5524762-6f3d-46aa-9b74-089f97a658a6/publish
+POST /api/v1/sites/2553324b-1b45-48a7-9934-f8637d317dcd/publish
 Cookie: access_token=<placeholder-jwt>
 
 HTTP 404
@@ -1770,6 +1772,37 @@ HTTP 404
 The other answers of this route are unchanged: `409 draft_changed` (the draft moved during the check: tell the owner and let them
 publish again, do not retry silently), `409 no_draft_version`, `403 site_suspended`, `422 brand_not_allowed`, `422 invalid_spec`,
 `429 rate_limited` and `429 publish_limit_reached` (both with `retry_after_seconds`).
+
+### Publishing a chat-built site: what it writes, and the one error nobody on the owner's side can fix
+
+**Publishing writes a new version.** A chat-built site is published pinned to the parts runtime (the shared script that
+makes the site's contact form, cart and the like work) that is current at that moment, and the pin lives on the version. So
+when the draft does not already carry that pin, `publish` saves a copy of the draft as a **new system version (note
+"Published")** and makes it both the draft head and the published one. In `55` and `59` the project had one version (1)
+and the answer says `draft_version_no: 2` and `published_version_no: 2`: **expect the number to go up by one on the first
+publish, and do not treat the new version as an edit by the owner** (`author_type` is `system`). A second publish of the same
+draft changes nothing. After the runtime is updated on the server, the next publish writes one more such version.
+
+*Live capture `61-publish-parts-runtime-unavailable.json`*
+
+```
+POST /api/v1/sites/9b2c7d56-db39-47a7-8ef0-27883c4f75b7/publish
+Cookie: access_token=<placeholder-jwt>
+
+HTTP 503
+{
+  "code": "parts_runtime_unavailable",
+  "message": "Publishing is unavailable right now. Please try again later."
+}
+```
+
+> A deployed environment (`ENVIRONMENT=production`) with no `SITE_PARTS_HASH` whose renderer cannot be reached (a real refused connection), so the API cannot tell which parts runtime to pin on the published site. It refuses and publishes nothing, rather than pin a site to a runtime nobody confirmed. The answer carries no `retryable` flag and no `Retry-After`. Not the owner's doing: the operator fixes it.
+
+`503 parts_runtime_unavailable`: the server could not find out which runtime to pin, so it published nothing and changed
+nothing (`has_unpublished_changes` is as it was). The owner cannot fix it and retrying at once will not help; it clears when
+the platform's renderer is reachable again, usually within a minute. **Show "Publishing is unavailable right now. Please
+try again later." (the message as sent), keep Publish enabled, and do not tell the owner their site is broken.** It has no
+`retryable` or `Retry-After`, unlike `qa_unavailable`; do not auto-retry in a loop, let the owner press the button again.
 
 ## 5. Watching a job: SSE first, polling as the fallback
 
@@ -1809,10 +1842,12 @@ Rules:
 * After `done`: the assistant reply is stored as a message. Refetch `GET /threads/{id}/messages` rather than trusting
   the text you accumulated.
 
-**The engine is a stub until stream S3 lands.** The shipped default runner ends every job with
+**`engine_unavailable` is the outcome of a job whose engine could not be started** (the job queue is unreachable), not the
+normal path: the real engine (stream S3) is the shipped default and answers jobs through the queue. The job ends with
 `{"type":"error","code":"engine_unavailable","message":"The website builder is not available yet."}` (fixture
-`22-job-events-engine-unavailable.json`) and the job is `failed` with the same code. Build the failure UI for it now; it
-is also what a real outage looks like. The success-path captures (`21-job-events-build.json`, `19-job-succeeded.json`, ...)
+`22-job-events-engine-unavailable.json`) and is `failed` with the same code, at no cost to the customer. Build the failure
+UI for it; it is what an outage of the queue looks like. (The captures `20`, `20a` and `22` were taken with the test-only
+runner that always ends this way, which produces the same bodies.) The success-path captures (`21-job-events-build.json`, `19-job-succeeded.json`, ...)
 come from a **scripted** engine: the event types, ids, ordering, credits arithmetic and saved versions are real, the words
 and sections are not.
 
@@ -2031,7 +2066,7 @@ live capture; the basis is given. Re-run the script (see its docstring) to re-de
 | Projects: create, replay, list, get (`01`, `02`, `03`, `07`, `08`) | **LIVE** | real DB and ledger; the build job was held to show `active_job_id` |
 | Threads and messages: list, create, send, paging (`09` to `13`) | **LIVE (stand-in)** | real DB; the engine that answers is scripted |
 | `job_in_progress`, `site_changed`, `credits_exhausted`, plan limits, validation, rate limit (`04`, `05`, `06`, `14` to `17`, `50`) | **LIVE** | real gates. The exhausted allowance and the 0-website plan were set on the capture tenants through the capability override |
-| Job status and failure (`18`, `19`, `20`) | **LIVE (stand-in)** | `19` comes from the scripted engine; `20` is the shipped stub, so it is real for what ships today |
+| Job status and failure (`18`, `19`, `20`) | **LIVE (stand-in)** | `19` comes from the scripted engine; `20` comes from the test-only runner that always ends a job as `engine_unavailable`: the same body the shipped engine's start-up failure produces |
 | Event stream: framing, ids, ordering, `Last-Event-ID` reconnect, terminal close (`21`, `22`, `23`, `24`) | **LIVE (stand-in)** | real Redis stream and SSE endpoint; the events were emitted by the scripted engine and the stubbed picture job |
 | SSE keep-alive comment and the synthesized closing events after the stream expired | **NOT EXERCISED live** | unit-tested (`tests/site_builder/test_chat_api.py`); a 15 s wait is not captured |
 | `EventSource` with the cookie across the dashboard and API origins | **NOT EXERCISED** | the captures sent the cookie from a script; CORS and credentials need a browser check by S5 |
@@ -2040,7 +2075,7 @@ live capture; the basis is given. Re-run the script (see its docstring) to re-de
 | AI pictures (`24`, `37` to `40`) | **LIVE (stand-in)**, **off by default** | real job, ledger, cap and credit gate; the **picture model and Cloudinary are stubbed**. The OpenAI client has never run against the real service |
 | Credits (`41`, `42`) | **LIVE** | `spent` is measured from the jobs' recorded cost; the scripted engine records a flat 2 credits per job, so the numbers are not what a real build costs |
 | Plan numbers (credits, pictures per month) | the owner's (2026-12-23); **can change**: read them from the API, never hard-code | `app/services/plan_catalog.py`, migration `sb29_site_plan_allowances` |
-| Publish with the quality check (`55` to `60`) | **LIVE (stand-in worker)** | the real route, gate client, signing, mapping and tenant check; **the QA worker is a local stub** serving the luran-sites worker's own reports for bundle sites with a deliberate defect (a CSP violation, an overflow, an unfilled picture spot). **Not exercised: the real worker rendering the real renderer's draft through our signed preview link** (a luran-sites run on the QA VM), and a finding the worker has never produced |
+| Publish with the quality check (`55` to `61`) | **LIVE (stand-in worker)** | the real route, gate client, signing, mapping and tenant check; **the QA worker is a local stub** serving the luran-sites worker's own reports for bundle sites with a deliberate defect (a CSP violation, an overflow, an unfilled picture spot). **Not exercised: the real worker rendering the real renderer's draft through our signed preview link** (a luran-sites run on the QA VM), and a finding the worker has never produced |
 | The `qa_unavailable` timeout path (a worker that accepts and never answers, up to about 100 s) | **NOT EXERCISED live** | unit-tested with an `httpx.MockTransport` (`tests/site_builder/test_qa_client.py`, `test_bundle_qa_gate.py`); capture `58` is a refused connection |
 | Preview token flow (`52` to `54`) | **LIVE (stand-in)** | real route, gates and signing with a throwaway key on a fake domain; the token is redacted. **Whether the renderer shows the page, and the bridge refresh, are not exercised** (stream S2) |
 | `pages` on the project payload (`07`, `08`, `26`) | **LIVE** | read from the saved head bundle; the scripted engine's two pages |

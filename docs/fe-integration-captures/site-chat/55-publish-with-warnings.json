@@ -3,7 +3,7 @@
   "note": "The QA worker is a LOCAL STUB serving a report copied unchanged from luran-sites `docs/evidence/bundle-qa/seeded-unfilled-slot.json` (the real worker's own output for a bundle site with a deliberate defect). Everything else is the shipped API and the real `HttpQaGate` over a real HTTP socket. One warning (an empty picture spot), no errors: the site goes live and the warning rides along.",
   "request": {
     "method": "POST",
-    "path": "/api/v1/sites/0d4bae53-b574-433b-bfdf-22a071d58a9c/publish",
+    "path": "/api/v1/sites/2caac30b-1615-4496-94a5-8c0fee4b02d1/publish",
     "headers": {
       "Cookie": "access_token=<placeholder-jwt>"
     }
@@ -12,23 +12,23 @@
     "status": 200,
     "body": {
       "data": {
-        "id": "0d4bae53-b574-433b-bfdf-22a071d58a9c",
+        "id": "2caac30b-1615-4496-94a5-8c0fee4b02d1",
         "name": "Ada's Kitchen",
         "slug": "adas-kitchen",
         "status": "published",
         "blueprint": null,
-        "draft_version_id": "9c9ba389-eccf-4880-94bc-93d303a7cc0f",
-        "draft_version_no": 1,
-        "published_version_id": "9c9ba389-eccf-4880-94bc-93d303a7cc0f",
-        "published_version_no": 1,
+        "draft_version_id": "1a6d2d39-7d8d-4872-8139-5f09b056791c",
+        "draft_version_no": 2,
+        "published_version_id": "1a6d2d39-7d8d-4872-8139-5f09b056791c",
+        "published_version_no": 2,
         "has_unpublished_changes": false,
         "public_url": "https://adas-kitchen.sites.example.test",
-        "published_at": "2026-12-23T08:16:37.614540+00:00",
+        "published_at": "2026-12-23T10:19:40.468001+00:00",
         "plan_lapse": null,
         "suspended_at": null,
         "suspended_reason": null,
-        "created_at": "2026-12-23T08:16:37.219097+00:00",
-        "updated_at": "2026-12-23T08:16:37.282125+00:00"
+        "created_at": "2026-12-23T10:19:40.073986+00:00",
+        "updated_at": "2026-12-23T10:19:40.215812+00:00"
       },
       "quality_check": {
         "status": "passed",

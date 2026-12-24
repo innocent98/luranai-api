@@ -12,11 +12,16 @@ port (uvicorn in a thread) and is driven over real HTTP.
 
 WHAT IS REAL AND WHAT IS NOT (every capture says which in its `note`):
 * routing, auth, the database, the ledger, Redis streams and the SSE endpoint are the real code;
-* the generation ENGINE (stream S3) does not exist yet. Two stand-ins are installed through the
-  `JobRunner` seam: `HoldingRunner` (accepts a job and never finishes it, to capture "in progress")
-  and `ScriptedRunner` (plays the contract's events and saves a real bundle version through the real
-  storage; its text and sections are scripted, not model output). The shipped default,
-  `UnavailableRunner`, is captured too (`engine_unavailable`).
+* the generation ENGINE (stream S3, now the shipped default) needs a model and a queue worker, and this run has
+  neither. Stand-ins are installed through the `JobRunner` seam: `HoldingRunner` (accepts a job and never
+  finishes it, to capture "in progress") and `ScriptedRunner` (plays the contract's events and saves a real
+  bundle version through the real storage; its text and sections are scripted, not model output). The
+  test-only `UnavailableRunner` is installed for the `engine_unavailable` captures (the outcome of a job
+  whose engine could not be started). Several `note` strings below still say "stream S3 is not built yet":
+  they predate its merge and are kept so the committed captures stay exactly what this script writes.
+* the run is isolated from whatever environment was sourced (`scripts/_capture_local.py`): it forces
+  `ENVIRONMENT=test`, a placeholder `SITE_PARTS_HASH`, and no renderer URL, so it behaves the same from a
+  staging env file and can never call a real renderer.
 * Cloudinary and the image model are stubbed (`stub: true` in the notes): no network call is made.
 * the plan numbers and credit prices are the ones in `plan_catalog.py` (the owner's, 2026-12-23).
 """
@@ -40,6 +45,8 @@ import httpx
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+from scripts._capture_local import isolate  # noqa: E402
+
 OUT = ROOT / "docs" / "fe-integration-captures" / "site-chat"
 P = "/api/v1/projects"
 COOKIE_PLACEHOLDER = "access_token=<placeholder-jwt>"
@@ -67,7 +74,7 @@ def main() -> None:
     from app.site_builder import ledger
     from app.site_builder.chat import events, images
     from app.site_builder.chat.images import GeneratedImage
-    from app.site_builder.chat.runner import set_runner
+    from app.site_builder.chat.runner import UnavailableRunner, set_runner
     from app.site_builder.chat.sink import sink_for
     from app.site_builder.service import SiteService
     from app.utils.cloudinary_client import cloudinary_manager
@@ -75,6 +82,8 @@ def main() -> None:
     from tests.site_builder.bundle_helpers import bundle as make_bundle
 
     assert os.environ.get("REDIS_URL", "").startswith("redis://localhost"), "local Redis only"
+    for change in isolate(settings):
+        print("note:", change, flush=True)
     settings.SITE_BUILDER_ENABLED = True
     settings.SITES_BASE_DOMAIN = "sites.example.test"  # a fake domain: nothing is fetched
     from cryptography.hazmat.primitives import serialization
@@ -724,8 +733,11 @@ def main() -> None:
         note="This tenant's plan was set to 0 websites for the capture.",
     )
 
-    # --- 8. the shipped default engine ----------------------------------------------------------------
-    set_runner(None)
+    # --- 8. an engine that is not available -------------------------------------------------------------
+    # The shipped default is now the real engine (stream S3): its jobs go to the Site Builder queue, which
+    # no worker serves in this run, so they would sit `queued` and the events stream below would never end.
+    # The test-only `UnavailableRunner` is installed on purpose instead.
+    set_runner(UnavailableRunner())
     r = cap(
         "20a-create-project-engine-unavailable",
         "POST",

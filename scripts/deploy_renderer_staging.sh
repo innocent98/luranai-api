@@ -9,8 +9,10 @@
 #   scripts/deploy_renderer_staging.sh --rollback                                   back to the image that ran before the last deploy
 #   scripts/deploy_renderer_staging.sh --stop                                       stop the renderer (visitors then get 502 from nginx; the API is unaffected)
 #   scripts/deploy_renderer_staging.sh --status                                     what is running, its health, and the two network checks
-#   scripts/deploy_renderer_staging.sh --attach-if-exists                           re-attach the API to the renderer network. CD will run this after every staging deploy once cd.yml
-#                                                                                   reaches main (workflow_run uses main's copy); until then run it by hand after each staging deploy
+#   scripts/deploy_renderer_staging.sh --attach-if-exists                           repair command: put the API (and a running renderer) on the private link if either is off it. Normally
+#                                                                                   NOT NEEDED: docker-compose.prod.yml declares the link on the api service, so every recreate of the API
+#                                                                                   keeps it. Needed once, after the first API deploy that carries that file, to move a renderer that was
+#                                                                                   started on the old hand-made network (CD runs it after each staging deploy once cd.yml reaches main)
 #
 # What a deploy does, in order (each step stops the script on failure, and a failed start rolls back by itself):
 #   1. guards: this is the luran_staging project; the files and the three settings it derives from .env are present and well formed
@@ -20,18 +22,21 @@
 #      https origins of the dashboard) -> PREVIEW_FRAME_ANCESTORS. Only one of the two is a refusal; neither is how it ran before. The public key
 #      is checked against the private key the running API signs with (a mismatch would fail every preview). No key is ever printed.
 #   3. gets the image (already loaded, or `docker pull`), records the image that is running now for --rollback
-#   4. makes sure the private network exists with only the API on it, then `up -d --no-deps renderer`: only the renderer is touched,
+#   4. checks the private link has only the API (and the renderer) on it, then `up -d --no-deps renderer`: only the renderer is touched,
 #      never the API, worker or databases. The renderer is internet-facing, so it is NOT on the stack's default network (redis and
-#      qdrant have no password there): it shares luran_staging_renderer_net with the API and nothing else.
-#   5. waits for the image's own health check, then proves both network paths from inside the stack
-#      (API -> renderer health; renderer -> API with its key: a 401 means the key does not match SITE_RENDERER_KEYS)
+#      qdrant have no password there): it shares luran_staging_renderer_link with the API and nothing else. Compose creates and owns that
+#      network (docker-compose.prod.yml); this script never creates it by hand, because compose refuses a network it did not create.
+#   5. waits for the image's own health check, then proves the wiring from inside the stack: API -> renderer health; renderer -> API with
+#      its key (a 401 means the key does not match SITE_RENDERER_KEYS); and API -> the renderer's parts runtime manifest, the value a
+#      publish of a chat-built site pins (SITE_PARTS_HASH is not needed; if it is set it wins, and the check says so when it differs)
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 PROJECT_EXPECTED="luran_staging"
 NAME="${PROJECT_EXPECTED}_renderer"
 API="${PROJECT_EXPECTED}_api"
-NET="${PROJECT_EXPECTED}_renderer_net"
+NET="${PROJECT_EXPECTED}_renderer_link"          # declared by docker-compose.prod.yml (compose owns it)
+LEGACY_NET="${PROJECT_EXPECTED}_renderer_net"    # made by hand by older versions of this script; removed once empty
 PREV_FILE=".renderer-previous-image"
 ENV_FILE=".env"
 RENDERER_ENV=".env.renderer"
@@ -166,20 +171,62 @@ fetch(process.env.LURAN_API_BASE+'/public/sites/by-host?host=network-check.inval
     401)     say "  FAIL  renderer -> API: 401, the renderer's key is not in SITE_RENDERER_KEYS on the API (API not redeployed with the new env?)"; rc=1;;
     *)       say "  FAIL  renderer -> API: $code"; rc=1;;
   esac
+  parts_check || rc=1
   return "$rc"
 }
 
-# The renderer's private network (docker-compose.renderer.yml declares it external). A plain bridge (the published loopback port needs
-# one), shared with the API under the alias `api` and with nothing else: the script FAILS if any other container is on it, because a
+# Run inside the API container: what the API itself would pin on a publish. Prints two lines, never a secret.
+PARTS_CHECK_PY='# PARTS_CHECK
+from app.core.config import settings
+from app.site_builder import parts_runtime as p
+print("override=" + ((settings.SITE_PARTS_HASH or "").strip() or "-"))
+print("seen=" + (p.renderer_hash() or "-"))'
+
+# The parts runtime the API would pin (what a publish of a chat-built site needs), against the one the renderer image really serves.
+parts_check() {
+  local out override seen own
+  own="$(docker exec "$NAME" node -e "console.log(require('/app/public/parts/manifest.json').current)" 2>/dev/null || echo ERR)"
+  out="$(docker exec "$API" python -c "$PARTS_CHECK_PY" 2>/dev/null || true)"
+  override="$(printf '%s\n' "$out" | sed -n 's/^override=//p')"; seen="$(printf '%s\n' "$out" | sed -n 's/^seen=//p')"
+  if [ -z "$override$seen" ]; then
+    say "  WARN  could not ask $API which parts runtime it would pin (an API image older than the renderer-manifest lookup?): SITE_PARTS_HASH decides there"
+    return 0
+  fi
+  if [ "$seen" = "-" ]; then
+    say "  FAIL  API -> renderer parts manifest: the API cannot read it, so publishing a chat-built site answers 503 parts_runtime_unavailable (unless SITE_PARTS_HASH is set)"
+    return 1
+  fi
+  case "$own" in [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;; *)
+    say "  FAIL  the renderer image has no readable parts manifest ($own)"; return 1;; esac
+  if [ "$seen" != "$own" ]; then
+    say "  FAIL  API reads parts runtime $seen from the renderer, but the renderer image says $own"
+    return 1
+  fi
+  say "  ok    API -> renderer parts manifest: $seen (the runtime a publish pins; no SITE_PARTS_HASH needed)"
+  if [ "$override" != "-" ]; then
+    if [ "$override" = "$own" ]; then
+      say "  note  SITE_PARTS_HASH=$override is set in the API env: it wins over the renderer. Remove it from the staging env and the API follows the renderer by itself"
+    else
+      say "  WARN  SITE_PARTS_HASH=$override is set in the API env and wins over the renderer, which serves $own: new publishes pin $override. Remove SITE_PARTS_HASH from the staging env"
+    fi
+  fi
+  return 0
+}
+
+# The renderer's private link ($NET). docker-compose.prod.yml declares it on the `api` service and docker-compose.renderer.yml puts the
+# renderer on it, so COMPOSE creates it, owns it, and re-joins the API to it on every recreate: there is nothing to re-attach. It is a
+# plain bridge shared with the API (alias `api`) and nothing else, and this function FAILS if any other container is on it, because a
 # hand-run `docker network connect` of redis or qdrant would undo the isolation without any DNS name changing.
-# `docker network connect` attaches a RUNNING container without restarting it; compose recreating the API (every CD deploy) drops the
-# attachment, which is why CD runs `--attach-if-exists` after each staging deploy.
-ensure_network() { # ensure_network [--if-exists]
+# This function never creates the network (compose refuses one it did not create, which would break every CD deploy) and never
+# disconnects anything. What it repairs, each by `docker network connect` (no restart):
+#   - the API is off the link: the running API was created before docker-compose.prod.yml declared the link;
+#   - a renderer is running, but only on the old hand-made network $LEGACY_NET: it is added to the link (the next renderer deploy
+#     recreates it on the link alone). That old network is removed only once nothing is on it.
+ensure_network() {
   local members name
   if ! docker network inspect "$NET" >/dev/null 2>&1; then
-    [ "${1:-}" = "--if-exists" ] && { say "network $NET: does not exist yet, nothing to attach"; return 0; }
-    docker network create --driver bridge --label luran.purpose=renderer "$NET" >/dev/null
-    say "  network $NET: created"
+    say "  network $NET: does not exist yet (compose creates it with the API stack or the renderer); nothing to attach"
+    return 0
   fi
   members="$(docker network inspect --format '{{range .Containers}}{{.Name}} {{end}}' "$NET" 2>/dev/null || true)"
   for name in $members; do
@@ -190,8 +237,21 @@ ensure_network() { # ensure_network [--if-exists]
   done
   case " $members " in
     *" $API "*) say "  network $NET: $API attached";;
-    *) docker network connect --alias api "$NET" "$API" >/dev/null; say "  network $NET: attached $API (alias api)";;
+    *) docker network connect --alias api "$NET" "$API" >/dev/null; say "  network $NET: attached $API (alias api; compose does this itself whenever it creates the API)";;
   esac
+  if docker inspect "$NAME" >/dev/null 2>&1; then
+    case " $members " in
+      *" $NAME "*) say "  network $NET: $NAME attached";;
+      *) docker network connect --alias renderer "$NET" "$NAME" >/dev/null; say "  network $NET: attached $NAME (alias renderer; the next renderer deploy puts it on the link alone)";;
+    esac
+  fi
+  if docker network inspect "$LEGACY_NET" >/dev/null 2>&1; then
+    if [ -z "$(docker network inspect --format '{{range .Containers}}{{.Name}} {{end}}' "$LEGACY_NET" 2>/dev/null || true)" ]; then
+      docker network rm "$LEGACY_NET" >/dev/null 2>&1 && say "  network $LEGACY_NET (old, hand-made, empty): removed" || true
+    else
+      say "  network $LEGACY_NET (old, hand-made) still has the renderer on it: it goes when the renderer is next deployed with this script"
+    fi
+  fi
 }
 
 start_image() { # start_image <image>
@@ -206,7 +266,7 @@ case "${1:-}" in
     network_checks || true
     exit 0;;
   --attach-if-exists)
-    guards; ensure_network --if-exists; exit 0;;
+    guards; ensure_network; exit 0;;
   --stop)
     guards; export RENDERER_IMAGE="${RENDERER_IMAGE:-$(current_image)}"; [ -n "$RENDERER_IMAGE" ] || die "no renderer container to stop"
     "${DC[@]}" stop renderer; say "renderer stopped (docker start $NAME to bring it back)"; exit 0;;
@@ -216,8 +276,8 @@ case "${1:-}" in
     say "rolling back to $PREV"
     derive_env; ensure_network; docker image inspect "$PREV" >/dev/null 2>&1 || docker pull "$PREV"
     start_image "$PREV"; wait_healthy || { "${DC[@]}" logs --tail=40 renderer >&2 || true; die "the previous image did not become healthy either"; }
-    network_checks; say "rolled back to $PREV"; exit 0;;
-  ""|-h|--help) sed -n 2,27p "$0"; exit 2;;
+    ensure_network; network_checks; say "rolled back to $PREV"; exit 0;;
+  ""|-h|--help) sed -n '2,/^set -euo pipefail/{/^set -euo pipefail/!p;}' "$0"; exit 2;;
 esac
 
 IMAGE="$1"
@@ -234,9 +294,10 @@ else
 fi
 PREV="$(current_image)"; if [ -n "$PREV" ] && [ "$PREV" != "$IMAGE" ]; then printf '%s\n' "$PREV" > "$PREV_FILE"; say "  previous image recorded for --rollback: $PREV"; fi
 
-say "4. private network, then up -d --no-deps renderer"
+say "4. private link, then up -d --no-deps renderer"
 ensure_network
 start_image "$IMAGE"
+ensure_network
 say "5. waiting for health (up to 2 minutes)"
 if ! wait_healthy; then
   "${DC[@]}" logs --tail=40 renderer >&2 || true

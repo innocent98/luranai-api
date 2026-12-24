@@ -892,6 +892,17 @@ Docs: SOP `docs/sop/renderer_staging_compose.md`; renderer side and owner runboo
 - [ ] Sync the vendored contract so the `form` section type is accepted (`scripts/sync_site_contract.py`)
 - [ ] Production variant (own sites domain, TLS, deploy path)
 
+### Staging deploy automation: three manual steps removed — BUILT 2026-12-23 on `chore/staging-deploy-automation` (off `develop`), PR to `develop`, NOT merged
+Docs: SOP `docs/sop/staging-deploy-automation.md`. No migration, no luran-sites change.
+- [x] No hand-set `SITE_PARTS_HASH`: the API reads the deployed renderer's `/parts/manifest.json` at publish time (before the row lock, cached 60 s); `SITE_PARTS_HASH` stays as a winning override; production fails closed (503 `parts_runtime_unavailable`); pins on published versions untouched; 35 + 9 tests, a real HTTP stand-in for the renderer
+- [x] `app/core/config.py`: malformed `SITE_PARTS_HASH` / `SITE_RENDERER_PARTS_MANIFEST_URL` stop the start; a missing source is logged, not fatal
+- [x] The renderer link is declared on the `api` service in `docker-compose.prod.yml` (`<project>_renderer_link`, compose-owned): any recreate of the API keeps it; only the api and the renderer are on it (checked live with a stand-in project and by `tests/deploy/test_compose_renderer_link.py`)
+- [x] `deploy_renderer_staging.sh`: never creates the network by hand, `--attach-if-exists` is a repair, new wiring check "API to the renderer's parts manifest" (FAIL on none or on disagreement, WARN on a stale `SITE_PARTS_HASH`); 59 stub-docker tests
+- [x] `scripts/capture_site_chat.py` / `capture_site_qa_gate.py`: isolated from the sourced environment (`scripts/_capture_local.py`), `UnavailableRunner` for the engine_unavailable captures (the run no longer hangs at 22); full runs write all captures; publish captures 55 to 61 regenerated from a real run and the FE guide re-derived (a publish now shows version 2; new capture 61)
+- [ ] Owner, once, until `develop` reaches `main`: `scp` the two renderer files, let CD deploy, then `bash scripts/deploy_renderer_staging.sh --attach-if-exists` (SOP Operate section); optional: drop `SITE_PARTS_HASH` from the staging env
+- [ ] Lead: `site_worker` is not on the link, so renderer cache purges (`deliver_site_revalidation`) cannot resolve `renderer` (SOP follow-ups)
+- [ ] luran-sites: a test that pins `/parts/manifest.json` on the renderer host; its runbook still names `luran_staging_renderer_net` and the manual re-attach
+
 
 ## Site Builder, custom domains (Release 1 backend) — BUILT 2026-12-19 on `feature/site-custom-domains` (off `develop`), PR open, NOT merged; edge TLS NOT built
 Docs: SOP `docs/sop/site_builder_custom_domains.md`; TLS decision `docs/sop/site-custom-domains-tls.md` (recommends Caddy on-demand TLS behind the nginx edge for R1, Cloudflare for SaaS later); FE guide `docs/fe-integration-guide-site-domains.md` (59 live captures against a fake DNS zone and fake TLS probe). Migration `sb25_site_custom_domains`. Ships dark with the builder. No renderer change needed.

@@ -35,6 +35,11 @@ case "$1" in
     case "$2" in
       inspect)
         case "$*" in
+          *renderer_net*)  # the old, hand-made network
+            case "$*" in
+              *Containers*) echo "${STUB_LEGACY_MEMBERS:-}"; exit 0;;
+              *) [ "${STUB_LEGACY_EXISTS:-0}" = 1 ] && exit 0 || exit 1;;
+            esac;;
           *Containers*) echo "${STUB_NET_MEMBERS:-}"; exit 0;;
           *) [ "${STUB_NET_EXISTS:-1}" = 1 ] && exit 0 || exit 1;;
         esac;;
@@ -45,10 +50,13 @@ case "$1" in
       *Config.Image*) [ -n "${STUB_RUNNING_IMAGE:-}" ] && echo "$STUB_RUNNING_IMAGE" || exit 1;;
       *Health.Status*) echo "${STUB_HEALTH:-healthy}";;
       *State.Running*) echo true;;
+      *) [ "${STUB_RENDERER_ABSENT:-0}" = 1 ] && exit 1;;
     esac; exit 0;;
   exec)
     case "$*" in
       *PREVIEW_KEYCHECK*) cat > /dev/null; echo "${STUB_KEYCHECK:-match}";;
+      *PARTS_CHECK*) [ "${STUB_PARTS_OLD_API:-0}" = 1 ] && exit 1; printf 'override=%s\nseen=%s\n' "${STUB_PARTS_OVERRIDE:--}" "${STUB_PARTS_SEEN:-74966c6664c9}";;
+      *parts/manifest.json*) echo "${STUB_PARTS_OWN:-74966c6664c9}";;
       *python*) echo "${STUB_API_TO_RENDERER:-200}";;
       *node*) echo "${STUB_RENDERER_TO_API:-404}";;
     esac; exit 0;;
@@ -274,48 +282,148 @@ def test_rollback_redeploys_the_recorded_image_and_nothing_else(tmp_path):
     assert code != 0 and "nothing to roll back" in out
 
 
-def test_a_deploy_creates_the_private_network_and_attaches_only_the_api(tmp_path):
+LINK = "luran_staging_renderer_link"
+OLD = "luran_staging_renderer_net"
+API_ = "luran_staging_api"
+RENDERER_ = "luran_staging_renderer"
+
+
+def test_a_deploy_never_creates_the_network_by_hand_compose_does(tmp_path):
+    """Compose refuses a network it did not create, so a hand-made one would break every CD deploy."""
     root, env, log = stack(tmp_path)
     env["STUB_NET_EXISTS"] = "0"
     code, out = run(root, env, IMAGE)
     assert code == 0, out
-    calls = log.read_text().splitlines()
-    assert any(
-        c.startswith("docker network create") and "luran_staging_renderer_net" in c for c in calls
-    )
-    connects = [c for c in calls if c.startswith("docker network connect")]
-    assert connects == [
-        "docker network connect --alias api luran_staging_renderer_net luran_staging_api"
-    ]
-    # the network exists before the renderer is started on it
-    first_up = next(i for i, c in enumerate(calls) if "up -d --no-deps renderer" in c)
-    assert next(i for i, c in enumerate(calls) if c.startswith("docker network create")) < first_up
+    calls = log.read_text()
+    assert "network create" not in calls and "network disconnect" not in calls
+    assert "up -d --no-deps renderer" in calls
+    assert f"network {LINK}: does not exist yet" in out
 
 
-def test_another_container_on_the_renderer_network_stops_the_deploy(tmp_path):
+def test_a_deploy_attaches_the_api_only_when_it_is_not_already_on_the_link(tmp_path):
     root, env, log = stack(tmp_path)
-    env["STUB_NET_MEMBERS"] = "luran_staging_api luran_staging_redis"
+    env["STUB_NET_MEMBERS"] = f"{API_} {RENDERER_}"  # compose put both there
     code, out = run(root, env, IMAGE)
-    assert (
-        code != 0 and "luran_staging_redis is on luran_staging_renderer_net but must not be" in out
-    )
+    assert code == 0, out
+    assert "network connect" not in log.read_text()
+    root2, env2, log2 = stack(tmp_path / "second")
+    env2["STUB_NET_MEMBERS"] = RENDERER_  # an API created before the compose file declared the link
+    code, out = run(root2, env2, IMAGE)
+    assert code == 0, out
+    connects = [c for c in log2.read_text().splitlines() if c.startswith("docker network connect")]
+    assert connects and set(connects) == {f"docker network connect --alias api {LINK} {API_}"}
+
+
+def test_another_container_on_the_renderer_link_stops_the_deploy(tmp_path):
+    root, env, log = stack(tmp_path)
+    env["STUB_NET_MEMBERS"] = f"{API_} luran_staging_redis"
+    code, out = run(root, env, IMAGE)
+    assert code != 0 and f"luran_staging_redis is on {LINK} but must not be" in out
     assert "up -d --no-deps renderer" not in log.read_text()
 
 
-def test_attach_if_exists_is_a_noop_before_the_first_deploy_and_reattaches_afterwards(tmp_path):
+def test_attach_if_exists_is_a_noop_before_the_link_exists_and_repairs_afterwards(tmp_path):
     root, env, log = stack(tmp_path)
     env["STUB_NET_EXISTS"] = "0"
     code, out = run(root, env, "--attach-if-exists")
     assert code == 0 and "does not exist yet" in out
     assert "network connect" not in log.read_text() and "network create" not in log.read_text()
-    env["STUB_NET_EXISTS"] = "1"  # network there, the recreated API is not on it
+    env["STUB_NET_EXISTS"] = "1"  # the link is there; the API and the renderer are not on it
+    code, out = run(root, env, "--attach-if-exists")
+    assert code == 0, out
+    calls = log.read_text()
+    assert f"docker network connect --alias api {LINK} {API_}" in calls
+    assert f"docker network connect --alias renderer {LINK} {RENDERER_}" in calls
+    assert (
+        "up -d" not in calls and "network disconnect" not in calls
+    )  # never starts or detaches anything
+
+
+def test_a_renderer_that_is_not_deployed_is_not_attached(tmp_path):
+    root, env, log = stack(tmp_path)
+    env["STUB_RENDERER_ABSENT"] = "1"
+    code, out = run(root, env, "--attach-if-exists")
+    assert code == 0, out
+    assert "--alias renderer" not in log.read_text()
+
+
+def test_the_old_hand_made_network_goes_only_when_nothing_is_on_it(tmp_path):
+    root, env, log = stack(tmp_path)
+    env["STUB_LEGACY_EXISTS"] = "1"
+    env["STUB_LEGACY_MEMBERS"] = RENDERER_
     code, out = run(root, env, "--attach-if-exists")
     assert code == 0, out
     assert (
-        "docker network connect --alias api luran_staging_renderer_net luran_staging_api"
-        in log.read_text()
+        f"network rm {OLD}" not in log.read_text() and "network disconnect" not in log.read_text()
     )
-    assert "up -d" not in log.read_text()  # never starts anything
+    assert f"{OLD} (old, hand-made) still has the renderer on it" in out
+    env["STUB_LEGACY_MEMBERS"] = ""
+    code, out = run(root, env, "--attach-if-exists")
+    assert code == 0, out
+    assert f"docker network rm {OLD}" in log.read_text()
+    assert "network disconnect" not in log.read_text()  # nothing is ever pulled off a network
+
+
+# --- the parts runtime check ----------------------------------------------------------------------
+
+
+def test_a_deploy_proves_the_api_can_read_the_renderers_parts_runtime(tmp_path):
+    root, env, log = stack(tmp_path)
+    code, out = run(root, env, IMAGE)
+    assert code == 0, out
+    assert "ok    API -> renderer parts manifest: 74966c6664c9" in out
+    assert "SITE_PARTS_HASH" not in out.replace(
+        "no SITE_PARTS_HASH needed", ""
+    )  # no override: silent
+
+
+def test_a_hand_set_override_is_reported_and_a_stale_one_is_a_warning(tmp_path):
+    root, env, _ = stack(tmp_path)
+    env["STUB_PARTS_OVERRIDE"] = "74966c6664c9"
+    code, out = run(root, env, IMAGE)
+    assert code == 0 and "note  SITE_PARTS_HASH=74966c6664c9 is set" in out, out
+    root2, env2, _ = stack(tmp_path / "second")
+    env2["STUB_PARTS_OVERRIDE"] = (
+        "0123456789ab"  # the value set by hand for an older renderer image
+    )
+    code, out = run(root2, env2, IMAGE)
+    assert code == 0 and "WARN  SITE_PARTS_HASH=0123456789ab is set" in out, out
+    assert "which serves 74966c6664c9: new publishes pin 0123456789ab" in out
+
+
+def test_an_api_that_cannot_read_the_manifest_fails_the_wiring_check(tmp_path):
+    root, env, _ = stack(tmp_path)
+    env["STUB_PARTS_SEEN"] = "-"
+    code, out = run(root, env, IMAGE)
+    assert code != 0 and "FAIL  API -> renderer parts manifest" in out
+    assert "503 parts_runtime_unavailable" in out
+
+
+def test_an_api_and_a_renderer_that_disagree_about_the_runtime_fail_the_check(tmp_path):
+    root, env, _ = stack(tmp_path)
+    env["STUB_PARTS_SEEN"] = "0123456789ab"
+    code, out = run(root, env, IMAGE)
+    assert code != 0 and "API reads parts runtime 0123456789ab" in out and "74966c6664c9" in out
+
+
+def test_a_renderer_image_without_a_readable_manifest_fails_the_check(tmp_path):
+    root, env, _ = stack(tmp_path)
+    env["STUB_PARTS_OWN"] = "ERR"
+    code, out = run(root, env, IMAGE)
+    assert code != 0 and "no readable parts manifest" in out
+
+
+def test_an_api_image_that_predates_the_lookup_is_a_warning_not_a_failure(tmp_path):
+    root, env, _ = stack(tmp_path)
+    env["STUB_PARTS_OLD_API"] = "1"
+    code, out = run(root, env, IMAGE)
+    assert code == 0 and "WARN  could not ask luran_staging_api which parts runtime" in out, out
+
+
+def test_status_shows_the_parts_runtime_line(tmp_path):
+    root, env, _ = stack(tmp_path)
+    code, out = run(root, env, "--status")
+    assert code == 0 and "API -> renderer parts manifest: 74966c6664c9" in out
 
 
 @pytest.mark.parametrize(

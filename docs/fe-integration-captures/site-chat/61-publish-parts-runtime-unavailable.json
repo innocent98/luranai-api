@@ -1,0 +1,18 @@
+{
+  "scenario": "61-publish-parts-runtime-unavailable",
+  "note": "A deployed environment (`ENVIRONMENT=production`) with no `SITE_PARTS_HASH` whose renderer cannot be reached (a real refused connection), so the API cannot tell which parts runtime to pin on the published site. It refuses and publishes nothing, rather than pin a site to a runtime nobody confirmed. The answer carries no `retryable` flag and no `Retry-After`. Not the owner's doing: the operator fixes it.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/9b2c7d56-db39-47a7-8ef0-27883c4f75b7/publish",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "response": {
+    "status": 503,
+    "body": {
+      "code": "parts_runtime_unavailable",
+      "message": "Publishing is unavailable right now. Please try again later."
+    }
+  }
+}
