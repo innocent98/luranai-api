@@ -514,15 +514,25 @@ class Settings(BaseSettings):
     # costs ceil(cost_usd / SITE_CREDIT_USD) credits; a failed job costs none). The per-plan monthly
     # allowances are `max_site_credits_per_month`. Set from the model comparison (owner's call).
     SITE_CREDIT_USD: float = 0.01
-    # AI pictures for image slots. OFF until the owner picks a provider and a monthly cap per plan
-    # (`max_site_ai_images_per_month`); while off, the endpoint answers 403 `ai_images_disabled` and the
-    # dashboard hides the button. `SITE_AI_IMAGE_COST_USD` is what one picture is recorded as costing
-    # (the credit price follows from it).
-    SITE_AI_IMAGES_ENABLED: bool = False
+    # AI pictures for image slots. ON by default: a build paints its key pictures (the hero and the main
+    # sections) within the plan's `max_site_ai_images_per_month` and the credit allowance, and the owner can
+    # make or redo one from the editor. Set `SITE_AI_IMAGES_ENABLED=false` to switch it all off (the sites
+    # then show designed fallback art). `SITE_AI_IMAGE_COST_USD` is what one picture is recorded as costing
+    # (the credit price follows from it). The default model is OpenAI `gpt-image-2.6-flare`
+    # (`gpt-image-1` was shut down on 2026-10-23); its price per picture is the output tokens at USD 30 per
+    # million: about USD 0.034 for a medium 1536x1024 picture, so USD 0.04 covers it and the prompt.
+    SITE_AI_IMAGES_ENABLED: bool = True
     SITE_AI_IMAGE_PROVIDER: str = "openai"
-    SITE_AI_IMAGE_MODEL: str = ""
-    SITE_AI_IMAGE_SIZE: str = "1024x1024"
+    SITE_AI_IMAGE_MODEL: str = "gpt-image-2.6-flare"
+    SITE_AI_IMAGE_SIZE: str = "1536x1024"
+    SITE_AI_IMAGE_QUALITY: str = "medium"
     SITE_AI_IMAGE_COST_USD: float = 0.04
+    # Pictures made while a site is built: at most this many (hero first), never more than half of the
+    # plan's monthly pictures (at least one), generated this many at a time.
+    SITE_AI_BUILD_IMAGES_MAX: int = 6
+    SITE_AI_BUILD_IMAGE_WORKERS: int = 3
+    # Stop making pictures once the build has used this much of its time budget (seconds).
+    SITE_AI_BUILD_IMAGES_TIME_BUDGET_S: int = 150
     # Customer uploads into a project (stream S4): one file's size and how many a project may keep.
     SITE_UPLOAD_MAX_MB: int = 10
     SITE_UPLOAD_MAX_PER_PROJECT: int = 100

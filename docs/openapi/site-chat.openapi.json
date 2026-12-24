@@ -71,6 +71,19 @@
             "description": "Images per month on this plan; null = unlimited",
             "title": "Limit"
           },
+          "remaining": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Pictures left this month on this plan (limit - used); null = unlimited.",
+            "title": "Remaining"
+          },
           "used": {
             "title": "Used",
             "type": "integer"

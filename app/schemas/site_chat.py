@@ -383,6 +383,10 @@ class AiImagesOut(_Strict):
     credits_per_image: int | None = Field(
         None, description="Typical cost shown before generating; the real cost is metered."
     )
+    remaining: int | None = Field(
+        None,
+        description="Pictures left this month on this plan (limit - used); null = unlimited.",
+    )
 
 
 class CreditsOut(_Strict):

@@ -1,0 +1,26 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/jobs/<id>/status"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "id": "<job id>",
+        "kind": "generate",
+        "status": "succeeded",
+        "site_id": "<site id>",
+        "thread_id": "<thread id>",
+        "result_version_id": "<uuid>",
+        "result_version_no": 1,
+        "error": null,
+        "duration_ms": 149,
+        "poll_after_ms": null,
+        "created_at": "2026-12-24T15:47:40.680383+00:00",
+        "started_at": "2026-12-24T15:47:41.408995+00:00",
+        "finished_at": "2026-12-24T15:47:41.562691+00:00"
+      }
+    }
+  }
+}

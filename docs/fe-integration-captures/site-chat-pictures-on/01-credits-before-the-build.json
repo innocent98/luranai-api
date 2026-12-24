@@ -1,0 +1,26 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/credits"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "allowance": 1500,
+        "spent": 0,
+        "remaining": 1500,
+        "resets_at": "2027-01-01T00:00:00+00:00",
+        "subscription_tier": "professional",
+        "upgrade_tier": "growth",
+        "ai_images": {
+          "enabled": true,
+          "limit": 50,
+          "used": 0,
+          "credits_per_image": 4,
+          "remaining": 50
+        }
+      }
+    }
+  }
+}

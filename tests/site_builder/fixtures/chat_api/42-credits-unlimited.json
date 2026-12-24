@@ -24,7 +24,8 @@
         "enabled": true,
         "limit": null,
         "used": 3,
-        "credits_per_image": 8
+        "credits_per_image": 8,
+        "remaining": null
       }
     }
   }

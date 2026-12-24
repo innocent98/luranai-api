@@ -1261,10 +1261,10 @@ Fixtures: `33-set-slot.json`, `34-set-slot-alt-required.json`, `35-set-slot-uplo
 ### POST /api/v1/projects/{site_id}/slots/{slot}/generate
 
 *verified live.* Tenant admin. Needs `Idempotency-Key`. Generates a picture with AI into the slot.
-It is a **job** (it takes seconds): follow it exactly like a chat job. **AI pictures are OFF by default**
-(`SITE_AI_IMAGES_ENABLED=false` until the owner chooses a provider and a monthly cap): read `GET /credits` and
+It is a **job** (it takes seconds): follow it exactly like a chat job. **AI pictures are ON by default** (since the
+pictures-on release; the platform switch `SITE_AI_IMAGES_ENABLED` can still turn them off): read `GET /credits` and
 **hide the button when `ai_images.enabled` is false**. The call is still safe to make then: it answers
-`403 ai_images_disabled`. Each picture costs credits (`ai_images.credits_per_image` is the typical cost) and a **failed picture is free**: it stops counting at once, so there is nothing to refund. **Also hide the button when `ai_images.limit` is `0`** (a plan with no pictures, such as Free): the call then answers `403 feature_not_in_plan` (`feature: site_ai_images`).
+`403 ai_images_disabled`. Each picture costs credits (`ai_images.credits_per_image`, **4 credits** at launch; read it, never hard-code) and a **failed picture is free**: it stops counting at once, so there is nothing to refund. **Also hide the button when `ai_images.limit` is `0`** (a plan with no pictures, such as Free) **or `ai_images.remaining` is `0`** (this month's pictures are used up): the call then answers `403 feature_not_in_plan` (`feature: site_ai_images`) or `403 ai_image_limit_reached`. A build also paints pictures by itself: see "Builds paint their key pictures" below.
 
 *Live capture `37-generate-image.json`*
 
@@ -1367,7 +1367,65 @@ cost (`SITE_CREDIT_USD`, set by the owner and changeable), so a full build, a sm
 unlimited plan: never render null as 0**. `ai_images` tells you whether to show the picture button and the plan's
 monthly picture cap (`limit: null` is unlimited).
 
-*Live capture `41-credits.json`*
+*Live capture `site-chat-pictures-on/06-credits-after-the-build.json`* (one scripted build that painted four pictures; stand-in model and picture provider, real app)
+
+```
+GET /api/v1/credits
+
+HTTP 200
+{
+  "data": {
+    "allowance": 1500,
+    "spent": 24,
+    "remaining": 1476,
+    "resets_at": "2027-01-01T00:00:00+00:00",
+    "subscription_tier": "professional",
+    "upgrade_tier": "growth",
+    "ai_images": {
+      "enabled": true,
+      "limit": 50,
+      "used": 4,
+      "credits_per_image": 4,
+      "remaining": 46
+    }
+  }
+}
+```
+
+> `spent` is the build's credits plus 4 per picture. `ai_images.remaining` = `limit - used` (null when `limit` is null).
+> New field since the pictures-on release: **`ai_images.remaining`**. Older captures below this point predate it.
+
+*Live capture `site-chat-pictures-on/09-credits-unlimited-plan.json`*
+
+```
+GET /api/v1/credits
+
+HTTP 200
+{
+  "data": {
+    "allowance": null,
+    "spent": 0,
+    "remaining": null,
+    "resets_at": "2027-01-01T00:00:00+00:00",
+    "subscription_tier": "enterprise",
+    "upgrade_tier": null,
+    "ai_images": {
+      "enabled": true,
+      "limit": null,
+      "used": 0,
+      "credits_per_image": 4,
+      "remaining": null
+    }
+  }
+}
+```
+
+> An Enterprise tenant: `allowance`, `remaining`, `ai_images.limit` and `ai_images.remaining` are null (unlimited).
+
+*Live capture `site-chat-pictures-on/10-credits-pictures-switched-off.json`*: with `SITE_AI_IMAGES_ENABLED=false` the same call
+answers `ai_images.enabled: false` and `credits_per_image: null`. Hide the button.
+
+*Older live capture `41-credits.json`* (taken before the pictures-on release: no `ai_images.remaining` yet, and `enabled` was false by default)
 
 ```
 GET /api/v1/credits
@@ -1394,7 +1452,7 @@ HTTP 200
 
 > After one scripted build, one scripted edit and one stubbed picture.
 
-*Live capture `42-credits-unlimited.json`*
+*Older live capture `42-credits-unlimited.json`* (same: no `remaining`)
 
 ```
 GET /api/v1/credits
@@ -2038,8 +2096,8 @@ spec-era `POST /sites/{id}/generate`, `/edit` and `/ops` are replaced by this AP
 4. **A restore is a new version, not a rewind.** Say "Restored as version 3" and keep the old entries in the list.
 5. **One thing at a time.** While a job runs, the composer, restore and slot controls are disabled with an explanation, and
    a second tab shows the same running job (from `active_job_id`).
-6. **Unfilled picture slots warn at publish** (a neutral pattern shows meanwhile). Offer "add a picture" next to the warning.
-7. **The AI picture button follows `GET /credits` `ai_images.enabled`.** Hidden when false, never a dead button.
+6. **Unfilled picture slots warn at publish** (designed artwork shows meanwhile, never an empty box). Offer "add a picture" next to the warning.
+7. **The AI picture button follows `GET /credits` `ai_images.enabled`, `limit` and `remaining`.** Hidden when disabled, `limit` is 0 or `remaining` is 0, never a dead button; show `credits_per_image` beside it.
 8. **Secrets never go in chat.** Say so under the composer.
 9. **A failed job is free.** Say "Nothing was charged" in the failure message when the job failed.
 10. **Publish waits for a quality check: 5 to 20 seconds, up to about 100.** Show progress on the Publish button for the whole
@@ -2053,6 +2111,51 @@ spec-era `POST /sites/{id}/generate`, `/edit` and `/ops` are replaced by this AP
 13. **Warnings arrive with a success.** After a 200, show `quality_check.findings` next to "Your site is live" (for example
     "A picture spot has no photo yet"; offer "Add a photo"). Show `not_verified` in a "what we did not check" fold-out. When
     `status` is `not_run`, say nothing about a check.
+
+
+## Builds paint their key pictures (pictures on)
+
+*verified live (stand-in model and picture provider; the real OpenAI image call was not exercised).* Captures:
+`docs/fe-integration-captures/site-chat-pictures-on/` (`01` to `10`), written by `tests/site_builder/capture_site_pictures.py`.
+
+**What it is, in the owner's terms.** When Luran builds a website it now also paints the main pictures (the hero first, then the
+main sections), so the first thing the owner sees is a site with real pictures, not boxes. There is **no new endpoint and no new
+event**: the pictures are made inside the build job, before its first version is saved, so they arrive inside the one
+`version_saved` of the build (capture `03`). The build simply takes up to about a minute longer.
+
+**What the FE sees.**
+
+| Where | What changes |
+|---|---|
+| `GET /projects/{id}/slots` after a build | slots the build painted come back `source.kind: "generated"` with a real `url` (capture `05`). A slot that could not be painted stays `kind: "none"`, `url: null` (capture `07`) |
+| `GET /credits` | `spent` includes the pictures (4 credits each at launch); `ai_images.used` counts them; **new `ai_images.remaining`** (captures `01`, `06`) |
+| `credits` event at the end of a build | its `spent` already includes the pictures (capture `03`) |
+
+**How many.** At most 6 per build, never more than half of the plan's monthly pictures (at least one), only what the monthly
+pictures and the credit allowance still cover, and only in slots that are empty (an upload or an Offerings photo the owner chose
+is never replaced). Slots that would show a **person or a brand mark** (team, founder, avatar, testimonial, logo) are never painted:
+Luran does not invent faces. These keep designed artwork until the owner uploads a real photo.
+
+**Never a broken or empty box.** A slot with no picture (not painted, plan with no pictures, allowance spent, provider down) is
+drawn by the renderer as **designed gradient artwork**, not a grey box. The QA gate still reports it as an unfilled slot
+(`QA_UNFILLED_IMAGE_SLOT`, a warning that never blocks publishing), so the publish dialog's "add pictures" nudge stays.
+
+**UX consequences the FE must surface (write these as UI, not as trivia).**
+
+1. **Show the price.** Next to every "Make one for me" button show `credits_per_image` and the pictures left
+   (`remaining`), e.g. "Each AI picture costs 4 credits. 46 pictures left this month." Never hard-code 4.
+2. **Say the build included pictures.** After a build, the credits line goes down by more than the text alone used; a short
+   "Includes N pictures" next to the cost avoids a surprise. Count the `generated` slots in `GET .../slots` for N.
+3. **A failed or missing picture costs nothing.** If the provider is down the build still succeeds with empty slots (capture
+   `07`, `08`: `used` and `spent` did not move for the pictures). Do not show an error; offer "Make one for me" per slot.
+4. **A Free plan paints nothing.** `ai_images.limit` is `0`: no cost line, no button, only upload and "From my offerings".
+5. **People slots stay empty on purpose.** Say "Add a real photo" there, not "Make one for me" failed.
+
+**Error shapes** are unchanged: a picture request still answers `403 ai_images_disabled`, `403 ai_image_limit_reached`,
+`403 feature_not_in_plan` or `402 credits_exhausted` (captures `38` to `40`). A build never fails because of its pictures.
+
+**Not exercised live:** the real OpenAI call (model `gpt-image-2.6-flare`, 1536x1024, medium) and Cloudinary storage (the
+`url` in the captures is a fake of the right shape); a build that runs out of time budget before the pictures (unit-tested).
 
 ## 11. Verification table
 
@@ -2072,7 +2175,8 @@ live capture; the basis is given. Re-run the script (see its docstring) to re-de
 | `EventSource` with the cookie across the dashboard and API origins | **NOT EXERCISED** | the captures sent the cookie from a script; CORS and credentials need a browser check by S5 |
 | Versions and restore (`25` to `28`, `48`) | **LIVE (stand-in)** | real storage from stream S1; the versions were written by the scripted engine and a direct slot fill |
 | Slots, uploads, set slot (`29` to `36`, `49`) | **LIVE (stand-in)** | real validation and tenant checks; **Cloudinary is stubbed** (the `url` is shaped like a real one and never fetched). The offering success path and cross-tenant refs are unit-tested only |
-| AI pictures (`24`, `37` to `40`) | **LIVE (stand-in)**, **off by default** | real job, ledger, cap and credit gate; the **picture model and Cloudinary are stubbed**. The OpenAI client has never run against the real service |
+| AI pictures (`24`, `37` to `40`) | **LIVE (stand-in)**, on by default | real job, ledger, cap and credit gate; the **picture model and Cloudinary are stubbed**. The OpenAI client has never run against the real service |
+| Builds paint pictures (`site-chat-pictures-on/01` to `10`) | **LIVE (stand-in)** | real API, real job sink, real engine runner and credits ledger; scripted model, fake picture provider and storage. Not exercised: the real OpenAI call, a build short of time, two builds of one tenant racing for the last pictures (unit-tested) |
 | Credits (`41`, `42`) | **LIVE** | `spent` is measured from the jobs' recorded cost; the scripted engine records a flat 2 credits per job, so the numbers are not what a real build costs |
 | Plan numbers (credits, pictures per month) | the owner's (2026-12-23); **can change**: read them from the API, never hard-code | `app/services/plan_catalog.py`, migration `sb29_site_plan_allowances` |
 | Publish with the quality check (`55` to `61`) | **LIVE (stand-in worker)** | the real route, gate client, signing, mapping and tenant check; **the QA worker is a local stub** serving the luran-sites worker's own reports for bundle sites with a deliberate defect (a CSP violation, an overflow, an unfilled picture spot). **Not exercised: the real worker rendering the real renderer's draft through our signed preview link** (a luran-sites run on the QA VM), and a finding the worker has never produced |

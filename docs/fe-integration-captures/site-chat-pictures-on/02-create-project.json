@@ -1,0 +1,21 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/projects",
+    "body": {
+      "prompt": "A portfolio site for a freelance developer in Lagos."
+    }
+  },
+  "response": {
+    "status": 202,
+    "body": {
+      "data": {
+        "site_id": "<site id>",
+        "thread_id": "<thread id>",
+        "job_id": "<job id>",
+        "message_id": "<uuid>"
+      }
+    }
+  },
+  "note": "The build runs after this answer; the pictures are made inside it, before the first version is saved."
+}

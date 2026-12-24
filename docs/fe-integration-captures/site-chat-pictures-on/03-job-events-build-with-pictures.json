@@ -1,0 +1,133 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/jobs/<id>/events"
+  },
+  "response": {
+    "status": 200,
+    "body": [
+      {
+        "event": "design_direction",
+        "data": {
+          "type": "design_direction",
+          "palette": [
+            "#fffaf5",
+            "#1c1917",
+            "#b4532a",
+            "#f3e5d8"
+          ],
+          "fonts": [
+            "Lora",
+            "Inter"
+          ],
+          "pages": [
+            "/"
+          ],
+          "tone": "warm"
+        }
+      },
+      {
+        "event": "section_ready",
+        "data": {
+          "type": "section_ready",
+          "page": "/",
+          "id": "site-header"
+        }
+      },
+      {
+        "event": "section_ready",
+        "data": {
+          "type": "section_ready",
+          "page": "/",
+          "id": "hero"
+        }
+      },
+      {
+        "event": "section_ready",
+        "data": {
+          "type": "section_ready",
+          "page": "/",
+          "id": "selected"
+        }
+      },
+      {
+        "event": "section_ready",
+        "data": {
+          "type": "section_ready",
+          "page": "/",
+          "id": "about"
+        }
+      },
+      {
+        "event": "section_ready",
+        "data": {
+          "type": "section_ready",
+          "page": "/",
+          "id": "talk"
+        }
+      },
+      {
+        "event": "section_ready",
+        "data": {
+          "type": "section_ready",
+          "page": "/work",
+          "id": "work-intro"
+        }
+      },
+      {
+        "event": "section_ready",
+        "data": {
+          "type": "section_ready",
+          "page": "/work",
+          "id": "work-grid"
+        }
+      },
+      {
+        "event": "section_ready",
+        "data": {
+          "type": "section_ready",
+          "page": "/contact",
+          "id": "contact-form"
+        }
+      },
+      {
+        "event": "section_ready",
+        "data": {
+          "type": "section_ready",
+          "page": "/",
+          "id": "site-footer"
+        }
+      },
+      {
+        "event": "message_delta",
+        "data": {
+          "type": "message_delta",
+          "text": "I built the site."
+        }
+      },
+      {
+        "event": "version_saved",
+        "data": {
+          "type": "version_saved",
+          "version_id": "<uuid>",
+          "number": 1
+        }
+      },
+      {
+        "event": "credits",
+        "data": {
+          "type": "credits",
+          "spent": 24,
+          "remaining": 1476
+        }
+      },
+      {
+        "event": "done",
+        "data": {
+          "type": "done"
+        }
+      }
+    ]
+  },
+  "note": "STAND-IN: the language model is a scripted answer, and the picture provider and Cloudinary are fakes (the real OpenAI image call was not exercised). Everything else is the real app. No new event type: the pictures arrive inside the one `version_saved` of the build."
+}
