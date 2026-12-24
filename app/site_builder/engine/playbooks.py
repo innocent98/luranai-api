@@ -336,6 +336,20 @@ def infer_site_type(*texts: str) -> str:
     return best
 
 
+# What to DRAW (inline SVG, see the guide's "Artwork" section) for each kind of site. The model authors
+# this art itself, so no picture is needed for the page to look finished.
+ART: dict[str, str] = {
+    "restaurant": "draw a bold hero scene or still life in flat shapes (a plate, bowl or cup with steam, leaves, fruit, a table from above), a scalloped or wavy section divider, a repeating food-themed pattern (grains, herbs, tiles) for one band, and a small icon for each dish category or service.",
+    "ecommerce": "draw a hero composition of simple product silhouettes on a soft pedestal or colour block (bags, boxes, bottles, tags), category icons, a 'free delivery / secure checkout / easy returns' icon row (only if true), and a geometric pattern behind the closing band.",
+    "portfolio": "draw an abstract generative hero composition (overlapping circles, lines, arcs, grids) that expresses the person's craft, a signature mark for the header, project-card cover art in matching colours, and fine line dividers.",
+    "agency": "draw a confident abstract hero (layered shapes, gradients, isometric blocks or a network of nodes), one icon per service, a process path (a line with numbered nodes) and a gradient mesh for the closing band.",
+    "organisation": "draw a warm hero illustration of community (a row of simple people shapes, hands, a sun or light rays, a leaf, a roof or arch), a heart or hands icon set for programmes, a gentle wave divider, and a quiet pattern behind the donate or join band.",
+    "event": "draw a bold poster-like hero (big geometric shapes, stage lights, rays, confetti, a ticket), a date badge, one icon per programme item, and a diagonal or zigzag divider.",
+    "landing": "draw a hero product illustration (a stylised screen, card or device made from shapes), one icon per benefit, a simple three-step path, and a gradient band for the closing call to action.",
+    "general": "draw a hero illustration that fits the business (simple flat shapes in the palette), one icon per service or value, a wave or curve divider between contrasting sections, and a pattern behind the closing band.",
+}
+
+
 def playbook_text(site_type: str | None) -> str:
     """The playbook as it is added to the build's user message."""
     pb = playbook(site_type)
@@ -350,4 +364,5 @@ def playbook_text(site_type: str | None) -> str:
             "Pages worth adding when the facts can fill them: " + ", ".join(pb.pages) + "."
         )
     lines.append(f"Layout: {pb.layout}")
+    lines.append("Artwork: " + ART.get(pb.key, ART[GENERAL]))
     return "\n".join(lines)

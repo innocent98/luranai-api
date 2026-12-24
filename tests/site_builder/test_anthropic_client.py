@@ -106,7 +106,7 @@ def test_system_messages_move_to_the_system_parameter():
 def test_no_system_message_omits_the_parameter_and_thinking_is_never_requested():
     client, fake = _client(_tool_response({"ok": True}))
     client.complete(
-        model="claude-sonnet-5-5",
+        model="claude-haiku-5-5",
         messages=[{"role": "user", "content": "hi"}],
         response_format=strict_response_format(0),
         reasoning_effort="high",
@@ -201,13 +201,33 @@ def test_the_tool_name_is_made_safe():
     assert fake.calls[0]["tools"][0]["name"] == "my_spec_"
 
 
+@pytest.mark.parametrize(
+    "model", ["claude-sonnet-5-6", "claude-sonnet-5-5", "claude-opus-5-5", "claude-fable-5-2"]
+)
+def test_models_known_to_refuse_a_forced_tool_are_asked_with_auto_straight_away(model):
+    client, fake = _client(_tool_response({"ok": True}))
+    out = client.complete(
+        model=model,
+        messages=[{"role": "user", "content": "hi"}],
+        response_format=strict_response_format(0),
+        reasoning_effort="medium",
+        max_tokens=100,
+    )
+    assert json.loads(out.content) == {"ok": True}
+    assert len(fake.calls) == 1  # no rejected request to pay for first
+    assert fake.calls[0]["tool_choice"] == {"type": "auto"}
+    assert "calling the `site_spec` tool" in fake.calls[0]["system"]
+    assert fake.calls[0]["output_config"] == {"effort": "medium"}
+    assert "thinking" not in fake.calls[0] and "temperature" not in fake.calls[0]
+
+
 def test_a_model_that_refuses_a_forced_tool_is_asked_again_with_auto():
     refusal = _status_error(
         anthropic.BadRequestError, 400, 'tool_choice: type "tool" and "any" are not supported'
     )
     client, fake = _client([refusal, _tool_response({"ok": True})])
     out = client.complete(
-        model="claude-sonnet-5-5",
+        model="claude-haiku-5-5",
         messages=list(MESSAGES),
         response_format=strict_response_format(0),
         reasoning_effort="low",
@@ -224,7 +244,7 @@ def test_a_model_that_refuses_a_forced_tool_is_asked_again_with_auto():
     fake.calls.clear()
     fake.result = _tool_response({"ok": True})
     client.complete(
-        model="claude-sonnet-5-5",
+        model="claude-haiku-5-5",
         messages=list(MESSAGES),
         response_format=strict_response_format(0),
         reasoning_effort="low",
@@ -237,7 +257,7 @@ def test_auto_fallback_without_a_system_message_still_tells_the_model_to_use_the
     refusal = _status_error(anthropic.BadRequestError, 400, "tool_choice not supported")
     client, fake = _client([refusal, _tool_response({"ok": True})])
     client.complete(
-        model="claude-opus-5-5",
+        model="claude-haiku-5-5-b",
         messages=[{"role": "user", "content": "hi"}],
         response_format=strict_response_format(0),
         reasoning_effort="low",
@@ -354,5 +374,12 @@ def test_the_registry_builds_a_real_client_from_settings_with_no_sdk_retries(mon
 def test_claude_models_have_built_in_prices():
     assert price_for("claude-haiku-5-5") == (0.10, 0.50)
     assert price_for("claude-sonnet-5-5") == (2.00, 10.00)
+    assert price_for("claude-sonnet-5-6") == (2.00, 10.00)
     assert price_for("claude-opus-5-5") == (4.00, 20.00)
     assert price_for("gpt-6-luna") == (0.10, 0.50)
+
+
+def test_a_full_context_window_is_reported_as_length():
+    from app.site_builder.llm import _ANTHROPIC_STOP_TO_FINISH
+
+    assert _ANTHROPIC_STOP_TO_FINISH["model_context_window_exceeded"] == "length"

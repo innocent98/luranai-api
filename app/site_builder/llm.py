@@ -337,6 +337,9 @@ _TOOL_NAME_RE = re.compile(r"[^a-zA-Z0-9_-]")
 _NO_FORCED_TOOL_CHOICE: set[str] = set()
 # Claude models that rejected `output_config.effort` (asked again without it, once, per process).
 _NO_EFFORT: set[str] = set()
+# Models that answer a forced `tool_choice` with a 400 (Sonnet and Opus 5.5 and later, Fable and Mythos
+# 5.1 and later): ask with `auto` straight away instead of paying a rejected request first.
+_NO_FORCED_TOOL_MODEL = re.compile(r"^claude-(?:(?:sonnet|opus)-5-[5-9]|(?:fable|mythos)-5-[1-9])")
 _ANTHROPIC_EFFORTS = frozenset({"low", "medium", "high", "xhigh", "max"})
 # The Claude 5 family takes `output_config.effort`; an older model is not sent it.
 _EFFORT_MODEL = re.compile(r"^claude-(?:fable|mythos|opus|sonnet|haiku)-5")
@@ -359,6 +362,7 @@ def _rejects_effort(exc: Exception) -> bool:
 
 _ANTHROPIC_STOP_TO_FINISH = {
     "max_tokens": "length",
+    "model_context_window_exceeded": "length",  # Sonnet 5.6 stops here when the context fills
     "tool_use": "stop",
     "end_turn": "stop",
     "stop_sequence": "stop",
@@ -490,7 +494,7 @@ class AnthropicClient:
             tool = _tool_from_response_format(response_format)
             tool_name = tool["name"]
             kwargs["tools"] = [tool]
-            forced = model not in _NO_FORCED_TOOL_CHOICE
+            forced = model not in _NO_FORCED_TOOL_CHOICE and not _NO_FORCED_TOOL_MODEL.match(model)
             self._set_tool_choice(kwargs, tool_name, forced, system)
         started = time.monotonic()
         try:

@@ -101,4 +101,4 @@ What the numbers say:
 - The allowances per plan are Adebayo's numbers in the plan catalog (set 2026-12-23, migration `sb29_site_plan_allowances`; see `docs/sop/site-plan-allowances.md`).
 
 ## Update 2026-12-24 (stream Q3)
-The engine now builds from a site-type playbook with at least six home sections and a `<luran-nav>` header, sends thinking effort to Claude per task (it was ignored before), allows marked sample testimonials that block publishing, and runs one soft improvement call for a thin first answer. Everything about it is in `docs/sop/site-builder-design-quality.md`; the strategy and numbers above describe the engine before that change.
+The engine now builds from a site-type playbook with at least six home sections and a `<luran-nav>` header, sends thinking effort to Claude per task (it was ignored before), runs every task on Sonnet 5.6 (owner decision 2026-12-24) and draws its own SVG artwork, allows marked sample testimonials that block publishing, and runs one soft improvement call for a thin first answer. Everything about it is in `docs/sop/site-builder-design-quality.md`; the strategy and numbers above describe the engine before that change.

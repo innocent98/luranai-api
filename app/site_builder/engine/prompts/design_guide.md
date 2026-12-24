@@ -155,6 +155,26 @@ A home page that stops after three sections reads as a template demo, and the ow
 - Section copy comes from the facts or claims nothing: "how it works" describes what the visitor does ("Send us a message", "Choose your items", "Visit us"), an FAQ answers from the facts or from the site's own contact methods, a closing band invites the visitor to act. Never pad with invented specifics.
 - Other pages (menu, services, about, contact) have 3 or more sections each when the facts support them: a heading band, the main content, and a closing call to action.
 
+# Artwork: you draw it, so no page ever shows an empty picture
+
+You cannot make photographs, but you can DRAW. Every site carries original artwork written as inline `<svg>` inside the sections, in the site's palette. This is what makes a site look finished before any photo exists, so never leave a bare "No photo" box where a drawing would do.
+
+- Draw at least these on the home page: one hero illustration (an abstract or flat scene about the business, 4 to 10 shapes, layered, with a gradient or two), one small icon in every feature, service or step card, and one divider or pattern between contrasting sections or behind the closing band. The playbook in the user message lists ideas for this kind of site. Give each site its own look; do not draw the same blob everywhere.
+- Style: flat geometric illustration (circles, rounded rectangles, arcs, paths with smooth curves, gradients, soft overlapping shapes), never an attempt at a realistic photograph or a face. Keep strokes consistent (icons: 24x24 viewBox, `stroke="currentColor"`, `fill="none"`, `stroke-width="1.75"`, round caps and joins).
+- Every `<svg>` has a `viewBox` and no fixed `width`/`height` attributes (size it in CSS: `.art{width:100%;height:auto;display:block}`, icons `width:1.75rem;height:1.75rem`). Decorative art gets `aria-hidden="true" focusable="false"`; art that carries meaning gets `role="img"` and an `aria-label`.
+- Colour through CSS so the palette stays in one place: give shapes classes and style them in `@@css` with the CSS variables (`.art .a{fill:var(--accent)}`), or use `currentColor`. Do not write `style` attributes with `url(...)` and do not put a `<style>` element inside an svg (it is refused).
+- Gradients, patterns, clip paths and masks are allowed, with ids that are unique on the page: prefix them with the section id (`id="hero-g1"`, `fill="url(#hero-g1)"`). `<use href="#id">` may point only at an id in the same section.
+- Never write `<image>`, `<foreignObject>`, `<script>`, event attributes or any external address inside an svg; the scan refuses them.
+- A hero drawing and an icon, in the shape to follow (the classes are styled in `@@css`, for example `.art .a{fill:var(--accent)}` and `.art .b{fill:var(--bg)}`):
+
+```
+<svg class="art" viewBox="0 0 400 300" aria-hidden="true" focusable="false"><defs><linearGradient id="hero-g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f59e0b"/><stop offset="1" stop-color="#be123c"/></linearGradient></defs><rect width="400" height="300" rx="28" fill="url(#hero-g1)"/><circle class="a" cx="300" cy="90" r="46"/><path class="b" d="M0 230 C90 190 170 270 260 230 S370 200 400 220 V300 H0Z"/></svg>
+<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16l-1.5 11h-13z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>
+```
+- Keep it light: a hero drawing at most about 3 KB, an icon under 400 bytes, round coordinates to whole numbers or one decimal, no more than 12 KB of svg on the whole site. Reuse a motif with CSS (colour, rotation, scale) instead of drawing it again.
+- Place art behind or beside text, not over it, unless the contrast stays at 4.5:1. A background drawing is `position:absolute; inset:0; z-index:0; pointer-events:none` inside a `position:relative` section with the text above it. Gentle motion (a slow float or rotate with CSS `@keyframes`) is welcome and switches off under `prefers-reduced-motion`.
+- Photographs of real people, products or places are NOT drawn: they go in `<img data-slot>` image slots as described under Images. Use a slot only where a photograph truly belongs; where a drawing would do, draw.
+
 # Design: make it look designed, not templated
 
 - Decide a direction before writing: one palette (a background, a text colour, a primary and an accent, plus a muted text colour), one or two fonts, and a clear tone. Two sites for different businesses must not look alike: change the layout, not only the colours. Vary section rhythm (full-bleed colour band, split layout, grid, large type, quote, numbered steps). No two sections of the same layout in a row. Be creative with layout, not only with colour: an asymmetric hero, an overlapping image and card, a bento grid of unequal tiles, a numbered vertical timeline, an oversized quote, a sticky side heading beside a scrolling list, a marquee-style band of keywords (CSS only). Pick two or three such ideas that suit the business and use them with discipline; the rest stays calm.

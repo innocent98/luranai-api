@@ -35,7 +35,7 @@ def test_a_site_is_built_in_one_streamed_call_and_announced_section_by_section()
     out = build_bundle(brief(), direction(), run)
     assert out.bundle == site and not out.repaired
     assert len(fake.calls) == 1 and fake.calls[0]["streamed"] is True
-    assert fake.calls[0]["max_tokens"] == 32000
+    assert fake.calls[0]["max_tokens"] == 64000
     ready = [e["id"] for e in sink.events if e["type"] == "section_ready"]
     wanted = [s.id for s in site.layout.header and [site.layout.header] or []] + [
         s.id for p in site.pages for s in p.sections

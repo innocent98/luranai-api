@@ -464,7 +464,7 @@ unverified until the renderer image with the new checks is deployed; capture `03
 
 * The `design_direction` event is **unchanged** (the chosen site type is internal to the build and not sent).
 * A chat-built site's header now contains a `<luran-nav>` element; nothing for the FE to do. The engine's home pages are longer
-  (six or more sections), so a build costs more credits than before: a full build is 10 to 25 credits (see the SOP
+  (six or more sections), so a build costs more credits than before: a full build is an estimated 15 to 30 credits (see the SOP
   `docs/sop/site-builder-design-quality.md`); `GET /credits` and the 402 `credits_exhausted` body are unchanged.
 
 ### Verification (sample content and findings)

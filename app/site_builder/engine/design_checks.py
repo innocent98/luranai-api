@@ -12,6 +12,9 @@ from app.site_builder.bundle.model import Bundle
 from app.site_builder.engine.playbooks import MIN_HOME_SECTIONS
 
 NAV_TAG = "<luran-nav"
+# The fewest inline `<svg>` drawings on the home page (the hero art plus icons, dividers or patterns).
+# The model draws its own artwork, so a finished page never shows an empty picture box.
+MIN_HOME_SVGS = 3
 
 
 def home_section_count(bundle: Bundle) -> int:
@@ -24,6 +27,13 @@ def home_section_count(bundle: Bundle) -> int:
 def has_nav_part(bundle: Bundle) -> bool:
     header = bundle.layout.header
     return header is not None and NAV_TAG in header.html.lower()
+
+
+def home_svg_count(bundle: Bundle) -> int:
+    for page in bundle.pages:
+        if page.path == "/":
+            return sum(section.html.lower().count("<svg") for section in page.sections)
+    return 0
 
 
 def design_shortfalls(bundle: Bundle) -> list[str]:
@@ -45,5 +55,13 @@ def design_shortfalls(bundle: Bundle) -> list[str]:
             "The header does not use `<luran-nav>`. Replace it (`@@header id=site-header`) so the site "
             "name is a link to `/` and all navigation links sit inside one `<luran-nav>`, and append "
             "the `--lp-nav-bg` / `--lp-nav-fg` rules on `luran-nav` with `@@css_append`."
+        )
+    if home_section_count(bundle) and home_svg_count(bundle) < MIN_HOME_SVGS:
+        out.append(
+            f"The home page has {home_svg_count(bundle)} inline <svg> drawings; it needs at least "
+            f"{MIN_HOME_SVGS}. Draw them yourself, as the Artwork section of the guide and the playbook "
+            "describe: a hero illustration, an icon in each feature card, and a divider or pattern. "
+            "Put them in the existing sections with `@@replace` (keep the section's text) and add the "
+            "CSS for them with `@@css_append`."
         )
     return out

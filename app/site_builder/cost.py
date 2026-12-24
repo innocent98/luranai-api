@@ -28,6 +28,7 @@ BUILT_IN_PRICING: dict[str, tuple[float, float]] = {
     # re-check against the Anthropic price list and override with SITE_BUILDER_PRICING_JSON.
     "claude-haiku-5-5": (0.10, 0.50),
     "claude-sonnet-5-5": (2.00, 10.00),
+    "claude-sonnet-5-6": (2.00, 10.00),  # released 2026-12-21; cache write $2.50, cache read $0.10
     "claude-opus-5-5": (4.00, 20.00),
 }
 

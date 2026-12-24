@@ -10,6 +10,7 @@ import pytest
 
 from app.core.config import settings
 from app.site_builder import llm
+from app.site_builder.cost import Usage, cost_usd, price_for
 from app.site_builder.bundle.css_rules import scan_css
 from app.site_builder.bundle.html_rules import scan_html
 from app.site_builder.bundle.model import validate_bundle
@@ -40,13 +41,19 @@ NAV_HEADER = (
 )
 
 
-def site(sections: int, *, nav: bool):
+ART = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/></svg>'
+
+
+def site(sections: int, *, nav: bool, art: bool = True):
     doc = bundle_doc(
         pages=[
             page(
                 "/",
                 [
-                    section(f"part-{i}", f"<h2>Part {i}</h2><p>Words {i}.</p>")
+                    section(
+                        f"part-{i}",
+                        f"<h2>Part {i}</h2><p>Words {i}.</p>" + (ART if art and i < 3 else ""),
+                    )
                     for i in range(sections)
                 ],
             )
@@ -147,6 +154,21 @@ def test_the_guide_asks_for_depth_the_nav_part_samples_and_a_real_footer():
     assert "4 to 8 sections" not in guide and "leave that section out" not in guide
 
 
+def test_the_artwork_examples_in_the_guide_pass_the_scan_and_the_guide_asks_for_drawings():
+    guide = design_guide()
+    assert "# Artwork: you draw it" in guide and "Photographs of real people" in guide
+    drawings = [b for b in _fenced(guide) if b.startswith("<svg")]
+    assert len(drawings) == 1
+    for line in drawings[0].strip().splitlines():
+        assert scan_html(f'<section id="x">{line}</section>') == [], line
+
+
+def test_every_site_type_has_artwork_ideas_in_its_playbook_text():
+    for key in playbooks.SITE_TYPES:
+        text = playbooks.playbook_text(key)
+        assert "\nArtwork: draw" in text, key
+
+
 def test_the_shell_in_the_guide_passes_the_scan_it_will_be_judged_by():
     blocks = _fenced(design_guide())
     header = next(b for b in blocks if b.startswith("@@header"))
@@ -168,6 +190,8 @@ def test_a_thin_site_or_one_with_no_nav_part_falls_short_and_a_good_one_does_not
     thin = design_checks.design_shortfalls(site(3, nav=False))
     assert len(thin) == 2 and "3 sections" in thin[0] and "luran-nav" in thin[1]
     assert design_checks.design_shortfalls(site(7, nav=False)) == [thin[1]]
+    no_art = design_checks.design_shortfalls(site(6, nav=True, art=False))
+    assert len(no_art) == 1 and "<svg>" in no_art[0] and "Artwork" in no_art[0]
     assert design_checks.design_shortfalls(site(2, nav=True))[0].startswith("The home page has 2")
 
 
@@ -216,6 +240,28 @@ def test_a_thin_first_build_gets_one_improvement_that_adds_sections_and_the_nav(
     assert "below the quality bar" in fake.calls[1]["messages"][-1]["content"]
 
 
+def test_a_site_with_no_drawings_gets_one_improvement_that_adds_them(improving):
+    plain = site(6, nav=True, art=False)
+    sections = [s.id for s in plain.pages[0].sections]
+    add = edit_answer(
+        *[
+            block
+            for sid in sections[:3]
+            for block in (
+                f"@@replace page=/ id={sid}",
+                f"<h2>Part {sid}</h2><p>Words.</p>{ART}",
+            )
+        ],
+        reply="Drew it.",
+    )
+    run, fake, _ = run_with(answer(plain), add)
+    out = build_bundle(brief(), direction(), run)
+    assert len(fake.calls) == 2
+    assert "inline <svg>" in fake.calls[1]["messages"][-1]["content"]
+    assert design_checks.home_svg_count(out.bundle) == 3
+    assert design_checks.design_shortfalls(out.bundle) == []
+
+
 def test_a_site_that_meets_the_bar_costs_no_second_call(improving):
     run, fake, _ = run_with(answer(site(6, nav=True)))
     out = build_bundle(brief(), direction(), run)
@@ -247,6 +293,23 @@ def test_an_improvement_that_fails_or_does_not_help_never_fails_the_build(improv
     assert out.bundle == thin and len(fake.calls) == 2 and run.usd > 0
 
 
+def test_the_spend_guard_stopping_the_improvement_keeps_the_first_site(improving):
+    from app.site_builder.engine.credits import CreditsRanOut
+
+    thin = site(3, nav=False)
+    run, fake, _ = run_with(answer(thin), improvement())
+    calls = []
+
+    def guard():
+        calls.append(1)
+        if len(calls) == 2:  # the first build was paid for; the optional pass is over budget
+            raise CreditsRanOut(25)
+
+    run.guard = guard
+    out = build_bundle(brief(), direction(), run)
+    assert out.bundle == thin and len(fake.calls) == 1
+
+
 def test_a_refused_improvement_keeps_the_first_site(improving):
     from tests.site_builder.engine_helpers import response
 
@@ -268,8 +331,29 @@ def test_effort_is_set_per_task_from_settings_and_no_longer_hard_coded_low():
     assert llm.choose(llm.TASK_BUILD).effort == settings.SITE_ENGINE_BUILD_EFFORT == "high"
     assert llm.choose(llm.TASK_BUNDLE_EDIT).effort == "medium"
     assert llm.choose(llm.TASK_BUNDLE_REPAIR).effort == "medium"
-    assert llm.choose(llm.TASK_DIRECTION).effort == "low"
-    assert llm.choose(llm.TASK_MEMORY).effort == "low"
+    assert llm.choose(llm.TASK_DIRECTION).effort == "medium"
+    assert llm.choose(llm.TASK_MEMORY).effort == "medium"
+    for task in (llm.TASK_BUILD, llm.TASK_BUNDLE_EDIT, llm.TASK_BUNDLE_REPAIR, llm.TASK_DIRECTION):
+        assert llm.choose(task).effort != "low"
+
+
+def test_every_engine_task_runs_on_sonnet_5_6_and_has_room_for_its_thinking():
+    for task in (
+        llm.TASK_BUILD,
+        llm.TASK_BUNDLE_EDIT,
+        llm.TASK_BUNDLE_REPAIR,
+        llm.TASK_DIRECTION,
+        llm.TASK_MEMORY,
+    ):
+        choice = llm.choose(task)
+        assert (choice.provider, choice.model) == ("anthropic", "claude-sonnet-5-6"), task
+    # thinking counts toward max_tokens on Sonnet 5.6: a build needs far more than the page itself
+    assert llm.choose(llm.TASK_BUILD).max_tokens >= 64000
+    assert llm.choose(llm.TASK_BUNDLE_EDIT).max_tokens >= 32000
+    assert llm.choose(llm.TASK_DIRECTION).max_tokens >= 8000
+    assert price_for("claude-sonnet-5-6") == (2.00, 10.00)
+    cost = cost_usd("claude-sonnet-5-6", Usage(input_tokens=1_000_000, output_tokens=1_000_000))
+    assert cost == pytest.approx(12.0)
 
 
 def test_an_override_in_settings_reaches_the_choice(monkeypatch):
