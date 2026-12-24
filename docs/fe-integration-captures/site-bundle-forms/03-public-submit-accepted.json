@@ -1,0 +1,31 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/public/sites/<site id>/collections/enquiry/entries",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>",
+      "X-Luran-Client-Ip": "203.0.113.7",
+      "X-Luran-Host": "mama-tolu.sites.test"
+    },
+    "body": {
+      "fields": {
+        "name": "Ada Placeholder",
+        "phone": "+2348000000000",
+        "email": "ada@example.com",
+        "date": "2027-01-15",
+        "choice": "Cake",
+        "message": "A two tier cake please."
+      },
+      "hp": "",
+      "startedAt": "2026-01-01T00:00:00Z",
+      "page": "/enquiry"
+    }
+  },
+  "response": {
+    "status": 202,
+    "body": {
+      "status": "received",
+      "message": "Thanks, we will call you."
+    }
+  }
+}

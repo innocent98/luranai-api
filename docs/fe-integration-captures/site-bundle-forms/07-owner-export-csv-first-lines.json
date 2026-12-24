@@ -1,0 +1,16 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/<site id>/collections/enquiry/export"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "content_type": "text/csv; charset=utf-8",
+      "first_lines": [
+        "id,created_at,status,source,page,note,name,phone,email,date,choice,message",
+        "0ba34e57-f826-4d40-96ce-ad71ea9f18e8,2026-12-23T10:00:59.852868+00:00,new,form,/enquiry,,Ada Placeholder,'+2348000000000,ada@example.com,2027-01-15,Cake,A two tier cake please."
+      ]
+    }
+  }
+}

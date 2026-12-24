@@ -52,6 +52,252 @@ Publishing a bundle site while the server has no valid parts-runtime build confi
 - A version now has `spec` **or** `bundle`, never both: the other is `null`. Version dicts gain `base_version_id` and `parts_hash` (null until published).
 - The public site payload always has `bundle` and `partsHash` keys (`null` for wizard sites); `spec` is `null` for a bundle site.
 
+## Forms on a chat-built site (`<luran-form>`): added 2026-12-23
+
+> **Verified live** against the running API on a scratch Postgres (no mocks): captures in `docs/fe-integration-captures/site-bundle-forms/`
+> (`tests/site_builder/capture_bundle_form_intake.py` regenerates them). The rest of this guide is still the stub described at the top.
+> Not verified: the real renderer posting to this API from a browser (the renderer repo's route was read, not run, for this change).
+
+**What it is.** A page can hold `<luran-form name="enquiry" fields="name,phone,message">`. Visitors' entries land in the same
+**forms inbox** as a wizard site's forms (guide: `fe-integration-guide-site-builder-collections.md`, sections 2 and 5). Nothing
+for the FE to call differently: **the form's collection is created when the site is published**, one per distinct form `name`, key = the
+name. **A form that is only in the draft takes no entries** (the preview draws it but does not send), and a form added after the last publish
+starts working at the next publish.
+
+What a publish now does for the forms on the pages (header and footer count too):
+
+| Case | Result |
+|---|---|
+| New form name | a collection is created: title = the name with a capital (`enquiry` is `Enquiry`), `submit_label` = the form's `submit` (default `Send`), `success_message` = its `success` (default `Thank you. We will be in touch.`), `retention_days` 365, nothing required |
+| Publishing again (even the same version) | nothing is duplicated; a missing row is recreated (heals a site that went live before this change) |
+| A later version adds a field to the form | the field is added; the owner's label, `required` and length on fields still on the page are kept |
+| A later version drops a field | removed from the collection if the form has no entries; **kept (optional) if it has entries**, so the inbox and the CSV keep that column |
+| A form leaves the pages | its collection and entries stay (it is just no longer on the site) |
+| The owner archived a form that is still on the page | publishing makes it **active** again |
+| `submit` / `success` on the page | override the collection's `submit_label` / `success_message` at each publish when the page gives them; blank on the page keeps what the owner set in the forms list |
+
+The collection's fields are exactly what the page draws, with the renderer's labels: `name` (text), `email`, `phone`, `message`
+(textarea), `date`, `time` (**new field type `time`**, `HH:MM` 24-hour), `number`, and `select:a|b|c` is one field named `choice` (type
+`select`). `fields` absent or blank means `name,phone,message`.
+
+### The forms list now shows them (`GET /api/v1/sites/{site_id}/collections`, 200; first form, other keys trimmed)
+
+```json
+{
+  "key": "enquiry",
+  "kind": "form",
+  "title": "Enquiry",
+  "submit_label": "Send enquiry",
+  "success_message": "Thanks, we will call you.",
+  "status": "active",
+  "retention_days": 365,
+  "entry_counts": {},
+  "fields": [
+    {
+      "name": "name",
+      "type": "text",
+      "label": "Name",
+      "required": false,
+      "maxLength": 200
+    },
+    {
+      "name": "phone",
+      "type": "phone",
+      "label": "Phone",
+      "required": false,
+      "maxLength": 30
+    },
+    {
+      "name": "email",
+      "type": "email",
+      "label": "Email",
+      "required": false,
+      "maxLength": 254
+    },
+    {
+      "name": "date",
+      "type": "date",
+      "label": "Date",
+      "required": false
+    },
+    {
+      "name": "choice",
+      "type": "select",
+      "label": "Choose one",
+      "choices": [
+        "Cake",
+        "Bread",
+        "Other"
+      ],
+      "required": false
+    },
+    {
+      "name": "message",
+      "type": "textarea",
+      "label": "Message",
+      "required": false,
+      "maxLength": 2000
+    }
+  ]
+}
+```
+
+(Real response also carries `id`, `site_id`, `created_at`, `updated_at`.)
+
+### What the renderer sends and gets (public, renderer only; the FE never calls it)
+
+`POST /api/v1/public/sites/{site_id}/collections/enquiry/entries` with the renderer's headers. Request body as captured:
+
+```json
+{
+  "fields": {
+    "name": "Ada Placeholder",
+    "phone": "+2348000000000",
+    "email": "ada@example.com",
+    "date": "2027-01-15",
+    "choice": "Cake",
+    "message": "A two tier cake please."
+  },
+  "hp": "",
+  "startedAt": "2026-01-01T00:00:00Z",
+  "page": "/enquiry"
+}
+```
+
+Accepted, **202**:
+
+```json
+{
+  "status": "received",
+  "message": "Thanks, we will call you."
+}
+```
+
+The `message` is the form's `success_message`, so the visitor sees the owner's `success` text. A rejected entry, **422**
+(the fields are the **names that failed** and a code; values are never echoed):
+
+```json
+{
+  "error": {
+    "code": "validation_failed",
+    "message": "Please check the highlighted fields.",
+    "details": {
+      "fields": {
+        "colour": "unknown_field",
+        "email": "invalid_email",
+        "choice": "invalid_choice"
+      }
+    }
+  }
+}
+```
+
+A form name that has no collection (for example one added to the draft and not yet published), **404**:
+
+```json
+{
+  "error": {
+    "code": "collection_not_found",
+    "message": "That form does not exist on this site."
+  }
+}
+```
+
+New code `invalid_time` for a `time` field that is not `HH:MM`. (The renderer's error table shows its generic "Please check this."
+for a code it does not know.)
+
+### The owner's inbox (`GET /api/v1/sites/{site_id}/entries`, 200)
+
+```json
+{
+  "data": [
+    {
+      "id": "0ba34e57-f826-4d40-96ce-ad71ea9f18e8",
+      "collection_key": "enquiry",
+      "collection_title": "Enquiry",
+      "status": "new",
+      "source": "form",
+      "page": "/enquiry",
+      "note": null,
+      "is_test": false,
+      "fields": {
+        "name": "Ada Placeholder",
+        "phone": "+2348000000000",
+        "email": "ada@example.com",
+        "date": "2027-01-15",
+        "choice": "Cake",
+        "message": "A two tier cake please."
+      },
+      "created_at": "2026-12-23T10:00:59.852868+00:00",
+      "status_changed_at": null,
+      "expires_at": "2027-12-23T10:00:59.846509+00:00"
+    }
+  ],
+  "next_cursor": null
+}
+```
+
+The CSV export (`GET .../collections/enquiry/export`, `text/csv`) header and first row as captured (a phone starting with `+` is written
+with a leading `'`: the existing spreadsheet-formula guard):
+
+```json
+{
+  "content_type": "text/csv; charset=utf-8",
+  "first_lines": [
+    "id,created_at,status,source,page,note,name,phone,email,date,choice,message",
+    "0ba34e57-f826-4d40-96ce-ad71ea9f18e8,2026-12-23T10:00:59.852868+00:00,new,form,/enquiry,,Ada Placeholder,'+2348000000000,ada@example.com,2027-01-15,Cake,A two tier cake please."
+  ]
+}
+```
+
+### Two new ways a publish can be refused (both before anything is published)
+
+**422 `form_fields_conflict`**: two forms with the same `name` that ask for different fields. A collection holds one field list, and the union
+would accept fields one of the two forms never shows. `where` lists the pages (`the header` / `the footer` for the layout).
+
+```json
+{
+  "code": "form_fields_conflict",
+  "message": "Two forms on this site are both named 'enquiry' but ask for different fields (on the page /enquiry and on the page /p1). Give each form its own name, or ask for the same fields in both.",
+  "form": "enquiry",
+  "where": [
+    "/enquiry",
+    "/p1"
+  ]
+}
+```
+
+**UX:** show `message` as is, and offer to ask the chat to rename one form or make the fields the same. The same name with the **same** fields
+on several pages is fine (one collection).
+
+**409 `collection_limit`**: more forms than the site may have (10, counting forms the owner made in the forms list and forms removed from the
+pages that still hold entries).
+
+```json
+{
+  "code": "collection_limit",
+  "message": "A site can have at most 10 forms, and this one would have 11. Remove a form from the pages, or delete a form you no longer use from the forms list."
+}
+```
+
+**UX:** show `message`; link to the forms list so the owner can delete a form they no longer need (deleting a form deletes its entries: say so).
+
+### Safety scan: a form name must start with a letter
+
+A `<luran-form name>` is 1 to 40 characters of `a-z`, `0-9`, `-`, **starting with a letter** (the renderer's route and the collection key
+need it). A name such as `2024` or `-x` is refused when the chat saves the version: 422 `unsafe_bundle`, finding rule `luran-part-attr`,
+message "`<luran-form> needs a name of 1 to 40 characters from a-z, 0-9 and '-', starting with a letter`". Verified in tests, not captured.
+
+### Verification (forms)
+
+| Claim | Status |
+|---|---|
+| Publish creates the form; renderer-style POST 202; owner inbox and CSV show it | verified live (captures 01 to 07) |
+| 422 `validation_failed` with field codes; 404 for an unknown form | verified live (04, 05) |
+| 422 `form_fields_conflict`; 409 `collection_limit` | verified live (08, 09) |
+| Publishing twice does not duplicate; a missing row is healed; field add / drop rules; archived form reactivated; draft and unpublished sites take nothing | tests only (`tests/site_builder/test_bundle_form_intake.py`), not captured |
+| The renderer's browser form posting to a real API | **NOT verified** here (renderer route read, not run) |
+
 ## Verification table
 | Claim | Status |
 |---|---|

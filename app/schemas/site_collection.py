@@ -11,7 +11,9 @@ class FieldDef(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: str = Field(..., min_length=1, max_length=40)
-    type: Literal["text", "textarea", "email", "phone", "select", "checkbox", "number", "date"]
+    type: Literal[
+        "text", "textarea", "email", "phone", "select", "checkbox", "number", "date", "time"
+    ]
     label: str = Field(..., min_length=1, max_length=80)
     required: bool = False
     max_length: int | None = Field(None, alias="maxLength", ge=1, le=5000)

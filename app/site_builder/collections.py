@@ -59,6 +59,7 @@ SPAM_LINKS = 3  # this many links in the text of one entry file it under spam
 _NAME = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
 _KEY = re.compile(r"^[a-z][a-z0-9-]{0,39}$")
 _EMAIL = re.compile(r"^[^\s@<>()\[\]\\,;:\"]+@[^\s@<>()\[\]\\,;:\"]+\.[^\s@<>()\[\]\\,;:\"]{2,}$")
+_TIME = re.compile(r"^(?:[01]\d|2[0-3]):[0-5]\d$")  # 24-hour HH:MM, what an <input type=time> sends
 _PHONE_CHARS = re.compile(r"^[+0-9 ()\-.]+$")
 _URL = re.compile(r"(?:https?://|www\.)", re.IGNORECASE)
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
@@ -268,7 +269,8 @@ def validate_submission(
     fields_def: list[dict[str, Any]], submitted: dict[str, Any]
 ) -> tuple[dict[str, Any], dict[str, str]]:
     """(clean payload, {field: code}). Codes are the contract's: required, too_long, too_short,
-    invalid_email, invalid_phone, invalid_choice, invalid_number, invalid_date, unknown_field."""
+    invalid_email, invalid_phone, invalid_choice, invalid_number, invalid_date, invalid_time,
+    unknown_field."""
     errors: dict[str, str] = {}
     known = {f["name"] for f in fields_def}
     for name in submitted:
@@ -291,7 +293,7 @@ def validate_submission(
             if field["required"]:
                 errors[name] = "required"
             continue
-        if ftype in ("text", "textarea", "email", "phone", "select", "date"):
+        if ftype in ("text", "textarea", "email", "phone", "select", "date", "time"):
             text = _clean_text(value)
             if text is None:
                 errors[name] = "invalid_choice" if ftype == "select" else "required"
@@ -306,6 +308,11 @@ def validate_submission(
                 errors[name] = "invalid_phone"
             elif ftype == "select" and text not in field["choices"]:
                 errors[name] = "invalid_choice"
+            elif ftype == "time":
+                if _TIME.match(text):
+                    clean[name] = text
+                else:
+                    errors[name] = "invalid_time"
             elif ftype == "date":
                 try:
                     date.fromisoformat(text)
@@ -348,7 +355,7 @@ _CVV_JOINED = ("securitycode", "cardcode", "cardverification")
 _CVV_IN_TEXT = re.compile(
     r"(?:\bcvv2?|\bcvc2?|\bcsc|security[ _-]?code)\b\D{0,8}\d{3,4}(?!\d)", re.IGNORECASE
 )
-_EXEMPT_FROM_CARD_CHECK = frozenset({"date", "select", "checkbox"})
+_EXEMPT_FROM_CARD_CHECK = frozenset({"date", "time", "select", "checkbox"})
 
 
 def _luhn(digits: str) -> bool:

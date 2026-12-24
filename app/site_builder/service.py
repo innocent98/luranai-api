@@ -31,8 +31,10 @@ from app.services.entitlements import Entitlements
 from app.site_builder import account_state, brands, domains, lapse, slugs
 from app.site_builder.chatkey import ensure_chat_key, set_chat_key_active
 from app.site_builder.cleanup import queue_asset_deletions
+from app.site_builder.bundle.forms import distinct_forms
 from app.site_builder.bundle.model import Bundle, bundle_size, validate_bundle
 from app.site_builder.bundle.scan import scan_bundle
+from app.site_builder.form_provision import provision_bundle_forms
 from app.site_builder.errors import SiteChanged, SiteError, site_not_found, version_not_found
 from app.site_builder.contract import LATEST_SCHEMA_VERSION
 from app.site_builder.spec_check import migrated_spec, spec_errors, spec_size
@@ -750,6 +752,7 @@ class SiteService:
         draft = self.db.get(SiteVersion, site.draft_version_id)
         if draft is None or draft.site_id != site.id:  # pragma: no cover - FK guarantees it
             raise SiteError(409, "no_draft_version", "There is nothing to publish yet.")
+        forms = None
         if draft.bundle is not None:
             # A chat-built site: re-checked against today's contract and scan, then pinned to the
             # parts runtime the renderer image ships (see `_pin_bundle_for_publish`).
@@ -761,6 +764,8 @@ class SiteService:
             else:
                 self.require_clean_bundle_identity(tenant_id, site, draft.bundle)
             draft = self._pin_bundle_for_publish(site, draft, checked)
+            # The forms the pages draw must agree with each other (422; nothing of the publish is kept).
+            forms = distinct_forms(draft.bundle)
         else:
             # Re-checked against the CURRENT rules: a draft stored under older or looser rules (or an
             # older schema version) never goes live unchecked.
@@ -786,6 +791,10 @@ class SiteService:
                         else "Upgraded to the current site format before publishing"
                     ),
                 )
+        if forms is not None:
+            # Before the "already live" return below, so publishing again heals a site that went live
+            # without its forms. Same transaction and site lock as the publish itself.
+            provision_bundle_forms(self.db, tenant_id, site, forms)
         if site.status == SiteStatus.PUBLISHED and site.published_version_id == draft.id:
             return site  # already live with exactly this version
         ensure_chat_key(self.db, site)  # the widget credentials the served spec carries
