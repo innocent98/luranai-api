@@ -45,7 +45,7 @@ from app.site_builder.usage import month_bounds
 ENTITLEMENT_KEY = "max_site_credits_per_month"
 UPGRADE_URL = "/dashboard/billing"
 MESSAGE = "You have used all of this month's website credits."
-_CREDIT_KINDS = (SiteJobKind.GENERATE, SiteJobKind.EDIT)
+_CREDIT_KINDS = (SiteJobKind.GENERATE, SiteJobKind.EDIT, SiteJobKind.IMAGE)
 
 
 class CreditsExhausted(SiteError):

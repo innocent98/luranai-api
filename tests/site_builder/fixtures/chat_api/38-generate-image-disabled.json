@@ -16,7 +16,7 @@
       "alt": "x"
     }
   },
-  "note": "The default until the owner enables a provider. The FE hides the button when `ai_images.enabled` is false.",
+  "note": "Only when the platform switch `SITE_AI_IMAGES_ENABLED` is turned off (it is on by default). The FE hides the button when `ai_images.enabled` is false.",
   "response": {
     "code": "ai_images_disabled",
     "message": "Picture generation is not available yet."

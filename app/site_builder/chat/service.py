@@ -95,6 +95,7 @@ class ChatService:
         _, resets = usage.month_bounds()
         image_limit = self.ent.limit("site_ai_images")
         enabled = bool(settings.SITE_AI_IMAGES_ENABLED)
+        images_used = usage.count_jobs(self.db, self.tenant_id, SiteJobKind.IMAGE)
         return {
             "allowance": allowance,
             "spent": spent,
@@ -105,8 +106,9 @@ class ChatService:
             "ai_images": {
                 "enabled": enabled,
                 "limit": image_limit,
-                "used": usage.count_jobs(self.db, self.tenant_id, SiteJobKind.IMAGE),
+                "used": images_used,
                 "credits_per_image": image_credits() if enabled else None,
+                "remaining": (None if image_limit is None else max(image_limit - images_used, 0)),
             },
         }
 

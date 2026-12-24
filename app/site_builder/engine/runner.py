@@ -54,6 +54,7 @@ from app.site_builder.engine.brief import build_brief
 from app.site_builder.engine.build import build_bundle
 from app.site_builder.engine.calls import Run
 from app.site_builder.engine.direction import plan_direction
+from app.site_builder.engine import pictures
 from app.site_builder.engine.edit import Saved, VersionInfo, edit_bundle
 from app.site_builder.engine.events import CollectingSink, credits_event, safe_emit, version_saved
 from app.site_builder.engine.memory import (
@@ -346,7 +347,7 @@ def _run(
         with db.begin_nested():
             brief = build_brief(db, site, text, thread)
             if kind == SiteJobKind.GENERATE:
-                outcome = _generate(db, brief, store, run)
+                outcome = _generate(db, brief, store, run, job_id)
             else:
                 outcome = _edit(brief, store, run, text, request.get("selected"))
             result = _finish_ok(db, job_id, kind, run, outcome, thread, text, started)
@@ -412,9 +413,23 @@ class _Outcome:
     saved: Saved | None = None
 
 
-def _generate(db: Session, brief: Brief, store: ServiceStore, run: Run) -> _Outcome:
+def _generate(
+    db: Session, brief: Brief, store: ServiceStore, run: Run, job_id: UUID | None = None
+) -> _Outcome:
     direction = plan_direction(brief, run)
     built = build_bundle(brief, direction, run)
+    # The key pictures are painted before the first save, so the site opens with real pictures; a plan
+    # with none, a spent allowance or a provider failure just leaves the slots empty (never fails a build).
+    built.bundle, _ = pictures.paint_build_pictures(
+        db,
+        tenant_id=store.tenant_id,
+        site_id=store.site_id,
+        user_id=store.user_id,
+        bundle=built.bundle,
+        brief=brief,
+        run=run,
+        build_job_id=job_id,
+    )
     head_id, _ = store.head()
     try:
         saved = store.save(
