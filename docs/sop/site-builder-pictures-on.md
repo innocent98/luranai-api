@@ -1,6 +1,6 @@
 # Site Builder: AI pictures ON (stream Q2, 2026-12-24)
 
-**What shipped.** A chat-built website now gets real pictures: a build paints its key pictures (the hero first, then the main sections) with an image model before it saves the first version; an empty slot shows designed artwork instead of a grey "no photo" box; the picture price and what is left this month are in `GET /credits`. Pictures are ON by default. PRs: backend [luranai-api `feature/site-pictures-on`](https://github.com/innocent98/luranai-api/pulls?q=head%3Afeature%2Fsite-pictures-on) into `develop`, renderer `feature/site-pictures-fallback-art` into `main` (luran-sites), dashboard `feature/site-pictures-credits-ui` into `staging` (luran-dashboard). Not merged by this stream.
+**What shipped.** A chat-built website now gets real pictures: a build paints its key pictures (the hero first, then the main sections) with an image model before it saves the first version; an empty slot shows designed artwork instead of a grey "no photo" box; the picture price and what is left this month are in `GET /credits`. Pictures are ON by default. PRs: backend [luranai-api#324](https://github.com/innocent98/luranai-api/pull/324) (`feature/site-pictures-on` into `develop`), [luran-sites#28](https://github.com/innocent98/luran-sites/pull/28) (`feature/site-pictures-fallback-art` into `main`), [luran-dashboard#186](https://github.com/innocent98/luran-dashboard/pull/186) (`feature/site-pictures-credits-ui` into `staging`). Not merged by this stream.
 
 ## Why
 
