@@ -71,6 +71,11 @@ class Tenant(Base, UUIDMixin, TimestampMixin):
         nullable=True,
         comment="Business support hours shown on the public support page",
     )
+    business_address: Mapped[str | None] = mapped_column(
+        String(255),
+        nullable=True,
+        comment="Street address the owner chose to publish; read by the website builder's map part",
+    )
     support_response_time: Mapped[str | None] = mapped_column(
         String(120),
         nullable=True,

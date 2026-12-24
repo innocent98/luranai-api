@@ -820,9 +820,13 @@ class SiteService:
             # Before the "already live" return below, so publishing again heals a site that went live
             # without its forms. Same transaction and site lock as the publish itself.
             provision_bundle_forms(self.db, tenant_id, site, forms)
+        # The widget credentials the served site carries. Before the "already live" return, like the
+        # forms above: publishing again mints a key that is missing and switches one back on, so a
+        # site published before this ran (or whose key row was lost) heals on the next publish.
+        ensure_chat_key(self.db, site)
         if site.status == SiteStatus.PUBLISHED and site.published_version_id == draft.id:
+            self.db.flush()
             return site  # already live with exactly this version
-        ensure_chat_key(self.db, site)  # the widget credentials the served spec carries
         site.published_version_id = draft.id
         site.status = SiteStatus.PUBLISHED
         site.published_at = datetime.now(UTC)

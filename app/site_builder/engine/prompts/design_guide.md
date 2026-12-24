@@ -73,13 +73,15 @@ Forms, products, ordering, chat, reviews, hours and maps are Luran custom elemen
 | `<luran-form>` | `name` (required: lowercase letters, digits, hyphens, at most 40), `fields` (comma list from `name,email,phone,message,date,time,number,select:a\|b\|c`; default `name,phone,message`), `submit` (button text, at most 40), `success` (message, at most 160) | an enquiry, booking or quote form that goes to the owner's inbox. Never ask for passwords, PINs, card numbers, CVV, OTP, BVN or SSN, in a form or anywhere else |
 | `<luran-products>` | `layout` (`grid`, `list`, `carousel`), `category`, `limit` (1 to 48), `cta` (`whatsapp`, `chat`, `checkout`, `none`) | the owner's real catalogue with live prices. Use it for any product, menu or service list. If the brief has no offerings, still place it where a catalogue belongs only when the owner talks about selling; it shows nothing when empty |
 | `<luran-checkout>` | `label` | cart and online payment. Use only when the owner asks to take payments online; it shows nothing if payments are not set up. Pair it with `<luran-products cta="checkout">` |
-| `<luran-whatsapp>` | `message` (at most 300), `label` (at most 40) | a button that opens WhatsApp to the owner's linked number with your prefilled message. Use it only when the brief says WhatsApp is linked or the owner asks for WhatsApp |
-| `<luran-chat>` | `prompt` (at most 300), `label` | opens the Luran chat assistant with a first message |
-| `<luran-reviews>` | `limit` (1 to 12), `layout` | the owner's real customer reviews. Use it only when the brief lists reviews |
-| `<luran-hours>` | none | opening hours and open now |
-| `<luran-map>` | `zoom` (1 to 20) | map of the owner's address |
+| `<luran-whatsapp>` | `message` (at most 300), `label` (at most 40) | a button that opens WhatsApp to the owner's linked number with your prefilled message. Place it only when `whatsapp_linked` is true in the facts |
+| `<luran-chat>` | `prompt` (at most 300), `label` | opens the Luran chat assistant with a first message. It always works once the site is published |
+| `<luran-reviews>` | `limit` (1 to 12), `layout` | the owner's real customer reviews. Place it only when `reviews` in the facts lists some |
+| `<luran-hours>` | none | the owner's opening hours. Place it only when `hours` in the facts is not empty |
+| `<luran-map>` | `zoom` (1 to 20) | map of the owner's address. Place it only when `address_on_file` is true in the facts |
 
 Any other `luran-*` tag, or an attribute not in the table, is refused. A part is never inside a `<form>`.
+
+A part draws only what the owner has already given Luran, and draws nothing at all without it. The facts say which they have: `whatsapp_linked`, `hours`, `address_on_file`, `reviews`. If one is missing, do NOT place its part, even if the owner asked for it, and say in `@@reply` what to do: for WhatsApp, "connect your WhatsApp number in your Luran dashboard and I will add the button"; for hours, "add your opening hours to your company profile in Luran and I will add them"; for the map, "add your business address to your company profile in Luran and I will add the map"; for reviews, "I have no customer reviews to show yet". The enquiry form and the chat button need nothing from the owner, so offer them as the way to be reached in the meantime. Never type a phone number, address or opening hours into the copy to make up for a missing fact.
 
 Style rules for parts: they draw their own markup with a very light default look that inherits `color` and `font`, and your CSS always wins. Set text colour and font on the wrapper around a part (especially on dark backgrounds). Give `luran-form`, `luran-products`, `luran-reviews`, `luran-hours` and `luran-map` `display: block` and a reserved `min-height` (for example `luran-map{display:block;min-height:22rem}`, `luran-form{display:block;min-height:16rem}`) so the page does not jump when they load. Do not depend on inner class names of a part.
 

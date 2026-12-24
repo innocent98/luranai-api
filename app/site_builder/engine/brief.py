@@ -6,8 +6,11 @@ brief and the site is built from the prompt alone. Nothing is invented to fill a
 told which facts it has (`whatsapp_linked`, an empty `reviews` list) so it leaves sections out instead
 of faking them.
 
-There is no tenant-level store of reviews, FAQs or structured hours yet (`bound.py` says the same), so
-those lists are empty until one exists; the tenant's free-text support hours are used as hours.
+There is no tenant-level store of reviews or FAQs (`bound.py` says the same), so those lists are empty
+until one exists. What the owner's published parts can draw is decided by `bound.data_on_file`, the one
+place that also feeds the public payload, so what the model is told and what a visitor sees cannot
+disagree: the linked WhatsApp number (`whatsapp_linked`), the company profile's hours (`hours`) and
+address (`address_on_file`).
 """
 
 from __future__ import annotations
@@ -20,8 +23,7 @@ from sqlalchemy.orm import Session
 from app.db.models.business_profile import BusinessProfile
 from app.db.models.site import Site
 from app.db.models.tenant import Tenant
-from app.db.models.whatsapp import WhatsAppConnection, WhatsAppStatus
-from app.site_builder.bound import offerings_bound
+from app.site_builder.bound import data_on_file, offerings_bound, profile_hours
 from app.site_builder.engine.types import Brief, ThreadContext
 
 MAX_OFFERINGS_IN_BRIEF = 40
@@ -74,18 +76,11 @@ def build_brief(db: Session, site: Site, prompt: str, thread: ThreadContext | No
     ).scalar_one_or_none()
     rows = offerings_bound(db, site.tenant_id, None)[:MAX_OFFERINGS_IN_BRIEF]
     offerings = [_offering(r) for r in rows]
-    linked = (
-        db.execute(
-            select(WhatsAppConnection.id).where(
-                WhatsAppConnection.tenant_id == site.tenant_id,
-                WhatsAppConnection.status == WhatsAppStatus.CONNECTED.value,
-            )
-        ).first()
-        is not None
+    on_file = data_on_file(db, site.tenant_id)
+    shown_hours = profile_hours(tenant)
+    hours: list[dict[str, Any]] = (
+        [{"text": shown_hours["display"][0]["hours"]}] if shown_hours is not None else []
     )
-    hours: list[dict[str, Any]] = []
-    if tenant is not None and tenant.support_hours:
-        hours.append({"text": _clip(tenant.support_hours, 120)})
     messages = list(getattr(thread, "user_messages", None) or [])[-MAX_USER_MESSAGES:]
     if prompt and (not messages or messages[-1] != prompt):
         messages.append(prompt)
@@ -97,7 +92,8 @@ def build_brief(db: Session, site: Site, prompt: str, thread: ThreadContext | No
         faqs=[],
         hours=hours,
         whatsapp_number=None,  # the number is the tenant's setting: the renderer's part supplies it
-        whatsapp_available=linked,
+        whatsapp_available=on_file["whatsapp"],
+        address_available=on_file["address"],
         photos=[{"offering": o["name"]} for o in offerings if o.get("has_photo") and o.get("name")][
             :12
         ],

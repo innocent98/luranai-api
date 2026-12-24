@@ -44,14 +44,14 @@ Deploy the API; **republish each already-live bundle site** (or wait for the own
 |---|---|---|
 | `luran-products` | `bound.offerings`, the tenant's live catalogue (no per-site row); empty unless the catalogue switch is on | fine; draws nothing without a catalogue |
 | `luran-checkout` | `/_luran/checkout*` to `site_checkout.py`, which needs the owner's payment settings | not a publish row: `enabled:false` until the owner connects payments; by design |
-| `luran-reviews` | `bound.reviews`, hard-coded `{summary:null, items:[]}` (`app/site_builder/bound.py:136`) | **gap**: no data source for a bundle (there is no spec to fall back to), so it always draws nothing |
-| `luran-hours` | `bound.hours`, hard-coded `null` | **gap**: same |
-| `luran-map` | `bound.contact.address` / `geo`, hard-coded `null` | **gap**: same |
-| `luran-whatsapp` | `bound.contact.whatsapp`, hard-coded `null` (the engine brief says "the renderer's part supplies it") | **gap**: the link never draws; the tenant's linked number is never served |
-| `luran-chat` | the by-host `widget` `{tenantId, publicKey}` (contract `public-api-by-host`): `public.build` never sets it for a bundle, although `ensure_chat_key` mints the key at publish | **gap**: no widget loads, and the button's fallback (WhatsApp) is also empty. A product call (load the widget on every page, or only when `<luran-chat>` is present) and the key is minted after the early return, so it was not a one-line fix; left alone |
+| `luran-reviews` | `bound.reviews` | **fixed as far as is honest** (`docs/sop/site-bundle-live-data.md`): stays empty by design; the only review data is the private support-chat rating, never published |
+| `luran-hours` | `bound.hours` | **fixed**: the company profile's `support_hours`, display text only |
+| `luran-map` | `bound.contact.address` | **fixed**: new `tenants.business_address` (the dashboard form needs the field) |
+| `luran-whatsapp` | `bound.contact.whatsapp` | **fixed**: the tenant's connected WhatsApp number |
+| `luran-chat` | the by-host `widget` | **fixed**: set for a published bundle that places `<luran-chat>`; the chat key is now minted before the "already live" return, so a republish heals |
 
 ## Follow-ups
-* Fill `bound.reviews`, `hours`, `contact` and the by-host `widget` for bundle sites (the four gaps above): one stream, the data sources decided first.
+* ~~Fill `bound.reviews`, `hours`, `contact` and the by-host `widget`~~ done: `docs/sop/site-bundle-live-data.md`.
 * A submission with every field blank is stored (`{}`): all fields are optional because the part draws no required marker. Decide whether the public endpoint should refuse an empty entry.
 * The CSV guard writes a phone number starting with `+` as `'+234...` (PR #318's formula guard); consider exempting phone-typed fields.
 * The renderer's error table has no text for `invalid_time` (shows "Please check this."); add one in luran-sites.

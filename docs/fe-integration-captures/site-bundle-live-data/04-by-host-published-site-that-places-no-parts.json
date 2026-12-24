@@ -1,0 +1,48 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public/sites/by-host?host=mama-tolu.sites.test",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "state": "published",
+      "siteId": "7a0e403b-5e91-4e34-a9de-4d08ec497f00",
+      "versionId": "d7f9474e-ef3e-4e0b-969f-5f0ccf291bad",
+      "etag": "\"v-d7f9474e-5c97e1106a60\"",
+      "schemaVersion": 1,
+      "host": "mama-tolu-2.sites.test",
+      "primaryHost": "mama-tolu-2.sites.test",
+      "publishedAt": "2026-12-24T07:52:46Z",
+      "suspended": false,
+      "suspension": null,
+      "plan": {
+        "poweredByRequired": true
+      },
+      "spec": null,
+      "bundle": "<the bundle document: see fe-integration-guide-site-bundles.md>",
+      "partsHash": null,
+      "widget": null,
+      "bound": {
+        "offerings": [],
+        "reviews": {
+          "summary": null,
+          "items": []
+        },
+        "hours": null,
+        "contact": {
+          "whatsapp": null,
+          "phone": null,
+          "email": null,
+          "address": null,
+          "geo": null,
+          "social": []
+        },
+        "collections": []
+      }
+    }
+  }
+}

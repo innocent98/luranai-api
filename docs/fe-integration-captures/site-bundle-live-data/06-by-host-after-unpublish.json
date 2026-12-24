@@ -1,0 +1,32 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public/sites/by-host?host=mama-tolu.sites.test",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "state": "unpublished",
+      "siteId": "5182a613-2b3b-44bf-a12c-d44bd659b247",
+      "versionId": "ee7aee9f-3b83-4265-bf0b-0d215ee1a887",
+      "etag": "\"v-ee7aee9f-3bc13836e9ec\"",
+      "schemaVersion": 1,
+      "host": "mama-tolu.sites.test",
+      "primaryHost": "mama-tolu.sites.test",
+      "publishedAt": null,
+      "suspended": false,
+      "suspension": null,
+      "plan": {
+        "poweredByRequired": true
+      },
+      "spec": null,
+      "bundle": null,
+      "partsHash": null,
+      "widget": null,
+      "bound": null
+    }
+  }
+}

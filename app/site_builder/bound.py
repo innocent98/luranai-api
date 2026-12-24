@@ -6,15 +6,29 @@ read for ONE tenant (the site's) and nothing else: every query filters by `tenan
 Sources today:
 * `offerings`: the tenant's active offerings (the catalogue module), cover photo, price in major
   units, availability. Exposed only when the tenant has the catalogue switched on.
-* `reviews`, `hours`, `contact`: the platform has no tenant-level store for these yet (the owner's
-  contact and hours live in the spec; testimonials are curated in the spec). They are returned
-  empty (`items: []`, `hours: null`, every contact field `null`), which the contract defines as
-  "fall back to the spec". Adding a store later changes this module only.
 * `collections`: the site's active form definitions (`site_collections`, public-api.md section 4).
+* A spec (legacy) site: `reviews`, `hours` and `contact` are returned empty (`items: []`, `hours:
+  null`, every contact field `null`), which the contract defines as "fall back to the spec": the
+  owner's contact and hours live in the spec and the spec's `liveReviews` stays off.
+* A chat-built (bundle) site has no spec to fall back to, so these come from what the owner already
+  confirmed, and only for the parts the pages actually place (a number or an address leaves the
+  platform only when a page asks for it):
+  - `contact.whatsapp`: the tenant's linked, connected WhatsApp number (`whatsapp_connections`),
+    for `<luran-whatsapp>` and the WhatsApp fallback of `<luran-chat>`.
+  - `hours`: the company profile's `support_hours`, as display text only (no weekly table exists,
+    so no "open now" line is ever claimed), for `<luran-hours>`.
+  - `contact.address`: the company profile's `business_address`, for `<luran-map>`.
+  - `reviews`: always empty. The only review data the platform holds is the private, anonymous
+    satisfaction rating a customer gives a support chat (encrypted, no name, no consent to be
+    quoted); it is never published. An owner-approved testimonial store would plug in here.
+  - `contact.phone`, `email`, `geo`, `social`: not exposed (no part reads them, and an owner's
+    private phone or email is never served).
+  A tenant that has none of these gets `null`, and the part draws nothing: nothing is invented.
 """
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
@@ -25,6 +39,8 @@ from sqlalchemy.orm import Session
 
 from app.site_builder import brands
 from app.site_builder.collections import bound_collections
+from app.db.models.tenant import Tenant
+from app.db.models.whatsapp import WhatsAppConnection, WhatsAppStatus
 from app.db.models.offering import (
     Offering,
     OfferingAvailability,
@@ -126,11 +142,139 @@ def offerings_bound(db: Session, tenant_id: UUID, fallback_currency: str | None)
     ]
 
 
+# --- the parts a bundle's pages place ------------------------------------------------------
+
+_PART = re.compile(r"<(luran-[a-z]+(?:-[a-z]+)*)\b", re.I)
+WHATSAPP_DIGITS = re.compile(r"^\d{8,15}$")  # what the renderer's `waLink` accepts
+MAX_ADDRESS = 200  # what the renderer's map part reads
+MAX_HOURS_TEXT = 120
+
+
+def parts_in_bundle(bundle: dict[str, Any] | None) -> frozenset[str]:
+    """Every Luran part (`luran-whatsapp`, ...) any section, the header or the footer of this bundle
+    places. A bundle that is not a dict (or is None) places none."""
+    if not isinstance(bundle, dict):
+        return frozenset()
+    htmls: list[str] = []
+    layout = bundle.get("layout") if isinstance(bundle.get("layout"), dict) else {}
+    for key in ("header", "footer"):
+        sec = layout.get(key)
+        if isinstance(sec, dict) and isinstance(sec.get("html"), str):
+            htmls.append(sec["html"])
+    for page in bundle.get("pages") or []:
+        for sec in (page.get("sections") if isinstance(page, dict) else None) or []:
+            if isinstance(sec, dict) and isinstance(sec.get("html"), str):
+                htmls.append(sec["html"])
+    return frozenset(m.group(1).lower() for h in htmls for m in _PART.finditer(h))
+
+
+def whatsapp_number(db: Session, tenant_id: UUID) -> str | None:
+    """The tenant's linked WhatsApp number as digits with the country code, or None. Only a
+    CONNECTED line counts (a pairing that never finished, or a logged-out one, is not a number a
+    customer can reach); with several, the one linked first, so the choice never flips."""
+    rows = (
+        db.execute(
+            select(WhatsAppConnection)
+            .where(
+                WhatsAppConnection.tenant_id == tenant_id,
+                WhatsAppConnection.status == WhatsAppStatus.CONNECTED.value,
+            )
+            .order_by(WhatsAppConnection.created_at, WhatsAppConnection.id)
+        )
+        .scalars()
+        .all()
+    )
+    for row in rows:
+        digits = re.sub(r"\D", "", row.phone_e164 or "")
+        if WHATSAPP_DIGITS.match(digits):
+            return digits
+    return None
+
+
+def _one_line(text: str | None, limit: int) -> str | None:
+    value = " ".join((text or "").split())[:limit].strip()
+    return value or None
+
+
+def _profile_texts(tenant: Tenant | None) -> tuple[str | None, str | None]:
+    """(hours text, address text) the owner's profile would publish, or (None, None) when they pose
+    as a brand. The profile is served live, without a republish, so (like an offering) its text is
+    checked when it is served: an impersonation word beside a brand, a disguise, hidden characters.
+    Both texts are checked in ONE call, because a brand in one and "OTP" or "verify" in the other is
+    a hit only together (`site (combined)`). A hit withholds both from the public site and from the
+    brief; the owner still sees them in the profile."""
+    if tenant is None:
+        return None, None
+    hours = _one_line(tenant.support_hours, MAX_HOURS_TEXT)
+    address = _one_line(tenant.business_address, MAX_ADDRESS)
+    texts = {k: v for k, v in (("hours", hours), ("address", address)) if v}
+    hits = brands.check_fields(texts, tenant.id) if texts else []
+    if hits:
+        logger.warning(
+            "tenant {} profile hours and address withheld from the public site: looks like {}",
+            tenant.id,
+            ",".join(sorted({h.brand for h in hits})),
+        )
+        return None, None
+    return hours, address
+
+
+def profile_hours(tenant: Tenant | None) -> dict[str, Any] | None:
+    """The company profile's hours as the contract's `hours` object, display text only: `weekly` is
+    empty (the profile holds one free-text line, and "open now" is never guessed from prose). None
+    when the owner set none, or the profile text poses as a brand. `timezone` is required by the
+    contract but unused while `weekly` is empty, so it is the neutral "UTC" and not a claim about
+    where the business is."""
+    text, _address = _profile_texts(tenant)
+    if text is None:
+        return None
+    return {"timezone": "UTC", "weekly": [], "display": [{"days": "Opening hours", "hours": text}]}
+
+
+def profile_address(tenant: Tenant | None) -> str | None:
+    return _profile_texts(tenant)[1]
+
+
+def data_on_file(db: Session, tenant_id: UUID) -> dict[str, bool]:
+    """Which owner-confirmed facts a bundle's parts could draw: what the generator is told so it
+    never places a part that would draw nothing. `reviews` is always False (see the module doc)."""
+    tenant = db.get(Tenant, tenant_id)
+    return {
+        "whatsapp": whatsapp_number(db, tenant_id) is not None,
+        "hours": profile_hours(tenant) is not None,
+        "address": profile_address(tenant) is not None,
+        "reviews": False,
+    }
+
+
+def _bundle_bound(db: Session, tenant_id: UUID, bundle: dict[str, Any]) -> dict[str, Any]:
+    """`reviews`, `hours` and `contact` for a chat-built site: only what a placed part reads."""
+    used = parts_in_bundle(bundle)
+    tenant = db.get(Tenant, tenant_id)
+    wants_whatsapp = bool(used & {"luran-whatsapp", "luran-chat"})
+    return {
+        "reviews": {"summary": None, "items": []},
+        "hours": profile_hours(tenant) if "luran-hours" in used else None,
+        "contact": {
+            "whatsapp": whatsapp_number(db, tenant_id) if wants_whatsapp else None,
+            "phone": None,
+            "email": None,
+            "address": profile_address(tenant) if "luran-map" in used else None,
+            "geo": None,
+            "social": [],
+        },
+    }
+
+
 def bound_data(
-    db: Session, tenant_id: UUID, spec: dict[str, Any] | None, site_id: UUID | None = None
+    db: Session,
+    tenant_id: UUID,
+    spec: dict[str, Any] | None,
+    site_id: UUID | None = None,
+    bundle: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     currency = ((spec or {}).get("meta") or {}).get("currency")
-    return {
+    out: dict[str, Any] = {
         "offerings": offerings_bound(db, tenant_id, currency),
         "reviews": {"summary": None, "items": []},
         "hours": None,
@@ -144,3 +288,6 @@ def bound_data(
         },
         "collections": bound_collections(db, site_id) if site_id else [],
     }
+    if bundle is not None:
+        out.update(_bundle_bound(db, tenant_id, bundle))
+    return out
