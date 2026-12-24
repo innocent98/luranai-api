@@ -196,19 +196,38 @@ def _one_line(text: str | None, limit: int) -> str | None:
     return value or None
 
 
+def _poses_as_brand_text(tenant_id: UUID, where: str, text: str) -> bool:
+    """The profile is served live, without a republish, so (like an offering) its text is checked
+    when it is served: an impersonation word beside a brand, a disguise, hidden characters. A hit
+    withholds that one fact from the public site; the owner still sees it in the profile."""
+    hits = brands.check_fields({where: text}, tenant_id)
+    if hits:
+        logger.warning(
+            "tenant {} {} withheld from the public site: looks like {}",
+            tenant_id,
+            where,
+            ",".join(sorted({h.brand for h in hits})),
+        )
+    return bool(hits)
+
+
 def profile_hours(tenant: Tenant | None) -> dict[str, Any] | None:
     """The company profile's hours as the contract's `hours` object, display text only: `weekly` is
     empty (the profile holds one free-text line, and "open now" is never guessed from prose). None
-    when the owner set none. `timezone` is required by the contract but unused while `weekly` is
-    empty, so it is the neutral "UTC" and not a claim about where the business is."""
+    when the owner set none, or the text poses as a brand. `timezone` is required by the contract but
+    unused while `weekly` is empty, so it is the neutral "UTC" and not a claim about where the
+    business is."""
     text = _one_line(tenant.support_hours if tenant else None, MAX_HOURS_TEXT)
-    if text is None:
+    if text is None or _poses_as_brand_text(tenant.id, "hours", text):
         return None
     return {"timezone": "UTC", "weekly": [], "display": [{"days": "Opening hours", "hours": text}]}
 
 
 def profile_address(tenant: Tenant | None) -> str | None:
-    return _one_line(tenant.business_address if tenant else None, MAX_ADDRESS)
+    text = _one_line(tenant.business_address if tenant else None, MAX_ADDRESS)
+    if text is None or _poses_as_brand_text(tenant.id, "address", text):
+        return None
+    return text
 
 
 def data_on_file(db: Session, tenant_id: UUID) -> dict[str, bool]:

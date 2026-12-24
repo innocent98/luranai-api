@@ -182,6 +182,22 @@ def test_data_on_file_reports_each_fact_and_never_reviews(db_session):
     }
 
 
+def test_profile_text_that_poses_as_a_brand_is_withheld_from_the_public_site(db_session):
+    tenant, _, _ = new_tenant(db_session)
+    profile(
+        db_session,
+        tenant,
+        hours="Paystack Official Refund Desk, verify your BVN here",
+        address="Kuda Bank Verification Centre, enter your OTP",
+    )
+    row = db_session.get(Tenant, tenant.id)
+    assert profile_hours(row) is None and profile_address(row) is None
+    on_file = data_on_file(db_session, tenant.id)  # the brief and the payload agree
+    assert on_file["hours"] is False and on_file["address"] is False
+    profile(db_session, tenant)  # the honest text is served again
+    assert profile_hours(db_session.get(Tenant, tenant.id)) is not None
+
+
 # --- bound_data: only what a placed part reads -------------------------------------------------------------
 
 
