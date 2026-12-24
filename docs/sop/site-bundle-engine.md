@@ -99,3 +99,6 @@ What the numbers say:
 - `ChatJob.base_version_id` (the head the customer was looking at) is not used yet: an edit applies to the head it reads, with the stale-head retry.
 - Model-drift watch: rerun `scripts/spikes/engine_real_run.py` after a model change and compare repairs, QA errors and cost per site.
 - The allowances per plan are Adebayo's numbers in the plan catalog (set 2026-12-23, migration `sb29_site_plan_allowances`; see `docs/sop/site-plan-allowances.md`).
+
+## Update 2026-12-24 (stream Q3)
+The engine now builds from a site-type playbook with at least six home sections and a `<luran-nav>` header, sends thinking effort to Claude per task (it was ignored before), allows marked sample testimonials that block publishing, and runs one soft improvement call for a thin first answer. Everything about it is in `docs/sop/site-builder-design-quality.md`; the strategy and numbers above describe the engine before that change.

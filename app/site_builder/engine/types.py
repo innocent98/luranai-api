@@ -99,6 +99,8 @@ class Direction:
     tone: str
     pages: list[PagePlan]
     notes: str = ""  # one or two lines of layout intent for the build
+    # A key of `playbooks.SITE_TYPES`; it picks the playbook the build follows.
+    site_type: str = "general"
 
     def event(self) -> Event:
         return {

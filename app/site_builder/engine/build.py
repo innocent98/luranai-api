@@ -21,6 +21,7 @@ from typing import Any
 
 from loguru import logger
 
+from app.core.config import settings
 from app.site_builder.bundle.html_rules import scan_html
 from app.site_builder.bundle.model import MAX_SECTION_HTML_BYTES, Bundle
 from app.site_builder.engine.calls import Run
@@ -32,10 +33,12 @@ from app.site_builder.engine.directives import (
     contract_problems,
     reply_text,
 )
+from app.site_builder.engine.design_checks import design_shortfalls
 from app.site_builder.engine.events import emit_reply, section_ready
 from app.site_builder.engine.prompts import (
     build_system_prompt,
     build_user_message,
+    improve_message,
     new_nonce,
     repair_message,
 )
@@ -240,6 +243,39 @@ def repair_once(
     return _repair_whole(run, brief, messages, first)
 
 
+def improve_once(
+    run: Run, brief: Brief, messages: list[dict[str, Any]], first: Attempt, out: BuildOutput
+) -> BuildOutput:
+    """One soft improvement pass for a valid but thin or unpolished site (too few home sections, no
+    `<luran-nav>`). It is best effort: the site is already good enough to keep, so a refused, cut-off or
+    unsafe improvement, or one that does not help, leaves the first bundle as it was and never fails the
+    job (what the call cost is still recorded)."""
+    if not settings.SITE_ENGINE_IMPROVE_PASS:
+        return out
+    shortfalls = design_shortfalls(out.bundle)
+    if not shortfalls:
+        return out
+    logger.info("site engine: improving a thin first answer: {}", shortfalls)
+    try:
+        conversation = conversation_for_repair(
+            messages, first.text, improve_message(shortfalls), replay_answer=True
+        )
+        parser = DirectiveParser()
+        response = run.stream(choose(TASK_BUNDLE_REPAIR), conversation, parser.feed)
+        parser.finish()
+        if response.finish_reason == "refusal" or any(b.kind == "page" for b in parser.blocks):
+            return out  # a refusal, or a whole new site instead of additions: keep the first
+        applied = apply_answer_ops(out.bundle, response.content, base_version=None)
+    except GenerationFailed as exc:
+        logger.warning("site engine: the improvement pass failed ({}), keeping the first", exc.code)
+        return out
+    if applied.bundle is None or not check_bundle(applied.bundle, brief).ok:
+        return out
+    if len(design_shortfalls(applied.bundle)) >= len(shortfalls):
+        return out
+    return BuildOutput(applied.bundle, out.reply, repaired=out.repaired)
+
+
 def build_bundle(brief: Brief, direction: Direction, run: Run) -> BuildOutput:
     """Write the site: one streamed call, at most one repair, the reply emitted once it is trusted."""
     choice = choose(TASK_BUILD)
@@ -252,7 +288,7 @@ def build_bundle(brief: Brief, direction: Direction, run: Run) -> BuildOutput:
         raise _declined(first)
     if first.ok:
         assert first.bundle is not None
-        out = BuildOutput(first.bundle, first.reply)
+        out = improve_once(run, brief, messages, first, BuildOutput(first.bundle, first.reply))
     else:
         out = repair_once(run, brief, messages, first)
     emit_reply(run.emit, out.reply)

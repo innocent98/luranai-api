@@ -7,7 +7,7 @@ provisional ones, in the plan catalog and in the database. Branch `chore/site-pl
 ## Why
 sb20 (sites) and sb27 (credits, pictures) froze provisional numbers "so the limits could be built and tested".
 Adebayo has now chosen the real ones. A credit is one cent of model cost (`SITE_CREDIT_USD`); a build is about 9
-credits and an edit about 6.
+credits and an edit about 6. *(Updated 2026-12-24: the richer pages of `docs/sop/site-builder-design-quality.md` make a build about 12 to 20 credits, still an estimate until re-measured on staging; the numbers below are unchanged and still fit: Free 50 is about three builds.)*
 
 ## The numbers
 

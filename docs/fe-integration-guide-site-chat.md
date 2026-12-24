@@ -1512,6 +1512,8 @@ a real response carries a real JWT in `pt=` and the project's `slug.<sites domai
 
 ### POST /api/v1/sites/{site_id}/publish
 
+> **Added 2026-12-24:** a draft that still has sample content is refused first with 422 `sample_content_present` (before the quality check), and two QA codes exist (`QA_MOBILE_NAV_MISSING`, `QA_SECTIONS_FEW`). Real bodies and the UX are in `fe-integration-guide-site-bundles.md`, section "Sample content blocks publishing".
+
 *verified live (stand-in QA worker, see the note under section 11).* **Not a new route**: the existing publish endpoint (tenant
 admin), repeated here because publishing a chat-built site now runs a **quality check** first and the answer says what it
 found. `data` is exactly the old body (the site, flat, as `/sites` returns it); **`quality_check` is new, and it is a

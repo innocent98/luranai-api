@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from app.site_builder.engine.fonts import FONT_ALLOW_LIST
+from app.site_builder.engine.playbooks import playbook_text
 from app.site_builder.engine.types import Brief, Direction
 
 _GUIDE = Path(__file__).with_name("design_guide.md")
@@ -45,6 +46,11 @@ Rules for edits:
 REPAIR_NOTE = """\
 Your previous answer had problems, listed below. Fix every one of them. {how}
 Keep everything else exactly as it was, and keep the same facts: do not add anything invented to fix a problem, remove the offending part instead.
+"""
+
+IMPROVE_NOTE = """\
+Your site is valid, but it is below the quality bar in these points. Improve each one. {how}
+Keep everything else exactly as it is. All the rules about facts still apply: add nothing invented, and use only clearly marked SAMPLE testimonials for social proof when you have no real reviews.
 """
 
 REPAIR_OPS = (
@@ -110,6 +116,7 @@ def build_user_message(brief: Brief, direction: Direction, nonce: str) -> str:
         [
             brief_block(brief, nonce),
             direction_text(direction),
+            playbook_text(direction.site_type),
             request_block(brief.prompt, nonce),
             "Build the complete site now, in the block format, ending with @@reply and @@end.",
         ]
@@ -119,6 +126,11 @@ def build_user_message(brief: Brief, direction: Direction, nonce: str) -> str:
 def repair_message(problems: list[str], *, whole: bool) -> str:
     listed = "\n".join(f"- {p}" for p in problems)
     return f"{REPAIR_NOTE.format(how=REPAIR_FULL if whole else REPAIR_OPS)}\nProblems:\n{listed}"
+
+
+def improve_message(shortfalls: list[str]) -> str:
+    listed = "\n".join(f"- {p}" for p in shortfalls)
+    return f"{IMPROVE_NOTE.format(how=REPAIR_OPS)}\nPoints:\n{listed}"
 
 
 def as_json(value: Any) -> str:

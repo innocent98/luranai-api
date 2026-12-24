@@ -539,6 +539,18 @@ class Settings(BaseSettings):
     SITE_ENGINE_BUILD_MAX_OUTPUT_TOKENS: int = 32000
     SITE_ENGINE_EDIT_MAX_OUTPUT_TOKENS: int = 16000
     SITE_ENGINE_SMALL_MAX_OUTPUT_TOKENS: int = 2000  # direction and project memory calls
+    # Thinking effort per task ("low", "medium", "high", "xhigh" or "max"), sent to Claude as
+    # `output_config.effort` (it was a hard-coded "low" that the Anthropic client never sent, so every
+    # call ran at the model's default). Build stays at `high`, the level the model comparison measured
+    # (Sonnet 5.5's default); edits and repairs are narrower and run at `medium`; direction and memory
+    # are tiny and run at `low`. See docs/sop/site-builder-design-quality.md for the numbers.
+    SITE_ENGINE_BUILD_EFFORT: str = "high"
+    SITE_ENGINE_EDIT_EFFORT: str = "medium"
+    SITE_ENGINE_REPAIR_EFFORT: str = "medium"
+    SITE_ENGINE_SMALL_EFFORT: str = "low"
+    # After a valid first build, one cheap pass that adds missing home sections or the `<luran-nav>`
+    # header (engine/design_checks.py). Off switch for cost incidents; never fails a build.
+    SITE_ENGINE_IMPROVE_PASS: bool = True
     # One streamed call may take at most this long; it also bounds how long a job waits on a stalled
     # stream (the SDK's own timeout only covers a silent socket).
     SITE_ENGINE_CALL_TIMEOUT_S: int = 240

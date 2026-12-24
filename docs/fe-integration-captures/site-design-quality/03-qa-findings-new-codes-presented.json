@@ -1,0 +1,22 @@
+{
+  "request": {
+    "note": "qa_findings.present() on worker-shaped records; the worker was not run"
+  },
+  "response": {
+    "status": 0,
+    "body": [
+      {
+        "code": "QA_MOBILE_NAV_MISSING",
+        "severity": "error",
+        "message": "This page has many menu links and no menu button on a phone, so the links crowd the top of the screen. Put the navigation in a menu that opens from a button.",
+        "page": "/"
+      },
+      {
+        "code": "QA_SECTIONS_FEW",
+        "severity": "warning",
+        "message": "The home page has only a few sections. A fuller page (what you offer, how it works, questions, a closing call to action) looks more trustworthy.",
+        "page": "/"
+      }
+    ]
+  }
+}

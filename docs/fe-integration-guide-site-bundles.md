@@ -374,6 +374,109 @@ A site that places none of these parts gets the first body's `bound` and `"widge
 | A real WhatsApp pairing (the capture writes the connection row the way a completed pairing does) | **NOT verified** here |
 | The renderer drawing the button, hours, map and chat from these bodies in a browser | **NOT verified** here (parts read, not run) |
 
+## Sample content blocks publishing, and two new quality findings: added 2026-12-24 (stream Q3)
+
+**What it is.** A site the chat builds for a business that has no reviews yet can carry up to three *sample*
+testimonials, so the owner sees a finished layout. Each one is an element marked `data-luran-sample="testimonial"` in the
+page markup. The preview (the signed editor preview, never the live site) draws a dashed outline and a tag reading
+"Sample: replace before publishing" on every such element. **A site that still has one cannot be published.** The owner
+replaces the quote (by pasting a real one in the chat and saying it is real) or asks the chat to remove the section.
+
+### `POST /api/v1/sites/{site_id}/publish` with a sample on the draft (422)
+
+Captured from the running app (harness capture: the real FastAPI app and Postgres, no model, no QA worker; ids are labels):
+`docs/fe-integration-captures/site-design-quality/01-publish-refused-sample-content.json`.
+
+```json
+{
+  "code": "sample_content_present",
+  "message": "Your site still has sample content (3 sample testimonials). Replace it with real content from your customers or remove it, then publish again.",
+  "samples": [
+    {
+      "page": "/",
+      "section_id": "home-proof",
+      "kind": "testimonial",
+      "count": 3
+    }
+  ]
+}
+```
+
+* `code` is `sample_content_present`. It is answered **before** the quality check runs, so it is fast (no 5 to 100 second wait).
+* `samples[]` says where: `page` is a page path, or `layout` for the header and footer; `section_id` is the section's id (usable
+  as a chat `selected`, like a QA finding's); `kind` is `testimonial` today (any other word a model writes comes back as written,
+  and a marker with no value is `content`); `count` is how many marked elements are in that section.
+* Nothing is published and `has_unpublished_changes` is unchanged. After the owner removes or replaces the samples (a new draft
+  version), the same publish call goes through.
+
+**UX the FE must show.** Show `message` as is, and under it one row per `samples[]` item ("Home page, section proof: 3 sample
+testimonials") with two actions that prefill the chat: "Remove the sample testimonials" and "Use my real reviews" (the owner types
+the quotes). Do **not** offer a "publish anyway". In the preview, nothing to build: the renderer draws the tag.
+
+The same publish after the samples are gone (capture `02-publish-ok-after-samples-removed.json`; `data` cut to two fields; the
+gate was off in this harness so `quality_check.status` is `not_run`):
+
+```json
+{
+  "data": {
+    "status": "published",
+    "published_version_id": "<id>"
+  },
+  "quality_check": {
+    "status": "not_run",
+    "errors": 0,
+    "warnings": 0,
+    "findings": [],
+    "not_verified": []
+  }
+}
+```
+
+### Two new quality findings (`quality_check.findings[]` and the 422 `qa_blocked` body)
+
+Same finding shape as every other code (see the publish section of `fe-integration-guide-site-chat.md`). Presented through the real
+`qa_findings.present` from worker-shaped records (**the QA worker itself was not run for these two codes**: its report for them is
+unverified until the renderer image with the new checks is deployed; capture `03-qa-findings-new-codes-presented.json`):
+
+```json
+[
+  {
+    "code": "QA_MOBILE_NAV_MISSING",
+    "severity": "error",
+    "message": "This page has many menu links and no menu button on a phone, so the links crowd the top of the screen. Put the navigation in a menu that opens from a button.",
+    "page": "/"
+  },
+  {
+    "code": "QA_SECTIONS_FEW",
+    "severity": "warning",
+    "message": "The home page has only a few sections. A fuller page (what you offer, how it works, questions, a closing call to action) looks more trustworthy.",
+    "page": "/"
+  }
+]
+```
+
+* `QA_MOBILE_NAV_MISSING` is an **error** (blocks publishing): on a phone the header shows six or more internal links in the open and
+  has no menu button. Offer "Fix the menu" (prefill the chat).
+* `QA_SECTIONS_FEW` is a **warning**: the home page has fewer than five sections. Show it among the warnings.
+* The FE needs no change to render them (unknown codes already fall back to `message`).
+
+### Other shape changes of this release
+
+* The `design_direction` event is **unchanged** (the chosen site type is internal to the build and not sent).
+* A chat-built site's header now contains a `<luran-nav>` element; nothing for the FE to do. The engine's home pages are longer
+  (six or more sections), so a build costs more credits than before: a full build is 10 to 25 credits (see the SOP
+  `docs/sop/site-builder-design-quality.md`); `GET /credits` and the 402 `credits_exhausted` body are unchanged.
+
+### Verification (sample content and findings)
+
+| Claim | Status |
+|---|---|
+| 422 `sample_content_present` body (shape, `samples[]`) and the same site publishing once the samples are removed | verified against the running app (harness capture 01, 02; no model, no QA worker) |
+| The refusal comes before the quality check | tests only (`tests/site_builder/test_sample_content.py`) |
+| The "Sample" tag and dashed outline in the editor preview | **NOT verified live** (browser-tested in luran-sites, not on staging) |
+| The two new finding sentences | verified through `qa_findings.present` (capture 03); the worker's own report for these codes is **NOT verified** |
+| A model-built site really carries sample markers and `<luran-nav>` | **NOT verified live** (no Anthropic key was available in this stream; scripted-model tests only) |
+
 ## Verification table
 | Claim | Status |
 |---|---|

@@ -1,0 +1,21 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/<site id>/publish"
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "code": "sample_content_present",
+      "message": "Your site still has sample content (3 sample testimonials). Replace it with real content from your customers or remove it, then publish again.",
+      "samples": [
+        {
+          "page": "/",
+          "section_id": "home-proof",
+          "kind": "testimonial",
+          "count": 3
+        }
+      ]
+    }
+  }
+}
