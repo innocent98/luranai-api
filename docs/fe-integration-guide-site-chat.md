@@ -1425,6 +1425,60 @@ HTTP 200
 *Live capture `site-chat-pictures-on/10-credits-pictures-switched-off.json`*: with `SITE_AI_IMAGES_ENABLED=false` the same call
 answers `ai_images.enabled: false` and `credits_per_image: null`. Hide the button.
 
+*Older live capture `41-credits.json`* (taken before the pictures-on release: no `ai_images.remaining` yet, and `enabled` was false by default)
+
+```
+GET /api/v1/credits
+Cookie: access_token=<placeholder-jwt>
+
+HTTP 200
+{
+  "data": {
+    "allowance": 1500,
+    "spent": 10,
+    "remaining": 1490,
+    "resets_at": "2027-01-01T00:00:00+00:00",
+    "subscription_tier": "professional",
+    "upgrade_tier": "growth",
+    "ai_images": {
+      "enabled": true,
+      "limit": 50,
+      "used": 1,
+      "credits_per_image": 4
+    }
+  }
+}
+```
+
+> After one scripted build, one scripted edit and one stubbed picture.
+
+*Older live capture `42-credits-unlimited.json`* (same: no `remaining`)
+
+```
+GET /api/v1/credits
+Cookie: access_token=<placeholder-jwt>
+
+HTTP 200
+{
+  "data": {
+    "allowance": null,
+    "spent": 0,
+    "remaining": null,
+    "resets_at": "2027-01-01T00:00:00+00:00",
+    "subscription_tier": "enterprise",
+    "upgrade_tier": null,
+    "ai_images": {
+      "enabled": false,
+      "limit": null,
+      "used": 0,
+      "credits_per_image": null
+    }
+  }
+}
+```
+
+> An Enterprise tenant: `allowance` and `remaining` are null (unlimited).
+
 Refresh it after every job ends (the `credits` event also carries the new numbers).
 
 Fixtures: `41-credits.json`, `42-credits-unlimited.json`.
