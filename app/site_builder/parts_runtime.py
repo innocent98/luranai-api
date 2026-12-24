@@ -39,6 +39,7 @@ from app.core.config import _PARTS_HASH_OVERRIDE, settings
 MANIFEST_PATH = "/parts/manifest.json"
 CACHE_TTL_S = 60.0
 FETCH_TIMEOUT_S = 3.0
+FETCH_TOTAL_S = 5.0
 MAX_MANIFEST_BYTES = 16 * 1024
 # What luran-sites writes: the first 12 hex characters of the build's sha256.
 RENDERER_HASH = re.compile(r"^[0-9a-f]{12}$")
@@ -82,6 +83,26 @@ def _parse(body: bytes) -> str | None:
     return current
 
 
+def _fetch(url: str) -> tuple[int, bytes | None]:
+    """GET the manifest, reading at most `MAX_MANIFEST_BYTES` of the body and giving up after
+    `FETCH_TOTAL_S` in all (the per-read timeout alone would let a slow drip run on). Returns the status
+    and the body, or None for the body when it is over the cap, compressed or too slow."""
+    deadline = time.monotonic() + FETCH_TOTAL_S
+    headers = {"Accept": "application/json", "Accept-Encoding": "identity"}
+    with httpx.Client(timeout=FETCH_TIMEOUT_S, follow_redirects=False) as client:
+        with client.stream("GET", url, headers=headers) as resp:
+            if resp.status_code != 200 or resp.headers.get("content-encoding"):
+                return resp.status_code, None
+            chunks: list[bytes] = []
+            size = 0
+            for chunk in resp.iter_raw(chunk_size=4096):
+                size += len(chunk)
+                if size > MAX_MANIFEST_BYTES or time.monotonic() > deadline:
+                    return resp.status_code, None
+                chunks.append(chunk)
+            return resp.status_code, b"".join(chunks)
+
+
 def renderer_hash() -> str | None:
     """The runtime the deployed renderer serves now, or None (not configured, unreachable, or the
     answer is not a well-formed manifest; the reason is logged, never the response body)."""
@@ -93,21 +114,20 @@ def renderer_hash() -> str | None:
         if _cached is not None and time.monotonic() < _cached[1]:
             return _cached[0]
     try:
-        with httpx.Client(timeout=FETCH_TIMEOUT_S, follow_redirects=False) as client:
-            resp = client.get(url, headers={"Accept": "application/json"})
+        status, body = _fetch(url)
     except httpx.HTTPError as exc:
         logger.warning(
             "parts runtime: the renderer's manifest is unreachable ({})", type(exc).__name__
         )
         return None
-    if resp.status_code != 200 or len(resp.content) > MAX_MANIFEST_BYTES:
+    if status != 200 or body is None:
         logger.warning(
-            "parts runtime: the renderer's manifest answered {} ({} bytes)",
-            resp.status_code,
-            len(resp.content),
+            "parts runtime: the renderer's manifest answered {} (or was larger than {} bytes)",
+            status,
+            MAX_MANIFEST_BYTES,
         )
         return None
-    value = _parse(resp.content)
+    value = _parse(body)
     if value is None:
         logger.warning("parts runtime: the renderer's manifest is not a valid manifest")
         return None

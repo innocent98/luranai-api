@@ -90,6 +90,11 @@ BAD_ANSWERS = {
         {},
     ),
     "a redirect is not followed": (302, b"", {"Location": "http://127.0.0.1:9/x"}),
+    "compressed": (
+        200,
+        json.dumps({"current": H1, "hashes": [H1]}).encode(),
+        {"Content-Encoding": "gzip"},
+    ),
     "too large": (200, b" " * (parts_runtime.MAX_MANIFEST_BYTES + 1), {}),
 }
 
