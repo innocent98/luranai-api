@@ -63,6 +63,9 @@ class Run:
     guard: Callable[[], None] = lambda: None
     calls: list[CallRecord] = field(default_factory=list)
     started: float = field(default_factory=time.monotonic)
+    # Provider cost of AI pictures made for this job (the picture step, `engine/pictures.py`). Their ledger rows
+    # live in the job's own transaction, so a job that fails afterwards adds this to its failed row.
+    picture_usd: float = 0.0
 
     def _record(self, choice: ModelChoice, response: ModelResponse, streamed: bool) -> None:
         self.meter.record(choice.model, response.usage)

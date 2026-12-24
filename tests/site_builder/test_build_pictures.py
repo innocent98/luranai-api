@@ -186,11 +186,16 @@ def test_a_build_fills_its_key_picture_and_the_ledger_charges_it_honestly(db_ses
     assert asset.url.startswith("https://res.cloudinary.com/")
     assert "jollof rice" in ai.prompts[0] and "Mama Put Kitchen" in ai.prompts[0]
     # One version: the first save already holds the picture.
-    assert len(db_session.execute(select(SiteVersion).where(SiteVersion.site_id == site.id)).all()) == 1
+    assert (
+        len(db_session.execute(select(SiteVersion).where(SiteVersion.site_id == site.id)).all())
+        == 1
+    )
     rows = image_jobs(db_session, tenant)
     assert len(rows) == 1 and rows[0].status == SiteJobStatus.SUCCEEDED
     assert rows[0].site_id == site.id and float(rows[0].cost_usd) == pytest.approx(0.04)
-    assert rows[0].request["slot"] == "hero-plate" and rows[0].request["build_job_id"] == str(job.id)
+    assert rows[0].request["slot"] == "hero-plate" and rows[0].request["build_job_id"] == str(
+        job.id
+    )
     assert rows[0].request["credits"]["spent"] == 4
     # It counts against the plan's pictures and against the credits (build cost + 4), on both ledgers.
     assert usage.count_jobs(db_session, tenant.id, SiteJobKind.IMAGE) == 1
@@ -305,3 +310,85 @@ def test_a_build_short_of_time_skips_the_pictures(db_session, ai, monkeypatch):
     monkeypatch.setattr(pictures, "PICTURE_SECONDS", 10**6)
     _, out, _ = build(db_session, tenant, site)
     assert out.status == "succeeded" and ai.prompts == []
+
+
+# --- pictures that were paid for but not delivered ----------------------------------------------------
+
+
+def test_a_picture_made_but_not_stored_is_a_free_failed_row_that_keeps_its_cost(
+    db_session, ai, monkeypatch
+):
+    tenant, site = world(db_session)
+    monkeypatch.setattr(
+        cloudinary_manager, "upload_site_image", lambda *a, **k: (None, "storage down")
+    )
+    job, out, _ = build(db_session, tenant, site)
+    assert out.status == "succeeded"
+    assert all(isinstance(s.source, SlotNone) for s in head_bundle(db_session, site).assets)
+    rows = image_jobs(db_session, tenant)
+    assert len(rows) == 1 and rows[0].status == SiteJobStatus.FAILED
+    assert rows[0].error_code == "upload_failed" and float(rows[0].cost_usd) == pytest.approx(0.04)
+    assert usage.count_jobs(db_session, tenant.id, SiteJobKind.IMAGE) == 0  # not against the cap
+    db_session.refresh(job)
+    assert usage.credits_spent(db_session, tenant.id) == job.request["credits"]["spent"]  # free
+
+
+def test_a_picture_that_comes_too_late_is_recorded_at_the_configured_price(
+    db_session, ai, monkeypatch
+):
+    tenant, site = world(db_session)
+    monkeypatch.setattr(settings, "SITE_AI_BUILD_IMAGES_TIME_BUDGET_S", 0)
+    import threading
+
+    gate = threading.Event()
+
+    class Slow(FakeImages):
+        def generate(self, prompt):
+            gate.wait(5)
+            return super().generate(prompt)
+
+    images.set_image_client(Slow())
+    _, out, _ = build(db_session, tenant, site)
+    gate.set()
+    assert out.status == "succeeded"
+    assert all(isinstance(s.source, SlotNone) for s in head_bundle(db_session, site).assets)
+    rows = image_jobs(db_session, tenant)
+    assert [(r.status, r.error_code) for r in rows] == [(SiteJobStatus.FAILED, "timed_out")]
+    assert float(rows[0].cost_usd) == pytest.approx(0.04)
+
+
+def test_the_allowance_is_checked_again_before_the_rows_are_written(db_session, ai, monkeypatch):
+    tenant, site = world(db_session)
+    real = pictures.affordable
+    calls = []
+
+    def affordable(db, tenant_id, ent, usd, wanted):
+        calls.append(wanted)
+        return real(db, tenant_id, ent, usd, wanted) if len(calls) == 1 else 1
+
+    monkeypatch.setattr(pictures, "affordable", affordable)  # a concurrent build took the rest
+    _, out, _ = build(db_session, tenant, site, name="portfolio-developer")
+    assert out.status == "succeeded" and calls == [4, 4]
+    got = [s.source.kind for s in head_bundle(db_session, site).assets]
+    assert got.count("generated") == 1
+    rows = image_jobs(db_session, tenant)
+    states = sorted((r.status.value, r.error_code or "") for r in rows)
+    assert states == [("failed", "over_allowance")] * 3 + [("succeeded", "")]
+    assert usage.count_jobs(db_session, tenant.id, SiteJobKind.IMAGE) == 1
+
+
+def test_a_build_that_fails_after_its_pictures_keeps_their_cost_and_charges_nothing(
+    db_session, ai, monkeypatch
+):
+    tenant, site = world(db_session)
+
+    def die(*_a, **_k):
+        raise credits.CreditsRanOut(1)
+
+    monkeypatch.setattr(runner, "update_project_brief", die)
+    job, out, _ = build(db_session, tenant, site)
+    assert out.status == "failed"
+    db_session.refresh(job)
+    assert image_jobs(db_session, tenant) == []  # rolled back with the build
+    assert float(job.cost_usd) >= 0.04 + 0.0001  # the picture's USD 0.04 is on the failed build row
+    assert usage.credits_spent(db_session, tenant.id) == 0

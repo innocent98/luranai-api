@@ -308,6 +308,8 @@ def _run(
             legacy._finish_failed(
                 db, locked, run.meter, code, message, seconds=time.monotonic() - started, **who
             )
+            if run.picture_usd:  # pictures paid for but never delivered: still our cost
+                locked.cost_usd = Decimal(str(locked.cost_usd or 0)) + Decimal(str(run.picture_usd))
             credit_ledger.release_credits(db, locked)
             db.commit()
         _finish_failed_once(sink, code, message)
