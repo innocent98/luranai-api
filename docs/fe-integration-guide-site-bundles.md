@@ -46,7 +46,15 @@ At most 25 findings. `page` is a page path, or `layout`, `css`, `js`, `bundle`; 
 Restoring a bundle version that no longer meets today's rules. Same `errors` or `findings` extra as above, with `code: "version_not_restorable"` and the message "That version no longer meets the current site rules."
 
 ### 503 `parts_runtime_unavailable`
-Publishing a bundle site while the server has no valid parts-runtime build configured. Nothing was published. Message: "Publishing is unavailable right now. Please try again later." **UX:** show it as a temporary problem; do not offer a retry loop.
+Publishing a chat-built site while the server cannot tell which parts-runtime build to pin (outside dev and test: no `SITE_PARTS_HASH` and the renderer's manifest cannot be read). Nothing was published. Real response (captured live, `docs/fe-integration-captures/site-chat/61-publish-parts-runtime-unavailable.json`; the full guide section is "Publishing a chat-built site" in `fe-integration-guide-site-chat.md`):
+```
+HTTP 503
+{
+  "code": "parts_runtime_unavailable",
+  "message": "Publishing is unavailable right now. Please try again later."
+}
+```
+**UX:** show the message as it is, as a temporary problem on the platform's side; keep Publish enabled; do not auto-retry in a loop and do not tell the owner their site is broken. No `retryable` flag, no `Retry-After`.
 
 ## Field-nesting traps (from code)
 - A version now has `spec` **or** `bundle`, never both: the other is `null`. Version dicts gain `base_version_id` and `parts_hash` (null until published).
@@ -304,5 +312,5 @@ message "`<luran-form> needs a name of 1 to 40 characters from a-z, 0-9 and '-',
 | 409 `site_changed` body | not verified live (shape from `SiteChanged`; unit-tested at the service layer only) |
 | 422 `invalid_bundle` / `unsafe_bundle` bodies | not verified live |
 | 422 `version_not_restorable` body | not verified live |
-| 503 `parts_runtime_unavailable` body | not verified live |
+| 503 `parts_runtime_unavailable` body | **verified live** (capture `61`; a deployed environment with an unreachable renderer, stand-in QA worker not involved) |
 | Public payload keys `bundle`, `partsHash` | not verified live (asserted in `tests/site_builder/test_bundle_storage.py`) |

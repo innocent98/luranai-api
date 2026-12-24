@@ -3,7 +3,7 @@
   "note": "The QA worker is a LOCAL STUB serving a report copied unchanged from luran-sites `docs/evidence/bundle-qa/seeded-csp.json` (the real worker's own output for a bundle site with a deliberate defect). Everything else is the shipped API and the real `HttpQaGate` over a real HTTP socket. Two blocked loads (a picture and a fetch from another website) on three pages: publish refused.",
   "request": {
     "method": "POST",
-    "path": "/api/v1/sites/0d8a5e7d-3298-482f-bb6f-f5dbaa3ee335/publish",
+    "path": "/api/v1/sites/42ad036e-138d-4f8c-ae41-1ccd6914dc92/publish",
     "headers": {
       "Cookie": "access_token=<placeholder-jwt>"
     }

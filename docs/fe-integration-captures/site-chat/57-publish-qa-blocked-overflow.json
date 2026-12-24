@@ -3,7 +3,7 @@
   "note": "The QA worker is a LOCAL STUB serving a report copied unchanged from luran-sites `docs/evidence/bundle-qa/seeded-overflow.json` (the real worker's own output for a bundle site with a deliberate defect). Everything else is the shipped API and the real `HttpQaGate` over a real HTTP socket. A promo banner wider than a phone: the finding names the section and the element.",
   "request": {
     "method": "POST",
-    "path": "/api/v1/sites/99e55f90-935e-48ea-9554-83450dcac5be/publish",
+    "path": "/api/v1/sites/959a4420-b254-47ed-a300-4ed44f2b394d/publish",
     "headers": {
       "Cookie": "access_token=<placeholder-jwt>"
     }

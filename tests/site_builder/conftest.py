@@ -31,6 +31,16 @@ def site_builder_on(monkeypatch):
     monkeypatch.setattr(settings, "SITE_BUILDER_IMAGE_HOSTS", "picsum.photos")
 
 
+@pytest.fixture(autouse=True)
+def parts_runtime_cache_is_fresh():
+    """What the API learned about the renderer's parts runtime must not leak from one test to the next."""
+    from app.site_builder import parts_runtime
+
+    parts_runtime.reset_cache()
+    yield
+    parts_runtime.reset_cache()
+
+
 @pytest.fixture
 def owner(db_session):
     """A Professional tenant (3 sites, can publish) with an admin and its auth headers."""

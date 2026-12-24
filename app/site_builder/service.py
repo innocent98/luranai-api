@@ -7,9 +7,9 @@ tenant: a site that belongs to someone else is answered exactly like a site that
 """
 
 import copy
-import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Any
 from uuid import UUID
 
 from loguru import logger
@@ -28,7 +28,7 @@ from app.db.models.site import (
     VersionSource,
 )
 from app.services.entitlements import Entitlements
-from app.site_builder import account_state, brands, domains, lapse, slugs
+from app.site_builder import account_state, brands, domains, lapse, parts_runtime, slugs
 from app.site_builder.chatkey import ensure_chat_key, set_chat_key_active
 from app.site_builder.cleanup import queue_asset_deletions
 from app.site_builder.bundle.forms import distinct_forms
@@ -52,7 +52,6 @@ KNOWN_BLUEPRINTS = (
 MAX_VERSIONS_PER_SITE = 100  # the oldest unpinned versions are pruned past this
 DEFAULT_VERSION_PAGE = 30
 MAX_VERSION_PAGE = 100
-_PARTS_HASH = re.compile(r"^[A-Za-z0-9_-]{6,64}$")
 
 
 def _lock_tenant(db: Session, tenant_id: UUID, scope: str) -> None:
@@ -68,6 +67,9 @@ def public_url(site: Site) -> str | None:
     return f"https://{site.slug}.{base}"
 
 
+_UNRESOLVED: Any = object()  # "not looked up yet" (None is a real answer: nothing to pin)
+
+
 @dataclass(frozen=True)
 class _PublishPrecheck:
     """What a publish found out about the draft before it took the row lock (see `publish`)."""
@@ -77,6 +79,10 @@ class _PublishPrecheck:
     slug: str | None
     error: SiteError | None
     checked: Bundle | None
+    # The runtime to pin, asked of the renderer here (a network call) rather than under the row lock;
+    # `pin_error` is the refusal when there is none. Both are read only when `matches` holds.
+    pin: str | None = None
+    pin_error: SiteError | None = None
 
     def matches(self, site: Site, draft: SiteVersion) -> bool:
         """Still about the same draft, under the same name and address (the identity gate reads both)."""
@@ -489,7 +495,13 @@ class SiteService:
             checked = self._checked_bundle(draft.bundle)
         except SiteError as err:
             error = err
-        return _PublishPrecheck(draft.id, site.name, site.slug, error, checked)
+        pin: str | None = None
+        pin_error: SiteError | None = None
+        try:
+            pin = self._parts_hash_for_publish()
+        except SiteError as err:
+            pin_error = err
+        return _PublishPrecheck(draft.id, site.name, site.slug, error, checked, pin, pin_error)
 
     def require_scanned_version(self, version: SiteVersion) -> None:
         """A chat-built version is shown (previewed) only if it passes TODAY's contract and scan: one
@@ -528,14 +540,18 @@ class SiteService:
 
     @staticmethod
     def _parts_hash_for_publish() -> str | None:
-        """The runtime build to pin on a published version: `SITE_PARTS_HASH`. Empty is allowed only
-        in dev and test (then nothing is pinned); anywhere else, or a malformed value, refuses the
-        publish rather than ship a site that cannot say which runtime it needs."""
-        value = (settings.SITE_PARTS_HASH or "").strip()
+        """The runtime build to pin on a published version: `SITE_PARTS_HASH` when set, else the one
+        the renderer says it serves (`parts_runtime`). Nothing known is allowed only in dev and test
+        (then nothing is pinned); anywhere else, or a malformed value, refuses the publish rather than
+        ship a site that cannot say which runtime it needs."""
+        value = parts_runtime.resolve() or ""
         if not value and settings.ENVIRONMENT.strip().lower() in _UNDEPLOYED_ENVIRONMENTS:
             return None
-        if not _PARTS_HASH.match(value):
-            logger.error("SITE_PARTS_HASH is unset or malformed: refusing to publish a bundle site")
+        if not parts_runtime.OVERRIDE_HASH.match(value):
+            logger.error(
+                "no usable parts runtime hash (SITE_PARTS_HASH is unset or malformed and the "
+                "renderer's manifest could not be read): refusing to publish a bundle site"
+            )
             raise SiteError(
                 503,
                 "parts_runtime_unavailable",
@@ -544,15 +560,21 @@ class SiteService:
         return value
 
     def _pin_bundle_for_publish(
-        self, site: Site, draft: SiteVersion, checked: Bundle | None = None
+        self,
+        site: Site,
+        draft: SiteVersion,
+        checked: Bundle | None = None,
+        pin: str | None = _UNRESOLVED,
     ) -> SiteVersion:
         """The version to publish: the draft itself when it already carries the current runtime pin,
         else a new system version copying its bundle with the pin set (history stays immutable; the
         pin is part of the published version, so it never changes after the setting does). `checked`
-        is the draft's bundle when it was already checked (before the row was locked)."""
+        is the draft's bundle when it was already checked (before the row was locked); `pin` is the
+        runtime already resolved before the lock (left out: resolved here)."""
         if checked is None:
             checked = self._checked_bundle(draft.bundle)
-        pin = self._parts_hash_for_publish()
+        if pin is _UNRESOLVED:
+            pin = self._parts_hash_for_publish()
         if draft.parts_hash == pin:
             return draft
         return self._insert_bundle_version(
@@ -757,13 +779,16 @@ class SiteService:
             # A chat-built site: re-checked against today's contract and scan, then pinned to the
             # parts runtime the renderer image ships (see `_pin_bundle_for_publish`).
             checked = None
+            pin = _UNRESOLVED
             if precheck is not None and precheck.matches(site, draft):
                 if precheck.error is not None:
                     raise precheck.error
-                checked = precheck.checked
+                if precheck.pin_error is not None:
+                    raise precheck.pin_error
+                checked, pin = precheck.checked, precheck.pin
             else:
                 self.require_clean_bundle_identity(tenant_id, site, draft.bundle)
-            draft = self._pin_bundle_for_publish(site, draft, checked)
+            draft = self._pin_bundle_for_publish(site, draft, checked, pin)
             # The forms the pages draw must agree with each other (422; nothing of the publish is kept).
             forms = distinct_forms(draft.bundle)
         else:

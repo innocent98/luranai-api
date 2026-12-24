@@ -1,16 +1,17 @@
 # Luran sites RENDERER (the luran-sites repo's image). Override file: layer it on top of the base stack, as the WhatsApp sidecar does.
 # STAGING today; production gets its own decision (separate sites domain not bought yet), so scripts/deploy_renderer_staging.sh refuses
 # any project that is not luran_staging.
-#   docker compose --env-file .env -f docker-compose.prod.yml -f docker-compose.renderer.yml up -d --no-deps renderer
+#   docker compose --env-file .env -f docker-compose.prod.yml -f docker-compose.renderer.yml up -d --no-deps renderer   (always layered: the network is defined in the base file)
 # Never run by CD: the image comes from another repository and is deployed on purpose with scripts/deploy_renderer_staging.sh.
 #
-# Network: its OWN, `${COMPOSE_PROJECT_NAME}_renderer_net`, shared with the API (alias `api`) and nothing else. The renderer is the
+# Network: its OWN, `${COMPOSE_PROJECT_NAME}_renderer_link`, shared with the API (alias `api`) and nothing else. The renderer is the
 # internet-facing part of the stack and redis and qdrant on the default network have no password, so it must not sit there. The API
 # reaches it as http://renderer:3000 (SITE_RENDERER_REVALIDATE_URL) and it reaches the API as http://api:8000 (LURAN_API_BASE): neither
-# crosses the public internet or Cloudflare. The network is external because declaring it on `api` in the base file would change the
-# base stack; scripts/deploy_renderer_staging.sh creates it, attaches the API (docker network connect, no restart) and refuses any
-# other member. Compose recreating the API drops that attachment, so CD runs `deploy_renderer_staging.sh --attach-if-exists` after
-# every staging deploy (a manual `docker compose up -d` on the VPS needs the same command). NO port is published on the public
+# crosses the public internet or Cloudflare. The network is declared in docker-compose.prod.yml, on the `api` service, so compose owns
+# it and ANY recreate of the API (CD, or `docker compose up -d` by hand) keeps the link: nothing has to be re-attached. This file only
+# puts the renderer on it. scripts/deploy_renderer_staging.sh refuses any other member. (Before 2026-12-23 the network was made by
+# the script as `${COMPOSE_PROJECT_NAME}_renderer_net` and every API recreate dropped the API off it; the script moves a renderer
+# that is still on the old one and removes it.) NO port is published on the public
 # interface: only 127.0.0.1:${RENDERER_PORT}, which host nginx proxies to (docs: luran-sites docs/runbook/renderer-staging.md,
 # deploy/edge/). The renderer holds no database, Redis or Qdrant credential and cannot resolve those hosts.
 #
@@ -71,7 +72,3 @@ services:
         max-size: "10m"
         max-file: "3"
 
-networks:
-  renderer_net:
-    external: true
-    name: ${COMPOSE_PROJECT_NAME:?set COMPOSE_PROJECT_NAME}_renderer_net

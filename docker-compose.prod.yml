@@ -18,6 +18,17 @@ services:
       - "127.0.0.1:${API_PORT:-8000}:8000"
     env_file:
       - .env
+    # The default network (db, redis, qdrant, the worker) AND the renderer link below. Declared HERE, on the
+    # api only, so that any recreate of this container by compose (CD, or `up -d` by hand) keeps the link:
+    # a `docker network connect` made by hand is dropped by every recreate. Only the api is on the link
+    # (and the renderer, when one is deployed: docker-compose.renderer.yml), never redis, qdrant or the
+    # databases. `default` stays listed first and sorts first by name, so it stays the network the
+    # published port and the trusted-proxy addresses below belong to.
+    networks:
+      default: {}
+      renderer_net:
+        aliases:
+          - api
     depends_on:
       - pgbouncer
       - redis
@@ -216,6 +227,17 @@ services:
     expose:
       - "5432"
     mem_limit: ${PGBOUNCER_MEM_LIMIT:-128m}
+
+# The private link between the api and the sites renderer (docker-compose.renderer.yml, STAGING today). Created
+# and owned by compose, so the api keeps it across recreates. It is NOT the old hand-made
+# `<project>_renderer_net`: compose refuses a network it did not create, so the link has its own name; the
+# deploy script moves a running renderer over and removes the old one (scripts/deploy_renderer_staging.sh).
+# Production has no renderer yet: there the link is an empty bridge with only the api on it.
+networks:
+  renderer_net:
+    name: ${COMPOSE_PROJECT_NAME:-luran}_renderer_link
+    labels:
+      luran.purpose: renderer
 
 volumes:
   postgres_data:
