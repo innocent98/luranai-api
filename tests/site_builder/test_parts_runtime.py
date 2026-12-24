@@ -1,6 +1,9 @@
 """How the API learns which parts runtime the deployed renderer serves (no hand-set SITE_PARTS_HASH)."""
 
 import json
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
@@ -103,6 +106,44 @@ BAD_ANSWERS = {
 def test_anything_but_a_well_formed_manifest_is_no_answer(renderer, answer):
     renderer.answer = answer
     assert parts_runtime.renderer_hash() is None
+
+
+def test_a_slow_drip_is_cut_off_by_the_total_deadline(monkeypatch):
+    """One byte at a time, each inside the per-read timeout: only the total deadline can stop it."""
+
+    class Drip(BaseHTTPRequestHandler):
+        def log_message(self, *args) -> None:
+            pass
+
+        def do_GET(self) -> None:  # noqa: N802 - the http.server name
+            self.send_response(200)
+            self.send_header("Content-Length", "200")
+            self.end_headers()
+            try:
+                for _ in range(200):
+                    self.wfile.write(b" ")
+                    self.wfile.flush()
+                    time.sleep(0.1)
+            except OSError:
+                pass
+
+    server = HTTPServer(("127.0.0.1", 0), Drip)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        monkeypatch.setattr(settings, "SITE_PARTS_HASH", "")
+        monkeypatch.setattr(settings, "SITE_RENDERER_PARTS_MANIFEST_URL", "")
+        monkeypatch.setattr(
+            settings,
+            "SITE_RENDERER_REVALIDATE_URL",
+            f"http://127.0.0.1:{server.server_port}/api/revalidate",
+        )
+        monkeypatch.setattr(parts_runtime, "FETCH_TOTAL_S", 1.0)
+        started = time.monotonic()
+        assert parts_runtime.renderer_hash() is None
+        assert time.monotonic() - started < 3.0  # not the 20 s the drip would take
+    finally:
+        server.shutdown()
+        server.server_close()
 
 
 def test_a_failure_is_never_remembered(renderer):

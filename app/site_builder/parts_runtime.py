@@ -95,7 +95,7 @@ def _fetch(url: str) -> tuple[int, bytes | None]:
                 return resp.status_code, None
             chunks: list[bytes] = []
             size = 0
-            for chunk in resp.iter_raw(chunk_size=4096):
+            for chunk in resp.iter_raw():
                 size += len(chunk)
                 if size > MAX_MANIFEST_BYTES or time.monotonic() > deadline:
                     return resp.status_code, None
