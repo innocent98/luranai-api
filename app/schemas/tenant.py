@@ -50,6 +50,11 @@ class TenantBase(BaseModel):
         max_length=120,
         description="Support availability note",
     )
+    business_address: str | None = Field(
+        None,
+        max_length=255,
+        description="Address the owner publishes on their website (shown by the map part)",
+    )
     support_response_time: str | None = Field(
         None,
         max_length=120,
@@ -258,6 +263,7 @@ class TenantUpdate(BaseModel):
     support_headline: str | None = Field(None, max_length=160)
     support_subheadline: str | None = Field(None, max_length=255)
     support_hours: str | None = Field(None, max_length=120)
+    business_address: str | None = Field(None, max_length=255)
     support_response_time: str | None = Field(None, max_length=120)
     support_footer_note: str | None = Field(None, max_length=255)
     is_publicly_listed: bool | None = None

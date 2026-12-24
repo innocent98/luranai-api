@@ -1,0 +1,60 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public/sites/by-host?host=mama-tolu.sites.test",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "state": "published",
+      "siteId": "5182a613-2b3b-44bf-a12c-d44bd659b247",
+      "versionId": "75ea47f6-5bdb-454b-8e7a-3f7828d9c168",
+      "etag": "\"v-75ea47f6-4d8abcdeedbd\"",
+      "schemaVersion": 1,
+      "host": "mama-tolu.sites.test",
+      "primaryHost": "mama-tolu.sites.test",
+      "publishedAt": "2026-12-24T07:52:45Z",
+      "suspended": false,
+      "suspension": null,
+      "plan": {
+        "poweredByRequired": true
+      },
+      "spec": null,
+      "bundle": "<the bundle document: see fe-integration-guide-site-bundles.md>",
+      "partsHash": null,
+      "widget": {
+        "tenantId": "<tenant id>",
+        "publicKey": "pk_live_<placeholder>"
+      },
+      "bound": {
+        "offerings": [],
+        "reviews": {
+          "summary": null,
+          "items": []
+        },
+        "hours": {
+          "timezone": "UTC",
+          "weekly": [],
+          "display": [
+            {
+              "days": "Opening hours",
+              "hours": "Mon to Sat, 9am to 6pm"
+            }
+          ]
+        },
+        "contact": {
+          "whatsapp": "2348100000001",
+          "phone": null,
+          "email": null,
+          "address": "12 Allen Avenue, Ikeja, Lagos",
+          "geo": null,
+          "social": []
+        },
+        "collections": []
+      }
+    }
+  }
+}

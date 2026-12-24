@@ -1,0 +1,17 @@
+{
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/tenant",
+    "body": {
+      "business_address": "12 Allen Avenue, Ikeja, Lagos",
+      "support_hours": "Mon to Sat, 9am to 6pm"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "business_address": "12 Allen Avenue, Ikeja, Lagos",
+      "support_hours": "Mon to Sat, 9am to 6pm"
+    }
+  }
+}

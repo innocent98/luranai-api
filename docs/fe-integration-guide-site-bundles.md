@@ -298,6 +298,74 @@ message "`<luran-form> needs a name of 1 to 40 characters from a-z, 0-9 and '-',
 | Publishing twice does not duplicate; a missing row is healed; field add / drop rules; archived form reactivated; draft and unpublished sites take nothing | tests only (`tests/site_builder/test_bundle_form_intake.py`), not captured |
 | The renderer's browser form posting to a real API | **NOT verified** here (renderer route read, not run) |
 
+## Live data for the parts (`bound`, `widget`): added 2026-12-24
+
+The renderer's parts `<luran-whatsapp>`, `<luran-hours>`, `<luran-map>`, `<luran-chat>` draw what the by-host payload gives them. Bodies below are copied from `docs/fe-integration-captures/site-bundle-live-data/` (the real API on Postgres, `tests/site_builder/capture_bundle_live_data.py`); the `bundle` document is replaced by a marker, the site address, renderer key, tenant id and chat key are placeholders, and the WhatsApp number is a placeholder.
+
+### Where each fact comes from (the owner's UI must offer these)
+| Part | Fact | Where the owner sets it |
+|---|---|---|
+| `luran-whatsapp`, and the WhatsApp fallback of `luran-chat` | `bound.contact.whatsapp` | link a number under WhatsApp (already exists); the first connected number is used |
+| `luran-hours` | `bound.hours` | company profile `support_hours` (existing field, one line, 120 characters) |
+| `luran-map` | `bound.contact.address` | company profile `business_address` (**new**, `PUT /api/v1/tenant`, 255 characters, one line). **The dashboard form has no field for it yet** |
+| `luran-chat` | `widget` | automatic: the site's own chat key, minted at publish |
+| `luran-reviews` | `bound.reviews` | **nothing yet**: always empty. The part draws nothing, and the generator never places it |
+
+A fact is served **only when a page of the site places the part that reads it**. A site with no `<luran-whatsapp>` or `<luran-chat>` carries `contact.whatsapp: null` even if the owner linked a number.
+
+### The owner sets the address and hours (`PUT /api/v1/tenant`, 200; answer cut to the two fields changed)
+```json
+{ "business_address": "12 Allen Avenue, Ikeja, Lagos", "support_hours": "Mon to Sat, 9am to 6pm" }
+```
+The full `TenantResponse` also returns `business_address` (null when unset). Over 255 characters is 422 (verified in tests).
+
+### By-host payload before the owner gave anything (`GET /public/sites/by-host`, 200; `widget` and `bound` only)
+```json
+{
+  "state": "published",
+  "widget": { "tenantId": "<tenant id>", "publicKey": "pk_live_<placeholder>" },
+  "bound": {
+    "offerings": [],
+    "reviews": { "summary": null, "items": [] },
+    "hours": null,
+    "contact": { "whatsapp": null, "phone": null, "email": null, "address": null, "geo": null, "social": [] },
+    "collections": []
+  }
+}
+```
+
+### After the owner linked WhatsApp and set the profile (same request; no republish was needed)
+```json
+{
+  "state": "published",
+  "widget": { "tenantId": "<tenant id>", "publicKey": "pk_live_<placeholder>" },
+  "bound": {
+    "offerings": [],
+    "reviews": { "summary": null, "items": [] },
+    "hours": { "timezone": "UTC", "weekly": [], "display": [ { "days": "Opening hours", "hours": "Mon to Sat, 9am to 6pm" } ] },
+    "contact": { "whatsapp": "2348100000001", "phone": null, "email": null, "address": "12 Allen Avenue, Ikeja, Lagos", "geo": null, "social": [] },
+    "collections": []
+  }
+}
+```
+A site that places none of these parts gets the first body's `bound` and `"widget": null`, even when the owner has all the facts (capture 04). A draft preview (`GET /public/sites/{id}/versions/{version}`) carries the same `bound` facts as live and `"widget": null` (capture 05). After an unpublish: `"state": "unpublished"`, `"widget": null`, `"bound": null` (capture 06).
+
+### Field traps and what the FE must do
+* **Hours are text, never a schedule.** `hours.weekly` is always `[]`, so there is no "open now" line, and `timezone: "UTC"` is a placeholder the part ignores. Do not show it as the business's timezone.
+* **Do not preview-test the chat widget.** `widget` is `null` in every draft preview (the renderer loads no widget there); it works only on the published site.
+* **Telling the owner what is missing.** The AI's reply asks the owner for a missing WhatsApp number, hours or address. The dashboard should link those words to the WhatsApp page and the company profile. `business_address` needs a dashboard field before the address advice is actionable.
+* **A fact the owner clears disappears from the live site within the renderer's cache time** (the by-host `etag` changes); no republish.
+* The chat widget key is public by design; never log it as a secret, and never send it to a tenant-editable field.
+
+### Verification (live data)
+| Claim | Status |
+|---|---|
+| By-host bodies before and after the owner's facts; site with no parts; draft preview; after unpublish | verified live (captures 01, 03, 04, 05, 06) |
+| `PUT /tenant` sets `business_address` and `support_hours` | verified live (capture 02) |
+| Republish heals a lost or switched-off chat key; one tenant's facts never reach another site; the contract schema accepts every body | tests only (`tests/site_builder/test_bundle_live_data.py`), not captured |
+| A real WhatsApp pairing (the capture writes the connection row the way a completed pairing does) | **NOT verified** here |
+| The renderer drawing the button, hours, map and chat from these bodies in a browser | **NOT verified** here (parts read, not run) |
+
 ## Verification table
 | Claim | Status |
 |---|---|

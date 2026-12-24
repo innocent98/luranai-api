@@ -778,6 +778,7 @@ class AccountPurgeService:
         tenant.support_headline = None
         tenant.support_subheadline = None
         tenant.support_hours = None
+        tenant.business_address = None
         tenant.support_response_time = None
         tenant.support_footer_note = None
         tenant.public_slug = None

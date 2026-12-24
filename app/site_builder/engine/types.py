@@ -66,6 +66,7 @@ class Brief:
     whatsapp_available: bool = (
         False  # the tenant has a linked number, so <luran-whatsapp> will render
     )
+    address_available: bool = False  # the owner's profile has an address, so <luran-map> will draw
     photos: list[dict[str, Any]] = field(default_factory=list)
     project_brief: str = ""
     # The customer's own recent words (this request included): facts they typed count as stated.
@@ -80,6 +81,7 @@ class Brief:
             "faqs": self.faqs,
             "hours": self.hours,
             "whatsapp_linked": self.whatsapp_available or bool(self.whatsapp_number),
+            "address_on_file": self.address_available,
             "photos": self.photos,
         }
 

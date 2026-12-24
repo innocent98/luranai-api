@@ -21,11 +21,12 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
+from app.db.models.api_key import APIKey
 from app.db.models.site import Site, SiteStatus, SiteVersion
 from app.db.models.tenant import Tenant, TenantStatus
 from app.core.config import settings
 from app.site_builder import brands, lapse
-from app.site_builder.bound import bound_data, iso
+from app.site_builder.bound import bound_data, iso, parts_in_bundle
 from app.site_builder.chatkey import stamp_chat
 from app.site_builder.hosts import site_hosts
 from app.site_builder.spec_check import migrated_spec
@@ -73,6 +74,24 @@ def _suspension(
     if site.status == SiteStatus.PUBLISHED and view.offline and view.offline_at is not None:
         return "plan_lapsed", view.offline_at
     return None
+
+
+def _widget(db: Session, site: Site, state: str, bundle: dict[str, Any] | None) -> dict | None:
+    """The chat widget credentials of a PUBLISHED chat-built site, or None.
+
+    Only where the site asks for chat (a page places `<luran-chat>`): a site without one loads no
+    widget script at all. The key is the site's own public key (public by design); it must exist and
+    be switched on, or the widget would load and then fail its config call. A draft preview never
+    carries it (the renderer loads no widget in a preview, and the draft's key may not exist yet).
+    The renderer narrows this further to the pages that place the part."""
+    if state != "published" or bundle is None or not site.chat_public_key or not site.chat_key_id:
+        return None
+    if "luran-chat" not in parts_in_bundle(bundle):
+        return None
+    key = db.get(APIKey, site.chat_key_id)
+    if key is None or not key.is_active:
+        return None
+    return {"tenantId": str(site.tenant_id), "publicKey": site.chat_public_key}
 
 
 def _preview_block(
@@ -187,7 +206,8 @@ def build(
         "spec": spec,
         "bundle": bundle,
         "partsHash": parts_hash,
-        "bound": bound_data(db, site.tenant_id, spec, site.id) if live else None,
+        "widget": _widget(db, site, state, bundle),
+        "bound": (bound_data(db, site.tenant_id, spec, site.id, bundle=bundle) if live else None),
     }
     payload["etag"] = _etag(payload)
     return payload

@@ -655,7 +655,18 @@ Decisions 2026-12-20 (Adebayo): chat can change anything, so the AI writes HTML,
   - [x] Idempotent and additive (owner tuning kept, fields added, dropped fields kept while entries exist, nothing deleted, archived form reactivated); new field type `time`; form names must start with a letter (safety scan)
   - [x] End to end test: publish, renderer-style POST 202, owner inbox and CSV, 422 `validation_failed`, no duplicate on second publish, draft takes nothing; live capture `docs/fe-integration-captures/site-bundle-forms/`; FE guide section added
   - [ ] After deploy: republish the staging site (heals it) and submit `/enquiry` from the real renderer
-  - [ ] **Found, not fixed:** `luran-reviews`, `luran-hours`, `luran-map`, `luran-whatsapp` read `bound` fields that are hard-coded empty for bundle sites, and the by-host `widget` is never set so `luran-chat` loads no widget (SOP, "Other parts")
+  - [x] Found and fixed in the next item: the other parts read `bound` fields hard-coded empty for bundle sites and the by-host `widget` was never set (SOP, "Other parts")
+- [ ] **Bundle parts draw real data** (staging audit 2026-12-23; PR `feature/bundle-bound-data`, not merged; SOP `docs/sop/site-bundle-live-data.md`; FE guide section "Live data for the parts")
+  - [x] `bound.contact.whatsapp`: the tenant's connected WhatsApp number (first linked, 8 to 15 digits), only when a page places `luran-whatsapp` or `luran-chat`
+  - [x] `bound.hours` (company profile `support_hours`, display text only, no "open now" guess) and `bound.contact.address` (new `tenants.business_address`, migration `sb30_tenant_business_address`, set via `PUT /tenant`), only when a page places `luran-hours` / `luran-map`
+  - [x] `bound.reviews` stays empty on purpose: the only review data is the private support-chat rating (no name, no consent to publish); decision recorded in the SOP
+  - [x] By-host `widget {tenantId, publicKey}` for a published bundle that places `<luran-chat>` (active key only; never in a draft preview); `ensure_chat_key` moved before the "already live" return so a republish heals
+  - [x] The generator is told which facts exist (`whatsapp_linked`, `address_on_file`, `hours`, `reviews`) and to ask the owner for the missing one instead of placing a dead part; test with a scripted model
+  - [x] 26 tests (each source, publish then by-host payload, draft preview, legacy site untouched) and a live capture `docs/fe-integration-captures/site-bundle-live-data/`
+  - [ ] **luran-sites:** load the widget only on pages that place `<luran-chat>` (PR `feature/widget-only-with-chat-part`; safe in either deploy order)
+  - [ ] **Dashboard:** a `business_address` field in the company profile form (API ready); until then the generator's "add your address" advice has no screen
+  - [ ] After deploy: republish the staging site, link a WhatsApp number, set hours and address, then check the four parts in a browser
+  - [ ] Deferred: an owner-approved testimonial store for `luran-reviews`; structured hours for "open now"; saving an address or hours the owner types in the chat
 - [ ] **S7 QA and abuse adaptation**: render QA checks on bundles, lookalike text scan, takedown unchanged
   - [x] T1 QA worker renders bundles (luran-sites `feature/bundle-qa`: `QA_CSP_VIOLATION`, `QA_UNFILLED_IMAGE_SLOT`, element-naming overflow; SOP `bundle-qa.md` there)
   - [ ] T2 backend gate for bundles: PR `feature/bundle-qa-gate` (2026-12-23, not merged): error blocks with a 422 listing code, page, section, element and our own sentence (no worker text echoed), warnings return as `quality_check` beside `data` on `POST /sites/{id}/publish`, unknown codes follow the worker's severity, worker down is a retryable 503; 29 tests, live capture 55 to 60 against a STUB worker; SOP `docs/sop/site-bundle-qa-gate.md`. **Open:** a real worker round trip on a bundle draft (needs the QA VM), page cap 6 vs 12-page bundles
