@@ -169,6 +169,20 @@ def test_the_project_brief_stays_flat_after_fifty_messages_and_under_its_cap():
     assert sizes[-1] < 3 * (settings.SITE_ENGINE_PROJECT_BRIEF_TOKENS * 4 + 4000)
 
 
+def test_a_spent_credit_hold_never_fails_a_finished_job_through_its_brief():
+    from app.site_builder.engine.credits import CreditsRanOut
+
+    run, fake, _ = run_with("BUSINESS: bakery\nLOOK: blue")
+
+    def guard():
+        raise CreditsRanOut(25)  # the build already used the credits the job held
+
+    run.guard = guard
+    memory = update_project_brief(run, "BUSINESS: bakery", "make it blue", "Done.")
+    assert memory.startswith("BUSINESS: bakery") and "make it blue" in memory
+    assert fake.calls == []  # no model call was made
+
+
 def test_the_exchange_is_fenced_and_a_failed_summary_never_loses_the_edit():
     run, fake, _ = run_with(ModelCallError("down"))
     memory = update_project_brief(run, "BUSINESS: bakery", "make it blue", "Done.")
