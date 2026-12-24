@@ -1,6 +1,6 @@
 # SOP: three manual staging steps removed (parts runtime hash, renderer link, capture scripts)
 
-**What shipped.** Branch `chore/staging-deploy-automation`, one PR to `develop` (number in the PR list; nothing is merged by this work). No migration. No luran-sites change. Three things a live staging test on 2026-12-23 made a human do by hand are now automatic:
+**What shipped.** Branch `chore/staging-deploy-automation`, [PR #320](https://github.com/innocent98/luranai-api/pull/320) to `develop`. No migration. No luran-sites change. Three things a live staging test on 2026-12-23 made a human do by hand are now automatic:
 
 | # | Was | Now |
 |---|---|---|
