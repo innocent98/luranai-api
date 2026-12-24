@@ -1,0 +1,50 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/projects/<id>/slots"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "slot": "work-one",
+          "alt": "Screenshot of Ledgerly",
+          "source": {
+            "kind": "generated",
+            "ref": "<uuid>",
+            "url": "https://res.cloudinary.com/example/image/upload/v1/luran/sites/generated-1.jpg"
+          }
+        },
+        {
+          "slot": "work-two",
+          "alt": "Screenshot of Paylink API",
+          "source": {
+            "kind": "generated",
+            "ref": "<uuid>",
+            "url": "https://res.cloudinary.com/example/image/upload/v1/luran/sites/generated-2.jpg"
+          }
+        },
+        {
+          "slot": "work-three",
+          "alt": "Screenshot of Trail Notes",
+          "source": {
+            "kind": "generated",
+            "ref": "<uuid>",
+            "url": "https://res.cloudinary.com/example/image/upload/v1/luran/sites/generated-3.jpg"
+          }
+        },
+        {
+          "slot": "work-four",
+          "alt": "Screenshot of Deploy Helper",
+          "source": {
+            "kind": "generated",
+            "ref": "<uuid>",
+            "url": "https://res.cloudinary.com/example/image/upload/v1/luran/sites/generated-4.jpg"
+          }
+        }
+      ]
+    }
+  },
+  "note": "STAND-IN: the language model is a scripted answer, and the picture provider and Cloudinary are fakes (the real OpenAI image call was not exercised). Everything else is the real app. Four slots; the allowance (Professional) takes all four, so none is `none`."
+}
