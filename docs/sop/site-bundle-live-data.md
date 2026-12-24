@@ -45,4 +45,5 @@ Deploy the API (the migration adds a nullable column, nothing to backfill). Then
 * An owner-approved testimonial store (the only way `luran-reviews` can ever draw). Needs a product decision on consent and moderation.
 * Structured hours (`weekly`) would enable "open now"; the profile holds one line today.
 * Letting the chat save an address or hours the owner types (an `@@facts` block, grounded on the owner's own words) so they never leave the chat.
+* The serve-time brand check covers the profile's hours and address together, not yet together with the site's own pages and the offerings (a lure in the pages and a brand in the address would pass; the pages are identity-checked at publish and each offering on its own at serve time, as before). A site-wide combined check at serve time would need the bundle's brand mentions cached per version.
 * `geo` for the map is not served; the part builds its URL from the address text.
