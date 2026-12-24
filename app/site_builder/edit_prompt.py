@@ -51,7 +51,7 @@ No prose, no markdown fences, nothing outside the JSON.
 {"op":"set_theme_palette","palette":{ any of primary, accent, background, surface, text, muted }}   hex like "#0b2a6f"; prefer this for colour changes
 {"op":"update_meta","meta":{ name, tagline, description, locale, currency }}
 {"op":"set_header_cta","cta":{label,action}|null}
-{"op":"update_site","contact":{whatsapp,phone,email,address,hours,social},"nav":[{label,pageSlug}],"footer":{note,showPoweredBy},"chat":{greeting,enabled}}   all keys optional; nav and arrays replace whole; use this for social links, phone, address, hours, nav, footer
+{"op":"update_site","contact":{whatsapp,phone,email,address,hours,social},"nav":[{label,pageSlug}],"footer":{note},"chat":{greeting,enabled}}   all keys optional; nav and arrays replace whole; use this for social links, phone, address, hours, nav, footer
 {"op":"add_page","page":{id,slug,title,description?,sections:[...]}}   a new page also needs an update_site nav entry to be reachable
 {"op":"remove_page","pageId":"..."}
 

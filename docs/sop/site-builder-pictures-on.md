@@ -1,0 +1,53 @@
+# Site Builder: AI pictures ON (stream Q2, 2026-12-24)
+
+**What shipped.** A chat-built website now gets real pictures: a build paints its key pictures (the hero first, then the main sections) with an image model before it saves the first version; an empty slot shows designed artwork instead of a grey "no photo" box; the picture price and what is left this month are in `GET /credits`. Pictures are ON by default. PRs: backend [luranai-api#324](https://github.com/innocent98/luranai-api/pull/324) (`feature/site-pictures-on` into `develop`), [luran-sites#28](https://github.com/innocent98/luran-sites/pull/28) (`feature/site-pictures-fallback-art` into `main`), [luran-dashboard#186](https://github.com/innocent98/luran-dashboard/pull/186) (`feature/site-pictures-credits-ui` into `staging`). Not merged by this stream.
+
+## Why
+
+Adebayo, 2026-12-24: "real pictures instead of placeholders". Before this, `SITE_AI_IMAGES_ENABLED` was false, the default model `gpt-image-1` was shut down by OpenAI on 2026-10-23, a site was capped at 8 slots by one line of the engine's design guide, and an unfilled slot showed a striped neutral pattern. Pictures were also only available one slot at a time from the editor.
+
+## How (and what was decided)
+
+| Topic | Decision | Why / alternative rejected |
+|---|---|---|
+| Provider and model | OpenAI `gpt-image-2.6-flare`, size `1536x1024`, quality `medium`, JPEG (`SITE_AI_IMAGE_MODEL`, `_SIZE`, `_QUALITY`). Verified against OpenAI's own docs on 2026-12-24 (deprecations page: `gpt-image-1` shut down 2026-10-23; image guide: model ids, sizes, quality, per-image table) | `gpt-image-2` is itself scheduled for shutdown on 2027-02-10, so 2.6 is the live one. `flare` is the fast everyday model, `sunburst` the detailed/editing one; both have the same price. Anthropic has no image generation |
+| Real price | Output tokens at USD 30 per million. Guide table, landscape 1536x1024: low USD 0.0199, **medium USD 0.0340**, high USD 0.0412; square medium 0.0435. We record **USD 0.04** per picture (`SITE_AI_IMAGE_COST_USD`, covers the prompt tokens too) = **4 credits** at USD 0.01 a credit | The cost is a flat configured price, not read back from the response (the Images API response was not seen carrying a usage object in the docs). If OpenAI re-prices, change the setting |
+| When pictures are made | **Inside the build job**, after the model wrote the site and before the first save (`engine/pictures.py`, called from `engine/runner.py::_generate`) | One version holds the build and its pictures; the job is still "running", so nothing else can write the head; a failed build rolls the pictures back (and its cost is added to the failed row). Rejected: a second pass after the build (a head race and a second job to explain) |
+| Which slots | Empty slots only, hero first then page order, at most `SITE_AI_BUILD_IMAGES_MAX` (6), never more than half the plan's monthly pictures (at least 1): Trial (2) paints 1, Lite (8) paints 4, Professional (50) and Growth (80) paint 6, Free (0) none. Slots for people or brand marks (team, founder, avatar, testimonial, logo, icon) are skipped | The owner's uploads and Offerings photos are never overwritten. Painting invented faces would be inventing staff and customers, which the claim-grounding rule forbids |
+| Budget | Before calling the provider and again under a tenant lock right before the rows are written: plan pictures left, credits left (the larger of the credits ledger and the cost ledger, plus what other running jobs hold, plus the build's own cost so far). Pictures generated but not allowed are free failed rows | Never start a picture the customer cannot be charged for |
+| Settling | Each delivered picture is a `succeeded` `image` job row with its USD cost and `request.credits.spent`, so it counts against `max_site_ai_images_per_month` and costs `ceil(0.04/0.01)=4` credits on both ledgers (`usage.credits_spent` and `engine/credits.snapshot`, which now includes `image` jobs). Not delivered (upload failed, too late, over the allowance) = a `failed` `image` row with the provider cost: free for the customer, kept for our cost report, excluded from the failed-job abuse cap (`usage.count_failed_jobs` skips `request.auto == "build"`) | "A failed job is free" stays true; our spend stays visible |
+| Failure | Any error leaves the slot empty and the build succeeds. A provider outage costs nothing and shows no error | A build is worth more than its pictures |
+| Slot cap | The engine's design guide now says up to **16** slots (it said 8) and that the alt text is the brief for the painter (`engine/prompts/design_guide.md`, one paragraph). The bundle limit is 40 | |
+| Fallback art | The renderer draws a deterministic designed gradient per slot name (8 palettes, translucent shapes), still a `data:image/svg+xml` URI, so QA keeps reporting `QA_UNFILLED_IMAGE_SLOT` (a warning, never a block) | An `<img>` cannot read the site's CSS variables, so the art is palette-seeded rather than brand-seeded; brand-aware art is a follow-up |
+| API / UI | `GET /credits` `ai_images` gains `remaining` (limit minus used, null if unlimited); `credits_per_image` was already there and is now non-null by default. Dashboard Pictures dialog shows "Each AI picture costs 4 credits. 46 pictures left this month." and the cost on the make button | |
+
+## What is involved
+
+* Backend: `app/core/config.py` (the `SITE_AI_*` settings), `app/site_builder/chat/images.py` (client, model default, settles the editor picture on the credits ledger too), `app/site_builder/engine/pictures.py` (new: the build step), `engine/runner.py` (hook and failed-build cost), `engine/calls.py` (`Run.picture_usd`), `engine/credits.py` (one line: `_CREDIT_KINDS` includes `image`), `usage.py` (failed-job cap), `chat/service.py` and `schemas/site_chat.py` (`ai_images.remaining`), `engine/prompts/design_guide.md`. No migration (the `image` job kind and the plan columns already existed: sb29).
+* Renderer: `src/bundle/assemble.ts` (`fallbackArt`), test in `assemble.test.ts`. Dashboard: `PicturesDialog.tsx`, `view-model.ts` (`pictureCostNote`), `client.ts`, `types.ts`, mock adapter, `PublishDialog.tsx` copy.
+* Docs: this SOP, the master checklist, `docs/fe-integration-guide-site-chat.md` (new section "Builds paint their key pictures", credits captures), captures `docs/fe-integration-captures/site-chat-pictures-on/` written by `tests/site_builder/capture_site_pictures.py`.
+
+## Verification
+
+* Backend tests: `tests/site_builder/test_build_pictures.py` (26: defaults, slot choice, per-plan counts, fills and settles on both ledgers, provider failure, one failed picture, crash, plan with no pictures, month's pictures left, credit allowance incl. other jobs' holds, switch off, no time, upload failed, too late, re-check under lock, failed build keeps cost, failed-job cap), plus the edited `test_chat_api.py`, `test_chat_api_contract.py` and the regenerated `docs/openapi/site-chat.openapi.json`. Run locally: those files and `test_engine_runner.py`, `test_engine_e2e.py`, `test_abuse_gates*.py` (all green); CI runs the rest.
+* Renderer: `assemble.test.ts` and `qa/bundle-qa.test.ts` (the four corpus sites still report exactly their unfilled slots). Dashboard: `view-model.test.ts`, `Dialogs.test.tsx`, tsc and eslint.
+* Live captures against the real app (scripted model, fake picture provider and storage): the credits numbers, the build's event stream, the slots after a build and with the provider down.
+* **NOT exercised: a real OpenAI image call.** No provider key is available to this stream (only a test value is in its environment; the real key lives in env files this stream must not touch). The model name, parameters and price come from OpenAI's docs. The first real run is the staging test below.
+
+## Operate / roll back
+
+* **Needed on the VPS: nothing, if `OPENAI_API_KEY` is already in the staging `.env`** (it is a required setting, so the API cannot boot without it) **and the account can use GPT Image models** (OpenAI may require API Organization Verification before GPT Image models work). Do NOT set `SITE_AI_IMAGES_ENABLED`, `SITE_AI_IMAGE_MODEL` or `SITE_AI_IMAGE_SIZE` in `.env` unless they are already set there to the old values: if `.env` still says `SITE_AI_IMAGES_ENABLED=false` or `SITE_AI_IMAGE_MODEL=gpt-image-1`, remove or change those lines, then recreate the API and worker:
+  `API_IMAGE="$(docker inspect --format '{{.Config.Image}}' luran_staging_api)" docker compose -p luran_staging --env-file .env -f docker-compose.prod.yml up -d --no-deps api worker` and then `--attach-if-exists` of `scripts/deploy_renderer_staging.sh` (staging-ops note). The deploy automation (#320) normally does this on a develop merge.
+* Renderer: after the luran-sites PR merges, `bash scripts/deploy_renderer_staging.sh ghcr.io/innocent98/luran-sites:sha-<7 char sha of luran-sites main>`.
+* Staging test (Adebayo): create a new site from a prompt on the Professional test tenant; expect a hero and several pictures in the first version, the credits line to drop by about 4 per picture, `GET /credits` `ai_images.used` to rise. If no picture appears: the API log line `build picture for slot ... not made: image_failed` (with `image generation failed: <ExceptionType>` above it) names the provider error type; the usual causes are an unverified OpenAI organisation or a key without image access.
+* Kill switch: `SITE_AI_IMAGES_ENABLED=false` (build step and editor button both off, the dashboard hides the button). Roll back the code: revert the PRs; no data to undo (generated assets and image rows are ordinary rows).
+* Costs: about USD 0.04 per picture, at most 6 per build. A Professional build adds up to USD 0.24 to the platform's cost.
+
+## Follow-ups
+
+* A manual "make a picture" request and a build's picture pass of the same tenant can race for the last monthly picture (different locks, deliberately: request paths must not wait on a lock held across a model call); the overshoot is at most one picture.
+* Brand-seeded fallback art (use the site's palette), and regenerate-on-restyle.
+* Read the real cost from the provider response once the Images API usage object is confirmed live; today it is the flat configured price.
+* The picture prompt uses the model's alt text; a dedicated "art direction" line from the design-direction step would give more consistent sets (touches Q3's prompts, left alone here).
+* Q1 (`fix/site-credit-reserve`) reworks reserve and spend logic in `engine/credits.py`: this PR changes one line there (`_CREDIT_KINDS`); rebase if Q1 lands first.
+* The people-slot rule is a name/alt word list; a slot named oddly can slip through (the owner can replace any picture).

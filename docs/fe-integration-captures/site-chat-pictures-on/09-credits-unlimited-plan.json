@@ -1,0 +1,27 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/credits"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "allowance": null,
+        "spent": 0,
+        "remaining": null,
+        "resets_at": "2027-01-01T00:00:00+00:00",
+        "subscription_tier": "enterprise",
+        "upgrade_tier": null,
+        "ai_images": {
+          "enabled": true,
+          "limit": null,
+          "used": 0,
+          "credits_per_image": 4,
+          "remaining": null
+        }
+      }
+    }
+  },
+  "note": "An Enterprise tenant with pictures on: `allowance`, `remaining` and `ai_images.limit`/`remaining` are null (unlimited)."
+}

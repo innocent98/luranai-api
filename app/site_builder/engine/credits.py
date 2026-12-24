@@ -51,7 +51,7 @@ JOB_LIMIT_MESSAGE = (
     "This request needed far more work than a single request may use, so it was stopped and you were "
     "not charged. Try a smaller change, or ask for it in steps."
 )
-_CREDIT_KINDS = (SiteJobKind.GENERATE, SiteJobKind.EDIT)
+_CREDIT_KINDS = (SiteJobKind.GENERATE, SiteJobKind.EDIT, SiteJobKind.IMAGE)
 
 
 class CreditsExhausted(SiteError):

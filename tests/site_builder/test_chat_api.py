@@ -1116,7 +1116,7 @@ def gen(pg_client, headers, site_id, slot="hero", key="img-key-0001", **body):
     )
 
 
-def test_ai_images_are_off_by_default(pg_client, built):
+def test_ai_images_answer_403_when_the_platform_switch_is_off(pg_client, built):
     data, _, headers, _ = built
     r = gen(pg_client, headers, data["site_id"])
     assert r.status_code == 403 and r.json()["code"] == "ai_images_disabled"
@@ -1156,6 +1156,7 @@ def test_a_generated_picture_fills_the_slot_and_costs_credits(pg_client, db_sess
         "limit": PICTURES,
         "used": 1,
         "credits_per_image": 4,
+        "remaining": PICTURES - 1,
     }
     status_view = check(
         pg_client.get(f"/api/v1/jobs/{job_id}/status", headers=headers).json(), "Envelope[JobOut]"

@@ -39,6 +39,14 @@ def no_improvement_pass_unless_asked(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def ai_pictures_off_unless_a_test_turns_them_on(monkeypatch):
+    """Pictures are on by default in the app (a build calls the image provider); the existing tests run with
+    them off so none reaches the real provider. A test that wants them installs a fake client and turns the
+    switch on (`tests/site_builder/test_build_pictures.py`, the image tests in `test_chat_api.py`)."""
+    monkeypatch.setattr(settings, "SITE_AI_IMAGES_ENABLED", False)
+
+
+@pytest.fixture(autouse=True)
 def parts_runtime_cache_is_fresh():
     """What the API learned about the renderer's parts runtime must not leak from one test to the next."""
     from app.site_builder import parts_runtime

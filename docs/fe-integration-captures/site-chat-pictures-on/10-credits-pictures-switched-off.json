@@ -1,0 +1,27 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/credits"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "allowance": 1500,
+        "spent": 32,
+        "remaining": 1468,
+        "resets_at": "2027-01-01T00:00:00+00:00",
+        "subscription_tier": "professional",
+        "upgrade_tier": "growth",
+        "ai_images": {
+          "enabled": false,
+          "limit": 50,
+          "used": 4,
+          "credits_per_image": null,
+          "remaining": 46
+        }
+      }
+    }
+  },
+  "note": "`SITE_AI_IMAGES_ENABLED=false`: `enabled` false, `credits_per_image` null; hide the make-a-picture button."
+}

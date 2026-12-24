@@ -693,7 +693,7 @@ Decisions 2026-12-20 (Adebayo): chat can change anything, so the AI writes HTML,
   - [ ] T3 runbook update and QA VM (Adebayo's item); the gate stays `off` on staging until then
 - [ ] **S8 Removal and close-out**: delete `SiteSpec`, linter, blueprints, 16 section renderers, wizard and style panel; delete the staging test site; docs, SOPs, FE integration guide from real captures; live staging test of three edit kinds, a test-mode payment, close and reopen a project
 - [ ] Credit allowances and top-up prices per plan (after S0 numbers; Adebayo decides)
-- [ ] Owner items: sites domain to the Public Suffix List after O1; image-generation provider and monthly cap; whether Free keeps one draft
+- [ ] Owner items: sites domain to the Public Suffix List after O1; ~~image-generation provider and monthly cap~~ (decided 2026-12-24: OpenAI `gpt-image-2.6-flare`; caps are the plan allowances, see the AI pictures section); whether Free keeps one draft
 
 ## payment_transactions.paystack_data off plaintext — PR 1 MERGED as #280 (2026-12-19), STAGING data move run and verified 2026-12-19; prod data move after the next promotion; PR 2 (#281, drop the column, draft) must NOT merge before prod has run it
 
@@ -713,6 +713,22 @@ SOP: `docs/sop/paystack_data_encryption.md`. Found by the 2026-12-18 prod encryp
 - [ ] Prod: deploy, then `migrate_paystack_data.py` dry-run, run, `--verify` (commands in the SOP); `rotate_encryption_key.py --verify` still exit 0
 - [ ] PR 2: drop `paystack_data`, the mirror and the read fallbacks (stacked, after soak; needs every container on the PR 1 image)
 - [ ] Follow-ups: `payment_transactions.customer_email` / `customer_code` are plaintext PII columns; `logger.error(f"... {e}")` in `webhooks.py` and `webhook_handler_service.py` may log payload text
+
+## Site Builder, AI pictures ON (stream Q2) — BUILT 2026-12-24, PRs open (backend `feature/site-pictures-on` to `develop`, luran-sites `feature/site-pictures-fallback-art` to `main`, dashboard `feature/site-pictures-credits-ui` to `staging`), NOT merged; real OpenAI call NOT yet run
+
+SOP: `docs/sop/site-builder-pictures-on.md`. FE guide: `docs/fe-integration-guide-site-chat.md` ("Builds paint their key pictures"); captures `docs/fe-integration-captures/site-chat-pictures-on/`.
+
+- [x] Image provider verified against OpenAI's docs: `gpt-image-2.6-flare`, 1536x1024, medium, about USD 0.034 a picture (recorded as USD 0.04 = 4 credits); `gpt-image-1` was shut down 2026-10-23
+- [x] `SITE_AI_IMAGES_ENABLED` defaults to true; model, size, quality, per-build settings in `app/core/config.py`
+- [x] A build paints its key pictures (hero first, then main sections) before the first save: empty slots only, at most 6, at most half the plan's monthly pictures, never people or logos, only what the plan and credit allowance cover (checked again under a tenant lock)
+- [x] Each delivered picture settles as an `image` job row (counts against the plan cap and credits); undelivered ones are free failed rows with their cost; a failed build keeps their cost; none of it counts toward the failed-job cap
+- [x] Slot cap raised from 8 to 16 in the engine design guide; alt text is the picture brief
+- [x] `GET /credits` `ai_images.remaining`; dashboard shows the per-picture credit cost and pictures left
+- [x] Renderer draws designed fallback art for an empty slot (no grey "no photo" box)
+- [x] 26 backend tests, renderer and dashboard tests, live captures with a scripted model and a fake provider
+- [ ] CI green on the three heads, then merged by the lead
+- [ ] **First real generation on staging (Adebayo): confirm the OpenAI key and organisation can use GPT Image models; one new site shows its pictures**
+- [ ] Follow-ups: brand-seeded fallback art; real cost from the provider response; art-direction line from the design step; manual-vs-build race on the last monthly picture (at most one over)
 
 ## Backlog / upcoming
 - [ ] Reconcile all earlier modules into this checklist
@@ -878,7 +894,7 @@ Docs: SOP `docs/sop/site_builder_public_api.md`; FE guide `docs/fe-integration-g
 - [x] **Opus review** of preview tokens, the publish path and the public read path (lead): done 2026-12-19, fixed (see the #283 line below)
 - [x] PR merged to `develop` (lead), 2026-12-19
 - [ ] Form entries endpoint (`/collections/{key}/entries`): not built, no collections tables yet (Phase 5)
-- [ ] Reviews / hours / contact sources for `bound`; custom-domain management endpoints; decide `plan.poweredByRequired` per plan
+- [ ] Reviews / hours / contact sources for `bound`; custom-domain management endpoints
 - [ ] Config to set on staging/prod: `SITE_RENDERER_KEYS`, `SITE_RENDERER_REVALIDATE_URL` + `_SECRET`, `SITE_PREVIEW_PRIVATE_KEY` + `SITE_PREVIEW_KEY_ID`, `SITES_BASE_DOMAIN`; `site_worker` must be running
 - [x] Platform takedown (suspend/unsuspend a site, audited, purges) shipped with B4 (review fix 2026-12-19); B5 adds the report workflow and an admin list
 - [x] Opus review of #283 fixed 2026-12-19 (lapse sweep paging + lazy clock, suspended tenants not served, takedown, custom-domain validator, purge dispatcher, URL+secret, key length and failed-attempt limit, chat key off on unpublish/delete); L10 (hide unpublished) declined, see SOP
@@ -953,6 +969,17 @@ Docs: SOP `docs/sop/site_builder_custom_domains.md`; TLS decision `docs/sop/site
 - [x] Opus review fixes (2026-12-19): sweep cannot be starved (`next_check_at`, refused claims become `failed`), abuse hold only for suspended or actioned (not open reports), finite hold default (60 days; lapsed-proof holds end), DNS/TLS lookups outside the row lock with an 8 s budget and a per-tenant in-flight cap, IDNA 2008, hostname CHECK, ON CONFLICT retirements, tenant-locked cap, READ COMMITTED guard
 - [x] Post-commit security review fixes: hold on a lapsed proof, hold re-checked during bind, entitlement re-checked on check/sweep/ask for unfinished claims
 - [ ] Follow-ups: disable already-active domains when a tenant loses the `custom_domain` entitlement; owner email when a domain fails or the proof goes missing; staff UI to lift a hold
+
+## Site Builder, remove the "Powered by Luran" mark (Q5) — BUILT 2026-12-24 on `fix/remove-powered-by` (backend PR into `develop`, luran-sites PR into `main`), PRs open, NOT merged
+
+SOP: `docs/sop/site-builder-remove-powered-by.md`.
+
+- [x] Renderer: wizard footer link, bundle page badge, `withPlan` override and the mark's CSS removed; no dead UI
+- [x] Backend: `plan.poweredByRequired` is always `false` (key kept, the contract requires it); edit prompt no longer offers `showPoweredBy`
+- [x] Tests: new wizard-site render test (flag true and false, published and preview), bundle assemble test, public API test
+- [ ] CI green on both PRs (pending at the time of writing)
+- [ ] Renderer deployed to staging and a published site and a preview checked live (Adebayo runs `scripts/deploy_renderer_staging.sh ghcr.io/innocent98/luran-sites:sha-<7char>` after the luran-sites merge)
+- [ ] Drop `has_white_label` ("Remove Powered by Luran") from `docs/SUBSCRIPTION_PRICING_MODEL.md` if the product agrees
 
 ## Ops: database backups per stack (2026-12-19)
 - [x] `scripts/backup_cron.sh` derives its stack from its own location (was hard-coded `/opt/luran`, so the staging cron dumped production and staging was never backed up); staging files prefixed `luran_staging_backup_` (SOP `docs/sop/backup_cron_per_stack.md`, PR `fix/backup-cron-deploy-dir`)

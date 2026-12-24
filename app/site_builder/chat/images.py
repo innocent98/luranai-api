@@ -1,4 +1,5 @@
-"""AI pictures for image slots (stream S4, T6). OFF by default (`SITE_AI_IMAGES_ENABLED`).
+"""AI pictures for image slots (stream S4, T6). ON by default (`SITE_AI_IMAGES_ENABLED`); a build also
+paints its key pictures through `app.site_builder.engine.pictures`, which shares this module's client.
 
 A picture is a job of its own kind (`image`) on the same ledger as builds and edits, so it obeys the
 same rules: one job in flight per project, the plan's monthly picture cap (`max_site_ai_images_per_month`),
@@ -37,6 +38,7 @@ from app.services.entitlements import get_entitlements_for_tenant_id
 from app.site_builder import ledger, usage
 from app.site_builder.bundle.model import Bundle
 from app.site_builder.chat.runner import ChatJob
+from app.site_builder.engine import credits as credit_ledger
 from app.site_builder.chat.service import ChatService, digest_of, image_credits
 from app.site_builder.chat.sink import ChatJobSink, sink_for
 from app.site_builder.chat.slots import SlotService, slot_ids, slot_not_found, write_slot
@@ -44,7 +46,7 @@ from app.site_builder.errors import SiteError
 from app.site_builder.service import SiteService
 from app.utils.cloudinary_client import cloudinary_manager
 
-DEFAULT_MODEL = "gpt-image-1"
+DEFAULT_MODEL = "gpt-image-2.6-flare"  # gpt-image-1 was shut down on 2026-10-23
 IMAGE_FAILED = "image_failed"
 IMAGE_REFUSED = "image_refused"
 PUBLIC_MESSAGES = {
@@ -78,8 +80,10 @@ class ImageClient(Protocol):
 
 
 class OpenAIImageClient:
-    """OpenAI's image endpoint. Not exercised against the real service in this repo's tests: the
-    cost is the configured flat price per picture, not read from the response."""
+    """OpenAI's image endpoint (`POST /v1/images/generations`). Not exercised against the real service in
+    this repo's tests: the cost is the configured flat price per picture, not read from the response.
+    The answer is always read as base64 (`data[0].b64_json`); `response_format` is not sent because the
+    GPT Image models do not take it."""
 
     def generate(self, prompt: str) -> GeneratedImage:
         import openai
@@ -88,7 +92,12 @@ class OpenAIImageClient:
         try:
             client = openai.OpenAI(api_key=settings.OPENAI_API_KEY, timeout=90)
             response = client.images.generate(
-                model=model, prompt=prompt, size=settings.SITE_AI_IMAGE_SIZE, n=1
+                model=model,
+                prompt=prompt,
+                size=settings.SITE_AI_IMAGE_SIZE,
+                quality=settings.SITE_AI_IMAGE_QUALITY,
+                output_format="jpeg",
+                n=1,
             )
             encoded = response.data[0].b64_json
             if not encoded:
@@ -237,6 +246,7 @@ def run_image_job(job: ChatJob, sink: ChatJobSink) -> None:
                 latency_ms=int((time.monotonic() - started) * 1000),
                 result_version_id=saved.id,
             )
+            credit_ledger.settle_credits(db, row, float(image.cost_usd))
             db.commit()
             spent = usage.credits_spent(db, job.tenant_id)
             entitlements = get_entitlements_for_tenant_id(db, job.tenant_id)

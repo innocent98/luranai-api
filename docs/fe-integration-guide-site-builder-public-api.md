@@ -200,7 +200,7 @@ Field notes (all seen above):
 
 * `spec.chat.tenantId` / `publicKey` are **stamped by the platform at serve time**, from the site's own tenant. Anything stored in the version's `chat` for those two keys is discarded. When `chat.enabled` is false both are removed. The renderer loads the widget only when `enabled` and both are present, as the contract says.
 * `etag` covers the spec, the bound data, the state and the hosts; any change gives a new tag. It is a strong tag of the form `"v-<first 8 chars of versionId>-<12 hex>"`.
-* `plan.poweredByRequired` is **always `true` today**: no plan-based way to remove the "Powered by Luran" mark exists yet (open product question, see follow-ups).
+* `plan.poweredByRequired` is **always `false`** (changed 2026-12-24, `fix/remove-powered-by`): the "Powered by Luran" mark is removed for every site and the renderer ignores the key and `spec.footer.showPoweredBy`. The key stays so the contract does not change. **NOT RE-CAPTURED**: the example payloads and capture files in this guide were taken earlier and still show `true`; the new value is asserted by `tests/site_builder/test_public_api.py`.
 * `primaryHost` is the active primary custom domain if there is one, else the platform subdomain. If it differs from `host`, the renderer redirects (308), as the contract says. **NOT LIVE** with a custom domain (no domain-management API exists yet); covered by tests that insert an active domain row.
 
 ### 3.4 Conditional requests
@@ -793,7 +793,7 @@ retry-after: 60
 |---|---|
 | `bound.reviews`, `bound.hours`, `bound.contact` | Returned empty/null (no tenant-level source exists). The contract defines these as fall-back-to-spec, so nothing breaks, but live reviews and live hours are not available until their sources exist |
 | Form entries `POST /public/sites/{siteId}/collections/{key}/entries` | **Not built**: no collections tables exist yet. `bound.collections` is `[]`. The route answers 404 (not registered) |
-| `plan.poweredByRequired` | always `true` |
+| `plan.poweredByRequired` | always `false` (the mark is removed for every site; the key is kept for the contract) |
 | `suspension.reason` `owner_paused` | never sent yet |
 | Chat credentials | stamped when the spec is **served** (the stored, immutable version is untouched). Same result as "written at publish": the renderer never sees a spec without the platform's credentials, and a rotated key reaches already-published sites |
 | Preview token endpoint response | `{"data": {"url", "expiresAt", "version_id"}}` (the tenant API wraps in `data`); the contract draft showed it unwrapped |

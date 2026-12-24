@@ -288,7 +288,13 @@ def test_the_unlimited_plan_is_representable():
             "resets_at": "2099-02-01T00:00:00+00:00",
             "subscription_tier": "enterprise",
             "upgrade_tier": None,
-            "ai_images": {"enabled": False, "limit": None, "used": 0, "credits_per_image": None},
+            "ai_images": {
+                "enabled": False,
+                "limit": None,
+                "used": 0,
+                "credits_per_image": None,
+                "remaining": None,
+            },
         }
     )
 

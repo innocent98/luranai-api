@@ -11,7 +11,7 @@
       "Cookie": "access_token=<placeholder-jwt>"
     }
   },
-  "note": "`ai_images.enabled` false is the shipped default.",
+  "note": "`ai_images.enabled` is true by default since the pictures-on release; `remaining` = limit - used (null on an unlimited plan).",
   "response": {
     "data": {
       "allowance": 1000,
@@ -21,10 +21,11 @@
       "subscription_tier": "lite",
       "upgrade_tier": "professional",
       "ai_images": {
-        "enabled": false,
+        "enabled": true,
         "limit": 10,
-        "used": 0,
-        "credits_per_image": null
+        "used": 3,
+        "credits_per_image": 4,
+        "remaining": 7
       }
     }
   }
