@@ -362,9 +362,9 @@ def test_the_allowance_is_checked_again_before_the_rows_are_written(db_session, 
     real = pictures.affordable
     calls = []
 
-    def affordable(db, tenant_id, ent, usd, wanted):
+    def affordable(db, tenant_id, ent, usd, wanted, own=0):
         calls.append(wanted)
-        return real(db, tenant_id, ent, usd, wanted) if len(calls) == 1 else 1
+        return real(db, tenant_id, ent, usd, wanted, own) if len(calls) == 1 else 1
 
     monkeypatch.setattr(pictures, "affordable", affordable)  # a concurrent build took the rest
     _, out, _ = build(db_session, tenant, site, name="portfolio-developer")
@@ -392,3 +392,41 @@ def test_a_build_that_fails_after_its_pictures_keeps_their_cost_and_charges_noth
     assert image_jobs(db_session, tenant) == []  # rolled back with the build
     assert float(job.cost_usd) >= 0.04 + 0.0001  # the picture's USD 0.04 is on the failed build row
     assert usage.credits_spent(db_session, tenant.id) == 0
+
+
+def test_credits_other_running_jobs_hold_are_not_given_to_pictures(db_session, ai):
+    tenant, site = world(db_session)
+    ent = get_entitlements(tenant, db_session)
+    allowance = ent.limit("site_credits")
+    other = SiteGenerationJob(
+        tenant_id=tenant.id,
+        site_id=site.id,
+        kind=SiteJobKind.EDIT,
+        status=SiteJobStatus.RUNNING,
+        request={"credits": {"reserved": allowance - 8, "spent": 0}},
+    )
+    db_session.add(other)
+    db_session.commit()
+    # 8 credits are free once the other job's hold is counted: two pictures at 4.
+    assert pictures.affordable(db_session, tenant.id, ent, 0.0, 6) == 2
+    # This build's own hold is replaced by its real cost, not counted twice.
+    assert pictures.affordable(db_session, tenant.id, ent, 0.0, 6, own_reserved=allowance - 8) == 6
+
+
+def test_undelivered_build_pictures_never_count_toward_the_failed_job_cap(db_session):
+    tenant, site = world(db_session)
+    for auto in ("build", None):
+        db_session.add(
+            SiteGenerationJob(
+                tenant_id=tenant.id,
+                site_id=site.id,
+                kind=SiteJobKind.IMAGE,
+                status=SiteJobStatus.FAILED,
+                cost_usd=Decimal("0.04"),
+                request={"auto": auto} if auto else None,
+            )
+        )
+    db_session.commit()
+    assert (
+        usage.count_failed_jobs(db_session, tenant.id, SiteJobKind.IMAGE) == 1
+    )  # the editor's one

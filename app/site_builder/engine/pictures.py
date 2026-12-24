@@ -65,6 +65,7 @@ from app.site_builder.bundle.patch import PatchError, apply_patch
 from app.site_builder.chat.images import GeneratedImage, ImageError, get_image_client
 from app.site_builder.engine.calls import Run
 from app.site_builder.engine.credits import credits_for_usd
+from app.site_builder.engine.credits import snapshot as credit_snapshot
 from app.site_builder.engine.types import Brief
 from app.utils.cloudinary_client import cloudinary_manager
 
@@ -176,17 +177,22 @@ def affordable(
     entitlements: Entitlements,
     build_usd: float,
     wanted: int,
+    own_reserved: int = 0,
 ) -> int:
-    """How many of `wanted` pictures the plan and the credit allowance can take now. The build's own cost
-    so far is counted as spent (the build row is still running, so the ledger does not hold it yet).
-    """
+    """How many of `wanted` pictures the plan and the credit allowance can take now. Counted against the
+    allowance: what the tenant has spent this month (the credits ledger and the cost ledger, whichever is
+    higher), what OTHER running jobs hold in reservation (`own_reserved` is this build's own hold, which the
+    build's real cost so far replaces), and that cost so far (the build row is still running, so the
+    ledger does not hold it yet)."""
     plan_limit = entitlements.limit("site_ai_images")
     if plan_limit is not None:
         used = usage.count_jobs(db, tenant_id, SiteJobKind.IMAGE)
         wanted = min(wanted, max(plan_limit - used, 0))
     allowance = entitlements.limit("site_credits")
     if allowance is not None:
-        spent = usage.credits_spent(db, tenant_id) + credits_for_usd(build_usd)
+        snap = credit_snapshot(db, tenant_id, entitlements)
+        spent = max(snap.spent, usage.credits_spent(db, tenant_id))
+        spent += max(snap.reserved - own_reserved, 0) + credits_for_usd(build_usd)
         wanted = min(wanted, max(allowance - spent, 0) // credits_per_picture())
     return max(wanted, 0)
 
@@ -202,6 +208,12 @@ class Made:
     info: dict[str, Any] | None = None
     latency_ms: int = 0
     code: str | None = None
+
+
+def _own_reservation(db: Session, build_job_id: UUID | None) -> int:
+    job = db.get(SiteGenerationJob, build_job_id) if build_job_id else None
+    held = ((job.request or {}).get("credits") or {}).get("reserved") if job is not None else 0
+    return int(held or 0)
 
 
 def _make_one(slot: Slot, prompt: str, tenant_id: UUID, site_id: UUID, stop: threading.Event):
@@ -293,7 +305,8 @@ def _paint(
     if not chosen:
         report.skipped = "no_slots" if cap else "plan_has_no_pictures"
         return bundle, report
-    count = affordable(db, tenant_id, entitlements, run.usd, len(chosen))
+    own = _own_reservation(db, build_job_id)
+    count = affordable(db, tenant_id, entitlements, run.usd, len(chosen), own)
     if count < len(chosen):
         report.skipped = "allowance" if count == 0 else None
     chosen = chosen[:count]
@@ -317,8 +330,10 @@ def _paint(
     # Two builds of one tenant may have passed the first check together: ask again under the tenant lock,
     # and keep only the pictures the plan and the credits can still take. The rest were made (and cost us)
     # but are not delivered or charged: they are recorded as free failed rows.
-    ledger.lock_tenant(db, tenant_id, "jobs")
-    room = affordable(db, tenant_id, entitlements, run.usd, len(stored))
+    # Its own lock scope: the lock lasts until the build's transaction ends, so it must not be the "jobs"
+    # lock that every start and edit request of this tenant waits on.
+    ledger.lock_tenant(db, tenant_id, "pictures")
+    room = affordable(db, tenant_id, entitlements, run.usd, len(stored), own)
     for m in stored[room:]:
         lost.append(Made(m.slot, m.cost_usd, code="over_allowance", latency_ms=m.latency_ms))
     stored = stored[:room]
