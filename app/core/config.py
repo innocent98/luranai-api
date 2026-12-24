@@ -569,6 +569,12 @@ class Settings(BaseSettings):
     # What a job reserves at its start (USD of expected cost, deliberately above the measured mean).
     SITE_CREDIT_RESERVE_BUILD_USD: float = 0.25
     SITE_CREDIT_RESERVE_EDIT_USD: float = 0.15
+    # Runaway backstop: a single job whose provider cost reaches this (USD) is stopped, free, with "needed
+    # far more work than a single request may use". Sized well above the biggest real build (Sonnet 5.6
+    # at high effort); NOT a per-request cap. The reserve above is only what a job holds while it runs;
+    # neither it nor the remaining allowance stops a running job (it finishes and is charged its actual
+    # cost, a small overdraft is allowed, the next request is refused before it starts).
+    SITE_CREDIT_RUNAWAY_USD: float = 2.00
     # Monthly credit allowance by subscription tier, as JSON ({"lite": 1000}); a tier not listed (or an
     # empty value) is unlimited. The plan's `max_site_credits_per_month` wins.
     SITE_CREDITS_ALLOWANCE_JSON: str = ""

@@ -29,6 +29,7 @@ EDIT_NOT_APPLICABLE = "edit_not_applicable"
 REQUEST_DECLINED = "request_declined"
 SITE_CHANGED = "site_changed"
 CREDITS_EXHAUSTED = "credits_exhausted"
+JOB_CREDIT_LIMIT = "job_credit_limit"
 
 
 class GenerationFailed(Exception):

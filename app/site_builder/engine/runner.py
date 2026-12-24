@@ -64,6 +64,7 @@ from app.site_builder.engine.memory import (
 )
 from app.site_builder.engine.types import (
     CREDITS_EXHAUSTED,
+    JOB_CREDIT_LIMIT,
     TIMED_OUT,
     Brief,
     GenerationFailed,
@@ -360,8 +361,8 @@ def _run(
         return JobResult(
             db.get(SiteGenerationJob, job_id).status.value, usd=run.usd, seconds=run.seconds()
         )
-    except credit_ledger.CreditsRanOut:
-        return close_failed(CREDITS_EXHAUSTED, credit_ledger.MESSAGE)
+    except credit_ledger.RunawayJob:
+        return close_failed(JOB_CREDIT_LIMIT, credit_ledger.JOB_LIMIT_MESSAGE)
     except credit_ledger.CreditsExhausted as exc:
         return close_failed(CREDITS_EXHAUSTED, exc.message)
     except GenerationFailed as exc:
