@@ -33,7 +33,7 @@ from app.site_builder.engine.directives import (
     contract_problems,
     reply_text,
 )
-from app.site_builder.engine.credits import CreditsRanOut
+from app.site_builder.engine.credits import RunawayJob
 from app.site_builder.engine.design_checks import design_shortfalls
 from app.site_builder.engine.events import emit_reply, section_ready
 from app.site_builder.engine.prompts import (
@@ -267,7 +267,7 @@ def improve_once(
         if response.finish_reason == "refusal" or any(b.kind == "page" for b in parser.blocks):
             return out  # a refusal, or a whole new site instead of additions: keep the first
         applied = apply_answer_ops(out.bundle, response.content, base_version=None)
-    except (GenerationFailed, CreditsRanOut) as exc:
+    except (GenerationFailed, RunawayJob) as exc:
         # The spend guard stopping an optional pass is not a failed build: the first site stands.
         logger.warning(
             "site engine: the improvement pass stopped ({}), keeping the first",

@@ -27,7 +27,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.db.models.site_chat import ChatRole, SiteBrief, SiteMessage, SiteThread
 from app.site_builder.engine.calls import Run
-from app.site_builder.engine.credits import CreditsRanOut
+from app.site_builder.engine.credits import RunawayJob
 from app.site_builder.engine.prompts import new_nonce
 from app.site_builder.engine.types import GenerationFailed
 from app.site_builder.llm import TASK_MEMORY, choose
@@ -106,7 +106,7 @@ def update_project_brief(
     except GenerationFailed as exc:
         logger.warning("project brief: model unavailable ({}), appending instead", exc.code)
         return _fallback(previous, request)
-    except CreditsRanOut:
+    except RunawayJob:
         # A costly build can use up the credits the job holds; the brief is bookkeeping, so the
         # finished work must still be settled and kept, not failed for it.
         logger.warning("project brief: the job's credits are used up, appending instead")

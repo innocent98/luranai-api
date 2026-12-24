@@ -294,7 +294,7 @@ def test_an_improvement_that_fails_or_does_not_help_never_fails_the_build(improv
 
 
 def test_the_spend_guard_stopping_the_improvement_keeps_the_first_site(improving):
-    from app.site_builder.engine.credits import CreditsRanOut
+    from app.site_builder.engine.credits import RunawayJob
 
     thin = site(3, nav=False)
     run, fake, _ = run_with(answer(thin), improvement())
@@ -303,7 +303,7 @@ def test_the_spend_guard_stopping_the_improvement_keeps_the_first_site(improving
     def guard():
         calls.append(1)
         if len(calls) == 2:  # the first build was paid for; the optional pass is over budget
-            raise CreditsRanOut(25)
+            raise RunawayJob(25, 100)
 
     run.guard = guard
     out = build_bundle(brief(), direction(), run)

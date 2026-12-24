@@ -171,12 +171,12 @@ def test_the_project_brief_stays_flat_after_fifty_messages_and_under_its_cap():
 
 
 def test_a_spent_credit_hold_never_fails_a_finished_job_through_its_brief():
-    from app.site_builder.engine.credits import CreditsRanOut
+    from app.site_builder.engine.credits import RunawayJob
 
     run, fake, _ = run_with("BUSINESS: bakery\nLOOK: blue")
 
     def guard():
-        raise CreditsRanOut(25)  # the build already used the credits the job held
+        raise RunawayJob(25, 100)  # the build already used the credits the job held
 
     run.guard = guard
     memory = update_project_brief(run, "BUSINESS: bakery", "make it blue", "Done.")
