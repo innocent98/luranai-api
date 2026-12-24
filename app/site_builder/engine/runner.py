@@ -64,6 +64,7 @@ from app.site_builder.engine.memory import (
 )
 from app.site_builder.engine.types import (
     CREDITS_EXHAUSTED,
+    JOB_CREDIT_LIMIT,
     TIMED_OUT,
     Brief,
     GenerationFailed,
@@ -322,9 +323,11 @@ def _run(
         site = db.get(Site, site_id) if site_id else None
         if site is None or site.tenant_id != tenant_id:
             return close_failed(SITE_GONE, SERVICE_MESSAGES[SITE_GONE])
-        credit_ledger.reserve_credits(db, job)
+        snap = credit_ledger.reserve_credits(db, job)
         db.commit()
-        run.guard = _compose(_deadline_guard(run), credit_ledger.spend_guard(job, lambda: run.usd))
+        run.guard = _compose(
+            _deadline_guard(run), credit_ledger.spend_guard(job, lambda: run.usd, snap)
+        )
         thread = thread or thread_from_request(request)
         if not thread.project_brief:
             thread = replace(thread, project_brief=load_site_brief(db, tenant_id, site_id))
@@ -360,7 +363,9 @@ def _run(
         return JobResult(
             db.get(SiteGenerationJob, job_id).status.value, usd=run.usd, seconds=run.seconds()
         )
-    except credit_ledger.CreditsRanOut:
+    except credit_ledger.CreditsRanOut as exc:
+        if exc.reason == credit_ledger.STOPPED_BY_JOB_LIMIT:
+            return close_failed(JOB_CREDIT_LIMIT, credit_ledger.JOB_LIMIT_MESSAGE)
         return close_failed(CREDITS_EXHAUSTED, credit_ledger.MESSAGE)
     except credit_ledger.CreditsExhausted as exc:
         return close_failed(CREDITS_EXHAUSTED, exc.message)

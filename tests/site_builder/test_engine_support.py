@@ -2,6 +2,7 @@
 events, and the streaming client (no network, no key)."""
 
 import json
+from datetime import datetime
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -9,6 +10,7 @@ import httpx
 import pytest
 
 from app.core.config import settings
+from app.db.models.site import SiteJobKind
 from app.site_builder.bundle.model import Bundle
 from app.site_builder.cost import Usage
 from app.site_builder.engine import credits
@@ -214,17 +216,64 @@ def test_allowance_comes_from_the_plan_value_then_the_tier_table_then_unlimited(
     assert credits.allowance_for(SimpleNamespace(values={}, tier="lite")) is None
 
 
-def test_a_job_is_stopped_before_a_call_once_it_has_used_what_it_holds():
-    job = SimpleNamespace(request={"credits": {"reserved": 5}})
+def _snap(allowance, spent=0, reserved=0):
+    return credits.Snapshot(
+        allowance=allowance,
+        spent=spent,
+        reserved=reserved,
+        resets_at=datetime(2027, 1, 1),
+        tier="lite",
+        upgrade_tier=None,
+    )
+
+
+def test_the_hold_is_not_the_limit_a_job_runs_on_until_it_reaches_its_real_headroom(monkeypatch):
+    monkeypatch.setattr(settings, "SITE_CREDIT_JOB_CAP_EDIT_USD", 50.0)  # out of the way here
+    job = SimpleNamespace(kind=SiteJobKind.EDIT, request={"credits": {"reserved": 15}})
     spent = {"usd": 0.0}
-    guard = credits.spend_guard(job, lambda: spent["usd"])
+    # 1,419 credits left before this job took its 15-credit hold: it may spend up to 1,419, not 15.
+    guard = credits.spend_guard(job, lambda: spent["usd"], _snap(1500, spent=81, reserved=15))
+    spent["usd"] = 0.40  # 40 credits, well past the 15 it holds
     guard()
+    spent["usd"] = 14.18
+    guard()
+    spent["usd"] = 14.19
+    with pytest.raises(credits.CreditsRanOut) as stopped:
+        guard()
+    assert stopped.value.reason == credits.STOPPED_BY_ALLOWANCE and stopped.value.limit == 1419
+
+
+def test_a_job_is_stopped_with_the_allowance_reason_when_the_allowance_is_what_ran_out():
+    job = SimpleNamespace(kind=SiteJobKind.EDIT, request={"credits": {"reserved": 5}})
+    spent = {"usd": 0.0}
+    guard = credits.spend_guard(job, lambda: spent["usd"], _snap(5, spent=0, reserved=5))
     spent["usd"] = 0.04
     guard()
     spent["usd"] = 0.05
-    with pytest.raises(credits.CreditsRanOut):
+    with pytest.raises(credits.CreditsRanOut) as stopped:
         guard()
-    credits.spend_guard(SimpleNamespace(request={}), lambda: 99.0)()  # nothing held: unlimited
+    assert stopped.value.reason == credits.STOPPED_BY_ALLOWANCE and stopped.value.limit == 5
+
+
+def test_a_job_is_stopped_with_the_job_limit_reason_even_when_the_allowance_has_room(monkeypatch):
+    monkeypatch.setattr(settings, "SITE_CREDIT_JOB_CAP_EDIT_USD", 0.50)
+    job = SimpleNamespace(kind=SiteJobKind.EDIT, request={"credits": {"reserved": 15}})
+    spent = {"usd": 0.49}
+    guard = credits.spend_guard(job, lambda: spent["usd"], _snap(1500, reserved=15))
+    guard()
+    spent["usd"] = 0.50
+    with pytest.raises(credits.CreditsRanOut) as stopped:
+        guard()
+    assert stopped.value.reason == credits.STOPPED_BY_JOB_LIMIT and stopped.value.limit == 50
+
+
+def test_an_unlimited_plan_is_held_to_the_job_ceiling_only_and_no_hold_means_no_guard():
+    job = SimpleNamespace(kind=SiteJobKind.GENERATE, request={"credits": {"reserved": 25}})
+    guard = credits.spend_guard(job, lambda: 1.99, _snap(None, reserved=25))
+    guard()  # 199 credits: past the 25 held, under the 200 ceiling
+    with pytest.raises(credits.CreditsRanOut):
+        credits.spend_guard(job, lambda: 2.0, _snap(None, reserved=25))()
+    credits.spend_guard(SimpleNamespace(request={}), lambda: 99.0)()  # nothing held: no guard
 
 
 # --- events ------------------------------------------------------------------------------------

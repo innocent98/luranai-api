@@ -328,18 +328,80 @@ def test_a_job_started_with_no_credits_left_fails_free_and_calls_no_model(
     assert credits.snapshot(db_session, tenant.id).reserved == 0
 
 
-def test_a_job_that_uses_up_its_credits_mid_run_stops_before_the_next_call(
+def test_a_job_that_uses_up_the_whole_allowance_mid_run_stops_before_the_next_call(
     db_session, world, monkeypatch
 ):
     tenant, site = world
-    set_allowance(monkeypatch, 1)  # one credit held: the direction step alone uses it
+    set_allowance(monkeypatch, 1)  # one credit left: the direction step alone uses it
     job = queue(db_session, tenant, site)
     run, fake, sink = run_with(DIRECTION, answer(corpus("portfolio-developer")), MEMORY)
     out = runner.run_generate(db_session, job.id, sink=sink, run=run)
     assert out.status == "failed" and out.code == "credits_exhausted"
+    assert out.message == credits.MESSAGE  # the allowance really is gone, so it says so
+    assert sink.events[-1]["code"] == "credits_exhausted"
     assert len(fake.calls) == 1 and versions(db_session, site) == []
     db_session.refresh(job)
     assert job.cost_usd > 0 and job.request["credits"]["spent"] == 0
+    assert credits.snapshot(db_session, tenant.id).reserved == 0
+
+
+def test_a_job_that_costs_more_than_its_hold_finishes_while_the_allowance_has_room(
+    db_session, world, monkeypatch
+):
+    """The false 'used all of this month's credits' (1,419 left): the hold is only the expected cost."""
+    tenant, site = world
+    set_allowance(monkeypatch, 1500)
+    monkeypatch.setattr(settings, "SITE_CREDIT_RESERVE_BUILD_USD", 0.01)  # holds 1 credit
+    spent_job(db_session, tenant, site, 66)
+    job = queue(db_session, tenant, site)
+    run, fake, sink = run_with(DIRECTION, answer(corpus("portfolio-developer")), MEMORY)
+    out = runner.run_generate(db_session, job.id, sink=sink, run=run)
+    assert out.status == "succeeded" and out.code is None
+    assert len(fake.calls) == 3 and len(versions(db_session, site)) == 1
+    db_session.refresh(job)
+    held = job.request["credits"]
+    assert held["reserved"] == 0  # the hold is released at settle time
+    assert held["spent"] == credits.credits_for_usd(run.usd) > 1  # the ACTUAL cost, not the hold
+    snap = credits.snapshot(db_session, tenant.id)
+    assert snap.spent == 66 + held["spent"] and snap.reserved == 0
+    assert snap.remaining == 1500 - snap.spent
+    assert sink.types()[-2:] == ["credits", "done"] and sink.events[-2]["spent"] == snap.spent
+
+
+def test_a_job_stopped_by_its_per_job_limit_says_so_and_never_blames_the_allowance(
+    db_session, world, monkeypatch
+):
+    tenant, site = world
+    set_allowance(monkeypatch, 1500)
+    monkeypatch.setattr(settings, "SITE_CREDIT_JOB_CAP_BUILD_USD", 0.01)  # one credit per job
+    job = queue(db_session, tenant, site)
+    run, fake, sink = run_with(DIRECTION, answer(corpus("portfolio-developer")), MEMORY)
+    out = runner.run_generate(db_session, job.id, sink=sink, run=run)
+    assert out.status == "failed" and out.code == "job_credit_limit"
+    assert out.message == credits.JOB_LIMIT_MESSAGE
+    assert "month" not in out.message and "all of" not in out.message
+    assert "not charged" in out.message
+    assert sink.events[-1]["type"] == "error" and sink.events[-1]["code"] == "job_credit_limit"
+    assert sink.events[-1]["message"] == credits.JOB_LIMIT_MESSAGE
+    assert len(fake.calls) == 1 and versions(db_session, site) == []
+    db_session.refresh(job)
+    assert job.status == SiteJobStatus.FAILED and job.error_code == "job_credit_limit"
+    assert job.cost_usd > 0  # the provider cost is recorded, the customer is charged nothing
+    assert job.request["credits"]["spent"] == 0 and job.request["credits"]["reserved"] == 0
+    snap = credits.snapshot(db_session, tenant.id)
+    assert snap.spent == 0 and snap.reserved == 0 and snap.remaining == 1500
+
+
+def test_an_unlimited_plan_job_is_not_cut_at_its_hold(db_session, world, monkeypatch):
+    tenant, site = world
+    set_allowance(monkeypatch, None)
+    monkeypatch.setattr(settings, "SITE_CREDIT_RESERVE_BUILD_USD", 0.01)
+    job = queue(db_session, tenant, site)
+    run, _fake, sink = run_with(DIRECTION, answer(corpus("portfolio-developer")), MEMORY)
+    out = runner.run_generate(db_session, job.id, sink=sink, run=run)
+    assert out.status == "succeeded"
+    db_session.refresh(job)
+    assert job.request["credits"]["spent"] == credits.credits_for_usd(run.usd) > 1
 
 
 # --- the job row stays honest ---------------------------------------------------------------------
