@@ -143,7 +143,7 @@ def test_a_published_site_returns_state_spec_bound_etag_and_validates_against_th
     assert_valid("public-api-by-host", body)
     assert_valid("public-api-bound", body["bound"])
     assert body["state"] == "published" and body["suspended"] is False
-    assert body["suspension"] is None and body["plan"] == {"poweredByRequired": True}
+    assert body["suspension"] is None and body["plan"] == {"poweredByRequired": False}
     assert body["siteId"] == site["id"] and body["versionId"] == site["published_version_id"]
     assert body["host"] == body["primaryHost"] == host_of(site)
     assert (

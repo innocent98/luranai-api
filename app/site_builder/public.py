@@ -201,8 +201,9 @@ def build(
         "suspension": (
             {"reason": suspension[0], "since": iso(suspension[1])} if suspension else None
         ),
-        # No plan-based way to remove the "Powered by Luran" mark exists yet, so every site shows it.
-        "plan": {"poweredByRequired": True},
+        # The "Powered by Luran" mark is gone for every site (publishing already needs a paid plan).
+        # The key stays because the renderer's contract requires it; the renderer ignores it.
+        "plan": {"poweredByRequired": False},
         "spec": spec,
         "bundle": bundle,
         "partsHash": parts_hash,

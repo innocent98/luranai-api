@@ -71,6 +71,6 @@ B1 and B2 can build and publish a site, but nothing could serve it. The renderer
 ## Follow-ups
 * The platform takedown (suspend/unsuspend) now lives here; B5 adds the report/abuse workflow around it and an admin list view.
 * Form entries and collections (Phase 5), live reviews, structured hours and contact sources, custom-domain management (the resolver already honours active domain rows).
-* `plan.poweredByRequired` is always true; decide which plans may remove the mark.
+* `plan.poweredByRequired` is now always false: the mark is removed for every site (see `site-builder-remove-powered-by.md`).
 * Wrong-key attempts are capped per client address (20 a minute); behind a proxy make sure the API sees the real client address.
 * The renderer key lets its holder read any site's draft versions (by design of the contract); keep it server-side.

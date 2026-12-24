@@ -864,7 +864,7 @@ Docs: SOP `docs/sop/site_builder_public_api.md`; FE guide `docs/fe-integration-g
 - [x] **Opus review** of preview tokens, the publish path and the public read path (lead): done 2026-12-19, fixed (see the #283 line below)
 - [x] PR merged to `develop` (lead), 2026-12-19
 - [ ] Form entries endpoint (`/collections/{key}/entries`): not built, no collections tables yet (Phase 5)
-- [ ] Reviews / hours / contact sources for `bound`; custom-domain management endpoints; decide `plan.poweredByRequired` per plan
+- [ ] Reviews / hours / contact sources for `bound`; custom-domain management endpoints
 - [ ] Config to set on staging/prod: `SITE_RENDERER_KEYS`, `SITE_RENDERER_REVALIDATE_URL` + `_SECRET`, `SITE_PREVIEW_PRIVATE_KEY` + `SITE_PREVIEW_KEY_ID`, `SITES_BASE_DOMAIN`; `site_worker` must be running
 - [x] Platform takedown (suspend/unsuspend a site, audited, purges) shipped with B4 (review fix 2026-12-19); B5 adds the report workflow and an admin list
 - [x] Opus review of #283 fixed 2026-12-19 (lapse sweep paging + lazy clock, suspended tenants not served, takedown, custom-domain validator, purge dispatcher, URL+secret, key length and failed-attempt limit, chat key off on unpublish/delete); L10 (hide unpublished) declined, see SOP
@@ -939,6 +939,17 @@ Docs: SOP `docs/sop/site_builder_custom_domains.md`; TLS decision `docs/sop/site
 - [x] Opus review fixes (2026-12-19): sweep cannot be starved (`next_check_at`, refused claims become `failed`), abuse hold only for suspended or actioned (not open reports), finite hold default (60 days; lapsed-proof holds end), DNS/TLS lookups outside the row lock with an 8 s budget and a per-tenant in-flight cap, IDNA 2008, hostname CHECK, ON CONFLICT retirements, tenant-locked cap, READ COMMITTED guard
 - [x] Post-commit security review fixes: hold on a lapsed proof, hold re-checked during bind, entitlement re-checked on check/sweep/ask for unfinished claims
 - [ ] Follow-ups: disable already-active domains when a tenant loses the `custom_domain` entitlement; owner email when a domain fails or the proof goes missing; staff UI to lift a hold
+
+## Site Builder, remove the "Powered by Luran" mark (Q5) — BUILT 2026-12-24 on `fix/remove-powered-by` (backend PR into `develop`, luran-sites PR into `main`), PRs open, NOT merged
+
+SOP: `docs/sop/site-builder-remove-powered-by.md`.
+
+- [x] Renderer: wizard footer link, bundle page badge, `withPlan` override and the mark's CSS removed; no dead UI
+- [x] Backend: `plan.poweredByRequired` is always `false` (key kept, the contract requires it); edit prompt no longer offers `showPoweredBy`
+- [x] Tests: new wizard-site render test (flag true and false, published and preview), bundle assemble test, public API test
+- [ ] CI green on both PRs (pending at the time of writing)
+- [ ] Renderer deployed to staging and a published site and a preview checked live (Adebayo runs `scripts/deploy_renderer_staging.sh ghcr.io/innocent98/luran-sites:sha-<7char>` after the luran-sites merge)
+- [ ] Drop `has_white_label` ("Remove Powered by Luran") from `docs/SUBSCRIPTION_PRICING_MODEL.md` if the product agrees
 
 ## Ops: database backups per stack (2026-12-19)
 - [x] `scripts/backup_cron.sh` derives its stack from its own location (was hard-coded `/opt/luran`, so the staging cron dumped production and staging was never backed up); staging files prefixed `luran_staging_backup_` (SOP `docs/sop/backup_cron_per_stack.md`, PR `fix/backup-cron-deploy-dir`)
