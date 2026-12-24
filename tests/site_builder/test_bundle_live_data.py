@@ -194,8 +194,13 @@ def test_profile_text_that_poses_as_a_brand_is_withheld_from_the_public_site(db_
     assert profile_hours(row) is None and profile_address(row) is None
     on_file = data_on_file(db_session, tenant.id)  # the brief and the payload agree
     assert on_file["hours"] is False and on_file["address"] is False
+    # the brand in one field and the lure in the other: a hit only together, so both are withheld
+    profile(db_session, tenant, hours="Kuda Bank Verification Centre", address="Enter your OTP")
+    row = db_session.get(Tenant, tenant.id)
+    assert profile_hours(row) is None and profile_address(row) is None
     profile(db_session, tenant)  # the honest text is served again
-    assert profile_hours(db_session.get(Tenant, tenant.id)) is not None
+    row = db_session.get(Tenant, tenant.id)
+    assert profile_hours(row) is not None and profile_address(row) == ADDRESS
 
 
 # --- bound_data: only what a placed part reads -------------------------------------------------------------
