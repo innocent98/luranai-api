@@ -9,6 +9,7 @@ import httpx
 import pytest
 
 from app.core.config import settings
+from app.db.models.site import SiteJobKind
 from app.site_builder.bundle.model import Bundle
 from app.site_builder.cost import Usage
 from app.site_builder.engine import credits
@@ -214,17 +215,32 @@ def test_allowance_comes_from_the_plan_value_then_the_tier_table_then_unlimited(
     assert credits.allowance_for(SimpleNamespace(values={}, tier="lite")) is None
 
 
-def test_a_job_is_stopped_before_a_call_once_it_has_used_what_it_holds():
-    job = SimpleNamespace(request={"credits": {"reserved": 5}})
+def test_neither_the_hold_nor_a_low_allowance_stops_a_running_job():
+    job = SimpleNamespace(kind=SiteJobKind.EDIT, request={"credits": {"reserved": 15}})
     spent = {"usd": 0.0}
     guard = credits.spend_guard(job, lambda: spent["usd"])
-    guard()
-    spent["usd"] = 0.04
-    guard()
-    spent["usd"] = 0.05
-    with pytest.raises(credits.CreditsRanOut):
+    for usd in (0.14, 0.15, 0.40, 1.50, 1.99):  # past the 15 credits held, up to just under 2.00
+        spent["usd"] = usd
         guard()
-    credits.spend_guard(SimpleNamespace(request={}), lambda: 99.0)()  # nothing held: unlimited
+
+
+def test_the_runaway_backstop_stops_a_job_and_follows_its_setting(monkeypatch):
+    job = SimpleNamespace(kind=SiteJobKind.GENERATE, request={"credits": {"reserved": 25}})
+    spent = {"usd": 1.99}
+    guard = credits.spend_guard(job, lambda: spent["usd"])
+    guard()
+    spent["usd"] = 2.0
+    with pytest.raises(credits.RunawayJob) as stopped:
+        guard()
+    assert stopped.value.limit == 200
+    monkeypatch.setattr(settings, "SITE_CREDIT_RUNAWAY_USD", 5.0)
+    credits.spend_guard(job, lambda: 4.99)()
+    with pytest.raises(credits.RunawayJob):
+        credits.spend_guard(job, lambda: 5.0)()
+
+
+def test_a_job_with_no_hold_has_no_guard():
+    credits.spend_guard(SimpleNamespace(request={}), lambda: 99.0)()
 
 
 # --- events ------------------------------------------------------------------------------------
