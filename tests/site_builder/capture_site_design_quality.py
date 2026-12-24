@@ -105,7 +105,12 @@ def test_capture_site_design_quality(pg_client, db_session):
                 "message": "worker free text is never shown",
             }
         )
-        for code, severity in (("QA_MOBILE_NAV_MISSING", "error"), ("QA_SECTIONS_FEW", "warning"))
+        for code, severity in (
+            ("QA_MOBILE_NAV_MISSING", "error"),
+            ("QA_SECTIONS_FEW", "warning"),
+            ("QA_MOTION_IGNORES_REDUCED", "warning"),
+            ("QA_MOTION_HIDES_CONTENT", "error"),
+        )
     ]
     _write(
         3,

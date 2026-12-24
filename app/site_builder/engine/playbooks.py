@@ -350,6 +350,19 @@ ART: dict[str, str] = {
 }
 
 
+# The motion that suits each kind of site (the guide's "Motion" section has the patterns and the rules).
+MOTION: dict[str, str] = {
+    "restaurant": "a hero entrance, staggered reveal of the dishes, a slowly drifting warm gradient behind the hero, a gentle float on drawn garnishes, hover lift on menu cards.",
+    "ecommerce": "staggered reveal of product cards, hover lift and press on buttons, a marquee of delivery or payment promises (only true ones), a count-up for real figures.",
+    "portfolio": "a bold hero entrance, parallax-lite on the lead image or shape, staggered reveal of project cards, a self-drawing line under the name, a header that blurs after scrolling.",
+    "agency": "an animated gradient mesh behind the hero, a self-drawing process line, staggered reveals, a client-name marquee (only real clients), count-ups for real results.",
+    "organisation": "slow, warm reveals, floating drawn shapes in the hero, a count-up for real impact figures, a calm drifting gradient behind the donate or join band.",
+    "event": "a dramatic hero entrance, a marquee of programme highlights, staggered reveal of the schedule, drifting light shapes behind the hero.",
+    "landing": "a hero entrance, one drifting gradient mesh, staggered benefit cards, a self-drawing step path, hover and press states on the main button.",
+    "general": "a hero entrance, staggered reveals of cards and headings, one slow drifting gradient or floating drawn shape, hover and press states, a blurring header.",
+}
+
+
 def playbook_text(site_type: str | None) -> str:
     """The playbook as it is added to the build's user message."""
     pb = playbook(site_type)
@@ -365,4 +378,8 @@ def playbook_text(site_type: str | None) -> str:
         )
     lines.append(f"Layout: {pb.layout}")
     lines.append("Artwork: " + ART.get(pb.key, ART[GENERAL]))
+    lines.append(
+        "Motion (patterns and rules in the guide; calmer for a serious business): "
+        + MOTION.get(pb.key, MOTION[GENERAL])
+    )
     return "\n".join(lines)

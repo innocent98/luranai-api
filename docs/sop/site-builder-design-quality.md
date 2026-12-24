@@ -77,10 +77,25 @@ Sonnet 5.6 cannot output images, but it can write SVG, and the bundle scan alrea
 * `design_checks.home_svg_count` / `MIN_HOME_SVGS = 3`: a home page with fewer than three inline drawings triggers the same single improvement call (never a failure), so "No photo" boxes are replaced by artwork even when the first answer forgot it.
 * The picture stream (Q2) keeps photographic pictures and the renderer fallback art for slots; the two meet in the guide only (Q2 edits the Images paragraph, this edits a new section).
 
+## Motion: lively, elegant, never in the way (added 2026-12-24)
+Adebayo asked for animation ("more premium, elegant, artistic, creative"). The renderer already had `data-motion`, scroll reveal and `prefers-reduced-motion` in `base.css`, and the bundle scan already allowed `IntersectionObserver`, scrolling and `style.animation*`/`transition*` writes; what was missing was a vocabulary the model uses by default and a way to stop motion hurting a page.
+
+| Area | Decision | Rejected |
+|---|---|---|
+| Vocabulary | New guide section "Motion" (`design_guide.md`, kept apart from Q2's Images paragraph): staggered scroll reveal, hero entrance, drifting gradient/mesh background, parallax-lite (CSS `animation-timeline: view()` inside `@supports`), marquee, count-up, hover/press, SVG line-draw (`stroke-dashoffset`), floating drawn shapes, a header that blurs after scrolling. It carries one CSS block, one script block and one markup block, all **tested against the real CSS/JS/HTML scans** (`test_motion.py`) | A JS animation library (nothing external can load); GIFs (heavy, no reduced-motion control); looping video (below) |
+| Per-site-type mix | `playbooks.MOTION` adds a "Motion ..." line to the user message per site type (a restaurant gets drifting warm gradients and floating garnishes; a law firm calmer, slower motion) | One mix for every site (sites would look alike) |
+| Safety rules in the prompt | transform/opacity (and `filter`, `clip-path`, SVG `stroke-dashoffset`) only; hidden start states **only behind the `js` class** the first line of the script adds to `<html>` (or a CSS entrance with `both` fill); a `prefers-reduced-motion: reduce` block that puts everything in its final state; one ambient loop at a time; no autoplay sound or video, no GIFs; count-ups only for owner-provided numbers (the real number is in the markup) | Gating with `<noscript>` (not reliably allowed by the scan; the `js` class is simpler) |
+| Vague asks | New guide section "When the owner asks for more premium, more creative, artistic, luxury or modern": the answer changes **layout, typography, colour, artwork and motion together** (for an existing site: `@@css_replace` plus `@@replace` on most sections and the header/footer), keeping facts, wording, links, parts and slots; "never refuse 'more creative' as too vague" | A slight restyle (the complaint this fixes) |
+| Static checks (backend) | `engine/motion_checks.py`, folded into `design_checks.design_shortfalls` so a violation triggers the same single soft improvement call: (1) animates with no `prefers-reduced-motion` block, (2) a rule starts `opacity:0`/`visibility:hidden` with nothing gating it (not behind `.js`, not a state like `:hover`/`[open]`/`[hidden]`, a pseudo-element, a nav drawer, a modal), (3) a layout property animated in `@keyframes` or listed in `transition` | Hard failures (motion is polish: the owner still gets the site) |
+| Runtime checks (renderer) | The QA browser already runs with `reducedMotion: "reduce"`, so the collector reads `document.getAnimations()` and the text that is invisible after the page settled: `QA_MOTION_IGNORES_REDUCED` (warning: an animation still runs in reduced mode) and `QA_MOTION_HIDES_CONTENT` (warning for 1 to 2 blocks, **error** from 3: the page is mostly empty for those visitors). The renderer's own `lsite-*` animations, its parts and the preview chrome are skipped | A separate no-JS pass (the `js`-class rule is judged statically; doubling the QA browser runs costs more than it finds) |
+| Layout shift from reveals | Not a new check: `QA_CLS_HIGH` already measures CLS at load, and the guide says reveals use `transform` only | |
+
+**No GIFs, and no video in this PR.** A short looping background video is a likely next ask; it is out of scope here (see Follow-ups).
+
 ## What's involved
 | Path | Change |
 |---|---|
-| `app/site_builder/engine/playbooks.py` (new) | playbooks, `MIN_HOME_SECTIONS`, `infer_site_type`, `playbook_text` |
+| `app/site_builder/engine/playbooks.py` (new) | playbooks, `ART` and `MOTION` lines per site type, `MIN_HOME_SECTIONS`, `infer_site_type`, `playbook_text` |
 | `app/site_builder/engine/design_checks.py` (new) | `design_shortfalls` (section count, nav part, inline drawings) |
 | `app/site_builder/engine/build.py` | `improve_once` after a valid first answer |
 | `app/site_builder/engine/direction.py`, `types.py` | `site_type` in the schema, `Direction.site_type`, cleaning and fallback; the `design_direction` **event is unchanged** |
@@ -89,7 +104,8 @@ Sonnet 5.6 cannot output images, but it can write SVG, and the bundle scan alrea
 | `app/site_builder/bundle/samples.py` (new), `service.py`, `api/v1/endpoints/sites.py` | `find_samples`, 422 `sample_content_present` in `SiteService.publish` and early in `publish_site` |
 | `app/site_builder/bundle/html_rules.py`, `bundle/text.py` | `<luran-nav label breakpoint>` allowed; `breakpoint` classed as structural |
 | `app/site_builder/llm.py`, `app/core/config.py`, `app/site_builder/cost.py` | `output_config.effort` plumbing (`anthropic_output_config`, retry without it), Sonnet 5.6 for every engine task, `SITE_ENGINE_{BUILD,EDIT,REPAIR,SMALL}_EFFORT`, output-token and timeout limits that include thinking, `_NO_FORCED_TOOL_MODEL`, the Sonnet 5.6 price, `SITE_ENGINE_IMPROVE_PASS` |
-| `app/site_builder/qa_findings.py` | owner sentences for `QA_MOBILE_NAV_MISSING`, `QA_SECTIONS_FEW` |
+| `app/site_builder/qa_findings.py` | owner sentences for `QA_MOBILE_NAV_MISSING`, `QA_SECTIONS_FEW`, `QA_MOTION_IGNORES_REDUCED`, `QA_MOTION_HIDES_CONTENT` |
+| `app/site_builder/engine/motion_checks.py` (new), `tests/site_builder/test_motion.py` (new) | the static motion checks and their tests (guide patterns pass the scans, checker cases, the design bar) |
 | `tests/site_builder/test_design_quality.py`, `test_nav_part.py`, `test_sample_content.py`, `capture_site_design_quality.py`; `conftest.py` | tests and the capture script; the improvement pass is off by default in `tests/site_builder` (scripted one-answer-per-call fixtures) |
 | `docs/fe-integration-guide-site-bundles.md`, `-site-chat.md`; `docs/fe-integration-captures/site-design-quality/` | the new 422 and the two findings, from real captures |
 
@@ -97,6 +113,7 @@ Sonnet 5.6 cannot output images, but it can write SVG, and the bundle scan alrea
 * Unit and integration (local, named files only; the full suite runs in CI): `test_design_quality.py` (playbooks, site type, guide snippets validated by the real scans, structural bar, the improvement pass with a scripted model: adds sections and nav, never fails the build, one call when the bar is met, effort per task, `output_config` sent and retried without), `test_nav_part.py`, `test_sample_content.py` (grounding exemptions, the 422 at service and endpoint level), plus the existing engine, publish-gate, QA-gate, checkout-part, Anthropic-client and bundle-scan tests: 690 passed.
 * Structural golden: `test_a_thin_first_build_gets_one_improvement_that_adds_sections_and_the_nav` builds a 3-section site without a nav and asserts the result has 7 home sections and `<luran-nav>`.
 * Renderer: see the renderer SOP (nav behaviour in a real browser, QA codes, corpus bar).
+* Motion: `test_motion.py` (the guide's CSS/JS/HTML patterns pass `scan_css`, `scan_js`, `scan_html` and meet their own motion rules; 13 hidden-start cases; layout-property cases; nested at-rule parsing; the design bar). Renderer: unit tests for both new findings and a browser test (`bundle-qa.test.ts`, seeded fixture `fixtures/qa/bundles/seeded-motion.json`: three paragraphs stuck at `opacity:0` give the error, an infinite animation gives the warning); the four corpus sites stay clean (the 15-test file passes).
 * **Not verified:** a real model following the new guide (no key; the first staging build is the real test: check section count, `<luran-nav>`, sample marker use, cost); the new QA codes against the real worker; the "Sample" tag on staging.
 
 ## Operate / roll back
@@ -105,6 +122,9 @@ Sonnet 5.6 cannot output images, but it can write SVG, and the bundle scan alrea
 * Revert the code: revert the backend PR; no migration, no new column. Sites already built keep working; a draft with `data-luran-sample` markers would then be publishable again.
 
 ## Follow-ups
+* **Background video (out of scope here, decided with the lead):** (a) an owner-uploaded video or a YouTube/Vimeo embed part (`luran-video`: poster image, lazy load, no autoplay with sound, `prefers-reduced-motion` shows the poster); (b) later, AI video loops through a video provider billed in plan credits (needs Q1's pricing). **No GIFs** in either.
+* Motion is judged from CSS in the backend and from a reduced-motion browser in the worker; nobody yet measures dropped frames on a phone. If staging sites feel janky, add a long-task/animation-frame probe to the worker.
+* Watch the first staging builds for over-animated sites (many ambient loops) and tune the playbook `MOTION` lines.
 * Re-vendor the renderer's corpus after its PR merges: `python scripts/sync_site_contract.py` (the home sections added to the four corpus sites).
 * Run the Sonnet 5.6 comparison once a key is available (high vs xhigh vs medium, four prompts: portfolio, shop, NGO, church) and record USD, seconds, sections and 390 px overflow in this SOP; the numbers above are estimates until then. Also re-measure on staging, and revisit `SITE_CREDIT_RESERVE_BUILD_USD` (with Q1) and the plan allowances.
 * Send `site_type` in the `design_direction` event if the dashboard wants to show it (additive).

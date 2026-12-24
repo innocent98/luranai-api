@@ -16,6 +16,18 @@
         "severity": "warning",
         "message": "The home page has only a few sections. A fuller page (what you offer, how it works, questions, a closing call to action) looks more trustworthy.",
         "page": "/"
+      },
+      {
+        "code": "QA_MOTION_IGNORES_REDUCED",
+        "severity": "warning",
+        "message": "Some animations keep moving for visitors who asked their phone for less motion. They should stand still for those visitors.",
+        "page": "/"
+      },
+      {
+        "code": "QA_MOTION_HIDES_CONTENT",
+        "severity": "error",
+        "message": "Some text or pictures never appear because an entrance animation hides them. Visitors who prefer less motion, or whose browser blocks scripts, see an empty gap.",
+        "page": "/"
       }
     ]
   }

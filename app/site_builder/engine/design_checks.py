@@ -9,6 +9,7 @@ is kept, and the QA gate (`qa.py`, `QA_SECTIONS_FEW`, `QA_MOBILE_NAV_MISSING`) t
 from __future__ import annotations
 
 from app.site_builder.bundle.model import Bundle
+from app.site_builder.engine.motion_checks import motion_shortfalls
 from app.site_builder.engine.playbooks import MIN_HOME_SECTIONS
 
 NAV_TAG = "<luran-nav"
@@ -64,4 +65,5 @@ def design_shortfalls(bundle: Bundle) -> list[str]:
             "Put them in the existing sections with `@@replace` (keep the section's text) and add the "
             "CSS for them with `@@css_append`."
         )
+    out.extend(motion_shortfalls(bundle.css))
     return out

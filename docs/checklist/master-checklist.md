@@ -640,6 +640,8 @@ Decisions 2026-12-20 (Adebayo): chat can change anything, so the AI writes HTML,
   - [x] Artwork: the model draws inline SVG (hero, icons, dividers, patterns) from a new guide section, per-site-type ideas and a structural check (3 drawings on the home page); photographs stay with the picture stream
   - [x] QA: `QA_MOBILE_NAV_MISSING` (error) and `QA_SECTIONS_FEW` (warning) in the worker; owner sentences in the backend
   - [x] Sample-testimonial gate: marked samples exempt from grounding, shown with a "Sample" tag in the preview, publishing refused with 422 `sample_content_present` (captured; FE guide updated)
+  - [x] Motion system (2026-12-24): guide section with a tested CSS/JS/markup vocabulary (staggered reveal, hero entrance, drifting gradient, marquee, count-up for real figures, SVG line-draw, floating shapes, hover/press, blurring header), per-site-type `MOTION` lines, "more premium/creative" read as layout + type + colour + art + motion together, static checks (reduced-motion block, hidden starts gated by the `js` class, transform/opacity only) in the single improvement call, worker codes `QA_MOTION_IGNORES_REDUCED` / `QA_MOTION_HIDES_CONTENT`; no GIFs
+  - [ ] Background video: owner-uploaded or YouTube/Vimeo embed part, then AI video loops with plan credits (not built; see SOP follow-ups)
   - [ ] Merged; renderer image deployed (`scripts/deploy_renderer_staging.sh`); corpus re-vendored (`scripts/sync_site_contract.py`)
   - [ ] Staging build with the new prompt: section count, `<luran-nav>`, sample markers, real cost per build and edit; revisit the credit reserve (with Q1) and `medium` edit effort
   - [ ] Dashboard: show `sample_content_present` samples with "remove" and "use my reviews" actions (UX in the FE guide)

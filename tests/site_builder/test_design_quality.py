@@ -321,7 +321,8 @@ def test_a_refused_improvement_keeps_the_first_site(improving):
 def test_a_corpus_site_is_judged_by_the_same_bar():
     for name in ("law-firm", "portfolio-developer", "restaurant", "store-fashion"):
         shortfalls = design_checks.design_shortfalls(corpus(name))
-        assert all("luran-nav" in s or "sections" in s for s in shortfalls)
+        known = ("luran-nav", "sections", "<svg>", "reduced-motion", "start content hidden")
+        assert all(any(k in s for k in known) for s in shortfalls)
 
 
 # --- thinking effort -----------------------------------------------------------------------------------------

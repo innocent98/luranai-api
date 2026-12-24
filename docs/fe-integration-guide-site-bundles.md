@@ -432,10 +432,10 @@ gate was off in this harness so `quality_check.status` is `not_run`):
 }
 ```
 
-### Two new quality findings (`quality_check.findings[]` and the 422 `qa_blocked` body)
+### Four new quality findings (`quality_check.findings[]` and the 422 `qa_blocked` body)
 
 Same finding shape as every other code (see the publish section of `fe-integration-guide-site-chat.md`). Presented through the real
-`qa_findings.present` from worker-shaped records (**the QA worker itself was not run for these two codes**: its report for them is
+`qa_findings.present` from worker-shaped records (**the QA worker itself was not run for these codes through the backend**: its report for them is
 unverified until the renderer image with the new checks is deployed; capture `03-qa-findings-new-codes-presented.json`):
 
 ```json
@@ -451,13 +451,29 @@ unverified until the renderer image with the new checks is deployed; capture `03
     "severity": "warning",
     "message": "The home page has only a few sections. A fuller page (what you offer, how it works, questions, a closing call to action) looks more trustworthy.",
     "page": "/"
+  },
+  {
+    "code": "QA_MOTION_IGNORES_REDUCED",
+    "severity": "warning",
+    "message": "Some animations keep moving for visitors who asked their phone for less motion. They should stand still for those visitors.",
+    "page": "/"
+  },
+  {
+    "code": "QA_MOTION_HIDES_CONTENT",
+    "severity": "error",
+    "message": "Some text or pictures never appear because an entrance animation hides them. Visitors who prefer less motion, or whose browser blocks scripts, see an empty gap.",
+    "page": "/"
   }
 ]
 ```
 
+(The capture's severities are the worker's: `QA_MOTION_HIDES_CONTENT` is an error when three or more blocks of text stay invisible and a **warning** for one or two, so the FE must read `severity` and not infer it from the code.)
+
 * `QA_MOBILE_NAV_MISSING` is an **error** (blocks publishing): on a phone the header shows six or more internal links in the open and
   has no menu button. Offer "Fix the menu" (prefill the chat).
 * `QA_SECTIONS_FEW` is a **warning**: the home page has fewer than five sections. Show it among the warnings.
+* `QA_MOTION_IGNORES_REDUCED` is a **warning**: an animation keeps running although the visitor asked for less motion. Offer "Calm the animations" (prefill the chat).
+* `QA_MOTION_HIDES_CONTENT` is a **warning** (one or two blocks) or an **error** (three or more; blocks publishing): text that an entrance animation never reveals. Offer "Fix the hidden content" (prefill the chat).
 * The FE needs no change to render them (unknown codes already fall back to `message`).
 
 ### Other shape changes of this release
@@ -474,7 +490,7 @@ unverified until the renderer image with the new checks is deployed; capture `03
 | 422 `sample_content_present` body (shape, `samples[]`) and the same site publishing once the samples are removed | verified against the running app (harness capture 01, 02; no model, no QA worker) |
 | The refusal comes before the quality check | tests only (`tests/site_builder/test_sample_content.py`) |
 | The "Sample" tag and dashed outline in the editor preview | **NOT verified live** (browser-tested in luran-sites, not on staging) |
-| The two new finding sentences | verified through `qa_findings.present` (capture 03); the worker's own report for these codes is **NOT verified** |
+| The four new finding sentences | verified through `qa_findings.present` (capture 03); the worker's own report for these codes is **NOT verified** through the backend (the renderer's browser test sees the two motion codes on a seeded site, see the renderer SOP) |
 | A model-built site really carries sample markers and `<luran-nav>` | **NOT verified live** (no Anthropic key was available in this stream; scripted-model tests only) |
 
 ## Verification table
