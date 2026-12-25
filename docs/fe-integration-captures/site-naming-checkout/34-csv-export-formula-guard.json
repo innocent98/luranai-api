@@ -1,0 +1,18 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "/api/v1/sites/{site_id}/collections/order/export",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": null
+  },
+  "status": 200,
+  "response_headers": {
+    "cache-control": "no-store",
+    "content-disposition": "attachment; filename=\"order-entries.csv\"",
+    "content-type": "text/csv; charset=utf-8"
+  },
+  "response": "id,created_at,status,source,page,note,name,phone,address,message\r\n8c47d341-4816-4507-bc42-0e28dbad4cc9,2026-12-25T07:05:39.666249+00:00,new,form,,,Ada Example,'+2348012345678,\"12 Example Street\nIkeja, Lagos\",\r\nb6ff201a-d94b-4bd2-94d0-cf555195c7de,2026-12-25T07:05:39.684029+00:00,new,form,,,Bola,'+2348012345679,\"'=HYPERLINK(\"\"http://x\"\")\",\r\n",
+  "note": "Entry ids and times in the CSV are generated; the address '=HYPERLINK(...)' is exported with a leading apostrophe."
+}

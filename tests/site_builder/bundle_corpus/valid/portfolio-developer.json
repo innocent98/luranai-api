@@ -15,7 +15,7 @@
    },
    "footer": {
     "id": "site-footer",
-    "html": "<div class=\"foot\"><div class=\"wrap\"><span>&copy; <span data-year>2026</span> Tobi Adeyemi</span><span class=\"mono\">Built with Luran</span></div></div>"
+    "html": "<div class=\"foot\"><div class=\"wrap\"><span>&copy; <span data-year>2026</span> Tobi Adeyemi</span></div></div>"
    }
   },
   "pages": [
@@ -35,6 +35,10 @@
      {
       "id": "about",
       "html": "<div class=\"wrap\"><p class=\"mono\">about</p><h2>Small teams, big care</h2><p style=\"max-width:62ch\">I work with founders and small teams to take an idea from sketch to something live. I write the code, keep the scope honest and explain the trade-offs along the way.</p><div class=\"timeline\"><article><h3>Product engineering</h3><p>Designing and building features end to end, from the database to the pixels.</p></article><article><h3>Performance and reliability</h3><p>Making slow things fast and flaky things boring.</p></article><article><h3>Mentoring</h3><p>Code reviews and pairing for developers earlier in their careers.</p></article></div></div>"
+     },
+     {
+      "id": "process",
+      "html": "<div class=\"wrap\"><p class=\"mono\">how it goes</p><h2>From brief to launch</h2><div style=\"display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))\"><div><h3>1. Listen</h3><p>We agree what the site has to do and who it is for.</p></div><div><h3>2. Build</h3><p>You see working pages early and often, not a big reveal.</p></div><div><h3>3. Launch</h3><p>It goes live fast, and stays easy to change.</p></div></div></div>"
      },
      {
       "id": "talk",

@@ -1,0 +1,55 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "/api/v1/sites/{site_id}/entries",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": null
+  },
+  "status": 200,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "data": [
+      {
+        "id": "b6ff201a-d94b-4bd2-94d0-cf555195c7de",
+        "collection_key": "order",
+        "collection_title": "Order",
+        "status": "new",
+        "source": "form",
+        "page": null,
+        "note": null,
+        "is_test": false,
+        "fields": {
+          "name": "Bola",
+          "phone": "+2348012345679",
+          "address": "=HYPERLINK(\"http://x\")"
+        },
+        "created_at": "2026-12-25T07:05:39.684029+00:00",
+        "status_changed_at": null,
+        "expires_at": "2027-12-25T07:05:39.682923+00:00"
+      },
+      {
+        "id": "8c47d341-4816-4507-bc42-0e28dbad4cc9",
+        "collection_key": "order",
+        "collection_title": "Order",
+        "status": "new",
+        "source": "form",
+        "page": null,
+        "note": null,
+        "is_test": false,
+        "fields": {
+          "name": "Ada Example",
+          "phone": "+2348012345678",
+          "address": "12 Example Street\nIkeja, Lagos"
+        },
+        "created_at": "2026-12-25T07:05:39.666249+00:00",
+        "status_changed_at": null,
+        "expires_at": "2027-12-25T07:05:39.663639+00:00"
+      }
+    ],
+    "next_cursor": null
+  }
+}

@@ -87,6 +87,39 @@ CAP_WINDOW = timedelta(hours=1)
 _LIMITS = {"name": 120, "phone": 30, "email": 254, "address": 500, "note": 500}
 
 
+# What a buyer reads for each refusal of `POST .../checkout`: what happened, then what to do. The CODES
+# and statuses are the contract and never change with the wording. The renderer words these again for its
+# own pages (luran-sites `CHECKOUT_COPY`), so anything a buyer sees is plain whichever side wrote it.
+# `offering_unavailable` is built per item and must keep ending " is not available right now.": the
+# renderer reads the item's name out of that sentence. Listed code by code in
+# docs/sop/site-builder-naming-checkout.md.
+CHECKOUT_MESSAGES: dict[str, str] = {
+    "empty_cart": "Your cart is empty. Add an item first.",
+    "too_many_items": f"Your cart has more than {MAX_LINES} different items. Remove some, and order the rest separately.",
+    "unknown_offering": "One of the items in your cart is no longer for sale. Remove it, or refresh the page, and try again.",
+    "invalid_quantity": f"Each item needs a quantity from 1 to {MAX_QTY}. Change the quantity in your cart and try again.",
+    "mixed_currency": "The prices in your cart are not in the shop's currency, or are in two currencies. Empty the cart, add your items again and try once more.",
+    "currency_not_supported": "This shop cannot take payments in its currency online yet. Please contact the shop to order another way.",
+    "order_too_large": "This order is too large to pay for online. Please order a smaller amount or contact the shop.",
+    "payments_not_configured": "This shop has not connected a payment account yet, so it cannot take payments online. Please contact the shop to order.",
+    "payments_test_mode": "This shop is not taking real payments yet. Please contact the shop to order.",
+    "payments_unavailable": "This shop's payment account is not working right now, so it cannot take payments. Please contact the shop to order.",
+    "payment_provider_refused": "The payment service did not accept this order. The total may be very small, or the shop's account may not take this currency. Please contact the shop.",
+    "payment_provider_unreachable": "We could not reach the payment service. You have not been charged. Please try again in a minute.",
+    "checkout_busy": "You already have unpaid orders open. Finish paying for one, or try again in about ten minutes.",
+    "checkout_in_progress": "Your payment is still being set up. One moment.",
+    "idempotency_key_reused": "Your cart changed. Please try paying again.",
+}
+
+
+def offering_unavailable_message(name: str) -> str:
+    return f"{name[:60]} is not available right now."
+
+
+def not_purchasable_message(name: str) -> str:
+    return f"{name[:60]} cannot be paid for online (it has no fixed price). Please contact the shop to order it."
+
+
 def _invalid(code: str, message: str, status: int = 422) -> PublicApiError:
     return PublicApiError(status, code, message)
 
@@ -157,14 +190,14 @@ def parse_cart(raw: Any) -> list[tuple[UUID, int, str | None]]:
     quantity and an optional currency (which can only be checked, never used) are read from a line.
     """
     if not isinstance(raw, list) or not raw:
-        raise _invalid("empty_cart", "Your cart is empty.")
+        raise _invalid("empty_cart", CHECKOUT_MESSAGES["empty_cart"])
     if len(raw) > MAX_LINES:
-        raise _invalid("too_many_items", f"A cart can hold at most {MAX_LINES} different items.")
+        raise _invalid("too_many_items", CHECKOUT_MESSAGES["too_many_items"])
     merged: dict[UUID, int] = {}
     currencies: set[str] = set()
     for line in raw:
         if not isinstance(line, dict):
-            raise _invalid("unknown_offering", "One of the items is not available.")
+            raise _invalid("unknown_offering", CHECKOUT_MESSAGES["unknown_offering"])
         try:
             offering_id = (
                 UUID(str(line["offering_id"])) if isinstance(line.get("offering_id"), str) else None
@@ -172,18 +205,18 @@ def parse_cart(raw: Any) -> list[tuple[UUID, int, str | None]]:
         except ValueError:
             offering_id = None
         if offering_id is None:
-            raise _invalid("unknown_offering", "One of the items is not available.")
+            raise _invalid("unknown_offering", CHECKOUT_MESSAGES["unknown_offering"])
         qty = line.get("qty")
         if isinstance(qty, bool) or not isinstance(qty, int) or not 1 <= qty <= MAX_QTY:
-            raise _invalid("invalid_quantity", f"Each item needs a quantity from 1 to {MAX_QTY}.")
+            raise _invalid("invalid_quantity", CHECKOUT_MESSAGES["invalid_quantity"])
         merged[offering_id] = merged.get(offering_id, 0) + qty
         if merged[offering_id] > MAX_QTY:
-            raise _invalid("invalid_quantity", f"Each item needs a quantity from 1 to {MAX_QTY}.")
+            raise _invalid("invalid_quantity", CHECKOUT_MESSAGES["invalid_quantity"])
         sent = line.get("currency")
         if sent is not None:
             currencies.add(str(sent).strip().upper()[:8])
     if len(currencies) > 1:
-        raise _invalid("mixed_currency", "A cart can only be paid in one currency.")
+        raise _invalid("mixed_currency", CHECKOUT_MESSAGES["mixed_currency"])
     sent_currency = next(iter(currencies), None)
     return [(oid, qty, sent_currency) for oid, qty in merged.items()]
 
@@ -234,24 +267,19 @@ def price_cart(
             or offering.archived_at is not None
             or _poses_as_brand(offering, tenant_id)
         ):
-            raise _invalid("unknown_offering", "One of the items is not available.")
+            raise _invalid("unknown_offering", CHECKOUT_MESSAGES["unknown_offering"])
         if offering.availability not in _BUYABLE:
-            raise _invalid(
-                "offering_unavailable", f"{offering.name[:60]} is not available right now."
-            )
+            raise _invalid("offering_unavailable", offering_unavailable_message(offering.name))
         if (
             offering.price_mode != OfferingPriceMode.FIXED
             or offering.price is None
             or offering.price <= 0
         ):
-            raise _invalid(
-                "not_purchasable",
-                f"{offering.name[:60]} cannot be paid for online. Please contact the shop.",
-            )
+            raise _invalid("not_purchasable", not_purchasable_message(offering.name))
         currency = offering_currency(db, offering, default).upper()
         currencies.add(currency)
         if sent_currency is not None and sent_currency != currency:
-            raise _invalid("mixed_currency", "That currency does not match the shop's prices.")
+            raise _invalid("mixed_currency", CHECKOUT_MESSAGES["mixed_currency"])
         unit = int(offering.price) * MINOR_PER_MAJOR
         line_total = unit * qty
         total += line_total
@@ -265,14 +293,12 @@ def price_cart(
             }
         )
     if len(currencies) != 1:
-        raise _invalid("mixed_currency", "A cart can only be paid in one currency.")
+        raise _invalid("mixed_currency", CHECKOUT_MESSAGES["mixed_currency"])
     (currency,) = currencies
     if currency not in payments.SUPPORTED_CURRENCIES:
-        raise _invalid(
-            "currency_not_supported", "This shop's currency cannot be paid for online yet."
-        )
+        raise _invalid("currency_not_supported", CHECKOUT_MESSAGES["currency_not_supported"])
     if total <= 0 or total > MAX_ORDER_MINOR:
-        raise _invalid("order_too_large", "That order is too large to pay for online.")
+        raise _invalid("order_too_large", CHECKOUT_MESSAGES["order_too_large"])
     return items, currency, total
 
 
@@ -324,14 +350,14 @@ def _replay(
         raise PublicApiError(
             422,
             "idempotency_key_reused",
-            "That Idempotency-Key was already used for a different cart. Send a new key.",
+            CHECKOUT_MESSAGES["idempotency_key_reused"],
         )
     if not earlier.authorization_url:
         # the first request is still talking to Paystack (the order is committed before it does)
         raise PublicApiError(
             409,
             "checkout_in_progress",
-            "This checkout is still being started. Try again in a moment.",
+            CHECKOUT_MESSAGES["checkout_in_progress"],
             headers={"Retry-After": "2"},
         )
     return {"authorization_url": earlier.authorization_url, "reference": earlier.reference}
@@ -370,7 +396,7 @@ def _enforce_caps(db: Session, site: Site, visitor_hash: str) -> None:
         raise PublicApiError(
             429,
             "checkout_busy",
-            "You have several unpaid orders open already. Finish one or try again later.",
+            CHECKOUT_MESSAGES["checkout_busy"],
             headers={"Retry-After": "600"},
         )
 
@@ -390,13 +416,11 @@ def create_checkout(
     keys = payments.get_settings(db, site.tenant_id)
     if keys is None:
         raise PublicApiError(
-            409, "payments_not_configured", "This shop is not set up to take payments yet."
+            409, "payments_not_configured", CHECKOUT_MESSAGES["payments_not_configured"]
         )
     if keys.mode == PaymentMode.TEST and settings.ENVIRONMENT == "production":
         # test keys on a published site in production would hand buyers a checkout that takes no money
-        raise PublicApiError(
-            409, "payments_test_mode", "This shop is not taking real payments yet."
-        )
+        raise PublicApiError(409, "payments_test_mode", CHECKOUT_MESSAGES["payments_test_mode"])
     lines = parse_cart(raw.get("items"))
     buyer = clean_buyer(raw.get("buyer"))
     if idempotency_hash:
@@ -445,10 +469,18 @@ def create_checkout(
         )
         if exc.kind == "rejected":
             raise PublicApiError(
-                503, "payments_unavailable", "This shop cannot take payments right now."
+                503, "payments_unavailable", CHECKOUT_MESSAGES["payments_unavailable"]
             ) from None
+        # `refused`: Paystack understood the order and said no (a total under its minimum, a currency the
+        # shop's account does not take): trying again cannot help. Anything else: it could not be reached.
+        refused = exc.kind == "refused"
         raise PublicApiError(
-            502, "payment_provider_error", "We could not start the payment. Please try again."
+            502,
+            "payment_provider_error",
+            CHECKOUT_MESSAGES[
+                "payment_provider_refused" if refused else "payment_provider_unreachable"
+            ],
+            details={"reason": "refused" if refused else "unreachable"},
         ) from None
     if len(url) <= 500:
         order.authorization_url = url  # kept so an idempotent retry gets the same payment link back

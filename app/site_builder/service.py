@@ -190,6 +190,7 @@ class SiteService:
         name: str,
         slug: str | None = None,
         blueprint: str | None = None,
+        slug_fallback: str | None = None,
     ) -> Site:
         name = (name or "").strip()
         if not 1 <= len(name) <= 120:
@@ -213,7 +214,9 @@ class SiteService:
             )
 
         for attempt in range(4):
-            chosen = slugs.allocate_slug(self.db, slug, name, tenant_id)
+            chosen = slugs.allocate_slug(
+                self.db, slug, name, tenant_id, fallback_name=slug_fallback
+            )
             site = Site(
                 tenant_id=tenant_id,
                 name=name,

@@ -357,6 +357,9 @@ def test_names_and_fields_the_renderer_would_not_draw_need_no_collection():
         ("Email, PHONE", ["email", "phone"]),
         ("name:x,email", ["email"]),
         ("select:a:b|c", ["choice"]),
+        ("name,address,message", ["name", "address", "message"]),
+        ("address:home,name", ["name"]),
+        ("shipping-address", None),
         ("name,otp", None),
         ("card-number", None),
         ("nonsense", None),
@@ -365,6 +368,53 @@ def test_names_and_fields_the_renderer_would_not_draw_need_no_collection():
 def test_parse_fields_reads_the_attribute_the_way_the_renderer_does(attr, expected):
     parsed = parse_fields(attr)
     assert (None if parsed is None else [f["name"] for f in parsed]) == expected
+
+
+# --- a delivery address ------------------------------------------------------------------------------------
+
+ORDER = (
+    '<h1>Order</h1><luran-form name="order" fields="name,phone,address,message" '
+    'submit="Place order" success="Thanks, we will deliver."></luran-form>'
+)
+
+
+def test_the_delivery_address_is_a_field_the_form_accepts_stores_and_exports_safely(
+    pg_client, db_session
+):
+    _, headers, site = live(pg_client, db_session, doc_with(ORDER))
+    [row] = rows(db_session, site["id"])
+    address = next(f for f in row.fields if f["name"] == "address")
+    assert (address["type"], address["label"], address["maxLength"]) == (
+        "textarea",
+        "Delivery address",
+        500,
+    )
+    sent = {"name": "Ada", "phone": "+2348012345678", "address": "12 Example Street\nIkeja, Lagos"}
+    assert submit(pg_client, site, key="order", fields=sent).status_code == 202
+    [entry] = pg_client.get(f"{URL}/{site['id']}/entries", headers=headers).json()["data"]
+    assert entry["fields"] == sent  # the line break is kept
+
+    # an address that looks like a spreadsheet formula is neutralised in the CSV export (the #318 guard)
+    formula = {"name": "Bola", "phone": "+2348012345679", "address": '=HYPERLINK("http://x")'}
+    assert submit(pg_client, site, key="order", fields=formula).status_code == 202
+    export = pg_client.get(f"{URL}/{site['id']}/collections/order/export", headers=headers)
+    assert "'=HYPERLINK" in export.text
+    assert "\n=HYPERLINK" not in export.text and ",=HYPERLINK" not in export.text
+
+
+def test_a_delivery_address_over_the_box_length_is_refused_with_a_field_error(
+    pg_client, db_session
+):
+    _, _, site = live(pg_client, db_session, doc_with(ORDER))
+    r = submit(pg_client, site, key="order", fields={"name": "Ada", "address": "x" * 501})
+    assert r.status_code == 422, r.text
+    assert r.json()["error"]["details"]["fields"] == {"address": "too_long"}
+    assert (
+        submit(
+            pg_client, site, key="order", fields={"name": "Ada", "address": "x" * 500}
+        ).status_code
+        == 202
+    )
 
 
 # --- a preview takes nothing ------------------------------------------------------------------------------

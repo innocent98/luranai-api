@@ -37,7 +37,8 @@ from app.db.models.site_chat import ChatRole, SiteMessage, SiteThread
 from app.schemas.user import UserResponse
 from app.services.entitlements import Entitlements
 from app.services.plan_catalog import upgrade_tier_for
-from app.site_builder import ledger, usage
+from app.db.models.tenant import Tenant
+from app.site_builder import ledger, naming, usage
 from app.site_builder.chat.runner import (
     ENGINE_UNAVAILABLE,
     ENGINE_UNAVAILABLE_MESSAGE,
@@ -51,7 +52,6 @@ from app.site_builder.service import DEFAULT_VERSION_PAGE, SiteService
 MESSAGE_PAGE = 30
 DEFAULT_THREAD_TITLE = "New chat"
 THREAD_TITLE_MAX = 80
-PROJECT_NAME_MAX = 60
 ACTIVE = (SiteJobStatus.QUEUED, SiteJobStatus.RUNNING)
 # Kinds that count as "a job in flight on this project". QA runs are internal and never block.
 BLOCKING_KINDS = (SiteJobKind.GENERATE, SiteJobKind.EDIT, SiteJobKind.IMAGE)
@@ -316,11 +316,13 @@ class ChatService:
         thread_id, message_id = uuid4(), uuid4()
         try:
             with self.db.begin_nested():  # a refusal below must not leave an empty project behind
+                # The title and the web address come from the BUSINESS name, not from the request text.
                 site = self.sites.create(
                     self.tenant_id,
                     self.user.id,
                     self.ent,
-                    name=_title_from(prompt)[:PROJECT_NAME_MAX],
+                    name=naming.initial_site_name(self.db.get(Tenant, self.tenant_id), prompt),
+                    slug_fallback=naming.name_from_prompt(prompt),
                 )
                 request = {
                     "chat": 1,

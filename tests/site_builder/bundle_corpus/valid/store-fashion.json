@@ -37,6 +37,10 @@
       "html": "<div class=\"wrap\"><p class=\"eyebrow\">How we work</p><h2>Slow cloth, honest making</h2><div class=\"values\"><div><h3>Dyed by hand</h3><p>Every piece is resist-dyed and rinsed by people, not machines, so no two are identical.</p></div><div><h3>Cut to last</h3><p>Natural cotton, strong seams and patterns that stay in style beyond one season.</p></div><div><h3>Sent with care</h3><p>Packed in reusable cotton bags and sent across Nigeria. Ask us about delivery.</p></div></div></div>"
      },
      {
+      "id": "ordering",
+      "html": "<div class=\"wrap\"><p class=\"eyebrow\">Good to know</p><h2>Ordering, simply</h2><details style=\"border-top:1px solid var(--line);padding:14px 0\"><summary style=\"cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600\">How do I order?</summary><p style=\"color:var(--muted)\">Add pieces to your cart and pay securely, or message us and we will help you choose.</p></details><details style=\"border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:14px 0\"><summary style=\"cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600\">Can I ask about a piece first?</summary><p style=\"color:var(--muted)\">Yes. Use the chat button or WhatsApp and ask anything about a piece.</p></details></div>"
+     },
+     {
       "id": "order",
       "html": "<div class=\"wrap\"><div class=\"cta-card\"><h2>Rather order by message?</h2><p style=\"color:var(--muted);max-width:46ch;margin:0 auto\">Tell us what caught your eye and your size. We reply with availability and delivery.</p><div class=\"row\"><luran-whatsapp message=\"Hello, I would like to order from Adire &amp; Co.\" label=\"Order on WhatsApp\"></luran-whatsapp><luran-chat prompt=\"I need help choosing a size\" label=\"Ask about sizing\"></luran-chat></div></div></div>"
      }
@@ -68,7 +72,7 @@
      },
      {
       "id": "contact",
-      "html": "<div class=\"wrap\"><div class=\"cta-card\"><h2>Say hello</h2><p style=\"color:var(--muted)\">Questions, custom sizes or wholesale. Send a note and we reply by WhatsApp or email.</p><luran-form name=\"contact\" fields=\"name,email,phone,message\" submit=\"Send message\" success=\"Thank you. We will reply soon.\"></luran-form></div></div>"
+      "html": "<div class=\"wrap\"><div class=\"cta-card\"><h2>Say hello</h2><p style=\"color:var(--muted)\">Questions, custom sizes or wholesale. Add your delivery address if you want an order sent, and we reply by WhatsApp or email.</p><luran-form name=\"contact\" fields=\"name,email,phone,address,message\" submit=\"Send message\" success=\"Thank you. We will reply soon.\"></luran-form></div></div>"
      }
     ]
    }

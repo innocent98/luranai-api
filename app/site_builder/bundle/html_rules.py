@@ -131,7 +131,7 @@ _NOT_PLAIN_LABEL = re.compile(r"[<>\x00-\x1f\x7f-\x9f\u2028\u2029]")
 # The name is the form's collection key and the renderer's route (`/_luran/forms/<name>`), which both
 # start with a letter: a form named "2024" or "-x" could draw but never be submitted.
 _FORM_NAME = re.compile(r"^[a-z][a-z0-9-]{0,39}$")
-_FORM_FIELDS = frozenset({"name", "email", "phone", "message", "date", "time", "number"})
+_FORM_FIELDS = frozenset({"name", "email", "phone", "message", "date", "time", "number", "address"})
 
 
 class _TooDeep(Exception):

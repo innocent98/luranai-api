@@ -1,0 +1,26 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/api/v1/projects",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>",
+      "Idempotency-Key": "<uuid>"
+    },
+    "body": {
+      "prompt": "A modern website for my hair salon in Lagos with booking and a gallery"
+    }
+  },
+  "status": 202,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "data": {
+      "site_id": "1703d71a-7e82-480f-bc8e-dad3f0188673",
+      "thread_id": "8cbcb384-0f53-4e55-8473-aede94968e70",
+      "job_id": "61cf9095-027c-480c-8b38-bae70f5382da",
+      "message_id": "3fb45d8b-49bd-4ad1-b508-e42b3b385f2a"
+    }
+  },
+  "note": "The tenant's display name was set to 'Glow Salon & Spa'; the prompt is the request text."
+}

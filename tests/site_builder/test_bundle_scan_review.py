@@ -381,6 +381,7 @@ def test_ordinary_text_near_ordinary_fields_is_fine(html):
         '<luran-form name="contact" fields="name,select:"></luran-form>',
         '<luran-form name="contact" fields="name,select:a|b|c,"></luran-form>',
         '<luran-form name="contact" fields="html"></luran-form>',
+        '<luran-form name="contact" fields="name,shipping-address"></luran-form>',
         '<luran-form fields="name"></luran-form>',
     ],
 )
@@ -394,6 +395,7 @@ def test_luran_form_name_and_fields_must_be_from_the_fixed_set(html):
         '<luran-form name="contact"></luran-form>',
         '<luran-form name="book-a-table" fields="name,email,phone,date,time,number,message"></luran-form>',
         '<luran-form name="quote" fields="name,select:Small|Medium|Large,message" submit="Send"></luran-form>',
+        '<luran-form name="order" fields="name,phone,address,message" submit="Place order"></luran-form>',
     ],
 )
 def test_valid_luran_forms_pass(html):

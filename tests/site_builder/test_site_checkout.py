@@ -537,6 +537,18 @@ def test_when_paystack_refuses_to_start_the_payment_the_order_is_failed_not_left
     assert order.status == OrderStatus.FAILED and order.status_note == "init_failed"
 
 
+def test_a_refusal_by_paystack_says_trying_again_cannot_help(pg_client, db_session, shop, paystack):
+    tenant, site, host, rice, cake = shop
+    paystack.init_status = (
+        400  # an amount under Paystack's minimum, or a currency the account lacks
+    )
+    err = post_checkout(pg_client, host, checkout_body((rice, 1))).json()["error"]
+    assert err["code"] == "payment_provider_error"
+    assert err["details"] == {"reason": "refused"}
+    assert err["message"] == orders.CHECKOUT_MESSAGES["payment_provider_refused"]
+    assert "contact the shop" in err["message"]
+
+
 def test_a_key_paystack_rejects_at_checkout_is_a_503_for_the_buyer(
     pg_client, db_session, shop, paystack
 ):
@@ -554,7 +566,12 @@ def test_paystack_being_down_is_a_502_and_the_order_is_failed(
 ):
     tenant, site, host, rice, cake = shop
     paystack.down = True
-    assert post_checkout(pg_client, host, checkout_body((rice, 1))).status_code == 502
+    r = post_checkout(pg_client, host, checkout_body((rice, 1)))
+    assert r.status_code == 502
+    err = r.json()["error"]
+    assert err["details"] == {"reason": "unreachable"}
+    assert err["message"] == orders.CHECKOUT_MESSAGES["payment_provider_unreachable"]
+    assert "not been charged" in err["message"] and "try again" in err["message"]
     assert orders_of(db_session, tenant)[0].status == OrderStatus.FAILED
 
 
@@ -1056,3 +1073,82 @@ def test_a_replay_does_not_bypass_the_limiter(pg_client, shop, monkeypatch):
     ]
     monkeypatch.setattr(limiters.site_checkout_ip_limiter, "max_calls", 100)
     assert codes == [201, 201, 429]
+
+
+# --- plain messages: what the buyer reads for each refusal --------------------------------------------------
+
+
+def _message(r):
+    return r.json()["error"]["message"]
+
+
+def test_every_checkout_message_is_plain_short_and_says_what_to_do():
+    # the renderer's checkout part shows at most 200 characters of a message
+    for code, text in orders.CHECKOUT_MESSAGES.items():
+        assert len(text) <= 200, (code, len(text))
+        assert text[-1] in ".!?", code
+        assert "_" not in text and "error" not in text.lower(), code
+    assert len(orders.offering_unavailable_message("x" * 500)) <= 200
+    assert len(orders.not_purchasable_message("x" * 500)) <= 200
+
+
+def test_each_cart_refusal_keeps_its_code_and_status_and_gets_its_plain_message(
+    pg_client, db_session, paystack, shop
+):
+    tenant, site, host, rice, cake = shop
+
+    def check(body, code, text, status=422):
+        r = refused(pg_client, db_session, paystack, tenant, host, body, code, status=status)
+        assert _message(r) == text
+
+    messages = orders.CHECKOUT_MESSAGES
+    check(checkout_body(), "empty_cart", messages["empty_cart"])
+    bad_qty = checkout_body((rice, 1))
+    bad_qty["items"][0]["qty"] = 0
+    check(bad_qty, "invalid_quantity", messages["invalid_quantity"])
+    gone = checkout_body((rice, 1))
+    gone["items"][0]["offering_id"] = str(uuid4())
+    check(gone, "unknown_offering", messages["unknown_offering"])
+    wrong_currency = checkout_body((rice, 1))
+    wrong_currency["items"][0]["currency"] = "USD"
+    check(wrong_currency, "mixed_currency", messages["mixed_currency"])
+    many = checkout_body(*[(rice, 1)] * 1)
+    many["items"] = [dict(many["items"][0], offering_id=str(uuid4())) for _ in range(41)]
+    check(many, "too_many_items", messages["too_many_items"])
+    sold_out = make_offering(
+        db_session, tenant, name="Sold out cake", availability=OfferingAvailability.OUT_OF_STOCK
+    )
+    check(
+        checkout_body((sold_out, 1)),
+        "offering_unavailable",
+        "Sold out cake is not available right now.",
+    )
+    quote = make_offering(
+        db_session, tenant, name="Custom order", price_mode=OfferingPriceMode.ON_REQUEST
+    )
+    check(
+        checkout_body((quote, 1)), "not_purchasable", orders.not_purchasable_message("Custom order")
+    )
+
+
+def test_a_shop_that_cannot_take_payments_says_so_in_plain_words(
+    pg_client, db_session, paystack, shop, monkeypatch
+):
+    tenant, site, host, rice, cake = shop
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    r = post_checkout(pg_client, host, checkout_body((rice, 1)))
+    assert (r.status_code, r.json()["error"]["code"]) == (409, "payments_test_mode")
+    assert _message(r) == orders.CHECKOUT_MESSAGES["payments_test_mode"]
+    db_session.delete(db_session.get(SitePaymentSettings, tenant.id))
+    db_session.commit()
+    r = post_checkout(pg_client, host, checkout_body((rice, 1)))
+    assert (r.status_code, r.json()["error"]["code"]) == (409, "payments_not_configured")
+    assert _message(r) == orders.CHECKOUT_MESSAGES["payments_not_configured"]
+
+
+def test_the_rejected_key_message_does_not_blame_the_buyer(pg_client, db_session, shop, paystack):
+    tenant, site, host, rice, cake = shop
+    paystack.rejected_secrets.add(SECRET)
+    r = post_checkout(pg_client, host, checkout_body((rice, 1)))
+    assert (r.status_code, r.json()["error"]["code"]) == (503, "payments_unavailable")
+    assert _message(r) == orders.CHECKOUT_MESSAGES["payments_unavailable"]

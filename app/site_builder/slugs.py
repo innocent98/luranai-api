@@ -69,8 +69,14 @@ def slugify(text: str) -> str:
     folded = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii").lower()
     folded = folded.replace("'", "").replace("\u2019", "")
     folded = re.sub(r"[^a-z0-9]+", "-", folded).strip("-")
-    folded = folded[:MAX_LEN].rstrip("-")
-    return folded
+    if len(folded) > MAX_LEN:
+        # A long name is cut at a word boundary when that keeps most of it, never in the middle of a word
+        # ("the-very-long-..." not "the-very-lo"); one very long word is simply cut.
+        cut = folded[:MAX_LEN]
+        boundary = folded[MAX_LEN] == "-"
+        head = cut if boundary else cut.rpartition("-")[0]
+        folded = head if len(head) >= MAX_LEN // 2 else cut
+    return folded.rstrip("-")
 
 
 def is_taken(db: Session, slug: str, tenant_id: UUID | None = None) -> bool:
@@ -201,13 +207,19 @@ def slug_error(reason: str, db: Session | None = None, slug: str = "") -> SiteEr
 
 
 def allocate_slug(
-    db: Session, requested: str | None, name: str, tenant_id: UUID | None = None
+    db: Session,
+    requested: str | None,
+    name: str,
+    tenant_id: UUID | None = None,
+    fallback_name: str | None = None,
 ) -> str:
     """Pick the slug for a new site.
 
     An explicit `requested` slug is used as-is or refused (422 invalid, 409 taken with suggestions).
-    Without one, a slug is derived from `name` and numbered if it is taken. The caller inserts the
-    row inside a savepoint and calls this again on a unique-index race (see `SiteService.create`).
+    Without one, a slug is derived from `name` (the business name) and numbered if it is taken; when
+    `name` leaves too little to use (all emoji, a script with no Latin letters, "ab"), `fallback_name`
+    is tried, and last a random `site-xxxxxx`. The caller inserts the row inside a savepoint and calls
+    this again on a unique-index race (see `SiteService.create`).
     """
     if requested is not None:
         slug = requested.strip().lower()
@@ -235,6 +247,8 @@ def allocate_slug(
         return slug
 
     base = slugify(name)
+    if len(base) < MIN_LEN and fallback_name:
+        base = slugify(fallback_name)
     if len(base) < MIN_LEN:
         base = f"site-{secrets.token_hex(3)}"
     if validate_slug(base) == "reserved" or validate_slug(base) == "invalid_characters":

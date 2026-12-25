@@ -1,0 +1,26 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/api/v1/public/sites/{site_id}/collections/order/entries",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>"
+    },
+    "body": {
+      "fields": {
+        "name": "Ada Example",
+        "phone": "+2348012345678",
+        "address": "12 Example Street\nIkeja, Lagos"
+      },
+      "startedAt": "<signed startedAt>"
+    }
+  },
+  "status": 202,
+  "response_headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json"
+  },
+  "response": {
+    "status": "received",
+    "message": "Thanks, we will deliver."
+  }
+}

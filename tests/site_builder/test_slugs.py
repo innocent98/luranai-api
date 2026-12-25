@@ -55,6 +55,13 @@ def test_a_word_that_merely_contains_a_brand_is_allowed():
         ("Crème Brûlée Café", "creme-brulee-cafe"),
         ("!!!", ""),
         ("A" * 80, "a" * 40),
+        ("🍕 Pizza Place 🍕", "pizza-place"),
+        ("Ṣọ́lá's Bàbá Ìbejì Stores", "solas-baba-ibeji-stores"),
+        (
+            "The Very Long Name Of The Famous Mama Nkechi Kitchen And Catering",
+            "the-very-long-name-of-the-famous-mama",
+        ),
+        ("Nkechi" * 10, "nkechi" * 6 + "nkec"),
     ],
 )
 def test_slugify(text, expected):
@@ -90,3 +97,41 @@ def test_explicit_slug_is_refused_not_adjusted(db_session):
 
 def test_explicit_slug_is_lower_cased_and_trimmed(db_session):
     assert slugs.allocate_slug(db_session, "  Fresh-Cuts ", "x") == "fresh-cuts"
+
+
+def test_a_long_business_name_is_cut_at_a_word_not_in_the_middle_of_one(db_session):
+    name = "The Very Long Name Of The Famous Mama Nkechi Kitchen And Catering"
+    slug = slugs.allocate_slug(db_session, None, name)
+    assert slug == "the-very-long-name-of-the-famous-mama"
+    assert slugs.validate_slug(slug) is None and len(slug) <= slugs.MAX_LEN
+
+
+@pytest.mark.parametrize("name", ["", "   ", "🍕🍕", "李小龍", "ab", "!!"])
+def test_a_name_with_nothing_to_use_falls_back_to_the_second_name_then_a_random_one(
+    db_session, name
+):
+    assert (
+        slugs.allocate_slug(db_session, None, name, fallback_name="A bakery in Lagos")
+        == "a-bakery-in-lagos"
+    )
+    random_slug = slugs.allocate_slug(db_session, None, name)
+    assert random_slug.startswith("site-") and slugs.validate_slug(random_slug) is None
+
+
+def test_a_reserved_business_name_gets_a_valid_address(db_session):
+    # "Admin" and a brand are not usable as an address, so the slug is adjusted and the NAME is untouched
+    assert slugs.allocate_slug(db_session, None, "Admin") == "admin-site"
+    assert slugs.validate_slug(slugs.allocate_slug(db_session, None, "PayPal Pizza")) is None
+
+
+def test_a_retired_address_is_not_handed_to_another_tenant(db_session):
+    former = make_tenant(db_session, "professional")
+    other = make_tenant(db_session, "professional")
+    site = Site(tenant_id=former.id, name="Glow Salon", slug="glow-salon")
+    db_session.add(site)
+    db_session.flush()
+    slugs.retire_slug(db_session, site)
+    db_session.delete(site)
+    db_session.flush()
+    assert slugs.allocate_slug(db_session, None, "Glow Salon", other.id).startswith("glow-salon-")
+    assert slugs.allocate_slug(db_session, None, "Glow Salon", former.id) == "glow-salon"

@@ -30,6 +30,7 @@ MAX_CHOICES = 20
 MAX_CHOICE_LEN = 80
 MAX_SUBMIT = 40
 MAX_SUCCESS = 160
+ADDRESS_MAX = 500
 
 # The collection key (and the renderer's route) is `[a-z][a-z0-9-]{0,39}`: a name that starts with a
 # digit or a hyphen can never be posted to, so it is never given a collection.
@@ -49,6 +50,9 @@ KNOWN: dict[str, tuple[str, str]] = {
     "date": ("date", "Date"),
     "time": ("time", "Time"),
     "number": ("number", "Number"),
+    # A delivery address for an order or enquiry form: free text. A `textarea` field limited to ADDRESS_MAX
+    # characters (what the renderer's box allows); the CSV export's formula guard applies as to any text.
+    "address": ("textarea", "Delivery address"),
 }
 
 
@@ -105,7 +109,10 @@ def parse_fields(attr: str | None) -> list[dict[str, Any]] | None:
                 )
         elif key in KNOWN and not rest and ":" not in token:
             ftype, label = KNOWN[key]
-            out.append({"name": key, "type": ftype, "label": label, "required": False})
+            field: dict[str, Any] = {"name": key, "type": ftype, "label": label, "required": False}
+            if key == "address":
+                field["maxLength"] = ADDRESS_MAX  # the length of the box the renderer draws
+            out.append(field)
         if len(out) >= MAX_FIELDS:
             break
     return out or None
