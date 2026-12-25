@@ -141,14 +141,15 @@ def test_capture_ai_follow_through(
     site_path = f"/api/v1/sites/{data['site_id']}/publish"
     publish = pg_client.post(site_path, headers={**headers, "Idempotency-Key": "q11-key-0004"})
     assert publish.status_code == 409
+    draft = publish.json()["draft_version_id"]
+    cap.refs[draft] = "<draft version id>"
     cap.save("publish-confirmation-required-sample-picture", "POST", site_path, publish.status_code, publish.json(),
-             note="A picture filled as a sample for a person space is LISTED and must be confirmed: nothing was published.")  # fmt: skip
-    confirmed = pg_client.post(
-        site_path + "?confirm_samples=true", headers={**headers, "Idempotency-Key": "q11-key-0005"}
-    )
+             note="A picture filled as a sample for a person space is LISTED and must be confirmed: nothing was published. The answer names the draft the list is for; the confirmation sends it back.")  # fmt: skip
+    confirm_path = f"{site_path}?confirm_samples={draft}"
+    confirmed = pg_client.post(confirm_path, headers={**headers, "Idempotency-Key": "q11-key-0005"})
     assert confirmed.status_code == 200
     body = confirmed.json()
-    cap.save("publish-confirmed-with-sample-picture", "POST", site_path + "?confirm_samples=true", confirmed.status_code,
+    cap.save("publish-confirmed-with-sample-picture", "POST", f"{site_path}?confirm_samples=<draft version id>", confirmed.status_code,
              {"data": {k: body["data"][k] for k in ("status", "published_version_id") if k in body["data"]}},
-             note="With `confirm_samples=true` the same publish goes through; the sample mark stays in the site's data.")  # fmt: skip
+             note="With `confirm_samples=<draft version id>` the same publish goes through; the sample mark stays in the site's data.")  # fmt: skip
     assert not re.search(r"sk-|client-id", " ".join(p.read_text() for p in base.OUT.glob("*.json")))

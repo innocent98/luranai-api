@@ -1,14 +1,14 @@
 {
   "request": {
     "method": "POST",
-    "path": "/api/v1/sites/<site id>/publish?confirm_samples=true"
+    "path": "/api/v1/sites/<site id>/publish?confirm_samples=<draft version id 2>"
   },
   "response": {
     "status": 200,
     "body": {
       "data": {
         "status": "published",
-        "published_version_id": "<id>"
+        "published_version_id": "<draft version id 2>"
       },
       "quality_check": {
         "status": "not_run",

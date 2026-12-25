@@ -88,14 +88,31 @@ Adebayo does not want hard blocking. The Q3 refusal `422 sample_content_present`
 
 | Step | Request | Answer |
 |---|---|---|
-| 1 | `POST /sites/{id}/publish` | `409 sample_content_confirmation_required`: `message`, `samples[]` (page, section id, kind, count; photos also `slots`), `counts` per kind, `confirm_with`. Nothing is published, the daily allowance is given back, no quality check runs |
-| 2 | `POST /sites/{id}/publish?confirm_samples=true` | proceeds (the quality, identity and plan checks still apply); the marks stay in the site's data, so the next publish asks again until the samples are gone |
+| 1 | `POST /sites/{id}/publish` | `409 sample_content_confirmation_required`: `message`, `samples[]` (page, section id, kind, count; photos also `slots`), `counts` per kind, `draft_version_id`, `confirm_with`. Nothing is published, the daily allowance is given back, no quality check runs |
+| 2 | `POST /sites/{id}/publish?confirm_samples=<draft_version_id>` | proceeds (the quality, identity and plan checks still apply); the marks stay in the site's data, so the next publish asks again until the samples are gone. The id is the one step 1 returned (see "Hardening" below); `confirm_samples=true` no longer confirms anything |
 
 Decisions: the extras are top-level fields like every other `SiteError` body (no `details` wrapper); a query parameter, because publish has no body; sample testimonials
 get firmer wording (invented customer quotes can breach advertising and consumer-protection rules; the owner answers for what goes live); `counts` counts a picture shown
 in two sections once (this closes the "per section" follow-up); the build prompt tells the model to mention sample testimonials **once**; the chat note about sample pictures is
 one short clause. Files: `bundle/samples.py` (`require_confirmed_samples`, `sample_counts`), `service.py`, `api/v1/endpoints/sites.py`, `engine/pictures.py`, `engine/prompts/design_guide.md`.
 The renderer's preview "Sample" tag is unchanged. Dashboard: a publish-dialog change (separate PR `feature/publish-sample-confirm`).
+
+## Hardening of the sample confirmation (2026-12-25, automated review of #334; branch `fix/sample-confirm-hardening`)
+
+Three findings, each with a test that fails without the fix:
+
+| # | Finding | Fix | Where |
+|---|---|---|---|
+| 1 | After the head moved during an edit, the retry could fill a picture space and leave it unmarked: a picture-only answer carries the picture step's fills as its patch, and the mark is HTML, not a slot write, so applying the patch to the new head dropped it | `reapply(bundle, ops, sampled, written)` marks every `sampled` slot that Luran wrote on the new head, whether `reapply` wrote it or the patch just applied did (`written` = the slots that patch filled). Owner-placed pictures (Q10) are never in `sampled`, and a space the owner filled on the newer head is never marked | `engine/edit.py` `reapply`, `_retry_on_new_head` |
+| 2 | `PictureReport.sample_slots` was the person-photo *targets* that ended non-empty, not what the pass wrote: a person space filled because the assistant named it for a stock photo (not an empty target) stayed unmarked, and a target the owner filled in the same edit would have been marked | `written_samples(bundle, report.ops)`: the person spaces among the slots the pass itself wrote (`report.ops`) that hold a picture now | `engine/pictures.py` `written_samples` |
+| 3 | `confirm_samples` was a plain boolean: a confirmation was not tied to the draft the owner looked at (an edit between the list and the click could publish new samples unseen) | the 409 returns `draft_version_id` (the draft version row; every edit makes a new row, so the id is the digest) and the confirmation must send it back: `?confirm_samples=<id>`. Checked twice: before the QA check and again under the site's row lock against the draft being published. A different draft answers `409 sample_content_changed` with the new list and id (nothing published, the daily slot is given back); a value that is not a draft id (including `true`) confirms nothing. If the new draft has no samples the old confirmation is ignored | `bundle/samples.py` (`parse_confirmation`, `require_confirmed_samples`), `service.py`, `api/v1/endpoints/sites.py` |
+
+**Alternatives rejected:** a digest of the sample list (a draft can change without changing the list, and a list-only digest would confirm text the owner never saw changing around it);
+keeping `true` working next to the id (leaves the race open). **Contract change, merge order:** the backend merges **first**. Until the dashboard change lands, "Publish anyway" in the old dialog sends
+`?confirm_samples=true`, gets the step-1 409 again and the dialog stays on screen (nothing unsafe, but the button does nothing). Merging the dashboard first is worse: it sends the id, and the old backend reads a
+non-boolean as invalid input and answers `422`. So: backend, then dashboard immediately. **Verification:** `test_ai_follow_through.py` (the retry keeps the mark on both retry paths, `reapply` never marks owner pictures,
+`written_samples`, a named person space is marked), `test_sample_content.py` (`parse_confirmation`, stale confirmation at the function, the service and the endpoint, `true` confirms nothing); captures `site-design-quality/01, 02, 05`
+and `site-chat-ai-follow-through/07, 08` regenerated from the running app. 458 tests across the touched areas pass locally; CI runs the rest.
 
 ## Operate / roll back
 

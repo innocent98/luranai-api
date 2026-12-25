@@ -1,0 +1,26 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/<site id>/publish?confirm_samples=<draft version id 1>"
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "code": "sample_content_changed",
+      "message": "The site changed after you looked at its sample content. Your site still has sample content (4 sample testimonials). Sample testimonials are invented quotes, not things customers said. Publishing them as if they were real can breach advertising and consumer-protection rules, and you are responsible for everything that goes live. Replace them with real quotes or remove them. Look at this list again, then confirm to publish anyway.",
+      "samples": [
+        {
+          "page": "/",
+          "section_id": "home-proof",
+          "kind": "testimonial",
+          "count": 4
+        }
+      ],
+      "counts": {
+        "testimonial": 4
+      },
+      "draft_version_id": "<draft version id 2>",
+      "confirm_with": "confirm_samples=<draft version id 2>"
+    }
+  }
+}

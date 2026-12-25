@@ -1,16 +1,16 @@
 {
   "request": {
     "method": "POST",
-    "path": "/api/v1/sites/<id>/publish?confirm_samples=true"
+    "path": "/api/v1/sites/<id>/publish?confirm_samples=<draft version id>"
   },
   "response": {
     "status": 200,
     "body": {
       "data": {
         "status": "published",
-        "published_version_id": "<uuid>"
+        "published_version_id": "<draft version id>"
       }
     }
   },
-  "note": "With `confirm_samples=true` the same publish goes through; the sample mark stays in the site's data."
+  "note": "With `confirm_samples=<draft version id>` the same publish goes through; the sample mark stays in the site's data."
 }

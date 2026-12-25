@@ -5,7 +5,7 @@ testimonials (`data-luran-sample="testimonial"` on the element), so the owner se
 replaces them. The renderer tags them "Sample" in the editor preview; the quote itself is exempt from the
 grounding gate (`engine/grounding.py`). This module is the other half: a site that still carries one
 is not published until the owner has seen the list of what is sample content and confirmed it
-(`sample_content_confirmation_required`, 409; publishing again with `confirm_samples=true` goes through),
+(`sample_content_confirmation_required`, 409; publishing again with `confirm_samples=<draft id>`, the id the 409 returned, goes through),
 because a published page would show invented praise as if customers had said it. The marks stay in the
 site's data after publishing.
 
@@ -20,6 +20,7 @@ from collections import Counter
 from collections.abc import Iterable
 from html.parser import HTMLParser
 from typing import Any
+from uuid import UUID
 
 from app.site_builder.errors import SiteError
 
@@ -169,17 +170,38 @@ def describe(samples: list[dict[str, Any]]) -> str:
     return ", ".join(parts)
 
 
-def require_confirmed_samples(bundle: Any, confirmed: bool = False) -> None:
-    """409 `sample_content_confirmation_required` while the draft still has sample content and the owner
-    has not confirmed it (`confirm_samples=true`). Nothing is published by the refused request; the body
-    lists the samples (`samples`: page, section id, kind, count; `counts`: per kind) so the dialog can show
-    them. Sample testimonials get firmer wording: invented customer quotes can breach advertising and
-    consumer-protection rules, and the owner answers for what goes live."""
+def parse_confirmation(value: str | None) -> UUID | None:
+    """The draft id a `confirm_samples` value names, or None when it names none (absent, `true`, anything
+    that is not a draft id). A value that names no draft is not a confirmation of anything."""
+    try:
+        return UUID(str(value).strip()) if value else None
+    except ValueError:
+        return None
+
+
+def require_confirmed_samples(
+    bundle: Any, draft_id: UUID | None = None, confirmed_for: UUID | None = None
+) -> None:
+    """409 while the draft still has sample content and the owner has not confirmed THIS draft's list.
+
+    `draft_id` is the draft being published; `confirmed_for` is the draft id the owner sent back as
+    `confirm_samples`, which the 409 handed out with the list. A confirmation is for the draft the owner
+    looked at: if the draft changed since, nothing is published and the owner is shown the new list
+    (`sample_content_changed`), because the edit may have added samples they never saw.
+
+    Nothing is published by a refused request; the body lists the samples (`samples`: page, section id,
+    kind, count; `counts`: per kind), the draft they are for (`draft_version_id`) and how to confirm
+    (`confirm_with`). Sample testimonials get firmer wording: invented customer quotes can breach
+    advertising and consumer-protection rules, and the owner answers for what goes live."""
     samples = find_samples(bundle)
-    if not samples or confirmed:
+    if not samples or (draft_id is not None and confirmed_for == draft_id):
         return
     counts = sample_counts(samples)
-    message = f"Your site still has sample content ({describe(samples)}). "
+    changed = confirmed_for is not None
+    message = ""
+    if changed:
+        message = "The site changed after you looked at its sample content. "
+    message += f"Your site still has sample content ({describe(samples)}). "
     if "testimonial" in counts:
         message += (
             "Sample testimonials are invented quotes, not things customers said. Publishing them as if "
@@ -188,12 +210,19 @@ def require_confirmed_samples(bundle: Any, confirmed: bool = False) -> None:
         )
     else:
         message += "These are stand-ins, not your own content. "
-    message += "To publish anyway, confirm that you have seen this list."
+    message += (
+        "Look at this list again, then confirm to publish anyway."
+        if changed
+        else "To publish anyway, confirm that you have seen this list."
+    )
     raise SiteError(
         409,
-        "sample_content_confirmation_required",
+        "sample_content_changed" if changed else "sample_content_confirmation_required",
         message,
         samples=samples,
         counts=counts,
-        confirm_with="confirm_samples=true",
+        draft_version_id=str(draft_id) if draft_id else None,
+        confirm_with=(
+            f"confirm_samples={draft_id}" if draft_id else "confirm_samples=<draft_version_id>"
+        ),
     )

@@ -31,8 +31,9 @@
       "counts": {
         "photo": 1
       },
-      "confirm_with": "confirm_samples=true"
+      "draft_version_id": "<draft version id>",
+      "confirm_with": "confirm_samples=<draft version id>"
     }
   },
-  "note": "A picture filled as a sample for a person space is LISTED and must be confirmed: nothing was published."
+  "note": "A picture filled as a sample for a person space is LISTED and must be confirmed: nothing was published. The answer names the draft the list is for; the confirmation sends it back."
 }

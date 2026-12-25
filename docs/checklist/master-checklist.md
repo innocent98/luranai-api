@@ -1091,5 +1091,6 @@ SOP: `docs/sop/site-builder-ai-follow-through.md`. FE guide: `docs/fe-integratio
 - [x] Tests: 26 new (scripted replay of Adebayo's exchange, unit tests, prompt contract); 289 across the touched files pass locally
 - [ ] CI green on the PR (Run Tests)
 - [ ] A real model run on staging with the staging thread; owner sets `UNSPLASH_*` on staging
-- [x] Sample content no longer hard-blocks publishing (2026-12-25, Adebayo): `409 sample_content_confirmation_required` lists the samples, `?confirm_samples=true` publishes; firmer wording for testimonials; `counts` per picture space
+- [x] Sample content no longer hard-blocks publishing (2026-12-25, Adebayo): `409 sample_content_confirmation_required` lists the samples, publishing again with `?confirm_samples=<draft id>` goes through (draft-bound since the hardening below); firmer wording for testimonials; `counts` per picture space
+- [x] Sample confirmation hardened (2026-12-25, review of #334; `fix/sample-confirm-hardening`): the retry after a moved head keeps the sample marks, the sample set is derived from what the pass wrote, and `confirm_samples` carries the draft id the 409 returned (`409 sample_content_changed` if the draft moved). Backend merges first, dashboard `fix/publish-sample-confirm-draft` right after.
 - [ ] Dashboard publish dialog ([luran-dashboard#189](https://github.com/innocent98/luran-dashboard/pull/189), `feature/publish-sample-confirm`, into `staging`, open, NOT merged): list + "Publish anyway"

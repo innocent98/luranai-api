@@ -39,6 +39,7 @@ from app.site_builder.hosts import subdomain_host
 from app.site_builder.blueprints import BLUEPRINT_IDS
 from app.site_builder import account_state, brands, qa, qa_findings
 from app.site_builder.brief import check_brief, normalise_with_notices
+from app.site_builder.bundle.samples import parse_confirmation
 from app.site_builder.cleanup import flush_pending
 from app.site_builder.errors import SiteError, site_not_found
 from app.site_builder.service import DEFAULT_VERSION_PAGE, MAX_VERSION_PAGE, SiteService
@@ -368,7 +369,7 @@ async def publish_day_limit(
 def publish_site(
     site_id: UUID,
     request: Request,
-    confirm_samples: bool = Query(False),
+    confirm_samples: str | None = Query(None),
     db: Session = Depends(get_db),
     user: UserResponse = Depends(get_current_tenant_admin),
 ):
@@ -377,7 +378,8 @@ def publish_site(
     account_state.require_active(db, user.tenant_id, user.id)
     current = service.get(user.tenant_id, site_id)
     # Sample content needs the owner's confirmation (409 with the list); asked before the slow quality check.
-    service.require_sample_content_confirmed(user.tenant_id, site_id, confirm_samples)
+    confirmed_for = parse_confirmation(confirm_samples)
+    service.require_sample_content_confirmed(user.tenant_id, site_id, confirmed_for)
     # The draft this request is about: `publish` refuses (409 `draft_changed`) if it moved before the
     # lock, whether or not a QA check ran, so an edit racing a publish is never published unseen.
     verified = current.draft_version_id
@@ -400,7 +402,7 @@ def publish_site(
         site_id,
         entitlements,
         expected_version_id=verified,
-        confirm_samples=confirm_samples,
+        confirm_samples=confirmed_for,
     )
     db.commit()
     request.state.publish_went_through = True

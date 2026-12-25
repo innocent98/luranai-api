@@ -403,7 +403,8 @@ No new route and no body. Captured from the running app (real FastAPI app and Po
   "counts": {
     "testimonial": 3
   },
-  "confirm_with": "confirm_samples=true"
+  "draft_version_id": "<draft version id 1>",
+  "confirm_with": "confirm_samples=<draft version id 1>"
 }
 ```
 
@@ -416,17 +417,20 @@ No new route and no body. Captured from the running app (real FastAPI app and Po
 * `counts` is the total per `kind` (`{"testimonial": 3}`): a picture shown in two sections is **one** `photo`, so use `counts`, not the sum of `count`, for headlines.
 * `message` already says what to do. When a `testimonial` is among the samples it is firmer (invented quotes can breach advertising and
   consumer-protection rules; the owner is responsible for what goes live); for pictures only it is plain. Show it as is.
-* `confirm_with` is the query string that confirms (`confirm_samples=true`).
+* `draft_version_id` is the draft this list was made from, and `confirm_with` is the query string that confirms it
+  (`confirm_samples=<that id>`). **The confirmation is for that draft only** (see step 2). It is a top-level field, like `samples`.
 
-### Step 2: the same call with `?confirm_samples=true`
+### Step 2: the same call with `?confirm_samples=<draft_version_id>`
 
-`POST /api/v1/sites/{site_id}/publish?confirm_samples=true` (capture `02-publish-confirmed-with-samples.json`; the gate was off in this harness, so `quality_check.status` is `not_run`):
+`POST /api/v1/sites/{site_id}/publish?confirm_samples=<draft_version_id>` (capture `02-publish-confirmed-with-samples.json`; the gate was off in this harness, so `quality_check.status` is `not_run`).
+**Send back the `draft_version_id` the 409 gave you, not `true`.** The value is the id of the draft the owner looked at; `?confirm_samples=true` (or any value that is not a draft id)
+confirms nothing and gets the step-1 `409` again, with the id to send. In this capture the owner had edited once after the first answer, so the id used is the second one:
 
 ```json
 {
   "data": {
     "status": "published",
-    "published_version_id": "<id>"
+    "published_version_id": "<draft version id 2>"
   },
   "quality_check": {
     "status": "not_run",
@@ -438,8 +442,35 @@ No new route and no body. Captured from the running app (real FastAPI app and Po
 }
 ```
 
+### Step 2, when the draft changed after the owner looked: `409 sample_content_changed`
+
+If the draft is not the one the confirmation names (a chat edit, an undo, a restore, a picture swap happened in between) **nothing is published**, and the answer is the new list for the new draft
+(capture `05-publish-confirmation-stale-draft.json`; here the edit added a fourth testimonial):
+
+```json
+{
+  "code": "sample_content_changed",
+  "message": "The site changed after you looked at its sample content. Your site still has sample content (4 sample testimonials). Sample testimonials are invented quotes, not things customers said. Publishing them as if they were real can breach advertising and consumer-protection rules, and you are responsible for everything that goes live. Replace them with real quotes or remove them. Look at this list again, then confirm to publish anyway.",
+  "samples": [
+    {
+      "page": "/",
+      "section_id": "home-proof",
+      "kind": "testimonial",
+      "count": 4
+    }
+  ],
+  "counts": {
+    "testimonial": 4
+  },
+  "draft_version_id": "<draft version id 2>",
+  "confirm_with": "confirm_samples=<draft version id 2>"
+}
+```
+
+Same body shape as step 1 (same fields, same nesting); only `code` and the first sentence of `message` differ. If the new draft has **no** samples left, the old confirmation is simply ignored and the publish goes through.
+
 The marks **stay in the site's data** after publishing (the next publish asks again until the owner replaces or removes the samples).
-Every other check still applies after the confirmation (the quality check, the identity check, the plan): `confirm_samples` only waives this one question.
+Every other check still applies after the confirmation (the quality check, the identity check, the plan): `confirm_samples` only waives this one question, for this one draft.
 After the owner removes or replaces the samples (a new draft version) the plain publish call goes through with no question
 (capture `03-publish-ok-after-samples-removed.json`):
 
@@ -459,9 +490,9 @@ After the owner removes or replaces the samples (a new draft version) the plain 
 }
 ```
 
-**UX the FE must show (an instruction, not trivia).** When publish answers `409 sample_content_confirmation_required`, open a dialog
+**UX the FE must show (an instruction, not trivia).** When publish answers `409 sample_content_confirmation_required` **or `409 sample_content_changed`**, open a dialog
 titled with the `message`, list one row per `samples[]` item ("Home page, section proof: 3 sample testimonials"; for a `photo`, name the
-`slots`), and offer two buttons: **"Publish anyway"** (repeats the call with `?confirm_samples=true`) and **"Go back"**. Do not auto-confirm,
+`slots`), and offer two buttons: **"Publish anyway"** (repeats the call with `?confirm_samples=<the draft_version_id of THIS answer>`) and **"Go back"**. On `sample_content_changed` show the new list and keep the dialog open: the owner must look at it again, and "Publish anyway" now carries the new id. Do not auto-confirm,
 do not remember the answer for later publishes, and do not hide the list. For testimonials the dialog must keep the message's warning
 visible (it is the owner's legal exposure, not decoration).
 
@@ -520,8 +551,8 @@ unverified until the renderer image with the new checks is deployed; capture `04
 
 | Claim | Status |
 |---|---|
-| 409 `sample_content_confirmation_required` body (shape, `samples[]`, `counts`), the confirmed publish (`?confirm_samples=true`) and the same site publishing once the samples are removed | verified against the running app (harness captures 01, 02, 03; no model, no QA worker) |
-| The refusal comes before the quality check | tests only (`tests/site_builder/test_sample_content.py`) |
+| 409 `sample_content_confirmation_required` body (shape, `samples[]`, `counts`, `draft_version_id`), the confirmed publish (`?confirm_samples=<draft id>`), `409 sample_content_changed` when the draft moved, and the same site publishing once the samples are removed | verified against the running app (harness captures 01, 02, 05, 03; no model, no QA worker) |
+| The refusal comes before the quality check; `?confirm_samples=true` (not a draft id) gets the step-1 `409` again with the id to send | tests only (`tests/site_builder/test_sample_content.py`), not captured |
 | The "Sample" tag and dashed outline in the editor preview | **NOT verified live** (browser-tested in luran-sites, not on staging) |
 | The four new finding sentences | verified through `qa_findings.present` (capture 03); the worker's own report for these codes is **NOT verified** through the backend (the renderer's browser test sees the two motion codes on a seeded site, see the renderer SOP) |
 | A model-built site really carries sample markers and `<luran-nav>` | **NOT verified live** (no Anthropic key was available in this stream; scripted-model tests only) |

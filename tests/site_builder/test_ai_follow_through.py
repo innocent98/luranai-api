@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import json
 from decimal import Decimal
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import select
@@ -16,7 +16,8 @@ from app.db.models.site import AssetSource, SiteAsset, SiteJobKind, VersionAutho
 from app.db.models.site_chat import ChatRole, SiteMessage, SiteThread
 from app.services.entitlements import get_entitlements
 from app.site_builder import stock
-from app.site_builder.bundle.model import Bundle, OpSetSlot, Slot, SlotFilled, SlotNone
+from app.site_builder.bundle.model import Bundle, OpSetSlot, Patch, Slot, SlotFilled, SlotNone
+from app.site_builder.bundle.patch import apply_patch
 from app.site_builder.bundle.samples import (
     clear_photo_sample,
     describe,
@@ -29,15 +30,23 @@ from app.site_builder.chat.images import GeneratedImage, ImageError
 from app.site_builder.engine import follow_through as ft
 from app.site_builder.engine import pictures, runner
 from app.site_builder.engine.directives import parse_directives, plan_text
-from app.site_builder.engine.edit import edit_messages, reapply
+from app.site_builder.engine.edit import Finished, edit_bundle, edit_messages, reapply
 from app.site_builder.engine.memory import load_recent_turns
 from app.site_builder.engine.prompts import edit_guide, edit_system_prompt
 from app.site_builder.errors import SiteError
 from app.site_builder.service import SiteService
 from app.utils.cloudinary_client import cloudinary_manager
 from tests.entitlements.helpers import make_tenant
-from tests.site_builder.engine_helpers import brief, corpus, edit_answer, run_with
+from tests.site_builder.engine_helpers import (
+    MemoryStore,
+    brief,
+    corpus,
+    edit_answer,
+    run_with,
+)
 from tests.site_builder.test_engine_runner import MEMORY, queue, seed_head, versions
+
+DRAFT = uuid4()
 
 # Adebayo's two messages and the assistant's answer between them, as they were on his screen (2026-12-25).
 FIRST_ASK = "add free images from Unsplash for all the image spaces of my wedding photography site"
@@ -291,10 +300,10 @@ def test_replay_the_exchange_fills_every_space_and_answers_truthfully(
     with pytest.raises(
         SiteError
     ) as blocked:  # listed and confirmed at publish time, not refused for good
-        require_confirmed_samples(bundle)
+        require_confirmed_samples(bundle, DRAFT)
     assert blocked.value.code == "sample_content_confirmation_required"
     assert blocked.value.status_code == 409 and blocked.value.extra["counts"] == {"photo": 1}
-    require_confirmed_samples(bundle, confirmed=True)
+    require_confirmed_samples(bundle, DRAFT, DRAFT)
     # the unlucky first words found nothing; broader words did
     assert fake_stock.queries[0] in ("family portrait", "bridesmaids champagne toast")
     assert any("weddings" in q or "wedding" in q for q in fake_stock.queries[2:])
@@ -635,7 +644,7 @@ def test_a_picture_shown_in_two_sections_is_one_sample_picture():
     assert len(find_samples(marked)) == 2  # two sections hold it ...
     assert describe(find_samples(marked)) == "1 sample picture"  # ... one picture space
     with pytest.raises(SiteError) as err:
-        require_confirmed_samples(marked)
+        require_confirmed_samples(marked, DRAFT)
     assert err.value.extra["counts"] == {"photo": 1}
 
 
@@ -696,3 +705,163 @@ def test_the_ledger_rows_of_the_replay_are_all_free_failures_or_real_pictures(
     # stock found nothing for any space, so every space was painted: six AI pictures, six ledger rows
     assert len(rows) == len(ai.prompts) == 6
     assert VersionSource.EDIT.value == "edit"
+
+
+# -- the sample marks follow what was written (hardening of the publish confirmation) -------------------------
+
+
+def _fill(name: str) -> OpSetSlot:
+    return OpSetSlot(
+        op="set_slot",
+        slot=Slot(slot=name, alt=SLOTS[name], source=SlotFilled(kind="generated", ref=f"r-{name}")),
+    )
+
+
+def _filling_hook(names: list[str], sampled: list[str]):
+    """A picture step that fills `names` and says `sampled` of them are stand-in pictures of people."""
+
+    def finish(before: Bundle, after: Bundle, stock_words: dict[str, str]) -> Finished:
+        ops = [_fill(n) for n in names]
+        filled = apply_patch(after, Patch(base_version=UUID(int=0), ops=ops))
+        return Finished(mark_photo_samples(filled, sampled), "", ops, ran=True, sampled=sampled)
+
+    return finish
+
+
+PRACTICE_ASK = "fill every picture space, this is for practice"
+
+
+def _head_moved_elsewhere(store: MemoryStore) -> None:
+    """Someone else edits the second section of the home page while the first edit is in flight."""
+    other = store.head()[1].model_copy(deep=True)
+    other.pages[0].sections[1].html = other.pages[0].sections[1].html + "<p>Their change</p>"
+    store.moves.append(other)
+
+
+def test_a_picture_only_answer_keeps_its_sample_mark_when_the_head_moved():
+    """The answer made no change of its own; the picture step's fills are carried as the patch. Applied to
+    the newer head they must still be marked: the mark is HTML, a slot write does not carry it."""
+    st = MemoryStore(photographer_site())
+    _head_moved_elsewhere(st)
+    run, fake, _ = run_with("@@reply\nDone.\n@@end\n")
+    hook = _filling_hook(["home-gallery-2", "hero-photo"], ["home-gallery-2"])
+    out = edit_bundle(brief(PRACTICE_ASK), st, run, PRACTICE_ASK, None, finish=hook)
+    assert out.kind == "edited" and len(fake.calls) == 1
+    head = st.head()[1]
+    assert "Their change" in head.pages[0].sections[1].html  # the other edit survived
+    assert (
+        states(head)["home-gallery-2"] == "generated" and states(head)["hero-photo"] == "generated"
+    )
+    assert find_samples(head)[0]["slots"] == ["home-gallery-2"]  # the person space is a sample ...
+    assert [s["kind"] for s in find_samples(head)] == ["photo"]  # ... the hero photo is not
+
+
+def test_the_answer_asked_again_on_the_new_head_keeps_its_sample_mark():
+    st = MemoryStore(photographer_site())
+    first = st.head()[1].pages[0].sections[0]
+    other = st.head()[1].model_copy(deep=True)
+    other.pages[0].sections[0].html = "<h1>Their headline</h1>"
+    st.moves.append(other)
+    run, fake, _ = run_with(
+        edit_answer(f"@@replace id={first.id}", "<h1>Mine</h1>"),
+        edit_answer(f"@@replace id={first.id}", "<h1>Mine, after theirs</h1>"),
+    )
+    hook = _filling_hook(["home-gallery-2"], ["home-gallery-2"])
+    out = edit_bundle(brief(PRACTICE_ASK), st, run, PRACTICE_ASK, None, finish=hook)
+    assert out.kind == "edited" and len(fake.calls) == 2
+    head = st.head()[1]
+    assert "Mine, after theirs" in head.pages[0].sections[0].html
+    assert states(head)["home-gallery-2"] == "generated"
+    assert find_samples(head)[0]["slots"] == ["home-gallery-2"]
+
+
+def test_reapply_marks_only_what_luran_wrote_never_the_owners_own_pictures():
+    bundle = photographer_site()
+    ops = [
+        _fill("home-gallery-2"),
+        _fill("home-gallery-1"),
+    ]  # 1: placed from the owner's own picture
+    merged = reapply(bundle, ops, ["home-gallery-2"])
+    assert [i["slots"] for i in find_samples(merged)] == [["home-gallery-2"]]
+    # a space the owner filled on the newer head is theirs: our write is dropped and nothing is marked
+    taken = bundle.model_copy(
+        update={
+            "assets": [
+                (
+                    s.model_copy(update={"source": SlotFilled(kind="upload", ref="mine")})
+                    if s.slot == "home-gallery-2"
+                    else s
+                )
+                for s in bundle.assets
+            ]
+        }
+    )
+    kept = reapply(taken, ops, ["home-gallery-2"])
+    assert find_samples(kept) == []
+    assert next(s for s in kept.assets if s.slot == "home-gallery-2").source.ref == "mine"
+    # a patch that filled a space (nothing left for reapply to write) is marked only when it is a sample
+    filled = apply_patch(bundle, Patch(base_version=UUID(int=0), ops=[_fill("home-gallery-2")]))
+    assert find_samples(reapply(filled, [], ["home-gallery-2"], {"home-gallery-2"}))
+    assert find_samples(reapply(filled, [], [], {"home-gallery-2"})) == []
+    assert find_samples(reapply(filled, [], ["home-gallery-2"], set())) == []
+
+
+def test_the_sample_set_is_what_the_pass_wrote_and_nothing_else():
+    bundle = photographer_site()
+    done = apply_patch(
+        bundle,
+        Patch(
+            base_version=UUID(int=0),
+            ops=[_fill("home-gallery-2"), _fill("hero-photo")],
+        ),
+    )
+    # written: a person space and a hero photo; the first is a stand-in of a person, the second is not
+    assert pictures.written_samples(done, [_fill("home-gallery-2"), _fill("hero-photo")]) == [
+        "home-gallery-2"
+    ]
+    # a person space the pass did not write (the owner's own picture) is never a sample
+    assert pictures.written_samples(done, [_fill("hero-photo")]) == []
+    # a person space it tried to write but that is still empty is not one either
+    assert pictures.written_samples(bundle, [_fill("home-gallery-2")]) == []
+
+
+def test_a_person_space_filled_because_it_was_named_is_marked_though_it_was_not_a_target(
+    db_session, world, ai, monkeypatch
+):
+    """The family portrait already holds an AI picture, so it is not an empty target. The owner asks to
+    swap it for a stock photo (practice site): it is written by the pass, so it is a sample."""
+    tenant, site = world
+    bundle = photographer_site()
+    asset = SiteAsset(
+        id=uuid4(), site_id=site.id, tenant_id=tenant.id, source=AssetSource.GENERATED,
+        url="https://res.cloudinary.com/example/image/upload/x.jpg", alt=SLOTS["home-gallery-2"],
+    )  # fmt: skip
+    db_session.add(asset)
+    db_session.flush()
+    held = bundle.model_copy(
+        update={
+            "assets": [
+                (
+                    s.model_copy(update={"source": SlotFilled(kind="generated", ref=str(asset.id))})
+                    if s.slot == "home-gallery-2"
+                    else s
+                )
+                for s in bundle.assets
+            ]
+        }
+    )
+    seed_head(db_session, tenant, site, held)
+    use_stock(monkeypatch, LadderStock(hits=("family",)))
+    message = "swap the family portrait for a free stock photo, this is for practice"
+    thread, last = talk(db_session, tenant, site, [("owner", message)])
+    job = edit_job(db_session, tenant, site, thread, last, message)
+    answer = edit_answer(
+        '@@slot id=home-gallery-2 alt="Family portrait" stock="family portrait"', reply="Done."
+    )
+    run, _, sink = run_with(answer, MEMORY)
+    out = runner.run_edit(db_session, job.id, sink=sink, run=run)
+    assert out.status == "succeeded"
+    after = current(db_session, site)
+    assert states(after)["home-gallery-2"] == "upload"  # the stock photo replaced the AI picture
+    assert [i["slots"] for i in find_samples(after)] == [["home-gallery-2"]]
+    assert job.request["pictures"]["samples"] == ["home-gallery-2"]
