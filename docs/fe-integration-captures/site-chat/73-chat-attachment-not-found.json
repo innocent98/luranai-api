@@ -1,0 +1,18 @@
+{
+  "scenario": "73-chat-attachment-not-found",
+  "note": "The same id again: it is gone.",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/chat-attachments/ee586a07-1b6d-4ef5-91a9-c55526d3e29b",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "code": "attachment_not_found",
+      "message": "That picture was not found."
+    }
+  }
+}

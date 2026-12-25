@@ -1,0 +1,21 @@
+{
+  "scenario": "75-chat-images-disabled",
+  "note": "The kill switch (`SITE_CHAT_IMAGES_ENABLED`) is off; `GET /credits` then shows `chat_images.enabled: false`.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/chat-attachments",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    },
+    "multipart": {
+      "file": "<screenshot.jpg, image/jpeg, 21149 bytes>"
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "code": "chat_images_disabled",
+      "message": "Attaching pictures to a message is switched off for now."
+    }
+  }
+}

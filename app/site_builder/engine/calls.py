@@ -27,6 +27,7 @@ from app.site_builder.engine.types import (
 )
 from app.site_builder.llm import (
     LLMClient,
+    content_size,
     ModelCallError,
     ModelChoice,
     ModelResponse,
@@ -105,7 +106,7 @@ class Run:
         response_format: dict[str, Any] | None = None,
     ) -> ModelResponse:
         self.guard()
-        sent = sum(len(m["content"]) for m in messages)
+        sent = sum(content_size(m["content"]) for m in messages)
         try:
             client = self.client_for(choice.provider)
             response = client.complete(
@@ -128,7 +129,7 @@ class Run:
         on_text: Callable[[str], None],
     ) -> ModelResponse:
         self.guard()
-        sent = sum(len(m["content"]) for m in messages)
+        sent = sum(content_size(m["content"]) for m in messages)
         seen = 0
 
         def counted(piece: str) -> None:

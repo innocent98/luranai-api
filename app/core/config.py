@@ -564,6 +564,17 @@ class Settings(BaseSettings):
     # Customer uploads into a project (stream S4): one file's size and how many a project may keep.
     SITE_UPLOAD_MAX_MB: int = 10
     SITE_UPLOAD_MAX_PER_PROJECT: int = 100
+    # Pictures the owner attaches in the chat (the builder AI looks at them). Private: stored in our own
+    # database, never on a public URL. One file's size, how many go with one message, the longest edge kept
+    # (a stored copy; the model gets at most `MODEL_EDGE`), and how many a tenant may hold sent or unsent.
+    SITE_CHAT_IMAGES_ENABLED: bool = True
+    SITE_CHAT_IMAGE_MAX_MB: int = 5
+    SITE_CHAT_IMAGES_MAX_PER_MESSAGE: int = 4
+    SITE_CHAT_IMAGE_STORE_EDGE: int = 2000
+    SITE_CHAT_IMAGE_MODEL_EDGE: int = 1568
+    SITE_CHAT_IMAGES_MAX_PER_TENANT: int = 300
+    # Pictures uploaded but never sent are deleted after this many hours.
+    SITE_CHAT_IMAGE_ORPHAN_HOURS: int = 24
     ANTHROPIC_API_KEY: str | None = None
 
     # Chat-first bundle engine (stream S3, `app/site_builder/engine/`). The provider follows the model

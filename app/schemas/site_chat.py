@@ -23,7 +23,7 @@ from datetime import datetime
 from typing import Annotated, Generic, Literal, TypeVar
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 # Same patterns as the bundle contract (plan section 2.1): a page path and a section or slot id.
 PAGE_PATH_PATTERN = r"^/$|^/[a-z0-9-]{1,60}(/[a-z0-9-]{1,60})?$"
@@ -93,8 +93,29 @@ class ListEnvelope(_Strict, Generic[T]):
 # --- requests ----------------------------------------------------------------------------------
 
 
+ATTACHMENTS_MAX = (
+    4  # the hard ceiling; the live limit is `GET /credits` -> `chat_images.max_per_message`
+)
+
+
+def _need_words_or_pictures(text: str, attachment_ids: list[UUID], what: str) -> None:
+    if not text and not attachment_ids:  # blank (spaces only) text is the service's 422
+        raise ValueError(f"{what} needs words or at least one attached picture")
+
+
 class CreateProjectRequest(_Strict):
-    prompt: str = Field(..., min_length=1, max_length=PROMPT_MAX)
+    prompt: str = Field(..., min_length=0, max_length=PROMPT_MAX)
+    attachment_ids: list[UUID] = Field(
+        default_factory=list,
+        max_length=ATTACHMENTS_MAX,
+        description="Pictures uploaded with `POST /chat-attachments` that the builder should look at. "
+        "`prompt` may be empty when there is at least one.",
+    )
+
+    @model_validator(mode="after")
+    def _not_empty(self) -> CreateProjectRequest:
+        _need_words_or_pictures(self.prompt, self.attachment_ids, "a prompt")
+        return self
 
 
 class CreateThreadRequest(_Strict):
@@ -111,13 +132,25 @@ class SelectedSection(_Strict):
 
 
 class SendMessageRequest(_Strict):
-    text: str = Field(..., min_length=1, max_length=MESSAGE_MAX)
+    text: str = Field(..., min_length=0, max_length=MESSAGE_MAX)
+    attachment_ids: list[UUID] = Field(
+        default_factory=list,
+        max_length=ATTACHMENTS_MAX,
+        description="Pictures uploaded with `POST /chat-attachments` that the builder should look at "
+        "(a screenshot to rebuild, or the owner's own photo to place). `text` may be empty when there "
+        "is at least one. Each picture can be sent once.",
+    )
     selected: SelectedSection | None = None
     base_version_id: UUID | None = Field(
         None,
         description="The head the screen showed. If the head moved since, the request answers "
         "409 `site_changed` and nothing is spent. Omit to build on whatever the head is now.",
     )
+
+    @model_validator(mode="after")
+    def _not_empty(self) -> SendMessageRequest:
+        _need_words_or_pictures(self.text, self.attachment_ids, "a message")
+        return self
 
 
 class SetSlotRequest(_Strict):
@@ -274,6 +307,19 @@ class ThreadOut(_Strict):
     created_at: datetime
 
 
+class AttachmentOut(_Strict):
+    id: UUID
+    url: str = Field(
+        ...,
+        description="Path on the API (add the API origin). Private: needs the owner's session; "
+        "`<img src>` works with the session cookie, otherwise fetch it with the bearer token.",
+    )
+    content_type: Literal["image/jpeg", "image/png", "image/webp"]
+    width: int
+    height: int
+    bytes: int
+
+
 class MessageOut(_Strict):
     id: UUID
     thread_id: UUID
@@ -288,6 +334,9 @@ class MessageOut(_Strict):
     job_id: UUID | None
     error_code: str | None = Field(
         None, description="Set on an assistant message that reports a failed job (`text` says why)."
+    )
+    attachments: list[AttachmentOut] = Field(
+        default_factory=list, description="Pictures the owner attached (user messages only)."
     )
     created_at: datetime
 
@@ -430,6 +479,15 @@ class AiImagesOut(_Strict):
     )
 
 
+class ChatImagesOut(_Strict):
+    """What the composer may attach. Hide the attach button when `enabled` is false."""
+
+    enabled: bool
+    max_per_message: int
+    max_mb: int
+    types: list[str]
+
+
 class CreditsOut(_Strict):
     """`allowance` and `remaining` are null on an unlimited plan: never render null as 0."""
 
@@ -440,6 +498,7 @@ class CreditsOut(_Strict):
     subscription_tier: str
     upgrade_tier: str | None
     ai_images: AiImagesOut
+    chat_images: ChatImagesOut
 
 
 # --- errors (flat bodies; see the guide for which status each one rides on) --------------------
@@ -635,6 +694,7 @@ CONTRACT_MODELS: dict[str, object] = {
     "Envelope[RestoreResult]": Envelope[RestoreResult],
     "ListEnvelope[SlotOut]": ListEnvelope[SlotOut],
     "Envelope[UploadOut]": Envelope[UploadOut],
+    "Envelope[AttachmentOut]": Envelope[AttachmentOut],
     "Envelope[SlotSet]": Envelope[SlotSet],
     "Envelope[ImageJobAccepted]": Envelope[ImageJobAccepted],
     "Envelope[CreditsOut]": Envelope[CreditsOut],

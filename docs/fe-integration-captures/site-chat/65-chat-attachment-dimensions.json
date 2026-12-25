@@ -1,0 +1,21 @@
+{
+  "scenario": "65-chat-attachment-dimensions",
+  "note": "A valid PNG that is 7000 px wide: over the 6000 px edge limit.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/chat-attachments",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    },
+    "multipart": {
+      "file": "<strip.png, image/png, 318 bytes>"
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "code": "image_too_large_dimensions",
+      "message": "That picture is larger than 6000 pixels on a side. Resize it and try again."
+    }
+  }
+}

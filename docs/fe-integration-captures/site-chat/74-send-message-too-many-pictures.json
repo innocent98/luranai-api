@@ -1,0 +1,28 @@
+{
+  "scenario": "74-send-message-too-many-pictures",
+  "note": "The limit was lowered to 2 for this capture (production default 4); three pictures were sent.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/threads/85ec1862-b487-4999-938f-ee5eac79bf6d/messages",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>",
+      "Idempotency-Key": "capture-many-4ce5e383"
+    },
+    "body": {
+      "text": "All of these.",
+      "attachment_ids": [
+        "8104810e-8b2b-48ec-be80-1c63c79a2ab9",
+        "5ec0fff2-562e-44a6-a7a4-1413d31556f1",
+        "a25e90f9-fd15-474b-918f-7dfa7d857975"
+      ]
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "code": "too_many_attachments",
+      "message": "You can attach up to 2 pictures to one message.",
+      "limit": 2
+    }
+  }
+}

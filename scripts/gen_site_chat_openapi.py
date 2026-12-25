@@ -247,6 +247,27 @@ ENDPOINTS = [
         False,
     ),
     (
+        "post",
+        "/chat-attachments",
+        "uploadChatAttachment",
+        "Attach a picture to a chat message (multipart `file`; private). Also `GET /chat-attachments/{id}/content` "
+        "(the bytes) and `DELETE /chat-attachments/{id}` (an unsent picture): see the FE guide",
+        "admin",
+        [],
+        None,
+        [],
+        [(201, "Envelope[AttachmentOut]")],
+        [
+            (403, "ErrorBody", "chat_images_disabled"),
+            (409, "ErrorBody", "attachment_limit_reached"),
+            (413, "ErrorBody", "file_too_large"),
+            (415, "ErrorBody", "unsupported_media_type"),
+            (422, "ErrorBody", "image_too_large_dimensions"),
+            BAD_BODY,
+        ],
+        False,
+    ),
+    (
         "put",
         "/projects/{site_id}/slots/{slot}",
         "setSlot",

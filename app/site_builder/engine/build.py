@@ -27,6 +27,7 @@ from app.site_builder.bundle.model import MAX_SECTION_HTML_BYTES, Bundle
 from app.site_builder.engine.calls import Run
 from app.site_builder.engine.directives import (
     Block,
+    owner_image_requests,
     DirectiveParser,
     Problem,
     assemble_bundle,
@@ -36,6 +37,7 @@ from app.site_builder.engine.directives import (
 from app.site_builder.engine.credits import RunawayJob
 from app.site_builder.engine.design_checks import design_shortfalls
 from app.site_builder.engine.events import emit_reply, section_ready
+from app.site_builder.engine.prompts.images import guide_for, with_images
 from app.site_builder.engine.prompts import (
     build_system_prompt,
     build_user_message,
@@ -115,6 +117,7 @@ class Attempt:
     checked: Checked | None = None
     cut_off: str | None = None  # output_truncated / empty_output
     declined: bool = False  # the model wrote only a reply
+    use: dict[str, int] = field(default_factory=dict)  # slot id -> attached picture number
 
     @property
     def ok(self) -> bool:
@@ -132,6 +135,7 @@ class BuildOutput:
     bundle: Bundle
     reply: str
     repaired: bool = False
+    use: dict[str, int] = field(default_factory=dict)  # slot id -> attached picture number
 
 
 def _judge(response: ModelResponse, parser: DirectiveParser, brief: Brief) -> Attempt:
@@ -152,7 +156,12 @@ def _judge(response: ModelResponse, parser: DirectiveParser, brief: Brief) -> At
         problems = contract
     checked = check_bundle(bundle, brief) if bundle is not None else None
     return Attempt(
-        text=response.content, reply=reply, bundle=bundle, problems=problems, checked=checked
+        text=response.content,
+        reply=reply,
+        bundle=bundle,
+        problems=problems,
+        checked=checked,
+        use=owner_image_requests(parser.blocks),
     )
 
 
@@ -196,7 +205,9 @@ def _repair_ops(
             raise _declined(second)
         if not second.ok or second.bundle is None:
             raise failure_for(second.problems, second.checked, second.cut_off)
-        return BuildOutput(second.bundle, second.reply or first.reply, repaired=True)
+        return BuildOutput(
+            second.bundle, second.reply or first.reply, repaired=True, use=second.use or first.use
+        )
     applied = apply_answer_ops(first.bundle, response.content, base_version=None)
     if applied.bundle is None:
         checked = Checked(findings=applied.findings, claims=[])
@@ -206,7 +217,7 @@ def _repair_ops(
     checked = check_bundle(applied.bundle, brief)
     if not checked.ok:
         raise failure_for([], checked)
-    return BuildOutput(applied.bundle, applied.reply or first.reply, repaired=True)
+    return BuildOutput(applied.bundle, applied.reply or first.reply, repaired=True, use=first.use)
 
 
 def _repair_whole(
@@ -224,7 +235,7 @@ def _repair_whole(
     if not second.ok:
         raise failure_for(second.problems, second.checked, second.cut_off)
     assert second.bundle is not None
-    return BuildOutput(second.bundle, second.reply, repaired=True)
+    return BuildOutput(second.bundle, second.reply, repaired=True, use=second.use)
 
 
 def repair_once(
@@ -278,22 +289,29 @@ def improve_once(
         return out
     if len(design_shortfalls(applied.bundle)) >= len(shortfalls):
         return out
-    return BuildOutput(applied.bundle, out.reply, repaired=out.repaired)
+    return BuildOutput(applied.bundle, out.reply, repaired=out.repaired, use=out.use)
 
 
 def build_bundle(brief: Brief, direction: Direction, run: Run) -> BuildOutput:
     """Write the site: one streamed call, at most one repair, the reply emitted once it is trusted."""
     choice = choose(TASK_BUILD)
     messages: list[dict[str, Any]] = [
-        {"role": "system", "content": build_system_prompt(), "cache": True},
-        {"role": "user", "content": build_user_message(brief, direction, new_nonce())},
+        {"role": "system", "content": build_system_prompt() + guide_for(brief), "cache": True},
+        {
+            "role": "user",
+            "content": with_images(build_user_message(brief, direction, new_nonce()), brief.images),
+            # With pictures the repair and improvement turns re-read this message: cache it.
+            **({"cache": True} if brief.images else {}),
+        },
     ]
     first = _stream_attempt(run, choice, messages, brief)
     if first.declined:
         raise _declined(first)
     if first.ok:
         assert first.bundle is not None
-        out = improve_once(run, brief, messages, first, BuildOutput(first.bundle, first.reply))
+        out = improve_once(
+            run, brief, messages, first, BuildOutput(first.bundle, first.reply, use=first.use)
+        )
     else:
         out = repair_once(run, brief, messages, first)
     emit_reply(run.emit, out.reply)

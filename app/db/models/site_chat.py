@@ -9,6 +9,9 @@ Builder tables: every row carries `tenant_id` (ON DELETE CASCADE) and every quer
   chat messages elsewhere (`EncryptedString`). `version_id` is the version the message produced (an
   assistant message) or was made against (a user message); `job_id` links it to the job that ran;
   `error_code` marks an assistant message that reports a failed job.
+* `site_chat_attachments`: a picture the owner attached to a chat message (a UI screenshot to rebuild,
+  or their own photo to place). Private: the cleaned bytes live in this row (`data`, deferred), served only
+  through the authenticated API, never on a public URL. `message_id` is NULL until the message is sent.
 * `site_briefs`: the short AI-maintained summary the engine sends instead of replaying the transcript
   (stream S3 writes it, at most about 1,500 tokens).
 
@@ -24,9 +27,11 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    Integer,
+    LargeBinary,
     String,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, deferred, mapped_column
 
 from app.core.encryption import EncryptedString
 from app.db.base import Base, UUIDMixin
@@ -89,6 +94,37 @@ class SiteMessage(Base, UUIDMixin):
     )
 
 
+class SiteChatAttachment(Base, UUIDMixin):
+    __tablename__ = "site_chat_attachments"
+    __table_args__ = (
+        Index("ix_site_chat_attachments_tenant", "tenant_id", "created_at"),
+        Index("ix_site_chat_attachments_message", "message_id"),
+    )
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False
+    )
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    # Set when the message is sent (a first prompt has no project yet when the picture is uploaded).
+    site_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("sites.id", ondelete="CASCADE"), nullable=True
+    )
+    message_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("site_messages.id", ondelete="SET NULL"), nullable=True
+    )
+    content_type: Mapped[str] = mapped_column(String(20), nullable=False)
+    width: Mapped[int] = mapped_column(Integer, nullable=False)
+    height: Mapped[int] = mapped_column(Integer, nullable=False)
+    size: Mapped[int] = mapped_column(Integer, nullable=False)
+    # The cleaned copy (re-encoded, metadata removed, longest edge capped). Deferred: lists never load it.
+    data: Mapped[bytes] = deferred(mapped_column(LargeBinary, nullable=False))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, nullable=False
+    )
+
+
 class SiteBrief(Base):
     __tablename__ = "site_briefs"
 
@@ -104,4 +140,4 @@ class SiteBrief(Base):
     )
 
 
-__all__ = ["ChatRole", "SiteBrief", "SiteMessage", "SiteThread"]
+__all__ = ["ChatRole", "SiteBrief", "SiteChatAttachment", "SiteMessage", "SiteThread"]

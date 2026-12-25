@@ -26,6 +26,16 @@
         "used": 3,
         "credits_per_image": 4,
         "remaining": 7
+      },
+      "chat_images": {
+        "enabled": true,
+        "max_per_message": 4,
+        "max_mb": 5,
+        "types": [
+          "image/jpeg",
+          "image/png",
+          "image/webp"
+        ]
       }
     }
   }

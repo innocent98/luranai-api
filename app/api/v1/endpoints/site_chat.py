@@ -67,24 +67,34 @@ class _CappedBody(APIRoute):
     parser would otherwise spool the whole body to disk first). A request with no Content-Length
     (chunked) is still bounded by the reverse proxy's body limit and by the read cap below."""
 
+    def limit_mb(self) -> int:
+        return settings.SITE_UPLOAD_MAX_MB
+
     def get_route_handler(self):
         original = super().get_route_handler()
 
         async def handler(request: Request):
             declared = request.headers.get("content-length", "")
-            cap = settings.SITE_UPLOAD_MAX_MB * 1024 * 1024 + 64 * 1024  # multipart overhead
+            limit = self.limit_mb()
+            cap = limit * 1024 * 1024 + 64 * 1024  # multipart overhead
             if declared.isdigit() and int(declared) > cap:
                 raise SiteError(
-                    413,
-                    "file_too_large",
-                    f"That picture is too big. The limit is {settings.SITE_UPLOAD_MAX_MB} MB.",
+                    413, "file_too_large", f"That picture is too big. The limit is {limit} MB."
                 )
             return await original(request)
 
         return handler
 
 
+class _CappedChatBody(_CappedBody):
+    """The same guard with the smaller limit of pictures attached to a chat message."""
+
+    def limit_mb(self) -> int:
+        return settings.SITE_CHAT_IMAGE_MAX_MB
+
+
 upload_router = APIRouter(route_class=_CappedBody)
+attachment_router = APIRouter(route_class=_CappedChatBody)
 
 
 def _require_key(idempotency_key: str | None, what: str) -> str:
@@ -122,7 +132,7 @@ def create_project(
 ):
     """Create a project from the first prompt and start building it. Follow `GET /jobs/{id}/events`."""
     key = _require_key(idempotency_key, "website")
-    result, created = chat.create_project(body.prompt, key)
+    result, created = chat.create_project(body.prompt, key, body.attachment_ids)
     if not created:
         response.status_code = status.HTTP_200_OK
     return {"data": result}
@@ -183,7 +193,9 @@ def send_message(
     """Save the customer's message and start the edit. Follow `GET /jobs/{id}/events`."""
     key = _require_key(idempotency_key, "edit")
     selected = body.selected.model_dump() if body.selected else None
-    result, created = chat.send_message(thread_id, body.text, selected, body.base_version_id, key)
+    result, created = chat.send_message(
+        thread_id, body.text, selected, body.base_version_id, key, body.attachment_ids
+    )
     if not created:
         response.status_code = status.HTTP_200_OK
     return {"data": result}
@@ -418,4 +430,45 @@ def generate_picture(
     return {"data": result}
 
 
+# --- pictures attached to a message ---------------------------------------------------------------
+
+
+@attachment_router.post(
+    "/chat-attachments",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(_upload_limit)],
+)
+def upload_attachment(file: UploadFile = File(...), chat: ChatService = Depends(writer)):
+    """Upload one picture for a chat message (multipart field `file`; JPEG, PNG or WebP). Send its `id` in
+    `attachment_ids` of `POST /projects` or `POST /threads/{id}/messages`. Private to the tenant."""
+    limit = settings.SITE_CHAT_IMAGE_MAX_MB * 1024 * 1024
+    data = file.file.read(limit + 1)  # never hold more than one byte over the limit
+    return {"data": chat.attachments().upload(data)}
+
+
+@router.get("/chat-attachments/{attachment_id}/content")
+def get_attachment_content(attachment_id: UUID, chat: ChatService = Depends(reader)):
+    """The picture itself (what the message bubble shows). Only the owner's team can read it."""
+    row = chat.attachments().get(attachment_id, with_data=True)
+    chat.db.commit()
+    return Response(
+        content=row.data,
+        media_type=row.content_type,
+        headers={
+            "Cache-Control": "private, max-age=3600",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Disposition": "inline",
+            "Content-Security-Policy": "default-src 'none'; sandbox",
+        },
+    )
+
+
+@router.delete("/chat-attachments/{attachment_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_attachment(attachment_id: UUID, chat: ChatService = Depends(writer)):
+    """Remove a picture that was not sent yet (the thumbnail's remove button)."""
+    chat.attachments().delete(attachment_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 router.include_router(upload_router)
+router.include_router(attachment_router)

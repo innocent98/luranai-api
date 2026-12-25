@@ -116,12 +116,101 @@
         "title": "AlreadyCurrentBody",
         "type": "object"
       },
+      "AttachmentOut": {
+        "additionalProperties": false,
+        "properties": {
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "content_type": {
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "image/webp"
+            ],
+            "title": "Content Type",
+            "type": "string"
+          },
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "url": {
+            "description": "Path on the API (add the API origin). Private: needs the owner's session; `<img src>` works with the session cookie, otherwise fetch it with the bearer token.",
+            "title": "Url",
+            "type": "string"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "content_type",
+          "width",
+          "height",
+          "bytes"
+        ],
+        "title": "AttachmentOut",
+        "type": "object"
+      },
+      "ChatImagesOut": {
+        "additionalProperties": false,
+        "description": "What the composer may attach. Hide the attach button when `enabled` is false.",
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "max_mb": {
+            "title": "Max Mb",
+            "type": "integer"
+          },
+          "max_per_message": {
+            "title": "Max Per Message",
+            "type": "integer"
+          },
+          "types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Types",
+            "type": "array"
+          }
+        },
+        "required": [
+          "enabled",
+          "max_per_message",
+          "max_mb",
+          "types"
+        ],
+        "title": "ChatImagesOut",
+        "type": "object"
+      },
       "CreateProjectRequest": {
         "additionalProperties": false,
         "properties": {
+          "attachment_ids": {
+            "description": "Pictures uploaded with `POST /chat-attachments` that the builder should look at. `prompt` may be empty when there is at least one.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 4,
+            "title": "Attachment Ids",
+            "type": "array"
+          },
           "prompt": {
             "maxLength": 4000,
-            "minLength": 1,
+            "minLength": 0,
             "title": "Prompt",
             "type": "string"
           }
@@ -267,6 +356,9 @@
             ],
             "title": "Allowance"
           },
+          "chat_images": {
+            "$ref": "#/components/schemas/ChatImagesOut"
+          },
           "remaining": {
             "anyOf": [
               {
@@ -310,7 +402,8 @@
           "resets_at",
           "subscription_tier",
           "upgrade_tier",
-          "ai_images"
+          "ai_images",
+          "chat_images"
         ],
         "title": "CreditsOut",
         "type": "object"
@@ -387,6 +480,19 @@
           "type"
         ],
         "title": "DoneEvent",
+        "type": "object"
+      },
+      "Envelope_AttachmentOut_": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AttachmentOut"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "Envelope[AttachmentOut]",
         "type": "object"
       },
       "Envelope_CreditsOut_": {
@@ -979,6 +1085,14 @@
       "MessageOut": {
         "additionalProperties": false,
         "properties": {
+          "attachments": {
+            "description": "Pictures the owner attached (user messages only).",
+            "items": {
+              "$ref": "#/components/schemas/AttachmentOut"
+            },
+            "title": "Attachments",
+            "type": "array"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -1837,6 +1951,16 @@
       "SendMessageRequest": {
         "additionalProperties": false,
         "properties": {
+          "attachment_ids": {
+            "description": "Pictures uploaded with `POST /chat-attachments` that the builder should look at (a screenshot to rebuild, or the owner's own photo to place). `text` may be empty when there is at least one. Each picture can be sent once.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 4,
+            "title": "Attachment Ids",
+            "type": "array"
+          },
           "base_version_id": {
             "anyOf": [
               {
@@ -1864,7 +1988,7 @@
           },
           "text": {
             "maxLength": 4000,
-            "minLength": 1,
+            "minLength": 0,
             "title": "Text",
             "type": "string"
           }
@@ -2641,6 +2765,113 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/chat-attachments": {
+      "post": {
+        "operationId": "uploadChatAttachment",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_AttachmentOut_"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailErrorBody"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorBody"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DetailErrorBody"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "chat_images_disabled; not a tenant admin (writes only)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "attachment_limit_reached"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "file_too_large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "unsupported_media_type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorBody"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorBody"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "image_too_large_dimensions; malformed body or path"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "site_builder_disabled"
+          }
+        },
+        "summary": "Attach a picture to a chat message (multipart `file`; private). Also `GET /chat-attachments/{id}/content` (the bytes) and `DELETE /chat-attachments/{id}` (an unsent picture): see the FE guide",
+        "tags": [
+          "site-chat"
+        ],
+        "x-auth": "tenant admin"
+      }
+    },
     "/credits": {
       "get": {
         "operationId": "getCredits",

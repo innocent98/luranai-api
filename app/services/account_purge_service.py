@@ -283,7 +283,7 @@ from app.db.models.site import (
     SiteSlugAlias,
     SiteVersion,
 )
-from app.db.models.site_chat import SiteBrief, SiteMessage, SiteThread
+from app.db.models.site_chat import SiteBrief, SiteChatAttachment, SiteMessage, SiteThread
 from app.services.offering_media import destroy_assets
 from app.db.models.site_commerce import SiteOrder, SitePaymentSettings
 from app.site_builder.cleanup import queue_asset_deletions
@@ -424,6 +424,7 @@ class AccountPurgeService:
         )
         queue_asset_deletions(self.db, [a for a in site_assets if a])
         # Chat history (the tenant's own words) goes first: messages point at versions and jobs.
+        self.db.execute(delete(SiteChatAttachment).where(SiteChatAttachment.tenant_id == tenant_id))
         self.db.execute(delete(SiteMessage).where(SiteMessage.tenant_id == tenant_id))
         self.db.execute(delete(SiteThread).where(SiteThread.tenant_id == tenant_id))
         self.db.execute(delete(SiteBrief).where(SiteBrief.tenant_id == tenant_id))

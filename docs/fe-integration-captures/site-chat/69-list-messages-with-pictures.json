@@ -1,0 +1,65 @@
+{
+  "scenario": "69-list-messages-with-pictures",
+  "note": "The user's message carries `attachments` (an empty list on every message without pictures).",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/threads/85ec1862-b487-4999-938f-ee5eac79bf6d/messages?limit=2",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "id": "11c531d8-6048-4a12-af9a-a954ea0773df",
+          "thread_id": "85ec1862-b487-4999-938f-ee5eac79bf6d",
+          "role": "user",
+          "text": "Build the hero like this screenshot, and put my logo in the header.",
+          "selected": null,
+          "version_id": "cccfd438-59e1-442c-98b4-92f9a930a13e",
+          "version_no": 4,
+          "job_id": "219d9209-e5a8-4990-98b9-2418fe18482d",
+          "error_code": null,
+          "attachments": [
+            {
+              "id": "8215090b-5c9d-4a02-a3c5-01a46ae8c492",
+              "url": "/api/v1/chat-attachments/8215090b-5c9d-4a02-a3c5-01a46ae8c492/content",
+              "content_type": "image/jpeg",
+              "width": 1440,
+              "height": 900,
+              "bytes": 8224
+            },
+            {
+              "id": "5fee79d3-6be5-4539-8e3c-1639bf4ea846",
+              "url": "/api/v1/chat-attachments/5fee79d3-6be5-4539-8e3c-1639bf4ea846/content",
+              "content_type": "image/jpeg",
+              "width": 640,
+              "height": 360,
+              "bytes": 1908
+            }
+          ],
+          "created_at": "2026-12-25T11:37:06.562704+00:00"
+        },
+        {
+          "id": "7b3235f6-2e6f-4599-88e0-e0420dba5a97",
+          "thread_id": "85ec1862-b487-4999-938f-ee5eac79bf6d",
+          "role": "assistant",
+          "text": "Your website is ready. Tell me what to change.",
+          "selected": null,
+          "version_id": "c57e4080-7cf1-4c85-b593-0893bbb43c20",
+          "version_no": 5,
+          "job_id": "219d9209-e5a8-4990-98b9-2418fe18482d",
+          "error_code": null,
+          "attachments": [],
+          "created_at": "2026-12-25T11:37:06.583565+00:00"
+        }
+      ],
+      "meta": {
+        "next_before": "11c531d8-6048-4a12-af9a-a954ea0773df",
+        "active_job_id": null
+      }
+    }
+  }
+}

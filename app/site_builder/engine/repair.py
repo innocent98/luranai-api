@@ -30,6 +30,7 @@ from app.site_builder.engine.directives import (
     ops_from_blocks,
     parse_directives,
     reply_text,
+    owner_image_requests,
     stock_requests,
 )
 from app.site_builder.engine.grounding import find_ungrounded_claims
@@ -159,6 +160,7 @@ class Applied:
     findings: list[Finding] = field(default_factory=list)
     blocks: list[Block] = field(default_factory=list)
     stock: dict[str, str] = field(default_factory=dict)  # slot id -> stock photo search words
+    use: dict[str, int] = field(default_factory=dict)  # slot id -> number of an attached picture
 
     @property
     def changed(self) -> bool:
@@ -191,6 +193,7 @@ def apply_answer_ops(
     ops, problems = ops_from_blocks(parser.blocks)
     ops = keep_filled_slots(ops, filled)
     stock = stock_requests(parser.blocks)
+    use = owner_image_requests(parser.blocks)
     if problems:
         return Applied(None, None, reply, problems, blocks=parser.blocks)
     if not ops:
@@ -209,7 +212,7 @@ def apply_answer_ops(
             findings=list(exc.findings),
             blocks=parser.blocks,
         )
-    return Applied(patched, patch, reply, [], blocks=parser.blocks, stock=stock)
+    return Applied(patched, patch, reply, [], blocks=parser.blocks, stock=stock, use=use)
 
 
 def conversation_for_repair(
@@ -224,4 +227,9 @@ def conversation_for_repair(
             {"role": "user", "content": note},
         ]
     head, last = messages[:-1], messages[-1]
-    return [*head, {**last, "content": f"{last['content']}\n\n{note}", "cache": False}]
+    content = last["content"]
+    if isinstance(content, list):  # a request with pictures: the note is one more block
+        joined: Any = [*content, {"type": "text", "text": note}]
+    else:
+        joined = f"{content}\n\n{note}"
+    return [*head, {**last, "content": joined, "cache": False}]

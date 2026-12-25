@@ -112,6 +112,73 @@ def is_reasoning_model(model: str) -> bool:
     return any((model or "").lower().startswith(p) for p in _REASONING_MODEL_PREFIXES)
 
 
+# A message's `content` is a string, or (a request with pictures) a list of blocks in one neutral shape:
+#   {"type": "text", "text": "..."}   and   {"type": "image", "media_type": "image/jpeg", "data": "<base64>"}
+# Each client turns that into its provider's own shape (`anthropic_content`, `openai_content`).
+CHARS_PER_IMAGE_TOKEN = 3  # the failure estimate (`calls.Run._failed`) divides characters by 3
+
+
+def image_tokens(block: dict[str, Any]) -> int:
+    """What a picture bills (the block carries the patch count when the engine built it); otherwise a rough
+    guess from the size of the data. Only used to estimate a call that died before it reported usage.
+    """
+    if block.get("tokens"):
+        return int(block["tokens"])
+    return max(1, len(str(block.get("data") or "")) * 3 // 4 // 600)
+
+
+def content_size(content: Any) -> int:
+    """Characters of a message's content for the failed-call cost estimate; a picture counts as its tokens
+    times three characters (the unit the estimate divides by)."""
+    if isinstance(content, str):
+        return len(content)
+    total = 0
+    for block in content or []:
+        if block.get("type") == "image":
+            total += image_tokens(block) * CHARS_PER_IMAGE_TOKEN
+        else:
+            total += len(block.get("text") or "")
+    return total
+
+
+def anthropic_content(content: Any, cache: bool = False) -> Any:
+    """`content` in the Messages API shape. `cache` puts a prompt-cache breakpoint on its last block."""
+    if isinstance(content, str):
+        return _cache_blocks(content, True) if cache else content
+    out: list[dict[str, Any]] = []
+    for block in content:
+        if block.get("type") == "image":
+            out.append(
+                {
+                    "type": "image",
+                    "source": {
+                        "type": "base64",
+                        "media_type": block["media_type"],
+                        "data": block["data"],
+                    },
+                }
+            )
+        else:
+            out.append({"type": "text", "text": block.get("text") or ""})
+    if cache and out:
+        out[-1] = {**out[-1], "cache_control": {"type": "ephemeral"}}
+    return out
+
+
+def openai_content(content: Any) -> Any:
+    """`content` in the chat.completions shape (a picture is a data URL)."""
+    if isinstance(content, str):
+        return content
+    out: list[dict[str, Any]] = []
+    for block in content:
+        if block.get("type") == "image":
+            url = f"data:{block['media_type']};base64,{block['data']}"
+            out.append({"type": "image_url", "image_url": {"url": url}})
+        else:
+            out.append({"type": "text", "text": block.get("text") or ""})
+    return out
+
+
 def build_kwargs(
     *,
     model: str,
@@ -229,7 +296,7 @@ class OpenAIClient:
     ) -> ModelResponse:
         kwargs = build_kwargs(
             model=model,
-            messages=messages,
+            messages=[{**m, "content": openai_content(m["content"])} for m in messages],
             max_tokens=max_tokens,
             response_format=response_format,
             reasoning_effort=reasoning_effort,
@@ -278,7 +345,13 @@ class OpenAIClient:
     ) -> ModelResponse:
         """Like `complete` without a response format, handing each piece of text to `on_text` as it
         arrives. `on_text` may raise to stop the call; the exception passes through unchanged."""
-        plain = [{k: v for k, v in m.items() if k != "cache"} for m in messages]
+        plain = [
+            {
+                **{k: v for k, v in m.items() if k != "cache"},
+                "content": openai_content(m["content"]),
+            }
+            for m in messages
+        ]
         kwargs = build_kwargs(
             model=model,
             messages=plain,
@@ -394,7 +467,9 @@ def _split_messages(
     """Anthropic takes the system prompt as its own parameter, not as a message."""
     system = "\n\n".join(m["content"] for m in messages if m.get("role") == "system")
     rest = [
-        {"role": m["role"], "content": m["content"]} for m in messages if m.get("role") != "system"
+        {"role": m["role"], "content": anthropic_content(m["content"])}
+        for m in messages
+        if m.get("role") != "system"
     ]
     return system, rest
 
@@ -425,10 +500,9 @@ def _split_messages_cached(
     for m in messages:
         if m.get("role") == "system":
             continue
-        content: Any = m["content"]
-        if m.get("cache"):
-            content = _cache_blocks(content, True)
-        chat.append({"role": m["role"], "content": content})
+        chat.append(
+            {"role": m["role"], "content": anthropic_content(m["content"], bool(m.get("cache")))}
+        )
     return system, chat
 
 

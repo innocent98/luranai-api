@@ -1,0 +1,23 @@
+{
+  "scenario": "66-chat-attachment-content",
+  "note": "The bytes of the picture, read with the session cookie. The body is a JPEG, so it is not printed: only the status, the headers and the size are captured. The model is not called in this capture (the engine is the scripted stand-in); the API, storage and validation are real.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/chat-attachments/8215090b-5c9d-4a02-a3c5-01a46ae8c492/content",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": null,
+    "content_type": "image/jpeg",
+    "bytes": 8224,
+    "headers": {
+      "cache-control": "private, max-age=3600",
+      "x-content-type-options": "nosniff",
+      "content-disposition": "inline",
+      "content-security-policy": "default-src 'none'; sandbox"
+    }
+  }
+}

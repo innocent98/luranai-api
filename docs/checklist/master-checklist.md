@@ -793,6 +793,17 @@ SOP: `docs/sop/site-builder-address-rename.md`. FE guide: `docs/fe-integration-g
 - [ ] Not exercised live: the new cache header, the Redis purge queue, expiry after 90 days
 - [ ] Follow-ups: redirect an unpublished site's old address; cron to delete expired alias rows; email the owner on an address change; admin view of the ledger
 
+## Site Builder, the AI sees pictures the owner attaches in chat (stream Q10) — BUILT 2026-12-25, PRs open (backend `feature/chat-image-input` to `develop`, dashboard `feature/chat-image-input-ui` to `staging`), NOT merged
+
+SOP: `docs/sop/site-builder-chat-image-input.md`. FE guide: `docs/fe-integration-guide-site-chat.md` (`POST /chat-attachments`, `attachments`, `chat_images`); captures `docs/fe-integration-captures/site-chat/62` to `75`.
+- [x] Private store and validation (magic bytes, pixel caps, EXIF/GPS dropped, tenant isolation, orphan sweep, purge), migration `sb33`, three routes, `attachment_ids` on projects and messages, `chat_images` in `GET /credits`
+- [x] Engine: image blocks on direction, build and edit; reference-vs-content guide (only when pictures are present); `use=image-N` placement of owner photos; carry-over after a clarifying question
+- [x] Safety: text in pictures is never an instruction and never a grounded fact (adversarial test)
+- [x] Tests (53 new) and real local captures; credit cost of a 1440x900 screenshot: 1,716 tokens, about $0.0034 a pass, under 1 credit on top of the build
+- [~] Dashboard composer: attach button, drag and drop, paste, thumbnails, errors, pictures in the bubble (PR into `staging`)
+- [ ] **Real-model run on staging** (no Anthropic key was available to this stream): Figma screenshot, UI screenshot, owner logo and hero photo; record measured credits
+- [ ] Deferred: transparency lost on placed logos (`upload_site_image` flattens to JPEG); vision QA of the result against the reference; pictures carried across more than one turn
+
 ## Backlog / upcoming
 - [ ] Reconcile all earlier modules into this checklist
 - [ ] Referral program: dashboard stream (marketer page + admin screens) is next, against `docs/fe-integration-guide-referral.md`
