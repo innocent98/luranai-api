@@ -21,6 +21,7 @@ from app.core.config import _UNDEPLOYED_ENVIRONMENTS, settings
 from app.db.models.site import (
     AssetSource,
     Site,
+    SiteAddressChange,
     SiteAsset,
     SiteStatus,
     SiteVersion,
@@ -28,7 +29,7 @@ from app.db.models.site import (
     VersionSource,
 )
 from app.services.entitlements import Entitlements
-from app.site_builder import account_state, brands, domains, lapse, parts_runtime, slugs
+from app.site_builder import account_state, addresses, brands, domains, lapse, parts_runtime, slugs
 from app.site_builder.chatkey import ensure_chat_key, set_chat_key_active
 from app.site_builder.cleanup import queue_asset_deletions
 from app.site_builder.bundle.forms import distinct_forms
@@ -36,6 +37,7 @@ from app.site_builder.bundle.model import Bundle, bundle_size, validate_bundle
 from app.site_builder.bundle.samples import require_no_samples
 from app.site_builder.bundle.scan import scan_bundle
 from app.site_builder.form_provision import provision_bundle_forms
+from app.site_builder.hosts import subdomain_host
 from app.site_builder.errors import SiteChanged, SiteError, site_not_found, version_not_found
 from app.site_builder.contract import LATEST_SCHEMA_VERSION
 from app.site_builder.spec_check import migrated_spec, spec_errors, spec_size
@@ -113,10 +115,13 @@ class SiteService:
             stmt = stmt.where(Site.status == status)
         return list(self.db.execute(stmt).scalars())
 
-    def slug_check(self, tenant_id: UUID, slug: str) -> dict:
+    def slug_check(self, tenant_id: UUID, slug: str, site_id: UUID | None = None) -> dict:
+        """With `site_id` (the site being renamed) its own redirecting old address counts as free."""
         slug = (slug or "").strip().lower()
+        if site_id is not None:
+            self.get(tenant_id, site_id)  # 404 for a site that is not the caller's
         reason = slugs.validate_slug(slug)
-        if reason is None and slugs.is_taken(self.db, slug, tenant_id):
+        if reason is None and slugs.is_taken(self.db, slug, tenant_id, site_id):
             reason = "unavailable"
         if reason == "reserved":
             reason = "unavailable"  # "in use", "held back" and "not allowed" are indistinguishable
@@ -128,7 +133,9 @@ class SiteService:
             out["brand_word"] = words[0]
             out["message"] = slugs.brand_message(words)
         if reason is not None:
-            out["suggestions"] = slugs.suggestions(self.db, slug, tenant_id=tenant_id)
+            out["suggestions"] = slugs.suggestions(
+                self.db, slug, tenant_id=tenant_id, site_id=site_id
+            )
         return out
 
     @staticmethod
@@ -244,8 +251,17 @@ class SiteService:
         raise SiteError(409, "slug_taken", "Could not allocate an address; please try again.")
 
     def update(
-        self, tenant_id: UUID, site_id: UUID, *, name: str | None = None, slug: str | None = None
+        self,
+        tenant_id: UUID,
+        site_id: UUID,
+        *,
+        name: str | None = None,
+        slug: str | None = None,
+        changed_by: UUID | None = None,
     ) -> Site:
+        """Rename the site and/or change its address. The address may change at any time, published
+        or not (`addresses.rename`: a published site's old address keeps redirecting for a while).
+        """
         site = self.get(tenant_id, site_id, for_update=True)
         if name is not None:
             name = name.strip()
@@ -256,26 +272,50 @@ class SiteService:
             if site.status == SiteStatus.SUSPENDED:
                 raise SiteError(409, "site_suspended", "This site is suspended.")
             if site.published_at is not None:
-                # A published address is in links, search results and QR codes; it is not renamed.
-                raise SiteError(
-                    409,
-                    "slug_locked",
-                    "The address of a site that has been published cannot change.",
-                )
-            new = slugs.allocate_slug(self.db, slug, site.name, tenant_id)
-            site.slug = new
+                addresses.require_rate(self.db, site)
+            new = slugs.allocate_slug(self.db, slug, site.name, tenant_id, site_id=site.id)
             try:
                 with self.db.begin_nested():
-                    self.db.flush()
+                    addresses.rename(self.db, site, new, changed_by=changed_by)
             except IntegrityError as exc:
                 raise SiteError(
                     409,
                     "slug_taken",
                     "That address is not available.",
-                    suggestions=slugs.suggestions(self.db, new, tenant_id=tenant_id),
+                    suggestions=slugs.suggestions(
+                        self.db, new, tenant_id=tenant_id, site_id=site.id
+                    ),
                 ) from exc
         self.db.flush()
         return site
+
+    def address_info(self, site: Site) -> dict:
+        """What the address editor needs: the live address, the old ones still redirecting and the
+        limits (all numbers are the configured ones)."""
+        now = datetime.now(UTC)
+        limit = int(settings.SITE_ADDRESS_CHANGES_PER_DAY)
+        used = (
+            self.db.execute(
+                select(func.count())
+                .select_from(SiteAddressChange)
+                .where(
+                    SiteAddressChange.site_id == site.id,
+                    SiteAddressChange.was_published.is_(True),
+                    SiteAddressChange.changed_at > now - addresses.RATE_WINDOW,
+                )
+            ).scalar_one()
+            if site.published_at is not None
+            else 0
+        )
+        return {
+            "slug": site.slug,
+            "url": f"https://{host}" if (host := subdomain_host(site.slug)) else None,
+            "live": site.status == SiteStatus.PUBLISHED,
+            "aliases": [addresses.alias_dict(a) for a in addresses.active_aliases(self.db, site)],
+            "alias_days": addresses.alias_days(),
+            "changes_per_day": limit,
+            "changes_used_24h": used,
+        }
 
     def delete(self, tenant_id: UUID, site_id: UUID) -> None:
         """Delete a site. Uploaded images are queued in the same transaction

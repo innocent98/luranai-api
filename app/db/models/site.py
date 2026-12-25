@@ -422,6 +422,70 @@ class SiteRetiredSlug(Base, UUIDMixin):
     )
 
 
+class SiteSlugAlias(Base, UUIDMixin):
+    """A published site's PREVIOUS address, kept as a redirect to the site's current one.
+
+    A published address lives on in links, search results and QR codes. When the owner renames it
+    the old address keeps answering (the renderer 308-redirects it to the same path on the new one)
+    until `expires_at` or until the owner releases it. While it lasts the slug is unavailable to
+    everybody except THIS site (which may take it back); an alias row can never share a slug with a
+    live site (`slugs.is_taken` and `addresses.rename` keep the two tables disjoint). The slug
+    is unique across all tenants. Cascades with the site; `slugs.retire_slug` turns a deleted site's
+    live aliases into retired-slug holds first, so a deleted site's links are not inherited either.
+    """
+
+    __tablename__ = "site_slug_aliases"
+    __table_args__ = (
+        CheckConstraint("slug = lower(slug)", name="ck_site_slug_aliases_lower"),
+        Index("ix_site_slug_aliases_slug", "slug", unique=True),
+        Index("ix_site_slug_aliases_site", "site_id"),
+    )
+
+    slug: Mapped[str] = mapped_column(String(40), nullable=False)
+    site_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("sites.id", ondelete="CASCADE"), nullable=False
+    )
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("tenants.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class SiteAddressChange(Base, UUIDMixin):
+    """The ledger of address changes: one row per rename, old and new address, who and when.
+
+    Doubles as the rename rate limit's counter (`addresses.require_rate`, published sites only). `site_id` is set NULL
+    when the site is deleted, so the history of an address outlives its site for abuse reviews
+    until the account itself is purged.
+    """
+
+    __tablename__ = "site_address_changes"
+    __table_args__ = (Index("ix_site_address_changes_site_time", "site_id", "changed_at"),)
+
+    site_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("sites.id", ondelete="SET NULL"), nullable=True
+    )
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("tenants.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    old_slug: Mapped[str] = mapped_column(String(40), nullable=False)
+    new_slug: Mapped[str] = mapped_column(String(40), nullable=False)
+    changed_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    # The site had been published when it changed: only these count toward the daily limit (changing
+    # a draft's address as often as you like is harmless: nothing links to it).
+    was_published: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    changed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
 class SiteRetiredDomain(Base, UUIDMixin):
     """A custom domain that was served and then removed, held back so nobody else inherits its traffic.
 

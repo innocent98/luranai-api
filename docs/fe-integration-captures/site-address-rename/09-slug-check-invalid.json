@@ -1,0 +1,23 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/slug-check?slug=ab&site_id=a23de192-87c8-4814-8748-24b6a9945316",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {},
+    "body": {
+      "data": {
+        "slug": "ab",
+        "available": false,
+        "reason": "too_short",
+        "suggestions": [
+          "ab-2",
+          "ab-3",
+          "ab-4"
+        ]
+      }
+    }
+  }
+}

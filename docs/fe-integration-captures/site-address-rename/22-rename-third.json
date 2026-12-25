@@ -1,0 +1,54 @@
+{
+  "request": {
+    "method": "PATCH",
+    "path": "/api/v1/sites/a23de192-87c8-4814-8748-24b6a9945316",
+    "body": {
+      "slug": "fresh-cuts-vi"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {},
+    "body": {
+      "data": {
+        "id": "a23de192-87c8-4814-8748-24b6a9945316",
+        "name": "Fresh Cuts Barbers",
+        "slug": "fresh-cuts-vi",
+        "status": "published",
+        "blueprint": null,
+        "draft_version_id": "ac8836f2-11f1-4687-8f5c-0e86b36fd36c",
+        "draft_version_no": 1,
+        "published_version_id": "ac8836f2-11f1-4687-8f5c-0e86b36fd36c",
+        "published_version_no": 1,
+        "has_unpublished_changes": false,
+        "public_url": "https://fresh-cuts-vi.staging-sites.luranai.com",
+        "published_at": "2026-12-25T11:53:47.587254+00:00",
+        "plan_lapse": null,
+        "suspended_at": null,
+        "suspended_reason": null,
+        "created_at": "2026-12-25T11:53:47.231705+00:00",
+        "updated_at": "2026-12-25T11:53:50.776102+00:00",
+        "address": {
+          "slug": "fresh-cuts-vi",
+          "url": "https://fresh-cuts-vi.staging-sites.luranai.com",
+          "live": true,
+          "aliases": [
+            {
+              "slug": "fresh-cuts-barbers",
+              "url": "https://fresh-cuts-barbers.staging-sites.luranai.com",
+              "expires_at": "2027-03-25T11:53:50.802322+00:00"
+            },
+            {
+              "slug": "fresh-cuts-lagos",
+              "url": "https://fresh-cuts-lagos.staging-sites.luranai.com",
+              "expires_at": "2027-03-25T11:53:50.030712+00:00"
+            }
+          ],
+          "alias_days": 90,
+          "changes_per_day": 3,
+          "changes_used_24h": 3
+        }
+      }
+    }
+  }
+}

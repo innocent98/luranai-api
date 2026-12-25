@@ -1,0 +1,35 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites",
+    "body": {
+      "name": "Taken Shop",
+      "slug": "taken-shop"
+    }
+  },
+  "response": {
+    "status": 201,
+    "headers": {},
+    "body": {
+      "data": {
+        "id": "1b814371-5cf1-48eb-9b14-e7cd94b6d521",
+        "name": "Taken Shop",
+        "slug": "taken-shop",
+        "status": "draft",
+        "blueprint": null,
+        "draft_version_id": null,
+        "draft_version_no": null,
+        "published_version_id": null,
+        "published_version_no": null,
+        "has_unpublished_changes": false,
+        "public_url": null,
+        "published_at": null,
+        "plan_lapse": null,
+        "suspended_at": null,
+        "suspended_reason": null,
+        "created_at": "2026-12-25T11:53:47.169978+00:00",
+        "updated_at": "2026-12-25T11:53:47.169978+00:00"
+      }
+    }
+  }
+}

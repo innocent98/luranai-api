@@ -1,0 +1,17 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public/sites/by-host?host=fresh-cuts-lagos.staging-sites.luranai.com",
+    "body": null
+  },
+  "response": {
+    "status": 404,
+    "headers": {},
+    "body": {
+      "error": {
+        "code": "site_not_found",
+        "message": "No site is mapped to this host."
+      }
+    }
+  }
+}

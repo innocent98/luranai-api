@@ -364,14 +364,15 @@ def test_publish_points_the_site_at_the_draft_and_unpublish_takes_it_down(
     )
 
 
-def test_a_published_address_is_locked(pg_client, db_session, owner):
+def test_a_published_address_can_change_and_the_title_too(pg_client, db_session, owner):
+    """Replaces the old "locked after publish" rule: see tests/site_builder/test_address_rename.py."""
     tenant, _, headers = owner
     site = create_site(pg_client, headers, name="Fresh Cuts")
     add_version(db_session, tenant, site["id"])
     pg_client.post(f"{URL}/{site['id']}/publish", headers=headers)
     pg_client.post(f"{URL}/{site['id']}/unpublish", headers=headers)
     r = pg_client.patch(f"{URL}/{site['id']}", json={"slug": "other-name"}, headers=headers)
-    assert (r.status_code, r.json()["code"]) == (409, "slug_locked")
+    assert r.status_code == 200 and r.json()["data"]["slug"] == "other-name"
     assert (
         pg_client.patch(
             f"{URL}/{site['id']}", json={"name": "Renamed"}, headers=headers

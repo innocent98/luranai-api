@@ -1,0 +1,22 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/a23de192-87c8-4814-8748-24b6a9945316/address",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {},
+    "body": {
+      "data": {
+        "slug": "fresh-cuts-barbers",
+        "url": "https://fresh-cuts-barbers.staging-sites.luranai.com",
+        "live": true,
+        "aliases": [],
+        "alias_days": 90,
+        "changes_per_day": 3,
+        "changes_used_24h": 0
+      }
+    }
+  }
+}

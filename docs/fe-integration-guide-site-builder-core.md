@@ -574,7 +574,7 @@ HTTP 200
 }
 ```
 
-**Once a site has been published even once, its address is locked** (links, search results and QR codes depend on it), even after unpublishing:
+**SUPERSEDED 2026-12-25: a published address can now be changed and `slug_locked` is gone; see `fe-integration-guide-site-address-rename.md`.** Before that change, once a site had been published even once its address was locked (links, search results and QR codes depend on it), even after unpublishing:
 
 *Capture `34-patch-slug-locked.json`*
 
@@ -589,7 +589,7 @@ HTTP 409
 }
 ```
 
-Show the address field read-only after the first publish, with the reason.
+(Superseded: show the address field editable at all times.)
 
 ### 4.6 Versions
 

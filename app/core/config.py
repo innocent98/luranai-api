@@ -415,6 +415,13 @@ class Settings(BaseSettings):
     SITE_PREVIEW_TTL_SECONDS: int = 900  # at most 1800 (30 minutes)
     # A published site stays online this long after its tenant loses the right to publish.
     SITE_PLAN_GRACE_DAYS: int = 14
+    # A published site's address may be changed at any time (docs/sop/site-builder-address-rename.md). The old
+    # address keeps redirecting to the new one for this many days, then is released to everyone. 0 = no redirect.
+    SITE_ADDRESS_ALIAS_DAYS: int = 90
+    # At most this many address changes per site in 24 hours once the site has been published.
+    SITE_ADDRESS_CHANGES_PER_DAY: int = 3
+    # At most this many redirecting old addresses per site; past it the oldest is released.
+    SITE_ADDRESS_ALIASES_MAX: int = 5
     # --- Custom domains (docs/sop/site-custom-domains-tls.md) ---------------------------------------
     # Where a tenant's CNAME must point (a hostname under our control whose A record is the edge) and
     # the edge's addresses for an apex domain (A/AAAA, or an ALIAS that flattens to them), comma

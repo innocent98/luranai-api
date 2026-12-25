@@ -276,9 +276,11 @@ from app.db.models.site import (
     AssetSource,
     Site,
     SiteAsset,
+    SiteAddressChange,
     SiteDomain,
     SiteGenerationJob,
     SiteReport,
+    SiteSlugAlias,
     SiteVersion,
 )
 from app.db.models.site_chat import SiteBrief, SiteMessage, SiteThread
@@ -442,6 +444,9 @@ class AccountPurgeService:
         for site in self.db.execute(select(Site).where(Site.tenant_id == tenant_id)).scalars():
             retire_slug(self.db, site)  # reads the site's open reports to decide on an abuse hold
         self.db.execute(delete(SiteReport).where(SiteReport.tenant_id == tenant_id))
+        # The ledger of address changes (retire_slug above already turned live aliases into holds).
+        self.db.execute(delete(SiteSlugAlias).where(SiteSlugAlias.tenant_id == tenant_id))
+        self.db.execute(delete(SiteAddressChange).where(SiteAddressChange.tenant_id == tenant_id))
         # Orders carry the buyers' details and the payment settings the tenant's Paystack secret key.
         self.db.execute(delete(SiteOrder).where(SiteOrder.tenant_id == tenant_id))
         self.db.execute(

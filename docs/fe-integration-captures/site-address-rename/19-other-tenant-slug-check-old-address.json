@@ -1,0 +1,23 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/slug-check?slug=fresh-cuts-barbers",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {},
+    "body": {
+      "data": {
+        "slug": "fresh-cuts-barbers",
+        "available": false,
+        "reason": "unavailable",
+        "suggestions": [
+          "fresh-cuts-barbers-2",
+          "fresh-cuts-barbers-3",
+          "fresh-cuts-barbers-4"
+        ]
+      }
+    }
+  }
+}

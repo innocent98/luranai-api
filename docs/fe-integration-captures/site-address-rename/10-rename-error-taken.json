@@ -1,0 +1,22 @@
+{
+  "request": {
+    "method": "PATCH",
+    "path": "/api/v1/sites/a23de192-87c8-4814-8748-24b6a9945316",
+    "body": {
+      "slug": "taken-shop"
+    }
+  },
+  "response": {
+    "status": 409,
+    "headers": {},
+    "body": {
+      "code": "slug_taken",
+      "message": "That address is not available.",
+      "suggestions": [
+        "taken-shop-2",
+        "taken-shop-3",
+        "taken-shop-4"
+      ]
+    }
+  }
+}

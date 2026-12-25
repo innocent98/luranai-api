@@ -30,7 +30,10 @@ def _check(engine) -> str:
 
 def test_single_head_and_sb31_sits_on_sb30():
     scripts = ScriptDirectory.from_config(_cfg())
-    assert scripts.get_heads() == [REVISION]
+    heads = scripts.get_heads()
+    assert len(heads) == 1
+    # later migrations may sit on top of sb31: it must still be in the head's ancestry
+    assert REVISION in {r.revision for r in scripts.iterate_revisions(heads[0], PRIOR)}
     assert scripts.get_revision(REVISION).down_revision == PRIOR
 
 

@@ -1,0 +1,21 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public/sites/a23de192-87c8-4814-8748-24b6a9945316/hosts",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": {
+      "siteId": "a23de192-87c8-4814-8748-24b6a9945316",
+      "hosts": [
+        "fresh-cuts-lagos.staging-sites.luranai.com",
+        "fresh-cuts-barbers.staging-sites.luranai.com"
+      ],
+      "primaryHost": "fresh-cuts-lagos.staging-sites.luranai.com"
+    }
+  }
+}
