@@ -34,7 +34,7 @@ from app.schemas.site import (
 )
 from app.schemas.user import UserResponse
 from app.services.entitlements import get_entitlements_for_tenant_id
-from app.site_builder import edits, jobs, ledger, preview, revalidate
+from app.site_builder import addresses, edits, jobs, ledger, preview, revalidate
 from app.site_builder.hosts import subdomain_host
 from app.site_builder.blueprints import BLUEPRINT_IDS
 from app.site_builder import account_state, brands, qa, qa_findings
@@ -163,12 +163,15 @@ def site_usage(db: Session = Depends(get_db), user: UserResponse = Depends(get_c
 @router.get("/slug-check")
 def slug_check(
     slug: str = Query(..., max_length=60),
+    site_id: UUID | None = Query(
+        None, description="The site being renamed: its own old address counts as free"
+    ),
     db: Session = Depends(get_db),
     user: UserResponse = Depends(get_current_user),
     _: None = Depends(slug_check_rate_limit),
 ):
     """Is this address free? "unavailable" never says whether it is in use, held back or reserved."""
-    return {"data": SiteService(db).slug_check(user.tenant_id, slug)}
+    return {"data": SiteService(db).slug_check(user.tenant_id, slug, site_id)}
 
 
 @router.get("/{site_id}")
@@ -190,13 +193,48 @@ def patch_site(
 ):
     _limit_named_address(user.id, body.slug)
     service = SiteService(db)
-    old_host = subdomain_host(service.get(user.tenant_id, site_id).slug)
-    site = service.update(user.tenant_id, site_id, name=body.name, slug=body.slug)
+    before = service.get(user.tenant_id, site_id)
+    old_host = subdomain_host(before.slug)
+    forwarding = tuple(addresses.alias_hosts(db, before))  # one may be released by the cap below
+    site = service.update(
+        user.tenant_id, site_id, name=body.name, slug=body.slug, changed_by=user.id
+    )
     new_host = subdomain_host(site.slug)
     db.commit()
-    if new_host != old_host:  # an address change: the renderer drops both resolutions
-        revalidate.site_changed(db, site.id, hosts=tuple(h for h in (old_host, new_host) if h))
-    return {"data": service.site_dict(site)}
+    if new_host != old_host:
+        # An address change: the renderer drops both hosts' cached answers (the old one now redirects).
+        revalidate.site_changed(
+            db, site.id, hosts=tuple(h for h in (old_host, new_host, *forwarding) if h)
+        )
+    return {"data": {**service.site_dict(site), "address": service.address_info(site)}}
+
+
+@router.get("/{site_id}/address")
+def get_address(
+    site_id: UUID,
+    db: Session = Depends(get_db),
+    user: UserResponse = Depends(get_current_user),
+):
+    """The live address, the old addresses that still redirect to it and the change limits."""
+    service = SiteService(db)
+    return {"data": service.address_info(service.get(user.tenant_id, site_id))}
+
+
+@router.delete("/{site_id}/address/aliases/{slug}")
+def release_old_address(
+    site_id: UUID,
+    slug: str,
+    db: Session = Depends(get_db),
+    user: UserResponse = Depends(get_current_tenant_admin),
+):
+    """Stop forwarding an old address: it is free for anybody to take from now on."""
+    service = SiteService(db)
+    site = service.get(user.tenant_id, site_id, for_update=True)
+    addresses.release(db, site, slug)
+    db.commit()
+    host = subdomain_host(slug.strip().lower())
+    revalidate.site_changed(db, site.id, hosts=(host,) if host else ())
+    return {"data": service.address_info(site)}
 
 
 @router.delete("/{site_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -209,7 +247,7 @@ def delete_site(
     doomed = service.get(user.tenant_id, site_id)
     from app.site_builder.hosts import site_hosts
 
-    hosts = tuple(site_hosts(db, doomed)[0])
+    hosts = (*site_hosts(db, doomed)[0], *addresses.alias_hosts(db, doomed))
     service.delete(user.tenant_id, site_id)
     db.commit()
     revalidate.site_changed(db, site_id, hosts=hosts, include_site_hosts=False)

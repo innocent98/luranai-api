@@ -1,0 +1,18 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/slug-check?slug=fresh-cuts-lagos&site_id=a23de192-87c8-4814-8748-24b6a9945316",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {},
+    "body": {
+      "data": {
+        "slug": "fresh-cuts-lagos",
+        "available": true,
+        "reason": null
+      }
+    }
+  }
+}

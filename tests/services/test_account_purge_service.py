@@ -66,7 +66,9 @@ from app.db.models.site import (
     AssetSource,
     DomainKind,
     SiteJobKind,
+    SiteAddressChange,
     SiteRetiredSlug,
+    SiteSlugAlias,
     SiteJobStatus,
     ReportReason,
     Site,
@@ -1123,6 +1125,21 @@ def _seed_every_tenant_scoped_table(db_session, tenant: Tenant, agent: User) -> 
         SiteReport(site_id=site.id, tenant_id=tenant.id, reason=ReportReason.SPAM),
         "site_reports",
     )
+    _add(
+        SiteSlugAlias(
+            slug=f"old-{uuid4().hex[:8]}",
+            site_id=site.id,
+            tenant_id=tenant.id,
+            expires_at=utcnow_aware() + timedelta(days=30),
+        ),
+        "site_slug_aliases",
+    )
+    _add(
+        SiteAddressChange(
+            site_id=site.id, tenant_id=tenant.id, old_slug="before-name", new_slug="after-name"
+        ),
+        "site_address_changes",
+    )
     thread = _add(
         SiteThread(site_id=site.id, tenant_id=tenant.id, title="Purge chat"), "site_threads"
     )
@@ -1561,13 +1578,14 @@ def test_purge_tenant_completeness_guard_zero_pii_bearing_rows_survive(db_sessio
         ).scalar_one()
         assert count == 0, f"{table.name} still has rows for the purged tenant"
 
-    # A published address outlives the account: it is held back, not freed for the next signup.
+    # A published address outlives the account: it is held back, not freed for the next signup. So
+    # does the old address that was still redirecting (held until its redirect would have ended).
     held = db_session.execute(
         select(func.count())
         .select_from(SiteRetiredSlug)
         .where(SiteRetiredSlug.former_tenant_id == tenant.id)
     ).scalar_one()
-    assert held == 1
+    assert held == 2
 
     # The one allowlisted table that DOES keep rows (as shells, not
     # deleted) must have zero rows left un-purged for this tenant.

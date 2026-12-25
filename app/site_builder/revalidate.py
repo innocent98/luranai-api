@@ -205,13 +205,15 @@ def site_changed(
     """Purge everything of one site, and `host:` tags for the given (old and new) hosts. Call it
     AFTER the transaction that changed the site has committed."""
     from app.db.models.site import Site
+    from app.site_builder.addresses import alias_hosts
     from app.site_builder.hosts import site_hosts
 
     names = list(hosts)
     if include_site_hosts:
         site = db.get(Site, site_id)
         if site is not None:
-            names += site_hosts(db, site)[0]
+            # The redirecting old addresses too: a publish, unpublish or takedown changes what they answer.
+            names += [*site_hosts(db, site)[0], *alias_hosts(db, site)]
     notify([f"site:{site_id}", f"bound:{site_id}", *[f"host:{h}" for h in names]])
 
 

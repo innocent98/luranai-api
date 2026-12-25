@@ -1,0 +1,21 @@
+{
+  "request": {
+    "method": "PATCH",
+    "path": "/api/v1/sites/a23de192-87c8-4814-8748-24b6a9945316",
+    "body": {
+      "slug": "fresh-cuts-abuja"
+    }
+  },
+  "response": {
+    "status": 429,
+    "headers": {
+      "retry-after": "86398"
+    },
+    "body": {
+      "code": "slug_change_rate_limited",
+      "message": "This address was changed 3 times in the last 24 hours. Try again later.",
+      "retry_after_seconds": 86398,
+      "limit": 3
+    }
+  }
+}

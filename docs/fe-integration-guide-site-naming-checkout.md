@@ -129,7 +129,9 @@ A taken address is refused with suggestions (the response has no `data` wrapper)
   ]
 }
 ```
-After the first publish the address cannot change, **even after an unpublish**:
+**SUPERSEDED 2026-12-25: the address can now change at any time and `slug_locked` no longer exists; see `fe-integration-guide-site-address-rename.md`.** The text below is what the API answered before that change:
+
+After the first publish the address could not change, **even after an unpublish**:
 
 `PATCH /api/v1/sites/{site_id}` -> **409**
 
@@ -157,7 +159,7 @@ The **title** may still be renamed at any time (`PATCH` with `name` only), and t
 ```
 (Trimmed to the fields that matter; the capture file has the whole body.)
 
-**UX instructions.** After the first publish, show the address as read-only text with a short reason ("A published address is in links and QR codes, so it cannot change"); do not offer a rename that will 409. Treat `slug_locked` as final, not retryable. A failed `slug_check` or `slug_taken` is a normal, recoverable answer: offer the `suggestions`.
+**UX instructions (superseded, see the address-rename guide: the field is always editable).** A failed `slug_check` or `slug_taken` is a normal, recoverable answer: offer the `suggestions`.
 
 ## 3. The form part: a delivery address
 
@@ -489,7 +491,7 @@ All codes and their messages (also in `docs/sop/site-builder-naming-checkout.md`
 |---|---|
 | Project creation names the site after the tenant's business name; numbered address for a second site | **verified live** (captures 01 to 03) |
 | Address editable before publish; taken address 409 with suggestions | **verified live** (04, 05) |
-| Address locked after publish (409 `slug_locked`); title rename still allowed | **verified live** (06, 07) |
+| ~~Address locked after publish (409 `slug_locked`)~~ superseded by the address-rename guide; title rename still allowed | **verified live** (06, 07) for the title |
 | Fallback to the request text when there is no usable business name; emoji, accents, very long, empty names | unit and API tests, **not captured** (no FE-visible shape change) |
 | `address` field provisioned, accepted, stored, listed in the inbox, 500-character limit | **verified live** (30 to 33) |
 | CSV export neutralises a formula-looking address | **verified live** (34) |

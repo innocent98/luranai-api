@@ -767,14 +767,31 @@ SOP: `docs/sop/site-builder-naming-checkout.md`. FE guide: `docs/fe-integration-
 
 - [x] A new project's title and web address come from the tenant's business name (`app/site_builder/naming.py`), the first message only as the fallback; the engine's brief now states the real business name
 - [x] Slug rules: accents folded, emoji dropped, cut at a word at 40 characters, fallback to the message then `site-xxxxxx`, numbered when taken, reserved/brand words adjusted; tests for spaces, accents, emoji, very long, duplicate, empty
-- [x] Address permanent once published (409 `slug_locked`, even after unpublish) and not re-derived from a later business-name change; title rename allowed; documented and tested
+- [x] ~~Address permanent once published (409 `slug_locked`)~~ SUPERSEDED 2026-12-25 by Q12 below: the address is editable at any time. Still true: the address is not re-derived from a later business-name change; title rename allowed
 - [x] Form part: `address` token = optional "Delivery address" textarea (500 characters, autofill hint); backend form intake, the bundle safety scan allowlist and the model's design guide accept it; CSV formula guard covers it (tested)
 - [x] Checkout: every refusal code keeps its code and status and has a plain what-happened-and-what-to-do message (`orders.CHECKOUT_MESSAGES`, renderer `CHECKOUT_COPY`); `payment_provider_error` gains `details.reason` (`refused` / `unreachable`); code to message table in the SOP
 - [x] Vendored renderer contract refreshed with `scripts/sync_site_contract.py` (the stale copy still held the removed "Built with Luran" footer)
 - [x] Real captures from the running app (project creation, address lock, 17 checkout refusals, delivery-address form, inbox, CSV)
 - [ ] CI green on both heads, then merged by the lead; Adebayo deploys the renderer to staging after the luran-sites merge
 - [ ] Not exercised: a real Paystack refusal (MockTransport only), the model choosing `address` in a generated form, the renderer deployed against the new API
-- [ ] Follow-ups: (CSV phone numbers fixed, see the Q7 section below); a rename-with-redirects for published addresses; `order_too_small` once Paystack's per-currency minimum is known
+- [ ] Follow-ups: (CSV phone numbers fixed, see the Q7 section below); `order_too_small` once Paystack's per-currency minimum is known
+
+## Site Builder, change the web address at any time, old address redirects (stream Q12) — BUILT 2026-12-25, PRs open (backend `feature/site-address-rename` to `develop`, luran-sites [#35](https://github.com/innocent98/luran-sites/pull/35) to `main`, dashboard [luran-dashboard#191](https://github.com/innocent98/luran-dashboard/pull/191) `feature/site-address-edit` to `staging`; backend [#336](https://github.com/innocent98/luranai-api/pull/336)), NOT merged
+
+SOP: `docs/sop/site-builder-address-rename.md`. FE guide: `docs/fe-integration-guide-site-address-rename.md`; captures `docs/fe-integration-captures/site-address-rename/`. Migration `sb32_site_address_alias`.
+
+- [x] `slug_locked` removed: a draft or published site can change its address (same validation as a new site), ledger row per change (`site_address_changes`)
+- [x] Old address of a published site kept as a redirect alias (`site_slug_aliases`, unique across tenants) for `SITE_ADDRESS_ALIAS_DAYS` (90); nobody else (not even another site of the same tenant) can take it; the same site can take it back; the owner can release it early; at most 5 per site; expired aliases ignored at once
+- [x] Rate limit 3 changes per 24 h per published site (`429 slug_change_rate_limited`); drafts unlimited
+- [x] By-host answers an old host with `host` = old, `primaryHost` = new (renderer's existing `308`); purge of old and new host on rename, release and later publishes; served spec carries the current slug
+- [x] Delete and account purge turn live aliases into bounded holds; completeness guard seeds both tables
+- [x] Renderer: `308` carries `Cache-Control: public, max-age=60` (luran-sites#35)
+- [x] Security review fixes: a reported or suspended site never frees an address (one predicate `slugs.address_locked`: rename, release, cap eviction, expired aliases, delete); a live rename passes the publish brand gate
+- [x] Dashboard: editor always editable, confirm for a public site, new address with Copy/Open, old-address list with Stop forwarding, exact errors (SOP `docs/sop/site_address_edit.md` in the dashboard repo)
+- [x] Tests (50+ new), migration test (upgrade, downgrade, idempotent over a model-built DB), live run against the real API and renderer, real captures
+- [ ] CI green on all three heads, merged by the lead; Adebayo deploys the renderer to staging after the luran-sites merge (command in the SOP)
+- [ ] Not exercised live: the new cache header, the Redis purge queue, expiry after 90 days
+- [ ] Follow-ups: redirect an unpublished site's old address; cron to delete expired alias rows; email the owner on an address change; admin view of the ledger
 
 ## Backlog / upcoming
 - [ ] Reconcile all earlier modules into this checklist

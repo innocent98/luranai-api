@@ -1,0 +1,18 @@
+{
+  "request": {
+    "method": "PATCH",
+    "path": "/api/v1/sites/a23de192-87c8-4814-8748-24b6a9945316",
+    "body": {
+      "slug": "Has Space"
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {},
+    "body": {
+      "code": "slug_invalid",
+      "message": "Use lower-case letters, numbers and single hyphens only, starting and ending with a letter or number.",
+      "reason": "invalid_characters"
+    }
+  }
+}
