@@ -22,7 +22,6 @@ from __future__ import annotations
 
 import csv
 import io
-import re
 import secrets
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
@@ -833,15 +832,6 @@ class OrderService:
             last = (_aware(rows[-1].created_at), rows[-1].id)
 
 
-_PLAIN_PHONE = re.compile(r"^\+[0-9][0-9 ()\-.]*$")
-
-
-def _phone_cell(value: str | None) -> str:
-    """A phone number such as `+2348012345678` is digits only (it cannot run as a formula), so it is
-    exported as typed instead of with the formula guard's leading quote."""
-    return value if value and _PLAIN_PHONE.match(value) else _csv_cell(value)
-
-
 def money(amount_minor: int) -> str:
     """`2099900` -> `20999.00`: integer arithmetic only."""
     whole, minor = divmod(amount_minor, MINOR_PER_MAJOR)
@@ -890,7 +880,7 @@ def export_csv(
                 buyer.get("name"),
             )
         ]
-        cells.append(_phone_cell(buyer.get("phone")))
+        cells.append(_csv_cell(buyer.get("phone")))
         cells += [_csv_cell(buyer.get(k)) for k in ("email", "address", "note")]
         writer.writerow(cells)
         yield buffer.getvalue()

@@ -750,7 +750,7 @@ SOP: `docs/sop/site-builder-naming-checkout.md`. FE guide: `docs/fe-integration-
 - [x] Real captures from the running app (project creation, address lock, 17 checkout refusals, delivery-address form, inbox, CSV)
 - [ ] CI green on both heads, then merged by the lead; Adebayo deploys the renderer to staging after the luran-sites merge
 - [ ] Not exercised: a real Paystack refusal (MockTransport only), the model choosing `address` in a generated form, the renderer deployed against the new API
-- [ ] Follow-ups: the CSV guard also prefixes `+234...` phone numbers with an apostrophe (#318); a rename-with-redirects for published addresses; `order_too_small` once Paystack's per-currency minimum is known
+- [ ] Follow-ups: (CSV phone numbers fixed, see the Q7 section below); a rename-with-redirects for published addresses; `order_too_small` once Paystack's per-currency minimum is known
 
 ## Backlog / upcoming
 - [ ] Reconcile all earlier modules into this checklist
@@ -1007,3 +1007,11 @@ SOP: `docs/sop/site-builder-remove-powered-by.md`.
 - [x] `scripts/backup_cron.sh` derives its stack from its own location (was hard-coded `/opt/luran`, so the staging cron dumped production and staging was never backed up); staging files prefixed `luran_staging_backup_` (SOP `docs/sop/backup_cron_per_stack.md`, PR `fix/backup-cron-deploy-dir`)
 - [ ] After the next staging deploy: confirm `/opt/luran-staging/backups` fills (owner glance, 1 command)
 - [ ] Decide whether staging uploads its dumps to cloud at all
+
+## Site Builder, CSV export keeps phone numbers intact (Q7-A) — BUILT 2026-12-25 on `fix/csv-phone-numbers` (backend PR into `develop`), PR open, NOT merged
+
+SOP: `docs/sop/site-builder-csv-phone-numbers.md`.
+
+- [x] `_csv_cell` exports a plain `+` phone number (`+234 801 234 5678`) and a plain negative number (`-5`) as typed; `=`, `@`, TAB/CR and `+`/`-` with a formula-like body (`+1+1`, `-2+3`, `+cmd|...`) stay defused; one guard for form and orders exports
+- [x] Table-driven tests: hostile, clean (incl. Unicode look-alikes) and plain-number samples, csv round trip; 65 pure tests run locally
+- [ ] CI green on the PR (pending at the time of writing; DB-backed export tests run there only)

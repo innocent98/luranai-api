@@ -63,7 +63,7 @@ No migration, no setting. Revert the backend PR to restore prompt-derived names 
 
 ## Follow-ups
 
-* The CSV export prefixes an apostrophe to any cell starting with `+`, so every international phone number (`+234...`) in an exported inbox shows as `'+234...` (seen in capture 34). Safe, but ugly for the owner; a phone-aware exception is worth a look (not changed here: it is #318's guard).
+* The CSV export prefixes an apostrophe to any cell starting with `+`, so every international phone number (`+234...`) in an exported inbox shows as `'+234...` (seen in capture 34). Safe, but ugly for the owner. **Fixed** in `site-builder-csv-phone-numbers.md` (a plain phone number and a plain negative number are now exported as typed).
 * An owner who wants a different name for a second site must rename it by hand.
 * Renaming the address after publish (with redirects) is not offered.
 * The real Paystack minimum per currency could become a `order_too_small` check with its own code once known.

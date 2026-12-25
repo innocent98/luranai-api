@@ -972,18 +972,29 @@ class CollectionService:
 
 _FORMULA_LEADS = ("=", "+", "-", "@")
 _CONTROL_LEADS = ("\t", "\r")
+# Two harmless shapes that start with a formula character and are exported as typed (ASCII digits only,
+# matched against the WHOLE cell, nothing before or after): an international phone number, `+` then a
+# digit then digits, spaces, dashes, parentheses and dots (`+234 801 234 5678`, `+1 (555) 010-0100`); and
+# a plain negative number, `-` then digits with at most one decimal point (`-5`, `-12.50`). Neither has
+# an operator, function, reference or `|`/`!` (the DDE lead-in), so a spreadsheet cannot run them.
+_PLAIN_PHONE = re.compile(r"\+[0-9][0-9 ()\-.]*")
+_PLAIN_NEGATIVE = re.compile(r"-[0-9]+(?:\.[0-9]+)?")
 
 
 def _csv_cell(value: Any) -> str:
     """A spreadsheet-safe cell (OWASP CSV injection): a cell that starts with `=`, `+`, `-` or `@`, or
     with a TAB or CARRIAGE RETURN, or with any of the four after leading whitespace (` =1+1`), would be
     run as a formula, so it gets a leading apostrophe. Text that merely contains these characters, or
-    starts with whitespace and then ordinary text, is exported as typed."""
+    starts with whitespace and then ordinary text, is exported as typed. So are a plain phone number
+    (`+2348012345678`) and a plain negative number (`-5`), which a spreadsheet cannot run (see above); a
+    `+` or `-` followed by anything else (`+1+1`, `-2+3`, `+cmd|...`) is still defused."""
     text = (
         ""
         if value is None
         else ("yes" if value is True else "no" if value is False else str(value))
     )
+    if _PLAIN_PHONE.fullmatch(text) or _PLAIN_NEGATIVE.fullmatch(text):
+        return text
     if text[:1] in _CONTROL_LEADS or text.lstrip()[:1] in _FORMULA_LEADS:
         return "'" + text
     return text
