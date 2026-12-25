@@ -197,7 +197,7 @@ def test_capture_pictures_edit_stock(pg_client, db_session, owner, api_and_engin
         monkey.undo()
     cap.refs[job] = "<job id 4>"
     record(cap, pg_client, headers, job, data["site_id"], "edit-stock-not-set-up",
-           "No Unsplash or Pixabay key is configured: the reply says so honestly, says how many AI pictures the plan can still make, and no AI picture was spent on the request.")  # fmt: skip
+           "No Pixabay key is configured: the reply says so honestly, says how many AI pictures the plan can still make, and no AI picture was spent on the request.")  # fmt: skip
     assert not re.search(
         r"sk-|client-id",
         (base.OUT / "01-slots-after-a-build-whose-pictures-failed.json").read_text(),

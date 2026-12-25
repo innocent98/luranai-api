@@ -547,12 +547,13 @@ class Settings(BaseSettings):
     # An edit that adds or re-describes picture slots paints the empty ones too, but fewer than a build.
     SITE_AI_EDIT_IMAGES_MAX: int = 4
     # Free stock photos: ON by default but inert until a provider key is set. Providers, tried in this
-    # order: Unsplash (`UNSPLASH_ACCESS_KEY`, free access key at unsplash.com/developers; its photos are
-    # hotlinked and credited, as its API guidelines require) then Pixabay (`PIXABAY_API_KEY`, free at
-    # pixabay.com/api/docs; its photos are downloaded to our image store). A stock photo costs no AI picture
-    # and no credits. At most this many per edit (Unsplash allows 50 requests an hour until it approves the
-    # app for production, then 1000; each photo takes two).
+    # order: Pixabay (`PIXABAY_API_KEY`, free at pixabay.com/api/docs; its photos are downloaded to our image
+    # store and need no visitor-facing credit) then Unsplash (`UNSPLASH_ACCESS_KEY`), which is OFF unless
+    # `SITE_STOCK_UNSPLASH_ENABLED` is true: its API terms require a visible photographer credit and a hotlinked
+    # picture, and the product shows no photo credit. Turning it on REQUIRES showing the credit again (see
+    # docs/sop/site-builder-pictures-edit-stock.md). A stock photo costs no AI picture and no credits.
     SITE_STOCK_PHOTOS_ENABLED: bool = True
+    SITE_STOCK_UNSPLASH_ENABLED: bool = False
     # Unsplash app credentials (all optional, empty = off). Only the access key is used: search and hotlinking
     # need no secret. `UNSPLASH_SECRET_KEY` and `UNSPLASH_APP_ID` are read into settings for the day Unsplash's
     # production approval or OAuth needs them; nothing uses them today and they are never logged.

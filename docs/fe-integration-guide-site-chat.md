@@ -2633,7 +2633,7 @@ left and why. There is **no new endpoint and no new event**: the sentences arriv
   `image_timeout`, `image_refused`, `image_not_configured`, `image_failed`, `upload_failed`, `no_results`, `rate_limited`,
   `provider_auth`, `provider_error`, `owner_photo`) and a plain `message` fit for a tooltip. `left_empty_for_people`: slots left empty
   on purpose. `not_tried`: empty slots over the per-job cap. `reason`: why nothing was tried (`plan_has_no_pictures`, `plan_pictures`,
-  `credits`, `disabled`, `no_slots`, `stock_asked`, `provider_failed`, ...). `stock_available`: false when no Unsplash or Pixabay key is set up.
+  `credits`, `disabled`, `no_slots`, `stock_asked`, `provider_failed`, ...). `stock_available`: false when no Pixabay key is set up (Unsplash is switched off by default).
   `notice`: true on the one job that carried the stand-in note.
 * **Show it, do not hide it.** When `failed` is not empty, show the `message` near the reply (a small "Pictures: ... " line) and keep
   "Make one for me" and "Upload" on those slots. A failed picture costs nothing.
@@ -2709,8 +2709,9 @@ month, and that the owner can upload their own photos): no AI picture is spent o
 **What the renderer receives (not an FE concern, recorded because it was a bug).** A filled slot stores the asset id in `source.ref`,
 but the renderer reads `source.ref` as the picture address. The public bundle now carries the **address** (capture `11`), so pictures
 show on the preview and the published site. `GET .../slots` still returns the id in `ref` and the address in `url`. When the page
-shows a stock photo the by-host body also carries a top-level **`photoCredits`** (absent otherwise), which the renderer shows as a small
-"Photo by Ada Lens on Unsplash" label on each of those Unsplash pictures (on hover, focus or tap; no footer line since luran-sites PR #36); `slots` names the slots each credit belongs to.
+shows a stock photo the by-host body also carries a top-level **`photoCredits`** (absent otherwise), which the renderer **ignores**: visitors see no photo credit anywhere (no footer line, no label; owner decision
+2026-12-25, luran-sites PR #36). Pixabay is the stock source and Unsplash is switched off (`SITE_STOCK_UNSPLASH_ENABLED=false`), so new sites get Pixabay
+photos on our own Cloudinary address; the capture below was taken with a fake Unsplash-style client and shows the data shape only. `slots` names the slots each credit belongs to.
 This prose describes renderer behaviour (not a captured response; the JSON below is the capture):
 
 ```json
