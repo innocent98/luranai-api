@@ -319,9 +319,9 @@ def test_publish_always_pins_the_draft_it_looked_at_even_when_no_qa_check_runs(
     seen = {}
     real = SiteService.publish
 
-    def spy(self, tenant_id, site_id, entitlements, expected_version_id=None):
+    def spy(self, tenant_id, site_id, entitlements, expected_version_id=None, **kwargs):
         seen["expected"] = expected_version_id
-        return real(self, tenant_id, site_id, entitlements, expected_version_id)
+        return real(self, tenant_id, site_id, entitlements, expected_version_id, **kwargs)
 
     monkeypatch.setattr(SiteService, "publish", spy)
     draft = db_session.get(Site, UUID(site["id"])).draft_version_id
