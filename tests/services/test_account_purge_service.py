@@ -54,7 +54,13 @@ from app.db.models.kb_writer_usage import KbWriterUsage
 from app.db.models.knowledge import KnowledgeChunk, KnowledgeSource, SourceType
 from app.db.models.lead import Lead
 from app.db.models.meeting import Meeting
-from app.db.models.site_chat import ChatRole, SiteBrief, SiteMessage, SiteThread
+from app.db.models.site_chat import (
+    ChatRole,
+    SiteBrief,
+    SiteChatAttachment,
+    SiteMessage,
+    SiteThread,
+)
 from app.db.models.site_collection import SiteCollection, SiteEntry
 from app.db.models.site_commerce import (
     OrderStatus,
@@ -1133,6 +1139,18 @@ def _seed_every_tenant_scoped_table(db_session, tenant: Tenant, agent: User) -> 
         "site_messages",
     )
     _add(SiteBrief(site_id=site.id, tenant_id=tenant.id, text="A bakery."), "site_briefs")
+    _add(
+        SiteChatAttachment(
+            tenant_id=tenant.id,
+            site_id=site.id,
+            content_type="image/jpeg",
+            width=1,
+            height=1,
+            size=4,
+            data=b"data",
+        ),
+        "site_chat_attachments",
+    )
     collection = _add(
         SiteCollection(
             tenant_id=tenant.id,

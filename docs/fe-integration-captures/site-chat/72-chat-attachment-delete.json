@@ -1,0 +1,15 @@
+{
+  "scenario": "72-chat-attachment-delete",
+  "note": "The thumbnail's remove button: 204, no body.",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/chat-attachments/ee586a07-1b6d-4ef5-91a9-c55526d3e29b",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    }
+  },
+  "response": {
+    "status": 204,
+    "body": null
+  }
+}

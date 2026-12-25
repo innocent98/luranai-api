@@ -156,7 +156,7 @@ def test_every_operation_has_a_success_fixture():
     ok = {_operation_for(fx)["operationId"] for fx in _all_fixtures() if fx["status"] < 300}
     every = {op["operationId"] for item in _openapi()["paths"].values() for op in item.values()}
     assert every - ok == set()
-    assert len(every) == 17
+    assert len(every) == 18
 
 
 # status -> the error codes a fixture must demonstrate (the task's list of error shapes)
@@ -288,6 +288,12 @@ def test_the_unlimited_plan_is_representable():
             "resets_at": "2099-02-01T00:00:00+00:00",
             "subscription_tier": "enterprise",
             "upgrade_tier": None,
+            "chat_images": {
+                "enabled": True,
+                "max_per_message": 4,
+                "max_mb": 5,
+                "types": ["image/jpeg", "image/png", "image/webp"],
+            },
             "ai_images": {
                 "enabled": False,
                 "limit": None,

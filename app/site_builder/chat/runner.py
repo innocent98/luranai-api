@@ -53,6 +53,7 @@ class ChatJob:
     message_id: UUID | None = None  # the saved user message (None for an image job)
     selected: dict[str, str] | None = None  # {"page": "/", "id": "hero"} from the preview
     base_version_id: UUID | None = None  # the head the customer was looking at, if they said
+    attachment_ids: list[str] | None = None  # pictures sent with the message (chat_attachments ids)
     slot: str | None = None  # image jobs: the slot to fill
     alt: str | None = None  # image jobs: the alt text to store with the picture
 

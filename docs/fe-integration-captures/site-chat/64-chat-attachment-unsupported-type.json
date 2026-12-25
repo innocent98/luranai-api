@@ -1,0 +1,21 @@
+{
+  "scenario": "64-chat-attachment-unsupported-type",
+  "note": "Judged by the bytes, not the file name or the declared type: SVG, GIF, HTML and PDF are refused.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/chat-attachments",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    },
+    "multipart": {
+      "file": "<drawing.svg, image/svg+xml, 41 bytes>"
+    }
+  },
+  "response": {
+    "status": 415,
+    "body": {
+      "code": "unsupported_media_type",
+      "message": "Attach a JPEG, PNG or WebP picture."
+    }
+  }
+}

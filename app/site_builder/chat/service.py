@@ -39,6 +39,7 @@ from app.services.entitlements import Entitlements
 from app.services.plan_catalog import upgrade_tier_for
 from app.db.models.tenant import Tenant
 from app.site_builder import ledger, naming, usage
+from app.site_builder.chat import attachments as chat_attachments
 from app.site_builder.chat.runner import (
     ENGINE_UNAVAILABLE,
     ENGINE_UNAVAILABLE_MESSAGE,
@@ -51,6 +52,13 @@ from app.site_builder.service import DEFAULT_VERSION_PAGE, SiteService
 
 MESSAGE_PAGE = 30
 DEFAULT_THREAD_TITLE = "New chat"
+PICTURE_THREAD_TITLE = "Attached picture"
+# What the engine is told when the owner sent pictures and no words (the saved message text stays empty).
+IMAGE_ONLY_TEXT = (
+    "(The owner attached the picture(s) below without writing anything. Work out from the picture(s) "
+    "what they most likely want. If it is not clear whether to rebuild a design or to use a picture on "
+    "the site, ask one short question and change nothing.)"
+)
 THREAD_TITLE_MAX = 80
 ACTIVE = (SiteJobStatus.QUEUED, SiteJobStatus.RUNNING)
 # Kinds that count as "a job in flight on this project". QA runs are internal and never block.
@@ -103,6 +111,7 @@ class ChatService:
             "resets_at": resets.isoformat(),
             "subscription_tier": self.ent.tier,
             "upgrade_tier": upgrade_tier_for(self.ent.tier),
+            "chat_images": chat_attachments.limits(),
             "ai_images": {
                 "enabled": enabled,
                 "limit": image_limit,
@@ -303,15 +312,30 @@ class ChatService:
 
     # --- create project -----------------------------------------------------------------------
 
-    def create_project(self, prompt: str, key: str) -> tuple[dict, bool]:
+    def attachments(self) -> chat_attachments.AttachmentService:
+        return chat_attachments.AttachmentService(self.db, self.tenant_id, self.user.id)
+
+    def create_project(
+        self, prompt: str, key: str, attachment_ids: list[UUID] | None = None
+    ) -> tuple[dict, bool]:
         prompt = prompt.strip()
-        if not prompt:
+        ids = list(dict.fromkeys(attachment_ids or []))
+        if not prompt and not ids:
             raise SiteError(422, "prompt_empty", "Tell us about the website you want.")
-        digest = digest_of("create", prompt)
+        digest = digest_of("create", prompt, [str(i) for i in ids])
         prior = self._replay(key, (SiteJobKind.GENERATE,), digest, None)
         if prior is not None:
             return self._created_body(prior), False
 
+        try:
+            pictures = self.attachments().claim(ids)
+        except SiteError as refused:
+            # The same request sent twice at once: the first one won the picture and started the job.
+            if refused.code == "attachment_already_used":
+                prior = self._replay(key, (SiteJobKind.GENERATE,), digest, None)
+                if prior is not None:
+                    return self._created_body(prior), False
+            raise
         self.require_credits()
         thread_id, message_id = uuid4(), uuid4()
         try:
@@ -330,12 +354,22 @@ class ChatService:
                     "thread_id": str(thread_id),
                     "message_id": str(message_id),
                 }
+                if ids:
+                    request["attachment_ids"] = [str(i) for i in ids]
                 job, created = self._reserve(SiteJobKind.GENERATE, site.id, key, request)
                 if not created:
                     raise _LostRace(job)
                 self._add_thread_and_message(
-                    site.id, thread_id, message_id, job.id, _title_from(prompt), prompt, None, None
+                    site.id,
+                    thread_id,
+                    message_id,
+                    job.id,
+                    _title_from(prompt) if prompt else PICTURE_THREAD_TITLE,
+                    prompt,
+                    None,
+                    None,
                 )
+                self.attachments().link(pictures, site.id, message_id)
         except _LostRace as race:
             return self._created_body(race.job), False
         self.db.commit()
@@ -345,10 +379,11 @@ class ChatService:
                 tenant_id=self.tenant_id,
                 site_id=site.id,
                 kind="generate",
-                text=prompt,
+                text=prompt or IMAGE_ONLY_TEXT,
                 user_id=self.user.id,
                 thread_id=thread_id,
                 message_id=message_id,
+                attachment_ids=[str(i) for i in ids] or None,
             )
         )
         return self._created_body(job), True
@@ -464,7 +499,12 @@ class ChatService:
 
     # --- messages -----------------------------------------------------------------------------
 
-    def message_dict(self, message: SiteMessage, numbers: dict[UUID, int]) -> dict:
+    def message_dict(
+        self,
+        message: SiteMessage,
+        numbers: dict[UUID, int],
+        pictures: dict[UUID, list[dict]] | None = None,
+    ) -> dict:
         return {
             "id": str(message.id),
             "thread_id": str(message.thread_id),
@@ -475,6 +515,7 @@ class ChatService:
             "version_no": numbers.get(message.version_id) if message.version_id else None,
             "job_id": str(message.job_id) if message.job_id else None,
             "error_code": message.error_code,
+            "attachments": (pictures or {}).get(message.id, []),
             "created_at": _iso(message.created_at),
         }
 
@@ -506,7 +547,8 @@ class ChatService:
         next_before = page[-1].id if more and page else None
         numbers = self.sites.version_numbers({m.version_id for m in page if m.version_id})
         active = self.active_job(thread.site_id)
-        data = [self.message_dict(m, numbers) for m in reversed(page)]
+        pictures = self.attachments().by_message([m.id for m in page if m.role == ChatRole.USER])
+        data = [self.message_dict(m, numbers, pictures) for m in reversed(page)]
         return data, next_before, (active.id if active else None)
 
     def send_message(
@@ -516,15 +558,29 @@ class ChatService:
         selected: dict | None,
         base_version_id: UUID | None,
         key: str,
+        attachment_ids: list[UUID] | None = None,
     ) -> tuple[dict, bool]:
         thread = self.get_thread(thread_id)
         text = text.strip()
-        if not text:
+        ids = list(dict.fromkeys(attachment_ids or []))
+        if not text and not ids:
             raise SiteError(422, "message_empty", "Write what you would like to change.")
-        digest = digest_of("message", str(thread.id), text, selected, str(base_version_id))
+        digest = digest_of(
+            "message", str(thread.id), text, selected, str(base_version_id), [str(i) for i in ids]
+        )
         prior = self._replay(key, (SiteJobKind.GENERATE, SiteJobKind.EDIT), digest, thread.site_id)
         if prior is not None:
             return self._accepted_body(prior), False
+        try:
+            pictures = self.attachments().claim(ids)
+        except SiteError as refused:
+            if refused.code == "attachment_already_used":
+                prior = self._replay(
+                    key, (SiteJobKind.GENERATE, SiteJobKind.EDIT), digest, thread.site_id
+                )
+                if prior is not None:
+                    return self._accepted_body(prior), False
+            raise
 
         ledger.lock_tenant(self.db, self.tenant_id, "jobs")
         site = self.sites.get(self.tenant_id, thread.site_id, for_update=True)
@@ -541,12 +597,15 @@ class ChatService:
             "selected": selected,
             "base_version_id": str(base_version_id) if base_version_id else None,
         }
+        if ids:
+            request["attachment_ids"] = [str(i) for i in ids]
         job, created = self._reserve(kind, site.id, key, request)
         if not created:
             return self._accepted_body(job), False
         self._add_user_message(message_id, thread.id, job.id, text, selected, site.draft_version_id)
+        self.attachments().link(pictures, site.id, message_id)
         if thread.title == DEFAULT_THREAD_TITLE:
-            thread.title = _title_from(text)
+            thread.title = _title_from(text) if text else PICTURE_THREAD_TITLE
         self.db.commit()
         self._submit(
             ChatJob(
@@ -554,12 +613,13 @@ class ChatService:
                 tenant_id=self.tenant_id,
                 site_id=site.id,
                 kind=kind.value,
-                text=text,
+                text=text or IMAGE_ONLY_TEXT,
                 user_id=self.user.id,
                 thread_id=thread.id,
                 message_id=message_id,
                 selected=selected,
                 base_version_id=site.draft_version_id,
+                attachment_ids=[str(i) for i in ids] or None,
             )
         )
         return self._accepted_body(job), True

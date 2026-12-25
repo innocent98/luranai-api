@@ -25,6 +25,7 @@ from app.site_builder.bundle.patch import PatchError, apply_patch
 from app.site_builder.engine.calls import Run
 from app.site_builder.engine.events import emit_reply, section_ready, version_saved
 from app.site_builder.engine.grounding import find_ungrounded_claims
+from app.site_builder.engine.prompts.images import guide_for, with_images
 from app.site_builder.engine.prompts import (
     brief_block,
     edit_system_prompt,
@@ -262,7 +263,7 @@ def edit_messages(
         else "\nFree stock photos: NOT available (no Unsplash or Pixabay key is set up). Do not use stock=."
     )
     return [
-        {"role": "system", "content": edit_system_prompt(), "cache": True},
+        {"role": "system", "content": edit_system_prompt() + guide_for(brief), "cache": True},
         {
             "role": "user",
             "content": f"{brief_block(brief, nonce)}\n\nThe current site:\n{site_text}",
@@ -270,7 +271,10 @@ def edit_messages(
         },
         {
             "role": "user",
-            "content": f"{request_block(message, nonce)}{note}\nMake this change with edit blocks.",
+            "content": with_images(
+                f"{request_block(message, nonce)}{note}\nMake this change with edit blocks.",
+                brief.images,
+            ),
         },
     ]
 
@@ -382,6 +386,7 @@ class _Proposal:
     bundle: Bundle | None
     reply: str
     stock: dict[str, str] = field(default_factory=dict)  # slot -> stock photo search words
+    use: dict[str, int] = field(default_factory=dict)  # slot -> number of an attached picture
 
 
 @dataclass
@@ -413,6 +418,19 @@ def reapply(bundle: Bundle, ops: list[OpSetSlot]) -> Bundle:
 FinishHook = Callable[[Bundle, Bundle, dict[str, str]], Finished]
 
 
+class Placing(Protocol):
+    """What `place` (the owner's attached pictures, `owner_images.place_owner_images`) returns."""
+
+    bundle: Bundle
+    ops: list[OpSetSlot]
+
+    def note(self) -> str: ...
+
+
+# Called with (the bundle the edit produced, slot -> attached picture number) before `finish`.
+PlaceHook = Callable[[Bundle, dict[str, int]], Placing]
+
+
 def _ask(
     run: Run,
     brief: Brief,
@@ -438,7 +456,9 @@ def _ask(
         if applied.bundle is not None:
             claims = new_claims(bundle, applied.bundle, brief)
             if not claims:
-                return _Proposal(applied.patch, applied.bundle, applied.reply, applied.stock)
+                return _Proposal(
+                    applied.patch, applied.bundle, applied.reply, applied.stock, applied.use
+                )
             checked = Checked(claims=claims)
         elif not problems:
             return _Proposal(None, None, applied.reply)  # an answer or a question: nothing to apply
@@ -471,7 +491,7 @@ def _ask(
     claims = new_claims(bundle, again.bundle, brief)
     if claims:
         raise failure_for([], Checked(claims=claims))
-    return _Proposal(again.patch, again.bundle, again.reply, again.stock)
+    return _Proposal(again.patch, again.bundle, again.reply, again.stock, again.use)
 
 
 def _emit_saved(run: Run, patch: Patch, saved: Saved, reply: str) -> None:
@@ -491,10 +511,12 @@ def edit_bundle(
     message: str,
     selected: dict[str, str] | None = None,
     finish: FinishHook | None = None,
+    place: PlaceHook | None = None,
 ) -> EditOutcome:
     """Carry out one chat request against the site in `store`. See the module note for the three ways
     it can end without a model-written change. `finish` (the picture step) runs on the answer before it
-    is saved: it may fill picture slots and add a note to the reply."""
+    is saved: it may fill picture slots and add a note to the reply. `place` runs first and puts the owner's
+    attached pictures into the spaces the answer tied them to."""
     intent = detect_restore_intent(message)
     if intent is not None:
         target = restore_target(intent, store.versions())
@@ -520,20 +542,23 @@ def edit_bundle(
 
     note = " ".join(message.split())[:200]
     summary = proposal.reply[:300] or None
-    finished = finish(bundle, proposal.bundle, proposal.stock) if finish else None
-    to_save = finished.bundle if finished else proposal.bundle
+    placed = place(proposal.bundle, proposal.use) if place and proposal.use else None
+    after = placed.bundle if placed else proposal.bundle
+    finished = finish(bundle, after, proposal.stock) if finish else None
+    to_save = finished.bundle if finished else after
     try:
         saved = store.save(to_save, head_id, note=note, summary=summary)
     except SiteChanged:
         saved = _retry_on_new_head(
             run, brief, store, message, selection, bundle, proposal, note, summary,
-            finished.ops if finished else [],
+            [*(placed.ops if placed else []), *(finished.ops if finished else [])],
         )  # fmt: skip
         if isinstance(saved, tuple):  # the model was asked again on the new head
             saved, proposal = saved
     reply = proposal.reply
-    if finished and finished.note:
-        reply = f"{reply.rstrip()}\n\n{finished.note}" if reply.strip() else finished.note
+    for extra in (placed.note() if placed else "", finished.note if finished else ""):
+        if extra:
+            reply = f"{reply.rstrip()}\n\n{extra}" if reply.strip() else extra
     _emit_saved(run, proposal.patch, saved, reply)
     return EditOutcome("edited", reply, version=saved, patch=proposal.patch, bundle=to_save)
 

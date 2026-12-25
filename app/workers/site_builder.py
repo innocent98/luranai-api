@@ -163,6 +163,23 @@ async def poll_site_orders(ctx: dict) -> dict[str, int]:
     return await asyncio.to_thread(_poll_orders_sync)
 
 
+def _purge_pictures_sync() -> int:
+    from app.site_builder.chat.attachments import purge_orphans
+
+    db = SessionLocal()
+    try:
+        removed = purge_orphans(db)
+        db.commit()
+        return removed
+    finally:
+        db.close()
+
+
+async def purge_unsent_chat_pictures(ctx: dict) -> int:
+    """Daily: delete pictures attached in the chat but never sent with a message."""
+    return await asyncio.to_thread(_purge_pictures_sync)
+
+
 class WorkerSettings:
     functions = [
         run_site_generation,
@@ -179,6 +196,7 @@ class WorkerSettings:
         cron(sweep_site_plan_lapses, minute={3, 13, 23, 33, 43, 53}),
         cron(sweep_site_domains, minute={1, 11, 21, 31, 41, 51}),
         cron(purge_expired_site_entries, hour={2}, minute={17}),
+        cron(purge_unsent_chat_pictures, hour={3}, minute={27}),
         cron(poll_site_orders, minute=set(range(0, 60, 2)), run_at_startup=False),
     ]
     queue_name = settings.SITE_BUILDER_QUEUE_NAME

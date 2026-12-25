@@ -19,6 +19,7 @@ from app.site_builder.engine.calls import Run
 from app.site_builder.engine.fonts import FALLBACK_FONTS, FONT_ALLOW_LIST, canonical_font
 from app.site_builder.engine.playbooks import GENERAL, SITE_TYPES, infer_site_type
 from app.site_builder.engine.prompts import brief_block, new_nonce, request_block
+from app.site_builder.engine.prompts.images import DIRECTION_NOTE, with_images
 from app.site_builder.engine.types import Brief, Direction, GenerationFailed, PagePlan
 from app.site_builder.llm import TASK_DIRECTION, choose
 
@@ -160,11 +161,15 @@ def plan_direction(brief: Brief, run: Run) -> Direction:
                 fonts=", ".join(FONT_ALLOW_LIST),
                 max_pages=MAX_PAGES,
                 site_types=", ".join(SITE_TYPES),
-            ),
+            )
+            + (f"\n{DIRECTION_NOTE}" if brief.images else ""),
         },
         {
             "role": "user",
-            "content": "\n\n".join([brief_block(brief, nonce), request_block(brief.prompt, nonce)]),
+            "content": with_images(
+                "\n\n".join([brief_block(brief, nonce), request_block(brief.prompt, nonce)]),
+                brief.images,
+            ),
         },
     ]
     try:

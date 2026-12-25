@@ -122,7 +122,13 @@ from app.db.models.site import (
     VersionAuthor,
     VersionSource,
 )
-from app.db.models.site_chat import ChatRole, SiteBrief, SiteMessage, SiteThread
+from app.db.models.site_chat import (
+    ChatRole,
+    SiteBrief,
+    SiteChatAttachment,
+    SiteMessage,
+    SiteThread,
+)
 from app.db.models.site_collection import (
     CollectionKind,
     CollectionStatus,
@@ -311,6 +317,7 @@ __all__ = [
     "SiteThread",
     "SiteMessage",
     "SiteBrief",
+    "SiteChatAttachment",
     "ChatRole",
     "SitePendingAssetDeletion",
     "SiteRetiredDomain",

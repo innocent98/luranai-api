@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
+
+if TYPE_CHECKING:
+    from app.site_builder.chat.attachments import ModelImage
 
 Event = dict[str, Any]
 Emit = Callable[[Event], None]
@@ -72,6 +75,9 @@ class Brief:
     project_brief: str = ""
     # The customer's own recent words (this request included): facts they typed count as stated.
     user_messages: list[str] = field(default_factory=list)
+    # Pictures the owner attached to this request (a design to rebuild, or their own photo to place). Never
+    # part of `facts()`: what is written inside a picture is not something the owner stated.
+    images: list[ModelImage] = field(default_factory=list)
 
     def facts(self) -> dict[str, Any]:
         """The structured part, as the model and the grounding gate read it."""

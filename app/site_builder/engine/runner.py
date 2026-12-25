@@ -54,7 +54,7 @@ from app.site_builder.engine.brief import build_brief
 from app.site_builder.engine.build import build_bundle
 from app.site_builder.engine.calls import Run
 from app.site_builder.engine.direction import plan_direction
-from app.site_builder.engine import pictures
+from app.site_builder.engine import owner_images, pictures
 from app.site_builder.engine.edit import Finished, Saved, VersionInfo, edit_bundle
 from app.site_builder.engine.events import CollectingSink, credits_event, safe_emit, version_saved
 from app.site_builder.engine.memory import (
@@ -70,6 +70,9 @@ from app.site_builder.engine.types import (
     Brief,
     GenerationFailed,
 )
+from app.site_builder.chat import attachments as chat_attachments
+from app.db.models.site_chat import ChatRole, SiteChatAttachment, SiteMessage
+from sqlalchemy import select
 from app.site_builder.chat.runner import ChatJob, JobSink
 from app.site_builder.errors import SiteChanged, SiteError
 from app.site_builder.llm import TASK_BUILD, TASK_BUNDLE_EDIT, choose
@@ -263,6 +266,8 @@ def run_chat_job(db: Session, job: ChatJob, sink: JobSink, *, run: Run | None = 
         overrides["selected"] = job.selected
     if job.message_id:
         overrides["message_id"] = str(job.message_id)
+    if job.attachment_ids:
+        overrides["attachment_ids"] = list(job.attachment_ids)
     kind = SiteJobKind.GENERATE if job.kind == "generate" else SiteJobKind.EDIT
     return _run(db, job.job_id, kind, sink, run, None, overrides)
 
@@ -349,6 +354,7 @@ def _run(
         # Everything the work writes is one savepoint: a failure undoes it and leaves the job row alone.
         with db.begin_nested():
             brief = build_brief(db, site, text, thread)
+            brief.images = _load_images(db, tenant_id, request)
             if kind == SiteJobKind.GENERATE:
                 outcome = _generate(db, brief, store, run, job_id)
             else:
@@ -416,11 +422,85 @@ class _Outcome:
     saved: Saved | None = None
 
 
+_QUESTION_CODES = ("no_change", "request_declined")
+
+
+def _uuids(values: Any) -> list[UUID]:
+    out: list[UUID] = []
+    for value in values if isinstance(values, list) else []:
+        ident = _uuid(value)
+        if ident is not None:
+            out.append(ident)
+    return out
+
+
+def _earlier_picture_ids(db: Session, tenant_id: UUID, request: dict[str, Any]) -> list[UUID]:
+    """The pictures of the owner's PREVIOUS message in this thread when the assistant answered it with a
+    question or nothing changed: the owner's reply ("yes, copy it") is about those pictures, and the engine
+    does not replay the conversation, so they come along once more."""
+    thread_id, message_id = _uuid(request.get("thread_id")), _uuid(request.get("message_id"))
+    if thread_id is None:
+        return []
+    stmt = (
+        select(SiteMessage.id, SiteGenerationJob.error_code)
+        .join(SiteGenerationJob, SiteGenerationJob.id == SiteMessage.job_id)
+        .where(
+            SiteMessage.thread_id == thread_id,
+            SiteMessage.tenant_id == tenant_id,
+            SiteMessage.role == ChatRole.USER,
+        )
+        .order_by(SiteMessage.created_at.desc(), SiteMessage.id.desc())
+    )
+    if message_id is not None:
+        stmt = stmt.where(SiteMessage.id != message_id)
+    previous = db.execute(stmt.limit(1)).first()
+    if previous is None or previous.error_code not in _QUESTION_CODES:
+        return []
+    return list(
+        db.execute(
+            select(SiteChatAttachment.id)
+            .where(
+                SiteChatAttachment.message_id == previous.id,
+                SiteChatAttachment.tenant_id == tenant_id,
+            )
+            .order_by(SiteChatAttachment.created_at, SiteChatAttachment.id)
+        ).scalars()
+    )
+
+
+def _load_images(
+    db: Session, tenant_id: UUID, request: dict[str, Any]
+) -> list[chat_attachments.ModelImage]:
+    """The pictures this job gives the model. Never fails the job: a missing or unreadable picture is left
+    out (the model then works from the words alone)."""
+    ids = _uuids(request.get("attachment_ids"))
+    try:
+        earlier = (
+            _earlier_picture_ids(db, tenant_id, request)
+            if settings.SITE_CHAT_IMAGES_ENABLED
+            else []
+        )
+        return chat_attachments.load_for_model(db, tenant_id, ids, earlier=earlier)
+    except Exception:  # noqa: BLE001 - pictures are an addition to the request, not the request
+        logger.exception("could not load the pictures of a site job")
+        return []
+
+
 def _generate(
     db: Session, brief: Brief, store: ServiceStore, run: Run, job_id: UUID | None = None
 ) -> _Outcome:
     direction = plan_direction(brief, run)
     built = build_bundle(brief, direction, run)
+    # The owner's own pictures go into the spaces the model tied them to, before any AI picture is considered.
+    placed = owner_images.place_owner_images(
+        db,
+        tenant_id=store.tenant_id,
+        site_id=store.site_id,
+        bundle=built.bundle,
+        requests=built.use,
+        images=brief.images,
+    )
+    built.bundle = placed.bundle
     # The key pictures are painted before the first save, so the site opens with real pictures; a plan
     # with none, a spent allowance or a provider failure just leaves the slots empty (never fails a build).
     built.bundle, report = pictures.paint_build_pictures(
@@ -434,7 +514,7 @@ def _generate(
         build_job_id=job_id,
     )
     run.pictures = report.detail()
-    reply = _with_note(built.reply, report.note(brief, asked=False))
+    reply = _with_note(_with_note(built.reply, placed.note()), report.note(brief, asked=False))
     head_id, _ = store.head()
     try:
         saved = store.save(
@@ -488,7 +568,17 @@ def _edit(
         note = report.note(brief, asked=pictures.wants_pictures(text) or pictures.wants_stock(text))
         return Finished(painted, note, report.ops)
 
-    outcome = edit_bundle(brief, store, run, text, chosen, finish)
+    def place(after: Bundle, use: dict[str, int]) -> owner_images.Placed:
+        return owner_images.place_owner_images(
+            db,
+            tenant_id=store.tenant_id,
+            site_id=store.site_id,
+            bundle=after,
+            requests=use,
+            images=brief.images,
+        )
+
+    outcome = edit_bundle(brief, store, run, text, chosen, finish, place)
     return _Outcome(outcome.kind, outcome.reply, outcome.version)
 
 

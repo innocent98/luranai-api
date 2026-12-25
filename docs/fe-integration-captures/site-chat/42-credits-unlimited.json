@@ -18,6 +18,16 @@
         "resets_at": "2027-01-01T00:00:00+00:00",
         "subscription_tier": "enterprise",
         "upgrade_tier": null,
+        "chat_images": {
+          "enabled": true,
+          "max_per_message": 4,
+          "max_mb": 5,
+          "types": [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+          ]
+        },
         "ai_images": {
           "enabled": false,
           "limit": null,

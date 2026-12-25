@@ -343,6 +343,11 @@ def main() -> None:
         Image.new("RGB", (width, height), "tan").save(buf, "PNG")
         return buf.getvalue()
 
+    def jpeg(width=1440, height=900) -> bytes:
+        buf = io.BytesIO()
+        Image.new("RGB", (width, height), "lightsteelblue").save(buf, "JPEG", quality=88)
+        return buf.getvalue()
+
     def finish_held() -> None:
         while holding.held:
             play(holding.held.pop(0))
@@ -564,6 +569,182 @@ def main() -> None:
         who=A,
         files={"file": ("notes.txt", b"not a picture", "text/plain")},
     )
+    # --- 5b. pictures the owner attaches to a chat message (Q10) ------------------------------------
+    CHAT_PICS = "The model is not called in this capture (the engine is the scripted stand-in); the API, storage and validation are real."
+    set_runner(ScriptedRunner())
+    chat_up = cap(
+        "62-chat-attachment-upload",
+        "POST",
+        "/api/v1/chat-attachments",
+        who=A,
+        files={"file": ("screenshot.jpg", jpeg(), "image/jpeg")},
+        note="A 1440x900 screenshot. Stored privately in the database (no Cloudinary). " + CHAT_PICS,
+    )
+    pic = data(chat_up)
+    pic2 = data(
+        http.post(
+            "/api/v1/chat-attachments",
+            files={"file": ("logo.png", png(), "image/png")},
+            cookies={"access_token": A[2]},
+        )
+    )
+    cap(
+        "63-chat-attachment-too-large",
+        "POST",
+        "/api/v1/chat-attachments",
+        who=A,
+        files={"file": ("big.jpg", b"\xff\xd8\xff" + b"0" * (6 * 1024 * 1024), "image/jpeg")},
+        note="Over the 5 MB limit (`SITE_CHAT_IMAGE_MAX_MB`); the check runs before the bytes are decoded.",
+    )
+    cap(
+        "64-chat-attachment-unsupported-type",
+        "POST",
+        "/api/v1/chat-attachments",
+        who=A,
+        files={"file": ("drawing.svg", b"<svg xmlns='http://www.w3.org/2000/svg'/>", "image/svg+xml")},
+        note="Judged by the bytes, not the file name or the declared type: SVG, GIF, HTML and PDF are refused.",
+    )
+    cap(
+        "65-chat-attachment-dimensions",
+        "POST",
+        "/api/v1/chat-attachments",
+        who=A,
+        files={"file": ("strip.png", png(7000, 10), "image/png")},
+        note="A valid PNG that is 7000 px wide: over the 6000 px edge limit.",
+    )
+    fetched = http.get(pic["url"], cookies={"access_token": A[2]})
+    (OUT / "66-chat-attachment-content.json").write_text(
+        json.dumps(
+            {
+                "scenario": "66-chat-attachment-content",
+                "note": "The bytes of the picture, read with the session cookie. The body is a JPEG, so it is not printed: "
+                "only the status, the headers and the size are captured. " + CHAT_PICS,
+                "request": {
+                    "method": "GET",
+                    "path": pic["url"],
+                    "headers": {"Cookie": COOKIE_PLACEHOLDER},
+                },
+                "response": {
+                    "status": fetched.status_code,
+                    "body": None,
+                    "content_type": fetched.headers.get("content-type"),
+                    "bytes": len(fetched.content),
+                    "headers": {
+                        k: v
+                        for k, v in fetched.headers.items()
+                        if k.lower()
+                        in (
+                            "cache-control",
+                            "x-content-type-options",
+                            "content-disposition",
+                            "content-security-policy",
+                        )
+                    },
+                },
+            },
+            indent=2,
+        )
+        + "\n"
+    )
+    print(f"{'66-chat-attachment-content':55s} {fetched.status_code}", flush=True)
+    cap(
+        "67-chat-attachment-content-other-tenant",
+        "GET",
+        pic["url"],
+        who=B,
+        note="Another tenant asks for the picture: the same 404 as an id that does not exist.",
+    )
+    sent = cap(
+        "68-send-message-with-pictures",
+        "POST",
+        f"/api/v1/threads/{thread_id}/messages",
+        who=A,
+        json_body={
+            "text": "Build the hero like this screenshot, and put my logo in the header.",
+            "attachment_ids": [pic["id"], pic2["id"]],
+        },
+        headers=idem("pics"),
+        note=SCRIPT + " " + CHAT_PICS,
+    )
+    cap(
+        "69-list-messages-with-pictures",
+        "GET",
+        f"/api/v1/threads/{thread_id}/messages?limit=2",
+        who=A,
+        note="The user's message carries `attachments` (an empty list on every message without pictures).",
+    )
+    cap(
+        "70-chat-attachment-delete-in-use",
+        "DELETE",
+        f"/api/v1/chat-attachments/{pic['id']}",
+        who=A,
+        note="The picture was sent in a message, so it stays.",
+    )
+    cap(
+        "71-send-message-attachment-already-used",
+        "POST",
+        f"/api/v1/threads/{thread_id}/messages",
+        who=A,
+        json_body={"text": "Again.", "attachment_ids": [pic["id"]]},
+        headers=idem("reuse"),
+        note="A picture belongs to one message; upload it again to use it again.",
+    )
+    spare = data(
+        http.post(
+            "/api/v1/chat-attachments",
+            files={"file": ("spare.png", png(), "image/png")},
+            cookies={"access_token": A[2]},
+        )
+    )
+    cap(
+        "72-chat-attachment-delete",
+        "DELETE",
+        f"/api/v1/chat-attachments/{spare['id']}",
+        who=A,
+        note="The thumbnail's remove button: 204, no body.",
+    )
+    cap(
+        "73-chat-attachment-not-found",
+        "DELETE",
+        f"/api/v1/chat-attachments/{spare['id']}",
+        who=A,
+        note="The same id again: it is gone.",
+    )
+    settings.SITE_CHAT_IMAGES_MAX_PER_MESSAGE = 2
+    many = [
+        data(
+            http.post(
+                "/api/v1/chat-attachments",
+                files={"file": (f"m{i}.png", png(), "image/png")},
+                cookies={"access_token": A[2]},
+            )
+        )["id"]
+        for i in range(3)
+    ]
+    cap(
+        "74-send-message-too-many-pictures",
+        "POST",
+        f"/api/v1/threads/{thread_id}/messages",
+        who=A,
+        json_body={"text": "All of these.", "attachment_ids": many},
+        headers=idem("many"),
+        note="The limit was lowered to 2 for this capture (production default 4); three pictures were sent.",
+    )
+    settings.SITE_CHAT_IMAGES_MAX_PER_MESSAGE = 4
+    settings.SITE_CHAT_IMAGES_ENABLED = False
+    cap(
+        "75-chat-images-disabled",
+        "POST",
+        "/api/v1/chat-attachments",
+        who=A,
+        files={"file": ("screenshot.jpg", jpeg(), "image/jpeg")},
+        note="The kill switch (`SITE_CHAT_IMAGES_ENABLED`) is off; `GET /credits` then shows `chat_images.enabled: false`.",
+    )
+    settings.SITE_CHAT_IMAGES_ENABLED = True
+    for pending in (*many,):
+        http.delete(f"/api/v1/chat-attachments/{pending}", cookies={"access_token": A[2]})
+    set_runner(holding)
+
     cap(
         "33-set-slot",
         "PUT",

@@ -466,6 +466,29 @@ def stock_requests(blocks: list[Block]) -> dict[str, str]:
     return out
 
 
+def owner_image_requests(blocks: list[Block]) -> dict[str, int]:
+    """`@@slot id=hero-photo alt="..." use=image-2`: which attached picture the model tied to which picture
+    space, as slot id -> picture number (the last request for a space wins; anything that is not a picture
+    number is ignored)."""
+    out: dict[str, int] = {}
+    for block in blocks:
+        if block.kind != "slot":
+            continue
+        slot_id = block.attrs.get("id", "")
+        number = _use_number(block.attrs.get("use", ""))
+        if slot_id and number:
+            out[slot_id] = number
+    return out
+
+
+_USE_NUMBER = re.compile(r"^(?:image[-_ ]?)?(\d{1,2})$", re.I)
+
+
+def _use_number(raw: str) -> int | None:
+    found = _USE_NUMBER.match((raw or "").strip())
+    return int(found.group(1)) if found else None
+
+
 def keep_filled_slots(
     ops: list[dict[str, Any]], filled: dict[str, dict[str, str]]
 ) -> list[dict[str, Any]]:

@@ -1,0 +1,21 @@
+{
+  "scenario": "63-chat-attachment-too-large",
+  "note": "Over the 5 MB limit (`SITE_CHAT_IMAGE_MAX_MB`); the check runs before the bytes are decoded.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/chat-attachments",
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    },
+    "multipart": {
+      "file": "<big.jpg, image/jpeg, 6291459 bytes>"
+    }
+  },
+  "response": {
+    "status": 413,
+    "body": {
+      "code": "file_too_large",
+      "message": "That picture is too big. The limit is 5 MB."
+    }
+  }
+}

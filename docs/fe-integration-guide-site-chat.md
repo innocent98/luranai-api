@@ -384,6 +384,72 @@ Fixture: `10-create-thread.json`.
 **The first page is the newest messages; inside a page messages are oldest first.** To load earlier history call again
 with `before` = `meta.next_before` until it is `null`.
 
+**Each message now has `attachments`**: `[]` when it carries no pictures, otherwise the objects of `POST /chat-attachments`
+(`id`, `url`, `content_type`, `width`, `height`, `bytes`) in the order they were attached. Show them as thumbnails in the
+user's bubble; `url` needs the session (see `POST /chat-attachments`). Older captures below predate the field.
+
+*Live capture `69-list-messages-with-pictures.json`*
+
+```
+GET /api/v1/threads/85ec1862-b487-4999-938f-ee5eac79bf6d/messages?limit=2
+Cookie: access_token=<placeholder-jwt>
+
+HTTP 200
+{
+  "data": [
+    {
+      "id": "11c531d8-6048-4a12-af9a-a954ea0773df",
+      "thread_id": "85ec1862-b487-4999-938f-ee5eac79bf6d",
+      "role": "user",
+      "text": "Build the hero like this screenshot, and put my logo in the header.",
+      "selected": null,
+      "version_id": "cccfd438-59e1-442c-98b4-92f9a930a13e",
+      "version_no": 4,
+      "job_id": "219d9209-e5a8-4990-98b9-2418fe18482d",
+      "error_code": null,
+      "attachments": [
+        {
+          "id": "8215090b-5c9d-4a02-a3c5-01a46ae8c492",
+          "url": "/api/v1/chat-attachments/8215090b-5c9d-4a02-a3c5-01a46ae8c492/content",
+          "content_type": "image/jpeg",
+          "width": 1440,
+          "height": 900,
+          "bytes": 8224
+        },
+        {
+          "id": "5fee79d3-6be5-4539-8e3c-1639bf4ea846",
+          "url": "/api/v1/chat-attachments/5fee79d3-6be5-4539-8e3c-1639bf4ea846/content",
+          "content_type": "image/jpeg",
+          "width": 640,
+          "height": 360,
+          "bytes": 1908
+        }
+      ],
+      "created_at": "2026-12-25T11:37:06.562704+00:00"
+    },
+    {
+      "id": "7b3235f6-2e6f-4599-88e0-e0420dba5a97",
+      "thread_id": "85ec1862-b487-4999-938f-ee5eac79bf6d",
+      "role": "assistant",
+      "text": "Your website is ready. Tell me what to change.",
+      "selected": null,
+      "version_id": "c57e4080-7cf1-4c85-b593-0893bbb43c20",
+      "version_no": 5,
+      "job_id": "219d9209-e5a8-4990-98b9-2418fe18482d",
+      "error_code": null,
+      "attachments": [],
+      "created_at": "2026-12-25T11:37:06.583565+00:00"
+    }
+  ],
+  "meta": {
+    "next_before": "11c531d8-6048-4a12-af9a-a954ea0773df",
+    "active_job_id": null
+  }
+}
+```
+
+> The user's message carries `attachments` (an empty list on every message without pictures).
+
 *Live capture `11-list-messages.json`*
 
 ```
@@ -486,6 +552,90 @@ starts an edit job. `text` is 1 to 4000 characters. `selected` is optional (`{pa
 `luran:select` message). `base_version_id` is optional but **send it**: it is the `draft_version_id` your screen is
 showing, and if the site moved since (another tab, a restore) the call answers `409 site_changed` instead of editing
 a stale page.
+
+**Pictures (new).** `attachment_ids` (optional, up to `chat_images.max_per_message`, default 4) are ids from
+`POST /chat-attachments`. `text` may then be **empty** (a picture alone is a valid message); with no pictures an empty `text` is
+still `422`. Errors, all flat: `422 too_many_attachments` (`limit`), `422 attachment_already_used` (a picture goes with one
+message; upload again to reuse it), `404 attachment_not_found` (not yours, gone or swept), `403 chat_images_disabled`. The same
+`attachment_ids` works on `POST /projects`. Retrying with the same `Idempotency-Key` and the same pictures is a replay; **the
+same key with different pictures is `409 idempotency_key_reused`**.
+
+What the AI does with them is its reply, not a field: it may say it rebuilt the layout from a screenshot, placed the owner's photo
+in a picture spot, or ask one question ("Should I copy this design, or put this photo on your site?"). If it asks, answer in the
+next message: **the pictures from the message it asked about are shown to it again**, so the owner need not attach them twice.
+Text that appears *inside* a picture is treated as content to look at, never as an instruction.
+
+*Live capture `68-send-message-with-pictures.json`*
+
+```
+POST /api/v1/threads/85ec1862-b487-4999-938f-ee5eac79bf6d/messages
+Cookie: access_token=<placeholder-jwt>
+Idempotency-Key: capture-pics-3d9dc8ac
+{
+  "text": "Build the hero like this screenshot, and put my logo in the header.",
+  "attachment_ids": [
+    "8215090b-5c9d-4a02-a3c5-01a46ae8c492",
+    "5fee79d3-6be5-4539-8e3c-1639bf4ea846"
+  ]
+}
+
+HTTP 202
+{
+  "data": {
+    "job_id": "219d9209-e5a8-4990-98b9-2418fe18482d",
+    "message_id": "11c531d8-6048-4a12-af9a-a954ea0773df"
+  }
+}
+```
+
+> The engine is a scripted stand-in (stream S3 is not built yet); the shape is the contract's. The model is not called in this capture (the engine is the scripted stand-in); the API, storage and validation are real.
+
+*Live capture `74-send-message-too-many-pictures.json`*
+
+```
+POST /api/v1/threads/85ec1862-b487-4999-938f-ee5eac79bf6d/messages
+Cookie: access_token=<placeholder-jwt>
+Idempotency-Key: capture-many-4ce5e383
+{
+  "text": "All of these.",
+  "attachment_ids": [
+    "8104810e-8b2b-48ec-be80-1c63c79a2ab9",
+    "5ec0fff2-562e-44a6-a7a4-1413d31556f1",
+    "a25e90f9-fd15-474b-918f-7dfa7d857975"
+  ]
+}
+
+HTTP 422
+{
+  "code": "too_many_attachments",
+  "message": "You can attach up to 2 pictures to one message.",
+  "limit": 2
+}
+```
+
+> The limit was lowered to 2 for this capture (production default 4); three pictures were sent.
+
+*Live capture `71-send-message-attachment-already-used.json`*
+
+```
+POST /api/v1/threads/85ec1862-b487-4999-938f-ee5eac79bf6d/messages
+Cookie: access_token=<placeholder-jwt>
+Idempotency-Key: capture-reuse-57c06237
+{
+  "text": "Again.",
+  "attachment_ids": [
+    "8215090b-5c9d-4a02-a3c5-01a46ae8c492"
+  ]
+}
+
+HTTP 422
+{
+  "code": "attachment_already_used",
+  "message": "That picture was already sent in a message."
+}
+```
+
+> A picture belongs to one message; upload it again to use it again.
 
 *Live capture `13-send-message.json`*
 
@@ -1362,12 +1512,212 @@ HTTP 402
 Fixtures: `37-generate-image.json`, `38-generate-image-disabled.json`, `39-generate-image-limit.json`,
 `40-generate-image-credits-exhausted.json`.
 
+### POST /api/v1/chat-attachments
+
+*verified live.* Tenant admin. `multipart/form-data` with one `file`. **Attach a picture to a chat message.** The AI then
+*sees* it: a screenshot of a design to copy the layout from, or the owner's own photo, logo or product shot to put on the
+site (it decides from the owner's words, and asks one short question when unclear). Two steps: upload here, then send the
+returned `id` in `attachment_ids` of `POST /projects` or `POST /threads/{id}/messages`. This route needs **no website**
+(`/chat-attachments`, not under `/projects/{site_id}`), so the first prompt on the "new website" screen can carry pictures.
+
+Limits come from `GET /credits` (`chat_images`): read them, never hard-code. Today: JPEG, PNG or WebP, **5 MB at most**, **4
+pictures per message**. Also: a side of **at most 6000 px** (`422 image_too_large_dimensions`), at most **300 kept pictures
+per tenant** (`409 attachment_limit_reached`, with `limit`), and `403 chat_images_disabled` when the owner switched the
+feature off. The server judges the file by its **bytes**, never by its name or `Content-Type`; SVG, GIF, PDF and HTML are
+`415`. Set `accept="image/jpeg,image/png,image/webp"` on the input (iOS converts HEIC).
+
+What is stored is a **cleaned copy**, not your file: re-encoded (a screenshot without transparency becomes a JPEG, so a
+`.png` upload can come back as `content_type: "image/jpeg"`), at most 2000 px a side, with EXIF and GPS removed and the
+rotation applied. Render from the returned `width`/`height`/`content_type`, not from what you sent.
+
+**`url` is a path on the API, not a public link** (note: there is no `https://` host). It works only with the session cookie
+or bearer token of the owner's team, so an `<img src>` pointing at the API origin works when the dashboard sends cookies
+(same-site) and never as a shared link. A picture nobody sent in a message is deleted after **24 hours**.
+
+*Live capture `62-chat-attachment-upload.json`*
+
+```
+POST /api/v1/chat-attachments
+Cookie: access_token=<placeholder-jwt>
+multipart: {"file": "<screenshot.jpg, image/jpeg, 21149 bytes>"}
+
+HTTP 201
+{
+  "data": {
+    "id": "8215090b-5c9d-4a02-a3c5-01a46ae8c492",
+    "url": "/api/v1/chat-attachments/8215090b-5c9d-4a02-a3c5-01a46ae8c492/content",
+    "content_type": "image/jpeg",
+    "width": 1440,
+    "height": 900,
+    "bytes": 8224
+  }
+}
+```
+
+> A 1440x900 screenshot. Stored privately in the database (no Cloudinary). The model is not called in this capture (the engine is the scripted stand-in); the API, storage and validation are real.
+
+*Live capture `63-chat-attachment-too-large.json`*
+
+```
+POST /api/v1/chat-attachments
+Cookie: access_token=<placeholder-jwt>
+multipart: {"file": "<big.jpg, image/jpeg, 6291459 bytes>"}
+
+HTTP 413
+{
+  "code": "file_too_large",
+  "message": "That picture is too big. The limit is 5 MB."
+}
+```
+
+> Over the 5 MB limit (`SITE_CHAT_IMAGE_MAX_MB`); the check runs before the bytes are decoded.
+
+*Live capture `64-chat-attachment-unsupported-type.json`*
+
+```
+POST /api/v1/chat-attachments
+Cookie: access_token=<placeholder-jwt>
+multipart: {"file": "<drawing.svg, image/svg+xml, 41 bytes>"}
+
+HTTP 415
+{
+  "code": "unsupported_media_type",
+  "message": "Attach a JPEG, PNG or WebP picture."
+}
+```
+
+> Judged by the bytes, not the file name or the declared type: SVG, GIF, HTML and PDF are refused.
+
+*Live capture `65-chat-attachment-dimensions.json`*
+
+```
+POST /api/v1/chat-attachments
+Cookie: access_token=<placeholder-jwt>
+multipart: {"file": "<strip.png, image/png, 318 bytes>"}
+
+HTTP 422
+{
+  "code": "image_too_large_dimensions",
+  "message": "That picture is larger than 6000 pixels on a side. Resize it and try again."
+}
+```
+
+> A valid PNG that is 7000 px wide: over the 6000 px edge limit.
+
+*Live capture `75-chat-images-disabled.json`*
+
+```
+POST /api/v1/chat-attachments
+Cookie: access_token=<placeholder-jwt>
+multipart: {"file": "<screenshot.jpg, image/jpeg, 21149 bytes>"}
+
+HTTP 403
+{
+  "code": "chat_images_disabled",
+  "message": "Attaching pictures to a message is switched off for now."
+}
+```
+
+> The kill switch (`SITE_CHAT_IMAGES_ENABLED`) is off; `GET /credits` then shows `chat_images.enabled: false`.
+
+Fixtures: `62-chat-attachment-upload.json`.
+
+### GET /api/v1/chat-attachments/{attachment_id}/content
+
+*verified live.* Any staff role. The picture's bytes (what the message bubble and the composer thumbnail show). Same-tenant only:
+**another tenant's id answers the same `404 attachment_not_found` as an id that does not exist.** The response is
+`image/jpeg`, `image/png` or `image/webp` with `Cache-Control: private, max-age=3600` (cached by the browser only), `nosniff`, and a
+locked-down `Content-Security-Policy`. Do not open it as a top-level page; use it as an image source.
+
+*Live capture `66-chat-attachment-content.json`*
+
+```
+GET /api/v1/chat-attachments/8215090b-5c9d-4a02-a3c5-01a46ae8c492/content
+Cookie: access_token=<placeholder-jwt>
+
+HTTP 200
+Content-Type: image/jpeg
+cache-control: private, max-age=3600
+x-content-type-options: nosniff
+content-disposition: inline
+content-security-policy: default-src 'none'; sandbox
+(body: 8224 bytes of the picture)
+```
+
+> The bytes of the picture, read with the session cookie. The body is a JPEG, so it is not printed: only the status, the headers and the size are captured. The model is not called in this capture (the engine is the scripted stand-in); the API, storage and validation are real.
+
+*Live capture `67-chat-attachment-content-other-tenant.json`*
+
+```
+GET /api/v1/chat-attachments/8215090b-5c9d-4a02-a3c5-01a46ae8c492/content
+Cookie: access_token=<placeholder-jwt>
+
+HTTP 404
+{
+  "code": "attachment_not_found",
+  "message": "That picture was not found."
+}
+```
+
+> Another tenant asks for the picture: the same 404 as an id that does not exist.
+
+### DELETE /api/v1/chat-attachments/{attachment_id}
+
+*verified live.* Tenant admin. The thumbnail's remove button, **for a picture that was not sent yet**: `204`, no body. Once a
+message carries it, it stays: `409 attachment_in_use`.
+
+*Live capture `72-chat-attachment-delete.json`*
+
+```
+DELETE /api/v1/chat-attachments/ee586a07-1b6d-4ef5-91a9-c55526d3e29b
+Cookie: access_token=<placeholder-jwt>
+
+HTTP 204
+```
+
+> The thumbnail's remove button: 204, no body.
+
+*Live capture `73-chat-attachment-not-found.json`*
+
+```
+DELETE /api/v1/chat-attachments/ee586a07-1b6d-4ef5-91a9-c55526d3e29b
+Cookie: access_token=<placeholder-jwt>
+
+HTTP 404
+{
+  "code": "attachment_not_found",
+  "message": "That picture was not found."
+}
+```
+
+> The same id again: it is gone.
+
+*Live capture `70-chat-attachment-delete-in-use.json`*
+
+```
+DELETE /api/v1/chat-attachments/8215090b-5c9d-4a02-a3c5-01a46ae8c492
+Cookie: access_token=<placeholder-jwt>
+
+HTTP 409
+{
+  "code": "attachment_in_use",
+  "message": "That picture was already sent in a message."
+}
+```
+
+> The picture was sent in a message, so it stays.
+
+
 ### GET /api/v1/credits
 
 *verified live.* Any staff role. The meter. A credit is a fixed amount of **measured** model
 cost (`SITE_CREDIT_USD`, set by the owner and changeable), so a full build, a small edit and a picture cost different amounts. `allowance` and `remaining` are **`null` on an
 unlimited plan: never render null as 0**. `ai_images` tells you whether to show the picture button and the plan's
 monthly picture cap (`limit: null` is unlimited).
+
+**`chat_images`** (new) tells the composer whether to show the attach button and what to enforce before the upload:
+`enabled` (hide the button when false), `max_per_message`, `max_mb`, `types` (a list of MIME types; put it in `accept`).
+It is present on every plan. The two older captures `41` and `42` below carry it; the first one shown (from the pictures-on release) predates it.
 
 *Live capture `site-chat-pictures-on/06-credits-after-the-build.json`* (one scripted build that painted four pictures; stand-in model and picture provider, real app)
 
@@ -1442,6 +1792,16 @@ HTTP 200
     "resets_at": "2027-01-01T00:00:00+00:00",
     "subscription_tier": "professional",
     "upgrade_tier": "growth",
+    "chat_images": {
+      "enabled": true,
+      "max_per_message": 4,
+      "max_mb": 5,
+      "types": [
+        "image/jpeg",
+        "image/png",
+        "image/webp"
+      ]
+    },
     "ai_images": {
       "enabled": true,
       "limit": 50,
@@ -1469,6 +1829,16 @@ HTTP 200
     "resets_at": "2027-01-01T00:00:00+00:00",
     "subscription_tier": "enterprise",
     "upgrade_tier": null,
+    "chat_images": {
+      "enabled": true,
+      "max_per_message": 4,
+      "max_mb": 5,
+      "types": [
+        "image/jpeg",
+        "image/png",
+        "image/webp"
+      ]
+    },
     "ai_images": {
       "enabled": false,
       "limit": null,
@@ -1956,6 +2326,11 @@ assistant message with `error_code` set.
     `/` for the home page (the worker's own value is the empty string; the backend turns it into a path).
 13. `summary.errors` and `quality_check.warnings` count what the worker counted; `findings` lists each distinct problem once per
     page, so the list can be shorter. Never show the count as the number of rows.
+14. **`attachments` lives on the message, `attachment_ids` is what you send.** Different names, different directions. A
+    picture's `url` is an **API path** (`/api/v1/chat-attachments/{id}/content`), unlike a site upload's `url`, which is a full
+    Cloudinary link: prepend the API origin and send the session with the request.
+15. `chat_images` on `GET /credits` is a sibling of `ai_images`, not nested in it. A message's `text` is **`""`** (not missing)
+    when it was sent with pictures only.
 
 ## 8. Every error you must handle
 
@@ -1976,10 +2351,16 @@ assistant message with `error_code` set.
 | 409 | `draft_changed` | POST /sites/{id}/publish | | the draft moved while it was being checked: "The site changed while we checked it. Publish again." Do not retry silently |
 | 409 | `upload_limit_reached` | upload | `limit` | "remove a picture you no longer use" |
 | 409 | `idempotency_key_reused` | the three job POSTs | | a client bug: one key per user action |
-| 413 | `file_too_large` | upload | | "10 MB at most" |
-| 415 | `unsupported_media_type` | upload | | "JPEG, PNG or WebP" |
+| 413 | `file_too_large` | upload, POST /chat-attachments | | "10 MB at most" (chat pictures: the `max_mb` of `GET /credits`, 5 today) |
+| 415 | `unsupported_media_type` | upload, POST /chat-attachments | | "JPEG, PNG or WebP" |
+| 403 | `chat_images_disabled` | POST /chat-attachments, POST messages and projects with `attachment_ids` | | hide the attach button when `chat_images.enabled` is false |
+| 404 | `attachment_not_found` | GET/DELETE /chat-attachments/{id}, `attachment_ids` | | the picture is gone (swept after 24 h unsent) or not yours: drop the thumbnail and ask them to attach it again |
+| 409 | `attachment_in_use` | DELETE /chat-attachments/{id} | | the picture was already sent: keep it |
+| 409 | `attachment_limit_reached` | POST /chat-attachments | `limit` | "Too many pictures are waiting. Unsent ones clear themselves after a day" (rare) |
+| 422 | `too_many_attachments` | POST messages, POST projects | `limit` | "You can attach up to N pictures to one message" |
+| 422 | `attachment_already_used` | POST messages, POST projects | | the thumbnail was sent before: re-upload it |
 | 422 | `idempotency_key_required` | the three job POSTs | | a client bug: always send the key |
-| 422 | `image_too_large_dimensions`, `offering_has_no_image` | upload, PUT slot | | say which picture to fix |
+| 422 | `image_too_large_dimensions`, `offering_has_no_image` | upload, POST /chat-attachments, PUT slot | | say which picture to fix |
 | 422 | `qa_blocked` | POST /sites/{id}/publish | `findings`, `summary`, `not_verified` | list the findings with a fix for each; nothing was published |
 | 503 | `qa_unavailable` | POST /sites/{id}/publish | `retryable`, `retry_after_seconds` (and the `Retry-After` header) | "We could not check your site just now. Try again in a minute." Not a problem with the site; keep Publish enabled |
 | 503 | `uploads_unavailable` | upload | | "try again in a moment" |
@@ -2115,6 +2496,16 @@ spec-era `POST /sites/{id}/generate`, `/edit` and `/ops` are replaced by this AP
 13. **Warnings arrive with a success.** After a 200, show `quality_check.findings` next to "Your site is live" (for example
     "A picture spot has no photo yet"; offer "Add a photo"). Show `not_verified` in a "what we did not check" fold-out. When
     `status` is `not_run`, say nothing about a check.
+14. **Attach pictures from the composer, and say what they are for.** Show a paperclip button (hidden when
+    `chat_images.enabled` is false), accept drag and drop and paste from the clipboard, show a thumbnail per picture with a
+    remove button and a progress state, and block Send while an upload runs. Check type and size **before** the upload from
+    `chat_images`, and show our `message` for what the server refuses. Under the composer: "The AI can see pictures: a design
+    to copy, or your own photos and logo to put on the site. Say which."
+15. **Do not promise pixel copies.** A screenshot is a reference for layout, spacing and style rebuilt with Luran's own parts. Text
+    that cannot be read, and names, logos and wording that belong to someone else, are not copied: the AI says so in its reply
+    (it may ask the owner to type the details). Show that reply as-is.
+16. **A picture can cost a little.** The AI reads a screenshot like text: about 1,700 input tokens for a 1440x900 screenshot, well under
+    one credit on top of the build. There is no separate price and no extra counter: it is inside the job's measured cost.
 
 
 ## Builds paint their key pictures (pictures on)
@@ -2387,4 +2778,7 @@ live capture; the basis is given. Re-run the script (see its docstring) to re-de
 | Preview token flow (`52` to `54`) | **LIVE (stand-in)** | real route, gates and signing with a throwaway key on a fake domain; the token is redacted. **Whether the renderer shows the page, and the bridge refresh, are not exercised** (stream S2) |
 | `pages` on the project payload (`07`, `08`, `26`) | **LIVE** | read from the saved head bundle; the scripted engine's two pages |
 | Access: 401, role 403, cross-tenant 404, kill switch (`43` to `47`, `51`) | **LIVE** | cross-tenant: tenant B reads tenant A's ids |
+| Chat pictures: upload, content, delete, `attachments` on messages, `chat_images` in credits, all error rows above (`62` to `75`, `41`, `42`) | **LIVE** | real DB, validation, storage and tenant checks on a local API. The body of `66` is a real JPEG: only its headers are captured |
+| What the AI does with a picture (reads a design, places an owner photo, asks a question) | **NOT EXERCISED live** | needs a model key, and none was available. Unit-tested with a fake model client that asserts the image blocks and prompts (`tests/site_builder/test_chat_image_engine.py`) |
+| Placing the owner's photo on the site (Cloudinary upload of the chat picture) | **NOT EXERCISED live** | Cloudinary is not reachable from the capture run; unit-tested with a stub |
 | Real model output, build duration, a build that fails inside the engine | **NOT EXERCISED** | needs stream S3 |

@@ -1,0 +1,28 @@
+{
+  "name": "62-chat-attachment-upload",
+  "contract_draft": true,
+  "real_capture": false,
+  "method": "POST",
+  "path": "/api/v1/chat-attachments",
+  "status": 201,
+  "model": "Envelope[AttachmentOut]",
+  "request": {
+    "headers": {
+      "Cookie": "access_token=<placeholder-jwt>"
+    },
+    "multipart": {
+      "file": "<binary image/jpeg|png|webp, at most 5 MB>"
+    }
+  },
+  "note": "Private to the tenant. Send `id` in `attachment_ids` of `POST /projects` or `POST /threads/{id}/messages`. `url` is an API path (add the API origin); it needs the session.",
+  "response": {
+    "data": {
+      "id": "0a0a0a0a-0000-4000-8000-0000000000a1",
+      "url": "/api/v1/chat-attachments/0a0a0a0a-0000-4000-8000-0000000000a1/content",
+      "content_type": "image/jpeg",
+      "width": 1440,
+      "height": 900,
+      "bytes": 183204
+    }
+  }
+}
