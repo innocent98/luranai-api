@@ -1254,7 +1254,6 @@ def test_enterprise_usd_checkout_charges_the_offers_custom_plan(pg_client, db_se
     assert (row.tier, row.billing_cycle, row.status) == ("enterprise", "annual", "pending")
     assert (row.amount, row.currency, row.provider) == (75_000, "USD", "flutterwave")
     assert row.billing_meta == {"offer_id": offer["offer_id"], "provider_plan_id": "321"}
-    assert row.paystack_data == row.billing_meta  # non-PII rollback mirror (old code reads it)
     assert row.customer_email == "owner@example.com"
 
 

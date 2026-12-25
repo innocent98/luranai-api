@@ -28,10 +28,10 @@ def _tenant(**over):
 
 def _tx(tenant=None, now=NOW, credit=750, **meta_over):
     if credit is None:
-        return SimpleNamespace(billing_meta=None, paystack_data=None)
+        return SimpleNamespace(billing_meta=None)
     data = credit_metadata(credit, tenant or _tenant(), now)
     data.update(meta_over)
-    return SimpleNamespace(billing_meta=data, paystack_data=None)
+    return SimpleNamespace(billing_meta=data)
 
 
 def test_validity_window_is_one_hour():
@@ -55,7 +55,7 @@ def test_metadata_old_subscription_id_may_be_null():
 
 @pytest.mark.parametrize("data", [None, {}, {"other": 1}, {"upgrade_credit_minor": 0}])
 def test_row_without_a_credit_is_always_valid(data):
-    tx = SimpleNamespace(billing_meta=data, paystack_data=None)
+    tx = SimpleNamespace(billing_meta=data)
     # Even a tenant that has moved on: nothing to guard.
     assert credit_is_valid(tx, _tenant(subscription_status="canceled"), NOW) is True
 
@@ -129,6 +129,6 @@ def test_malformed_guard_fields_fail_closed(override):
 
 @pytest.mark.parametrize("bad", ["750", 7.5, True, -1])
 def test_malformed_credit_amount_fails_closed(bad):
-    tx = SimpleNamespace(billing_meta={**credit_metadata(750, _tenant(), NOW)}, paystack_data=None)
+    tx = SimpleNamespace(billing_meta={**credit_metadata(750, _tenant(), NOW)})
     tx.billing_meta["upgrade_credit_minor"] = bad
     assert credit_is_valid(tx, _tenant(), NOW) is False
