@@ -17,14 +17,14 @@
         "event": "message_delta",
         "data": {
           "type": "message_delta",
-          "text": "Free stock photos are not set up yet: they need a Pexels key that the Luran team has to add. "
+          "text": "Free stock photos from Unsplash or Pixabay are not switched on for Luran yet (the Luran team has to add a key), and I cannot browse Unsplash, Freepik or other sites myself. "
         }
       },
       {
         "event": "message_delta",
         "data": {
           "type": "message_delta",
-          "text": "I can make AI pictures instead, or you can upload your own photos."
+          "text": "I can paint AI pictures for the empty spaces instead: you can still make 46 this month on your plan, or you can upload your own photos; until then an empty space shows designed artwork."
         }
       },
       {
@@ -51,5 +51,5 @@
       }
     ]
   },
-  "note": "STAND-IN: the language model is a scripted answer; the picture provider, the stock photo service and Cloudinary are fakes (the real OpenAI and Pexels calls were not exercised). Everything else is the real app. No Pexels key is configured: the reply says so honestly; no AI picture was spent on the request."
+  "note": "STAND-IN: the language model is a scripted answer; the picture provider, the stock photo service and Cloudinary are fakes (the real OpenAI, Unsplash and Pixabay calls were not exercised). Everything else is the real app. No Unsplash or Pixabay key is configured: the reply says so honestly, says how many AI pictures the plan can still make, and no AI picture was spent on the request."
 }

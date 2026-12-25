@@ -13,13 +13,13 @@
           "source": {
             "kind": "upload",
             "ref": "<uuid>",
-            "url": "https://res.cloudinary.com/example/image/upload/v1/luran/sites/stock-5.jpg",
+            "url": "https://images.unsplash.com/photo-1?ixid=abc1&w=1600&q=80",
             "origin": "stock",
             "credit": {
-              "page_url": "https://www.pexels.com/photo/1/",
-              "provider": "pexels",
+              "page_url": "https://unsplash.com/photos/u1?utm_source=luran&utm_medium=referral",
+              "provider": "unsplash",
               "photographer": "Ada Lens",
-              "photographer_url": "https://www.pexels.com/@ada-lens"
+              "photographer_url": "https://unsplash.com/@ada?utm_source=luran&utm_medium=referral"
             }
           }
         },

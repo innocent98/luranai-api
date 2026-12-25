@@ -17,7 +17,7 @@
         "event": "message_delta",
         "data": {
           "type": "message_delta",
-          "text": "I added 1 free stock photo from Pexels (work one); the photographers are credited."
+          "text": "I added 1 free stock photo from Unsplash (work one); the photographers are credited on the page."
         }
       },
       {
@@ -44,5 +44,5 @@
       }
     ]
   },
-  "note": "STAND-IN: the language model is a scripted answer; the picture provider, the stock photo service and Cloudinary are fakes (the real OpenAI and Pexels calls were not exercised). Everything else is the real app. A free stock photo replaced the AI picture in `work-one`: `kind` stays `upload` in the bundle, `origin` is `stock` and `credit` names the photographer. No credits, no picture allowance."
+  "note": "STAND-IN: the language model is a scripted answer; the picture provider, the stock photo service and Cloudinary are fakes (the real OpenAI, Unsplash and Pixabay calls were not exercised). Everything else is the real app. A free stock photo (Unsplash, hotlinked) replaced the AI picture in `work-one`: `kind` stays `upload` in the bundle, `origin` is `stock` and `credit` names the photographer with the links Unsplash requires. No credits, no picture allowance."
 }

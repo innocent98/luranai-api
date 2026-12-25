@@ -259,7 +259,7 @@ def edit_messages(
     note += (
         '\nFree stock photos: AVAILABLE (use stock="search words" on @@slot).'
         if stock.available()
-        else "\nFree stock photos: NOT available (no Pexels key is set up). Do not use stock=."
+        else "\nFree stock photos: NOT available (no Unsplash or Pixabay key is set up). Do not use stock=."
     )
     return [
         {"role": "system", "content": edit_system_prompt(), "cache": True},

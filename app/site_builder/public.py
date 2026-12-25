@@ -23,7 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.models.api_key import APIKey
-from app.db.models.site import Site, SiteAsset, SiteStatus, SiteVersion
+from app.db.models.site import AssetSource, Site, SiteAsset, SiteStatus, SiteVersion
 from app.db.models.tenant import Tenant, TenantStatus
 from app.core.config import settings
 from app.site_builder import brands, lapse
@@ -211,6 +211,11 @@ def build(
         "widget": _widget(db, site, state, bundle),
         "bound": (bound_data(db, site.tenant_id, spec, site.id, bundle=bundle) if live else None),
     }
+    # Stock photos the page shows, with the photographer credit the provider asks for (Unsplash requires it).
+    # Present only when the page uses one, so the body of every other site is unchanged.
+    credits = photo_credits(db, site, shown.bundle) if is_bundle else []
+    if credits:
+        payload["photoCredits"] = credits
     payload["etag"] = _etag(payload)
     return payload
 
@@ -258,6 +263,62 @@ def resolve_slot_urls(db: Session, site: Site, bundle: dict[str, Any]) -> dict[s
                 slot = {**slot, "source": {**source, "ref": url}}
         resolved.append(slot)
     return {**bundle, "assets": resolved}
+
+
+def photo_credits(db: Session, site: Site, bundle: dict[str, Any]) -> list[dict[str, Any]]:
+    """The photographer credits of the stock photos the bundle shows, one per photographer, in page order, each
+    with the `slots` it appears in. The renderer prints them in a line at the foot of the pages that show
+    those slots ("Photo by X on Unsplash")."""
+    assets = bundle.get("assets")
+    if not isinstance(assets, list):
+        return []
+    order: list[UUID] = []
+    names: dict[UUID, list[str]] = {}
+    for slot in assets:
+        source = slot.get("source") if isinstance(slot, dict) else None
+        if isinstance(source, dict) and source.get("kind") in ("upload", "generated"):
+            try:
+                ident = UUID(str(source.get("ref")))
+            except ValueError:
+                continue
+            if ident not in order:
+                order.append(ident)
+            names.setdefault(ident, []).append(str(slot.get("slot")))
+    if not order:
+        return []
+    rows = {
+        row.id: row.credit
+        for row in db.execute(
+            select(SiteAsset.id, SiteAsset.credit).where(
+                SiteAsset.id.in_(order),
+                SiteAsset.site_id == site.id,
+                SiteAsset.tenant_id == site.tenant_id,
+                SiteAsset.source == AssetSource.STOCK,
+            )
+        ).all()
+    }
+    out: list[dict[str, Any]] = []
+    by_key: dict[tuple[str, str], dict[str, Any]] = {}
+    for ident in order:
+        credit = rows.get(ident)
+        if not isinstance(credit, dict):
+            continue
+        entry: dict[str, Any] = {
+            "provider": str(credit.get("provider") or ""),
+            "photographer": str(credit.get("photographer") or ""),
+            "photographerUrl": str(credit.get("photographer_url") or ""),
+            "pageUrl": str(credit.get("page_url") or ""),
+            "slots": list(names.get(ident, [])),
+        }
+        key = (entry["provider"], entry["photographer"])
+        if not (entry["provider"] and entry["photographer"]):
+            continue
+        if key in by_key:  # one photographer, several photos: one credit that names every slot
+            by_key[key]["slots"].extend(entry["slots"])
+            continue
+        by_key[key] = entry
+        out.append(entry)
+    return out
 
 
 def hosts_body(db: Session, site: Site) -> dict[str, Any]:

@@ -15,7 +15,7 @@
         "result_version_id": "<uuid>",
         "result_version_no": 4,
         "error": null,
-        "duration_ms": 110,
+        "duration_ms": 46,
         "pictures": {
           "stock": [
             "work-one"
@@ -29,9 +29,9 @@
           "left_empty_for_people": []
         },
         "poll_after_ms": null,
-        "created_at": "2026-12-25T08:22:48.838434+00:00",
-        "started_at": "2026-12-25T08:22:50.799466+00:00",
-        "finished_at": "2026-12-25T08:22:50.910004+00:00"
+        "created_at": "2026-12-25T08:45:32.163956+00:00",
+        "started_at": "2026-12-25T08:45:33.096875+00:00",
+        "finished_at": "2026-12-25T08:45:33.142968+00:00"
       }
     }
   }

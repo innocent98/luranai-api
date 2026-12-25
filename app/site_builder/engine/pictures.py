@@ -188,6 +188,12 @@ class PictureReport:
         default_factory=list
     )  # the slot writes, to re-apply on a newer head
     first_pictures: bool = False  # the first AI picture or stock photo of this site
+    ai_left: int | None = (
+        None  # AI pictures this plan can still make now (set when stock was asked for)
+    )
+    stock_providers: str = (
+        ""  # the providers a stock photo came from, for the reply ("Unsplash and Pixabay")
+    )
 
     def attempted(self) -> bool:
         return bool(
@@ -219,6 +225,19 @@ class PictureReport:
             "notice": self.first_pictures,
         }
 
+    def _instead(self) -> str:
+        """What Luran can do instead of the stock photos that were asked for: honest and specific."""
+        if self.ai_left is None:
+            ai = "Luran can paint AI pictures for empty spaces"
+        elif self.ai_left > 0:
+            ai = (
+                f"I can paint AI pictures for the empty spaces instead: you can still make {self.ai_left} "
+                f"this month on your plan"
+            )
+        else:
+            ai = "I can paint AI pictures for empty spaces, but this month's allowance on your plan is used up"
+        return f"{ai}, or you can upload your own photos; until then an empty space shows designed artwork."
+
     def note(self, brief: Brief, *, asked: bool) -> str:
         """The sentences added to the assistant's reply, truthful about what happened. A build or an edit
         that did not ask for pictures mentions only what went wrong or what was made; the stand-in notice is
@@ -231,16 +250,29 @@ class PictureReport:
         if self.stock_slots:
             parts.append(
                 f"I added {len(self.stock_slots)} free stock photo{'s' * (len(self.stock_slots) > 1)} "
-                f"from Pexels ({_names(self.stock_slots)}); the photographers are credited."
+                f"from {self.stock_providers or 'a free photo library'} ({_names(self.stock_slots)}); "
+                "the photographers are credited on the page."
             )
         if self.stock_unavailable:
             parts.append(
-                "Free stock photos are not set up yet: they need a Pexels key that the Luran team has to "
-                "add. I can make AI pictures instead, or you can upload your own photos."
+                "Free stock photos from Unsplash or Pixabay are not switched on for Luran yet (the Luran "
+                "team has to add a key), and I cannot browse Unsplash, Freepik or other sites myself. "
+                + self._instead()
             )
         for slot, code in self.stock_failed.items():
             parts.append(
                 f"I could not add a stock photo for {_name(slot)}: {stock.MESSAGES.get(code, code)}."
+            )
+        if self.stock_failed and not self.stock_slots and not self.stock_unavailable:
+            parts.append(self._instead())
+        if (
+            asked
+            and self.skipped == "stock_asked"
+            and not (self.stock_slots or self.stock_failed or self.stock_unavailable)
+        ):
+            parts.append(
+                "You asked for free stock photos, but I did not add any: tell me which picture space "
+                "(for example the hero) and what it should show, and I will look for a free photo."
             )
         reasons: dict[str, list[str]] = {}
         for slot, code in self.failed.items():
@@ -480,8 +512,10 @@ def paint_build_pictures(
     except Exception:  # noqa: BLE001 - the build is worth more than its pictures
         logger.exception("build pictures for site {} failed", site_id)
         report.skipped = "error"
+        _log_outcome(site_id, report)
         return bundle, report
     report.first_pictures = report.first_pictures and bool(report.slots or report.stock_slots)
+    _log_outcome(site_id, report)
     return patched, report
 
 
@@ -523,9 +557,32 @@ def paint_edit_pictures(
     except Exception:  # noqa: BLE001 - the edit is worth more than its pictures
         logger.exception("edit pictures for site {} failed", site_id)
         report.skipped = "error"
+        _log_outcome(site_id, report)
         return after, report
     report.first_pictures = report.first_pictures and bool(report.slots or report.stock_slots)
+    _log_outcome(site_id, report)
     return patched, report
+
+
+def _log_outcome(site_id: UUID, report: PictureReport) -> None:
+    """One INFO line per picture pass, whatever happened (no secrets): which pictures were made, which failed
+    with which code, and why nothing was tried. A site job runs in the `site_worker` compose service, so the
+    line is in that container's log (staging: `luran_staging_site_worker`), not in the API or the old worker.
+    """
+    logger.info(
+        "site {} {} pictures: ai={} stock={} failed={} stock_failed={} people={} skipped={} "
+        "not_tried={} stock_available={}",
+        site_id,
+        report.mode,
+        report.slots,
+        report.stock_slots,
+        report.failed,
+        report.stock_failed,
+        report.people,
+        report.skipped,
+        report.left,
+        not report.stock_unavailable,
+    )
 
 
 def _first_pictures(db: Session, site_id: UUID) -> bool:
@@ -543,6 +600,26 @@ def _first_pictures(db: Session, site_id: UUID) -> bool:
 
 def _patch(bundle: Bundle, ops: list[OpSetSlot]) -> Bundle:
     return apply_patch(bundle, Patch(base_version=uuid4(), ops=list(ops))) if ops else bundle
+
+
+def _ai_left(
+    db: Session,
+    tenant_id: UUID,
+    entitlements: Entitlements | None,
+    run: Run,
+    build_job_id: UUID | None,
+) -> int | None:
+    """How many more AI pictures this plan can make now (None when it cannot be told). For the reply."""
+    try:
+        entitlements = entitlements or get_entitlements_for_tenant_id(db, tenant_id)
+        if entitlements is None:
+            return 0
+        return affordable(
+            db, tenant_id, entitlements, run.usd, 100, _own_reservation(db, build_job_id)
+        )
+    except Exception:  # noqa: BLE001 - the count is only for the reply
+        logger.exception("could not count the AI pictures left for tenant {}", tenant_id)
+        return None
 
 
 def _stock_fill(
@@ -577,6 +654,7 @@ def _stock_fill(
         return bundle
     results = _fetch_stock(tenant_id, site_id, todo)
     ops: list[OpSetSlot] = []
+    providers: list[str] = []
     for slot, outcome in results:
         if isinstance(outcome, str):
             report.stock_failed[slot.slot] = outcome
@@ -607,6 +685,10 @@ def _stock_fill(
             )
         )
         report.stock_slots.append(slot.slot)
+        name = stock.PROVIDER_NAMES.get(photo.provider, photo.provider)
+        if name not in providers:
+            providers.append(name)
+    report.stock_providers = " and ".join(providers)
     if not ops:
         return bundle
     try:
@@ -661,6 +743,20 @@ def _fetch_stock(
             return slot, stock.PROVIDER_ERROR
         with lock:
             used.add(photo.external_id)
+        if photo.url:
+            # Hotlinked (Unsplash's API rules): nothing is copied, the provider is told the photo was chosen.
+            try:
+                client.track(photo)
+            except Exception:  # noqa: BLE001 - tracking is best effort
+                logger.warning("stock photo tracking for slot {} failed", slot.slot)
+            info = {"url": photo.url, "width": photo.width, "height": photo.height}
+            logger.info(
+                "stock photo for slot {}: {} {} hotlinked",
+                slot.slot,
+                photo.provider,
+                photo.external_id,
+            )
+            return slot, (photo, info)
         try:
             info, error = cloudinary_manager.upload_site_image(
                 photo.data, tenant_id, site_id, kind="stock"
@@ -671,6 +767,9 @@ def _fetch_stock(
         if info is None or not info.get("url"):
             logger.warning("stock photo for slot {} not stored: {}", slot.slot, error)
             return slot, stock.UPLOAD_FAILED
+        logger.info(
+            "stock photo for slot {}: {} {} stored", slot.slot, photo.provider, photo.external_id
+        )
         return slot, (photo, info)
 
     with ThreadPoolExecutor(max_workers=min(3, len(todo)), thread_name_prefix="site-stock") as pool:
@@ -703,6 +802,10 @@ def _paint(
     # chose the free route; the reply offers AI pictures when stock was not possible.
     if asked_stock:
         report.skipped = "stock_asked"
+        if settings.SITE_AI_IMAGES_ENABLED and settings.SITE_AI_IMAGE_PROVIDER == "openai":
+            report.ai_left = _ai_left(db, tenant_id, entitlements, run, build_job_id)
+        else:
+            report.ai_left = 0
         return bundle
     if not settings.SITE_AI_IMAGES_ENABLED:
         report.skipped = "disabled"
@@ -807,16 +910,6 @@ def _paint(
     if not assets and lost and not report.skipped:
         report.skipped = "provider_failed"
     db.flush()
-    logger.info(
-        "site {} {} pictures: made={} lost={} cost_usd={} slots={} failures={}",
-        site_id,
-        mode,
-        report.made,
-        len(lost),
-        report.cost_usd,
-        report.slots,
-        report.failed,
-    )
     return patched
 
 

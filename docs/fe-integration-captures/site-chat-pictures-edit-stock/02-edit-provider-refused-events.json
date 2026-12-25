@@ -51,5 +51,5 @@
       }
     ]
   },
-  "note": "STAND-IN: the language model is a scripted answer; the picture provider, the stock photo service and Cloudinary are fakes (the real OpenAI and Pexels calls were not exercised). Everything else is the real app. The provider refused (an unverified account): the edit saved, no picture was made, and the reply and `pictures.failed` say why."
+  "note": "STAND-IN: the language model is a scripted answer; the picture provider, the stock photo service and Cloudinary are fakes (the real OpenAI, Unsplash and Pixabay calls were not exercised). Everything else is the real app. The provider refused (an unverified account): the edit saved, no picture was made, and the reply and `pictures.failed` say why."
 }

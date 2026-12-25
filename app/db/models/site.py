@@ -118,7 +118,7 @@ class AssetSource(str, enum.Enum):
     OFFERING = "offering"
     ILLUSTRATION = "illustration"
     GENERATED = "generated"  # an AI picture (chat-first builder)
-    STOCK = "stock"  # a free stock photo (Pexels), with the photographer's credit in `credit`
+    STOCK = "stock"  # a free stock photo (Unsplash hotlinked, or Pixabay stored by us), with the photographer's credit in `credit`
 
 
 class ReportReason(str, enum.Enum):

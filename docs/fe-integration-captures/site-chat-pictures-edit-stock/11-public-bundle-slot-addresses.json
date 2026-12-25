@@ -12,7 +12,7 @@
             "alt": "A studio desk",
             "slot": "work-one",
             "source": {
-              "ref": "https://res.cloudinary.com/example/image/upload/v1/luran/sites/stock-5.jpg",
+              "ref": "https://images.unsplash.com/photo-1?ixid=abc1&w=1600&q=80",
               "kind": "upload"
             }
           },
@@ -41,8 +41,19 @@
             }
           }
         ]
-      }
+      },
+      "photoCredits": [
+        {
+          "provider": "unsplash",
+          "photographer": "Ada Lens",
+          "photographerUrl": "https://unsplash.com/@ada?utm_source=luran&utm_medium=referral",
+          "pageUrl": "https://unsplash.com/photos/u1?utm_source=luran&utm_medium=referral",
+          "slots": [
+            "work-one"
+          ]
+        }
+      ]
     }
   },
-  "note": "The renderer receives picture ADDRESSES in `source.ref`; the stored bundle (and `GET .../slots`) keep the asset id."
+  "note": "The renderer receives picture ADDRESSES in `source.ref` (an Unsplash photo is the hotlinked images.unsplash.com address) and, when the page shows a stock photo, `photoCredits` to print as a credit line; the stored bundle (and `GET .../slots`) keep the asset id."
 }

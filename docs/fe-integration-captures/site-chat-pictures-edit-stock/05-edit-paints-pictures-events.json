@@ -51,5 +51,5 @@
       }
     ]
   },
-  "note": "STAND-IN: the language model is a scripted answer; the picture provider, the stock photo service and Cloudinary are fakes (the real OpenAI and Pexels calls were not exercised). Everything else is the real app. The empty slots were painted (`generated`), the reply says so, and the stand-in note is said once."
+  "note": "STAND-IN: the language model is a scripted answer; the picture provider, the stock photo service and Cloudinary are fakes (the real OpenAI, Unsplash and Pixabay calls were not exercised). Everything else is the real app. The empty slots were painted (`generated`), the reply says so, and the stand-in note is said once."
 }

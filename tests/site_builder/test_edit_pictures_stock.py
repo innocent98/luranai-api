@@ -46,8 +46,11 @@ class FakeImages:
 
 
 class FakeStock:
+    """A Pixabay-like provider: the photo comes as bytes that Luran stores itself."""
+
     def __init__(self, fail: str | None = None) -> None:
         self.queries: list[str] = []
+        self.tracked: list[str] = []
         self.fail = fail
 
     def find(self, query: str, exclude: frozenset[str] = frozenset()) -> stock.StockPhoto:
@@ -57,11 +60,33 @@ class FakeStock:
         n = len(self.queries)
         return stock.StockPhoto(
             data=b"stock-bytes",
-            provider="pexels",
+            provider="pixabay",
             external_id=f"p{n}",
             photographer="Ada Lens",
-            photographer_url="https://www.pexels.com/@ada-lens",
-            page_url=f"https://www.pexels.com/photo/{n}/",
+            photographer_url="https://pixabay.com/users/ada-lens-1/",
+            page_url=f"https://pixabay.com/photos/{n}/",
+        )
+
+    def track(self, photo: stock.StockPhoto) -> None:
+        self.tracked.append(photo.external_id)
+
+
+class FakeUnsplash(FakeStock):
+    """An Unsplash-like provider: the photo is hotlinked, so no bytes and a download to track."""
+
+    def find(self, query: str, exclude: frozenset[str] = frozenset()) -> stock.StockPhoto:
+        self.queries.append(query)
+        n = len(self.queries)
+        return stock.StockPhoto(
+            url=f"https://images.unsplash.com/photo-{n}?ixid=abc{n}&w=1600&q=80",
+            provider="unsplash",
+            external_id=f"u{n}",
+            photographer="Ada Lens",
+            photographer_url="https://unsplash.com/@ada?utm_source=luran&utm_medium=referral",
+            page_url=f"https://unsplash.com/photos/u{n}?utm_source=luran&utm_medium=referral",
+            width=4000,
+            height=2500,
+            track_url=f"https://api.unsplash.com/photos/u{n}/download",
         )
 
 
@@ -362,38 +387,130 @@ def test_a_stock_photo_fills_the_slot_and_costs_nothing(db_session, world, ai, s
     asset = db_session.get(SiteAsset, slot.source.ref)
     assert asset.source == AssetSource.STOCK
     assert asset.credit == {
-        "provider": "pexels",
+        "provider": "pixabay",
         "photographer": "Ada Lens",
-        "photographer_url": "https://www.pexels.com/@ada-lens",
-        "page_url": "https://www.pexels.com/photo/1/",
+        "photographer_url": "https://pixabay.com/users/ada-lens-1/",
+        "page_url": "https://pixabay.com/photos/1/",
     }
     assert uploads[0]["kind"] == "stock" and uploads[0]["data"] == b"stock-bytes"
-    assert "I added 1 free stock photo from Pexels (work one)" in sink.text()
+    assert "I added 1 free stock photo from Pixabay (work one)" in sink.text()
     assert job.request["pictures"]["stock"] == ["work-one"]
 
 
-def test_without_a_pexels_key_the_reply_says_so_and_nothing_is_spent(
+def test_without_a_stock_key_the_reply_says_so_and_nothing_is_spent(
     db_session, world, ai, monkeypatch
 ):
     tenant, site = world
     seed_head(db_session, tenant, site)
     monkeypatch.setattr(settings, "SITE_STOCK_PHOTOS_ENABLED", True)
-    monkeypatch.setattr(settings, "PEXELS_API_KEY", None)
+    monkeypatch.setattr(settings, "UNSPLASH_ACCESS_KEY", None)
+    monkeypatch.setattr(settings, "PIXABAY_API_KEY", " ")
     stock.set_stock_client(None)
     assert stock.available() is False
     job, out, sink = do_edit(
         db_session,
         tenant,
         site,
-        "add free unsplash images",
+        "add free unsplash or freepik images",
         '@@slot id=work-one alt="A desk"',
         reply="I can't use Unsplash.",
     )
+    text = sink.text()
     assert out.status == "succeeded"
-    assert "need a Pexels key that the Luran team has to add" in sink.text()
-    assert "upload your own" in sink.text()
-    assert ai.prompts == [] and image_rows(db_session, tenant) == []
+    assert "Unsplash or Pixabay are not switched on for Luran yet" in text
+    assert "cannot browse Unsplash, Freepik or other sites" in text
+    assert "you can still make" in text and "AI pictures" in text  # the count left on the plan
+    assert "upload your own photos" in text and "designed artwork" in text
+    assert (
+        ai.prompts == [] and image_rows(db_session, tenant) == []
+    )  # nothing spent on a wish for free photos
     assert job.request["pictures"]["stock_available"] is False
+
+
+def test_an_unsplash_photo_is_hotlinked_tracked_and_credited(db_session, world, ai, monkeypatch):
+    tenant, site = world
+    seed_head(db_session, tenant, site)
+    monkeypatch.setattr(settings, "SITE_STOCK_PHOTOS_ENABLED", True)
+    fake = FakeUnsplash()
+    stock.set_stock_client(fake)
+    try:
+        job, out, sink = do_edit(
+            db_session,
+            tenant,
+            site,
+            "a free unsplash photo for the first work image",
+            '@@slot id=work-one alt="A studio desk" stock="photographer studio desk"',
+        )
+    finally:
+        stock.set_stock_client(None)
+    assert out.status == "succeeded"
+    assert fake.tracked == ["u1"]  # Unsplash's download tracking, once, when the photo was chosen
+    slot = next(s for s in head(db_session, site).assets if s.slot == "work-one")
+    asset = db_session.get(SiteAsset, slot.source.ref)
+    assert asset.source == AssetSource.STOCK and asset.cloudinary_public_id is None
+    assert asset.url.startswith("https://images.unsplash.com/") and "ixid=" in asset.url
+    assert (
+        asset.credit["provider"] == "unsplash"
+        and "utm_source=luran" in asset.credit["photographer_url"]
+    )
+    assert "from Unsplash (work one); the photographers are credited on the page" in sink.text()
+    assert ai.prompts == []
+    # the visitor's page gets the credit line the provider requires, and the slot is an address
+    body = public.build(db_session, site, "tobi.sites.test", version=versions(db_session, site)[-1])
+    assert body["photoCredits"] == credits_expected(asset)
+    shown = next(a for a in body["bundle"]["assets"] if a["slot"] == "work-one")
+    assert shown["source"]["ref"] == asset.url
+    plain = public.build(db_session, site, "tobi.sites.test", version=versions(db_session, site)[0])
+    assert "photoCredits" not in plain  # a site without stock photos has the body it always had
+    credits = public.photo_credits(db_session, site, head(db_session, site).model_dump(mode="json"))
+    assert credits == [
+        {
+            "provider": "unsplash",
+            "photographer": "Ada Lens",
+            "photographerUrl": asset.credit["photographer_url"],
+            "pageUrl": asset.credit["page_url"],
+            "slots": ["work-one"],
+        }
+    ]
+
+
+def credits_expected(asset):
+    return [
+        {
+            "provider": "unsplash",
+            "photographer": "Ada Lens",
+            "photographerUrl": asset.credit["photographer_url"],
+            "pageUrl": asset.credit["page_url"],
+            "slots": ["work-one"],
+        }
+    ]
+
+
+def test_every_picture_pass_logs_one_info_line_with_its_outcome(db_session, world, ai):
+    from loguru import logger
+
+    lines: list[str] = []
+    sink_id = logger.add(lambda m: lines.append(str(m)), level="INFO", format="{message}")
+    try:
+        tenant, site = world
+        seed_head(db_session, tenant, site)
+        target = head(db_session, site).pages[0].sections[0].id
+        do_edit(
+            db_session,
+            tenant,
+            site,
+            "make the headline friendlier",
+            f"@@replace id={target}",
+            "<h1>Hi</h1>",
+        )
+    finally:
+        logger.remove(sink_id)
+    picture_lines = [line for line in lines if " pictures: " in line]
+    assert picture_lines and "mode" not in picture_lines[0]
+    assert (
+        "edit pictures: ai=[] stock=[] failed={}" in picture_lines[-1]
+        and "skipped=" in picture_lines[-1]
+    )
 
 
 def test_stock_photos_never_replace_an_owner_photo_or_fill_a_person_slot(
@@ -427,12 +544,13 @@ def test_a_stock_failure_is_named_and_the_edit_stands(db_session, world, stock_o
     assert job.request["pictures"]["failed"][0]["code"] == "no_results"
 
 
-def test_the_edit_prompt_tells_the_model_whether_stock_is_available(stock_on):
+def test_the_edit_prompt_tells_the_model_whether_stock_is_available(stock_on, monkeypatch):
     bundle = corpus("portfolio-developer")
     text = edit_messages(brief(), bundle, "add photos", None)[-1]["content"]
     assert "Free stock photos: AVAILABLE" in text
     stock.set_stock_client(None)
-    settings.PEXELS_API_KEY = None
+    monkeypatch.setattr(settings, "UNSPLASH_ACCESS_KEY", None)
+    monkeypatch.setattr(settings, "PIXABAY_API_KEY", None)
     assert (
         "Free stock photos: NOT available"
         in edit_messages(brief(), bundle, "x", None)[-1]["content"]
@@ -454,82 +572,187 @@ def test_the_directive_helpers():
     )
 
 
-# --- the Pexels client (no network: httpx's mock transport) --------------------------------------------
+# --- the provider clients (no network: httpx's mock transport) ---------------------------------------------
 
 
 REAL_CLIENT = httpx.Client
 
 
-REAL_CLIENT = httpx.Client
-
-
-def pexels_client(monkeypatch, handler):
-    monkeypatch.setattr(settings, "PEXELS_API_KEY", "test-key-placeholder")
+def mocked(monkeypatch, handler):
     monkeypatch.setattr(
         stock.httpx,
         "Client",
         lambda **kw: REAL_CLIENT(transport=httpx.MockTransport(handler), **kw),
     )
-    return stock.PexelsClient()
 
 
-PHOTOS = {
-    "photos": [
-        {"id": 1, "width": 600, "height": 400, "url": "https://www.pexels.com/photo/1/",
-         "photographer": "Small", "photographer_url": "https://www.pexels.com/@small",
-         "src": {"large2x": "https://images.pexels.com/photos/1/small.jpg"}},
-        {"id": 2, "width": 4000, "height": 2500, "url": "https://www.pexels.com/photo/2/",
-         "photographer": "Big One", "photographer_url": "https://www.pexels.com/@big",
-         "alt": "A desk", "src": {"large2x": "https://images.pexels.com/photos/2/big.jpg"}},
-    ]
-}  # fmt: skip
+def unsplash_result(n, *, width=4000, raw=None, user="Big One"):
+    return {
+        "id": f"u{n}",
+        "width": width,
+        "height": 2500,
+        "alt_description": "A desk",
+        "urls": {"raw": raw or f"https://images.unsplash.com/photo-{n}?ixid=abc{n}&ixlib=rb-4.1.0"},
+        "links": {
+            "html": f"https://unsplash.com/photos/u{n}",
+            "download_location": f"https://api.unsplash.com/photos/u{n}/download?ixid=abc{n}",
+        },
+        "user": {"name": user, "links": {"html": "https://unsplash.com/@big"}},
+    }
 
 
-def test_pexels_search_download_and_credit(monkeypatch):
-    seen = {}
+def test_unsplash_search_hotlink_credit_and_tracking(monkeypatch):
+    seen: dict = {"calls": []}
 
     def handler(request: httpx.Request) -> httpx.Response:
-        if request.url.host == "api.pexels.com":
+        seen["calls"].append(request.url.host)
+        if request.url.path == "/search/photos":
             seen["auth"] = request.headers["authorization"]
             seen["params"] = dict(request.url.params)
-            return httpx.Response(200, json=PHOTOS)
-        assert request.url.host == "images.pexels.com"
-        return httpx.Response(200, content=b"photo-bytes")
+            return httpx.Response(
+                200, json={"results": [unsplash_result(1, width=600), unsplash_result(2)]}
+            )
+        seen["tracked"] = str(request.url)
+        return httpx.Response(200, json={"url": "x"})
 
-    photo = pexels_client(monkeypatch, handler).find("a desk")
-    assert seen["auth"] == "test-key-placeholder" and seen["params"]["orientation"] == "landscape"
-    assert photo.external_id == "2"  # the narrow one is skipped
-    assert photo.data == b"photo-bytes" and photo.photographer == "Big One"
-    assert photo.page_url == "https://www.pexels.com/photo/2/" and photo.provider == "pexels"
-    again = pexels_client(monkeypatch, handler).find("a desk", frozenset({"2"}))
-    assert again.external_id == "1"
+    mocked(monkeypatch, handler)
+    client = stock.UnsplashClient("test-access-placeholder")
+    photo = client.find("a desk")
+    assert seen["auth"] == "Client-ID test-access-placeholder"
+    assert seen["params"]["orientation"] == "landscape" and seen["params"]["query"] == "a desk"
+    assert photo.external_id == "u2"  # the narrow one is tried last
+    assert photo.data is None and photo.url.startswith("https://images.unsplash.com/photo-2?")
+    assert "ixid=abc2" in photo.url and photo.url.endswith("&w=1600&q=80")
+    assert photo.photographer == "Big One" and photo.provider == "unsplash"
+    assert (
+        photo.photographer_url == "https://unsplash.com/@big?utm_source=luran&utm_medium=referral"
+    )
+    assert photo.page_url == "https://unsplash.com/photos/u2?utm_source=luran&utm_medium=referral"
+    assert seen["calls"] == [
+        "api.unsplash.com"
+    ]  # finding a photo copies nothing from images.unsplash.com
+    client.track(photo)
+    assert seen["tracked"] == "https://api.unsplash.com/photos/u2/download?ixid=abc2"
+    again = client.find("a desk", frozenset({"u2"}))
+    assert again.external_id == "u1"
+
+
+def test_an_unsplash_address_that_does_not_fit_a_slot_drops_ixlib_or_is_skipped():
+    raw = "https://images.unsplash.com/photo-1?ixid=" + "x" * 140 + "&ixlib=rb-4.1.0"
+    url = stock.hotlink(raw)
+    assert (
+        url is not None
+        and "ixlib" not in url
+        and "ixid=" in url
+        and len(url) <= stock.MAX_URL_CHARS
+    )
+    assert stock.hotlink("https://images.unsplash.com/photo-1?ixid=" + "x" * 300) is None
+    assert (
+        stock.hotlink("https://images.unsplash.com/photo-1?ixlib=rb-4.1.0") is None
+    )  # no ixid: not ours to use
 
 
 @pytest.mark.parametrize(
     ("status", "code"),
     [(429, stock.RATE_LIMITED), (401, stock.PROVIDER_AUTH), (500, stock.PROVIDER_ERROR)],
 )
-def test_pexels_errors_are_told_apart(monkeypatch, status, code):
-    with pytest.raises(stock.StockError) as err:
-        pexels_client(monkeypatch, lambda r: httpx.Response(status)).find("x")
-    assert err.value.code == code
+def test_provider_errors_are_told_apart(monkeypatch, status, code):
+    mocked(monkeypatch, lambda r: httpx.Response(status))
+    for client in (stock.UnsplashClient("k"), stock.PixabayClient("k")):
+        with pytest.raises(stock.StockError) as err:
+            client.find("x")
+        assert err.value.code == code
 
 
-def test_pexels_no_results_and_untrusted_hosts(monkeypatch):
+def test_unsplash_no_results_and_untrusted_hosts(monkeypatch):
+    mocked(monkeypatch, lambda r: httpx.Response(200, json={"results": []}))
     with pytest.raises(stock.StockError) as err:
-        pexels_client(monkeypatch, lambda r: httpx.Response(200, json={"photos": []})).find("x")
+        stock.UnsplashClient("k").find("x")
     assert err.value.code == stock.NO_RESULTS
-    evil = {"photos": [{**PHOTOS["photos"][1], "src": {"large2x": "https://evil.test/x.jpg"}}]}
+    evil = unsplash_result(1, raw="https://evil.test/photo-1?ixid=a")
+    mocked(monkeypatch, lambda r: httpx.Response(200, json={"results": [evil]}))
     with pytest.raises(stock.StockError) as err:
-        pexels_client(monkeypatch, lambda r: httpx.Response(200, json=evil)).find("x")
+        stock.UnsplashClient("k").find("x")
+    assert err.value.code == stock.NO_RESULTS  # an address off images.unsplash.com is never used
+
+
+PIXABAY_HITS = {
+    "hits": [
+        {"id": 7, "pageURL": "https://pixabay.com/photos/desk-7/", "tags": "desk, office",
+         "largeImageURL": "https://pixabay.com/get/abc_1280.jpg", "user": "Pix Er", "user_id": 99,
+         "imageWidth": 4000, "imageHeight": 2500},
+        {"id": 8, "pageURL": "https://pixabay.com/photos/desk-8/", "tags": "desk",
+         "largeImageURL": "https://cdn.pixabay.com/photo/8_1280.jpg", "user": "Two", "user_id": 5,
+         "imageWidth": 3000, "imageHeight": 2000},
+    ]
+}  # fmt: skip
+
+
+def test_pixabay_search_is_cached_for_a_day_and_the_photo_is_downloaded(monkeypatch):
+    calls: list[tuple[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append((request.url.host, request.url.path))
+        if request.url.path == "/api/":
+            assert request.url.params["key"] == "test-pixabay-placeholder"
+            assert request.url.params["orientation"] == "horizontal"
+            return httpx.Response(200, json=PIXABAY_HITS)
+        return httpx.Response(200, content=b"photo-bytes")
+
+    mocked(monkeypatch, handler)
+    client = stock.PixabayClient("test-pixabay-placeholder")
+    photo = client.find("A  Desk")
+    assert photo.external_id == "7" and photo.data == b"photo-bytes" and photo.url is None
+    assert photo.photographer == "Pix Er" and photo.page_url == "https://pixabay.com/photos/desk-7/"
+    assert photo.photographer_url == "https://pixabay.com/users/Pix%20Er-99/"
+    again = client.find("a desk", frozenset({"7"}))  # the same words: the search is not repeated
+    assert again.external_id == "8"
+    assert calls.count(("pixabay.com", "/api/")) == 1
+    assert calls.count(("pixabay.com", "/get/abc_1280.jpg")) == 1
+    assert calls.count(("cdn.pixabay.com", "/photo/8_1280.jpg")) == 1
+
+
+def test_pixabay_never_downloads_from_another_host(monkeypatch):
+    evil = {"hits": [{**PIXABAY_HITS["hits"][0], "largeImageURL": "https://evil.test/x.jpg"}]}
+    mocked(monkeypatch, lambda r: httpx.Response(200, json=evil))
+    with pytest.raises(stock.StockError) as err:
+        stock.PixabayClient("k").find("x")
     assert err.value.code == stock.PROVIDER_ERROR
 
 
-def test_no_key_is_not_configured(monkeypatch):
-    monkeypatch.setattr(settings, "PEXELS_API_KEY", " ")
+def test_the_chain_tries_unsplash_then_pixabay_and_routes_tracking(monkeypatch):
+    monkeypatch.setattr(settings, "SITE_STOCK_PHOTOS_ENABLED", True)
+    monkeypatch.setattr(settings, "UNSPLASH_ACCESS_KEY", "u-placeholder")
+    monkeypatch.setattr(settings, "PIXABAY_API_KEY", "p-placeholder")
+    stock.set_stock_client(None)
+    assert stock.available() is True
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "api.unsplash.com":
+            return httpx.Response(200, json={"results": []})  # Unsplash has nothing
+        if request.url.path == "/api/":
+            return httpx.Response(200, json=PIXABAY_HITS)
+        return httpx.Response(200, content=b"photo-bytes")
+
+    mocked(monkeypatch, handler)
+    photo = stock.get_stock_client().find("a desk")
+    assert photo.provider == "pixabay"
+    only_pixabay = stock.ChainClient({"pixabay": stock.PixabayClient("k")})
+    only_pixabay.track(photo)  # a no-op, never an error
+
+
+def test_no_key_means_not_available_and_the_switch_turns_stock_off(monkeypatch):
+    monkeypatch.setattr(settings, "UNSPLASH_ACCESS_KEY", "  ")
+    monkeypatch.setattr(settings, "PIXABAY_API_KEY", None)
+    stock.set_stock_client(None)
+    assert stock.available() is False
     with pytest.raises(stock.StockError) as err:
-        stock.PexelsClient().find("x")
+        stock.get_stock_client()
     assert err.value.code == stock.NOT_CONFIGURED
+    monkeypatch.setattr(settings, "UNSPLASH_ACCESS_KEY", "u-placeholder")
+    assert stock.available() is True
+    monkeypatch.setattr(settings, "SITE_STOCK_PHOTOS_ENABLED", False)
+    assert stock.available() is False
 
 
 # --- OpenAI errors name their cause ---------------------------------------------------------------------
@@ -584,7 +807,7 @@ def test_the_public_bundle_carries_picture_addresses_not_asset_ids(db_session, w
         tenant_id=tenant.id,
         source=AssetSource.STOCK,
         url="https://res.cloudinary.com/example/image/upload/s.jpg",
-        credit={"provider": "pexels"},
+        credit={"provider": "unsplash", "photographer": "Ada"},
     )
     db_session.add(asset)
     db_session.flush()

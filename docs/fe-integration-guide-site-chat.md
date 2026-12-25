@@ -2165,7 +2165,7 @@ drawn by the renderer as **designed gradient artwork**, not a grey box. The QA g
 
 ## Edits paint pictures, free stock photos, visible failures (Q8)
 
-*verified live (stand-in model, picture provider, stock service and storage; the real OpenAI and Pexels calls were not exercised).*
+*verified live (stand-in model, picture provider, stock service and storage; the real OpenAI, Unsplash and Pixabay calls were not exercised).*
 Captures: `docs/fe-integration-captures/site-chat-pictures-edit-stock/` (`01` to `14`), written by
 `tests/site_builder/capture_site_pictures_edit_stock.py`.
 
@@ -2173,7 +2173,7 @@ Captures: `docs/fe-integration-captures/site-chat-pictures-edit-stock/` (`01` to
 spaces and an assistant that promised pictures it could not make. Now an **edit** also paints the empty picture spaces it added
 or re-described (or every empty space when the owner's message is about pictures), within the plan's pictures and credits, never
 over the owner's own photo and never a person (team, founder, avatar, testimonial, logo). The owner can also ask for **free stock
-photos** (Pexels): they cost no AI picture and no credits. The assistant's reply now says truthfully what was made, what was
+photos** (Unsplash first, then Pixabay): they cost no AI picture and no credits. The assistant's reply now says truthfully what was made, what was
 left and why. There is **no new endpoint and no new event**: the sentences arrive as ordinary `message_delta` events (capture `05`).
 
 **What the FE sees (all additive).**
@@ -2197,7 +2197,7 @@ left and why. There is **no new endpoint and no new event**: the sentences arriv
     "result_version_id": "<uuid>",
     "result_version_no": 2,
     "error": null,
-    "duration_ms": 134,
+    "duration_ms": 52,
     "pictures": {
       "stock": [],
       "failed": [
@@ -2230,9 +2230,9 @@ left and why. There is **no new endpoint and no new event**: the sentences arriv
       "left_empty_for_people": []
     },
     "poll_after_ms": null,
-    "created_at": "2026-12-25T08:22:48.838434+00:00",
-    "started_at": "2026-12-25T08:22:50.052936+00:00",
-    "finished_at": "2026-12-25T08:22:50.187517+00:00"
+    "created_at": "2026-12-25T08:45:32.163956+00:00",
+    "started_at": "2026-12-25T08:45:32.842203+00:00",
+    "finished_at": "2026-12-25T08:45:32.894896+00:00"
   }
 }
 ```
@@ -2242,13 +2242,16 @@ left and why. There is **no new endpoint and no new event**: the sentences arriv
   `image_timeout`, `image_refused`, `image_not_configured`, `image_failed`, `upload_failed`, `no_results`, `rate_limited`,
   `provider_auth`, `provider_error`, `owner_photo`) and a plain `message` fit for a tooltip. `left_empty_for_people`: slots left empty
   on purpose. `not_tried`: empty slots over the per-job cap. `reason`: why nothing was tried (`plan_has_no_pictures`, `plan_pictures`,
-  `credits`, `disabled`, `no_slots`, `stock_asked`, `provider_failed`, ...). `stock_available`: false when no Pexels key is set up.
+  `credits`, `disabled`, `no_slots`, `stock_asked`, `provider_failed`, ...). `stock_available`: false when no Unsplash or Pixabay key is set up.
   `notice`: true on the one job that carried the stand-in note.
 * **Show it, do not hide it.** When `failed` is not empty, show the `message` near the reply (a small "Pictures: ... " line) and keep
   "Make one for me" and "Upload" on those slots. A failed picture costs nothing.
 
 **Stock photos and origin.** A stock photo is stored as an `upload` in the bundle (the bundle contract has no `stock` kind), so
-**`source.kind` is `upload` for it: read `source.origin`** to tell it from the owner's own upload. Copied from capture `10`:
+**`source.kind` is `upload` for it: read `source.origin`** to tell it from the owner's own upload. An **Unsplash** photo is
+**hotlinked** (Unsplash's API rules require it): `source.url` is an `https://images.unsplash.com/...` address, so the dashboard's
+image allow-list (CSP `img-src`, `next/image` `remotePatterns` if used) must allow `images.unsplash.com` wherever it shows slot
+pictures. A **Pixabay** photo is downloaded and stored by Luran, so its `url` is a Cloudinary address like any other. Copied from capture `10`:
 
 ```json
 {
@@ -2257,13 +2260,13 @@ left and why. There is **no new endpoint and no new event**: the sentences arriv
   "source": {
     "kind": "upload",
     "ref": "<uuid>",
-    "url": "https://res.cloudinary.com/example/image/upload/v1/luran/sites/stock-5.jpg",
+    "url": "https://images.unsplash.com/photo-1?ixid=abc1&w=1600&q=80",
     "origin": "stock",
     "credit": {
-      "page_url": "https://www.pexels.com/photo/1/",
-      "provider": "pexels",
+      "page_url": "https://unsplash.com/photos/u1?utm_source=luran&utm_medium=referral",
+      "provider": "unsplash",
       "photographer": "Ada Lens",
-      "photographer_url": "https://www.pexels.com/@ada-lens"
+      "photographer_url": "https://unsplash.com/@ada?utm_source=luran&utm_medium=referral"
     }
   }
 }
@@ -2271,13 +2274,16 @@ left and why. There is **no new endpoint and no new event**: the sentences arriv
 
 * **UX instruction (one notice for the whole site).** At publish time, if any slot has `origin` `generated` or `stock`, show ONE
   notice: "Some pictures are AI-made or free stock photos. Replace them with your own before publishing if visitors should see your
-  real photos." Do not repeat it per picture. For a stock photo show "Photo by {credit.photographer} on Pexels" as a link to
-  `credit.photographer_url` (Pexels asks that photographers are credited when possible) wherever you show the picture in the editor.
+  real photos." Do not repeat it per picture. For a stock photo show "Photo by {credit.photographer} on {Unsplash|Pixabay}" with
+  the photographer linked to `credit.photographer_url` and the provider linked to `credit.page_url` (Unsplash requires both, linked,
+  wherever its photo is shown; the links already carry the `utm_source=luran&utm_medium=referral` parameters, do not strip them) next
+  to the picture in the editor. The published site prints the same credit itself (see "What the renderer receives").
 * The assistant says the stand-in note itself **once per site** (the first time pictures or stock photos are added); do not add your
   own per-message warning.
 
-**Without a Pexels key** (capture `13`; the reply says "Free stock photos are not set up yet: they need a Pexels key that the Luran
-team has to add. I can make AI pictures instead, or you can upload your own photos."): no AI picture is spent on that request.
+**Without a stock key** (capture `13`; capture `12` holds the reply, which says that Unsplash and Pixabay photos are not switched on
+for Luran yet, that the assistant cannot browse Unsplash, Freepik or other sites, how many AI pictures the plan can still make this
+month, and that the owner can upload their own photos): no AI picture is spent on that request.
 
 ```json
 {
@@ -2290,7 +2296,7 @@ team has to add. I can make AI pictures instead, or you can upload your own phot
     "result_version_id": "<uuid>",
     "result_version_no": 5,
     "error": null,
-    "duration_ms": 102,
+    "duration_ms": 41,
     "pictures": {
       "stock": [],
       "failed": [],
@@ -2302,33 +2308,55 @@ team has to add. I can make AI pictures instead, or you can upload your own phot
       "left_empty_for_people": []
     },
     "poll_after_ms": null,
-    "created_at": "2026-12-25T08:22:48.838434+00:00",
-    "started_at": "2026-12-25T08:22:51.186757+00:00",
-    "finished_at": "2026-12-25T08:22:51.289222+00:00"
+    "created_at": "2026-12-25T08:45:32.163956+00:00",
+    "started_at": "2026-12-25T08:45:33.271462+00:00",
+    "finished_at": "2026-12-25T08:45:33.313031+00:00"
   }
 }
 ```
 
 **What the renderer receives (not an FE concern, recorded because it was a bug).** A filled slot stores the asset id in `source.ref`,
 but the renderer reads `source.ref` as the picture address. The public bundle now carries the **address** (capture `11`), so pictures
-show on the preview and the published site. `GET .../slots` still returns the id in `ref` and the address in `url`.
+show on the preview and the published site. `GET .../slots` still returns the id in `ref` and the address in `url`. When the page
+shows a stock photo the by-host body also carries a top-level **`photoCredits`** (absent otherwise), which the renderer prints as
+"Photos: Ada Lens on Unsplash" after the page content; `slots` names the slots each credit belongs to:
 
 ```json
 {
-  "alt": "A studio desk",
-  "slot": "work-one",
-  "source": {
-    "ref": "https://res.cloudinary.com/example/image/upload/v1/luran/sites/stock-5.jpg",
-    "kind": "upload"
-  }
+  "bundle": {
+    "assets": [
+      {
+        "alt": "A studio desk",
+        "slot": "work-one",
+        "source": {
+          "ref": "https://images.unsplash.com/photo-1?ixid=abc1&w=1600&q=80",
+          "kind": "upload"
+        }
+      }
+    ]
+  },
+  "photoCredits": [
+    {
+      "provider": "unsplash",
+      "photographer": "Ada Lens",
+      "photographerUrl": "https://unsplash.com/@ada?utm_source=luran&utm_medium=referral",
+      "pageUrl": "https://unsplash.com/photos/u1?utm_source=luran&utm_medium=referral",
+      "slots": [
+        "work-one"
+      ]
+    }
+  ]
 }
 ```
+
+(The first slot is shown; the full body is capture `11`.)
 
 **Limits.** An edit paints at most 4 pictures (`SITE_AI_EDIT_IMAGES_MAX`) and adds at most 6 stock photos. A request that asks for
 free stock photos spends no AI picture, even when stock is not set up.
 
-**Not exercised live:** a real OpenAI image call (model, size, organisation verification) and a real Pexels search and download; the
-shapes of both come from their documentation. The public bundle in capture `11` was produced by calling the same function the
+**Not exercised live:** a real OpenAI image call (model, size, organisation verification), a real Unsplash search plus download-tracking
+call, and a real Pixabay search and download; the shapes of all three come from their documentation (the Unsplash and Pixabay mock
+transports in `tests/site_builder/test_edit_pictures_stock.py` are written from the same pages). The public bundle in capture `11` was produced by calling the same function the
 public endpoint uses, not over HTTP.
 
 ## 11. Verification table
@@ -2351,7 +2379,7 @@ live capture; the basis is given. Re-run the script (see its docstring) to re-de
 | Slots, uploads, set slot (`29` to `36`, `49`) | **LIVE (stand-in)** | real validation and tenant checks; **Cloudinary is stubbed** (the `url` is shaped like a real one and never fetched). The offering success path and cross-tenant refs are unit-tested only |
 | AI pictures (`24`, `37` to `40`) | **LIVE (stand-in)**, on by default | real job, ledger, cap and credit gate; the **picture model and Cloudinary are stubbed**. The OpenAI client has never run against the real service |
 | Builds paint pictures (`site-chat-pictures-on/01` to `10`) | **LIVE (stand-in)** | real API, real job sink, real engine runner and credits ledger; scripted model, fake picture provider and storage. Not exercised: the real OpenAI call, a build short of time, two builds of one tenant racing for the last pictures (unit-tested) |
-| Edits paint pictures, stock photos, `pictures` detail, slot `origin`/`credit` (`site-chat-pictures-edit-stock/01` to `14`) | **LIVE (stand-in)** | real API, job sink, engine runner, ledger and Postgres; scripted model, fake picture provider, fake Pexels client, fake storage. Not exercised: real OpenAI image calls, real Pexels calls, `public` bundle over HTTP (capture `11` calls the same function directly) |
+| Edits paint pictures, stock photos, `pictures` detail, slot `origin`/`credit` (`site-chat-pictures-edit-stock/01` to `14`) | **LIVE (stand-in)** | real API, job sink, engine runner, ledger and Postgres; scripted model, fake picture provider, fake stock client, fake storage. Not exercised: real OpenAI image calls, real Unsplash and Pixabay calls, `public` bundle over HTTP (capture `11` calls the same function directly) |
 | Credits (`41`, `42`) | **LIVE** | `spent` is measured from the jobs' recorded cost; the scripted engine records a flat 2 credits per job, so the numbers are not what a real build costs |
 | Plan numbers (credits, pictures per month) | the owner's (2026-12-23); **can change**: read them from the API, never hard-code | `app/services/plan_catalog.py`, migration `sb29_site_plan_allowances` |
 | Publish with the quality check (`55` to `61`) | **LIVE (stand-in worker)** | the real route, gate client, signing, mapping and tenant check; **the QA worker is a local stub** serving the luran-sites worker's own reports for bundle sites with a deliberate defect (a CSP violation, an overflow, an unfilled picture spot). **Not exercised: the real worker rendering the real renderer's draft through our signed preview link** (a luran-sites run on the QA VM), and a finding the worker has never produced |

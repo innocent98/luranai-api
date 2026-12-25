@@ -539,12 +539,15 @@ class Settings(BaseSettings):
     SITE_AI_BUILD_IMAGES_TIME_BUDGET_S: int = 150
     # An edit that adds or re-describes picture slots paints the empty ones too, but fewer than a build.
     SITE_AI_EDIT_IMAGES_MAX: int = 4
-    # Free stock photos (Pexels, https://www.pexels.com/api/): ON by default but inert until a key is set.
-    # `PEXELS_API_KEY` is free at pexels.com/api (an instant key for any Pexels account). A stock photo is
-    # downloaded to our own image store, costs no AI picture and no credits, and keeps the photographer's
-    # name and link. At most this many per edit (Pexels allows 200 requests an hour by default).
+    # Free stock photos: ON by default but inert until a provider key is set. Providers, tried in this
+    # order: Unsplash (`UNSPLASH_ACCESS_KEY`, free access key at unsplash.com/developers; its photos are
+    # hotlinked and credited, as its API guidelines require) then Pixabay (`PIXABAY_API_KEY`, free at
+    # pixabay.com/api/docs; its photos are downloaded to our image store). A stock photo costs no AI picture
+    # and no credits. At most this many per edit (Unsplash allows 50 requests an hour until it approves the
+    # app for production, then 1000; each photo takes two).
     SITE_STOCK_PHOTOS_ENABLED: bool = True
-    PEXELS_API_KEY: str | None = None
+    UNSPLASH_ACCESS_KEY: str | None = None
+    PIXABAY_API_KEY: str | None = None
     SITE_STOCK_PHOTOS_MAX_PER_EDIT: int = 6
     # Customer uploads into a project (stream S4): one file's size and how many a project may keep.
     SITE_UPLOAD_MAX_MB: int = 10
