@@ -24,14 +24,7 @@
         "event": "message_delta",
         "data": {
           "type": "message_delta",
-          "text": "work two holds a sample picture of people, as you asked. "
-        }
-      },
-      {
-        "event": "message_delta",
-        "data": {
-          "type": "message_delta",
-          "text": "The site cannot be published until you replace it with your own photos."
+          "text": "work two holds a sample picture of people, as you asked."
         }
       },
       {

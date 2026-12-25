@@ -15,7 +15,7 @@
         "result_version_id": "<uuid>",
         "result_version_no": 3,
         "error": null,
-        "duration_ms": 47,
+        "duration_ms": 51,
         "pictures": {
           "stock": [],
           "failed": [
@@ -56,9 +56,9 @@
           "left_empty_for_people": []
         },
         "poll_after_ms": null,
-        "created_at": "2026-12-25T11:36:44.194657+00:00",
-        "started_at": "2026-12-25T11:36:45.215294+00:00",
-        "finished_at": "2026-12-25T11:36:45.263027+00:00"
+        "created_at": "2026-12-25T11:43:34.541077+00:00",
+        "started_at": "2026-12-25T11:43:35.433930+00:00",
+        "finished_at": "2026-12-25T11:43:35.485737+00:00"
       }
     }
   }

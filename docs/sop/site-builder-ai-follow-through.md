@@ -7,8 +7,7 @@ picture within the allowance, else the designed fallback art, and the reply name
 conversation** (the assistant's own earlier answers included) and the **list of picture spaces**, so "the ones you sketch", "these",
 "all image spaces" have a referent. (4) A one-line `@@plan` is shown first, and a final line counted from the site diff
 (never from the model) says what changed. (5) The edit prompt lost its wizard-era contradictions and about 5% of its size.
-(6) People pictures can be filled as **samples** (when the owner says practice or asks for them), marked so they block publishing until
-replaced. PR: backend `feature/ai-follow-through` into `develop` (not merged by this stream). No migration, no new endpoint, no new SSE event.
+(6) People pictures can be filled as **samples** (when the owner says practice or asks for them), marked so the publish dialog lists them and asks for confirmation. PR: backend `feature/ai-follow-through` into `develop` (not merged by this stream). No migration, no new endpoint, no new SSE event.
 
 ## Why (root causes, found by reading the code against Adebayo's staging thread)
 
@@ -33,7 +32,7 @@ got 4 photos, "could not add one", "left home gallery 2 empty on purpose", and t
 | `engine/follow_through.py` (new, pure: no DB, no model) | `read_intent` (practice, all spaces, people, stock vs AI; practice counts from the last 5 earlier messages, the rest only from the newest), `stock_queries` (up to 4 queries, specific to broad), `diff_summary` (counts from the bundles), `clean_reply`, `spaces_listing` |
 | Tiered fill | `_paint_edit` runs tiers: stock then AI when stock was asked and AI is allowed; AI then stock when the owner said all spaces or practice. A scoped request ("a free photo for the hero") stays scoped. Transient AI failures retry once (edits only). A time budget bounds the stock search |
 | Verification | `PictureReport.finalize(bundle)` re-reads the final bundle: `unfilled` is what is **actually** empty, each with a plain reason. The reply's "Filled X of Y" and "Still empty: ... (reason)" come from it |
-| Samples | A person slot is filled only when `people_ok` (practice, all spaces, or the owner asked for people). It is marked `data-luran-sample="photo"` on the `<img>` (`bundle/samples.py::mark_photo_samples`), so Q3's `sample_content_present` publish gate blocks it until the owner's own photo replaces it (`chat/slots.py::write_slot` clears the mark). The bundle contract has **no new slot kind** (it is shared with luran-sites) |
+| Samples | A person slot is filled only when `people_ok` (practice, all spaces, or the owner asked for people). It is marked `data-luran-sample="photo"` on the `<img>` (`bundle/samples.py::mark_photo_samples`), so Q3's publish check lists it and asks the owner to confirm (409 `sample_content_confirmation_required`; since 2026-12-25 samples never hard-block publishing, see "Publish is a two-step flow" below) (`chat/slots.py::write_slot` clears the mark). The bundle contract has **no new slot kind** (it is shared with luran-sites) |
 | Reading the conversation | `ThreadContext.recent_turns` / `Brief.recent_turns` (6 turns, owner clipped to 700 chars, assistant to 1000, failed-job replies skipped) go into the **uncached** last message inside nonce-fenced `<<<CONVERSATION-...>>>` markers (data, not rules). The cached system prompt and the cached brief+site message are unchanged, so cache hits are kept |
 | Plan then do | the model starts with `@@plan` (one sentence), shown first. Reply order: plan, the model's cleaned sentences, an optional `Changed:` line, the picture note |
 | No lecture | `EDIT_FORMAT` says never refuse what the engine can do, never promise what it cannot, never lecture; at most one short note per site (the existing once-per-site stand-in note, never when practice is said) |
@@ -56,7 +55,7 @@ Config: none new. Job status `pictures` gains additive keys `targets`, `unfilled
 
 - `tests/site_builder/test_ai_follow_through.py` (26 tests): a **scripted replay of Adebayo's exchange** with a fake model, a fake
   stock provider that only knows some subjects and a fake image provider, over real Postgres rows (thread, messages, assets, jobs).
-  (A) stock ladder fills everything, the person space becomes a sample that blocks publishing, no AI picture spent; (B) stock has nothing
+  (A) stock ladder fills everything, the person space becomes a sample that is listed for confirmation at publish, no AI picture spent; (B) stock has nothing
   for one space and an AI picture fills it; (C) stock and AI both fail: a version is still saved, the reply names exactly the two empty
   spaces and why, the retry is bounded, nothing is marked a sample; the same wish in the first message ends complete in one edit; a scoped
   stock request stays scoped. Unit tests: intent cases, the query ladder, the diff counts, `clean_reply`, the sample mark round trip,
@@ -83,15 +82,29 @@ output and thinking tokens, not the cached input. `@@plan` adds about 40 output 
 **about flat**; the saving is **fewer follow-up edits** (the staging thread needed three turns to get nowhere). These are estimates from
 character counts, not a metered model run.
 
+## Publish is a two-step flow for sample content (changed 2026-12-25, Adebayo via the lead)
+
+Adebayo does not want hard blocking. The Q3 refusal `422 sample_content_present` is replaced, for sample testimonials **and** sample pictures:
+
+| Step | Request | Answer |
+|---|---|---|
+| 1 | `POST /sites/{id}/publish` | `409 sample_content_confirmation_required`: `message`, `samples[]` (page, section id, kind, count; photos also `slots`), `counts` per kind, `confirm_with`. Nothing is published, the daily allowance is given back, no quality check runs |
+| 2 | `POST /sites/{id}/publish?confirm_samples=true` | proceeds (the quality, identity and plan checks still apply); the marks stay in the site's data, so the next publish asks again until the samples are gone |
+
+Decisions: the extras are top-level fields like every other `SiteError` body (no `details` wrapper); a query parameter, because publish has no body; sample testimonials
+get firmer wording (invented customer quotes can breach advertising and consumer-protection rules; the owner answers for what goes live); `counts` counts a picture shown
+in two sections once (this closes the "per section" follow-up); the build prompt tells the model to mention sample testimonials **once**; the chat note about sample pictures is
+one short clause. Files: `bundle/samples.py` (`require_confirmed_samples`, `sample_counts`), `service.py`, `api/v1/endpoints/sites.py`, `engine/pictures.py`, `engine/prompts/design_guide.md`.
+The renderer's preview "Sample" tag is unchanged. Dashboard: a publish-dialog change (separate PR `feature/publish-sample-confirm`).
+
 ## Operate / roll back
 
 Nothing to deploy beyond the backend image. To undo, revert the PR: no data shape changed (the sample mark is a plain attribute in
 section HTML that the existing gate already reads). Slots filled as samples stay in saved versions; the owner replaces them (the mark is
-removed when they upload or choose their own photo) or the publish stays blocked with `sample_content_present`.
+removed when they upload or choose their own photo) or confirms them when publishing.
 
 ## Follow-ups
 
-- The sample gate counts per section: one picture used in two sections reads "2 sample pictures". Count per slot instead.
 - A real model run on staging with Adebayo's thread (the first check of the new prompt), and the owner's `UNSPLASH_*` env lines.
 - Q10 (image attachments in the chat input) edits the same prompt area; the Q11 sections are kept separate (`EDIT_FORMAT`, `conversation_block`).
 - Reply quality for the "Changed:" line on mixed edits is counted from the diff but the wording is plain; the dashboard could render it as a list.

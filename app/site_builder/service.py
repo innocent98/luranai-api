@@ -33,7 +33,7 @@ from app.site_builder.chatkey import ensure_chat_key, set_chat_key_active
 from app.site_builder.cleanup import queue_asset_deletions
 from app.site_builder.bundle.forms import distinct_forms
 from app.site_builder.bundle.model import Bundle, bundle_size, validate_bundle
-from app.site_builder.bundle.samples import require_no_samples
+from app.site_builder.bundle.samples import require_confirmed_samples
 from app.site_builder.bundle.scan import scan_bundle
 from app.site_builder.form_provision import provision_bundle_forms
 from app.site_builder.errors import SiteChanged, SiteError, site_not_found, version_not_found
@@ -743,16 +743,18 @@ class SiteService:
 
     # --- publish -----------------------------------------------------------------------------
 
-    def require_no_sample_content(self, tenant_id: UUID, site_id: UUID) -> None:
-        """422 `sample_content_present` while the chat-built draft still has sample content. The publish
-        endpoint asks this first, so the owner is not made to wait for the quality check; `publish`
-        asks it again under the row lock."""
+    def require_sample_content_confirmed(
+        self, tenant_id: UUID, site_id: UUID, confirmed: bool = False
+    ) -> None:
+        """409 `sample_content_confirmation_required` while the chat-built draft still has sample content
+        and the owner has not confirmed it. The publish endpoint asks this first, so the owner is not made
+        to wait for the quality check; `publish` asks it again under the row lock."""
         site = self.get(tenant_id, site_id)
         if site.draft_version_id is None:
             return
         draft = self.db.get(SiteVersion, site.draft_version_id)
         if draft is not None and draft.site_id == site.id and draft.bundle is not None:
-            require_no_samples(draft.bundle)
+            require_confirmed_samples(draft.bundle, confirmed)
 
     def publish(
         self,
@@ -760,6 +762,7 @@ class SiteService:
         site_id: UUID,
         entitlements: Entitlements,
         expected_version_id: UUID | None = None,
+        confirm_samples: bool = False,
     ) -> Site:
         """Point the public site at the current draft. Atomic: any failure leaves the live site alone.
 
@@ -791,8 +794,9 @@ class SiteService:
             raise SiteError(409, "no_draft_version", "There is nothing to publish yet.")
         forms = None
         if draft.bundle is not None:
-            # Sample content (placeholder testimonials) never goes live: the owner replaces or removes it.
-            require_no_samples(draft.bundle)
+            # Sample content (stand-in pictures, placeholder testimonials) goes live only when the owner
+            # has been shown the list and confirmed it (`confirm_samples`); the marks stay in the data.
+            require_confirmed_samples(draft.bundle, confirm_samples)
             # A chat-built site: re-checked against today's contract and scan, then pinned to the
             # parts runtime the renderer image ships (see `_pin_bundle_for_publish`).
             checked = None

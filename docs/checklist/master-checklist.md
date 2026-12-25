@@ -639,12 +639,12 @@ Decisions 2026-12-20 (Adebayo): chat can change anything, so the AI writes HTML,
   - [x] Thinking effort per task from settings, sent as `output_config.effort` (build `high`, edit/repair/direction/memory `medium`, never `low`); **Sonnet 5.6 for every engine task** (owner decision 2026-12-24), price added, output-token and timeout limits raised for always-on thinking, forced tool choice avoided; **no billed comparison was possible (no key in the environment): high vs xhigh still to run**
   - [x] Artwork: the model draws inline SVG (hero, icons, dividers, patterns) from a new guide section, per-site-type ideas and a structural check (3 drawings on the home page); photographs stay with the picture stream
   - [x] QA: `QA_MOBILE_NAV_MISSING` (error) and `QA_SECTIONS_FEW` (warning) in the worker; owner sentences in the backend
-  - [x] Sample-testimonial gate: marked samples exempt from grounding, shown with a "Sample" tag in the preview, publishing refused with 422 `sample_content_present` (captured; FE guide updated)
+  - [x] Sample-testimonial gate: marked samples exempt from grounding, shown with a "Sample" tag in the preview, publishing asks for confirmation with 409 `sample_content_confirmation_required` (was a 422 refusal until 2026-12-25) (captured; FE guide updated)
   - [x] Motion system (2026-12-24): guide section with a tested CSS/JS/markup vocabulary (staggered reveal, hero entrance, drifting gradient, marquee, count-up for real figures, SVG line-draw, floating shapes, hover/press, blurring header), per-site-type `MOTION` lines, "more premium/creative" read as layout + type + colour + art + motion together, static checks (reduced-motion block, hidden starts gated by the `js` class, transform/opacity only) in the single improvement call, worker codes `QA_MOTION_IGNORES_REDUCED` / `QA_MOTION_HIDES_CONTENT`; no GIFs
   - [ ] Background video: owner-uploaded or YouTube/Vimeo embed part, then AI video loops with plan credits (not built; see SOP follow-ups)
   - [ ] Merged; renderer image deployed (`scripts/deploy_renderer_staging.sh`); corpus re-vendored (`scripts/sync_site_contract.py`)
   - [ ] Staging build with the new prompt: section count, `<luran-nav>`, sample markers, real cost per build and edit; revisit the credit reserve (with Q1) and `medium` edit effort
-  - [ ] Dashboard: show `sample_content_present` samples with "remove" and "use my reviews" actions (UX in the FE guide)
+  - [ ] Dashboard: publish dialog lists the samples with "Publish anyway" (PR `feature/publish-sample-confirm`; supersedes the old remove/use-my-reviews dialog)
 - [ ] **S4 Projects, threads, messages, history API** (backend): projects as sites, threads, messages tied to versions, restore, uploads, AI image generation with per-plan caps, credits API
   - [x] T1 Contract first (branch `feature/site-chat-api`, 2026-12-21): `app/schemas/site_chat.py` models, 51 placeholder fixtures in `tests/site_builder/fixtures/chat_api/`, OpenAPI `docs/openapi/site-chat.openapi.json`, guide skeleton `docs/fe-integration-guide-site-chat.md`, contract test. **Contract draft: no routes exist yet; S5 builds against this.**
   - [x] T1b `JobRunner` seam, job event stream, `engine_unavailable` stub (PR #311). **The stub must be replaced by S3 before production.**
@@ -1050,11 +1050,12 @@ SOP: `docs/sop/site-builder-ai-follow-through.md`. FE guide: `docs/fe-integratio
 
 - [x] Root causes found and written down (7: no conversation in the edit call, stock early return, people always excluded, caps, no-op answers skipped the picture step, reply written before the pictures, contradictory prompt)
 - [x] "Fill all image spaces" ends complete: stock (broader retries) then AI then designed fallback; the reply names every space that stayed empty and why (verified from the final bundle)
-- [x] People spaces filled as samples when the owner says practice or asks; samples block publishing (`sample_content_present`) until replaced; no new slot kind
+- [x] People spaces filled as samples when the owner says practice or asks; no new slot kind
 - [x] The edit call reads the last turns and the picture-space list (references resolve); `@@plan` first; `Changed:` line counted from the site diff
 - [x] No replace-before-publish lecture; no refusal of what the engine can do
 - [x] Edit prompt trimmed of build-only and contradictory sections (-4.5% system, -1.8% total input; per-edit cost about flat)
 - [x] Tests: 26 new (scripted replay of Adebayo's exchange, unit tests, prompt contract); 289 across the touched files pass locally
 - [ ] CI green on the PR (Run Tests)
 - [ ] A real model run on staging with the staging thread; owner sets `UNSPLASH_*` on staging
-- [ ] Sample gate counts per slot rather than per section (follow-up)
+- [x] Sample content no longer hard-blocks publishing (2026-12-25, Adebayo): `409 sample_content_confirmation_required` lists the samples, `?confirm_samples=true` publishes; firmer wording for testimonials; `counts` per picture space
+- [ ] Dashboard publish dialog (`feature/publish-sample-confirm` in luran-dashboard): list + "Publish anyway"

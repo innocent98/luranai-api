@@ -138,10 +138,17 @@ def test_capture_ai_follow_through(
            "The owner said it is practice: every empty space is filled (stock first, then an AI picture), the person space is filled as a SAMPLE, and the model's own \"please replace them\" line is dropped.")  # fmt: skip
     first = fake.calls[0]["messages"][-1]["content"]
     assert "CONVERSATION" in first and "Picture spaces on this site" in first
-    publish = pg_client.post(
-        f"/api/v1/sites/{data['site_id']}/publish",
-        headers={**headers, "Idempotency-Key": "q11-key-0004"},
+    site_path = f"/api/v1/sites/{data['site_id']}/publish"
+    publish = pg_client.post(site_path, headers={**headers, "Idempotency-Key": "q11-key-0004"})
+    assert publish.status_code == 409
+    cap.save("publish-confirmation-required-sample-picture", "POST", site_path, publish.status_code, publish.json(),
+             note="A picture filled as a sample for a person space is LISTED and must be confirmed: nothing was published.")  # fmt: skip
+    confirmed = pg_client.post(
+        site_path + "?confirm_samples=true", headers={**headers, "Idempotency-Key": "q11-key-0005"}
     )
-    cap.save("publish-blocked-by-sample-picture", "POST", f"/api/v1/sites/{data['site_id']}/publish", publish.status_code, publish.json(),
-             note="A picture filled as a sample for a person space blocks publishing until the owner replaces it (the gate is the one Q3 built for sample text).")  # fmt: skip
+    assert confirmed.status_code == 200
+    body = confirmed.json()
+    cap.save("publish-confirmed-with-sample-picture", "POST", site_path + "?confirm_samples=true", confirmed.status_code,
+             {"data": {k: body["data"][k] for k in ("status", "published_version_id") if k in body["data"]}},
+             note="With `confirm_samples=true` the same publish goes through; the sample mark stays in the site's data.")  # fmt: skip
     assert not re.search(r"sk-|client-id", " ".join(p.read_text() for p in base.OUT.glob("*.json")))

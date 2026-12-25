@@ -4,8 +4,10 @@ The engine never invents customers. When a business has no reviews yet it may pl
 testimonials (`data-luran-sample="testimonial"` on the element), so the owner sees the layout and
 replaces them. The renderer tags them "Sample" in the editor preview; the quote itself is exempt from the
 grounding gate (`engine/grounding.py`). This module is the other half: a site that still carries one
-cannot be published (`sample_content_present`, 422), because a published page would show invented
-praise as if customers had said it.
+is not published until the owner has seen the list of what is sample content and confirmed it
+(`sample_content_confirmation_required`, 409; publishing again with `confirm_samples=true` goes through),
+because a published page would show invented praise as if customers had said it. The marks stay in the
+site's data after publishing.
 
 `find_samples` reads the stored bundle as plain JSON (the layout and the pages' sections), so it works on
 a draft exactly as stored, before any validation.
@@ -25,7 +27,8 @@ SAMPLE_ATTR = "data-luran-sample"
 DEFAULT_KIND = "content"
 PHOTO_KIND = "photo"
 _KIND_WORDS = {"testimonial": "testimonial", PHOTO_KIND: "picture"}
-_IMG_TAG = re.compile(r"<img\b[^>]*>", re.I)
+# Quote-aware: a ">" inside an attribute value does not end the tag.
+_IMG_TAG = re.compile(r"<img\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*>", re.I)
 _SAMPLE_ON_TAG = re.compile(r"\s+data-luran-sample\s*=\s*(?:\"[^\"]*\"|'[^']*'|\S+)", re.I)
 
 
@@ -33,24 +36,32 @@ class _Finder(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.kinds: list[str] = []
+        self.slots: list[str] = []  # the picture spaces of the sample pictures, in order
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        for key, value in attrs:
-            if key.lower() == SAMPLE_ATTR:
-                kind = "".join(c for c in (value or "").lower() if c.isalnum() or c == "-")
-                self.kinds.append(kind[:30] or DEFAULT_KIND)
+        names = {k.lower(): v for k, v in attrs}
+        if SAMPLE_ATTR in names:
+            value = names[SAMPLE_ATTR]
+            kind = "".join(c for c in (value or "").lower() if c.isalnum() or c == "-")
+            self.kinds.append(kind[:30] or DEFAULT_KIND)
+            if kind == PHOTO_KIND and names.get("data-slot"):
+                self.slots.append(str(names["data-slot"]))
 
 
-def _kinds_in(html: Any) -> list[str]:
-    if not isinstance(html, str) or SAMPLE_ATTR not in html.lower():
-        return []
+def _read(html: Any) -> _Finder:
     finder = _Finder()
+    if not isinstance(html, str) or SAMPLE_ATTR not in html.lower():
+        return finder
     try:
         finder.feed(html)
         finder.close()
     except Exception:  # noqa: BLE001 - markup the reader cannot parse is the scan's business
-        return finder.kinds
-    return finder.kinds
+        pass
+    return finder
+
+
+def _kinds_in(html: Any) -> list[str]:
+    return _read(html).kinds
 
 
 def find_samples(bundle: Any) -> list[dict[str, Any]]:
@@ -63,16 +74,20 @@ def find_samples(bundle: Any) -> list[dict[str, Any]]:
     def collect(page: str, section: Any) -> None:
         if not isinstance(section, dict):
             return
-        counts = Counter(_kinds_in(section.get("html")))
+        read = _read(section.get("html"))
+        counts = Counter(read.kinds)
         for kind, count in sorted(counts.items()):
-            found.append(
-                {
-                    "page": page,
-                    "section_id": str(section.get("id") or ""),
-                    "kind": kind,
-                    "count": count,
-                }
-            )
+            entry: dict[str, Any] = {
+                "page": page,
+                "section_id": str(section.get("id") or ""),
+                "kind": kind,
+                "count": count,
+            }
+            if kind == PHOTO_KIND and read.slots:
+                entry["slots"] = sorted(
+                    set(read.slots)
+                )  # the picture spaces, so a picture shown twice counts once
+            found.append(entry)
 
     layout = doc.get("layout") or {}
     collect("layout", layout.get("header"))
@@ -119,8 +134,8 @@ def _retag(bundle: Any, wanted: set[str], *, mark: bool) -> Any:
 
 def mark_photo_samples(bundle: Any, slots: Iterable[str]) -> Any:
     """Mark the pictures of `slots` as SAMPLE content: a stand-in picture of a person that Luran put there
-    because the owner asked for every space to be filled (or said the site is practice). The site cannot be
-    published while one is left, exactly like a sample testimonial."""
+    because the owner asked for every space to be filled (or said the site is practice). It is listed
+    (and must be confirmed) when the owner publishes, exactly like a sample testimonial."""
     wanted = set(slots)
     return _retag(bundle, wanted, mark=True) if wanted else bundle
 
@@ -132,26 +147,53 @@ def clear_photo_sample(bundle: Any, slot: str) -> Any:
     return _retag(bundle, {slot}, mark=False)
 
 
-def describe(samples: list[dict[str, Any]]) -> str:
+def sample_counts(samples: list[dict[str, Any]]) -> dict[str, int]:
+    """Items per kind. A sample picture is counted once per picture space, however many sections show it."""
     totals: Counter[str] = Counter()
+    photo_slots: set[str] = set()
     for item in samples:
-        totals[item["kind"]] += int(item.get("count") or 1)
+        if item["kind"] == PHOTO_KIND and item.get("slots"):
+            photo_slots.update(item["slots"])
+        else:
+            totals[item["kind"]] += int(item.get("count") or 1)
+    if photo_slots:
+        totals[PHOTO_KIND] += len(photo_slots)
+    return dict(sorted(totals.items()))
+
+
+def describe(samples: list[dict[str, Any]]) -> str:
     parts = []
-    for kind, count in sorted(totals.items()):
+    for kind, count in sample_counts(samples).items():
         word = _KIND_WORDS.get(kind, "item")
         parts.append(f"{count} sample {word}{'' if count == 1 else 's'}")
     return ", ".join(parts)
 
 
-def require_no_samples(bundle: Any) -> None:
-    """422 `sample_content_present` while the draft still has sample content."""
+def require_confirmed_samples(bundle: Any, confirmed: bool = False) -> None:
+    """409 `sample_content_confirmation_required` while the draft still has sample content and the owner
+    has not confirmed it (`confirm_samples=true`). Nothing is published by the refused request; the body
+    lists the samples (`samples`: page, section id, kind, count; `counts`: per kind) so the dialog can show
+    them. Sample testimonials get firmer wording: invented customer quotes can breach advertising and
+    consumer-protection rules, and the owner answers for what goes live."""
     samples = find_samples(bundle)
-    if not samples:
+    if not samples or confirmed:
         return
+    counts = sample_counts(samples)
+    message = f"Your site still has sample content ({describe(samples)}). "
+    if "testimonial" in counts:
+        message += (
+            "Sample testimonials are invented quotes, not things customers said. Publishing them as if "
+            "they were real can breach advertising and consumer-protection rules, and you are responsible "
+            "for everything that goes live. Replace them with real quotes or remove them. "
+        )
+    else:
+        message += "These are stand-ins, not your own content. "
+    message += "To publish anyway, confirm that you have seen this list."
     raise SiteError(
-        422,
-        "sample_content_present",
-        f"Your site still has sample content ({describe(samples)}). "
-        "Replace it with real content from your customers or remove it, then publish again.",
+        409,
+        "sample_content_confirmation_required",
+        message,
         samples=samples,
+        counts=counts,
+        confirm_with="confirm_samples=true",
     )

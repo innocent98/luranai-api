@@ -22,7 +22,7 @@ from app.site_builder.bundle.samples import (
     describe,
     find_samples,
     mark_photo_samples,
-    require_no_samples,
+    require_confirmed_samples,
 )
 from app.site_builder.chat import images
 from app.site_builder.chat.images import GeneratedImage, ImageError
@@ -286,11 +286,15 @@ def test_replay_the_exchange_fills_every_space_and_answers_truthfully(
     assert "Picture spaces on this site (2 empty of 6)" in prompt
     assert "- home-gallery-2 (empty, people space)" in prompt
     assert "practice or not going public" in prompt
-    # the owner said practice: the people space got a picture AND a sample mark that blocks publishing
+    # the owner said practice: the people space got a picture AND a sample mark (confirmed at publish)
     assert [s["kind"] for s in find_samples(bundle)] == ["photo"]
-    with pytest.raises(SiteError) as blocked:
-        require_no_samples(bundle)
-    assert blocked.value.code == "sample_content_present"
+    with pytest.raises(
+        SiteError
+    ) as blocked:  # listed and confirmed at publish time, not refused for good
+        require_confirmed_samples(bundle)
+    assert blocked.value.code == "sample_content_confirmation_required"
+    assert blocked.value.status_code == 409 and blocked.value.extra["counts"] == {"photo": 1}
+    require_confirmed_samples(bundle, confirmed=True)
     # the unlucky first words found nothing; broader words did
     assert fake_stock.queries[0] in ("family portrait", "bridesmaids champagne toast")
     assert any("weddings" in q or "wedding" in q for q in fake_stock.queries[2:])
@@ -298,7 +302,11 @@ def test_replay_the_exchange_fills_every_space_and_answers_truthfully(
     text = sink.text()
     assert text.startswith("Fill every empty picture space")
     assert "I added 6 photos" not in text and "before you publish" not in text
-    assert "free stock photo" in text and "sample picture" in text and "cannot be published" in text
+    assert (
+        "free stock photo" in text
+        and "sample picture" in text
+        and "cannot be published" not in text
+    )
     assert "stand-ins" not in text and "Still empty" not in text
     assert ai.prompts == []  # stock found everything: nothing was spent on AI pictures
 
@@ -361,7 +369,7 @@ def test_replay_names_exactly_what_is_still_empty_and_why(db_session, world, mon
     )  # two spaces, each tried once and once more (bounded: not a loop)
     assert (
         find_samples(bundle) == []
-    )  # nothing was filled as a sample, so nothing blocks publishing
+    )  # nothing was filled as a sample, so nothing is listed at publish
     detail = job.request["pictures"]
     assert sorted(u["slot"] for u in detail["unfilled"]) == ["gallery-wedding-1", "home-gallery-2"]
 
@@ -593,11 +601,19 @@ def test_finalize_lists_only_the_spaces_that_are_still_empty():
 # -- the sample mark ----------------------------------------------------------------------------------------
 
 
-def test_a_marked_picture_blocks_publishing_until_the_owner_replaces_it():
+def test_a_marked_picture_is_listed_at_publish_until_the_owner_replaces_it():
     bundle = photographer_site()
     marked = mark_photo_samples(bundle, ["home-gallery-2"])
     found = find_samples(marked)
-    assert found == [{"page": "/", "section_id": "selected", "kind": "photo", "count": 1}]
+    assert found == [
+        {
+            "page": "/",
+            "section_id": "selected",
+            "kind": "photo",
+            "count": 1,
+            "slots": ["home-gallery-2"],
+        }
+    ]
     assert describe(found) == "1 sample picture"
     assert marked.pages[0].sections[1].html.count("data-luran-sample") == 1
     assert (
@@ -610,6 +626,17 @@ def test_a_marked_picture_blocks_publishing_until_the_owner_replaces_it():
     cleared = clear_photo_sample(marked, "home-gallery-2")
     assert find_samples(cleared) == [] and cleared.pages == bundle.pages
     assert mark_photo_samples(bundle, []) is bundle
+
+
+def test_a_picture_shown_in_two_sections_is_one_sample_picture():
+    doc = photographer_site().model_dump(mode="json")
+    doc["pages"][1]["sections"][1]["html"] += '<img data-slot="home-gallery-2" alt="again">'
+    marked = mark_photo_samples(Bundle.model_validate(doc), ["home-gallery-2"])
+    assert len(find_samples(marked)) == 2  # two sections hold it ...
+    assert describe(find_samples(marked)) == "1 sample picture"  # ... one picture space
+    with pytest.raises(SiteError) as err:
+        require_confirmed_samples(marked)
+    assert err.value.extra["counts"] == {"photo": 1}
 
 
 def test_the_marks_survive_when_the_head_moved_during_the_edit():

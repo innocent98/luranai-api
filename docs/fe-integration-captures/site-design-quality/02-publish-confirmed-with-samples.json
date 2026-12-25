@@ -1,0 +1,22 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/<site id>/publish?confirm_samples=true"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "status": "published",
+        "published_version_id": "<id>"
+      },
+      "quality_check": {
+        "status": "not_run",
+        "errors": 0,
+        "warnings": 0,
+        "findings": [],
+        "not_verified": []
+      }
+    }
+  }
+}

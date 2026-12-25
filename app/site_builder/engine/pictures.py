@@ -338,15 +338,12 @@ class PictureReport:
         if self.sample_slots:
             parts.append(
                 f"{_names(self.sample_slots)} {'holds a' if len(self.sample_slots) == 1 else 'hold'} "
-                f"sample picture{'s' * (len(self.sample_slots) > 1)} of people, as you asked. The site "
-                "cannot be published until you replace "
-                f"{'it' if len(self.sample_slots) == 1 else 'them'} with your own photos."
+                f"sample picture{'s' * (len(self.sample_slots) > 1)} of people, as you asked."
             )
         if self.people and (asked or self.attempted()):
             parts.append(
                 f"I left {_names(self.people)} empty on purpose: pictures of people should be your own real "
-                "photos. Tell me to fill those too and I will add sample pictures that block publishing "
-                "until you replace them."
+                "photos. Tell me to fill those too and I will add sample pictures."
                 if asked and self.mode == "edit"
                 else f"I left {_names(self.people)} empty on purpose: pictures of people should be your own real photos."
             )
@@ -916,8 +913,9 @@ def _paint_edit(
     What the owner asked decides the order and the sources (`Intent`): free stock photos first when they
     were named (each space is searched with its own words, then broader ones), AI pictures within the
     plan's allowance next (or first when stock was not named), the designed artwork for whatever is left.
-    "All image spaces" and "this is for practice" fill person spaces too, as marked samples that block
-    publishing. At the end `PictureReport.finalize` lists the spaces still empty and why."""
+    "All image spaces" and "this is for practice" fill person spaces too, as marked samples (listed
+    for confirmation when the owner publishes). At the end `PictureReport.finalize` lists the spaces still empty and why.
+    """
     intent = read_intent(message, brief.user_messages[:-1])
     report.intent = intent
     asked_stock = bool(stock_requests) or intent.stock
