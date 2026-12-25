@@ -752,8 +752,8 @@ SOP: `docs/sop/site-builder-pictures-edit-stock.md`. FE guide: `docs/fe-integrat
 - [x] `@@slot` no longer empties a filled slot
 - [x] 38 new tests (+ 4 renderer files), migration test, live captures with a scripted model and fake providers
 - [ ] CI green on the pushed head, then merged by the lead
-- [ ] **Adebayo: get an Unsplash Access Key (unsplash.com/developers, new app, name without "Unsplash"), add `UNSPLASH_ACCESS_KEY=...` (and optionally `PIXABAY_API_KEY=...`) to the staging `.env`, recreate `api worker site_worker` (SOP "Get the keys"); confirm the OpenAI organisation can use GPT Image models; re-test the photographer site; apply for Unsplash production (demo is 50 requests an hour)**
-- [ ] Follow-ups: stock photos in a build, per-tenant limit and short search cache for Unsplash, dashboard credit line + `images.unsplash.com` image allow-list + publish notice, re-pick a photo Unsplash removes, Cloudinary clean-up of AI and Pixabay assets on site delete
+- [ ] **Adebayo: get an Unsplash Access Key (unsplash.com/developers, new app, name without "Unsplash"), add the three lines `UNSPLASH_ACCESS_KEY`, `UNSPLASH_SECRET_KEY`, `UNSPLASH_APP_ID` (already in the encrypted env files; only the access key is used) to the staging `.env` on the VPS (and optionally `PIXABAY_API_KEY`), recreate `api worker site_worker` (SOP "Get the keys"); confirm the OpenAI organisation can use GPT Image models; re-test the photographer site; apply for Unsplash production (demo is 50 requests an hour)**
+- [ ] Follow-ups: stock photos in a build, per-tenant limit on stock lookups, dashboard credit line + `images.unsplash.com` image allow-list + publish notice, re-pick a photo Unsplash removes, Cloudinary clean-up of AI and Pixabay assets on site delete
 
 ## Site Builder, site name and address from the business name, form delivery address, plain checkout messages (stream Q6) — BUILT 2026-12-25, PRs open (backend `fix/site-naming-checkout` to `develop`, luran-sites `fix/site-checkout-form-delivery` to `main`), NOT merged; no dashboard change needed
 

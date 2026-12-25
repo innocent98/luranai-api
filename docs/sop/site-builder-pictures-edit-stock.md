@@ -86,14 +86,20 @@ build also shows nothing in the API, read the `image` rows: since this change ea
 
 ## Get the keys (Adebayo)
 
+**State on 2026-12-25 (from the lead):** the Unsplash app exists and `UNSPLASH_ACCESS_KEY`, `UNSPLASH_SECRET_KEY` and `UNSPLASH_APP_ID` are in the
+encrypted staging and production env files (PR `chore/env-unsplash-keys`). **The VPS `.env` still needs those three lines before Unsplash
+works there, and Adebayo adds them by hand** (the encrypted files do not reach the running containers by themselves). The settings are
+optional strings, empty by default. **Only the access key is used**: search and hotlinking need no secret; `UNSPLASH_SECRET_KEY` and
+`UNSPLASH_APP_ID` are read into settings and used by nothing today (never logged). No session read or printed any value; tests use fake clients.
+
 **Unsplash (do this one first)**
 
 1. Go to <https://unsplash.com/developers> and sign in (or join with the owner e-mail).
 2. **Your apps → New Application**; tick the boxes accepting the API terms and guidelines.
 3. Application name: `Luran Sites` (the name must **not** contain "Unsplash"); description: "A website builder that adds free stock photos
    to customers' sites, credited to their photographers."
-4. Open the new app and copy the **Access Key** (not the Secret Key). A new app starts in **Demo** mode (50 requests an hour for the whole
-   key, about 25 photos an hour across every customer). Press **Apply for production** once staging shows the credit line and the photos
+4. Open the new app and copy the **Access Key** (the Secret Key and Application ID are only for the other two settings). A new app starts in **Demo** mode (50 requests an hour for the whole
+   key, about 25 photos an hour across every customer; **the code caches search results for an hour and, once Unsplash says none are left, pauses calls for ten minutes and tells the owner "the free photo allowance for this hour is used up, try again later"**). Press **Apply for production** once staging shows the credit line and the photos
    (Unsplash asks for screenshots of hotlinking, the credit and tracking; this build does all three); production mode is 1000 an hour.
 
 **Pixabay (optional second provider)**: sign up at <https://pixabay.com>, then open <https://pixabay.com/api/docs/> while signed in; the key is
@@ -103,6 +109,8 @@ shown in the parameters table.
 
 ```
 UNSPLASH_ACCESS_KEY=<your Unsplash access key>
+UNSPLASH_SECRET_KEY=<your Unsplash secret key>
+UNSPLASH_APP_ID=<your Unsplash application id>
 PIXABAY_API_KEY=<your Pixabay key, or leave the line out>
 ```
 
@@ -121,7 +129,7 @@ photos gets the honest reply described above, and no AI picture is spent on that
 
 ## What is involved
 
-* Config (`app/core/config.py`): `SITE_STOCK_PHOTOS_ENABLED` (default true, inert without a key), `UNSPLASH_ACCESS_KEY` and `PIXABAY_API_KEY` (both optional, `.env.example` lists them blank),
+* Config (`app/core/config.py`): `SITE_STOCK_PHOTOS_ENABLED` (default true, inert without a key), `UNSPLASH_ACCESS_KEY`, `UNSPLASH_SECRET_KEY`, `UNSPLASH_APP_ID` and `PIXABAY_API_KEY` (all optional strings, empty by default, `.env.example` lists them blank; only the access key and the Pixabay key are used),
   `SITE_STOCK_PHOTOS_MAX_PER_EDIT` (6), `SITE_AI_EDIT_IMAGES_MAX` (4).
 * New: `app/site_builder/stock.py`; `alembic/versions/sb31_site_stock_photos.py` (idempotent: adds `site_assets.credit` JSONB and widens
   `ck_site_assets_source` to include `stock`; the downgrade deletes stock rows, restores the old constraint, drops the column).
@@ -161,7 +169,7 @@ photos gets the honest reply described above, and no AI picture is spent on that
 
 * Turn stock photos on: see "Get the keys" above. Check it worked: ask the chat on a site for "a free Unsplash photo for the hero"; then
   `docker logs luran_staging_site_worker 2>&1 | grep ' pictures: '` should show `stock=['hero-photo']`; an Unsplash key problem shows
-  `stock_failed={'hero-photo': 'provider_auth'}` (wrong or revoked key) or `rate_limited` (demo limit of 50 an hour reached).
+  `stock_failed={'hero-photo': 'provider_auth'}` (wrong or revoked key) or `rate_limited` (demo limit of 50 an hour reached; calls pause for ten minutes).
 * The migration `sb31_site_stock_photos` runs with the deploy (`alembic upgrade head`); it is idempotent and metadata-only apart from a CHECK swap on a small table.
 * Roll back: revert the PRs; `alembic downgrade sb30_tenant_business_address` deletes stock assets (a slot that pointed at one then shows fallback art). Kill switches: `SITE_STOCK_PHOTOS_ENABLED=false` (stock only; existing stock photos stay on their sites), `SITE_AI_IMAGES_ENABLED=false` (AI pictures; builds and edits). Removing the key lines has the same effect as the first switch for new requests.
 * Reading a failure on staging: the log line above; `site_generation_jobs` rows with `kind='image'`, `status='failed'`: `error_code` and `request->>'detail'`; or the job status `pictures.failed`.
@@ -171,7 +179,7 @@ photos gets the honest reply described above, and no AI picture is spent on that
 * Confirm the OpenAI organisation can use GPT Image models (an `image_org_unverified` row says so); first real generation is the staging test.
 * **Apply for Unsplash production** once the credit line is seen live (demo mode is 50 requests an hour for all customers together).
 * Stock photos in a **build** (the model asks for them in the first message): only edits support `stock=` today.
-* A per-tenant limit and a short search cache for Unsplash (Pixabay's 24 h cache is required and built; Unsplash's is not).
+* A per-tenant limit on stock lookups (the Unsplash search cache and the rate-limit pause are built; the Demo limit is shared by every customer).
 * The dashboard: show the credit ("Photo by ... on Unsplash", linked) under stock photos from `source.credit`, allow `images.unsplash.com` in its image allow-list (CSP and `next/image` `remotePatterns`) so hotlinked slot pictures load in the editor, and show one publish-time notice from `source.origin`. Not done here (no dashboard change was needed for the contract; wording is in the FE guide).
 * A hotlinked Unsplash photo that Unsplash later removes breaks on the live site; a periodic check could re-pick (not built).
 * Site deletion queues Cloudinary clean-up only for `upload` assets; AI pictures and Pixabay photos are not queued (pre-existing for AI pictures); Unsplash photos hold nothing of ours.

@@ -546,8 +546,13 @@ class Settings(BaseSettings):
     # and no credits. At most this many per edit (Unsplash allows 50 requests an hour until it approves the
     # app for production, then 1000; each photo takes two).
     SITE_STOCK_PHOTOS_ENABLED: bool = True
-    UNSPLASH_ACCESS_KEY: str | None = None
-    PIXABAY_API_KEY: str | None = None
+    # Unsplash app credentials (all optional, empty = off). Only the access key is used: search and hotlinking
+    # need no secret. `UNSPLASH_SECRET_KEY` and `UNSPLASH_APP_ID` are read into settings for the day Unsplash's
+    # production approval or OAuth needs them; nothing uses them today and they are never logged.
+    UNSPLASH_ACCESS_KEY: str = ""
+    UNSPLASH_SECRET_KEY: str = ""
+    UNSPLASH_APP_ID: str = ""
+    PIXABAY_API_KEY: str = ""
     SITE_STOCK_PHOTOS_MAX_PER_EDIT: int = 6
     # Customer uploads into a project (stream S4): one file's size and how many a project may keep.
     SITE_UPLOAD_MAX_MB: int = 10

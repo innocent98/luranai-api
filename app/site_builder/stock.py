@@ -66,7 +66,7 @@ UPLOAD_FAILED = "upload_failed"
 MESSAGES = {
     NOT_CONFIGURED: "free stock photos are not set up yet (the Luran team has to add an Unsplash or Pixabay key)",
     NO_RESULTS: "no free photo matched those words",
-    RATE_LIMITED: "the stock photo service is busy, try again in a few minutes",
+    RATE_LIMITED: "the free photo allowance for this hour is used up, try again later",
     PROVIDER_AUTH: "the stock photo service refused our key (the Luran team has to check it)",
     PROVIDER_ERROR: "the stock photo service did not answer",
     DOWNLOAD_FAILED: "the photo could not be downloaded",
@@ -166,34 +166,76 @@ def _check(response: httpx.Response) -> None:
 
 
 class UnsplashClient:
-    """Unsplash's search API (`GET /search/photos`, `Authorization: Client-ID <access key>`)."""
+    """Unsplash's search API (`GET /search/photos`, `Authorization: Client-ID <access key>`).
+
+    A new app is in Demo mode: **50 requests an hour** for the whole key until Unsplash approves production use
+    (1000 an hour). So search results are cached for an hour (the same words from any customer cost one request),
+    and when Unsplash reports none left (`X-Ratelimit-Remaining: 0`, or HTTP 403 "Rate Limit Exceeded") the client
+    stops calling it for ten minutes and answers `rate_limited` at once, which the owner sees as a plain sentence.
+    """
+
+    CACHE_SECONDS = 3600
+    BACKOFF_SECONDS = 600
 
     def __init__(self, key: str) -> None:
         self.key = key
+        self._cache: dict[str, tuple[float, list[dict[str, Any]]]] = {}
+        self._blocked_until = 0.0
+        self._lock = threading.Lock()
 
-    def _headers(self) -> dict[str, str]:
-        return {"Authorization": f"Client-ID {self.key}", "Accept-Version": "v1"}
-
-    def find(self, query: str, exclude: frozenset[str] = frozenset()) -> StockPhoto:
+    def _results(self, query: str) -> list[dict[str, Any]]:
+        norm = " ".join(query.lower().split())[:100]
+        now = time.monotonic()
+        with self._lock:
+            hit = self._cache.get(norm)
+            if hit and now - hit[0] < self.CACHE_SECONDS:
+                return hit[1]
+            if now < self._blocked_until:
+                raise StockError(RATE_LIMITED)
         try:
             with httpx.Client(timeout=15, follow_redirects=False) as http:
                 response = http.get(
                     UNSPLASH_SEARCH,
                     params={
-                        "query": query[:100],
+                        "query": norm,
                         "orientation": "landscape",
                         "per_page": 15,
                         "content_filter": "high",
                     },
                     headers=self._headers(),
                 )
-                _check(response)
-                results = response.json().get("results") or []
-        except StockError:
-            raise
         except Exception as exc:  # noqa: BLE001 - never leak provider text to the customer
             logger.warning("Unsplash lookup failed: {}", type(exc).__name__)
             raise StockError(PROVIDER_ERROR) from exc
+        remaining = response.headers.get("x-ratelimit-remaining")
+        try:
+            _check(response)
+        except StockError as err:
+            if err.code == RATE_LIMITED:
+                self._back_off()
+            raise
+        if remaining is not None and remaining.strip() == "0":
+            self._back_off()  # this answer is good; the next call would not be
+        results = response.json().get("results") or []
+        with self._lock:
+            if len(self._cache) > 200:
+                self._cache.pop(next(iter(self._cache)))
+            self._cache[norm] = (now, results)
+        return results
+
+    def _back_off(self) -> None:
+        logger.warning(
+            "Unsplash rate limit reached (demo apps get 50 requests an hour): pausing for {} s",
+            self.BACKOFF_SECONDS,
+        )
+        with self._lock:
+            self._blocked_until = time.monotonic() + self.BACKOFF_SECONDS
+
+    def _headers(self) -> dict[str, str]:
+        return {"Authorization": f"Client-ID {self.key}", "Accept-Version": "v1"}
+
+    def find(self, query: str, exclude: frozenset[str] = frozenset()) -> StockPhoto:
+        results = self._results(query)
         fresh = [r for r in results if str(r.get("id")) not in exclude]
         # Wide enough first; only a photo whose address fits a slot is used (see `hotlink`).
         fresh.sort(key=lambda r: int(r.get("width") or 0) < MIN_WIDTH)

@@ -637,6 +637,60 @@ def test_unsplash_search_hotlink_credit_and_tracking(monkeypatch):
     assert again.external_id == "u1"
 
 
+def test_unsplash_searches_are_cached_and_a_spent_hour_pauses_calls(monkeypatch):
+    calls: list[str] = []
+    remaining = {"value": "7"}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.params["query"])
+        return httpx.Response(
+            200,
+            json={"results": [unsplash_result(len(calls))]},
+            headers={"X-Ratelimit-Remaining": remaining["value"]},
+        )
+
+    mocked(monkeypatch, handler)
+    client = stock.UnsplashClient("k")
+    client.find("A  Desk")
+    client.find("a desk")  # same words (any case or spacing): no second request
+    assert calls == ["a desk"]
+    remaining["value"] = "0"  # this answer is good, but it was the last one of the hour
+    assert client.find("a camera").external_id == "u2"
+    with pytest.raises(stock.StockError) as err:
+        client.find("a lens")  # paused: no request is made
+    assert err.value.code == stock.RATE_LIMITED and calls == ["a desk", "a camera"]
+    client.find("a desk")  # cached results are still served while paused
+    assert "free photo allowance for this hour is used up" in stock.MESSAGES[stock.RATE_LIMITED]
+
+
+def test_an_unsplash_403_rate_limit_is_named_and_pauses_calls(monkeypatch):
+    calls: list[int] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(1)
+        return httpx.Response(403, text="Rate Limit Exceeded")
+
+    mocked(monkeypatch, handler)
+    client = stock.UnsplashClient("k")
+    for _ in range(2):
+        with pytest.raises(stock.StockError) as err:
+            client.find("x")
+        assert err.value.code == stock.RATE_LIMITED
+    assert len(calls) == 1
+
+
+def test_the_unsplash_settings_default_to_empty_strings():
+    from app.core.config import Settings
+
+    for name in (
+        "UNSPLASH_ACCESS_KEY",
+        "UNSPLASH_SECRET_KEY",
+        "UNSPLASH_APP_ID",
+        "PIXABAY_API_KEY",
+    ):
+        assert Settings.model_fields[name].default == ""
+
+
 def test_an_unsplash_address_that_does_not_fit_a_slot_drops_ixlib_or_is_skipped():
     raw = "https://images.unsplash.com/photo-1?ixid=" + "x" * 140 + "&ixlib=rb-4.1.0"
     url = stock.hotlink(raw)
