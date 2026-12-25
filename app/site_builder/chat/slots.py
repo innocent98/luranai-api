@@ -159,21 +159,59 @@ class SlotService:
             ).scalar_one_or_none()
         return None
 
+    def _asset(self, kind: str, ref: str, site_id: UUID) -> SiteAsset | None:
+        ident = _as_uuid(ref)
+        if ident is None or kind not in ("upload", "generated"):
+            return None
+        return self.db.execute(
+            select(SiteAsset).where(
+                SiteAsset.id == ident,
+                SiteAsset.tenant_id == self.tenant_id,
+                SiteAsset.site_id == site_id,
+            )
+        ).scalar_one_or_none()
+
     def slot_dict(self, slot: Slot | None, name: str, site_id: UUID) -> dict:
         if slot is None or isinstance(slot.source, SlotNone):
             return {
                 "slot": name,
                 "alt": slot.alt if slot else "",
-                "source": {"kind": "none", "ref": None, "url": None},
+                "source": {
+                    "kind": "none",
+                    "ref": None,
+                    "url": None,
+                    "origin": None,
+                    "credit": None,
+                },
             }
         source: SlotFilled = slot.source  # type: ignore[assignment]
+        asset = self._asset(source.kind, source.ref, site_id)
+        # `kind` is what the bundle stores (a stock photo is an `upload` there); `origin` is where the
+        # picture really came from, so one publish-time notice can cover AI pictures and stock photos.
+        origin = {"offering": "offering", "none": None}.get(source.kind)
+        if asset is not None:
+            origin = (
+                asset.source.value if asset.source.value in ("generated", "stock") else "upload"
+            )
+        elif origin is None:
+            origin = "upload" if source.kind == "upload" else source.kind
         return {
             "slot": name,
             "alt": slot.alt,
             "source": {
                 "kind": source.kind,
                 "ref": source.ref,
-                "url": self._url_for(source.kind, source.ref, site_id),
+                "url": (
+                    asset.url
+                    if asset is not None
+                    else self._url_for(source.kind, source.ref, site_id)
+                ),
+                "origin": origin,
+                "credit": (
+                    asset.credit
+                    if asset is not None and asset.source == AssetSource.STOCK
+                    else None
+                ),
             },
         }
 
@@ -198,7 +236,9 @@ class SlotService:
                         SiteAsset.id == ident,
                         SiteAsset.tenant_id == self.tenant_id,
                         SiteAsset.site_id == site.id,
-                        SiteAsset.source.in_((AssetSource.UPLOAD, AssetSource.GENERATED)),
+                        SiteAsset.source.in_(
+                            (AssetSource.UPLOAD, AssetSource.GENERATED, AssetSource.STOCK)
+                        ),
                     )
                 ).scalar_one_or_none()
                 if ident
@@ -206,7 +246,9 @@ class SlotService:
             )
             if asset is None:
                 raise upload_not_found()
-            return "generated" if asset.source == AssetSource.GENERATED else "upload"
+            return (
+                "generated" if asset.source == AssetSource.GENERATED else "upload"
+            )  # stock: upload
         offering = (
             self.db.execute(
                 select(Offering).where(

@@ -302,6 +302,27 @@ class JobError(_Strict):
     message: str
 
 
+class PictureFailure(_Strict):
+    slot: str
+    code: str = Field(
+        ..., description="e.g. image_org_unverified, image_model_unavailable, no_results"
+    )
+    message: str
+
+
+class PicturesDetail(_Strict):
+    generated: list[str] = Field(..., description="Slots filled with an AI picture")
+    stock: list[str] = Field(..., description="Slots filled with a free stock photo")
+    failed: list[PictureFailure]
+    left_empty_for_people: list[str]
+    not_tried: int
+    reason: str | None = Field(None, description="Why nothing was tried, when nothing was")
+    stock_available: bool
+    notice: bool = Field(
+        ..., description="True once per site: the stand-in notice was added to the reply"
+    )
+
+
 class JobOut(_Strict):
     """The polling view of a job: the fallback when SSE is unavailable."""
 
@@ -314,6 +335,11 @@ class JobOut(_Strict):
     result_version_no: int | None
     error: JobError | None
     duration_ms: int | None
+    pictures: PicturesDetail | None = Field(
+        None,
+        description="What the picture step of a build or edit did (null for other jobs and for jobs "
+        "that did not try any picture).",
+    )
     poll_after_ms: int | None = Field(None, description="2000 while queued or running, else null")
     created_at: datetime
     started_at: datetime | None
@@ -339,10 +365,25 @@ class RestoreResult(_Strict):
     project: ProjectOut
 
 
+class StockCredit(_Strict):
+    provider: str
+    photographer: str
+    photographer_url: str
+    page_url: str
+
+
 class SlotSource(_Strict):
     kind: Literal["none", "upload", "offering", "generated"]
     ref: str | None
     url: str | None = Field(None, description="A displayable image URL; null while `kind` is none.")
+    origin: Literal["upload", "generated", "stock", "offering"] | None = Field(
+        None,
+        description="Where the picture really came from (a stock photo has `kind` upload); null while "
+        "`kind` is none.",
+    )
+    credit: StockCredit | None = Field(
+        None, description="The photographer's credit of a stock photo; null for every other origin."
+    )
 
 
 class SlotOut(_Strict):

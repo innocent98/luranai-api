@@ -55,7 +55,7 @@ from app.site_builder.engine.build import build_bundle
 from app.site_builder.engine.calls import Run
 from app.site_builder.engine.direction import plan_direction
 from app.site_builder.engine import pictures
-from app.site_builder.engine.edit import Saved, VersionInfo, edit_bundle
+from app.site_builder.engine.edit import Finished, Saved, VersionInfo, edit_bundle
 from app.site_builder.engine.events import CollectingSink, credits_event, safe_emit, version_saved
 from app.site_builder.engine.memory import (
     load_customer_messages,
@@ -352,7 +352,7 @@ def _run(
             if kind == SiteJobKind.GENERATE:
                 outcome = _generate(db, brief, store, run, job_id)
             else:
-                outcome = _edit(brief, store, run, text, request.get("selected"))
+                outcome = _edit(db, brief, store, run, text, request.get("selected"), job_id)
             result = _finish_ok(db, job_id, kind, run, outcome, thread, text, started)
         db.commit()
         _announce(db, job_id, sink, result)
@@ -423,7 +423,7 @@ def _generate(
     built = build_bundle(brief, direction, run)
     # The key pictures are painted before the first save, so the site opens with real pictures; a plan
     # with none, a spent allowance or a provider failure just leaves the slots empty (never fails a build).
-    built.bundle, _ = pictures.paint_build_pictures(
+    built.bundle, report = pictures.paint_build_pictures(
         db,
         tenant_id=store.tenant_id,
         site_id=store.site_id,
@@ -433,6 +433,8 @@ def _generate(
         run=run,
         build_job_id=job_id,
     )
+    run.pictures = report.detail()
+    reply = _with_note(built.reply, report.note(brief, asked=False))
     head_id, _ = store.head()
     try:
         saved = store.save(
@@ -445,12 +447,48 @@ def _generate(
             built.bundle, head_id, note="Built from your request", summary=built.reply[:300] or None
         )
     run.emit(version_saved(saved.version_id, saved.number))
-    return _Outcome("built", built.reply, saved)
+    return _Outcome("built", reply, saved)
 
 
-def _edit(brief: Brief, store: ServiceStore, run: Run, text: str, selected: Any) -> _Outcome:
+def _with_note(reply: str, note: str) -> str:
+    """The assistant's reply with the picture note after it (what was made, what was left and why)."""
+    if not note:
+        return reply
+    return f"{reply.rstrip()}\n\n{note}" if reply.strip() else note
+
+
+def _edit(
+    db: Session,
+    brief: Brief,
+    store: ServiceStore,
+    run: Run,
+    text: str,
+    selected: Any,
+    job_id: UUID | None = None,
+) -> _Outcome:
     chosen = {str(k): str(v) for k, v in selected.items()} if isinstance(selected, dict) else None
-    outcome = edit_bundle(brief, store, run, text, chosen)
+
+    def finish(before: Bundle, after: Bundle, stock: dict[str, str]) -> Finished:
+        """The picture step of an edit: stock photos it asked for, then AI pictures for the empty slots it
+        added or re-described (when the owner is asking about pictures). Never fails the edit."""
+        painted, report = pictures.paint_edit_pictures(
+            db,
+            tenant_id=store.tenant_id,
+            site_id=store.site_id,
+            user_id=store.user_id,
+            before=before,
+            after=after,
+            brief=brief,
+            run=run,
+            message=text,
+            stock_requests=stock,
+            job_id=job_id,
+        )
+        run.pictures = report.detail()
+        note = report.note(brief, asked=pictures.wants_pictures(text) or pictures.wants_stock(text))
+        return Finished(painted, note, report.ops)
+
+    outcome = edit_bundle(brief, store, run, text, chosen, finish)
     return _Outcome(outcome.kind, outcome.reply, outcome.version)
 
 
@@ -476,6 +514,10 @@ def _finish_ok(
         raise JobClosed()  # reaped or cancelled while it ran: that state stands
     if brief_text != thread.project_brief:
         save_site_brief(db, locked.tenant_id, locked.site_id, brief_text)
+    if (
+        run.pictures
+    ):  # what the picture step did, for the job status (a new dict: JSON change tracking)
+        locked.request = {**(locked.request or {}), "pictures": run.pictures}
     usage = run.meter.usage
     who = _who(kind)
     spend = {

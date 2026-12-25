@@ -1,0 +1,41 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/jobs/<id>/status"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "id": "<job id 2>",
+        "kind": "edit",
+        "status": "succeeded",
+        "site_id": "<site id>",
+        "thread_id": "<thread id>",
+        "result_version_id": "<uuid>",
+        "result_version_no": 3,
+        "error": null,
+        "duration_ms": 57,
+        "pictures": {
+          "stock": [],
+          "failed": [],
+          "notice": true,
+          "reason": null,
+          "generated": [
+            "work-one",
+            "work-two",
+            "work-three",
+            "work-four"
+          ],
+          "not_tried": 0,
+          "stock_available": true,
+          "left_empty_for_people": []
+        },
+        "poll_after_ms": null,
+        "created_at": "2026-12-25T08:45:32.163956+00:00",
+        "started_at": "2026-12-25T08:45:32.965065+00:00",
+        "finished_at": "2026-12-25T08:45:33.022651+00:00"
+      }
+    }
+  }
+}

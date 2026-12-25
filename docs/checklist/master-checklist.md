@@ -737,6 +737,24 @@ SOP: `docs/sop/site-builder-pictures-on.md`. FE guide: `docs/fe-integration-guid
 - [ ] **First real generation on staging (Adebayo): confirm the OpenAI key and organisation can use GPT Image models; one new site shows its pictures**
 - [ ] Follow-ups: brand-seeded fallback art; real cost from the provider response; art-direction line from the design step; manual-vs-build race on the last monthly picture (at most one over)
 
+## Site Builder, edits paint pictures, free stock photos, visible failures (stream Q8) — BUILT 2026-12-25, PRs open (backend #331 `feature/pictures-edit-stock` to `develop`, luran-sites #34 `feature/stock-photo-asset-display` to `main`), NOT merged; real OpenAI, Unsplash and Pixabay calls NOT run
+
+SOP: `docs/sop/site-builder-pictures-edit-stock.md`. FE guide: `docs/fe-integration-guide-site-chat.md` ("Edits paint pictures, free stock photos, visible failures (Q8)"); captures `docs/fe-integration-captures/site-chat-pictures-edit-stock/`.
+
+- [x] Edits paint the empty slots they add or re-describe (every empty slot when the message is about pictures), hero first, within `SITE_AI_EDIT_IMAGES_MAX` (4), the plan's pictures and the credit allowance; never an owner upload, never a person or brand slot; a failure never fails the edit
+- [x] The reply says truthfully what was made, skipped and why; additive `pictures` detail on the job status; no new SSE event
+- [x] Provider failures are visible: classified OpenAI errors (org not verified, model not found, bad parameter, out of balance, key refused), every undelivered try is a free failed `image` row with `error_code` and `request.detail`
+- [x] Free stock photos behind `StockClient`: **Unsplash** first (hotlinked, download-tracking ping, credit links with UTM) then **Pixabay** (downloaded and stored, 24 h search cache); `SITE_STOCK_PHOTOS_ENABLED` (default true, inert without `UNSPLASH_ACCESS_KEY` / `PIXABAY_API_KEY`); `AssetSource.STOCK` + `site_assets.credit` (migration `sb31_site_stock_photos`, idempotent); no AI picture, no credits; honest reply when no key (says what Luran can do instead and how many AI pictures are left)
+- [x] Visible failures: one INFO log line per picture pass (`... pictures: ai=... failed=... skipped=...`) in the `site_worker` container (`luran_staging_site_worker`), including the skip paths that logged nothing before
+- [x] Renderer (luran-sites #34): hotlinked `images.unsplash.com` slot address and CSP `img-src`, `photoCredits` credit line on pages that show a stock photo
+- [x] Tone: the stand-in note once per site (portfolio wording for photography/portfolio sites); `source.origin` and `source.credit` on slots for one publish-time notice
+- [x] Bug fixed: the served bundle now carries picture addresses (the renderer could not draw an asset id), so pictures show on preview and published sites
+- [x] `@@slot` no longer empties a filled slot
+- [x] 38 new tests (+ 4 renderer files), migration test, live captures with a scripted model and fake providers
+- [ ] CI green on the pushed head, then merged by the lead
+- [ ] **Adebayo: get an Unsplash Access Key (unsplash.com/developers, new app, name without "Unsplash"), add the three lines `UNSPLASH_ACCESS_KEY`, `UNSPLASH_SECRET_KEY`, `UNSPLASH_APP_ID` (already in the encrypted env files; only the access key is used) to the staging `.env` on the VPS (and optionally `PIXABAY_API_KEY`), recreate `api worker site_worker` (SOP "Get the keys"); confirm the OpenAI organisation can use GPT Image models; re-test the photographer site; apply for Unsplash production (demo is 50 requests an hour)**
+- [ ] Follow-ups: stock photos in a build, per-tenant limit on stock lookups, dashboard credit line + `images.unsplash.com` image allow-list + publish notice, re-pick a photo Unsplash removes, Cloudinary clean-up of AI and Pixabay assets on site delete
+
 ## Site Builder, site name and address from the business name, form delivery address, plain checkout messages (stream Q6) — BUILT 2026-12-25, PRs open (backend `fix/site-naming-checkout` to `develop`, luran-sites `fix/site-checkout-form-delivery` to `main`), NOT merged; no dashboard change needed
 
 SOP: `docs/sop/site-builder-naming-checkout.md`. FE guide: `docs/fe-integration-guide-site-naming-checkout.md`; captures `docs/fe-integration-captures/site-naming-checkout/`.

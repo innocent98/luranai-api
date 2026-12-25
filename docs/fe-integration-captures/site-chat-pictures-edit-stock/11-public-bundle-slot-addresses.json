@@ -1,0 +1,59 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public/sites/by-host (the body the renderer reads; the function was called directly)"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "bundle": {
+        "assets": [
+          {
+            "alt": "A studio desk",
+            "slot": "work-one",
+            "source": {
+              "ref": "https://images.unsplash.com/photo-1?ixid=abc1&w=1600&q=80",
+              "kind": "upload"
+            }
+          },
+          {
+            "alt": "Screenshot of Paylink API",
+            "slot": "work-two",
+            "source": {
+              "ref": "https://res.cloudinary.com/example/image/upload/v1/luran/sites/generated-2.jpg",
+              "kind": "generated"
+            }
+          },
+          {
+            "alt": "Screenshot of Trail Notes",
+            "slot": "work-three",
+            "source": {
+              "ref": "https://res.cloudinary.com/example/image/upload/v1/luran/sites/generated-3.jpg",
+              "kind": "generated"
+            }
+          },
+          {
+            "alt": "Screenshot of Deploy Helper",
+            "slot": "work-four",
+            "source": {
+              "ref": "https://res.cloudinary.com/example/image/upload/v1/luran/sites/generated-4.jpg",
+              "kind": "generated"
+            }
+          }
+        ]
+      },
+      "photoCredits": [
+        {
+          "provider": "unsplash",
+          "photographer": "Ada Lens",
+          "photographerUrl": "https://unsplash.com/@ada?utm_source=luran&utm_medium=referral",
+          "pageUrl": "https://unsplash.com/photos/u1?utm_source=luran&utm_medium=referral",
+          "slots": [
+            "work-one"
+          ]
+        }
+      ]
+    }
+  },
+  "note": "The renderer receives picture ADDRESSES in `source.ref` (an Unsplash photo is the hotlinked images.unsplash.com address) and, when the page shows a stock photo, `photoCredits` to print as a credit line; the stored bundle (and `GET .../slots`) keep the asset id."
+}

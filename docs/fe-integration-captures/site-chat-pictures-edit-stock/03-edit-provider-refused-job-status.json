@@ -1,0 +1,57 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/jobs/<id>/status"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "id": "<job id 1>",
+        "kind": "edit",
+        "status": "succeeded",
+        "site_id": "<site id>",
+        "thread_id": "<thread id>",
+        "result_version_id": "<uuid>",
+        "result_version_no": 2,
+        "error": null,
+        "duration_ms": 52,
+        "pictures": {
+          "stock": [],
+          "failed": [
+            {
+              "code": "image_org_unverified",
+              "slot": "work-one",
+              "message": "our picture service account still has to be approved"
+            },
+            {
+              "code": "image_org_unverified",
+              "slot": "work-two",
+              "message": "our picture service account still has to be approved"
+            },
+            {
+              "code": "image_org_unverified",
+              "slot": "work-three",
+              "message": "our picture service account still has to be approved"
+            },
+            {
+              "code": "image_org_unverified",
+              "slot": "work-four",
+              "message": "our picture service account still has to be approved"
+            }
+          ],
+          "notice": false,
+          "reason": "provider_failed",
+          "generated": [],
+          "not_tried": 0,
+          "stock_available": true,
+          "left_empty_for_people": []
+        },
+        "poll_after_ms": null,
+        "created_at": "2026-12-25T08:45:32.163956+00:00",
+        "started_at": "2026-12-25T08:45:32.842203+00:00",
+        "finished_at": "2026-12-25T08:45:32.894896+00:00"
+      }
+    }
+  }
+}

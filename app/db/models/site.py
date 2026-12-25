@@ -118,6 +118,7 @@ class AssetSource(str, enum.Enum):
     OFFERING = "offering"
     ILLUSTRATION = "illustration"
     GENERATED = "generated"  # an AI picture (chat-first builder)
+    STOCK = "stock"  # a free stock photo (Unsplash hotlinked, or Pixabay stored by us), with the photographer's credit in `credit`
 
 
 class ReportReason(str, enum.Enum):
@@ -485,6 +486,8 @@ class SiteAsset(Base, UUIDMixin):
     width: Mapped[int | None] = mapped_column(Integer, nullable=True)
     height: Mapped[int | None] = mapped_column(Integer, nullable=True)
     bytes: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    # Where a stock photo came from: {"provider", "photographer", "photographer_url", "page_url"}.
+    credit: Mapped[dict | None] = mapped_column(SPEC_JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

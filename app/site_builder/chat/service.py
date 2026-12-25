@@ -601,6 +601,7 @@ class ChatService:
                 else None
             ),
             "duration_ms": job.latency_ms,
+            "pictures": (job.request or {}).get("pictures"),
             "poll_after_ms": 2000 if active else None,
             "created_at": _iso(job.created_at),
             "started_at": _iso(job.started_at),

@@ -451,6 +451,37 @@ def ops_from_blocks(blocks: list[Block]) -> tuple[list[dict[str, Any]], list[Pro
     return ops, problems
 
 
+def stock_requests(blocks: list[Block]) -> dict[str, str]:
+    """`@@slot id=hero-photo alt="..." stock="search words"`: the free stock photos the model asked for, by
+    slot id (the last request for a slot wins). The words are trimmed to what a photo search takes.
+    """
+    out: dict[str, str] = {}
+    for block in blocks:
+        if block.kind != "slot":
+            continue
+        slot_id = block.attrs.get("id", "")
+        query = " ".join(block.attrs.get("stock", "").split())[:100]
+        if slot_id and query:
+            out[slot_id] = query
+    return out
+
+
+def keep_filled_slots(
+    ops: list[dict[str, Any]], filled: dict[str, dict[str, str]]
+) -> list[dict[str, Any]]:
+    """A `@@slot` block describes a picture (its alt text); it must never empty a slot that already holds a
+    picture (an upload, an Offerings photo, an AI picture). The new description is kept, the picture too.
+    `filled` maps slot id -> its current source."""
+    out: list[dict[str, Any]] = []
+    for op in ops:
+        if op.get("op") == "set_slot" and op["slot"].get("source", {}).get("kind") == "none":
+            current = filled.get(op["slot"]["slot"])
+            if current is not None:
+                op = {**op, "slot": {**op["slot"], "source": dict(current)}}
+        out.append(op)
+    return out
+
+
 def drop_known_slots(ops: list[dict[str, Any]], known: set[str]) -> list[dict[str, Any]]:
     """Remove the `_if_new` slot ops for slots the bundle already has (an upload must not be reset to
     an empty slot by an edit that merely mentions the image), and de-duplicate the rest."""

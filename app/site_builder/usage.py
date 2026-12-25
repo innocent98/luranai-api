@@ -127,7 +127,9 @@ def count_failed_jobs(
                 ),
                 # A picture a build made but could not deliver (upload down, too late) is our failure,
                 # not the tenant's: it must not count toward their failed-job cap.
-                func.coalesce(SiteGenerationJob.request["auto"].as_string(), "") != "build",
+                func.coalesce(SiteGenerationJob.request["auto"].as_string(), "").not_in(
+                    ("build", "edit")
+                ),
                 SiteGenerationJob.created_at >= start,
                 SiteGenerationJob.created_at < end,
             )

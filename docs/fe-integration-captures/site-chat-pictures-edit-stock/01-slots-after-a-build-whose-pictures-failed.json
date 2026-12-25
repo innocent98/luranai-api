@@ -1,0 +1,58 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/projects/<id>/slots"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "slot": "work-one",
+          "alt": "Screenshot of Ledgerly",
+          "source": {
+            "kind": "none",
+            "ref": null,
+            "url": null,
+            "origin": null,
+            "credit": null
+          }
+        },
+        {
+          "slot": "work-two",
+          "alt": "Screenshot of Paylink API",
+          "source": {
+            "kind": "none",
+            "ref": null,
+            "url": null,
+            "origin": null,
+            "credit": null
+          }
+        },
+        {
+          "slot": "work-three",
+          "alt": "Screenshot of Trail Notes",
+          "source": {
+            "kind": "none",
+            "ref": null,
+            "url": null,
+            "origin": null,
+            "credit": null
+          }
+        },
+        {
+          "slot": "work-four",
+          "alt": "Screenshot of Deploy Helper",
+          "source": {
+            "kind": "none",
+            "ref": null,
+            "url": null,
+            "origin": null,
+            "credit": null
+          }
+        }
+      ]
+    }
+  },
+  "note": "STAND-IN: the language model is a scripted answer; the picture provider, the stock photo service and Cloudinary are fakes (the real OpenAI, Unsplash and Pixabay calls were not exercised). Everything else is the real app. The picture provider was down during the build: every slot is `none`, `origin` and `credit` null."
+}

@@ -411,7 +411,9 @@ class AccountPurgeService:
             self.db.execute(
                 select(SiteAsset.cloudinary_public_id).where(
                     SiteAsset.tenant_id == tenant_id,
-                    SiteAsset.source.in_((AssetSource.UPLOAD, AssetSource.GENERATED)),
+                    SiteAsset.source.in_(
+                        (AssetSource.UPLOAD, AssetSource.GENERATED, AssetSource.STOCK)
+                    ),
                     SiteAsset.cloudinary_public_id.is_not(None),
                 )
             )

@@ -371,9 +371,16 @@ class CloudinaryManager:
             return None, "Failed to upload image"
 
     def upload_site_image(
-        self, file_content: bytes, tenant_id: UUID, site_id: UUID, *, generated: bool = False
+        self,
+        file_content: bytes,
+        tenant_id: UUID,
+        site_id: UUID,
+        *,
+        generated: bool = False,
+        kind: str | None = None,
     ) -> tuple[dict | None, str | None]:
-        """Upload a picture for a website slot (a customer upload or an AI-generated one).
+        """Upload a picture for a website slot (a customer upload, an AI-generated one, or a stock photo:
+        `kind="stock"`).
 
         Stored as a JPEG capped at 2000 px on the long edge with the metadata profile stripped, in a
         per-tenant, per-site folder. Returns `(info, error)`; `info` holds url, public_id, width,
@@ -382,7 +389,7 @@ class CloudinaryManager:
         """
         if not self.enabled:
             return None, "Image upload is not configured"
-        kind = "generated" if generated else "uploads"
+        kind = kind or ("generated" if generated else "uploads")
         try:
             result = cloudinary.uploader.upload(
                 file_content,

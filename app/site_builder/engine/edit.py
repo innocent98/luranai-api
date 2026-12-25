@@ -14,12 +14,13 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from collections.abc import Callable
 from typing import Any, Protocol
 from uuid import UUID
 
 from app.core.config import settings
-from app.site_builder.bundle.model import Bundle, Patch
+from app.site_builder.bundle.model import Bundle, OpSetSlot, Patch, SlotNone
 from app.site_builder.bundle.patch import PatchError, apply_patch
 from app.site_builder.engine.calls import Run
 from app.site_builder.engine.events import emit_reply, section_ready, version_saved
@@ -47,6 +48,7 @@ from app.site_builder.engine.types import (
     Brief,
     GenerationFailed,
 )
+from app.site_builder import stock
 from app.site_builder.errors import SiteChanged
 from app.site_builder.llm import TASK_BUNDLE_EDIT, TASK_BUNDLE_REPAIR, choose
 
@@ -254,6 +256,11 @@ def edit_messages(
             "\nThe site is large: sections shown as [outline] are summarised. Replace one of them only "
             "if the request needs it, and then write it out completely."
         )
+    note += (
+        '\nFree stock photos: AVAILABLE (use stock="search words" on @@slot).'
+        if stock.available()
+        else "\nFree stock photos: NOT available (no Unsplash or Pixabay key is set up). Do not use stock=."
+    )
     return [
         {"role": "system", "content": edit_system_prompt(), "cache": True},
         {
@@ -374,6 +381,36 @@ class _Proposal:
     patch: Patch | None
     bundle: Bundle | None
     reply: str
+    stock: dict[str, str] = field(default_factory=dict)  # slot -> stock photo search words
+
+
+@dataclass
+class Finished:
+    """What a `finish` hook (the picture step) did to the bundle an edit produced: the bundle with its
+    pictures, the sentences to add to the reply, and the slot writes to re-apply if the head moved.
+    """
+
+    bundle: Bundle
+    note: str = ""
+    ops: list[OpSetSlot] = field(default_factory=list)
+
+
+def reapply(bundle: Bundle, ops: list[OpSetSlot]) -> Bundle:
+    """Write the slot fillings of an earlier picture pass onto a newer head (it moved while the edit ran):
+    only slots that still exist and are still empty. Anything that does not apply is dropped."""
+    empty = {s.slot for s in bundle.assets if isinstance(s.source, SlotNone)}
+    keep = [o for o in ops if o.slot.slot in empty]
+    if not keep:
+        return bundle
+    try:
+        return apply_patch(bundle, Patch(base_version=UUID(int=0), ops=keep))
+    except PatchError:
+        return bundle
+
+
+# Called with (the head the edit was made on, the bundle the edit produced, the stock photos it asked
+# for) right before the first save. It must never raise (the engine does not catch it).
+FinishHook = Callable[[Bundle, Bundle, dict[str, str]], Finished]
 
 
 def _ask(
@@ -401,7 +438,7 @@ def _ask(
         if applied.bundle is not None:
             claims = new_claims(bundle, applied.bundle, brief)
             if not claims:
-                return _Proposal(applied.patch, applied.bundle, applied.reply)
+                return _Proposal(applied.patch, applied.bundle, applied.reply, applied.stock)
             checked = Checked(claims=claims)
         elif not problems:
             return _Proposal(None, None, applied.reply)  # an answer or a question: nothing to apply
@@ -434,7 +471,7 @@ def _ask(
     claims = new_claims(bundle, again.bundle, brief)
     if claims:
         raise failure_for([], Checked(claims=claims))
-    return _Proposal(again.patch, again.bundle, again.reply)
+    return _Proposal(again.patch, again.bundle, again.reply, again.stock)
 
 
 def _emit_saved(run: Run, patch: Patch, saved: Saved, reply: str) -> None:
@@ -453,9 +490,11 @@ def edit_bundle(
     run: Run,
     message: str,
     selected: dict[str, str] | None = None,
+    finish: FinishHook | None = None,
 ) -> EditOutcome:
     """Carry out one chat request against the site in `store`. See the module note for the three ways
-    it can end without a model-written change."""
+    it can end without a model-written change. `finish` (the picture step) runs on the answer before it
+    is saved: it may fill picture slots and add a note to the reply."""
     intent = detect_restore_intent(message)
     if intent is not None:
         target = restore_target(intent, store.versions())
@@ -481,18 +520,22 @@ def edit_bundle(
 
     note = " ".join(message.split())[:200]
     summary = proposal.reply[:300] or None
+    finished = finish(bundle, proposal.bundle, proposal.stock) if finish else None
+    to_save = finished.bundle if finished else proposal.bundle
     try:
-        saved = store.save(proposal.bundle, head_id, note=note, summary=summary)
+        saved = store.save(to_save, head_id, note=note, summary=summary)
     except SiteChanged:
         saved = _retry_on_new_head(
-            run, brief, store, message, selection, bundle, proposal, note, summary
-        )
+            run, brief, store, message, selection, bundle, proposal, note, summary,
+            finished.ops if finished else [],
+        )  # fmt: skip
         if isinstance(saved, tuple):  # the model was asked again on the new head
             saved, proposal = saved
-    _emit_saved(run, proposal.patch, saved, proposal.reply)
-    return EditOutcome(
-        "edited", proposal.reply, version=saved, patch=proposal.patch, bundle=proposal.bundle
-    )
+    reply = proposal.reply
+    if finished and finished.note:
+        reply = f"{reply.rstrip()}\n\n{finished.note}" if reply.strip() else finished.note
+    _emit_saved(run, proposal.patch, saved, reply)
+    return EditOutcome("edited", reply, version=saved, patch=proposal.patch, bundle=to_save)
 
 
 def _retry_on_new_head(
@@ -505,6 +548,7 @@ def _retry_on_new_head(
     proposal: _Proposal,
     note: str,
     summary: str | None,
+    painted: list[OpSetSlot] | None = None,
 ) -> Saved | tuple[Saved, _Proposal]:
     """The head moved while the model was working. Once: apply the same patch to the new head when
     nothing it writes changed, else ask again on the new head. Still stale: `site_changed`."""
@@ -518,7 +562,7 @@ def _retry_on_new_head(
                 update={"base_version": new_head or proposal.patch.base_version}
             )
             merged = apply_patch(new_bundle, moved)
-            return store.save(merged, new_head, note=note, summary=summary)
+            return store.save(reapply(merged, painted or []), new_head, note=note, summary=summary)
     except PatchError:
         pass  # the patch no longer applies: ask the model on the new head below
     again = _ask(
@@ -530,5 +574,10 @@ def _retry_on_new_head(
     )
     if again.patch is None or again.bundle is None:
         raise GenerationFailed(SITE_CHANGED, "The site changed while this edit was being made.")
-    saved = store.save(again.bundle, new_head, note=note, summary=again.reply[:300] or None)
+    saved = store.save(
+        reapply(again.bundle, painted or []),
+        new_head,
+        note=note,
+        summary=again.reply[:300] or None,
+    )
     return saved, again

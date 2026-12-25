@@ -217,9 +217,15 @@ def test_a_provider_failure_leaves_the_slots_empty_and_the_build_succeeds_free_o
     assert out.status == "succeeded"
     bundle = head_bundle(db_session, site)
     assert all(isinstance(s.source, SlotNone) for s in bundle.assets)
-    assert image_jobs(db_session, tenant) == []
+    # The provider made nothing: nothing is charged, but each try is a free failed row with its reason
+    # (so a staging failure is visible on the ledger, not silent).
+    rows = image_jobs(db_session, tenant)
+    assert rows and all(r.status == SiteJobStatus.FAILED and float(r.cost_usd) == 0 for r in rows)
+    assert {r.error_code for r in rows} == {"image_failed"}
+    assert usage.count_jobs(db_session, tenant.id, SiteJobKind.IMAGE) == 0
     db_session.refresh(job)
     assert usage.credits_spent(db_session, tenant.id) == job.request["credits"]["spent"]
+    assert job.request["pictures"]["failed"][0]["code"] == "image_failed"
 
 
 def test_a_crash_inside_the_picture_step_never_fails_the_build(db_session, ai, monkeypatch):
@@ -246,7 +252,9 @@ def test_one_failed_picture_does_not_stop_the_others(db_session, ai):
         "work-three": "generated",
         "work-four": "generated",
     }
-    assert len(image_jobs(db_session, tenant)) == 3
+    rows = image_jobs(db_session, tenant)
+    assert len([r for r in rows if r.status == SiteJobStatus.SUCCEEDED]) == 3
+    assert [r.error_code for r in rows if r.status == SiteJobStatus.FAILED] == ["image_failed"]
 
 
 # --- plan and allowance --------------------------------------------------------------------------
