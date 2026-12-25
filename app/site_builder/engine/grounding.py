@@ -347,6 +347,12 @@ def find_ungrounded_claims(bundle: Bundle, brief: Brief) -> list[Claim]:
         section("layout", bundle.layout.header.id, bundle.layout.header.html)
     if bundle.layout.footer is not None:
         section("layout", bundle.layout.footer.id, bundle.layout.footer.html)
+    for (
+        slot
+    ) in (
+        bundle.assets
+    ):  # a picture's alt text is copy too (the model writes it, possibly from a screenshot)
+        _claims_in_text(slot.alt, ("assets", slot.slot), out=out, **shared)
     for page in bundle.pages:
         _claims_in_text(f"{page.title}\n{page.description}", (page.path, None), out=out, **shared)
         for sec in page.sections:

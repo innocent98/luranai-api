@@ -33,6 +33,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.db.models.site_chat import SiteChatAttachment
+from app.site_builder import ledger
 from app.site_builder.errors import SiteError
 
 ALLOWED_TYPES = ("image/jpeg", "image/png", "image/webp")
@@ -221,6 +222,9 @@ class AttachmentService:
         if not settings.SITE_CHAT_IMAGES_ENABLED:
             raise disabled()
         self.sweep_orphans()
+        ledger.lock_tenant(
+            self.db, self.tenant_id, "chat-attachments"
+        )  # the count below and the insert are one step
         held = self.db.scalar(
             select(func.count())
             .select_from(SiteChatAttachment)

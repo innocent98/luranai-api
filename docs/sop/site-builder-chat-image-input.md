@@ -70,10 +70,9 @@ Security notes: the content route sends `Cache-Control: private`, `nosniff`, `Co
 * Logos are flattened to JPEG when they pass through `upload_site_image`; transparency is lost on placed logos.
 * `GET`/`DELETE` of an attachment are documented in the FE guide only; the OpenAPI file carries the upload route (the generator's registry has no path parameters for these).
 * Pictures are carried to the next turn only after a question; a multi-turn "keep looking at my screenshot" edit chain needs the owner to re-attach.
-* From an independent security review (Opus, read-only), fixed in this change: JPEG comments and PNG ICC profiles are now cleared, multi-picture phone JPEGs (MPO) are accepted, and a double-submit of one request with the same key now replays instead of answering `attachment_already_used`. **Not fixed, by design or for later:**
+* From an independent security review (Opus, read-only), fixed in this change: JPEG comments and PNG ICC profiles are now cleared, multi-picture phone JPEGs (MPO) are accepted, a double-submit of one request with the same key now replays instead of answering `attachment_already_used`, the grounding gate now also reads picture `alt` text, and the upload count is taken under a per-tenant lock. **Not fixed, by design or for later:**
   * a `use=image-N` from the model uploads that picture to Cloudinary (public) during the job, before publish, and only the prompt stops a reference screenshot being placed (code cannot read the owner's intent); consider requiring an explicit owner confirmation for logos and photos;
-  * the claim-grounding gate does not read picture `alt` text, so a number from a screenshot could appear in an alt (pre-existing gap, made likelier by this feature);
   * `reapply` after a moved head only fills empty slots, so "replace my hero photo with this" can silently keep the old photo while the reply says it was placed;
-  * the per-tenant cap of 300 counts sent pictures, which cannot be deleted: a very active tenant could hit `attachment_limit_reached` until old sites are removed (the count is also unlocked, so parallel uploads can slightly exceed it);
+  * the per-tenant cap of 300 counts sent pictures, which cannot be deleted: a very active tenant could hit `attachment_limit_reached` until old sites are removed ;
   * a job that fails after placing a photo leaves the Cloudinary file with no deletion queued.
 * Visual QA of the result against the reference (a vision critique pass) is not built.
