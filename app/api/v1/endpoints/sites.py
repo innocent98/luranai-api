@@ -330,6 +330,7 @@ async def publish_day_limit(
 def publish_site(
     site_id: UUID,
     request: Request,
+    confirm_samples: bool = Query(False),
     db: Session = Depends(get_db),
     user: UserResponse = Depends(get_current_tenant_admin),
 ):
@@ -337,7 +338,8 @@ def publish_site(
     service = SiteService(db)
     account_state.require_active(db, user.tenant_id, user.id)
     current = service.get(user.tenant_id, site_id)
-    service.require_no_sample_content(user.tenant_id, site_id)  # before the slow quality check
+    # Sample content needs the owner's confirmation (409 with the list); asked before the slow quality check.
+    service.require_sample_content_confirmed(user.tenant_id, site_id, confirm_samples)
     # The draft this request is about: `publish` refuses (409 `draft_changed`) if it moved before the
     # lock, whether or not a QA check ran, so an edit racing a publish is never published unseen.
     verified = current.draft_version_id
@@ -355,7 +357,13 @@ def publish_site(
         qa_site_id, qa_slug = current.id, current.slug
         db.commit()
         verdict = qa.require_pass(site_id=qa_site_id, slug=qa_slug, version_id=verified)
-    site = service.publish(user.tenant_id, site_id, entitlements, expected_version_id=verified)
+    site = service.publish(
+        user.tenant_id,
+        site_id,
+        entitlements,
+        expected_version_id=verified,
+        confirm_samples=confirm_samples,
+    )
     db.commit()
     request.state.publish_went_through = True
     revalidate.site_changed(db, site.id)

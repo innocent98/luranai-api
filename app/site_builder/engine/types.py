@@ -49,6 +49,8 @@ class ThreadContext(Protocol):
 
     project_brief: str
     user_messages: list[str]
+    # The last few turns of this chat as (role, text), oldest first, the current message excluded.
+    recent_turns: list[tuple[str, str]]
 
 
 @dataclass
@@ -72,6 +74,9 @@ class Brief:
     project_brief: str = ""
     # The customer's own recent words (this request included): facts they typed count as stated.
     user_messages: list[str] = field(default_factory=list)
+    # The last few turns of this chat as (role, text) with role "owner" or "assistant", oldest first and
+    # without the current message. Prompt context only: never a source of facts for the grounding gate.
+    recent_turns: list[tuple[str, str]] = field(default_factory=list)
 
     def facts(self) -> dict[str, Any]:
         """The structured part, as the model and the grounding gate read it."""

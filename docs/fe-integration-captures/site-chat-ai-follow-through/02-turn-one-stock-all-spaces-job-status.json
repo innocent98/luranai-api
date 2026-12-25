@@ -1,0 +1,90 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/jobs/<id>/status"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "id": "<job id 1>",
+        "kind": "edit",
+        "status": "succeeded",
+        "site_id": "<site id>",
+        "thread_id": "<thread id>",
+        "result_version_id": "<uuid>",
+        "result_version_no": 2,
+        "error": null,
+        "duration_ms": 77,
+        "pictures": {
+          "stock": [
+            "work-one"
+          ],
+          "failed": [
+            {
+              "code": "image_failed",
+              "slot": "work-two",
+              "message": "the picture service failed"
+            },
+            {
+              "code": "image_failed",
+              "slot": "work-three",
+              "message": "the picture service failed"
+            },
+            {
+              "code": "image_failed",
+              "slot": "work-four",
+              "message": "the picture service failed"
+            },
+            {
+              "code": "no_results",
+              "slot": "work-two",
+              "message": "no free photo matched those words"
+            },
+            {
+              "code": "no_results",
+              "slot": "work-three",
+              "message": "no free photo matched those words"
+            },
+            {
+              "code": "no_results",
+              "slot": "work-four",
+              "message": "no free photo matched those words"
+            }
+          ],
+          "notice": true,
+          "reason": "provider_failed",
+          "samples": [],
+          "targets": [
+            "work-one",
+            "work-two",
+            "work-three",
+            "work-four"
+          ],
+          "unfilled": [
+            {
+              "why": "no free photo matched those words; the picture service failed",
+              "slot": "work-two"
+            },
+            {
+              "why": "no free photo matched those words; the picture service failed",
+              "slot": "work-three"
+            },
+            {
+              "why": "no free photo matched those words; the picture service failed",
+              "slot": "work-four"
+            }
+          ],
+          "generated": [],
+          "not_tried": 0,
+          "stock_available": true,
+          "left_empty_for_people": []
+        },
+        "poll_after_ms": null,
+        "created_at": "2026-12-25T11:43:34.541077+00:00",
+        "started_at": "2026-12-25T11:43:35.273084+00:00",
+        "finished_at": "2026-12-25T11:43:35.350315+00:00"
+      }
+    }
+  }
+}

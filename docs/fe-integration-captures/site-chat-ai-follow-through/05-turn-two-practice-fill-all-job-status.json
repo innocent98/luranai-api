@@ -1,0 +1,65 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/jobs/<id>/status"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "id": "<job id 2>",
+        "kind": "edit",
+        "status": "succeeded",
+        "site_id": "<site id>",
+        "thread_id": "<thread id>",
+        "result_version_id": "<uuid>",
+        "result_version_no": 3,
+        "error": null,
+        "duration_ms": 51,
+        "pictures": {
+          "stock": [],
+          "failed": [
+            {
+              "code": "no_results",
+              "slot": "work-two",
+              "message": "no free photo matched those words"
+            },
+            {
+              "code": "no_results",
+              "slot": "work-three",
+              "message": "no free photo matched those words"
+            },
+            {
+              "code": "no_results",
+              "slot": "work-four",
+              "message": "no free photo matched those words"
+            }
+          ],
+          "notice": false,
+          "reason": null,
+          "samples": [
+            "work-two"
+          ],
+          "targets": [
+            "work-two",
+            "work-three",
+            "work-four"
+          ],
+          "unfilled": [],
+          "generated": [
+            "work-two",
+            "work-three",
+            "work-four"
+          ],
+          "not_tried": 0,
+          "stock_available": true,
+          "left_empty_for_people": []
+        },
+        "poll_after_ms": null,
+        "created_at": "2026-12-25T11:43:34.541077+00:00",
+        "started_at": "2026-12-25T11:43:35.433930+00:00",
+        "finished_at": "2026-12-25T11:43:35.485737+00:00"
+      }
+    }
+  }
+}

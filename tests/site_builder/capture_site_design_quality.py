@@ -1,11 +1,11 @@
-"""Writes the real response bodies the FE integration guide quotes for the sample-content publish gate
+"""Writes the real response bodies the FE integration guide quotes for the sample-content publish confirmation
 and the two new QA finding sentences (not collected by CI: the name does not start with `test_`). Run it
 explicitly against a scratch Postgres:
 
     poetry run pytest tests/site_builder/capture_site_design_quality.py --no-cov -q
 
 It drives the real FastAPI app (routing, auth, validation, the Postgres schema): a draft with sample
-testimonials is published (refused), then replaced by a draft without them (published). The quality
+testimonials is published without confirmation (409, nothing published), then with `confirm_samples=true` (published), then replaced by a draft without them (published again). The quality
 check worker is NOT run: with the gate off the publish skips it, and the two new finding codes are
 presented through the real `qa_findings.present` from a worker-shaped record (the worker's own report for
 them has not been captured: see the verification table of the guide). Every value is a throwaway
@@ -74,7 +74,21 @@ def test_capture_site_design_quality(pg_client, db_session):
     request = {"method": "POST", "path": path}
 
     r = pg_client.post(f"{URL}/{site['id']}/publish", headers=headers)
-    _write(1, "publish-refused-sample-content", request, r.status_code, r.json(), refs)
+    assert r.status_code == 409
+    _write(
+        1, "publish-confirmation-required-sample-content", request, r.status_code, r.json(), refs
+    )
+    confirm_request = {"method": "POST", "path": f"{path}?confirm_samples=true"}
+    r = pg_client.post(f"{URL}/{site['id']}/publish?confirm_samples=true", headers=headers)
+    assert r.status_code == 200
+    body = r.json()
+    keep = {
+        "data": {
+            k: body["data"][k] for k in ("status", "published_version_id") if k in body["data"]
+        },
+        "quality_check": body.get("quality_check"),
+    }
+    _write(2, "publish-confirmed-with-samples", confirm_request, r.status_code, keep, refs)
 
     svc.save_bundle_version(
         tenant.id,
@@ -93,7 +107,7 @@ def test_capture_site_design_quality(pg_client, db_session):
         },
         "quality_check": body.get("quality_check"),
     }
-    _write(2, "publish-ok-after-samples-removed", request, r.status_code, keep, refs)
+    _write(3, "publish-ok-after-samples-removed", request, r.status_code, keep, refs)
 
     findings = [
         qa_findings.present(
@@ -113,7 +127,7 @@ def test_capture_site_design_quality(pg_client, db_session):
         )
     ]
     _write(
-        3,
+        4,
         "qa-findings-new-codes-presented",
         {"note": "qa_findings.present() on worker-shaped records; the worker was not run"},
         0,

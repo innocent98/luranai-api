@@ -1,0 +1,38 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/<id>/publish"
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "code": "sample_content_confirmation_required",
+      "message": "Your site still has sample content (1 sample picture). These are stand-ins, not your own content. To publish anyway, confirm that you have seen this list.",
+      "samples": [
+        {
+          "page": "/",
+          "section_id": "selected",
+          "kind": "photo",
+          "count": 1,
+          "slots": [
+            "work-two"
+          ]
+        },
+        {
+          "page": "/work",
+          "section_id": "work-grid",
+          "kind": "photo",
+          "count": 1,
+          "slots": [
+            "work-two"
+          ]
+        }
+      ],
+      "counts": {
+        "photo": 1
+      },
+      "confirm_with": "confirm_samples=true"
+    }
+  },
+  "note": "A picture filled as a sample for a person space is LISTED and must be confirmed: nothing was published."
+}

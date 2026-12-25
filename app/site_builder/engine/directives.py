@@ -73,6 +73,7 @@ EDIT_KINDS = frozenset(
         "js_replace",
         "meta",
         "slot",
+        "plan",
         "reply",
         "end",
     }
@@ -207,6 +208,13 @@ def reply_text(blocks: list[Block]) -> str:
     return "\n\n".join(b.body for b in blocks if b.kind == "reply" and b.body).strip()
 
 
+def plan_text(blocks: list[Block]) -> str:
+    """The one-line `@@plan` of an edit answer (what it is about to change), on one line, at most 200
+    characters ("" when the answer has none)."""
+    body = next((b.body for b in blocks if b.kind == "plan" and b.body.strip()), "")
+    return " ".join(body.split())[:200]
+
+
 # -- building a bundle ---------------------------------------------------------------------------
 
 
@@ -286,7 +294,7 @@ def assemble_bundle(blocks: list[Block]) -> tuple[dict[str, Any], list[Problem]]
             slot_id = block.attrs.get("id", "")
             if slot_id:
                 declared[slot_id] = block.attrs.get("alt", "")[:160]
-        elif kind in ("reply", "end"):
+        elif kind in ("reply", "end", "plan"):
             continue
         else:
             problems.append(Problem("unknown_block", f"unknown block @@{kind} (line {block.line})"))
@@ -364,7 +372,7 @@ def ops_from_blocks(blocks: list[Block]) -> tuple[list[dict[str, Any]], list[Pro
     for block in blocks:
         kind, a = block.kind, block.attrs
         if kind != "section":
-            new_page = None if kind not in ("reply", "end") else new_page
+            new_page = None if kind not in ("reply", "end", "plan") else new_page
         if kind == "replace":
             if need(block, "id"):
                 ops.append(
@@ -444,7 +452,7 @@ def ops_from_blocks(blocks: list[Block]) -> tuple[list[dict[str, Any]], list[Pro
                         },
                     }
                 )
-        elif kind in ("reply", "end"):
+        elif kind in ("reply", "end", "plan"):
             continue
         else:
             problems.append(Problem("unknown_block", f"unknown block @@{kind} (line {block.line})"))

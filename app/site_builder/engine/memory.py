@@ -42,7 +42,7 @@ request. Write it as short lines or bullets under these headings, leaving out a 
 BUSINESS: what the business is, where, who it serves (only what the customer said).
 LOOK: colours, fonts, mood, layout choices the customer asked for or approved.
 PAGES AND CONTENT: pages and sections that exist and anything the customer asked to include.
-DECISIONS: things the customer ruled out or insisted on ("no prices on the home page").
+DECISIONS: things the customer ruled out or insisted on ("no prices on the home page"), and what they said the site is for ("practice, not going public").
 OPEN: questions the assistant asked that are still unanswered.
 
 You are given the current brief and ONE new exchange. Return the updated brief: keep what is still true,
@@ -152,3 +152,61 @@ def load_customer_messages(
         .limit(limit)
     ).scalars()
     return [text for text in reversed(list(rows)) if text]
+
+
+RECENT_TURNS = (
+    6  # three exchanges: enough to resolve "these", "the ones you sketched", "all of them"
+)
+OWNER_TURN_CHARS = 700
+ASSISTANT_TURN_CHARS = 1_000
+
+
+def load_recent_turns(
+    db: Session,
+    tenant_id: UUID,
+    site_id: UUID,
+    thread_id: UUID | None,
+    *,
+    skip_message: UUID | None = None,
+    limit: int = RECENT_TURNS,
+) -> list[tuple[str, str]]:
+    """The last `limit` messages of the chat as (role, text), oldest first. `skip_message` is the message
+    the job is answering (it is saved before the job runs and is sent separately, so it is left out).
+    Replies that report a failed job are left out (they say nothing about the site). Without a thread the
+    site's newest thread is used. The assistant's own earlier replies matter most: they hold what it did
+    and what it left, which is what "these" and "the ones you sketched" in the next message point at.
+    """
+    if thread_id is None:
+        thread_id = db.execute(
+            select(SiteThread.id)
+            .where(SiteThread.site_id == site_id, SiteThread.tenant_id == tenant_id)
+            .order_by(SiteThread.created_at.desc())
+            .limit(1)
+        ).scalar_one_or_none()
+    if thread_id is None:
+        return []
+    rows = db.execute(
+        select(SiteMessage.id, SiteMessage.role, SiteMessage.text, SiteMessage.error_code)
+        .join(SiteThread, SiteThread.id == SiteMessage.thread_id)
+        .where(
+            SiteMessage.thread_id == thread_id,
+            SiteThread.site_id == site_id,
+            SiteThread.tenant_id == tenant_id,
+            SiteMessage.tenant_id == tenant_id,
+        )
+        .order_by(SiteMessage.created_at.desc())
+        .limit(limit + 3)
+    ).all()
+    turns: list[tuple[str, str]] = []
+    for message_id, role, text, error_code in rows:
+        if message_id == skip_message or error_code or not text:
+            continue
+        owner = role == ChatRole.USER
+        clip = OWNER_TURN_CHARS if owner else ASSISTANT_TURN_CHARS
+        flat = " ".join(str(text).split())
+        turns.append(
+            ("owner" if owner else "assistant", flat[:clip] + ("..." if len(flat) > clip else ""))
+        )
+        if len(turns) >= limit:
+            break
+    return list(reversed(turns))
