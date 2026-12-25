@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from collections.abc import Callable
 from typing import Any, Protocol
 from uuid import UUID
@@ -22,11 +22,22 @@ from uuid import UUID
 from app.core.config import settings
 from app.site_builder.bundle.model import Bundle, OpSetSlot, Patch, SlotNone
 from app.site_builder.bundle.patch import PatchError, apply_patch
+from app.site_builder.bundle.samples import mark_photo_samples
 from app.site_builder.engine.calls import Run
 from app.site_builder.engine.events import emit_reply, section_ready, version_saved
 from app.site_builder.engine.grounding import find_ungrounded_claims
+from app.site_builder.engine.follow_through import (
+    clean_reply,
+    diff_summary,
+    is_multi_part,
+    read_intent,
+    spaces_listing,
+    wants_pictures,
+    wants_stock,
+)
 from app.site_builder.engine.prompts import (
     brief_block,
+    conversation_block,
     edit_system_prompt,
     new_nonce,
     request_block,
@@ -40,7 +51,7 @@ from app.site_builder.engine.repair import (
     issue_lines,
     looks_cut_off,
 )
-from app.site_builder.engine.directives import DirectiveParser, Problem
+from app.site_builder.engine.directives import DirectiveParser, Problem, plan_text
 from app.site_builder.engine.types import (
     EDIT_NOT_APPLICABLE,
     REQUEST_DECLINED,
@@ -261,6 +272,16 @@ def edit_messages(
         if stock.available()
         else "\nFree stock photos: NOT available (no Unsplash or Pixabay key is set up). Do not use stock=."
     )
+    spaces = spaces_listing(bundle)
+    if spaces:
+        note += f"\n{spaces}"
+    intent = read_intent(message, brief.user_messages[:-1])
+    if intent.practice:
+        note += (
+            "\nThe owner has said this site is practice or not going public: they want it complete, "
+            "so fill every picture space, people spaces included (Luran marks those as samples)."
+        )
+    context = conversation_block(brief.recent_turns, nonce)
     return [
         {"role": "system", "content": edit_system_prompt(), "cache": True},
         {
@@ -270,7 +291,10 @@ def edit_messages(
         },
         {
             "role": "user",
-            "content": f"{request_block(message, nonce)}{note}\nMake this change with edit blocks.",
+            "content": (
+                (context + "\n\n" if context else "")
+                + f"{request_block(message, nonce)}{note}\nMake this change with edit blocks."
+            ),
         },
     ]
 
@@ -382,6 +406,7 @@ class _Proposal:
     bundle: Bundle | None
     reply: str
     stock: dict[str, str] = field(default_factory=dict)  # slot -> stock photo search words
+    plan: str = ""  # the one-line `@@plan`: what the answer says it is about to change
 
 
 @dataclass
@@ -393,19 +418,26 @@ class Finished:
     bundle: Bundle
     note: str = ""
     ops: list[OpSetSlot] = field(default_factory=list)
+    ran: bool = (
+        False  # the picture step had something to do (so the model's picture claims are dropped)
+    )
+    sampled: list[str] = field(default_factory=list)  # person spaces filled as marked samples
 
 
-def reapply(bundle: Bundle, ops: list[OpSetSlot]) -> Bundle:
+def reapply(bundle: Bundle, ops: list[OpSetSlot], sampled: list[str] | None = None) -> Bundle:
     """Write the slot fillings of an earlier picture pass onto a newer head (it moved while the edit ran):
-    only slots that still exist and are still empty. Anything that does not apply is dropped."""
+    only slots that still exist and are still empty. Anything that does not apply is dropped. Pictures that
+    were filled as samples keep their sample mark."""
     empty = {s.slot for s in bundle.assets if isinstance(s.source, SlotNone)}
     keep = [o for o in ops if o.slot.slot in empty]
     if not keep:
         return bundle
     try:
-        return apply_patch(bundle, Patch(base_version=UUID(int=0), ops=keep))
+        merged = apply_patch(bundle, Patch(base_version=UUID(int=0), ops=keep))
     except PatchError:
         return bundle
+    marks = [n for n in (sampled or []) if any(o.slot.slot == n for o in keep)]
+    return mark_photo_samples(merged, marks) if marks else merged
 
 
 # Called with (the head the edit was made on, the bundle the edit produced, the stock photos it asked
@@ -419,9 +451,14 @@ def _ask(
     bundle: Bundle,
     messages: list[dict[str, Any]],
     base_version: UUID | None,
+    message: str = "",
 ) -> _Proposal:
     """One model answer, checked; one repair when it fails; GenerationFailed when that fails too."""
     choice = choose(TASK_BUNDLE_EDIT)
+    if is_multi_part(message) and choice.effort not in ("high", "xhigh", "max"):
+        choice = replace(
+            choice, effort="high"
+        )  # several asks in one message: give it room to think
     parser = DirectiveParser()
     response = run.stream(choice, messages, parser.feed)
     parser.finish()
@@ -438,10 +475,17 @@ def _ask(
         if applied.bundle is not None:
             claims = new_claims(bundle, applied.bundle, brief)
             if not claims:
-                return _Proposal(applied.patch, applied.bundle, applied.reply, applied.stock)
+                return _Proposal(
+                    applied.patch,
+                    applied.bundle,
+                    applied.reply,
+                    applied.stock,
+                    plan_text(applied.blocks),
+                )
             checked = Checked(claims=claims)
         elif not problems:
-            return _Proposal(None, None, applied.reply)  # an answer or a question: nothing to apply
+            # an answer or a question: nothing to apply
+            return _Proposal(None, None, applied.reply, {}, plan_text(applied.blocks))
         else:
             checked = Checked(findings=applied.findings)
 
@@ -471,7 +515,7 @@ def _ask(
     claims = new_claims(bundle, again.bundle, brief)
     if claims:
         raise failure_for([], Checked(claims=claims))
-    return _Proposal(again.patch, again.bundle, again.reply, again.stock)
+    return _Proposal(again.patch, again.bundle, again.reply, again.stock, plan_text(again.blocks))
 
 
 def _emit_saved(run: Run, patch: Patch, saved: Saved, reply: str) -> None:
@@ -513,29 +557,86 @@ def edit_bundle(
             "This site has no AI-built draft to change yet. Describe the website you want first.",
         )
     selection = valid_selection(bundle, selected)
-    proposal = _ask(run, brief, bundle, edit_messages(brief, bundle, message, selection), head_id)
+    proposal = _ask(
+        run, brief, bundle, edit_messages(brief, bundle, message, selection), head_id, message
+    )
+    finished: Finished | None = None
+    if (proposal.patch is None or proposal.bundle is None) and _owes_pictures(
+        message, proposal.reply, finish
+    ):
+        # The model answered without a change, but the owner asked for pictures: the picture step does not
+        # need the model's help to fill the spaces that exist, so it runs on the site as it is.
+        assert finish is not None
+        finished = finish(bundle, bundle, {})
+        if finished.ops:
+            proposal = _Proposal(
+                Patch(base_version=head_id or UUID(int=0), ops=finished.ops),
+                bundle,
+                proposal.reply,
+                {},
+                proposal.plan,
+            )
     if proposal.patch is None or proposal.bundle is None:
-        emit_reply(run.emit, proposal.reply or "I did not change anything.")
-        return EditOutcome("declined", proposal.reply)
+        # An answer or a question is passed on as written; only a picture sweep that changed nothing adds the
+        # verified note about what is still empty and why.
+        reply = (
+            proposal.reply
+            if finished is None
+            else _compose_reply(proposal, finished, bundle, bundle, message)
+        )
+        emit_reply(run.emit, reply or "I did not change anything.")
+        return EditOutcome("declined", reply)
 
     note = " ".join(message.split())[:200]
     summary = proposal.reply[:300] or None
-    finished = finish(bundle, proposal.bundle, proposal.stock) if finish else None
+    if finished is None:
+        finished = finish(bundle, proposal.bundle, proposal.stock) if finish else None
     to_save = finished.bundle if finished else proposal.bundle
     try:
         saved = store.save(to_save, head_id, note=note, summary=summary)
     except SiteChanged:
         saved = _retry_on_new_head(
             run, brief, store, message, selection, bundle, proposal, note, summary,
-            finished.ops if finished else [],
+            finished.ops if finished else [], finished.sampled if finished else [],
         )  # fmt: skip
         if isinstance(saved, tuple):  # the model was asked again on the new head
             saved, proposal = saved
-    reply = proposal.reply
-    if finished and finished.note:
-        reply = f"{reply.rstrip()}\n\n{finished.note}" if reply.strip() else finished.note
+    reply = _compose_reply(proposal, finished, bundle, to_save, message)
     _emit_saved(run, proposal.patch, saved, reply)
     return EditOutcome("edited", reply, version=saved, patch=proposal.patch, bundle=to_save)
+
+
+def _owes_pictures(message: str, reply: str, finish: FinishHook | None) -> bool:
+    """True when the owner asked for pictures and the answer made no change and is not a question."""
+    if finish is None or reply.rstrip().endswith("?"):
+        return False
+    intent = read_intent(message)
+    return bool(wants_pictures(message) or wants_stock(message) or intent.all_spaces)
+
+
+def _sentence(text: str) -> str:
+    text = text.strip()
+    return text if not text or text[-1] in ".!?" else text + "."
+
+
+def _compose_reply(
+    proposal: _Proposal, finished: Finished | None, before: Bundle, after: Bundle, message: str
+) -> str:
+    """The reply the owner reads: the one-line plan, the model's own sentences (without claims it cannot
+    know yet), a `Changed:` line counted from the site itself when the edit was bigger than one thing, and
+    the picture step's verified note. Every number in it comes from the bundles, not from the model.
+    """
+    diff = diff_summary(before, after)
+    ran = (finished.ran if finished else False) or wants_pictures(message) or wants_stock(message)
+    body = clean_reply(proposal.reply, pictures_ran=ran, diff=diff)
+    pieces = [_sentence(proposal.plan), body]
+    pieces_changed = (
+        diff.sentence() if diff.kinds - bool(diff.slots_filled or diff.slots_replaced) >= 2 else ""
+    )
+    pieces.append(pieces_changed)
+    if finished and finished.note:
+        pieces.append(finished.note)
+    return "\n\n".join(p for p in pieces if p)
 
 
 def _retry_on_new_head(
@@ -549,6 +650,7 @@ def _retry_on_new_head(
     note: str,
     summary: str | None,
     painted: list[OpSetSlot] | None = None,
+    sampled: list[str] | None = None,
 ) -> Saved | tuple[Saved, _Proposal]:
     """The head moved while the model was working. Once: apply the same patch to the new head when
     nothing it writes changed, else ask again on the new head. Still stale: `site_changed`."""
@@ -562,7 +664,9 @@ def _retry_on_new_head(
                 update={"base_version": new_head or proposal.patch.base_version}
             )
             merged = apply_patch(new_bundle, moved)
-            return store.save(reapply(merged, painted or []), new_head, note=note, summary=summary)
+            return store.save(
+                reapply(merged, painted or [], sampled), new_head, note=note, summary=summary
+            )
     except PatchError:
         pass  # the patch no longer applies: ask the model on the new head below
     again = _ask(
@@ -571,11 +675,12 @@ def _retry_on_new_head(
         new_bundle,
         edit_messages(brief, new_bundle, message, valid_selection(new_bundle, selection)),
         new_head,
+        message,
     )
     if again.patch is None or again.bundle is None:
         raise GenerationFailed(SITE_CHANGED, "The site changed while this edit was being made.")
     saved = store.save(
-        reapply(again.bundle, painted or []),
+        reapply(again.bundle, painted or [], sampled),
         new_head,
         note=note,
         summary=again.reply[:300] or None,

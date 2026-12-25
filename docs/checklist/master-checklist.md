@@ -1043,3 +1043,18 @@ SOP: `docs/sop/site-builder-csv-phone-numbers.md`.
 - [x] `_csv_cell` exports a plain `+` phone number (`+234 801 234 5678`) and a plain negative number (`-5`) as typed; `=`, `@`, TAB/CR and `+`/`-` with a formula-like body (`+1+1`, `-2+3`, `+cmd|...`) stay defused; one guard for form and orders exports
 - [x] Table-driven tests: hostile, clean (incl. Unicode look-alikes) and plain-number samples, csv round trip; 65 pure tests run locally
 - [ ] CI green on the PR (pending at the time of writing; DB-backed export tests run there only)
+
+## Site Builder, the AI follows through (stream Q11) — BUILT 2026-12-25 on `feature/ai-follow-through` (backend PR into `develop`), PR open, NOT merged; real model run NOT done (no key)
+
+SOP: `docs/sop/site-builder-ai-follow-through.md`. FE guide: `docs/fe-integration-guide-site-chat.md` ("The assistant follows through (Q11)"); captures `docs/fe-integration-captures/site-chat-ai-follow-through/`.
+
+- [x] Root causes found and written down (7: no conversation in the edit call, stock early return, people always excluded, caps, no-op answers skipped the picture step, reply written before the pictures, contradictory prompt)
+- [x] "Fill all image spaces" ends complete: stock (broader retries) then AI then designed fallback; the reply names every space that stayed empty and why (verified from the final bundle)
+- [x] People spaces filled as samples when the owner says practice or asks; samples block publishing (`sample_content_present`) until replaced; no new slot kind
+- [x] The edit call reads the last turns and the picture-space list (references resolve); `@@plan` first; `Changed:` line counted from the site diff
+- [x] No replace-before-publish lecture; no refusal of what the engine can do
+- [x] Edit prompt trimmed of build-only and contradictory sections (-4.5% system, -1.8% total input; per-edit cost about flat)
+- [x] Tests: 26 new (scripted replay of Adebayo's exchange, unit tests, prompt contract); 289 across the touched files pass locally
+- [ ] CI green on the PR (Run Tests)
+- [ ] A real model run on staging with the staging thread; owner sets `UNSPLASH_*` on staging
+- [ ] Sample gate counts per slot rather than per section (follow-up)

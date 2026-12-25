@@ -59,6 +59,7 @@ from app.site_builder.engine.edit import Finished, Saved, VersionInfo, edit_bund
 from app.site_builder.engine.events import CollectingSink, credits_event, safe_emit, version_saved
 from app.site_builder.engine.memory import (
     load_customer_messages,
+    load_recent_turns,
     load_site_brief,
     save_site_brief,
     update_project_brief,
@@ -92,6 +93,7 @@ class RequestThread:
 
     project_brief: str = ""
     user_messages: list[str] = field(default_factory=list)
+    recent_turns: list[tuple[str, str]] = field(default_factory=list)
 
 
 @dataclass
@@ -334,6 +336,19 @@ def _run(
             thread = replace(thread, project_brief=load_site_brief(db, tenant_id, site_id))
         if not thread.user_messages:
             thread = replace(thread, user_messages=load_customer_messages(db, tenant_id, site_id))
+        if kind == SiteJobKind.EDIT and not thread.recent_turns:
+            # What was said just before (the assistant's own replies included): an edit that reads only the
+            # newest message cannot resolve "these", "the ones you sketched" or "all of them".
+            thread = replace(
+                thread,
+                recent_turns=load_recent_turns(
+                    db,
+                    tenant_id,
+                    site_id,
+                    _uuid(request.get("thread_id")),
+                    skip_message=_uuid(request.get("message_id")),
+                ),
+            )
         text = str(request.get("prompt" if kind == SiteJobKind.GENERATE else "text") or "")
         if not text.strip():
             return close_failed("invalid_request", "There was no request to work on.")
@@ -486,7 +501,13 @@ def _edit(
         )
         run.pictures = report.detail()
         note = report.note(brief, asked=pictures.wants_pictures(text) or pictures.wants_stock(text))
-        return Finished(painted, note, report.ops)
+        return Finished(
+            painted,
+            note,
+            report.ops,
+            ran=bool(report.targets or report.attempted()),
+            sampled=list(report.sample_slots),
+        )
 
     outcome = edit_bundle(brief, store, run, text, chosen, finish)
     return _Outcome(outcome.kind, outcome.reply, outcome.version)

@@ -1,0 +1,62 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/projects/<id>/slots"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "slot": "work-one",
+          "alt": "Photographer studio desk",
+          "source": {
+            "kind": "upload",
+            "ref": "<uuid>",
+            "url": "https://images.unsplash.com/photo-1?ixid=abc1&w=1600&q=80",
+            "origin": "stock",
+            "credit": {
+              "page_url": "https://unsplash.com/photos/u1?utm_source=luran&utm_medium=referral",
+              "provider": "unsplash",
+              "photographer": "Ada Lens",
+              "photographer_url": "https://unsplash.com/@ada?utm_source=luran&utm_medium=referral"
+            }
+          }
+        },
+        {
+          "slot": "work-two",
+          "alt": "Portrait of the photographer smiling",
+          "source": {
+            "kind": "generated",
+            "ref": "<uuid>",
+            "url": "https://res.cloudinary.com/example/image/upload/v1/luran/sites/generated-1.jpg",
+            "origin": "generated",
+            "credit": null
+          }
+        },
+        {
+          "slot": "work-three",
+          "alt": "Screenshot of Trail Notes",
+          "source": {
+            "kind": "generated",
+            "ref": "<uuid>",
+            "url": "https://res.cloudinary.com/example/image/upload/v1/luran/sites/generated-2.jpg",
+            "origin": "generated",
+            "credit": null
+          }
+        },
+        {
+          "slot": "work-four",
+          "alt": "Screenshot of Deploy Helper",
+          "source": {
+            "kind": "generated",
+            "ref": "<uuid>",
+            "url": "https://res.cloudinary.com/example/image/upload/v1/luran/sites/generated-3.jpg",
+            "origin": "generated",
+            "credit": null
+          }
+        }
+      ]
+    }
+  }
+}

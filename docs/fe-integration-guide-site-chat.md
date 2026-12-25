@@ -2359,6 +2359,74 @@ call, and a real Pixabay search and download; the shapes of all three come from 
 transports in `tests/site_builder/test_edit_pictures_stock.py` are written from the same pages). The public bundle in capture `11` was produced by calling the same function the
 public endpoint uses, not over HTTP.
 
+## The assistant follows through (Q11)
+
+*verified live (stand-in model, picture provider, stock service and storage; the real model, OpenAI and Unsplash calls were not exercised).*
+Captures: `docs/fe-integration-captures/site-chat-ai-follow-through/` (`01` to `07`), written by
+`tests/site_builder/capture_site_ai_follow_through.py`.
+
+**What it is, in the owner's terms.** The assistant now reads the whole conversation (its own earlier answers too) and the list of picture
+spaces, so "all image spaces", "the ones you sketch" and "these" mean something. It does the whole job in one turn: on "fill every picture
+space" every empty space ends filled (a free photo, else an AI picture, else the designed artwork) and the reply says exactly which spaces
+stayed empty and why. It no longer lectures about replacing pictures. When the owner says it is practice (or asks for pictures of people),
+people spaces are filled as **samples**, and a site holding a sample picture **cannot be published** until the owner replaces it.
+**No new endpoint, no new SSE event, no new field on a slot.**
+
+**What the FE sees (all additive).**
+
+| Where | What changes |
+|---|---|
+| `message_delta` text of an edit | now reads: one plan sentence first, then (optionally) the model's own sentences, a `Changed: ...` line, then a verified picture note (captures `01`, `04`). Keep rendering it as plain text, in order |
+| `GET /jobs/{id}/status` `pictures` | new keys **`targets`** (slots the pass tried to fill), **`unfilled`** (`[{"slot", "why"}]`, from the final bundle) and **`samples`** (slots filled as sample pictures). `generated`, `stock`, `failed`, `notice`, `reason` are as in Q8 (captures `02`, `05`) |
+| `POST /sites/{id}/publish` | `422 sample_content_present` now also lists `"kind": "photo"` entries in `samples` (capture `07`) |
+
+**Reply text, copied from capture `01`** (turn 1 of "add free images for all the image spaces"; the picture service was down in the capture):
+
+```
+Fill every picture space with a free stock photo.
+
+Done.
+
+Filled 1 of 4 empty picture spaces. I added 1 free stock photo from Unsplash (work one); the photographers are credited on the page. Still empty: work two, work three and work four (no free photo matched those words; the picture service failed); they show designed artwork until a picture is added. One note: these pictures are stand-ins, so replace them with your own before you publish if visitors should see your real photos.
+```
+
+**Capture `04`** (turn 2, "this is for practice ... I need all image spaces to be filled"): the AI made the three that stock could not, the person space
+is a sample, and the model's own "please replace them before you publish" sentence was dropped:
+
+```
+Fill every empty picture space with a stock photo or a drawn picture.
+
+I made 3 AI pictures (work two, work three and work four). work two holds a sample picture of people, as you asked. The site cannot be published until you replace it with your own photos.
+```
+
+**`pictures` after turn 2** (capture `05`, trimmed to the new keys): `"targets": ["work-two","work-three","work-four"]`, `"unfilled": []`, `"samples": ["work-two"]`, `"generated": ["work-two","work-three","work-four"]`.
+**After turn 1** (capture `02`): `"unfilled": [{"slot": "work-two", "why": "no free photo matched those words; the picture service failed"}, ...]`.
+
+**Publish refused while a sample picture is present** (capture `07`, `422`):
+
+```json
+{
+  "code": "sample_content_present",
+  "message": "Your site still has sample content (2 sample pictures). Replace it with real content from your customers or remove it, then publish again.",
+  "samples": [
+    {"page": "/", "section_id": "selected", "kind": "photo", "count": 1},
+    {"page": "/work", "section_id": "work-grid", "kind": "photo", "count": 1}
+  ]
+}
+```
+
+**Traps.**
+- The 422 counts **per section**: the same picture shown in two sections reads "2 sample pictures" (known, see the SOP follow-ups). Do not treat the number as a count of slots.
+- A slot filled as a sample still reads `source.origin` `generated` or `stock` in `GET /slots`: there is **no** sample flag on the slot. Read `pictures.samples` on the job, or the publish `422`, to know.
+- The owner's own upload or offering picture for that slot (`PUT .../slots/{slot}`) removes the sample mark, so publishing is allowed again.
+
+**UX consequences to surface.** (1) When `pictures.unfilled` is not empty, show it as a plain list next to the reply, with the `why`, and offer the "make one" /
+upload buttons per space (the sentence already says they show designed artwork). (2) When `pictures.samples` is not empty, show a persistent
+"sample pictures: replace before publishing" badge on those spaces, and show the `sample_content_present` message as it comes when publishing is refused.
+
+**Not exercised live:** the real model's `@@plan` and reply wording, the real Unsplash and OpenAI image calls, and a thread with more than
+the six most recent turns being clipped (unit-tested).
+
 ## 11. Verification table
 
 How far to trust each part. **LIVE** = captured from the running API by `scripts/capture_site_chat.py` (the capture file is
@@ -2380,6 +2448,7 @@ live capture; the basis is given. Re-run the script (see its docstring) to re-de
 | AI pictures (`24`, `37` to `40`) | **LIVE (stand-in)**, on by default | real job, ledger, cap and credit gate; the **picture model and Cloudinary are stubbed**. The OpenAI client has never run against the real service |
 | Builds paint pictures (`site-chat-pictures-on/01` to `10`) | **LIVE (stand-in)** | real API, real job sink, real engine runner and credits ledger; scripted model, fake picture provider and storage. Not exercised: the real OpenAI call, a build short of time, two builds of one tenant racing for the last pictures (unit-tested) |
 | Edits paint pictures, stock photos, `pictures` detail, slot `origin`/`credit` (`site-chat-pictures-edit-stock/01` to `14`) | **LIVE (stand-in)** | real API, job sink, engine runner, ledger and Postgres; scripted model, fake picture provider, fake stock client, fake storage. Not exercised: real OpenAI image calls, real Unsplash and Pixabay calls, `public` bundle over HTTP (capture `11` calls the same function directly) |
+| The assistant follows through: plan, verified reply, `pictures.targets`/`unfilled`/`samples`, sample picture blocks publishing (`site-chat-ai-follow-through/01` to `07`) | **LIVE (stand-in)** | real API, job sink, engine runner, ledger and Postgres; scripted model, fake stock and picture providers, fake storage. Not exercised: a real model's wording, real Unsplash and OpenAI calls |
 | Credits (`41`, `42`) | **LIVE** | `spent` is measured from the jobs' recorded cost; the scripted engine records a flat 2 credits per job, so the numbers are not what a real build costs |
 | Plan numbers (credits, pictures per month) | the owner's (2026-12-23); **can change**: read them from the API, never hard-code | `app/services/plan_catalog.py`, migration `sb29_site_plan_allowances` |
 | Publish with the quality check (`55` to `61`) | **LIVE (stand-in worker)** | the real route, gate client, signing, mapping and tenant check; **the QA worker is a local stub** serving the luran-sites worker's own reports for bundle sites with a deliberate defect (a CSP violation, an overflow, an unfilled picture spot). **Not exercised: the real worker rendering the real renderer's draft through our signed preview link** (a luran-sites run on the QA VM), and a finding the worker has never produced |

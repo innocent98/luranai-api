@@ -29,6 +29,7 @@ from app.site_builder.engine.types import Brief, ThreadContext
 MAX_OFFERINGS_IN_BRIEF = 40
 MAX_TEXT = 600
 MAX_USER_MESSAGES = 12
+MAX_RECENT_TURNS = 6
 
 
 def _clip(value: Any, limit: int = MAX_TEXT) -> str:
@@ -99,4 +100,8 @@ def build_brief(db: Session, site: Site, prompt: str, thread: ThreadContext | No
         ],
         project_brief=_clip(getattr(thread, "project_brief", ""), 8000),
         user_messages=[_clip(m, 4000) for m in messages],
+        recent_turns=[
+            (str(role), _clip(text, 1200))
+            for role, text in (getattr(thread, "recent_turns", None) or [])[-MAX_RECENT_TURNS:]
+        ],
     )

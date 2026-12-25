@@ -13,7 +13,9 @@ a draft exactly as stored, before any validation.
 
 from __future__ import annotations
 
+import re
 from collections import Counter
+from collections.abc import Iterable
 from html.parser import HTMLParser
 from typing import Any
 
@@ -21,7 +23,10 @@ from app.site_builder.errors import SiteError
 
 SAMPLE_ATTR = "data-luran-sample"
 DEFAULT_KIND = "content"
-_KIND_WORDS = {"testimonial": "testimonial"}
+PHOTO_KIND = "photo"
+_KIND_WORDS = {"testimonial": "testimonial", PHOTO_KIND: "picture"}
+_IMG_TAG = re.compile(r"<img\b[^>]*>", re.I)
+_SAMPLE_ON_TAG = re.compile(r"\s+data-luran-sample\s*=\s*(?:\"[^\"]*\"|'[^']*'|\S+)", re.I)
 
 
 class _Finder(HTMLParser):
@@ -76,6 +81,55 @@ def find_samples(bundle: Any) -> list[dict[str, Any]]:
             collect(str(page.get("path") or "/"), section)
     collect("layout", layout.get("footer"))
     return found
+
+
+def _slot_name(tag: str) -> str | None:
+    found = re.search(r"""data-slot\s*=\s*["']([a-z][a-z0-9-]{1,40})["']""", tag, re.I)
+    return found.group(1) if found else None
+
+
+def _retag(bundle: Any, wanted: set[str], *, mark: bool) -> Any:
+    """`bundle` with the sample mark added to (or removed from) the `<img data-slot>` tags of `wanted`."""
+    doc = bundle.model_dump(mode="json")
+
+    def fix(html: str) -> str:
+        def one(match: re.Match[str]) -> str:
+            tag = match.group(0)
+            if _slot_name(tag) not in wanted:
+                return tag
+            clean = _SAMPLE_ON_TAG.sub("", tag)
+            if not mark:
+                return clean
+            end = clean.rstrip().endswith("/>")
+            body = clean.rstrip()[: -2 if end else -1].rstrip()
+            return f'{body} {SAMPLE_ATTR}="{PHOTO_KIND}"{" /" if end else ""}>'
+
+        return _IMG_TAG.sub(one, html)
+
+    layout = doc.get("layout") or {}
+    for part in (layout.get("header"), layout.get("footer")):
+        if isinstance(part, dict) and isinstance(part.get("html"), str):
+            part["html"] = fix(part["html"])
+    for page in doc.get("pages") or []:
+        for section in page.get("sections") or []:
+            if isinstance(section.get("html"), str):
+                section["html"] = fix(section["html"])
+    return type(bundle).model_validate(doc)
+
+
+def mark_photo_samples(bundle: Any, slots: Iterable[str]) -> Any:
+    """Mark the pictures of `slots` as SAMPLE content: a stand-in picture of a person that Luran put there
+    because the owner asked for every space to be filled (or said the site is practice). The site cannot be
+    published while one is left, exactly like a sample testimonial."""
+    wanted = set(slots)
+    return _retag(bundle, wanted, mark=True) if wanted else bundle
+
+
+def clear_photo_sample(bundle: Any, slot: str) -> Any:
+    """The sample mark removed from `slot`: the owner gave a real picture for it."""
+    if not any(item["kind"] == PHOTO_KIND for item in find_samples(bundle)):
+        return bundle
+    return _retag(bundle, {slot}, mark=False)
 
 
 def describe(samples: list[dict[str, Any]]) -> str:

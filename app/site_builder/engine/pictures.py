@@ -37,7 +37,6 @@ why, which becomes a short note on the assistant's reply and the job's `pictures
 
 from __future__ import annotations
 
-import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -78,6 +77,19 @@ from app.site_builder.chat.images import (
 )
 from app.site_builder.engine.calls import Run
 from app.site_builder.engine.credits import credits_for_usd
+from app.site_builder.bundle.samples import mark_photo_samples
+from app.site_builder.engine.follow_through import (
+    Intent,
+    is_mark,
+    is_person,
+    is_person_or_mark,
+    read_intent,
+    slot_headings,
+    slot_locations,
+    stock_queries,
+)
+from app.site_builder.engine.follow_through import wants_pictures as wants_pictures  # noqa: PLC0414
+from app.site_builder.engine.follow_through import wants_stock as wants_stock  # noqa: PLC0414
 from app.site_builder.engine.credits import snapshot as credit_snapshot
 from app.site_builder.engine.types import Brief
 from app.utils.cloudinary_client import cloudinary_manager
@@ -85,47 +97,13 @@ from app.utils.cloudinary_client import cloudinary_manager
 # A picture takes up to this long (the provider call times out at 90 s, then the upload): a build with less
 # time left than this does not start one.
 PICTURE_SECONDS = 100
-# Slot names and descriptions that mean a person or a brand mark: never painted (see the module doc).
-_PEOPLE = (
-    "team",
-    "staff",
-    "founder",
-    "owner",
-    "avatar",
-    "headshot",
-    "portrait",
-    "testimonial",
-    "customer",
-    "client",
-    "author",
-    "speaker",
-    "logo",
-    "icon",
-    "favicon",
-    "badge",
-)
 _STYLE = (
     "Professional website photograph, natural light, shallow depth of field, rich but realistic colour, "
     "no text, no letters, no logos, no watermark, no people's faces in focus."
 )
 
 
-_PICTURE_WORDS = re.compile(
-    r"\b(?:images?|pictures?|photos?|photographs?|pics?|imagery|visuals?|illustrations?)\b", re.I
-)
-_STOCK_WORDS = re.compile(
-    r"\b(?:stock|unsplash|pexels|freepik|pixabay|shutterstock|free\s+(?:images?|photos?|pictures?))\b",
-    re.I,
-)
 _PORTFOLIO = ("photograph", "portfolio", "gallery", "artist", "studio", "film", "video", "design")
-
-
-def wants_pictures(message: str) -> bool:
-    return bool(_PICTURE_WORDS.search(message or ""))
-
-
-def wants_stock(message: str) -> bool:
-    return bool(_STOCK_WORDS.search(message or ""))
 
 
 def _name(slot: str) -> str:
@@ -162,6 +140,15 @@ _WHY = {
 }
 
 
+# More pictures than this are never filled in one edit, however many spaces the owner asks for (the design
+# guide allows at most 16 picture spaces on a site).
+ALL_SPACES_MAX = 16
+# One picture is tried again once when the provider failed in a way that may pass (a busy service, a timeout).
+TRANSIENT = frozenset({"image_timeout", "image_rate_limited", "image_failed", "timed_out"})
+# A stock search that is still going after this long is stopped: the spaces left are reported, not waited for.
+STOCK_TIME_BUDGET_S = 75
+
+
 @dataclass
 class PictureReport:
     """What the pass did, for the log, the reply note, the job detail and the tests."""
@@ -194,6 +181,17 @@ class PictureReport:
     stock_providers: str = (
         ""  # the providers a stock photo came from, for the reply ("Unsplash and Pixabay")
     )
+    # What an edit set out to fill and how it ended (computed from the bundle by `finalize`, never from claims).
+    intent: Intent | None = None
+    targets: list[str] = field(default_factory=list)  # the empty spaces this pass set out to fill
+    capped: list[str] = field(
+        default_factory=list
+    )  # targets not tried: more than one request may paint
+    sample_slots: list[str] = field(default_factory=list)  # person spaces filled as marked samples
+    unfilled: dict[str, str] = field(
+        default_factory=dict
+    )  # target still empty -> why (plain words)
+    ai_not_used: bool = False  # the owner asked only for free stock, so no AI picture was spent
 
     def attempted(self) -> bool:
         return bool(
@@ -203,6 +201,34 @@ class PictureReport:
             or self.stock_failed
             or self.stock_unavailable
         )
+
+    def finalize(self, bundle: Bundle) -> None:
+        """The deterministic check after the pass: which targets are still empty in `bundle`, and why. The
+        owner is told exactly this; nothing in it comes from what a model said."""
+        state = {s.slot: s for s in bundle.assets}
+        self.sample_slots = [
+            n for n in self.sample_slots if n in state and not isinstance(state[n].source, SlotNone)
+        ]
+        self.unfilled = {}
+        for name in self.targets:
+            slot = state.get(name)
+            if slot is not None and isinstance(slot.source, SlotNone):
+                self.unfilled[name] = self._why_empty(name)
+
+    def _why_empty(self, name: str) -> str:
+        reasons: list[str] = []
+        if name in self.stock_failed:
+            code = self.stock_failed[name]
+            reasons.append(stock.MESSAGES.get(code, code))
+        if name in self.failed:
+            reasons.append(_WHY.get(self.failed[name], "the picture service failed"))
+        elif name in self.capped:
+            reasons.append("it was more than I can paint in one request, ask me again for the rest")
+        elif self.ai_not_used:
+            reasons.append("you asked for free stock photos only, so I spent no AI picture")
+        elif self.skipped in _WHY:
+            reasons.append(_WHY[self.skipped])
+        return "; ".join(dict.fromkeys(reasons)) or "it could not be filled"
 
     def detail(self) -> dict[str, Any]:
         """The job's `pictures` detail: what the dashboard can show under the reply."""
@@ -223,6 +249,9 @@ class PictureReport:
             "reason": self.skipped,
             "stock_available": not self.stock_unavailable,
             "notice": self.first_pictures,
+            "targets": list(self.targets),
+            "unfilled": [{"slot": n, "why": why} for n, why in self.unfilled.items()],
+            "samples": list(self.sample_slots),
         }
 
     def _instead(self) -> str:
@@ -243,6 +272,13 @@ class PictureReport:
         that did not ask for pictures mentions only what went wrong or what was made; the stand-in notice is
         said once per site (`first_pictures`), never again."""
         parts: list[str] = []
+        if (
+            self.targets
+            and (self.slots or self.stock_slots)
+            and (self.unfilled or (self.slots and self.stock_slots))
+        ):
+            filled = len(self.targets) - len(self.unfilled)
+            parts.append(f"Filled {filled} of {len(self.targets)} empty picture spaces.")
         if self.slots:
             parts.append(
                 f"I made {len(self.slots)} AI picture{'s' * (len(self.slots) > 1)} ({_names(self.slots)})."
@@ -257,13 +293,21 @@ class PictureReport:
             parts.append(
                 "Free stock photos from Unsplash or Pixabay are not switched on for Luran yet (the Luran "
                 "team has to add a key), and I cannot browse Unsplash, Freepik or other sites myself. "
-                + self._instead()
+                + ("I used AI pictures instead." if self.slots else self._instead())
             )
         for slot, code in self.stock_failed.items():
+            if slot in self.targets:
+                continue  # said below with the spaces that stayed empty
             parts.append(
                 f"I could not add a stock photo for {_name(slot)}: {stock.MESSAGES.get(code, code)}."
             )
-        if self.stock_failed and not self.stock_slots and not self.stock_unavailable:
+        if (
+            self.stock_failed
+            and not self.stock_slots
+            and not self.stock_unavailable
+            and not self.slots
+            and not self.targets
+        ):
             parts.append(self._instead())
         if (
             asked
@@ -276,26 +320,58 @@ class PictureReport:
             )
         reasons: dict[str, list[str]] = {}
         for slot, code in self.failed.items():
-            reasons.setdefault(code, []).append(slot)
+            if slot not in self.targets:
+                reasons.setdefault(code, []).append(slot)
         for code, slots in reasons.items():
             parts.append(
                 f"I could not make the picture for {_names(slots)}: {_WHY.get(code, 'it failed')}. "
                 "The space shows artwork until you upload a photo."
             )
+        groups: dict[str, list[str]] = {}
+        for slot, why in self.unfilled.items():
+            groups.setdefault(why, []).append(slot)
+        for why, slots in groups.items():
+            shows = "it shows" if len(slots) == 1 else "they show"
+            parts.append(
+                f"Still empty: {_names(slots)} ({why}); {shows} designed artwork until a picture is added."
+            )
+        if self.sample_slots:
+            parts.append(
+                f"{_names(self.sample_slots)} {'holds a' if len(self.sample_slots) == 1 else 'hold'} "
+                f"sample picture{'s' * (len(self.sample_slots) > 1)} of people, as you asked. The site "
+                "cannot be published until you replace "
+                f"{'it' if len(self.sample_slots) == 1 else 'them'} with your own photos."
+            )
         if self.people and (asked or self.attempted()):
             parts.append(
-                f"I left {_names(self.people)} empty on purpose: pictures of people should be your own real photos."
+                f"I left {_names(self.people)} empty on purpose: pictures of people should be your own real "
+                "photos. Tell me to fill those too and I will add sample pictures that block publishing "
+                "until you replace them."
+                if asked and self.mode == "edit"
+                else f"I left {_names(self.people)} empty on purpose: pictures of people should be your own real photos."
             )
-        if self.left and (asked or self.attempted()):
+        if self.left and not self.targets and (asked or self.attempted()):
             parts.append(
                 f"{self.left} more picture space{'s' * (self.left > 1)} still empty; I painted the main ones first."
             )
-        if self.skipped in _WHY and not self.attempted() and asked and self.skipped != "no_slots":
+        if (
+            self.skipped in _WHY
+            and not self.attempted()
+            and asked
+            and self.skipped != "no_slots"
+            and not self.unfilled
+        ):
             parts.append(
                 f"I did not make AI pictures because {_WHY[self.skipped]}. Empty spaces show artwork until "
                 "you upload your own photos."
             )
-        if self.first_pictures and (self.slots or self.stock_slots):
+        practice = bool(self.intent and self.intent.practice)
+        if (
+            self.first_pictures
+            and (self.slots or self.stock_slots)
+            and not self.sample_slots
+            and not practice
+        ):
             industry = str((brief.business or {}).get("industry") or "").lower()
             if any(word in industry for word in _PORTFOLIO):
                 parts.append(
@@ -310,13 +386,6 @@ class PictureReport:
         return " ".join(parts)
 
 
-def is_person_or_mark(slot: Slot) -> bool:
-    text = f"{slot.slot} {slot.alt}".lower().replace("-", " ")
-    words = {w.strip(".,;:!?()\"'") for w in text.split()}
-    words |= {w[:-1] for w in words if w.endswith("s")}  # team-members -> member, owners -> owner
-    return any(w in words for w in _PEOPLE)
-
-
 def picture_prompt(alt: str, brief: Brief) -> str:
     """The prompt for one slot: what the picture shows (the alt text the model wrote), for which
     business, and the house style. The business details are the owner's own words from the brief."""
@@ -328,26 +397,9 @@ def picture_prompt(alt: str, brief: Brief) -> str:
     return f"{lead} For the website of {context}. {_STYLE}" if context else f"{lead} {_STYLE}"
 
 
-def _locations(bundle: Bundle) -> dict[str, int]:
-    """Slot name -> index of the first page section that uses it (the home page first), for ordering.
-    Slots used only in the header or footer, or not at all in a section, are left out."""
-    import re
-
-    mark = re.compile(r"""data-slot\s*=\s*["']([a-z][a-z0-9-]{1,40})["']""")
-    pages = sorted(bundle.pages, key=lambda p: (p.path != "/", 0))
-    where: dict[str, int] = {}
-    index = 0
-    for page in pages:
-        for section in page.sections:
-            for name in mark.findall(section.html):
-                where.setdefault(name, index)
-            index += 1
-    return where
-
-
 def pick_slots(bundle: Bundle, limit: int) -> list[Slot]:
     """The empty slots to paint, best first: a hero, then page order. At most `limit`."""
-    where = _locations(bundle)
+    where = slot_locations(bundle)
     empty = [
         s
         for s in bundle.assets
@@ -358,15 +410,23 @@ def pick_slots(bundle: Bundle, limit: int) -> list[Slot]:
 
 
 def edit_candidates(
-    before: Bundle, after: Bundle, message: str, exclude: set[str]
+    before: Bundle,
+    after: Bundle,
+    message: str,
+    exclude: set[str],
+    *,
+    people_ok: bool = False,
+    asked: bool | None = None,
 ) -> tuple[list[Slot], list[str]]:
     """(empty slots to paint best first, slots left empty because they are a person or a mark) for an
     edit: the slots the edit added or re-described, or every empty slot when the message is about
     pictures. Slots in `exclude` (filled by a stock photo, or whose stock photo was asked for) are left out.
+    With `people_ok` (the owner said it is practice, or asked for every space) a person space is a target
+    like any other; a brand mark never is.
     """
-    where = _locations(after)
+    where = slot_locations(after)
     old = {s.slot: s for s in before.assets}
-    asked = wants_pictures(message)
+    asked = wants_pictures(message) if asked is None else asked
     chosen: list[Slot] = []
     people: list[str] = []
     for slot in after.assets:
@@ -375,7 +435,7 @@ def edit_candidates(
         previous = old.get(slot.slot)
         if not (asked or previous is None or previous.alt != slot.alt):
             continue
-        if is_person_or_mark(slot):
+        if is_mark(slot) or (is_person(slot) and not people_ok):
             people.append(slot.slot)
         else:
             chosen.append(slot)
@@ -571,7 +631,7 @@ def _log_outcome(site_id: UUID, report: PictureReport) -> None:
     """
     logger.info(
         "site {} {} pictures: ai={} stock={} failed={} stock_failed={} people={} skipped={} "
-        "not_tried={} stock_available={}",
+        "not_tried={} stock_available={} targets={} unfilled={} samples={}",
         site_id,
         report.mode,
         report.slots,
@@ -582,6 +642,9 @@ def _log_outcome(site_id: UUID, report: PictureReport) -> None:
         report.skipped,
         report.left,
         not report.stock_unavailable,
+        len(report.targets),
+        list(report.unfilled),
+        report.sample_slots,
     )
 
 
@@ -627,18 +690,23 @@ def _stock_fill(
     tenant_id: UUID,
     site_id: UUID,
     bundle: Bundle,
-    requests: dict[str, str],
+    requests: dict[str, list[str]],
     report: PictureReport,
+    *,
+    limit: int,
+    people_ok: bool = False,
 ) -> Bundle:
-    """Fill the slots the edit asked a stock photo for. Free: no picture allowance, no credits, no job row."""
+    """Fill the slots in `requests` (slot -> search words, most specific first) with free stock photos. Free:
+    no picture allowance, no credits, no job row. A space whose first words find nothing is tried with the
+    next, broader ones before it is given up on."""
     if not requests:
         return bundle
     if not stock.available():
         report.stock_unavailable = True
         return bundle
     slots = {s.slot: s for s in bundle.assets}
-    todo: list[tuple[Slot, str]] = []
-    for name, query in list(requests.items())[: settings.SITE_STOCK_PHOTOS_MAX_PER_EDIT]:
+    todo: list[tuple[Slot, list[str]]] = []
+    for name, ladder in list(requests.items())[: max(limit, 0)]:
         slot = slots.get(name)
         if slot is None:
             continue
@@ -646,10 +714,11 @@ def _stock_fill(
             if not _is_stock_or_generated(db, slot, tenant_id, site_id):
                 report.stock_failed[name] = "owner_photo"  # never replace the owner's own photo
                 continue
-        if is_person_or_mark(slot):
-            report.people.append(name)
+        if is_mark(slot) or (is_person(slot) and not people_ok):
+            if name not in report.people:
+                report.people.append(name)
             continue
-        todo.append((slot, query))
+        todo.append((slot, ladder))
     if not todo:
         return bundle
     results = _fetch_stock(tenant_id, site_id, todo)
@@ -685,10 +754,12 @@ def _stock_fill(
             )
         )
         report.stock_slots.append(slot.slot)
+        report.stock_failed.pop(slot.slot, None)
         name = stock.PROVIDER_NAMES.get(photo.provider, photo.provider)
         if name not in providers:
             providers.append(name)
-    report.stock_providers = " and ".join(providers)
+    known = [name for name in report.stock_providers.split(" and ") if name]
+    report.stock_providers = " and ".join(dict.fromkeys([*known, *providers]))
     if not ops:
         return bundle
     try:
@@ -722,25 +793,42 @@ def _is_stock_or_generated(db: Session, slot: Slot, tenant_id: UUID, site_id: UU
 
 
 def _fetch_stock(
-    tenant_id: UUID, site_id: UUID, todo: list[tuple[Slot, str]]
+    tenant_id: UUID, site_id: UUID, todo: list[tuple[Slot, list[str]]]
 ) -> list[tuple[Slot, str | tuple[stock.StockPhoto, dict[str, Any]]]]:
     """Find, download and store the photos a few at a time (worker threads: no database). Each result is the
-    reason it failed (a `stock.MESSAGES` key) or the photo with its stored upload."""
+    reason it failed (a `stock.MESSAGES` key) or the photo with its stored upload. A space is searched with
+    each of its words in turn while the answer is "no result"; any other failure (a busy or refusing
+    service) ends its search at once, since other words would meet the same wall."""
     used: set[str] = set()
     lock = threading.Lock()
+    started = time.monotonic()
 
-    def one(slot: Slot, query: str):
-        try:
-            client = stock.get_stock_client()
-            with lock:
-                skip = frozenset(used)
-            photo = client.find(query, skip)
-        except stock.StockError as err:
-            logger.warning("stock photo for slot {} not found: {}", slot.slot, err.code)
-            return slot, err.code
-        except Exception:  # noqa: BLE001
-            logger.exception("stock photo for slot {} crashed", slot.slot)
-            return slot, stock.PROVIDER_ERROR
+    def one(slot: Slot, ladder: list[str]):
+        photo = None
+        last = stock.NO_RESULTS
+        for query in ladder:
+            if time.monotonic() - started > STOCK_TIME_BUDGET_S:
+                last = stock.TIMED_OUT
+                break
+            try:
+                client = stock.get_stock_client()
+                with lock:
+                    skip = frozenset(used)
+                photo = client.find(query, skip)
+                break
+            except stock.StockError as err:
+                logger.warning(
+                    "stock photo for slot {} not found with {!r}: {}", slot.slot, query, err.code
+                )
+                last = err.code
+                if err.code != stock.NO_RESULTS:
+                    break
+            except Exception:  # noqa: BLE001
+                logger.exception("stock photo for slot {} crashed", slot.slot)
+                last = stock.PROVIDER_ERROR
+                break
+        if photo is None:
+            return slot, last
         with lock:
             used.add(photo.external_id)
         if photo.url:
@@ -792,49 +880,173 @@ def _paint(
     message: str = "",
     stock_requests: dict[str, str] | None = None,
 ) -> Bundle:
-    editing = before is not None
-    asked_stock = bool(stock_requests) or (editing and wants_stock(message))
-    if stock_requests:
-        bundle = _stock_fill(db, tenant_id, site_id, bundle, stock_requests, report)
-    elif editing and asked_stock and not stock.available():
-        report.stock_unavailable = True
-    # An edit that asked for free stock photos does not also spend AI pictures on the same wish: the owner
-    # chose the free route; the reply offers AI pictures when stock was not possible.
+    if before is None:
+        return _paint_ai(
+            db, tenant_id, site_id, user_id, bundle, brief, run, build_job_id, entitlements, report,
+            empties=pick_slots(bundle, 10_000), editing=False,
+        )  # fmt: skip
+    return _paint_edit(
+        db, tenant_id, site_id, user_id, bundle, brief, run, build_job_id, entitlements, report,
+        before=before, message=message, stock_requests=stock_requests or {},
+    )  # fmt: skip
+
+
+def _is_empty(bundle: Bundle, name: str) -> bool:
+    return any(s.slot == name and isinstance(s.source, SlotNone) for s in bundle.assets)
+
+
+def _paint_edit(
+    db: Session,
+    tenant_id: UUID,
+    site_id: UUID,
+    user_id: UUID | None,
+    bundle: Bundle,
+    brief: Brief,
+    run: Run,
+    job_id: UUID | None,
+    entitlements: Entitlements | None,
+    report: PictureReport,
+    *,
+    before: Bundle,
+    message: str,
+    stock_requests: dict[str, str],
+) -> Bundle:
+    """Fill the picture spaces an edit is about, completely, and say exactly what is left.
+
+    What the owner asked decides the order and the sources (`Intent`): free stock photos first when they
+    were named (each space is searched with its own words, then broader ones), AI pictures within the
+    plan's allowance next (or first when stock was not named), the designed artwork for whatever is left.
+    "All image spaces" and "this is for practice" fill person spaces too, as marked samples that block
+    publishing. At the end `PictureReport.finalize` lists the spaces still empty and why."""
+    intent = read_intent(message, brief.user_messages[:-1])
+    report.intent = intent
+    asked_stock = bool(stock_requests) or intent.stock
+    ai_allowed = (not asked_stock) or intent.ai or intent.all_spaces or intent.practice
+    targets, left_out = edit_candidates(
+        before, bundle, message, set(),
+        people_ok=intent.people_ok, asked=intent.pictures or intent.all_spaces,
+    )  # fmt: skip
+    if stock_requests and not (intent.all_spaces or intent.practice):
+        # Free photos named for particular spaces: those spaces are the job, not every empty one.
+        targets = [s for s in targets if s.slot in stock_requests]
+    report.people = left_out
+    report.targets = [s.slot for s in targets]
+    sample = {s.slot for s in targets if is_person(s)}
+    headings = slot_headings(bundle)
+    first_words = brief.user_messages[0] if brief.user_messages else brief.prompt
+
+    tiers: list[str] = []
     if asked_stock:
+        tiers = ["stock", "ai"] if ai_allowed else ["stock"]
+    else:
+        tiers = ["ai", "stock"] if intent.stock_fallback else ["ai"]
+    named = dict(
+        stock_requests
+    )  # the assistant's own stock words: also cover swapping a filled space
+    remaining = list(targets)
+    for tier in tiers:
+        if tier == "stock":
+            if not stock.available():
+                if asked_stock:
+                    report.stock_unavailable = True
+                continue
+            requests: dict[str, list[str]] = {}
+            by_name = {s.slot: s for s in bundle.assets}
+            for name, words in named.items():
+                if name in by_name:
+                    requests[name] = stock_queries(
+                        by_name[name], model_query=words, heading=headings.get(name, ""),
+                        business=brief.business, prompt=first_words,
+                    )  # fmt: skip
+            for slot in remaining:
+                requests.setdefault(
+                    slot.slot,
+                    stock_queries(
+                        slot, heading=headings.get(slot.slot, ""),
+                        business=brief.business, prompt=first_words,
+                    ),
+                )  # fmt: skip
+            named = {}
+            limit = ALL_SPACES_MAX if intent.all_spaces else settings.SITE_STOCK_PHOTOS_MAX_PER_EDIT
+            bundle = _stock_fill(
+                db, tenant_id, site_id, bundle, requests, report,
+                limit=limit, people_ok=intent.people_ok,
+            )  # fmt: skip
+        else:
+            todo = [s for s in remaining if _is_empty(bundle, s.slot)]
+            if todo:
+                bundle = _paint_ai(
+                    db, tenant_id, site_id, user_id, bundle, brief, run, job_id, entitlements, report,
+                    empties=todo, editing=True, wide=intent.all_spaces,
+                )  # fmt: skip
+        remaining = [s for s in remaining if _is_empty(bundle, s.slot)]
+    if asked_stock and not ai_allowed:
+        # The owner chose the free route: no AI picture is spent on the same wish; the reply offers one.
         report.skipped = "stock_asked"
+        report.ai_not_used = True
+    if not report.slots and (report.stock_unavailable or report.ai_not_used):
         if settings.SITE_AI_IMAGES_ENABLED and settings.SITE_AI_IMAGE_PROVIDER == "openai":
-            report.ai_left = _ai_left(db, tenant_id, entitlements, run, build_job_id)
+            report.ai_left = _ai_left(db, tenant_id, entitlements, run, job_id)
         else:
             report.ai_left = 0
-        return bundle
+    report.sample_slots = [n for n in sample if not _is_empty(bundle, n)]
+    if report.sample_slots:
+        bundle = mark_photo_samples(bundle, report.sample_slots)
+    report.finalize(bundle)
+    return bundle
+
+
+def _paint_ai(
+    db: Session,
+    tenant_id: UUID,
+    site_id: UUID,
+    user_id: UUID | None,
+    bundle: Bundle,
+    brief: Brief,
+    run: Run,
+    build_job_id: UUID | None,
+    entitlements: Entitlements | None,
+    report: PictureReport,
+    *,
+    empties: list[Slot],
+    editing: bool,
+    wide: bool = False,
+    retry: bool = False,
+) -> Bundle:
+    """Paint `empties` (best first) with AI pictures, as far as the plan, the credits and the time allow."""
     if not settings.SITE_AI_IMAGES_ENABLED:
-        report.skipped = "disabled"
+        if not retry:
+            report.skipped = "disabled"
         return bundle
     if settings.SITE_AI_IMAGE_PROVIDER != "openai":
-        report.skipped = "no_provider"
+        if not retry:
+            report.skipped = "no_provider"
         return bundle
     entitlements = entitlements or get_entitlements_for_tenant_id(db, tenant_id)
     if entitlements is None:
-        report.skipped = "no_plan"
+        if not retry:
+            report.skipped = "no_plan"
         return bundle
     plan_limit = entitlements.limit("site_ai_images")
     cap = per_build_limit(plan_limit)
-    if editing:
+    if editing and not wide:
         cap = min(cap, max(settings.SITE_AI_EDIT_IMAGES_MAX, 0))
-        empties, report.people = edit_candidates(before, bundle, message, set(report.stock_slots))
-    else:
-        empties = pick_slots(bundle, 10_000)
     chosen = empties[:cap]
-    report.left = max(len(empties) - len(chosen), 0) if cap else 0
+    if not retry:
+        report.left += max(len(empties) - len(chosen), 0) if cap else 0
+        report.capped.extend(s.slot for s in empties[len(chosen) :] if cap)
     if not chosen:
-        report.skipped = "no_slots" if cap else "plan_has_no_pictures"
+        if not retry:
+            report.skipped = "no_slots" if cap else "plan_has_no_pictures"
         return bundle
     own = _own_reservation(db, build_job_id)
     count = affordable(db, tenant_id, entitlements, run.usd, len(chosen), own)
     if count < len(chosen):
-        if count == 0:
+        if count == 0 and not retry:
             report.skipped = allowance_reason(db, tenant_id, entitlements, run.usd, own)
-        report.left += len(chosen) - count
+        if not retry:
+            report.left += len(chosen) - count
+            report.capped.extend(s.slot for s in chosen[count:] if count)
     chosen = chosen[:count]
     if not chosen:
         return bundle
@@ -842,7 +1054,8 @@ def _paint(
 
     left = legacy._generation_deadline() - run.seconds()
     if left < PICTURE_SECONDS:
-        report.skipped = "no_time"
+        if not retry:
+            report.skipped = "no_time"
         return bundle
     budget = min(float(settings.SITE_AI_BUILD_IMAGES_TIME_BUDGET_S), left - 5)
 
@@ -903,13 +1116,22 @@ def _paint(
         db.add(asset)
         _record_job(db, tenant_id, site_id, user_id, m, "succeeded", build_job_id, report, mode)
         report.slots.append(m.slot.slot)
+        report.failed.pop(m.slot.slot, None)
     for m in lost:
         _record_job(db, tenant_id, site_id, user_id, m, "failed", build_job_id, report, mode)
         report.failed[m.slot.slot] = m.code or "image_failed"
-    report.made = len(assets)
-    if not assets and lost and not report.skipped:
+    report.made += len(assets)
+    if not assets and lost and not report.skipped and not retry:
         report.skipped = "provider_failed"
     db.flush()
+    # A picture the provider failed on in a way that may pass (busy, slow) gets one more try, bounded: only
+    # those spaces, once, and only while there is time. Failed tries are free rows, so this costs nothing.
+    again = [m.slot for m in lost if m.code in TRANSIENT and _is_empty(patched, m.slot.slot)]
+    if again and not retry and editing:
+        patched = _paint_ai(
+            db, tenant_id, site_id, user_id, patched, brief, run, build_job_id, entitlements, report,
+            empties=again, editing=editing, wide=True, retry=True,
+        )  # fmt: skip
     return patched
 
 
