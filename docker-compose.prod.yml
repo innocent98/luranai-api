@@ -19,11 +19,11 @@ services:
     env_file:
       - .env
     # The default network (db, redis, qdrant, the worker) AND the renderer link below. Declared HERE, on the
-    # api only, so that any recreate of this container by compose (CD, or `up -d` by hand) keeps the link:
-    # a `docker network connect` made by hand is dropped by every recreate. Only the api is on the link
-    # (and the renderer, when one is deployed: docker-compose.renderer.yml), never redis, qdrant or the
-    # databases. `default` stays listed first and sorts first by name, so it stays the network the
-    # published port and the trusted-proxy addresses below belong to.
+    # api, so that any recreate of this container by compose (CD, or `up -d` by hand) keeps the link:
+    # a `docker network connect` made by hand is dropped by every recreate. Only the api, the site_worker
+    # (below) and the renderer (docker-compose.renderer.yml, when one is deployed) are on the link, never
+    # redis, qdrant or the databases. `default` stays listed first and sorts first by name, so it stays the
+    # network the published port and the trusted-proxy addresses below belong to.
     networks:
       default: {}
       renderer_net:
@@ -114,12 +114,20 @@ services:
 
   # Site Builder generation worker: its own arq queue (SITE_BUILDER_QUEUE_NAME), so slow model-bound
   # generations never delay the main worker's chat and e-mail jobs. Idle until SITE_BUILDER_ENABLED.
+  # It is the service that PUSHES to the renderer: the `deliver_site_revalidation` job (cache purges after a publish,
+  # unpublish, address change, offering change or plan lapse) POSTs to SITE_RENDERER_REVALIDATE_URL
+  # (http://renderer:3000/api/revalidate), and `renderer` only resolves on the renderer link. So it is on the link too,
+  # declared here, which keeps it there across every `up -d` recreate. No alias (nothing calls IT). Same rule as the api:
+  # `default` stays (db, redis), the link adds the renderer and nothing else.
   site_worker:
     image: ${API_IMAGE:-luran-api:latest}
     container_name: ${COMPOSE_PROJECT_NAME:-luran}_site_worker
     command: arq app.workers.site_builder.WorkerSettings
     env_file:
       - .env
+    networks:
+      default: {}
+      renderer_net: {}
     depends_on:
       - pgbouncer
       - redis
@@ -228,11 +236,11 @@ services:
       - "5432"
     mem_limit: ${PGBOUNCER_MEM_LIMIT:-128m}
 
-# The private link between the api and the sites renderer (docker-compose.renderer.yml, STAGING today). Created
-# and owned by compose, so the api keeps it across recreates. It is NOT the old hand-made
+# The private link between the sites renderer (docker-compose.renderer.yml, STAGING today) and the two services
+# that talk to it: the api and the site_worker. Created and owned by compose, so both keep it across recreates. It is NOT the old hand-made
 # `<project>_renderer_net`: compose refuses a network it did not create, so the link has its own name; the
 # deploy script moves a running renderer over and removes the old one (scripts/deploy_renderer_staging.sh).
-# Production has no renderer yet: there the link is an empty bridge with only the api on it.
+# Production has no renderer yet: there the link is a bridge with only the api and the site_worker on it.
 networks:
   renderer_net:
     name: ${COMPOSE_PROJECT_NAME:-luran}_renderer_link
