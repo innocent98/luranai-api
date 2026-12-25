@@ -84,6 +84,22 @@ COPY: dict[str, str] = {
     "QA_PERF_REQUESTS": "This page makes more requests than it should.",
     "QA_PERF_LCP": "The main content of this page takes too long to appear.",
     "QA_PERF_DOM": "This page has an unusually large number of elements.",
+    "QA_MOBILE_NAV_MISSING": (
+        "This page has many menu links and no menu button on a phone, so the links crowd the top "
+        "of the screen. Put the navigation in a menu that opens from a button."
+    ),
+    "QA_SECTIONS_FEW": (
+        "The home page has only a few sections. A fuller page (what you offer, how it works, "
+        "questions, a closing call to action) looks more trustworthy."
+    ),
+    "QA_MOTION_IGNORES_REDUCED": (
+        "Some animations keep moving for visitors who asked their phone for less motion. "
+        "They should stand still for those visitors."
+    ),
+    "QA_MOTION_HIDES_CONTENT": (
+        "Some text or pictures never appear because an entrance animation hides them. Visitors "
+        "who prefer less motion, or whose browser blocks scripts, see an empty gap."
+    ),
 }
 A11Y_COPY = "An accessibility check flagged something on this page."  # `QA_A11Y_<axe rule>`
 GENERIC = {

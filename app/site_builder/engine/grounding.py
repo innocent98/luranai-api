@@ -110,40 +110,78 @@ _HOSTS_FREE = (
 )
 
 
+_VOID_TAGS = frozenset(
+    {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source"}
+    | {"track", "wbr"}
+)
+_QUOTE_TAGS = frozenset({"blockquote", "q"})
+
+
 class _Text(HTMLParser):
-    """Visible text and the attribute texts of one section, plus its links."""
+    """Visible text and the attribute texts of one section, plus its links and its quotes.
+
+    A quote inside an element marked `data-luran-sample` is a SAMPLE the owner is shown and the publish
+    gate refuses to publish (`bundle/samples.py`); it is not a claim about real customers, so it is
+    kept apart from the quotes that are."""
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.parts: list[str] = []
         self.links: list[str] = []
         self.tags: set[str] = set()
+        self.quotes: list[str] = []  # the text of each real (not sample) quote, in order
+        self.review_marked = False  # microdata that says "this is a review", outside a sample
         self._skip = 0
+        self._stack: list[tuple[str, bool]] = []  # (tag, is a sample element)
+        self._open_quotes: list[tuple[str, list[str]]] = []  # (tag, text so far) of real quotes
+
+    @property
+    def _in_sample(self) -> bool:
+        return any(is_sample for _tag, is_sample in self._stack)
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         self.tags.add(tag)
         if tag in _SKIP_TAGS:
             self._skip += 1
         names = {k: (v or "") for k, v in attrs}
+        is_sample = "data-luran-sample" in names
+        if tag not in _VOID_TAGS:
+            self._stack.append((tag, is_sample))
+        in_sample = self._in_sample
         for key, value in names.items():
             if key in _TEXT_ATTRS or (tag.startswith("luran-") and key in _PART_TEXT_ATTRS):
                 if value.strip():
                     self.parts.append(value)
         if tag == "a" and names.get("href"):
             self.links.append(names["href"])
-        if names.get("itemprop", "").lower() == "review":
-            self.tags.add("blockquote")
+        if names.get("itemprop", "").lower() == "review" and not in_sample:
+            self.review_marked = True
+        if tag in _QUOTE_TAGS and not in_sample:
+            self._open_quotes.append((tag, []))
 
     def handle_endtag(self, tag: str) -> None:
         if tag in _SKIP_TAGS and self._skip:
             self._skip -= 1
+        if self._open_quotes and self._open_quotes[-1][0] == tag:
+            self.quotes.append(" ".join("".join(self._open_quotes.pop()[1]).split()))
+        for i in range(len(self._stack) - 1, -1, -1):
+            if self._stack[i][0] == tag:
+                del self._stack[i:]
+                break
 
     def handle_data(self, data: str) -> None:
         if not self._skip and data.strip():
             self.parts.append(data)
+        for _tag, text in self._open_quotes:
+            text.append(data)
 
     def text(self) -> str:
         return "\n".join(self.parts)
+
+    def flush(self) -> None:
+        """Quotes the markup never closed still count, as what was read of them."""
+        while self._open_quotes:
+            self.quotes.append(" ".join("".join(self._open_quotes.pop()[1]).split()))
 
 
 def _strings(node: Any) -> list[str]:
@@ -277,6 +315,7 @@ def _link_claims(
 def find_ungrounded_claims(bundle: Bundle, brief: Brief) -> list[Claim]:
     """Claims in `bundle`'s copy that nothing in `brief` or the customer's messages supports."""
     corpus = facts_corpus(brief)
+    plain_corpus = " ".join(corpus.split())  # a quote the owner typed is found whatever its spacing
     figures, money, phones = _brief_numbers(brief, corpus)
     year = str(datetime.now(UTC).year)
     has_reviews = bool(brief.reviews)
@@ -288,16 +327,19 @@ def find_ungrounded_claims(bundle: Bundle, brief: Brief) -> list[Claim]:
         try:
             reader.feed(html)
             reader.close()
+            reader.flush()
         except Exception:  # noqa: BLE001 - a page the reader cannot parse is the scan's business
             return
         where = (page, section_id)
         _claims_in_text(reader.text(), where, out=out, **shared)
         _link_claims(reader.links, where, corpus, out)
-        if "blockquote" in reader.tags or "q" in reader.tags:
-            if not has_reviews and "luran-reviews" not in html:
-                claim = Claim("testimonial", "a quoted testimonial", page, section_id)
-                if claim not in out:
-                    out.append(claim)
+        unsupported = reader.review_marked or any(
+            not quote or fold(quote).lower() not in plain_corpus for quote in reader.quotes
+        )
+        if unsupported and not has_reviews and "luran-reviews" not in html:
+            claim = Claim("testimonial", "a quoted testimonial", page, section_id)
+            if claim not in out:
+                out.append(claim)
 
     meta = bundle.meta
     _claims_in_text(f"{meta.title}\n{meta.description}", ("meta", None), out=out, **shared)

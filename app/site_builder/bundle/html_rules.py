@@ -50,6 +50,7 @@ PARTS = frozenset(
         "luran-reviews",
         "luran-hours",
         "luran-map",
+        "luran-nav",
     }
 )
 # Elements that belong to the document, not to a section, or that change how the rest parses.
@@ -101,6 +102,7 @@ PART_ATTRIBUTES: dict[str, frozenset[str]] = {
     "luran-reviews": frozenset({"limit", "layout"}),
     "luran-hours": frozenset(),
     "luran-map": frozenset({"zoom"}),
+    "luran-nav": frozenset({"label", "breakpoint"}),
 }
 # A link or image may send the address of this page to the site it points to only as far as the origin:
 # `unsafe-url` and its kin send the whole address, which can carry what a visitor typed.
@@ -123,6 +125,8 @@ _FIELD_INPUT_TYPES_WITHOUT_TEXT = frozenset(
 _DECLARATION = re.compile(r"<(?:\?|!\[)")
 _JUDGE_BUDGET = 1_000_000  # characters of label/placeholder text judged per section
 _CHECKOUT_LABEL_MAX = 40
+_NAV_LABEL_MAX = 30
+_NAV_BREAKPOINT = re.compile(r"^\s*\d{3,4}\s*$")
 _NOT_PLAIN_LABEL = re.compile(r"[<>\x00-\x1f\x7f-\x9f\u2028\u2029]")
 # The name is the form's collection key and the renderer's route (`/_luran/forms/<name>`), which both
 # start with a letter: a form named "2024" or "-x" could draw but never be submitted.
@@ -521,6 +525,20 @@ class _Walker(HTMLParser):
                     "luran-part-attr",
                     f"<luran-checkout> label is plain text of at most {_CHECKOUT_LABEL_MAX} characters",
                 )
+        elif tag == "luran-nav":
+            label = get("label")
+            if label is not None and (
+                len(label.strip()) > _NAV_LABEL_MAX or _NOT_PLAIN_LABEL.search(label)
+            ):
+                self._hit(
+                    "luran-part-attr",
+                    f"<luran-nav> label is plain text of at most {_NAV_LABEL_MAX} characters",
+                )
+            breakpoint_ = get("breakpoint")
+            if breakpoint_ is not None and not (
+                _NAV_BREAKPOINT.match(breakpoint_) and 600 <= int(breakpoint_) <= 1200
+            ):
+                self._hit("luran-part-attr", "<luran-nav> breakpoint is a number from 600 to 1200")
         elif tag == "luran-whatsapp":
             cart = get("cart")
             if cart is not None and cart.strip().lower() not in ("auto", "none"):

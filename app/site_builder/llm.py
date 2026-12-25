@@ -9,7 +9,7 @@ Providers
   reasoning models take `reasoning_effort` and `max_completion_tokens`).
 * `anthropic`: live (Messages API). Structured output is a forced tool call whose `input_schema` is
   the same strict JSON schema the OpenAI path sends as `response_format`; the tool input comes back
-  as the JSON text. No extended thinking, so `reasoning_effort` is ignored. Without a key the client
+  as the JSON text. `reasoning_effort` is sent as `output_config.effort`. Without a key the client
   raises `ProviderUnavailable`, which fails the job with a clear code.
 """
 
@@ -140,6 +140,16 @@ def provider_for_model(model: str) -> str:
     return "anthropic" if (model or "").lower().startswith("claude") else "openai"
 
 
+def _engine_effort(task: str) -> str:
+    if task == TASK_BUILD:
+        return settings.SITE_ENGINE_BUILD_EFFORT
+    if task == TASK_BUNDLE_EDIT:
+        return settings.SITE_ENGINE_EDIT_EFFORT
+    if task == TASK_BUNDLE_REPAIR:
+        return settings.SITE_ENGINE_REPAIR_EFFORT
+    return settings.SITE_ENGINE_SMALL_EFFORT  # direction and project memory
+
+
 def _engine_choice(task: str) -> ModelChoice:
     build = settings.SITE_ENGINE_BUILD_MODEL
     small = settings.SITE_ENGINE_SMALL_MAX_OUTPUT_TOKENS
@@ -159,7 +169,7 @@ def _engine_choice(task: str) -> ModelChoice:
         task=task,
         provider=provider_for_model(model),
         model=model,
-        effort="low",
+        effort=_engine_effort(task),
         max_tokens=tokens,
     )
 
@@ -325,8 +335,34 @@ class OpenAIClient:
 _TOOL_NAME_RE = re.compile(r"[^a-zA-Z0-9_-]")
 # Claude models that answered a forced `tool_choice` with a 400 (per process; see `complete`).
 _NO_FORCED_TOOL_CHOICE: set[str] = set()
+# Claude models that rejected `output_config.effort` (asked again without it, once, per process).
+_NO_EFFORT: set[str] = set()
+# Models that answer a forced `tool_choice` with a 400 (Sonnet and Opus 5.5 and later, Fable and Mythos
+# 5.1 and later): ask with `auto` straight away instead of paying a rejected request first.
+_NO_FORCED_TOOL_MODEL = re.compile(r"^claude-(?:(?:sonnet|opus)-5-[5-9]|(?:fable|mythos)-5-[1-9])")
+_ANTHROPIC_EFFORTS = frozenset({"low", "medium", "high", "xhigh", "max"})
+# The Claude 5 family takes `output_config.effort`; an older model is not sent it.
+_EFFORT_MODEL = re.compile(r"^claude-(?:fable|mythos|opus|sonnet|haiku)-5")
+
+
+def anthropic_output_config(model: str, effort: str) -> dict[str, Any] | None:
+    """`output_config` for a call, or None when the model takes no effort or the level is unknown."""
+    level = (effort or "").strip().lower()
+    if level not in _ANTHROPIC_EFFORTS or model in _NO_EFFORT:
+        return None
+    if not _EFFORT_MODEL.match((model or "").lower()):
+        return None
+    return {"effort": level}
+
+
+def _rejects_effort(exc: Exception) -> bool:
+    text = str(exc).lower()
+    return "effort" in text or "output_config" in text
+
+
 _ANTHROPIC_STOP_TO_FINISH = {
     "max_tokens": "length",
+    "model_context_window_exceeded": "length",  # Sonnet 5.6 stops here when the context fills
     "tool_use": "stop",
     "end_turn": "stop",
     "stop_sequence": "stop",
@@ -401,8 +437,11 @@ class AnthropicClient:
 
     Structured output: the OpenAI-shaped `response_format` is turned into one forced tool whose
     `input_schema` is the same strict schema; the tool input is returned as JSON text, so callers
-    parse it exactly as they parse an OpenAI reply. `reasoning_effort` has no equivalent here (no
-    extended thinking is requested) and is ignored. Thinking tokens, if the SDK ever reports them,
+    parse it exactly as they parse an OpenAI reply. `reasoning_effort` is sent as
+    `output_config.effort` to the Claude 5 family (thinking itself is the model's own adaptive
+    thinking; it cannot be switched off on Sonnet 5.5 or Opus 5.5, and effort is the one control over
+    how much of it is spent). Before this was wired up the argument was ignored and every call ran at
+    the model's default effort. Thinking tokens, if the SDK ever reports them,
     are surfaced in `Usage.reasoning_tokens` (they are already inside `output_tokens`).
     """
 
@@ -444,6 +483,9 @@ class AnthropicClient:
     ) -> ModelResponse:
         system, chat = _split_messages(messages)
         kwargs: dict[str, Any] = {"model": model, "messages": chat, "max_tokens": max_tokens}
+        config = anthropic_output_config(model, reasoning_effort)
+        if config is not None:
+            kwargs["output_config"] = config
         if system:
             kwargs["system"] = system
         tool_name: str | None = None
@@ -452,20 +494,26 @@ class AnthropicClient:
             tool = _tool_from_response_format(response_format)
             tool_name = tool["name"]
             kwargs["tools"] = [tool]
-            forced = model not in _NO_FORCED_TOOL_CHOICE
+            forced = model not in _NO_FORCED_TOOL_CHOICE and not _NO_FORCED_TOOL_MODEL.match(model)
             self._set_tool_choice(kwargs, tool_name, forced, system)
         started = time.monotonic()
         try:
             try:
                 resp = self._client.messages.create(**kwargs)
             except self._anthropic.BadRequestError as exc:
-                if not (forced and "tool_choice" in str(exc).lower()):
+                if "output_config" in kwargs and _rejects_effort(exc):
+                    # A rejected request is not billed: remember the model takes no effort, ask again.
+                    _NO_EFFORT.add(model)
+                    kwargs.pop("output_config")
+                    resp = self._client.messages.create(**kwargs)
+                elif forced and "tool_choice" in str(exc).lower():
+                    # Some Claude models (Sonnet and Opus 5.5 at the time of writing) refuse a forced
+                    # tool. A rejected request is not billed: remember it and ask once with `auto`.
+                    _NO_FORCED_TOOL_CHOICE.add(model)
+                    self._set_tool_choice(kwargs, tool_name, False, system)
+                    resp = self._client.messages.create(**kwargs)
+                else:
                     raise
-                # Some Claude models (Sonnet and Opus 5.5 at the time of writing) refuse a forced
-                # tool. A rejected request is not billed: remember it and ask once with `auto`.
-                _NO_FORCED_TOOL_CHOICE.add(model)
-                self._set_tool_choice(kwargs, tool_name, False, system)
-                resp = self._client.messages.create(**kwargs)
         except self._anthropic.BadRequestError as exc:
             text = str(exc)
             rejected = response_format is not None and any(
@@ -526,11 +574,15 @@ class AnthropicClient:
         the exception passes through unchanged."""
         system, chat = _split_messages_cached(messages)
         kwargs: dict[str, Any] = {"model": model, "messages": chat, "max_tokens": max_tokens}
+        config = anthropic_output_config(model, reasoning_effort)
+        if config is not None:
+            kwargs["output_config"] = config
         if system:
             kwargs["system"] = system
         started = time.monotonic()
         limit = float(settings.SITE_ENGINE_CALL_TIMEOUT_S)
-        try:
+
+        def run_stream() -> Any:
             with self._client.messages.stream(**kwargs) as handle:
                 for piece in handle.text_stream:
                     on_text(piece)
@@ -538,7 +590,19 @@ class AnthropicClient:
                         raise ModelCallError(
                             "The model took too long to answer.", retryable=True, timed_out=True
                         )
-                resp = handle.get_final_message()
+                return handle.get_final_message()
+
+        try:
+            try:
+                resp = run_stream()
+            except self._anthropic.BadRequestError as exc:
+                if "output_config" not in kwargs or not _rejects_effort(exc):
+                    raise
+                # Rejected before any text arrived (so nothing was billed or announced): ask again
+                # without the effort and remember that this model does not take it.
+                _NO_EFFORT.add(model)
+                kwargs.pop("output_config")
+                resp = run_stream()
         except self._anthropic.BadRequestError as exc:
             raise ModelCallError(str(exc)[:600], status=400) from exc
         except self._anthropic.APITimeoutError as exc:

@@ -482,7 +482,9 @@ class Settings(BaseSettings):
     # Dedicated arq queue and worker (`arq app.workers.site_builder.WorkerSettings`): a slow model
     # call must never sit in front of chat or WhatsApp jobs on the default queue.
     SITE_BUILDER_QUEUE_NAME: str = "luran:site-builder"
-    SITE_BUILDER_JOB_TIMEOUT_S: int = 600
+    SITE_BUILDER_JOB_TIMEOUT_S: int = (
+        960  # a build thinks first: 64k output tokens can take minutes
+    )
     SITE_BUILDER_WORKER_CONCURRENCY: int = 4
     # A tenant whose generations keep failing for reasons its own brief caused (output that would not
     # validate, claims the brief does not support) is paused for the month after this many, so a
@@ -490,10 +492,12 @@ class Settings(BaseSettings):
     # not count.
     SITE_BUILDER_MONTHLY_FAILED_JOBS_CAP: int = 10
     # A job still `running` this long after it started is declared lost (worker killed mid-run).
-    SITE_BUILDER_STALLED_JOB_S: int = 900
+    SITE_BUILDER_STALLED_JOB_S: int = 1300
     # One model call may take at most this long (no automatic retry: a retry could double the spend).
     # The generator stops starting calls early enough that the last one ends before the job timeout.
-    SITE_BUILDER_CALL_TIMEOUT_S: int = 150
+    SITE_BUILDER_CALL_TIMEOUT_S: int = (
+        300  # also the SDK's idle limit: Sonnet 5.6 is silent while it thinks
+    )
     # AI chat edits (B3) run inside the request, so they get a short budget of their own.
     SITE_BUILDER_EDIT_MODEL: str = ""  # empty = the generate model
     SITE_BUILDER_EDIT_EFFORT: str = "low"
@@ -539,19 +543,35 @@ class Settings(BaseSettings):
     ANTHROPIC_API_KEY: str | None = None
 
     # Chat-first bundle engine (stream S3, `app/site_builder/engine/`). The provider follows the model
-    # name (`claude-*` is Anthropic, anything else OpenAI). Measured defaults (docs/sop/site-bundle-engine.md):
-    # Sonnet 5.5 writes AND edits; a cheap model plans the design direction and keeps the project memory.
-    SITE_ENGINE_BUILD_MODEL: str = "claude-sonnet-5-5"
+    # name (`claude-*` is Anthropic, anything else OpenAI). Owner decision 2026-12-24: Sonnet 5.6 does
+    # every engine task (build, edit, repair, design direction, project memory); see
+    # docs/sop/site-builder-design-quality.md. Sonnet 5.6 always thinks (it cannot be turned off) and
+    # thinking counts toward `max_tokens`, so the output limits below include the thinking.
+    SITE_ENGINE_BUILD_MODEL: str = "claude-sonnet-5-6"
     SITE_ENGINE_EDIT_MODEL: str = ""  # empty = the build model
     SITE_ENGINE_REPAIR_MODEL: str = ""  # empty = the model of the call being repaired
-    SITE_ENGINE_DIRECTION_MODEL: str = "claude-haiku-5-5"
-    SITE_ENGINE_MEMORY_MODEL: str = "claude-haiku-5-5"
-    SITE_ENGINE_BUILD_MAX_OUTPUT_TOKENS: int = 32000
-    SITE_ENGINE_EDIT_MAX_OUTPUT_TOKENS: int = 16000
-    SITE_ENGINE_SMALL_MAX_OUTPUT_TOKENS: int = 2000  # direction and project memory calls
+    SITE_ENGINE_DIRECTION_MODEL: str = "claude-sonnet-5-6"
+    SITE_ENGINE_MEMORY_MODEL: str = "claude-sonnet-5-6"
+    SITE_ENGINE_BUILD_MAX_OUTPUT_TOKENS: int = 64000
+    SITE_ENGINE_EDIT_MAX_OUTPUT_TOKENS: int = 32000
+    SITE_ENGINE_SMALL_MAX_OUTPUT_TOKENS: int = (
+        8000  # direction and project memory calls (thinking included)
+    )
+    # Thinking effort per task ("low", "medium", "high", "xhigh" or "max"), sent to Claude as
+    # `output_config.effort`. Never "low" (owner decision 2026-12-24: low is a disadvantage). Builds run
+    # at `high`; `xhigh` is one env change away (compare quality per credit on the model-compare harness
+    # first). Edits, repairs, the design direction and the project memory run at `medium`, Sonnet 5.6's
+    # own default. See docs/sop/site-builder-design-quality.md for the numbers.
+    SITE_ENGINE_BUILD_EFFORT: str = "high"
+    SITE_ENGINE_EDIT_EFFORT: str = "medium"
+    SITE_ENGINE_REPAIR_EFFORT: str = "medium"
+    SITE_ENGINE_SMALL_EFFORT: str = "medium"
+    # After a valid first build, one cheap pass that adds missing home sections or the `<luran-nav>`
+    # header (engine/design_checks.py). Off switch for cost incidents; never fails a build.
+    SITE_ENGINE_IMPROVE_PASS: bool = True
     # One streamed call may take at most this long; it also bounds how long a job waits on a stalled
     # stream (the SDK's own timeout only covers a silent socket).
-    SITE_ENGINE_CALL_TIMEOUT_S: int = 240
+    SITE_ENGINE_CALL_TIMEOUT_S: int = 300
     # A whole bundle is sent with an edit when it is smaller than this many tokens (estimated at 4
     # characters per token); a larger one is sent as an outline plus the selected section and neighbours.
     SITE_ENGINE_WHOLE_BUNDLE_TOKENS: int = 25000

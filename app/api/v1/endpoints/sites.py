@@ -337,6 +337,7 @@ def publish_site(
     service = SiteService(db)
     account_state.require_active(db, user.tenant_id, user.id)
     current = service.get(user.tenant_id, site_id)
+    service.require_no_sample_content(user.tenant_id, site_id)  # before the slow quality check
     # The draft this request is about: `publish` refuses (409 `draft_changed`) if it moved before the
     # lock, whether or not a QA check ran, so an edit racing a publish is never published unseen.
     verified = current.draft_version_id

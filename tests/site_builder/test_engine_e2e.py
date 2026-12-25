@@ -127,7 +127,7 @@ def test_a_project_is_built_and_then_edited_through_the_api_and_the_real_sink(
     # 5. the engine left the site's project brief (cheap model, one exchange in, the cap applied).
     stored = db_session.get(SiteBrief, UUID(data["site_id"]))
     assert stored is not None and stored.tenant_id == tenant.id and stored.text == BRIEF_1
-    assert fake.calls[-1]["model"] == "claude-haiku-5-5"
+    assert fake.calls[-1]["model"] == "claude-sonnet-5-6"
 
     # 6. an edit message: the engine reads that brief back instead of a transcript.
     head = db_session.get(SiteGenerationJob, job_id).result_version_id

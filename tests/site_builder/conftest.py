@@ -32,6 +32,13 @@ def site_builder_on(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_improvement_pass_unless_asked(monkeypatch):
+    """The engine's soft improvement pass (a second model call for a thin first answer) is off in
+    the tests that script one answer per call; the tests of that pass turn it on."""
+    monkeypatch.setattr(settings, "SITE_ENGINE_IMPROVE_PASS", False)
+
+
+@pytest.fixture(autouse=True)
 def ai_pictures_off_unless_a_test_turns_them_on(monkeypatch):
     """Pictures are on by default in the app (a build calls the image provider); the existing tests run with
     them off so none reaches the real provider. A test that wants them installs a fake client and turns the
