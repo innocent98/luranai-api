@@ -11,7 +11,7 @@ Two providers behind one interface, tried in this order (a provider with no key 
   `links.download_location` endpoint when a photo is chosen ("download tracking"), and must credit the photographer
   and Unsplash with links carrying `utm_source=<app>&utm_medium=referral`. So an Unsplash photo is NOT copied to our
   store: the asset's `url` is the `images.unsplash.com` address (sized with `w` and `q`), the download is tracked,
-  and the credit line is added to the page the visitor sees (`public.photo_credits`). Rate limit: 50 requests an
+  and the credit is shown on the picture the visitor sees (`public.photo_credits` feeds the renderer's per-image label; no footer line). Rate limit: 50 requests an
   hour for a demo app, 1000 after Unsplash approves the app for production; each photo takes two (search and
   tracking; only requests to `api.unsplash.com` count).
 * **Pixabay** (`PIXABAY_API_KEY`). Its API docs say permanent hotlinking is not allowed ("download them to your

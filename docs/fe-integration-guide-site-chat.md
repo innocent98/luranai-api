@@ -2709,8 +2709,9 @@ month, and that the owner can upload their own photos): no AI picture is spent o
 **What the renderer receives (not an FE concern, recorded because it was a bug).** A filled slot stores the asset id in `source.ref`,
 but the renderer reads `source.ref` as the picture address. The public bundle now carries the **address** (capture `11`), so pictures
 show on the preview and the published site. `GET .../slots` still returns the id in `ref` and the address in `url`. When the page
-shows a stock photo the by-host body also carries a top-level **`photoCredits`** (absent otherwise), which the renderer prints as
-"Photos: Ada Lens on Unsplash" after the page content; `slots` names the slots each credit belongs to:
+shows a stock photo the by-host body also carries a top-level **`photoCredits`** (absent otherwise), which the renderer shows as a small
+"Photo by Ada Lens on Unsplash" label on each of those Unsplash pictures (on hover, focus or tap; no footer line since luran-sites PR #36); `slots` names the slots each credit belongs to.
+This prose describes renderer behaviour (not a captured response; the JSON below is the capture):
 
 ```json
 {
