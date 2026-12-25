@@ -124,7 +124,7 @@ def is_taken(
     return _aware(reserved_until) > datetime.now(UTC)
 
 
-def _hold(
+def hold(
     db: Session,
     slug: str,
     tenant_id: UUID,
@@ -158,15 +158,9 @@ def _hold(
     row.abuse_hold = row.abuse_hold or reported
 
 
-def retire_slug(db: Session, site: Site) -> None:
-    """Hold a deleted site's address. Call before the site row is removed.
-
-    Ever published: reserved for good. Never published: quarantined for 30 days. Either way only the
-    former tenant may take it again. The site's redirecting old addresses are held too, until the
-    moment each would have stopped redirecting (their links and QR codes live on until then).
-    """
-    ever_published = site.published_at is not None
-    reported = (
+def has_open_reports(db: Session, site: Site) -> bool:
+    """Does the site have open or actioned abuse reports? Such a site's addresses are never freed for others."""
+    return (
         db.execute(
             select(SiteReport.id)
             .where(
@@ -177,8 +171,19 @@ def retire_slug(db: Session, site: Site) -> None:
         ).first()
         is not None
     )
+
+
+def retire_slug(db: Session, site: Site) -> None:
+    """Hold a deleted site's address. Call before the site row is removed.
+
+    Ever published: reserved for good. Never published: quarantined for 30 days. Either way only the
+    former tenant may take it again. The site's redirecting old addresses are held too, until the
+    moment each would have stopped redirecting (their links and QR codes live on until then).
+    """
+    ever_published = site.published_at is not None
+    reported = has_open_reports(db, site)
     until = None if ever_published else datetime.now(UTC) + NEVER_PUBLISHED_QUARANTINE
-    _hold(
+    hold(
         db, site.slug, site.tenant_id, ever_published=ever_published, until=until, reported=reported
     )
     now = datetime.now(UTC)
@@ -186,7 +191,7 @@ def retire_slug(db: Session, site: Site) -> None:
         select(SiteSlugAlias).where(SiteSlugAlias.site_id == site.id)
     ).scalars():
         if _aware(alias.expires_at) > now:
-            _hold(
+            hold(
                 db,
                 alias.slug,
                 site.tenant_id,

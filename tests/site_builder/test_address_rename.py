@@ -10,6 +10,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import pytest
+from sqlalchemy import update
 
 from app.core.config import settings
 from app.db.models.site import (
@@ -562,3 +563,101 @@ def test_the_ledger_survives_the_site_but_not_the_account(pg_client, db_session)
     db_session.expire_all()
     row = db_session.query(SiteAddressChange).filter_by(tenant_id=tenant.id).one()
     assert row.site_id is None and row.new_slug == "ledger-lives"
+
+
+# --- reported / suspended / brand-posing sites: a rename or release never frees an address ---------
+
+
+def _report(db, site, status=None):
+    from app.db.models.site import ReportReason, ReportStatus, SiteReport
+
+    db.add(
+        SiteReport(
+            site_id=UUID(site["id"]),
+            site_slug=site["slug"],
+            tenant_id=db.get(Site, UUID(site["id"])).tenant_id,
+            reason=ReportReason.PHISHING,
+            status=status or ReportStatus.OPEN,
+        )
+    )
+    db.commit()
+
+
+def test_a_suspended_site_cannot_release_an_old_address(pg_client, db_session):
+    _, _, headers, site = published_site(pg_client, db_session, name="Fresh Cuts")
+    old = site["slug"]
+    rename(pg_client, headers, site["id"], "fresh-cuts-new")
+    db_session.get(Site, UUID(site["id"])).status = SiteStatus.SUSPENDED
+    db_session.commit()
+    r = pg_client.delete(f"{URL}/{site['id']}/address/aliases/{old}", headers=headers)
+    assert (r.status_code, r.json()["code"]) == (409, "site_suspended")
+    assert old in alias_rows(db_session)
+
+
+def test_releasing_an_old_address_of_a_reported_site_frees_it_for_nobody(pg_client, db_session):
+    _, _, headers, site = published_site(pg_client, db_session, name="Fresh Cuts")
+    old = site["slug"]
+    rename(pg_client, headers, site["id"], "fresh-cuts-new")
+    _report(db_session, site)
+    r = pg_client.delete(f"{URL}/{site['id']}/address/aliases/{old}", headers=headers)
+    assert r.status_code == 200
+    assert old not in alias_rows(db_session)  # it no longer redirects ...
+    hold = db_session.query(SiteRetiredSlug).filter_by(slug=old).one()
+    assert hold.abuse_hold is True and hold.reserved_until is None  # ... and nobody can take it
+    _, _, other = new_tenant(db_session)
+    check = pg_client.get(f"{URL}/slug-check?slug={old}", headers=other).json()["data"]
+    assert check["available"] is False
+    mine = pg_client.get(f"{URL}/slug-check?slug={old}", headers=headers).json()["data"]
+    assert mine["available"] is False  # not even the owner: staff lift it
+
+
+def test_renaming_a_reported_published_site_holds_the_old_address_for_good(pg_client, db_session):
+    _, _, headers, site = published_site(pg_client, db_session, name="Fresh Cuts")
+    old = site["slug"]
+    _report(db_session, site)
+    assert rename(pg_client, headers, site["id"], "fresh-cuts-new").status_code == 200
+    hold = db_session.query(SiteRetiredSlug).filter_by(slug=old).one()
+    assert hold.abuse_hold is True and hold.reserved_until is None
+    assert old in alias_rows(db_session)  # it still redirects meanwhile
+
+
+def test_a_cap_eviction_on_a_reported_site_holds_the_evicted_address(
+    pg_client, db_session, monkeypatch
+):
+    monkeypatch.setattr(settings, "SITE_ADDRESS_ALIASES_MAX", 1)
+    monkeypatch.setattr(settings, "SITE_ADDRESS_CHANGES_PER_DAY", 50)
+    _, _, headers, site = published_site(pg_client, db_session, name="Fresh Cuts")
+    first = site["slug"]
+    _report(db_session, site)
+    assert rename(pg_client, headers, site["id"], "fresh-cuts-two").status_code == 200
+    assert rename(pg_client, headers, site["id"], "fresh-cuts-three").status_code == 200
+    db_session.expire_all()
+    assert first not in alias_rows(db_session)  # evicted by the cap ...
+    assert db_session.query(SiteRetiredSlug).filter_by(slug=first).one().abuse_hold is True
+
+
+def test_a_clean_site_still_frees_a_released_address(pg_client, db_session):
+    _, _, headers, site = published_site(pg_client, db_session, name="Fresh Cuts")
+    rename(pg_client, headers, site["id"], "fresh-cuts-new")
+    pg_client.delete(f"{URL}/{site['id']}/address/aliases/{site['slug']}", headers=headers)
+    assert db_session.query(SiteRetiredSlug).filter_by(slug=site["slug"]).count() == 0
+
+
+def test_a_live_site_that_poses_as_a_brand_cannot_move_its_address(pg_client, db_session):
+    from app.db.models.site import SiteVersion
+
+    _, _, headers, site = published_site(pg_client, db_session, name="Fresh Cuts")
+    row = db_session.get(Site, UUID(site["id"]))
+    spec = dict(db_session.get(SiteVersion, row.published_version_id).spec)
+    spec["meta"] = {**spec["meta"], "name": "GTBank Online Loans"}
+    # versions are immutable through the ORM; a bulk update stands in for content that got past an older gate
+    db_session.execute(
+        update(SiteVersion).where(SiteVersion.id == row.published_version_id).values(spec=spec)
+    )
+    db_session.commit()
+    r = rename(pg_client, headers, site["id"], "fresh-cuts-new")
+    assert (r.status_code, r.json()["code"]) == (422, "brand_not_allowed"), r.text
+    assert r.json()["where"] == ["site name"]
+    db_session.expire_all()
+    assert db_session.get(Site, UUID(site["id"])).slug == site["slug"]
+    assert alias_rows(db_session) == {}

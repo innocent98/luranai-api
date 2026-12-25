@@ -274,6 +274,7 @@ class SiteService:
             if site.published_at is not None:
                 addresses.require_rate(self.db, site)
             new = slugs.allocate_slug(self.db, slug, site.name, tenant_id, site_id=site.id)
+            self._require_clean_rename(tenant_id, site, new)
             try:
                 with self.db.begin_nested():
                     addresses.rename(self.db, site, new, changed_by=changed_by)
@@ -288,6 +289,34 @@ class SiteService:
                 ) from exc
         self.db.flush()
         return site
+
+    def _require_clean_rename(self, tenant_id: UUID, site: Site, new: str) -> None:
+        """A live site keeps passing the publish identity gate under its new address (and name): the address
+        is part of what visitors read as the site's identity (`brands.identity_texts_of_*`). 422
+        `brand_not_allowed`, as at publish. A site that is not live is checked when it is published.
+        """
+        if site.published_version_id is None:
+            return
+        version = self.db.get(SiteVersion, site.published_version_id)
+        if version is None:
+            return
+        if version.bundle is not None:
+            texts, lead = brands.identity_texts_of_bundle(
+                version.bundle, site_name=site.name, slug=new
+            )
+        else:
+            spec, _errors = migrated_spec(version.spec)
+            if spec is None:
+                return
+            texts, lead = brands.identity_texts_of_spec({**spec, "slug": new})
+        hits = brands.check_fields(texts, tenant_id, lead)
+        if hits:
+            raise SiteError(
+                422,
+                "brand_not_allowed",
+                brands.message_for(hits),
+                where=sorted({h.where for h in hits})[:10],
+            )
 
     def address_info(self, site: Site) -> dict:
         """What the address editor needs: the live address, the old ones still redirecting and the

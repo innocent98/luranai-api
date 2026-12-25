@@ -146,6 +146,8 @@ Error bodies on the site API are flat: `{"code", "message", ...}` (not wrapped i
 | 3 changes in 24 hours already, site published | 429 | `slug_change_rate_limited` | `limit`, `retry_after_seconds`; header `Retry-After` (seconds) | `23` |
 | The site is suspended | 409 | `site_suspended` | none (`message`: "This site is suspended.") | not captured live (see 9) |
 | Not your site | 404 | `site_not_found` | none | `27` |
+| Releasing an old address of a suspended site | 409 | `site_suspended` | none | not captured live (see 9) |
+| Rename of a live site whose content no longer passes the publish brand check | 422 | `brand_not_allowed` | `where`: list of the offending fields (e.g. `["site name"]`) | not captured live; same shape as the publish error (test `test_a_live_site_that_poses_as_a_brand_cannot_move_its_address`) |
 
 *Capture `11-rename-error-invalid.json`* -> **422**
 
@@ -297,6 +299,6 @@ The address is **not** derived again from a later change of the business name or
 | Public by-host answer for the old and the new address; hosts list for purges includes the old one | **verified live** (15, 16, 17) |
 | Renderer `308` from the old address to the new one, new address `200`, cached `404` on the new host cleared only by the purge | **verified live** against the real renderer (main build) on the same API (`renderer-redirect-and-purge.json`) |
 | `Cache-Control: public, max-age=60` on that `308` (renderer PR luran-sites#35) | **not verified live**: the renderer build used for the live run predates it; covered by a unit test in that PR |
-| `site_suspended` on rename | not exercised live; shape from the existing error for a suspended site (test `test_a_suspended_site_cannot_change_its_address`) |
+| `brand_not_allowed` on rename, `site_suspended` on release | not exercised live; shape from the existing publish/suspended errors (tests in `test_address_rename.py`). `site_suspended` on rename: shape from the existing error for a suspended site (test `test_a_suspended_site_cannot_change_its_address`) |
 | Expiry (old address 404s and becomes free after `expires_at`) | not exercised live (needs 90 days or a clock edit); covered by tests that set `expires_at` in the past |
 | The purge reaching the renderer through the worker queue (`deliver_site_revalidation`) | not exercised live (no Redis worker or renderer secret in the run); the purge was sent by hand with the same tags the API queues. Covered by a test that feeds the API's tags to the worker's delivery function |

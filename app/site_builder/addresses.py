@@ -26,7 +26,8 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.db.models.site import Site, SiteAddressChange, SiteSlugAlias
+from app.db.models.site import Site, SiteAddressChange, SiteSlugAlias, SiteStatus
+from app.site_builder import slugs
 from app.site_builder.errors import SiteError
 from app.site_builder.hosts import subdomain_host
 
@@ -140,6 +141,11 @@ def rename(
     site.slug = new
     db.flush()
     alias = None
+    reported = site.published_at is not None and slugs.has_open_reports(db, site)
+    if reported:
+        # A reported site's old address is never handed to anyone else (a clone under a new account would
+        # inherit its traffic): the hold outlives the redirect, and staff lift it by clearing the flag.
+        slugs.hold(db, old, site.tenant_id, ever_published=True, until=None, reported=True)
     if keeps:
         db.execute(delete(SiteSlugAlias).where(SiteSlugAlias.slug == old))  # a stale, expired row
         alias = SiteSlugAlias(
@@ -182,7 +188,12 @@ def _enforce_cap(db: Session, site: Site, now: datetime) -> None:
         .scalars()
         .all()
     )
+    reported = slugs.has_open_reports(db, site) if len(rows) > cap else False
     for stale in rows[cap:]:
+        if reported:
+            slugs.hold(
+                db, stale.slug, site.tenant_id, ever_published=True, until=None, reported=True
+            )
         db.delete(stale)
     if len(rows) > cap:
         db.flush()
@@ -192,11 +203,15 @@ def release(db: Session, site: Site, slug: str) -> None:
     """The owner lets one old address go: it stops redirecting and is free for anybody. 404
     `alias_not_found` when it is not one of this site's redirecting addresses."""
     slug = (slug or "").strip().lower()
+    if site.status == SiteStatus.SUSPENDED:
+        raise SiteError(409, "site_suspended", "This site is suspended.")
     row = db.execute(
         select(SiteSlugAlias).where(SiteSlugAlias.slug == slug, SiteSlugAlias.site_id == site.id)
     ).scalar_one_or_none()
     if row is None:
         raise SiteError(404, "alias_not_found", "That is not one of this site's old addresses.")
+    if slugs.has_open_reports(db, site):  # freed to nobody: see `rename`
+        slugs.hold(db, slug, site.tenant_id, ever_published=True, until=None, reported=True)
     db.delete(row)
     db.flush()
 

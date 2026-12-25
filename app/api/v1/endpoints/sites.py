@@ -193,7 +193,9 @@ def patch_site(
 ):
     _limit_named_address(user.id, body.slug)
     service = SiteService(db)
-    old_host = subdomain_host(service.get(user.tenant_id, site_id).slug)
+    before = service.get(user.tenant_id, site_id)
+    old_host = subdomain_host(before.slug)
+    forwarding = tuple(addresses.alias_hosts(db, before))  # one may be released by the cap below
     site = service.update(
         user.tenant_id, site_id, name=body.name, slug=body.slug, changed_by=user.id
     )
@@ -201,7 +203,9 @@ def patch_site(
     db.commit()
     if new_host != old_host:
         # An address change: the renderer drops both hosts' cached answers (the old one now redirects).
-        revalidate.site_changed(db, site.id, hosts=tuple(h for h in (old_host, new_host) if h))
+        revalidate.site_changed(
+            db, site.id, hosts=tuple(h for h in (old_host, new_host, *forwarding) if h)
+        )
     return {"data": {**service.site_dict(site), "address": service.address_info(site)}}
 
 
