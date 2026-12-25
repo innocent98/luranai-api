@@ -1,0 +1,21 @@
+{
+  "request": {
+    "method": "PATCH",
+    "url": "/api/v1/sites/{site_id}",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": {
+      "slug": "other-name"
+    }
+  },
+  "status": 409,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "code": "slug_locked",
+    "message": "The address of a site that has been published cannot change."
+  },
+  "note": "The site was published first. A name change is still allowed (next capture)."
+}

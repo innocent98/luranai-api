@@ -1,5 +1,7 @@
 # Site Builder: forms and the inbox (B5, collections) — frontend integration guide
 
+> **Updated 2026-12-25 (Q6):** a form may draw a `<luran-form fields="...address...">` Delivery address box. It is an ordinary `textarea` field named `address` (`maxLength` 500). Live captures: `docs/fe-integration-guide-site-naming-checkout.md` section 3.
+
 Every request and response below is copied from a REAL response captured against the running app
 (`scripts/capture_site_collections.py`, files in `docs/fe-integration-captures/site-builder-collections/`).
 Names, emails and phone numbers are obviously fake placeholders. Where something could not be exercised

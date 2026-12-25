@@ -1,0 +1,195 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/api/v1/public/sites/glow-salon.sites.test/checkout",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>",
+      "X-Luran-Client-Ip": "<visitor ip>"
+    },
+    "body": {
+      "items": [
+        {
+          "offering_id": "cd84a514-4e90-48bf-9f2f-44f76aa0728f",
+          "qty": 1
+        },
+        {
+          "offering_id": "3092e2cc-285c-4583-9711-922d23175aac",
+          "qty": 1
+        },
+        {
+          "offering_id": "7a54d18a-9ade-471f-8ef0-20b818072997",
+          "qty": 1
+        },
+        {
+          "offering_id": "7d1732c2-f110-471a-a90d-187f71d8c551",
+          "qty": 1
+        },
+        {
+          "offering_id": "546d28e6-4850-4891-a927-ca256edd60f6",
+          "qty": 1
+        },
+        {
+          "offering_id": "c5233fa4-ca21-4339-b644-3cba2ad8bcc5",
+          "qty": 1
+        },
+        {
+          "offering_id": "961ce50c-1729-444b-8eee-50a077e0277c",
+          "qty": 1
+        },
+        {
+          "offering_id": "287acb02-9d4d-403e-8d2b-c1b5a86aafaa",
+          "qty": 1
+        },
+        {
+          "offering_id": "b8f447d4-3019-45d8-adbc-2004bad34fe0",
+          "qty": 1
+        },
+        {
+          "offering_id": "bc0bef20-1913-44e6-b7a8-347b5354f018",
+          "qty": 1
+        },
+        {
+          "offering_id": "9607196c-8853-4b43-b75b-b40fc09fd21f",
+          "qty": 1
+        },
+        {
+          "offering_id": "9d0c7ff3-ad9f-486b-9a6f-29d34f8e2a53",
+          "qty": 1
+        },
+        {
+          "offering_id": "d5715d97-8e54-4313-bd90-8fbf6794b1de",
+          "qty": 1
+        },
+        {
+          "offering_id": "50ddeeae-6f71-40d8-80e8-8c8f436fdda9",
+          "qty": 1
+        },
+        {
+          "offering_id": "805a856f-0887-4f5a-9eeb-8f2c6098fe48",
+          "qty": 1
+        },
+        {
+          "offering_id": "8372035e-a7f0-4c34-830c-fc2f51fe672e",
+          "qty": 1
+        },
+        {
+          "offering_id": "3992a300-cc27-4610-8e4d-e16db05ab617",
+          "qty": 1
+        },
+        {
+          "offering_id": "46edb3d2-75f6-4d12-9b01-f456b46c6193",
+          "qty": 1
+        },
+        {
+          "offering_id": "85ca11ad-7da2-4bab-a7df-6f4d31475b0d",
+          "qty": 1
+        },
+        {
+          "offering_id": "46463e85-da95-4395-ad36-95e49122b335",
+          "qty": 1
+        },
+        {
+          "offering_id": "6de5bf00-3f7b-451c-8ddf-21bf0203d89e",
+          "qty": 1
+        },
+        {
+          "offering_id": "f8578f72-0ec8-404d-aa92-6070c01196d0",
+          "qty": 1
+        },
+        {
+          "offering_id": "4f423396-c0e5-46e1-9eac-d9ddce42c145",
+          "qty": 1
+        },
+        {
+          "offering_id": "a6e1d3c3-4783-47ca-938c-3577d60e6718",
+          "qty": 1
+        },
+        {
+          "offering_id": "0d04d22c-e91a-4831-a5d8-cfe733a751f7",
+          "qty": 1
+        },
+        {
+          "offering_id": "c122fe8c-3946-4ff4-a73d-f1978a408320",
+          "qty": 1
+        },
+        {
+          "offering_id": "142e4f21-36e2-47b6-aada-c6b4a7e8b024",
+          "qty": 1
+        },
+        {
+          "offering_id": "f276bda6-d1f4-4047-acd5-d1d4db2707c3",
+          "qty": 1
+        },
+        {
+          "offering_id": "874ea7ec-e10d-4fa9-ad01-dd1986879d7b",
+          "qty": 1
+        },
+        {
+          "offering_id": "84ce7cf5-d7fb-4387-89ac-c9c366fa650a",
+          "qty": 1
+        },
+        {
+          "offering_id": "a060ee23-4320-4a10-a0a7-4844b83410a5",
+          "qty": 1
+        },
+        {
+          "offering_id": "d431a6c9-68d5-4bbb-a723-faf47a49d337",
+          "qty": 1
+        },
+        {
+          "offering_id": "5a2e9ed9-1f54-4344-9b8c-14f2f473fdff",
+          "qty": 1
+        },
+        {
+          "offering_id": "2efb089b-5e1d-428a-bb44-a63e651a1cd0",
+          "qty": 1
+        },
+        {
+          "offering_id": "2fb8a07e-f610-401b-805c-1ea23d842d94",
+          "qty": 1
+        },
+        {
+          "offering_id": "838e935d-a6cc-4d84-bb7c-6b4e79726620",
+          "qty": 1
+        },
+        {
+          "offering_id": "6310d21e-4b2a-44c5-894f-e57b605d83d0",
+          "qty": 1
+        },
+        {
+          "offering_id": "cb4c2549-bb6b-443f-8134-278bd87a20b0",
+          "qty": 1
+        },
+        {
+          "offering_id": "35460176-ab2a-4386-a549-e305eb22152e",
+          "qty": 1
+        },
+        {
+          "offering_id": "180f675a-7eb7-4d79-ab3d-ef1557f4eb4f",
+          "qty": 1
+        },
+        {
+          "offering_id": "5ffff3fe-58b2-4cea-aa1e-bd123de890c0",
+          "qty": 1
+        }
+      ],
+      "buyer": {
+        "name": "Ada Obi",
+        "phone": "+2348012345678",
+        "email": "ada@example.com",
+        "address": "12 Allen Avenue, Ikeja",
+        "note": "Call at the gate"
+      }
+    }
+  },
+  "status": 422,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "error": {
+      "code": "too_many_items",
+      "message": "Your cart has more than 40 different items. Remove some, and order the rest separately."
+    }
+  }
+}

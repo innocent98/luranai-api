@@ -39,6 +39,10 @@
      {
       "id": "faq",
       "html": "<div class=\"wrap two\"><div><p class=\"kicker\">Questions</p><hr class=\"rule\"><h2>Common questions</h2><div class=\"faq\"><details><summary>What should I bring to a first consultation?</summary><p>Any documents that relate to your matter, such as contracts, letters and notices. If you are unsure, bring what you have.</p></details><details><summary>How do fees work?</summary><p>We explain our fee approach before we start so you know what to expect. Ask us during your consultation.</p></details><details><summary>Is what I tell you confidential?</summary><p>Yes. What you tell us is protected by professional confidentiality.</p></details></div></div><div class=\"box\"><h3>Opening hours</h3><luran-hours></luran-hours></div></div>"
+     },
+     {
+      "id": "consult",
+      "html": "<div class=\"wrap\"><p class=\"kicker\">Next step</p><hr class=\"rule\"><h2>Ready to talk it through?</h2><p style=\"max-width:56ch\">Tell us what is going on and we will say plainly how we can help.</p><p><a class=\"btn gold\" href=\"/contact\">Book a consultation</a></p></div>"
      }
     ]
    },

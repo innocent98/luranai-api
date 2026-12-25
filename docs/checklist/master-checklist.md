@@ -737,6 +737,21 @@ SOP: `docs/sop/site-builder-pictures-on.md`. FE guide: `docs/fe-integration-guid
 - [ ] **First real generation on staging (Adebayo): confirm the OpenAI key and organisation can use GPT Image models; one new site shows its pictures**
 - [ ] Follow-ups: brand-seeded fallback art; real cost from the provider response; art-direction line from the design step; manual-vs-build race on the last monthly picture (at most one over)
 
+## Site Builder, site name and address from the business name, form delivery address, plain checkout messages (stream Q6) — BUILT 2026-12-25, PRs open (backend `fix/site-naming-checkout` to `develop`, luran-sites `fix/site-checkout-form-delivery` to `main`), NOT merged; no dashboard change needed
+
+SOP: `docs/sop/site-builder-naming-checkout.md`. FE guide: `docs/fe-integration-guide-site-naming-checkout.md`; captures `docs/fe-integration-captures/site-naming-checkout/`.
+
+- [x] A new project's title and web address come from the tenant's business name (`app/site_builder/naming.py`), the first message only as the fallback; the engine's brief now states the real business name
+- [x] Slug rules: accents folded, emoji dropped, cut at a word at 40 characters, fallback to the message then `site-xxxxxx`, numbered when taken, reserved/brand words adjusted; tests for spaces, accents, emoji, very long, duplicate, empty
+- [x] Address permanent once published (409 `slug_locked`, even after unpublish) and not re-derived from a later business-name change; title rename allowed; documented and tested
+- [x] Form part: `address` token = optional "Delivery address" textarea (500 characters, autofill hint); backend form intake, the bundle safety scan allowlist and the model's design guide accept it; CSV formula guard covers it (tested)
+- [x] Checkout: every refusal code keeps its code and status and has a plain what-happened-and-what-to-do message (`orders.CHECKOUT_MESSAGES`, renderer `CHECKOUT_COPY`); `payment_provider_error` gains `details.reason` (`refused` / `unreachable`); code to message table in the SOP
+- [x] Vendored renderer contract refreshed with `scripts/sync_site_contract.py` (the stale copy still held the removed "Built with Luran" footer)
+- [x] Real captures from the running app (project creation, address lock, 17 checkout refusals, delivery-address form, inbox, CSV)
+- [ ] CI green on both heads, then merged by the lead; Adebayo deploys the renderer to staging after the luran-sites merge
+- [ ] Not exercised: a real Paystack refusal (MockTransport only), the model choosing `address` in a generated form, the renderer deployed against the new API
+- [ ] Follow-ups: the CSV guard also prefixes `+234...` phone numbers with an apostrophe (#318); a rename-with-redirects for published addresses; `order_too_small` once Paystack's per-currency minimum is known
+
 ## Backlog / upcoming
 - [ ] Reconcile all earlier modules into this checklist
 - [ ] Referral program: dashboard stream (marketer page + admin screens) is next, against `docs/fe-integration-guide-referral.md`

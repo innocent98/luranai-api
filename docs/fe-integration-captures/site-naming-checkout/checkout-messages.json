@@ -1,0 +1,17 @@
+{
+  "empty_cart": "Your cart is empty. Add an item first.",
+  "too_many_items": "Your cart has more than 40 different items. Remove some, and order the rest separately.",
+  "unknown_offering": "One of the items in your cart is no longer for sale. Remove it, or refresh the page, and try again.",
+  "invalid_quantity": "Each item needs a quantity from 1 to 50. Change the quantity in your cart and try again.",
+  "mixed_currency": "The prices in your cart are not in the shop's currency, or are in two currencies. Empty the cart, add your items again and try once more.",
+  "currency_not_supported": "This shop cannot take payments in its currency online yet. Please contact the shop to order another way.",
+  "order_too_large": "This order is too large to pay for online. Please order a smaller amount or contact the shop.",
+  "payments_not_configured": "This shop has not connected a payment account yet, so it cannot take payments online. Please contact the shop to order.",
+  "payments_test_mode": "This shop is not taking real payments yet. Please contact the shop to order.",
+  "payments_unavailable": "This shop's payment account is not working right now, so it cannot take payments. Please contact the shop to order.",
+  "payment_provider_refused": "The payment service did not accept this order. The total may be very small, or the shop's account may not take this currency. Please contact the shop.",
+  "payment_provider_unreachable": "We could not reach the payment service. You have not been charged. Please try again in a minute.",
+  "checkout_busy": "You already have unpaid orders open. Finish paying for one, or try again in about ten minutes.",
+  "checkout_in_progress": "Your payment is still being set up. One moment.",
+  "idempotency_key_reused": "Your cart changed. Please try paying again."
+}

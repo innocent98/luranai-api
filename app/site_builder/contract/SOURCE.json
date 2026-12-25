@@ -1,5 +1,5 @@
 {
-  "commit": "4306ec617bc8351eb73f4830aec1ee7ef332487a",
+  "commit": "baaeec9b246913bf41a804e96cc03f92f18682d0",
   "files": {
     "app/site_builder/contract/schema/brief.schema.json": "4f2a78deeffae7fdfd3e869c8dda6bcd300574c4abf2642e2085e2b21cc3f1d3",
     "app/site_builder/contract/schema/bundle-v1.schema.json": "66f3ee29dc3c15fc4d0c9c94880dfcf9e6dde1be80ddf7357c947ccce0d3f8df",
@@ -59,10 +59,10 @@
     "tests/site_builder/bundle_corpus/invalid/unknown-section-key.json": "a1d5722a45c3b63125de92bd2a98b7dc3ffd9a2b5e26859747a32db0ca94e75a",
     "tests/site_builder/bundle_corpus/invalid/unknown-top-level-key.json": "ad5d9650d3ee9f77853b3fad619ec7b20b0bde53a40b338b4616e173715247fd",
     "tests/site_builder/bundle_corpus/invalid/wrong-version.json": "2839b30f6c55254985d545afdecc308b1f63e86caf5bb2479bae43bdcaa861ba",
-    "tests/site_builder/bundle_corpus/valid/law-firm.json": "afa24e9cf5e7722c2c14623bd3f553cb8755a0f613fe57ae947fccbf188f0ce6",
-    "tests/site_builder/bundle_corpus/valid/portfolio-developer.json": "1487133a21b7a59b8322765a6ed6c27b83114cba2e54215f5ad7c406c5cd7cd6",
-    "tests/site_builder/bundle_corpus/valid/restaurant.json": "20faa7a64282c9d088f5344ef34626507305ee7d1947b26919beb20925f465e3",
-    "tests/site_builder/bundle_corpus/valid/store-fashion.json": "bb98a4f4bb0e8d577dd8df50273676ce2c84ae7b4500d9e12b262bd10e79c054",
+    "tests/site_builder/bundle_corpus/valid/law-firm.json": "2e1118c681c36e378bb117b09e45eff8e196f7c7961af7570c4699259893670f",
+    "tests/site_builder/bundle_corpus/valid/portfolio-developer.json": "2165eb1b6d8e1aa1fb52c7659561bd0b7cec36d6ef211fa5e8be34ee8ee13605",
+    "tests/site_builder/bundle_corpus/valid/restaurant.json": "44de3c495581bb32a2aae992c4a41dd829629c4ace8124873fa3448a171917db",
+    "tests/site_builder/bundle_corpus/valid/store-fashion.json": "a0b42c56658911c14f799814930cadbe4c94ac913816854aa23104d8ac76f6d6",
     "tests/site_builder/contract_corpus/README.md": "e93cfcf15f1ff56dea3cfff9687eed667c3b7f80b9caa407783a963b1724d7cc",
     "tests/site_builder/contract_corpus/invalid/cross-duplicate-page-id.json": "935ad2f9b7cd06d168d3132bc866361f219f6f65878bbb39d821593e77c62149",
     "tests/site_builder/contract_corpus/invalid/cross-duplicate-page-slug.json": "4fae8c1d4e18ec803f00a74217383d6b5006fbdfd74d4d45f42e637dc9c771e0",
@@ -335,6 +335,6 @@
   },
   "note": "Vendored from a branch commit: re-sync from tag contract-v1 once it exists.",
   "repository": "innocent98/luran-sites",
-  "synced_at": "2026-12-21T08:00:25Z",
+  "synced_at": "2026-12-25T06:59:33Z",
   "tag": null
 }

@@ -1,5 +1,7 @@
 # FE integration guide: Site Builder chat API (projects, threads, messages, history, images, credits)
 
+> **Updated 2026-12-25 (Q6):** `POST /projects` now names the site after the tenant's business name (title and address), not the first prompt. No shape changed; see `docs/fe-integration-guide-site-naming-checkout.md` sections 1 and 2 (live captures, including the permanent address after publish).
+
 > **Verified live, with stand-ins.** Every body below was captured from a running API (real routing, auth, Postgres, the
 > credits ledger, Redis event streams and the SSE endpoint), by `scripts/capture_site_chat.py`, and is copied verbatim from
 > `docs/fe-integration-captures/site-chat/*.json`. Re-run the script to re-derive any of it.

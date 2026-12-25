@@ -1,0 +1,30 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/api/v1/public/sites/{site_id}/collections/order/entries",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>"
+    },
+    "body": {
+      "fields": {
+        "name": "Ada",
+        "address": "<501 characters>"
+      }
+    }
+  },
+  "status": 422,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "error": {
+      "code": "validation_failed",
+      "message": "Please check the highlighted fields.",
+      "details": {
+        "fields": {
+          "address": "too_long"
+        }
+      }
+    }
+  }
+}

@@ -1,5 +1,7 @@
 # FE integration guide: payments on generated sites (tenant's own Paystack keys)
 
+> **Updated 2026-12-25 (Q6):** the buyer-facing **messages** of the checkout refusals were reworded (plain what-happened-and-what-to-do text) and `payment_provider_error` gained `details.reason` (`refused` / `unreachable`). Codes and statuses are unchanged. Where a body below quotes an older message, the current wording and live captures are in `docs/fe-integration-guide-site-naming-checkout.md` section 4.
+
 Backend: branch `feature/site-payments-backend` (PR to `develop`). SOP: `docs/sop/site-payments.md`. Consumers: the renderer's `<luran-checkout>` part and `/_luran/checkout` routes (luran-sites, stream S6b) and the dashboard (Settings > Payments, Orders; S6b).
 
 **Evidence level, read this first.** Every body below is copied from `docs/fe-integration-captures/site-payments/` (one file per call), written by `tests/site_builder/capture_site_payments.py` against the real FastAPI app on a scratch Postgres (real routing, auth, validation, encryption, rate limits). **Paystack itself was replaced by an HTTP mock shaped like Paystack's documented answers**, so anything that comes from Paystack (the `authorization_url` host and path, Paystack's error texts, the real webhook event body) is **contract draft, real captures pending** until the lead runs a Paystack TEST-mode payment. Never use live keys to capture. All ids, references, emails, phone numbers and keys are throwaway placeholders; the keys in the captures are not real and are never echoed back by the API.

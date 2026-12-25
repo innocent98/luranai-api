@@ -1,0 +1,35 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/api/v1/public/sites/glow-salon.sites.test/checkout",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>",
+      "X-Luran-Client-Ip": "<visitor ip>"
+    },
+    "body": {
+      "items": [
+        {
+          "offering_id": "3d9e2cd1-1b3d-4aaa-afdd-d0d16294fc62",
+          "qty": 1
+        }
+      ],
+      "buyer": {
+        "name": "Ada Obi",
+        "phone": "+2348012345678",
+        "email": "ada@example.com",
+        "address": "12 Allen Avenue, Ikeja",
+        "note": "Call at the gate"
+      }
+    }
+  },
+  "status": 409,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "error": {
+      "code": "payments_test_mode",
+      "message": "This shop is not taking real payments yet. Please contact the shop to order."
+    }
+  }
+}

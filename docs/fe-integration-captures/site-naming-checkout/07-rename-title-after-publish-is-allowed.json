@@ -1,0 +1,37 @@
+{
+  "request": {
+    "method": "PATCH",
+    "url": "/api/v1/sites/{site_id}",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": {
+      "name": "Glow Salon"
+    }
+  },
+  "status": 200,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "data": {
+      "id": "38b9ad1e-b728-4050-b252-eee569f244a0",
+      "name": "Glow Salon",
+      "slug": "glow-salon-spa",
+      "status": "published",
+      "blueprint": null,
+      "draft_version_id": "d821e750-47e9-4a2d-bac3-c5ec25f2576e",
+      "draft_version_no": 1,
+      "published_version_id": "d821e750-47e9-4a2d-bac3-c5ec25f2576e",
+      "published_version_no": 1,
+      "has_unpublished_changes": false,
+      "public_url": "https://glow-salon-spa.sites.test",
+      "published_at": "2026-12-25T08:05:38.466016+01:00",
+      "plan_lapse": null,
+      "suspended_at": null,
+      "suspended_reason": null,
+      "created_at": "2026-12-25T08:05:37.428530+01:00",
+      "updated_at": "2026-12-25T08:05:37.428530+01:00"
+    }
+  }
+}

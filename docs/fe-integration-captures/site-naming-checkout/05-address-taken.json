@@ -1,0 +1,25 @@
+{
+  "request": {
+    "method": "PATCH",
+    "url": "/api/v1/sites/{site_id}",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": {
+      "slug": "glow-salon-spa-2"
+    }
+  },
+  "status": 409,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "code": "slug_taken",
+    "message": "That address is not available.",
+    "suggestions": [
+      "glow-salon-spa-2-2",
+      "glow-salon-spa-2-3",
+      "glow-salon-spa-2-4"
+    ]
+  }
+}

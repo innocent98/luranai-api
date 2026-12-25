@@ -71,7 +71,7 @@ def _checkout_limited() -> PublicApiError:
     return PublicApiError(
         429,
         "rate_limited",
-        "Too many attempts. Try again in a minute.",
+        "Too many attempts. Wait a minute, then try again.",
         details={"retryAfterSeconds": CHECKOUT_RETRY_AFTER_S},
         headers={"Retry-After": str(CHECKOUT_RETRY_AFTER_S)},
     )

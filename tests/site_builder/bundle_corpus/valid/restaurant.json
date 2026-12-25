@@ -39,6 +39,10 @@
      {
       "id": "reviews",
       "html": "<div class=\"wrap\"><h2>Kind words</h2><luran-reviews limit=\"3\" layout=\"grid\"></luran-reviews></div>"
+     },
+     {
+      "id": "visit-cta",
+      "html": "<div class=\"wrap\" style=\"text-align:center\"><h2>Hungry already?</h2><p style=\"max-width:44ch;margin-inline:auto\">Come in, or order on WhatsApp and we will have it ready.</p><p><a class=\"btn\" href=\"/visit\">Find us</a></p></div>"
      }
     ]
    },
