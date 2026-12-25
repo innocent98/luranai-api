@@ -22,6 +22,7 @@ from app.db.models.site import (
     AssetSource,
     Site,
     SiteAddressChange,
+    SiteSlugAlias,
     SiteAsset,
     SiteStatus,
     SiteVersion,
@@ -224,6 +225,8 @@ class SiteService:
             chosen = slugs.allocate_slug(
                 self.db, slug, name, tenant_id, fallback_name=slug_fallback
             )
+            # `chosen` is free, so a row for it is an expired old address of some other site: drop it, it is dead
+            self.db.execute(delete(SiteSlugAlias).where(SiteSlugAlias.slug == chosen))
             site = Site(
                 tenant_id=tenant_id,
                 name=name,

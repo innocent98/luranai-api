@@ -113,9 +113,7 @@ def is_taken(
         # An expired address of a site that is reported or suspended is not released either: a report that
         # arrives after the rename must not be wiped by the clock (the takeover this hold exists to stop).
         owner = db.get(Site, alias.site_id)
-        if owner is not None and (
-            owner.status == SiteStatus.SUSPENDED or has_open_reports(db, owner)
-        ):
+        if owner is not None and address_locked(db, owner):
             return True
     hold = db.execute(
         select(
@@ -172,6 +170,20 @@ def hold(
     row.abuse_hold = row.abuse_hold or reported
 
 
+def address_locked(db: Session, site: Site) -> bool:
+    """Is every address of this site kept out of anyone else's hands? True when it is suspended or reported (open
+    or actioned): the one predicate behind `is_taken`'s expired-alias rule, `addresses.rename`/`release` and
+    `retire_slug`, so no path frees what another one holds."""
+    return site.status == SiteStatus.SUSPENDED or has_open_reports(db, site)
+
+
+def _owned_by_another_site(db: Session, slug: str, site: Site) -> bool:
+    """A live site other than `site` has the address now: it needs no hold (and must not get one)."""
+    return (
+        db.execute(select(Site.id).where(Site.slug == slug, Site.id != site.id)).first() is not None
+    )
+
+
 def has_open_reports(db: Session, site: Site) -> bool:
     """Does the site have open or actioned abuse reports? Such a site's addresses are never freed for others."""
     return (
@@ -195,7 +207,7 @@ def retire_slug(db: Session, site: Site) -> None:
     moment each would have stopped redirecting (their links and QR codes live on until then).
     """
     ever_published = site.published_at is not None
-    reported = has_open_reports(db, site)
+    reported = address_locked(db, site)
     until = None if ever_published else datetime.now(UTC) + NEVER_PUBLISHED_QUARANTINE
     hold(
         db, site.slug, site.tenant_id, ever_published=ever_published, until=until, reported=reported
@@ -204,6 +216,8 @@ def retire_slug(db: Session, site: Site) -> None:
     for alias in db.execute(
         select(SiteSlugAlias).where(SiteSlugAlias.site_id == site.id)
     ).scalars():
+        if _owned_by_another_site(db, alias.slug, site):
+            continue  # an expired row whose address a new site took: nothing of ours to hold
         if _aware(alias.expires_at) > now:
             hold(
                 db,

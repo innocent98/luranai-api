@@ -133,13 +133,13 @@ def rename(
     db.execute(delete(SiteSlugAlias).where(SiteSlugAlias.slug == new))
     # This site's expired aliases are dead rows (ignored everywhere): drop them while the row is locked.
     # (a reported site's expired address is held for good first, never just dropped: see `slugs.is_taken`)
-    reported = site.published_at is not None and slugs.has_open_reports(db, site)
+    reported = site.published_at is not None and slugs.address_locked(db, site)
     for gone in db.execute(
         select(SiteSlugAlias).where(
             SiteSlugAlias.site_id == site.id, SiteSlugAlias.expires_at <= now
         )
     ).scalars():
-        if reported:
+        if reported and not slugs._owned_by_another_site(db, gone.slug, site):
             slugs.hold(
                 db, gone.slug, site.tenant_id, ever_published=True, until=None, reported=True
             )
@@ -194,7 +194,7 @@ def _enforce_cap(db: Session, site: Site, now: datetime) -> None:
         .scalars()
         .all()
     )
-    reported = slugs.has_open_reports(db, site) if len(rows) > cap else False
+    reported = slugs.address_locked(db, site) if len(rows) > cap else False
     for stale in rows[cap:]:
         if reported:
             slugs.hold(
@@ -216,7 +216,7 @@ def release(db: Session, site: Site, slug: str) -> None:
     ).scalar_one_or_none()
     if row is None:
         raise SiteError(404, "alias_not_found", "That is not one of this site's old addresses.")
-    if slugs.has_open_reports(db, site):  # freed to nobody: see `rename`
+    if slugs.address_locked(db, site):  # freed to nobody: see `rename`
         slugs.hold(db, slug, site.tenant_id, ever_published=True, until=None, reported=True)
     db.delete(row)
     db.flush()

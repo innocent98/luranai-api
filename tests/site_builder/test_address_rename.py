@@ -702,3 +702,38 @@ def test_deleting_a_reported_site_holds_its_expired_old_address_too(pg_client, d
     assert pg_client.delete(f"{URL}/{site['id']}", headers=headers).status_code == 204
     hold = db_session.query(SiteRetiredSlug).filter_by(slug=old).one()
     assert hold.abuse_hold is True and hold.reserved_until is None
+
+
+def test_deleting_a_suspended_site_holds_its_expired_old_address_too(pg_client, db_session):
+    _, _, headers, site = published_site(pg_client, db_session, name="Fresh Cuts")
+    old = site["slug"]
+    rename(pg_client, headers, site["id"], "fresh-cuts-new")
+    alias_rows(db_session)[old].expires_at = datetime.now(UTC) - timedelta(days=1)
+    row = db_session.get(Site, UUID(site["id"]))
+    row.status = SiteStatus.SUSPENDED  # no report, only the takedown
+    db_session.commit()
+    from app.site_builder import slugs
+
+    slugs.retire_slug(db_session, db_session.get(Site, UUID(site["id"])))
+    db_session.commit()
+    hold = db_session.query(SiteRetiredSlug).filter_by(slug=old).one()
+    assert hold.abuse_hold is True and hold.reserved_until is None
+
+
+def test_a_new_site_taking_an_expired_address_drops_the_dead_row_and_no_hold_lands_on_it(
+    pg_client, db_session
+):
+    _, _, headers, site = published_site(pg_client, db_session, name="Fresh Cuts")
+    old = site["slug"]
+    rename(pg_client, headers, site["id"], "fresh-cuts-new")
+    alias_rows(db_session)[old].expires_at = datetime.now(UTC) - timedelta(days=1)
+    db_session.commit()
+    _, _, other = new_tenant(db_session)
+    taken = create_site(pg_client, other, name="Fresh Cuts Barbers", slug=old)
+    assert taken["slug"] == old
+    assert old not in alias_rows(db_session)  # the expired row went with the claim
+    # the first site is reported later and renames again: nothing is held on the address another site uses
+    _report(db_session, site)
+    age_changes(db_session, site["id"], 25)
+    assert rename(pg_client, headers, site["id"], "fresh-cuts-newer").status_code == 200
+    assert db_session.query(SiteRetiredSlug).filter_by(slug=old).count() == 0
