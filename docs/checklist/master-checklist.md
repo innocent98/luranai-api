@@ -678,6 +678,12 @@ Decisions 2026-12-20 (Adebayo): chat can change anything, so the AI writes HTML,
   - [x] Publish dialog and "Live" badge refresh after publish and take-offline (builder cache, not only the old sites cache)
   - [x] Click-to-select resolves the section from the pointer position (renderer bridge); header-only picks reproduced in a browser test, **not** on the real staging site
   - [ ] Merge both PRs (lead), deploy the renderer image, then re-walk on staging: three different section picks, Browse across pages, phone hamburger, publish then reopen the dialog
+- [ ] **Builder layout, page selector and full screen (Q9)** (dashboard PR [#188](https://github.com/innocent98/luran-dashboard/pull/188) `feature/builder-layout-fullscreen` into `staging`, open, not merged; SOP `docs/sop/site-builder-builder-layout.md`; no backend or renderer change)
+  - [x] One top-bar Menu button folds the dashboard menu **and** the websites list together (one remembered choice); the list returns as an overlay drawer from the page header, with focus handling and Esc
+  - [x] Row of page tabs replaced by one compact page selector in the preview toolbar (keyboard native; follows links followed in Browse)
+  - [x] Full screen preview: the site alone, edge to edge; browser Fullscreen API with a CSS fallback; Esc and a floating Exit control; links navigate
+  - [x] Select/Browse hint shortened; divider width memory, device frames 375 / 768 and publish refresh re-checked (tests and dev-mock screenshots)
+  - [ ] Merge (lead), then look at it on staging with a real site and a real phone; check the browser's native full screen in a real browser
 - [x] **Fix: false "You have used all of this month's website credits" mid-job** (staging 2026-12-24, thread `67c16a10`, 1,419 credits left; PR `fix/site-credit-reserve`, not merged; SOP `docs/sop/site-builder-credit-reserve-fix.md`)
   - [x] Cause: `spend_guard` stopped a job when its cost reached its small hold (15 credits edit / 25 build) and the runner reported it as allowance exhausted
   - [x] A running job is never cut off for costing more than its hold or for a low allowance (Adebayo, 2026-12-24: no hard cap): it settles its actual cost, a small overdraft is allowed, the next request is refused before it starts; only a high runaway backstop (`SITE_CREDIT_RUNAWAY_USD` 2.00) stops a job, with its own message and code `job_credit_limit`; settle and release unchanged
