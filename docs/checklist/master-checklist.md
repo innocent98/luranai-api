@@ -753,6 +753,9 @@ SOP: `docs/sop/site-builder-pictures-edit-stock.md`. FE guide: `docs/fe-integrat
 - [x] Free stock photos behind `StockClient`: **Unsplash** first (hotlinked, download-tracking ping, credit links with UTM) then **Pixabay** (downloaded and stored, 24 h search cache); `SITE_STOCK_PHOTOS_ENABLED` (default true, inert without `UNSPLASH_ACCESS_KEY` / `PIXABAY_API_KEY`); `AssetSource.STOCK` + `site_assets.credit` (migration `sb31_site_stock_photos`, idempotent); no AI picture, no credits; honest reply when no key (says what Luran can do instead and how many AI pictures are left)
 - [x] Visible failures: one INFO log line per picture pass (`... pictures: ai=... failed=... skipped=...`) in the `site_worker` container (`luran_staging_site_worker`), including the skip paths that logged nothing before
 - [x] Renderer (luran-sites #34): hotlinked `images.unsplash.com` slot address and CSP `img-src`, `photoCredits` credit line on pages that show a stock photo
+- [x] Direction change (2026-12-25, owner: no photo credit shown to visitors): luran-sites #36 removes the footer line and renders no credit UI; Pixabay is the first and default stock source (downloaded to Cloudinary, size cap + deadline, soft failure), Unsplash is off behind `SITE_STOCK_UNSPLASH_ENABLED=false` (code and tests kept; turning it on needs a visible credit); SOP `docs/sop/site-builder-pictures-edit-stock.md`
+- [ ] VPS: add `PIXABAY_API_KEY` to the `.env` (Adebayo), restart API and `site_worker`, then check a stock photo end to end
+- [ ] Decide what to do with existing sites that hotlink Unsplash photos (now uncredited)
 - [x] Tone: the stand-in note once per site (portfolio wording for photography/portfolio sites); `source.origin` and `source.credit` on slots for one publish-time notice
 - [x] Bug fixed: the served bundle now carries picture addresses (the renderer could not draw an asset id), so pictures show on preview and published sites
 - [x] `@@slot` no longer empties a filled slot

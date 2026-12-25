@@ -1,5 +1,29 @@
 # Site Builder: edits paint pictures, free stock photos, visible failures (stream Q8, 2026-12-25)
 
+> ## Direction change, 2026-12-25 (owner): Pixabay is the source, Unsplash is OFF, visitors see no photo credit
+> This supersedes every "Unsplash first" and "credit label on the picture" statement below (kept as the record of what Q8 built).
+> * **Pixabay first and the only provider on by default** (`PIXABAY_API_KEY`). Its API docs (read 2026-12-25): permanent hotlinking is
+>   **not allowed** (download to our own server), search results are cached 24 h, 100 requests per 60 s per key; the credit it asks for is
+>   where its *search results* are shown to users, which this product never does. So a Pixabay photo is downloaded (`largeImageURL`, 1280 px,
+>   cap `MAX_DOWNLOAD_BYTES` 12 MB, `DOWNLOAD_DEADLINE_S` 20 s in total, declared `Content-Length` over the cap refused up front),
+>   uploaded with the existing `cloudinary_manager.upload_site_image(kind="stock")` path, and the bundle gets our Cloudinary address. This
+>   already existed; the change is the order and the default. **Soft failure:** a download, upload or search failure is a named reason in the reply
+>   and the slot stays empty; the edit never fails. The `credit` JSON is still stored on the asset (owner-facing, for the dashboard) but is never shown to visitors.
+> * **Unsplash is behind `SITE_STOCK_UNSPLASH_ENABLED` (default `false`)**, even when `UNSPLASH_ACCESS_KEY` is set. The code and its tests stay.
+>   Unsplash's API terms require a hotlinked picture and a visible photographer credit, so **it must not be used uncredited**. Turning the flag on
+>   REQUIRES re-adding a visible credit in the renderer: the per-image label is in git history (luran-sites PR #36, commit `a8c5cac`, replaced by the removal commit
+>   on the same PR) and `public.photo_credits` still sends `photoCredits`.
+> * **The renderer shows no credit UI at all** (luran-sites PR #36): no footer line, no hover label. Old bundles that carry `photoCredits` render
+>   normally and the field is ignored. No schema or corpus change.
+> * **Sites that already hold hotlinked Unsplash photos** (made while Unsplash was on) keep showing them, now uncredited. That is against Unsplash's terms:
+>   see "Follow-ups" for the decision this needs.
+> * **VPS:** add `PIXABAY_API_KEY=<free key from https://pixabay.com/api/docs/>` to the VPS `.env` (Adebayo, by hand), restart the API and `site_worker`,
+>   and leave `SITE_STOCK_UNSPLASH_ENABLED` unset. Check: ask the chat for "a free photo of a desk for the hero"; `docker logs luran_staging_site_worker 2>&1 | grep ' pictures: '`
+>   shows `stock=['hero-photo']`; `provider_auth` means the key is wrong. Rollback: unset the key (stock reports "not switched on") or `SITE_STOCK_PHOTOS_ENABLED=false`.
+> * Tests: `tests/site_builder/test_edit_pictures_stock.py` (Unsplash off by default and ignored with a key, Pixabay-then-Unsplash order when on, Pixabay-only chain by default,
+>   download failures soft: 500, empty, over the cap, declared over the cap, over the deadline, upload failure leaves the slot empty).
+
+
 **What shipped.** (1) A chat **edit** now paints the empty picture spaces it added or re-described, like a build does, and the
 assistant's reply says truthfully what was made, what was left and why. (2) Optional **free stock photos** from **Unsplash** (first) and **Pixabay**, behind one
 provider interface, off until a key is set. (3) Picture failures are **visible** (a named cause in the reply, in the job status and on
@@ -80,8 +104,8 @@ build also shows nothing in the API, read the `image` rows: since this change ea
   `https://images.unsplash.com/<photo>?<plain query>` (at most 200 chars, the slot ref limit; `stock.hotlink` drops `ixlib` when a long
   `ixid` would not fit) and the page CSP `img-src` gains exactly `https://images.unsplash.com`. Nothing else is allowed.
 * **Where the credit is shown.** The by-host body gets a top-level `photoCredits` (only when the page shows a stock photo; each entry
-  names its `slots`), and the renderer prints `Photos: <photographer> on <Unsplash|Pixabay>` after `<main>` on the pages that show those
-  slots (`public.photo_credits`, renderer `creditLine`). The dashboard shows the same credit next to a stock photo from `source.credit`.
+  names its `slots`), and the renderer ignores it: **no credit is shown to visitors, neither a footer line nor a label on the picture** (2026-12-25 owner decision, luran-sites PR #36;
+  `public.photo_credits` keeps sending it for the day Unsplash is switched on). No data change was needed: the per-image data is the `slots` list. The dashboard shows the same credit next to a stock photo from `source.credit`.
 * **Pexels** was the first choice but no longer issues API keys: removed. **Freepik** and any site without an open API: never used, never scraped.
 
 ## Get the keys (Adebayo)
@@ -140,7 +164,7 @@ photos gets the honest reply described above, and no AI picture is spent on that
   `usage.py` (the failed-job cap skips `auto` = `edit`), `db/models/site.py` (`AssetSource.STOCK`, `SiteAsset.credit`),
   `utils/cloudinary_client.py` (`kind="stock"` folder), `services/account_purge_service.py` (stock assets are purged with the tenant),
   `docs/openapi/site-chat.openapi.json`.
-* Renderer (`innocent98/luran-sites` PR #34): `src/bundle/assemble.ts` (Unsplash address check, `parsePhotoCredits`, `creditLine`), `src/bundle/serve.ts`,
+* Renderer (`innocent98/luran-sites` PR #34): `src/bundle/assemble.ts` (Unsplash address check, `parsePhotoCredits`; `creditLine` was replaced by the per-image `creditLabel` in luran-sites PR #36), `src/bundle/serve.ts`,
   `src/api/{client,schema,security-headers}.ts`, `docs/public-api.md`.
 * FE guide: `docs/fe-integration-guide-site-chat.md` ("Edits paint pictures, free stock photos, visible failures (Q8)"); captures
   `docs/fe-integration-captures/site-chat-pictures-edit-stock/`, written by `tests/site_builder/capture_site_pictures_edit_stock.py`.
@@ -159,7 +183,7 @@ photos gets the honest reply described above, and no AI picture is spent on that
   to its code; the public bundle carries addresses.
 * Edited: `test_build_pictures.py` (failed tries are now free failed rows with a code), `test_chat_api.py` (slot `origin`/`credit`, a stock
   slot), `tests/migrations/test_sb31_site_stock_photos.py` (head, upgrade/downgrade, a model-built database).
-* Renderer: `assemble.test.ts` (hotlinked address accepted, look-alike hosts and quotes refused, the credit line, credit validation and escaping), `api.test.ts` (`photoCredits` pass-through), `security-headers.test.ts` (CSP); `tsc --noEmit` and eslint on the touched files.
+* Renderer: `assemble.test.ts` (hotlinked address accepted, look-alike hosts and quotes refused, the credit (now a per-image label, PR #36), credit validation and escaping), `api.test.ts` (`photoCredits` pass-through), `security-headers.test.ts` (CSP); `tsc --noEmit` and eslint on the touched files.
 * Run locally (bounded): those files plus `test_chat_api_contract.py`, `test_engine_runner.py`, `test_edit_units.py`, `test_engine_e2e.py`,
   `test_edit_api.py`, `test_public_api.py`, `test_account_purge_service.py`; `ruff check app/`, `black --check app/`. CI runs the rest.
 * Live captures against the real app with a scripted model: the guide's captures `01` to `14`.
@@ -177,9 +201,10 @@ photos gets the honest reply described above, and no AI picture is spent on that
 ## Follow-ups
 
 * Confirm the OpenAI organisation can use GPT Image models (an `image_org_unverified` row says so); first real generation is the staging test.
-* **Apply for Unsplash production** once the credit line is seen live (demo mode is 50 requests an hour for all customers together).
+* **Apply for Unsplash production** only if Unsplash is ever switched on (needs a visible credit first) (demo mode is 50 requests an hour for all customers together).
 * Stock photos in a **build** (the model asks for them in the first message): only edits support `stock=` today.
 * A per-tenant limit on stock lookups (the Unsplash search cache and the rate-limit pause are built; the Demo limit is shared by every customer).
 * The dashboard: show the credit ("Photo by ... on Unsplash", linked) under stock photos from `source.credit`, allow `images.unsplash.com` in its image allow-list (CSP and `next/image` `remotePatterns`) so hotlinked slot pictures load in the editor, and show one publish-time notice from `source.origin`. Not done here (no dashboard change was needed for the contract; wording is in the FE guide).
+* **Decision needed:** sites whose bundles already point at `images.unsplash.com` photos now show them uncredited. Either replace them with Pixabay photos (a one-off job over `site_assets` where `credit->>'provider'='unsplash'`) or accept the risk; not built.
 * A hotlinked Unsplash photo that Unsplash later removes breaks on the live site; a periodic check could re-pick (not built).
 * Site deletion queues Cloudinary clean-up only for `upload` assets; AI pictures and Pixabay photos are not queued (pre-existing for AI pictures); Unsplash photos hold nothing of ours.

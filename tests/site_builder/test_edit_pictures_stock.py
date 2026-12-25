@@ -8,7 +8,7 @@ import httpx
 import pytest
 from sqlalchemy import select
 
-from app.core.config import settings
+from app.core.config import Settings, settings
 from app.db.models.site import (
     AssetSource,
     SiteAsset,
@@ -417,7 +417,7 @@ def test_without_a_stock_key_the_reply_says_so_and_nothing_is_spent(
     )
     text = sink.text()
     assert out.status == "succeeded"
-    assert "Unsplash or Pixabay are not switched on for Luran yet" in text
+    assert "Pixabay are not switched on for Luran yet" in text
     assert "cannot browse Unsplash, Freepik or other sites" in text
     assert "you can still make" in text and "AI pictures" in text  # the count left on the plan
     assert "upload your own photos" in text and "designed artwork" in text
@@ -774,28 +774,149 @@ def test_pixabay_never_downloads_from_another_host(monkeypatch):
     assert err.value.code == stock.PROVIDER_ERROR
 
 
-def test_the_chain_tries_unsplash_then_pixabay_and_routes_tracking(monkeypatch):
+def _keys(monkeypatch, *, unsplash="u-placeholder", pixabay="p-placeholder", flag=None):
     monkeypatch.setattr(settings, "SITE_STOCK_PHOTOS_ENABLED", True)
-    monkeypatch.setattr(settings, "UNSPLASH_ACCESS_KEY", "u-placeholder")
-    monkeypatch.setattr(settings, "PIXABAY_API_KEY", "p-placeholder")
+    monkeypatch.setattr(settings, "UNSPLASH_ACCESS_KEY", unsplash)
+    monkeypatch.setattr(settings, "PIXABAY_API_KEY", pixabay)
+    if flag is not None:
+        monkeypatch.setattr(settings, "SITE_STOCK_UNSPLASH_ENABLED", flag)
     stock.set_stock_client(None)
-    assert stock.available() is True
+
+
+def test_unsplash_is_off_by_default_and_never_used_even_with_a_key(monkeypatch):
+    assert Settings.model_fields["SITE_STOCK_UNSPLASH_ENABLED"].default is False
+    _keys(monkeypatch, flag=False)
+    assert list(stock.configured()) == [
+        "pixabay"
+    ]  # the Unsplash key is ignored while the flag is off
+    _keys(monkeypatch, pixabay="", flag=False)
+    assert (
+        stock.configured() == {} and stock.available() is False
+    )  # an Unsplash key alone does nothing
+    with pytest.raises(stock.StockError) as err:
+        stock.get_stock_client()
+    assert err.value.code == stock.NOT_CONFIGURED
+    _keys(monkeypatch, pixabay="", flag=True)
+    assert list(stock.configured()) == ["unsplash"] and stock.available() is True
+
+
+def test_the_chain_tries_pixabay_first_then_unsplash_when_it_is_switched_on(monkeypatch):
+    _keys(monkeypatch, flag=True)
+    assert list(stock.configured()) == ["pixabay", "unsplash"]
+    seen: list[str] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.url.host)
         if request.url.host == "api.unsplash.com":
-            return httpx.Response(200, json={"results": []})  # Unsplash has nothing
+            return httpx.Response(200, json={"results": [unsplash_result(1)]})
         if request.url.path == "/api/":
-            return httpx.Response(200, json=PIXABAY_HITS)
+            return httpx.Response(
+                200, json={"hits": []}
+            )  # Pixabay has nothing: the next provider is tried
         return httpx.Response(200, content=b"photo-bytes")
 
     mocked(monkeypatch, handler)
     photo = stock.get_stock_client().find("a desk")
-    assert photo.provider == "pixabay"
-    only_pixabay = stock.ChainClient({"pixabay": stock.PixabayClient("k")})
-    only_pixabay.track(photo)  # a no-op, never an error
+    assert photo.provider == "unsplash" and seen == ["pixabay.com", "api.unsplash.com"]
+
+    seen.clear()
+
+    def pixabay_has_it(request: httpx.Request) -> httpx.Response:
+        seen.append(request.url.host)
+        if request.url.path == "/api/":
+            return httpx.Response(200, json=PIXABAY_HITS)
+        return httpx.Response(200, content=b"photo-bytes")
+
+    mocked(monkeypatch, pixabay_has_it)
+    stock._chain = None  # a fresh chain: the first one cached its Pixabay search
+    photo = stock.get_stock_client().find("another desk")
+    assert photo.provider == "pixabay" and photo.data == b"photo-bytes"
+    assert "api.unsplash.com" not in seen  # Unsplash is not even asked when Pixabay answers
+    stock.get_stock_client().track(photo)  # a no-op for Pixabay, never an error
+
+
+def test_with_the_default_flag_the_chain_is_pixabay_only(monkeypatch):
+    _keys(monkeypatch, flag=False)
+    hosts: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        hosts.append(request.url.host)
+        if request.url.path == "/api/":
+            return httpx.Response(200, json={"hits": []})
+        return httpx.Response(200, content=b"x")
+
+    mocked(monkeypatch, handler)
+    stock._chain = None
+    with pytest.raises(stock.StockError) as err:
+        stock.get_stock_client().find("nothing matches")
+    assert err.value.code == stock.NO_RESULTS and hosts == ["pixabay.com"]
+
+
+@pytest.mark.parametrize(
+    "download",
+    [
+        lambda r: httpx.Response(500),
+        lambda r: httpx.Response(200, content=b""),
+        lambda r: httpx.Response(200, content=b"x" * (stock.MAX_DOWNLOAD_BYTES + 1)),
+        lambda r: httpx.Response(
+            200, headers={"content-length": str(stock.MAX_DOWNLOAD_BYTES + 1)}, content=b"x"
+        ),
+    ],
+    ids=["http-500", "empty", "over-the-cap", "declared-over-the-cap"],
+)
+def test_a_pixabay_download_that_fails_is_a_soft_stock_error(monkeypatch, download):
+    def handler(request: httpx.Request) -> httpx.Response:
+        return (
+            httpx.Response(200, json=PIXABAY_HITS)
+            if request.url.path == "/api/"
+            else download(request)
+        )
+
+    mocked(monkeypatch, handler)
+    with pytest.raises(stock.StockError) as err:
+        stock.PixabayClient("k").find("a desk")
+    assert err.value.code == stock.DOWNLOAD_FAILED
+
+
+def test_a_pixabay_download_that_takes_too_long_is_given_up_on(monkeypatch):
+    mocked(
+        monkeypatch,
+        lambda r: (
+            httpx.Response(200, json=PIXABAY_HITS)
+            if r.url.path == "/api/"
+            else httpx.Response(200, content=b"x")
+        ),
+    )
+    monkeypatch.setattr(stock, "DOWNLOAD_DEADLINE_S", -1)
+    with pytest.raises(stock.StockError) as err:
+        stock.PixabayClient("k").find("a desk")
+    assert err.value.code == stock.DOWNLOAD_FAILED
+
+
+def test_a_download_or_upload_failure_leaves_the_slot_empty_and_the_edit_succeeds(
+    db_session, world, stock_on, uploads, monkeypatch
+):
+    tenant, site = world
+    seed_head(db_session, tenant, site)
+    stock_on.fail = stock.DOWNLOAD_FAILED  # Pixabay's file could not be fetched
+    job, out, sink = do_edit(
+        db_session, tenant, site, "stock photos", '@@slot id=work-one alt="x" stock="a desk"'
+    )
+    assert out.status == "succeeded"
+    assert "the photo could not be downloaded" in sink.text()
+    assert job.request["pictures"]["failed"][0]["code"] == "download_failed"
+    assert kinds(head(db_session, site)).get("work-one") != "upload"  # nothing was put in the slot
+    stock_on.fail = None
+    monkeypatch.setattr(cloudinary_manager, "upload_site_image", lambda *a, **k: (None, "boom"))
+    job, out, sink = do_edit(
+        db_session, tenant, site, "stock photos", '@@slot id=work-one alt="x" stock="a desk"'
+    )
+    assert out.status == "succeeded"
+    assert job.request["pictures"]["failed"][0]["code"] == "upload_failed"
 
 
 def test_no_key_means_not_available_and_the_switch_turns_stock_off(monkeypatch):
+    monkeypatch.setattr(settings, "SITE_STOCK_UNSPLASH_ENABLED", True)
     monkeypatch.setattr(settings, "UNSPLASH_ACCESS_KEY", "  ")
     monkeypatch.setattr(settings, "PIXABAY_API_KEY", None)
     stock.set_stock_client(None)
@@ -803,7 +924,7 @@ def test_no_key_means_not_available_and_the_switch_turns_stock_off(monkeypatch):
     with pytest.raises(stock.StockError) as err:
         stock.get_stock_client()
     assert err.value.code == stock.NOT_CONFIGURED
-    monkeypatch.setattr(settings, "UNSPLASH_ACCESS_KEY", "u-placeholder")
+    monkeypatch.setattr(settings, "PIXABAY_API_KEY", "p-placeholder")
     assert stock.available() is True
     monkeypatch.setattr(settings, "SITE_STOCK_PHOTOS_ENABLED", False)
     assert stock.available() is False
