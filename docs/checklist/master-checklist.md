@@ -1058,4 +1058,4 @@ SOP: `docs/sop/site-builder-ai-follow-through.md`. FE guide: `docs/fe-integratio
 - [ ] CI green on the PR (Run Tests)
 - [ ] A real model run on staging with the staging thread; owner sets `UNSPLASH_*` on staging
 - [x] Sample content no longer hard-blocks publishing (2026-12-25, Adebayo): `409 sample_content_confirmation_required` lists the samples, `?confirm_samples=true` publishes; firmer wording for testimonials; `counts` per picture space
-- [ ] Dashboard publish dialog (`feature/publish-sample-confirm` in luran-dashboard): list + "Publish anyway"
+- [ ] Dashboard publish dialog ([luran-dashboard#189](https://github.com/innocent98/luran-dashboard/pull/189), `feature/publish-sample-confirm`, into `staging`, open, NOT merged): list + "Publish anyway"
