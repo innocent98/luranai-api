@@ -816,17 +816,19 @@ class SiteService:
     # --- publish -----------------------------------------------------------------------------
 
     def require_sample_content_confirmed(
-        self, tenant_id: UUID, site_id: UUID, confirmed: bool = False
+        self, tenant_id: UUID, site_id: UUID, confirmed_for: UUID | None = None
     ) -> None:
         """409 `sample_content_confirmation_required` while the chat-built draft still has sample content
-        and the owner has not confirmed it. The publish endpoint asks this first, so the owner is not made
-        to wait for the quality check; `publish` asks it again under the row lock."""
+        and the owner has not confirmed THIS draft's list (`confirmed_for` is the draft id the 409 gave
+        them); `sample_content_changed` when they confirmed an older draft. The publish endpoint asks this
+        first, so the owner is not made to wait for the quality check; `publish` asks it again under the
+        row lock, against the draft it publishes."""
         site = self.get(tenant_id, site_id)
         if site.draft_version_id is None:
             return
         draft = self.db.get(SiteVersion, site.draft_version_id)
         if draft is not None and draft.site_id == site.id and draft.bundle is not None:
-            require_confirmed_samples(draft.bundle, confirmed)
+            require_confirmed_samples(draft.bundle, draft.id, confirmed_for)
 
     def publish(
         self,
@@ -834,7 +836,7 @@ class SiteService:
         site_id: UUID,
         entitlements: Entitlements,
         expected_version_id: UUID | None = None,
-        confirm_samples: bool = False,
+        confirm_samples: UUID | None = None,
     ) -> Site:
         """Point the public site at the current draft. Atomic: any failure leaves the live site alone.
 
@@ -867,8 +869,9 @@ class SiteService:
         forms = None
         if draft.bundle is not None:
             # Sample content (stand-in pictures, placeholder testimonials) goes live only when the owner
-            # has been shown the list and confirmed it (`confirm_samples`); the marks stay in the data.
-            require_confirmed_samples(draft.bundle, confirm_samples)
+            # has been shown the list and confirmed it for THIS draft (`confirm_samples` is its id); the
+            # marks stay in the data.
+            require_confirmed_samples(draft.bundle, draft.id, confirm_samples)
             # A chat-built site: re-checked against today's contract and scan, then pinned to the
             # parts runtime the renderer image ships (see `_pin_bundle_for_publish`).
             checked = None

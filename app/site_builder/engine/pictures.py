@@ -929,7 +929,6 @@ def _paint_edit(
         targets = [s for s in targets if s.slot in stock_requests]
     report.people = left_out
     report.targets = [s.slot for s in targets]
-    sample = {s.slot for s in targets if is_person(s)}
     headings = slot_headings(bundle)
     first_words = brief.user_messages[0] if brief.user_messages else brief.prompt
 
@@ -987,11 +986,24 @@ def _paint_edit(
             report.ai_left = _ai_left(db, tenant_id, entitlements, run, job_id)
         else:
             report.ai_left = 0
-    report.sample_slots = [n for n in sample if not _is_empty(bundle, n)]
+    report.sample_slots = written_samples(bundle, report.ops)
     if report.sample_slots:
         bundle = mark_photo_samples(bundle, report.sample_slots)
     report.finalize(bundle)
     return bundle
+
+
+def written_samples(bundle: Bundle, ops: list[OpSetSlot]) -> list[str]:
+    """The sample pictures of a pass: the picture spaces of people that this pass itself wrote (`ops`, the
+    writes it made) and that hold a picture now. Taken from what was written, not from what the pass set
+    out to fill: a person space filled because the assistant named it for a stock photo is a stand-in
+    too, and a person space the owner filled with their own picture is never one."""
+    written = {o.slot.slot for o in ops}
+    return [
+        s.slot
+        for s in bundle.assets
+        if s.slot in written and is_person(s) and not isinstance(s.source, SlotNone)
+    ]
 
 
 def _paint_ai(

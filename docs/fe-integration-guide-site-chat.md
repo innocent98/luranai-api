@@ -1942,7 +1942,7 @@ a real response carries a real JWT in `pt=` and the project's `slug.<sites domai
 
 ### POST /api/v1/sites/{site_id}/publish
 
-> **Added 2026-12-24, changed 2026-12-25:** a draft that still has sample content is answered first with `409 sample_content_confirmation_required` (before the quality check); publishing again with `?confirm_samples=true` goes through. Two QA codes exist (`QA_MOBILE_NAV_MISSING`, `QA_SECTIONS_FEW`). Real bodies and the UX are in `fe-integration-guide-site-bundles.md`, section "Sample content is confirmed before publishing".
+> **Added 2026-12-24, changed 2026-12-25:** a draft that still has sample content is answered first with `409 sample_content_confirmation_required` (before the quality check); publishing again with `?confirm_samples=<draft_version_id>` (the id the 409 carries; it ties the confirmation to the draft the owner looked at, and an edited draft answers `409 sample_content_changed` with the new list) goes through. Two QA codes exist (`QA_MOBILE_NAV_MISSING`, `QA_SECTIONS_FEW`). Real bodies and the UX are in `fe-integration-guide-site-bundles.md`, section "Sample content is confirmed before publishing".
 
 *verified live (stand-in QA worker, see the note under section 11).* **Not a new route**: the existing publish endpoint (tenant
 admin), repeated here because publishing a chat-built site now runs a **quality check** first and the answer says what it
@@ -2769,7 +2769,7 @@ people spaces are filled as **samples**; publishing a site that holds a sample p
 |---|---|
 | `message_delta` text of an edit | now reads: one plan sentence first, then (optionally) the model's own sentences, a `Changed: ...` line, then a verified picture note (captures `01`, `04`). Keep rendering it as plain text, in order |
 | `GET /jobs/{id}/status` `pictures` | new keys **`targets`** (slots the pass tried to fill), **`unfilled`** (`[{"slot", "why"}]`, from the final bundle) and **`samples`** (slots filled as sample pictures). `generated`, `stock`, `failed`, `notice`, `reason` are as in Q8 (captures `02`, `05`) |
-| `POST /sites/{id}/publish` | the sample-content answer is `409 sample_content_confirmation_required` (it also lists `"kind": "photo"` entries, with `slots`); `?confirm_samples=true` goes through (captures `07`, `08`) |
+| `POST /sites/{id}/publish` | the sample-content answer is `409 sample_content_confirmation_required` (it also lists `"kind": "photo"` entries, with `slots`); `?confirm_samples=<draft_version_id>` goes through (captures `07`, `08`); `?confirm_samples=true` confirms nothing |
 
 **Reply text, copied from capture `01`** (turn 1 of "add free images for all the image spaces"; the picture service was down in the capture):
 
@@ -2822,11 +2822,12 @@ I made 3 AI pictures (work two, work three and work four). work two holds a samp
   "counts": {
     "photo": 1
   },
-  "confirm_with": "confirm_samples=true"
+  "draft_version_id": "<draft version id>",
+  "confirm_with": "confirm_samples=<draft version id>"
 }
 ```
 
-Then `POST /sites/{id}/publish?confirm_samples=true` answers `200` (capture `08`, `data` cut to two fields):
+Then `POST /sites/{id}/publish?confirm_samples=<draft_version_id>` answers `200` (capture `08`, `data` cut to two fields):
 
 ```json
 {

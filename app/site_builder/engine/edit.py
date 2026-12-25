@@ -427,19 +427,31 @@ class Finished:
     sampled: list[str] = field(default_factory=list)  # person spaces filled as marked samples
 
 
-def reapply(bundle: Bundle, ops: list[OpSetSlot], sampled: list[str] | None = None) -> Bundle:
+def reapply(
+    bundle: Bundle,
+    ops: list[OpSetSlot],
+    sampled: list[str] | None = None,
+    written: set[str] | None = None,
+) -> Bundle:
     """Write the slot fillings of an earlier picture pass onto a newer head (it moved while the edit ran):
-    only slots that still exist and are still empty. Anything that does not apply is dropped. Pictures that
-    were filled as samples keep their sample mark."""
+    only slots that still exist and are still empty. Anything that does not apply is dropped.
+
+    Pictures that were filled as samples (`sampled`) keep their sample mark, whichever way they reached
+    this head: written here, or already written by the patch that was just applied (`written`, the slots
+    that patch filled). Only a slot Luran wrote is ever marked: a space the owner filled on the new head
+    is theirs, and so is a picture of theirs placed by this edit (it is never in `sampled`).
+    """
     empty = {s.slot for s in bundle.assets if isinstance(s.source, SlotNone)}
     keep = [o for o in ops if o.slot.slot in empty]
-    if not keep:
-        return bundle
-    try:
-        merged = apply_patch(bundle, Patch(base_version=UUID(int=0), ops=keep))
-    except PatchError:
-        return bundle
-    marks = [n for n in (sampled or []) if any(o.slot.slot == n for o in keep)]
+    merged = bundle
+    if keep:
+        try:
+            merged = apply_patch(bundle, Patch(base_version=UUID(int=0), ops=keep))
+        except PatchError:
+            keep = []
+    ours = {o.slot.slot for o in keep} | (written or set())
+    filled = {s.slot for s in merged.assets if not isinstance(s.source, SlotNone)}
+    marks = [n for n in (sampled or []) if n in ours and n in filled]
     return mark_photo_samples(merged, marks) if marks else merged
 
 
@@ -689,8 +701,14 @@ def _retry_on_new_head(
                 update={"base_version": new_head or proposal.patch.base_version}
             )
             merged = apply_patch(new_bundle, moved)
+            # The patch itself may fill the picture spaces (a picture-only answer is carried as one): the
+            # sample marks are HTML, not slot writes, so they are put back on what it filled.
+            patch_filled = {o.slot.slot for o in moved.ops if isinstance(o, OpSetSlot)}
             return store.save(
-                reapply(merged, painted or [], sampled), new_head, note=note, summary=summary
+                reapply(merged, painted or [], sampled, patch_filled),
+                new_head,
+                note=note,
+                summary=summary,
             )
     except PatchError:
         pass  # the patch no longer applies: ask the model on the new head below

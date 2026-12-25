@@ -19,7 +19,8 @@
       "counts": {
         "testimonial": 3
       },
-      "confirm_with": "confirm_samples=true"
+      "draft_version_id": "<draft version id 1>",
+      "confirm_with": "confirm_samples=<draft version id 1>"
     }
   }
 }
