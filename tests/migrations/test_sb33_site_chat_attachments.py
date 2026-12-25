@@ -1,4 +1,4 @@
-"""sb32_site_chat_attachments: the private chat-picture table, idempotent both ways."""
+"""sb33_site_chat_attachments: the private chat-picture table, idempotent both ways."""
 
 from alembic import command
 from alembic.script import ScriptDirectory
@@ -10,8 +10,8 @@ from tests.migrations.test_wa10_whatsapp_channel import (  # noqa: F401  (fixtur
     scratch_db,
 )
 
-PRIOR = "sb31_site_stock_photos"
-REVISION = "sb32_site_chat_attachments"
+PRIOR = "sb32_site_address_alias"
+REVISION = "sb33_site_chat_attachments"
 TABLE = "site_chat_attachments"
 
 
@@ -19,7 +19,7 @@ def _has_table(engine) -> bool:
     return TABLE in inspect(engine).get_table_names()
 
 
-def test_single_head_and_sb32_sits_on_sb31():
+def test_single_head_and_sb33_sits_on_sb32():
     scripts = ScriptDirectory.from_config(_cfg())
     heads = scripts.get_heads()
     assert len(heads) == 1

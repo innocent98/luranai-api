@@ -639,12 +639,12 @@ Decisions 2026-12-20 (Adebayo): chat can change anything, so the AI writes HTML,
   - [x] Thinking effort per task from settings, sent as `output_config.effort` (build `high`, edit/repair/direction/memory `medium`, never `low`); **Sonnet 5.6 for every engine task** (owner decision 2026-12-24), price added, output-token and timeout limits raised for always-on thinking, forced tool choice avoided; **no billed comparison was possible (no key in the environment): high vs xhigh still to run**
   - [x] Artwork: the model draws inline SVG (hero, icons, dividers, patterns) from a new guide section, per-site-type ideas and a structural check (3 drawings on the home page); photographs stay with the picture stream
   - [x] QA: `QA_MOBILE_NAV_MISSING` (error) and `QA_SECTIONS_FEW` (warning) in the worker; owner sentences in the backend
-  - [x] Sample-testimonial gate: marked samples exempt from grounding, shown with a "Sample" tag in the preview, publishing refused with 422 `sample_content_present` (captured; FE guide updated)
+  - [x] Sample-testimonial gate: marked samples exempt from grounding, shown with a "Sample" tag in the preview, publishing asks for confirmation with 409 `sample_content_confirmation_required` (was a 422 refusal until 2026-12-25) (captured; FE guide updated)
   - [x] Motion system (2026-12-24): guide section with a tested CSS/JS/markup vocabulary (staggered reveal, hero entrance, drifting gradient, marquee, count-up for real figures, SVG line-draw, floating shapes, hover/press, blurring header), per-site-type `MOTION` lines, "more premium/creative" read as layout + type + colour + art + motion together, static checks (reduced-motion block, hidden starts gated by the `js` class, transform/opacity only) in the single improvement call, worker codes `QA_MOTION_IGNORES_REDUCED` / `QA_MOTION_HIDES_CONTENT`; no GIFs
   - [ ] Background video: owner-uploaded or YouTube/Vimeo embed part, then AI video loops with plan credits (not built; see SOP follow-ups)
   - [ ] Merged; renderer image deployed (`scripts/deploy_renderer_staging.sh`); corpus re-vendored (`scripts/sync_site_contract.py`)
   - [ ] Staging build with the new prompt: section count, `<luran-nav>`, sample markers, real cost per build and edit; revisit the credit reserve (with Q1) and `medium` edit effort
-  - [ ] Dashboard: show `sample_content_present` samples with "remove" and "use my reviews" actions (UX in the FE guide)
+  - [ ] Dashboard: publish dialog lists the samples with "Publish anyway" (PR `feature/publish-sample-confirm`; supersedes the old remove/use-my-reviews dialog)
 - [ ] **S4 Projects, threads, messages, history API** (backend): projects as sites, threads, messages tied to versions, restore, uploads, AI image generation with per-plan caps, credits API
   - [x] T1 Contract first (branch `feature/site-chat-api`, 2026-12-21): `app/schemas/site_chat.py` models, 51 placeholder fixtures in `tests/site_builder/fixtures/chat_api/`, OpenAPI `docs/openapi/site-chat.openapi.json`, guide skeleton `docs/fe-integration-guide-site-chat.md`, contract test. **Contract draft: no routes exist yet; S5 builds against this.**
   - [x] T1b `JobRunner` seam, job event stream, `engine_unavailable` stub (PR #311). **The stub must be replaced by S3 before production.**
@@ -678,6 +678,12 @@ Decisions 2026-12-20 (Adebayo): chat can change anything, so the AI writes HTML,
   - [x] Publish dialog and "Live" badge refresh after publish and take-offline (builder cache, not only the old sites cache)
   - [x] Click-to-select resolves the section from the pointer position (renderer bridge); header-only picks reproduced in a browser test, **not** on the real staging site
   - [ ] Merge both PRs (lead), deploy the renderer image, then re-walk on staging: three different section picks, Browse across pages, phone hamburger, publish then reopen the dialog
+- [ ] **Builder layout, page selector and full screen (Q9)** (dashboard PR [#188](https://github.com/innocent98/luran-dashboard/pull/188) `feature/builder-layout-fullscreen` into `staging`, open, not merged; SOP `docs/sop/site-builder-builder-layout.md`; no backend or renderer change)
+  - [x] One top-bar Menu button folds the dashboard menu **and** the websites list together (one remembered choice); the list returns as an overlay drawer from the page header, with focus handling and Esc
+  - [x] Row of page tabs replaced by one compact page selector in the preview toolbar (keyboard native; follows links followed in Browse)
+  - [x] Full screen preview: the site alone, edge to edge; browser Fullscreen API with a CSS fallback; Esc and a floating Exit control; links navigate
+  - [x] Select/Browse hint shortened; divider width memory, device frames 375 / 768 and publish refresh re-checked (tests and dev-mock screenshots)
+  - [ ] Merge (lead), then look at it on staging with a real site and a real phone; check the browser's native full screen in a real browser
 - [x] **Fix: false "You have used all of this month's website credits" mid-job** (staging 2026-12-24, thread `67c16a10`, 1,419 credits left; PR `fix/site-credit-reserve`, not merged; SOP `docs/sop/site-builder-credit-reserve-fix.md`)
   - [x] Cause: `spend_guard` stopped a job when its cost reached its small hold (15 credits edit / 25 build) and the runner reported it as allowance exhausted
   - [x] A running job is never cut off for costing more than its hold or for a low allowance (Adebayo, 2026-12-24: no hard cap): it settles its actual cost, a small overdraft is allowed, the next request is refused before it starts; only a high runaway backstop (`SITE_CREDIT_RUNAWAY_USD` 2.00) stops a job, with its own message and code `job_credit_limit`; settle and release unchanged
@@ -761,19 +767,36 @@ SOP: `docs/sop/site-builder-naming-checkout.md`. FE guide: `docs/fe-integration-
 
 - [x] A new project's title and web address come from the tenant's business name (`app/site_builder/naming.py`), the first message only as the fallback; the engine's brief now states the real business name
 - [x] Slug rules: accents folded, emoji dropped, cut at a word at 40 characters, fallback to the message then `site-xxxxxx`, numbered when taken, reserved/brand words adjusted; tests for spaces, accents, emoji, very long, duplicate, empty
-- [x] Address permanent once published (409 `slug_locked`, even after unpublish) and not re-derived from a later business-name change; title rename allowed; documented and tested
+- [x] ~~Address permanent once published (409 `slug_locked`)~~ SUPERSEDED 2026-12-25 by Q12 below: the address is editable at any time. Still true: the address is not re-derived from a later business-name change; title rename allowed
 - [x] Form part: `address` token = optional "Delivery address" textarea (500 characters, autofill hint); backend form intake, the bundle safety scan allowlist and the model's design guide accept it; CSV formula guard covers it (tested)
 - [x] Checkout: every refusal code keeps its code and status and has a plain what-happened-and-what-to-do message (`orders.CHECKOUT_MESSAGES`, renderer `CHECKOUT_COPY`); `payment_provider_error` gains `details.reason` (`refused` / `unreachable`); code to message table in the SOP
 - [x] Vendored renderer contract refreshed with `scripts/sync_site_contract.py` (the stale copy still held the removed "Built with Luran" footer)
 - [x] Real captures from the running app (project creation, address lock, 17 checkout refusals, delivery-address form, inbox, CSV)
 - [ ] CI green on both heads, then merged by the lead; Adebayo deploys the renderer to staging after the luran-sites merge
 - [ ] Not exercised: a real Paystack refusal (MockTransport only), the model choosing `address` in a generated form, the renderer deployed against the new API
-- [ ] Follow-ups: (CSV phone numbers fixed, see the Q7 section below); a rename-with-redirects for published addresses; `order_too_small` once Paystack's per-currency minimum is known
+- [ ] Follow-ups: (CSV phone numbers fixed, see the Q7 section below); `order_too_small` once Paystack's per-currency minimum is known
+
+## Site Builder, change the web address at any time, old address redirects (stream Q12) — BUILT 2026-12-25, PRs open (backend `feature/site-address-rename` to `develop`, luran-sites [#35](https://github.com/innocent98/luran-sites/pull/35) to `main`, dashboard [luran-dashboard#191](https://github.com/innocent98/luran-dashboard/pull/191) `feature/site-address-edit` to `staging`; backend [#336](https://github.com/innocent98/luranai-api/pull/336)), NOT merged
+
+SOP: `docs/sop/site-builder-address-rename.md`. FE guide: `docs/fe-integration-guide-site-address-rename.md`; captures `docs/fe-integration-captures/site-address-rename/`. Migration `sb32_site_address_alias`.
+
+- [x] `slug_locked` removed: a draft or published site can change its address (same validation as a new site), ledger row per change (`site_address_changes`)
+- [x] Old address of a published site kept as a redirect alias (`site_slug_aliases`, unique across tenants) for `SITE_ADDRESS_ALIAS_DAYS` (90); nobody else (not even another site of the same tenant) can take it; the same site can take it back; the owner can release it early; at most 5 per site; expired aliases ignored at once
+- [x] Rate limit 3 changes per 24 h per published site (`429 slug_change_rate_limited`); drafts unlimited
+- [x] By-host answers an old host with `host` = old, `primaryHost` = new (renderer's existing `308`); purge of old and new host on rename, release and later publishes; served spec carries the current slug
+- [x] Delete and account purge turn live aliases into bounded holds; completeness guard seeds both tables
+- [x] Renderer: `308` carries `Cache-Control: public, max-age=60` (luran-sites#35)
+- [x] Security review fixes: a reported or suspended site never frees an address (one predicate `slugs.address_locked`: rename, release, cap eviction, expired aliases, delete); a live rename passes the publish brand gate
+- [x] Dashboard: editor always editable, confirm for a public site, new address with Copy/Open, old-address list with Stop forwarding, exact errors (SOP `docs/sop/site_address_edit.md` in the dashboard repo)
+- [x] Tests (50+ new), migration test (upgrade, downgrade, idempotent over a model-built DB), live run against the real API and renderer, real captures
+- [ ] CI green on all three heads, merged by the lead; Adebayo deploys the renderer to staging after the luran-sites merge (command in the SOP)
+- [ ] Not exercised live: the new cache header, the Redis purge queue, expiry after 90 days
+- [ ] Follow-ups: redirect an unpublished site's old address; cron to delete expired alias rows; email the owner on an address change; admin view of the ledger
 
 ## Site Builder, the AI sees pictures the owner attaches in chat (stream Q10) — BUILT 2026-12-25, PRs open (backend `feature/chat-image-input` to `develop`, dashboard `feature/chat-image-input-ui` to `staging`), NOT merged
 
 SOP: `docs/sop/site-builder-chat-image-input.md`. FE guide: `docs/fe-integration-guide-site-chat.md` (`POST /chat-attachments`, `attachments`, `chat_images`); captures `docs/fe-integration-captures/site-chat/62` to `75`.
-- [x] Private store and validation (magic bytes, pixel caps, EXIF/GPS dropped, tenant isolation, orphan sweep, purge), migration `sb32`, three routes, `attachment_ids` on projects and messages, `chat_images` in `GET /credits`
+- [x] Private store and validation (magic bytes, pixel caps, EXIF/GPS dropped, tenant isolation, orphan sweep, purge), migration `sb33`, three routes, `attachment_ids` on projects and messages, `chat_images` in `GET /credits`
 - [x] Engine: image blocks on direction, build and edit; reference-vs-content guide (only when pictures are present); `use=image-N` placement of owner photos; carry-over after a clarifying question
 - [x] Safety: text in pictures is never an instruction and never a grounded fact (adversarial test)
 - [x] Tests (53 new) and real local captures; credit cost of a 1440x900 screenshot: 1,716 tokens, about $0.0034 a pass, under 1 credit on top of the build
@@ -1054,3 +1077,19 @@ SOP: `docs/sop/site-builder-csv-phone-numbers.md`.
 - [x] `_csv_cell` exports a plain `+` phone number (`+234 801 234 5678`) and a plain negative number (`-5`) as typed; `=`, `@`, TAB/CR and `+`/`-` with a formula-like body (`+1+1`, `-2+3`, `+cmd|...`) stay defused; one guard for form and orders exports
 - [x] Table-driven tests: hostile, clean (incl. Unicode look-alikes) and plain-number samples, csv round trip; 65 pure tests run locally
 - [ ] CI green on the PR (pending at the time of writing; DB-backed export tests run there only)
+
+## Site Builder, the AI follows through (stream Q11) — BUILT 2026-12-25 on `feature/ai-follow-through` (backend PR into `develop`), PR open, NOT merged; real model run NOT done (no key)
+
+SOP: `docs/sop/site-builder-ai-follow-through.md`. FE guide: `docs/fe-integration-guide-site-chat.md` ("The assistant follows through (Q11)"); captures `docs/fe-integration-captures/site-chat-ai-follow-through/`.
+
+- [x] Root causes found and written down (7: no conversation in the edit call, stock early return, people always excluded, caps, no-op answers skipped the picture step, reply written before the pictures, contradictory prompt)
+- [x] "Fill all image spaces" ends complete: stock (broader retries) then AI then designed fallback; the reply names every space that stayed empty and why (verified from the final bundle)
+- [x] People spaces filled as samples when the owner says practice or asks; no new slot kind
+- [x] The edit call reads the last turns and the picture-space list (references resolve); `@@plan` first; `Changed:` line counted from the site diff
+- [x] No replace-before-publish lecture; no refusal of what the engine can do
+- [x] Edit prompt trimmed of build-only and contradictory sections (-4.5% system, -1.8% total input; per-edit cost about flat)
+- [x] Tests: 26 new (scripted replay of Adebayo's exchange, unit tests, prompt contract); 289 across the touched files pass locally
+- [ ] CI green on the PR (Run Tests)
+- [ ] A real model run on staging with the staging thread; owner sets `UNSPLASH_*` on staging
+- [x] Sample content no longer hard-blocks publishing (2026-12-25, Adebayo): `409 sample_content_confirmation_required` lists the samples, `?confirm_samples=true` publishes; firmer wording for testimonials; `counts` per picture space
+- [ ] Dashboard publish dialog ([luran-dashboard#189](https://github.com/innocent98/luran-dashboard/pull/189), `feature/publish-sample-confirm`, into `staging`, open, NOT merged): list + "Publish anyway"

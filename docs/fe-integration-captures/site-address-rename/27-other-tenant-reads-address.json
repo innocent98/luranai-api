@@ -1,0 +1,15 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/a23de192-87c8-4814-8748-24b6a9945316/address",
+    "body": null
+  },
+  "response": {
+    "status": 404,
+    "headers": {},
+    "body": {
+      "code": "site_not_found",
+      "message": "Site not found"
+    }
+  }
+}

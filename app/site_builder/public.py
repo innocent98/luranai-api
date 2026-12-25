@@ -27,6 +27,7 @@ from app.db.models.site import AssetSource, Site, SiteAsset, SiteStatus, SiteVer
 from app.db.models.tenant import Tenant, TenantStatus
 from app.core.config import settings
 from app.site_builder import brands, lapse
+from app.site_builder.addresses import alias_hosts
 from app.site_builder.bound import bound_data, iso, parts_in_bundle
 from app.site_builder.chatkey import stamp_chat
 from app.site_builder.hosts import site_hosts
@@ -51,7 +52,8 @@ def _servable_spec(version: SiteVersion, site: Site) -> dict[str, Any]:
     spec, errors = migrated_spec(version.spec)
     if errors:  # the publish step guarantees this cannot happen; refuse rather than serve it
         raise ValueError(f"version {version.id} no longer validates: {errors[:1]}")
-    return stamp_chat(spec, site)
+    # The platform owns the address: a version written before a rename still names the old one.
+    return stamp_chat({**spec, "slug": site.slug}, site)
 
 
 def _tenant_block(db: Session, site: Site) -> datetime | None:
@@ -322,8 +324,15 @@ def photo_credits(db: Session, site: Site, bundle: dict[str, Any]) -> list[dict[
 
 
 def hosts_body(db: Session, site: Site) -> dict[str, Any]:
+    """Every host to purge for the site: the ones that serve it and, last, its redirecting old
+    addresses (so a publish or takedown reaches them too). `primaryHost` is where they all end up.
+    """
     hosts, primary = site_hosts(db, site)
-    return {"siteId": str(site.id), "hosts": hosts, "primaryHost": primary}
+    return {
+        "siteId": str(site.id),
+        "hosts": [*hosts, *[h for h in alias_hosts(db, site) if h not in hosts]],
+        "primaryHost": primary,
+    }
 
 
 def matches_etag(header: str | None, etag: str) -> bool:

@@ -39,6 +39,7 @@ from app.site_builder.bundle.model import (
     SlotNone,
 )
 from app.site_builder.bundle.patch import PatchError, apply_patch
+from app.site_builder.bundle.samples import clear_photo_sample
 from app.site_builder.chat.service import ChatService
 from app.site_builder.errors import SiteError
 from app.utils.cloudinary_client import cloudinary_manager
@@ -106,6 +107,9 @@ def write_slot(
         patched = apply_patch(bundle, patch)
     except PatchError as err:
         raise SiteError(422, err.code, str(err)) from err
+    if kind in ("upload", "offering"):
+        # The owner's own picture replaces a stand-in: it is no longer sample content (publishing may go on).
+        patched = clear_photo_sample(patched, name)
     saved = sites.save_bundle_version(
         site.tenant_id,
         site.id,

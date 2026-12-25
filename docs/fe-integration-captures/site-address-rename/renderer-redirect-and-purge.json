@@ -1,0 +1,63 @@
+[
+  {
+    "step": "1 before: the new address does not exist yet",
+    "host": "purge-demo-new.staging-sites.luranai.com",
+    "path": "/about?x=1",
+    "status": 404,
+    "location": null,
+    "cache-control": "no-store"
+  },
+  {
+    "step": "2 before: the current address serves",
+    "host": "purge-demo.staging-sites.luranai.com",
+    "path": "/about?x=1",
+    "status": 200,
+    "location": null,
+    "cache-control": "no-store"
+  },
+  {
+    "step": "3 after rename, NO purge yet: new address (renderer cache)",
+    "host": "purge-demo-new.staging-sites.luranai.com",
+    "path": "/about?x=1",
+    "status": 404,
+    "location": null,
+    "cache-control": "no-store"
+  },
+  {
+    "step": "4 after rename, NO purge yet: old address (renderer cache)",
+    "host": "purge-demo.staging-sites.luranai.com",
+    "path": "/about?x=1",
+    "status": 200,
+    "location": null,
+    "cache-control": "no-store"
+  },
+  {
+    "step": "5 purge POST /api/revalidate",
+    "status": 200,
+    "body": {
+      "revalidated": [
+        "site:ed2ab17e-e0b1-406d-a65f-868374530d10",
+        "bound:ed2ab17e-e0b1-406d-a65f-868374530d10",
+        "host:purge-demo.staging-sites.luranai.com",
+        "host:purge-demo-new.staging-sites.luranai.com"
+      ],
+      "at": "2026-12-25T11:56:21.243Z"
+    }
+  },
+  {
+    "step": "6 after purge: new address",
+    "host": "purge-demo-new.staging-sites.luranai.com",
+    "path": "/about?x=1",
+    "status": 200,
+    "location": null,
+    "cache-control": "no-store"
+  },
+  {
+    "step": "7 after purge: old address",
+    "host": "purge-demo.staging-sites.luranai.com",
+    "path": "/about?x=1",
+    "status": 308,
+    "location": "http://purge-demo-new.staging-sites.luranai.com/about?x=1",
+    "cache-control": null
+  }
+]

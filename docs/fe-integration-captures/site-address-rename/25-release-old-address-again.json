@@ -1,0 +1,15 @@
+{
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/sites/a23de192-87c8-4814-8748-24b6a9945316/address/aliases/fresh-cuts-lagos",
+    "body": null
+  },
+  "response": {
+    "status": 404,
+    "headers": {},
+    "body": {
+      "code": "alias_not_found",
+      "message": "That is not one of this site's old addresses."
+    }
+  }
+}

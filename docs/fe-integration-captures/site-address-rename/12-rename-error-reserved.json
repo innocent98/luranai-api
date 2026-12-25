@@ -1,0 +1,22 @@
+{
+  "request": {
+    "method": "PATCH",
+    "path": "/api/v1/sites/a23de192-87c8-4814-8748-24b6a9945316",
+    "body": {
+      "slug": "admin"
+    }
+  },
+  "response": {
+    "status": 409,
+    "headers": {},
+    "body": {
+      "code": "slug_taken",
+      "message": "That address is not available.",
+      "suggestions": [
+        "admin-site",
+        "admin-site-2",
+        "admin-site-3"
+      ]
+    }
+  }
+}

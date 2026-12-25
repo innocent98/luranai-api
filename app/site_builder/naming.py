@@ -7,8 +7,9 @@ the address `<slug>.<sites-domain>` all start from the BUSINESS NAME instead: th
 it) is the first message the fallback, as before.
 
 The address is derived from the name once, at creation, and is then the owner's: it never follows a
-later change of the business name, and it is locked for good after the first publish
-(`SiteService.update` answers 409 `slug_locked`). See docs/sop/site-builder-naming-checkout.md.
+later change of the business name. The owner may change it at any time, published or not (a published
+site's old address keeps redirecting for a while: `addresses.py`). See docs/sop/site-builder-naming-checkout.md
+and docs/sop/site-builder-address-rename.md.
 """
 
 from __future__ import annotations

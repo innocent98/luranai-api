@@ -21,6 +21,8 @@ from app.core.config import _UNDEPLOYED_ENVIRONMENTS, settings
 from app.db.models.site import (
     AssetSource,
     Site,
+    SiteAddressChange,
+    SiteSlugAlias,
     SiteAsset,
     SiteStatus,
     SiteVersion,
@@ -28,14 +30,15 @@ from app.db.models.site import (
     VersionSource,
 )
 from app.services.entitlements import Entitlements
-from app.site_builder import account_state, brands, domains, lapse, parts_runtime, slugs
+from app.site_builder import account_state, addresses, brands, domains, lapse, parts_runtime, slugs
 from app.site_builder.chatkey import ensure_chat_key, set_chat_key_active
 from app.site_builder.cleanup import queue_asset_deletions
 from app.site_builder.bundle.forms import distinct_forms
 from app.site_builder.bundle.model import Bundle, bundle_size, validate_bundle
-from app.site_builder.bundle.samples import require_no_samples
+from app.site_builder.bundle.samples import require_confirmed_samples
 from app.site_builder.bundle.scan import scan_bundle
 from app.site_builder.form_provision import provision_bundle_forms
+from app.site_builder.hosts import subdomain_host
 from app.site_builder.errors import SiteChanged, SiteError, site_not_found, version_not_found
 from app.site_builder.contract import LATEST_SCHEMA_VERSION
 from app.site_builder.spec_check import migrated_spec, spec_errors, spec_size
@@ -113,10 +116,13 @@ class SiteService:
             stmt = stmt.where(Site.status == status)
         return list(self.db.execute(stmt).scalars())
 
-    def slug_check(self, tenant_id: UUID, slug: str) -> dict:
+    def slug_check(self, tenant_id: UUID, slug: str, site_id: UUID | None = None) -> dict:
+        """With `site_id` (the site being renamed) its own redirecting old address counts as free."""
         slug = (slug or "").strip().lower()
+        if site_id is not None:
+            self.get(tenant_id, site_id)  # 404 for a site that is not the caller's
         reason = slugs.validate_slug(slug)
-        if reason is None and slugs.is_taken(self.db, slug, tenant_id):
+        if reason is None and slugs.is_taken(self.db, slug, tenant_id, site_id):
             reason = "unavailable"
         if reason == "reserved":
             reason = "unavailable"  # "in use", "held back" and "not allowed" are indistinguishable
@@ -128,7 +134,9 @@ class SiteService:
             out["brand_word"] = words[0]
             out["message"] = slugs.brand_message(words)
         if reason is not None:
-            out["suggestions"] = slugs.suggestions(self.db, slug, tenant_id=tenant_id)
+            out["suggestions"] = slugs.suggestions(
+                self.db, slug, tenant_id=tenant_id, site_id=site_id
+            )
         return out
 
     @staticmethod
@@ -217,6 +225,8 @@ class SiteService:
             chosen = slugs.allocate_slug(
                 self.db, slug, name, tenant_id, fallback_name=slug_fallback
             )
+            # `chosen` is free, so a row for it is an expired old address of some other site: drop it, it is dead
+            self.db.execute(delete(SiteSlugAlias).where(SiteSlugAlias.slug == chosen))
             site = Site(
                 tenant_id=tenant_id,
                 name=name,
@@ -244,8 +254,17 @@ class SiteService:
         raise SiteError(409, "slug_taken", "Could not allocate an address; please try again.")
 
     def update(
-        self, tenant_id: UUID, site_id: UUID, *, name: str | None = None, slug: str | None = None
+        self,
+        tenant_id: UUID,
+        site_id: UUID,
+        *,
+        name: str | None = None,
+        slug: str | None = None,
+        changed_by: UUID | None = None,
     ) -> Site:
+        """Rename the site and/or change its address. The address may change at any time, published
+        or not (`addresses.rename`: a published site's old address keeps redirecting for a while).
+        """
         site = self.get(tenant_id, site_id, for_update=True)
         if name is not None:
             name = name.strip()
@@ -256,26 +275,79 @@ class SiteService:
             if site.status == SiteStatus.SUSPENDED:
                 raise SiteError(409, "site_suspended", "This site is suspended.")
             if site.published_at is not None:
-                # A published address is in links, search results and QR codes; it is not renamed.
-                raise SiteError(
-                    409,
-                    "slug_locked",
-                    "The address of a site that has been published cannot change.",
-                )
-            new = slugs.allocate_slug(self.db, slug, site.name, tenant_id)
-            site.slug = new
+                addresses.require_rate(self.db, site)
+            new = slugs.allocate_slug(self.db, slug, site.name, tenant_id, site_id=site.id)
+            self._require_clean_rename(tenant_id, site, new)
             try:
                 with self.db.begin_nested():
-                    self.db.flush()
+                    addresses.rename(self.db, site, new, changed_by=changed_by)
             except IntegrityError as exc:
                 raise SiteError(
                     409,
                     "slug_taken",
                     "That address is not available.",
-                    suggestions=slugs.suggestions(self.db, new, tenant_id=tenant_id),
+                    suggestions=slugs.suggestions(
+                        self.db, new, tenant_id=tenant_id, site_id=site.id
+                    ),
                 ) from exc
         self.db.flush()
         return site
+
+    def _require_clean_rename(self, tenant_id: UUID, site: Site, new: str) -> None:
+        """A live site keeps passing the publish identity gate under its new address (and name): the address
+        is part of what visitors read as the site's identity (`brands.identity_texts_of_*`). 422
+        `brand_not_allowed`, as at publish. A site that is not live is checked when it is published.
+        """
+        if site.published_version_id is None:
+            return
+        version = self.db.get(SiteVersion, site.published_version_id)
+        if version is None:
+            return
+        if version.bundle is not None:
+            texts, lead = brands.identity_texts_of_bundle(
+                version.bundle, site_name=site.name, slug=new
+            )
+        else:
+            spec, _errors = migrated_spec(version.spec)
+            if spec is None:
+                return
+            texts, lead = brands.identity_texts_of_spec({**spec, "slug": new})
+        hits = brands.check_fields(texts, tenant_id, lead)
+        if hits:
+            raise SiteError(
+                422,
+                "brand_not_allowed",
+                brands.message_for(hits),
+                where=sorted({h.where for h in hits})[:10],
+            )
+
+    def address_info(self, site: Site) -> dict:
+        """What the address editor needs: the live address, the old ones still redirecting and the
+        limits (all numbers are the configured ones)."""
+        now = datetime.now(UTC)
+        limit = int(settings.SITE_ADDRESS_CHANGES_PER_DAY)
+        used = (
+            self.db.execute(
+                select(func.count())
+                .select_from(SiteAddressChange)
+                .where(
+                    SiteAddressChange.site_id == site.id,
+                    SiteAddressChange.was_published.is_(True),
+                    SiteAddressChange.changed_at > now - addresses.RATE_WINDOW,
+                )
+            ).scalar_one()
+            if site.published_at is not None
+            else 0
+        )
+        return {
+            "slug": site.slug,
+            "url": f"https://{host}" if (host := subdomain_host(site.slug)) else None,
+            "live": site.status == SiteStatus.PUBLISHED,
+            "aliases": [addresses.alias_dict(a) for a in addresses.active_aliases(self.db, site)],
+            "alias_days": addresses.alias_days(),
+            "changes_per_day": limit,
+            "changes_used_24h": used,
+        }
 
     def delete(self, tenant_id: UUID, site_id: UUID) -> None:
         """Delete a site. Uploaded images are queued in the same transaction
@@ -743,16 +815,18 @@ class SiteService:
 
     # --- publish -----------------------------------------------------------------------------
 
-    def require_no_sample_content(self, tenant_id: UUID, site_id: UUID) -> None:
-        """422 `sample_content_present` while the chat-built draft still has sample content. The publish
-        endpoint asks this first, so the owner is not made to wait for the quality check; `publish`
-        asks it again under the row lock."""
+    def require_sample_content_confirmed(
+        self, tenant_id: UUID, site_id: UUID, confirmed: bool = False
+    ) -> None:
+        """409 `sample_content_confirmation_required` while the chat-built draft still has sample content
+        and the owner has not confirmed it. The publish endpoint asks this first, so the owner is not made
+        to wait for the quality check; `publish` asks it again under the row lock."""
         site = self.get(tenant_id, site_id)
         if site.draft_version_id is None:
             return
         draft = self.db.get(SiteVersion, site.draft_version_id)
         if draft is not None and draft.site_id == site.id and draft.bundle is not None:
-            require_no_samples(draft.bundle)
+            require_confirmed_samples(draft.bundle, confirmed)
 
     def publish(
         self,
@@ -760,6 +834,7 @@ class SiteService:
         site_id: UUID,
         entitlements: Entitlements,
         expected_version_id: UUID | None = None,
+        confirm_samples: bool = False,
     ) -> Site:
         """Point the public site at the current draft. Atomic: any failure leaves the live site alone.
 
@@ -791,8 +866,9 @@ class SiteService:
             raise SiteError(409, "no_draft_version", "There is nothing to publish yet.")
         forms = None
         if draft.bundle is not None:
-            # Sample content (placeholder testimonials) never goes live: the owner replaces or removes it.
-            require_no_samples(draft.bundle)
+            # Sample content (stand-in pictures, placeholder testimonials) goes live only when the owner
+            # has been shown the list and confirmed it (`confirm_samples`); the marks stay in the data.
+            require_confirmed_samples(draft.bundle, confirm_samples)
             # A chat-built site: re-checked against today's contract and scan, then pinned to the
             # parts runtime the renderer image ships (see `_pin_bundle_for_publish`).
             checked = None

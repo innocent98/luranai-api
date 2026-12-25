@@ -1,0 +1,264 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public/sites/by-host?host=fresh-cuts-barbers.staging-sites.luranai.com",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "etag": "\"v-ac8836f2-59dddd55968b\"",
+      "cache-control": "no-cache"
+    },
+    "body": {
+      "state": "published",
+      "siteId": "a23de192-87c8-4814-8748-24b6a9945316",
+      "versionId": "ac8836f2-11f1-4687-8f5c-0e86b36fd36c",
+      "etag": "\"v-ac8836f2-59dddd55968b\"",
+      "schemaVersion": 1,
+      "host": "fresh-cuts-barbers.staging-sites.luranai.com",
+      "primaryHost": "fresh-cuts-lagos.staging-sites.luranai.com",
+      "publishedAt": "2026-12-25T11:53:47Z",
+      "suspended": false,
+      "suspension": null,
+      "plan": {
+        "poweredByRequired": false
+      },
+      "spec": {
+        "nav": [
+          {
+            "label": "Home",
+            "pageSlug": ""
+          },
+          {
+            "label": "About",
+            "pageSlug": "about"
+          }
+        ],
+        "chat": {
+          "enabled": true,
+          "greeting": "Hi, how can I help?",
+          "tenantId": "80759c47-59bb-416e-a504-a2e1736406e3",
+          "publicKey": "pk_live_MRkhmyYMFy58Ai_jyw_wJMgVwCWvM24irEm93_gp370"
+        },
+        "meta": {
+          "name": "Demo Shop",
+          "locale": "en",
+          "tagline": "Things made well",
+          "currency": "NGN",
+          "description": "A demo shop used by the contract corpus."
+        },
+        "slug": "fresh-cuts-lagos",
+        "pages": [
+          {
+            "id": "home",
+            "slug": "",
+            "title": "Home",
+            "sections": [
+              {
+                "id": "hero",
+                "tone": "default",
+                "type": "hero",
+                "image": {
+                  "alt": "Demo image hero",
+                  "src": "/assets/demo/hero.svg"
+                },
+                "badges": [
+                  "Free delivery"
+                ],
+                "heading": "Made well, shipped fast",
+                "variant": "split",
+                "primaryCta": {
+                  "label": "Shop",
+                  "action": {
+                    "kind": "whatsapp",
+                    "message": "Hello"
+                  }
+                },
+                "subheading": "Sub heading",
+                "secondaryCta": {
+                  "label": "Chat",
+                  "action": {
+                    "kind": "chat",
+                    "prompt": "Hi"
+                  }
+                }
+              },
+              {
+                "id": "shop",
+                "tone": "default",
+                "type": "product_grid",
+                "items": [
+                  {
+                    "id": "p1",
+                    "name": "Item one",
+                    "image": {
+                      "alt": "Demo image p1",
+                      "src": "/assets/demo/p1.svg"
+                    },
+                    "price": {
+                      "amount": 5000,
+                      "currency": "NGN"
+                    }
+                  },
+                  {
+                    "id": "p2",
+                    "name": "Item two",
+                    "price": {
+                      "amount": 7500,
+                      "currency": "NGN"
+                    },
+                    "description": "Second"
+                  }
+                ],
+                "columns": 3,
+                "heading": "Shop",
+                "variant": "cards",
+                "itemAction": "whatsapp",
+                "itemActionLabel": "Order"
+              },
+              {
+                "id": "faq",
+                "tone": "default",
+                "type": "faq",
+                "items": [
+                  {
+                    "a": "Yes, across Lagos.",
+                    "q": "Do you deliver?"
+                  },
+                  {
+                    "a": "Within 7 days.",
+                    "q": "Returns?"
+                  }
+                ],
+                "heading": "Questions",
+                "variant": "accordion"
+              },
+              {
+                "id": "contact",
+                "tone": "default",
+                "type": "contact",
+                "heading": "Visit us",
+                "showMap": false,
+                "variant": "split",
+                "showHours": true,
+                "showChatButton": true,
+                "showWhatsappButton": true
+              }
+            ],
+            "description": "Demo home page"
+          },
+          {
+            "id": "about",
+            "slug": "about",
+            "title": "About",
+            "sections": [
+              {
+                "id": "story",
+                "tone": "default",
+                "type": "about",
+                "image": {
+                  "alt": "Demo image story",
+                  "src": "/assets/demo/story.svg"
+                },
+                "stats": [
+                  {
+                    "label": "years",
+                    "value": "10"
+                  }
+                ],
+                "heading": "Our story",
+                "variant": "split",
+                "paragraphs": [
+                  "We make things."
+                ]
+              },
+              {
+                "id": "book",
+                "cta": {
+                  "label": "WhatsApp us",
+                  "action": {
+                    "kind": "whatsapp",
+                    "message": "Hello"
+                  }
+                },
+                "tone": "inverted",
+                "type": "cta_banner",
+                "heading": "Talk to us",
+                "variant": "centered"
+              }
+            ]
+          }
+        ],
+        "theme": {
+          "fonts": "editorial-serif",
+          "style": "atelier",
+          "motion": "subtle",
+          "radius": "sm",
+          "buttons": "solid",
+          "density": "comfortable",
+          "palette": {
+            "text": "#15171c",
+            "muted": "#5d6068",
+            "accent": "#9c6b14",
+            "primary": "#1e2b57",
+            "surface": "#e4e2dc",
+            "background": "#f1f0ed"
+          }
+        },
+        "footer": {
+          "showPoweredBy": true
+        },
+        "contact": {
+          "email": "hello@demo.example",
+          "hours": [
+            {
+              "days": "Mon to Sat",
+              "hours": "9am to 6pm"
+            }
+          ],
+          "phone": "+234 810 000 0001",
+          "social": [
+            {
+              "url": "https://instagram.com/demo",
+              "network": "instagram"
+            }
+          ],
+          "address": "1 Demo Street, Lagos",
+          "whatsapp": "2348100000001"
+        },
+        "commerce": {
+          "checkout": false
+        },
+        "headerCta": {
+          "label": "Order now",
+          "action": {
+            "kind": "whatsapp",
+            "message": "Hello"
+          }
+        },
+        "schema_version": 1
+      },
+      "bundle": null,
+      "partsHash": null,
+      "widget": null,
+      "bound": {
+        "offerings": [],
+        "reviews": {
+          "summary": null,
+          "items": []
+        },
+        "hours": null,
+        "contact": {
+          "whatsapp": null,
+          "phone": null,
+          "email": null,
+          "address": null,
+          "geo": null,
+          "social": []
+        },
+        "collections": []
+      }
+    }
+  }
+}

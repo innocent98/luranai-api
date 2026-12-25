@@ -61,6 +61,7 @@ PROVIDER_AUTH = "provider_auth"
 PROVIDER_ERROR = "provider_error"
 DOWNLOAD_FAILED = "download_failed"
 UPLOAD_FAILED = "upload_failed"
+TIMED_OUT = "timed_out"
 
 # What the owner is told for each reason (never provider text).
 MESSAGES = {
@@ -71,6 +72,7 @@ MESSAGES = {
     PROVIDER_ERROR: "the stock photo service did not answer",
     DOWNLOAD_FAILED: "the photo could not be downloaded",
     UPLOAD_FAILED: "the photo could not be saved",
+    TIMED_OUT: "the photo search took too long",
     "owner_photo": "that space already holds your own photo",
 }
 PROVIDER_NAMES = {UNSPLASH: "Unsplash", PIXABAY: "Pixabay"}

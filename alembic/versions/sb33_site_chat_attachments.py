@@ -1,7 +1,7 @@
 """Pictures the owner attaches in the site chat (private, stored in the database)
 
-Revision ID: sb32_site_chat_attachments
-Revises: sb31_site_stock_photos
+Revision ID: sb33_site_chat_attachments
+Revises: sb32_site_address_alias
 Create Date: 2026-12-25
 
 Docs: docs/sop/site-builder-chat-image-input.md.
@@ -21,8 +21,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision: str = "sb32_site_chat_attachments"
-down_revision: str | Sequence[str] | None = "sb31_site_stock_photos"
+revision: str = "sb33_site_chat_attachments"
+down_revision: str | Sequence[str] | None = "sb32_site_address_alias"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

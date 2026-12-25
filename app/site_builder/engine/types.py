@@ -52,6 +52,8 @@ class ThreadContext(Protocol):
 
     project_brief: str
     user_messages: list[str]
+    # The last few turns of this chat as (role, text), oldest first, the current message excluded.
+    recent_turns: list[tuple[str, str]]
 
 
 @dataclass
@@ -78,6 +80,9 @@ class Brief:
     # Pictures the owner attached to this request (a design to rebuild, or their own photo to place). Never
     # part of `facts()`: what is written inside a picture is not something the owner stated.
     images: list[ModelImage] = field(default_factory=list)
+    # The last few turns of this chat as (role, text) with role "owner" or "assistant", oldest first and
+    # without the current message. Prompt context only: never a source of facts for the grounding gate.
+    recent_turns: list[tuple[str, str]] = field(default_factory=list)
 
     def facts(self) -> dict[str, Any]:
         """The structured part, as the model and the grounding gate read it."""

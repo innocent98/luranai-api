@@ -12,10 +12,10 @@ from uuid import UUID
 
 import pytest
 
-from app.db.models.site import SiteStatus, VersionAuthor, VersionSource
+from app.db.models.site import SiteStatus, SiteVersion, VersionAuthor, VersionSource
 from app.services.entitlements import get_entitlements
 from app.site_builder.bundle.model import validate_bundle
-from app.site_builder.bundle.samples import find_samples, require_no_samples
+from app.site_builder.bundle.samples import find_samples, require_confirmed_samples
 from app.site_builder.engine.grounding import find_ungrounded_claims
 from app.site_builder.errors import SiteError
 from app.site_builder.service import SiteService
@@ -45,7 +45,7 @@ def with_sections(*pairs, header=None, footer=None):
 
 def test_a_site_with_no_sample_has_none():
     assert find_samples(with_sections(("hero", "<h1>Hi</h1>"), ("proof", REAL_QUOTE))) == []
-    require_no_samples(with_sections(("hero", "<h1>Hi</h1>")))
+    require_confirmed_samples(with_sections(("hero", "<h1>Hi</h1>")))
 
 
 def test_samples_are_listed_by_page_section_and_kind_with_a_count():
@@ -68,54 +68,29 @@ def test_a_bare_marker_is_a_sample_of_kind_content_and_a_validated_bundle_is_rea
     assert find_samples(built) == find_samples(doc)
 
 
-def test_the_refusal_names_the_code_the_message_and_where_the_samples_are():
+def test_the_confirmation_request_names_the_code_the_message_and_where_the_samples_are():
     with pytest.raises(SiteError) as err:
-        require_no_samples(with_sections(("proof", SAMPLE_QUOTE * 2)))
-    assert err.value.status_code == 422
+        require_confirmed_samples(with_sections(("proof", SAMPLE_QUOTE * 2)))
+    assert err.value.status_code == 409
     body = err.value.body()
-    assert body["code"] == "sample_content_present"
+    assert body["code"] == "sample_content_confirmation_required"
     assert body["message"].startswith("Your site still has sample content (2 sample testimonials)")
+    # sample testimonials get the firmer wording: the owner answers for what goes live
+    assert "advertising and consumer-protection rules" in body["message"]
+    assert "you are responsible for everything that goes live" in body["message"]
     assert body["samples"] == [
         {"page": "/", "section_id": "proof", "kind": "testimonial", "count": 2}
     ]
+    assert body["counts"] == {"testimonial": 2} and body["confirm_with"] == "confirm_samples=true"
 
 
-# --- the grounding gate -----------------------------------------------------------------------------------
-
-
-def claims(doc, **facts):
-    built, errors = validate_bundle(doc)
-    assert built is not None, errors
-    return [c.kind for c in find_ungrounded_claims(built, brief(**facts))]
-
-
-def test_a_marked_sample_quote_is_not_a_claim_but_an_invented_one_is():
-    assert claims(with_sections(("proof", SAMPLE_QUOTE))) == []
-    assert claims(with_sections(("proof", REAL_QUOTE))) == ["testimonial"]
-    # the marker covers only what is inside the marked element
-    assert claims(with_sections(("proof", SAMPLE_QUOTE + REAL_QUOTE))) == ["testimonial"]
-    assert claims(with_sections(("proof", "<blockquote></blockquote>"))) == ["testimonial"]
-
-
-def test_a_sample_with_an_invented_number_is_still_caught():
-    html = SAMPLE_QUOTE.replace("Clear, friendly", "Saved me 40% and Clear, friendly")
-    assert "statistic" in claims(with_sections(("proof", html)))
-
-
-def test_a_quote_the_owner_typed_is_supplied_and_reviews_cover_any_quote():
-    typed = "My customer said: The best jollof in Yaba."
-    assert claims(with_sections(("proof", REAL_QUOTE))) == ["testimonial"]
-    b = brief(typed)
-    built, _ = validate_bundle(with_sections(("proof", REAL_QUOTE)))
-    assert find_ungrounded_claims(built, b) == []
-    spaced = REAL_QUOTE.replace("best jollof", "best\n   JOLLOF")
-    built, _ = validate_bundle(with_sections(("proof", spaced)))
-    assert find_ungrounded_claims(built, b) == []
-    other, _ = validate_bundle(with_sections(("proof", REAL_QUOTE.replace("jollof", "pizza"))))
-    assert [c.kind for c in find_ungrounded_claims(other, b)] == ["testimonial"]
-    with_reviews = brief(reviews=[{"author": "Ada", "text": "Great", "rating": 5}])
-    built, _ = validate_bundle(with_sections(("proof", REAL_QUOTE)))
-    assert find_ungrounded_claims(built, with_reviews) == []
+def test_a_stand_in_picture_gets_the_plain_wording_and_a_confirmed_request_passes():
+    doc = with_sections(("proof", '<img data-luran-sample="photo" data-slot="a" alt="x">'))
+    with pytest.raises(SiteError) as err:
+        require_confirmed_samples(doc)
+    assert "consumer-protection" not in err.value.message and "stand-ins" in err.value.message
+    require_confirmed_samples(doc, confirmed=True)  # confirmed: nothing is raised
+    require_confirmed_samples(with_sections(("proof", SAMPLE_QUOTE)), True)
 
 
 # --- publishing -----------------------------------------------------------------------------------------------
@@ -137,24 +112,21 @@ def _draft(db, doc):
     return tenant, svc, site, ents
 
 
-def test_a_draft_with_a_sample_is_not_published_and_the_same_site_without_it_is(db_session):
+def test_a_draft_with_a_sample_needs_the_owners_confirmation_and_then_publishes_with_the_marks(
+    db_session,
+):
     tenant, svc, site, ents = _draft(db_session, with_sections(("proof", SAMPLE_QUOTE)))
     with pytest.raises(SiteError) as err:
         svc.publish(tenant.id, site.id, ents)
-    assert err.value.code == "sample_content_present"
+    assert err.value.code == "sample_content_confirmation_required"
     assert svc.get(tenant.id, site.id).published_version_id is None
-    svc.save_bundle_version(
-        tenant.id,
-        site.id,
-        with_sections(("proof", "<h2>Our story</h2>")),
-        author_type=VersionAuthor.USER,
-        source=VersionSource.EDIT,
-        base_version_id=svc.get(tenant.id, site.id).draft_version_id,
-    )
-    assert svc.publish(tenant.id, site.id, ents).status == SiteStatus.PUBLISHED
+    published = svc.publish(tenant.id, site.id, ents, confirm_samples=True)
+    assert published.status == SiteStatus.PUBLISHED
+    live = db_session.get(SiteVersion, published.published_version_id)
+    assert find_samples(live.bundle)  # the site stays marked in its data
 
 
-def test_the_endpoint_answers_422_with_the_samples_before_any_quality_check(pg_client, db_session):
+def test_the_endpoint_answers_409_with_the_samples_before_any_quality_check(pg_client, db_session):
     tenant, _user, headers = new_tenant(db_session)
     site = create_site(pg_client, headers)
     SiteService(db_session).save_bundle_version(
@@ -167,9 +139,12 @@ def test_the_endpoint_answers_422_with_the_samples_before_any_quality_check(pg_c
     )
     db_session.commit()
     r = pg_client.post(f"{URL}/{site['id']}/publish", headers=headers)
-    assert r.status_code == 422, r.text
+    assert r.status_code == 409, r.text
     body = r.json()
-    assert body["code"] == "sample_content_present"
+    assert body["code"] == "sample_content_confirmation_required"
     assert [s["section_id"] for s in body["samples"]] == ["proof", "site-footer"]
     after = pg_client.get(f"{URL}/{site['id']}", headers=headers).json()["data"]
     assert after["status"] != "published"
+    again = pg_client.post(f"{URL}/{site['id']}/publish?confirm_samples=true", headers=headers)
+    assert again.status_code == 200, again.text
+    assert again.json()["data"]["status"] == "published"

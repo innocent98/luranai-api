@@ -1,7 +1,8 @@
 """Hostnames: normalising what the renderer sends, and which hosts serve which site.
 
 A site is reachable on its platform subdomain (`<slug>.<SITES_BASE_DOMAIN>`, always, once published)
-and on every ACTIVE custom domain row. `normalise_host` is the one place a host from outside is
+and on every ACTIVE custom domain row. A renamed published site's OLD subdomain also resolves to it (for
+`SITE_ADDRESS_ALIAS_DAYS`), but only to be redirected: it is never one of `site_hosts` (those serve). `normalise_host` is the one place a host from outside is
 parsed: the renderer normalises first and this normalises again, so a host that gets past it is a
 plain lowercase DNS name (IDN as punycode) of valid labels, never an address, a port or a path.
 """
@@ -107,7 +108,14 @@ def resolve_host(db: Session, host: str) -> Site | None:
     slug = _slug_of(host)
     if slug is None:
         return None
-    return db.execute(select(Site).where(Site.slug == slug)).scalar_one_or_none()
+    site = db.execute(select(Site).where(Site.slug == slug)).scalar_one_or_none()
+    if site is not None:
+        return site
+    # A renamed published site's old address: it resolves to the site, and the by-host body's
+    # `primaryHost` (the current address) differs from `host`, which the renderer answers with a 308.
+    from app.site_builder.addresses import site_for_alias  # addresses imports this module
+
+    return site_for_alias(db, slug)
 
 
 def site_hosts(db: Session, site: Site) -> tuple[list[str], str | None]:

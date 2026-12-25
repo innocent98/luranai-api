@@ -1,0 +1,25 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/<site id>/publish"
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "code": "sample_content_confirmation_required",
+      "message": "Your site still has sample content (3 sample testimonials). Sample testimonials are invented quotes, not things customers said. Publishing them as if they were real can breach advertising and consumer-protection rules, and you are responsible for everything that goes live. Replace them with real quotes or remove them. To publish anyway, confirm that you have seen this list.",
+      "samples": [
+        {
+          "page": "/",
+          "section_id": "home-proof",
+          "kind": "testimonial",
+          "count": 3
+        }
+      ],
+      "counts": {
+        "testimonial": 3
+      },
+      "confirm_with": "confirm_samples=true"
+    }
+  }
+}

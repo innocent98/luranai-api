@@ -13,11 +13,18 @@ import unicodedata
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.db.models.site import ReportStatus, Site, SiteReport, SiteRetiredSlug
+from app.db.models.site import (
+    ReportStatus,
+    Site,
+    SiteReport,
+    SiteRetiredSlug,
+    SiteSlugAlias,
+    SiteStatus,
+)
 from app.site_builder import brands
 from app.site_builder.errors import SiteError
 
@@ -79,14 +86,35 @@ def slugify(text: str) -> str:
     return folded.rstrip("-")
 
 
-def is_taken(db: Session, slug: str, tenant_id: UUID | None = None) -> bool:
-    """In use by a site, or retired after its site was deleted.
+def _aware(moment: datetime) -> datetime:
+    return (
+        moment.replace(tzinfo=UTC) if moment.tzinfo is None else moment
+    )  # SQLite hands back naive
 
-    `tenant_id` is the tenant asking: it may reclaim an address it used to hold. With no tenant
-    (None) every hold counts.
+
+def is_taken(
+    db: Session, slug: str, tenant_id: UUID | None = None, site_id: UUID | None = None
+) -> bool:
+    """In use by a site, still redirecting for a renamed site, or retired after its site was deleted.
+
+    `tenant_id` is the tenant asking: it may reclaim an address it used to hold. `site_id` is the
+    site asking (a rename): it may take back its OWN previous address while that still redirects. A
+    redirecting address is never available to another site, not even another site of the same tenant
+    (the owner can release it first, `addresses.release`). With no tenant (None) every hold counts.
     """
     if db.execute(select(Site.id).where(Site.slug == slug)).first() is not None:
         return True
+    alias = db.execute(
+        select(SiteSlugAlias.site_id, SiteSlugAlias.expires_at).where(SiteSlugAlias.slug == slug)
+    ).first()
+    if alias is not None and (site_id is None or alias.site_id != site_id):
+        if _aware(alias.expires_at) > datetime.now(UTC):
+            return True
+        # An expired address of a site that is reported or suspended is not released either: a report that
+        # arrives after the rename must not be wiped by the clock (the takeover this hold exists to stop).
+        owner = db.get(Site, alias.site_id)
+        if owner is not None and address_locked(db, owner):
+            return True
     hold = db.execute(
         select(
             SiteRetiredSlug.former_tenant_id,
@@ -105,19 +133,60 @@ def is_taken(db: Session, slug: str, tenant_id: UUID | None = None) -> bool:
         return False
     if reserved_until is None:  # published at some point: reserved for good
         return True
-    if reserved_until.tzinfo is None:  # SQLite hands back naive datetimes
-        reserved_until = reserved_until.replace(tzinfo=UTC)
-    return reserved_until > datetime.now(UTC)
+    return _aware(reserved_until) > datetime.now(UTC)
 
 
-def retire_slug(db: Session, site: Site) -> None:
-    """Hold a deleted site's address. Call before the site row is removed.
+def hold(
+    db: Session,
+    slug: str,
+    tenant_id: UUID,
+    *,
+    ever_published: bool,
+    until: datetime | None,
+    reported: bool,
+) -> None:
+    """Create or strengthen the retired-slug hold on `slug` (`until` None = held for good)."""
+    row = db.execute(
+        select(SiteRetiredSlug).where(SiteRetiredSlug.slug == slug)
+    ).scalar_one_or_none()
+    if row is None:
+        db.add(
+            SiteRetiredSlug(
+                slug=slug,
+                former_tenant_id=tenant_id,
+                ever_published=ever_published,
+                reserved_until=until,
+                abuse_hold=reported,
+            )
+        )
+        return
+    # Reclaimed and retired again: a permanent hold never gets weaker.
+    permanent = (until is None and ever_published) or (
+        row.ever_published and row.reserved_until is None
+    )
+    row.former_tenant_id = tenant_id
+    row.ever_published = ever_published or row.ever_published
+    row.reserved_until = None if permanent else until
+    row.abuse_hold = row.abuse_hold or reported
 
-    Ever published: reserved for good. Never published: quarantined for 30 days. Either way only the
-    former tenant may take it again.
-    """
-    ever_published = site.published_at is not None
-    reported = (
+
+def address_locked(db: Session, site: Site) -> bool:
+    """Is every address of this site kept out of anyone else's hands? True when it is suspended or reported (open
+    or actioned): the one predicate behind `is_taken`'s expired-alias rule, `addresses.rename`/`release` and
+    `retire_slug`, so no path frees what another one holds."""
+    return site.status == SiteStatus.SUSPENDED or has_open_reports(db, site)
+
+
+def _owned_by_another_site(db: Session, slug: str, site: Site) -> bool:
+    """A live site other than `site` has the address now: it needs no hold (and must not get one)."""
+    return (
+        db.execute(select(Site.id).where(Site.slug == slug, Site.id != site.id)).first() is not None
+    )
+
+
+def has_open_reports(db: Session, site: Site) -> bool:
+    """Does the site have open or actioned abuse reports? Such a site's addresses are never freed for others."""
+    return (
         db.execute(
             select(SiteReport.id)
             .where(
@@ -128,27 +197,39 @@ def retire_slug(db: Session, site: Site) -> None:
         ).first()
         is not None
     )
+
+
+def retire_slug(db: Session, site: Site) -> None:
+    """Hold a deleted site's address. Call before the site row is removed.
+
+    Ever published: reserved for good. Never published: quarantined for 30 days. Either way only the
+    former tenant may take it again. The site's redirecting old addresses are held too, until the
+    moment each would have stopped redirecting (their links and QR codes live on until then).
+    """
+    ever_published = site.published_at is not None
+    reported = address_locked(db, site)
     until = None if ever_published else datetime.now(UTC) + NEVER_PUBLISHED_QUARANTINE
-    row = db.execute(
-        select(SiteRetiredSlug).where(SiteRetiredSlug.slug == site.slug)
-    ).scalar_one_or_none()
-    if row is None:
-        db.add(
-            SiteRetiredSlug(
-                slug=site.slug,
-                former_tenant_id=site.tenant_id,
-                ever_published=ever_published,
-                reserved_until=until,
-                abuse_hold=reported,
+    hold(
+        db, site.slug, site.tenant_id, ever_published=ever_published, until=until, reported=reported
+    )
+    now = datetime.now(UTC)
+    for alias in db.execute(
+        select(SiteSlugAlias).where(SiteSlugAlias.site_id == site.id)
+    ).scalars():
+        if _owned_by_another_site(db, alias.slug, site):
+            continue  # an expired row whose address a new site took: nothing of ours to hold
+        if _aware(alias.expires_at) > now:
+            hold(
+                db,
+                alias.slug,
+                site.tenant_id,
+                ever_published=True,
+                until=_aware(alias.expires_at),
+                reported=reported,
             )
-        )
-    else:
-        # Reclaimed and retired again: a permanent hold never gets weaker.
-        permanent = ever_published or row.ever_published
-        row.former_tenant_id = site.tenant_id
-        row.ever_published = permanent
-        row.reserved_until = None if permanent else until
-        row.abuse_hold = row.abuse_hold or reported
+        elif reported:  # expired, but the site is reported: never free
+            hold(db, alias.slug, site.tenant_id, ever_published=True, until=None, reported=True)
+    db.execute(delete(SiteSlugAlias).where(SiteSlugAlias.site_id == site.id))
     db.flush()
 
 
@@ -178,7 +259,13 @@ def _candidates(base: str):
         yield f"{base[: MAX_LEN - 5]}-{secrets.token_hex(2)}".rstrip("-")
 
 
-def suggestions(db: Session, base: str, limit: int = 3, tenant_id: UUID | None = None) -> list[str]:
+def suggestions(
+    db: Session,
+    base: str,
+    limit: int = 3,
+    tenant_id: UUID | None = None,
+    site_id: UUID | None = None,
+) -> list[str]:
     """Free, valid alternatives to a taken or reserved slug."""
     base = slugify(base)
     if validate_slug(base) == "reserved":
@@ -188,7 +275,11 @@ def suggestions(db: Session, base: str, limit: int = 3, tenant_id: UUID | None =
         base = stripped if words and len(stripped) >= MIN_LEN else f"{base}-site"[:MAX_LEN]
     out: list[str] = []
     for cand in _candidates(base):
-        if validate_slug(cand) is None and not is_taken(db, cand, tenant_id) and cand not in out:
+        if (
+            validate_slug(cand) is None
+            and not is_taken(db, cand, tenant_id, site_id)
+            and cand not in out
+        ):
             out.append(cand)
         if len(out) >= limit:
             break
@@ -212,6 +303,7 @@ def allocate_slug(
     name: str,
     tenant_id: UUID | None = None,
     fallback_name: str | None = None,
+    site_id: UUID | None = None,
 ) -> str:
     """Pick the slug for a new site.
 
@@ -235,14 +327,14 @@ def allocate_slug(
                 "slug_taken",
                 brand_message(words),
                 brand_word=words[0],
-                suggestions=suggestions(db, slug, tenant_id=tenant_id),
+                suggestions=suggestions(db, slug, tenant_id=tenant_id, site_id=site_id),
             )
-        if reason == "reserved" or is_taken(db, slug, tenant_id):
+        if reason == "reserved" or is_taken(db, slug, tenant_id, site_id):
             raise SiteError(
                 409,
                 "slug_taken",
                 "That address is not available.",
-                suggestions=suggestions(db, slug, tenant_id=tenant_id),
+                suggestions=suggestions(db, slug, tenant_id=tenant_id, site_id=site_id),
             )
         return slug
 
