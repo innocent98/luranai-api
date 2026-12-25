@@ -1,0 +1,57 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/projects/<id>/slots"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "slot": "work-one",
+          "alt": "Tilted prints on a wooden desk",
+          "source": {
+            "kind": "none",
+            "ref": null,
+            "url": null,
+            "origin": null,
+            "credit": null
+          }
+        },
+        {
+          "slot": "work-two",
+          "alt": "Screenshot of Paylink API",
+          "source": {
+            "kind": "none",
+            "ref": null,
+            "url": null,
+            "origin": null,
+            "credit": null
+          }
+        },
+        {
+          "slot": "work-three",
+          "alt": "Screenshot of Trail Notes",
+          "source": {
+            "kind": "none",
+            "ref": null,
+            "url": null,
+            "origin": null,
+            "credit": null
+          }
+        },
+        {
+          "slot": "work-four",
+          "alt": "Screenshot of Deploy Helper",
+          "source": {
+            "kind": "none",
+            "ref": null,
+            "url": null,
+            "origin": null,
+            "credit": null
+          }
+        }
+      ]
+    }
+  }
+}

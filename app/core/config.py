@@ -537,6 +537,15 @@ class Settings(BaseSettings):
     SITE_AI_BUILD_IMAGE_WORKERS: int = 3
     # Stop making pictures once the build has used this much of its time budget (seconds).
     SITE_AI_BUILD_IMAGES_TIME_BUDGET_S: int = 150
+    # An edit that adds or re-describes picture slots paints the empty ones too, but fewer than a build.
+    SITE_AI_EDIT_IMAGES_MAX: int = 4
+    # Free stock photos (Pexels, https://www.pexels.com/api/): ON by default but inert until a key is set.
+    # `PEXELS_API_KEY` is free at pexels.com/api (an instant key for any Pexels account). A stock photo is
+    # downloaded to our own image store, costs no AI picture and no credits, and keeps the photographer's
+    # name and link. At most this many per edit (Pexels allows 200 requests an hour by default).
+    SITE_STOCK_PHOTOS_ENABLED: bool = True
+    PEXELS_API_KEY: str | None = None
+    SITE_STOCK_PHOTOS_MAX_PER_EDIT: int = 6
     # Customer uploads into a project (stream S4): one file's size and how many a project may keep.
     SITE_UPLOAD_MAX_MB: int = 10
     SITE_UPLOAD_MAX_PER_PROJECT: int = 100

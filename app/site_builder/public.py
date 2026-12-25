@@ -19,10 +19,11 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.models.api_key import APIKey
-from app.db.models.site import Site, SiteStatus, SiteVersion
+from app.db.models.site import Site, SiteAsset, SiteStatus, SiteVersion
 from app.db.models.tenant import Tenant, TenantStatus
 from app.core.config import settings
 from app.site_builder import brands, lapse
@@ -174,7 +175,7 @@ def build(
     # pinned to at publish; a draft preview uses the runtime the image ships today.
     is_bundle = live and shown.bundle is not None
     spec = _servable_spec(shown, site) if live and not is_bundle else None
-    bundle = shown.bundle if is_bundle else None
+    bundle = resolve_slot_urls(db, site, shown.bundle) if is_bundle else None
     parts_hash = (
         (
             shown.parts_hash
@@ -212,6 +213,51 @@ def build(
     }
     payload["etag"] = _etag(payload)
     return payload
+
+
+def resolve_slot_urls(db: Session, site: Site, bundle: dict[str, Any]) -> dict[str, Any]:
+    """The bundle as the renderer reads it: a picture slot's `ref` is the picture's address, not our asset id.
+
+    A slot filled from the editor, a build or an edit stores the id of its `site_assets` row (so the owner's
+    pictures stay ours to manage), but the renderer draws `source.ref` of an `upload` or `generated` slot as
+    the image URL and shows designed fallback art for anything that is not an https Cloudinary address. This
+    swaps each id for the asset's URL on the way out (a copy: the stored version is never changed). A slot
+    whose asset is gone, or whose ref is already an address, is left as it is."""
+    assets = bundle.get("assets")
+    if not isinstance(assets, list):
+        return bundle
+    wanted: dict[UUID, None] = {}
+    for slot in assets:
+        source = slot.get("source") if isinstance(slot, dict) else None
+        if isinstance(source, dict) and source.get("kind") in ("upload", "generated"):
+            try:
+                wanted[UUID(str(source.get("ref")))] = None
+            except ValueError:
+                continue
+    if not wanted:
+        return bundle
+    urls = {
+        row.id: row.url
+        for row in db.execute(
+            select(SiteAsset.id, SiteAsset.url).where(
+                SiteAsset.id.in_(list(wanted)),
+                SiteAsset.site_id == site.id,
+                SiteAsset.tenant_id == site.tenant_id,
+            )
+        ).all()
+    }
+    resolved = []
+    for slot in assets:
+        source = slot.get("source") if isinstance(slot, dict) else None
+        if isinstance(source, dict) and source.get("kind") in ("upload", "generated"):
+            try:
+                url = urls.get(UUID(str(source.get("ref"))))
+            except ValueError:
+                url = None
+            if url:
+                slot = {**slot, "source": {**source, "ref": url}}
+        resolved.append(slot)
+    return {**bundle, "assets": resolved}
 
 
 def hosts_body(db: Session, site: Site) -> dict[str, Any]:

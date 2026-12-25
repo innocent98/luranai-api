@@ -916,7 +916,11 @@ def test_slots_list_the_markers_of_the_head(pg_client, built):
         "ListEnvelope[SlotOut]",
     )
     assert body["data"] == [
-        {"slot": "hero", "alt": "", "source": {"kind": "none", "ref": None, "url": None}}
+        {
+            "slot": "hero",
+            "alt": "",
+            "source": {"kind": "none", "ref": None, "url": None, "origin": None, "credit": None},
+        }
     ]
 
 
@@ -987,12 +991,46 @@ def test_setting_a_slot_writes_a_new_head(pg_client, db_session, built, fake_clo
     assert out["slot"] == {
         "slot": "hero",
         "alt": "Fresh loaves",
-        "source": {"kind": "upload", "ref": up["id"], "url": up["url"]},
+        "source": {
+            "kind": "upload",
+            "ref": up["id"],
+            "url": up["url"],
+            "origin": "upload",
+            "credit": None,
+        },
     }
     listed = pg_client.get(f"{P}/{data['site_id']}/slots", headers=headers).json()["data"]
     assert listed[0]["source"]["url"] == up["url"]
     versions = pg_client.get(f"{P}/{data['site_id']}/versions", headers=headers).json()["data"]
     assert versions[0]["source"] == "direct" and versions[0]["parent_version_id"] == str(head.id)
+
+
+def test_a_stock_photo_slot_shows_its_origin_and_credit(pg_client, db_session, built):
+    """A stock photo is an `upload` in the bundle; the slot list says where it really came from."""
+    from app.db.models.site import AssetSource, SiteAsset
+
+    data, _head, headers, tenant = built
+    credit = {
+        "provider": "pexels",
+        "photographer": "Ada Lens",
+        "photographer_url": "https://www.pexels.com/@ada-lens",
+        "page_url": "https://www.pexels.com/photo/1/",
+    }
+    asset = SiteAsset(
+        site_id=data["site_id"],
+        tenant_id=tenant.id,
+        source=AssetSource.STOCK,
+        url="https://res.cloudinary.com/example/image/upload/stock.jpg",
+        credit=credit,
+    )
+    db_session.add(asset)
+    db_session.commit()
+    r = put_slot(pg_client, headers, data["site_id"], kind="upload", ref=str(asset.id))
+    assert r.status_code == 200, r.text
+    source = check(r.json(), "Envelope[SlotSet]")["data"]["slot"]["source"]
+    assert source["kind"] == "upload" and source["origin"] == "stock" and source["credit"] == credit
+    listed = pg_client.get(f"{P}/{data['site_id']}/slots", headers=headers).json()["data"]
+    assert listed[0]["source"]["origin"] == "stock"
 
 
 def test_slot_refs_are_checked_against_the_tenant(pg_client, db_session, built, fake_cloudinary):
@@ -1085,6 +1123,8 @@ def test_an_offering_photo_fills_a_slot(pg_client, db_session, built):
         "kind": "offering",
         "ref": str(offering.id),
         "url": "https://x/cake.jpg",
+        "origin": "offering",
+        "credit": None,
     }
     r = put_slot(pg_client, headers, data["site_id"], kind="offering", ref=str(bare.id))
     assert r.status_code == 422 and r.json()["code"] == "offering_has_no_image"

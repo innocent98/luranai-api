@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from typing import Any
 from uuid import UUID
 
-from app.site_builder.bundle.model import Bundle, Patch
+from app.site_builder.bundle.model import Bundle, Patch, SlotNone
 from app.site_builder.bundle.patch import PatchError, apply_patch
 from app.site_builder.bundle.scan import Finding, scan_bundle
 from app.site_builder.engine.directives import (
@@ -26,9 +26,11 @@ from app.site_builder.engine.directives import (
     Problem,
     build_patch,
     drop_known_slots,
+    keep_filled_slots,
     ops_from_blocks,
     parse_directives,
     reply_text,
+    stock_requests,
 )
 from app.site_builder.engine.grounding import find_ungrounded_claims
 from app.site_builder.engine.types import (
@@ -156,6 +158,7 @@ class Applied:
     problems: list[Problem]
     findings: list[Finding] = field(default_factory=list)
     blocks: list[Block] = field(default_factory=list)
+    stock: dict[str, str] = field(default_factory=dict)  # slot id -> stock photo search words
 
     @property
     def changed(self) -> bool:
@@ -180,7 +183,14 @@ def apply_answer_ops(
     if ended_required and not parser.ended:
         return Applied(None, None, reply, [Problem("cut_off", "the answer has no @@end line")])
     known = {slot.slot for slot in bundle.assets}
+    filled = {
+        s.slot: s.source.model_dump(mode="json")
+        for s in bundle.assets
+        if not isinstance(s.source, SlotNone)
+    }
     ops, problems = ops_from_blocks(parser.blocks)
+    ops = keep_filled_slots(ops, filled)
+    stock = stock_requests(parser.blocks)
     if problems:
         return Applied(None, None, reply, problems, blocks=parser.blocks)
     if not ops:
@@ -199,7 +209,7 @@ def apply_answer_ops(
             findings=list(exc.findings),
             blocks=parser.blocks,
         )
-    return Applied(patched, patch, reply, [], blocks=parser.blocks)
+    return Applied(patched, patch, reply, [], blocks=parser.blocks, stock=stock)
 
 
 def conversation_for_repair(

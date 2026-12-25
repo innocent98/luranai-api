@@ -49,9 +49,29 @@ from app.utils.cloudinary_client import cloudinary_manager
 DEFAULT_MODEL = "gpt-image-2.6-flare"  # gpt-image-1 was shut down on 2026-10-23
 IMAGE_FAILED = "image_failed"
 IMAGE_REFUSED = "image_refused"
+# Why the provider said no, told apart so a failure on staging names its cause (the job row's
+# `error_code`, the log line and the build/edit reply) instead of one generic "failed".
+IMAGE_NOT_CONFIGURED = "image_not_configured"  # no usable key on this server
+IMAGE_AUTH = "image_auth"  # 401: the key is wrong or revoked
+IMAGE_ORG_UNVERIFIED = (
+    "image_org_unverified"  # 403: the OpenAI organisation is not verified for image models
+)
+IMAGE_MODEL = "image_model_unavailable"  # 404: the model name does not exist for this key
+IMAGE_BAD_REQUEST = "image_bad_request"  # 400 that is not a content refusal (size, quality, format)
+IMAGE_QUOTA = "image_quota"  # 429 insufficient_quota / billing limit reached
+IMAGE_RATE_LIMITED = "image_rate_limited"  # 429 too many requests
+IMAGE_TIMEOUT = "image_timeout"
 PUBLIC_MESSAGES = {
     IMAGE_FAILED: "The picture could not be made. Please try again.",
     IMAGE_REFUSED: "That picture could not be made. Try describing it differently.",
+    IMAGE_NOT_CONFIGURED: "AI pictures are not set up on our side yet. Upload your own picture for now.",
+    IMAGE_AUTH: "AI pictures are not available right now (our picture service key was refused). Upload your own picture for now.",
+    IMAGE_ORG_UNVERIFIED: "AI pictures are not available yet (our picture service account still has to be approved). Upload your own picture for now.",
+    IMAGE_MODEL: "AI pictures are not available right now (the picture model is not available). Upload your own picture for now.",
+    IMAGE_BAD_REQUEST: "AI pictures are not available right now (our picture settings were refused). Upload your own picture for now.",
+    IMAGE_QUOTA: "AI pictures are paused on our side (the picture service account is out of balance). Upload your own picture for now.",
+    IMAGE_RATE_LIMITED: "The picture service is busy. Please try again in a few minutes.",
+    IMAGE_TIMEOUT: "The picture took too long to make. Please try again.",
     "upload_failed": "The picture was made but could not be saved. Please try again.",
     "internal_error": "Something went wrong on our side. Please try again.",
 }
@@ -60,9 +80,12 @@ PUBLIC_MESSAGES = {
 class ImageError(Exception):
     """A picture the provider could not or would not make; `code` is a PUBLIC_MESSAGES key."""
 
-    def __init__(self, code: str = IMAGE_FAILED) -> None:
+    def __init__(self, code: str = IMAGE_FAILED, detail: str = "") -> None:
         super().__init__(code)
         self.code = code
+        # What the provider said, for our logs and the ledger row only (a status and its error code, never
+        # the prompt): it is never shown to the customer.
+        self.detail = detail
 
 
 @dataclass(frozen=True)
@@ -110,12 +133,45 @@ class OpenAIImageClient:
             )
         except ImageError:
             raise
-        except openai.BadRequestError as exc:  # the provider's content policy said no
-            logger.warning("image prompt refused: {}", type(exc).__name__)
-            raise ImageError(IMAGE_REFUSED) from exc
         except Exception as exc:  # noqa: BLE001 - never leak provider text to the customer
-            logger.error("image generation failed: {}", type(exc).__name__)
-            raise ImageError(IMAGE_FAILED) from exc
+            error = classify_openai_error(exc)
+            logger.error(
+                "image generation failed: {} -> {} ({})",
+                type(exc).__name__,
+                error.code,
+                error.detail,
+            )
+            raise error from exc
+
+
+def classify_openai_error(exc: Exception) -> ImageError:
+    """The `ImageError` for what OpenAI's SDK raised: the code names the cause, the detail is the HTTP
+    status and the provider's own error code (`organization_must_be_verified`, `model_not_found`, ...).
+    """
+    status = getattr(exc, "status_code", None)
+    body = getattr(exc, "body", None)
+    inner = body.get("error", body) if isinstance(body, dict) else {}
+    provider_code = str((inner or {}).get("code") or (inner or {}).get("type") or "")
+    text = str((inner or {}).get("message") or "").lower()
+    detail = f"{type(exc).__name__} http={status} code={provider_code or '-'}"[:200]
+    name = type(exc).__name__
+    if name in ("APITimeoutError", "Timeout"):
+        return ImageError(IMAGE_TIMEOUT, detail)
+    if name == "AuthenticationError" or status == 401:
+        return ImageError(IMAGE_AUTH, detail)
+    if status == 403 or "verif" in text:
+        return ImageError(IMAGE_ORG_UNVERIFIED, detail)
+    if status == 404 or provider_code == "model_not_found":
+        return ImageError(IMAGE_MODEL, detail)
+    if status == 429:
+        quota = provider_code in ("insufficient_quota", "billing_hard_limit_reached")
+        return ImageError(IMAGE_QUOTA if quota else IMAGE_RATE_LIMITED, detail)
+    if status == 400:
+        refused = provider_code in ("content_policy_violation", "moderation_blocked") or (
+            "safety" in text or "policy" in text
+        )
+        return ImageError(IMAGE_REFUSED if refused else IMAGE_BAD_REQUEST, detail)
+    return ImageError(IMAGE_FAILED, detail)
 
 
 _client: ImageClient | None = None
@@ -125,7 +181,9 @@ def get_image_client() -> ImageClient:
     global _client
     if _client is None:
         if settings.SITE_AI_IMAGE_PROVIDER != "openai":
-            raise ImageError(IMAGE_FAILED)
+            raise ImageError(IMAGE_NOT_CONFIGURED, f"provider={settings.SITE_AI_IMAGE_PROVIDER}")
+        if not (settings.OPENAI_API_KEY or "").strip():
+            raise ImageError(IMAGE_NOT_CONFIGURED, "no OPENAI_API_KEY")
         _client = OpenAIImageClient()
     return _client
 

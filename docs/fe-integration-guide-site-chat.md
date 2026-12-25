@@ -2155,11 +2155,181 @@ drawn by the renderer as **designed gradient artwork**, not a grey box. The QA g
 4. **A Free plan paints nothing.** `ai_images.limit` is `0`: no cost line, no button, only upload and "From my offerings".
 5. **People slots stay empty on purpose.** Say "Add a real photo" there, not "Make one for me" failed.
 
+**Since Q8** edits paint too, a refused or failed picture is named in `pictures` on the job status, and stock photos exist: see "Edits paint pictures, free stock photos, visible failures (Q8)" below.
+
 **Error shapes** are unchanged: a picture request still answers `403 ai_images_disabled`, `403 ai_image_limit_reached`,
 `403 feature_not_in_plan` or `402 credits_exhausted` (captures `38` to `40`). A build never fails because of its pictures.
 
 **Not exercised live:** the real OpenAI call (model `gpt-image-2.6-flare`, 1536x1024, medium) and Cloudinary storage (the
 `url` in the captures is a fake of the right shape); a build that runs out of time budget before the pictures (unit-tested).
+
+## Edits paint pictures, free stock photos, visible failures (Q8)
+
+*verified live (stand-in model, picture provider, stock service and storage; the real OpenAI and Pexels calls were not exercised).*
+Captures: `docs/fe-integration-captures/site-chat-pictures-edit-stock/` (`01` to `14`), written by
+`tests/site_builder/capture_site_pictures_edit_stock.py`.
+
+**What it is, in the owner's terms.** Before, only the first build painted pictures; asking the chat for images later left empty
+spaces and an assistant that promised pictures it could not make. Now an **edit** also paints the empty picture spaces it added
+or re-described (or every empty space when the owner's message is about pictures), within the plan's pictures and credits, never
+over the owner's own photo and never a person (team, founder, avatar, testimonial, logo). The owner can also ask for **free stock
+photos** (Pexels): they cost no AI picture and no credits. The assistant's reply now says truthfully what was made, what was
+left and why. There is **no new endpoint and no new event**: the sentences arrive as ordinary `message_delta` events (capture `05`).
+
+**What the FE sees (all additive).**
+
+| Where | What changes |
+|---|---|
+| `GET /jobs/{id}/status` (`JobOut`) | **new `pictures`** object, or `null` when the job tried no picture (captures `03`, `06`, `09`, `13`) |
+| `GET /projects/{id}/slots`, `PUT .../slots/{slot}` | `source` gains **`origin`** (`upload`, `generated`, `stock`, `offering`, or `null` while empty) and **`credit`** (the photographer, only for `stock`) (capture `10`) |
+| `message_delta` text of a build or edit | ends with a short picture note when pictures were tried (captures `02`, `05`, `08`, `12`) |
+
+**`pictures` (job status).** Copied from capture `03` (a provider refusal on an edit; the edit still saved):
+
+```json
+{
+  "data": {
+    "id": "<job id 1>",
+    "kind": "edit",
+    "status": "succeeded",
+    "site_id": "<site id>",
+    "thread_id": "<thread id>",
+    "result_version_id": "<uuid>",
+    "result_version_no": 2,
+    "error": null,
+    "duration_ms": 134,
+    "pictures": {
+      "stock": [],
+      "failed": [
+        {
+          "code": "image_org_unverified",
+          "slot": "work-one",
+          "message": "our picture service account still has to be approved"
+        },
+        {
+          "code": "image_org_unverified",
+          "slot": "work-two",
+          "message": "our picture service account still has to be approved"
+        },
+        {
+          "code": "image_org_unverified",
+          "slot": "work-three",
+          "message": "our picture service account still has to be approved"
+        },
+        {
+          "code": "image_org_unverified",
+          "slot": "work-four",
+          "message": "our picture service account still has to be approved"
+        }
+      ],
+      "notice": false,
+      "reason": "provider_failed",
+      "generated": [],
+      "not_tried": 0,
+      "stock_available": true,
+      "left_empty_for_people": []
+    },
+    "poll_after_ms": null,
+    "created_at": "2026-12-25T08:22:48.838434+00:00",
+    "started_at": "2026-12-25T08:22:50.052936+00:00",
+    "finished_at": "2026-12-25T08:22:50.187517+00:00"
+  }
+}
+```
+
+* `generated` / `stock`: slots filled by this job. `failed`: one entry per slot a picture was not made or not added, with a stable `code`
+  (`image_org_unverified`, `image_auth`, `image_model_unavailable`, `image_bad_request`, `image_quota`, `image_rate_limited`,
+  `image_timeout`, `image_refused`, `image_not_configured`, `image_failed`, `upload_failed`, `no_results`, `rate_limited`,
+  `provider_auth`, `provider_error`, `owner_photo`) and a plain `message` fit for a tooltip. `left_empty_for_people`: slots left empty
+  on purpose. `not_tried`: empty slots over the per-job cap. `reason`: why nothing was tried (`plan_has_no_pictures`, `plan_pictures`,
+  `credits`, `disabled`, `no_slots`, `stock_asked`, `provider_failed`, ...). `stock_available`: false when no Pexels key is set up.
+  `notice`: true on the one job that carried the stand-in note.
+* **Show it, do not hide it.** When `failed` is not empty, show the `message` near the reply (a small "Pictures: ... " line) and keep
+  "Make one for me" and "Upload" on those slots. A failed picture costs nothing.
+
+**Stock photos and origin.** A stock photo is stored as an `upload` in the bundle (the bundle contract has no `stock` kind), so
+**`source.kind` is `upload` for it: read `source.origin`** to tell it from the owner's own upload. Copied from capture `10`:
+
+```json
+{
+  "slot": "work-one",
+  "alt": "A studio desk",
+  "source": {
+    "kind": "upload",
+    "ref": "<uuid>",
+    "url": "https://res.cloudinary.com/example/image/upload/v1/luran/sites/stock-5.jpg",
+    "origin": "stock",
+    "credit": {
+      "page_url": "https://www.pexels.com/photo/1/",
+      "provider": "pexels",
+      "photographer": "Ada Lens",
+      "photographer_url": "https://www.pexels.com/@ada-lens"
+    }
+  }
+}
+```
+
+* **UX instruction (one notice for the whole site).** At publish time, if any slot has `origin` `generated` or `stock`, show ONE
+  notice: "Some pictures are AI-made or free stock photos. Replace them with your own before publishing if visitors should see your
+  real photos." Do not repeat it per picture. For a stock photo show "Photo by {credit.photographer} on Pexels" as a link to
+  `credit.photographer_url` (Pexels asks that photographers are credited when possible) wherever you show the picture in the editor.
+* The assistant says the stand-in note itself **once per site** (the first time pictures or stock photos are added); do not add your
+  own per-message warning.
+
+**Without a Pexels key** (capture `13`; the reply says "Free stock photos are not set up yet: they need a Pexels key that the Luran
+team has to add. I can make AI pictures instead, or you can upload your own photos."): no AI picture is spent on that request.
+
+```json
+{
+  "data": {
+    "id": "<job id 4>",
+    "kind": "edit",
+    "status": "succeeded",
+    "site_id": "<site id>",
+    "thread_id": "<thread id>",
+    "result_version_id": "<uuid>",
+    "result_version_no": 5,
+    "error": null,
+    "duration_ms": 102,
+    "pictures": {
+      "stock": [],
+      "failed": [],
+      "notice": false,
+      "reason": "stock_asked",
+      "generated": [],
+      "not_tried": 0,
+      "stock_available": false,
+      "left_empty_for_people": []
+    },
+    "poll_after_ms": null,
+    "created_at": "2026-12-25T08:22:48.838434+00:00",
+    "started_at": "2026-12-25T08:22:51.186757+00:00",
+    "finished_at": "2026-12-25T08:22:51.289222+00:00"
+  }
+}
+```
+
+**What the renderer receives (not an FE concern, recorded because it was a bug).** A filled slot stores the asset id in `source.ref`,
+but the renderer reads `source.ref` as the picture address. The public bundle now carries the **address** (capture `11`), so pictures
+show on the preview and the published site. `GET .../slots` still returns the id in `ref` and the address in `url`.
+
+```json
+{
+  "alt": "A studio desk",
+  "slot": "work-one",
+  "source": {
+    "ref": "https://res.cloudinary.com/example/image/upload/v1/luran/sites/stock-5.jpg",
+    "kind": "upload"
+  }
+}
+```
+
+**Limits.** An edit paints at most 4 pictures (`SITE_AI_EDIT_IMAGES_MAX`) and adds at most 6 stock photos. A request that asks for
+free stock photos spends no AI picture, even when stock is not set up.
+
+**Not exercised live:** a real OpenAI image call (model, size, organisation verification) and a real Pexels search and download; the
+shapes of both come from their documentation. The public bundle in capture `11` was produced by calling the same function the
+public endpoint uses, not over HTTP.
 
 ## 11. Verification table
 
@@ -2181,6 +2351,7 @@ live capture; the basis is given. Re-run the script (see its docstring) to re-de
 | Slots, uploads, set slot (`29` to `36`, `49`) | **LIVE (stand-in)** | real validation and tenant checks; **Cloudinary is stubbed** (the `url` is shaped like a real one and never fetched). The offering success path and cross-tenant refs are unit-tested only |
 | AI pictures (`24`, `37` to `40`) | **LIVE (stand-in)**, on by default | real job, ledger, cap and credit gate; the **picture model and Cloudinary are stubbed**. The OpenAI client has never run against the real service |
 | Builds paint pictures (`site-chat-pictures-on/01` to `10`) | **LIVE (stand-in)** | real API, real job sink, real engine runner and credits ledger; scripted model, fake picture provider and storage. Not exercised: the real OpenAI call, a build short of time, two builds of one tenant racing for the last pictures (unit-tested) |
+| Edits paint pictures, stock photos, `pictures` detail, slot `origin`/`credit` (`site-chat-pictures-edit-stock/01` to `14`) | **LIVE (stand-in)** | real API, job sink, engine runner, ledger and Postgres; scripted model, fake picture provider, fake Pexels client, fake storage. Not exercised: real OpenAI image calls, real Pexels calls, `public` bundle over HTTP (capture `11` calls the same function directly) |
 | Credits (`41`, `42`) | **LIVE** | `spent` is measured from the jobs' recorded cost; the scripted engine records a flat 2 credits per job, so the numbers are not what a real build costs |
 | Plan numbers (credits, pictures per month) | the owner's (2026-12-23); **can change**: read them from the API, never hard-code | `app/services/plan_catalog.py`, migration `sb29_site_plan_allowances` |
 | Publish with the quality check (`55` to `61`) | **LIVE (stand-in worker)** | the real route, gate client, signing, mapping and tenant check; **the QA worker is a local stub** serving the luran-sites worker's own reports for bundle sites with a deliberate defect (a CSP violation, an overflow, an unfilled picture spot). **Not exercised: the real worker rendering the real renderer's draft through our signed preview link** (a luran-sites run on the QA VM), and a finding the worker has never produced |

@@ -1,0 +1,48 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public/sites/by-host (the body the renderer reads; the function was called directly)"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "bundle": {
+        "assets": [
+          {
+            "alt": "A studio desk",
+            "slot": "work-one",
+            "source": {
+              "ref": "https://res.cloudinary.com/example/image/upload/v1/luran/sites/stock-5.jpg",
+              "kind": "upload"
+            }
+          },
+          {
+            "alt": "Screenshot of Paylink API",
+            "slot": "work-two",
+            "source": {
+              "ref": "https://res.cloudinary.com/example/image/upload/v1/luran/sites/generated-2.jpg",
+              "kind": "generated"
+            }
+          },
+          {
+            "alt": "Screenshot of Trail Notes",
+            "slot": "work-three",
+            "source": {
+              "ref": "https://res.cloudinary.com/example/image/upload/v1/luran/sites/generated-3.jpg",
+              "kind": "generated"
+            }
+          },
+          {
+            "alt": "Screenshot of Deploy Helper",
+            "slot": "work-four",
+            "source": {
+              "ref": "https://res.cloudinary.com/example/image/upload/v1/luran/sites/generated-4.jpg",
+              "kind": "generated"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "note": "The renderer receives picture ADDRESSES in `source.ref`; the stored bundle (and `GET .../slots`) keep the asset id."
+}

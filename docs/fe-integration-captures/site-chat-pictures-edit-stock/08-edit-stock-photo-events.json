@@ -1,0 +1,48 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/jobs/<id>/events"
+  },
+  "response": {
+    "status": 200,
+    "body": [
+      {
+        "event": "message_delta",
+        "data": {
+          "type": "message_delta",
+          "text": "Swapped in a stock photo.\n\n"
+        }
+      },
+      {
+        "event": "message_delta",
+        "data": {
+          "type": "message_delta",
+          "text": "I added 1 free stock photo from Pexels (work one); the photographers are credited."
+        }
+      },
+      {
+        "event": "version_saved",
+        "data": {
+          "type": "version_saved",
+          "version_id": "<uuid>",
+          "number": 4
+        }
+      },
+      {
+        "event": "credits",
+        "data": {
+          "type": "credits",
+          "spent": 79,
+          "remaining": 1421
+        }
+      },
+      {
+        "event": "done",
+        "data": {
+          "type": "done"
+        }
+      }
+    ]
+  },
+  "note": "STAND-IN: the language model is a scripted answer; the picture provider, the stock photo service and Cloudinary are fakes (the real OpenAI and Pexels calls were not exercised). Everything else is the real app. A free stock photo replaced the AI picture in `work-one`: `kind` stays `upload` in the bundle, `origin` is `stock` and `credit` names the photographer. No credits, no picture allowance."
+}

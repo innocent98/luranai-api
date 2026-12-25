@@ -1,0 +1,62 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/projects/<id>/slots"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "slot": "work-one",
+          "alt": "A studio desk",
+          "source": {
+            "kind": "upload",
+            "ref": "<uuid>",
+            "url": "https://res.cloudinary.com/example/image/upload/v1/luran/sites/stock-5.jpg",
+            "origin": "stock",
+            "credit": {
+              "page_url": "https://www.pexels.com/photo/1/",
+              "provider": "pexels",
+              "photographer": "Ada Lens",
+              "photographer_url": "https://www.pexels.com/@ada-lens"
+            }
+          }
+        },
+        {
+          "slot": "work-two",
+          "alt": "A camera on a table",
+          "source": {
+            "kind": "generated",
+            "ref": "<uuid>",
+            "url": "https://res.cloudinary.com/example/image/upload/v1/luran/sites/generated-2.jpg",
+            "origin": "generated",
+            "credit": null
+          }
+        },
+        {
+          "slot": "work-three",
+          "alt": "Screenshot of Trail Notes",
+          "source": {
+            "kind": "generated",
+            "ref": "<uuid>",
+            "url": "https://res.cloudinary.com/example/image/upload/v1/luran/sites/generated-3.jpg",
+            "origin": "generated",
+            "credit": null
+          }
+        },
+        {
+          "slot": "work-four",
+          "alt": "Screenshot of Deploy Helper",
+          "source": {
+            "kind": "generated",
+            "ref": "<uuid>",
+            "url": "https://res.cloudinary.com/example/image/upload/v1/luran/sites/generated-4.jpg",
+            "origin": "generated",
+            "credit": null
+          }
+        }
+      ]
+    }
+  }
+}

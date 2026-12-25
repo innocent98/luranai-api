@@ -777,6 +777,18 @@
             "title": "Kind",
             "type": "string"
           },
+          "pictures": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PicturesDetail"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "What the picture step of a build or edit did (null for other jobs and for jobs that did not try any picture)."
+          },
           "poll_after_ms": {
             "anyOf": [
               {
@@ -1144,6 +1156,103 @@
           "title"
         ],
         "title": "PageRef",
+        "type": "object"
+      },
+      "PictureFailure": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "description": "e.g. image_org_unverified, image_model_unavailable, no_results",
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "slot": {
+            "title": "Slot",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slot",
+          "code",
+          "message"
+        ],
+        "title": "PictureFailure",
+        "type": "object"
+      },
+      "PicturesDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "failed": {
+            "items": {
+              "$ref": "#/components/schemas/PictureFailure"
+            },
+            "title": "Failed",
+            "type": "array"
+          },
+          "generated": {
+            "description": "Slots filled with an AI picture",
+            "items": {
+              "type": "string"
+            },
+            "title": "Generated",
+            "type": "array"
+          },
+          "left_empty_for_people": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Left Empty For People",
+            "type": "array"
+          },
+          "not_tried": {
+            "title": "Not Tried",
+            "type": "integer"
+          },
+          "notice": {
+            "description": "True once per site: the stand-in notice was added to the reply",
+            "title": "Notice",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Why nothing was tried, when nothing was",
+            "title": "Reason"
+          },
+          "stock": {
+            "description": "Slots filled with a free stock photo",
+            "items": {
+              "type": "string"
+            },
+            "title": "Stock",
+            "type": "array"
+          },
+          "stock_available": {
+            "title": "Stock Available",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "generated",
+          "stock",
+          "failed",
+          "left_empty_for_people",
+          "not_tried",
+          "stock_available",
+          "notice"
+        ],
+        "title": "PicturesDetail",
         "type": "object"
       },
       "PlanLapse": {
@@ -2081,6 +2190,18 @@
       "SlotSource": {
         "additionalProperties": false,
         "properties": {
+          "credit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StockCredit"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The photographer's credit of a stock photo; null for every other origin."
+          },
           "kind": {
             "enum": [
               "none",
@@ -2090,6 +2211,25 @@
             ],
             "title": "Kind",
             "type": "string"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "enum": [
+                  "upload",
+                  "generated",
+                  "stock",
+                  "offering"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Where the picture really came from (a stock photo has `kind` upload); null while `kind` is none.",
+            "title": "Origin"
           },
           "ref": {
             "anyOf": [
@@ -2121,6 +2261,35 @@
           "ref"
         ],
         "title": "SlotSource",
+        "type": "object"
+      },
+      "StockCredit": {
+        "additionalProperties": false,
+        "properties": {
+          "page_url": {
+            "title": "Page Url",
+            "type": "string"
+          },
+          "photographer": {
+            "title": "Photographer",
+            "type": "string"
+          },
+          "photographer_url": {
+            "title": "Photographer Url",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "photographer",
+          "photographer_url",
+          "page_url"
+        ],
+        "title": "StockCredit",
         "type": "object"
       },
       "ThreadOut": {
