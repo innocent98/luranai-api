@@ -770,7 +770,7 @@ SOP: `docs/sop/site-builder-naming-checkout.md`. FE guide: `docs/fe-integration-
 - [ ] Not exercised: a real Paystack refusal (MockTransport only), the model choosing `address` in a generated form, the renderer deployed against the new API
 - [ ] Follow-ups: (CSV phone numbers fixed, see the Q7 section below); `order_too_small` once Paystack's per-currency minimum is known
 
-## Site Builder, change the web address at any time, old address redirects (stream Q12) — BUILT 2026-12-25, PRs open (backend `feature/site-address-rename` to `develop`, luran-sites [#35](https://github.com/innocent98/luran-sites/pull/35) to `main`, dashboard `feature/site-address-edit` to `staging`), NOT merged
+## Site Builder, change the web address at any time, old address redirects (stream Q12) — BUILT 2026-12-25, PRs open (backend `feature/site-address-rename` to `develop`, luran-sites [#35](https://github.com/innocent98/luran-sites/pull/35) to `main`, dashboard [luran-dashboard#191](https://github.com/innocent98/luran-dashboard/pull/191) `feature/site-address-edit` to `staging`; backend [#336](https://github.com/innocent98/luranai-api/pull/336)), NOT merged
 
 SOP: `docs/sop/site-builder-address-rename.md`. FE guide: `docs/fe-integration-guide-site-address-rename.md`; captures `docs/fe-integration-captures/site-address-rename/`. Migration `sb32_site_address_alias`.
 
@@ -780,7 +780,9 @@ SOP: `docs/sop/site-builder-address-rename.md`. FE guide: `docs/fe-integration-g
 - [x] By-host answers an old host with `host` = old, `primaryHost` = new (renderer's existing `308`); purge of old and new host on rename, release and later publishes; served spec carries the current slug
 - [x] Delete and account purge turn live aliases into bounded holds; completeness guard seeds both tables
 - [x] Renderer: `308` carries `Cache-Control: public, max-age=60` (luran-sites#35)
-- [x] Tests (40 new), migration test (upgrade, downgrade, idempotent over a model-built DB), live run against the real API and renderer, real captures
+- [x] Security review fixes: a reported or suspended site never frees an address (one predicate `slugs.address_locked`: rename, release, cap eviction, expired aliases, delete); a live rename passes the publish brand gate
+- [x] Dashboard: editor always editable, confirm for a public site, new address with Copy/Open, old-address list with Stop forwarding, exact errors (SOP `docs/sop/site_address_edit.md` in the dashboard repo)
+- [x] Tests (50+ new), migration test (upgrade, downgrade, idempotent over a model-built DB), live run against the real API and renderer, real captures
 - [ ] CI green on all three heads, merged by the lead; Adebayo deploys the renderer to staging after the luran-sites merge (command in the SOP)
 - [ ] Not exercised live: the new cache header, the Redis purge queue, expiry after 90 days
 - [ ] Follow-ups: redirect an unpublished site's old address; cron to delete expired alias rows; email the owner on an address change; admin view of the ledger
