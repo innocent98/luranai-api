@@ -400,6 +400,8 @@ def test_the_delivery_address_is_a_field_the_form_accepts_stores_and_exports_saf
     export = pg_client.get(f"{URL}/{site['id']}/collections/order/export", headers=headers)
     assert "'=HYPERLINK" in export.text
     assert "\n=HYPERLINK" not in export.text and ",=HYPERLINK" not in export.text
+    # ...but a phone number is not mangled: `+234...` is exported as typed, not as `'+234...`
+    assert "+2348012345679" in export.text and "'+234" not in export.text
 
 
 def test_a_delivery_address_over_the_box_length_is_refused_with_a_field_error(

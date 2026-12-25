@@ -204,6 +204,31 @@ HOSTILE_CELLS = [
     '\n=HYPERLINK("https://evil.test","x")',
     "\u00a0@SUM(1)",
     "\u2003=1+1",
+    # a `+` / `-` that is NOT a plain phone number / plain negative number stays defused
+    "-2+3",
+    "-5-3",
+    "-5 ",
+    "- 5",
+    "-1.2.3",
+    "-5%",
+    "-SUM(A1)",
+    "-cmd|' /C calc'!A0",
+    "+cmd|' /C calc'!A0",
+    "+SUM(1)",
+    "+1+1",
+    "+234+1",
+    "+234|x",
+    "+234!A0",
+    "+234\n=1+1",
+    "+234\t",
+    "+",
+    "+ 234",
+    " +2348012345678",
+    "\t+2348012345678",
+    "+\u0662\u0663\u0664",  # Arabic-Indic digits are not the ASCII digits the exemption allows
+    "+\uff12\uff13\uff14",  # full-width digits likewise
+    "=+2348012345678",
+    "@+2348012345678",
 ]
 CLEAN_CELLS = [
     "Ada Obi",
@@ -215,6 +240,27 @@ CLEAN_CELLS = [
     "\nleading newline only",
     "Ọlá & Sons (Lagos)",
     "",
+    # Unicode look-alikes of the formula characters are not formula leads in any spreadsheet we target
+    "\uff1d1+1",  # full-width =
+    "\uff0b2348012345678",  # full-width +
+    "\u22125",  # minus sign
+    "\uff20SUM(1)",  # full-width @
+    "\u037e=1",  # Greek question mark, which looks like ;
+]
+# A plain phone number or a plain negative number starts with + or - but cannot run: exported as typed.
+PLAIN_NUMBER_CELLS = [
+    "+234 801 234 5678",
+    "+2348012345678",
+    "+234-801-234-5678",
+    "+234 (0) 801 234 5678",
+    "+1 (555) 010-0100",
+    "+44.20.7946.0958",
+    "+1",
+    "-5",
+    "-0",
+    "-12.50",
+    "-1000000",
+    "-0.001",
 ]
 
 
@@ -227,6 +273,20 @@ def test_a_hostile_cell_is_defused_with_a_leading_apostrophe(cell):
 @pytest.mark.parametrize("cell", CLEAN_CELLS)
 def test_a_clean_cell_is_exported_as_typed(cell):
     assert _csv_cell(cell) == cell
+
+
+@pytest.mark.parametrize("cell", PLAIN_NUMBER_CELLS)
+def test_a_plain_phone_or_negative_number_is_not_mangled(cell):
+    assert _csv_cell(cell) == cell
+
+
+@pytest.mark.parametrize("cell", PLAIN_NUMBER_CELLS)
+def test_a_plain_number_is_not_mangled_in_a_written_csv_but_a_hostile_cell_is(cell):
+    """The same cell through a real csv writer and reader: the file holds the number as typed."""
+    out = io.StringIO()
+    csv.writer(out).writerow([_csv_cell(cell), _csv_cell("=1+1"), _csv_cell("-2+3")])
+    [row] = csv.reader(io.StringIO(out.getvalue(), newline=""))
+    assert row == [cell, "'=1+1", "'-2+3"]
 
 
 def test_the_cell_guard_handles_none_and_booleans_without_breaking_them():

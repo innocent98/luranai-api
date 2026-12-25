@@ -750,7 +750,7 @@ SOP: `docs/sop/site-builder-naming-checkout.md`. FE guide: `docs/fe-integration-
 - [x] Real captures from the running app (project creation, address lock, 17 checkout refusals, delivery-address form, inbox, CSV)
 - [ ] CI green on both heads, then merged by the lead; Adebayo deploys the renderer to staging after the luran-sites merge
 - [ ] Not exercised: a real Paystack refusal (MockTransport only), the model choosing `address` in a generated form, the renderer deployed against the new API
-- [ ] Follow-ups: the CSV guard also prefixes `+234...` phone numbers with an apostrophe (#318); a rename-with-redirects for published addresses; `order_too_small` once Paystack's per-currency minimum is known
+- [ ] Follow-ups: (CSV phone numbers fixed, see the Q7 section below); a rename-with-redirects for published addresses; `order_too_small` once Paystack's per-currency minimum is known
 
 ## Backlog / upcoming
 - [ ] Reconcile all earlier modules into this checklist
@@ -1014,6 +1014,14 @@ SOP: `docs/sop/site-worker-renderer-link.md`.
 
 - [x] `docker-compose.prod.yml`: `site_worker` on `default` + the compose-owned `renderer_net` (`<project>_renderer_link`), so every recreate keeps it; link members are exactly `api`, `site_worker`, `renderer` (compose test); rendered config checked with `docker compose config`
 - [x] `scripts/deploy_renderer_staging.sh`: allows, attaches (`--attach-if-exists`) and probes (`--status`, deploy, rollback) the `site_worker -> renderer` path; shellcheck clean; 72 stub-docker and compose tests pass
-- [ ] CI green on the PR (pending at the time of writing)
+- [x] CI green on the PR (#330, Run Tests included, 2026-12-25)
 - [ ] Owner, once, on the VPS: copy `docker-compose.prod.yml` and `scripts/deploy_renderer_staging.sh` together, then `--attach-if-exists` and `--status` (SOP Operate section); expect `ok    site_worker -> renderer ... 200`
 - [ ] luran-sites docs PR: `docs/runbook/renderer-staging.md` and `docs/checklist/luran-sites.md` still name `luran_staging_renderer_net` and a manual re-attach
+
+## Site Builder, CSV export keeps phone numbers intact (Q7-A) — BUILT 2026-12-25 on `fix/csv-phone-numbers` (backend PR into `develop`), PR open, NOT merged
+
+SOP: `docs/sop/site-builder-csv-phone-numbers.md`.
+
+- [x] `_csv_cell` exports a plain `+` phone number (`+234 801 234 5678`) and a plain negative number (`-5`) as typed; `=`, `@`, TAB/CR and `+`/`-` with a formula-like body (`+1+1`, `-2+3`, `+cmd|...`) stay defused; one guard for form and orders exports
+- [x] Table-driven tests: hostile, clean (incl. Unicode look-alikes) and plain-number samples, csv round trip; 65 pure tests run locally
+- [ ] CI green on the PR (pending at the time of writing; DB-backed export tests run there only)
