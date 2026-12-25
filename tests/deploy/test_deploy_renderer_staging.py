@@ -26,7 +26,7 @@ STUB = r"""#!/usr/bin/env bash
 # Records every call; answers like a healthy staging host. STUB_* variables steer the failures.
 echo "docker $*" >> "$STUB_LOG"
 case "$1" in
-  ps) echo "luran_staging_api"; exit 0;;
+  ps) if [ "${STUB_SITE_WORKER_ABSENT:-0}" = 1 ]; then printf 'luran_staging_api\n'; else printf 'luran_staging_api\nluran_staging_site_worker\n'; fi; exit 0;;
   image) exit 0;;
   pull) exit "${STUB_PULL_EXIT:-0}";;
   images) [ -n "${STUB_IMAGES:-}" ] && printf '%b' "$STUB_IMAGES"; exit 0;;
@@ -50,6 +50,7 @@ case "$1" in
       *Config.Image*) [ -n "${STUB_RUNNING_IMAGE:-}" ] && echo "$STUB_RUNNING_IMAGE" || exit 1;;
       *Health.Status*) echo "${STUB_HEALTH:-healthy}";;
       *State.Running*) echo true;;
+      *luran_staging_site_worker*) [ "${STUB_SITE_WORKER_ABSENT:-0}" = 1 ] && exit 1;;
       *) [ "${STUB_RENDERER_ABSENT:-0}" = 1 ] && exit 1;;
     esac; exit 0;;
   exec)
@@ -57,6 +58,7 @@ case "$1" in
       *PREVIEW_KEYCHECK*) cat > /dev/null; echo "${STUB_KEYCHECK:-match}";;
       *PARTS_CHECK*) [ "${STUB_PARTS_OLD_API:-0}" = 1 ] && exit 1; printf 'override=%s\nseen=%s\n' "${STUB_PARTS_OVERRIDE:--}" "${STUB_PARTS_SEEN:-74966c6664c9}";;
       *parts/manifest.json*) echo "${STUB_PARTS_OWN:-74966c6664c9}";;
+      *luran_staging_site_worker*python*) echo "${STUB_WORKER_TO_RENDERER:-200}";;
       *python*) echo "${STUB_API_TO_RENDERER:-200}";;
       *node*) echo "${STUB_RENDERER_TO_API:-404}";;
     esac; exit 0;;
@@ -285,6 +287,7 @@ def test_rollback_redeploys_the_recorded_image_and_nothing_else(tmp_path):
 LINK = "luran_staging_renderer_link"
 OLD = "luran_staging_renderer_net"
 API_ = "luran_staging_api"
+WORKER_ = "luran_staging_site_worker"
 RENDERER_ = "luran_staging_renderer"
 
 
@@ -302,7 +305,7 @@ def test_a_deploy_never_creates_the_network_by_hand_compose_does(tmp_path):
 
 def test_a_deploy_attaches_the_api_only_when_it_is_not_already_on_the_link(tmp_path):
     root, env, log = stack(tmp_path)
-    env["STUB_NET_MEMBERS"] = f"{API_} {RENDERER_}"  # compose put both there
+    env["STUB_NET_MEMBERS"] = f"{API_} {WORKER_} {RENDERER_}"  # compose put all three there
     code, out = run(root, env, IMAGE)
     assert code == 0, out
     assert "network connect" not in log.read_text()
@@ -311,7 +314,10 @@ def test_a_deploy_attaches_the_api_only_when_it_is_not_already_on_the_link(tmp_p
     code, out = run(root2, env2, IMAGE)
     assert code == 0, out
     connects = [c for c in log2.read_text().splitlines() if c.startswith("docker network connect")]
-    assert connects and set(connects) == {f"docker network connect --alias api {LINK} {API_}"}
+    assert f"docker network connect --alias api {LINK} {API_}" in connects
+    assert "docker network connect --alias renderer" not in " ".join(
+        connects
+    )  # it was already there
 
 
 def test_another_container_on_the_renderer_link_stops_the_deploy(tmp_path):
@@ -334,9 +340,74 @@ def test_attach_if_exists_is_a_noop_before_the_link_exists_and_repairs_afterward
     calls = log.read_text()
     assert f"docker network connect --alias api {LINK} {API_}" in calls
     assert f"docker network connect --alias renderer {LINK} {RENDERER_}" in calls
+    assert f"docker network connect {LINK} {WORKER_}" in calls  # the purge sender, no alias
     assert (
         "up -d" not in calls and "network disconnect" not in calls
     )  # never starts or detaches anything
+
+
+def test_the_site_worker_is_attached_to_the_link_when_it_is_off_it(tmp_path):
+    """The container compose created before the file put it on the link, or that someone detached."""
+    root, env, log = stack(tmp_path)
+    env["STUB_NET_MEMBERS"] = f"{API_} {RENDERER_}"
+    code, out = run(root, env, "--attach-if-exists")
+    assert code == 0, out
+    connects = [c for c in log.read_text().splitlines() if c.startswith("docker network connect")]
+    assert connects == [
+        f"docker network connect {LINK} {WORKER_}"
+    ]  # no alias; nothing else touched
+    assert f"attached {WORKER_}" in out and "network disconnect" not in log.read_text()
+
+
+def test_a_site_worker_already_on_the_link_is_left_alone(tmp_path):
+    root, env, log = stack(tmp_path)
+    env["STUB_NET_MEMBERS"] = f"{API_} {WORKER_} {RENDERER_}"
+    code, out = run(root, env, "--attach-if-exists")
+    assert code == 0, out
+    assert "network connect" not in log.read_text()
+    assert f"network {LINK}: {WORKER_} attached" in out
+
+
+def test_a_site_worker_that_does_not_exist_is_skipped_not_created(tmp_path):
+    root, env, log = stack(tmp_path)
+    env["STUB_SITE_WORKER_ABSENT"] = "1"
+    env["STUB_NET_MEMBERS"] = f"{API_} {RENDERER_}"
+    code, out = run(root, env, "--attach-if-exists")
+    assert code == 0, out
+    assert WORKER_ not in " ".join(c for c in log.read_text().splitlines() if "connect" in c)
+    assert "up -d" not in log.read_text() and f"{WORKER_} does not exist; nothing to attach" in out
+
+
+def test_status_proves_the_site_worker_can_reach_the_renderer(tmp_path):
+    root, env, log = stack(tmp_path)
+    code, out = run(root, env, "--status")
+    assert code == 0, out
+    assert "ok    site_worker -> renderer (http://renderer:3000/api/health): 200" in out
+    assert f"docker exec {WORKER_} python" in log.read_text()
+
+
+def test_status_flags_a_site_worker_that_cannot_reach_the_renderer(tmp_path):
+    root, env, _ = stack(tmp_path)
+    env["STUB_WORKER_TO_RENDERER"] = "ERR"
+    code, out = run(root, env, "--status")
+    assert code == 0  # --status only reports
+    assert "FAIL  site_worker -> renderer: ERR" in out and "--attach-if-exists" in out
+    assert "ok    API -> renderer" in out  # the API line is independent
+
+
+def test_a_deploy_fails_the_wiring_check_when_the_site_worker_cannot_reach_the_renderer(tmp_path):
+    root, env, _ = stack(tmp_path)
+    env["STUB_WORKER_TO_RENDERER"] = "ERR"
+    code, out = run(root, env, IMAGE)
+    assert code != 0 and "FAIL  site_worker -> renderer" in out
+
+
+def test_a_stopped_site_worker_is_skipped_by_the_wiring_check_not_failed(tmp_path):
+    root, env, _ = stack(tmp_path)
+    env["STUB_SITE_WORKER_ABSENT"] = "1"
+    code, out = run(root, env, IMAGE)
+    assert code == 0, out
+    assert f"skip  site_worker -> renderer: {WORKER_} is not running" in out
 
 
 def test_a_renderer_that_is_not_deployed_is_not_attached(tmp_path):

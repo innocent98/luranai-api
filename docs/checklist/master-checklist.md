@@ -969,7 +969,7 @@ Docs: SOP `docs/sop/staging-deploy-automation.md`. No migration, no luran-sites 
 - [x] `deploy_renderer_staging.sh`: never creates the network by hand, `--attach-if-exists` is a repair, new wiring check "API to the renderer's parts manifest" (FAIL on none or on disagreement, WARN on a stale `SITE_PARTS_HASH`); 59 stub-docker tests
 - [x] `scripts/capture_site_chat.py` / `capture_site_qa_gate.py`: isolated from the sourced environment (`scripts/_capture_local.py`), `UnavailableRunner` for the engine_unavailable captures (the run no longer hangs at 22); full runs write all captures; publish captures 55 to 61 regenerated from a real run and the FE guide re-derived (a publish now shows version 2; new capture 61)
 - [ ] Owner, once, until `develop` reaches `main`: `scp` the two renderer files, let CD deploy, then `bash scripts/deploy_renderer_staging.sh --attach-if-exists` (SOP Operate section); optional: drop `SITE_PARTS_HASH` from the staging env
-- [ ] Lead: `site_worker` is not on the link, so renderer cache purges (`deliver_site_revalidation`) cannot resolve `renderer` (SOP follow-ups)
+- [x] `site_worker` on the link, so renderer cache purges (`deliver_site_revalidation`) resolve `renderer` (fixed in Q7-B below)
 - [ ] luran-sites: a test that pins `/parts/manifest.json` on the renderer host; its runbook still names `luran_staging_renderer_net` and the manual re-attach
 
 
@@ -1007,3 +1007,13 @@ SOP: `docs/sop/site-builder-remove-powered-by.md`.
 - [x] `scripts/backup_cron.sh` derives its stack from its own location (was hard-coded `/opt/luran`, so the staging cron dumped production and staging was never backed up); staging files prefixed `luran_staging_backup_` (SOP `docs/sop/backup_cron_per_stack.md`, PR `fix/backup-cron-deploy-dir`)
 - [ ] After the next staging deploy: confirm `/opt/luran-staging/backups` fills (owner glance, 1 command)
 - [ ] Decide whether staging uploads its dumps to cloud at all
+
+## Ops, `site_worker` on the renderer link (Q7-B) — BUILT 2026-12-25 on `fix/site-worker-renderer-link` (backend PR into `develop`), PR open, NOT merged
+
+SOP: `docs/sop/site-worker-renderer-link.md`.
+
+- [x] `docker-compose.prod.yml`: `site_worker` on `default` + the compose-owned `renderer_net` (`<project>_renderer_link`), so every recreate keeps it; link members are exactly `api`, `site_worker`, `renderer` (compose test); rendered config checked with `docker compose config`
+- [x] `scripts/deploy_renderer_staging.sh`: allows, attaches (`--attach-if-exists`) and probes (`--status`, deploy, rollback) the `site_worker -> renderer` path; shellcheck clean; 72 stub-docker and compose tests pass
+- [ ] CI green on the PR (pending at the time of writing)
+- [ ] Owner, once, on the VPS: copy `docker-compose.prod.yml` and `scripts/deploy_renderer_staging.sh` together, then `--attach-if-exists` and `--status` (SOP Operate section); expect `ok    site_worker -> renderer ... 200`
+- [ ] luran-sites docs PR: `docs/runbook/renderer-staging.md` and `docs/checklist/luran-sites.md` still name `luran_staging_renderer_net` and a manual re-attach

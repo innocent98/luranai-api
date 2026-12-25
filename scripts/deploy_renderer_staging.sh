@@ -8,11 +8,12 @@
 #   Only those two shapes are accepted; anything else, or an argument starting with '-', is refused before anything runs.
 #   scripts/deploy_renderer_staging.sh --rollback                                   back to the image that ran before the last deploy
 #   scripts/deploy_renderer_staging.sh --stop                                       stop the renderer (visitors then get 502 from nginx; the API is unaffected)
-#   scripts/deploy_renderer_staging.sh --status                                     what is running, its health, and the two network checks
-#   scripts/deploy_renderer_staging.sh --attach-if-exists                           repair command: put the API (and a running renderer) on the private link if either is off it. Normally
-#                                                                                   NOT NEEDED: docker-compose.prod.yml declares the link on the api service, so every recreate of the API
-#                                                                                   keeps it. Needed once, after the first API deploy that carries that file, to move a renderer that was
-#                                                                                   started on the old hand-made network (CD runs it after each staging deploy once cd.yml reaches main)
+#   scripts/deploy_renderer_staging.sh --status                                     what is running, its health, and the network checks (API <-> renderer, site_worker -> renderer)
+#   scripts/deploy_renderer_staging.sh --attach-if-exists                           repair command: put the API, the site_worker (and a running renderer) on the private link if any is off it.
+#                                                                                   Normally NOT NEEDED: docker-compose.prod.yml declares the link on the api and the site_worker services,
+#                                                                                   so every recreate of either keeps it. Needed once, after the first API deploy that carries that file, to
+#                                                                                   move a renderer that was started on the old hand-made network, and to join a site_worker that was created
+#                                                                                   before the file put it on the link (CD runs it after each staging deploy once cd.yml reaches main)
 #
 # What a deploy does, in order (each step stops the script on failure, and a failed start rolls back by itself):
 #   1. guards: this is the luran_staging project; the files and the three settings it derives from .env are present and well formed
@@ -22,11 +23,13 @@
 #      https origins of the dashboard) -> PREVIEW_FRAME_ANCESTORS. Only one of the two is a refusal; neither is how it ran before. The public key
 #      is checked against the private key the running API signs with (a mismatch would fail every preview). No key is ever printed.
 #   3. gets the image (already loaded, or `docker pull`), records the image that is running now for --rollback
-#   4. checks the private link has only the API (and the renderer) on it, then `up -d --no-deps renderer`: only the renderer is touched,
-#      never the API, worker or databases. The renderer is internet-facing, so it is NOT on the stack's default network (redis and
-#      qdrant have no password there): it shares luran_staging_renderer_link with the API and nothing else. Compose creates and owns that
+#   4. checks the private link has only the API, the site_worker and the renderer on it, then `up -d --no-deps renderer`: only the renderer is
+#      touched, never the API, workers or databases. The renderer is internet-facing, so it is NOT on the stack's default network (redis and
+#      qdrant have no password there): it shares luran_staging_renderer_link with the API and the site_worker (the job that pushes cache
+#      purges to http://renderer:3000/api/revalidate) and nothing else. Compose creates and owns that
 #      network (docker-compose.prod.yml); this script never creates it by hand, because compose refuses a network it did not create.
-#   5. waits for the image's own health check, then proves the wiring from inside the stack: API -> renderer health; renderer -> API with
+#   5. waits for the image's own health check, then proves the wiring from inside the stack: API -> renderer health; site_worker -> renderer
+#      health (the purge path; skipped with a note if the site_worker is not running); renderer -> API with
 #      its key (a 401 means the key does not match SITE_RENDERER_KEYS); and API -> the renderer's parts runtime manifest, the value a
 #      publish of a chat-built site pins (SITE_PARTS_HASH is not needed; if it is set it wins, and the check says so when it differs)
 set -euo pipefail
@@ -35,6 +38,7 @@ cd "$(dirname "$0")/.."
 PROJECT_EXPECTED="luran_staging"
 NAME="${PROJECT_EXPECTED}_renderer"
 API="${PROJECT_EXPECTED}_api"
+SITE_WORKER="${PROJECT_EXPECTED}_site_worker"    # the arq worker whose deliver_site_revalidation job POSTs cache purges to the renderer
 NET="${PROJECT_EXPECTED}_renderer_link"          # declared by docker-compose.prod.yml (compose owns it)
 LEGACY_NET="${PROJECT_EXPECTED}_renderer_net"    # made by hand by older versions of this script; removed once empty
 PREV_FILE=".renderer-previous-image"
@@ -153,15 +157,28 @@ wait_healthy() {
   return 1
 }
 
-# Both directions of the stack's internal wiring, from inside the containers. Prints status codes only.
-network_checks() {
-  local rc=0 code
-  code="$(docker exec "$API" python -c "import urllib.request,sys
+# Run inside the API and the site_worker containers (same image, so python is there): the renderer's liveness URL by its compose name.
+RENDERER_HEALTH_PY="import urllib.request,sys
 try:
     print(urllib.request.urlopen(urllib.request.Request('http://renderer:3000/api/health'),timeout=5).status)
 except Exception as e:
-    print(getattr(e,'code','ERR'))" 2>/dev/null || echo ERR)"
+    print(getattr(e,'code','ERR'))"
+
+# Every direction of the stack's internal wiring, from inside the containers. Prints status codes only.
+network_checks() {
+  local rc=0 code running
+  code="$(docker exec "$API" python -c "$RENDERER_HEALTH_PY" 2>/dev/null || echo ERR)"
   if [ "$code" = 200 ]; then say "  ok    API -> renderer (http://renderer:3000/api/health): 200"; else say "  FAIL  API -> renderer: $code"; rc=1; fi
+  # The site_worker is the service that delivers cache purges (POST http://renderer:3000/api/revalidate). Off the link, `renderer` does not
+  # resolve there and every purge is retried for about 5 minutes, then dropped: a publish or an unpublish shows only when the 60 s cache lapses.
+  running="$(docker ps --format '{{.Names}}' | tr '\n' ' ')"   # no `grep -q` in a pipe: it can SIGPIPE docker and trip pipefail
+  if [[ " $running " == *" $SITE_WORKER "* ]]; then
+    code="$(docker exec "$SITE_WORKER" python -c "$RENDERER_HEALTH_PY" 2>/dev/null || echo ERR)"
+    if [ "$code" = 200 ]; then say "  ok    site_worker -> renderer (http://renderer:3000/api/health): 200"
+    else say "  FAIL  site_worker -> renderer: $code (off the link? run: bash scripts/deploy_renderer_staging.sh --attach-if-exists)"; rc=1; fi
+  else
+    say "  skip  site_worker -> renderer: $SITE_WORKER is not running"
+  fi
   # The renderer's own env carries the key; it is read inside the container and never printed. An unmapped host answers 404, a wrong key 401.
   code="$(docker exec "$NAME" node -e "
 fetch(process.env.LURAN_API_BASE+'/public/sites/by-host?host=network-check.invalid',{headers:{'X-Renderer-Key':process.env.RENDERER_KEY}})
@@ -213,13 +230,15 @@ parts_check() {
   return 0
 }
 
-# The renderer's private link ($NET). docker-compose.prod.yml declares it on the `api` service and docker-compose.renderer.yml puts the
-# renderer on it, so COMPOSE creates it, owns it, and re-joins the API to it on every recreate: there is nothing to re-attach. It is a
-# plain bridge shared with the API (alias `api`) and nothing else, and this function FAILS if any other container is on it, because a
+# The renderer's private link ($NET). docker-compose.prod.yml declares it on the `api` and `site_worker` services and
+# docker-compose.renderer.yml puts the renderer on it, so COMPOSE creates it, owns it, and re-joins the API and the site_worker to it on
+# every recreate: there is nothing to re-attach. It is a plain bridge shared with the API (alias `api`), the site_worker (the purge
+# sender) and the renderer, and this function FAILS if any other container is on it, because a
 # hand-run `docker network connect` of redis or qdrant would undo the isolation without any DNS name changing.
 # This function never creates the network (compose refuses one it did not create, which would break every CD deploy) and never
 # disconnects anything. What it repairs, each by `docker network connect` (no restart):
-#   - the API is off the link: the running API was created before docker-compose.prod.yml declared the link;
+#   - the API or the site_worker is off the link: the running container was created before docker-compose.prod.yml declared the link;
+#     a stopped site_worker is joined too (`docker network connect` works on a stopped container); one that does not exist is skipped;
 #   - a renderer is running, but only on the old hand-made network $LEGACY_NET: it is added to the link (the next renderer deploy
 #     recreates it on the link alone). That old network is removed only once nothing is on it.
 ensure_network() {
@@ -231,14 +250,22 @@ ensure_network() {
   members="$(docker network inspect --format '{{range .Containers}}{{.Name}} {{end}}' "$NET" 2>/dev/null || true)"
   for name in $members; do
     case "$name" in
-      "$API"|"$NAME") ;;
-      *) die "container $name is on $NET but must not be (docker network disconnect $NET $name): the renderer is internet-facing and may share a network with the API only";;
+      "$API"|"$SITE_WORKER"|"$NAME") ;;
+      *) die "container $name is on $NET but must not be (docker network disconnect $NET $name): the renderer is internet-facing and may share a network with the API and the site_worker only";;
     esac
   done
   case " $members " in
     *" $API "*) say "  network $NET: $API attached";;
     *) docker network connect --alias api "$NET" "$API" >/dev/null; say "  network $NET: attached $API (alias api; compose does this itself whenever it creates the API)";;
   esac
+  if docker inspect "$SITE_WORKER" >/dev/null 2>&1; then
+    case " $members " in
+      *" $SITE_WORKER "*) say "  network $NET: $SITE_WORKER attached";;
+      *) docker network connect "$NET" "$SITE_WORKER" >/dev/null; say "  network $NET: attached $SITE_WORKER (compose does this itself whenever it creates the site_worker)";;
+    esac
+  else
+    say "  network $NET: $SITE_WORKER does not exist; nothing to attach"
+  fi
   if docker inspect "$NAME" >/dev/null 2>&1; then
     case " $members " in
       *" $NAME "*) say "  network $NET: $NAME attached";;
