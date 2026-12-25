@@ -17,7 +17,14 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.db.models.site import ReportStatus, Site, SiteReport, SiteRetiredSlug, SiteSlugAlias
+from app.db.models.site import (
+    ReportStatus,
+    Site,
+    SiteReport,
+    SiteRetiredSlug,
+    SiteSlugAlias,
+    SiteStatus,
+)
 from app.site_builder import brands
 from app.site_builder.errors import SiteError
 
@@ -100,8 +107,15 @@ def is_taken(
     alias = db.execute(
         select(SiteSlugAlias.site_id, SiteSlugAlias.expires_at).where(SiteSlugAlias.slug == slug)
     ).first()
-    if alias is not None and _aware(alias.expires_at) > datetime.now(UTC):
-        if site_id is None or alias.site_id != site_id:
+    if alias is not None and (site_id is None or alias.site_id != site_id):
+        if _aware(alias.expires_at) > datetime.now(UTC):
+            return True
+        # An expired address of a site that is reported or suspended is not released either: a report that
+        # arrives after the rename must not be wiped by the clock (the takeover this hold exists to stop).
+        owner = db.get(Site, alias.site_id)
+        if owner is not None and (
+            owner.status == SiteStatus.SUSPENDED or has_open_reports(db, owner)
+        ):
             return True
     hold = db.execute(
         select(
@@ -199,6 +213,8 @@ def retire_slug(db: Session, site: Site) -> None:
                 until=_aware(alias.expires_at),
                 reported=reported,
             )
+        elif reported:  # expired, but the site is reported: never free
+            hold(db, alias.slug, site.tenant_id, ever_published=True, until=None, reported=True)
     db.execute(delete(SiteSlugAlias).where(SiteSlugAlias.site_id == site.id))
     db.flush()
 

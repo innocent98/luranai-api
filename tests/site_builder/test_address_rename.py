@@ -661,3 +661,44 @@ def test_a_live_site_that_poses_as_a_brand_cannot_move_its_address(pg_client, db
     db_session.expire_all()
     assert db_session.get(Site, UUID(site["id"])).slug == site["slug"]
     assert alias_rows(db_session) == {}
+
+
+def test_a_report_that_comes_after_the_rename_keeps_the_address_after_the_alias_expires(
+    pg_client, db_session
+):
+    _, _, headers, site = published_site(pg_client, db_session, name="Fresh Cuts")
+    old = site["slug"]
+    assert rename(pg_client, headers, site["id"], "fresh-cuts-new").status_code == 200
+    _report(db_session, site)  # reported only now, after the address was left
+    alias_rows(db_session)[old].expires_at = datetime.now(UTC) - timedelta(days=1)
+    db_session.commit()
+    _, _, other = new_tenant(db_session)
+    check = pg_client.get(f"{URL}/slug-check?slug={old}", headers=other).json()["data"]
+    assert check["available"] is False
+    assert (
+        by_host(pg_client, f"{old}.{BASE}").status_code == 404
+    )  # it no longer redirects, still not free
+    # the same goes for a suspended site, and it frees up again once the reports are cleared
+    from app.db.models.site import ReportStatus, SiteReport
+
+    db_session.query(SiteReport).update({SiteReport.status: ReportStatus.DISMISSED})
+    db_session.commit()
+    assert pg_client.get(f"{URL}/slug-check?slug={old}", headers=other).json()["data"]["available"]
+    db_session.get(Site, UUID(site["id"])).status = SiteStatus.SUSPENDED
+    db_session.commit()
+    assert not pg_client.get(f"{URL}/slug-check?slug={old}", headers=other).json()["data"][
+        "available"
+    ]
+
+
+def test_deleting_a_reported_site_holds_its_expired_old_address_too(pg_client, db_session):
+    _, _, headers, site = published_site(pg_client, db_session, name="Fresh Cuts")
+    old = site["slug"]
+    rename(pg_client, headers, site["id"], "fresh-cuts-new")
+    _report(db_session, site)
+    alias_rows(db_session)[old].expires_at = datetime.now(UTC) - timedelta(days=1)
+    db_session.commit()
+    assert pg_client.post(f"{URL}/{site['id']}/unpublish", headers=headers).status_code == 200
+    assert pg_client.delete(f"{URL}/{site['id']}", headers=headers).status_code == 204
+    hold = db_session.query(SiteRetiredSlug).filter_by(slug=old).one()
+    assert hold.abuse_hold is True and hold.reserved_until is None

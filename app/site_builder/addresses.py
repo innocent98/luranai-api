@@ -132,16 +132,22 @@ def rename(
     # The new address may be this site's own old alias, or a row left by an alias that has expired.
     db.execute(delete(SiteSlugAlias).where(SiteSlugAlias.slug == new))
     # This site's expired aliases are dead rows (ignored everywhere): drop them while the row is locked.
-    db.execute(
-        delete(SiteSlugAlias).where(
+    # (a reported site's expired address is held for good first, never just dropped: see `slugs.is_taken`)
+    reported = site.published_at is not None and slugs.has_open_reports(db, site)
+    for gone in db.execute(
+        select(SiteSlugAlias).where(
             SiteSlugAlias.site_id == site.id, SiteSlugAlias.expires_at <= now
         )
-    )
+    ).scalars():
+        if reported:
+            slugs.hold(
+                db, gone.slug, site.tenant_id, ever_published=True, until=None, reported=True
+            )
+        db.delete(gone)
     db.flush()
     site.slug = new
     db.flush()
     alias = None
-    reported = site.published_at is not None and slugs.has_open_reports(db, site)
     if reported:
         # A reported site's old address is never handed to anyone else (a clone under a new account would
         # inherit its traffic): the hold outlives the redirect, and staff lift it by clearing the flag.
