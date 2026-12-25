@@ -20,7 +20,7 @@ Phase 5 of the Site Builder plan: a website with no way for a visitor to reach t
 | Inbox is tenant-admin only | entries are customer PII; widen deliberately later |
 | `created_at` set in Python, not `now()` | `now()` is the transaction start: a batch would share one timestamp and an arbitrary order |
 | Duplicate-key races use a savepoint (`begin_nested`), never `session.rollback()` | a rollback would undo the caller's other work |
-| CSV export prefixes a cell that starts with `= + - @`, TAB or CR, or with `= + - @` after leading whitespace (` =1+1`), with `'` (`_csv_cell`, shared with the orders export) | spreadsheet formula injection from visitor text (OWASP CSV injection) |
+| CSV export prefixes a cell that starts with `= + - @`, TAB or CR, or with `= + - @` after leading whitespace (` =1+1`), with `'` (`_csv_cell`, shared with the orders export; a plain `+234...` phone number and a plain negative number are exported as typed, see `site-builder-csv-phone-numbers.md`) | spreadsheet formula injection from visitor text (OWASP CSV injection) |
 | Not built (rejected for now): Turnstile (no verifier or config exists; `turnstileToken` is accepted and ignored), owner e-mail/WhatsApp notification, `is_test` test submissions (the publish QA gate will use them) | would have shipped dead switches |
 
 ## What's involved

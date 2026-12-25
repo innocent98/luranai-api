@@ -53,6 +53,6 @@ Deploy the API; **republish each already-live bundle site** (or wait for the own
 ## Follow-ups
 * ~~Fill `bound.reviews`, `hours`, `contact` and the by-host `widget`~~ done: `docs/sop/site-bundle-live-data.md`.
 * A submission with every field blank is stored (`{}`): all fields are optional because the part draws no required marker. Decide whether the public endpoint should refuse an empty entry.
-* The CSV guard writes a phone number starting with `+` as `'+234...` (PR #318's formula guard); consider exempting phone-typed fields.
+* The CSV guard writes a phone number starting with `+` as `'+234...` (PR #318's formula guard); **fixed** (a plain `+` phone number is exported as typed), see `site-builder-csv-phone-numbers.md`.
 * The renderer's error table has no text for `invalid_time` (shows "Please check this."); add one in luran-sites.
 * An owner-added field in the forms list that is not on the page is dropped at the next publish while the form has no entries (the page cannot draw it).
