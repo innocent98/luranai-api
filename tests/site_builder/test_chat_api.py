@@ -135,7 +135,8 @@ def test_create_project_saves_the_first_message_and_a_queued_job(
     assert r.status_code == 202, r.text
     data = check(r.json(), "Envelope[ProjectCreated]")["data"]
     site = db_session.get(Site, UUID(data["site_id"]))
-    assert site.tenant_id == tenant.id and site.name.startswith("A bakery in Lagos")
+    # the title is the business name (the tenant's), not the request text
+    assert site.tenant_id == tenant.id and site.name == tenant.display_name
     job = db_session.get(SiteGenerationJob, UUID(data["job_id"]))
     assert job.kind == SiteJobKind.GENERATE and job.status == SiteJobStatus.QUEUED
     assert job.requested_by_user_id == user.id
@@ -146,6 +147,67 @@ def test_create_project_saves_the_first_message_and_a_queued_job(
     assert thread.site_id == site.id and thread.title.startswith("A bakery")
     assert [j.job_id for j in holding.submitted] == [job.id]
     assert holding.submitted[0].kind == "generate"
+
+
+def _created_site(
+    pg_client, db_session, headers, key, prompt="A bakery in Lagos that sells puff puff."
+):
+    r = post_project(pg_client, headers, prompt=prompt, key=key)
+    assert r.status_code == 202, r.text
+    return db_session.get(Site, UUID(r.json()["data"]["site_id"]))
+
+
+def test_title_and_address_come_from_the_business_name_not_the_prompt(
+    pg_client, db_session, owner, holding
+):
+    tenant, _, headers = owner
+    tenant.display_name = "Mama Nkechi's Kitchen"
+    db_session.flush()
+    site = _created_site(pg_client, db_session, headers, "naming-key-0001")
+    assert site.name == "Mama Nkechi's Kitchen"
+    assert site.slug == "mama-nkechis-kitchen"
+    assert "bakery" not in site.slug
+    # the engine's brief states the business name, never the request text
+    from app.site_builder.engine.brief import build_brief
+
+    assert build_brief(db_session, site, "x").business["name"] == "Mama Nkechi's Kitchen"
+
+
+def test_a_second_site_for_the_same_business_gets_a_numbered_address(
+    pg_client, db_session, owner, holding
+):
+    tenant, _, headers = owner
+    tenant.display_name = "Glow Salon"
+    db_session.flush()
+    first = _created_site(pg_client, db_session, headers, "naming-key-0002")
+    second = _created_site(pg_client, db_session, headers, "naming-key-0003", prompt="Another one")
+    assert (first.slug, second.slug) == ("glow-salon", "glow-salon-2")
+    assert first.name == second.name == "Glow Salon"
+
+
+@pytest.mark.parametrize("display_name", ["", "   ", "🍕🍕🍕", "!!!"])
+def test_with_no_usable_business_name_the_request_text_is_the_fallback(
+    pg_client, db_session, owner, holding, display_name
+):
+    tenant, _, headers = owner
+    tenant.display_name = display_name
+    db_session.flush()
+    site = _created_site(pg_client, db_session, headers, "naming-key-0004")
+    assert site.name.startswith("A bakery in Lagos")
+    assert site.slug.startswith("a-bakery-in-lagos")
+
+
+def test_the_address_does_not_follow_a_later_change_of_the_business_name(
+    pg_client, db_session, owner, holding
+):
+    tenant, _, headers = owner
+    tenant.display_name = "Glow Salon"
+    db_session.flush()
+    site = _created_site(pg_client, db_session, headers, "naming-key-0005")
+    tenant.display_name = "Something Else Entirely"
+    db_session.flush()
+    db_session.refresh(site)
+    assert (site.name, site.slug) == ("Glow Salon", "glow-salon")
 
 
 def test_the_stub_engine_ends_the_job_as_engine_unavailable(pg_client, db_session, owner):
