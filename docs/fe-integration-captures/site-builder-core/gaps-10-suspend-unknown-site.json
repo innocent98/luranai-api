@@ -1,0 +1,24 @@
+{
+  "scenario": "suspend-unknown-site",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/platform/site-builder/sites/eab27edb-e631-4ce6-b910-c5c90a340a25/suspend",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "reason": "Phishing page reported"
+    }
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "code": "site_not_found",
+      "message": "Site not found"
+    }
+  }
+}

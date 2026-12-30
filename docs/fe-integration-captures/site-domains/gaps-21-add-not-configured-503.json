@@ -1,0 +1,25 @@
+{
+  "scenario": "gaps-21-add-not-configured-503",
+  "note": "SITE_DOMAIN_CNAME_TARGET left empty.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/d683d4ef-b82b-4926-b991-7ae06b1c5445/domains",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    },
+    "body": {
+      "hostname": "x.example-glow-salon.ng"
+    }
+  },
+  "response": {
+    "status": 503,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "custom_domains_unavailable",
+      "message": "Custom domains are not available yet. Try again later."
+    }
+  }
+}

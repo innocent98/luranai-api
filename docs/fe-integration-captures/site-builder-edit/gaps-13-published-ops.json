@@ -1,0 +1,79 @@
+{
+  "scenario": "published-ops",
+  "note": "The site is published.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/5161cbdc-19a4-43de-8698-7257ac22f34e/ops",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "base_version_id": "295d568f-f22f-47a3-8cea-25f1357fb5d8",
+      "ops": [
+        {
+          "op": "update_meta",
+          "meta": {
+            "tagline": "New tagline"
+          }
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "data": {
+        "site": {
+          "id": "5161cbdc-19a4-43de-8698-7257ac22f34e",
+          "name": "Second Lounge",
+          "slug": "second-lounge",
+          "status": "published",
+          "blueprint": null,
+          "draft_version_id": "34b79858-2196-4fd4-b94c-0a9c4131ac2e",
+          "draft_version_no": 2,
+          "published_version_id": "295d568f-f22f-47a3-8cea-25f1357fb5d8",
+          "published_version_no": 1,
+          "has_unpublished_changes": true,
+          "public_url": "https://second-lounge.sites.example.test",
+          "published_at": "2026-12-30T12:47:23.054381+01:00",
+          "plan_lapse": null,
+          "suspended_at": null,
+          "suspended_reason": null,
+          "created_at": "2026-12-30T12:47:22.187038+01:00",
+          "updated_at": "2026-12-30T12:47:22.187038+01:00"
+        },
+        "version": {
+          "id": "34b79858-2196-4fd4-b94c-0a9c4131ac2e",
+          "version_no": 2,
+          "author_type": "user",
+          "author_user_id": "6b01b717-a887-4aae-b1b8-4fafb5bda62e",
+          "source": "direct",
+          "parent_version_id": "295d568f-f22f-47a3-8cea-25f1357fb5d8",
+          "note": null,
+          "summary": "Updated the site details",
+          "schema_version": 1,
+          "spec_bytes": 11450,
+          "base_version_id": null,
+          "parts_hash": null,
+          "is_draft": true,
+          "is_published": false,
+          "created_at": "2026-12-30T12:47:22.187038+01:00"
+        },
+        "can_undo": true,
+        "changed": true,
+        "changes": [
+          {
+            "area": "meta",
+            "action": "updated",
+            "fields": [
+              "tagline"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

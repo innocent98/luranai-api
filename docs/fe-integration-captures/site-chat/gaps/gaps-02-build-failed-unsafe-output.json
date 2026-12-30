@@ -1,0 +1,164 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/jobs/<job id>/status"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "status_body": {
+        "data": {
+          "id": "<job id>",
+          "kind": "generate",
+          "status": "failed",
+          "site_id": "<uuid>",
+          "thread_id": "<uuid>",
+          "result_version_id": null,
+          "result_version_no": null,
+          "error": {
+            "code": "unsafe_output",
+            "message": "We could not make that safe to publish, so we did not keep it. Describe the page differently and try again."
+          },
+          "duration_ms": 21,
+          "pictures": null,
+          "poll_after_ms": null,
+          "created_at": "2026-12-30T12:49:18.219308+01:00",
+          "started_at": "2026-12-30T12:49:18.822415+01:00",
+          "finished_at": "2026-12-30T12:49:18.843757+01:00"
+        }
+      },
+      "events": [
+        {
+          "id": "<stream id>",
+          "event": "design_direction",
+          "data": {
+            "type": "design_direction",
+            "palette": [
+              "#fffaf5",
+              "#1c1917",
+              "#b4532a",
+              "#f3e5d8"
+            ],
+            "fonts": [
+              "Lora",
+              "Inter"
+            ],
+            "pages": [
+              "/"
+            ],
+            "tone": "warm"
+          }
+        },
+        {
+          "id": "<stream id>",
+          "event": "section_ready",
+          "data": {
+            "type": "section_ready",
+            "page": "/",
+            "id": "site-header"
+          }
+        },
+        {
+          "id": "<stream id>",
+          "event": "section_ready",
+          "data": {
+            "type": "section_ready",
+            "page": "/",
+            "id": "hero"
+          }
+        },
+        {
+          "id": "<stream id>",
+          "event": "section_ready",
+          "data": {
+            "type": "section_ready",
+            "page": "/",
+            "id": "strip"
+          }
+        },
+        {
+          "id": "<stream id>",
+          "event": "section_ready",
+          "data": {
+            "type": "section_ready",
+            "page": "/",
+            "id": "popular"
+          }
+        },
+        {
+          "id": "<stream id>",
+          "event": "section_ready",
+          "data": {
+            "type": "section_ready",
+            "page": "/",
+            "id": "reviews"
+          }
+        },
+        {
+          "id": "<stream id>",
+          "event": "section_ready",
+          "data": {
+            "type": "section_ready",
+            "page": "/",
+            "id": "visit-cta"
+          }
+        },
+        {
+          "id": "<stream id>",
+          "event": "section_ready",
+          "data": {
+            "type": "section_ready",
+            "page": "/menu",
+            "id": "menu-intro"
+          }
+        },
+        {
+          "id": "<stream id>",
+          "event": "section_ready",
+          "data": {
+            "type": "section_ready",
+            "page": "/menu",
+            "id": "menu-list"
+          }
+        },
+        {
+          "id": "<stream id>",
+          "event": "section_ready",
+          "data": {
+            "type": "section_ready",
+            "page": "/visit",
+            "id": "visit-info"
+          }
+        },
+        {
+          "id": "<stream id>",
+          "event": "section_ready",
+          "data": {
+            "type": "section_ready",
+            "page": "/visit",
+            "id": "book"
+          }
+        },
+        {
+          "id": "<stream id>",
+          "event": "section_ready",
+          "data": {
+            "type": "section_ready",
+            "page": "/",
+            "id": "site-footer"
+          }
+        },
+        {
+          "id": "<stream id>",
+          "event": "error",
+          "data": {
+            "type": "error",
+            "code": "unsafe_output",
+            "message": "We could not make that safe to publish, so we did not keep it. Describe the page differently and try again."
+          }
+        }
+      ]
+    }
+  },
+  "note": "Scripted model (no real model call). Both reads of one failed build (worker outcome `failed`): the polled body and the event stream."
+}

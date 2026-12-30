@@ -1,0 +1,35 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public/sites/by-host?host=mama-tolu.sites.test"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "state": "published",
+      "schemaVersion": 1,
+      "spec": "<the spec document: chat, commerce, contact, footer, headerCta, meta, nav, pages, schema_version, slug, theme>",
+      "bundle": null,
+      "partsHash": null,
+      "widget": null,
+      "bound": {
+        "offerings": [],
+        "reviews": {
+          "summary": null,
+          "items": []
+        },
+        "hours": null,
+        "contact": {
+          "whatsapp": null,
+          "phone": null,
+          "email": null,
+          "address": null,
+          "geo": null,
+          "social": []
+        },
+        "collections": []
+      }
+    }
+  },
+  "note": "Answer cut to the keys shown; `spec`/`bundle` documents replaced by a marker. SITE_PARTS_HASH is a placeholder."
+}

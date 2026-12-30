@@ -1,0 +1,56 @@
+{
+  "scenario": "ops-mass-delete-unconfirmed",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/b99f31c9-e625-487f-8bcf-3eda83549855/ops",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "base_version_id": "00929221-7789-4a27-ba11-901e2c46aba7",
+      "ops": [
+        {
+          "op": "remove_section",
+          "sectionId": "home-why"
+        },
+        {
+          "op": "remove_section",
+          "sectionId": "home-gallery"
+        },
+        {
+          "op": "remove_section",
+          "sectionId": "home-reviews"
+        },
+        {
+          "op": "remove_section",
+          "sectionId": "home-faq"
+        },
+        {
+          "op": "remove_section",
+          "sectionId": "services-booking"
+        },
+        {
+          "op": "remove_section",
+          "sectionId": "bridal-includes"
+        },
+        {
+          "op": "remove_section",
+          "sectionId": "bridal-booking"
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 409,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "code": "confirmation_required",
+      "message": "This removes 7 of 13 sections. Confirm to continue.",
+      "removed": 7,
+      "total": 13
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "scenario": "suspended-unpublish",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/7543e443-573a-407c-ae81-6ece21085a14/unpublish",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 409,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "code": "not_published",
+      "message": "This site is not published."
+    }
+  }
+}

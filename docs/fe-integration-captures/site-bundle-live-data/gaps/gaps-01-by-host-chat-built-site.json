@@ -1,0 +1,35 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public/sites/by-host?host=mama-tolu.sites.test"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "state": "published",
+      "schemaVersion": 1,
+      "spec": null,
+      "bundle": "<the bundle document: assets, css, js, layout, meta, pages, version>",
+      "partsHash": "abc123def456",
+      "widget": null,
+      "bound": {
+        "offerings": [],
+        "reviews": {
+          "summary": null,
+          "items": []
+        },
+        "hours": null,
+        "contact": {
+          "whatsapp": null,
+          "phone": null,
+          "email": null,
+          "address": null,
+          "geo": null,
+          "social": []
+        },
+        "collections": []
+      }
+    }
+  },
+  "note": "Answer cut to the keys shown; `spec`/`bundle` documents replaced by a marker. SITE_PARTS_HASH is a placeholder."
+}

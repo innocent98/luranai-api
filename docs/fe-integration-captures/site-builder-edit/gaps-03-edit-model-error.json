@@ -1,0 +1,26 @@
+{
+  "scenario": "edit-model-error",
+  "note": "Scripted stand-in model.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/7695495a-ec14-4000-86e6-cac2ef4bc7f9/edit",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>",
+      "Idempotency-Key": "gaps-merr-0001"
+    },
+    "body": {
+      "base_version_id": "670cafaa-93cb-42c0-abb1-c4bbdf140d9c",
+      "instruction": "make the headline friendlier"
+    }
+  },
+  "response": {
+    "status": 503,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "code": "model_error",
+      "message": "The editor had a problem. Please try again in a few minutes."
+    }
+  }
+}

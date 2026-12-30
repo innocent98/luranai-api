@@ -1,0 +1,25 @@
+{
+  "scenario": "gaps-33-add-suspended-site-409",
+  "note": "The site was suspended with the platform takedown endpoint first.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/c510aaab-a483-413f-81a6-75c044b72fda/domains",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    },
+    "body": {
+      "hostname": "x.example-glow-salon.ng"
+    }
+  },
+  "response": {
+    "status": 409,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "site_suspended",
+      "message": "A suspended site cannot get a custom domain."
+    }
+  }
+}

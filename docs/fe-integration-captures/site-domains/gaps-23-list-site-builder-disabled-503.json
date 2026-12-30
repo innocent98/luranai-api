@@ -1,0 +1,22 @@
+{
+  "scenario": "gaps-23-list-site-builder-disabled-503",
+  "note": "SITE_BUILDER_ENABLED=false.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/d683d4ef-b82b-4926-b991-7ae06b1c5445/domains",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 503,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "site_builder_disabled",
+      "message": "The website builder is not available yet."
+    }
+  }
+}

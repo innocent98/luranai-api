@@ -1,0 +1,39 @@
+{
+  "scenario": "gaps-07-owner-site-suspended",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/6db18f6c-2fb6-4442-bad7-cb5aa17de38c",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "data": {
+        "id": "6db18f6c-2fb6-4442-bad7-cb5aa17de38c",
+        "name": "Glow Salon",
+        "slug": "glow-salon",
+        "status": "suspended",
+        "blueprint": null,
+        "draft_version_id": "a47a3737-8b5a-4a85-875b-d00e689e0f69",
+        "draft_version_no": 1,
+        "published_version_id": "a47a3737-8b5a-4a85-875b-d00e689e0f69",
+        "published_version_no": 1,
+        "has_unpublished_changes": false,
+        "public_url": null,
+        "published_at": "2026-12-30T11:48:45.577058+00:00",
+        "plan_lapse": null,
+        "suspended_at": "2026-12-30T11:48:45.592299+00:00",
+        "suspended_reason": "Phishing page reported",
+        "created_at": "2026-12-30T11:48:45.071092+00:00",
+        "updated_at": "2026-12-30T11:48:45.071092+00:00"
+      }
+    }
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "scenario": "gaps-17-renderer-deactivated-account",
+  "note": "Account status set to suspended directly in the database.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public/sites/by-host?host=www.example-glow-salon.ng",
+    "headers": {
+      "X-Renderer-Key": "<renderer-key-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "etag": "\"v-e093e5d1-84e301d0c43b\"",
+      "cache-control": "no-cache",
+      "vary": "X-Renderer-Key, Origin",
+      "content-type": "application/json"
+    },
+    "body": {
+      "state": "suspended",
+      "siteId": "4be72736-062f-4450-a826-f63f755ce06b",
+      "versionId": "e093e5d1-d285-4ecf-b56f-8dde56e0769e",
+      "etag": "\"v-e093e5d1-84e301d0c43b\"",
+      "schemaVersion": 1,
+      "host": "www.example-glow-salon.ng",
+      "primaryHost": "www.example-glow-salon.ng",
+      "publishedAt": null,
+      "suspended": true,
+      "suspension": {
+        "reason": "abuse",
+        "since": "2026-12-30T11:45:04Z"
+      },
+      "plan": {
+        "poweredByRequired": false
+      },
+      "spec": null,
+      "bundle": null,
+      "partsHash": null,
+      "widget": null,
+      "bound": null
+    }
+  }
+}

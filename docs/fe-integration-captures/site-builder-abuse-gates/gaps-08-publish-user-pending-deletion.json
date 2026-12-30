@@ -1,0 +1,23 @@
+{
+  "scenario": "publish-user-pending-deletion",
+  "note": "SEEDED: user in deletion grace.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/09768415-d759-4f46-bcd6-ec78f43e9536/publish",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 403,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": {
+        "code": "account_pending_deletion",
+        "message": "This account is scheduled for deletion. Cancel the deletion to restore access."
+      }
+    }
+  }
+}

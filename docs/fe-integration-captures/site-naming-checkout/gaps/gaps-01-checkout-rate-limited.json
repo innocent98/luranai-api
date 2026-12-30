@@ -1,0 +1,26 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/public/sites/mama-tolu.sites.test/checkout",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>",
+      "X-Luran-Client-Ip": "<visitor ip>"
+    }
+  },
+  "response": {
+    "status": 429,
+    "body": {
+      "error": {
+        "code": "rate_limited",
+        "message": "Too many attempts. Wait a minute, then try again.",
+        "details": {
+          "retryAfterSeconds": 60
+        }
+      }
+    },
+    "headers": {
+      "retry-after": "60"
+    }
+  },
+  "note": "Paystack is a mock. Request 7 of one visitor inside a minute."
+}

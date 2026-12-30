@@ -1,0 +1,66 @@
+{
+  "scenario": "gaps-12-get-after-sweep-domain-unavailable",
+  "note": "The name once served another account and is held; sweep job (called directly): {'checked': 0, 'expired': 0, 'failed': 1, 'activated': 0, 'errors': 1}.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/abc53b9c-1f6c-428d-9ff2-43250b5423ef/domains/e69eb8e9-9a40-4da6-8165-dc41c0da1896",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "data": {
+        "id": "e69eb8e9-9a40-4da6-8165-dc41c0da1896",
+        "site_id": "abc53b9c-1f6c-428d-9ff2-43250b5423ef",
+        "hostname": "held.example-glow-salon.ng",
+        "status": "failed",
+        "is_apex": false,
+        "is_primary": false,
+        "next_step": "contact_support",
+        "records": {
+          "proof": {
+            "type": "TXT",
+            "name": "_luran-verify.held.example-glow-salon.ng",
+            "value": "luran-site-verify=HQgAKppudAUXItuCq9m_aubz1fOkpDvR",
+            "status": "not_checked"
+          },
+          "routing": {
+            "type": "CNAME",
+            "name": "held.example-glow-salon.ng",
+            "value": "cname.sites.example.test",
+            "note": null,
+            "status": "not_checked"
+          }
+        },
+        "seen": {
+          "proof_values": [],
+          "cname": [],
+          "addresses": []
+        },
+        "tls": {
+          "status": "none",
+          "detail": null
+        },
+        "failure": {
+          "code": "domain_unavailable",
+          "message": "This domain cannot be connected right now. Contact support."
+        },
+        "claim_expires_at": "2027-01-06T11:45:04.462565+00:00",
+        "proof_lost_at": null,
+        "proof_grace_ends_at": null,
+        "verified_at": null,
+        "active_at": null,
+        "last_checked_at": "2026-12-30T11:45:04.465392+00:00",
+        "check_count": 1,
+        "created_at": "2026-12-30T11:45:03.824285+00:00",
+        "updated_at": "2026-12-30T11:45:03.824285+00:00"
+      }
+    }
+  }
+}

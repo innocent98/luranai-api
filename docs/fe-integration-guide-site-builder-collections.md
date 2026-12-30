@@ -4,6 +4,10 @@
 
 Every request and response below is copied from a REAL response captured against the running app
 (`scripts/capture_site_collections.py`, files in `docs/fe-integration-captures/site-builder-collections/`).
+The `gaps-*.json` files there (limits, refusals, spam, retry, roles) come from
+`tests/site_builder/capture_guide_gaps_b_public.py`: the same app through its test client (real routing, auth,
+Postgres and Redis limiters; states and dates set directly in the database). The first script empties the folder,
+so run the second one after it.
 Names, emails and phone numbers are obviously fake placeholders. Where something could not be exercised
 live it is marked **NOT LIVE** and says where the shape came from. See the verification table at the end.
 
@@ -371,7 +375,7 @@ content-type: application/json
 
 `POST /public/sites/{siteId}/collections/{key}/entries` with headers `X-Renderer-Key`, `X-Luran-Client-Ip` (the visitor's IP, required, must be a valid IPv4/IPv6),
 `X-Luran-Host` (required: one of the site's hosts) and optional `Idempotency-Key`. Body: `{fields, hp?, startedAt?, page?, turnstileToken?}`;
-unknown top-level keys are 422. Limits: body 16 KiB; **5 a minute and 30 a day per visitor per site** (a visitor is an IPv4 address or an IPv6 /64), **200 stored entries a day per form**: the form's limit is charged only for an entry that will really be stored, so honeypot hits, too-fast and invalid submissions never use it up. When it is reached the answer is the same `429 rate_limited` (retry 300 s), the owner's audit log gets one `site_form_capped` notice a day (no visitor data), and a Redis outage on that limiter also answers 429 (retry 60 s) rather than lifting the cap. A form holding 20,000 entries answers 429 with retry 3600 s; spam entries do not count toward that, and are deleted after 30 days. **NOT LIVE** (tests only): the form-limit behaviour, the audit notice, fail-closed, the 20,000 cap and spam purge.
+unknown top-level keys are 422. Limits: body 16 KiB; **5 a minute and 30 a day per visitor per site** (a visitor is an IPv4 address or an IPv6 /64), **200 stored entries a day per form**: the form's limit is charged only for an entry that will really be stored, so honeypot hits, too-fast and invalid submissions never use it up. When it is reached the answer is the same `429 rate_limited` (retry 300 s), the owner's audit log gets one `site_form_capped` notice a day (no visitor data), and a Redis outage on that limiter also answers 429 (retry 60 s) rather than lifting the cap. A form holding 20,000 entries answers 429 with retry 3600 s; spam entries do not count toward that, and are deleted after 30 days. **One visitor may also use only 10% of a form's day (`SITE_FORM_VISITOR_SHARE_PERCENT`): 20 entries per form per day, then `429`** (`gaps-16`). All these 429s have the same body; only `retryAfterSeconds` differs (captures in section 4b).
 
 *Capture `07-submit-accepted.json`. The only success shape. The entry is stored encrypted.*
 
@@ -598,9 +602,280 @@ content-type: application/json
 }
 ```
 
-A site that is unpublished, suspended, whose account is suspended, or whose plan lapsed past the grace period answers `404 site_not_found` (no leak). **NOT LIVE** (tests only).
-A retried submission is stored once (same visitor and content, with the same page load or the same `Idempotency-Key`, inside a 5-minute window; a key never matches another visitor or other content; a later identical entry is stored as a new one) and answers the same `202`. **NOT LIVE** over HTTP in this capture run; covered by `tests/site_builder/test_collections.py`.
-Entries with three or more links in their text are stored with status `spam` (the owner can still read them). **NOT LIVE** (tests only).
+A site that is unpublished, suspended, whose account is suspended, or whose plan lapsed past the grace period answers `404 site_not_found` (no leak): `gaps-01` to `gaps-04`, all with this body.
+
+*Capture `gaps-04-submit-unpublished-404.json`. Site unpublished.*
+
+```
+POST /api/v1/public/sites/0cfaf04d-e241-4ce5-b5c6-0d8ab2521b10/collections/enquiry/entries
+X-Renderer-Key: <renderer-key-placeholder>
+X-Luran-Client-Ip: 198.51.0.5
+X-Luran-Host: glow-salon.sites.example.test
+{"fields": {"name": "Ada Example", "email": "ada@example.com", "message": "Do you do weddings?"}, "startedAt": "2026-01-01T00:00:00Z", "page": "/contact"}
+
+HTTP 404
+content-type: application/json
+{
+  "error": {
+    "code": "site_not_found",
+    "message": "No site is mapped to this host."
+  }
+}
+```
+
+A retried submission is stored once (same visitor and content, with the same page load or the same `Idempotency-Key`, inside a 5-minute window; a key never matches another visitor or other content; a later identical entry is stored as a new one) and answers the same `202`.
+
+*Capture `gaps-06-submit-retried-same-202.json`. The second send of the same submit; `gaps-05` is the first, identical.*
+
+```
+POST /api/v1/public/sites/00a5f0bc-61be-4aba-b888-449da76c0356/collections/enquiry/entries
+X-Renderer-Key: <renderer-key-placeholder>
+X-Luran-Client-Ip: 203.0.113.60
+X-Luran-Host: glow-salon.sites.example.test
+Idempotency-Key: capture-retry-key-1
+{"fields": {"name": "Ada Example", "email": "ada@example.com", "message": "Do you do weddings?"}, "startedAt": "2026-01-01T00:00:00Z", "page": "/contact"}
+
+HTTP 202
+cache-control: no-store
+content-type: application/json
+{
+  "status": "received",
+  "message": "Thanks, we will reply soon."
+}
+```
+
+*Capture `gaps-07-inbox-after-retry.json`. One entry.*
+
+```
+GET /api/v1/sites/00a5f0bc-61be-4aba-b888-449da76c0356/entries
+Authorization: <jwt-placeholder>
+
+HTTP 200
+content-type: application/json
+{
+  "data": [
+    {
+      "id": "1a97dd09-f2b8-4590-a75d-a81c625b6409",
+      "collection_key": "enquiry",
+      "collection_title": "Send an enquiry",
+      "status": "new",
+      "source": "form",
+      "page": "/contact",
+      "note": null,
+      "is_test": false,
+      "fields": {
+        "name": "Ada Example",
+        "email": "ada@example.com",
+        "message": "Do you do weddings?"
+      },
+      "created_at": "2026-12-30T11:49:02.385925+00:00",
+      "status_changed_at": null,
+      "expires_at": "2027-12-30T11:49:02.381824+00:00"
+    }
+  ],
+  "next_cursor": null
+}
+```
+
+Entries with three or more links in their text are stored with status `spam` (the visitor still gets `202`; the owner can read them).
+
+*Capture `gaps-09-inbox-spam-filter.json`.*
+
+```
+GET /api/v1/sites/00a5f0bc-61be-4aba-b888-449da76c0356/entries?status=spam
+Authorization: <jwt-placeholder>
+
+HTTP 200
+content-type: application/json
+{
+  "data": [
+    {
+      "id": "985e4db4-720a-4838-af86-b3334fc5d8d3",
+      "collection_key": "enquiry",
+      "collection_title": "Send an enquiry",
+      "status": "spam",
+      "source": "form",
+      "page": "/contact",
+      "note": null,
+      "is_test": false,
+      "fields": {
+        "name": "Seo Example",
+        "email": "seo@example.com",
+        "message": "See http://one.example http://two.example http://three.example"
+      },
+      "created_at": "2026-12-30T11:49:02.440228+00:00",
+      "status_changed_at": null,
+      "expires_at": "2027-12-30T11:49:02.439482+00:00"
+    }
+  ],
+  "next_cursor": null
+}
+```
+
+The daily retention job removes spam after 30 days: `gaps-10` shows the inbox after it, with only the real entry left.
+
+### 4b. The other limits, as the renderer sees them
+
+*Capture `gaps-11-submit-form-daily-cap-429.json`. Entry 201 of the day for one form, each from a different visitor.*
+
+```
+POST /api/v1/public/sites/a568c6e1-2967-4530-8229-cc2d7acce19e/collections/enquiry/entries
+X-Renderer-Key: <renderer-key-placeholder>
+X-Luran-Client-Ip: 198.51.0.207
+X-Luran-Host: glow-salon.sites.example.test
+{"fields": {"name": "Ada Example", "email": "ada@example.com", "message": "Do you do weddings?"}, "startedAt": "2026-01-01T00:00:00Z", "page": "/contact"}
+
+HTTP 429
+retry-after: 300
+content-type: application/json
+{
+  "error": {
+    "code": "rate_limited",
+    "message": "Too many submissions. Try again in a few minutes.",
+    "details": {
+      "retryAfterSeconds": 300
+    }
+  }
+}
+```
+
+*Capture `gaps-13-submit-limiter-down-429.json`. The form's limiter forced to fail (stands in for a Redis outage).*
+
+```
+POST /api/v1/public/sites/0ecd4780-500f-43ac-bc32-e24daa2e5f2e/collections/enquiry/entries
+X-Renderer-Key: <renderer-key-placeholder>
+X-Luran-Client-Ip: 198.51.0.209
+X-Luran-Host: glow-salon.sites.example.test
+{"fields": {"name": "Ada Example", "email": "ada@example.com", "message": "Do you do weddings?"}, "startedAt": "2026-01-01T00:00:00Z", "page": "/contact"}
+
+HTTP 429
+retry-after: 60
+content-type: application/json
+{
+  "error": {
+    "code": "rate_limited",
+    "message": "Too many submissions. Try again in a few minutes.",
+    "details": {
+      "retryAfterSeconds": 60
+    }
+  }
+}
+```
+
+*Capture `gaps-14-submit-form-full-429.json`. Stored-entry cap lowered from 20,000 to 1 for the capture.*
+
+```
+POST /api/v1/public/sites/0ecd4780-500f-43ac-bc32-e24daa2e5f2e/collections/enquiry/entries
+X-Renderer-Key: <renderer-key-placeholder>
+X-Luran-Client-Ip: 198.51.0.211
+X-Luran-Host: glow-salon.sites.example.test
+{"fields": {"name": "Ada Example", "email": "ada@example.com", "message": "Do you do weddings?"}, "startedAt": "2026-01-01T00:00:00Z", "page": "/contact"}
+
+HTTP 429
+retry-after: 3600
+content-type: application/json
+{
+  "error": {
+    "code": "rate_limited",
+    "message": "Too many submissions. Try again in a few minutes.",
+    "details": {
+      "retryAfterSeconds": 3600
+    }
+  }
+}
+```
+
+*Capture `gaps-15-submit-same-ipv6-64-429.json`. 6th in a minute, each from a different address inside one IPv6 /64.*
+
+```
+POST /api/v1/public/sites/0e0520a9-8c94-4f4e-99b4-2640b29a0f99/collections/enquiry/entries
+X-Renderer-Key: <renderer-key-placeholder>
+X-Luran-Client-Ip: 2001:db8:1:2:ffff::9
+X-Luran-Host: glow-salon.sites.example.test
+{"fields": {"name": "Ada Example", "email": "ada@example.com", "message": "Do you do weddings?"}, "startedAt": "2026-01-01T00:00:00Z", "page": "/contact"}
+
+HTTP 429
+retry-after: 300
+content-type: application/json
+{
+  "error": {
+    "code": "rate_limited",
+    "message": "Too many submissions. Try again in a few minutes.",
+    "details": {
+      "retryAfterSeconds": 300
+    }
+  }
+}
+```
+
+*Capture `gaps-16-submit-visitor-share-of-one-form-429.json`. Entry 21 of the day from one visitor to one form.*
+
+```
+POST /api/v1/public/sites/0e0520a9-8c94-4f4e-99b4-2640b29a0f99/collections/enquiry/entries
+X-Renderer-Key: <renderer-key-placeholder>
+X-Luran-Client-Ip: 203.0.113.70
+X-Luran-Host: glow-salon.sites.example.test
+{"fields": {"name": "Ada Example", "email": "ada@example.com", "message": "Do you do weddings?"}, "startedAt": "2026-01-01T00:00:00Z", "page": "/contact"}
+
+HTTP 429
+retry-after: 300
+content-type: application/json
+{
+  "error": {
+    "code": "rate_limited",
+    "message": "Too many submissions. Try again in a few minutes.",
+    "details": {
+      "retryAfterSeconds": 300
+    }
+  }
+}
+```
+
+*Capture `gaps-17-submit-visitor-day-limit-429.json`. Request 31 of the day from one visitor to one site, across two forms.*
+
+```
+POST /api/v1/public/sites/0e0520a9-8c94-4f4e-99b4-2640b29a0f99/collections/order/entries
+X-Renderer-Key: <renderer-key-placeholder>
+X-Luran-Client-Ip: 203.0.113.70
+X-Luran-Host: glow-salon.sites.example.test
+{"fields": {"name": "Ada Example", "phone": "+2348000000000", "order": "Two boxes"}, "startedAt": "2026-01-01T00:00:00Z", "page": "/contact"}
+
+HTTP 429
+retry-after: 300
+content-type: application/json
+{
+  "error": {
+    "code": "rate_limited",
+    "message": "Too many submissions. Try again in a few minutes.",
+    "details": {
+      "retryAfterSeconds": 300
+    }
+  }
+}
+```
+
+The owner's audit log gets one notice however many submissions are refused (`gaps-12`, read from the database after two refusals):
+
+```
+[
+  {
+    "action": "site_form_capped",
+    "resource_type": "site_collection",
+    "changes": {
+      "description": "The form 'enquiry' reached its daily limit of submissions",
+      "severity": "medium",
+      "performed_by_type": "system",
+      "performed_by_id": null,
+      "performed_by_name": "Site Builder",
+      "metadata": {
+        "site_id": "a568c6e1-2967-4530-8229-cc2d7acce19e",
+        "collection_key": "enquiry",
+        "daily_limit": 200
+      }
+    }
+  }
+]
+```
 
 
 ### 4a. `startedAt` is signed by the renderer (2026-12-19)
@@ -1014,6 +1289,50 @@ content-type: application/json
 ```
 
 
+*Capture `gaps-19-inbox-support-agent-403.json`. A support agent (a viewer gets the same, `gaps-18`).*
+
+```
+GET /api/v1/sites/63df0695-cc20-4343-8f02-d1d279aabffc/entries
+Authorization: <jwt-placeholder>
+
+HTTP 403
+content-type: application/json
+{
+  "detail": "Not enough permissions. Tenant admin access required."
+}
+```
+
+*Capture `gaps-20-create-form-switched-off-503.json`. Builder switched off.*
+
+```
+POST /api/v1/sites/63df0695-cc20-4343-8f02-d1d279aabffc/collections
+Authorization: <jwt-placeholder>
+{"template": "order"}
+
+HTTP 503
+content-type: application/json
+{
+  "code": "site_builder_disabled",
+  "message": "The website builder is not available yet."
+}
+```
+
+*Capture `gaps-23-delete-form-switched-off-200.json`. Deleting still works while it is off.*
+
+```
+DELETE /api/v1/sites/63df0695-cc20-4343-8f02-d1d279aabffc/collections/enquiry
+Authorization: <jwt-placeholder>
+
+HTTP 200
+content-type: application/json
+{
+  "data": {
+    "deleted": true,
+    "entries_deleted": 1
+  }
+}
+```
+
 ## 6. Things the FE must handle or say
 
 | Situation | What to do |
@@ -1022,9 +1341,9 @@ content-type: application/json
 | Deleting a form or an entry | Say it is permanent; for a form, show how many entries go with it |
 | Retention | Show each form's `retention_days` and an entry's `expires_at`; say entries are deleted automatically after that |
 | `spam` status | Entries are filed as spam automatically (many links); let the owner un-spam by setting `new` |
-| Builder switched off (`503 site_builder_disabled`) | Creating and changing **forms** answers 503, but the inbox, export and **deleting entries or a form** keep working: the owner can always erase |
+| Builder switched off (`503 site_builder_disabled`) | Creating and changing **forms** answers 503, but the inbox, export and **deleting entries or a form** keep working: the owner can always erase (`gaps-20` to `gaps-23`) |
 | Plan lapse | A site past the 14-day grace period stops taking submissions (visitors see the renderer's offline page); the owner still reads and exports their entries |
-| Not an admin | `403` on every route here: hide the inbox from agents and viewers |
+| Not an admin | `403` on every route here: hide the inbox from agents and viewers (`gaps-18`, `gaps-19`) |
 
 ## 7. Verification table
 
@@ -1037,7 +1356,11 @@ content-type: application/json
 | Record a WhatsApp order, validation error | verified live (24-25) |
 | Counts, CSV and JSON export, other tenant 404, delete entry, update and delete form | verified live (26-32) |
 | Signed `startedAt` (4a): renderer `start` route, accepted, too fast, tampered, wrong form, expired, from the future, old ISO time, none, in both modes, and the real renderer's JavaScript signature accepted by the API | verified live (`site-builder-form-started-at/` captures, 11 scenarios in each mode; stored counts read from the inbox) |
-| Signed `startedAt`: a real browser running the form, staging, two renderer keys rotating, the 12-hour refresh | **NOT LIVE**: unit tests only |
-| Too-fast submit, idempotent retry, spam filing, daily limits, stored-entry cap, suspended/unpublished/lapsed site 404, IPv6, no personal data in logs, encrypted at rest, retention job, role 403 | tests only (`tests/site_builder/test_collections.py`), **NOT LIVE** |
+| Signed `startedAt` with the second renderer key (rotation), API side | verified live (`gaps-24`, `gaps-25`; signed by the API's own helper in place of the renderer) |
+| Signed `startedAt`: a real browser running the form, staging, the 12-hour refresh | **NOT LIVE**: unit tests only |
+| Too-fast submit | verified live in the `startedAt` captures (section 4a) |
+| Idempotent retry, spam filing, spam purge, daily and visitor limits, IPv6 /64, audit notice, suspended/unpublished/lapsed site 404, role 403, switched-off behaviour | verified live (`gaps-01` to `gaps-23`) |
+| Stored-entry cap, limiter outage | verified live with the cap lowered to 1 / the limiter forced to fail (`gaps-13`, `gaps-14`) |
+| Spam not counting toward the caps, rejected submissions not using up the form's day, no personal data in logs, encrypted at rest, expiry by retention period | tests only (`tests/site_builder/test_collections.py`), **NOT LIVE** |
 | E-mail / WhatsApp notification to the owner when an entry arrives | **not built** (follow-up) |
 | Turnstile (captcha) | **not built**: `turnstileToken` is accepted and ignored, `captcha_failed` is never returned |

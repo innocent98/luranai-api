@@ -1,0 +1,25 @@
+{
+  "scenario": "gaps-01-rename-suspended-site-409",
+  "note": "",
+  "request": {
+    "method": "PATCH",
+    "path": "/api/v1/sites/eeb5551d-8256-43f3-a0d0-954aaf8afd57",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    },
+    "body": {
+      "slug": "fresh-cuts-x"
+    }
+  },
+  "response": {
+    "status": 409,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "site_suspended",
+      "message": "This site is suspended."
+    }
+  }
+}

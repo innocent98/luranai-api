@@ -1,0 +1,45 @@
+{
+  "scenario": "current-publish",
+  "note": "The publish answer today.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/05dac342-585d-4c31-bba5-cbf5659af767/publish",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "data": {
+        "id": "05dac342-585d-4c31-bba5-cbf5659af767",
+        "name": "Shape Check Kitchen",
+        "slug": "shape-check-kitchen",
+        "status": "published",
+        "blueprint": "restaurant",
+        "draft_version_id": "3ef3941e-9b02-4e97-892d-cbabd846e4e9",
+        "draft_version_no": 1,
+        "published_version_id": "3ef3941e-9b02-4e97-892d-cbabd846e4e9",
+        "published_version_no": 1,
+        "has_unpublished_changes": false,
+        "public_url": "https://shape-check-kitchen.sites.example.test",
+        "published_at": "2026-12-30T12:47:12.929377+01:00",
+        "plan_lapse": null,
+        "suspended_at": null,
+        "suspended_reason": null,
+        "created_at": "2026-12-30T12:47:12.426428+01:00",
+        "updated_at": "2026-12-30T12:47:12.426428+01:00"
+      },
+      "quality_check": {
+        "status": "not_run",
+        "errors": 0,
+        "warnings": 0,
+        "findings": [],
+        "not_verified": []
+      }
+    }
+  }
+}

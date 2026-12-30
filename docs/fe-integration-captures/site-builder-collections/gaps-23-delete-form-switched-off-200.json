@@ -1,0 +1,24 @@
+{
+  "scenario": "gaps-23-delete-form-switched-off-200",
+  "note": "SITE_BUILDER_ENABLED=false.",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/sites/63df0695-cc20-4343-8f02-d1d279aabffc/collections/enquiry",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "data": {
+        "deleted": true,
+        "entries_deleted": 1
+      }
+    }
+  }
+}

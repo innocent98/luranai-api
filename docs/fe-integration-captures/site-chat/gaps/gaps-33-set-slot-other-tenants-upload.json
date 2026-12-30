@@ -1,0 +1,19 @@
+{
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/projects/<site id>/slots/hero",
+    "body": {
+      "kind": "upload",
+      "ref": "<another tenant's upload>",
+      "alt": "x"
+    }
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "code": "upload_not_found",
+      "message": "That upload was not found."
+    }
+  },
+  "note": "Cloudinary is a fake; everything else is the real app."
+}

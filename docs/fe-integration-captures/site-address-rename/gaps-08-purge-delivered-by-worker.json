@@ -1,0 +1,19 @@
+{
+  "scenario": "gaps-08-purge-delivered-by-worker",
+  "note": "Published site renamed through the API; what the renderer stub received from the real worker.",
+  "data": [
+    {
+      "path": "/api/revalidate",
+      "authorization": "Bearer <revalidate-secret-placeholder>",
+      "answered": 200,
+      "body": {
+        "tags": [
+          "site:e75bb35c-95b1-4a88-badf-df9cc8c40a30",
+          "bound:e75bb35c-95b1-4a88-badf-df9cc8c40a30",
+          "host:fresh-cuts.staging-sites.luranai.com",
+          "host:fresh-cuts-new.staging-sites.luranai.com"
+        ]
+      }
+    }
+  ]
+}

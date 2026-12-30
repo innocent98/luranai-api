@@ -1,0 +1,34 @@
+{
+  "scenario": "gaps-18-widget-config-published",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/widget/public/config/5e3d6624-e911-4f51-bfff-7f9e974fb4ea",
+    "headers": {
+      "X-API-Key": "pk_live_<throwaway-local-key>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "tenant_id": "5e3d6624-e911-4f51-bfff-7f9e974fb4ea",
+      "company_name": "Ent 889879d0",
+      "company_description": null,
+      "primary_color": "#2563eb",
+      "accent_color": "#10b981",
+      "logo_url": null,
+      "greeting_message": "Hi! How can we help you today?",
+      "position": "bottom-right",
+      "show_unread_badge": true,
+      "allow_file_upload": true,
+      "allow_screen_recording": true,
+      "collect_name_before_chat": false,
+      "collect_email_before_chat": false,
+      "first_responder": "ai"
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "scenario": "never-published-held",
+  "note": "Another tenant, inside the 30 days.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/slug-check?slug=never-live-shop",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "data": {
+        "slug": "never-live-shop",
+        "available": false,
+        "reason": "unavailable",
+        "suggestions": [
+          "never-live-shop-2",
+          "never-live-shop-3",
+          "never-live-shop-4"
+        ]
+      }
+    }
+  }
+}

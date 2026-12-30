@@ -1,0 +1,45 @@
+{
+  "scenario": "publish-exempt-tenant",
+  "note": "Business name 'Official Paystack'; the tenant is in SITE_BRAND_EXEMPT_TENANTS.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/0d38aab7-5f4c-447f-91ff-1af925a66006/publish",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "data": {
+        "id": "0d38aab7-5f4c-447f-91ff-1af925a66006",
+        "name": "My Shop",
+        "slug": "my-shop",
+        "status": "published",
+        "blueprint": null,
+        "draft_version_id": "ad04f9e8-ca4b-4940-9bad-57f03bfa653d",
+        "draft_version_no": 1,
+        "published_version_id": "ad04f9e8-ca4b-4940-9bad-57f03bfa653d",
+        "published_version_no": 1,
+        "has_unpublished_changes": false,
+        "public_url": "https://my-shop.sites.example.test",
+        "published_at": "2026-12-30T12:47:27.139606+01:00",
+        "plan_lapse": null,
+        "suspended_at": null,
+        "suspended_reason": null,
+        "created_at": "2026-12-30T12:47:25.750125+01:00",
+        "updated_at": "2026-12-30T12:47:25.750125+01:00"
+      },
+      "quality_check": {
+        "status": "not_run",
+        "errors": 0,
+        "warnings": 0,
+        "findings": [],
+        "not_verified": []
+      }
+    }
+  }
+}

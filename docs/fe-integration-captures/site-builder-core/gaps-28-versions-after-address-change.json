@@ -1,0 +1,58 @@
+{
+  "scenario": "versions-after-address-change",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/8efe2f4b-3243-4d60-9c73-aef41497a931/versions",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "data": [
+        {
+          "id": "cfa308a6-3415-4b4e-ad8d-3f645138085c",
+          "version_no": 2,
+          "author_type": "system",
+          "author_user_id": null,
+          "source": "direct",
+          "parent_version_id": "a0f473c0-f21f-467b-a8e9-15e26d5b53c4",
+          "note": "Address updated before publishing",
+          "summary": null,
+          "schema_version": 1,
+          "spec_bytes": 2635,
+          "base_version_id": null,
+          "parts_hash": null,
+          "is_draft": true,
+          "is_published": true,
+          "created_at": "2026-12-30T12:47:10.525414+01:00"
+        },
+        {
+          "id": "a0f473c0-f21f-467b-a8e9-15e26d5b53c4",
+          "version_no": 1,
+          "author_type": "ai",
+          "author_user_id": null,
+          "source": "generate",
+          "parent_version_id": null,
+          "note": null,
+          "summary": null,
+          "schema_version": 1,
+          "spec_bytes": 2627,
+          "base_version_id": null,
+          "parts_hash": null,
+          "is_draft": false,
+          "is_published": false,
+          "created_at": "2026-12-30T12:47:10.525414+01:00"
+        }
+      ],
+      "meta": {
+        "next_before": null
+      }
+    }
+  }
+}

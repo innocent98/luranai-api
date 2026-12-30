@@ -1,0 +1,29 @@
+{
+  "scenario": "published-address-held-after-ten-years",
+  "note": "Another tenant; the deletion date was set back ten years in the database.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/slug-check?slug=once-live-shop",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "data": {
+        "slug": "once-live-shop",
+        "available": false,
+        "reason": "unavailable",
+        "suggestions": [
+          "once-live-shop-2",
+          "once-live-shop-3",
+          "once-live-shop-4"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "scenario": "job-timed-out",
+  "note": "The job's time budget was set to zero; Scripted stand-in model; the job body was run directly.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/eeba645d-a88b-4f73-8281-6c4e41ae7e5c/jobs/03e2cfc0-aea1-4764-9681-4101e0dab840",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "data": {
+        "id": "03e2cfc0-aea1-4764-9681-4101e0dab840",
+        "kind": "generate",
+        "status": "failed",
+        "site_id": "eeba645d-a88b-4f73-8281-6c4e41ae7e5c",
+        "blueprint": "auto",
+        "notices": [],
+        "result_version_id": null,
+        "result_version_no": null,
+        "error": {
+          "code": "timed_out",
+          "message": "Generation took too long and was stopped. Please try again."
+        },
+        "duration_ms": 10,
+        "poll_after_ms": null,
+        "created_at": "2026-12-30T12:47:18.540339+01:00",
+        "started_at": "2026-12-30T12:47:19.124102+01:00",
+        "finished_at": "2026-12-30T12:47:19.134936+01:00"
+      }
+    }
+  }
+}

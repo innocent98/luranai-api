@@ -5,6 +5,9 @@
 > **Verified live, with stand-ins.** Every body below was captured from a running API (real routing, auth, Postgres, the
 > credits ledger, Redis event streams and the SSE endpoint), by `scripts/capture_site_chat.py`, and is copied verbatim from
 > `docs/fe-integration-captures/site-chat/*.json`. Re-run the script to re-derive any of it.
+> Bodies labelled `gaps/...` were captured later (2026-12-30) by `tests/site_builder/capture_guide_gaps_c_chat.py`
+> (real app, Postgres, the real engine runner with a scripted model) into `docs/fe-integration-captures/site-chat/gaps/`;
+> ids there are labels and timestamps carry the capture machine's offset.
 > **Three things were not real**, and each capture says so in its note: (1) the **generation engine** (stream S3, merged since)
 > needs a model and a queue worker, which the capture run does not have, so the captures use a *scripted* engine behind the
 > `JobRunner` seam (it plays the contract's events and saves a real version, but the text and sections are scripted, not
@@ -1410,6 +1413,98 @@ HTTP 404
 Fixtures: `33-set-slot.json`, `34-set-slot-alt-required.json`, `35-set-slot-upload-not-found.json`,
 `36-set-slot-offering-not-found.json`, `49-slot-not-found.json`.
 
+Filling a slot from an offering, captured (`gaps/gaps-30-set-slot-offering`, **200**; Cloudinary is a fake):
+
+```json
+{
+  "data": {
+    "slot": {
+      "slot": "side",
+      "alt": "Our cake",
+      "source": {
+        "kind": "offering",
+        "ref": "<offering id>",
+        "url": "https://res.cloudinary.com/example/image/upload/v1/cake.jpg",
+        "origin": "offering",
+        "credit": null
+      }
+    },
+    "version": {
+      "id": "<uuid>",
+      "version_no": 2
+    }
+  }
+}
+```
+
+The refusals, captured:
+
+An offering with no photo (`gaps/gaps-31-set-slot-offering-has-no-image`, **422**):
+
+```json
+{
+  "code": "offering_has_no_image",
+  "message": "That product or service has no photo yet. Add one in your catalog first."
+}
+```
+
+Another company's offering (`gaps/gaps-32-set-slot-other-tenants-offering`, **404**):
+
+```json
+{
+  "code": "offering_not_found",
+  "message": "That product or service was not found."
+}
+```
+
+Another company's upload (`gaps/gaps-33-set-slot-other-tenants-upload`, **404**):
+
+```json
+{
+  "code": "upload_not_found",
+  "message": "That upload was not found."
+}
+```
+
+An upload of another of the caller's own projects (`gaps/gaps-34-set-slot-upload-of-another-project`, **404**):
+
+```json
+{
+  "code": "upload_not_found",
+  "message": "That upload was not found."
+}
+```
+
+What the renderer gets for filled slots once published (`gaps/gaps-36-by-host-slot-addresses`, the public by-host
+answer cut to `bundle.assets`): an upload's `ref` is replaced by the picture's address. An `offering` slot keeps the
+offering id as `ref` (the renderer resolves it from `bound.offerings`,
+luran-sites `src/bundle/serve.ts`; read from its code, not run).
+
+```json
+{
+  "state": "published",
+  "bundle.assets": [
+    {
+      "alt": "Our cake",
+      "slot": "side",
+      "source": {
+        "ref": "<offering id>",
+        "kind": "offering"
+      }
+    },
+    {
+      "alt": "Fresh loaves",
+      "slot": "hero",
+      "source": {
+        "ref": "https://res.cloudinary.com/example/image/upload/v1/luran/sites/1.jpg",
+        "kind": "upload"
+      }
+    }
+  ]
+}
+```
+
+
 ### POST /api/v1/projects/{site_id}/slots/{slot}/generate
 
 *verified live.* Tenant admin. Needs `Idempotency-Key`. Generates a picture with AI into the slot.
@@ -2147,6 +2242,20 @@ Retry-After: 30
 
 > The worker is not running (a real refused connection). The API retries once, then fails closed: nothing is published and the answer says it is safe to try again.
 
+A checker that accepts the request and never answers (`gaps/gaps-50-publish-qa-never-answers`, default settings:
+**the publish request was held about 75 s** before this answer, so keep a spinner and do not set a shorter client
+timeout; `Retry-After: 30`):
+
+```
+HTTP 503
+{
+  "code": "qa_unavailable",
+  "message": "The quality check is not available right now, so the site was not published. Try again shortly.",
+  "retryable": true,
+  "retry_after_seconds": 30
+}
+```
+
 *Live capture `59-publish-qa-not-run.json`*
 
 ```
@@ -2261,8 +2370,35 @@ Rules:
 * The first line of the stream is `retry: 3000` (reconnect after 3 s); then events. The server sends a `: keepalive`
   comment line about every 15 s while a job is quiet; ignore it.
 * If the job already ended and its events expired (or Redis lost them), the stream returns the missing closing events
-  (a `version_saved` and `done` for a success, one `error` for a failure) **without an `id:`** and closes. Unit-tested,
-  not captured live.
+  (a `version_saved` and `done` for a success, one `error` for a failure) **without an `id:`** and closes. Captured
+  below (the job's Redis stream was deleted by hand, as it is after 24 hours).
+
+  A quiet job (`gaps/gaps-20-stream-keepalive`; the server's maximum stream length was cut to 14 s so the read ends):
+
+  ```text
+  retry: 3000
+
+  : keepalive
+  ```
+
+  Expired stream of a succeeded job (`gaps/gaps-21-stream-expired-succeeded`) and of a failed one (`gaps/gaps-22-stream-expired-failed`):
+
+  ```text
+  retry: 3000
+
+  event: version_saved
+  data: {"type":"version_saved","version_id":"<version id>","number":1}
+
+  event: done
+  data: {"type":"done"}
+  ```
+
+  ```text
+  retry: 3000
+
+  event: error
+  data: {"type":"error","code":"output_truncated","message":"That site was bigger than we can build in one go. Ask for a smaller site first (fewer pages or sections), then add to it."}
+  ```
 * **Auth caveat:** `EventSource` cannot send an `Authorization` header. It works with the `access_token` cookie
   (`new EventSource(url, { withCredentials: true })`; the API origin must allow credentials). If the dashboard session is
   bearer-only, read the stream with `fetch` and a `ReadableStream` and send the header yourself. The captures were read
@@ -2286,6 +2422,38 @@ and sections are not.
 ## 6. State machines
 
 **Job** `queued` -> `running` -> `succeeded` | `failed` | `canceled`. Only `queued` and `running` count as in flight.
+**`canceled` is also the normal end of an edit that changed nothing** (the assistant asked a question back):
+`error` is `null`, the stream ends with `done` (not `error`) and the reply is a normal message. Do not show it as a
+failure. Captured (`gaps/gaps-13-edit-question-no-change`; `credits.spent` is the running monthly total):
+
+```json
+{
+  "data": {
+    "id": "<job id>",
+    "kind": "edit",
+    "status": "canceled",
+    "site_id": "<uuid>",
+    "thread_id": "<uuid>",
+    "result_version_id": null,
+    "result_version_no": null,
+    "error": null,
+    "duration_ms": 9,
+    "pictures": null,
+    "poll_after_ms": null,
+    "created_at": "2026-12-30T12:49:18.219308+01:00",
+    "started_at": "2026-12-30T12:49:19.536064+01:00",
+    "finished_at": "2026-12-30T12:49:19.545314+01:00"
+  }
+}
+```
+
+Its event stream (the `data:` lines):
+
+```text
+data: {"type":"message_delta","text":"Which heading do you mean?"}
+data: {"type":"credits","spent":21,"remaining":null}
+data: {"type":"done"}
+```
 **One job per project at a time, across all its threads and all its tabs.** While one is in flight the composer is
 disabled, restore is disabled, and slot changes are disabled; the API enforces it with `409 job_in_progress` and gives
 you the `job_id` to attach to.
@@ -2459,9 +2627,61 @@ HTTP 503
 job's `image_failed`, `image_refused` (the provider's content policy said no: ask for a different description) and
 `upload_failed`,
 `credits_exhausted` (the allowance ran out **during** the run: same prompt as the 402), `site_changed` (a second tab moved the
-head and the one retry also failed), and the engine's own failure codes (stream S3 pins them, for example a build that
-could not be made safe after one repair: **no credits are charged for a failed job**). Treat unknown codes as a failure and
-show the event's `message`; never show `code`.
+head and the one retry also failed), and the engine's own failure codes (table below). **No credits are charged for a
+failed job.** Treat unknown codes as a failure and show the event's `message`; never show `code`.
+
+**Engine failures, captured** (real engine runner, job row and event stream; the model is scripted, so the *trigger*
+is staged and the codes and messages are the app's own). Not captured: `credits_exhausted` and `job_credit_limit`
+raised mid-run, `claims_not_grounded`, `job_closed`.
+
+| `error.code` | `error.message` (exact) | When | Capture (`gaps/`) |
+|---|---|---|---|
+| `invalid_output` | We could not turn your request into a valid website. Please try again. | the model's answer could not be turned into a site | `gaps-01` |
+| `empty_output` | We could not turn your request into a valid website. Please try again. | the model answered nothing | `gaps-05` |
+| `output_truncated` | That site was bigger than we can build in one go. Ask for a smaller site first (fewer pages or sections), then add to it. | the answer was cut off (too big) | `gaps-04` |
+| `unsafe_output` | We could not make that safe to publish, so we did not keep it. Describe the page differently and try again. | failed the safety scan after repair | `gaps-02` |
+| `unsafe_output` | Sites built here cannot ask visitors for passwords, PINs or card details. Describe what the page should do instead (an enquiry form, ordering on WhatsApp, or payment through Luran checkout) and try again. | asked for a password or card box | `gaps-03` |
+| `request_declined` | I cannot build a page that copies a bank's sign-in. | the model refused; the message is the model's own words | `gaps-09` |
+| `model_error` | The website writer had a problem. Please try again in a few minutes. | the provider failed the call | `gaps-06` |
+| `provider_unavailable` | Website generation is temporarily unavailable. Please try again later. | no model provider available | `gaps-07` |
+| `timed_out` | Generation took too long and was stopped. Please try again. | the provider timed out | `gaps-08` |
+| `internal_error` | Something went wrong on our side. Please try again. | unexpected crash in the worker | `gaps-10` |
+| `site_changed` | The site changed while this was being made. Please try again. | another tab changed the same section twice during an edit | `gaps-11` |
+| `invalid_output` | We could not turn your request into a valid website. Please try again. | an edit whose changes fit nothing on the site | `gaps-12` |
+
+One in full (`gaps/gaps-11-edit-site-changed`), the polled body and the only event of its stream:
+
+```json
+{
+  "data": {
+    "id": "<job id>",
+    "kind": "edit",
+    "status": "failed",
+    "site_id": "<uuid>",
+    "thread_id": "<uuid>",
+    "result_version_id": null,
+    "result_version_no": null,
+    "error": {
+      "code": "site_changed",
+      "message": "The site changed while this was being made. Please try again."
+    },
+    "duration_ms": 54,
+    "pictures": null,
+    "poll_after_ms": null,
+    "created_at": "2026-12-30T12:49:18.219308+01:00",
+    "started_at": "2026-12-30T12:49:19.404838+01:00",
+    "finished_at": "2026-12-30T12:49:19.458960+01:00"
+  }
+}
+```
+
+```text
+data: {"type":"error","code":"site_changed","message":"The site changed while this was being made. Please try again."}
+```
+
+A failed build may have streamed `design_direction` and `section_ready` events first (and, when the engine
+retried, the same sections twice); `internal_error` can arrive with no earlier event. Drop the draft sections from the
+preview on `error`.
 
 ## 9. What stays as it is (do not rebuild)
 
@@ -2507,6 +2727,38 @@ spec-era `POST /sites/{id}/generate`, `/edit` and `/ops` are replaced by this AP
 16. **A picture can cost a little.** The AI reads a screenshot like text: about 1,700 input tokens for a 1440x900 screenshot, well under
     one credit on top of the build. There is no separate price and no extra counter: it is inside the job's measured cost.
 
+
+### The owner's own photo placed by the assistant (captured 2026-12-30)
+
+A message sent with `attachment_ids`, the model tying the picture to a space (`gaps/gaps-40-owner-photo-job`,
+`gaps/gaps-41-owner-photo-slots`; scripted model, fake Cloudinary, AI pictures switched off). The job ends
+`succeeded`; the reply text as streamed:
+
+```text
+Added it.
+
+Still empty: work two, work three and work four (AI pictures are switched off); they show designed artwork until a picture is added.
+
+I put your picture in the work one.
+```
+
+The filled space in `GET /projects/{id}/slots` (first entry):
+
+```json
+{
+  "slot": "work-one",
+  "alt": "The photographer at the desk",
+  "source": {
+    "kind": "upload",
+    "ref": "<uuid>",
+    "url": "https://res.cloudinary.com/example/image/upload/v1/luran/sites/1.jpg",
+    "origin": "upload",
+    "credit": null
+  }
+}
+```
+
+Whether a real model picks the right space for the owner's words was not exercised.
 
 ## Builds paint their key pictures (pictures on)
 
@@ -2865,22 +3117,23 @@ live capture; the basis is given. Re-run the script (see its docstring) to re-de
 | `job_in_progress`, `site_changed`, `credits_exhausted`, plan limits, validation, rate limit (`04`, `05`, `06`, `14` to `17`, `50`) | **LIVE** | real gates. The exhausted allowance and the 0-website plan were set on the capture tenants through the capability override |
 | Job status and failure (`18`, `19`, `20`) | **LIVE (stand-in)** | `19` comes from the scripted engine; `20` comes from the test-only runner that always ends a job as `engine_unavailable`: the same body the shipped engine's start-up failure produces |
 | Event stream: framing, ids, ordering, `Last-Event-ID` reconnect, terminal close (`21`, `22`, `23`, `24`) | **LIVE (stand-in)** | real Redis stream and SSE endpoint; the events were emitted by the scripted engine and the stubbed picture job |
-| SSE keep-alive comment and the synthesized closing events after the stream expired | **NOT EXERCISED live** | unit-tested (`tests/site_builder/test_chat_api.py`); a 15 s wait is not captured |
+| SSE keep-alive comment and the synthesized closing events after the stream expired (`gaps/20` to `22`) | **LIVE (stand-in)** | real Redis stream and endpoint; the stream was deleted by hand and the maximum stream length shortened for the keep-alive read |
 | `EventSource` with the cookie across the dashboard and API origins | **NOT EXERCISED** | the captures sent the cookie from a script; CORS and credentials need a browser check by S5 |
 | Versions and restore (`25` to `28`, `48`) | **LIVE (stand-in)** | real storage from stream S1; the versions were written by the scripted engine and a direct slot fill |
-| Slots, uploads, set slot (`29` to `36`, `49`) | **LIVE (stand-in)** | real validation and tenant checks; **Cloudinary is stubbed** (the `url` is shaped like a real one and never fetched). The offering success path and cross-tenant refs are unit-tested only |
+| Slots, uploads, set slot (`29` to `36`, `49`) | **LIVE (stand-in)** | real validation and tenant checks; **Cloudinary is stubbed** (the `url` is shaped like a real one and never fetched). The offering success path and cross-tenant refs: captured (`gaps/30` to `36`) |
 | AI pictures (`24`, `37` to `40`) | **LIVE (stand-in)**, on by default | real job, ledger, cap and credit gate; the **picture model and Cloudinary are stubbed**. The OpenAI client has never run against the real service |
 | Builds paint pictures (`site-chat-pictures-on/01` to `10`) | **LIVE (stand-in)** | real API, real job sink, real engine runner and credits ledger; scripted model, fake picture provider and storage. Not exercised: the real OpenAI call, a build short of time, two builds of one tenant racing for the last pictures (unit-tested) |
-| Edits paint pictures, stock photos, `pictures` detail, slot `origin`/`credit` (`site-chat-pictures-edit-stock/01` to `14`) | **LIVE (stand-in)** | real API, job sink, engine runner, ledger and Postgres; scripted model, fake picture provider, fake stock client, fake storage. Not exercised: real OpenAI image calls, real Unsplash and Pixabay calls, `public` bundle over HTTP (capture `11` calls the same function directly) |
+| Edits paint pictures, stock photos, `pictures` detail, slot `origin`/`credit` (`site-chat-pictures-edit-stock/01` to `14`) | **LIVE (stand-in)** | real API, job sink, engine runner, ledger and Postgres; scripted model, fake picture provider, fake stock client, fake storage. Not exercised: real OpenAI image calls, real Unsplash and Pixabay calls, the public by-host answer was captured over HTTP for uploads (`site-chat/gaps/36`), not for stock or AI pictures |
 | The assistant follows through: plan, verified reply, `pictures.targets`/`unfilled`/`samples`, sample picture listed for confirmation at publish (`site-chat-ai-follow-through/01` to `08`) | **LIVE (stand-in)** | real API, job sink, engine runner, ledger and Postgres; scripted model, fake stock and picture providers, fake storage. Not exercised: a real model's wording, real Unsplash and OpenAI calls |
 | Credits (`41`, `42`) | **LIVE** | `spent` is measured from the jobs' recorded cost; the scripted engine records a flat 2 credits per job, so the numbers are not what a real build costs |
 | Plan numbers (credits, pictures per month) | the owner's (2026-12-23); **can change**: read them from the API, never hard-code | `app/services/plan_catalog.py`, migration `sb29_site_plan_allowances` |
 | Publish with the quality check (`55` to `61`) | **LIVE (stand-in worker)** | the real route, gate client, signing, mapping and tenant check; **the QA worker is a local stub** serving the luran-sites worker's own reports for bundle sites with a deliberate defect (a CSP violation, an overflow, an unfilled picture spot). **Not exercised: the real worker rendering the real renderer's draft through our signed preview link** (a luran-sites run on the QA VM), and a finding the worker has never produced |
-| The `qa_unavailable` timeout path (a worker that accepts and never answers, up to about 100 s) | **NOT EXERCISED live** | unit-tested with an `httpx.MockTransport` (`tests/site_builder/test_qa_client.py`, `test_bundle_qa_gate.py`); capture `58` is a refused connection |
+| The `qa_unavailable` timeout path (a worker that accepts and never answers; `gaps/50`) | **LIVE (stand-in)** | a local socket that never answers; the request took 75 s. Capture `58` is a refused connection |
 | Preview token flow (`52` to `54`) | **LIVE (stand-in)** | real route, gates and signing with a throwaway key on a fake domain; the token is redacted. **Whether the renderer shows the page, and the bridge refresh, are not exercised** (stream S2) |
 | `pages` on the project payload (`07`, `08`, `26`) | **LIVE** | read from the saved head bundle; the scripted engine's two pages |
 | Access: 401, role 403, cross-tenant 404, kill switch (`43` to `47`, `51`) | **LIVE** | cross-tenant: tenant B reads tenant A's ids |
 | Chat pictures: upload, content, delete, `attachments` on messages, `chat_images` in credits, all error rows above (`62` to `75`, `41`, `42`) | **LIVE** | real DB, validation, storage and tenant checks on a local API. The body of `66` is a real JPEG: only its headers are captured |
 | What the AI does with a picture (reads a design, places an owner photo, asks a question) | **NOT EXERCISED live** | needs a model key, and none was available. Unit-tested with a fake model client that asserts the image blocks and prompts (`tests/site_builder/test_chat_image_engine.py`) |
-| Placing the owner's photo on the site (Cloudinary upload of the chat picture) | **NOT EXERCISED live** | Cloudinary is not reachable from the capture run; unit-tested with a stub |
-| Real model output, build duration, a build that fails inside the engine | **NOT EXERCISED** | needs stream S3 |
+| Placing the owner's photo on the site (`gaps/40`, `41`) | **LIVE (stand-in)** | real API, engine runner and Postgres; scripted model and fake Cloudinary. The real Cloudinary upload was not exercised |
+| Engine failure codes, the `canceled` question turn (`gaps/01` to `13`) | **LIVE (stand-in)** | real engine runner, job sink and ledger; scripted model, in-memory event store |
+| Real model output and build duration | **NOT EXERCISED** | no paid model call in any capture run |

@@ -1,0 +1,25 @@
+{
+  "scenario": "gaps-21-update-form-switched-off-503",
+  "note": "SITE_BUILDER_ENABLED=false.",
+  "request": {
+    "method": "PATCH",
+    "path": "/api/v1/sites/63df0695-cc20-4343-8f02-d1d279aabffc/collections/enquiry",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    },
+    "body": {
+      "title": "Ask us"
+    }
+  },
+  "response": {
+    "status": 503,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "site_builder_disabled",
+      "message": "The website builder is not available yet."
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "scenario": "slug-check-system-word",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/slug-check?slug=admin",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "data": {
+        "slug": "admin",
+        "available": false,
+        "reason": "unavailable",
+        "suggestions": [
+          "admin-site",
+          "admin-site-2",
+          "admin-site-3"
+        ]
+      }
+    }
+  }
+}

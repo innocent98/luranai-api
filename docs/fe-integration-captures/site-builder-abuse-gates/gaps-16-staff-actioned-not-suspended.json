@@ -1,0 +1,25 @@
+{
+  "scenario": "staff-actioned-not-suspended",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/platform/site-builder/reports/31ffb28c-45a0-4f2d-9eb3-08e76e0e6783/resolve",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "action": "actioned"
+    }
+  },
+  "response": {
+    "status": 409,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "code": "site_not_suspended",
+      "message": "Mark a report actioned only after the site is suspended, or say in the note what was done instead.",
+      "site_status": "published"
+    }
+  }
+}

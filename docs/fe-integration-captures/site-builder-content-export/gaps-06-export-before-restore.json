@@ -1,0 +1,21 @@
+{
+  "scenario": "export-before-restore",
+  "note": "SEEDED: lapsed, grace period over.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/86235f24-0620-4244-be76-4a929f78b3a3/export",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 403,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "code": "export_unavailable",
+      "message": "Your plan no longer includes this site and the grace period has ended. Upgrade to export it; nothing has been deleted."
+    }
+  }
+}

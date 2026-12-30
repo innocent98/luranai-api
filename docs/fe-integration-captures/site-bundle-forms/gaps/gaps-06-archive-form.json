@@ -1,0 +1,15 @@
+{
+  "request": {
+    "method": "PATCH",
+    "path": "/api/v1/sites/<site id>/collections/enquiry",
+    "body": {
+      "status": "archived"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "status": "archived"
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "scenario": "rename-brand-word",
+  "note": "",
+  "request": {
+    "method": "PATCH",
+    "path": "/api/v1/sites/0d9c1448-7904-4534-b97e-053467945461",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "slug": "the-firs-lodge"
+    }
+  },
+  "response": {
+    "status": 409,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "code": "slug_taken",
+      "message": "This address contains \"firs\", which can be confused with a well-known name, so it cannot be used. Your business name is not affected: choose an address without that word.",
+      "brand_word": "firs",
+      "suggestions": [
+        "the-lodge-2",
+        "the-lodge-3",
+        "the-lodge-4"
+      ]
+    }
+  }
+}

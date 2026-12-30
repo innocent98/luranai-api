@@ -1,0 +1,19 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/public/sites/mama-tolu.sites.test/checkout",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>",
+      "X-Luran-Client-Ip": "<visitor ip>"
+    }
+  },
+  "response": {
+    "status": 413,
+    "body": {
+      "error": {
+        "code": "payload_too_large",
+        "message": "The submission is too large."
+      }
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "scenario": "suspend-short-reason",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/platform/site-builder/sites/7543e443-573a-407c-ae81-6ece21085a14/suspend",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "reason": "x"
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": [
+        {
+          "type": "string_too_short",
+          "loc": [
+            "body",
+            "reason"
+          ],
+          "msg": "String should have at least 3 characters",
+          "input": "x",
+          "ctx": {
+            "min_length": 3
+          }
+        }
+      ]
+    }
+  }
+}

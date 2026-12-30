@@ -1,0 +1,24 @@
+{
+  "scenario": "publish-refused-header-button",
+  "note": "Header button 'PayPal Login'.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/e2980db0-35ab-4b8f-adce-6930c17df7b1/publish",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "code": "brand_not_allowed",
+      "message": "This looks like it could be confused with a well-known name (paypal). Websites cannot pose as banks, payment services or government bodies. Use your own business name, or contact support if you are an authorised agent.",
+      "where": [
+        "header button"
+      ]
+    }
+  }
+}

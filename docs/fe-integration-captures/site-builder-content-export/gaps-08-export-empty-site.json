@@ -1,0 +1,56 @@
+{
+  "scenario": "export-empty-site",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/981cf5f5-7305-4a3c-a2ca-0cdc409e7cf7/export?format=json",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-disposition": "attachment; filename=\"empty-site-content.json\"",
+      "content-type": "application/json"
+    },
+    "body": {
+      "export": {
+        "format_version": 1,
+        "exported_at": "2026-12-30T11:47:24Z",
+        "contents": "the owner's own content: site text and structure, offerings, photo list",
+        "not_included": [
+          "a rendered copy of the website",
+          "form entries (export each form)"
+        ]
+      },
+      "site": {
+        "id": "981cf5f5-7305-4a3c-a2ca-0cdc409e7cf7",
+        "name": "Empty Site",
+        "slug": "empty-site",
+        "status": "draft",
+        "blueprint": null,
+        "published_at": null
+      },
+      "version": null,
+      "spec": null,
+      "texts": [],
+      "offerings": [
+        {
+          "name": "Party jollof",
+          "description": "Serves 6",
+          "category": "Mains",
+          "kind": "product",
+          "price": 4500,
+          "currency": "NGN",
+          "price_mode": "fixed",
+          "price_note": null,
+          "availability": "in_stock",
+          "images": []
+        }
+      ],
+      "photos": []
+    }
+  }
+}

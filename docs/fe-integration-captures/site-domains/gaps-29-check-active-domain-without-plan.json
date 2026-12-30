@@ -1,0 +1,67 @@
+{
+  "scenario": "gaps-29-check-active-domain-without-plan",
+  "note": "The account was moved to Lite (no custom domains) directly in the database.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/c2b317a8-b27e-41de-8b72-53f361f1fbdc/domains/f0d989aa-46d0-44d4-bf31-d6d87ee28cbc/check",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "data": {
+        "id": "f0d989aa-46d0-44d4-bf31-d6d87ee28cbc",
+        "site_id": "c2b317a8-b27e-41de-8b72-53f361f1fbdc",
+        "hostname": "www.example-glow-salon.ng",
+        "status": "active",
+        "is_apex": false,
+        "is_primary": true,
+        "next_step": "none",
+        "records": {
+          "proof": {
+            "type": "TXT",
+            "name": "_luran-verify.www.example-glow-salon.ng",
+            "value": "luran-site-verify=OtmKc3Gj4nmpjmVI7N3jqMMZ8X6GIIRD",
+            "status": "found"
+          },
+          "routing": {
+            "type": "CNAME",
+            "name": "www.example-glow-salon.ng",
+            "value": "cname.sites.example.test",
+            "note": null,
+            "status": "ok"
+          }
+        },
+        "seen": {
+          "proof_values": [
+            "luran-site-verify=OtmKc3Gj4nmpjmVI7N3jqMMZ8X6GIIRD"
+          ],
+          "cname": [
+            "cname.sites.example.test"
+          ],
+          "addresses": []
+        },
+        "tls": {
+          "status": "active",
+          "detail": "certificate_served"
+        },
+        "failure": null,
+        "claim_expires_at": null,
+        "proof_lost_at": null,
+        "proof_grace_ends_at": null,
+        "verified_at": "2026-12-30T11:45:07.186966+00:00",
+        "active_at": "2026-12-30T11:45:07.186966+00:00",
+        "last_checked_at": "2026-12-30T11:45:07.278627+00:00",
+        "check_count": 2,
+        "created_at": "2026-12-30T11:45:06.674454+00:00",
+        "updated_at": "2026-12-30T11:45:06.674454+00:00"
+      }
+    }
+  }
+}

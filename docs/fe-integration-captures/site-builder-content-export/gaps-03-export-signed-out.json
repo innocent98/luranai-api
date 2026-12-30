@@ -1,0 +1,18 @@
+{
+  "scenario": "export-signed-out",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/86235f24-0620-4244-be76-4a929f78b3a3/export",
+    "headers": {}
+  },
+  "response": {
+    "status": 401,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": "Could not validate credentials"
+    }
+  }
+}

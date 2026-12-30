@@ -1,0 +1,30 @@
+{
+  "scenario": "reported-address-create",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "name": "Same Again",
+      "slug": "second-place"
+    }
+  },
+  "response": {
+    "status": 409,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "code": "slug_taken",
+      "message": "That address is not available.",
+      "suggestions": [
+        "second-place-2",
+        "second-place-3",
+        "second-place-4"
+      ]
+    }
+  }
+}

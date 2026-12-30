@@ -1,0 +1,22 @@
+{
+  "scenario": "gaps-14-check-deactivated-account",
+  "note": "Account status set to suspended directly in the database.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/4be72736-062f-4450-a826-f63f755ce06b/domains/8f8233bf-29a4-4f59-8f9d-480f08df6dd8/check",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 403,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "account_not_active",
+      "message": "This account is not active, so sites cannot be published. Contact support."
+    }
+  }
+}

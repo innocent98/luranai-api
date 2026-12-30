@@ -1,0 +1,27 @@
+{
+  "scenario": "edit-draft-moved",
+  "note": "Another version was written while the (stand-in) model was answering.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/c942068a-2ba1-4933-8f59-c7b572275b80/edit",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>",
+      "Idempotency-Key": "gaps-race-0001"
+    },
+    "body": {
+      "base_version_id": "6d4dc3d0-faaf-4340-8d52-aef6217f8e36",
+      "instruction": "make the headline friendlier"
+    }
+  },
+  "response": {
+    "status": 409,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "code": "stale_draft",
+      "message": "The site changed while the editor was working. Reload and try again.",
+      "current_version_id": "3017ddfa-d734-4952-9a14-e849732fe335"
+    }
+  }
+}

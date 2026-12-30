@@ -593,7 +593,8 @@ SOP: `docs/sop/cd_drop_oneoff_backfills.md`.
 - [ ] Align `ENCRYPTION_MIGRATION_MODE` defaults (`config.py` True vs `encryption.py` env default false)
 - [ ] `load_only` on the `ActionSecret`, `Visitor`, `VisitorSession` selects in the backfills (restore runbook robustness)
 
-## Site Builder (AI website builder, hosted on a separate sites domain) — LIVE ON STAGING 2026-12-20 (backend develop c9d284fb, renderer sha-3920084, dashboard staging #182); wave 2 live test passed; NOTHING in production, `SITE_BUILDER_ENABLED=false` in production
+## Site Builder (AI website builder, hosted on a separate sites domain) — ON STAGING (API `800d4a7a`, renderer `sha-2a9af73`, 2026-12-30; first live 2026-12-20); NOTHING in production, `SITE_BUILDER_ENABLED=false` in production
+Reconciled 2026-12-30 against `gh pr view` and `git log` in `luranai-api`, `luran-dashboard` and `luran-sites`: every Site Builder PR referenced below is merged. "Merged" is not "checked live": boxes that need a live look stay open. Owner report, 2026-12-30: deployed to staging, pictures and a full site build work (which picture source was not stated).
 Design: `docs/superpowers/specs/2026-12-18-site-builder-design.md`. Plan: `docs/superpowers/plans/2026-12-18-site-builder.md` (gates G0 to G7, decisions O1 to O11).
 Spike evidence (local repo, not yet on GitHub, see O3): renderer (11 blocks, 4 style families, 3 showcase sites), generator (12/12 valid, about $0.0034 per site on `gpt-6-luna`), edit loop (12/12 held-out, about $0.0005 per edit).
 - [x] One-day spike: renderer, generator, edit loop (2026-12-18)
@@ -603,7 +604,7 @@ Spike evidence (local repo, not yet on GitHub, see O3): renderer (11 blocks, 4 s
 - [x] Backend follow-ups merged 2026-12-19/20: #293-#302 (staging builder flag, preview keys, backup cron per stack, form block contract, QA client with gate off, signed `startedAt` in monitor mode, custom domains backend with migration sb25, staging QA-gate start-up exemption). Staging deploy of c9d284fb green, sb25 applied
 - [ ] **Next: QA service VM and `SITE_QA_GATE=enforce` (needs a captured real draft round trip); dashboard Domains UI; edge TLS for custom domains; live checks not yet run (unpublish, address change, undo/redo, limit and lapse paths, form edit/delete, content-export buttons); production promotion (needs Adebayo's word), then production Paystack data move and #281**
 - [ ] Phase 0 foundations: billing fixed, `luran-sites` on GitHub, contract v1 and schema parity, hosting spike (D13), sites domain, model eval harness, benchmark set
-- [ ] Phase 1 platform core (backend): BUILT and merged to `develop` (tables, versions, entitlements, generation, edit, preview tokens, public read API, abuse gates, collections); not yet proven end to end on staging (renderer not deployed); custom-domain endpoints and real QA client still open
+- [ ] Phase 1 platform core (backend): BUILT and merged to `develop` (tables, versions, entitlements, generation, edit, preview tokens, public read API, abuse gates, collections); proven on staging by the chat-first live test of 2026-12-23/24; custom-domain endpoints (#300) and the real QA client (#298) are merged, the QA service itself is not deployed
 - [ ] Phase 2 renderer to production grade: host routing and ISR, data-bound blocks, 20 fonts, more variants and blocks, SEO, accessibility, widget `open({prompt})` and real-tenant proof
 - [ ] Phase 3 quality loop: Chromium QA worker, render checks, vision critique, publish smoke checks, resource measurement
 - [ ] Phase 4 editor and wizard (dashboard): wizard, editor, theme and fonts, assets, versions, publish, domains, inbox, analytics
@@ -613,13 +614,13 @@ Spike evidence (local repo, not yet on GitHub, see O3): renderer (11 blocks, 4 s
 - [ ] Release 2: code export, Paystack checkout via subaccounts, automations, blog/CMS, more blueprints
 - **2026-12-20 PIVOT:** the spec-and-wizard product shape above is being replaced by the chat-first builder in the next section. Phases 2 (spec renderer blocks, fonts), 4 (wizard, editor, theme panel) and the Release 2 items "Paystack via subaccounts" and "more blueprints" are **superseded**; hosting, publish, domains, forms and inbox, QA service, abuse gates and plan gating are kept.
 
-## Site Builder, chat-first rebuild (prompt-to-website, AI writes the page) — DESIGN APPROVED 2026-12-20 (Adebayo: "Approve"); plan written; S0 running, W1 (S1, S2) dispatching
+## Site Builder, chat-first rebuild (prompt-to-website, AI writes the page) — DESIGN APPROVED 2026-12-20 (Adebayo: "Approve"); plan written; S0 to S7 MERGED (2026-12-20 to 12-25) and on staging; S8 removal open
 Design: `docs/superpowers/specs/2026-12-20-site-builder-chat-first-design.md` (supersedes decisions D1, D6, D12 of the 12-18 design). Plan with pinned interfaces and per-stream tasks: `docs/superpowers/plans/2026-12-20-site-builder-chat-first.md`. Waves: W1 S2 renderer+contract and S1 scan+storage; W2 S3 engine, S4 chat API, S6a payments backend; W3 S5 chat UI, S6b checkout part+orders UI, S7 QA; W4 S8 removal and live test. Launch store scope (approved with the design): cart by quantity, buyer name/phone/email and free-text delivery note, one currency, no variants or stock; "order on chat" opens the widget with the cart (existing lead/quote alert, no orders-table write).
 Decisions 2026-12-20 (Adebayo): chat can change anything, so the AI writes HTML, CSS and light JS (approach C: Luran supplies real parts as custom elements); launch includes enquiry, WhatsApp and chat ordering AND real Paystack checkout, all added by prompting; checkout uses the tenant's OWN Paystack keys (encrypted, entered in Settings, never in chat); image upload and AI image generation, capped by credits; projects with saved chat history and versions; UI uses Luran's dashboard design system; model comparison capped at USD 6.
-- [ ] **S0 Model comparison and `AnthropicClient`** (session `model-compare`, branch `feature/anthropic-client`): client implemented and tested; 4 prompts x gpt-6-luna / Haiku 5.5 / Sonnet 5.5 / Opus 5.5 plus one edit round; REPORT.md + side-by-side viewer in the shared notes folder; spend vs the USD 6 cap
-- [ ] **S1 Bundle contract, static safety scan, version storage** (backend, plus the shared schema in luran-sites): bundle schema and size caps; scan rules (credential and card inputs, secret-like field names, outside scripts/iframes/form actions, `javascript:`/`data:` URLs, eval, cookie access); hostile-page tests; migration for bundle storage
-- [ ] **S2 Renderer serves bundles** (luran-sites): static bundle route, tenant CSP, same-origin `js`/`css`, parts runtime (`luran-form`, `luran-products`, `luran-whatsapp`, `luran-chat`, `luran-reviews`, `luran-hours`, `luran-map`), `/_luran/*` data proxy, preview and click-to-select bridge; widget `Luran.open({prompt})`
-- [~] **S3 Generation and edit engine** (backend) `feature/bundle-engine` (2026-12-21, `docs/sop/site-bundle-engine.md`): BUILT and run for real against Anthropic; PR #313 open into `develop`, NOT merged; end to end through S4's real `sink_for` (2026-12-22)
+- [ ] **S0 Model comparison and `AnthropicClient`** (session `model-compare`, branch `feature/anthropic-client`): client implemented and tested; 4 prompts x gpt-6-luna / Haiku 5.5 / Sonnet 5.5 / Opus 5.5 plus one edit round; REPORT.md + side-by-side viewer in the shared notes folder; spend vs the USD 6 cap (client merged, #305; the comparison report is not in the repo, so left open)
+- [x] **S1 Bundle contract, static safety scan, version storage** (backend, plus the shared schema in luran-sites): bundle schema and size caps; scan rules (credential and card inputs, secret-like field names, outside scripts/iframes/form actions, `javascript:`/`data:` URLs, eval, cookie access); hostile-page tests; migration for bundle storage (merged: #306, #307, #308, luran-sites#17)
+- [x] **S2 Renderer serves bundles** (luran-sites): static bundle route, tenant CSP, same-origin `js`/`css`, parts runtime (`luran-form`, `luran-products`, `luran-whatsapp`, `luran-chat`, `luran-reviews`, `luran-hours`, `luran-map`), `/_luran/*` data proxy, preview and click-to-select bridge; widget `Luran.open({prompt})` (merged: luran-sites#18 to #22; the chat widget on a published bundle was not exercised in the live test)
+- [x] **S3 Generation and edit engine** (backend) `feature/bundle-engine` (2026-12-21, `docs/sop/site-bundle-engine.md`): BUILT and run for real against Anthropic; #313 merged 2026-12-23; end to end through S4's real `sink_for` (2026-12-22)
   - [x] Brief assembly, design direction step (Haiku 5.5, fonts from the renderer allow-list)
   - [x] Build: one streamed Sonnet 5.5 call (not parallel sections), block output format, `section_ready` progress events
   - [x] Claim grounding (phones, e-mails, prices, addresses, statistics, badges, testimonials, links) and one repair turn; second failure is a free failed job with plain-English message
@@ -631,7 +632,7 @@ Decisions 2026-12-20 (Adebayo): chat can change anything, so the AI writes HTML,
   - [x] Wired as the chat API's `JobRunner` (`EngineJobRunner` queues on the Site Builder arq queue; worker `run_site_chat_job`); it is the default runner (`UnavailableRunner` only when a test installs it); tested end to end with the real `sink_for` (`tests/site_builder/test_engine_e2e.py`)
   - [x] Allowances per plan set to Adebayo's numbers (2026-12-23, branch `chore/site-plan-allowances`, migration `sb29_site_plan_allowances`, `docs/sop/site-plan-allowances.md`; Growth sites 10 -> 8 removes nothing, the cap is create-time only)
   - [ ] Engine-side contrast pass for gold accents (2 of 4 sites still have one QA contrast error)
-- [~] **Q3 Design quality** (2026-12-24; backend `feature/site-design-quality`, renderer [luran-sites#27](https://github.com/innocent98/luran-sites/pull/27); SOP `docs/sop/site-builder-design-quality.md`; FE guide `docs/fe-integration-guide-site-bundles.md` section "Sample content blocks publishing"; PRs open into `develop` / `main`, NOT merged)
+- [~] **Q3 Design quality** (merged: #325, luran-sites#27 and #30) (2026-12-24; backend `feature/site-design-quality`, renderer [luran-sites#27](https://github.com/innocent98/luran-sites/pull/27); SOP `docs/sop/site-builder-design-quality.md`; FE guide `docs/fe-integration-guide-site-bundles.md` section "Sample content blocks publishing"; merged 2026-12-24/25)
   - [x] Root causes found: the guide told the model to drop any section it could not prove (3-section pages), and `AnthropicClient` ignored `reasoning_effort` (the old hard-coded `"low"` was a no-op)
   - [x] Site-type playbooks (restaurant, ecommerce, portfolio, agency, organisation, event, landing, general) chosen by the art director; at least 6 home sections; premium type and spacing scale; creative layout ideas; sample-testimonial policy
   - [x] `<luran-nav>` part (hamburger drawer, Escape, focus return) in luran-sites, allowed by the backend scan, used by default in the guide's header shell; three-column mobile-friendly footer pattern
@@ -642,10 +643,10 @@ Decisions 2026-12-20 (Adebayo): chat can change anything, so the AI writes HTML,
   - [x] Sample-testimonial gate: marked samples exempt from grounding, shown with a "Sample" tag in the preview, publishing asks for confirmation with 409 `sample_content_confirmation_required` (was a 422 refusal until 2026-12-25) (captured; FE guide updated)
   - [x] Motion system (2026-12-24): guide section with a tested CSS/JS/markup vocabulary (staggered reveal, hero entrance, drifting gradient, marquee, count-up for real figures, SVG line-draw, floating shapes, hover/press, blurring header), per-site-type `MOTION` lines, "more premium/creative" read as layout + type + colour + art + motion together, static checks (reduced-motion block, hidden starts gated by the `js` class, transform/opacity only) in the single improvement call, worker codes `QA_MOTION_IGNORES_REDUCED` / `QA_MOTION_HIDES_CONTENT`; no GIFs
   - [ ] Background video: owner-uploaded or YouTube/Vimeo embed part, then AI video loops with plan credits (not built; see SOP follow-ups)
-  - [ ] Merged; renderer image deployed (`scripts/deploy_renderer_staging.sh`); corpus re-vendored (`scripts/sync_site_contract.py`)
+  - [x] Merged; renderer image deployed (`sha-2a9af73` contains #27 and #30); corpus re-vendored (`SOURCE.json` at luran-sites `baaeec9b`)
   - [ ] Staging build with the new prompt: section count, `<luran-nav>`, sample markers, real cost per build and edit; revisit the credit reserve (with Q1) and `medium` edit effort
-  - [ ] Dashboard: publish dialog lists the samples with "Publish anyway" (PR `feature/publish-sample-confirm`; supersedes the old remove/use-my-reviews dialog)
-- [ ] **S4 Projects, threads, messages, history API** (backend): projects as sites, threads, messages tied to versions, restore, uploads, AI image generation with per-plan caps, credits API
+  - [x] Dashboard: publish dialog lists the samples with "Publish anyway" (luran-dashboard#189 and #192, merged to `staging` 2026-12-25; supersedes the old remove/use-my-reviews dialog)
+- [~] **S4 Projects, threads, messages, history API** (backend): projects as sites, threads, messages tied to versions, restore, uploads, AI image generation with per-plan caps, credits API
   - [x] T1 Contract first (branch `feature/site-chat-api`, 2026-12-21): `app/schemas/site_chat.py` models, 51 placeholder fixtures in `tests/site_builder/fixtures/chat_api/`, OpenAPI `docs/openapi/site-chat.openapi.json`, guide skeleton `docs/fe-integration-guide-site-chat.md`, contract test. **Contract draft: no routes exist yet; S5 builds against this.**
   - [x] T1b `JobRunner` seam, job event stream, `engine_unavailable` stub (PR #311). **The stub must be replaced by S3 before production.**
   - [x] T2 tables and migration `sb27_site_chat` (threads, messages, briefs, image kind, generated source, plan allowances); round trip on a scratch Postgres
@@ -653,17 +654,17 @@ Decisions 2026-12-20 (Adebayo): chat can change anything, so the AI writes HTML,
   - [x] T4 history and restore (`GET /projects/{id}/versions`, restore as a new head)
   - [x] T5 uploads and slots (tenant-checked refs); T6 AI images (`SITE_AI_IMAGES_ENABLED=false` by default, plan cap, credits, failures free); T7 `GET /credits`
   - [x] T8 SOP `docs/sop/site-chat-api.md`; FE guide `docs/fe-integration-guide-site-chat.md` from 55 live captures (`docs/fe-integration-captures/site-chat/`, engine/Cloudinary/picture model stubbed and labelled)
-  - [ ] Merged to `develop`; engine (S3) wired; real Cloudinary and picture provider verified; plan numbers decided by the owner
-- [ ] **S5 Chat builder UI** (dashboard): projects sidebar, chat, live preview, click-to-select, versions, publish, credits meter, empty-state prompt box; Luran design system; replaces wizard and editor
-- [ ] **S6 Commerce** (backend + luran-sites + dashboard): Settings > Payments (encrypted keys, validated), `luran-checkout`, server-side cart pricing, Paystack webhook, orders view and CSV, WhatsApp cart order; Opus review; Paystack test-mode proof
-  - **S6a backend** (branch `feature/site-payments-backend`, migration `sb28_site_commerce`, SOP `docs/sop/site-payments.md`, FE guide `docs/fe-integration-guide-site-payments.md`): built and verified locally 2026-12-20, PR open to `develop`, CI and the Opus money-path review pending; boxes below tick when it merges
-    - [ ] T1 payment settings: `PUT/GET/DELETE /site-payments` (encrypted secret, read-only Paystack check on save, mode from key prefix, masked reads, plan gate `site_publish` on save, 10 saves per hour, audit); secret absent from responses and logs (test)
-    - [ ] T2 orders: `site_orders`, `GET /site-orders` (status and site filters, cursor paging), CSV export with formula guard (also TAB, CR and whitespace-then-formula, branch `fix/orders-csv-formula-guard`, 2026-12-23), owner notice (audit log) on paid and mismatch
-    - [ ] T3 checkout: `POST /public/sites/{host}/checkout` (catalogue pricing only, qty 1..50, 40 lines, one currency, refusals pinned by tests, per-visitor and per-site limits, pending-flood cap)
-    - [ ] T4 verification: `verify_order` (success AND amount AND currency; idempotent; mismatch terminal; errors leave pending), buyer return endpoint, arq poller every 2 min for 24 h then `expired`, optional signed webhook that only triggers a verify
-    - [ ] T5 docs done (SOP, FE guide with captures, this list); Paystack TEST-mode capture of a full payment (lead) and Opus review of the money path still open
-    - [ ] S6b: `<luran-checkout>` part, return page, Settings > Payments and Orders UI (after S2 and S6a)
-- [ ] **Forms on bundle sites accept enquiries** (bug found on staging 2026-12-23; PR `feature/bundle-form-intake`, not merged; SOP `docs/sop/site-bundle-form-intake.md`)
+  - [ ] Merged to `develop` (#310, #311, #314), engine (S3) wired (#313) and plan numbers decided (#317): DONE. Still open: real Cloudinary and picture provider confirmed separately (owner reported on 2026-12-30 that pictures work on staging, source not stated)
+- [x] **S5 Chat builder UI** (dashboard): projects sidebar, chat, live preview, click-to-select, versions, publish, credits meter, empty-state prompt box; Luran design system; replaces wizard and editor (luran-dashboard#183 merged to `staging`; used in the 2026-12-23/24 live test; removing the wizard code is S8)
+- [~] **S6 Commerce** (backend + luran-sites + dashboard): Settings > Payments (encrypted keys, validated), `luran-checkout`, server-side cart pricing, Paystack webhook, orders view and CSV, WhatsApp cart order; Opus review; Paystack test-mode proof
+  - **S6a backend** (branch `feature/site-payments-backend`, migration `sb28_site_commerce`, SOP `docs/sop/site-payments.md`, FE guide `docs/fe-integration-guide-site-payments.md`): #309 merged 2026-12-21 after the Opus money-path review and its fixes
+    - [x] T1 payment settings: `PUT/GET/DELETE /site-payments` (encrypted secret, read-only Paystack check on save, mode from key prefix, masked reads, plan gate `site_publish` on save, 10 saves per hour, audit); secret absent from responses and logs (test)
+    - [x] T2 orders: `site_orders`, `GET /site-orders` (status and site filters, cursor paging), CSV export with formula guard (also TAB, CR and whitespace-then-formula, branch `fix/orders-csv-formula-guard`, 2026-12-23), owner notice (audit log) on paid and mismatch
+    - [x] T3 checkout: `POST /public/sites/{host}/checkout` (catalogue pricing only, qty 1..50, 40 lines, one currency, refusals pinned by tests, per-visitor and per-site limits, pending-flood cap)
+    - [x] T4 verification: `verify_order` (success AND amount AND currency; idempotent; mismatch terminal; errors leave pending), buyer return endpoint, arq poller every 2 min for 24 h then `expired`, optional signed webhook that only triggers a verify
+    - [ ] T5 docs done (SOP, FE guide with captures, this list); Opus review done (#309). A test-mode checkout to a Paid order passed on staging (live test 2026-12-23/24), but no response capture was committed, so the FE guide still labels the Paystack shapes as mocked
+    - [x] S6b: `<luran-checkout>` part, return page, Settings > Payments and Orders UI (luran-sites#25, luran-dashboard#184, #315; live-tested on staging)
+- [x] **Forms on bundle sites accept enquiries** (bug found on staging 2026-12-23; #319 merged 2026-12-24; SOP `docs/sop/site-bundle-form-intake.md`)
   - [x] Root cause: nothing created a `site_collections` row for a `<luran-form>` (the wizard did it for SiteSpec sites), so the renderer's POST got 404 `form_not_found`
   - [x] Publish creates one active collection per distinct form name (header, footer and pages), before the "already live" return so a re-publish heals a live site; same name with different fields is 422 `form_fields_conflict`; more than 10 forms 409 `collection_limit`
   - [x] Idempotent and additive (owner tuning kept, fields added, dropped fields kept while entries exist, nothing deleted, archived form reactivated); new field type `time`; form names must start with a letter (safety scan)
@@ -671,39 +672,41 @@ Decisions 2026-12-20 (Adebayo): chat can change anything, so the AI writes HTML,
   - [x] After deploy: republish the staging site (heals it) and submit `/enquiry` from the real renderer (2026-12-24: browser submit 202, message in the owner inbox; `docs/sop/site-builder-staging-live-test-2026-12-24.md`)
   - [x] Found and fixed in the next item: the other parts read `bound` fields hard-coded empty for bundle sites and the by-host `widget` was never set (SOP, "Other parts")
 - [x] **Staging live test of the chat-first builder** (2026-12-23 and 2026-12-24, `docs/sop/site-builder-staging-live-test-2026-12-24.md`): build, three edit kinds, two refusals, restore, publish, enquiry form, WhatsApp, hours and map, business address field, Paystack TEST checkout to a Paid order, all passed on staging. Open: site title from business name, publish dialog refresh, build cost, form delivery-address field, chat widget live check, photo upload and decline/webhook paths, test data cleanup
-- [ ] **Builder UX pass (Q4)** (dashboard PR #187 `feature/builder-ux` into `staging`, luran-sites PR #31 `feature/builder-preview-nav`; both open, not merged; SOP `docs/sop/site-builder-builder-ux.md`; no backend change)
+- [~] **Builder UX pass (Q4)** (luran-dashboard#187 into `staging` and luran-sites#31, both merged 2026-12-24; SOP `docs/sop/site-builder-builder-ux.md`; no backend change)
   - [x] Menu folds on the builder routes with a re-open control, remembered; draggable, keyboard-accessible chat/preview divider, width remembered
   - [x] Page tabs from the project's own `pages`; Select/Browse switch so preview links navigate; tab follows the page
   - [x] Real device frame (phone 375, tablet 768) so the site's hamburger shows
   - [x] Publish dialog and "Live" badge refresh after publish and take-offline (builder cache, not only the old sites cache)
   - [x] Click-to-select resolves the section from the pointer position (renderer bridge); header-only picks reproduced in a browser test, **not** on the real staging site
-  - [ ] Merge both PRs (lead), deploy the renderer image, then re-walk on staging: three different section picks, Browse across pages, phone hamburger, publish then reopen the dialog
-- [ ] **Builder layout, page selector and full screen (Q9)** (dashboard PR [#188](https://github.com/innocent98/luran-dashboard/pull/188) `feature/builder-layout-fullscreen` into `staging`, open, not merged; SOP `docs/sop/site-builder-builder-layout.md`; no backend or renderer change)
+  - [ ] Both PRs merged and the renderer deployed (`sha-2a9af73`). Still open, re-walk on staging: three different section picks, Browse across pages, phone hamburger, publish then reopen the dialog
+- [~] **Builder layout, page selector and full screen (Q9)** (dashboard PR [#188](https://github.com/innocent98/luran-dashboard/pull/188) `feature/builder-layout-fullscreen` into `staging`, merged 2026-12-25; SOP `docs/sop/site-builder-builder-layout.md`; no backend or renderer change)
   - [x] One top-bar Menu button folds the dashboard menu **and** the websites list together (one remembered choice); the list returns as an overlay drawer from the page header, with focus handling and Esc
   - [x] Row of page tabs replaced by one compact page selector in the preview toolbar (keyboard native; follows links followed in Browse)
   - [x] Full screen preview: the site alone, edge to edge; browser Fullscreen API with a CSS fallback; Esc and a floating Exit control; links navigate
   - [x] Select/Browse hint shortened; divider width memory, device frames 375 / 768 and publish refresh re-checked (tests and dev-mock screenshots)
-  - [ ] Merge (lead), then look at it on staging with a real site and a real phone; check the browser's native full screen in a real browser
-- [x] **Fix: false "You have used all of this month's website credits" mid-job** (staging 2026-12-24, thread `67c16a10`, 1,419 credits left; PR `fix/site-credit-reserve`, not merged; SOP `docs/sop/site-builder-credit-reserve-fix.md`)
+  - [ ] Merged. Still open: look at it on staging with a real site and a real phone; check the browser's native full screen in a real browser
+- [x] **Fix: false "You have used all of this month's website credits" mid-job** (staging 2026-12-24, thread `67c16a10`, 1,419 credits left; #323 merged 2026-12-24; SOP `docs/sop/site-builder-credit-reserve-fix.md`)
   - [x] Cause: `spend_guard` stopped a job when its cost reached its small hold (15 credits edit / 25 build) and the runner reported it as allowance exhausted
   - [x] A running job is never cut off for costing more than its hold or for a low allowance (Adebayo, 2026-12-24: no hard cap): it settles its actual cost, a small overdraft is allowed, the next request is refused before it starts; only a high runaway backstop (`SITE_CREDIT_RUNAWAY_USD` 2.00) stops a job, with its own message and code `job_credit_limit`; settle and release unchanged
   - [x] Regression tests: pricey job with allowance settles actual cost, overdraft then pre-start refusal, exhaustion before start still refuses, backstop gets the honest message
   - [ ] After deploy: re-send "add pictures to the homepage too" on the staging portfolio thread; dashboard shows `job_credit_limit` as a plain failure
-- [ ] **Bundle parts draw real data** (staging audit 2026-12-23; PR `feature/bundle-bound-data`, not merged; SOP `docs/sop/site-bundle-live-data.md`; FE guide section "Live data for the parts")
+- [~] **Bundle parts draw real data** (staging audit 2026-12-23; #321 merged 2026-12-24; SOP `docs/sop/site-bundle-live-data.md`; FE guide section "Live data for the parts")
   - [x] `bound.contact.whatsapp`: the tenant's connected WhatsApp number (first linked, 8 to 15 digits), only when a page places `luran-whatsapp` or `luran-chat`
   - [x] `bound.hours` (company profile `support_hours`, display text only, no "open now" guess) and `bound.contact.address` (new `tenants.business_address`, migration `sb30_tenant_business_address`, set via `PUT /tenant`), only when a page places `luran-hours` / `luran-map`
   - [x] `bound.reviews` stays empty on purpose: the only review data is the private support-chat rating (no name, no consent to publish); decision recorded in the SOP
   - [x] By-host `widget {tenantId, publicKey}` for a published bundle that places `<luran-chat>` (active key only; never in a draft preview); `ensure_chat_key` moved before the "already live" return so a republish heals
   - [x] The generator is told which facts exist (`whatsapp_linked`, `address_on_file`, `hours`, `reviews`) and to ask the owner for the missing one instead of placing a dead part; test with a scripted model
   - [x] 26 tests (each source, publish then by-host payload, draft preview, legacy site untouched) and a live capture `docs/fe-integration-captures/site-bundle-live-data/`
-  - [ ] **luran-sites:** load the widget only on pages that place `<luran-chat>` (PR `feature/widget-only-with-chat-part`; safe in either deploy order)
-  - [ ] **Dashboard:** a `business_address` field in the company profile form (API ready); until then the generator's "add your address" advice has no screen
-  - [ ] After deploy: republish the staging site, link a WhatsApp number, set hours and address, then check the four parts in a browser
+  - [x] **luran-sites:** load the widget only on pages that place `<luran-chat>` (luran-sites#26, merged 2026-12-24)
+  - [x] **Dashboard:** a `business_address` field in the company profile form (luran-dashboard#185, merged 2026-12-24; saved and read back on staging)
+  - [ ] After deploy: republish the staging site, link a WhatsApp number, set hours and address, then check the four parts in a browser (WhatsApp, hours and map passed 2026-12-24; the chat widget was not placed, so it is still unchecked)
   - [ ] Deferred: an owner-approved testimonial store for `luran-reviews`; structured hours for "open now"; saving an address or hours the owner types in the chat
-- [ ] **S7 QA and abuse adaptation**: render QA checks on bundles, lookalike text scan, takedown unchanged
+- [~] **S7 QA and abuse adaptation**: render QA checks on bundles, lookalike text scan, takedown unchanged
   - [x] T1 QA worker renders bundles (luran-sites `feature/bundle-qa`: `QA_CSP_VIOLATION`, `QA_UNFILLED_IMAGE_SLOT`, element-naming overflow; SOP `bundle-qa.md` there)
-  - [ ] T2 backend gate for bundles: PR `feature/bundle-qa-gate` (2026-12-23, not merged): error blocks with a 422 listing code, page, section, element and our own sentence (no worker text echoed), warnings return as `quality_check` beside `data` on `POST /sites/{id}/publish`, unknown codes follow the worker's severity, worker down is a retryable 503; 29 tests, live capture 55 to 60 against a STUB worker; SOP `docs/sop/site-bundle-qa-gate.md`. **Open:** a real worker round trip on a bundle draft (needs the QA VM), page cap 6 vs 12-page bundles
+  - [~] T2 backend gate for bundles: #316 merged 2026-12-23: error blocks with a 422 listing code, page, section, element and our own sentence (no worker text echoed), warnings return as `quality_check` beside `data` on `POST /sites/{id}/publish`, unknown codes follow the worker's severity, worker down is a retryable 503; 29 tests, live capture 55 to 60 against a STUB worker; SOP `docs/sop/site-bundle-qa-gate.md`. **Open:** a real worker round trip on a bundle draft (needs the QA VM), page cap 6 vs 12-page bundles
   - [ ] T3 runbook update and QA VM (Adebayo's item); the gate stays `off` on staging until then
+
+- [ ] 2026-12-30 First-generation setup wizard removed (luran-dashboard#193) and spec generator + `POST /sites/{id}/generate` removed (luranai-api#340): both PRs open, not merged. Open: unrouted first-gen screens, `POST /sites`, brief intake, linter, SiteSpec (with S8).
 - [ ] **S8 Removal and close-out**: delete `SiteSpec`, linter, blueprints, 16 section renderers, wizard and style panel; delete the staging test site; docs, SOPs, FE integration guide from real captures; live staging test of three edit kinds, a test-mode payment, close and reopen a project
 - [ ] Credit allowances and top-up prices per plan (after S0 numbers; Adebayo decides)
 - [ ] Owner items: sites domain to the Public Suffix List after O1; ~~image-generation provider and monthly cap~~ (decided 2026-12-24: OpenAI `gpt-image-2.6-flare`; caps are the plan allowances, see the AI pictures section); whether Free keeps one draft
@@ -727,7 +730,7 @@ SOP: `docs/sop/paystack_data_encryption.md`. Found by the 2026-12-18 prod encryp
 - [ ] PR 2: drop `paystack_data`, the mirror and the read fallbacks (stacked, after soak; needs every container on the PR 1 image)
 - [ ] Follow-ups: `payment_transactions.customer_email` / `customer_code` are plaintext PII columns; `logger.error(f"... {e}")` in `webhooks.py` and `webhook_handler_service.py` may log payload text
 
-## Site Builder, AI pictures ON (stream Q2) — BUILT 2026-12-24, PRs open (backend `feature/site-pictures-on` to `develop`, luran-sites `feature/site-pictures-fallback-art` to `main`, dashboard `feature/site-pictures-credits-ui` to `staging`), NOT merged; real OpenAI call NOT yet run
+## Site Builder, AI pictures ON (stream Q2) — MERGED 2026-12-24 (#324, luran-sites#28, luran-dashboard#186) and on staging; owner reported pictures work on 2026-12-30, the GPT Image call is not separately confirmed
 
 SOP: `docs/sop/site-builder-pictures-on.md`. FE guide: `docs/fe-integration-guide-site-chat.md` ("Builds paint their key pictures"); captures `docs/fe-integration-captures/site-chat-pictures-on/`.
 
@@ -739,11 +742,11 @@ SOP: `docs/sop/site-builder-pictures-on.md`. FE guide: `docs/fe-integration-guid
 - [x] `GET /credits` `ai_images.remaining`; dashboard shows the per-picture credit cost and pictures left
 - [x] Renderer draws designed fallback art for an empty slot (no grey "no photo" box)
 - [x] 26 backend tests, renderer and dashboard tests, live captures with a scripted model and a fake provider
-- [ ] CI green on the three heads, then merged by the lead
-- [ ] **First real generation on staging (Adebayo): confirm the OpenAI key and organisation can use GPT Image models; one new site shows its pictures**
+- [x] CI green on the three heads, then merged by the lead
+- [ ] **First real generation on staging (Adebayo): confirm the OpenAI key and organisation can use GPT Image models; one new site shows its pictures** (owner 2026-12-30: pictures work; AI versus stock not stated)
 - [ ] Follow-ups: brand-seeded fallback art; real cost from the provider response; art-direction line from the design step; manual-vs-build race on the last monthly picture (at most one over)
 
-## Site Builder, edits paint pictures, free stock photos, visible failures (stream Q8) — BUILT 2026-12-25, PRs open (backend #331 `feature/pictures-edit-stock` to `develop`, luran-sites #34 `feature/stock-photo-asset-display` to `main`), NOT merged; real OpenAI, Unsplash and Pixabay calls NOT run
+## Site Builder, edits paint pictures, free stock photos, visible failures (stream Q8) — MERGED 2026-12-25 (#331, luran-sites#34; then #338, luran-sites#36, #339) and on staging; no real-provider run recorded by the build streams
 
 SOP: `docs/sop/site-builder-pictures-edit-stock.md`. FE guide: `docs/fe-integration-guide-site-chat.md` ("Edits paint pictures, free stock photos, visible failures (Q8)"); captures `docs/fe-integration-captures/site-chat-pictures-edit-stock/`.
 
@@ -754,17 +757,17 @@ SOP: `docs/sop/site-builder-pictures-edit-stock.md`. FE guide: `docs/fe-integrat
 - [x] Visible failures: one INFO log line per picture pass (`... pictures: ai=... failed=... skipped=...`) in the `site_worker` container (`luran_staging_site_worker`), including the skip paths that logged nothing before
 - [x] Renderer (luran-sites #34): hotlinked `images.unsplash.com` slot address and CSP `img-src`, `photoCredits` credit line on pages that show a stock photo
 - [x] Direction change (2026-12-25, owner: no photo credit shown to visitors): luran-sites #36 removes the footer line and renders no credit UI; Pixabay is the first and default stock source (downloaded to Cloudinary, size cap + deadline, soft failure), Unsplash is off behind `SITE_STOCK_UNSPLASH_ENABLED=false` (code and tests kept; turning it on needs a visible credit); SOP `docs/sop/site-builder-pictures-edit-stock.md`
-- [ ] VPS: add `PIXABAY_API_KEY` to the `.env` (Adebayo), restart API and `site_worker`, then check a stock photo end to end
+- [ ] VPS: add `PIXABAY_API_KEY` to the `.env` (Adebayo), restart API and `site_worker`, then check a stock photo end to end (the key is in the encrypted env files since #339; the VPS `.env` and a stock photo are not confirmed)
 - [ ] Decide what to do with existing sites that hotlink Unsplash photos (now uncredited)
 - [x] Tone: the stand-in note once per site (portfolio wording for photography/portfolio sites); `source.origin` and `source.credit` on slots for one publish-time notice
 - [x] Bug fixed: the served bundle now carries picture addresses (the renderer could not draw an asset id), so pictures show on preview and published sites
 - [x] `@@slot` no longer empties a filled slot
 - [x] 38 new tests (+ 4 renderer files), migration test, live captures with a scripted model and fake providers
-- [ ] CI green on the pushed head, then merged by the lead
-- [ ] **Adebayo: get an Unsplash Access Key (unsplash.com/developers, new app, name without "Unsplash"), add the three lines `UNSPLASH_ACCESS_KEY`, `UNSPLASH_SECRET_KEY`, `UNSPLASH_APP_ID` (already in the encrypted env files; only the access key is used) to the staging `.env` on the VPS (and optionally `PIXABAY_API_KEY`), recreate `api worker site_worker` (SOP "Get the keys"); confirm the OpenAI organisation can use GPT Image models; re-test the photographer site; apply for Unsplash production (demo is 50 requests an hour)**
+- [x] CI green on the pushed head, then merged by the lead
+- [ ] **Superseded while Unsplash is off (#338, `SITE_STOCK_UNSPLASH_ENABLED=false`); only needed if it is turned on again.** **Adebayo: get an Unsplash Access Key (unsplash.com/developers, new app, name without "Unsplash"), add the three lines `UNSPLASH_ACCESS_KEY`, `UNSPLASH_SECRET_KEY`, `UNSPLASH_APP_ID` (already in the encrypted env files; only the access key is used) to the staging `.env` on the VPS (and optionally `PIXABAY_API_KEY`), recreate `api worker site_worker` (SOP "Get the keys"); confirm the OpenAI organisation can use GPT Image models; re-test the photographer site; apply for Unsplash production (demo is 50 requests an hour)**
 - [ ] Follow-ups: stock photos in a build, per-tenant limit on stock lookups, dashboard credit line + `images.unsplash.com` image allow-list + publish notice, re-pick a photo Unsplash removes, Cloudinary clean-up of AI and Pixabay assets on site delete
 
-## Site Builder, site name and address from the business name, form delivery address, plain checkout messages (stream Q6) — BUILT 2026-12-25, PRs open (backend `fix/site-naming-checkout` to `develop`, luran-sites `fix/site-checkout-form-delivery` to `main`), NOT merged; no dashboard change needed
+## Site Builder, site name and address from the business name, form delivery address, plain checkout messages (stream Q6) — MERGED 2026-12-25 (#328, luran-sites#32) and on staging; no dashboard change needed
 
 SOP: `docs/sop/site-builder-naming-checkout.md`. FE guide: `docs/fe-integration-guide-site-naming-checkout.md`; captures `docs/fe-integration-captures/site-naming-checkout/`.
 
@@ -775,11 +778,11 @@ SOP: `docs/sop/site-builder-naming-checkout.md`. FE guide: `docs/fe-integration-
 - [x] Checkout: every refusal code keeps its code and status and has a plain what-happened-and-what-to-do message (`orders.CHECKOUT_MESSAGES`, renderer `CHECKOUT_COPY`); `payment_provider_error` gains `details.reason` (`refused` / `unreachable`); code to message table in the SOP
 - [x] Vendored renderer contract refreshed with `scripts/sync_site_contract.py` (the stale copy still held the removed "Built with Luran" footer)
 - [x] Real captures from the running app (project creation, address lock, 17 checkout refusals, delivery-address form, inbox, CSV)
-- [ ] CI green on both heads, then merged by the lead; Adebayo deploys the renderer to staging after the luran-sites merge
-- [ ] Not exercised: a real Paystack refusal (MockTransport only), the model choosing `address` in a generated form, the renderer deployed against the new API
+- [x] CI green on both heads, then merged by the lead; renderer deployed to staging (`sha-2a9af73` contains #32)
+- [ ] Not exercised: a real Paystack refusal (MockTransport only), the model choosing `address` in a generated form, the renderer's delivery-address form checked in a browser against the deployed API
 - [ ] Follow-ups: (CSV phone numbers fixed, see the Q7 section below); `order_too_small` once Paystack's per-currency minimum is known
 
-## Site Builder, change the web address at any time, old address redirects (stream Q12) — BUILT 2026-12-25, PRs open (backend `feature/site-address-rename` to `develop`, luran-sites [#35](https://github.com/innocent98/luran-sites/pull/35) to `main`, dashboard [luran-dashboard#191](https://github.com/innocent98/luran-dashboard/pull/191) `feature/site-address-edit` to `staging`; backend [#336](https://github.com/innocent98/luranai-api/pull/336)), NOT merged
+## Site Builder, change the web address at any time, old address redirects (stream Q12) — MERGED 2026-12-25 (#336, luran-sites#35, luran-dashboard#191; #337 followed) and on staging
 
 SOP: `docs/sop/site-builder-address-rename.md`. FE guide: `docs/fe-integration-guide-site-address-rename.md`; captures `docs/fe-integration-captures/site-address-rename/`. Migration `sb32_site_address_alias`.
 
@@ -792,18 +795,18 @@ SOP: `docs/sop/site-builder-address-rename.md`. FE guide: `docs/fe-integration-g
 - [x] Security review fixes: a reported or suspended site never frees an address (one predicate `slugs.address_locked`: rename, release, cap eviction, expired aliases, delete); a live rename passes the publish brand gate
 - [x] Dashboard: editor always editable, confirm for a public site, new address with Copy/Open, old-address list with Stop forwarding, exact errors (SOP `docs/sop/site_address_edit.md` in the dashboard repo)
 - [x] Tests (50+ new), migration test (upgrade, downgrade, idempotent over a model-built DB), live run against the real API and renderer, real captures
-- [ ] CI green on all three heads, merged by the lead; Adebayo deploys the renderer to staging after the luran-sites merge (command in the SOP)
+- [x] CI green on all three heads, merged by the lead; renderer deployed to staging (`sha-2a9af73` contains #35)
 - [ ] Not exercised live: the new cache header, the Redis purge queue, expiry after 90 days
 - [ ] Follow-ups: redirect an unpublished site's old address; cron to delete expired alias rows; email the owner on an address change; admin view of the ledger
 
-## Site Builder, the AI sees pictures the owner attaches in chat (stream Q10) — BUILT 2026-12-25, PRs open (backend `feature/chat-image-input` to `develop`, dashboard `feature/chat-image-input-ui` to `staging`), NOT merged
+## Site Builder, the AI sees pictures the owner attaches in chat (stream Q10) — MERGED 2026-12-25 (#335, luran-dashboard#190) and on staging; real-model check of attached pictures not recorded
 
 SOP: `docs/sop/site-builder-chat-image-input.md`. FE guide: `docs/fe-integration-guide-site-chat.md` (`POST /chat-attachments`, `attachments`, `chat_images`); captures `docs/fe-integration-captures/site-chat/62` to `75`.
 - [x] Private store and validation (magic bytes, pixel caps, EXIF/GPS dropped, tenant isolation, orphan sweep, purge), migration `sb33`, three routes, `attachment_ids` on projects and messages, `chat_images` in `GET /credits`
 - [x] Engine: image blocks on direction, build and edit; reference-vs-content guide (only when pictures are present); `use=image-N` placement of owner photos; carry-over after a clarifying question
 - [x] Safety: text in pictures is never an instruction and never a grounded fact (adversarial test)
 - [x] Tests (53 new) and real local captures; credit cost of a 1440x900 screenshot: 1,716 tokens, about $0.0034 a pass, under 1 credit on top of the build
-- [~] Dashboard composer: attach button, drag and drop, paste, thumbnails, errors, pictures in the bubble (PR into `staging`)
+- [x] Dashboard composer: attach button, drag and drop, paste, thumbnails, errors, pictures in the bubble (luran-dashboard#190, merged to `staging`)
 - [ ] **Real-model run on staging** (no Anthropic key was available to this stream): Figma screenshot, UI screenshot, owner logo and hero photo; record measured credits
 - [ ] Deferred: transparency lost on placed logos (`upload_site_image` flattens to JPEG); vision QA of the result against the reference; pictures carried across more than one turn
 
@@ -985,7 +988,7 @@ Docs: SOP `docs/sop/site_builder_abuse_gates.md`; FE guide `docs/fe-integration-
 - [x] Real QA client (`qa.HttpQaGate`, 2026-12-19, branch `feature/site-qa-service`): `POST /qa` to the luran-sites worker with a Bearer secret over https only, the draft rendered through a 15-minute signed preview URL, 100 s total budget, retries only where safe (429 with back-off, one retry on 5xx or a refused connection, none on a timeout), circuit breaker, every failure -> `qa_unavailable`, contradictions -> `qa_blocked`. 62 unit tests, no database or network
 - [ ] **QA service deployed** (own 2 vCPU / 4 GB VM, egress deny, TLS front): files in `deploy/qa-service/`, runbook `docs/runbook/qa-service.md`; **owner steps outstanding**: the VM, DNS, certificate, secret, cloud firewall rules, then the lead adds `SITE_QA_URL` / `SITE_QA_TOKEN` and sets `SITE_QA_GATE=enforce` on staging; not run on any Linux host yet
 - [ ] **DO NOT set `SITE_QA_GATE=enforce` against a live worker until (1) the luran-sites worker draft fix lands (the worker drops `?preview=1&pt=`, so the draft is never rendered; luran-sites #14 also blocks document loads; branch `fix/qa-worker-draft`) and (2) a real DRAFT round trip is captured (a defect only in the draft is reported as `qa_blocked`)**
-- [ ] Worker draft fix merged and deployed (luran-sites, renderer-followups session)
+- [ ] Worker draft fix merged (luran-sites#16) and deployed (not deployed: there is no QA VM yet)
 - [ ] Real draft round trip captured on staging (runbook sections 8 and 9) and the FE guide `qa_blocked` capture replaced with it
 - [ ] luran-sites follow-ups for QA: CI job publishing the QA image by digest; two-secret rotation; multi-page crawl of an unpublished draft with the preview token; no `pt=` in worker logs/reports
 - [x] Daily publish cap per tenant (`SITE_PUBLISH_PER_DAY`, default 40) on top of 20/min per user
@@ -994,14 +997,14 @@ Docs: SOP `docs/sop/site_builder_abuse_gates.md`; FE guide `docs/fe-integration-
 - [x] PR merged to `develop` (lead), 2026-12-19
 - [x] #286 merged to `develop` (559bb7e0)
 - [x] **End-of-phase Opus review fixes** (PR #288, merged 2026-12-19; migration `sb24_site_report_keeps_site`): HIGH reports survive site deletion (`site_id` SET NULL + `site_slug`, address `abuse_hold`); MEDIUM preview token meets the publish gates (active account, `site_publish`, brand check, also when served); MEDIUM per-visitor share of a form's daily allowance
-- [ ] Renderer follow-ups (luran-sites): single-use preview `jti`, `Sec-Fetch-Dest: iframe` + CSP `frame-ancestors` + `noindex` on previews, signed `startedAt` for forms
+- [x] Renderer follow-ups (luran-sites#14, #15): single-use preview `jti` (optional, `PREVIEW_SINGLE_USE`, off by default), `Sec-Fetch-Dest: iframe` + CSP `frame-ancestors` + `noindex` on previews, signed `startedAt` for forms
 - [ ] Forms: hold or mark new entries when a collection is full instead of refusing everyone
 - [ ] Low review findings 4-9 (own-allowance prefill, concurrent duplicate reports, cache purge via ORM hook only, un-suspend does not re-check, lapse clock commit in a GET, report timing): in the SOP, no code
 - [ ] Re-scan already-published sites against the brand list when the list changes (a sweep job): not built
 - [ ] Report page on the Luran site (FE) and the renderer's "Report this site" link target; e-mail notification to staff on new reports; an auto-flag after N distinct reporters
 
-## Site Builder, renderer on STAGING (compose, deploy script, smoke seed) — BUILT 2026-12-19 on `feature/renderer-staging-compose` (off `develop`), PR open, NOT merged
-Docs: SOP `docs/sop/renderer_staging_compose.md`; renderer side and owner runbook in `luran-sites` (`docs/runbook/renderer-staging.md`). No migration. Nothing deployed; builder stays off.
+## Site Builder, renderer on STAGING (compose, deploy script, smoke seed) — MERGED 2026-12-19 (#289); deployed to staging 2026-12-20, now `sha-2a9af73`; the builder is on in staging only
+Docs: SOP `docs/sop/renderer_staging_compose.md`; renderer side and owner runbook in `luran-sites` (`docs/runbook/renderer-staging.md`). No migration. (Written before the first deploy; see the header for the current state.)
 - [x] `docker-compose.renderer.yml` (sidecar pattern, loopback port, 512 MB, read-only, caps dropped, own network shared with the API only)
 - [x] `scripts/deploy_renderer_staging.sh` (guards, derived `.env.renderer`, health wait, auto-rollback, `--rollback`/`--stop`/`--status`) with 49 stub-docker tests
 - [x] `scripts/seed_staging_renderer_smoke.py` (published + suspended smoke sites, `ENVIRONMENT=staging` allowlist)
@@ -1010,13 +1013,13 @@ Docs: SOP `docs/sop/renderer_staging_compose.md`; renderer side and owner runboo
 - [ ] Until that promotion: owner copies the four files by hand (`scp`, SOP Operate section) and runs `bash scripts/deploy_renderer_staging.sh --attach-if-exists` in `/opt/luran-staging` after every staging deploy
 - [x] PR #289 merged to `develop`
 - [x] Env PR #290 merged to `develop`: `SITES_BASE_DOMAIN`, `SITE_RENDERER_KEYS`, `SITE_RENDERER_REVALIDATE_SECRET`, `SITE_RENDERER_REVALIDATE_URL` (the owner generates nothing)
-- [ ] Owner: DNS, wildcard certificate, nginx files, GHCR login, first deploy, seed, smoke (runbook)
+- [x] Owner: DNS, wildcard certificate, nginx files, GHCR login, first deploy, seed, smoke (runbook; smoke 22/22 passed 2026-12-20)
 - [x] Editor preview env on the renderer: `deploy_renderer_staging.sh` derives `PREVIEW_PUBLIC_KEY` / `PREVIEW_FRAME_ANCESTORS` from new API names `SITE_PREVIEW_PUBLIC_KEY` / `SITE_PREVIEW_FRAME_ANCESTORS` (both or neither, key pair checked against the running API) + `scripts/gen_site_preview_keypair.py` (`feature/renderer-preview-env`, 2026-12-19)
-- [ ] Lead: generate the pair, add `SITE_PREVIEW_PRIVATE_KEY`, `SITE_PREVIEW_PUBLIC_KEY`, `SITE_PREVIEW_FRAME_ANCESTORS` (and `SITE_PREVIEW_KEY_ID` if not `k1`) to the staging env; merge luran-sites `fix/preview-single-key-any-kid` first; copy the new script by hand (cd.yml not on main yet) and redeploy the renderer
-- [ ] Sync the vendored contract so the `form` section type is accepted (`scripts/sync_site_contract.py`)
+- [x] Lead (env added by #295, luran-sites#13 merged; previews work on staging): generate the pair, add `SITE_PREVIEW_PRIVATE_KEY`, `SITE_PREVIEW_PUBLIC_KEY`, `SITE_PREVIEW_FRAME_ANCESTORS` (and `SITE_PREVIEW_KEY_ID` if not `k1`) to the staging env; merge luran-sites `fix/preview-single-key-any-kid` first; copy the new script by hand (cd.yml not on main yet) and redeploy the renderer
+- [x] Sync the vendored contract so the `form` section type is accepted (`scripts/sync_site_contract.py`, #297)
 - [ ] Production variant (own sites domain, TLS, deploy path)
 
-### Staging deploy automation: three manual steps removed — BUILT 2026-12-23 on `chore/staging-deploy-automation` (off `develop`), PR to `develop`, NOT merged
+### Staging deploy automation: three manual steps removed — MERGED 2026-12-24 (#320)
 Docs: SOP `docs/sop/staging-deploy-automation.md`. No migration, no luran-sites change.
 - [x] No hand-set `SITE_PARTS_HASH`: the API reads the deployed renderer's `/parts/manifest.json` at publish time (before the row lock, cached 60 s); `SITE_PARTS_HASH` stays as a winning override; production fails closed (503 `parts_runtime_unavailable`); pins on published versions untouched; 35 + 9 tests, a real HTTP stand-in for the renderer
 - [x] `app/core/config.py`: malformed `SITE_PARTS_HASH` / `SITE_RENDERER_PARTS_MANIFEST_URL` stop the start; a missing source is logged, not fatal
@@ -1025,10 +1028,10 @@ Docs: SOP `docs/sop/staging-deploy-automation.md`. No migration, no luran-sites 
 - [x] `scripts/capture_site_chat.py` / `capture_site_qa_gate.py`: isolated from the sourced environment (`scripts/_capture_local.py`), `UnavailableRunner` for the engine_unavailable captures (the run no longer hangs at 22); full runs write all captures; publish captures 55 to 61 regenerated from a real run and the FE guide re-derived (a publish now shows version 2; new capture 61)
 - [ ] Owner, once, until `develop` reaches `main`: `scp` the two renderer files, let CD deploy, then `bash scripts/deploy_renderer_staging.sh --attach-if-exists` (SOP Operate section); optional: drop `SITE_PARTS_HASH` from the staging env
 - [x] `site_worker` on the link, so renderer cache purges (`deliver_site_revalidation`) resolve `renderer` (fixed in Q7-B below)
-- [ ] luran-sites: a test that pins `/parts/manifest.json` on the renderer host; its runbook still names `luran_staging_renderer_net` and the manual re-attach
+- [ ] luran-sites: a test that pins `/parts/manifest.json` on the renderer host (the runbook's network name and re-attach steps were fixed in luran-sites#33)
 
 
-## Site Builder, custom domains (Release 1 backend) — BUILT 2026-12-19 on `feature/site-custom-domains` (off `develop`), PR open, NOT merged; edge TLS NOT built
+## Site Builder, custom domains (Release 1 backend) — MERGED 2026-12-19 (#300), migration `sb25` applied on staging; edge TLS NOT built
 Docs: SOP `docs/sop/site_builder_custom_domains.md`; TLS decision `docs/sop/site-custom-domains-tls.md` (recommends Caddy on-demand TLS behind the nginx edge for R1, Cloudflare for SaaS later); FE guide `docs/fe-integration-guide-site-domains.md` (59 live captures against a fake DNS zone and fake TLS probe). Migration `sb25_site_custom_domains`. Ships dark with the builder. No renderer change needed.
 - [x] Owner API: add, list, get, re-check, make primary, remove (`/sites/{id}/domains...`), Professional-and-up gate, cap 10, hourly limits, 10 s cooldown
 - [x] Ownership proof: per-claim TXT token, SSRF-safe public-resolver DNS check, routing check (CNAME chain or strict-subset addresses, apex A/ALIAS)
@@ -1038,7 +1041,7 @@ Docs: SOP `docs/sop/site_builder_custom_domains.md`; TLS decision `docs/sop/site
 - [x] Takedown, deactivation and lapse stop serving (by-host) and stop certificates (ask); audit log entries
 - [x] Edge `ask` endpoint (`/internal/site-domains/ask`, edge keys, rate limited) and background sweep
 - [x] Tests (policy 62, api about 40, security 42, migration 3); migration round trip on scratch Postgres; live captures
-- [ ] Review and merge the PR; run `alembic upgrade` on staging
+- [x] Review and merge the PR; run `alembic upgrade` on staging
 - [ ] Infra: edge TLS for custom names (Caddy on-demand + nginx SNI split), stable edge IP, `SITE_DOMAIN_CNAME_TARGET`, `SITE_DOMAIN_EDGE_IPS`, `SITE_DOMAIN_ASK_KEYS`, `SITE_DOMAIN_TLS_PROBE_ADDRESS`; real-DNS and real-certificate live check
 - [ ] Dashboard: Domains UI from the FE guide
 - [ ] Owner decisions: hold lifetime, who handles `domain_in_use` / `domain_unavailable` disputes (no staff UI yet)
@@ -1047,15 +1050,15 @@ Docs: SOP `docs/sop/site_builder_custom_domains.md`; TLS decision `docs/sop/site
 - [x] Post-commit security review fixes: hold on a lapsed proof, hold re-checked during bind, entitlement re-checked on check/sweep/ask for unfinished claims
 - [ ] Follow-ups: disable already-active domains when a tenant loses the `custom_domain` entitlement; owner email when a domain fails or the proof goes missing; staff UI to lift a hold
 
-## Site Builder, remove the "Powered by Luran" mark (Q5) — BUILT 2026-12-24 on `fix/remove-powered-by` (backend PR into `develop`, luran-sites PR into `main`), PRs open, NOT merged
+## Site Builder, remove the "Powered by Luran" mark (Q5) — MERGED 2026-12-24 (#326, luran-sites#29); renderer deployed to staging
 
 SOP: `docs/sop/site-builder-remove-powered-by.md`.
 
 - [x] Renderer: wizard footer link, bundle page badge, `withPlan` override and the mark's CSS removed; no dead UI
 - [x] Backend: `plan.poweredByRequired` is always `false` (key kept, the contract requires it); edit prompt no longer offers `showPoweredBy`
 - [x] Tests: new wizard-site render test (flag true and false, published and preview), bundle assemble test, public API test
-- [ ] CI green on both PRs (pending at the time of writing)
-- [ ] Renderer deployed to staging and a published site and a preview checked live (Adebayo runs `scripts/deploy_renderer_staging.sh ghcr.io/innocent98/luran-sites:sha-<7char>` after the luran-sites merge)
+- [x] CI green on both PRs; merged
+- [ ] Renderer deployed to staging (`sha-2a9af73` contains #29). Still open: a published site and a preview checked live for the mark
 - [ ] Drop `has_white_label` ("Remove Powered by Luran") from `docs/SUBSCRIPTION_PRICING_MODEL.md` if the product agrees
 
 ## Ops: database backups per stack (2026-12-19)
@@ -1063,7 +1066,7 @@ SOP: `docs/sop/site-builder-remove-powered-by.md`.
 - [ ] After the next staging deploy: confirm `/opt/luran-staging/backups` fills (owner glance, 1 command)
 - [ ] Decide whether staging uploads its dumps to cloud at all
 
-## Ops, `site_worker` on the renderer link (Q7-B) — BUILT 2026-12-25 on `fix/site-worker-renderer-link` (backend PR into `develop`), PR open, NOT merged
+## Ops, `site_worker` on the renderer link (Q7-B) — MERGED 2026-12-25 (#330); the VPS step below is not confirmed
 
 SOP: `docs/sop/site-worker-renderer-link.md`.
 
@@ -1071,17 +1074,17 @@ SOP: `docs/sop/site-worker-renderer-link.md`.
 - [x] `scripts/deploy_renderer_staging.sh`: allows, attaches (`--attach-if-exists`) and probes (`--status`, deploy, rollback) the `site_worker -> renderer` path; shellcheck clean; 72 stub-docker and compose tests pass
 - [x] CI green on the PR (#330, Run Tests included, 2026-12-25)
 - [ ] Owner, once, on the VPS: copy `docker-compose.prod.yml` and `scripts/deploy_renderer_staging.sh` together, then `--attach-if-exists` and `--status` (SOP Operate section); expect `ok    site_worker -> renderer ... 200`
-- [ ] luran-sites docs PR: `docs/runbook/renderer-staging.md` and `docs/checklist/luran-sites.md` still name `luran_staging_renderer_net` and a manual re-attach
+- [x] luran-sites docs PR: the runbook names the new link and keeps the old name only as a repair case (luran-sites#33)
 
-## Site Builder, CSV export keeps phone numbers intact (Q7-A) — BUILT 2026-12-25 on `fix/csv-phone-numbers` (backend PR into `develop`), PR open, NOT merged
+## Site Builder, CSV export keeps phone numbers intact (Q7-A) — MERGED 2026-12-25 (#329) and on staging
 
 SOP: `docs/sop/site-builder-csv-phone-numbers.md`.
 
 - [x] `_csv_cell` exports a plain `+` phone number (`+234 801 234 5678`) and a plain negative number (`-5`) as typed; `=`, `@`, TAB/CR and `+`/`-` with a formula-like body (`+1+1`, `-2+3`, `+cmd|...`) stay defused; one guard for form and orders exports
 - [x] Table-driven tests: hostile, clean (incl. Unicode look-alikes) and plain-number samples, csv round trip; 65 pure tests run locally
-- [ ] CI green on the PR (pending at the time of writing; DB-backed export tests run there only)
+- [x] CI green on the PR (DB-backed export tests run there only)
 
-## Site Builder, the AI follows through (stream Q11) — BUILT 2026-12-25 on `feature/ai-follow-through` (backend PR into `develop`), PR open, NOT merged; real model run NOT done (no key)
+## Site Builder, the AI follows through (stream Q11) — MERGED 2026-12-25 (#334, hardening #337, luran-dashboard#189 and #192) and on staging; no real-model replay of the staging thread recorded
 
 SOP: `docs/sop/site-builder-ai-follow-through.md`. FE guide: `docs/fe-integration-guide-site-chat.md` ("The assistant follows through (Q11)"); captures `docs/fe-integration-captures/site-chat-ai-follow-through/`.
 
@@ -1092,8 +1095,8 @@ SOP: `docs/sop/site-builder-ai-follow-through.md`. FE guide: `docs/fe-integratio
 - [x] No replace-before-publish lecture; no refusal of what the engine can do
 - [x] Edit prompt trimmed of build-only and contradictory sections (-4.5% system, -1.8% total input; per-edit cost about flat)
 - [x] Tests: 26 new (scripted replay of Adebayo's exchange, unit tests, prompt contract); 289 across the touched files pass locally
-- [ ] CI green on the PR (Run Tests)
-- [ ] A real model run on staging with the staging thread; owner sets `UNSPLASH_*` on staging
+- [x] CI green on the PR (Run Tests)
+- [ ] A real model run on staging with the staging thread (`UNSPLASH_*` no longer needed: Unsplash is off, #338)
 - [x] Sample content no longer hard-blocks publishing (2026-12-25, Adebayo): `409 sample_content_confirmation_required` lists the samples, publishing again with `?confirm_samples=<draft id>` goes through (draft-bound since the hardening below); firmer wording for testimonials; `counts` per picture space
 - [x] Sample confirmation hardened (2026-12-25, review of #334; `fix/sample-confirm-hardening`): the retry after a moved head keeps the sample marks, the sample set is derived from what the pass wrote, and `confirm_samples` carries the draft id the 409 returned (`409 sample_content_changed` if the draft moved). Backend merges first, dashboard `fix/publish-sample-confirm-draft` right after.
-- [ ] Dashboard publish dialog ([luran-dashboard#189](https://github.com/innocent98/luran-dashboard/pull/189), `feature/publish-sample-confirm`, into `staging`, open, NOT merged): list + "Publish anyway"
+- [x] Dashboard publish dialog ([luran-dashboard#189](https://github.com/innocent98/luran-dashboard/pull/189), then #192 for the draft id, merged to `staging` 2026-12-25): list + "Publish anyway"

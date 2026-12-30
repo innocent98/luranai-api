@@ -1,0 +1,50 @@
+{
+  "scenario": "rename-published-to-brand-name",
+  "note": "A published site; only the name changes.",
+  "request": {
+    "method": "PATCH",
+    "path": "/api/v1/sites/7a26eb81-c898-4469-a3d0-55d9ceb6c7e5",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "name": "PayPal Nigeria"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "data": {
+        "id": "7a26eb81-c898-4469-a3d0-55d9ceb6c7e5",
+        "name": "PayPal Nigeria",
+        "slug": "jollof-house",
+        "status": "published",
+        "blueprint": null,
+        "draft_version_id": "5f554899-bf17-436f-ab0a-8f1b9cb62c38",
+        "draft_version_no": 1,
+        "published_version_id": "5f554899-bf17-436f-ab0a-8f1b9cb62c38",
+        "published_version_no": 1,
+        "has_unpublished_changes": false,
+        "public_url": "https://jollof-house.sites.example.test",
+        "published_at": "2026-12-30T12:47:30.736596+01:00",
+        "plan_lapse": null,
+        "suspended_at": null,
+        "suspended_reason": null,
+        "created_at": "2026-12-30T12:47:30.191124+01:00",
+        "updated_at": "2026-12-30T12:47:30.191124+01:00",
+        "address": {
+          "slug": "jollof-house",
+          "url": "https://jollof-house.sites.example.test",
+          "live": true,
+          "aliases": [],
+          "alias_days": 90,
+          "changes_per_day": 3,
+          "changes_used_24h": 0
+        }
+      }
+    }
+  }
+}

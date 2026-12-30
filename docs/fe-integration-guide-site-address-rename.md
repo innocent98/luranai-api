@@ -2,7 +2,7 @@
 
 Status: **built 2026-12-25** on `feature/site-address-rename` (PR to `develop`). Replaces the old "address is locked after the first publish" rule (`slug_locked`) in `fe-integration-guide-site-naming-checkout.md` and `fe-integration-guide-site-builder-core.md`: **that code is gone**. SOP: `docs/sop/site-builder-address-rename.md`.
 
-**Where every body below comes from.** Each request and response in this guide was captured from the real API (uvicorn from this branch, Postgres 15, `SITES_BASE_DOMAIN=staging-sites.luranai.com`) with `curl`-style calls by a script, then pasted. The files are in `docs/fe-integration-captures/site-address-rename/` (`NN-<name>.json`, numbers in brackets below). IDs are random UUIDs from a scratch database: placeholders, not real data. Bodies are trimmed only where marked. Section 9 says what was **not** exercised live.
+**Where every body below comes from.** Each request and response in this guide was captured from the real API (uvicorn from this branch, Postgres 15, `SITES_BASE_DOMAIN=staging-sites.luranai.com`) with `curl`-style calls by a script, then pasted. The files are in `docs/fe-integration-captures/site-address-rename/` (`NN-<name>.json`, numbers in brackets below). IDs are random UUIDs from a scratch database: placeholders, not real data. Bodies are trimmed only where marked. The `gaps-*.json` files come from `tests/site_builder/capture_guide_gaps_b_public.py` (the same app through its test client, same sites domain; a local stub as the renderer; states and dates set directly in the database). Section 9 says what was **not** exercised live.
 
 ## 1. What this is, in the owner's terms
 
@@ -144,10 +144,57 @@ Error bodies on the site API are flat: `{"code", "message", ...}` (not wrapped i
 | Not a valid address | 422 | `slug_invalid` | `reason`: `too_short`, `too_long`, `invalid_characters` | `11` |
 | In use by anyone (live site, an old address still forwarding, a deleted site's held address), or a reserved or system word | 409 | `slug_taken` | `suggestions`: up to 3 free alternatives; `brand_word` only when a bank/brand word is the problem | `10`, `12` |
 | 3 changes in 24 hours already, site published | 429 | `slug_change_rate_limited` | `limit`, `retry_after_seconds`; header `Retry-After` (seconds) | `23` |
-| The site is suspended | 409 | `site_suspended` | none (`message`: "This site is suspended.") | not captured live (see 9) |
+| The site is suspended | 409 | `site_suspended` | none (`message`: "This site is suspended.") | `gaps-01` |
 | Not your site | 404 | `site_not_found` | none | `27` |
-| Releasing an old address of a suspended site | 409 | `site_suspended` | none | not captured live (see 9) |
-| Rename of a live site whose content no longer passes the publish brand check | 422 | `brand_not_allowed` | `where`: list of the offending fields (e.g. `["site name"]`) | not captured live; same shape as the publish error (test `test_a_live_site_that_poses_as_a_brand_cannot_move_its_address`) |
+| Releasing an old address of a suspended site | 409 | `site_suspended` | none | `gaps-02` |
+| Rename of a live site whose content no longer passes the publish brand check | 422 | `brand_not_allowed` | `where`: list of the offending fields (e.g. `["site name"]`) | `gaps-03` |
+
+*Capture `gaps-01-rename-suspended-site-409.json`.*
+
+```
+PATCH /api/v1/sites/eeb5551d-8256-43f3-a0d0-954aaf8afd57
+Authorization: <jwt-placeholder>
+{"slug": "fresh-cuts-x"}
+
+HTTP 409
+content-type: application/json
+{
+  "code": "site_suspended",
+  "message": "This site is suspended."
+}
+```
+
+*Capture `gaps-02-release-on-suspended-site-409.json`.*
+
+```
+DELETE /api/v1/sites/eeb5551d-8256-43f3-a0d0-954aaf8afd57/address/aliases/fresh-cuts
+Authorization: <jwt-placeholder>
+
+HTTP 409
+content-type: application/json
+{
+  "code": "site_suspended",
+  "message": "This site is suspended."
+}
+```
+
+*Capture `gaps-03-rename-brand-not-allowed-422.json`. A version posing as a bank was made live directly in the database (content that got past an older gate).*
+
+```
+PATCH /api/v1/sites/6145415e-6909-4e67-8ad0-80193776d497
+Authorization: <jwt-placeholder>
+{"slug": "fresh-cuts-new"}
+
+HTTP 422
+content-type: application/json
+{
+  "code": "brand_not_allowed",
+  "message": "This looks like it could be confused with a well-known name (gtbank). Websites cannot pose as banks, payment services or government bodies. Use your own business name, or contact support if you are an authorised agent.",
+  "where": [
+    "site name"
+  ]
+}
+```
 
 *Capture `11-rename-error-invalid.json`* -> **422**
 
@@ -273,6 +320,81 @@ Only a **published** site redirects. An unpublished site shows its "not live yet
 
 The preview token's URL, `public_url`, form and checkout callbacks all use the **current** address; there is no stored copy of the old one. A form or checkout posted to the **old** address is not accepted (the browser has already been redirected to the new address by the time the page is shown).
 
+### 6.1 When an old address expires
+
+Once `expires_at` passes the old address answers 404, leaves `aliases`, and anyone can register it. Captured with `expires_at` set into the past in the database.
+
+*Capture `gaps-04-by-host-expired-old-address-404.json`.*
+
+```
+GET /api/v1/public/sites/by-host?host=fresh-cuts.staging-sites.luranai.com
+X-Renderer-Key: <renderer-key-placeholder>
+
+HTTP 404
+content-type: application/json
+{
+  "error": {
+    "code": "site_not_found",
+    "message": "No site is mapped to this host."
+  }
+}
+```
+
+*Capture `gaps-05-get-address-after-expiry.json`.*
+
+```
+GET /api/v1/sites/a30838c1-5cc2-4df4-ac1a-ad5185e081e9/address
+Authorization: <jwt-placeholder>
+
+HTTP 200
+content-type: application/json
+{
+  "data": {
+    "slug": "fresh-cuts-new",
+    "url": "https://fresh-cuts-new.staging-sites.luranai.com",
+    "live": true,
+    "aliases": [],
+    "alias_days": 90,
+    "changes_per_day": 3,
+    "changes_used_24h": 1
+  }
+}
+```
+
+*Capture `gaps-06-other-tenant-slug-check-expired.json`. Another tenant.*
+
+```
+GET /api/v1/sites/slug-check?slug=fresh-cuts
+Authorization: <jwt-placeholder>
+
+HTTP 200
+content-type: application/json
+{
+  "data": {
+    "slug": "fresh-cuts",
+    "available": true,
+    "reason": null
+  }
+}
+```
+
+*Capture `gaps-07-other-tenant-creates-expired-address.json`. Another tenant takes it. Other fields trimmed here; the file has them.*
+
+```
+POST /api/v1/sites
+Authorization: <jwt-placeholder>
+{"name": "Newcomer", "slug": "fresh-cuts"}
+
+HTTP 201
+content-type: application/json
+{
+  "data": {
+    "slug": "fresh-cuts",
+    "status": "draft"
+  }
+}
+```
+
 ## 7. Data and limits (all configurable on the API; read them from `GET .../address`)
 
 | Setting | Default | Meaning |
@@ -299,6 +421,6 @@ The address is **not** derived again from a later change of the business name or
 | Public by-host answer for the old and the new address; hosts list for purges includes the old one | **verified live** (15, 16, 17) |
 | Renderer `308` from the old address to the new one, new address `200`, cached `404` on the new host cleared only by the purge | **verified live** against the real renderer (main build) on the same API (`renderer-redirect-and-purge.json`) |
 | `Cache-Control: public, max-age=60` on that `308` (renderer PR luran-sites#35) | **not verified live**: the renderer build used for the live run predates it; covered by a unit test in that PR |
-| `brand_not_allowed` on rename, `site_suspended` on release | not exercised live; shape from the existing publish/suspended errors (tests in `test_address_rename.py`). `site_suspended` on rename: shape from the existing error for a suspended site (test `test_a_suspended_site_cannot_change_its_address`) |
-| Expiry (old address 404s and becomes free after `expires_at`) | not exercised live (needs 90 days or a clock edit); covered by tests that set `expires_at` in the past |
-| The purge reaching the renderer through the worker queue (`deliver_site_revalidation`) | not exercised live (no Redis worker or renderer secret in the run); the purge was sent by hand with the same tags the API queues. Covered by a test that feeds the API's tags to the worker's delivery function |
+| `brand_not_allowed` on rename, `site_suspended` on rename and release | **verified live** (`gaps-01` to `gaps-03`; the brand case needed a database-made live version) |
+| Expiry (old address 404s and becomes free after `expires_at`) | **verified live** (`gaps-04` to `gaps-07`), `expires_at` set into the past instead of waiting 90 days |
+| The purge reaching the renderer through the worker queue (`deliver_site_revalidation`) | **verified live** with the real queue and worker against a stand-in renderer (`gaps-08`) |

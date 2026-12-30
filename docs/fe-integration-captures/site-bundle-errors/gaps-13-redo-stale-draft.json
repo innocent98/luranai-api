@@ -1,0 +1,18 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/<site id>/redo",
+    "body": {
+      "base_version_id": "<an older version id>",
+      "version_id": "<version id>"
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "code": "stale_draft",
+      "message": "The site changed since you loaded it. Reload and try again.",
+      "current_version_id": "<head version id>"
+    }
+  }
+}

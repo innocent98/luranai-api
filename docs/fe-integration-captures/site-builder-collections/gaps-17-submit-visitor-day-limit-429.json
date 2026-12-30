@@ -1,0 +1,39 @@
+{
+  "scenario": "gaps-17-submit-visitor-day-limit-429",
+  "note": "Request 31 of the day from one visitor to one site, across two forms.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/public/sites/0e0520a9-8c94-4f4e-99b4-2640b29a0f99/collections/order/entries",
+    "headers": {
+      "X-Renderer-Key": "<renderer-key-placeholder>",
+      "X-Luran-Client-Ip": "203.0.113.70",
+      "X-Luran-Host": "glow-salon.sites.example.test"
+    },
+    "body": {
+      "fields": {
+        "name": "Ada Example",
+        "phone": "+2348000000000",
+        "order": "Two boxes"
+      },
+      "startedAt": "2026-01-01T00:00:00Z",
+      "page": "/contact"
+    }
+  },
+  "response": {
+    "status": 429,
+    "headers": {
+      "retry-after": "300",
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "error": {
+        "code": "rate_limited",
+        "message": "Too many submissions. Try again in a few minutes.",
+        "details": {
+          "retryAfterSeconds": 300
+        }
+      }
+    }
+  }
+}

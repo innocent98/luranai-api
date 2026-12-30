@@ -1,0 +1,22 @@
+{
+  "scenario": "gaps-12-audit-form-capped",
+  "note": "Read from audit_logs after two refused submissions.",
+  "data": [
+    {
+      "action": "site_form_capped",
+      "resource_type": "site_collection",
+      "changes": {
+        "description": "The form 'enquiry' reached its daily limit of submissions",
+        "severity": "medium",
+        "performed_by_type": "system",
+        "performed_by_id": null,
+        "performed_by_name": "Site Builder",
+        "metadata": {
+          "site_id": "a568c6e1-2967-4530-8229-cc2d7acce19e",
+          "collection_key": "enquiry",
+          "daily_limit": 200
+        }
+      }
+    }
+  ]
+}

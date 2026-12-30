@@ -1,0 +1,43 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/projects/<site id>/versions"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "id": "<uuid>",
+          "version_no": 2,
+          "author_type": "system",
+          "source": "direct",
+          "parent_version_id": "<uuid>",
+          "message_id": null,
+          "note": "Published",
+          "summary": null,
+          "is_draft": true,
+          "is_published": true,
+          "created_at": "2026-12-30T12:47:20.505292+01:00"
+        },
+        {
+          "id": "<uuid>",
+          "version_no": 1,
+          "author_type": "ai",
+          "source": "edit",
+          "parent_version_id": null,
+          "message_id": null,
+          "note": null,
+          "summary": null,
+          "is_draft": false,
+          "is_published": false,
+          "created_at": "2026-12-30T12:47:20.505292+01:00"
+        }
+      ],
+      "meta": {
+        "next_before": null
+      }
+    }
+  },
+  "note": "Draft saved once, then published (the publish added the pinned system version)."
+}

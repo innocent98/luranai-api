@@ -1,0 +1,20 @@
+{
+  "scenario": "export-as-viewer",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/86235f24-0620-4244-be76-4a929f78b3a3/export",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 403,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": "Not enough permissions. Tenant admin access required."
+    }
+  }
+}

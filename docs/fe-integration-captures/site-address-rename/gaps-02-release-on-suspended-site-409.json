@@ -1,0 +1,22 @@
+{
+  "scenario": "gaps-02-release-on-suspended-site-409",
+  "note": "",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/sites/eeb5551d-8256-43f3-a0d0-954aaf8afd57/address/aliases/fresh-cuts",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 409,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "site_suspended",
+      "message": "This site is suspended."
+    }
+  }
+}

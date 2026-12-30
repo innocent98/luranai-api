@@ -1,0 +1,24 @@
+{
+  "scenario": "gaps-20-check-rate-limited-429",
+  "note": "Check 61 within an hour (cooldown set to 0 here).",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/68de9935-1c1f-43a2-8b28-ebf9e2e6a8ac/domains/6b0eee9d-9074-4528-b140-8db3462cc12b/check",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 429,
+    "headers": {
+      "retry-after": "3600",
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "rate_limited",
+      "message": "Too many domain check requests. Try again later.",
+      "retry_after_seconds": 3600
+    }
+  }
+}

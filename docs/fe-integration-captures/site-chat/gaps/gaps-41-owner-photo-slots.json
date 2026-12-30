@@ -1,0 +1,58 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/projects/<site id>/slots"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "slot": "work-one",
+          "alt": "The photographer at the desk",
+          "source": {
+            "kind": "upload",
+            "ref": "<uuid>",
+            "url": "https://res.cloudinary.com/example/image/upload/v1/luran/sites/1.jpg",
+            "origin": "upload",
+            "credit": null
+          }
+        },
+        {
+          "slot": "work-two",
+          "alt": "Screenshot of Paylink API",
+          "source": {
+            "kind": "none",
+            "ref": null,
+            "url": null,
+            "origin": null,
+            "credit": null
+          }
+        },
+        {
+          "slot": "work-three",
+          "alt": "Screenshot of Trail Notes",
+          "source": {
+            "kind": "none",
+            "ref": null,
+            "url": null,
+            "origin": null,
+            "credit": null
+          }
+        },
+        {
+          "slot": "work-four",
+          "alt": "Screenshot of Deploy Helper",
+          "source": {
+            "kind": "none",
+            "ref": null,
+            "url": null,
+            "origin": null,
+            "credit": null
+          }
+        }
+      ]
+    }
+  },
+  "note": "Scripted model (no real model call). Cloudinary is a fake; AI pictures are switched off in this run. The model tied the attached picture to a space."
+}

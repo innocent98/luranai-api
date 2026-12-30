@@ -1,0 +1,23 @@
+{
+  "scenario": "publish-rate-limited-headers",
+  "note": "The 21st publish inside a minute, with its headers.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/b93ce10d-c1a2-477b-a450-62ed96bcbde8/publish",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 429,
+    "headers": {
+      "retry-after": "60",
+      "content-type": "application/json"
+    },
+    "body": {
+      "code": "rate_limited",
+      "message": "Too many publish requests. Try again in a minute.",
+      "retry_after_seconds": 60
+    }
+  }
+}

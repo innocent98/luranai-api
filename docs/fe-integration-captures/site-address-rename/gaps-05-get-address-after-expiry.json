@@ -1,0 +1,29 @@
+{
+  "scenario": "gaps-05-get-address-after-expiry",
+  "note": "The old address's `expires_at` set into the past in the database.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/a30838c1-5cc2-4df4-ac1a-ad5185e081e9/address",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "data": {
+        "slug": "fresh-cuts-new",
+        "url": "https://fresh-cuts-new.staging-sites.luranai.com",
+        "live": true,
+        "aliases": [],
+        "alias_days": 90,
+        "changes_per_day": 3,
+        "changes_used_24h": 1
+      }
+    }
+  }
+}

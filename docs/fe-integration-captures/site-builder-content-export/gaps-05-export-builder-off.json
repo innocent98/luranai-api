@@ -1,0 +1,29 @@
+{
+  "scenario": "export-builder-off",
+  "note": "SITE_BUILDER_ENABLED=false.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/86235f24-0620-4244-be76-4a929f78b3a3/export",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-disposition": "attachment; filename=\"glow-salon-content.zip\"",
+      "content-type": "application/zip"
+    },
+    "body": {
+      "bytes": 3811,
+      "files": {
+        "content.json": 10062,
+        "text.txt": 1952,
+        "offerings.json": 260,
+        "photos.json": 2,
+        "README.txt": 457
+      }
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public/sites/by-host?host=mama-tolu.sites.test"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "state": "published",
+      "bundle.assets": [
+        {
+          "alt": "Our cake",
+          "slot": "side",
+          "source": {
+            "ref": "<offering id>",
+            "kind": "offering"
+          }
+        },
+        {
+          "alt": "Fresh loaves",
+          "slot": "hero",
+          "source": {
+            "ref": "https://res.cloudinary.com/example/image/upload/v1/luran/sites/1.jpg",
+            "kind": "upload"
+          }
+        }
+      ]
+    }
+  },
+  "note": "Cloudinary is a fake; everything else is the real app. The public answer (renderer key) cut to `bundle.assets`: a filled slot's `ref` is the picture's address."
+}

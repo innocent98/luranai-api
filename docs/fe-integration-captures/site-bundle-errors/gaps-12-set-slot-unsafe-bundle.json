@@ -1,0 +1,19 @@
+{
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/projects/<site id>/slots/bread",
+    "body": {
+      "kind": "upload",
+      "ref": "<upload id>",
+      "alt": "Bread"
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "code": "unsafe_bundle",
+      "message": "the result fails the safety scan (event-handler-attr): 'onerror' attributes run script and are not allowed"
+    }
+  },
+  "note": "Forced state: the stored version that breaks today's rules was written straight to the database. Cloudinary is a fake."
+}

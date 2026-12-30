@@ -1,0 +1,19 @@
+{
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/site-payments",
+    "body": {
+      "public_key": "<test public key>",
+      "secret_key": "<secret key, never echoed>"
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "code": "feature_not_in_plan",
+      "feature": "site_publish",
+      "min_tier": "lite",
+      "message": "Your plan does not include publishing a website. Upgrade to Lite to use it."
+    }
+  }
+}

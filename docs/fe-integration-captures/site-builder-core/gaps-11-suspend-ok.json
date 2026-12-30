@@ -1,0 +1,30 @@
+{
+  "scenario": "suspend-ok",
+  "note": "Super admin.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/platform/site-builder/sites/7543e443-573a-407c-ae81-6ece21085a14/suspend",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "reason": "Phishing page reported"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "data": {
+        "id": "7543e443-573a-407c-ae81-6ece21085a14",
+        "tenant_id": "023d2b6f-8eb5-4fa6-8c4f-101ac15bee23",
+        "slug": "mama-nkechi-kitchen",
+        "status": "suspended",
+        "suspended_at": "2026-12-30T12:47:10.392958+01:00",
+        "suspended_reason": "Phishing page reported"
+      }
+    }
+  }
+}
