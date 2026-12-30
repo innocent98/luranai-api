@@ -510,3 +510,50 @@ def test_the_owners_own_whatsapp_message_link_is_grounded():
 )
 def test_every_number_in_a_whatsapp_link_must_be_the_owners(href):
     assert claims(f'<a href="{href}">Chat</a>', MY_SITE) == ["phone"]
+
+
+# A link to reach someone counts only when it is plainly one number or address, and the owner's.
+OWNERS = "2348035550199"
+OTHERS = "2348099999999"
+
+
+@pytest.mark.parametrize(
+    "href",
+    [
+        f"https://wa.me/{OTHERS}/{OWNERS}",
+        f"https://wa.me/{OTHERS}{OWNERS}",
+        f"https://wa.me/{OTHERS}x{OWNERS}",
+        f"https://wa.me/c/{OTHERS}",
+        f"https://wa.me/p/1234567/{OTHERS}",
+        f"https://api.whatsapp.com/send?phone={OTHERS}{OWNERS}",
+        f"https://api.whatsapp.com/send?phone={OTHERS},{OWNERS}",
+        f"whatsapp://send?phone={OTHERS}&text={OWNERS}",
+        f"tel:{OTHERS},{OWNERS}",
+        f"tel:{OTHERS}{OWNERS}",
+        f"sms:{OTHERS},{OWNERS}",
+        "mailto:?to=someone@evil.com",
+        "mailto:?bcc=someone@evil.com",
+    ],
+)
+def test_a_link_that_is_not_plainly_the_owners_is_claimed(href):
+    assert claims(f'<a href="{href}">Chat</a>', MY_SITE) != []
+
+
+@pytest.mark.parametrize(
+    "href",
+    [
+        f"https://wa.me/+{OWNERS}",
+        f"https://wa.me/{OWNERS}/",
+        "https://api.whatsapp.com/send/?phone=%2B234%20803%20555%200199&text=Order%20200",
+        "whatsapp://send?text=See%20this%2012345",
+        "tel:+234 (803) 555-0199",
+        "sms:08035550199?body=Order%2012",
+    ],
+)
+def test_the_owners_number_is_grounded_however_it_is_written(href):
+    assert claims(f'<a href="{href}">Chat</a>', MY_SITE) == []
+
+
+def test_the_owners_own_catalogue_link_is_grounded():
+    said = brief("our catalogue: https://wa.me/c/2348035550199.")
+    assert claims('<a href="https://wa.me/c/2348035550199">Shop</a>', said) == []

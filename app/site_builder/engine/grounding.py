@@ -17,7 +17,7 @@ import re
 from datetime import UTC, datetime
 from html.parser import HTMLParser
 from typing import Any
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, unquote
 
 from app.site_builder.bundle.html_rules import strip_comments
 from app.site_builder.bundle.model import Bundle
@@ -113,6 +113,9 @@ _EDGES = "".join(chr(c) for c in range(0x21))
 # A link in the owner's own words: a run with no spaces, quotes or invisible characters in it.
 _WORD = re.compile(r"[^\s<>\"'`\u200b-\u200f\u2060\ufeff]+")
 _FROM_SCHEME = re.compile(r"https?://.*", re.IGNORECASE)
+# the only ways a chat link names one person, or nobody (a "share this" link)
+_ONE_NUMBER_PATH = re.compile(r"/\+?(\d{1,15})/?")
+_SHARE_PATHS = ("/", "/send", "/send/")
 _HOSTS_FREE = (
     "www.google.com",
     "google.com",
@@ -229,9 +232,9 @@ def _supplied(brief: Brief) -> list[str]:
     return [p for p in parts if p]
 
 
-def _owner_videos(brief: Brief) -> set[str]:
-    """`video_key` of every link the customer wrote. Whole links only: an id that merely appears
-    inside their phone number or a longer address is not theirs."""
+def _owner_links(brief: Brief) -> set[str]:
+    """`video_key` of every link the customer wrote. Whole links only: an id or address that merely
+    appears inside their phone number or a longer link is not theirs."""
     keys: set[str] = set()
     for text in _supplied(brief):
         for word in _WORD.findall(text):
@@ -319,8 +322,31 @@ def _claims_in_text(
             add("badge", folded[found.start() : found.end()])
 
 
+def _is_owners_number(written: str, phones: set[str]) -> bool:
+    """One phone number, spelled any of the usual ways, that the owner gave. Never digits picked out
+    of a longer string: two numbers run together would be judged by the second."""
+    number = re.sub(r"[\s().+-]", "", unquote(written))
+    return bool(re.fullmatch(r"\d{1,15}", number)) and number[-9:] in phones
+
+
+def _chat_claim(written: str, path: str, query: str, owners: set[str], phones: set[str]) -> str:
+    """The kind of claim a WhatsApp link makes, or "" when it reaches nobody but the owner."""
+    numbers = parse_qs(query).get("phone", [])
+    if found := _ONE_NUMBER_PATH.fullmatch(path):
+        numbers.append(found.group(1))
+    elif path not in _SHARE_PATHS and video_key(written) not in owners:
+        return "link"  # a catalogue or message link names its person some other way
+    if all(_is_owners_number(number, phones) for number in numbers):
+        return ""
+    return "phone"
+
+
 def _link_claims(
-    links: list[str], where: tuple[str, str | None], corpus: str, out: list[Claim]
+    links: list[str],
+    where: tuple[str, str | None],
+    corpus: str,
+    owners: set[str],
+    out: list[Claim],
 ) -> None:
     page, section_id = where
     known = _hosts_in(corpus)
@@ -330,33 +356,32 @@ def _link_claims(
         written = _URL_DROPPED.sub("", raw).strip(_EDGES)
         href = fold(written)
         low = href.lower()
-        kind = shown = None
-        if low.startswith(("tel:", "sms:", "whatsapp:")):
-            digits = re.sub(r"\D", "", href.split(":", 1)[1])
-            if digits and digits[-9:] not in phones:
-                kind, shown = "phone", href
+        kind, shown = "", href
+        if low.startswith(("tel:", "sms:")):
+            number = href.split(":", 1)[1].split("?", 1)[0].removeprefix("//")
+            if number and not _is_owners_number(number, phones):
+                kind = "phone"
+        elif low.startswith("whatsapp:"):
+            query = href.partition("?")[2]
+            kind = _chat_claim(written, "/send", query, owners, phones)
         elif low.startswith("mailto:"):
-            address = href.split(":", 1)[1].split("?", 1)[0].lower()
-            if address and address not in corpus:
-                kind, shown = "email", address
+            address, _, query = href.split(":", 1)[1].partition("?")
+            params = parse_qs(query.lower())
+            to = [address, *(a for key in ("to", "cc", "bcc") for a in params.get(key, []))]
+            if strangers := [a for a in to if a and a.lower() not in corpus]:
+                kind, shown = "email", strangers[0].lower()
         else:
             # not folded: folding look-alike letters would turn another site's name into the owner's
             web = _WEB_START.match(written)
             info = parse_url("https://" + written[web.end() :] if web else written)
             host = info.host or ""
             if host in _WHATSAPP_HOSTS:
-                # each number on its own: joined, the owner's would cover for a stranger's before it
-                numbers = [info.path, *parse_qs(info.query).get("phone", [])]
-                found = [d for d in (re.sub(r"\D", "", n) for n in numbers) if d]
-                if any(digits[-9:] not in phones for digits in found):
-                    kind, shown = "phone", href
-                elif info.path.startswith(("/message/", "/qr/")) and low not in corpus:
-                    kind, shown = "link", href  # a chat link that names its person by a code
+                kind = _chat_claim(written, info.path, info.query, owners, phones)
             elif info.kind in ("absolute", "protocol_relative") and (
                 not host or (host not in known and host not in _HOSTS_FREE)
             ):
-                kind, shown = "link", href
-        if kind and shown:
+                kind = "link"
+        if kind:
             claim = Claim(kind, shown[:80], page, section_id)
             if claim not in out:
                 out.append(claim)
@@ -383,7 +408,7 @@ def find_ungrounded_claims(bundle: Bundle, brief: Brief) -> list[Claim]:
     figures, money, phones = _brief_numbers(brief, corpus)
     year = str(datetime.now(UTC).year)
     has_reviews = bool(brief.reviews)
-    owners = _owner_videos(brief)
+    owners = _owner_links(brief)
     out: list[Claim] = []
     shared = {"corpus": corpus, "figures": figures, "money": money, "phones": phones, "year": year}
 
@@ -398,7 +423,7 @@ def find_ungrounded_claims(bundle: Bundle, brief: Brief) -> list[Claim]:
             return
         where = (page, section_id)
         _claims_in_text(reader.text(), where, out=out, **shared)
-        _link_claims(reader.links, where, corpus, out)
+        _link_claims(reader.links, where, corpus, owners, out)
         _video_claims(reader.videos, where, owners, out)
         unsupported = reader.review_marked or any(
             not quote or fold(quote).lower() not in plain_corpus for quote in reader.quotes

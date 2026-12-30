@@ -80,7 +80,7 @@ When the owner gives a link to a video, show it where it belongs with this marke
 
 `<div class="video" data-luran-video="THE LINK" title="what the video shows"></div>`
 
-- Luran puts a player inside it for a YouTube or Vimeo link, and a "Watch video" button that opens the link for any other address (add `data-label="..."` with the button's words when the site is not in English). Write nothing inside it yourself.
+- Luran puts a player inside it for a YouTube or Vimeo link, and a "Watch video" button that opens the link for any other address, a playlist included (add `data-label="..."` with the button's words when the site is not in English). Write nothing inside it yourself.
 - A marker that already holds a player or a button is complete: keep it as it is, move it or remove it. To change the video, change the link on the marker.
 - Never write `<iframe>` or `<video>`, never change a link, and never use a link the owner did not give: no link, no marker.
 - Give the marker its width in your CSS, for example `.video{width:100%;max-width:52rem;margin-inline:auto}`. The player keeps its shape on every screen.
