@@ -596,3 +596,17 @@ def test_the_owners_text_links_are_grounded(href):
 def test_an_email_link_must_go_to_an_address_the_owner_wrote_in_full(href, expected):
     said = brief("write to Hello@mama.com or sales@mama.com.")
     assert claims(f'<a href="{href}">Write</a>', said) == expected
+
+
+@pytest.mark.parametrize(
+    "href, kind",
+    [
+        (f"whatsapp:{OWNERS}?phone={OTHERS}", "phone"),
+        (f"whatsapp://{OWNERS}?phone={OTHERS}", "phone"),
+        ("mailto:hello@m\u0430ma.com", "email"),  # a Cyrillic letter that looks like "a"
+        ("mailto:?to=hello@m\u0430ma.com", "email"),
+    ],
+)
+def test_a_stranger_behind_the_owners_number_or_a_look_alike_address_is_claimed(href, kind):
+    said = brief(f"email hello@mama.com or call {OWNERS}")
+    assert claims(f'<a href="{href}">Chat</a>', said) == [kind]

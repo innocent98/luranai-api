@@ -368,12 +368,14 @@ def _link_claims(
                 kind = "phone"
         elif low.startswith("whatsapp:"):
             target, _, query = href.split(":", 1)[1].lstrip("/").partition("?")
-            if target.rstrip("/").lower() == "send":
-                kind = _chat_claim(written, "/send", query, owners, phones)
-            elif not _is_owners_number(target, phones):
+            target = target.rstrip("/")
+            if target.lower() != "send" and not _is_owners_number(target, phones):
                 kind = "link"  # a group, a chat code or a stranger
+            else:  # a `phone=` in the query names someone whatever comes before it
+                kind = _chat_claim(written, "/send", query, owners, phones)
         elif low.startswith("mailto:"):
-            address, _, query = href.split(":", 1)[1].partition("?")
+            # as written, for the same reason as a web address below
+            address, _, query = written.partition(":")[2].partition("?")
             params = parse_qs(query.lower())
             fields = [
                 unquote(address),
