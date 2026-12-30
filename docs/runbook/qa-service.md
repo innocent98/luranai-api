@@ -1,6 +1,6 @@
 # Runbook: the QA service (publish-time quality check)
 
-Audience: Adebayo (owner) for the steps marked **OWNER** (the VM, DNS, a certificate, secrets); the lead for the API side. **Nothing here has been deployed or run on a Linux host.** `SITE_BUILDER_ENABLED` stays `false` until this is live and proven (step 9).
+Audience: Adebayo (owner) for the steps marked **OWNER** (the VM, DNS, a certificate, secrets); the lead for the API side. **Nothing here has been deployed or run on a Linux host.** The gate is **optional** (owner decision 2026-12-30: no budget for another server): `SITE_QA_GATE=off` is allowed everywhere, and the builder can launch without this service. Follow this runbook only when you decide to turn the check on. See `docs/sop/site_builder_qa_optional.md`.
 
 ## 0. What it is
 
@@ -161,9 +161,9 @@ Needs a staged site on the sites domain: the staging smoke seed (`scripts/seed_s
 
 Checks 8 and 9 are the proof that the network layer, not only the worker's own filter, holds.
 
-## 9. Before `SITE_BUILDER_ENABLED=true` anywhere
+## 9. Before `SITE_QA_GATE=enforce` anywhere
 
-**First:** the worker draft fix is merged and deployed, and a draft round trip is captured (the box at the top of this runbook). `SITE_BUILDER_ENABLED=true` in **any deployed environment** (not only production) now also needs `SITE_QA_GATE=enforce`, an https `SITE_QA_URL` and a 32+ character `SITE_QA_TOKEN`, or the API refuses to start.
+**First:** the worker draft fix is merged and deployed, and a draft round trip is captured (the box at the top of this runbook). `SITE_BUILDER_ENABLED=true` with the gate on, in **any deployed environment**, needs an https `SITE_QA_URL` and a 32+ character `SITE_QA_TOKEN`, or the API refuses to start.
 
 All of section 8 green on staging; the cloud firewall inbound and outbound rules in place and screenshotted; `SITE_QA_GATE=enforce` on staging for at least one real publish and one blocked publish; the lead has the production secret, URL and a second VM (or the same pattern) ready. Production repeats sections 2 to 8 with its own VM, secret and sites domain.
 
@@ -174,8 +174,8 @@ All of section 8 green on staging; the cloud firewall inbound and outbound rules
 | Status | `systemctl status luran-qa luran-qa-egress.timer`; `docker ps`; `curl -s https://$QA/healthz` (`queued` = jobs waiting) |
 | Logs | `docker logs --tail 100 luran_qa`; dropped egress attempts: `journalctl -k \| grep luran-qa-egress-drop` (a burst is a worker being asked to fetch something it may not: look at which site) |
 | Update the worker | load the new image, set `QA_IMAGE` to its digest in `qa.env`, `systemctl restart luran-qa`. Roll back by setting the previous digest back |
-| Stop QA without opening the gate | `systemctl stop luran-qa`: publishes answer `qa_unavailable`. **Do not** set `SITE_QA_GATE=off` in production: it is refused at startup when the builder is on, by design |
-| Emergency unblock for staging only | set `SITE_QA_GATE=off` on staging, never on production |
+| Stop QA without opening the gate | `systemctl stop luran-qa`: publishes answer `qa_unavailable`. To publish without the check instead, set `SITE_QA_GATE=off` and restart the API: a deliberate choice, logged as a warning at startup |
+| Emergency unblock (worker down) | set `SITE_QA_GATE=off` and restart the API; turn it back to `enforce` once the worker is healthy |
 | Capacity | one job at a time, about 5 to 20 s each: roughly 200 to 700 publishes an hour. The API caps a tenant at 40 publishes a day. If `queued` stays above 5, add a second VM and make the API choose (a follow-up: today `SITE_QA_URL` is one address) |
 | A job hangs | the worker kills it at 60 s and restarts the browser; a stuck container: `docker restart luran_qa` |
 

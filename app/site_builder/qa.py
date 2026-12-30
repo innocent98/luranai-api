@@ -6,8 +6,8 @@ the real HTTP client can be wired later without touching the publish code, and t
 
 Policy (`settings.SITE_QA_GATE`):
 
-* `off` (default; exactly this word): the gate is not consulted. Used while the QA worker is not deployed. A GA
-  blocker: `SITE_BUILDER_ENABLED` should not be true in production with the gate off.
+* `off` (default; exactly this word): the gate is not consulted. Allowed in production (owner decision
+  2026-12-30: no budget for a QA server). The bundle safety scan and the renderer's CSP do not depend on it.
 * `enforce` (and any other value): a publish needs a `passed` verdict. `blocked` answers 422 `qa_blocked` with the
   findings. `unavailable` (worker down, timed out, queue full, or no client wired) answers 503
   `qa_unavailable`: it is its own state and is never treated as "passed", exactly as the QA contract
