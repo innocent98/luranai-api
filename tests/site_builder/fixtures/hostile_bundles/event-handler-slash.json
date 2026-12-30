@@ -28,7 +28,7 @@
     "sections": [
      {
       "id": "hero",
-      "html": "<img/data-slot=hero/onerror=alert(1)>"
+      "html": "<img/alt=x/onerror=alert(1)>"
      }
     ]
    }

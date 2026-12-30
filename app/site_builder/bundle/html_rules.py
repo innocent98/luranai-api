@@ -169,6 +169,44 @@ _FIELD_ONLY_CARD_WORDS = frozenset(
 _TOKEN_SPLIT = re.compile(r"[^A-Za-z0-9]+|(?<=[a-z0-9])(?=[A-Z])")
 
 _COMMENT = re.compile(r"<!--(?:-?>|.*?(?:-->|--!>)|.*\Z)", re.DOTALL)
+_CLOSED_COMMENT = re.compile(r"<!--(?:-?>|.*?(?:-->|--!>))", re.DOTALL)
+# What the renderer rewrites when it fills picture slots (`fillSlots`): every match that has a
+# `data-slot`, wherever in the markup it is.
+_RENDERER_IMG = re.compile(r"<img\b[^>]*>", re.IGNORECASE | re.ASCII)
+# An image tag the renderer and a browser split the same way. The renderer takes attributes apart
+# itself: a no-break space or a quote inside a bare value or a name would become a new attribute.
+_PLAIN_IMG = re.compile(
+    r"<img(?:[ \t\n\f\r]+[A-Za-z_:][-A-Za-z0-9_:.]*"
+    r"""(?:[ \t\n\f\r]*=[ \t\n\f\r]*(?:"[^"]*"|'[^']*'|(?:(?!["'=<>`])[!-~])+))?)*"""
+    r"[ \t\n\f\r]*/?>",
+    re.IGNORECASE,
+)
+_OPEN_ENDED = (
+    "the section ends inside a tag, a quote, a comment or an element such as <textarea>; "
+    "close it (the page joins sections together)"
+)
+_TWO_WAYS = (
+    "this can be read two ways: a <textarea>, <title>, <iframe> or similar must not hold '<', "
+    "and a comment must not follow a '<'"
+)
+_FALSE_IMG = (
+    "'<img data-slot' may only be a real, plainly written image tag (name=\"value\" attributes "
+    "separated by spaces): not inside an attribute or a comment, and no '>' inside its values"
+)
+# What `_read_comments` must step over, because a "<!--" inside it is not a comment. Only HTML's own
+# five spaces separate anything (not Python's `\s`, which also takes a no-break space and others).
+_TAG_NAME = re.compile(r"</?([A-Za-z][^ \t\n\f\r/>]*)")
+# One step inside a tag: separators, then perhaps an attribute and its value (quoted, or not).
+_TAG_STEP = re.compile(
+    r"[ \t\n\f\r/]*(?:[^ \t\n\f\r/>][^ \t\n\f\r/>=]*"
+    r"""(?:[ \t\n\f\r]*=[ \t\n\f\r]*(?:"[^"]*"?|'[^']*'?|[^ \t\n\f\r>]*))?)?"""
+)
+# Elements whose content a browser reads as text, comments and all. Not always: inside <svg> or
+# <math> the same content is markup.
+_TEXT_ONLY = frozenset(
+    {"script", "style", "textarea", "title", "xmp", "iframe", "noembed", "noframes", "noscript"}
+    | {"plaintext"}
+)
 _DROPPED = re.compile(r"[\t\n\r\x00]")
 _TAG_REGION = re.compile(r"<[A-Za-z][^<>]*")
 _RAW_TAG = re.compile(
@@ -192,9 +230,77 @@ _SECRET_MESSAGE = {
 }
 
 
+def _reads_one_way(markup: str, name: str, at: int) -> bool:
+    """Whether the content of a text-only element, from `at`, is the same read as text or as markup:
+    it is when the element has its own end tag and no "<" comes before it."""
+    if name == "plaintext":  # it has no end tag
+        return False
+    first = markup.find("<", at)
+    own_end = re.compile(rf"</{name}(?=[ \t\n\f\r/>])", re.IGNORECASE | re.ASCII)
+    return first >= 0 and own_end.match(markup, first) is not None
+
+
+def _read_markup(markup: str) -> tuple[str, str]:
+    """(`markup` without its comments, why it cannot be trusted or "").
+
+    Only what a browser reads as a comment goes. A "<!--" inside a tag, a quoted attribute or a
+    "bogus comment" such as `<! ... >` is left where it is: removing from there would hide the real
+    elements after it from every check. Markup is not trusted when:
+    - a `<textarea>`, `<title>` or the like holds a "<" (text to one reader, markup to another), or
+      a comment follows a "<" (taking it out would make a tag the browser never saw);
+    - it ends inside a tag, a quote, a comment or such an element: the renderer joins sections, so
+      the next one would be read as part of it;
+    - an "<img data-slot" the renderer would rewrite is not a whole, real tag (the rewrite adds
+      quotes, which would close the attribute it sits in), or is written so that the renderer and
+      a browser would split its attributes differently."""
+    kept: list[str] = []
+    tags: set[tuple[int, int]] = set()  # where each real tag starts and ends
+    ends_open = False
+    done = at = 0  # `done`: copied up to here; `at`: read up to here
+    while (at := markup.find("<", at)) >= 0:
+        if markup.startswith("<!--", at):
+            if at and markup[at - 1] == "<":  # that "<" is text; joined to what follows, a tag
+                return markup, _TWO_WAYS
+            comment = _COMMENT.match(markup, at)
+            ends_open = ends_open or not _CLOSED_COMMENT.match(markup, at)
+            kept.append(markup[done:at])
+            done = at = comment.end()
+        elif tag := _TAG_NAME.match(markup, at):
+            at = tag.end()
+            while at < len(markup) and markup[at] != ">":
+                at = _TAG_STEP.match(markup, at).end()
+            if at >= len(markup):
+                ends_open = True
+                break
+            at += 1
+            tags.add((tag.start(), at))
+            name = tag.group(1).lower()
+            opens = markup[tag.start() + 1] != "/"
+            if opens and name in _TEXT_ONLY and not _reads_one_way(markup, name, at):
+                return markup, _OPEN_ENDED if markup.find("<", at) < 0 else _TWO_WAYS
+        elif markup.startswith(("<!", "<?", "</"), at):
+            end = markup.find(">", at)
+            ends_open = ends_open or end < 0
+            at = len(markup) if end < 0 else end + 1
+        else:
+            at += 1
+    kept.append(markup[done:])
+    text = "".join(kept)
+    if ends_open:
+        return text, _OPEN_ENDED
+    if any(
+        "data-slot" in found.group().lower()
+        and (found.span() not in tags or not _PLAIN_IMG.fullmatch(found.group()))
+        for found in _RENDERER_IMG.finditer(markup)
+    ):
+        return text, _FALSE_IMG
+    return text, ""
+
+
 def strip_comments(markup: str) -> str:
-    """Remove comments with a browser's boundaries (`-->`, `--!>`, `<!-->`, `<!--->`, end of text)."""
-    return _COMMENT.sub("", markup)
+    """Remove comments with a browser's boundaries (`-->`, `--!>`, `<!-->`, `<!--->`, end of text).
+    Markup that can be read two ways is returned as it is (`scan_html` refuses it)."""
+    return _read_markup(markup)[0]
 
 
 def _tokens(name: str) -> list[str]:
@@ -481,7 +587,9 @@ class _Walker(HTMLParser):
             src = get("src")
             if "srcdoc" in names or src is None or not is_frame_allowed(parse_url(src)):
                 self._hit(
-                    "external-iframe", "only YouTube (nocookie) and Google Maps may be embedded"
+                    "external-iframe",
+                    "only YouTube, Vimeo and Google Maps may be embedded; put a video link in "
+                    '<div data-luran-video="the link"></div>',
                 )
         elif tag == "meta" and (get("http-equiv") or "").strip().lower() == "refresh":
             self.meta_refresh_hits += 1
@@ -749,7 +857,7 @@ def _backstop(text: str, walker: _Walker) -> list[Hit]:
 def scan_html(markup: str, *, deadline: float | None = None) -> list[Hit]:
     """(rule, message) pairs for one section's markup; empty when clean. Past `deadline` (a
     `time.monotonic()` value) it stops and reports `scan-budget`."""
-    text = strip_comments(markup)
+    text, distrust = _read_markup(markup)
     walker = _Walker()
     walker.deadline = deadline
     try:
@@ -765,6 +873,8 @@ def scan_html(markup: str, *, deadline: float | None = None) -> list[Hit]:
             ("forbidden-element", f"markup the parser could not read ({type(exc).__name__})")
         )
     hits = list(walker.hits)
+    if distrust:
+        hits.append(("forbidden-element", distrust))
     if _DECLARATION.search(text):
         hits.append(
             (

@@ -549,3 +549,221 @@ def test_bidi_control_characters_are_refused_in_the_stylesheet(css):
 
 def test_ordinary_text_with_marks_is_fine():
     assert html_rules_of("<p>caf\u00e9 \u200e \u0645\u0631\u062d\u0628\u0627</p>") == set()
+
+
+# -- a "<!--" that is not a comment ------------------------------------------------------------------
+
+HIDDEN = [
+    ('<iframe src="https://evil.test/x"></iframe>', "external-iframe"),
+    ('<input type="password">', "password-input"),
+    ("<script>x()</script>", "inline-script"),
+    ('<img src="https://evil.test/x.png">', "external-resource"),
+    ('<input name="card_number">', "card-input"),
+]
+# In a tag or a "bogus comment" there is only one way to read it: the element after is judged.
+NOT_A_COMMENT = [
+    '<div title="<!--"></div>{}<div title="-->"></div>',
+    "<div title='<!--'></div>{}<div title='-->'></div>",
+    '<div title="a > <!--"></div>{}<div title="-->"></div>',
+    "<! <!-- >{}<!-- -->",
+    "</ <!-- >{}<!-- -->",
+]
+
+
+@pytest.mark.parametrize("around", NOT_A_COMMENT)
+@pytest.mark.parametrize("hidden, rule", HIDDEN)
+def test_a_comment_opener_that_is_not_a_comment_hides_nothing(around, hidden, rule):
+    from app.site_builder.bundle.html_rules import scan_html
+
+    assert rule in {r for r, _message in scan_html(around.replace("{}", hidden))}
+
+
+# Whether these are text or markup depends on where they sit (HTML or SVG), so the page is refused.
+EITHER_WAY = [
+    "<textarea><!--</textarea>{}<!-- -->",
+    "<title><!--</title>{}<!-- -->",
+    "<title></t\u0131tle><!--</title>{}-->",  # a dotless i is not an i to a browser
+    "<textarea></textarea\u00a0><!--</textarea>{}-->",
+    '<svg><title><a b="</title><!--"></a></title></svg>{}<!-- -->',
+    '<svg><style><a b="</style><!--"></a></style></svg>{}<!-- -->',
+    '<math><textarea><a b="</textarea><!--"></a></textarea></math>{}<!-- -->',
+    "<plaintext><!-- -->{}",
+    # no comment needed: the element swallows what follows for one reader and not for the other
+    "<svg><textarea>{}",
+    "<math><title>{}",
+    "<svg><title></textarea>{}",
+    "<iframe><textarea></iframe>{}",
+    "<noembed><title></noembed>{}",
+]
+
+
+@pytest.mark.parametrize("around", EITHER_WAY)
+@pytest.mark.parametrize("hidden, rule", HIDDEN)
+def test_a_comment_that_can_be_read_two_ways_refuses_the_page(around, hidden, rule):
+    from app.site_builder.bundle.html_rules import scan_html
+
+    assert scan_html(around.replace("{}", hidden))
+
+
+@pytest.mark.parametrize(
+    "markup",
+    [
+        '<!-- map --><iframe src="https://www.google.com/maps/embed?pb=1"></iframe>',
+        "<svg><title>Phone</title></svg><!-- icon -->",
+        "<!-- form --><textarea></textarea>",
+    ],
+)
+def test_comments_beside_ordinary_elements_are_fine(markup):
+    from app.site_builder.bundle.html_rules import scan_html
+
+    assert scan_html(markup) == []
+
+
+@pytest.mark.parametrize(
+    "markup, kept",
+    [
+        ("a<!-- b -->c", "ac"),
+        ("a<!--> b", "a b"),
+        ("a<!---> b", "a b"),
+        ("a<!-- b --!>c", "ac"),
+        ("a<!-- never closed", "a"),
+        ('<p class="x"><!-- b -->c</p>', '<p class="x">c</p>'),
+        ("<textarea></textarea><!-- b -->c", "<textarea></textarea>c"),
+        # only HTML's own five spaces separate anything: these tags end at their first ">"
+        ('<a b=\u00a0"><!-- x -->y', '<a b=\u00a0">y'),
+        ('<a\u000bb="><!-- x -->y', '<a\u000bb=">y'),
+        ('<a b=c\u0085d="><!-- x -->y', '<a b=c\u0085d=">y'),
+    ],
+)
+def test_real_comments_are_still_removed(markup, kept):
+    from app.site_builder.bundle.html_rules import strip_comments
+
+    assert strip_comments(markup) == kept
+
+
+@pytest.mark.parametrize(
+    "piece", ["<a ", '<p x="', "<!-", "<textarea>", "< ", "<a b= ", "</ ", "<title></title>"]
+)
+def test_removing_comments_stays_fast_on_hostile_input(piece):
+    from app.site_builder.bundle.html_rules import strip_comments
+
+    markup = "<!---->" + piece * (80_000 // len(piece))
+    started = time.monotonic()
+    strip_comments(markup)
+    assert time.monotonic() - started < 1.0
+
+
+# Taking a comment out must never join its two sides into markup the browser does not have.
+JOINS = [
+    '<<!-- -->a title="{}"><b title="">',
+    '<<!----><!---->a title="{}"><b title="">',
+    "<<!-- -->!--{}-->",
+    "<<!-- -->textarea>{}",
+]
+
+
+@pytest.mark.parametrize("around", JOINS)
+@pytest.mark.parametrize("hidden, rule", HIDDEN + [('<b onerror="x()">', "event-handler-attr")])
+def test_removing_a_comment_never_makes_a_new_tag(around, hidden, rule):
+    from app.site_builder.bundle.html_rules import scan_html
+
+    assert scan_html(around.replace("{}", hidden))
+
+
+# The renderer joins sections' markup as it is, so each must end where ordinary text does.
+@pytest.mark.parametrize(
+    "markup",
+    [
+        "<p>Hi</p><p title='",
+        '<p>Hi</p><p title="',
+        "<p>Hi</p><p title='x'",
+        "<p>Hi</p><div",
+        "<textarea>",
+        "<textarea>Hi",
+        "<title>Hi",
+        '<iframe src="https://www.google.com/maps/embed?pb=1">',
+        "<p>Hi</p><!--",
+        "<p>Hi</p><!-- still open >",
+        "<p>Hi</p><!x",
+        "<p>Hi</p></",
+    ],
+)
+def test_a_section_that_ends_inside_something_is_refused(markup):
+    from app.site_builder.bundle.html_rules import scan_html
+
+    assert "forbidden-element" in {rule for rule, _message in scan_html(markup)}
+
+
+@pytest.mark.parametrize(
+    "markup",
+    ["<p>2 < 3</p>", "<p>Hi</p> <", "<textarea>Hi</textarea>", '<p title="a > b">x</p>', "<!---->"],
+)
+def test_ordinary_endings_are_fine(markup):
+    from app.site_builder.bundle.html_rules import scan_html
+
+    assert scan_html(markup) == []
+
+
+# The renderer rewrites whatever looks like "<img ...>" up to the first ">", wherever it is.
+@pytest.mark.parametrize(
+    "markup",
+    [
+        "<p title=\"<img data-slot=x><input name=cvv placeholder='Card number'>\">Hi</p>",
+        "<p title='<IMG data-slot=x>'>Hi</p>",
+        '<img data-slot="x" alt="a><input name=cvv>">',
+        '<!-- <img data-slot=x --><p title="--><input name=cvv>">Hi</p>',
+        "<textarea><img data-slot=x></textarea>",
+    ],
+)
+def test_an_image_tag_that_is_not_one_to_a_browser_is_refused(markup):
+    from app.site_builder.bundle.html_rules import scan_html
+
+    assert scan_html(markup) != []
+
+
+@pytest.mark.parametrize(
+    "markup",
+    [
+        '<img data-slot="x" alt="Our shop">',
+        '<img data-slot="x" alt="a < b <img">',
+        '<p>One</p>\n<img\n  data-slot="x"\n  alt="Two"\n/>',
+        "<!-- an <img> goes here --><p>Hi</p>",  # nothing to fill: the renderer leaves it alone
+    ],
+)
+def test_ordinary_images_are_fine(markup):
+    from app.site_builder.bundle.html_rules import scan_html
+
+    assert scan_html(markup) == []
+
+
+# The renderer splits an image tag's attributes itself, and not quite as a browser does.
+@pytest.mark.parametrize(
+    "markup",
+    [
+        "<img data-slot=x alt=a\u00a0onerror=alert(1)>",
+        "<img data-slot=x alt=a\u00a0style=position:fixed>",
+        "<img data-slot=x alt=a\u2028onerror=x()>",
+        "<img data-slot=x title=a\u000bonclick=x()>",
+        "<img data-slot=x\ufeffonload=x()>",
+        '<img data-slot=x a"onerror=x()>',
+        "<img data-slot=x a'style=top:0>",
+    ],
+)
+def test_an_image_tag_the_renderer_would_split_differently_is_refused(markup):
+    from app.site_builder.bundle.html_rules import scan_html
+
+    assert "forbidden-element" in {rule for rule, _message in scan_html(markup)}
+
+
+@pytest.mark.parametrize(
+    "markup",
+    [
+        "<img data-slot=hero alt='Our shop' width=400 loading=lazy />",
+        '<img class="a b" data-slot="hero-image" alt="Café, 20% off & more" sizes="(max-width: 600px) 100vw, 50vw">',
+        '<IMG DATA-SLOT = "x" hidden>',
+    ],
+)
+def test_plainly_written_image_tags_are_fine(markup):
+    from app.site_builder.bundle.html_rules import scan_html
+
+    assert scan_html(markup) == []

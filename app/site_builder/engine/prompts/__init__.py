@@ -51,7 +51,7 @@ Answer with the SMALLEST set of blocks that makes the change; everything you do 
 - `@@end`
 
 Rules for edits:
-- Section ids stay unique across the whole site; a new section gets a new id; `page` is the page path as written in the site. A section is at most 40 KB. Never `<html>`, `<head>`, `<body>`, `<script>`, `<style>`, `<form>` (use `<luran-form>`), inline event attributes, `javascript:` or `data:` links, `<iframe>` or `<meta>`.
+- Section ids stay unique across the whole site; a new section gets a new id; `page` is the page path as written in the site. A section is at most 40 KB. Never `<html>`, `<head>`, `<body>`, `<script>`, `<style>`, `<form>` (use `<luran-form>`), inline event attributes, `javascript:` or `data:` links, `<iframe>` or `<meta>`. A video is a `data-luran-video` marker (see Video); keep the player Luran put inside one.
 - Do what was asked and nothing more: keep the owner's wording, pictures (`<img data-slot>` slots keep their ids) and facts. Remove content only if asked. All the rules above about facts, parts, images, responsiveness and the JavaScript subset apply to every edit.
 - If the owner points at a section ("this section"), change that section and, if the look must stay consistent, the CSS; leave the others alone.
 

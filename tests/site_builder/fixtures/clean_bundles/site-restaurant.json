@@ -46,7 +46,7 @@
     "sections": [
      {
       "id": "gallery",
-      "html": "<h1>Gallery</h1><img data-slot=\"hero-image\" alt=\"Our dining room\"><iframe src=\"https://www.youtube-nocookie.com/embed/abc123\" title=\"Kitchen tour\" loading=\"lazy\"></iframe>"
+      "html": "<h1>Gallery</h1><img data-slot=\"hero-image\" alt=\"Our dining room\"><iframe src=\"https://www.youtube-nocookie.com/embed/abcdefghijk\" title=\"Kitchen tour\" loading=\"lazy\"></iframe>"
      }
     ]
    },

@@ -10,6 +10,13 @@ def rules(js: str) -> set[str]:
 
 
 HOSTILE = {
+    "fullscreen": "document.querySelector('main').requestFullscreen();",
+    "fullscreen_old_spelling": "document.body.requestFullScreen();",
+    "fullscreen_webkit": "document.documentElement.webkitRequestFullscreen();",
+    "fullscreen_webkit_video": "document.querySelector('video').webkitEnterFullscreen();",
+    "fullscreen_moz": "document.body.mozRequestFullScreen();",
+    "fullscreen_ms": "document.body.msRequestFullscreen();",
+    "fullscreen_quoted": "var e = document.body; e['webkitRequestFullScreen']();",
     "eval": "eval('1+1')",
     "eval-spaced": "eval  ('1+1')",
     "new-function": "const f = new Function('return 1'); f()",

@@ -416,3 +416,249 @@ def test_sdk_errors_in_a_stream_become_model_call_errors():
             on_text=lambda _p: None,
         )
     assert err.value.status == 429 and err.value.retryable
+
+
+# -- a link is read the way a browser opens it -------------------------------------------------------
+
+MY_SITE = brief("my site is https://mama.com and my number is 0803 555 0199")
+
+
+@pytest.mark.parametrize(
+    "href",
+    [
+        "https://evil.com\\@mama.com/",
+        "https:\\\\evil.com",
+        "http:evil.com",
+        "/\\evil.com",
+        "h\tttps://evil.com",
+        "https://m\u0430ma.com/",  # a Cyrillic letter that looks like "a"
+    ],
+)
+def test_a_link_that_opens_another_site_is_claimed(href):
+    assert claims(f'<a href="{href}">Order</a>', MY_SITE) == ["link"]
+
+
+def test_the_first_of_a_doubled_href_is_the_one_that_counts():
+    page = '<a href="https://evil.com/" href="https://mama.com/">Order</a>'
+    assert claims(page, MY_SITE) == ["link"]
+
+
+@pytest.mark.parametrize(
+    "href",
+    [
+        "https://mama.com/menu",
+        "https://www.google.com/maps?q=mama",
+        "https://wa.me/2348035550199?text=Hi",
+        "/about",
+        "#top",
+    ],
+)
+def test_the_owners_own_links_are_still_grounded(href):
+    assert claims(f'<a href="{href}">Order</a>', MY_SITE) == []
+
+
+def test_a_whatsapp_link_to_a_stranger_is_claimed_however_it_is_written():
+    for href in ("https://wa.me/2348099999999", "http://wa.me/2348099999999"):
+        assert claims(f'<a href="{href}">Chat</a>', MY_SITE) == ["phone"]
+
+
+@pytest.mark.parametrize(
+    "href",
+    ["///evil.com", "/\\/evil.com", "\\\\\\evil.com", "https://", "//?x"],
+)
+def test_a_link_whose_site_cannot_be_read_or_has_extra_slashes_is_claimed(href):
+    assert claims(f'<a href="{href}">Order</a>', MY_SITE) == ["link"]
+
+
+@pytest.mark.parametrize(
+    "href, kind",
+    [
+        ("t\tel:+2348099999999", "phone"),
+        ("mail\nto:someone@evil.com", "email"),
+        ("https://api.whatsapp.com/send?phone=2348099999999", "phone"),
+        ("https://wa.me/?phone=2348099999999", "phone"),
+        ("https://wa.me/message/ABCDEFGHIJ", "link"),
+    ],
+)
+def test_a_way_to_reach_a_stranger_is_claimed(href, kind):
+    assert claims(f'<a href="{href}">Chat</a>', MY_SITE) == [kind]
+
+
+@pytest.mark.parametrize(
+    "href",
+    [
+        "https://api.whatsapp.com/send?phone=2348035550199&text=Hi",
+        "https://wa.me/?text=Look%20at%20this",  # sharing: no number to check
+    ],
+)
+def test_the_owners_whatsapp_and_share_links_are_grounded(href):
+    assert claims(f'<a href="{href}">Chat</a>', MY_SITE) == []
+
+
+def test_the_owners_own_whatsapp_message_link_is_grounded():
+    said = brief("chat link https://wa.me/message/ABCDEFGHIJ please")
+    assert claims('<a href="https://wa.me/message/ABCDEFGHIJ">Chat</a>', said) == []
+
+
+@pytest.mark.parametrize(
+    "href",
+    [
+        "https://wa.me/2348099999999?phone=2348035550199",
+        "https://api.whatsapp.com/send?phone=2348099999999&phone=2348035550199",
+        "https://api.whatsapp.com/send?phone=2348035550199&phone=2348099999999",
+    ],
+)
+def test_every_number_in_a_whatsapp_link_must_be_the_owners(href):
+    assert claims(f'<a href="{href}">Chat</a>', MY_SITE) == ["phone"]
+
+
+# A link to reach someone counts only when it is plainly one number or address, and the owner's.
+OWNERS = "2348035550199"
+OTHERS = "2348099999999"
+
+
+@pytest.mark.parametrize(
+    "href",
+    [
+        f"https://wa.me/{OTHERS}/{OWNERS}",
+        f"https://wa.me/{OTHERS}{OWNERS}",
+        f"https://wa.me/{OTHERS}x{OWNERS}",
+        f"https://wa.me/c/{OTHERS}",
+        f"https://wa.me/p/1234567/{OTHERS}",
+        f"https://api.whatsapp.com/send?phone={OTHERS}{OWNERS}",
+        f"https://api.whatsapp.com/send?phone={OTHERS},{OWNERS}",
+        f"whatsapp://send?phone={OTHERS}&text={OWNERS}",
+        f"tel:{OTHERS},{OWNERS}",
+        f"tel:{OTHERS}{OWNERS}",
+        f"sms:{OTHERS},{OWNERS}",
+        "mailto:?to=someone@evil.com",
+        "mailto:?bcc=someone@evil.com",
+    ],
+)
+def test_a_link_that_is_not_plainly_the_owners_is_claimed(href):
+    assert claims(f'<a href="{href}">Chat</a>', MY_SITE) != []
+
+
+@pytest.mark.parametrize(
+    "href",
+    [
+        f"https://wa.me/+{OWNERS}",
+        f"https://wa.me/{OWNERS}/",
+        "https://api.whatsapp.com/send/?phone=%2B234%20803%20555%200199&text=Order%20200",
+        "whatsapp://send?text=See%20this%2012345",
+        "tel:+234 (803) 555-0199",
+        "sms:08035550199?body=Order%2012",
+    ],
+)
+def test_the_owners_number_is_grounded_however_it_is_written(href):
+    assert claims(f'<a href="{href}">Chat</a>', MY_SITE) == []
+
+
+def test_the_owners_own_catalogue_link_is_grounded():
+    said = brief("our catalogue: https://wa.me/c/2348035550199.")
+    assert claims('<a href="https://wa.me/c/2348035550199">Shop</a>', said) == []
+
+
+@pytest.mark.parametrize(
+    "href",
+    [
+        "whatsapp://chat?code=ABCDEFGHIJ",
+        "whatsapp://message/ABCDEFGHIJ",
+        "whatsapp:2348099999999",
+        "sms:?addresses=2348099999999",
+        f"sms:{OWNERS}?addresses={OTHERS}",
+        f"sms:{OWNERS}&to={OTHERS}",
+    ],
+)
+def test_another_way_to_name_a_stranger_is_claimed(href):
+    assert claims(f'<a href="{href}">Chat</a>', MY_SITE) != []
+
+
+@pytest.mark.parametrize(
+    "href",
+    ["whatsapp:2348035550199", f"sms:{OWNERS}&body=Hi%202", "sms:?&body=Look"],
+)
+def test_the_owners_text_links_are_grounded(href):
+    assert claims(f'<a href="{href}">Chat</a>', MY_SITE) == []
+
+
+@pytest.mark.parametrize(
+    "href, expected",
+    [
+        ("mailto:hello@mama.com", []),
+        ("mailto:Hello%40mama.com?subject=Order", []),
+        ("mailto:hello@mama.com,sales@mama.com", []),
+        ("mailto:llo@mama.com", ["email"]),  # part of the owner's address
+        ("mailto:hello@mama.co", ["email"]),
+        ("mailto:hello@mama.com,llo@mama.com", ["email"]),
+    ],
+)
+def test_an_email_link_must_go_to_an_address_the_owner_wrote_in_full(href, expected):
+    said = brief("write to Hello@mama.com or sales@mama.com.")
+    assert claims(f'<a href="{href}">Write</a>', said) == expected
+
+
+@pytest.mark.parametrize(
+    "href, kind",
+    [
+        (f"whatsapp:{OWNERS}?phone={OTHERS}", "phone"),
+        (f"whatsapp://{OWNERS}?phone={OTHERS}", "phone"),
+        ("mailto:hello@m\u0430ma.com", "email"),  # a Cyrillic letter that looks like "a"
+        ("mailto:?to=hello@m\u0430ma.com", "email"),
+    ],
+)
+def test_a_stranger_behind_the_owners_number_or_a_look_alike_address_is_claimed(href, kind):
+    said = brief(f"email hello@mama.com or call {OWNERS}")
+    assert claims(f'<a href="{href}">Chat</a>', said) == [kind]
+
+
+@pytest.mark.parametrize(
+    "page",
+    [
+        '<map name="m"><area href="https://evil.com/" alt="x"></map>',
+        '<svg><a xlink:href="https://evil.com/"><text>Go</text></a></svg>',
+        '<svg><a href="https://evil.com/"><text>Go</text></a></svg>',
+        '<a href="https://www.google.com/url?q=https://evil.com">Go</a>',
+        '<a href="https://google.com/amp/s/evil.com">Go</a>',
+        '<a href="https://www.google.com/search?q=evil&btnI=1">Go</a>',
+        '<a href="mailto:hello@mama.com;bcc=someone@evil.com">Go</a>',
+        '<a href="mailto:hello@mama.com?subject=Hi;bcc=someone@evil.com">Go</a>',
+    ],
+)
+def test_every_kind_of_link_off_the_owners_sites_is_claimed(page):
+    said = brief("my site is https://mama.com, write to hello@mama.com")
+    assert claims(page, said) != []
+
+
+@pytest.mark.parametrize(
+    "said, href",
+    [
+        ("my site is mama.com", "https://www.mama.com/menu"),
+        ("my site is https://www.mama.com.", "https://mama.com/menu"),
+        ("find me on instagram.com/mama", "https://www.instagram.com/mama"),
+        ("call 0803 555 0199", "https://wa.me/234-803-555-0199"),
+        ("call 0803 555 0199", "https://wa.me/+234%20803%20555%200199"),
+        ("call 0803 555 0199", "https://wa.me/c/2348035550199"),
+        ("call 0803 555 0199", "https://wa.me/p/1234567/2348035550199"),
+        ("a site", "https://www.google.com/maps?q=Lagos"),
+        ("a site", "https://google.com/search?q=mama+bakery"),
+    ],
+)
+def test_the_owners_links_are_not_refused_for_how_they_are_written(said, href):
+    assert claims(f'<a href="{href}">Go</a>', brief(said)) == []
+
+
+# The same site spelled with "www." or a final dot is held to the same rule.
+@pytest.mark.parametrize(
+    "href",
+    [
+        "https://wa.me./2348099999999",
+        "https://www.wa.me/2348099999999",
+        "https://api.whatsapp.com./send?phone=2348099999999",
+        "https://www.google.com./url?q=https://evil.com",
+        "https://google.com./amp/s/evil.com",
+    ],
+)
+def test_another_spelling_of_whatsapp_or_google_skips_no_check(href):
+    said = brief("wa.me/2348035550199, api.whatsapp.com and https://www.google.com/maps?q=us")
+    assert claims(f'<a href="{href}">Go</a>', said) != []
