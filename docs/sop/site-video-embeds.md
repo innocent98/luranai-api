@@ -9,7 +9,9 @@
 | a Vimeo link (plain, unlisted with its hash, player, channel, group) | the video plays on the page |
 | any other web link | a "Watch video" button that opens it; nothing is embedded |
 
-**Not built, by the owner's decision (2026-12-30, no budget for new infrastructure):** video upload or hosting, direct `.mp4` playback (an `.mp4` link becomes a button), AI-generated clips, background video.
+**Not built, by the owner's decision (2026-12-30):** video uploads by users (ruled out), direct `.mp4` playback (an `.mp4` link becomes a button), background video.
+
+**Parked for later, not dropped:** AI-generated video loops with plan credits. They need somewhere to store and serve the files, and there is no budget for that now.
 
 ## Why
 Owners want their videos on their sites. The builder could not do it: the model was told never to write `<iframe>`, nothing turned a watch link into a player address, and Vimeo was not allowed.
