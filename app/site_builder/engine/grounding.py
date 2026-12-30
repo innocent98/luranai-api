@@ -21,7 +21,7 @@ from urllib.parse import parse_qs, unquote
 
 from app.site_builder.bundle.html_rules import strip_comments
 from app.site_builder.bundle.model import Bundle
-from app.site_builder.bundle.urls import is_frame_allowed, parse_url
+from app.site_builder.bundle.urls import UrlInfo, climbs, is_frame_allowed, parse_url
 from app.site_builder.bundle.video import MARKER, video_key
 from app.site_builder.engine.types import Brief, Claim
 from app.site_builder.grounding import (
@@ -114,11 +114,11 @@ _EDGES = "".join(chr(c) for c in range(0x21))
 _WORD = re.compile(r"[^\s<>\"'`\u200b-\u200f\u2060\ufeff]+")
 _FROM_SCHEME = re.compile(r"https?://.*", re.IGNORECASE)
 # the only ways a chat link names one person, or nobody (a "share this" link)
-_ONE_NUMBER_PATH = re.compile(r"/\+?(\d{1,15})/?")
+# a number, in the link's own spellings; also as a catalogue (`/c/`) or product (`/p/<id>/`) link
+_ONE_NUMBER_PATH = re.compile(r"(?:/c|/p/\d{1,20})?/((?:\d|%20|%2[Bb]|[\s().+-])+)/?")
 _SHARE_PATHS = ("/", "/send", "/send/")
+_GOOGLE_HOSTS = ("google.com", "www.google.com")
 _HOSTS_FREE = (
-    "www.google.com",
-    "google.com",
     "www.youtube-nocookie.com",
     "res.cloudinary.com",
 )
@@ -174,8 +174,8 @@ class _Text(HTMLParser):
             if key in _TEXT_ATTRS or (tag.startswith("luran-") and key in _PART_TEXT_ATTRS):
                 if value.strip():
                     self.parts.append(value)
-        if tag == "a" and names.get("href"):
-            self.links.append(names["href"])
+        if tag in ("a", "area"):  # `xlink:href` is how an `<a>` inside `<svg>` may name it
+            self.links += [names[k] for k in ("href", "xlink:href") if names.get(k)]
         if names.get(MARKER, "").strip():
             self.videos.append(names[MARKER])
         if tag == "iframe" and names.get("src", "").strip() and not _is_map(names["src"]):
@@ -322,6 +322,22 @@ def _claims_in_text(
             add("badge", folded[found.start() : found.end()])
 
 
+def _bare_host(host: str) -> str:
+    """A site's name with or without "www." and a sentence's punctuation after it."""
+    host = host.rstrip(".,;:!?)]}")
+    return host[4:] if host.startswith("www.") and "." in host[4:] else host
+
+
+def _google_page(info: UrlInfo) -> bool:
+    """A map or a search. Other Google addresses (`/url?q=`, `/amp/`) send the visitor elsewhere,
+    and so does a search that asks for the first result (`btnI`)."""
+    if climbs(info.path):
+        return False
+    if info.path == "/maps" or info.path.startswith("/maps/"):
+        return True
+    return info.path == "/search" and "btni" not in unquote(info.query).lower()
+
+
 def _is_owners_number(written: str, phones: set[str]) -> bool:
     """One phone number, spelled any of the usual ways, that the owner gave. Never digits picked out
     of a longer string: two numbers run together would be judged by the second."""
@@ -349,7 +365,7 @@ def _link_claims(
     out: list[Claim],
 ) -> None:
     page, section_id = where
-    known = _hosts_in(corpus)
+    known = {_bare_host(h) for h in _hosts_in(corpus)}
     phones = {re.sub(r"\D", "", m.group(0))[-9:] for m in PHONE_RUN_RE.finditer(corpus)}
     mails = {m.group(0) for m in EMAIL_RE.finditer(corpus)}  # whole addresses, not substrings
     for raw in links:
@@ -376,12 +392,12 @@ def _link_claims(
         elif low.startswith("mailto:"):
             # as written, for the same reason as a web address below
             address, _, query = written.partition(":")[2].partition("?")
-            params = parse_qs(query.lower())
+            params = parse_qs(query.lower().replace(";", "&"))  # some mail apps split on ";"
             fields = [
                 unquote(address),
                 *(v for k in ("to", "cc", "bcc") for v in params.get(k, [])),
             ]
-            to = [a.strip().lower() for field in fields for a in field.split(",")]
+            to = [a.strip().lower() for field in fields for a in re.split("[,;]", field)]
             if strangers := [a for a in to if a and a not in mails]:
                 kind, shown = "email", strangers[0]
         else:
@@ -391,8 +407,11 @@ def _link_claims(
             host = info.host or ""
             if host in _WHATSAPP_HOSTS:
                 kind = _chat_claim(written, info.path, info.query, owners, phones)
+            elif host in _GOOGLE_HOSTS:
+                if not _google_page(info) and video_key(written) not in owners:
+                    kind = "link"
             elif info.kind in ("absolute", "protocol_relative") and (
-                not host or (host not in known and host not in _HOSTS_FREE)
+                not host or (_bare_host(host) not in known and host not in _HOSTS_FREE)
             ):
                 kind = "link"
         if kind:

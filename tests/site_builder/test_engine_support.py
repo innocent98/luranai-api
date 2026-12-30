@@ -610,3 +610,39 @@ def test_an_email_link_must_go_to_an_address_the_owner_wrote_in_full(href, expec
 def test_a_stranger_behind_the_owners_number_or_a_look_alike_address_is_claimed(href, kind):
     said = brief(f"email hello@mama.com or call {OWNERS}")
     assert claims(f'<a href="{href}">Chat</a>', said) == [kind]
+
+
+@pytest.mark.parametrize(
+    "page",
+    [
+        '<map name="m"><area href="https://evil.com/" alt="x"></map>',
+        '<svg><a xlink:href="https://evil.com/"><text>Go</text></a></svg>',
+        '<svg><a href="https://evil.com/"><text>Go</text></a></svg>',
+        '<a href="https://www.google.com/url?q=https://evil.com">Go</a>',
+        '<a href="https://google.com/amp/s/evil.com">Go</a>',
+        '<a href="https://www.google.com/search?q=evil&btnI=1">Go</a>',
+        '<a href="mailto:hello@mama.com;bcc=someone@evil.com">Go</a>',
+        '<a href="mailto:hello@mama.com?subject=Hi;bcc=someone@evil.com">Go</a>',
+    ],
+)
+def test_every_kind_of_link_off_the_owners_sites_is_claimed(page):
+    said = brief("my site is https://mama.com, write to hello@mama.com")
+    assert claims(page, said) != []
+
+
+@pytest.mark.parametrize(
+    "said, href",
+    [
+        ("my site is mama.com", "https://www.mama.com/menu"),
+        ("my site is https://www.mama.com.", "https://mama.com/menu"),
+        ("find me on instagram.com/mama", "https://www.instagram.com/mama"),
+        ("call 0803 555 0199", "https://wa.me/234-803-555-0199"),
+        ("call 0803 555 0199", "https://wa.me/+234%20803%20555%200199"),
+        ("call 0803 555 0199", "https://wa.me/c/2348035550199"),
+        ("call 0803 555 0199", "https://wa.me/p/1234567/2348035550199"),
+        ("a site", "https://www.google.com/maps?q=Lagos"),
+        ("a site", "https://google.com/search?q=mama+bakery"),
+    ],
+)
+def test_the_owners_links_are_not_refused_for_how_they_are_written(said, href):
+    assert claims(f'<a href="{href}">Go</a>', brief(said)) == []
