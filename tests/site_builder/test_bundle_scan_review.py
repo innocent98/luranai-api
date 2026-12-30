@@ -668,3 +668,69 @@ def test_removing_a_comment_never_makes_a_new_tag(around, hidden, rule):
     from app.site_builder.bundle.html_rules import scan_html
 
     assert scan_html(around.replace("{}", hidden))
+
+
+# The renderer joins sections' markup as it is, so each must end where ordinary text does.
+@pytest.mark.parametrize(
+    "markup",
+    [
+        "<p>Hi</p><p title='",
+        '<p>Hi</p><p title="',
+        "<p>Hi</p><p title='x'",
+        "<p>Hi</p><div",
+        "<textarea>",
+        "<textarea>Hi",
+        "<title>Hi",
+        '<iframe src="https://www.google.com/maps/embed?pb=1">',
+        "<p>Hi</p><!--",
+        "<p>Hi</p><!-- still open >",
+        "<p>Hi</p><!x",
+        "<p>Hi</p></",
+    ],
+)
+def test_a_section_that_ends_inside_something_is_refused(markup):
+    from app.site_builder.bundle.html_rules import scan_html
+
+    assert "forbidden-element" in {rule for rule, _message in scan_html(markup)}
+
+
+@pytest.mark.parametrize(
+    "markup",
+    ["<p>2 < 3</p>", "<p>Hi</p> <", "<textarea>Hi</textarea>", '<p title="a > b">x</p>', "<!---->"],
+)
+def test_ordinary_endings_are_fine(markup):
+    from app.site_builder.bundle.html_rules import scan_html
+
+    assert scan_html(markup) == []
+
+
+# The renderer rewrites whatever looks like "<img ...>" up to the first ">", wherever it is.
+@pytest.mark.parametrize(
+    "markup",
+    [
+        "<p title=\"<img data-slot=x><input name=cvv placeholder='Card number'>\">Hi</p>",
+        "<p title='<IMG data-slot=x>'>Hi</p>",
+        '<img data-slot="x" alt="a><input name=cvv>">',
+        '<!-- <img data-slot=x --><p title="--><input name=cvv>">Hi</p>',
+        "<textarea><img data-slot=x></textarea>",
+    ],
+)
+def test_an_image_tag_that_is_not_one_to_a_browser_is_refused(markup):
+    from app.site_builder.bundle.html_rules import scan_html
+
+    assert scan_html(markup) != []
+
+
+@pytest.mark.parametrize(
+    "markup",
+    [
+        '<img data-slot="x" alt="Our shop">',
+        '<img data-slot="x" alt="a < b <img">',
+        '<p>One</p>\n<img\n  data-slot="x"\n  alt="Two"\n/>',
+        "<!-- an <img> goes here --><p>Hi</p>",  # nothing to fill: the renderer leaves it alone
+    ],
+)
+def test_ordinary_images_are_fine(markup):
+    from app.site_builder.bundle.html_rules import scan_html
+
+    assert scan_html(markup) == []
