@@ -416,3 +416,47 @@ def test_sdk_errors_in_a_stream_become_model_call_errors():
             on_text=lambda _p: None,
         )
     assert err.value.status == 429 and err.value.retryable
+
+
+# -- a link is read the way a browser opens it -------------------------------------------------------
+
+MY_SITE = brief("my site is https://mama.com and my number is 0803 555 0199")
+
+
+@pytest.mark.parametrize(
+    "href",
+    [
+        "https://evil.com\\@mama.com/",
+        "https:\\\\evil.com",
+        "http:evil.com",
+        "/\\evil.com",
+        "h\tttps://evil.com",
+        "https://m\u0430ma.com/",  # a Cyrillic letter that looks like "a"
+    ],
+)
+def test_a_link_that_opens_another_site_is_claimed(href):
+    assert claims(f'<a href="{href}">Order</a>', MY_SITE) == ["link"]
+
+
+def test_the_first_of_a_doubled_href_is_the_one_that_counts():
+    page = '<a href="https://evil.com/" href="https://mama.com/">Order</a>'
+    assert claims(page, MY_SITE) == ["link"]
+
+
+@pytest.mark.parametrize(
+    "href",
+    [
+        "https://mama.com/menu",
+        "https://www.google.com/maps?q=mama",
+        "https://wa.me/2348035550199?text=Hi",
+        "/about",
+        "#top",
+    ],
+)
+def test_the_owners_own_links_are_still_grounded(href):
+    assert claims(f'<a href="{href}">Order</a>', MY_SITE) == []
+
+
+def test_a_whatsapp_link_to_a_stranger_is_claimed_however_it_is_written():
+    for href in ("https://wa.me/2348099999999", "http://wa.me/2348099999999"):
+        assert claims(f'<a href="{href}">Chat</a>', MY_SITE) == ["phone"]

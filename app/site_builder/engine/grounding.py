@@ -17,9 +17,9 @@ import re
 from datetime import UTC, datetime
 from html.parser import HTMLParser
 from typing import Any
-from urllib.parse import urlsplit
 
 from app.site_builder.bundle.model import Bundle
+from app.site_builder.bundle.urls import parse_url
 from app.site_builder.bundle.video import MARKER, known_video, video_key
 from app.site_builder.engine.types import Brief, Claim
 from app.site_builder.grounding import (
@@ -102,11 +102,15 @@ _ADDRESS = re.compile(
     re.I,
 )
 _LINK_SCHEMES = ("tel:", "mailto:", "sms:", "whatsapp:")
+_WHATSAPP_HOSTS = ("wa.me", "api.whatsapp.com")
+# what a browser drops from anywhere in an address, and every way it accepts the start of a web one
+_URL_DROPPED = re.compile(r"[\t\n\r\x00]")
+_WEB_START = re.compile(r"^(https?):[/\\]*", re.IGNORECASE)
+_EDGES = "".join(chr(c) for c in range(0x21))
 _HOSTS_FREE = (
     "www.google.com",
     "google.com",
     "www.youtube-nocookie.com",
-    "wa.me",
     "res.cloudinary.com",
 )
 
@@ -145,7 +149,9 @@ class _Text(HTMLParser):
         self.tags.add(tag)
         if tag in _SKIP_TAGS:
             self._skip += 1
-        names = {k: (v or "") for k, v in attrs}
+        names: dict[str, str] = {}
+        for k, v in attrs:
+            names.setdefault(k, v or "")  # a browser takes the first of a doubled attribute
         is_sample = "data-luran-sample" in names
         if tag not in _VOID_TAGS:
             self._stack.append((tag, is_sample))
@@ -301,13 +307,14 @@ def _link_claims(
             address = href.split(":", 1)[1].split("?", 1)[0].lower()
             if address and address not in corpus:
                 kind, shown = "email", address
-        elif low.startswith(("http://", "https://", "//")):
-            try:
-                host = (urlsplit(low if "//" in low else "//" + low).hostname or "").lower()
-            except ValueError:
-                host = ""
-            if low.startswith("https://wa.me/") or low.startswith("https://api.whatsapp.com/"):
-                digits = re.sub(r"\D", "", urlsplit(low).path)
+        else:
+            # Read the address as a browser does, and as written: folding look-alike letters would
+            # turn another site's name into the owner's.
+            written = _URL_DROPPED.sub("", raw).strip(_EDGES)
+            info = parse_url(_WEB_START.sub(r"\1://", written))
+            host = info.host or ""
+            if host in _WHATSAPP_HOSTS:
+                digits = re.sub(r"\D", "", info.path)
                 if digits and digits[-9:] not in phones:
                     kind, shown = "phone", href
             elif host and host not in known and host not in _HOSTS_FREE:
