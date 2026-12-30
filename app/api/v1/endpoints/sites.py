@@ -20,10 +20,9 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_tenant_admin, get_current_user, get_db
 from app.core.config import settings
-from app.db.models.site import SiteGenerationJob, SiteJobKind, SiteStatus
+from app.db.models.site import SiteGenerationJob, SiteStatus
 from app.schemas.site import (
     EditRequest,
-    GenerateRequest,
     OpsRequest,
     PreviewTokenRequest,
     RedoRequest,
@@ -34,11 +33,9 @@ from app.schemas.site import (
 )
 from app.schemas.user import UserResponse
 from app.services.entitlements import get_entitlements_for_tenant_id
-from app.site_builder import addresses, edits, jobs, ledger, preview, revalidate
+from app.site_builder import addresses, edits, jobs, preview, revalidate
 from app.site_builder.hosts import subdomain_host
-from app.site_builder.blueprints import BLUEPRINT_IDS
-from app.site_builder import account_state, brands, qa, qa_findings
-from app.site_builder.brief import check_brief, normalise_with_notices
+from app.site_builder import account_state, qa, qa_findings
 from app.site_builder.bundle.samples import parse_confirmation
 from app.site_builder.cleanup import flush_pending
 from app.site_builder.errors import SiteError, site_not_found
@@ -469,100 +466,15 @@ def mint_preview_token(
     return {"data": {**minted, "version_id": str(version_id)}}
 
 
-# --- generation ---------------------------------------------------------------------------------
+# --- jobs ----------------------------------------------------------------------------------------
 
-_IDEMPOTENCY_KEY = re.compile(r"^[A-Za-z0-9_.:-]{8,80}$")
+_IDEMPOTENCY_KEY = re.compile(r"^[A-Za-z0-9_.:-]{8,80}$")  # also the chat router's and /edit's
 _JOB_PAGE = 10
 
 
 def _job_view(service: SiteService, job: SiteGenerationJob) -> dict:
     numbers = service.version_numbers({job.result_version_id}) if job.result_version_id else {}
     return jobs.job_dict(job, numbers.get(job.result_version_id))
-
-
-@router.post("/{site_id}/generate", status_code=status.HTTP_202_ACCEPTED)
-def generate_site(
-    site_id: UUID,
-    body: GenerateRequest,
-    response: Response,
-    idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
-    db: Session = Depends(get_db),
-    user: UserResponse = Depends(get_current_tenant_admin),
-):
-    """Start generating the site's draft from a business brief. Poll `GET /{site_id}/jobs/{job_id}`.
-
-    `Idempotency-Key` is required: a retry with the same key returns the same job (200) and never
-    spends a second generation.
-    """
-    if not idempotency_key or not _IDEMPOTENCY_KEY.match(idempotency_key):
-        raise SiteError(
-            422,
-            "idempotency_key_required",
-            "Send an Idempotency-Key header (8 to 80 letters, digits or - _ . :) so a retry cannot "
-            "use a second generation.",
-        )
-    if body.blueprint != "auto" and body.blueprint not in BLUEPRINT_IDS:
-        raise SiteError(
-            422,
-            "unknown_blueprint",
-            "That blueprint does not exist.",
-            allowed=["auto", *BLUEPRINT_IDS],
-        )
-    entitlements = _entitlements(db, user)
-    service = SiteService(db)
-    service.get(user.tenant_id, site_id)  # 404 for a missing or foreign site
-    faults = check_brief(body.brief)
-    if faults:
-        raise SiteError(
-            422,
-            "invalid_brief",
-            "The business details are not valid.",
-            errors=[f.as_dict() for f in faults[:25]],
-        )
-    brief_texts, brief_lead = brands.identity_texts_of_brief(body.brief)
-    brand_hits = brands.check_fields(brief_texts, user.tenant_id, brief_lead)
-    if brand_hits:  # the same check runs again at publish; failing early saves the model spend
-        raise SiteError(
-            422,
-            "brand_not_allowed",
-            brands.message_for(brand_hits),
-            where=sorted({h.where for h in brand_hits})[:10],
-        )
-    brief, notices = normalise_with_notices(body.brief)
-    payload = jobs.request_payload(brief, body.blueprint, notices)
-
-    job, created = ledger.reserve_job(
-        db,
-        entitlements,
-        SiteJobKind.GENERATE,
-        site_id=site_id,
-        user_id=user.id,
-        idempotency_key=idempotency_key,
-        request=payload,
-    )
-    if not created:
-        if (job.request or {}).get("request_digest") != payload["request_digest"]:
-            raise SiteError(
-                409,
-                "idempotency_key_reused",
-                "That Idempotency-Key was already used for a different request.",
-            )
-        response.status_code = status.HTTP_200_OK
-        return {"data": _job_view(service, job)}
-    db.commit()  # the worker reads the job row: it must be visible before it is queued
-    try:
-        anyio.from_thread.run(jobs.enqueue_generation, job.id)
-    except Exception:  # noqa: BLE001 - the queue is down; the job must not stay charged
-        logger.exception("could not queue site generation job {}", job.id)
-        job = db.get(SiteGenerationJob, job.id)
-        ledger.record_failure(
-            db, job, code="queue_unavailable", message="Generation is temporarily unavailable."
-        )
-        db.commit()
-        raise SiteError(
-            503, "queue_unavailable", "Generation is temporarily unavailable. Try again shortly."
-        ) from None
-    return {"data": _job_view(service, job)}
 
 
 @router.get("/{site_id}/jobs")
