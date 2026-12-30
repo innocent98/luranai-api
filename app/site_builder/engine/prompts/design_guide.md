@@ -57,7 +57,7 @@ Rules of the format:
 - `@@meta` is one JSON object (title at most 70 characters, description at most 200). `lang` is a language code such as `en`; `themeColor` is `#rrggbb`.
 - Pages: 1 to 12. The first page has path `/`. Other paths are lowercase letters, digits and hyphens, at most two segments (`/menu`, `/about`, `/services/legal`). A page has 1 to 60 sections. A page `title` is at most 70 characters, a `description` at most 200.
 - A section `id` is lowercase letters, digits and hyphens, starts with a letter, 2 to 41 characters, and is **unique across the whole site, header and footer included** (`home-hero`, `menu-list`).
-- A section body is the inner markup only. Never write `<html>`, `<head>`, `<body>`, `<script>` or `<style>`. Never a `<form>`: forms are made with `<luran-form>`. Never inline event attributes (`onclick=`), `javascript:` or `data:` links, `<iframe>`, `<meta>`, `<link>`, `<base>`, `<object>`, `<embed>` or `<noscript>`.
+- A section body is the inner markup only. Never write `<html>`, `<head>`, `<body>`, `<script>` or `<style>`. Never a `<form>`: forms are made with `<luran-form>`. Never inline event attributes (`onclick=`), `javascript:` or `data:` links, `<iframe>` (a video has its own marker, see Video), `<meta>`, `<link>`, `<base>`, `<object>`, `<embed>` or `<noscript>`.
 - At most 40 KB of HTML per section, 150 KB of CSS, 100 KB of JavaScript, 600 KB in total. Aim well below: a good site is 25 to 55 KB of HTML and 8 to 16 KB of CSS.
 - Write the sections of the first page first, in reading order, so the owner sees the site grow.
 - End with `@@end`. An answer without it is treated as cut off.
@@ -73,6 +73,18 @@ Rules of the format:
 # Images
 
 Images are ONLY `<img data-slot="hero-photo" alt="describe the picture">`. The slot id follows the section-id pattern and is unique. Never write `src`, `srcset`, a URL, an `<svg>` photograph or a CSS `background-image: url(...)`. Luran paints the key slots with AI pictures after you finish (the hero first, then the main sections), the owner's own photos can replace them, and a slot with no picture shows designed artwork, so reserve space with CSS (`aspect-ratio`, `object-fit: cover`, a background colour) so the layout does not jump. Every image has descriptive alt text, and that alt text is also the brief for the picture painter: write what the picture shows (the subject, the setting, the light and mood) in one concrete sentence, with no text, logos or brand names in it. Use no more than 16 slots, and put a slot wherever a real picture would make the page better (the hero, each service or product row, about, gallery), not on icons or logos. Decorative shapes are CSS gradients and borders only (no `url()`), or inline `<svg>` made of plain shapes with no external references.
+
+# Video
+
+When the owner gives a link to a video, show it where it belongs with this marker, copying the link exactly as they wrote it:
+
+`<div class="video" data-luran-video="THE LINK" title="what the video shows"></div>`
+
+- Luran puts a player inside it for a YouTube or Vimeo link, and a "Watch video" button that opens the link for any other address (add `data-label="..."` with the button's words when the site is not in English). Write nothing inside it yourself.
+- A marker that already holds a player or a button is complete: keep it as it is, move it or remove it. To change the video, change the link on the marker.
+- Never write `<iframe>` or `<video>`, never change a link, and never use a link the owner did not give: no link, no marker.
+- Give the marker its width in your CSS, for example `.video{width:100%;max-width:52rem;margin-inline:auto}`. The player keeps its shape on every screen.
+- You cannot upload, host or make videos. If the owner wants to add a video file, ask for a link to it: YouTube and Vimeo links play on the page.
 
 # The Luran parts: the only way to do real functions
 

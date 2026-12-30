@@ -44,7 +44,10 @@ from uuid import UUID, uuid4
 from pydantic import ValidationError
 
 from app.site_builder.bundle.model import Bundle, Patch, validate_bundle
+from app.site_builder.bundle.video import expand_videos
 
+# blocks whose body is page markup: a video marker in them gets its player here, before anything reads it
+_MARKUP_KINDS = frozenset({"section", "header", "footer", "replace", "add_after"})
 _DIRECTIVE = re.compile(r"^@@([a-z_]+)(?:[ \t]+(.*))?$")
 _ATTR = re.compile(r'([a-z_]+)=(?:"((?:[^"\\]|\\.)*)"|(\S+))')
 _DATA_SLOT = re.compile(
@@ -191,6 +194,8 @@ class DirectiveParser:
         if block is None:
             return
         block.body = "\n".join(self._lines).strip("\n").strip()
+        if block.kind in _MARKUP_KINDS:
+            block.body = expand_videos(block.body)
         self._lines = []
         self.blocks.append(block)
         if self._on_block is not None:

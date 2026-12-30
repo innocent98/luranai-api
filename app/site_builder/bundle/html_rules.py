@@ -481,7 +481,9 @@ class _Walker(HTMLParser):
             src = get("src")
             if "srcdoc" in names or src is None or not is_frame_allowed(parse_url(src)):
                 self._hit(
-                    "external-iframe", "only YouTube (nocookie) and Google Maps may be embedded"
+                    "external-iframe",
+                    "only YouTube, Vimeo and Google Maps may be embedded; put a video link in "
+                    '<div data-luran-video="the link"></div>',
                 )
         elif tag == "meta" and (get("http-equiv") or "").strip().lower() == "refresh":
             self.meta_refresh_hits += 1

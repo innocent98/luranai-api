@@ -128,7 +128,7 @@ class Direction:
 class Claim:
     """A statement of fact in the copy that nothing the customer provided supports."""
 
-    kind: str  # phone, email, price, address, statistic, badge, testimonial
+    kind: str  # phone, email, price, address, statistic, badge, testimonial, link, video
     text: str
     page: str
     section_id: str | None

@@ -20,6 +20,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from app.site_builder.bundle.model import Bundle
+from app.site_builder.bundle.video import MARKER, known_video, video_key
 from app.site_builder.engine.types import Brief, Claim
 from app.site_builder.grounding import (
     EMAIL_RE,
@@ -130,6 +131,7 @@ class _Text(HTMLParser):
         self.links: list[str] = []
         self.tags: set[str] = set()
         self.quotes: list[str] = []  # the text of each real (not sample) quote, in order
+        self.videos: list[str] = []  # the link of each video marker and player
         self.review_marked = False  # microdata that says "this is a review", outside a sample
         self._skip = 0
         self._stack: list[tuple[str, bool]] = []  # (tag, is a sample element)
@@ -154,6 +156,10 @@ class _Text(HTMLParser):
                     self.parts.append(value)
         if tag == "a" and names.get("href"):
             self.links.append(names["href"])
+        if names.get(MARKER, "").strip():
+            self.videos.append(names[MARKER])
+        if tag == "iframe" and known_video(names.get("src", "")):
+            self.videos.append(names["src"])
         if names.get("itemprop", "").lower() == "review" and not in_sample:
             self.review_marked = True
         if tag in _QUOTE_TAGS and not in_sample:
@@ -312,6 +318,20 @@ def _link_claims(
                 out.append(claim)
 
 
+def _video_claims(
+    videos: list[str], where: tuple[str, str | None], corpus: str, out: list[Claim]
+) -> None:
+    """A video is the owner's only when they wrote its link: a made-up id would put a stranger's
+    video on their page."""
+    page, section_id = where
+    for link in videos:
+        key = video_key(fold(link))
+        if key and key.lower() not in corpus:
+            claim = Claim("video", key[:80], page, section_id)
+            if claim not in out:
+                out.append(claim)
+
+
 def find_ungrounded_claims(bundle: Bundle, brief: Brief) -> list[Claim]:
     """Claims in `bundle`'s copy that nothing in `brief` or the customer's messages supports."""
     corpus = facts_corpus(brief)
@@ -333,6 +353,7 @@ def find_ungrounded_claims(bundle: Bundle, brief: Brief) -> list[Claim]:
         where = (page, section_id)
         _claims_in_text(reader.text(), where, out=out, **shared)
         _link_claims(reader.links, where, corpus, out)
+        _video_claims(reader.videos, where, corpus, out)
         unsupported = reader.review_marked or any(
             not quote or fold(quote).lower() not in plain_corpus for quote in reader.quotes
         )

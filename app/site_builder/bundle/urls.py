@@ -20,6 +20,11 @@ FONT_HOSTS = frozenset({"fonts.googleapis.com", "fonts.gstatic.com"})
 LINK_SCHEMES = frozenset({"http", "https", "mailto", "tel", "sms", "whatsapp"})
 SCRIPT_SCHEMES = frozenset({"javascript", "vbscript"})
 OPAQUE_SCHEMES = frozenset({"data", "blob", "filesystem"})
+# The video players a page may embed, by exact host and path (`bundle/video.py` writes them).
+_PLAYERS = {
+    "www.youtube-nocookie.com": re.compile(r"/embed/[A-Za-z0-9_-]{1,64}"),
+    "player.vimeo.com": re.compile(r"/video/[0-9]{1,12}"),
+}
 
 
 @dataclass(frozen=True)
@@ -74,6 +79,6 @@ def _climbs(path: str) -> bool:
 def is_frame_allowed(info: UrlInfo) -> bool:
     if info.kind != "absolute" or info.scheme != "https" or _climbs(info.path):
         return False
-    if info.host == "www.youtube-nocookie.com":
-        return True
+    if player := _PLAYERS.get(info.host or ""):
+        return player.fullmatch(info.path) is not None
     return info.host == "www.google.com" and info.path.startswith("/maps/")
