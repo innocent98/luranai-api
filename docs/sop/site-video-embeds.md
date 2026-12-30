@@ -40,7 +40,7 @@ Prompt: a "Video" section in `engine/prompts/design_guide.md`, plus one line in 
 
 ## Verification
 - `tests/site_builder/test_video_embeds.py` (75, written first: 49 failed against an empty converter).
-- The existing bundle-scan, patch, contract, engine, grounding, sample, design and motion tests: 1,577 pass with the new ones (14 of them on a throwaway Postgres). `ruff`, `black`.
+- The existing bundle-scan, patch, contract, engine, grounding, sample, design and motion tests: 1,652 pass with the new ones (some need Postgres; a throwaway one was used). `ruff`, `black`.
 - Real players in a local browser with the renderer's real page headers (not staging): YouTube played on the published page (1100 px and 375 px, no sideways scroll) and in a copy of the dashboard's frame; without the player's referrer setting it showed Error 153. Vimeo played on the published page, and in the dashboard frame only with luran-dashboard#195's `allow`. Automated browsers show Vimeo's "Rights issue" unless the copy-protection module is left on.
 - **No paid model call was made.** Whether the real model writes the marker when asked is untested.
 
