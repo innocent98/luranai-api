@@ -32,6 +32,7 @@ What it may not do, wherever the word appears (as a variable, a property, a quot
   - build markup: `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `DOMParser`,
     `createContextualFragment`, `srcdoc`, `document.write`, `contentEditable`, `designMode`,
     `style.webkitTextSecurity`, `createElementNS`, attribute nodes;
+  - ask for full screen, under any vendor's spelling (`requestFullscreen` and the like);
   - reach the network or storage except as above: `XMLHttpRequest`, `WebSocket`, `EventSource`,
     `sendBeacon`, `postMessage`, `indexedDB`, `caches`, `document.cookie`;
   - spell a name at run time: `x[k]` is allowed only when `k` is a number, a plain word that is
@@ -190,6 +191,19 @@ _DENY: dict[str, str] = {
             "ontextinput",
         ),
         _MARKUP,
+    ),
+    **dict.fromkeys(
+        (  # a page that can go full screen can pass itself off as another site's sign-in screen
+            "requestFullscreen",
+            "requestFullScreen",
+            "webkitRequestFullscreen",
+            "webkitRequestFullScreen",
+            "webkitEnterFullscreen",
+            "webkitEnterFullScreen",
+            "mozRequestFullScreen",
+            "msRequestFullscreen",
+        ),
+        _DISGUISE,
     ),
     **dict.fromkeys(
         (
