@@ -17,7 +17,7 @@
         "event": "message_delta",
         "data": {
           "type": "message_delta",
-          "text": "Free stock photos from Unsplash or Pixabay are not switched on for Luran yet (the Luran team has to add a key), and I cannot browse Unsplash, Freepik or other sites myself. "
+          "text": "Free stock photos from Pixabay are not switched on for Luran yet (the Luran team has to add a key), and I cannot browse Unsplash, Freepik or other sites myself. "
         }
       },
       {
@@ -51,5 +51,5 @@
       }
     ]
   },
-  "note": "STAND-IN: the language model is a scripted answer; the picture provider, the stock photo service and Cloudinary are fakes (the real OpenAI, Unsplash and Pixabay calls were not exercised). Everything else is the real app. No Unsplash or Pixabay key is configured: the reply says so honestly, says how many AI pictures the plan can still make, and no AI picture was spent on the request."
+  "note": "STAND-IN: the language model is a scripted answer; the picture provider, the stock photo service and Cloudinary are fakes (the real OpenAI, Unsplash and Pixabay calls were not exercised). Everything else is the real app. No Pixabay key is configured: the reply says so honestly, says how many AI pictures the plan can still make, and no AI picture was spent on the request."
 }

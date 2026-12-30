@@ -291,7 +291,7 @@ class PictureReport:
             )
         if self.stock_unavailable:
             parts.append(
-                "Free stock photos from Unsplash or Pixabay are not switched on for Luran yet (the Luran "
+                "Free stock photos from Pixabay are not switched on for Luran yet (the Luran "
                 "team has to add a key), and I cannot browse Unsplash, Freepik or other sites myself. "
                 + ("I used AI pictures instead." if self.slots else self._instead())
             )

@@ -4,20 +4,24 @@ The edit assistant can ask for a stock photo by search words (`@@slot id=hero-ph
 photographer at work"`). The photo comes from a `StockClient`, is recorded as a `stock` asset with the
 photographer's credit (`site_assets.credit`), and fills the slot. A stock photo costs no AI picture and no credits.
 
-Two providers behind one interface, tried in this order (a provider with no key is skipped):
+Two providers behind one interface, tried in this order (a provider with no key, or switched off, is skipped):
 
-* **Unsplash** (`UNSPLASH_ACCESS_KEY`). Its API guidelines (read 2026-12-25) say every use must **hotlink** the
-  `photo.urls` addresses the API returns (keeping the `ixid` parameter), must call the photo's
-  `links.download_location` endpoint when a photo is chosen ("download tracking"), and must credit the photographer
-  and Unsplash with links carrying `utm_source=<app>&utm_medium=referral`. So an Unsplash photo is NOT copied to our
-  store: the asset's `url` is the `images.unsplash.com` address (sized with `w` and `q`), the download is tracked,
-  and the credit line is added to the page the visitor sees (`public.photo_credits`). Rate limit: 50 requests an
-  hour for a demo app, 1000 after Unsplash approves the app for production; each photo takes two (search and
-  tracking; only requests to `api.unsplash.com` count).
-* **Pixabay** (`PIXABAY_API_KEY`). Its API docs say permanent hotlinking is not allowed ("download them to your
-  server first"), search results must be cached for 24 hours, and the limit is 100 requests a minute per key.
-  Credit is not required but is appreciated, and we show it anyway. So a Pixabay photo is downloaded to OUR server
-  and stored through the site image uploader.
+* **Pixabay** (`PIXABAY_API_KEY`), FIRST and the only one on by default. Its API docs (read 2026-12-25) say permanent
+  hotlinking is not allowed ("download them to your server first"), search results must be cached for 24 hours,
+  and the limit is 100 requests a minute per key. The only credit it asks for is where its search results are
+  shown to users, which this product never does, so a Pixabay photo carries no visitor-facing credit. A photo is
+  downloaded to OUR server (size cap `MAX_DOWNLOAD_BYTES`, `DOWNLOAD_DEADLINE_S` in total) and stored through the
+  site image uploader; the bundle gets our own Cloudinary address. Any failure leaves the slot empty with a
+  plain reason, never a failed build.
+* **Unsplash** (`UNSPLASH_ACCESS_KEY`), OFF unless `SITE_STOCK_UNSPLASH_ENABLED=true`. Its API guidelines (read
+  2026-12-25) say every use must **hotlink** the `photo.urls` addresses the API returns (keeping the `ixid`
+  parameter), must call the photo's `links.download_location` endpoint when a photo is chosen ("download
+  tracking"), and must VISIBLY credit the photographer and Unsplash with links carrying
+  `utm_source=<app>&utm_medium=referral`. The owner decided (2026-12-25) that visitors see no photo credit, so
+  Unsplash must not be used uncredited and is switched off. The code stays; turning the flag on REQUIRES showing
+  the credit again (the renderer's per-image label was removed in luran-sites PR #36 and lives in its git
+  history; `public.photo_credits` still sends the data). Rate limit: 50 requests an hour for a demo app, 1000
+  after Unsplash approves the app for production; each photo takes two.
 
 Pexels was the first choice but no longer issues API keys. Freepik and any site without an open API are never
 scraped. With no key at all `available()` is false and the assistant says so honestly. NOT exercised against the
@@ -50,6 +54,7 @@ IMAGE_PARAMS = "w=1600&q=80"  # added to an Unsplash address (its own `ixid` is 
 MAX_URL_CHARS = (
     200  # a slot's `ref` may hold at most this many characters (the bundle schema's limit)
 )
+DOWNLOAD_DEADLINE_S = 20  # a Pixabay photo that takes longer than this in total is given up on
 CACHE_SECONDS = 24 * 3600  # Pixabay: "requests must be cached for 24 hours"
 UNSPLASH = "unsplash"
 PIXABAY = "pixabay"
@@ -65,7 +70,7 @@ TIMED_OUT = "timed_out"
 
 # What the owner is told for each reason (never provider text).
 MESSAGES = {
-    NOT_CONFIGURED: "free stock photos are not set up yet (the Luran team has to add an Unsplash or Pixabay key)",
+    NOT_CONFIGURED: "free stock photos are not set up yet (the Luran team has to add a Pixabay key)",
     NO_RESULTS: "no free photo matched those words",
     RATE_LIMITED: "the free photo allowance for this hour is used up, try again later",
     PROVIDER_AUTH: "the stock photo service refused our key (the Luran team has to check it)",
@@ -356,13 +361,20 @@ class PixabayClient:
 
     @staticmethod
     def _download(http: httpx.Client, url: str) -> bytes:
+        started = time.monotonic()
         with http.stream("GET", url) as response:
             if response.status_code != 200:
+                raise StockError(DOWNLOAD_FAILED)
+            declared = response.headers.get("content-length", "")
+            if declared.isdigit() and int(declared) > MAX_DOWNLOAD_BYTES:
                 raise StockError(DOWNLOAD_FAILED)
             body = bytearray()
             for chunk in response.iter_bytes():
                 body.extend(chunk)
-                if len(body) > MAX_DOWNLOAD_BYTES:
+                if (
+                    len(body) > MAX_DOWNLOAD_BYTES
+                    or time.monotonic() - started > DOWNLOAD_DEADLINE_S
+                ):
                     raise StockError(DOWNLOAD_FAILED)
         if not body:
             raise StockError(DOWNLOAD_FAILED)
@@ -408,12 +420,18 @@ def set_stock_client(client: StockClient | None) -> None:
     _client = client
 
 
+def _unsplash_key() -> str:
+    """The Unsplash key, or "" while Unsplash is switched off (its terms need a visible credit; see the module doc)."""
+    return _key(settings.UNSPLASH_ACCESS_KEY) if settings.SITE_STOCK_UNSPLASH_ENABLED else ""
+
+
 def configured() -> dict[str, StockClient]:
+    """The providers to try, in order: Pixabay, then Unsplash when it is switched on."""
     clients: dict[str, StockClient] = {}
-    if _key(settings.UNSPLASH_ACCESS_KEY):
-        clients[UNSPLASH] = UnsplashClient(_key(settings.UNSPLASH_ACCESS_KEY))
     if _key(settings.PIXABAY_API_KEY):
         clients[PIXABAY] = PixabayClient(_key(settings.PIXABAY_API_KEY))
+    if _unsplash_key():
+        clients[UNSPLASH] = UnsplashClient(_unsplash_key())
     return clients
 
 
@@ -421,9 +439,7 @@ def available() -> bool:
     """Can a stock photo be fetched now: the switch is on and at least one provider has a key (or a test client)."""
     if not settings.SITE_STOCK_PHOTOS_ENABLED:
         return False
-    return _client is not None or bool(
-        _key(settings.UNSPLASH_ACCESS_KEY) or _key(settings.PIXABAY_API_KEY)
-    )
+    return _client is not None or bool(_unsplash_key() or _key(settings.PIXABAY_API_KEY))
 
 
 def get_stock_client() -> StockClient:
