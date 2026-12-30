@@ -117,7 +117,7 @@ _FROM_SCHEME = re.compile(r"https?://.*", re.IGNORECASE)
 # a number, in the link's own spellings; also as a catalogue (`/c/`) or product (`/p/<id>/`) link
 _ONE_NUMBER_PATH = re.compile(r"(?:/c|/p/\d{1,20})?/((?:\d|%20|%2[Bb]|[\s().+-])+)/?")
 _SHARE_PATHS = ("/", "/send", "/send/")
-_GOOGLE_HOSTS = ("google.com", "www.google.com")
+_GOOGLE_HOSTS = ("google.com",)  # compared without "www.", as every host is
 _HOSTS_FREE = (
     "www.youtube-nocookie.com",
     "res.cloudinary.com",
@@ -366,6 +366,7 @@ def _link_claims(
 ) -> None:
     page, section_id = where
     known = {_bare_host(h) for h in _hosts_in(corpus)}
+    free = {_bare_host(h) for h in _HOSTS_FREE}
     phones = {re.sub(r"\D", "", m.group(0))[-9:] for m in PHONE_RUN_RE.finditer(corpus)}
     mails = {m.group(0) for m in EMAIL_RE.finditer(corpus)}  # whole addresses, not substrings
     for raw in links:
@@ -404,14 +405,14 @@ def _link_claims(
             # not folded: folding look-alike letters would turn another site's name into the owner's
             web = _WEB_START.match(written)
             info = parse_url("https://" + written[web.end() :] if web else written)
-            host = info.host or ""
+            host = _bare_host(info.host or "")  # once, so no spelling of a site skips its rule
             if host in _WHATSAPP_HOSTS:
                 kind = _chat_claim(written, info.path, info.query, owners, phones)
             elif host in _GOOGLE_HOSTS:
                 if not _google_page(info) and video_key(written) not in owners:
                     kind = "link"
             elif info.kind in ("absolute", "protocol_relative") and (
-                not host or (_bare_host(host) not in known and host not in _HOSTS_FREE)
+                not host or (host not in known and host not in free)
             ):
                 kind = "link"
         if kind:

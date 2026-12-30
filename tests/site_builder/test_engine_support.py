@@ -646,3 +646,19 @@ def test_every_kind_of_link_off_the_owners_sites_is_claimed(page):
 )
 def test_the_owners_links_are_not_refused_for_how_they_are_written(said, href):
     assert claims(f'<a href="{href}">Go</a>', brief(said)) == []
+
+
+# The same site spelled with "www." or a final dot is held to the same rule.
+@pytest.mark.parametrize(
+    "href",
+    [
+        "https://wa.me./2348099999999",
+        "https://www.wa.me/2348099999999",
+        "https://api.whatsapp.com./send?phone=2348099999999",
+        "https://www.google.com./url?q=https://evil.com",
+        "https://google.com./amp/s/evil.com",
+    ],
+)
+def test_another_spelling_of_whatsapp_or_google_skips_no_check(href):
+    said = brief("wa.me/2348035550199, api.whatsapp.com and https://www.google.com/maps?q=us")
+    assert claims(f'<a href="{href}">Go</a>', said) != []

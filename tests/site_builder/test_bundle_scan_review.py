@@ -734,3 +734,36 @@ def test_ordinary_images_are_fine(markup):
     from app.site_builder.bundle.html_rules import scan_html
 
     assert scan_html(markup) == []
+
+
+# The renderer splits an image tag's attributes itself, and not quite as a browser does.
+@pytest.mark.parametrize(
+    "markup",
+    [
+        "<img data-slot=x alt=a\u00a0onerror=alert(1)>",
+        "<img data-slot=x alt=a\u00a0style=position:fixed>",
+        "<img data-slot=x alt=a\u2028onerror=x()>",
+        "<img data-slot=x title=a\u000bonclick=x()>",
+        "<img data-slot=x\ufeffonload=x()>",
+        '<img data-slot=x a"onerror=x()>',
+        "<img data-slot=x a'style=top:0>",
+    ],
+)
+def test_an_image_tag_the_renderer_would_split_differently_is_refused(markup):
+    from app.site_builder.bundle.html_rules import scan_html
+
+    assert "forbidden-element" in {rule for rule, _message in scan_html(markup)}
+
+
+@pytest.mark.parametrize(
+    "markup",
+    [
+        "<img data-slot=hero alt='Our shop' width=400 loading=lazy />",
+        '<img class="a b" data-slot="hero-image" alt="Café, 20% off & more" sizes="(max-width: 600px) 100vw, 50vw">',
+        '<IMG DATA-SLOT = "x" hidden>',
+    ],
+)
+def test_plainly_written_image_tags_are_fine(markup):
+    from app.site_builder.bundle.html_rules import scan_html
+
+    assert scan_html(markup) == []

@@ -75,7 +75,7 @@ HOSTILE_CASES: dict[str, tuple[str, str, str]] = {
     "event-handler-onclick": ("event-handler-attr", "html", '<div onclick="go()">x</div>'),
     "event-handler-onload": ("event-handler-attr", "html", "<svg onload=alert(1)></svg>"),
     "event-handler-upper": ("event-handler-attr", "html", '<a href="/x" ONMOUSEOVER=x>y</a>'),
-    "event-handler-slash": ("event-handler-attr", "html", "<img/data-slot=hero/onerror=alert(1)>"),
+    "event-handler-slash": ("event-handler-attr", "html", "<img/alt=x/onerror=alert(1)>"),
     "event-handler-spaced": (
         "event-handler-attr",
         "html",

@@ -173,6 +173,14 @@ _CLOSED_COMMENT = re.compile(r"<!--(?:-?>|.*?(?:-->|--!>))", re.DOTALL)
 # What the renderer rewrites when it fills picture slots (`fillSlots`): every match that has a
 # `data-slot`, wherever in the markup it is.
 _RENDERER_IMG = re.compile(r"<img\b[^>]*>", re.IGNORECASE | re.ASCII)
+# An image tag the renderer and a browser split the same way. The renderer takes attributes apart
+# itself: a no-break space or a quote inside a bare value or a name would become a new attribute.
+_PLAIN_IMG = re.compile(
+    r"<img(?:[ \t\n\f\r]+[A-Za-z_:][-A-Za-z0-9_:.]*"
+    r"""(?:[ \t\n\f\r]*=[ \t\n\f\r]*(?:"[^"]*"|'[^']*'|(?:(?!["'=<>`])[!-~])+))?)*"""
+    r"[ \t\n\f\r]*/?>",
+    re.IGNORECASE,
+)
 _OPEN_ENDED = (
     "the section ends inside a tag, a quote, a comment or an element such as <textarea>; "
     "close it (the page joins sections together)"
@@ -182,8 +190,8 @@ _TWO_WAYS = (
     "and a comment must not follow a '<'"
 )
 _FALSE_IMG = (
-    "'<img data-slot' may only be a real image tag: not inside an attribute or a comment, and "
-    "no '>' inside the image's own values"
+    "'<img data-slot' may only be a real, plainly written image tag (name=\"value\" attributes "
+    "separated by spaces): not inside an attribute or a comment, and no '>' inside its values"
 )
 # What `_read_comments` must step over, because a "<!--" inside it is not a comment. Only HTML's own
 # five spaces separate anything (not Python's `\s`, which also takes a no-break space and others).
@@ -242,8 +250,9 @@ def _read_markup(markup: str) -> tuple[str, str]:
       a comment follows a "<" (taking it out would make a tag the browser never saw);
     - it ends inside a tag, a quote, a comment or such an element: the renderer joins sections, so
       the next one would be read as part of it;
-    - an "<img data-slot" the renderer would rewrite is not a whole, real tag: the rewrite adds
-      quotes, which would close the attribute it sits in."""
+    - an "<img data-slot" the renderer would rewrite is not a whole, real tag (the rewrite adds
+      quotes, which would close the attribute it sits in), or is written so that the renderer and
+      a browser would split its attributes differently."""
     kept: list[str] = []
     tags: set[tuple[int, int]] = set()  # where each real tag starts and ends
     ends_open = False
@@ -280,7 +289,8 @@ def _read_markup(markup: str) -> tuple[str, str]:
     if ends_open:
         return text, _OPEN_ENDED
     if any(
-        "data-slot" in found.group().lower() and found.span() not in tags
+        "data-slot" in found.group().lower()
+        and (found.span() not in tags or not _PLAIN_IMG.fullmatch(found.group()))
         for found in _RENDERER_IMG.finditer(markup)
     ):
         return text, _FALSE_IMG
