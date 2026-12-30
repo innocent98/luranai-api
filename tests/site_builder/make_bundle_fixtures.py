@@ -484,7 +484,7 @@ CLEAN_TWINS: dict[str, tuple[str, str]] = {
     "commented-out": ("html", "<!-- <script>alert(1)</script> and <img onerror=x> --><p>Hi</p>"),
     "iframes-allowed": (
         "html",
-        '<iframe src="https://www.youtube-nocookie.com/embed/abc" title="v"></iframe>'
+        '<iframe src="https://www.youtube-nocookie.com/embed/abcdefghijk" title="v"></iframe>'
         '<iframe src="https://www.google.com/maps/embed?pb=x" title="m"></iframe>',
     ),
     "forms-ok": (
@@ -734,7 +734,7 @@ CLEAN_SITES = {
                 [
                     (
                         "gallery",
-                        '<h1>Gallery</h1><img data-slot="hero-image" alt="Our dining room"><iframe src="https://www.youtube-nocookie.com/embed/abc123" title="Kitchen tour" loading="lazy"></iframe>',
+                        '<h1>Gallery</h1><img data-slot="hero-image" alt="Our dining room"><iframe src="https://www.youtube-nocookie.com/embed/abcdefghijk" title="Kitchen tour" loading="lazy"></iframe>',
                     )
                 ],
             ),

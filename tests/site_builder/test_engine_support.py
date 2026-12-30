@@ -460,3 +460,41 @@ def test_the_owners_own_links_are_still_grounded(href):
 def test_a_whatsapp_link_to_a_stranger_is_claimed_however_it_is_written():
     for href in ("https://wa.me/2348099999999", "http://wa.me/2348099999999"):
         assert claims(f'<a href="{href}">Chat</a>', MY_SITE) == ["phone"]
+
+
+@pytest.mark.parametrize(
+    "href",
+    ["///evil.com", "/\\/evil.com", "\\\\\\evil.com", "https://", "//?x"],
+)
+def test_a_link_whose_site_cannot_be_read_or_has_extra_slashes_is_claimed(href):
+    assert claims(f'<a href="{href}">Order</a>', MY_SITE) == ["link"]
+
+
+@pytest.mark.parametrize(
+    "href, kind",
+    [
+        ("t\tel:+2348099999999", "phone"),
+        ("mail\nto:someone@evil.com", "email"),
+        ("https://api.whatsapp.com/send?phone=2348099999999", "phone"),
+        ("https://wa.me/?phone=2348099999999", "phone"),
+        ("https://wa.me/message/ABCDEFGHIJ", "link"),
+    ],
+)
+def test_a_way_to_reach_a_stranger_is_claimed(href, kind):
+    assert claims(f'<a href="{href}">Chat</a>', MY_SITE) == [kind]
+
+
+@pytest.mark.parametrize(
+    "href",
+    [
+        "https://api.whatsapp.com/send?phone=2348035550199&text=Hi",
+        "https://wa.me/?text=Look%20at%20this",  # sharing: no number to check
+    ],
+)
+def test_the_owners_whatsapp_and_share_links_are_grounded(href):
+    assert claims(f'<a href="{href}">Chat</a>', MY_SITE) == []
+
+
+def test_the_owners_own_whatsapp_message_link_is_grounded():
+    said = brief("chat link https://wa.me/message/ABCDEFGHIJ please")
+    assert claims('<a href="https://wa.me/message/ABCDEFGHIJ">Chat</a>', said) == []

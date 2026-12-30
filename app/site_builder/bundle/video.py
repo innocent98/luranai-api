@@ -15,6 +15,8 @@ from dataclasses import dataclass
 from html.parser import HTMLParser
 from urllib.parse import parse_qs, urlsplit
 
+from app.site_builder.bundle.urls import NOT_VIDEO_IDS
+
 MARKER = "data-luran-video"
 _OURS = "data-luran-player"  # on what was generated, so a later pass replaces it and nothing else
 
@@ -92,7 +94,7 @@ def known_video(raw: str) -> Video | None:
         elif found := _YOUTUBE_PATH.fullmatch(path):
             youtube = found.group(1)
     if youtube is not None:
-        if not _YOUTUBE_ID.fullmatch(youtube):
+        if not _YOUTUBE_ID.fullmatch(youtube) or youtube in NOT_VIDEO_IDS:
             return None
         return Video(
             youtube,
@@ -111,11 +113,14 @@ def known_video(raw: str) -> Video | None:
 
 
 def video_key(raw: str) -> str:
-    """What the owner must have written for this video to be theirs: its id on YouTube and Vimeo,
-    else the address without its scheme, "www." and trailing slash."""
+    """One name for each video, to compare the owner's links with the page's: the site and id on
+    YouTube and Vimeo, however the link is spelled, else the address without its scheme, "www." and
+    trailing slash."""
     if found := known_video(raw):
-        return found.id
-    return re.sub(r"^(?:https?:)?(?://)?(?:www\.)?", "", raw.strip(), flags=re.I).rstrip("/")
+        return f"{'vimeo' if 'vimeo.com' in found.player else 'youtube'}:{found.id}"
+    address = re.sub(r"^(?:https?:)?(?://)?(?:www\.)?", "", raw.strip(), flags=re.I).rstrip("/")
+    host, slash, rest = address.partition("/")
+    return host.lower() + slash + rest
 
 
 # -- writing the player ------------------------------------------------------------------------
@@ -201,7 +206,9 @@ class _Spans(HTMLParser):
         # An unclosed element holds the rest of the text, as a browser reads it; an unclosed iframe
         # is replaced by its start tag only, so that what follows becomes ordinary markup again.
         end = open_end if tag in _VOID or tag == "iframe" else len(self.source)
-        values = {name: value or "" for name, value in attrs}
+        values: dict[str, str] = {}
+        for name, value in attrs:
+            values.setdefault(name, value or "")  # a browser takes the first of a doubled attribute
         element = _Element(tag, values, start, open_end, end, owner)
         self.elements.append(element)
         return element

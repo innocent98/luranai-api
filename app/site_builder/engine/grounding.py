@@ -17,10 +17,12 @@ import re
 from datetime import UTC, datetime
 from html.parser import HTMLParser
 from typing import Any
+from urllib.parse import parse_qs
 
+from app.site_builder.bundle.html_rules import strip_comments
 from app.site_builder.bundle.model import Bundle
-from app.site_builder.bundle.urls import parse_url
-from app.site_builder.bundle.video import MARKER, known_video, video_key
+from app.site_builder.bundle.urls import is_frame_allowed, parse_url
+from app.site_builder.bundle.video import MARKER, video_key
 from app.site_builder.engine.types import Brief, Claim
 from app.site_builder.grounding import (
     EMAIL_RE,
@@ -105,8 +107,12 @@ _LINK_SCHEMES = ("tel:", "mailto:", "sms:", "whatsapp:")
 _WHATSAPP_HOSTS = ("wa.me", "api.whatsapp.com")
 # what a browser drops from anywhere in an address, and every way it accepts the start of a web one
 _URL_DROPPED = re.compile(r"[\t\n\r\x00]")
-_WEB_START = re.compile(r"^(https?):[/\\]*", re.IGNORECASE)
+# "https:", "http:\\" and also "///host": each takes a browser to the host that follows
+_WEB_START = re.compile(r"^(?:https?:[/\\]*|[/\\]{2,})", re.IGNORECASE)
 _EDGES = "".join(chr(c) for c in range(0x21))
+# A link in the owner's own words: a run with no spaces, quotes or invisible characters in it.
+_WORD = re.compile(r"[^\s<>\"'`\u200b-\u200f\u2060\ufeff]+")
+_FROM_SCHEME = re.compile(r"https?://.*", re.IGNORECASE)
 _HOSTS_FREE = (
     "www.google.com",
     "google.com",
@@ -122,6 +128,11 @@ _VOID_TAGS = frozenset(
 _QUOTE_TAGS = frozenset({"blockquote", "q"})
 
 
+def _is_map(address: str) -> bool:
+    info = parse_url(address)
+    return info.host == "www.google.com" and is_frame_allowed(info)
+
+
 class _Text(HTMLParser):
     """Visible text and the attribute texts of one section, plus its links and its quotes.
 
@@ -135,7 +146,7 @@ class _Text(HTMLParser):
         self.links: list[str] = []
         self.tags: set[str] = set()
         self.quotes: list[str] = []  # the text of each real (not sample) quote, in order
-        self.videos: list[str] = []  # the link of each video marker and player
+        self.videos: list[str] = []  # the link of each video marker, and of each frame but a map
         self.review_marked = False  # microdata that says "this is a review", outside a sample
         self._skip = 0
         self._stack: list[tuple[str, bool]] = []  # (tag, is a sample element)
@@ -164,7 +175,7 @@ class _Text(HTMLParser):
             self.links.append(names["href"])
         if names.get(MARKER, "").strip():
             self.videos.append(names[MARKER])
-        if tag == "iframe" and known_video(names.get("src", "")):
+        if tag == "iframe" and names.get("src", "").strip() and not _is_map(names["src"]):
             self.videos.append(names["src"])
         if names.get("itemprop", "").lower() == "review" and not in_sample:
             self.review_marked = True
@@ -208,17 +219,36 @@ def _strings(node: Any) -> list[str]:
     return []
 
 
-def facts_corpus(brief: Brief) -> str:
-    """Everything the customer supplied, folded and lower-cased: the structured brief and their own
-    messages (the request included). The project brief is NOT evidence: a model wrote it, from an
-    exchange that includes the assistant's own reply, so a claim the model invented must not be able to
-    vouch for itself on the next job (it is prompt context only)."""
+def _supplied(brief: Brief) -> list[str]:
+    """Each thing the customer supplied, as they wrote it."""
     parts = _strings(brief.business) + _strings(brief.offerings) + _strings(brief.faqs)
     parts += _strings(brief.hours) + _strings(brief.reviews)
     parts += list(brief.user_messages) + [brief.prompt]
     if brief.whatsapp_number:
         parts.append(brief.whatsapp_number)
-    return fold("\n".join(p for p in parts if p)).lower()
+    return [p for p in parts if p]
+
+
+def _owner_videos(brief: Brief) -> set[str]:
+    """`video_key` of every link the customer wrote. Whole links only: an id that merely appears
+    inside their phone number or a longer address is not theirs."""
+    keys: set[str] = set()
+    for text in _supplied(brief):
+        for word in _WORD.findall(text):
+            found = _FROM_SCHEME.search(word)
+            link = found.group(0) if found else word.lstrip("([{*")
+            link = link.rstrip(".,;:!?)]}*")
+            if "." in link:
+                keys.add(video_key(link))
+    return keys
+
+
+def facts_corpus(brief: Brief) -> str:
+    """Everything the customer supplied, folded and lower-cased: the structured brief and their own
+    messages (the request included). The project brief is NOT evidence: a model wrote it, from an
+    exchange that includes the assistant's own reply, so a claim the model invented must not be able to
+    vouch for itself on the next job (it is prompt context only)."""
+    return fold("\n".join(_supplied(brief))).lower()
 
 
 def _brief_numbers(brief: Brief, corpus: str) -> tuple[set[str], set[str], set[str]]:
@@ -296,10 +326,12 @@ def _link_claims(
     known = _hosts_in(corpus)
     phones = {re.sub(r"\D", "", m.group(0))[-9:] for m in PHONE_RUN_RE.finditer(corpus)}
     for raw in links:
-        href = fold(raw).strip()
+        # the address as a browser reads it, whichever kind it is
+        written = _URL_DROPPED.sub("", raw).strip(_EDGES)
+        href = fold(written)
         low = href.lower()
         kind = shown = None
-        if low.startswith("tel:") or low.startswith("sms:") or low.startswith("whatsapp:"):
+        if low.startswith(("tel:", "sms:", "whatsapp:")):
             digits = re.sub(r"\D", "", href.split(":", 1)[1])
             if digits and digits[-9:] not in phones:
                 kind, shown = "phone", href
@@ -308,16 +340,20 @@ def _link_claims(
             if address and address not in corpus:
                 kind, shown = "email", address
         else:
-            # Read the address as a browser does, and as written: folding look-alike letters would
-            # turn another site's name into the owner's.
-            written = _URL_DROPPED.sub("", raw).strip(_EDGES)
-            info = parse_url(_WEB_START.sub(r"\1://", written))
+            # not folded: folding look-alike letters would turn another site's name into the owner's
+            web = _WEB_START.match(written)
+            info = parse_url("https://" + written[web.end() :] if web else written)
             host = info.host or ""
             if host in _WHATSAPP_HOSTS:
-                digits = re.sub(r"\D", "", info.path)
+                number = info.path + " ".join(parse_qs(info.query).get("phone", []))
+                digits = re.sub(r"\D", "", number)
                 if digits and digits[-9:] not in phones:
                     kind, shown = "phone", href
-            elif host and host not in known and host not in _HOSTS_FREE:
+                elif info.path.startswith(("/message/", "/qr/")) and low not in corpus:
+                    kind, shown = "link", href  # a chat link that names its person by a code
+            elif info.kind in ("absolute", "protocol_relative") and (
+                not host or (host not in known and host not in _HOSTS_FREE)
+            ):
                 kind, shown = "link", href
         if kind and shown:
             claim = Claim(kind, shown[:80], page, section_id)
@@ -326,14 +362,14 @@ def _link_claims(
 
 
 def _video_claims(
-    videos: list[str], where: tuple[str, str | None], corpus: str, out: list[Claim]
+    videos: list[str], where: tuple[str, str | None], owners: set[str], out: list[Claim]
 ) -> None:
     """A video is the owner's only when they wrote its link: a made-up id would put a stranger's
     video on their page."""
     page, section_id = where
     for link in videos:
-        key = video_key(fold(link))
-        if key and key.lower() not in corpus:
+        key = video_key(link)
+        if key and key not in owners:
             claim = Claim("video", key[:80], page, section_id)
             if claim not in out:
                 out.append(claim)
@@ -346,13 +382,15 @@ def find_ungrounded_claims(bundle: Bundle, brief: Brief) -> list[Claim]:
     figures, money, phones = _brief_numbers(brief, corpus)
     year = str(datetime.now(UTC).year)
     has_reviews = bool(brief.reviews)
+    owners = _owner_videos(brief)
     out: list[Claim] = []
     shared = {"corpus": corpus, "figures": figures, "money": money, "phones": phones, "year": year}
 
     def section(page: str, section_id: str, html: str) -> None:
         reader = _Text()
+        markup = strip_comments(html)  # as the scan reads it, and as a browser does
         try:
-            reader.feed(html)
+            reader.feed(markup)
             reader.close()
             reader.flush()
         except Exception:  # noqa: BLE001 - a page the reader cannot parse is the scan's business
@@ -360,11 +398,11 @@ def find_ungrounded_claims(bundle: Bundle, brief: Brief) -> list[Claim]:
         where = (page, section_id)
         _claims_in_text(reader.text(), where, out=out, **shared)
         _link_claims(reader.links, where, corpus, out)
-        _video_claims(reader.videos, where, corpus, out)
+        _video_claims(reader.videos, where, owners, out)
         unsupported = reader.review_marked or any(
             not quote or fold(quote).lower() not in plain_corpus for quote in reader.quotes
         )
-        if unsupported and not has_reviews and "luran-reviews" not in html:
+        if unsupported and not has_reviews and "luran-reviews" not in markup:
             claim = Claim("testimonial", "a quoted testimonial", page, section_id)
             if claim not in out:
                 out.append(claim)

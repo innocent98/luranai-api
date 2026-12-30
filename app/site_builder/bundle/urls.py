@@ -20,10 +20,16 @@ FONT_HOSTS = frozenset({"fonts.googleapis.com", "fonts.gstatic.com"})
 LINK_SCHEMES = frozenset({"http", "https", "mailto", "tel", "sms", "whatsapp"})
 SCRIPT_SCHEMES = frozenset({"javascript", "vbscript"})
 OPAQUE_SCHEMES = frozenset({"data", "blob", "filesystem"})
-# The video players a page may embed, by exact host and path (`bundle/video.py` writes them).
-_PLAYERS = {
-    "www.youtube-nocookie.com": re.compile(r"/embed/[A-Za-z0-9_-]{1,64}"),
-    "player.vimeo.com": re.compile(r"/video/[0-9]{1,12}"),
+# Words as long as a YouTube video id that the player reads as "a playlist" or "a live channel".
+NOT_VIDEO_IDS = frozenset({"videoseries", "live_stream"})
+# The video players a page may embed (`bundle/video.py` writes them): exact host, the path of one
+# video, and the only query allowed. Anything else in a query can turn a player to other videos.
+_PLAYERS: dict[str, tuple[re.Pattern[str], re.Pattern[str] | None]] = {
+    "www.youtube-nocookie.com": (re.compile(r"/embed/([A-Za-z0-9_-]{11})"), None),
+    "player.vimeo.com": (
+        re.compile(r"/video/([0-9]{1,12})"),
+        re.compile(r"h=[0-9a-fA-F]{6,20}"),  # the key of an unlisted video
+    ),
 }
 
 
@@ -34,6 +40,7 @@ class UrlInfo:
     scheme: str  # lower case; "" for relative and protocol-relative
     host: str | None
     path: str  # the part after the host (absolute and protocol-relative only)
+    query: str = ""  # after "?", without the fragment (absolute and protocol-relative only)
 
 
 def parse_url(raw: str) -> UrlInfo:
@@ -42,23 +49,23 @@ def parse_url(raw: str) -> UrlInfo:
     if match:
         scheme = match.group(1).lower()
         if scheme in ("http", "https"):
-            host, path = _split(value.replace("\\", "/"))
-            return UrlInfo(raw, "absolute", scheme, host, path)
+            host, path, query = _split(value.replace("\\", "/"))
+            return UrlInfo(raw, "absolute", scheme, host, path, query)
         return UrlInfo(raw, "scheme", scheme, None, "")
     forward = value.replace("\\", "/")
     if forward.startswith("//"):
-        host, path = _split("https:" + forward)
-        return UrlInfo(raw, "protocol_relative", "", host, path)
+        host, path, query = _split("https:" + forward)
+        return UrlInfo(raw, "protocol_relative", "", host, path, query)
     return UrlInfo(raw, "relative", "", None, "")
 
 
-def _split(url: str) -> tuple[str | None, str]:
+def _split(url: str) -> tuple[str | None, str, str]:
     try:
         parts = urlsplit(url)
         host = parts.hostname
     except ValueError:
-        return None, ""
-    return (host.lower() if host else None), parts.path or "/"
+        return None, "", ""
+    return (host.lower() if host else None), parts.path or "/", parts.query
 
 
 def is_image_data_url(info: UrlInfo) -> bool:
@@ -80,5 +87,9 @@ def is_frame_allowed(info: UrlInfo) -> bool:
     if info.kind != "absolute" or info.scheme != "https" or _climbs(info.path):
         return False
     if player := _PLAYERS.get(info.host or ""):
-        return player.fullmatch(info.path) is not None
+        path, query = player
+        found = path.fullmatch(info.path)
+        if not found or found.group(1) in NOT_VIDEO_IDS:
+            return False
+        return not info.query or bool(query and query.fullmatch(info.query))
     return info.host == "www.google.com" and info.path.startswith("/maps/")

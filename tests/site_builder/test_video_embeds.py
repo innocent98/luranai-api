@@ -1,6 +1,8 @@
 """Video on a site: the model writes `<div data-luran-video="the pasted link">`, code turns it into a
 YouTube or Vimeo player, or a "Watch video" button for any other link (nothing is embedded then)."""
 
+import time
+
 import pytest
 
 from app.site_builder.bundle.html_rules import scan_html
@@ -324,3 +326,124 @@ def test_a_video_nobody_gave_is_refused(html):
 def test_the_guide_tells_a_build_and_an_edit_how_to_add_a_video():
     assert "data-luran-video" in build_system_prompt()
     assert "data-luran-video" in edit_system_prompt()
+
+
+# -- the check cannot be walked around ----------------------------------------------------------------
+
+STRANGER = "xxxxxxxxxxx"
+EMBED = "https://www.youtube-nocookie.com/embed/"
+MINE = f"add this video https://youtu.be/{YT}"
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        f'<iframe src="{EMBED}{STRANGER}" src="{EMBED}{YT}"></iframe>',
+        f'<div data-luran-video="https://youtu.be/{STRANGER}" data-luran-video="https://youtu.be/{YT}"></div>',
+        f'<!--><iframe src="{EMBED}{STRANGER}"></iframe>-->',
+        f'<iframe src="{EMBED}x?listType=playlist&list=PL123"></iframe>',
+    ],
+)
+def test_a_strangers_video_is_claimed_however_it_is_written(html):
+    assert len(claims(html, MINE)) == 1
+    assert len(claims(expand_videos(html), MINE)) == 1
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        f'<iframe src="{EMBED}{STRANGER}" src="{EMBED}{YT}"></iframe>',
+        f'<div data-luran-video="https://youtu.be/{STRANGER}" data-luran-video="https://youtu.be/{YT}"></div>',
+    ],
+)
+def test_the_first_of_a_doubled_attribute_is_the_one_played(html):
+    out = expand_videos(html)
+    assert f'src="{EMBED}{STRANGER}"' in out and f'src="{EMBED}{YT}"' not in out
+
+
+@pytest.mark.parametrize(
+    "written, said",
+    [
+        ("https://vimeo.com/12345", "call me on 08012345678"),
+        (f"https://youtu.be/{YT.lower()}", MINE),
+        ("https://www.tiktok.com/@a/video/1", "show tiktok.com/@a/video/12 please"),
+    ],
+)
+def test_part_of_something_the_owner_wrote_is_not_their_video(written, said):
+    assert len(claims(expand_videos(marker(written)), said)) == 1
+
+
+@pytest.mark.parametrize(
+    "written, said",
+    [
+        (f"https://youtu.be/{YT}", f"my clip (https://youtu.be/{YT})."),
+        (f"https://youtu.be/{YT}", f"[watch](https://www.youtube.com/watch?v={YT})"),
+        ("https://vimeo.com/76979871", "the film:https://vimeo.com/76979871, thanks"),
+        ("https://example.com/clip?a=1&amp;b=2", "add https://example.com/clip?a=1&b=2"),
+    ],
+)
+def test_a_link_inside_the_owners_sentence_is_found(written, said):
+    assert claims(expand_videos(marker(written)), said) == []
+
+
+def test_a_map_is_not_taken_for_a_video():
+    assert claims('<iframe src="https://www.google.com/maps/embed?pb=1"></iframe>', MINE) == []
+
+
+@pytest.mark.parametrize(
+    "src",
+    [
+        f"{EMBED}x",
+        f"{EMBED}{YT}x",
+        f"{EMBED}{YT}?list=PL123",
+        f"{EMBED}{YT}?autoplay=1",
+        f"{EMBED}videoseries",
+        f"{EMBED}videoseries?list=PL123",
+        f"{EMBED}live_stream?channel=UC123",
+        "https://player.vimeo.com/video/76979871?autoplay=1",
+        "https://player.vimeo.com/video/76979871?h=8272103f6e&autoplay=1",
+    ],
+)
+def test_the_scan_refuses_a_player_that_can_show_something_else(src):
+    assert rules(f'<iframe src="{src}"></iframe>') == {"external-iframe"}
+
+
+def test_an_unlisted_vimeo_player_keeps_its_hash():
+    assert rules('<iframe src="https://player.vimeo.com/video/76979871?h=8272103f6e"></iframe>') == set()
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        "https://www.youtube.com/embed/videoseries?list=PL123",
+        "https://www.youtube.com/playlist?list=PL123",
+        "https://www.youtube.com/embed/live_stream?channel=UC123",
+    ],
+)
+def test_a_playlist_link_becomes_a_button(link):
+    out = expand_videos(marker(link))
+    assert ">Watch video</a>" in out and "<iframe" not in out
+    assert rules(out) == set()
+
+
+# -- it cannot be made slow ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "markup",
+    [
+        "<b>" * 13_000 + f'<iframe src="{EMBED}{YT}"></iframe>',
+        "<b>" * 6_000 + "</x>" * 5_000 + marker(f"https://youtu.be/{YT}"),
+        marker(f"https://youtu.be/{YT}") * 600,
+        f'<iframe src="{EMBED}{YT}"></iframe>' * 500,
+    ],
+)
+def test_expanding_stays_fast_on_the_largest_section(markup):
+    started = time.monotonic()
+    expand_videos(markup)
+    assert time.monotonic() - started < 1.0
+
+
+def test_markup_far_over_the_size_limit_is_left_for_the_scan_to_refuse():
+    markup = marker(f"https://youtu.be/{YT}") + "a" * 100_000
+    assert expand_videos(markup) == markup
