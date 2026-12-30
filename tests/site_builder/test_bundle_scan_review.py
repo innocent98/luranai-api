@@ -549,3 +549,64 @@ def test_bidi_control_characters_are_refused_in_the_stylesheet(css):
 
 def test_ordinary_text_with_marks_is_fine():
     assert html_rules_of("<p>caf\u00e9 \u200e \u0645\u0631\u062d\u0628\u0627</p>") == set()
+
+
+# -- a "<!--" that is not a comment ------------------------------------------------------------------
+
+NOT_A_COMMENT = [
+    '<div title="<!--"></div>{}<div title="-->"></div>',
+    "<div title='<!--'></div>{}<div title='-->'></div>",
+    '<div title="a > <!--"></div>{}<div title="-->"></div>',
+    "<textarea><!--</textarea>{}<!-- -->",
+    "<title><!--</title>{}<!-- -->",
+    "<! <!-- >{}<!-- -->",
+    "</ <!-- >{}<!-- -->",
+]
+
+
+@pytest.mark.parametrize("around", NOT_A_COMMENT)
+@pytest.mark.parametrize(
+    "hidden, rule",
+    [
+        ('<iframe src="https://evil.test/x"></iframe>', "external-iframe"),
+        ('<input type="password">', "password-input"),
+        ("<script>x()</script>", "inline-script"),
+        ('<img src="https://evil.test/x.png">', "external-resource"),
+        ('<input name="card_number">', "card-input"),
+    ],
+)
+def test_a_comment_opener_that_is_not_a_comment_hides_nothing(around, hidden, rule):
+    from app.site_builder.bundle.html_rules import scan_html
+
+    assert rule in {r for r, _message in scan_html(around.format(hidden))}
+
+
+@pytest.mark.parametrize(
+    "markup, kept",
+    [
+        ("a<!-- b -->c", "ac"),
+        ("a<!--> b", "a b"),
+        ("a<!---> b", "a b"),
+        ("a<!-- b --!>c", "ac"),
+        ("a<!-- never closed", "a"),
+        ('<p class="x"><!-- b -->c</p>', '<p class="x">c</p>'),
+        ("<textarea></textarea><!-- b -->c", "<textarea></textarea>c"),
+        # text to a browser; spelled so that no Python version can take it for a comment
+        ("<textarea><!--</textarea>", "<textarea>&lt;!--</textarea>"),
+        ("<title>a <!-- b --></title>", "<title>a &lt;!-- b --></title>"),
+    ],
+)
+def test_real_comments_are_still_removed(markup, kept):
+    from app.site_builder.bundle.html_rules import strip_comments
+
+    assert strip_comments(markup) == kept
+
+
+@pytest.mark.parametrize("piece", ["<a ", '<p x="', "<!-", "<textarea>", "< ", "<a b= ", "</ "])
+def test_removing_comments_stays_fast_on_hostile_input(piece):
+    from app.site_builder.bundle.html_rules import strip_comments
+
+    markup = piece * (80_000 // len(piece))
+    started = time.monotonic()
+    strip_comments(markup)
+    assert time.monotonic() - started < 1.0

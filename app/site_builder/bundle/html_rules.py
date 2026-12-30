@@ -169,6 +169,15 @@ _FIELD_ONLY_CARD_WORDS = frozenset(
 _TOKEN_SPLIT = re.compile(r"[^A-Za-z0-9]+|(?<=[a-z0-9])(?=[A-Z])")
 
 _COMMENT = re.compile(r"<!--(?:-?>|.*?(?:-->|--!>)|.*\Z)", re.DOTALL)
+# What `strip_comments` must step over, because a "<!--" inside it is not a comment.
+_TAG_NAME = re.compile(r"</?([A-Za-z][^\s/>]*)")
+# One step inside a tag: separators, then perhaps an attribute and its value (quoted, or not).
+_TAG_STEP = re.compile(r"[\s/]*(?:[^\s/>][^\s/>=]*(?:\s*=\s*(?:\"[^\"]*\"?|'[^']*'?|[^\s>]*))?)?")
+# Elements whose content a browser reads as text, comments and all, up to their own end tag.
+_TEXT_ONLY = frozenset(
+    {"script", "style", "textarea", "title", "xmp", "iframe", "noembed", "noframes", "noscript"}
+    | {"plaintext"}
+)
 _DROPPED = re.compile(r"[\t\n\r\x00]")
 _TAG_REGION = re.compile(r"<[A-Za-z][^<>]*")
 _RAW_TAG = re.compile(
@@ -193,8 +202,41 @@ _SECRET_MESSAGE = {
 
 
 def strip_comments(markup: str) -> str:
-    """Remove comments with a browser's boundaries (`-->`, `--!>`, `<!-->`, `<!--->`, end of text)."""
-    return _COMMENT.sub("", markup)
+    """Remove comments with a browser's boundaries (`-->`, `--!>`, `<!-->`, `<!--->`, end of text).
+
+    Only what a browser reads as a comment goes. A "<!--" inside a tag, a quoted attribute, a
+    `<textarea>` or `<title>` (and the like) or a "bogus comment" such as `<! ... >` is left where it
+    is: removing from there would hide the real elements after it from every check. When in doubt the
+    text is kept, and the backstop still searches it."""
+    if "<!--" not in markup:
+        return markup
+    kept: list[str] = []
+    done = at = 0  # `done`: copied up to here; `at`: read up to here
+    while (at := markup.find("<", at)) >= 0:
+        if markup.startswith("<!--", at):
+            comment = _COMMENT.match(markup, at)
+            kept.append(markup[done:at])
+            done = at = comment.end()
+        elif tag := _TAG_NAME.match(markup, at):
+            at = tag.end()
+            while at < len(markup) and markup[at] != ">":
+                at = _TAG_STEP.match(markup, at).end()
+            at += 1
+            name = tag.group(1).lower()
+            if markup[tag.start() + 1] != "/" and name in _TEXT_ONLY:
+                close = re.compile(rf"</{name}(?=[\s/>])", re.IGNORECASE).search(markup, at)
+                end = close.start() if close and name != "plaintext" else len(markup)
+                # Kept, but spelled so that no version of Python's reader takes it for a comment.
+                kept.append(markup[done:at])
+                kept.append(markup[at:end].replace("<!--", "&lt;!--"))
+                done = at = end
+        elif markup.startswith(("<!", "<?", "</"), at):
+            end = markup.find(">", at)
+            at = len(markup) if end < 0 else end + 1
+        else:
+            at += 1
+    kept.append(markup[done:])
+    return "".join(kept)
 
 
 def _tokens(name: str) -> list[str]:
