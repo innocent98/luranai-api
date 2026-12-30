@@ -553,32 +553,64 @@ def test_ordinary_text_with_marks_is_fine():
 
 # -- a "<!--" that is not a comment ------------------------------------------------------------------
 
+HIDDEN = [
+    ('<iframe src="https://evil.test/x"></iframe>', "external-iframe"),
+    ('<input type="password">', "password-input"),
+    ("<script>x()</script>", "inline-script"),
+    ('<img src="https://evil.test/x.png">', "external-resource"),
+    ('<input name="card_number">', "card-input"),
+]
+# In a tag or a "bogus comment" there is only one way to read it: the element after is judged.
 NOT_A_COMMENT = [
     '<div title="<!--"></div>{}<div title="-->"></div>',
     "<div title='<!--'></div>{}<div title='-->'></div>",
     '<div title="a > <!--"></div>{}<div title="-->"></div>',
-    "<textarea><!--</textarea>{}<!-- -->",
-    "<title><!--</title>{}<!-- -->",
     "<! <!-- >{}<!-- -->",
     "</ <!-- >{}<!-- -->",
 ]
 
 
 @pytest.mark.parametrize("around", NOT_A_COMMENT)
-@pytest.mark.parametrize(
-    "hidden, rule",
-    [
-        ('<iframe src="https://evil.test/x"></iframe>', "external-iframe"),
-        ('<input type="password">', "password-input"),
-        ("<script>x()</script>", "inline-script"),
-        ('<img src="https://evil.test/x.png">', "external-resource"),
-        ('<input name="card_number">', "card-input"),
-    ],
-)
+@pytest.mark.parametrize("hidden, rule", HIDDEN)
 def test_a_comment_opener_that_is_not_a_comment_hides_nothing(around, hidden, rule):
     from app.site_builder.bundle.html_rules import scan_html
 
-    assert rule in {r for r, _message in scan_html(around.format(hidden))}
+    assert rule in {r for r, _message in scan_html(around.replace("{}", hidden))}
+
+
+# Whether these are text or markup depends on where they sit (HTML or SVG), so the page is refused.
+EITHER_WAY = [
+    "<textarea><!--</textarea>{}<!-- -->",
+    "<title><!--</title>{}<!-- -->",
+    "<title></t\u0131tle><!--</title>{}-->",  # a dotless i is not an i to a browser
+    "<textarea></textarea\u00a0><!--</textarea>{}-->",
+    '<svg><title><a b="</title><!--"></a></title></svg>{}<!-- -->',
+    '<svg><style><a b="</style><!--"></a></style></svg>{}<!-- -->',
+    '<math><textarea><a b="</textarea><!--"></a></textarea></math>{}<!-- -->',
+    "<plaintext><!-- -->{}",
+]
+
+
+@pytest.mark.parametrize("around", EITHER_WAY)
+@pytest.mark.parametrize("hidden, rule", HIDDEN)
+def test_a_comment_that_can_be_read_two_ways_refuses_the_page(around, hidden, rule):
+    from app.site_builder.bundle.html_rules import scan_html
+
+    assert scan_html(around.replace("{}", hidden))
+
+
+@pytest.mark.parametrize(
+    "markup",
+    [
+        '<!-- map --><iframe src="https://www.google.com/maps/embed?pb=1"></iframe>',
+        "<svg><title>Phone</title></svg><!-- icon -->",
+        "<!-- form --><textarea></textarea>",
+    ],
+)
+def test_comments_beside_ordinary_elements_are_fine(markup):
+    from app.site_builder.bundle.html_rules import scan_html
+
+    assert scan_html(markup) == []
 
 
 @pytest.mark.parametrize(
@@ -591,9 +623,10 @@ def test_a_comment_opener_that_is_not_a_comment_hides_nothing(around, hidden, ru
         ("a<!-- never closed", "a"),
         ('<p class="x"><!-- b -->c</p>', '<p class="x">c</p>'),
         ("<textarea></textarea><!-- b -->c", "<textarea></textarea>c"),
-        # text to a browser; spelled so that no Python version can take it for a comment
-        ("<textarea><!--</textarea>", "<textarea>&lt;!--</textarea>"),
-        ("<title>a <!-- b --></title>", "<title>a &lt;!-- b --></title>"),
+        # only HTML's own five spaces separate anything: these tags end at their first ">"
+        ('<a b=\u00a0"><!-- x -->y', '<a b=\u00a0">y'),
+        ('<a\u000bb="><!-- x -->y', '<a\u000bb=">y'),
+        ('<a b=c\u0085d="><!-- x -->y', '<a b=c\u0085d=">y'),
     ],
 )
 def test_real_comments_are_still_removed(markup, kept):
@@ -602,11 +635,13 @@ def test_real_comments_are_still_removed(markup, kept):
     assert strip_comments(markup) == kept
 
 
-@pytest.mark.parametrize("piece", ["<a ", '<p x="', "<!-", "<textarea>", "< ", "<a b= ", "</ "])
+@pytest.mark.parametrize(
+    "piece", ["<a ", '<p x="', "<!-", "<textarea>", "< ", "<a b= ", "</ ", "<title></title>"]
+)
 def test_removing_comments_stays_fast_on_hostile_input(piece):
     from app.site_builder.bundle.html_rules import strip_comments
 
-    markup = piece * (80_000 // len(piece))
+    markup = "<!---->" + piece * (80_000 // len(piece))
     started = time.monotonic()
     strip_comments(markup)
     assert time.monotonic() - started < 1.0

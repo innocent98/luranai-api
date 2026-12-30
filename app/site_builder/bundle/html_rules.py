@@ -169,11 +169,16 @@ _FIELD_ONLY_CARD_WORDS = frozenset(
 _TOKEN_SPLIT = re.compile(r"[^A-Za-z0-9]+|(?<=[a-z0-9])(?=[A-Z])")
 
 _COMMENT = re.compile(r"<!--(?:-?>|.*?(?:-->|--!>)|.*\Z)", re.DOTALL)
-# What `strip_comments` must step over, because a "<!--" inside it is not a comment.
-_TAG_NAME = re.compile(r"</?([A-Za-z][^\s/>]*)")
+# What `_read_comments` must step over, because a "<!--" inside it is not a comment. Only HTML's own
+# five spaces separate anything (not Python's `\s`, which also takes a no-break space and others).
+_TAG_NAME = re.compile(r"</?([A-Za-z][^ \t\n\f\r/>]*)")
 # One step inside a tag: separators, then perhaps an attribute and its value (quoted, or not).
-_TAG_STEP = re.compile(r"[\s/]*(?:[^\s/>][^\s/>=]*(?:\s*=\s*(?:\"[^\"]*\"?|'[^']*'?|[^\s>]*))?)?")
-# Elements whose content a browser reads as text, comments and all, up to their own end tag.
+_TAG_STEP = re.compile(
+    r"[ \t\n\f\r/]*(?:[^ \t\n\f\r/>][^ \t\n\f\r/>=]*"
+    r"""(?:[ \t\n\f\r]*=[ \t\n\f\r]*(?:"[^"]*"?|'[^']*'?|[^ \t\n\f\r>]*))?)?"""
+)
+# Elements whose content a browser reads as text, comments and all. Not always: inside <svg> or
+# <math> the same content is markup.
 _TEXT_ONLY = frozenset(
     {"script", "style", "textarea", "title", "xmp", "iframe", "noembed", "noframes", "noscript"}
     | {"plaintext"}
@@ -201,15 +206,27 @@ _SECRET_MESSAGE = {
 }
 
 
-def strip_comments(markup: str) -> str:
-    """Remove comments with a browser's boundaries (`-->`, `--!>`, `<!-->`, `<!--->`, end of text).
+def _reads_one_way(markup: str, name: str, at: int) -> bool:
+    """Whether the content of a text-only element, from `at`, is the same read as text or as markup:
+    it is when there is no "<" in it before the element's own end tag."""
+    first = markup.find("<", at)
+    if first < 0:
+        return True
+    if name == "plaintext":  # it has no end tag
+        return False
+    own_end = re.compile(rf"</{name}(?=[ \t\n\f\r/>])", re.IGNORECASE | re.ASCII)
+    return own_end.match(markup, first) is not None
 
-    Only what a browser reads as a comment goes. A "<!--" inside a tag, a quoted attribute, a
-    `<textarea>` or `<title>` (and the like) or a "bogus comment" such as `<! ... >` is left where it
-    is: removing from there would hide the real elements after it from every check. When in doubt the
-    text is kept, and the backstop still searches it."""
+
+def _read_comments(markup: str) -> tuple[str, bool]:
+    """(`markup` without its comments, whether that reading is certain).
+
+    Only what a browser reads as a comment goes. A "<!--" inside a tag, a quoted attribute or a
+    "bogus comment" such as `<! ... >` is left where it is: removing from there would hide the real
+    elements after it from every check. When a `<textarea>`, `<title>` or the like holds a "<", a
+    browser may read it either way, so nothing is removed and the answer is not certain."""
     if "<!--" not in markup:
-        return markup
+        return markup, True
     kept: list[str] = []
     done = at = 0  # `done`: copied up to here; `at`: read up to here
     while (at := markup.find("<", at)) >= 0:
@@ -223,20 +240,22 @@ def strip_comments(markup: str) -> str:
                 at = _TAG_STEP.match(markup, at).end()
             at += 1
             name = tag.group(1).lower()
-            if markup[tag.start() + 1] != "/" and name in _TEXT_ONLY:
-                close = re.compile(rf"</{name}(?=[\s/>])", re.IGNORECASE).search(markup, at)
-                end = close.start() if close and name != "plaintext" else len(markup)
-                # Kept, but spelled so that no version of Python's reader takes it for a comment.
-                kept.append(markup[done:at])
-                kept.append(markup[at:end].replace("<!--", "&lt;!--"))
-                done = at = end
+            opens = markup[tag.start() + 1] != "/"
+            if opens and name in _TEXT_ONLY and not _reads_one_way(markup, name, at):
+                return markup, False
         elif markup.startswith(("<!", "<?", "</"), at):
             end = markup.find(">", at)
             at = len(markup) if end < 0 else end + 1
         else:
             at += 1
     kept.append(markup[done:])
-    return "".join(kept)
+    return "".join(kept), True
+
+
+def strip_comments(markup: str) -> str:
+    """Remove comments with a browser's boundaries (`-->`, `--!>`, `<!-->`, `<!--->`, end of text).
+    Markup that can be read two ways is returned as it is (`scan_html` refuses it)."""
+    return _read_comments(markup)[0]
 
 
 def _tokens(name: str) -> list[str]:
@@ -793,7 +812,7 @@ def _backstop(text: str, walker: _Walker) -> list[Hit]:
 def scan_html(markup: str, *, deadline: float | None = None) -> list[Hit]:
     """(rule, message) pairs for one section's markup; empty when clean. Past `deadline` (a
     `time.monotonic()` value) it stops and reports `scan-budget`."""
-    text = strip_comments(markup)
+    text, certain = _read_comments(markup)
     walker = _Walker()
     walker.deadline = deadline
     try:
@@ -809,6 +828,14 @@ def scan_html(markup: str, *, deadline: float | None = None) -> list[Hit]:
             ("forbidden-element", f"markup the parser could not read ({type(exc).__name__})")
         )
     hits = list(walker.hits)
+    if not certain:
+        hits.append(
+            (
+                "forbidden-element",
+                "remove the HTML comments: a <textarea>, <title> or similar that holds '<' can be "
+                "read two ways beside a comment",
+            )
+        )
     if _DECLARATION.search(text):
         hits.append(
             (
