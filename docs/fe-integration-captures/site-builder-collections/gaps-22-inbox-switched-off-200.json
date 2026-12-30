@@ -1,0 +1,41 @@
+{
+  "scenario": "gaps-22-inbox-switched-off-200",
+  "note": "SITE_BUILDER_ENABLED=false.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/63df0695-cc20-4343-8f02-d1d279aabffc/entries",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "data": [
+        {
+          "id": "cca02e66-c16e-42f3-ba89-b84cda7fe829",
+          "collection_key": "enquiry",
+          "collection_title": "Send an enquiry",
+          "status": "new",
+          "source": "form",
+          "page": "/contact",
+          "note": null,
+          "is_test": false,
+          "fields": {
+            "name": "Ada Example",
+            "email": "ada@example.com",
+            "message": "Do you do weddings?"
+          },
+          "created_at": "2026-12-30T11:49:07.800829+00:00",
+          "status_changed_at": null,
+          "expires_at": "2027-12-30T11:49:07.798487+00:00"
+        }
+      ],
+      "next_cursor": null
+    }
+  }
+}

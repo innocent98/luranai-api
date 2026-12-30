@@ -1,0 +1,39 @@
+{
+  "scenario": "preview-served-lapsed-plan",
+  "note": "SEEDED: subscription cancelled, lapse dated a day back. Renderer key omitted.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public/sites/41df80fb-98a3-41c6-a42e-fc9b29abcf8a/versions/3fc39d9e-4d59-4b27-b011-6458059d2175",
+    "headers": {}
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json"
+    },
+    "body": {
+      "state": "suspended",
+      "siteId": "41df80fb-98a3-41c6-a42e-fc9b29abcf8a",
+      "versionId": "3fc39d9e-4d59-4b27-b011-6458059d2175",
+      "etag": "\"v-3fc39d9e-33650463fdec\"",
+      "schemaVersion": 1,
+      "host": "jollof-house.sites.example.test",
+      "primaryHost": "jollof-house.sites.example.test",
+      "publishedAt": null,
+      "suspended": true,
+      "suspension": {
+        "reason": "plan_lapsed",
+        "since": "2027-01-12T11:50:27Z"
+      },
+      "plan": {
+        "poweredByRequired": false
+      },
+      "spec": null,
+      "bundle": null,
+      "partsHash": null,
+      "widget": null,
+      "bound": null
+    }
+  }
+}

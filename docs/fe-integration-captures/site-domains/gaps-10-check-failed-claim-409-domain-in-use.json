@@ -1,0 +1,22 @@
+{
+  "scenario": "gaps-10-check-failed-claim-409-domain-in-use",
+  "note": "'Check now' on that failed claim while the other account still holds the name.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/abc53b9c-1f6c-428d-9ff2-43250b5423ef/domains/2c996a7c-cad1-4427-bf29-0c3424917126/check",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 409,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "domain_in_use",
+      "message": "This domain is already connected to another Luran account. If it is yours, contact support."
+    }
+  }
+}

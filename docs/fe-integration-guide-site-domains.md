@@ -1,7 +1,11 @@
 # Site Builder: custom domains — frontend integration guide
 
 Every request and response below is copied from a REAL response captured against the running app
-(`scripts/capture_site_domains.py`, files in `docs/fe-integration-captures/site-domains/`, 59 captures). The
+(`scripts/capture_site_domains.py`, files in `docs/fe-integration-captures/site-domains/`, 59 captures).
+The 34 `gaps-*.json` files in the same folder (failed states, plan and account gates, limits) come from
+`tests/site_builder/capture_guide_gaps_b_domains.py`: the same app through its test client (real routing, auth,
+Postgres and Redis limiters; fake DNS and TLS probe; timers forced by setting a date back in the database).
+The first script empties the folder, so run the second one after it. The
 captured hostnames are obviously fake (`*.example-glow-salon.ng`, `*.example.test`); IDs, tokens and timestamps are
 from throwaway local data and change on every run. Where something could not be exercised live it is marked
 **NOT LIVE** and says where the shape came from. See the verification table at the end.
@@ -44,7 +48,7 @@ Every endpoint that returns a domain returns the same shape. Fields the FE shoul
 | `seen` | what our lookup actually saw: `proof_values`, `cname`, `addresses` (arrays). Show it in a "what we found" panel so the owner can spot a typo |
 | `tls` | `{status: none/pending/active, detail}`; `detail` is a short machine string (`not_configured`, `certificate_served`) or `null` |
 | `failure` | `null`, or `{code, message}` **only while `status` is `failed`** |
-| `claim_expires_at` | while unproven (`pending_dns`): the claim lapses then. `null` afterwards |
+| `claim_expires_at` | while unproven (`pending_dns`): the claim lapses then. `null` once the proof is found. **It stays set on a claim that failed without ever being proven** (`claim_expired`, `domain_in_use`, `domain_unavailable`), so do not show a countdown from it unless `status` is `pending_dns` |
 | `proof_lost_at`, `proof_grace_ends_at` | set when a proven domain's TXT record has gone missing (section 5) |
 | `verified_at`, `active_at`, `last_checked_at`, `check_count` | timestamps (ISO-8601, UTC) and a counter |
 
@@ -894,7 +898,7 @@ content-type: application/json
 | `verified` | proof found; routing not right yet | `add_routing_record` | the routing record, `seen.cname` / `seen.addresses` ("we found X, expected Y") |
 | `pending_tls` | proof and routing right; waiting for the certificate | `wait_for_certificate` | "Almost there, securing your address" (usually minutes) |
 | `active` | served | `none` | the address, a "Make main address" action if not primary; a warning if `next_step` is `restore_proof_record` |
-| `failed` | gave up; see `failure` | `fix_and_recheck`, `add_again` or `contact_support` | `failure.message`; for `claim_expired` the owner removes and re-adds; for `domain_in_use` / `domain_unavailable` (another account holds the name, or it is held: `next_step: contact_support`) show the support link, and the owner can press "Check now" again later. **NOT LIVE** (tests only): this state is produced by the background job |
+| `failed` | gave up; see `failure` | `fix_and_recheck`, `add_again` or `contact_support` | `failure.message`; for `claim_expired` the owner removes and re-adds; for `domain_in_use` / `domain_unavailable` (another account holds the name, or it is held: `next_step: contact_support`) show the support link, and the owner can press "Check now" again later. The background job produces the `failed` state; a manual check on a claim that is still `pending_dns` gets the 409 instead (captures `gaps-09`, `gaps-12`, section 6.5) |
 | (removed) | gone | n/a | the domain disappears from the list |
 
 Polling: while any domain is `pending_dns`, `verified` or `pending_tls`, refresh the list every 15 to 30 seconds
@@ -903,16 +907,42 @@ while the page is open, and offer "Check now" (rate limited, see section 6). Sto
 normal and to leave the page, we keep checking.
 
 A claim that is never proven expires: after `claim_expires_at` (7 days by default) the domain becomes `failed` with
-`failure.code: "claim_expired"`, `next_step: "add_again"`. **NOT LIVE** (the 7 day timer cannot be run in a capture;
-the transition is covered by `tests/site_builder/test_domains_api.py`). Shape, from the view code
-(`app/site_builder/domains.py`, `view()` and `FAILURES`):
+`failure.code: "claim_expired"`, `next_step: "add_again"`. The check (or the background job) that notices it
+answers 200 with the failed domain; every later check answers 409 `claim_expired`.
+
+*Capture `gaps-01-check-claim-expired.json`. Expiry date set back in the database, then "Check now". Other fields trimmed here; the file has them.*
 
 ```
-"status": "failed",
-"next_step": "add_again",
-"failure": {
+POST /api/v1/sites/e700b14d-641d-4692-bcb1-f76e9c797952/domains/2a5e0425-edcc-4872-a8c0-83d9eefb5283/check
+Authorization: <jwt-placeholder>
+
+HTTP 200
+content-type: application/json
+{
+  "data": {
+    "status": "failed",
+    "next_step": "add_again",
+    "failure": {
+      "code": "claim_expired",
+      "message": "The proof record was not found in time. Remove this domain and add it again."
+    },
+    "claim_expires_at": "2026-12-30T11:44:02.687734+00:00",
+    "check_count": 1
+  }
+}
+```
+
+*Capture `gaps-02-check-again-409-claim-expired.json`. The next check on it.*
+
+```
+POST /api/v1/sites/e700b14d-641d-4692-bcb1-f76e9c797952/domains/2a5e0425-edcc-4872-a8c0-83d9eefb5283/check
+Authorization: <jwt-placeholder>
+
+HTTP 409
+content-type: application/json
+{
   "code": "claim_expired",
-  "message": "The proof record was not found in time. Remove this domain and add it again."
+  "message": "This claim expired. Remove the domain and add it again."
 }
 ```
 
@@ -947,8 +977,10 @@ These are surprising if shown silently. Treat each as an explicit instruction.
 7. **Plan.** Adding needs the `custom_domain` feature (Professional and up). After a downgrade, domains that are
    already active keep serving, but a claim that is not active yet cannot be finished: `POST .../check` answers
    403 `feature_not_in_plan`, the background job does not move it forward (it still expires after 7 days, and a verified name whose TXT record stays gone is released), and no certificate is approved for it. Show the upgrade
-   prompt on that error and keep the claim in the list.  (**NOT LIVE**: tests only,
-   `tests/site_builder/test_domains_security.py`; the error body is the one in capture 15.)
+   prompt on that error and keep the claim in the list. An already active domain still checks and still gets
+   certificates (captures `gaps-24` to `gaps-29`, section 6.5). Trap: such a waiting claim can show
+   `records.proof.status: "found"` while `next_step` is still `add_proof_record` (the job read the record but
+   may not bind it), so check the plan before telling the owner to add the record again.
 8. **Suspended sites** keep their custom address but show the suspension page (section 7); the TLS "ask" answer is
    `allowed: false` for a suspended site, so a *new* certificate will not be issued while suspended.
 9. **Limits:** 10 domains per account (`domain_limit_reached`, `limit` in the body), 20 adds per hour, 60 checks per
@@ -969,14 +1001,16 @@ Flat shape `{ "code", "message", ... }`. Every `message` below is safe to show t
 | 409 | `domain_unavailable` | the name is reserved for its former owner or held for abuse |
 | 409 | `domain_limit_reached` (+ `limit`) | 10 domains |
 | 409 | `domain_not_active` | make-primary on a domain that is not active |
-| 409 | `claim_expired` | check on a claim that expired (**NOT LIVE**, tests only) |
+| 409 | `claim_expired` | check on a claim that expired (`gaps-02`) |
+| 409 | `site_suspended` | add on a suspended site (`gaps-33`). A re-check of an existing claim is not refused (`gaps-34`) |
 | 422 | `domain_invalid`, `domain_wildcard`, `domain_public_suffix`, `domain_internal`, `domain_reserved`, `domain_idn_unsafe` | refused names |
 | 422 | none: `{"detail": [...]}` | body missing or wrong type (FastAPI validation) |
 | 429 | `check_too_soon` (+ `retry_after_seconds`, header `retry-after`) | re-check cooldown (a check that was refused with 409 also starts it) |
-| 429 | `check_busy` (+ `retry_after_seconds`) | this account already has checks running; try again in a few seconds (**NOT LIVE**, tests only) |
-| 401 / 402 / 403 | the account-state error | the account is deactivated: re-check is refused like add (**NOT LIVE**, tests only) |
-| 429 | rate limit (the shared limiter's envelope; **NOT LIVE**, needs Redis limits at volume, tests only) | 20 adds / 60 checks per hour |
-| 503 | `custom_domains_unavailable` | feature not configured on this environment (**NOT LIVE**, tests only), or `site_builder_disabled` |
+| 429 | `check_busy` (+ `retry_after_seconds`, header `retry-after`) | this account already has checks running; try again in a few seconds (`gaps-13`) |
+| 403 | `account_not_active` | the account is suspended or deactivated: add and re-check are refused, the list still reads (`gaps-14` to `gaps-16`) |
+| 429 | `rate_limited` (+ `retry_after_seconds`, header `retry-after`) | 20 adds / 60 checks per hour per user; refused requests count too (`gaps-19`, `gaps-20`) |
+| 503 | `custom_domains_unavailable` | feature not configured on this environment (`gaps-21`, `gaps-22`) |
+| 503 | `site_builder_disabled` | the Site Builder is switched off; even the list answers it (`gaps-23`) |
 
 ### 6.1 Auth, plan and ownership
 
@@ -1568,7 +1602,7 @@ content-type: application/json
 The TXT record is removed from DNS: the domain keeps serving for the grace period; `next_step` is
 `restore_proof_record`, `proof_grace_ends_at` says when serving would stop:
 
-*Capture `41-proof-record-removed-grace-starts.json`. The TXT record is gone: still serving, `proof_lost_at` starts a 7-day clock. The 7 days are NOT LIVE (tests).*
+*Capture `41-proof-record-removed-grace-starts.json`. The TXT record is gone: still serving, `proof_lost_at` starts a 7-day clock.*
 
 ```
 POST /api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains/76571f9a-aa40-4723-ab4e-bbe760d59ef4/check
@@ -1628,15 +1662,376 @@ content-type: application/json
 }
 ```
 
-The end of the grace period (`status: failed`, `failure.code: "proof_lost"`) is **NOT LIVE**: a 7 day timer; the
-transition and recovery are in `tests/site_builder/test_domains_security.py`. Shape from `view()`:
+When the grace period ends the domain stops being served (`status: failed`, `failure.code: "proof_lost"`). The
+same owner gets it back by restoring the record and pressing "Check now"; anyone else is refused because the name
+is now held.
+
+*Capture `gaps-03-check-proof-lost-after-grace.json`. `proof_lost_at` set back 8 days in the database, then "Check now". Other fields trimmed here; the file has them.*
 
 ```
-"status": "failed",
-"next_step": "fix_and_recheck",
-"failure": {
-  "code": "proof_lost",
-  "message": "The verification record is no longer in your DNS, so this domain stopped being served. Add the record back and check again."
+POST /api/v1/sites/3be511aa-3bbb-4b51-bc66-c8467f189ae1/domains/88aaddff-a434-4afa-94dd-7585caad7b36/check
+Authorization: <jwt-placeholder>
+
+HTTP 200
+content-type: application/json
+{
+  "data": {
+    "status": "failed",
+    "next_step": "fix_and_recheck",
+    "failure": {
+      "code": "proof_lost",
+      "message": "The verification record is no longer in your DNS, so this domain stopped being served. Add the record back and check again."
+    },
+    "proof_lost_at": "2026-12-22T11:45:03.432763+00:00",
+    "proof_grace_ends_at": "2026-12-29T11:45:03.432763+00:00",
+    "is_primary": false,
+    "records": {
+      "proof": {
+        "status": "missing"
+      }
+    }
+  }
+}
+```
+
+*Capture `gaps-04-renderer-after-proof-lost-404.json`.*
+
+```
+GET /api/v1/public/sites/by-host?host=www.example-glow-salon.ng
+X-Renderer-Key: <renderer-key-placeholder>
+
+HTTP 404
+content-type: application/json
+{
+  "error": {
+    "code": "site_not_found",
+    "message": "No site is mapped to this host."
+  }
+}
+```
+
+*Capture `gaps-05-ask-after-proof-lost-403.json`.*
+
+```
+GET /api/v1/internal/site-domains/ask?domain=www.example-glow-salon.ng
+Authorization: Bearer <edge-key-placeholder>
+
+HTTP 403
+cache-control: no-store
+content-type: application/json
+{
+  "allowed": false
+}
+```
+
+*Capture `gaps-06-check-proof-back-active-again.json`. The record is back and the same owner checks. Other fields trimmed here; the file has them.*
+
+```
+POST /api/v1/sites/3be511aa-3bbb-4b51-bc66-c8467f189ae1/domains/88aaddff-a434-4afa-94dd-7585caad7b36/check
+Authorization: <jwt-placeholder>
+
+HTTP 200
+content-type: application/json
+{
+  "data": {
+    "status": "active",
+    "next_step": "none",
+    "failure": null,
+    "is_primary": true
+  }
+}
+```
+
+*Capture `gaps-07-rival-of-lapsed-proof-409-domain-unavailable.json`. The proof lapsed again and another account proves DNS control.*
+
+```
+POST /api/v1/sites/6507e32e-c27d-4d27-92d2-530b624353c1/domains/ef861169-5409-4323-9a28-17287098907c/check
+Authorization: <jwt-placeholder>
+
+HTTP 409
+content-type: application/json
+{
+  "code": "domain_unavailable",
+  "message": "This domain cannot be connected right now. Contact support."
+}
+```
+
+### 6.5 Gates, limits and states from the background job
+
+All from the `gaps-*` run (see the top of this guide for what was faked or forced). Ids and hosts differ from the captures above.
+
+*Capture `gaps-08-get-after-sweep-active.json`. The background job (called directly) takes a proven, routed claim to `active` with no "Check now". Other fields trimmed here; the file has them.*
+
+```
+GET /api/v1/sites/9a4adb49-a7d5-449b-8e10-f887b005921b/domains/40459301-2f39-499f-baf9-fe44ba75111f
+Authorization: <jwt-placeholder>
+
+HTTP 200
+content-type: application/json
+{
+  "data": {
+    "status": "active",
+    "next_step": "none",
+    "failure": null,
+    "is_primary": true,
+    "tls": {
+      "status": "active",
+      "detail": "certificate_served"
+    }
+  }
+}
+```
+
+*Capture `gaps-09-get-after-sweep-domain-in-use.json`. Another account proved the name first; what the owner reads after the job ran. Other fields trimmed here; the file has them.*
+
+```
+GET /api/v1/sites/abc53b9c-1f6c-428d-9ff2-43250b5423ef/domains/2c996a7c-cad1-4427-bf29-0c3424917126
+Authorization: <jwt-placeholder>
+
+HTTP 200
+content-type: application/json
+{
+  "data": {
+    "status": "failed",
+    "next_step": "contact_support",
+    "failure": {
+      "code": "domain_in_use",
+      "message": "This domain is already connected to another Luran account. If it is yours, contact support."
+    },
+    "claim_expires_at": "2027-01-06T11:45:04.372759+00:00"
+  }
+}
+```
+
+*Capture `gaps-10-check-failed-claim-409-domain-in-use.json`. "Check now" on that failed claim while the other account still holds the name.*
+
+```
+POST /api/v1/sites/abc53b9c-1f6c-428d-9ff2-43250b5423ef/domains/2c996a7c-cad1-4427-bf29-0c3424917126/check
+Authorization: <jwt-placeholder>
+
+HTTP 409
+content-type: application/json
+{
+  "code": "domain_in_use",
+  "message": "This domain is already connected to another Luran account. If it is yours, contact support."
+}
+```
+
+*Capture `gaps-11-check-failed-claim-recovers.json`. "Check now" after the other account removed its claim: the failed claim recovers. Other fields trimmed here; the file has them.*
+
+```
+POST /api/v1/sites/abc53b9c-1f6c-428d-9ff2-43250b5423ef/domains/2c996a7c-cad1-4427-bf29-0c3424917126/check
+Authorization: <jwt-placeholder>
+
+HTTP 200
+content-type: application/json
+{
+  "data": {
+    "status": "verified",
+    "next_step": "add_routing_record",
+    "failure": null
+  }
+}
+```
+
+*Capture `gaps-12-get-after-sweep-domain-unavailable.json`. The name once served another account and is held. Other fields trimmed here; the file has them.*
+
+```
+GET /api/v1/sites/abc53b9c-1f6c-428d-9ff2-43250b5423ef/domains/e69eb8e9-9a40-4da6-8165-dc41c0da1896
+Authorization: <jwt-placeholder>
+
+HTTP 200
+content-type: application/json
+{
+  "data": {
+    "status": "failed",
+    "next_step": "contact_support",
+    "failure": {
+      "code": "domain_unavailable",
+      "message": "This domain cannot be connected right now. Contact support."
+    }
+  }
+}
+```
+
+*Capture `gaps-13-check-busy-429.json`. In-flight limit lowered to 1 and the slot held by the script.*
+
+```
+POST /api/v1/sites/128b23ca-4d70-403a-b409-8a449078988d/domains/4b44b4c1-d18f-4aac-8d77-4ca1b36dde2d/check
+Authorization: <jwt-placeholder>
+
+HTTP 429
+retry-after: 5
+content-type: application/json
+{
+  "code": "check_busy",
+  "message": "Other checks for your domains are still running. Try again in a few seconds.",
+  "retry_after_seconds": 5
+}
+```
+
+*Capture `gaps-14-check-deactivated-account.json`. Account suspended directly in the database.*
+
+```
+POST /api/v1/sites/4be72736-062f-4450-a826-f63f755ce06b/domains/8f8233bf-29a4-4f59-8f9d-480f08df6dd8/check
+Authorization: <jwt-placeholder>
+
+HTTP 403
+content-type: application/json
+{
+  "code": "account_not_active",
+  "message": "This account is not active, so sites cannot be published. Contact support."
+}
+```
+
+*Capture `gaps-15-add-deactivated-account.json`.*
+
+```
+POST /api/v1/sites/4be72736-062f-4450-a826-f63f755ce06b/domains
+Authorization: <jwt-placeholder>
+{"hostname": "new.example-glow-salon.ng"}
+
+HTTP 403
+content-type: application/json
+{
+  "code": "account_not_active",
+  "message": "This account is not active, so sites cannot be published. Contact support."
+}
+```
+
+*Capture `gaps-19-add-rate-limited-429.json`. The 21st add within an hour.*
+
+```
+POST /api/v1/sites/68de9935-1c1f-43a2-8b28-ebf9e2e6a8ac/domains
+Authorization: <jwt-placeholder>
+{"hostname": "late.example-cap-shop.ng"}
+
+HTTP 429
+retry-after: 3600
+content-type: application/json
+{
+  "code": "rate_limited",
+  "message": "Too many domain requests. Try again later.",
+  "retry_after_seconds": 3600
+}
+```
+
+*Capture `gaps-20-check-rate-limited-429.json`. The 61st check within an hour (cooldown set to 0 for the run).*
+
+```
+POST /api/v1/sites/68de9935-1c1f-43a2-8b28-ebf9e2e6a8ac/domains/6b0eee9d-9074-4528-b140-8db3462cc12b/check
+Authorization: <jwt-placeholder>
+
+HTTP 429
+retry-after: 3600
+content-type: application/json
+{
+  "code": "rate_limited",
+  "message": "Too many domain check requests. Try again later.",
+  "retry_after_seconds": 3600
+}
+```
+
+*Capture `gaps-21-add-not-configured-503.json`. No CNAME target configured.*
+
+```
+POST /api/v1/sites/d683d4ef-b82b-4926-b991-7ae06b1c5445/domains
+Authorization: <jwt-placeholder>
+{"hostname": "x.example-glow-salon.ng"}
+
+HTTP 503
+content-type: application/json
+{
+  "code": "custom_domains_unavailable",
+  "message": "Custom domains are not available yet. Try again later."
+}
+```
+
+*Capture `gaps-23-list-site-builder-disabled-503.json`. Site Builder switched off.*
+
+```
+GET /api/v1/sites/d683d4ef-b82b-4926-b991-7ae06b1c5445/domains
+Authorization: <jwt-placeholder>
+
+HTTP 503
+content-type: application/json
+{
+  "code": "site_builder_disabled",
+  "message": "The website builder is not available yet."
+}
+```
+
+*Capture `gaps-24-check-unfinished-claim-without-plan.json`. Plan moved to Lite; "Check now" on a `pending_tls` claim.*
+
+```
+POST /api/v1/sites/c2b317a8-b27e-41de-8b72-53f361f1fbdc/domains/ed6ec0fe-250b-474d-bdff-9784c7f306c1/check
+Authorization: <jwt-placeholder>
+
+HTTP 403
+content-type: application/json
+{
+  "code": "feature_not_in_plan",
+  "feature": "custom_domain",
+  "min_tier": "professional",
+  "message": "Your plan does not include custom domains for websites. Upgrade to Professional to use it."
+}
+```
+
+*Capture `gaps-29-check-active-domain-without-plan.json`. The same account's active domain still checks fine. Other fields trimmed here; the file has them.*
+
+```
+POST /api/v1/sites/c2b317a8-b27e-41de-8b72-53f361f1fbdc/domains/f0d989aa-46d0-44d4-bf31-d6d87ee28cbc/check
+Authorization: <jwt-placeholder>
+
+HTTP 200
+content-type: application/json
+{
+  "data": {
+    "status": "active",
+    "next_step": "none",
+    "failure": null
+  }
+}
+```
+
+*Capture `gaps-33-add-suspended-site-409.json`. Site taken down first.*
+
+```
+POST /api/v1/sites/c510aaab-a483-413f-81a6-75c044b72fda/domains
+Authorization: <jwt-placeholder>
+{"hostname": "x.example-glow-salon.ng"}
+
+HTTP 409
+content-type: application/json
+{
+  "code": "site_suspended",
+  "message": "A suspended site cannot get a custom domain."
+}
+```
+
+**A slow or unreachable DNS does not fail the request.** The check gives up after 8 s and answers 200 with `unknown`; allow for that in the button's spinner and timeout.
+
+*Capture `gaps-32-check-dns-too-slow-unknown.json`. Fake resolver that never answers in time; the request took 8.0 s. Other fields trimmed here; the file has them.*
+
+```
+POST /api/v1/sites/95f563c6-ec55-45ca-ad73-06e7bfd32aa8/domains/c8ef8b37-01a4-4d4d-99d5-4c1343972777/check
+Authorization: <jwt-placeholder>
+
+HTTP 200
+content-type: application/json
+{
+  "data": {
+    "status": "pending_dns",
+    "next_step": "add_proof_record",
+    "records": {
+      "proof": {
+        "status": "unknown"
+      },
+      "routing": {
+        "status": "not_checked"
+      }
+    }
+  }
 }
 ```
 
@@ -1984,6 +2379,108 @@ content-type: application/json
 }
 ```
 
+A deactivated or suspended **account**, and a plan lapsed past the 14-day grace period, also take the custom
+address offline and stop certificates. Losing only the custom-domain feature keeps an active domain's
+certificate renewing but refuses a first one.
+
+*Capture `gaps-17-renderer-deactivated-account.json`. Account suspended in the database. Other fields trimmed here; the file has them.*
+
+```
+GET /api/v1/public/sites/by-host?host=www.example-glow-salon.ng
+X-Renderer-Key: <renderer-key-placeholder>
+
+HTTP 200
+etag: "v-e093e5d1-84e301d0c43b"
+cache-control: no-cache
+content-type: application/json
+{
+  "state": "suspended",
+  "suspended": true,
+  "suspension": {
+    "reason": "abuse",
+    "since": "2026-12-30T11:45:04Z"
+  }
+}
+```
+
+*Capture `gaps-18-ask-deactivated-account-403.json`.*
+
+```
+GET /api/v1/internal/site-domains/ask?domain=www.example-glow-salon.ng
+Authorization: Bearer <edge-key-placeholder>
+
+HTTP 403
+cache-control: no-store
+content-type: application/json
+{
+  "allowed": false
+}
+```
+
+*Capture `gaps-30-renderer-plan-lapsed-offline.json`. Subscription cancelled, grace clock set back 15 days. Other fields trimmed here; the file has them.*
+
+```
+GET /api/v1/public/sites/by-host?host=www.example-glow-salon.ng
+X-Renderer-Key: <renderer-key-placeholder>
+
+HTTP 200
+etag: "v-4e58339c-039035fd11a0"
+cache-control: no-cache
+content-type: application/json
+{
+  "state": "suspended",
+  "suspended": true,
+  "suspension": {
+    "reason": "plan_lapsed",
+    "since": "2026-12-29T11:45:07Z"
+  },
+  "spec": null,
+  "bound": null
+}
+```
+
+*Capture `gaps-31-ask-plan-lapsed-403.json`.*
+
+```
+GET /api/v1/internal/site-domains/ask?domain=www.example-glow-salon.ng
+Authorization: Bearer <edge-key-placeholder>
+
+HTTP 403
+cache-control: no-store
+content-type: application/json
+{
+  "allowed": false
+}
+```
+
+*Capture `gaps-26-ask-unfinished-claim-without-plan-403.json`. Plan moved to Lite: a first certificate is refused.*
+
+```
+GET /api/v1/internal/site-domains/ask?domain=shop.example-glow-salon.ng
+Authorization: Bearer <edge-key-placeholder>
+
+HTTP 403
+cache-control: no-store
+content-type: application/json
+{
+  "allowed": false
+}
+```
+
+*Capture `gaps-27-ask-active-domain-without-plan-200.json`. Plan moved to Lite: an active domain keeps its certificate.*
+
+```
+GET /api/v1/internal/site-domains/ask?domain=www.example-glow-salon.ng
+Authorization: Bearer <edge-key-placeholder>
+
+HTTP 200
+cache-control: no-store
+content-type: application/json
+{
+  "allowed": true
+}
+```
+
 ## 9. Audit trail
 
 Every add, verify, routing success, activation, failure, make-primary and removal writes an audit-log row
@@ -2027,12 +2524,13 @@ this is what the capture read straight from the database:
 | DNS outage changes nothing; TXT removed starts the grace period | verified live (40-41) |
 | **Real DNS** (public resolvers over the network) | **NOT LIVE**: the live run used a staged zone. The resolver is unit-tested (`tests/site_builder/test_domains_policy.py`, `test_domains_security.py`) |
 | **Real certificate issuance and the real TLS probe** | **NOT LIVE**: no edge exists in the build environment; `tls.detail: "certificate_served"` came from a fake probe |
-| Claim expiry (7 days) and the end of the proof-lost grace (7 days) | **NOT LIVE**: timers; tests only. The `failed` response shapes in sections 4 and 6.4 come from the view code |
-| Background sweep cadence and batching | **NOT LIVE**, tests only |
-| 429 on add / check hourly limits; `custom_domains_unavailable` 503 | **NOT LIVE**: tests only (needs Redis / a misconfigured environment) |
-| Plan lost after claiming: re-check 403, sweep skips, ask denies unfinished claims; active domains keep serving | **NOT LIVE**, tests only |
-| A check gives up after 8 s with nothing decided (`unknown`) and holds no lock while it waits | **NOT LIVE**, tests only |
-| Refused claims become `failed` with `domain_in_use` / `domain_unavailable` in the background job; holds: 60 days by default, only an actioned report holds for everyone | **NOT LIVE**, tests only |
-| A domain whose proof lapsed is held like a removed one | **NOT LIVE**, tests only (the lapse itself is a 7 day timer) |
-| Takedown, deactivated account and plan lapse deny the ask and the by-host | suspended **verified live** (42-43); deactivated and lapsed **tests only** |
+| Claim expiry and the end of the proof-lost grace (both 7 days), recovery, and the hold after a lapsed proof | verified live (`gaps-01` to `gaps-07`); the dates were set back in the database rather than waited for |
+| The background job advancing a claim, failing it with `domain_in_use` / `domain_unavailable`, recovery | verified live (`gaps-08` to `gaps-12`), job function called directly |
+| The job's schedule, batching, back-off and starvation protection | **NOT LIVE**, tests only (no FE-visible shape) |
+| 429 `rate_limited` and `check_busy`; 503 `custom_domains_unavailable` and `site_builder_disabled` | verified live (`gaps-13`, `gaps-19` to `gaps-23`); `check_busy` with the limit lowered to 1 |
+| Plan lost after claiming: add and re-check 403, job does not advance, ask denies unfinished claims, active domains keep serving | verified live (`gaps-24` to `gaps-29`) |
+| A check gives up after 8 s with `unknown` | verified live with a fake resolver that stalls (`gaps-32`) |
+| A check holds no database lock while it waits for DNS | **NOT LIVE**, tests only (no FE-visible shape) |
+| Only an actioned report holds a name for everyone; the hold lasts 60 days by default | **NOT LIVE**, tests only |
+| Takedown, deactivated account and plan lapse deny the ask and the by-host; add on a suspended site 409 | verified live (42-43, `gaps-17`, `gaps-18`, `gaps-30`, `gaps-31`, `gaps-33`) |
 | Cloudflare-proxied (orange cloud) records | **NOT LIVE**: behaviour derived from the routing rule (every answer must be our address); no real Cloudflare zone was used |

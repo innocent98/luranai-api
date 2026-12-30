@@ -1,0 +1,13 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/jobs/<job id>/events"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "stream": "retry: 3000\n\nevent: version_saved\ndata: {\"type\":\"version_saved\",\"version_id\":\"<version id>\",\"number\":1}\n\nevent: done\ndata: {\"type\":\"done\"}\n\n"
+    }
+  },
+  "note": "The job's Redis stream was deleted (as after its 24 hours), then the stream opened: a succeeded job. Scripted model (no real model call). "
+}

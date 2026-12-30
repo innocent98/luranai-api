@@ -1,0 +1,45 @@
+{
+  "scenario": "publish-ok-with-quality-check",
+  "note": "Stand-in QA worker that passes.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/4ef862ca-78b6-4dcf-a6a8-d637b6b5414d/publish",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "data": {
+        "id": "4ef862ca-78b6-4dcf-a6a8-d637b6b5414d",
+        "name": "Mama Nkechi Kitchen",
+        "slug": "mama-nkechi-kitchen",
+        "status": "published",
+        "blueprint": null,
+        "draft_version_id": "80bdd147-790e-43ac-b3be-b53e78326361",
+        "draft_version_no": 2,
+        "published_version_id": "80bdd147-790e-43ac-b3be-b53e78326361",
+        "published_version_no": 2,
+        "has_unpublished_changes": false,
+        "public_url": "https://mama-nkechi-kitchen.sites.example.test",
+        "published_at": "2026-12-30T12:47:27.694615+01:00",
+        "plan_lapse": null,
+        "suspended_at": null,
+        "suspended_reason": null,
+        "created_at": "2026-12-30T12:47:27.150240+01:00",
+        "updated_at": "2026-12-30T12:47:27.150240+01:00"
+      },
+      "quality_check": {
+        "status": "passed",
+        "errors": 0,
+        "warnings": 0,
+        "findings": [],
+        "not_verified": []
+      }
+    }
+  }
+}

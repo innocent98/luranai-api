@@ -1,0 +1,65 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/jobs/<job id>/status"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "status_body": {
+        "data": {
+          "id": "<job id>",
+          "kind": "generate",
+          "status": "failed",
+          "site_id": "<uuid>",
+          "thread_id": "<uuid>",
+          "result_version_id": null,
+          "result_version_no": null,
+          "error": {
+            "code": "model_error",
+            "message": "The website writer had a problem. Please try again in a few minutes."
+          },
+          "duration_ms": 10,
+          "pictures": null,
+          "poll_after_ms": null,
+          "created_at": "2026-12-30T12:49:18.219308+01:00",
+          "started_at": "2026-12-30T12:49:19.084894+01:00",
+          "finished_at": "2026-12-30T12:49:19.095629+01:00"
+        }
+      },
+      "events": [
+        {
+          "id": "<stream id>",
+          "event": "design_direction",
+          "data": {
+            "type": "design_direction",
+            "palette": [
+              "#fbf8f3",
+              "#1e2a28",
+              "#1f6f5c",
+              "#d98a3d"
+            ],
+            "fonts": [
+              "Inter",
+              "Lora"
+            ],
+            "pages": [
+              "/"
+            ],
+            "tone": "clear and friendly"
+          }
+        },
+        {
+          "id": "<stream id>",
+          "event": "error",
+          "data": {
+            "type": "error",
+            "code": "model_error",
+            "message": "The website writer had a problem. Please try again in a few minutes."
+          }
+        }
+      ]
+    }
+  },
+  "note": "Scripted model (no real model call). Both reads of one failed build (worker outcome `failed`): the polled body and the event stream."
+}

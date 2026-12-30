@@ -327,23 +327,9 @@ if ONLY_QA:
     print("done (qa only)")
     raise SystemExit
 
-# 1. generation refuses an impersonating business name (no job, no model spend)
+# 1. the site the captures below run against
 site = http.post(API + S, json={"name": "Glow Salon"}, headers=H).json()["data"]
 SID = site["id"]
-brief = json.loads(
-    (ROOT / "tests" / "site_builder" / "fixtures" / "briefs" / "glow-salon.json").read_text()
-)
-brief["business"]["name"] = "PayPal Nigeria Support"
-brief["images"] = []  # the fixture links to a placeholder host the API (rightly) refuses
-record(
-    "generate-brand-refused",
-    "POST",
-    f"{S}/{SID}/generate",
-    **h,
-    body={"brief": brief},
-    headers={"Idempotency-Key": "capture-brand-0001"},
-    note="The brief's business name is the only thing changed.",
-)
 
 # 2. the address check uses the same fuzzy matcher
 record("slug-check-lookalike", "GET", f"{S}/slug-check?slug=paypa1-login", **h)

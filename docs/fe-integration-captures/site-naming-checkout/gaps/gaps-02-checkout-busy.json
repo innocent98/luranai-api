@@ -1,0 +1,23 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/public/sites/mama-tolu.sites.test/checkout",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>",
+      "X-Luran-Client-Ip": "<visitor ip>"
+    }
+  },
+  "response": {
+    "status": 429,
+    "body": {
+      "error": {
+        "code": "checkout_busy",
+        "message": "You already have unpaid orders open. Finish paying for one, or try again in about ten minutes."
+      }
+    },
+    "headers": {
+      "retry-after": "600"
+    }
+  },
+  "note": "Paystack is a mock. The per-visitor cap of unpaid orders was lowered to 1 for this capture."
+}

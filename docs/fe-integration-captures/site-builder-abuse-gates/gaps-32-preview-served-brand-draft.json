@@ -1,0 +1,39 @@
+{
+  "scenario": "preview-served-brand-draft",
+  "note": "What the renderer gets for a draft renamed to pose as a brand. Renderer key omitted.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public/sites/41df80fb-98a3-41c6-a42e-fc9b29abcf8a/versions/bdbfe31c-79ba-4312-acd7-80947163cc6d",
+    "headers": {}
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json"
+    },
+    "body": {
+      "state": "suspended",
+      "siteId": "41df80fb-98a3-41c6-a42e-fc9b29abcf8a",
+      "versionId": "bdbfe31c-79ba-4312-acd7-80947163cc6d",
+      "etag": "\"v-bdbfe31c-14642e04d88e\"",
+      "schemaVersion": 1,
+      "host": "jollof-house.sites.example.test",
+      "primaryHost": "jollof-house.sites.example.test",
+      "publishedAt": null,
+      "suspended": true,
+      "suspension": {
+        "reason": "abuse",
+        "since": "2026-12-30T11:50:27Z"
+      },
+      "plan": {
+        "poweredByRequired": false
+      },
+      "spec": null,
+      "bundle": null,
+      "partsHash": null,
+      "widget": null,
+      "bound": null
+    }
+  }
+}

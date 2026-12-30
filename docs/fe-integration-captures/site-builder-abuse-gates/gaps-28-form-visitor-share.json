@@ -1,0 +1,31 @@
+{
+  "scenario": "form-visitor-share",
+  "note": "One visitor's share of the form's day lowered to 2 (default: 10% of 200). Renderer headers omitted.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/public/sites/b6f8b96f-0710-4b0b-a44d-ff8065b1a5e0/collections/enquiry/entries",
+    "headers": {},
+    "body": {
+      "fields": {
+        "name": "Ada",
+        "message": "Do you do weddings?"
+      }
+    }
+  },
+  "response": {
+    "status": 429,
+    "headers": {
+      "retry-after": "300",
+      "content-type": "application/json"
+    },
+    "body": {
+      "error": {
+        "code": "rate_limited",
+        "message": "Too many submissions. Try again in a few minutes.",
+        "details": {
+          "retryAfterSeconds": 300
+        }
+      }
+    }
+  }
+}

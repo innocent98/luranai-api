@@ -1,0 +1,38 @@
+{
+  "scenario": "job-worker-lost",
+  "note": "The job's start was set back in the database, then the reaper was run.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/d0e6770e-77e7-4787-acc3-c2ddc77a9c9e/jobs/819ba831-164c-4cd2-9088-8ca6d81bbb70",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "data": {
+        "id": "819ba831-164c-4cd2-9088-8ca6d81bbb70",
+        "kind": "generate",
+        "status": "failed",
+        "site_id": "d0e6770e-77e7-4787-acc3-c2ddc77a9c9e",
+        "blueprint": "auto",
+        "notices": [],
+        "result_version_id": null,
+        "result_version_no": null,
+        "error": {
+          "code": "worker_lost",
+          "message": "Generation was interrupted. Please try again."
+        },
+        "duration_ms": null,
+        "poll_after_ms": null,
+        "created_at": "2026-12-30T12:47:18.540339+01:00",
+        "started_at": "2026-12-30T12:24:39.167855+01:00",
+        "finished_at": "2026-12-30T12:47:19.169104+01:00"
+      }
+    }
+  }
+}

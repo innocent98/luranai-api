@@ -1,0 +1,110 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/jobs/<job id>/status"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "status_body": {
+        "data": {
+          "id": "<job id>",
+          "kind": "edit",
+          "status": "succeeded",
+          "site_id": "<uuid>",
+          "thread_id": "<uuid>",
+          "result_version_id": "<uuid>",
+          "result_version_no": 2,
+          "error": null,
+          "duration_ms": 54,
+          "pictures": {
+            "stock": [],
+            "failed": [],
+            "notice": false,
+            "reason": "disabled",
+            "samples": [],
+            "targets": [
+              "work-two",
+              "work-three",
+              "work-four"
+            ],
+            "unfilled": [
+              {
+                "why": "AI pictures are switched off",
+                "slot": "work-two"
+              },
+              {
+                "why": "AI pictures are switched off",
+                "slot": "work-three"
+              },
+              {
+                "why": "AI pictures are switched off",
+                "slot": "work-four"
+              }
+            ],
+            "generated": [],
+            "not_tried": 0,
+            "stock_available": true,
+            "left_empty_for_people": []
+          },
+          "poll_after_ms": null,
+          "created_at": "2026-12-30T12:47:48.264467+01:00",
+          "started_at": "2026-12-30T12:47:48.681782+01:00",
+          "finished_at": "2026-12-30T12:47:48.735888+01:00"
+        }
+      },
+      "events": [
+        {
+          "id": "<stream id>",
+          "event": "message_delta",
+          "data": {
+            "type": "message_delta",
+            "text": "Added it.\n\n"
+          }
+        },
+        {
+          "id": "<stream id>",
+          "event": "message_delta",
+          "data": {
+            "type": "message_delta",
+            "text": "Still empty: work two, work three and work four (AI pictures are switched off); they show designed artwork until a picture is added.\n\n"
+          }
+        },
+        {
+          "id": "<stream id>",
+          "event": "message_delta",
+          "data": {
+            "type": "message_delta",
+            "text": "I put your picture in the work one."
+          }
+        },
+        {
+          "id": "<stream id>",
+          "event": "version_saved",
+          "data": {
+            "type": "version_saved",
+            "version_id": "<uuid>",
+            "number": 2
+          }
+        },
+        {
+          "id": "<stream id>",
+          "event": "credits",
+          "data": {
+            "type": "credits",
+            "spent": 35,
+            "remaining": null
+          }
+        },
+        {
+          "id": "<stream id>",
+          "event": "done",
+          "data": {
+            "type": "done"
+          }
+        }
+      ]
+    }
+  },
+  "note": "Scripted model (no real model call). Cloudinary is a fake; AI pictures are switched off in this run. The model tied the attached picture to a space."
+}

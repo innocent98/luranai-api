@@ -1,0 +1,31 @@
+{
+  "scenario": "slug-check-lookalike-today",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/slug-check?slug=paypa1-login",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "data": {
+        "slug": "paypa1-login",
+        "available": false,
+        "reason": "unavailable",
+        "brand_word": "paypa1",
+        "message": "This address contains \"paypa1\", which can be confused with a well-known name, so it cannot be used. Your business name is not affected: choose an address without that word.",
+        "suggestions": [
+          "login-2",
+          "login-3",
+          "login-4"
+        ]
+      }
+    }
+  }
+}

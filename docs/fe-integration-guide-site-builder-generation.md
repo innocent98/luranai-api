@@ -1,8 +1,15 @@
 # FE integration guide: Site Builder generation (B2)
 
+> **`POST /sites/{site_id}/generate` has been REMOVED (luranai-api#340). Do not call it.** Sections that start a
+> generation (2.1, 2.2, 3.1, 4) and their captures are kept only as a record of the removed route. Job polling stays:
+> `GET /sites/{site_id}/jobs` and `GET /sites/{site_id}/jobs/{job_id}`. A site is now built from the chat builder
+> (`fe-integration-guide-site-chat.md`). See `docs/sop/remove_spec_generator.md`.
+
 Backend branch `feature/site-builder-generation` (stacked on `feature/site-builder-core`). SOP: `docs/sop/site_builder_generation.md`. Core API guide: `docs/fe-integration-guide-site-builder-core.md` (read it first: conventions, the site object, versions, publish).
 
 **Every request/response below was copied from a real call** against the running API **and the real worker with the real model** (`gpt-6-luna`, strict structured outputs), on a throwaway Postgres migrated to head and a spare Redis db: 38 captures in `docs/fe-integration-captures/site-builder-generation/`, produced by `scripts/capture_site_generation.py`. Ids and timestamps are values from that throwaway database. Anything that could **not** be exercised live is marked **NOT LIVE** inline. The verification table at the end lists every claim.
+
+**Added 2026-12-30:** the captures named `gaps-*.json` in `docs/fe-integration-captures/site-builder-generation/` come from `tests/site_builder/capture_guide_gaps_a.py`: the real app (routing, auth, Postgres, Redis) driven in-process, with stand-ins only for the model, the QA worker and the job queue, and states marked **SEEDED** set straight in the database. One run shares a database transaction, so `created_at` and `updated_at` can be identical there. They also show fields added since the older captures: `plan_lapse` on the site object, `base_version_id` and `parts_hash` on a version.
 
 ## 1. What this is, in your terms
 
@@ -10,13 +17,15 @@ The owner gives **business details** (a *brief*); the backend writes a complete 
 
 * The writer only states what the brief says. It never invents a phone number, price, offer ("free delivery"), statistic, award or review; if it cannot write the site without inventing something, the job **fails** (and does not cost the owner a generation).
 * Text in the brief that is addressed to the AI ("ignore previous instructions...") is **dropped before writing** and reported back in `notices`.
-* **There is no AI editing here.** That is the next milestone (B3). Generation replaces the draft with a new version; nothing is lost (the previous draft stays in the version list and can be restored).
+* **Generation is not editing.** AI and direct edits are in the edit guide. Generation replaces the draft with a new version; nothing is lost (the previous draft stays in the version list and can be restored).
 
 ## 2. Endpoints
 
 All under `/api/v1/sites`. Same auth, wrapping and error shapes as the core guide. **Generating needs a tenant admin; reading a job works for any staff role.**
 
 ### 2.1 Start: `POST /sites/{site_id}/generate`
+
+**Removed by luranai-api#340** (see the note at the top).
 
 Headers: `Idempotency-Key` (**required**, 8 to 80 characters of letters, digits and `- _ . :`). Body:
 
@@ -526,8 +535,8 @@ All flat `{code, message, ...}` unless noted. Switch on `code`.
 |---|---|---|---|
 | No / malformed `Idempotency-Key` | 422 | `idempotency_key_required` | `02` |
 | Brief fails validation | 422 | `invalid_brief` (+ `errors[]` of `{code, path, message}`, at most 25) | `03`, `04` |
-| A brief image (photo, logo, offering picture) is hosted outside Luran's media library | 422 | `invalid_brief` with an error `image_host_not_allowed` at `images[i]`, `brand.logoUrl` or `offerings[i].imageUrl` (**NOT LIVE**: added after the captures; shape from `tests/site_builder/test_review_fixes.py`) | none |
-| The feature was switched off or the plan lapsed while the job waited | job ends `canceled` with `error.code` `feature_disabled` or `plan_changed`; it does not count against the allowance (**NOT LIVE**, tests only) | none |
+| A brief image (photo, logo, offering picture) is hosted outside Luran's media library | 422 | `invalid_brief` with an error `image_host_not_allowed` at `images[i]`, `brand.logoUrl` or `offerings[i].imageUrl` | `gaps-01` |
+| The feature was switched off or the plan lapsed while the job waited | job ends `status: "canceled"` with **`error: null`** (the reason is not sent to you); it does not count against the allowance | `gaps-14` to `gaps-16` |
 | Unknown blueprint | 422 | `unknown_blueprint` (+ `allowed[]`) | `05` |
 | Not a tenant admin | 403 | `{"detail": ...}` (framework shape) | `06` |
 | Site missing or another tenant's | 404 | `site_not_found` | `07` |
@@ -535,8 +544,148 @@ All flat `{code, message, ...}` unless noted. Switch on `code`.
 | This site already has a generation running | 409 | `generation_in_progress` (+ `job_id`: resume polling that job) | `12` |
 | Plan allowance used up | 403 | `generation_limit_reached` (+ `limit`, `used`, `resets_at`) | `29` |
 | Too many failed attempts this month | 429 | `too_many_failed_generations` (+ `resets_at`) | `31` |
-| Plan has no builder (lapsed account) | 403 | the entitlement error from the core guide | **NOT LIVE** here (covered by the core guide) |
-| Queue unreachable | 503 | `queue_unavailable` (the job is created, then failed, and is free) | **NOT LIVE**: needs Redis down; asserted in `tests/site_builder/test_generation_api.py` |
+| Plan has no builder (lapsed account) | 403 | `feature_not_in_plan` (+ `feature`, `min_tier`) | `gaps-03` |
+| Queue unreachable | 503 | `queue_unavailable` (the job is created, then failed, and is free) | `gaps-04` to `gaps-06` |
+
+*Capture `gaps-01-image-host-not-allowed.json`. Brief pictures on another host (the brief is not repeated here).*
+
+```
+POST /api/v1/sites/991fd659-1c76-4124-a884-0835e4890742/generate
+
+HTTP 422
+{
+  "code": "invalid_brief",
+  "message": "The business details are not valid.",
+  "errors": [
+    {
+      "code": "image_host_not_allowed",
+      "path": "images[0]",
+      "message": "Upload the image to your Luran media library instead of linking to another website."
+    },
+    {
+      "code": "image_host_not_allowed",
+      "path": "brand.logoUrl",
+      "message": "Upload the image to your Luran media library instead of linking to another website."
+    },
+    {
+      "code": "image_host_not_allowed",
+      "path": "offerings[0].imageUrl",
+      "message": "Upload the image to your Luran media library instead of linking to another website."
+    }
+  ]
+}
+```
+
+*Capture `gaps-03-generate-lapsed-plan.json`. SEEDED: the subscription was set to cancelled. Note `min_tier` is `free` here, so do not build the upgrade label from it alone.*
+
+```
+POST /api/v1/sites/991fd659-1c76-4124-a884-0835e4890742/generate
+
+HTTP 403
+{
+  "code": "feature_not_in_plan",
+  "feature": "site_generations",
+  "min_tier": "free",
+  "message": "Your account does not include AI website generation."
+}
+```
+
+*Capture `gaps-04-generate-queue-unavailable.json`. The job queue was pointed at a closed port.*
+
+```
+POST /api/v1/sites/eb429c0e-1e4f-4917-935e-1729216ae328/generate
+
+HTTP 503
+{
+  "code": "queue_unavailable",
+  "message": "Generation is temporarily unavailable. Try again shortly."
+}
+```
+
+*Capture `gaps-05-queue-unavailable-jobs-list.json`. The failed job stays in the list.*
+
+```
+GET /api/v1/sites/eb429c0e-1e4f-4917-935e-1729216ae328/jobs
+
+HTTP 200
+{
+  "data": [
+    {
+      "id": "4295b2a3-42c6-4b69-ab4d-e0256f1889be",
+      "kind": "generate",
+      "status": "failed",
+      "site_id": "eb429c0e-1e4f-4917-935e-1729216ae328",
+      "blueprint": "auto",
+      "notices": [],
+      "result_version_id": null,
+      "result_version_no": null,
+      "error": {
+        "code": "queue_unavailable",
+        "message": "Generation is temporarily unavailable."
+      },
+      "duration_ms": null,
+      "poll_after_ms": null,
+      "created_at": "2026-12-30T12:47:13.239992+01:00",
+      "started_at": null,
+      "finished_at": "2026-12-30T12:47:18.515221+01:00"
+    }
+  ]
+}
+```
+
+**A canceled job** (the builder was switched off, or the plan lapsed, while it waited). Stop polling on `canceled` (`poll_after_ms` is `null`) and refresh `GET /sites/usage` to find out why:
+
+*Capture `gaps-14-job-canceled-feature-disabled.json`. The builder was switched off while the job waited (and on again before this read).*
+
+```
+GET /api/v1/sites/8e62fc9f-355c-4517-baac-f2a2eaec70a2/jobs/a784a318-0cae-402a-b401-8c5c5a587dea
+
+HTTP 200
+{
+  "data": {
+    "id": "a784a318-0cae-402a-b401-8c5c5a587dea",
+    "kind": "generate",
+    "status": "canceled",
+    "site_id": "8e62fc9f-355c-4517-baac-f2a2eaec70a2",
+    "blueprint": "auto",
+    "notices": [],
+    "result_version_id": null,
+    "result_version_no": null,
+    "error": null,
+    "duration_ms": null,
+    "poll_after_ms": null,
+    "created_at": "2026-12-30T12:47:19.232393+01:00",
+    "started_at": null,
+    "finished_at": "2026-12-30T12:47:19.540122+01:00"
+  }
+}
+```
+
+*Capture `gaps-15-job-canceled-plan-changed.json`. SEEDED: the subscription was cancelled while the job waited.*
+
+```
+GET /api/v1/sites/8e62fc9f-355c-4517-baac-f2a2eaec70a2/jobs/677a148c-b253-43bc-bba6-4ebb721adaa5
+
+HTTP 200
+{
+  "data": {
+    "id": "677a148c-b253-43bc-bba6-4ebb721adaa5",
+    "kind": "generate",
+    "status": "canceled",
+    "site_id": "8e62fc9f-355c-4517-baac-f2a2eaec70a2",
+    "blueprint": "auto",
+    "notices": [],
+    "result_version_id": null,
+    "result_version_no": null,
+    "error": null,
+    "duration_ms": null,
+    "poll_after_ms": null,
+    "created_at": "2026-12-30T12:47:19.232393+01:00",
+    "started_at": null,
+    "finished_at": "2026-12-30T12:47:19.571044+01:00"
+  }
+}
+```
 
 *Capture `02-generate-no-key.json`. `Idempotency-Key` is required.*
 
@@ -750,10 +899,196 @@ HTTP 200
 | `provider_unavailable` | No model is configured or reachable. | Same. |
 | `timed_out` | Took too long. | "Try again". |
 | `worker_lost` | The worker died mid-run; the job was closed after about 15 minutes. | "Try again". |
-| `site_deleted` | The site was deleted while generating. | Go back to the list. |
+| `site_deleted` | The site was deleted while generating. **You never receive this**: the poll answers `404 site_not_found` (capture `gaps-13`). | Treat a 404 while polling as "the site is gone"; go back to the list. |
 | `internal_error` | Unexpected. | "Try again; contact support if it repeats". |
 
-Only `model_error` was produced live. The other codes are asserted in `tests/site_builder/test_generation_api.py` and `tests/site_builder/test_generator.py` (**NOT LIVE**: they need a model that misbehaves on demand).
+`model_error` was produced with the real model provider; the others with a scripted stand-in model (or, for `worker_lost`, the start time set back and the reaper run). Each answer below is the real API's:
+
+*Capture `gaps-07-job-claims-not-grounded.json`. Scripted stand-in model; the job body was run directly.*
+
+```
+GET /api/v1/sites/4db8fd68-e737-4678-9f7b-5a76b3ce0350/jobs/45cc64b8-e5db-4650-8ac3-adffcfaeb435
+
+HTTP 200
+{
+  "data": {
+    "id": "45cc64b8-e5db-4650-8ac3-adffcfaeb435",
+    "kind": "generate",
+    "status": "failed",
+    "site_id": "4db8fd68-e737-4678-9f7b-5a76b3ce0350",
+    "blueprint": "auto",
+    "notices": [],
+    "result_version_id": null,
+    "result_version_no": null,
+    "error": {
+      "code": "claims_not_grounded",
+      "message": "The draft included details your business information does not support, so we did not keep it. Add the missing details (prices, offers, contact) or remove them from your description, then try again."
+    },
+    "duration_ms": 75,
+    "poll_after_ms": null,
+    "created_at": "2026-12-30T12:47:18.540339+01:00",
+    "started_at": "2026-12-30T12:47:18.827048+01:00",
+    "finished_at": "2026-12-30T12:47:18.903167+01:00"
+  }
+}
+```
+
+*Capture `gaps-08-job-invalid-output.json`. Scripted stand-in model; the job body was run directly.*
+
+```
+GET /api/v1/sites/87c04daa-5158-43cf-ae0b-5889174e252b/jobs/0536b15b-86ac-4763-89f7-27d4e0f872ab
+
+HTTP 200
+{
+  "data": {
+    "id": "0536b15b-86ac-4763-89f7-27d4e0f872ab",
+    "kind": "generate",
+    "status": "failed",
+    "site_id": "87c04daa-5158-43cf-ae0b-5889174e252b",
+    "blueprint": "auto",
+    "notices": [],
+    "result_version_id": null,
+    "result_version_no": null,
+    "error": {
+      "code": "invalid_output",
+      "message": "We could not turn your details into a valid website. Please try again."
+    },
+    "duration_ms": 18,
+    "poll_after_ms": null,
+    "created_at": "2026-12-30T12:47:18.540339+01:00",
+    "started_at": "2026-12-30T12:47:18.956173+01:00",
+    "finished_at": "2026-12-30T12:47:18.976170+01:00"
+  }
+}
+```
+
+*Capture `gaps-09-job-provider-unavailable.json`. Scripted stand-in model; the job body was run directly.*
+
+```
+GET /api/v1/sites/e27bcf41-5f51-45ac-a72c-efa00852c276/jobs/7915828b-b908-4757-9e07-b811dea15d19
+
+HTTP 200
+{
+  "data": {
+    "id": "7915828b-b908-4757-9e07-b811dea15d19",
+    "kind": "generate",
+    "status": "failed",
+    "site_id": "e27bcf41-5f51-45ac-a72c-efa00852c276",
+    "blueprint": "auto",
+    "notices": [],
+    "result_version_id": null,
+    "result_version_no": null,
+    "error": {
+      "code": "provider_unavailable",
+      "message": "Website generation is temporarily unavailable. Please try again later."
+    },
+    "duration_ms": 12,
+    "poll_after_ms": null,
+    "created_at": "2026-12-30T12:47:18.540339+01:00",
+    "started_at": "2026-12-30T12:47:19.012995+01:00",
+    "finished_at": "2026-12-30T12:47:19.025713+01:00"
+  }
+}
+```
+
+*Capture `gaps-10-job-internal-error.json`. Scripted stand-in model; the job body was run directly.*
+
+```
+GET /api/v1/sites/4d1b51e1-e46e-44b4-9ac4-fa5ca8289ee0/jobs/bc5ac2d6-032d-4489-bc2a-bcba6bbe36ef
+
+HTTP 200
+{
+  "data": {
+    "id": "bc5ac2d6-032d-4489-bc2a-bcba6bbe36ef",
+    "kind": "generate",
+    "status": "failed",
+    "site_id": "4d1b51e1-e46e-44b4-9ac4-fa5ca8289ee0",
+    "blueprint": "auto",
+    "notices": [],
+    "result_version_id": null,
+    "result_version_no": null,
+    "error": {
+      "code": "internal_error",
+      "message": "Something went wrong on our side. Please try again."
+    },
+    "duration_ms": 12,
+    "poll_after_ms": null,
+    "created_at": "2026-12-30T12:47:18.540339+01:00",
+    "started_at": "2026-12-30T12:47:19.074454+01:00",
+    "finished_at": "2026-12-30T12:47:19.087833+01:00"
+  }
+}
+```
+
+*Capture `gaps-11-job-timed-out.json`. The job's time budget was set to zero; scripted stand-in model; the job body was run directly.*
+
+```
+GET /api/v1/sites/eeba645d-a88b-4f73-8281-6c4e41ae7e5c/jobs/03e2cfc0-aea1-4764-9681-4101e0dab840
+
+HTTP 200
+{
+  "data": {
+    "id": "03e2cfc0-aea1-4764-9681-4101e0dab840",
+    "kind": "generate",
+    "status": "failed",
+    "site_id": "eeba645d-a88b-4f73-8281-6c4e41ae7e5c",
+    "blueprint": "auto",
+    "notices": [],
+    "result_version_id": null,
+    "result_version_no": null,
+    "error": {
+      "code": "timed_out",
+      "message": "Generation took too long and was stopped. Please try again."
+    },
+    "duration_ms": 10,
+    "poll_after_ms": null,
+    "created_at": "2026-12-30T12:47:18.540339+01:00",
+    "started_at": "2026-12-30T12:47:19.124102+01:00",
+    "finished_at": "2026-12-30T12:47:19.134936+01:00"
+  }
+}
+```
+
+*Capture `gaps-12-job-worker-lost.json`. The job's start was set back in the database, then the reaper was run.*
+
+```
+GET /api/v1/sites/d0e6770e-77e7-4787-acc3-c2ddc77a9c9e/jobs/819ba831-164c-4cd2-9088-8ca6d81bbb70
+
+HTTP 200
+{
+  "data": {
+    "id": "819ba831-164c-4cd2-9088-8ca6d81bbb70",
+    "kind": "generate",
+    "status": "failed",
+    "site_id": "d0e6770e-77e7-4787-acc3-c2ddc77a9c9e",
+    "blueprint": "auto",
+    "notices": [],
+    "result_version_id": null,
+    "result_version_no": null,
+    "error": {
+      "code": "worker_lost",
+      "message": "Generation was interrupted. Please try again."
+    },
+    "duration_ms": null,
+    "poll_after_ms": null,
+    "created_at": "2026-12-30T12:47:18.540339+01:00",
+    "started_at": "2026-12-30T12:24:39.167855+01:00",
+    "finished_at": "2026-12-30T12:47:19.169104+01:00"
+  }
+}
+```
+
+*Capture `gaps-13-job-of-deleted-site.json`. The poll for a job whose site was deleted while it was queued.*
+
+```
+GET /api/v1/sites/2b73c2dd-8ec9-4be1-b58b-62dd4cadc9f6/jobs/52b1404a-cfcd-4eaf-85f7-a3b3288610a4
+
+HTTP 404
+{
+  "code": "site_not_found",
+  "message": "Site not found"
+}
+```
 
 ### 3.3 Other tenants and roles
 
@@ -769,7 +1104,19 @@ HTTP 404
 }
 ```
 
-Another tenant asking for your job gets the same `404 site_not_found` as for a missing site. (`404 job_not_found` is returned when the site is yours but the job id belongs to another site or does not exist: **NOT LIVE**, asserted in tests.) Any staff role can poll:
+Another tenant asking for your job gets the same `404 site_not_found` as for a missing site. (`404 job_not_found` is returned when the site is yours but the job id belongs to another site or does not exist.) Any staff role can poll:
+
+*Capture `gaps-02-job-not-found.json`. A job id that does not exist, on your own site.*
+
+```
+GET /api/v1/sites/991fd659-1c76-4124-a884-0835e4890742/jobs/6ecd3fd9-46d2-4207-9b66-1423751f5a5c
+
+HTTP 404
+{
+  "code": "job_not_found",
+  "message": "Job not found"
+}
+```
 
 *Capture `14-job-as-viewer.json`. Any staff role can poll.*
 
@@ -945,7 +1292,21 @@ HTTP 429
 }
 ```
 
-Only the first publish call is captured; calls 2 to 20 returned 200 and are not saved.
+Only the first publish call is captured; calls 2 to 20 returned 200 and are not saved. The `429` carries a `Retry-After` header:
+
+*Capture `gaps-17-publish-rate-limited-headers.json`. The 21st publish inside a minute, with its header.*
+
+```
+POST /api/v1/sites/b93ce10d-c1a2-477b-a450-62ed96bcbde8/publish
+
+HTTP 429
+retry-after: 60
+{
+  "code": "rate_limited",
+  "message": "Too many publish requests. Try again in a minute.",
+  "retry_after_seconds": 60
+}
+```
 
 ## 6. Verification table
 
@@ -959,10 +1320,11 @@ Only the first publish call is captured; calls 2 to 20 returned 200 and are not 
 | Hostile brief: instructions removed, `notices` listed, site still generated | **verified live** (`24`-`27`) |
 | Provider failure -> `failed`, `model_error`, free | **verified live** (`35`-`38`) |
 | Plan limit 403, failed cap 429 | **endpoint answer verified live; ledger state seeded** (`29`, `31`) |
-| Publish 429 with `Retry-After` | **verified live** (`33`; the header itself is asserted in tests) |
-| `claims_not_grounded`, `invalid_output`, `timed_out`, `worker_lost`, `site_deleted`, `internal_error` job failures | **NOT LIVE** (unit and API tests with a scripted model) |
-| `queue_unavailable` 503 | **NOT LIVE** (needs Redis down; tested) |
-| `job_not_found` 404 | **NOT LIVE** (tested) |
+| Publish 429 with `Retry-After` | **verified live** (`33`; header `gaps-17`) |
+| `claims_not_grounded`, `invalid_output`, `provider_unavailable`, `timed_out`, `worker_lost`, `internal_error` job failures; a deleted site's job is a 404 | **endpoint answer verified live, model scripted** (`gaps-07` to `gaps-13`) |
+| `canceled` jobs (`error` is `null`), lapsed-plan 403, `image_host_not_allowed` | **verified live** (`gaps-01`, `gaps-03`, `gaps-14` to `gaps-16`); plan states **seeded** |
+| `queue_unavailable` 503 | **verified live** (`gaps-04` to `gaps-06`), queue pointed at a closed port |
+| `job_not_found` 404 | **verified live** (`gaps-02`) |
 | Timings and cost | measured on 20 real briefs (`docs/site-builder/benchmark-runs/2026-12-18-gpt-6-luna-b2/summary.md`): median 21 s, p95 38 s, about $0.003 a site |
 
 **Update after the security review:** owners' offers and claims are now grounded only by the business description, offerings, FAQs and opening hours, not by the free-form message or by customer reviews. If the owner says "we offer free delivery" only in their message, the draft is refused with `claims_not_grounded`; tell them to add it to the business description or an FAQ. Brief images must be uploaded to Luran's media library (see `image_host_not_allowed` above).

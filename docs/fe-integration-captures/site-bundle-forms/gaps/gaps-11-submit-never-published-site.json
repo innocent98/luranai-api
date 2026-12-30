@@ -1,0 +1,15 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/public/sites/<site id>/collections/enquiry/entries"
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "error": {
+        "code": "site_not_found",
+        "message": "No site is mapped to this host."
+      }
+    }
+  }
+}

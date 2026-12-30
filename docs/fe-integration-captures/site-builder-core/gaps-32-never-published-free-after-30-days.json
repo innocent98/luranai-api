@@ -1,0 +1,24 @@
+{
+  "scenario": "never-published-free-after-30-days",
+  "note": "Captured with the hold's expiry set back in the database.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/slug-check?slug=never-live-shop",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "data": {
+        "slug": "never-live-shop",
+        "available": true,
+        "reason": null
+      }
+    }
+  }
+}

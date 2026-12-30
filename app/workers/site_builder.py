@@ -8,7 +8,6 @@ or stop on its own. The main worker never reads this queue.
 from __future__ import annotations
 
 import asyncio
-from uuid import UUID
 
 from arq.connections import RedisSettings
 from arq import Retry
@@ -21,27 +20,12 @@ from app.db.session import SessionLocal
 from app.site_builder import jobs, lapse, revalidate
 
 
-def _run_generation_sync(job_id: str) -> str:
-    db = SessionLocal()
-    try:
-        return jobs.run_generation(db, UUID(job_id))
-    finally:
-        db.close()
-
-
 def _reap_sync() -> int:
     db = SessionLocal()
     try:
         return jobs.reap_stalled_jobs(db)
     finally:
         db.close()
-
-
-async def run_site_generation(ctx: dict, job_id: str) -> str:
-    """Run one generation. The model and DB calls are blocking, so they run in a thread."""
-    status = await asyncio.to_thread(_run_generation_sync, job_id)
-    logger.info("site generation {} finished: {}", job_id, status)
-    return status
 
 
 async def run_site_chat_job(ctx: dict, job: dict) -> str:
@@ -182,7 +166,6 @@ async def purge_unsent_chat_pictures(ctx: dict) -> int:
 
 class WorkerSettings:
     functions = [
-        run_site_generation,
         run_site_chat_job,
         func(
             deliver_site_revalidation,

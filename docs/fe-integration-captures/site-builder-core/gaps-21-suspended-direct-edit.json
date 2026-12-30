@@ -1,0 +1,79 @@
+{
+  "scenario": "suspended-direct-edit",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/7543e443-573a-407c-ae81-6ece21085a14/ops",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "base_version_id": "10e21447-e070-48b1-a7b7-7b87dcf887e3",
+      "ops": [
+        {
+          "op": "update_meta",
+          "meta": {
+            "tagline": "Edited while suspended"
+          }
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "data": {
+        "site": {
+          "id": "7543e443-573a-407c-ae81-6ece21085a14",
+          "name": "New Name",
+          "slug": "mama-nkechi-kitchen",
+          "status": "suspended",
+          "blueprint": null,
+          "draft_version_id": "ac67f1cf-544d-4ee3-915b-f8b4fb9cfb21",
+          "draft_version_no": 4,
+          "published_version_id": "c70a0fbe-e425-4273-8749-162b940bd5ca",
+          "published_version_no": 1,
+          "has_unpublished_changes": false,
+          "public_url": null,
+          "published_at": "2026-12-30T12:47:10.322012+01:00",
+          "plan_lapse": null,
+          "suspended_at": "2026-12-30T12:47:10.392958+01:00",
+          "suspended_reason": "Phishing page reported",
+          "created_at": "2026-12-30T12:47:09.733341+01:00",
+          "updated_at": "2026-12-30T12:47:09.733341+01:00"
+        },
+        "version": {
+          "id": "ac67f1cf-544d-4ee3-915b-f8b4fb9cfb21",
+          "version_no": 4,
+          "author_type": "user",
+          "author_user_id": "6635f8b6-ca57-4fcd-8ecd-5c3b02ab4e1b",
+          "source": "direct",
+          "parent_version_id": "10e21447-e070-48b1-a7b7-7b87dcf887e3",
+          "note": null,
+          "summary": "Updated the site details",
+          "schema_version": 1,
+          "spec_bytes": 2642,
+          "base_version_id": null,
+          "parts_hash": null,
+          "is_draft": true,
+          "is_published": false,
+          "created_at": "2026-12-30T12:47:09.733341+01:00"
+        },
+        "can_undo": true,
+        "changed": true,
+        "changes": [
+          {
+            "area": "meta",
+            "action": "updated",
+            "fields": [
+              "tagline"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

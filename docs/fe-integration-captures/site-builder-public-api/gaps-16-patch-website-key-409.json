@@ -1,0 +1,24 @@
+{
+  "scenario": "gaps-16-patch-website-key-409",
+  "note": "",
+  "request": {
+    "method": "PATCH",
+    "path": "/api/v1/api-keys/c29d2369-5b11-4c14-833c-6be2a9a6826e",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    },
+    "body": {
+      "name": "mine"
+    }
+  },
+  "response": {
+    "status": 409,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "detail": "This key belongs to a website and is managed with it."
+    }
+  }
+}

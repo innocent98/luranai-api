@@ -1,95 +1,37 @@
-"""Generation jobs: enqueue on the dedicated queue, run in the worker, report on the ledger row.
+"""Site job rows: how a stalled job is closed, and what a tenant is told about a job.
 
 The tenant-facing lifecycle is the ledger row's `status` (`queued -> running -> succeeded | failed`).
-`run_generation` is the whole job body and is safe to call twice: it only acts on a `queued` job, so
-an arq redelivery after a worker crash cannot spend tokens again (a crashed run is failed by
-`reap_stalled_jobs` instead, which makes it free for the tenant). A job never raises into the
-queue: every outcome, including an unexpected exception, ends on the ledger row.
+The chat engine (`engine/runner.py`) runs the jobs; it shares the row lock, the deadline and the
+failure bookkeeping below, and `reap_stalled_jobs` fails whatever a killed worker left behind.
 """
 
 from __future__ import annotations
 
-import time
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from uuid import UUID
 
-from loguru import logger
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.db.models.site import (
-    Site,
     SiteGenerationJob,
-    SiteJobKind,
     SiteJobStatus,
-    VersionAuthor,
-    VersionSource,
 )
-from app.site_builder import generator as gen
 from app.site_builder import ledger
-from app.site_builder.brief import brief_digest, normalise_brief
 from app.site_builder.cost import CostMeter
-from app.site_builder.errors import SiteError
-from app.site_builder.llm import TASK_GENERATE, choose, get_client
-from app.site_builder.service import SiteService
-from app.services.entitlements import get_entitlements_for_tenant_id
 
-JOB_FUNCTION = "run_site_generation"
 INTERNAL_ERROR = "internal_error"
 WORKER_LOST = "worker_lost"
 SITE_GONE = "site_deleted"
 
 # What the tenant is told for each failure code: no provider names, no stack traces.
 PUBLIC_MESSAGES = {
-    gen.INVALID_OUTPUT: "We could not turn your details into a valid website. Please try again.",
-    gen.CLAIMS_NOT_GROUNDED: (
-        "The draft included details your business information does not support, so we did not "
-        "keep it. Add the missing details (prices, offers, contact) or remove them from your "
-        "description, then try again."
-    ),
-    gen.MODEL_ERROR: "The website writer had a problem. Please try again in a few minutes.",
-    gen.PROVIDER_UNAVAILABLE: "Website generation is temporarily unavailable. Please try again later.",
-    gen.TIMED_OUT: "Generation took too long and was stopped. Please try again.",
     WORKER_LOST: "Generation was interrupted. Please try again.",
     SITE_GONE: "The site was deleted while it was being generated.",
     INTERNAL_ERROR: "Something went wrong on our side. Please try again.",
 }
-
-
-async def enqueue_generation(job_id: UUID) -> None:
-    """Put the job on the dedicated Site Builder queue (never the default worker's queue)."""
-    from arq import create_pool
-    from arq.connections import RedisSettings
-
-    redis = await create_pool(
-        RedisSettings.from_dsn(settings.REDIS_URL),
-        default_queue_name=settings.SITE_BUILDER_QUEUE_NAME,
-    )
-    try:
-        await redis.enqueue_job(
-            JOB_FUNCTION,
-            str(job_id),
-            _queue_name=settings.SITE_BUILDER_QUEUE_NAME,
-            _job_id=f"site-gen-{job_id}",  # arq refuses a second job with the same id
-        )
-    finally:
-        await redis.close()
-
-
-def request_payload(brief: dict, blueprint: str, notices: list[dict] | None = None) -> dict:
-    """What a job remembers about its request (the worker reads the brief back from here).
-    `notices` lists the fields intake scrubbing touched, so the tenant can be told."""
-    return {
-        "brief": brief,
-        "blueprint": blueprint,
-        "brief_digest": brief_digest(brief),
-        # Everything that changes what a generation produces, so a replayed Idempotency-Key with
-        # another blueprint is a conflict, not a silent return of the first job.
-        "request_digest": brief_digest({"brief": brief, "blueprint": blueprint}),
-        "notices": notices or [],
-    }
 
 
 def _finish_failed(
@@ -156,132 +98,6 @@ def _lock_running(db: Session, job_id: UUID) -> SiteGenerationJob | None:
         .execution_options(populate_existing=True)
     ).scalar_one_or_none()
     return job if job is not None and job.status == SiteJobStatus.RUNNING else None
-
-
-def _cancel_if_not_allowed(db: Session, job: SiteGenerationJob) -> str | None:
-    """A job can wait in the queue for a long time. Before spending anything, check again that the
-    feature is still on (the kill switch) and the tenant's plan still allows it: if not, close the
-    job as cancelled (it stops counting against the allowance) instead of leaving it stuck."""
-    code = message = None
-    if not settings.SITE_BUILDER_ENABLED:
-        code, message = "feature_disabled", "Website generation is switched off at the moment."
-    else:
-        entitlements = get_entitlements_for_tenant_id(db, job.tenant_id)
-        if entitlements is None or not entitlements.enabled("site_generations"):
-            code, message = "plan_changed", "Your plan no longer includes website generation."
-    if code is None:
-        return None
-    job.status = SiteJobStatus.CANCELED
-    job.error_code, job.error_message = code, message
-    job.finished_at = datetime.now(UTC)
-    db.commit()
-    logger.warning("site generation job {} cancelled before running: {}", job.id, code)
-    return SiteJobStatus.CANCELED.value
-
-
-def run_generation(db: Session, job_id: UUID) -> str:
-    """Run one queued generation job to a terminal state. Returns the final status value."""
-    job = db.get(SiteGenerationJob, job_id)
-    if job is None or job.kind != SiteJobKind.GENERATE:
-        return "missing"
-    if job.status != SiteJobStatus.QUEUED:
-        return job.status.value  # redelivered or already handled: never spend twice
-    request = job.request or {}
-    refused = _cancel_if_not_allowed(db, job)
-    if refused is not None:
-        return refused
-    ledger.mark_running(db, job)
-    db.commit()
-
-    # The meter lives out here so that tokens already spent are recorded even if the run crashes.
-    meter = CostMeter()
-    choice = choose(TASK_GENERATE)
-    who = {"provider": choice.provider, "model": choice.model}
-    started = time.monotonic()
-    outcome: gen.GenerationOutcome | None = None
-
-    def elapsed() -> float:
-        return time.monotonic() - started
-
-    def close_failed(code: str, message: str | None = None) -> str:
-        locked = _lock_running(db, job_id)
-        if locked is None:
-            _add_spend_to_closed_job(db, job_id, meter)
-        else:
-            _finish_failed(
-                db,
-                locked,
-                meter,
-                code,
-                message or PUBLIC_MESSAGES.get(code, ""),
-                seconds=elapsed(),
-                **who,
-            )
-            db.commit()
-        return db.get(SiteGenerationJob, job_id).status.value
-
-    try:
-        site = db.get(Site, job.site_id) if job.site_id else None
-        if site is None or site.tenant_id != job.tenant_id:
-            return close_failed(SITE_GONE)
-
-        client = get_client(choice.provider)
-        brief = normalise_brief(request.get("brief") or {})
-        outcome = gen.generate_site(
-            brief,
-            client=client,
-            blueprint_id=request.get("blueprint") or "auto",
-            deadline_s=_generation_deadline(),
-            meter=meter,
-        )
-        who = {"provider": outcome.provider, "model": outcome.model}
-        logger.info("site generation job={} metrics={}", job.id, outcome.metrics())
-        if not outcome.ok or outcome.spec is None:
-            code = outcome.code or INTERNAL_ERROR
-            return close_failed(code, PUBLIC_MESSAGES.get(code, outcome.message or ""))
-
-        if _lock_running(db, job_id) is None:
-            # The reaper (or a cancel) already ended this job: its state stands, ours is dropped.
-            logger.warning("site generation job {} finished after it was closed; dropped", job_id)
-            _add_spend_to_closed_job(db, job_id, meter)
-            return db.get(SiteGenerationJob, job_id).status.value
-        try:
-            version = SiteService(db).create_version(
-                job.tenant_id,
-                site.id,
-                outcome.spec,
-                author_type=VersionAuthor.AI,
-                source=VersionSource.GENERATE,
-                author_user_id=job.requested_by_user_id,
-                note="Generated from your business details",
-                summary=f"Generated with the {outcome.blueprint.replace('_', ' ')} blueprint",
-            )
-        except SiteError as exc:
-            # Our own output failed the store's checks (e.g. the site was deleted meanwhile).
-            db.rollback()
-            return close_failed(SITE_GONE if exc.status_code == 404 else gen.INVALID_OUTPUT)
-
-        site.blueprint = outcome.blueprint
-        usage = meter.usage
-        finished = db.get(SiteGenerationJob, job_id)
-        ledger.record_success(
-            db,
-            finished,
-            provider=outcome.provider,
-            model=outcome.model,
-            input_tokens=usage.input_tokens,
-            output_tokens=usage.output_tokens,
-            reasoning_tokens=usage.reasoning_tokens,
-            cost_usd=meter.usd,
-            latency_ms=int(elapsed() * 1000),
-            result_version_id=version.id,
-        )
-        db.commit()
-        return finished.status.value
-    except Exception:  # noqa: BLE001 - the ledger row must always reach a terminal state
-        logger.exception("site generation job {} crashed", job_id)
-        db.rollback()
-        return close_failed(INTERNAL_ERROR)
 
 
 def reap_stalled_jobs(db: Session, now: datetime | None = None) -> int:

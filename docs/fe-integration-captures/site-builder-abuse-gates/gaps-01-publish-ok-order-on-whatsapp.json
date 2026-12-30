@@ -1,0 +1,45 @@
+{
+  "scenario": "publish-ok-order-on-whatsapp",
+  "note": "Business name 'Kuda Kitchen', header button 'Order on WhatsApp'.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/b41e2c3e-09d6-43d5-bc3f-fa4a9f3a2847/publish",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "data": {
+        "id": "b41e2c3e-09d6-43d5-bc3f-fa4a9f3a2847",
+        "name": "My Shop",
+        "slug": "my-shop",
+        "status": "published",
+        "blueprint": null,
+        "draft_version_id": "a53d69c4-bce8-4bb3-9e58-fb57bd5dc14a",
+        "draft_version_no": 1,
+        "published_version_id": "a53d69c4-bce8-4bb3-9e58-fb57bd5dc14a",
+        "published_version_no": 1,
+        "has_unpublished_changes": false,
+        "public_url": "https://my-shop.sites.example.test",
+        "published_at": "2026-12-30T12:47:25.026950+01:00",
+        "plan_lapse": null,
+        "suspended_at": null,
+        "suspended_reason": null,
+        "created_at": "2026-12-30T12:47:24.510337+01:00",
+        "updated_at": "2026-12-30T12:47:24.510337+01:00"
+      },
+      "quality_check": {
+        "status": "not_run",
+        "errors": 0,
+        "warnings": 0,
+        "findings": [],
+        "not_verified": []
+      }
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "scenario": "job-not-found",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/991fd659-1c76-4124-a884-0835e4890742/jobs/6ecd3fd9-46d2-4207-9b66-1423751f5a5c",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "code": "job_not_found",
+      "message": "Job not found"
+    }
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "scenario": "gaps-06-by-host-after-takedown",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public/sites/by-host?host=glow-salon.sites.example.test",
+    "headers": {
+      "X-Renderer-Key": "<renderer-key-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "etag": "\"v-a47a3737-574d363576cf\"",
+      "cache-control": "no-cache",
+      "vary": "X-Renderer-Key, Origin",
+      "content-type": "application/json"
+    },
+    "body": {
+      "state": "suspended",
+      "siteId": "6db18f6c-2fb6-4442-bad7-cb5aa17de38c",
+      "versionId": "a47a3737-8b5a-4a85-875b-d00e689e0f69",
+      "etag": "\"v-a47a3737-574d363576cf\"",
+      "schemaVersion": 1,
+      "host": "glow-salon.sites.example.test",
+      "primaryHost": "glow-salon.sites.example.test",
+      "publishedAt": null,
+      "suspended": true,
+      "suspension": {
+        "reason": "abuse",
+        "since": "2026-12-30T11:48:45Z"
+      },
+      "plan": {
+        "poweredByRequired": false
+      },
+      "spec": null,
+      "bundle": null,
+      "partsHash": null,
+      "widget": null,
+      "bound": null
+    }
+  }
+}

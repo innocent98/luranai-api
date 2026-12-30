@@ -1,0 +1,24 @@
+{
+  "scenario": "gaps-04-by-host-expired-old-address-404",
+  "note": "The old address's `expires_at` set into the past in the database.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public/sites/by-host?host=fresh-cuts.staging-sites.luranai.com",
+    "headers": {
+      "X-Renderer-Key": "<renderer-key-placeholder>"
+    }
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "error": {
+        "code": "site_not_found",
+        "message": "No site is mapped to this host."
+      }
+    }
+  }
+}

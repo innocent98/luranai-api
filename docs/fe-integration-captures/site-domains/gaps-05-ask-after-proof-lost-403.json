@@ -1,0 +1,22 @@
+{
+  "scenario": "gaps-05-ask-after-proof-lost-403",
+  "note": "Same run.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/internal/site-domains/ask?domain=www.example-glow-salon.ng",
+    "headers": {
+      "Authorization": "Bearer <edge-key-placeholder>"
+    }
+  },
+  "response": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "allowed": false
+    }
+  }
+}

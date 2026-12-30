@@ -1,0 +1,24 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/public/sites/mama-tolu.sites.test/checkout",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>",
+      "X-Luran-Client-Ip": "<visitor ip>",
+      "Idempotency-Key": "cart-<uuid>"
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "error": {
+        "code": "checkout_in_progress",
+        "message": "Your payment is still being set up. One moment."
+      }
+    },
+    "headers": {
+      "retry-after": "2"
+    }
+  },
+  "note": "Paystack is a mock. Forced: the first order's payment address was cleared, as while the first call still waits for Paystack."
+}

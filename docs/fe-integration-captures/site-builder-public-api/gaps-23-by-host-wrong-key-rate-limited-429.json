@@ -1,0 +1,25 @@
+{
+  "scenario": "gaps-23-by-host-wrong-key-rate-limited-429",
+  "note": "21st wrong key within a minute from one address (the 20 before answered {401}).",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public/sites/by-host?host=glow-salon.sites.example.test",
+    "headers": {
+      "X-Renderer-Key": "<renderer-key-placeholder>"
+    }
+  },
+  "response": {
+    "status": 429,
+    "headers": {
+      "retry-after": "60",
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "error": {
+        "code": "rate_limited",
+        "message": "Too many failed attempts."
+      }
+    }
+  }
+}

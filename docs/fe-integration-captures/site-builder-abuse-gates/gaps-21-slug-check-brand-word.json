@@ -1,0 +1,31 @@
+{
+  "scenario": "slug-check-brand-word",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/slug-check?slug=the-firs-lodge",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "data": {
+        "slug": "the-firs-lodge",
+        "available": false,
+        "reason": "unavailable",
+        "brand_word": "firs",
+        "message": "This address contains \"firs\", which can be confused with a well-known name, so it cannot be used. Your business name is not affected: choose an address without that word.",
+        "suggestions": [
+          "the-lodge",
+          "the-lodge-2",
+          "the-lodge-3"
+        ]
+      }
+    }
+  }
+}

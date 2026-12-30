@@ -1,0 +1,28 @@
+{
+  "scenario": "edit-busy",
+  "note": "SEEDED: edit jobs were written to the database as running.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/17c8f139-09e3-43d0-a64d-00992fa84324/edit",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>",
+      "Idempotency-Key": "gaps-busy-0001"
+    },
+    "body": {
+      "base_version_id": "f93b74b0-e1ee-4285-8028-2bf08e92933c",
+      "instruction": "make the headline friendlier"
+    }
+  },
+  "response": {
+    "status": 429,
+    "headers": {
+      "retry-after": "5",
+      "content-type": "application/json"
+    },
+    "body": {
+      "code": "edit_busy",
+      "message": "An edit is already being made. Wait for it to finish, then try again.",
+      "retry_after_seconds": 5
+    }
+  }
+}

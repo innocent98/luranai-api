@@ -649,13 +649,6 @@ def _within_scan_limit(
     return out, new_lead
 
 
-def identity_texts_of_brief(brief: dict[str, Any]) -> tuple[dict[str, str | None], set[str]]:
-    """The business name only (a lead text): the description is running copy ("we accept
-    Paystack")."""
-    name = _label((brief.get("business") or {}).get("name"))
-    return {"business name": name}, {"business name"}
-
-
 def message_for(hits: list[BrandHit]) -> str:
     names = sorted({h.brand for h in hits if h.brand not in (UNUSUAL_CHARACTERS, TOO_COMPLEX)})
     if not names and any(h.brand == TOO_COMPLEX for h in hits):

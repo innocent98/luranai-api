@@ -1,0 +1,44 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/jobs/<job id>/status"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "status_body": {
+        "data": {
+          "id": "<job id>",
+          "kind": "generate",
+          "status": "failed",
+          "site_id": "<uuid>",
+          "thread_id": "<uuid>",
+          "result_version_id": null,
+          "result_version_no": null,
+          "error": {
+            "code": "internal_error",
+            "message": "Something went wrong on our side. Please try again."
+          },
+          "duration_ms": 11,
+          "pictures": null,
+          "poll_after_ms": null,
+          "created_at": "2026-12-30T12:49:18.219308+01:00",
+          "started_at": "2026-12-30T12:49:19.301503+01:00",
+          "finished_at": "2026-12-30T12:49:19.312822+01:00"
+        }
+      },
+      "events": [
+        {
+          "id": "<stream id>",
+          "event": "error",
+          "data": {
+            "type": "error",
+            "code": "internal_error",
+            "message": "Something went wrong on our side. Please try again."
+          }
+        }
+      ]
+    }
+  },
+  "note": "Scripted model (no real model call). Both reads of one failed build (worker outcome `failed`): the polled body and the event stream."
+}

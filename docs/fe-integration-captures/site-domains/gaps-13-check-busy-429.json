@@ -1,0 +1,24 @@
+{
+  "scenario": "gaps-13-check-busy-429",
+  "note": "In-flight limit lowered to 1 and the one slot held by the capture script.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/128b23ca-4d70-403a-b409-8a449078988d/domains/4b44b4c1-d18f-4aac-8d77-4ca1b36dde2d/check",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 429,
+    "headers": {
+      "retry-after": "5",
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "check_busy",
+      "message": "Other checks for your domains are still running. Try again in a few seconds.",
+      "retry_after_seconds": 5
+    }
+  }
+}

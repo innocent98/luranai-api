@@ -2,6 +2,8 @@
 
 Every body below is copied from `docs/fe-integration-captures/site-naming-checkout/` (a real run of the app against a scratch Postgres, written by `tests/site_builder/capture_site_naming_checkout.py`). Ids, times and the tenant are throwaway placeholders. What could not be run live is marked **NOT LIVE** inline and in the table at the end.
 
+Bodies from `gaps/` were added on 2026-12-30 by `tests/site_builder/capture_guide_gaps_c_commerce.py` (same stand-ins).
+
 ## 1. A new site is named after the business
 
 **What it is, in the FE's terms.** When the owner starts a project from the chat (`POST /api/v1/projects`), the site's **title** and its **web address** (`<slug>.<sites domain>`) are the owner's **business name** (the company name they registered with), not their request. The request text still becomes the first chat message and the chat thread's title. If the account has no usable business name, the opening words of the request are the title, as before.
@@ -478,6 +480,55 @@ All codes and their messages (also in `docs/sop/site-builder-naming-checkout.md`
 | `idempotency_key_reused` | 422 | Your cart changed. Please try paying again. |
 | `rate_limited` | 429 | Too many attempts. Wait a minute, then try again. |
 
+The four that had not been captured with this wording (`site-naming-checkout/gaps/01` to `04`; Paystack is a mock):
+
+`gaps-01`: **429**, `retry-after: 60`
+
+```json
+{
+  "error": {
+    "code": "rate_limited",
+    "message": "Too many attempts. Wait a minute, then try again.",
+    "details": {
+      "retryAfterSeconds": 60
+    }
+  }
+}
+```
+
+`gaps-02`: **429**, `retry-after: 600`
+
+```json
+{
+  "error": {
+    "code": "checkout_busy",
+    "message": "You already have unpaid orders open. Finish paying for one, or try again in about ten minutes."
+  }
+}
+```
+
+`gaps-03`: **422**
+
+```json
+{
+  "error": {
+    "code": "idempotency_key_reused",
+    "message": "Your cart changed. Please try paying again."
+  }
+}
+```
+
+`gaps-04`: **409**, `retry-after: 2`
+
+```json
+{
+  "error": {
+    "code": "checkout_in_progress",
+    "message": "Your payment is still being set up. One moment."
+  }
+}
+```
+
 **UX instructions.**
 
 * `payment_provider_error` with `details.reason == "refused"` is **not retryable**: do not show a "Try again" button; point the buyer to the shop. With `reason == "unreachable"` (or no `details`, from an older API) offer a retry.
@@ -492,11 +543,11 @@ All codes and their messages (also in `docs/sop/site-builder-naming-checkout.md`
 | Project creation names the site after the tenant's business name; numbered address for a second site | **verified live** (captures 01 to 03) |
 | Address editable before publish; taken address 409 with suggestions | **verified live** (04, 05) |
 | ~~Address locked after publish (409 `slug_locked`)~~ superseded by the address-rename guide; title rename still allowed | **verified live** (06, 07) for the title |
-| Fallback to the request text when there is no usable business name; emoji, accents, very long, empty names | unit and API tests, **not captured** (no FE-visible shape change) |
+| Fallback to the request text when there is no usable business name | **verified live** for a blank and an emoji-only company name (`gaps/20`, `21`: `{"name": "A bakery in Lagos that sells puff puff.", "slug": "a-bakery-in-lagos-that-sells-puff-puff"}`, then `{"name": "A bakery in Lagos that sells puff puff.", "slug": "a-bakery-in-lagos-that-sells-puff-puff-2"}`); accents and very long names: unit and API tests, not captured |
 | `address` field provisioned, accepted, stored, listed in the inbox, 500-character limit | **verified live** (30 to 33) |
 | CSV export neutralises a formula-looking address | **verified live** (34) |
 | The model actually writes `fields="...address..."` into a generated site | **NOT LIVE**: no model call in this run; the field is in the design guide's part table |
 | The renderer draws the box and posts `address` | browser test in luran-sites (`parts.browser.test.ts`), **not against a deployed renderer** |
 | Each refusal code and message of checkout | **verified live** (10 to 16, 19 to 21) |
 | `payment_provider_error` `refused` / `unreachable` | **NOT LIVE against Paystack**: the shape and the text are the API's own, but Paystack was a `MockTransport` (17, 18); the real refusal text and minimum amount are unknown |
-| `rate_limited`, `checkout_busy`, `checkout_in_progress`, `idempotency_key_reused` messages | covered by tests (`test_site_checkout.py`), **not re-captured** here |
+| `rate_limited`, `checkout_busy`, `checkout_in_progress`, `idempotency_key_reused` messages | **verified live** (`gaps/01` to `04`; the busy cap was lowered to 1 and the in-progress state forced by hand) |

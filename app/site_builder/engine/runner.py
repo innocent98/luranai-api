@@ -2,9 +2,8 @@
 
 `run_generate(db, job_id)` and `run_edit(db, job_id)` take a queued `site_generation_jobs` row, do the
 whole job and leave the row in a terminal state; neither raises (a crash is recorded on the row as a failed,
-free job). The shape mirrors the earlier spec path (`jobs.run_generation`): redelivery of a job that is
-no longer queued does nothing, every terminal write takes the job row lock and only acts on a job that is
-still `running`, and spend is recorded even when the job fails.
+free job). Redelivery of a job that is no longer queued does nothing, every terminal write takes the job row
+lock and only acts on a job that is still `running`, and spend is recorded even when the job fails.
 
 What the job row's `request` JSON carries (S4 writes it when it accepts the message; every key is optional
 except the text):

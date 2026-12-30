@@ -1,0 +1,13 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/jobs/<job id>/events"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "stream": "retry: 3000\n\n: keepalive\n\n"
+    }
+  },
+  "note": "Real Redis stream, a job left queued. The read took 15.1s; the server's maximum stream length was cut to 14s so the capture ends (the 15s keep-alive wait is the real one)."
+}

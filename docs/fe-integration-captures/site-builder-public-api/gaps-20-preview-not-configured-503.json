@@ -1,0 +1,23 @@
+{
+  "scenario": "gaps-20-preview-not-configured-503",
+  "note": "No preview signing key configured.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/d40f7dae-f8df-4423-9675-a12c1a9c9f73/preview-token",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    },
+    "body": {}
+  },
+  "response": {
+    "status": 503,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "preview_not_configured",
+      "message": "Previews are not available yet."
+    }
+  }
+}

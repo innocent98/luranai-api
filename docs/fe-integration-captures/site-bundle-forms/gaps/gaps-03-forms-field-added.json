@@ -1,0 +1,24 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/<site id>/collections"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "forms": [
+        {
+          "key": "enquiry",
+          "status": "active",
+          "fields": [
+            "name",
+            "phone",
+            "email"
+          ],
+          "entry_counts": {}
+        }
+      ]
+    }
+  },
+  "note": "A later version added `email` to the form. Each form cut to key, status, field names and entry_counts."
+}

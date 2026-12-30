@@ -1,0 +1,24 @@
+{
+  "scenario": "publish-refused-mixed-alphabet",
+  "note": "A Cyrillic o in 'Gow'.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/e0aeb667-00b1-4b1a-a556-f3e2e24dc6ff/publish",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "code": "brand_not_allowed",
+      "message": "This text contains hidden or mixed-alphabet characters (for example a Cyrillic letter inside a Latin word). Please retype it with ordinary letters.",
+      "where": [
+        "site name"
+      ]
+    }
+  }
+}

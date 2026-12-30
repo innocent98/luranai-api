@@ -1,0 +1,32 @@
+{
+  "scenario": "gaps-28-purge-retried-after-500",
+  "note": "The stub answered 500 once; the same job was delivered again 6 s later.",
+  "data": [
+    {
+      "path": "/api/revalidate",
+      "authorization": "Bearer <revalidate-secret-placeholder>",
+      "answered": 500,
+      "body": {
+        "tags": [
+          "site:dd9b1453-82df-482c-b092-742e7a04e1be",
+          "bound:dd9b1453-82df-482c-b092-742e7a04e1be",
+          "host:glow-salon-lekki.sites.example.test",
+          "host:glow-salon.sites.example.test"
+        ]
+      }
+    },
+    {
+      "path": "/api/revalidate",
+      "authorization": "Bearer <revalidate-secret-placeholder>",
+      "answered": 200,
+      "body": {
+        "tags": [
+          "site:dd9b1453-82df-482c-b092-742e7a04e1be",
+          "bound:dd9b1453-82df-482c-b092-742e7a04e1be",
+          "host:glow-salon-lekki.sites.example.test",
+          "host:glow-salon.sites.example.test"
+        ]
+      }
+    }
+  ]
+}

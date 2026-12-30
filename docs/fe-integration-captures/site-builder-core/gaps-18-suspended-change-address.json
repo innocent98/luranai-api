@@ -1,0 +1,24 @@
+{
+  "scenario": "suspended-change-address",
+  "note": "",
+  "request": {
+    "method": "PATCH",
+    "path": "/api/v1/sites/7543e443-573a-407c-ae81-6ece21085a14",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "slug": "another-name"
+    }
+  },
+  "response": {
+    "status": 409,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "code": "site_suspended",
+      "message": "This site is suspended."
+    }
+  }
+}

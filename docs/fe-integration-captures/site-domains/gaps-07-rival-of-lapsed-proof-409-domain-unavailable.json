@@ -1,0 +1,22 @@
+{
+  "scenario": "gaps-07-rival-of-lapsed-proof-409-domain-unavailable",
+  "note": "Another account proves DNS control of a name whose proof lapsed: it is held.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/6507e32e-c27d-4d27-92d2-530b624353c1/domains/ef861169-5409-4323-9a28-17287098907c/check",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 409,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "domain_unavailable",
+      "message": "This domain cannot be connected right now. Contact support."
+    }
+  }
+}

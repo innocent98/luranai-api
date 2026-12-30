@@ -1,0 +1,24 @@
+{
+  "scenario": "gaps-24-check-unfinished-claim-without-plan",
+  "note": "The account was moved to Lite (no custom domains) directly in the database.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/c2b317a8-b27e-41de-8b72-53f361f1fbdc/domains/ed6ec0fe-250b-474d-bdff-9784c7f306c1/check",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 403,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "feature_not_in_plan",
+      "feature": "custom_domain",
+      "min_tier": "professional",
+      "message": "Your plan does not include custom domains for websites. Upgrade to Professional to use it."
+    }
+  }
+}

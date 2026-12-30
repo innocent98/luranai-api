@@ -38,17 +38,6 @@ class PreviewTokenRequest(BaseModel):
     path: str = Field("/", max_length=200, description="A path on the site, like /about")
 
 
-class GenerateRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    brief: dict[str, Any] = Field(
-        ..., description="The business brief (contract `brief.schema.json`)"
-    )
-    blueprint: str = Field(
-        "auto", max_length=40, description="`auto` or one of the six blueprint ids"
-    )
-
-
 class EditRequest(BaseModel):
     """An AI chat edit: what the owner typed plus where they are looking."""
 
