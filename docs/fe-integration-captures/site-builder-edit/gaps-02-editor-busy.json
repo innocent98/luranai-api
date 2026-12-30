@@ -1,0 +1,28 @@
+{
+  "scenario": "editor-busy",
+  "note": "SEEDED: edit jobs were written to the database as running. The API-wide cap was lowered from 12 to 1.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/fc3e1e91-8bd4-4ddd-8303-a4a614b6e3b3/edit",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>",
+      "Idempotency-Key": "gaps-busy-0002"
+    },
+    "body": {
+      "base_version_id": "907546d5-9318-4736-8cad-836f6b3d51bc",
+      "instruction": "make the headline friendlier"
+    }
+  },
+  "response": {
+    "status": 429,
+    "headers": {
+      "retry-after": "10",
+      "content-type": "application/json"
+    },
+    "body": {
+      "code": "editor_busy",
+      "message": "The editor is busy right now. Try again in a few seconds.",
+      "retry_after_seconds": 10
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/site-orders"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "status": "pending",
+          "status_note": "key_changed",
+          "paid_at": null
+        },
+        {
+          "status": "mismatch",
+          "status_note": "amount_mismatch",
+          "paid_at": null
+        },
+        {
+          "status": "paid",
+          "status_note": null,
+          "paid_at": "2026-12-30T12:53:20.346145+01:00"
+        },
+        {
+          "status": "expired",
+          "status_note": "unpaid_after_ttl",
+          "paid_at": null
+        }
+      ]
+    }
+  },
+  "note": "Paystack is a mock. The dashboard list after the states above, newest first, cut to status, status_note, paid_at."
+}

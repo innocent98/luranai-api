@@ -1,0 +1,21 @@
+{
+  "scenario": "version-pruned",
+  "note": "The cap was lowered from 100 to 3 for this capture; five versions were written.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/2c51284d-2357-4bf8-aae9-0ada8c046d73/versions/5d6d20d7-38c4-4430-bb66-eddc3d82a1ea",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "code": "version_not_found",
+      "message": "Version not found"
+    }
+  }
+}

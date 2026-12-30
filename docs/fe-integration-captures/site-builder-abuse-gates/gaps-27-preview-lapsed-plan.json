@@ -1,0 +1,24 @@
+{
+  "scenario": "preview-lapsed-plan",
+  "note": "SEEDED: subscription cancelled.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/9dbe1f44-5807-4459-b1c8-3215ffff1932/preview-token",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {}
+  },
+  "response": {
+    "status": 403,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "code": "feature_not_in_plan",
+      "feature": "site_publish",
+      "min_tier": "lite",
+      "message": "Your plan does not include publishing a website. Upgrade to Lite to use it."
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "scenario": "report-past-site-cap",
+  "note": "The daily cap per site was lowered from 50 to 1; the third distinct visitor.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/public/site-reports",
+    "headers": {},
+    "body": {
+      "site": "second-place",
+      "reason": "phishing"
+    }
+  },
+  "response": {
+    "status": 202,
+    "headers": {
+      "content-type": "application/json",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "data": {
+        "status": "received",
+        "message": "Thank you. Our team will look at this."
+      }
+    }
+  }
+}

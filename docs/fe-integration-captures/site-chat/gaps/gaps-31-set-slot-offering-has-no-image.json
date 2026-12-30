@@ -1,0 +1,19 @@
+{
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/projects/<site id>/slots/side",
+    "body": {
+      "kind": "offering",
+      "ref": "<offering with no photo>",
+      "alt": "x"
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "code": "offering_has_no_image",
+      "message": "That product or service has no photo yet. Add one in your catalog first."
+    }
+  },
+  "note": "Cloudinary is a fake; everything else is the real app."
+}

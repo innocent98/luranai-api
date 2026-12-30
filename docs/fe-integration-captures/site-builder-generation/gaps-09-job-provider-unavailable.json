@@ -1,0 +1,38 @@
+{
+  "scenario": "job-provider-unavailable",
+  "note": "Scripted stand-in model; the job body was run directly.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/e27bcf41-5f51-45ac-a72c-efa00852c276/jobs/7915828b-b908-4757-9e07-b811dea15d19",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "data": {
+        "id": "7915828b-b908-4757-9e07-b811dea15d19",
+        "kind": "generate",
+        "status": "failed",
+        "site_id": "e27bcf41-5f51-45ac-a72c-efa00852c276",
+        "blueprint": "auto",
+        "notices": [],
+        "result_version_id": null,
+        "result_version_no": null,
+        "error": {
+          "code": "provider_unavailable",
+          "message": "Website generation is temporarily unavailable. Please try again later."
+        },
+        "duration_ms": 12,
+        "poll_after_ms": null,
+        "created_at": "2026-12-30T12:47:18.540339+01:00",
+        "started_at": "2026-12-30T12:47:19.012995+01:00",
+        "finished_at": "2026-12-30T12:47:19.025713+01:00"
+      }
+    }
+  }
+}

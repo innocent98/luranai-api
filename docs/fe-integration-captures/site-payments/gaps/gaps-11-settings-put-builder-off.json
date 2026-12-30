@@ -1,0 +1,17 @@
+{
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/site-payments",
+    "body": {
+      "public_key": "<test public key>",
+      "secret_key": "<secret key, never echoed>"
+    }
+  },
+  "response": {
+    "status": 503,
+    "body": {
+      "code": "site_builder_disabled",
+      "message": "The website builder is not available yet."
+    }
+  }
+}

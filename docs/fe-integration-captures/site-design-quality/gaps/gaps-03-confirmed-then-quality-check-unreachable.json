@@ -1,0 +1,19 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/<site id>/publish?confirm_samples=<draft version id>"
+  },
+  "response": {
+    "status": 503,
+    "body": {
+      "code": "qa_unavailable",
+      "message": "The quality check is not available right now, so the site was not published. Try again shortly.",
+      "retryable": true,
+      "retry_after_seconds": 30
+    },
+    "headers": {
+      "retry-after": "30"
+    }
+  },
+  "note": "Confirmed: only now is the (unreachable) quality check asked."
+}

@@ -1,0 +1,27 @@
+{
+  "scenario": "gaps-19-add-rate-limited-429",
+  "note": "Request 21 to add within an hour (refused ones count).",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/68de9935-1c1f-43a2-8b28-ebf9e2e6a8ac/domains",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    },
+    "body": {
+      "hostname": "late.example-cap-shop.ng"
+    }
+  },
+  "response": {
+    "status": 429,
+    "headers": {
+      "retry-after": "3600",
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "rate_limited",
+      "message": "Too many domain requests. Try again later.",
+      "retry_after_seconds": 3600
+    }
+  }
+}

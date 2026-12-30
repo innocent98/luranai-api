@@ -1,0 +1,25 @@
+{
+  "scenario": "gaps-06-other-tenant-slug-check-expired",
+  "note": "The old address's `expires_at` set into the past in the database.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/slug-check?slug=fresh-cuts",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "data": {
+        "slug": "fresh-cuts",
+        "available": true,
+        "reason": null
+      }
+    }
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "scenario": "gaps-07-inbox-after-retry",
+  "note": "Two submits, one entry.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/00a5f0bc-61be-4aba-b888-449da76c0356/entries",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "data": [
+        {
+          "id": "1a97dd09-f2b8-4590-a75d-a81c625b6409",
+          "collection_key": "enquiry",
+          "collection_title": "Send an enquiry",
+          "status": "new",
+          "source": "form",
+          "page": "/contact",
+          "note": null,
+          "is_test": false,
+          "fields": {
+            "name": "Ada Example",
+            "email": "ada@example.com",
+            "message": "Do you do weddings?"
+          },
+          "created_at": "2026-12-30T11:49:02.385925+00:00",
+          "status_changed_at": null,
+          "expires_at": "2027-12-30T11:49:02.381824+00:00"
+        }
+      ],
+      "next_cursor": null
+    }
+  }
+}

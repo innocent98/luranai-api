@@ -1,0 +1,67 @@
+{
+  "scenario": "gaps-06-check-proof-back-active-again",
+  "note": "The TXT record is put back and the same owner presses 'Check now'.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/3be511aa-3bbb-4b51-bc66-c8467f189ae1/domains/88aaddff-a434-4afa-94dd-7585caad7b36/check",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "data": {
+        "id": "88aaddff-a434-4afa-94dd-7585caad7b36",
+        "site_id": "3be511aa-3bbb-4b51-bc66-c8467f189ae1",
+        "hostname": "www.example-glow-salon.ng",
+        "status": "active",
+        "is_apex": false,
+        "is_primary": true,
+        "next_step": "none",
+        "records": {
+          "proof": {
+            "type": "TXT",
+            "name": "_luran-verify.www.example-glow-salon.ng",
+            "value": "luran-site-verify=f6CcTM4cJBQY-OieFtSWD8SBkKPBb-mG",
+            "status": "found"
+          },
+          "routing": {
+            "type": "CNAME",
+            "name": "www.example-glow-salon.ng",
+            "value": "cname.sites.example.test",
+            "note": null,
+            "status": "ok"
+          }
+        },
+        "seen": {
+          "proof_values": [
+            "luran-site-verify=f6CcTM4cJBQY-OieFtSWD8SBkKPBb-mG"
+          ],
+          "cname": [
+            "cname.sites.example.test"
+          ],
+          "addresses": []
+        },
+        "tls": {
+          "status": "active",
+          "detail": "certificate_served"
+        },
+        "failure": null,
+        "claim_expires_at": null,
+        "proof_lost_at": null,
+        "proof_grace_ends_at": null,
+        "verified_at": "2026-12-30T11:45:03.515519+00:00",
+        "active_at": "2026-12-30T11:45:03.363782+00:00",
+        "last_checked_at": "2026-12-30T11:45:03.515519+00:00",
+        "check_count": 4,
+        "created_at": "2026-12-30T11:45:02.728256+00:00",
+        "updated_at": "2026-12-30T11:45:02.728256+00:00"
+      }
+    }
+  }
+}

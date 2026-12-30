@@ -1,0 +1,39 @@
+{
+  "scenario": "gaps-11-submit-form-daily-cap-429",
+  "note": "Entry 201 of the day for one form, each from a different visitor.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/public/sites/a568c6e1-2967-4530-8229-cc2d7acce19e/collections/enquiry/entries",
+    "headers": {
+      "X-Renderer-Key": "<renderer-key-placeholder>",
+      "X-Luran-Client-Ip": "198.51.0.207",
+      "X-Luran-Host": "glow-salon.sites.example.test"
+    },
+    "body": {
+      "fields": {
+        "name": "Ada Example",
+        "email": "ada@example.com",
+        "message": "Do you do weddings?"
+      },
+      "startedAt": "2026-01-01T00:00:00Z",
+      "page": "/contact"
+    }
+  },
+  "response": {
+    "status": 429,
+    "headers": {
+      "retry-after": "300",
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "error": {
+        "code": "rate_limited",
+        "message": "Too many submissions. Try again in a few minutes.",
+        "details": {
+          "retryAfterSeconds": 300
+        }
+      }
+    }
+  }
+}

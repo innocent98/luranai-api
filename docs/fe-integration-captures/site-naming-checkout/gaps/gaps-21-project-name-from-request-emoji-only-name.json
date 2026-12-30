@@ -1,0 +1,16 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/projects/<site id>"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "name": "A bakery in Lagos that sells puff puff.",
+        "slug": "a-bakery-in-lagos-that-sells-puff-puff-2"
+      }
+    }
+  },
+  "note": "The company's display name is unusable, so the request text names the site. Cut to name and slug."
+}

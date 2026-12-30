@@ -1,0 +1,16 @@
+{
+  "scenario": "gaps-26-purge-after-offering-change",
+  "note": "An offering's price changed through the API; what the renderer stub received from the real worker.",
+  "data": [
+    {
+      "path": "/api/revalidate",
+      "authorization": "Bearer <revalidate-secret-placeholder>",
+      "answered": 200,
+      "body": {
+        "tags": [
+          "bound:dd9b1453-82df-482c-b092-742e7a04e1be"
+        ]
+      }
+    }
+  ]
+}

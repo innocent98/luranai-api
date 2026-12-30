@@ -1,0 +1,28 @@
+{
+  "scenario": "publish-invalid-spec",
+  "note": "SEEDED: a draft that does not pass today's rules was written straight to the database.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/90c4689a-33ca-4e2e-a207-95b6cd6eaf99/publish",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "code": "invalid_spec",
+      "message": "The site content is not valid.",
+      "errors": [
+        {
+          "code": "invalid_email",
+          "path": "contact.email",
+          "message": "not a valid email address"
+        }
+      ]
+    }
+  }
+}

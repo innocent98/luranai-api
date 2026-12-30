@@ -1,0 +1,56 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/jobs/<job id>/status"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "status_body": {
+        "data": {
+          "id": "<job id>",
+          "kind": "edit",
+          "status": "canceled",
+          "site_id": "<uuid>",
+          "thread_id": "<uuid>",
+          "result_version_id": null,
+          "result_version_no": null,
+          "error": null,
+          "duration_ms": 9,
+          "pictures": null,
+          "poll_after_ms": null,
+          "created_at": "2026-12-30T12:49:18.219308+01:00",
+          "started_at": "2026-12-30T12:49:19.536064+01:00",
+          "finished_at": "2026-12-30T12:49:19.545314+01:00"
+        }
+      },
+      "events": [
+        {
+          "id": "<stream id>",
+          "event": "message_delta",
+          "data": {
+            "type": "message_delta",
+            "text": "Which heading do you mean?"
+          }
+        },
+        {
+          "id": "<stream id>",
+          "event": "credits",
+          "data": {
+            "type": "credits",
+            "spent": 21,
+            "remaining": null
+          }
+        },
+        {
+          "id": "<stream id>",
+          "event": "done",
+          "data": {
+            "type": "done"
+          }
+        }
+      ]
+    }
+  },
+  "note": "Scripted model (no real model call). An edit (worker outcome `canceled`): the polled body and the event stream."
+}

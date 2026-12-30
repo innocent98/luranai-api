@@ -1,0 +1,35 @@
+{
+  "scenario": "gaps-05-submit-with-idempotency-key",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/public/sites/00a5f0bc-61be-4aba-b888-449da76c0356/collections/enquiry/entries",
+    "headers": {
+      "X-Renderer-Key": "<renderer-key-placeholder>",
+      "X-Luran-Client-Ip": "203.0.113.60",
+      "X-Luran-Host": "glow-salon.sites.example.test",
+      "Idempotency-Key": "capture-retry-key-1"
+    },
+    "body": {
+      "fields": {
+        "name": "Ada Example",
+        "email": "ada@example.com",
+        "message": "Do you do weddings?"
+      },
+      "startedAt": "2026-01-01T00:00:00Z",
+      "page": "/contact"
+    }
+  },
+  "response": {
+    "status": 202,
+    "headers": {
+      "cache-control": "no-store",
+      "vary": "X-Renderer-Key, Origin",
+      "content-type": "application/json"
+    },
+    "body": {
+      "status": "received",
+      "message": "Thanks, we will reply soon."
+    }
+  }
+}

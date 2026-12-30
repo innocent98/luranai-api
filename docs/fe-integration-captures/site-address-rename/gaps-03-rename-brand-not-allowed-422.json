@@ -1,0 +1,28 @@
+{
+  "scenario": "gaps-03-rename-brand-not-allowed-422",
+  "note": "A version posing as a bank was made live directly in the database (content that got past an older gate).",
+  "request": {
+    "method": "PATCH",
+    "path": "/api/v1/sites/6145415e-6909-4e67-8ad0-80193776d497",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    },
+    "body": {
+      "slug": "fresh-cuts-new"
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "brand_not_allowed",
+      "message": "This looks like it could be confused with a well-known name (gtbank). Websites cannot pose as banks, payment services or government bodies. Use your own business name, or contact support if you are an authorised agent.",
+      "where": [
+        "site name"
+      ]
+    }
+  }
+}

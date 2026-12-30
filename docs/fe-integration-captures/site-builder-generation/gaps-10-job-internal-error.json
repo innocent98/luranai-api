@@ -1,0 +1,38 @@
+{
+  "scenario": "job-internal-error",
+  "note": "Scripted stand-in model; the job body was run directly.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/4d1b51e1-e46e-44b4-9ac4-fa5ca8289ee0/jobs/bc5ac2d6-032d-4489-bc2a-bcba6bbe36ef",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "data": {
+        "id": "bc5ac2d6-032d-4489-bc2a-bcba6bbe36ef",
+        "kind": "generate",
+        "status": "failed",
+        "site_id": "4d1b51e1-e46e-44b4-9ac4-fa5ca8289ee0",
+        "blueprint": "auto",
+        "notices": [],
+        "result_version_id": null,
+        "result_version_no": null,
+        "error": {
+          "code": "internal_error",
+          "message": "Something went wrong on our side. Please try again."
+        },
+        "duration_ms": 12,
+        "poll_after_ms": null,
+        "created_at": "2026-12-30T12:47:18.540339+01:00",
+        "started_at": "2026-12-30T12:47:19.074454+01:00",
+        "finished_at": "2026-12-30T12:47:19.087833+01:00"
+      }
+    }
+  }
+}

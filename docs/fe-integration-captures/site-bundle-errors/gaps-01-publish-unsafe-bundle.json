@@ -1,0 +1,28 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/<site id>/publish"
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "code": "unsafe_bundle",
+      "message": "The site content did not pass the safety check.",
+      "findings": [
+        {
+          "rule": "event-handler-attr",
+          "page": "/",
+          "section_id": "hero",
+          "message": "'onerror' attributes run script and are not allowed"
+        },
+        {
+          "rule": "js-forbidden",
+          "page": "js",
+          "section_id": null,
+          "message": "'eval' is not allowed in a site script (it can run or build code the scan cannot read)"
+        }
+      ]
+    }
+  },
+  "note": "Forced state: the stored version that breaks today's rules was written straight to the database."
+}

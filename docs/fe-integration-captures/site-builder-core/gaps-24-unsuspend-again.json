@@ -1,0 +1,24 @@
+{
+  "scenario": "unsuspend-again",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/platform/site-builder/sites/7543e443-573a-407c-ae81-6ece21085a14/unsuspend",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "reason": "Cleared on review"
+    }
+  },
+  "response": {
+    "status": 409,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "code": "not_suspended",
+      "message": "This site is not suspended."
+    }
+  }
+}

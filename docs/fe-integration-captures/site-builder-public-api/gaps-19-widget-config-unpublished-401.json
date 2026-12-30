@@ -1,0 +1,21 @@
+{
+  "scenario": "gaps-19-widget-config-unpublished-401",
+  "note": "Site unpublished, the key then forced active in the database: still refused.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/widget/public/config/5e3d6624-e911-4f51-bfff-7f9e974fb4ea",
+    "headers": {
+      "X-API-Key": "pk_live_<throwaway-local-key>"
+    }
+  },
+  "response": {
+    "status": 401,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "detail": "Invalid API key"
+    }
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "scenario": "suspended-list-filtered",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites?status=suspended",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "data": [
+        {
+          "id": "7543e443-573a-407c-ae81-6ece21085a14",
+          "name": "Mama Nkechi Kitchen",
+          "slug": "mama-nkechi-kitchen",
+          "status": "suspended",
+          "blueprint": null,
+          "draft_version_id": "3bb908c3-71a7-48a3-9b7c-aa1851b2841b",
+          "draft_version_no": 2,
+          "published_version_id": "c70a0fbe-e425-4273-8749-162b940bd5ca",
+          "published_version_no": 1,
+          "has_unpublished_changes": false,
+          "public_url": null,
+          "published_at": "2026-12-30T12:47:10.322012+01:00",
+          "plan_lapse": null,
+          "suspended_at": "2026-12-30T12:47:10.392958+01:00",
+          "suspended_reason": "Phishing page reported",
+          "created_at": "2026-12-30T12:47:09.733341+01:00",
+          "updated_at": "2026-12-30T12:47:09.733341+01:00"
+        }
+      ]
+    }
+  }
+}

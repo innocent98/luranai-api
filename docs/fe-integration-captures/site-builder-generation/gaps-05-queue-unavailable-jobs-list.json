@@ -1,0 +1,40 @@
+{
+  "scenario": "queue-unavailable-jobs-list",
+  "note": "The job queue was pointed at a closed port; nothing else was changed.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/eb429c0e-1e4f-4917-935e-1729216ae328/jobs",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "data": [
+        {
+          "id": "4295b2a3-42c6-4b69-ab4d-e0256f1889be",
+          "kind": "generate",
+          "status": "failed",
+          "site_id": "eb429c0e-1e4f-4917-935e-1729216ae328",
+          "blueprint": "auto",
+          "notices": [],
+          "result_version_id": null,
+          "result_version_no": null,
+          "error": {
+            "code": "queue_unavailable",
+            "message": "Generation is temporarily unavailable."
+          },
+          "duration_ms": null,
+          "poll_after_ms": null,
+          "created_at": "2026-12-30T12:47:13.239992+01:00",
+          "started_at": null,
+          "finished_at": "2026-12-30T12:47:18.515221+01:00"
+        }
+      ]
+    }
+  }
+}

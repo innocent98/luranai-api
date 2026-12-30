@@ -1,0 +1,22 @@
+{
+  "scenario": "suspended-preview-token",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/7543e443-573a-407c-ae81-6ece21085a14/preview-token",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {}
+  },
+  "response": {
+    "status": 403,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "code": "site_suspended",
+      "message": "This site is suspended."
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "scenario": "edit-crash",
+  "note": "The editor was made to raise an unexpected exception.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/b8f3b9c6-bf6e-4739-8028-4fd766861337/edit",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>",
+      "Idempotency-Key": "gaps-boom-0001"
+    },
+    "body": {
+      "base_version_id": "f070e129-1a6d-4088-8ac5-297ab18fdd65",
+      "instruction": "make the headline friendlier"
+    }
+  },
+  "response": {
+    "status": 500,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "code": "internal_error",
+      "message": "Something went wrong on our side. Please try again."
+    }
+  }
+}

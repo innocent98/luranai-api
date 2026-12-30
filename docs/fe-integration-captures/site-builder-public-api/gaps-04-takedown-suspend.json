@@ -1,0 +1,31 @@
+{
+  "scenario": "gaps-04-takedown-suspend",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/platform/site-builder/sites/6db18f6c-2fb6-4442-bad7-cb5aa17de38c/suspend",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    },
+    "body": {
+      "reason": "Phishing page reported"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "data": {
+        "id": "6db18f6c-2fb6-4442-bad7-cb5aa17de38c",
+        "tenant_id": "b5fd451e-c1d4-4da4-930b-c044e9663ef1",
+        "slug": "glow-salon",
+        "status": "suspended",
+        "suspended_at": "2026-12-30T11:48:45.592299+00:00",
+        "suspended_reason": "Phishing page reported"
+      }
+    }
+  }
+}

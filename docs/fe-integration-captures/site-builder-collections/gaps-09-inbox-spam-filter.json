@@ -1,0 +1,41 @@
+{
+  "scenario": "gaps-09-inbox-spam-filter",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/00a5f0bc-61be-4aba-b888-449da76c0356/entries?status=spam",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "data": [
+        {
+          "id": "985e4db4-720a-4838-af86-b3334fc5d8d3",
+          "collection_key": "enquiry",
+          "collection_title": "Send an enquiry",
+          "status": "spam",
+          "source": "form",
+          "page": "/contact",
+          "note": null,
+          "is_test": false,
+          "fields": {
+            "name": "Seo Example",
+            "email": "seo@example.com",
+            "message": "See http://one.example http://two.example http://three.example"
+          },
+          "created_at": "2026-12-30T11:49:02.440228+00:00",
+          "status_changed_at": null,
+          "expires_at": "2027-12-30T11:49:02.439482+00:00"
+        }
+      ],
+      "next_cursor": null
+    }
+  }
+}

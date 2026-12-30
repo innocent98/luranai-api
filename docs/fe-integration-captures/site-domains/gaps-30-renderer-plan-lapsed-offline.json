@@ -1,0 +1,43 @@
+{
+  "scenario": "gaps-30-renderer-plan-lapsed-offline",
+  "note": "Subscription cancelled and the grace clock set back 15 days in the database.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public/sites/by-host?host=www.example-glow-salon.ng",
+    "headers": {
+      "X-Renderer-Key": "<renderer-key-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "etag": "\"v-4e58339c-039035fd11a0\"",
+      "cache-control": "no-cache",
+      "vary": "X-Renderer-Key, Origin",
+      "content-type": "application/json"
+    },
+    "body": {
+      "state": "suspended",
+      "siteId": "56c5472d-ce46-4730-b6ee-85d82e0a9c3c",
+      "versionId": "4e58339c-ff6e-4dec-a714-b7af715850ec",
+      "etag": "\"v-4e58339c-039035fd11a0\"",
+      "schemaVersion": 1,
+      "host": "www.example-glow-salon.ng",
+      "primaryHost": "www.example-glow-salon.ng",
+      "publishedAt": null,
+      "suspended": true,
+      "suspension": {
+        "reason": "plan_lapsed",
+        "since": "2026-12-29T11:45:07Z"
+      },
+      "plan": {
+        "poweredByRequired": false
+      },
+      "spec": null,
+      "bundle": null,
+      "partsHash": null,
+      "widget": null,
+      "bound": null
+    }
+  }
+}

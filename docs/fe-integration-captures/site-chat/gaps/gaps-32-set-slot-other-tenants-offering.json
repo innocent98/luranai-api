@@ -1,0 +1,19 @@
+{
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/projects/<site id>/slots/side",
+    "body": {
+      "kind": "offering",
+      "ref": "<another tenant's offering>",
+      "alt": "x"
+    }
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "code": "offering_not_found",
+      "message": "That product or service was not found."
+    }
+  },
+  "note": "Cloudinary is a fake; everything else is the real app."
+}

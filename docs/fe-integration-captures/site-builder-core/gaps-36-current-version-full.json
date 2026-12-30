@@ -1,0 +1,250 @@
+{
+  "scenario": "current-version-full",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/05dac342-585d-4c31-bba5-cbf5659af767/versions/3ef3941e-9b02-4e97-892d-cbabd846e4e9",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "data": {
+        "id": "3ef3941e-9b02-4e97-892d-cbabd846e4e9",
+        "version_no": 1,
+        "author_type": "ai",
+        "author_user_id": null,
+        "source": "generate",
+        "parent_version_id": null,
+        "note": null,
+        "summary": null,
+        "schema_version": 1,
+        "spec_bytes": 2636,
+        "base_version_id": null,
+        "parts_hash": null,
+        "is_draft": true,
+        "is_published": true,
+        "created_at": "2026-12-30T12:47:12.426428+01:00",
+        "spec": {
+          "nav": [
+            {
+              "label": "Home",
+              "pageSlug": ""
+            },
+            {
+              "label": "About",
+              "pageSlug": "about"
+            }
+          ],
+          "chat": {
+            "enabled": true,
+            "greeting": "Hi, how can I help?"
+          },
+          "meta": {
+            "name": "Demo Shop",
+            "locale": "en",
+            "tagline": "Things made well",
+            "currency": "NGN",
+            "description": "A demo shop used by the contract corpus."
+          },
+          "slug": "shape-check-kitchen",
+          "pages": [
+            {
+              "id": "home",
+              "slug": "",
+              "title": "Home",
+              "sections": [
+                {
+                  "id": "hero",
+                  "tone": "default",
+                  "type": "hero",
+                  "image": {
+                    "alt": "Demo image hero",
+                    "src": "/assets/demo/hero.svg"
+                  },
+                  "badges": [
+                    "Free delivery"
+                  ],
+                  "heading": "Made well, shipped fast",
+                  "variant": "split",
+                  "primaryCta": {
+                    "label": "Shop",
+                    "action": {
+                      "kind": "whatsapp",
+                      "message": "Hello"
+                    }
+                  },
+                  "subheading": "Sub heading",
+                  "secondaryCta": {
+                    "label": "Chat",
+                    "action": {
+                      "kind": "chat",
+                      "prompt": "Hi"
+                    }
+                  }
+                },
+                {
+                  "id": "shop",
+                  "tone": "default",
+                  "type": "product_grid",
+                  "items": [
+                    {
+                      "id": "p1",
+                      "name": "Item one",
+                      "image": {
+                        "alt": "Demo image p1",
+                        "src": "/assets/demo/p1.svg"
+                      },
+                      "price": {
+                        "amount": 5000,
+                        "currency": "NGN"
+                      }
+                    },
+                    {
+                      "id": "p2",
+                      "name": "Item two",
+                      "price": {
+                        "amount": 7500,
+                        "currency": "NGN"
+                      },
+                      "description": "Second"
+                    }
+                  ],
+                  "columns": 3,
+                  "heading": "Shop",
+                  "variant": "cards",
+                  "itemAction": "whatsapp",
+                  "itemActionLabel": "Order"
+                },
+                {
+                  "id": "faq",
+                  "tone": "default",
+                  "type": "faq",
+                  "items": [
+                    {
+                      "a": "Yes, across Lagos.",
+                      "q": "Do you deliver?"
+                    },
+                    {
+                      "a": "Within 7 days.",
+                      "q": "Returns?"
+                    }
+                  ],
+                  "heading": "Questions",
+                  "variant": "accordion"
+                },
+                {
+                  "id": "contact",
+                  "tone": "default",
+                  "type": "contact",
+                  "heading": "Visit us",
+                  "showMap": false,
+                  "variant": "split",
+                  "showHours": true,
+                  "showChatButton": true,
+                  "showWhatsappButton": true
+                }
+              ],
+              "description": "Demo home page"
+            },
+            {
+              "id": "about",
+              "slug": "about",
+              "title": "About",
+              "sections": [
+                {
+                  "id": "story",
+                  "tone": "default",
+                  "type": "about",
+                  "image": {
+                    "alt": "Demo image story",
+                    "src": "/assets/demo/story.svg"
+                  },
+                  "stats": [
+                    {
+                      "label": "years",
+                      "value": "10"
+                    }
+                  ],
+                  "heading": "Our story",
+                  "variant": "split",
+                  "paragraphs": [
+                    "We make things."
+                  ]
+                },
+                {
+                  "id": "book",
+                  "cta": {
+                    "label": "WhatsApp us",
+                    "action": {
+                      "kind": "whatsapp",
+                      "message": "Hello"
+                    }
+                  },
+                  "tone": "inverted",
+                  "type": "cta_banner",
+                  "heading": "Talk to us",
+                  "variant": "centered"
+                }
+              ]
+            }
+          ],
+          "theme": {
+            "fonts": "editorial-serif",
+            "style": "atelier",
+            "motion": "subtle",
+            "radius": "sm",
+            "buttons": "solid",
+            "density": "comfortable",
+            "palette": {
+              "text": "#15171c",
+              "muted": "#5d6068",
+              "accent": "#9c6b14",
+              "primary": "#1e2b57",
+              "surface": "#e4e2dc",
+              "background": "#f1f0ed"
+            }
+          },
+          "footer": {
+            "showPoweredBy": true
+          },
+          "contact": {
+            "email": "hello@demo.example",
+            "hours": [
+              {
+                "days": "Mon to Sat",
+                "hours": "9am to 6pm"
+              }
+            ],
+            "phone": "+234 810 000 0001",
+            "social": [
+              {
+                "url": "https://instagram.com/demo",
+                "network": "instagram"
+              }
+            ],
+            "address": "1 Demo Street, Lagos",
+            "whatsapp": "2348100000001"
+          },
+          "commerce": {
+            "checkout": false
+          },
+          "headerCta": {
+            "label": "Order now",
+            "action": {
+              "kind": "whatsapp",
+              "message": "Hello"
+            }
+          },
+          "schema_version": 1
+        },
+        "bundle": null
+      }
+    }
+  }
+}

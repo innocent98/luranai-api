@@ -1,7 +1,7 @@
 # FE integration guide: Site Builder public API, preview tokens and cache purges (B4)
 
 **Who this is for:** (1) the **renderer** (luran-sites), which reads published sites from the API; (2) the **dashboard**, which asks the API for a signed preview link to show a draft in the editor iframe, and shows a site's plan-lapse warning.
-**Status:** shipped on `feature/site-builder-public-api` (PR to `develop`). Implements luran-sites `docs/public-api.md` (contract draft v1). Everything below that is quoted is **copied from `docs/fe-integration-captures/site-builder-public-api/`**, captured against the running API, worker and a stand-in renderer on a throwaway local database (script `scripts/capture_site_public_api.py`; re-run it to re-derive). Hosts like `*.sites.example.test`, ids and the local throwaway key are placeholders. What could **not** be exercised live is marked **NOT LIVE** with where its shape comes from. The last section is a verification table.
+**Status:** shipped on `feature/site-builder-public-api` (PR to `develop`). Implements luran-sites `docs/public-api.md` (contract draft v1). Everything below that is quoted is **copied from `docs/fe-integration-captures/site-builder-public-api/`**, captured against the running API, worker and a stand-in renderer on a throwaway local database (script `scripts/capture_site_public_api.py`; re-run it to re-derive). Hosts like `*.sites.example.test`, ids and the local throwaway key are placeholders. The `gaps-*.json` files in the same folder come from `tests/site_builder/capture_guide_gaps_b_public.py`: the same app through its test client (real routing, auth, Postgres, Redis, arq worker; a local stub as the renderer; timers and account states set directly in the database). The first script empties the folder, so run the second one after it. What could **not** be exercised live is marked **NOT LIVE** with where its shape comes from. The last section is a verification table.
 
 ## 1. What changed for you, in one paragraph
 
@@ -200,8 +200,8 @@ Field notes (all seen above):
 
 * `spec.chat.tenantId` / `publicKey` are **stamped by the platform at serve time**, from the site's own tenant. Anything stored in the version's `chat` for those two keys is discarded. When `chat.enabled` is false both are removed. The renderer loads the widget only when `enabled` and both are present, as the contract says.
 * `etag` covers the spec, the bound data, the state and the hosts; any change gives a new tag. It is a strong tag of the form `"v-<first 8 chars of versionId>-<12 hex>"`.
-* `plan.poweredByRequired` is **always `false`** (changed 2026-12-24, `fix/remove-powered-by`): the "Powered by Luran" mark is removed for every site and the renderer ignores the key and `spec.footer.showPoweredBy`. The key stays so the contract does not change. **NOT RE-CAPTURED**: the example payloads and capture files in this guide were taken earlier and still show `true`; the new value is asserted by `tests/site_builder/test_public_api.py`.
-* `primaryHost` is the active primary custom domain if there is one, else the platform subdomain. If it differs from `host`, the renderer redirects (308), as the contract says. **NOT LIVE** with a custom domain (no domain-management API exists yet); covered by tests that insert an active domain row.
+* `plan.poweredByRequired` is **always `false`** (changed 2026-12-24, `fix/remove-powered-by`): the "Powered by Luran" mark is removed for every site and the renderer ignores the key and `spec.footer.showPoweredBy`. The key stays so the contract does not change. Re-captured as `gaps-01-by-host-published-no-powered-by.json` (`"plan": {"poweredByRequired": false}`); the older example payloads in this guide still show `true`.
+* `primaryHost` is the active primary custom domain if there is one, else the platform subdomain. If it differs from `host`, the renderer redirects (308), as the contract says. With a custom domain this is live-captured in `docs/fe-integration-guide-site-domains.md`, section 7 (captures 31-33 and 37 there).
 
 ### 3.4 Conditional requests
 
@@ -230,7 +230,7 @@ Every key of `bound` is always present. **What has a source today:**
 | `reviews` | **no tenant-level store exists yet** (testimonials live curated in the spec) | `{"summary": null, "items": []}` |
 | `hours` | **no structured hours store exists yet** | `null` (the renderer uses `spec.contact.hours`) |
 | `contact` | **no tenant-level contact store exists yet** | every field `null`, `social: []` (the renderer falls back to `spec.contact`) |
-| `collections` | forms are a later milestone | `[]` |
+| `collections` | the site's active forms (see `fe-integration-guide-site-builder-collections.md`) | `[]` |
 
 *Capture `15-by-host-with-offerings.json`. Two offerings were inserted directly into the DB for this capture. The etag changed, so the If-None-Match above no longer matches: 200 with the new bound data.*
 
@@ -340,15 +340,289 @@ vary: X-Renderer-Key, Origin
 
 ### 3.7 Also served as `suspended` (reason `abuse`): a tenant that is not active
 
-When the platform suspends or deactivates a tenant (account takedown), **every one of its sites** answers `suspended` / `abuse` with no spec and no bound data, and the editor-preview route does the same. The state is read live, so it takes effect on the next uncached request; the API also purges the renderer's cache (`site:` and `bound:` tags for each of the tenant's sites) right after the tenant's status is committed. When the tenant is active again the sites are served again. **NOT LIVE** (tests only: `tests/site_builder/test_public_review_fixes.py`); the body is the same `suspended` body shown above.
+When the platform suspends or deactivates a tenant (account takedown), **every one of its sites** answers `suspended` / `abuse` with no spec and no bound data, and the editor-preview route does the same. The state is read live, so it takes effect on the next uncached request; the API also purges the renderer's cache (`site:` and `bound:` tags for each of the tenant's sites) right after the tenant's status is committed. When the tenant is active again the sites are served again.
+
+*Capture `gaps-02-by-host-tenant-suspended.json`. Account status set to suspended in the database. Other fields trimmed here; the file has them.*
+
+```
+GET /api/v1/public/sites/by-host?host=glow-salon.sites.example.test
+X-Renderer-Key: <renderer-key-placeholder>
+
+HTTP 200
+etag: "v-111219d7-ffd5e9ffd149"
+cache-control: no-cache
+content-type: application/json
+{
+  "state": "suspended",
+  "suspended": true,
+  "suspension": {
+    "reason": "abuse",
+    "since": "2026-12-30T11:48:43Z"
+  },
+  "spec": null,
+  "bound": null
+}
+```
+
+*Capture `gaps-03-version-of-suspended-tenant.json`. The editor-preview route, same account. Other fields trimmed here; the file has them.*
+
+```
+GET /api/v1/public/sites/d4d87159-07dc-4bb6-aca6-a0ebe2c6177e/versions/111219d7-a878-4c35-97e7-1457c12fda63
+X-Renderer-Key: <renderer-key-placeholder>
+
+HTTP 200
+cache-control: no-store
+content-type: application/json
+{
+  "state": "suspended",
+  "suspended": true,
+  "suspension": {
+    "reason": "abuse",
+    "since": "2026-12-30T11:48:43Z"
+  },
+  "spec": null,
+  "bound": null
+}
+```
 
 ### 3.8 Platform takedown of one site (staff only)
 
-`POST /api/v1/platform/site-builder/sites/{siteId}/suspend` and `/unsuspend`, SUPER_ADMIN platform token (a plain ADMIN gets 403, same gate as deactivating a tenant), body `{"reason": "<3 to 240 characters>"}` (required; kept in the audit log, never sent to the renderer). Suspend sets the site `suspended` (the published pointer is kept), switches the site's chat key off, writes an audit entry (`site_suspended`) in the same transaction and purges the renderer right after the commit. Unsuspend restores `published` (or `draft` if it was never live), switches the chat key back on and audits `site_unsuspended`. Errors (tenant-API flat shape): `404 site_not_found`, `409 already_suspended`, `409 not_suspended`, `422` for a missing or too short reason; a non-admin gets 401/403. Response: `{"data": {"id", "tenant_id", "slug", "status", "suspended_at", "suspended_reason"}}`. **NOT LIVE** (tests only); this is a staff tool, not something the dashboard shows owners. The owner of a suspended site sees `status: "suspended"` and gets `403 site_suspended` on publish.
+`POST /api/v1/platform/site-builder/sites/{siteId}/suspend` and `/unsuspend`, SUPER_ADMIN platform token (a plain ADMIN gets 403, same gate as deactivating a tenant), body `{"reason": "<3 to 240 characters>"}` (required; kept in the audit log, never sent to the renderer). Suspend sets the site `suspended` (the published pointer is kept), switches the site's chat key off, writes an audit entry (`site_suspended`) in the same transaction and purges the renderer right after the commit. Unsuspend restores `published` (or `draft` if it was never live), switches the chat key back on and audits `site_unsuspended`. Errors (tenant-API flat shape): `404 site_not_found`, `409 already_suspended`, `409 not_suspended`, `422` for a missing or too short reason (FastAPI's `{"detail": [...]}` shape); a plain platform admin gets 403 and a tenant user's token 401. Response: `{"data": {"id", "tenant_id", "slug", "status", "suspended_at", "suspended_reason"}}`. This is a staff tool, not something the dashboard calls. The owner of a suspended site sees `status: "suspended"` and gets `403 site_suspended` on publish. **The owner's own site payload also carries `suspended_at` and `suspended_reason` (the text staff typed, `gaps-07`)**: the dashboard decides whether to show it, and staff should write it expecting the owner to read it.
+
+*Capture `gaps-04-takedown-suspend.json`.*
+
+```
+POST /api/v1/platform/site-builder/sites/6db18f6c-2fb6-4442-bad7-cb5aa17de38c/suspend
+Authorization: <jwt-placeholder>
+{"reason": "Phishing page reported"}
+
+HTTP 200
+content-type: application/json
+{
+  "data": {
+    "id": "6db18f6c-2fb6-4442-bad7-cb5aa17de38c",
+    "tenant_id": "b5fd451e-c1d4-4da4-930b-c044e9663ef1",
+    "slug": "glow-salon",
+    "status": "suspended",
+    "suspended_at": "2026-12-30T11:48:45.592299+00:00",
+    "suspended_reason": "Phishing page reported"
+  }
+}
+```
+
+*Capture `gaps-05-takedown-already-suspended-409.json`.*
+
+```
+POST /api/v1/platform/site-builder/sites/6db18f6c-2fb6-4442-bad7-cb5aa17de38c/suspend
+Authorization: <jwt-placeholder>
+
+HTTP 409
+content-type: application/json
+{
+  "code": "already_suspended",
+  "message": "This site is already suspended."
+}
+```
+
+*Capture `gaps-07-owner-site-suspended.json`. The owner's view. Other fields trimmed here; the file has them.*
+
+```
+GET /api/v1/sites/6db18f6c-2fb6-4442-bad7-cb5aa17de38c
+Authorization: <jwt-placeholder>
+
+HTTP 200
+content-type: application/json
+{
+  "data": {
+    "status": "suspended",
+    "public_url": null,
+    "suspended_at": "2026-12-30T11:48:45.592299+00:00",
+    "suspended_reason": "Phishing page reported"
+  }
+}
+```
+
+*Capture `gaps-08-owner-publish-suspended-403.json`.*
+
+```
+POST /api/v1/sites/6db18f6c-2fb6-4442-bad7-cb5aa17de38c/publish
+Authorization: <jwt-placeholder>
+
+HTTP 403
+content-type: application/json
+{
+  "code": "site_suspended",
+  "message": "This site is suspended and cannot be published."
+}
+```
+
+*Capture `gaps-09-takedown-unsuspend.json`.*
+
+```
+POST /api/v1/platform/site-builder/sites/6db18f6c-2fb6-4442-bad7-cb5aa17de38c/unsuspend
+Authorization: <jwt-placeholder>
+{"reason": "Phishing page reported"}
+
+HTTP 200
+content-type: application/json
+{
+  "data": {
+    "id": "6db18f6c-2fb6-4442-bad7-cb5aa17de38c",
+    "tenant_id": "b5fd451e-c1d4-4da4-930b-c044e9663ef1",
+    "slug": "glow-salon",
+    "status": "published",
+    "suspended_at": null,
+    "suspended_reason": null
+  }
+}
+```
+
+*Capture `gaps-10-takedown-not-suspended-409.json`.*
+
+```
+POST /api/v1/platform/site-builder/sites/6db18f6c-2fb6-4442-bad7-cb5aa17de38c/unsuspend
+Authorization: <jwt-placeholder>
+
+HTTP 409
+content-type: application/json
+{
+  "code": "not_suspended",
+  "message": "This site is not suspended."
+}
+```
+
+*Capture `gaps-11-takedown-short-reason-422.json`.*
+
+```
+POST /api/v1/platform/site-builder/sites/6db18f6c-2fb6-4442-bad7-cb5aa17de38c/suspend
+Authorization: <jwt-placeholder>
+{"reason": "no"}
+
+HTTP 422
+content-type: application/json
+{
+  "detail": [
+    {
+      "type": "string_too_short",
+      "loc": [
+        "body",
+        "reason"
+      ],
+      "msg": "String should have at least 3 characters",
+      "input": "no",
+      "ctx": {
+        "min_length": 3
+      }
+    }
+  ]
+}
+```
+
+*Capture `gaps-12-takedown-unknown-site-404.json`.*
+
+```
+POST /api/v1/platform/site-builder/sites/56a037a5-4128-4750-807d-4bfd3d399fe5/suspend
+Authorization: <jwt-placeholder>
+
+HTTP 404
+content-type: application/json
+{
+  "code": "site_not_found",
+  "message": "Site not found"
+}
+```
+
+*Capture `gaps-13-takedown-plain-admin-403.json`.*
+
+```
+POST /api/v1/platform/site-builder/sites/6db18f6c-2fb6-4442-bad7-cb5aa17de38c/suspend
+Authorization: <jwt-placeholder>
+
+HTTP 403
+content-type: application/json
+{
+  "detail": "Not enough permissions. Super admin access required."
+}
+```
+
+*Capture `gaps-14-takedown-tenant-owner-refused.json`.*
+
+```
+POST /api/v1/platform/site-builder/sites/6db18f6c-2fb6-4442-bad7-cb5aa17de38c/suspend
+Authorization: <jwt-placeholder>
+
+HTTP 401
+content-type: application/json
+{
+  "detail": "Could not validate credentials"
+}
+```
 
 ### 3.9 The site's chat key (dashboard note)
 
-Publishing creates one chat key per site (`Website chat (<slug>)` in `GET /api-keys`). It is managed with the site: unpublish, delete and suspension switch it off, publish and unsuspend switch it on (even if the owner had turned it off by hand; a deactivated or suspended **account** never gets a key switched on). **`PATCH` and `DELETE /api/v1/api-keys/{id}` on that key answer `409` `{"detail": "This key belongs to a website and is managed with it."}`** (FastAPI's own flat shape): the dashboard should hide or disable rename, switch and delete for a key named `Website chat (...)`. The chat widget API also refuses the key unless its site is published and its account active. **NOT LIVE** (tests only).
+Publishing creates one chat key per site (`Website chat (<slug>)` in `GET /api-keys`). It is managed with the site: unpublish, delete and suspension switch it off, publish and unsuspend switch it on (even if the owner had turned it off by hand; a deactivated or suspended **account** never gets a key switched on). **`PATCH` and `DELETE /api/v1/api-keys/{id}` on that key answer `409` `{"detail": "This key belongs to a website and is managed with it."}`** (FastAPI's own flat shape): the dashboard should hide or disable rename, switch and delete for a key named `Website chat (...)`. The chat widget API also refuses the key unless its site is published and its account active.
+
+*Capture `gaps-15-api-keys-list-with-website-key.json`.*
+
+```
+GET /api/v1/api-keys
+Authorization: <jwt-placeholder>
+
+HTTP 200
+content-type: application/json
+[
+  {
+    "id": "c29d2369-5b11-4c14-833c-6be2a9a6826e",
+    "name": "Website chat (glow-salon)",
+    "key_type": "public",
+    "key_prefix": "pk_live_<throwaway-local-key>...",
+    "is_active": true,
+    "last_used_at": null,
+    "expires_at": null,
+    "created_at": "2026-12-30T11:48:45.681292Z"
+  }
+]
+```
+
+*Capture `gaps-16-patch-website-key-409.json`.*
+
+```
+PATCH /api/v1/api-keys/c29d2369-5b11-4c14-833c-6be2a9a6826e
+Authorization: <jwt-placeholder>
+{"name": "mine"}
+
+HTTP 409
+content-type: application/json
+{
+  "detail": "This key belongs to a website and is managed with it."
+}
+```
+
+*Capture `gaps-17-delete-website-key-409.json`.*
+
+```
+DELETE /api/v1/api-keys/c29d2369-5b11-4c14-833c-6be2a9a6826e
+Authorization: <jwt-placeholder>
+
+HTTP 409
+content-type: application/json
+{
+  "detail": "This key belongs to a website and is managed with it."
+}
+```
+
+*Capture `gaps-19-widget-config-unpublished-401.json`. Unpublished, with the key then forced active in the database (`gaps-18` is the same call answering 200 while published).*
+
+```
+GET /api/v1/widget/public/config/5e3d6624-e911-4f51-bfff-7f9e974fb4ea
+X-API-Key: pk_live_<throwaway-local-key>
+
+HTTP 401
+content-type: application/json
+{
+  "detail": "Invalid API key"
+}
+```
 
 ## 4. `GET /public/sites/{siteId}/hosts`
 
@@ -571,7 +845,22 @@ The `pt=` value is a signed JWT (replaced by a placeholder in the capture). Its 
 * The `url` is `https://<slug>.<sites domain>/<path>?preview=1&pt=<token>`: always the platform subdomain, never a custom domain.
 * Only a tenant admin of the site's own tenant can mint; another tenant's site or version is `404` exactly like a missing one. A suspended site gets `403 site_suspended`.
 * `path` must start with a single `/`, be at most 200 plain ASCII characters, and contain no `?`, `#`, `\`, `..`, spaces or a leading `//`. Anything else is `422 invalid_path`.
-* If the API has no signing key or no sites domain configured: `503 preview_not_configured` (**NOT LIVE**; covered by tests).
+* If the API has no signing key or no sites domain configured: `503 preview_not_configured`.
+
+*Capture `gaps-20-preview-not-configured-503.json`. No preview signing key configured.*
+
+```
+POST /api/v1/sites/d40f7dae-f8df-4423-9675-a12c1a9c9f73/preview-token
+Authorization: <jwt-placeholder>
+{}
+
+HTTP 503
+content-type: application/json
+{
+  "code": "preview_not_configured",
+  "message": "Previews are not available yet."
+}
+```
 
 *Capture `18-mint-preview-token-bad-path.json`.*
 
@@ -721,13 +1010,33 @@ vary: X-Renderer-Key, Origin
 }
 ```
 
+*Capture `gaps-25-site-after-lapse-sweep.json`. Subscription cancelled in the database, then the sweep job called directly (it reported `started: 1`). Other fields trimmed here; the file has them.*
+
+```
+GET /api/v1/sites/f7193ead-3cea-4983-9c6d-3dc0b751ddf3
+Authorization: <jwt-placeholder>
+
+HTTP 200
+content-type: application/json
+{
+  "data": {
+    "status": "published",
+    "plan_lapse": {
+      "since": "2026-12-30T11:48:47.841865+00:00",
+      "offline_at": "2027-01-13T11:48:47.841865+00:00",
+      "offline": false
+    }
+  }
+}
+```
+
 ## 8. Cache purges (API to renderer)
 
 After the commit of: publish, unpublish, an address change (both the old and the new `host:` tag), delete (the old hosts), a committed change to any of the tenant's offerings (`bound:` for each of its published sites), and a site going offline or back from a plan lapse (`site:`), the API queues a job on the Site Builder queue. The worker sends `POST <SITE_RENDERER_REVALIDATE_URL>` with `Authorization: Bearer <SITE_RENDERER_REVALIDATE_SECRET>` and `{"tags": [...]}` (at most 50, each matching the contract's pattern). Non-2xx or a connection error: retried after 5, 15, 45, 90 and 150 seconds (about 5 minutes), then logged as a failure; the renderer's 60 s cache self-heals.
 
 What a stand-in renderer received from the real worker during the capture run (publish, unpublish, republish):
 
-*Capture `30-renderer-received-all-purges.json`. Every purge the worker delivered to the stand-in renderer during this run, in order (publish, unpublish, republish). An offering change purges `bound:<siteId>` only when it is committed by the API process, and these offerings were seeded from this script, so that path is NOT LIVE (covered by tests).*
+*Capture `30-renderer-received-all-purges.json`. Every purge the worker delivered to the stand-in renderer during this run, in order (publish, unpublish, republish). An offering change purges `bound:<siteId>` only when it is committed by the API process, and these offerings were seeded from this script, so that path is NOT LIVE (covered by tests).* (Since captured: `gaps-26` below.)
 
 ```
 [
@@ -770,7 +1079,97 @@ What a stand-in renderer received from the real worker during the capture run (p
 ]
 ```
 
-Purging never fails or slows the request that caused it: a queue error is logged and swallowed. An offering change that is committed by the API process purges `bound:<siteId>`; **NOT LIVE** (the live run seeded offerings from the capture script, a different process): covered by `tests/site_builder/test_revalidation.py`.
+Purging never fails or slows the request that caused it: a queue error is logged and swallowed. An offering change that is committed by the API process purges `bound:<siteId>`. Below: what the renderer stub received from the real worker (`gaps-26` to `gaps-29`).
+
+*Capture `gaps-26-purge-after-offering-change.json`. An offering's price changed through the API.*
+
+```
+[
+  {
+    "path": "/api/revalidate",
+    "authorization": "Bearer <revalidate-secret-placeholder>",
+    "answered": 200,
+    "body": {
+      "tags": [
+        "bound:dd9b1453-82df-482c-b092-742e7a04e1be"
+      ]
+    }
+  }
+]
+```
+
+*Capture `gaps-27-purge-after-address-change.json`. Address changed: both the old and the new `host:` tag.*
+
+```
+[
+  {
+    "path": "/api/revalidate",
+    "authorization": "Bearer <revalidate-secret-placeholder>",
+    "answered": 200,
+    "body": {
+      "tags": [
+        "site:dd9b1453-82df-482c-b092-742e7a04e1be",
+        "bound:dd9b1453-82df-482c-b092-742e7a04e1be",
+        "host:glow-salon.sites.example.test",
+        "host:glow-salon-lekki.sites.example.test"
+      ]
+    }
+  }
+]
+```
+
+*Capture `gaps-28-purge-retried-after-500.json`. The stub answered 500 once; the same job came again 6 s later.*
+
+```
+[
+  {
+    "path": "/api/revalidate",
+    "authorization": "Bearer <revalidate-secret-placeholder>",
+    "answered": 500,
+    "body": {
+      "tags": [
+        "site:dd9b1453-82df-482c-b092-742e7a04e1be",
+        "bound:dd9b1453-82df-482c-b092-742e7a04e1be",
+        "host:glow-salon-lekki.sites.example.test",
+        "host:glow-salon.sites.example.test"
+      ]
+    }
+  },
+  {
+    "path": "/api/revalidate",
+    "authorization": "Bearer <revalidate-secret-placeholder>",
+    "answered": 200,
+    "body": {
+      "tags": [
+        "site:dd9b1453-82df-482c-b092-742e7a04e1be",
+        "bound:dd9b1453-82df-482c-b092-742e7a04e1be",
+        "host:glow-salon-lekki.sites.example.test",
+        "host:glow-salon.sites.example.test"
+      ]
+    }
+  }
+]
+```
+
+*Capture `gaps-29-purge-after-delete.json`. Site deleted.*
+
+```
+[
+  {
+    "path": "/api/revalidate",
+    "authorization": "Bearer <revalidate-secret-placeholder>",
+    "answered": 200,
+    "body": {
+      "tags": [
+        "site:dd9b1453-82df-482c-b092-742e7a04e1be",
+        "bound:dd9b1453-82df-482c-b092-742e7a04e1be",
+        "host:glow-salon-lekki.sites.example.test",
+        "host:glow-salon.sites.example.test"
+      ]
+    }
+  }
+]
+```
 
 ## 9. Rate limiting
 
@@ -787,12 +1186,31 @@ retry-after: 60
 }
 ```
 
+Wrong renderer keys are limited separately (20 a minute per client address):
+
+*Capture `gaps-23-by-host-wrong-key-rate-limited-429.json`. The 21st wrong key within a minute.*
+
+```
+GET /api/v1/public/sites/by-host?host=glow-salon.sites.example.test
+X-Renderer-Key: <renderer-key-placeholder>
+
+HTTP 429
+retry-after: 60
+content-type: application/json
+{
+  "error": {
+    "code": "rate_limited",
+    "message": "Too many failed attempts."
+  }
+}
+```
+
 ## 10. Differences from the contract draft, and open points
 
 | Point | What the API does |
 |---|---|
 | `bound.reviews`, `bound.hours`, `bound.contact` | Returned empty/null (no tenant-level source exists). The contract defines these as fall-back-to-spec, so nothing breaks, but live reviews and live hours are not available until their sources exist |
-| Form entries `POST /public/sites/{siteId}/collections/{key}/entries` | **Not built**: no collections tables exist yet. `bound.collections` is `[]`. The route answers 404 (not registered) |
+| Form entries `POST /public/sites/{siteId}/collections/{key}/entries` | Built after this milestone: see `fe-integration-guide-site-builder-collections.md` |
 | `plan.poweredByRequired` | always `false` (the mark is removed for every site; the key is kept for the contract) |
 | `suspension.reason` `owner_paused` | never sent yet |
 | Chat credentials | stamped when the spec is **served** (the stored, immutable version is untouched). Same result as "written at publish": the renderer never sees a spec without the platform's credentials, and a rotated key reaches already-published sites |
@@ -805,10 +1223,11 @@ retry-after: 60
 | 401 with no/wrong key, `invalid_host`, `site_not_found`, unpublished, published, 304, host normalisation, hosts, versions, version not found, suspended (abuse) | **verified live** (captures above) |
 | Offerings bound with price, cover image, `price: null`, etag change | **verified live** (offerings seeded straight into the DB by the capture script) |
 | Preview token: claims, header, lifetime, bad path, other tenant, suspended | **verified live** |
-| Plan lapse in grace, offline, re-upgrade; `plan_lapse` on the tenant payload | **verified live** (plan status and `plan_lapsed_at` set directly in the DB; the 10-minute sweep itself is covered by tests only) |
+| Plan lapse in grace, offline, re-upgrade; `plan_lapse` on the tenant payload; the sweep stamping the clock | **verified live** (status set directly in the DB; the sweep job called directly, `gaps-25`) |
 | Purge delivery (publish, unpublish, republish) with Bearer secret and tag list | **verified live** against a stand-in renderer |
-| 429 with `Retry-After` | **verified live** with the limit lowered to 25 for the run |
-| Retry/backoff on a failing renderer, purge after offering change, delete/address-change tags | **automated tests only** |
-| Custom-domain resolution and primary host | **automated tests only** |
-| `503 preview_not_configured`, key rotation overlap, tenant isolation (offerings, versions, preview), kill switch not blocking | **automated tests only** |
-| The renderer's own behaviour on these answers | not in this repo; see luran-sites `docs/evidence/g2/routing-verification.txt` (verified there against a mock) |
+| 429 with `Retry-After` (renderer key over its limit; repeated wrong keys) | **verified live** (limit lowered to 25 for capture 29; `gaps-23`) |
+| Purge after an offering change, address change, delete; retry after a failing renderer | **verified live** against a stand-in renderer (`gaps-26` to `gaps-29`) |
+| Custom-domain resolution and primary host | **verified live** in the custom-domains guide (fake DNS and TLS probe) |
+| Account suspended: by-host and versions; platform takedown and its errors; the website chat key's 409s and widget refusal | **verified live** (`gaps-02` to `gaps-19`) |
+| `503 preview_not_configured`, second renderer key, too-short key, kill switch not blocking live sites | **verified live** (`gaps-20` to `gaps-22`, `gaps-24`) |
+| Tenant isolation of offerings, versions and preview tokens (beyond captures 17 and 19); the full back-off schedule and give-up | **automated tests only** |

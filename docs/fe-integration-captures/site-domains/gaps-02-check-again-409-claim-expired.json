@@ -1,0 +1,22 @@
+{
+  "scenario": "gaps-02-check-again-409-claim-expired",
+  "note": "A second check on the expired claim.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/e700b14d-641d-4692-bcb1-f76e9c797952/domains/2a5e0425-edcc-4872-a8c0-83d9eefb5283/check",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 409,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "claim_expired",
+      "message": "This claim expired. Remove the domain and add it again."
+    }
+  }
+}

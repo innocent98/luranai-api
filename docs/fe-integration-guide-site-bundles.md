@@ -1,49 +1,176 @@
 # FE integration guide: site bundles (chat-first Site Builder)
 
-> **STATUS: STUB. Real captures pending.** Nothing in this file has been captured from a running app yet.
-> The shapes below are copied from the code (`app/site_builder/errors.py`, `app/site_builder/service.py`),
-> **not** from live responses, and are marked as such. Do not build against anything here until the
-> chat endpoints (S3/S4) ship and this guide is regenerated from real captures
-> (`docs/fe-integration-captures/`). Every row in the verification table is "not verified live".
+> **Captured from the running app** (2026-12-23 to 2026-12-30): real routing, auth and Postgres. No model, QA worker,
+> Cloudinary or browser renderer unless a section says which stand-in it used. Captures are under
+> `docs/fe-integration-captures/` (`site-bundle-errors/`, `site-bundle-forms/`, `site-bundle-live-data/`,
+> `site-design-quality/`; files under a `gaps/` folder and `site-bundle-errors/` come from
+> `tests/site_builder/capture_guide_gaps_c_bundles.py`). What could not be run is in the verification tables.
 
 ## What this is
-The chat-first builder stores each site version as a *bundle* (pages of sections, one css file, one js file) instead of the wizard's spec. No endpoint creates a bundle version yet: these are the error shapes the chat edit endpoints will return when they are wired, so the FE can plan for them.
+The chat-first builder stores each site version as a *bundle* (pages of sections, one css file, one js file) instead of
+the wizard's spec. The chat (`fe-integration-guide-site-chat.md`) creates those versions; this guide covers the errors
+and facts that belong to the bundle itself: a stored version that no longer passes today's rules, stale writes, forms,
+live business facts and sample content.
 
-## Errors the FE must handle (shapes from code, not captured)
+## Errors the FE must handle
 
-### 409 `site_changed` (a stale edit)
-Another tab, a restore or a publish moved the site on while this edit was being made. Nothing was stored.
+All are **flat** `{code, message, ...}` bodies (no `error` wrapper). The captures below forced the state by writing a
+version that breaks today's rules straight to the database: nothing in the API can store one. In real use you meet
+them only when the rules become stricter after a version was saved. **A model writing unsafe content does not produce
+these**: the chat job fails instead (`unsafe_output`, `invalid_output`; chat guide section 8).
+
+### 409 stale writes: three different shapes
+| Where | `code` | Extra fields | Capture |
+|---|---|---|---|
+| `POST /threads/{id}/messages` with an old `base_version_id` | `site_changed` | `head_version_id`, `head_version_no` | `site-chat/15-send-message-site-changed` |
+| A running edit job that lost the race twice (HTTP 200 on the job; `error` event) | `site_changed` | none | `site-chat/gaps/gaps-11-edit-site-changed` |
+| `POST /sites/{id}/undo` or `redo` | `stale_draft` | `current_version_id` | `site-bundle-errors/gaps-11-undo-stale-draft`, `gaps-13-redo-stale-draft` |
+
+The chat route (verbatim from `site-chat/15`):
+
 ```json
 {
   "code": "site_changed",
   "message": "The site changed since you started this edit. Reload and try again.",
-  "current_version_id": "<uuid-placeholder>"
+  "head_version_id": "b9e15e79-1a3d-4350-af2b-7a452286fbec",
+  "head_version_no": 2
 }
 ```
-**UX:** do not show a raw error. Reload the site at `current_version_id` and tell the user the page changed under them; retry the edit once on the new head, and only if the user still wants it. `current_version_id` is `null` only if the site has no version.
 
-### 422 `invalid_bundle`
+Undo:
+
 ```json
 {
-  "code": "invalid_bundle",
-  "message": "The site content is not valid.",
-  "errors": [{ "code": "<contract-code-placeholder>", "path": "<path-placeholder>" }]
+  "code": "stale_draft",
+  "message": "The site changed since you loaded it. Reload and try again.",
+  "current_version_id": "<head version id>"
 }
 ```
-At most 25 errors. Codes are the contract's (`duplicate_section_id`, `total_too_large`, ...).
 
-### 422 `unsafe_bundle`
+There is **no** `409 site_changed` with `current_version_id` over HTTP (an earlier draft of this guide showed one: it is
+the internal error of the version store, which the chat routes and the engine turn into the rows above).
+
+**UX:** do not show a raw error. Reload the site at its new head, tell the user the page changed under them, keep what
+they typed and let them send it again.
+
+### 422 `unsafe_bundle` and `invalid_bundle`: publish and preview
+`POST /sites/{id}/publish` and `POST /sites/{id}/preview-token` answer these, with the same body on both, when the
+stored draft no longer passes. Nothing is published and no preview link is made.
+
 ```json
 {
   "code": "unsafe_bundle",
   "message": "The site content did not pass the safety check.",
-  "findings": [{ "rule": "<rule-placeholder>", "page": "<path-placeholder>", "section_id": null, "message": "<text-placeholder>" }]
+  "findings": [
+    {
+      "rule": "event-handler-attr",
+      "page": "/",
+      "section_id": "hero",
+      "message": "'onerror' attributes run script and are not allowed"
+    },
+    {
+      "rule": "js-forbidden",
+      "page": "js",
+      "section_id": null,
+      "message": "'eval' is not allowed in a site script (it can run or build code the scan cannot read)"
+    }
+  ]
 }
 ```
-At most 25 findings. `page` is a page path, or `layout`, `css`, `js`, `bundle`; `section_id` is null for non-markup findings. The rule names are in `docs/sop/site-bundles.md`.
+
+```json
+{
+  "code": "invalid_bundle",
+  "message": "The site content is not valid.",
+  "errors": [
+    {
+      "code": "duplicate_section_id",
+      "path": "pages.0.sections.1.id"
+    }
+  ]
+}
+```
+
+At most 25 `findings` / `errors`. `errors[].code` are the contract's (`duplicate_section_id`, `total_too_large`, ...).
+`findings[].page` is a page path, or `layout`, `css`, `js`, `bundle`; `section_id` is `null` for non-markup findings.
+The rule names are in `docs/sop/site-bundles.md`.
+
+**`PUT /projects/{id}/slots/{slot}` on such a draft answers a different `unsafe_bundle`**: no `findings` list, and a
+technical `message` (show your own sentence, not this one):
+
+```json
+{
+  "code": "unsafe_bundle",
+  "message": "the result fails the safety scan (event-handler-attr): 'onerror' attributes run script and are not allowed"
+}
+```
+
+(`GET /projects/{id}/slots` on a draft that breaks the *contract* (not just the scan) currently fails with a server
+error instead of an answer: an open backend bug; treat a 500 there as "this draft cannot be edited".)
 
 ### 422 `version_not_restorable`
-Restoring a bundle version that no longer meets today's rules. Same `errors` or `findings` extra as above, with `code: "version_not_restorable"` and the message "That version no longer meets the current site rules."
+Restoring (or undoing to) a version that no longer meets today's rules. `POST /projects/{id}/versions/{version}/restore`
+and `POST /sites/{id}/restore` answer the same bodies: `findings` for a failed safety scan,
+
+```json
+{
+  "code": "version_not_restorable",
+  "message": "That version no longer meets the current site rules.",
+  "findings": [
+    {
+      "rule": "event-handler-attr",
+      "page": "/",
+      "section_id": "hero",
+      "message": "'onerror' attributes run script and are not allowed"
+    },
+    {
+      "rule": "js-forbidden",
+      "page": "js",
+      "section_id": null,
+      "message": "'eval' is not allowed in a site script (it can run or build code the scan cannot read)"
+    }
+  ]
+}
+```
+
+or `errors` for a broken contract:
+
+```json
+{
+  "code": "version_not_restorable",
+  "message": "That version no longer meets the current site rules.",
+  "errors": [
+    {
+      "code": "duplicate_section_id",
+      "path": "pages.0.sections.1.id"
+    }
+  ]
+}
+```
+
+**Trap:** `POST /sites/{id}/undo` puts scan findings under **`errors`**, not `findings`
+(`site-bundle-errors/gaps-10-undo-not-restorable`):
+
+```json
+{
+  "code": "version_not_restorable",
+  "message": "That version no longer meets the current site rules.",
+  "errors": [
+    {
+      "rule": "event-handler-attr",
+      "page": "/",
+      "section_id": "hero",
+      "message": "'onerror' attributes run script and are not allowed"
+    },
+    {
+      "rule": "js-forbidden",
+      "page": "js",
+      "section_id": null,
+      "message": "'eval' is not allowed in a site script (it can run or build code the scan cannot read)"
+    }
+  ]
+}
+```
 
 ### 503 `parts_runtime_unavailable`
 Publishing a chat-built site while the server cannot tell which parts-runtime build to pin (outside dev and test: no `SITE_PARTS_HASH` and the renderer's manifest cannot be read). Nothing was published. Real response (captured live, `docs/fe-integration-captures/site-chat/61-publish-parts-runtime-unavailable.json`; the full guide section is "Publishing a chat-built site" in `fe-integration-guide-site-chat.md`):
@@ -56,14 +183,73 @@ HTTP 503
 ```
 **UX:** show the message as it is, as a temporary problem on the platform's side; keep Publish enabled; do not auto-retry in a loop and do not tell the owner their site is broken. No `retryable` flag, no `Retry-After`.
 
-## Field-nesting traps (from code)
-- A version now has `spec` **or** `bundle`, never both: the other is `null`. Version dicts gain `base_version_id` and `parts_hash` (null until published).
-- The public site payload always has `bundle` and `partsHash` keys (`null` for wizard sites); `spec` is `null` for a bundle site.
+## Field-nesting traps (captured)
+- A publish adds a **system version** (`note: "Published"`) on top of the draft. `GET /sites/{id}/versions` carries
+  `base_version_id` and `parts_hash` (null until published); **`GET /projects/{id}/versions` carries neither** and has
+  `message_id` instead. First entry of each (`site-bundle-live-data/gaps/gaps-03` and `gaps-04`):
+
+```json
+{
+  "id": "<uuid>",
+  "version_no": 2,
+  "author_type": "system",
+  "author_user_id": null,
+  "source": "direct",
+  "parent_version_id": "<uuid>",
+  "note": "Published",
+  "summary": null,
+  "schema_version": 1,
+  "spec_bytes": 441,
+  "base_version_id": "<uuid>",
+  "parts_hash": "abc123def456",
+  "is_draft": true,
+  "is_published": true,
+  "created_at": "2026-12-30T12:47:20.505292+01:00"
+}
+```
+
+```json
+{
+  "id": "<uuid>",
+  "version_no": 2,
+  "author_type": "system",
+  "source": "direct",
+  "parent_version_id": "<uuid>",
+  "message_id": null,
+  "note": "Published",
+  "summary": null,
+  "is_draft": true,
+  "is_published": true,
+  "created_at": "2026-12-30T12:47:20.505292+01:00"
+}
+```
+
+- The public by-host payload always has the `spec`, `bundle` and `partsHash` keys: a chat-built site has `spec: null`,
+  a wizard site has `bundle: null` and `partsHash: null`. Cut to the telling keys (`gaps-01`, `gaps-02`; documents replaced
+  by a marker, `partsHash` is a placeholder value set for the capture):
+
+```json
+{
+  "state": "published",
+  "spec": null,
+  "bundle": "<the bundle document: assets, css, js, layout, meta, pages, version>",
+  "partsHash": "abc123def456"
+}
+```
+
+```json
+{
+  "state": "published",
+  "spec": "<the spec document: chat, commerce, contact, footer, headerCta, meta, nav, pages, schema_version, slug, theme>",
+  "bundle": null,
+  "partsHash": null
+}
+```
 
 ## Forms on a chat-built site (`<luran-form>`): added 2026-12-23
 
 > **Verified live** against the running API on a scratch Postgres (no mocks): captures in `docs/fe-integration-captures/site-bundle-forms/`
-> (`tests/site_builder/capture_bundle_form_intake.py` regenerates them). The rest of this guide is still the stub described at the top.
+> (`tests/site_builder/capture_bundle_form_intake.py` regenerates them).
 > Not verified: the real renderer posting to this API from a browser (the renderer repo's route was read, not run, for this change).
 
 **What it is.** A page can hold `<luran-form name="enquiry" fields="name,phone,message">`. Visitors' entries land in the same
@@ -294,7 +480,57 @@ pages that still hold entries).
 
 A `<luran-form name>` is 1 to 40 characters of `a-z`, `0-9`, `-`, **starting with a letter** (the renderer's route and the collection key
 need it). A name such as `2024` or `-x` is refused when the chat saves the version: 422 `unsafe_bundle`, finding rule `luran-part-attr`,
-message "`<luran-form> needs a name of 1 to 40 characters from a-z, 0-9 and '-', starting with a letter`". Verified in tests, not captured.
+message "`<luran-form> needs a name of 1 to 40 characters from a-z, 0-9 and '-', starting with a letter`". When a chat job
+writes one, the job fails; the body below is what publishing an already stored one answers
+(`site-bundle-errors/gaps-05-publish-form-name-starts-with-digit`, forced state):
+
+```json
+{
+  "code": "unsafe_bundle",
+  "message": "The site content did not pass the safety check.",
+  "findings": [
+    {
+      "rule": "luran-part-attr",
+      "page": "/",
+      "section_id": "hero",
+      "message": "<luran-form> needs a name of 1 to 40 characters from a-z, 0-9 and '-', starting with a letter"
+    }
+  ]
+}
+```
+
+### What republishing did (captured, `site-bundle-forms/gaps/`; list cut to key, status, field names, counts)
+
+| Step | `GET .../collections` afterwards |
+|---|---|
+| Published twice (`gaps-01`) | `[{"key": "enquiry", "status": "active", "fields": ["name", "phone"], "entry_counts": {}}]` |
+| The form's row deleted by hand, then published again (`gaps-02`) | `[{"key": "enquiry", "status": "active", "fields": ["name", "phone"], "entry_counts": {}}]` |
+| A later version adds `email` (`gaps-03`) | `[{"key": "enquiry", "status": "active", "fields": ["name", "phone", "email"], "entry_counts": {}}]` |
+| `email` dropped while the form has no entries (`gaps-04`) | `[{"key": "enquiry", "status": "active", "fields": ["name", "phone"], "entry_counts": {}}]` |
+| `email` dropped after an entry used it (`gaps-05`) | `[{"key": "enquiry", "status": "active", "fields": ["name", "phone", "email"], "entry_counts": {"new": 1}}]` |
+| Archived, then published with the form still on the page (`gaps-07`) | `[{"key": "enquiry", "status": "active", "fields": ["name", "phone", "email"], "entry_counts": {"new": 1}}]` |
+| The form left the pages (`gaps-08`) | `[{"key": "enquiry", "status": "active", "fields": ["name", "phone", "email"], "entry_counts": {"new": 1}}]` |
+
+A form that is only in the draft (`gaps-09`, **404**), then an unpublished and a never-published site (`gaps-10`, `gaps-11`,
+**404**):
+
+```json
+{
+  "error": {
+    "code": "collection_not_found",
+    "message": "That form does not exist on this site."
+  }
+}
+```
+
+```json
+{
+  "error": {
+    "code": "site_not_found",
+    "message": "No site is mapped to this host."
+  }
+}
+```
 
 ### Verification (forms)
 
@@ -303,7 +539,7 @@ message "`<luran-form> needs a name of 1 to 40 characters from a-z, 0-9 and '-',
 | Publish creates the form; renderer-style POST 202; owner inbox and CSV show it | verified live (captures 01 to 07) |
 | 422 `validation_failed` with field codes; 404 for an unknown form | verified live (04, 05) |
 | 422 `form_fields_conflict`; 409 `collection_limit` | verified live (08, 09) |
-| Publishing twice does not duplicate; a missing row is healed; field add / drop rules; archived form reactivated; draft and unpublished sites take nothing | tests only (`tests/site_builder/test_bundle_form_intake.py`), not captured |
+| Publishing twice does not duplicate; a missing row is healed; field add / drop rules; archived form reactivated; draft and unpublished sites take nothing | verified live (`site-bundle-forms/gaps/01` to `11`; the row deletion was forced by hand) |
 | The renderer's browser form posting to a real API | **NOT verified** here (renderer route read, not run) |
 
 ## Live data for the parts (`bound`, `widget`): added 2026-12-24
@@ -325,7 +561,27 @@ A fact is served **only when a page of the site places the part that reads it**.
 ```json
 { "business_address": "12 Allen Avenue, Ikeja, Lagos", "support_hours": "Mon to Sat, 9am to 6pm" }
 ```
-The full `TenantResponse` also returns `business_address` (null when unset). Over 255 characters is 422 (verified in tests).
+The full `TenantResponse` also returns `business_address` (null when unset). Over 255 characters is **422**
+(`site-bundle-live-data/gaps/gaps-05-tenant-address-too-long`; `input` replaced by a marker):
+
+```json
+{
+  "detail": [
+    {
+      "type": "string_too_long",
+      "loc": [
+        "body",
+        "business_address"
+      ],
+      "msg": "String should have at most 255 characters",
+      "input": "<256 characters>",
+      "ctx": {
+        "max_length": 255
+      }
+    }
+  ]
+}
+```
 
 ### By-host payload before the owner gave anything (`GET /public/sites/by-host`, 200; `widget` and `bound` only)
 ```json
@@ -370,7 +626,8 @@ A site that places none of these parts gets the first body's `bound` and `"widge
 |---|---|
 | By-host bodies before and after the owner's facts; site with no parts; draft preview; after unpublish | verified live (captures 01, 03, 04, 05, 06) |
 | `PUT /tenant` sets `business_address` and `support_hours` | verified live (capture 02) |
-| Republish heals a lost or switched-off chat key; one tenant's facts never reach another site; the contract schema accepts every body | tests only (`tests/site_builder/test_bundle_live_data.py`), not captured |
+| Republish heals a lost chat key (`widget: null` before, the key back after); another tenant's WhatsApp line and address never reach this site | verified live (`site-bundle-live-data/gaps/06` to `08`; the key link was removed by hand) |
+| A switched-off (not lost) key is healed by a republish; the contract schema accepts every body | tests only (`tests/site_builder/test_bundle_live_data.py`), not captured |
 | A real WhatsApp pairing (the capture writes the connection row the way a completed pairing does) | **NOT verified** here |
 | The renderer drawing the button, hours, map and chat from these bodies in a browser | **NOT verified** here (parts read, not run) |
 
@@ -552,7 +809,7 @@ unverified until the renderer image with the new checks is deployed; capture `04
 | Claim | Status |
 |---|---|
 | 409 `sample_content_confirmation_required` body (shape, `samples[]`, `counts`, `draft_version_id`), the confirmed publish (`?confirm_samples=<draft id>`), `409 sample_content_changed` when the draft moved, and the same site publishing once the samples are removed | verified against the running app (harness captures 01, 02, 05, 03; no model, no QA worker) |
-| The refusal comes before the quality check; `?confirm_samples=true` (not a draft id) gets the step-1 `409` again with the id to send | tests only (`tests/site_builder/test_sample_content.py`), not captured |
+| The refusal comes before the quality check (check on, worker unreachable: still the sample `409`, and `503 qa_unavailable` only after confirming); `?confirm_samples=true` (not a draft id) gets the step-1 `409` again with the id to send | verified live (`site-design-quality/gaps/01` to `03`; the bodies are the step-1 `409` above and the `503` in the chat guide) |
 | The "Sample" tag and dashed outline in the editor preview | **NOT verified live** (browser-tested in luran-sites, not on staging) |
 | The four new finding sentences | verified through `qa_findings.present` (capture 03); the worker's own report for these codes is **NOT verified** through the backend (the renderer's browser test sees the two motion codes on a seeded site, see the renderer SOP) |
 | A model-built site really carries sample markers and `<luran-nav>` | **NOT verified live** (no Anthropic key was available in this stream; scripted-model tests only) |
@@ -560,8 +817,8 @@ unverified until the renderer image with the new checks is deployed; capture `04
 ## Verification table
 | Claim | Status |
 |---|---|
-| 409 `site_changed` body | not verified live (shape from `SiteChanged`; unit-tested at the service layer only) |
-| 422 `invalid_bundle` / `unsafe_bundle` bodies | not verified live |
-| 422 `version_not_restorable` body | not verified live |
-| 503 `parts_runtime_unavailable` body | **verified live** (capture `61`; a deployed environment with an unreachable renderer, stand-in QA worker not involved) |
-| Public payload keys `bundle`, `partsHash` | not verified live (asserted in `tests/site_builder/test_bundle_storage.py`) |
+| Stale writes: `site_changed` (chat route and job), `stale_draft` (undo) | **verified live** (`site-chat/15`, `site-chat/gaps/11`, `site-bundle-errors/11`, `13` for redo); the job case uses a scripted model |
+| 422 `invalid_bundle` / `unsafe_bundle` on publish, preview token and set slot | **verified live** (`site-bundle-errors/01` to `05`, `12`; stored state forced by hand) |
+| 422 `version_not_restorable` (both restore routes, undo) | **verified live** (`site-bundle-errors/06` to `10`; stored state forced by hand) |
+| 503 `parts_runtime_unavailable` body | **verified live** (`site-chat/61`; `ENVIRONMENT=production` with a renderer that refused the connection) |
+| Public payload keys `spec`, `bundle`, `partsHash`; version dicts after a publish | **verified live** (`site-bundle-live-data/gaps/01` to `04`) |

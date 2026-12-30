@@ -1,0 +1,21 @@
+{
+  "scenario": "suspended-delete",
+  "note": "",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/sites/7543e443-573a-407c-ae81-6ece21085a14",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 409,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "code": "site_suspended",
+      "message": "A suspended site cannot be deleted."
+    }
+  }
+}

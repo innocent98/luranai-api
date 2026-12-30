@@ -1,0 +1,23 @@
+{
+  "scenario": "suspend-not-super-admin",
+  "note": "A platform admin who is not a super admin.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/platform/site-builder/sites/7543e443-573a-407c-ae81-6ece21085a14/suspend",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "reason": "Phishing page reported"
+    }
+  },
+  "response": {
+    "status": 403,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": "Not enough permissions. Super admin access required."
+    }
+  }
+}

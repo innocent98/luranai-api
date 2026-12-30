@@ -1,0 +1,19 @@
+{
+  "scenario": "gaps-27-purge-after-address-change",
+  "note": "Address changed from glow-salon.sites.example.test; what the renderer stub received.",
+  "data": [
+    {
+      "path": "/api/revalidate",
+      "authorization": "Bearer <revalidate-secret-placeholder>",
+      "answered": 200,
+      "body": {
+        "tags": [
+          "site:dd9b1453-82df-482c-b092-742e7a04e1be",
+          "bound:dd9b1453-82df-482c-b092-742e7a04e1be",
+          "host:glow-salon.sites.example.test",
+          "host:glow-salon-lekki.sites.example.test"
+        ]
+      }
+    }
+  ]
+}

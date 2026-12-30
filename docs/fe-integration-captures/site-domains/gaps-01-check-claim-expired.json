@@ -1,0 +1,66 @@
+{
+  "scenario": "gaps-01-check-claim-expired",
+  "note": "Claim expiry date set back in the database, then 'Check now'. Fake DNS.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/e700b14d-641d-4692-bcb1-f76e9c797952/domains/2a5e0425-edcc-4872-a8c0-83d9eefb5283/check",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "data": {
+        "id": "2a5e0425-edcc-4872-a8c0-83d9eefb5283",
+        "site_id": "e700b14d-641d-4692-bcb1-f76e9c797952",
+        "hostname": "www.example-glow-salon.ng",
+        "status": "failed",
+        "is_apex": false,
+        "is_primary": false,
+        "next_step": "add_again",
+        "records": {
+          "proof": {
+            "type": "TXT",
+            "name": "_luran-verify.www.example-glow-salon.ng",
+            "value": "luran-site-verify=m4iP30i6OTlSxFESAD6nFgtLyHTO9F5a",
+            "status": "not_checked"
+          },
+          "routing": {
+            "type": "CNAME",
+            "name": "www.example-glow-salon.ng",
+            "value": "cname.sites.example.test",
+            "note": null,
+            "status": "not_checked"
+          }
+        },
+        "seen": {
+          "proof_values": [],
+          "cname": [],
+          "addresses": []
+        },
+        "tls": {
+          "status": "none",
+          "detail": null
+        },
+        "failure": {
+          "code": "claim_expired",
+          "message": "The proof record was not found in time. Remove this domain and add it again."
+        },
+        "claim_expires_at": "2026-12-30T11:44:02.687734+00:00",
+        "proof_lost_at": null,
+        "proof_grace_ends_at": null,
+        "verified_at": null,
+        "active_at": null,
+        "last_checked_at": "2026-12-30T11:45:02.699297+00:00",
+        "check_count": 1,
+        "created_at": "2026-12-30T11:45:02.060839+00:00",
+        "updated_at": "2026-12-30T11:45:02.060839+00:00"
+      }
+    }
+  }
+}

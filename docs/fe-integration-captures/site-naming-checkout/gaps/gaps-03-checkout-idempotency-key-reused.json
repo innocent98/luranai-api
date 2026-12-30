@@ -1,0 +1,21 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/public/sites/mama-tolu.sites.test/checkout",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>",
+      "X-Luran-Client-Ip": "<visitor ip>",
+      "Idempotency-Key": "cart-<uuid>"
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "error": {
+        "code": "idempotency_key_reused",
+        "message": "Your cart changed. Please try paying again."
+      }
+    }
+  },
+  "note": "Paystack is a mock. The same key with a different cart."
+}

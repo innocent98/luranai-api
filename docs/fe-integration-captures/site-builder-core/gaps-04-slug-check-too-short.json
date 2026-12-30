@@ -1,0 +1,29 @@
+{
+  "scenario": "slug-check-too-short",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/slug-check?slug=ab",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "data": {
+        "slug": "ab",
+        "available": false,
+        "reason": "too_short",
+        "suggestions": [
+          "ab-2",
+          "ab-3",
+          "ab-4"
+        ]
+      }
+    }
+  }
+}

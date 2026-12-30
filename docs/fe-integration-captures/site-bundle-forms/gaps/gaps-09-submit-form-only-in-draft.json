@@ -1,0 +1,15 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/public/sites/<site id>/collections/booking/entries"
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "error": {
+        "code": "collection_not_found",
+        "message": "That form does not exist on this site."
+      }
+    }
+  }
+}

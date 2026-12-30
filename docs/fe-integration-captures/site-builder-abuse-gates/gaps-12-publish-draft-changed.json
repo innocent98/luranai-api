@@ -1,0 +1,21 @@
+{
+  "scenario": "publish-draft-changed",
+  "note": "Stand-in QA worker: a new draft was written while it was 'checking'.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/4ef862ca-78b6-4dcf-a6a8-d637b6b5414d/publish",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 409,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "code": "draft_changed",
+      "message": "The site was edited while it was being checked. Publish again."
+    }
+  }
+}

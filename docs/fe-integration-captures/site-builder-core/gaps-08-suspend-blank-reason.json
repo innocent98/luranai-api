@@ -1,0 +1,24 @@
+{
+  "scenario": "suspend-blank-reason",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/platform/site-builder/sites/7543e443-573a-407c-ae81-6ece21085a14/suspend",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    },
+    "body": {
+      "reason": "   "
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "code": "reason_invalid",
+      "message": "Give a reason of 3 to 240 characters for the audit log."
+    }
+  }
+}

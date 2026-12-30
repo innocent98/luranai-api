@@ -1,0 +1,26 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/<site id>/collections"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "forms": [
+        {
+          "key": "enquiry",
+          "status": "active",
+          "fields": [
+            "name",
+            "phone",
+            "email"
+          ],
+          "entry_counts": {
+            "new": 1
+          }
+        }
+      ]
+    }
+  },
+  "note": "The form left the pages: it and its entries stay. Each form cut to key, status, field names and entry_counts."
+}

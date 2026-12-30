@@ -1,0 +1,22 @@
+{
+  "scenario": "gaps-08-owner-publish-suspended-403",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/6db18f6c-2fb6-4442-bad7-cb5aa17de38c/publish",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 403,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "site_suspended",
+      "message": "This site is suspended and cannot be published."
+    }
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "scenario": "publish-after-address-change",
+  "note": "The address changed after the draft (version 1) was written.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/8efe2f4b-3243-4d60-9c73-aef41497a931/publish",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "data": {
+        "id": "8efe2f4b-3243-4d60-9c73-aef41497a931",
+        "name": "Fresh Cuts",
+        "slug": "fresh-cuts-barbers",
+        "status": "published",
+        "blueprint": null,
+        "draft_version_id": "cfa308a6-3415-4b4e-ad8d-3f645138085c",
+        "draft_version_no": 2,
+        "published_version_id": "cfa308a6-3415-4b4e-ad8d-3f645138085c",
+        "published_version_no": 2,
+        "has_unpublished_changes": false,
+        "public_url": "https://fresh-cuts-barbers.sites.example.test",
+        "published_at": "2026-12-30T12:47:11.058454+01:00",
+        "plan_lapse": null,
+        "suspended_at": null,
+        "suspended_reason": null,
+        "created_at": "2026-12-30T12:47:10.525414+01:00",
+        "updated_at": "2026-12-30T12:47:10.525414+01:00"
+      },
+      "quality_check": {
+        "status": "not_run",
+        "errors": 0,
+        "warnings": 0,
+        "findings": [],
+        "not_verified": []
+      }
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "scenario": "gaps-18-inbox-viewer-403",
+  "note": "",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/63df0695-cc20-4343-8f02-d1d279aabffc/entries",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 403,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "detail": "Not enough permissions. Tenant admin access required."
+    }
+  }
+}

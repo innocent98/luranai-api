@@ -1,0 +1,35 @@
+{
+  "scenario": "gaps-04-submit-unpublished-404",
+  "note": "Site unpublished.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/public/sites/0cfaf04d-e241-4ce5-b5c6-0d8ab2521b10/collections/enquiry/entries",
+    "headers": {
+      "X-Renderer-Key": "<renderer-key-placeholder>",
+      "X-Luran-Client-Ip": "198.51.0.5",
+      "X-Luran-Host": "glow-salon.sites.example.test"
+    },
+    "body": {
+      "fields": {
+        "name": "Ada Example",
+        "email": "ada@example.com",
+        "message": "Do you do weddings?"
+      },
+      "startedAt": "2026-01-01T00:00:00Z",
+      "page": "/contact"
+    }
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "error": {
+        "code": "site_not_found",
+        "message": "No site is mapped to this host."
+      }
+    }
+  }
+}

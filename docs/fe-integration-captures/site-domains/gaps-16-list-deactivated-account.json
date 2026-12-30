@@ -1,0 +1,69 @@
+{
+  "scenario": "gaps-16-list-deactivated-account",
+  "note": "Account status set to suspended directly in the database.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/4be72736-062f-4450-a826-f63f755ce06b/domains",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "data": [
+        {
+          "id": "8f8233bf-29a4-4f59-8f9d-480f08df6dd8",
+          "site_id": "4be72736-062f-4450-a826-f63f755ce06b",
+          "hostname": "www.example-glow-salon.ng",
+          "status": "active",
+          "is_apex": false,
+          "is_primary": true,
+          "next_step": "none",
+          "records": {
+            "proof": {
+              "type": "TXT",
+              "name": "_luran-verify.www.example-glow-salon.ng",
+              "value": "luran-site-verify=hszkqzm2DL5OSAN8mrOLvkU1HrZRTX7_",
+              "status": "found"
+            },
+            "routing": {
+              "type": "CNAME",
+              "name": "www.example-glow-salon.ng",
+              "value": "cname.sites.example.test",
+              "note": null,
+              "status": "ok"
+            }
+          },
+          "seen": {
+            "proof_values": [
+              "luran-site-verify=hszkqzm2DL5OSAN8mrOLvkU1HrZRTX7_"
+            ],
+            "cname": [
+              "cname.sites.example.test"
+            ],
+            "addresses": []
+          },
+          "tls": {
+            "status": "active",
+            "detail": "certificate_served"
+          },
+          "failure": null,
+          "claim_expires_at": null,
+          "proof_lost_at": null,
+          "proof_grace_ends_at": null,
+          "verified_at": "2026-12-30T11:45:05.267222+00:00",
+          "active_at": "2026-12-30T11:45:05.267222+00:00",
+          "last_checked_at": "2026-12-30T11:45:05.267222+00:00",
+          "check_count": 1,
+          "created_at": "2026-12-30T11:45:04.755060+00:00",
+          "updated_at": "2026-12-30T11:45:04.755060+00:00"
+        }
+      ]
+    }
+  }
+}

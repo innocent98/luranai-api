@@ -1,0 +1,42 @@
+{
+  "scenario": "gaps-03-version-of-suspended-tenant",
+  "note": "Account status set to suspended directly in the database.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public/sites/d4d87159-07dc-4bb6-aca6-a0ebe2c6177e/versions/111219d7-a878-4c35-97e7-1457c12fda63",
+    "headers": {
+      "X-Renderer-Key": "<renderer-key-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "vary": "X-Renderer-Key, Origin",
+      "content-type": "application/json"
+    },
+    "body": {
+      "state": "suspended",
+      "siteId": "d4d87159-07dc-4bb6-aca6-a0ebe2c6177e",
+      "versionId": "111219d7-a878-4c35-97e7-1457c12fda63",
+      "etag": "\"v-111219d7-ffd5e9ffd149\"",
+      "schemaVersion": 1,
+      "host": "glow-salon.sites.example.test",
+      "primaryHost": "glow-salon.sites.example.test",
+      "publishedAt": null,
+      "suspended": true,
+      "suspension": {
+        "reason": "abuse",
+        "since": "2026-12-30T11:48:43Z"
+      },
+      "plan": {
+        "poweredByRequired": false
+      },
+      "spec": null,
+      "bundle": null,
+      "partsHash": null,
+      "widget": null,
+      "bound": null
+    }
+  }
+}

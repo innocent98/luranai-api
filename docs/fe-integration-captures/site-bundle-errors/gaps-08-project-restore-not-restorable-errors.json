@@ -1,0 +1,20 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/projects/<site id>/versions/<version id>/restore"
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "code": "version_not_restorable",
+      "message": "That version no longer meets the current site rules.",
+      "errors": [
+        {
+          "code": "duplicate_section_id",
+          "path": "pages.0.sections.1.id"
+        }
+      ]
+    }
+  },
+  "note": "Forced state: the stored version that breaks today's rules was written straight to the database."
+}

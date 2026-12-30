@@ -1,0 +1,35 @@
+{
+  "scenario": "job-canceled-feature-disabled",
+  "note": "The builder was switched off while the job waited (and on again before this read).",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/8e62fc9f-355c-4517-baac-f2a2eaec70a2/jobs/a784a318-0cae-402a-b401-8c5c5a587dea",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "data": {
+        "id": "a784a318-0cae-402a-b401-8c5c5a587dea",
+        "kind": "generate",
+        "status": "canceled",
+        "site_id": "8e62fc9f-355c-4517-baac-f2a2eaec70a2",
+        "blueprint": "auto",
+        "notices": [],
+        "result_version_id": null,
+        "result_version_no": null,
+        "error": null,
+        "duration_ms": null,
+        "poll_after_ms": null,
+        "created_at": "2026-12-30T12:47:19.232393+01:00",
+        "started_at": null,
+        "finished_at": "2026-12-30T12:47:19.540122+01:00"
+      }
+    }
+  }
+}

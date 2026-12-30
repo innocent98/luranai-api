@@ -1,0 +1,23 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/<site id>/collections"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "forms": [
+        {
+          "key": "enquiry",
+          "status": "active",
+          "fields": [
+            "name",
+            "phone"
+          ],
+          "entry_counts": {}
+        }
+      ]
+    }
+  },
+  "note": "The form's row was deleted by hand, then the site published again. Each form cut to key, status, field names and entry_counts."
+}

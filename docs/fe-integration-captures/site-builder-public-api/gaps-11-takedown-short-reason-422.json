@@ -1,0 +1,37 @@
+{
+  "scenario": "gaps-11-takedown-short-reason-422",
+  "note": "",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/platform/site-builder/sites/6db18f6c-2fb6-4442-bad7-cb5aa17de38c/suspend",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    },
+    "body": {
+      "reason": "no"
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "detail": [
+        {
+          "type": "string_too_short",
+          "loc": [
+            "body",
+            "reason"
+          ],
+          "msg": "String should have at least 3 characters",
+          "input": "no",
+          "ctx": {
+            "min_length": 3
+          }
+        }
+      ]
+    }
+  }
+}

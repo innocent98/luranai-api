@@ -1,0 +1,21 @@
+{
+  "scenario": "job-of-deleted-site",
+  "note": "The site was deleted while its job was queued; the job row ends site_deleted.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sites/2b73c2dd-8ec9-4be1-b58b-62dd4cadc9f6/jobs/52b1404a-cfcd-4eaf-85f7-a3b3288610a4",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "code": "site_not_found",
+      "message": "Site not found"
+    }
+  }
+}

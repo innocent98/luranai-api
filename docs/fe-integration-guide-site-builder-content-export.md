@@ -4,6 +4,8 @@ Every request and response below is copied from a REAL response captured against
 (`scripts/capture_site_collections.py`, files in `docs/fe-integration-captures/site-builder-content-export/`).
 Placeholders are obviously fake. **NOT LIVE** marks anything exercised only in tests.
 
+**Added 2026-12-30:** the captures named `gaps-*.json` in `docs/fe-integration-captures/site-builder-content-export/` come from `tests/site_builder/capture_guide_gaps_a.py`: the real app (routing, auth, Postgres, Redis) driven in-process, with stand-ins only for the model, the QA worker and the job queue, and states marked **SEEDED** set straight in the database. One run shares a database transaction, so `created_at` and `updated_at` can be identical there. They also show fields added since the older captures: `plan_lapse` on the site object, `base_version_id` and `parts_hash` on a version.
+
 ## 1. What it is
 
 A button on the site's dashboard page: **"Download my content"**. It gives the owner their own words, their products and
@@ -130,7 +132,7 @@ content-type: application/json
 ```
 
 Field notes: `spec` is the **draft** (the owner's latest work, not necessarily what is published) or `null` with `version: null` for a
-site that has no content yet (then `texts`, `offerings` and `photos` are empty). `texts[].path` says where on the site a string
+site that has no content yet (then `texts` and `photos` are empty, but `offerings` still lists the tenant's live offerings: they belong to the company, not to the site). `texts[].path` says where on the site a string
 lives (for example `pages[0].sections[1].heading`); colours, fonts, links and ids are left out. Prices are major units with a `currency`.
 
 ## 3. When it is available
@@ -257,6 +259,133 @@ content-type: application/json
 ```
 
 
+**Roles and sign-in** (a support agent answers the same as a viewer):
+
+*Capture `gaps-02-export-as-viewer.json`. A viewer.*
+
+```
+GET /api/v1/sites/86235f24-0620-4244-be76-4a929f78b3a3/export
+
+HTTP 403
+{
+  "detail": "Not enough permissions. Tenant admin access required."
+}
+```
+
+*Capture `gaps-03-export-signed-out.json`. No token.*
+
+```
+GET /api/v1/sites/86235f24-0620-4244-be76-4a929f78b3a3/export
+
+HTTP 401
+{
+  "detail": "Could not validate credentials"
+}
+```
+
+**Plan restored** after the grace period had ended:
+
+*Capture `gaps-06-export-before-restore.json`. SEEDED: lapsed, grace period over.*
+
+```
+GET /api/v1/sites/86235f24-0620-4244-be76-4a929f78b3a3/export
+
+HTTP 403
+{
+  "code": "export_unavailable",
+  "message": "Your plan no longer includes this site and the grace period has ended. Upgrade to export it; nothing has been deleted."
+}
+```
+
+*Capture `gaps-07-export-plan-restored.json`. SEEDED: the subscription is active again. Only file names and sizes are shown.*
+
+```
+GET /api/v1/sites/86235f24-0620-4244-be76-4a929f78b3a3/export
+
+HTTP 200
+{
+  "bytes": 3811,
+  "files": {
+    "content.json": 10062,
+    "text.txt": 1952,
+    "offerings.json": 260,
+    "photos.json": 2,
+    "README.txt": 457
+  }
+}
+```
+
+*Capture `gaps-05-export-builder-off.json`. `SITE_BUILDER_ENABLED=false`: the export still works.*
+
+```
+GET /api/v1/sites/86235f24-0620-4244-be76-4a929f78b3a3/export
+
+HTTP 200
+{
+  "bytes": 3811,
+  "files": {
+    "content.json": 10062,
+    "text.txt": 1952,
+    "offerings.json": 260,
+    "photos.json": 2,
+    "README.txt": 457
+  }
+}
+```
+
+*Capture `gaps-04-export-offerings-filtered.json`. The tenant has one live and one archived offering, another tenant has one too: only the live one is listed. Trimmed to `offerings`.*
+
+```
+GET /api/v1/sites/86235f24-0620-4244-be76-4a929f78b3a3/export?format=json
+
+HTTP 200
+{
+  "offerings": [
+    {
+      "name": "Party jollof",
+      "description": "Serves 6",
+      "category": "Mains",
+      "kind": "product",
+      "price": 4500,
+      "currency": "NGN",
+      "price_mode": "fixed",
+      "price_note": null,
+      "availability": "in_stock",
+      "images": []
+    }
+  ],
+  "...": "export, site, version, spec, texts, photos"
+}
+```
+
+*Capture `gaps-08-export-empty-site.json`. A site with no content yet (`export` and `site` trimmed).*
+
+```
+GET /api/v1/sites/981cf5f5-7305-4a3c-a2ca-0cdc409e7cf7/export?format=json
+
+HTTP 200
+{
+  "version": null,
+  "spec": null,
+  "texts": [],
+  "offerings": [
+    {
+      "name": "Party jollof",
+      "description": "Serves 6",
+      "category": "Mains",
+      "kind": "product",
+      "price": 4500,
+      "currency": "NGN",
+      "price_mode": "fixed",
+      "price_note": null,
+      "availability": "in_stock",
+      "images": []
+    }
+  ],
+  "photos": []
+}
+```
+
 ## 4. UX the FE must handle
 
 - After the grace period the button should explain the situation, not just fail: show the `message` and an upgrade call to action. The site is already offline then, and the content is safe.
@@ -271,4 +400,4 @@ content-type: application/json
 | ZIP and JSON download, file list and sizes | verified live (33-34) |
 | Other tenant 404 | verified live (35) |
 | Within grace 200, after grace 403 | verified live (36-37), the lapse was **seeded directly in the database** (cancelled plan, `plan_lapsed_at` set), not produced by the sweep |
-| Role 403, plan restored, kill switch off, empty site, archived offerings left out, other tenants' offerings left out | tests only (`tests/site_builder/test_content_export.py`), **NOT LIVE** |
+| Role 403 and 401, plan restored, kill switch off, empty site, archived offerings left out, other tenants' offerings left out | verified live (`gaps-01` to `gaps-08`); lapse and restore **seeded** |
