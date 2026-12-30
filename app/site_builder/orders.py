@@ -748,7 +748,18 @@ def holds_money(db: Session, site_id: UUID, *, now: datetime | None = None) -> b
     the TTL); `failed` because Paystack never started it (the buyer got no payment link); or `failed`
     because Paystack declined it and it is past the TTL (before that the buyer can retry on the same
     payment page). `reversed` is not dead: the money arrived and was sent back.
+
+    Locks the site's order rows until the caller's transaction ends, so a verify cannot turn a dead
+    order into a paid one between this answer and the delete. The caller already holds the site row,
+    which stops new orders. Nothing takes these two the other way round: a verify locks one order and
+    never the site.
     """
+    db.execute(
+        select(SiteOrder.id)
+        .where(SiteOrder.site_id == site_id)
+        .order_by(SiteOrder.id)
+        .with_for_update()
+    ).all()
     now = now or datetime.now(UTC)
     cutoff = now - timedelta(hours=settings.SITE_CHECKOUT_PENDING_TTL_HOURS)
     note = func.coalesce(SiteOrder.status_note, "")

@@ -367,7 +367,7 @@ class SiteService:
             raise SiteError(409, "site_published", "Unpublish the site before deleting it.")
         if site.status == SiteStatus.SUSPENDED:
             raise SiteError(409, "site_suspended", "A suspended site cannot be deleted.")
-        if orders.holds_money(self.db, site.id):  # after the row lock: no checkout can slip in
+        if orders.holds_money(self.db, site.id):  # after the site lock: no checkout can slip in
             raise SiteError(
                 409,
                 "site_has_orders",
