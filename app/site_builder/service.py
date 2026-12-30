@@ -371,8 +371,8 @@ class SiteService:
             raise SiteError(
                 409,
                 "site_has_orders",
-                "This site has orders with a payment made or still in progress, so it cannot be "
-                "deleted. You can keep it unpublished.",
+                "This site has orders with a payment made, in progress or recently attempted, so it "
+                "cannot be deleted. You can keep it unpublished.",
             )
         set_chat_key_active(self.db, site, False)
         uploads = [

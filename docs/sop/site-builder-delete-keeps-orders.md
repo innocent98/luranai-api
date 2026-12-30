@@ -10,27 +10,30 @@
 
 ## How
 
-`orders.holds_money` (`app/site_builder/orders.py`) lists what is **dead**; every other live order blocks, so a status added later blocks by default. It runs after the site row lock in `SiteService.delete`: a checkout inserting an order needs a key-share lock on that row, so none can appear between the check and the delete.
+`orders.holds_money` (`app/site_builder/orders.py`) lists what is **dead**; every other live order blocks, so a status or note added later blocks by default. It runs after the site row lock in `SiteService.delete`: a checkout inserting an order needs a key-share lock on that row, so none can appear between the check and the delete.
 
-It also locks the site's order rows (`SELECT ... FOR UPDATE`, by id) before reading them. Without that, a verify could turn a dead (`expired`) order `paid` after the check, and the cascade would remove the paid row (found in review, reproduced by the test). Lock order, no cycle possible: delete takes site then orders; checkout takes its advisory lock then the site (key share, through the foreign key) and locks no existing order; a verify locks one order row and never the site.
+It also locks the site's order rows (`SELECT ... FOR UPDATE`, by id) before reading them. Without that, a verify could turn a dead order `paid` after the check, and the cascade would remove the paid row (found in review, reproduced by the test). Lock order, no cycle possible: delete takes site then orders; checkout takes its advisory lock then the site (key share, through the foreign key) and locks no existing order; a verify locks one order row and never the site.
 
-| Order | Blocks | Reason |
+The rule (owner approved the 7 days, 2026-12-30), in one constant, `orders.UNPAID_ORDER_HOLD`:
+
+| Live order | Blocks | Reason |
 |---|---|---|
-| test mode, any status | no | no money moved; test checkout is refused in production anyway |
-| `paid` | yes | money taken |
-| `mismatch` | yes | money taken, wrong amount or currency |
-| `pending` | yes | the buyer may still pay, or has paid and no verify has seen it. Includes a failed last check and `key_changed` / `keys_removed` |
-| `failed`, `reversed` | yes | the money arrived and was sent back: a record of a movement |
-| `failed`, `failed` (declined), within the pending TTL (24 h) | yes | the buyer can retry on the same Paystack page and the order flips to `paid` |
-| `failed`, `failed`, older than the TTL | no | same line the platform draws for unpaid orders |
+| `paid`, `mismatch` | always | money taken |
+| `failed`, `reversed` | always | the money arrived and was sent back: a record of a movement |
+| `pending`, still polled (includes a failed last check) | while it is pending | the buyer may still pay, or has paid and no verify has seen it |
+| `pending`, `key_changed` / `keys_removed` | 7 days | the poller has given up; without a limit the site could never be deleted |
+| `failed`, `failed` (declined) | 7 days | the buyer can retry on the same Paystack page |
+| `expired` | 7 days | a late successful verify can still flip it to `paid` |
 | `failed`, `init_failed` / `key_rejected` | no | the buyer never got a payment link |
-| `expired` | no | see below |
+| test mode, any status | no | no money moved; test checkout is refused in production anyway |
 
-`next_check_at` is not read: it only schedules the poller's next look, and `status` already says whether an order is open.
+The 7 days run from `last_checked_at` (else `created_at`): the last time anyone asked Paystack about the order, which is the poller's final check, the moment it gave up on a stopped order, or the buyer coming back to the return page. It is the latest sign that money could have moved; `created_at` alone would ignore a buyer who returned later. A buyer who keeps reopening the return page keeps restarting the 7 days.
 
-**`expired` is a judgement call** (as are older declined orders). The order code allows a late successful verify to flip either to `paid`. Blocking on it would mean any shop that ever had an abandoned cart could never be deleted, with no way to clear the order. If such a payment happens after a delete, the webhook answers `ignored`; the money and the reference are still in the tenant's own Paystack account (with `site_id` in the metadata).
+**Accepted risk:** a payment we never heard about, on an order quiet for more than 7 days, can lose its record here if the site is then deleted (the webhook answers `ignored`). The money stays in the owner's own Paystack account, with the reference and `site_id` in the metadata.
 
-**Rejected: keeping the orders** (nullable `site_id`, `SET NULL`). It needs a migration, changes to the order API's `site_id`, and it still would not keep the buyer's return page working, because that page is served on the deleted site's host. It would cover the late-payment case above; revisit it if owners need to delete sites that have sold.
+`next_check_at` is not read: it only schedules the poller's next look.
+
+**Rejected: keeping the orders** (nullable `site_id`, `SET NULL`). It needs a migration, changes to the order API's `site_id`, and it still would not keep the buyer's return page working, because that page is served on the deleted site's host. It would cover the accepted risk above; revisit it if owners need to delete sites that have sold.
 
 ## Other tables that cascade from `sites.id` (reported, unchanged)
 
@@ -48,7 +51,7 @@ It also locks the site's order rows (`SELECT ... FOR UPDATE`, by id) before read
 
 ## Verification
 
-* `tests/site_builder/test_site_delete_orders.py` (17 cases, written first: the refusals returned 204 before the fix; the race case, on two real connections, deleted the paid order before the row lock).
+* `tests/site_builder/test_site_delete_orders.py` (26 cases, written first: the refusals returned 204 before the fix; the race case, on two real connections, deletes the paid order without the row lock).
 * Existing delete and order test files (`test_sites_api`, `test_site_orders`, `test_site_checkout`, `test_site_order_verification`, `test_slug_hold`) pass.
 * Live: `scripts/capture_site_delete_orders.py` against a running API, captures in `docs/fe-integration-captures/site-delete-orders/`.
 
@@ -60,4 +63,4 @@ Nothing to run. Revert the PR to roll back.
 
 * Dashboard delete dialog: handle `site_has_orders`.
 * A verify that reaches a dead order while its site is being deleted finds the row gone and raises (`_locked` uses `scalar_one`): that request answers 500, and Paystack's retry answers `ignored`. Not new, not changed here.
-* A live `pending` order flagged `key_changed` / `keys_removed` (for example after a Paystack key rotation with a cart left open) is never settled, so it blocks its site for good.
+* The 409 message is the same for every case: the owner is not told whether, or when, the delete will become possible.

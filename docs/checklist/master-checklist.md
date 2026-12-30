@@ -815,8 +815,9 @@ SOP: `docs/sop/site-builder-chat-image-input.md`. FE guide: `docs/fe-integration
 SOP: `docs/sop/site-builder-delete-keeps-orders.md`. FE guide: `docs/fe-integration-guide-site-builder-core.md` 4.9.
 
 - [x] `DELETE /sites/{id}` refuses with 409 `site_has_orders` while a live order took money or may still take it (`orders.holds_money`)
+- [x] 7-day hold (owner, 2026-12-30): expired, declined and no-longer-checked pending orders stop blocking 7 days after their last check; paid, mismatch, reversed and still-checked pending never do
 - [ ] Dashboard: the delete dialog ([luran-dashboard#194](https://github.com/innocent98/luran-dashboard/pull/194)) must handle `site_has_orders` (today it says "Please try again")
-- [ ] Follow-ups: a `pending` order flagged `key_changed` / `keys_removed` blocks for good (no way to settle it); account purge still deletes orders (owner decision); Inbox entries, including recorded WhatsApp orders, still go with the site
+- [ ] Follow-ups: account purge still deletes orders (owner decision); Inbox entries, including recorded WhatsApp orders, still go with the site
 
 ## Backlog / upcoming
 - [ ] Reconcile all earlier modules into this checklist

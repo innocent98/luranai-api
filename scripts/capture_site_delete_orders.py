@@ -16,6 +16,7 @@ import json
 import os
 import sys
 import uuid
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import httpx
@@ -92,7 +93,9 @@ def unpublished_site(tenant_id: uuid.UUID, auth: dict, name: str) -> str:
     return site_id
 
 
-def add_order(tenant_id: uuid.UUID, site_id: str, status: str, note: str | None = None) -> None:
+def add_order(
+    tenant_id: uuid.UUID, site_id: str, status: str, note: str | None = None, days: int = 0
+) -> None:
     from app.db.models.site_commerce import OrderStatus, PaymentMode, SiteOrder
     from app.db.session import SessionLocal
 
@@ -109,6 +112,7 @@ def add_order(tenant_id: uuid.UUID, site_id: str, status: str, note: str | None 
                 amount_minor=500_000,
                 buyer={"name": "Placeholder Buyer", "phone": "+2340000000000"},
                 items=[],
+                created_at=datetime.now(UTC) - timedelta(days=days),
             )
         )
         db.commit()
@@ -154,13 +158,23 @@ def main() -> None:
     )
 
     expired = unpublished_site(tenant_id, auth, "Ada Cakes")
-    add_order(tenant_id, expired, "expired", "unpaid_after_ttl")
+    add_order(tenant_id, expired, "expired", "unpaid_after_ttl", days=8)
     capture(
         "03-delete-with-only-expired-order",
         "DELETE",
         f"{S}/{expired}",
         auth,
-        "Its only order was never paid and has expired: the delete goes through.",
+        "Its only order was never paid, expired and is 8 days old: the delete goes through.",
+    )
+
+    recent = unpublished_site(tenant_id, auth, "Bola Fabrics")
+    add_order(tenant_id, recent, "expired", "unpaid_after_ttl", days=2)
+    capture(
+        "04-delete-with-recent-expired-order",
+        "DELETE",
+        f"{S}/{recent}",
+        auth,
+        "Its only order expired unpaid 2 days ago: refused until 7 days have passed.",
     )
 
 

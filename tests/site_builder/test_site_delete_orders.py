@@ -7,7 +7,6 @@ from uuid import uuid4
 import pytest
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
 from app.db.models.site import Site, SiteRetiredSlug
 from app.db.models.site_commerce import OrderStatus, SiteOrder
 from app.db.models.tenant import Tenant
@@ -27,11 +26,10 @@ from tests.site_builder.public_helpers import (  # noqa: F401  (autouse fixture 
     published_site,
 )
 
-RECENT = timedelta(minutes=5)
-
-
-def _old() -> timedelta:
-    return timedelta(hours=settings.SITE_CHECKOUT_PENDING_TTL_HOURS + 1)
+MESSAGE = (
+    "This site has orders with a payment made, in progress or recently attempted, "
+    "so it cannot be deleted. You can keep it unpublished."
+)
 
 
 @pytest.fixture
@@ -43,40 +41,52 @@ def shop(pg_client, db_session):
     return tenant, headers, site
 
 
-def _order(db, tenant, site, age=RECENT, mode="live", **fields):
-    return make_order(db, tenant, site, mode=mode, created_at=datetime.now(UTC) - age, **fields)
+def _order(db, tenant, site, *, days=0, looked=None, mode="live", **fields):
+    """An order made `days` ago, last checked with Paystack `looked` days ago (None: never)."""
+    now = datetime.now(UTC)
+    return make_order(
+        db,
+        tenant,
+        site,
+        mode=mode,
+        created_at=now - timedelta(days=days, minutes=5),
+        last_checked_at=None if looked is None else now - timedelta(days=looked, minutes=5),
+        **fields,
+    )
 
 
 @pytest.mark.parametrize(
-    "status, note, old",
+    "status, note, days, looked",
     [
-        ("paid", None, True),
-        ("mismatch", "amount_mismatch", True),
-        ("pending", None, False),
-        ("pending", None, True),  # the poller could not check it yet
-        ("pending", "key_changed", True),  # nobody can tell whether it was paid
-        ("pending", "keys_removed", True),
-        ("failed", "reversed", True),  # the money arrived and was sent back
-        ("failed", "failed", False),  # the buyer may still retry on Paystack's page
+        ("paid", None, 400, None),
+        ("mismatch", "amount_mismatch", 400, None),
+        ("failed", "reversed", 400, 400),  # the money arrived and was sent back
+        ("failed", "a_note_added_later", 400, 400),  # unknown: keep it
+        ("pending", None, 0, None),
+        ("pending", None, 400, 400),  # still being checked, however old
+        ("pending", "key_changed", 6, None),
+        ("pending", "keys_removed", 6, None),
+        ("failed", "failed", 6, None),  # declined: the buyer may still pay
+        ("expired", "unpaid_after_ttl", 6, None),
+        # the seven days run from the last look, not from the checkout
+        ("expired", "unpaid_after_ttl", 30, 1),
+        ("failed", "failed", 30, 1),
+        ("pending", "key_changed", 30, 1),
     ],
 )
 def test_a_site_with_money_on_record_cannot_be_deleted(
-    pg_client, db_session, shop, status, note, old
+    pg_client, db_session, shop, status, note, days, looked
 ):
     tenant, headers, site = shop
     order = _order(
-        db_session, tenant, site, age=_old() if old else RECENT, status=status, status_note=note
+        db_session, tenant, site, days=days, looked=looked, status=status, status_note=note
     )
     order_id = order.id
 
     r = pg_client.delete(f"{URL}/{site['id']}", headers=headers)
 
     assert r.status_code == 409, r.text
-    assert r.json() == {
-        "code": "site_has_orders",
-        "message": "This site has orders with a payment made or still in progress, "
-        "so it cannot be deleted. You can keep it unpublished.",
-    }
+    assert r.json() == {"code": "site_has_orders", "message": MESSAGE}
     db_session.expire_all()
     assert db_session.get(SiteOrder, order_id) is not None
     assert pg_client.get(f"{URL}/{site['id']}", headers=headers).status_code == 200
@@ -94,25 +104,30 @@ def test_the_buyers_return_page_still_works_after_a_refused_delete(pg_client, db
 
 
 @pytest.mark.parametrize(
-    "status, note, old, mode",
+    "status, note, days, looked, mode",
     [
-        ("expired", "unpaid_after_ttl", True, "live"),
-        ("failed", "init_failed", False, "live"),  # the buyer never got a payment link
-        ("failed", "key_rejected", False, "live"),
-        ("failed", "failed", True, "live"),
-        ("paid", None, False, "test"),  # no money moved
-        ("pending", None, False, "test"),
+        ("expired", "unpaid_after_ttl", 8, None, "live"),
+        ("expired", "unpaid_after_ttl", 30, 8, "live"),
+        ("failed", "failed", 8, None, "live"),
+        ("pending", "key_changed", 8, None, "live"),
+        ("pending", "keys_removed", 30, 8, "live"),
+        ("failed", "init_failed", 0, None, "live"),  # the buyer never got a payment link
+        ("failed", "key_rejected", 0, None, "live"),
+        ("paid", None, 0, None, "test"),  # no money moved
+        ("pending", None, 0, None, "test"),
+        ("expired", "unpaid_after_ttl", 0, None, "test"),
     ],
 )
-def test_orders_that_never_held_money_do_not_block_the_delete(
-    pg_client, db_session, shop, status, note, old, mode
+def test_orders_that_hold_no_money_do_not_block_the_delete(
+    pg_client, db_session, shop, status, note, days, looked, mode
 ):
     tenant, headers, site = shop
     _order(
         db_session,
         tenant,
         site,
-        age=_old() if old else RECENT,
+        days=days,
+        looked=looked,
         mode=mode,
         status=status,
         status_note=note,
@@ -134,8 +149,8 @@ def test_another_sites_orders_do_not_block(pg_client, db_session, shop):
 
 
 def test_a_payment_being_recorded_is_waited_for_not_deleted(pg_engine):
-    """Real concurrency on Postgres: a verify holds an `expired` order (dead, so it would not block)
-    and is about to record it `paid` while the owner deletes the site."""
+    """Real concurrency on Postgres: a verify holds an `expired` order old enough not to block, and
+    is about to record it `paid` while the owner deletes the site."""
     setup, payer = Session(pg_engine), Session(pg_engine)
     tenant_id = None
     slug = f"race-{uuid4().hex[:8]}"
@@ -145,7 +160,7 @@ def test_a_payment_being_recorded_is_waited_for_not_deleted(pg_engine):
         setup.add(site)
         setup.commit()
         tenant_id, site_id = tenant.id, site.id
-        order_id = make_order(setup, tenant, site, mode="live", status="expired").id
+        order_id = _order(setup, tenant, site, days=8, status="expired").id
 
         locked = orders._locked(payer, payer.get(SiteOrder, order_id))
         locked.status = OrderStatus.PAID

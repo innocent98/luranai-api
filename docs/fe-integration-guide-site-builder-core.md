@@ -1154,29 +1154,38 @@ HTTP 409
 
 `204` with no body when it works. Three states are refused with `409`: a published site (unpublish it first), a suspended site, and a site with an order that holds money (below).
 
-**A site with orders: `site_has_orders`.** Deleting a site would delete its orders, so the delete is refused while any **live-mode** order is `paid`, `mismatch`, `pending`, `failed` with `status_note` `reversed`, or `failed` with `status_note` `failed` and younger than 24 hours. It does not count test orders, `expired` orders, or `failed` orders that never reached Paystack (`init_failed`, `key_rejected`). Nothing on the site object says this in advance, so handle the code on the response. **Do not tell the owner to try again:** a paid order blocks for good. (A recent `pending` or declined order stops blocking on its own, normally within about 24 hours; one flagged `key_changed` or `keys_removed` does not.)
+**A site with orders: `site_has_orders`.** Deleting a site would delete its orders, so the delete is refused while any **live-mode** order holds money or may still do so:
+
+| Order | Blocks the delete |
+|---|---|
+| `paid`, `mismatch`, or `failed` with `status_note` `reversed` | always |
+| `pending`, still being checked | until it settles |
+| `expired`; `failed` with `status_note` `failed` (declined); `pending` with `status_note` `key_changed` or `keys_removed` | for 7 days after it was last checked |
+| `failed` with `status_note` `init_failed` or `key_rejected`; any test-mode order | never |
+
+Nothing on the site object or the response says which case applies, so handle the code. **Do not tell the owner to try again:** a paid order blocks for good. An abandoned or declined checkout does stop blocking, about a week later (the 7 days restart if the buyer comes back to the return page).
 
 *Capture `../site-delete-orders/01-delete-with-paid-order.json`*
 
 ```
-DELETE /api/v1/sites/f2222652-0d26-4f88-a837-16b95b4063f6
+DELETE /api/v1/sites/d33e841e-45d2-48c6-9f32-5ffe6e3dee7d
 
 HTTP 409
 {
   "code": "site_has_orders",
-  "message": "This site has orders with a payment made or still in progress, so it cannot be deleted. You can keep it unpublished."
+  "message": "This site has orders with a payment made, in progress or recently attempted, so it cannot be deleted. You can keep it unpublished."
 }
 ```
 
-*Capture `35-delete-published.json`*
+*Capture `../site-delete-orders/04-delete-with-recent-expired-order.json` (the only order expired unpaid 2 days ago)*
 
 ```
-DELETE /api/v1/sites/09d2686f-2b07-497d-b3c4-9b0788746051
+DELETE /api/v1/sites/07826aca-0c48-4145-9daf-7f075d655396
 
 HTTP 409
 {
-  "code": "site_published",
-  "message": "Unpublish the site before deleting it."
+  "code": "site_has_orders",
+  "message": "This site has orders with a payment made, in progress or recently attempted, so it cannot be deleted. You can keep it unpublished."
 }
 ```
 
@@ -1636,8 +1645,8 @@ Added after B1: generation (`fe-integration-guide-site-builder-generation.md`), 
 | Publish, idempotent publish, publish with no draft, Free cannot publish | verified live (24, 31, 32, 40) |
 | `has_unpublished_changes` after a newer draft; unpublish, double unpublish | verified live (33, 36, 37) |
 | Delete: published refused; success 204; then 404 | verified live (35, 48, 49) |
-| Delete refused with `site_has_orders` for a paid order; the site is unchanged; an expired order does not block | verified live (`site-delete-orders/01` to `03`); the order rows were written to the database, no Paystack payment |
-| Delete with a pending, mismatch, reversed or recently declined order, test orders, never-started orders | NOT LIVE; `tests/site_builder/test_site_delete_orders.py` |
+| Delete refused with `site_has_orders` for a paid order (site unchanged) and for a 2-day-old expired one; an 8-day-old expired order does not block | verified live (`site-delete-orders/01` to `04`); the order rows were written to the database, no Paystack payment |
+| Delete with a pending, mismatch, reversed or declined order, orders flagged `key_changed` / `keys_removed`, test orders, never-started orders | NOT LIVE; `tests/site_builder/test_site_delete_orders.py` |
 | Cross-tenant 404 on get, version, publish, delete (and, in tests, patch/versions list/restore/unpublish) | verified live (41 to 44) and tests |
 | Unknown id 404, malformed id 422 | verified live (45, 46) |
 | Usage meter for Professional, Free, after a ledger job | verified live (02, 03, 47) |

@@ -3,7 +3,7 @@
   "note": "Unpublished site with one paid live order (row written to the database).",
   "request": {
     "method": "DELETE",
-    "path": "/api/v1/sites/f2222652-0d26-4f88-a837-16b95b4063f6",
+    "path": "/api/v1/sites/d33e841e-45d2-48c6-9f32-5ffe6e3dee7d",
     "headers": {
       "Authorization": "Bearer <jwt-placeholder>"
     }
@@ -12,7 +12,7 @@
     "status": 409,
     "body": {
       "code": "site_has_orders",
-      "message": "This site has orders with a payment made or still in progress, so it cannot be deleted. You can keep it unpublished."
+      "message": "This site has orders with a payment made, in progress or recently attempted, so it cannot be deleted. You can keep it unpublished."
     }
   }
 }
