@@ -1,0 +1,15 @@
+{
+  "scenario": "03-delete-with-only-expired-order",
+  "note": "Its only order was never paid and has expired: the delete goes through.",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/sites/b71eb15f-0e3a-4190-83ce-baa628b96d0e",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 204,
+    "body": null
+  }
+}

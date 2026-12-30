@@ -807,6 +807,14 @@ SOP: `docs/sop/site-builder-chat-image-input.md`. FE guide: `docs/fe-integration
 - [ ] **Real-model run on staging** (no Anthropic key was available to this stream): Figma screenshot, UI screenshot, owner logo and hero photo; record measured credits
 - [ ] Deferred: transparency lost on placed logos (`upload_site_image` flattens to JPEG); vision QA of the result against the reference; pictures carried across more than one turn
 
+## Site Builder, deleting a website keeps its paid orders — BUILT 2026-12-30, PR to `develop` open, not merged
+
+SOP: `docs/sop/site-builder-delete-keeps-orders.md`. FE guide: `docs/fe-integration-guide-site-builder-core.md` 4.9.
+
+- [x] `DELETE /sites/{id}` refuses with 409 `site_has_orders` while a live order took money or may still take it (`orders.holds_money`)
+- [ ] Dashboard: the delete dialog ([luran-dashboard#194](https://github.com/innocent98/luran-dashboard/pull/194)) must handle `site_has_orders` (today it says "Please try again")
+- [ ] Follow-ups: a `pending` order flagged `key_changed` / `keys_removed` blocks for good (no way to settle it); account purge still deletes orders (owner decision); Inbox entries, including recorded WhatsApp orders, still go with the site
+
 ## Backlog / upcoming
 - [ ] Reconcile all earlier modules into this checklist
 - [ ] Referral program: dashboard stream (marketer page + admin screens) is next, against `docs/fe-integration-guide-referral.md`

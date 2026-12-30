@@ -29,7 +29,7 @@ from typing import Any
 from uuid import UUID
 
 from loguru import logger
-from sqlalchemy import func, or_, select, text
+from sqlalchemy import and_, exists, func, or_, select, text
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -734,6 +734,39 @@ def poll_pending(
                 stats["expired"] += 1
             db.commit()
     return stats
+
+
+# --- what a site delete would destroy ------------------------------------------------------------------
+
+
+def holds_money(db: Session, site_id: UUID, *, now: datetime | None = None) -> bool:
+    """Whether this site has a live order that took money or may still take it. Deleting the site
+    would delete the order (the foreign key cascades), so the delete must be refused.
+
+    Written as a list of the orders that are dead, so anything else (including a status added later)
+    counts. Dead means: a test order (no money moves); `expired` (the platform stopped looking after
+    the TTL); `failed` because Paystack never started it (the buyer got no payment link); or `failed`
+    because Paystack declined it and it is past the TTL (before that the buyer can retry on the same
+    payment page). `reversed` is not dead: the money arrived and was sent back.
+    """
+    now = now or datetime.now(UTC)
+    cutoff = now - timedelta(hours=settings.SITE_CHECKOUT_PENDING_TTL_HOURS)
+    note = func.coalesce(SiteOrder.status_note, "")
+    dead = or_(
+        SiteOrder.status == OrderStatus.EXPIRED,
+        and_(
+            SiteOrder.status == OrderStatus.FAILED,
+            or_(
+                note.in_(("init_failed", "key_rejected")),
+                and_(note == "failed", SiteOrder.created_at <= cutoff),
+            ),
+        ),
+    )
+    return db.execute(
+        select(
+            exists().where(SiteOrder.site_id == site_id, SiteOrder.mode == PaymentMode.LIVE, ~dead)
+        )
+    ).scalar_one()
 
 
 # --- the owner's view ---------------------------------------------------------------------------------

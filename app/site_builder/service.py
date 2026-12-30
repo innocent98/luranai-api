@@ -30,7 +30,16 @@ from app.db.models.site import (
     VersionSource,
 )
 from app.services.entitlements import Entitlements
-from app.site_builder import account_state, addresses, brands, domains, lapse, parts_runtime, slugs
+from app.site_builder import (
+    account_state,
+    addresses,
+    brands,
+    domains,
+    lapse,
+    orders,
+    parts_runtime,
+    slugs,
+)
 from app.site_builder.chatkey import ensure_chat_key, set_chat_key_active
 from app.site_builder.cleanup import queue_asset_deletions
 from app.site_builder.bundle.forms import distinct_forms
@@ -351,12 +360,20 @@ class SiteService:
 
     def delete(self, tenant_id: UUID, site_id: UUID) -> None:
         """Delete a site. Uploaded images are queued in the same transaction
-        (`cleanup.queue_asset_deletions`); the caller commits, then runs `cleanup.flush_pending`."""
+        (`cleanup.queue_asset_deletions`); the caller commits, then runs `cleanup.flush_pending`.
+        Refused while an order holds money (`orders.holds_money`): orders cascade from the site."""
         site = self.get(tenant_id, site_id, for_update=True)
         if site.status == SiteStatus.PUBLISHED:
             raise SiteError(409, "site_published", "Unpublish the site before deleting it.")
         if site.status == SiteStatus.SUSPENDED:
             raise SiteError(409, "site_suspended", "A suspended site cannot be deleted.")
+        if orders.holds_money(self.db, site.id):  # after the row lock: no checkout can slip in
+            raise SiteError(
+                409,
+                "site_has_orders",
+                "This site has orders with a payment made or still in progress, so it cannot be "
+                "deleted. You can keep it unpublished.",
+            )
         set_chat_key_active(self.db, site, False)
         uploads = [
             u

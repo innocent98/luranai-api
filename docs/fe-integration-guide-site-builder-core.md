@@ -940,7 +940,21 @@ HTTP 409
 
 ### 4.9 Delete: `DELETE /sites/{site_id}` (tenant admin)
 
-`204` with no body when it works. A published site must be unpublished first; a suspended site cannot be deleted.
+`204` with no body when it works. Three states are refused with `409`: a published site (unpublish it first), a suspended site, and a site with an order that holds money (below).
+
+**A site with orders: `site_has_orders`.** Deleting a site would delete its orders, so the delete is refused while any **live-mode** order is `paid`, `mismatch`, `pending`, `failed` with `status_note` `reversed`, or `failed` with `status_note` `failed` and younger than 24 hours. It does not count test orders, `expired` orders, or `failed` orders that never reached Paystack (`init_failed`, `key_rejected`). Nothing on the site object says this in advance, so handle the code on the response. **Do not tell the owner to try again:** a paid order blocks for good. (A recent `pending` or declined order stops blocking on its own, normally within about 24 hours; one flagged `key_changed` or `keys_removed` does not.)
+
+*Capture `../site-delete-orders/01-delete-with-paid-order.json`*
+
+```
+DELETE /api/v1/sites/f2222652-0d26-4f88-a837-16b95b4063f6
+
+HTTP 409
+{
+  "code": "site_has_orders",
+  "message": "This site has orders with a payment made or still in progress, so it cannot be deleted. You can keep it unpublished."
+}
+```
 
 *Capture `35-delete-published.json`*
 
@@ -1169,7 +1183,7 @@ HTTP 404
 | `status` | Draft | What the user can do |
 |---|---|---|
 | `draft`, `draft_version_id: null` | none | Edit slug/name, delete. Nothing to preview or publish; wait for generation (B2). |
-| `draft`, has a draft | yes | Preview (later), restore, **Publish** (if `can_publish`), delete. |
+| `draft`, has a draft | yes | Preview (later), restore, **Publish** (if `can_publish`), delete (can answer `site_has_orders`, 4.9). |
 | `published`, `has_unpublished_changes: false` | = live | **Unpublish**. Address read-only. Cannot delete until unpublished. |
 | `published`, `has_unpublished_changes: true` | ahead of live | **Publish changes**, restore, unpublish. |
 | `draft` after an unpublish | kept | Same as a draft, address stays locked (`published_at` is kept). |
@@ -1234,6 +1248,8 @@ AI edit endpoints (generation is available since B2: see `docs/fe-integration-gu
 | Publish, idempotent publish, publish with no draft, Free cannot publish | verified live (24, 31, 32, 40) |
 | `has_unpublished_changes` after a newer draft; unpublish, double unpublish | verified live (33, 36, 37) |
 | Delete: published refused; success 204; then 404 | verified live (35, 48, 49) |
+| Delete refused with `site_has_orders` for a paid order; the site is unchanged; an expired order does not block | verified live (`site-delete-orders/01` to `03`); the order rows were written to the database, no Paystack payment |
+| Delete with a pending, mismatch, reversed or recently declined order, test orders, never-started orders | NOT LIVE; `tests/site_builder/test_site_delete_orders.py` |
 | Cross-tenant 404 on get, version, publish, delete (and, in tests, patch/versions list/restore/unpublish) | verified live (41 to 44) and tests |
 | Unknown id 404, malformed id 422 | verified live (45, 46) |
 | Usage meter for Professional, Free, after a ledger job | verified live (02, 03, 47) |
