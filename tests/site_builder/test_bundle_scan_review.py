@@ -588,6 +588,12 @@ EITHER_WAY = [
     '<svg><style><a b="</style><!--"></a></style></svg>{}<!-- -->',
     '<math><textarea><a b="</textarea><!--"></a></textarea></math>{}<!-- -->',
     "<plaintext><!-- -->{}",
+    # no comment needed: the element swallows what follows for one reader and not for the other
+    "<svg><textarea>{}",
+    "<math><title>{}",
+    "<svg><title></textarea>{}",
+    "<iframe><textarea></iframe>{}",
+    "<noembed><title></noembed>{}",
 ]
 
 
@@ -645,3 +651,20 @@ def test_removing_comments_stays_fast_on_hostile_input(piece):
     started = time.monotonic()
     strip_comments(markup)
     assert time.monotonic() - started < 1.0
+
+
+# Taking a comment out must never join its two sides into markup the browser does not have.
+JOINS = [
+    '<<!-- -->a title="{}"><b title="">',
+    '<<!----><!---->a title="{}"><b title="">',
+    "<<!-- -->!--{}-->",
+    "<<!-- -->textarea>{}",
+]
+
+
+@pytest.mark.parametrize("around", JOINS)
+@pytest.mark.parametrize("hidden, rule", HIDDEN + [('<b onerror="x()">', "event-handler-attr")])
+def test_removing_a_comment_never_makes_a_new_tag(around, hidden, rule):
+    from app.site_builder.bundle.html_rules import scan_html
+
+    assert scan_html(around.replace("{}", hidden))

@@ -223,14 +223,16 @@ def _read_comments(markup: str) -> tuple[str, bool]:
 
     Only what a browser reads as a comment goes. A "<!--" inside a tag, a quoted attribute or a
     "bogus comment" such as `<! ... >` is left where it is: removing from there would hide the real
-    elements after it from every check. When a `<textarea>`, `<title>` or the like holds a "<", a
-    browser may read it either way, so nothing is removed and the answer is not certain."""
-    if "<!--" not in markup:
-        return markup, True
+    elements after it from every check. Nothing is removed, and the answer is not certain, when a
+    `<textarea>`, `<title>` or the like holds a "<" (text to one reader and markup to another, with
+    or without a comment) or a comment follows a "<" (taking it out would make a tag the browser
+    never saw)."""
     kept: list[str] = []
     done = at = 0  # `done`: copied up to here; `at`: read up to here
     while (at := markup.find("<", at)) >= 0:
         if markup.startswith("<!--", at):
+            if at and markup[at - 1] == "<":  # that "<" is text; joined to what follows, a tag
+                return markup, False
             comment = _COMMENT.match(markup, at)
             kept.append(markup[done:at])
             done = at = comment.end()
@@ -832,8 +834,8 @@ def scan_html(markup: str, *, deadline: float | None = None) -> list[Hit]:
         hits.append(
             (
                 "forbidden-element",
-                "remove the HTML comments: a <textarea>, <title> or similar that holds '<' can be "
-                "read two ways beside a comment",
+                "this can be read two ways: a <textarea>, <title>, <iframe> or similar must not "
+                "hold '<', and a comment must not follow a '<'",
             )
         )
     if _DECLARATION.search(text):
