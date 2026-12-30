@@ -29,7 +29,7 @@ from typing import Any
 from uuid import UUID
 
 from loguru import logger
-from sqlalchemy import func, or_, select, text
+from sqlalchemy import and_, exists, func, or_, select, text
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -82,6 +82,8 @@ BACKOFF_MINUTES = (1, 2, 5, 15, 30)  # then hourly
 BACKOFF_STEADY_MINUTES = 60
 # A pending order the poller must leave alone (it cannot be checked with the keys now on file).
 STOP_NOTES = ("key_changed", "keys_removed")
+# How long after its last look an unpaid or uncheckable order still blocks deleting its site.
+UNPAID_ORDER_HOLD = timedelta(days=7)
 CAP_WINDOW = timedelta(hours=1)
 _LIMITS = {"name": 120, "phone": 30, "email": 254, "address": 500, "note": 500}
 
@@ -734,6 +736,54 @@ def poll_pending(
                 stats["expired"] += 1
             db.commit()
     return stats
+
+
+# --- what a site delete would destroy ------------------------------------------------------------------
+
+
+def holds_money(db: Session, site_id: UUID, *, now: datetime | None = None) -> bool:
+    """Whether this site has a live order that took money or may still take it. Deleting the site
+    would delete the order (the foreign key cascades), so the delete must be refused.
+
+    Written as a list of the orders that are dead, so anything else (including a status or note added
+    later) counts. Dead means: a test order (no money moves); `failed` because Paystack never started
+    it (the buyer got no payment link); or quiet for UNPAID_ORDER_HOLD and either `expired`, declined,
+    or `pending` with the poller no longer checking it (STOP_NOTES). `paid`, `mismatch`, `reversed`
+    and a `pending` order still being checked never die.
+
+    "Quiet" counts from the last look (`last_checked_at`, else `created_at`): the poller's final check,
+    or the buyer coming back to the return page, is the latest sign that money could have moved.
+
+    Locks the site's order rows until the caller's transaction ends, so a verify cannot turn a dead
+    order into a paid one between this answer and the delete. The caller already holds the site row,
+    which stops new orders. Nothing takes these two the other way round: a verify locks one order and
+    never the site.
+    """
+    db.execute(
+        select(SiteOrder.id)
+        .where(SiteOrder.site_id == site_id)
+        .order_by(SiteOrder.id)
+        .with_for_update()
+    ).all()
+    now = now or datetime.now(UTC)
+    quiet = (
+        func.coalesce(SiteOrder.last_checked_at, SiteOrder.created_at) <= now - UNPAID_ORDER_HOLD
+    )
+    note = func.coalesce(SiteOrder.status_note, "")
+    never_started = and_(
+        SiteOrder.status == OrderStatus.FAILED, note.in_(("init_failed", "key_rejected"))
+    )
+    given_up = or_(
+        SiteOrder.status == OrderStatus.EXPIRED,
+        and_(SiteOrder.status == OrderStatus.FAILED, note == "failed"),
+        and_(SiteOrder.status == OrderStatus.PENDING, note.in_(STOP_NOTES)),
+    )
+    dead = or_(never_started, and_(quiet, given_up))
+    return db.execute(
+        select(
+            exists().where(SiteOrder.site_id == site_id, SiteOrder.mode == PaymentMode.LIVE, ~dead)
+        )
+    ).scalar_one()
 
 
 # --- the owner's view ---------------------------------------------------------------------------------

@@ -1,0 +1,18 @@
+{
+  "scenario": "04-delete-with-recent-expired-order",
+  "note": "Its only order expired unpaid 2 days ago: refused until 7 days have passed.",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/sites/07826aca-0c48-4145-9daf-7f075d655396",
+    "headers": {
+      "Authorization": "Bearer <jwt-placeholder>"
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "code": "site_has_orders",
+      "message": "This site has orders with a payment made, in progress or recently attempted, so it cannot be deleted. You can keep it unpublished."
+    }
+  }
+}
