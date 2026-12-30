@@ -409,7 +409,10 @@ def test_the_scan_refuses_a_player_that_can_show_something_else(src):
 
 
 def test_an_unlisted_vimeo_player_keeps_its_hash():
-    assert rules('<iframe src="https://player.vimeo.com/video/76979871?h=8272103f6e"></iframe>') == set()
+    assert (
+        rules('<iframe src="https://player.vimeo.com/video/76979871?h=8272103f6e"></iframe>')
+        == set()
+    )
 
 
 @pytest.mark.parametrize(

@@ -11,10 +11,12 @@ from __future__ import annotations
 
 import html as html_lib
 import re
+from collections import Counter
 from dataclasses import dataclass
 from html.parser import HTMLParser
 from urllib.parse import parse_qs, urlsplit
 
+from app.site_builder.bundle.model import MAX_SECTION_HTML_BYTES
 from app.site_builder.bundle.urls import NOT_VIDEO_IDS
 
 MARKER = "data-luran-video"
@@ -182,6 +184,7 @@ class _Element:
     start: int
     open_end: int  # just past the start tag
     end: int  # just past the end tag
+    link: str | None  # the web link it names, when it is a marker
     owner: _Element | None  # the nearest marker around it that names a web link
 
 
@@ -193,6 +196,7 @@ class _Spans(HTMLParser):
         self.source = source
         self.lines = [0] + [m.end() for m in re.finditer("\n", source)]
         self.stack: list[_Element] = []
+        self.open_tags: Counter[str] = Counter()  # so a stray end tag costs no walk of the stack
         self.elements: list[_Element] = []
 
     def _at(self) -> int:
@@ -202,14 +206,17 @@ class _Spans(HTMLParser):
     def _element(self, tag: str, attrs: list[tuple[str, str | None]]) -> _Element:
         start = self._at()
         open_end = start + len(self.get_starttag_text() or "")
-        owner = next((e for e in reversed(self.stack) if web_link(e.attrs.get(MARKER, ""))), None)
+        parent = self.stack[-1] if self.stack else None
+        # handed down from the parent, never searched for: a section can nest thousands deep
+        owner = parent if parent is None or parent.link else parent.owner
         # An unclosed element holds the rest of the text, as a browser reads it; an unclosed iframe
         # is replaced by its start tag only, so that what follows becomes ordinary markup again.
         end = open_end if tag in _VOID or tag == "iframe" else len(self.source)
         values: dict[str, str] = {}
         for name, value in attrs:
             values.setdefault(name, value or "")  # a browser takes the first of a doubled attribute
-        element = _Element(tag, values, start, open_end, end, owner)
+        link = web_link(values[MARKER]) if MARKER in values else None
+        element = _Element(tag, values, start, open_end, end, link, owner)
         self.elements.append(element)
         return element
 
@@ -217,21 +224,24 @@ class _Spans(HTMLParser):
         element = self._element(tag, attrs)
         if tag not in _VOID:
             self.stack.append(element)
+            self.open_tags[tag] += 1
 
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         # `<div />` is an open div to a browser
         self._element(tag, attrs).end = self._at() + len(self.get_starttag_text() or "")
 
     def handle_endtag(self, tag: str) -> None:
+        if not self.open_tags[tag]:
+            return
         close = self._at()
-        for index in range(len(self.stack) - 1, -1, -1):
-            if self.stack[index].tag == tag:
-                for inner in self.stack[index + 1 :]:
-                    if inner.tag != "iframe":
-                        inner.end = close
-                self.stack[index].end = self.source.find(">", close) + 1
-                del self.stack[index:]
+        while True:
+            element = self.stack.pop()
+            self.open_tags[element.tag] -= 1
+            if element.tag == tag:
+                element.end = self.source.find(">", close) + 1
                 return
+            if element.tag != "iframe":
+                element.end = close
 
 
 def _is_old_player(element: _Element, link: str | None) -> bool:
@@ -246,6 +256,8 @@ def expand_videos(markup: str) -> str:
     """`markup` with every video marker holding its player or button, and every iframe that names a
     YouTube or Vimeo link rewritten to the player. Everything else is returned as it was; running it
     again changes nothing."""
+    if len(markup) > 2 * MAX_SECTION_HTML_BYTES:  # the scan refuses it on size; do no work on it
+        return markup
     if MARKER not in markup.lower() and "<iframe" not in markup.lower():
         return markup
     spans = _Spans(markup)
@@ -255,16 +267,18 @@ def expand_videos(markup: str) -> str:
     except Exception:  # noqa: BLE001 - markup the parser cannot read is the safety scan's business
         return markup
     edits: list[tuple[int, int, str]] = []
-    gone: list[tuple[int, int]] = []
+    gone = (
+        0  # where the last removed or replaced element ends; elements come in the order they start
+    )
     for element in spans.elements:
-        if any(start <= element.start < end for start, end in gone):
+        if element.start < gone:
             continue
         owner = element.owner
-        if owner is not None and _is_old_player(element, web_link(owner.attrs[MARKER])):
+        if owner is not None and _is_old_player(element, owner.link):
             edits.append((element.start, element.end, ""))
-            gone.append((element.start, element.end))
+            gone = element.end
             continue
-        link = web_link(element.attrs.get(MARKER, ""))
+        link = element.link
         if element.tag == "iframe":
             replacement = None
             if link:
@@ -274,7 +288,7 @@ def expand_videos(markup: str) -> str:
                 replacement = _frame(video, element.attrs)
             if replacement is not None:
                 edits.append((element.start, element.end, replacement))
-                gone.append((element.start, element.end))
+                gone = element.end
         elif link and element.tag not in _VOID:
             opening = markup[element.start : element.open_end]
             if opening.endswith("/>"):
@@ -282,6 +296,9 @@ def expand_videos(markup: str) -> str:
                 edits.append((element.start, element.open_end, f"{closed}</{element.tag}>"))
             else:
                 edits.append((element.open_end, element.open_end, _player(link, element.attrs)))
-    for start, end, text in sorted(edits, key=lambda e: (e[0], e[1]), reverse=True):
-        markup = markup[:start] + text + markup[end:]
-    return markup
+    pieces: list[str] = []
+    at = 0
+    for start, end, text in sorted(edits, key=lambda e: (e[0], e[1])):
+        pieces += (markup[at:start], text)
+        at = end
+    return "".join(pieces) + markup[at:]
