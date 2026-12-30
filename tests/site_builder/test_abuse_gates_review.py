@@ -4,6 +4,7 @@ failing open or checking another draft, the report cap, and the staff queue."""
 from uuid import UUID
 
 import pytest
+from loguru import logger
 
 from app.core.config import settings
 from app.db.models.audit import AuditLog
@@ -136,16 +137,33 @@ def _production(**over):
     return Settings(**base)
 
 
-def test_production_refuses_the_site_builder_with_the_qa_gate_off():
-    with pytest.raises(ValueError, match="SITE_QA_GATE"):
+def test_production_may_run_the_site_builder_with_the_qa_gate_off():
+    # no QA worker, so no URL or token either
+    assert _production(
+        SITE_BUILDER_ENABLED=True, SITE_QA_GATE="off", SITE_QA_URL="", SITE_QA_TOKEN=""
+    )
+
+
+def test_production_says_so_at_startup_when_sites_publish_unchecked():
+    seen: list[str] = []
+    sink = logger.add(lambda message: seen.append(str(message)), level="WARNING")
+    try:
         _production(SITE_BUILDER_ENABLED=True, SITE_QA_GATE="off")
+    finally:
+        logger.remove(sink)
+    assert any("SITE_QA_GATE=off" in line for line in seen)
+
+
+@pytest.mark.parametrize("value", ["enforce", "of", ""])
+def test_a_gate_that_is_not_off_still_needs_the_worker_url_and_token(value):
+    with pytest.raises(ValueError, match="SITE_QA_URL"):
+        _production(SITE_BUILDER_ENABLED=True, SITE_QA_GATE=value, SITE_QA_URL="", SITE_QA_TOKEN="")
     assert _production(
         SITE_BUILDER_ENABLED=True,
-        SITE_QA_GATE="enforce",
+        SITE_QA_GATE=value,
         SITE_QA_URL="https://qa.example.test",
         SITE_QA_TOKEN="q" * 40,
     )
-    assert _production(SITE_BUILDER_ENABLED=False, SITE_QA_GATE="off")
 
 
 # --- M7: the verdict is for the draft that goes live ---------------------------------------------

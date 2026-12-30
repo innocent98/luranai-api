@@ -1,5 +1,7 @@
 # SOP: the publish-time QA service and its client
 
+> **Changed 2026-12-30:** production no longer refuses the builder with `SITE_QA_GATE=off`; where this document says it does, see `site_builder_qa_optional.md`.
+
 > **DO NOT set `SITE_QA_GATE=enforce` against a live worker until two things have happened: (1) the worker fix for drafts has landed in luran-sites (today the worker drops `?preview=1&pt=` on its first navigation, so the **draft is never rendered**, and luran-sites #14 blocks document loads), and (2) a real **draft round trip** has been captured: publish a draft that differs from the published version, with a deliberate defect only in the draft, and see `qa_blocked` name it.** Until then a green QA verdict is a verdict on the wrong page. Runbook section 9 is the checklist for that.
 
 

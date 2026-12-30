@@ -530,8 +530,7 @@ def test_each_attempt_gets_only_the_time_left():
 
 @pytest.mark.parametrize("environment", ["prod", "Production", "live", "anything-else"])
 def test_every_deployed_environment_gets_the_same_start_up_checks(environment):
-    with pytest.raises(ValidationError, match="SITE_QA_GATE"):
-        _production(environment, SITE_BUILDER_ENABLED=True, SITE_QA_GATE="off")
+    assert _production(environment, SITE_BUILDER_ENABLED=True, SITE_QA_GATE="off")
     with pytest.raises(ValidationError, match="SITE_QA_URL"):
         _production(environment)
     assert _production(environment, SITE_QA_URL=BASE, SITE_QA_TOKEN="q" * 40)

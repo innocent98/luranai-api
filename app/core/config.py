@@ -890,29 +890,27 @@ class Settings(BaseSettings):
         return self
 
     @model_validator(mode="after")
-    def _site_builder_needs_the_qa_gate_in_production(self) -> "Settings":
-        """The Site Builder must not be switched on in production (or any environment we do not recognise as
-        dev, test or staging) with the publish-time QA gate off: a site would go live without the quality
-        check. Refused at startup. Staging may run it with the gate off; with the gate on, staging gets the
-        same URL and token checks as production."""
+    def _site_builder_qa_gate_settings(self) -> "Settings":
+        """The publish-time QA gate is optional (it needs a server of its own). `SITE_QA_GATE=off` starts
+        anywhere, with a warning outside dev and test so nobody forgets sites publish without the layout
+        check. Any other value means the gate is on, and then the worker must be configured, in production
+        and staging alike: otherwise every publish would be refused."""
         env = self.ENVIRONMENT.strip().lower()
-        if env in _UNDEPLOYED_ENVIRONMENTS:
+        if env in _UNDEPLOYED_ENVIRONMENTS or not self.SITE_BUILDER_ENABLED:
             return self
-        if env in _STAGING_ENVIRONMENTS and (self.SITE_QA_GATE or "").strip().lower() == "off":
-            return self  # staging may test the builder before the QA service is deployed
-        if self.SITE_BUILDER_ENABLED and (self.SITE_QA_GATE or "").strip().lower() == "off":
-            raise ValueError(
-                "SITE_BUILDER_ENABLED=true needs SITE_QA_GATE=enforce outside dev and test "
-                "(the publish-time quality check must be on)"
+        if (self.SITE_QA_GATE or "").strip().lower() == "off":
+            logger.warning(
+                "SITE_QA_GATE=off: sites publish without the layout and quality check "
+                "(the safety scan and the content security policy still apply)"
             )
-        if self.SITE_BUILDER_ENABLED:
-            url = (self.SITE_QA_URL or "").strip().lower()
-            if not url.startswith("https://") or len((self.SITE_QA_TOKEN or "").strip()) < 32:
-                raise ValueError(
-                    "SITE_BUILDER_ENABLED=true outside dev and test needs SITE_QA_URL (https) and a "
-                    "SITE_QA_TOKEN of at least 32 characters (the QA worker is called over HTTPS "
-                    "with a shared secret)"
-                )
+            return self
+        url = (self.SITE_QA_URL or "").strip().lower()
+        if not url.startswith("https://") or len((self.SITE_QA_TOKEN or "").strip()) < 32:
+            raise ValueError(
+                "SITE_QA_GATE is on outside dev and test, so it needs SITE_QA_URL (https) and a "
+                "SITE_QA_TOKEN of at least 32 characters (the QA worker is called over HTTPS with a "
+                "shared secret); set SITE_QA_GATE=off to publish without the check"
+            )
         return self
 
     @model_validator(mode="after")

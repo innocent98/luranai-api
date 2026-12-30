@@ -9,7 +9,7 @@ The gate was built for the SiteSpec path. Its transport already works for bundle
 2. **Where was thrown away.** The client kept `page` and `sectionId` but dropped `selector`, so "the page scrolls sideways" could not say which element.
 3. **Warnings were invisible.** A passing publish returned the plain site object, so the "unfilled picture spot" warning the FE guide promised ("Unfilled picture slots warn at publish") had nowhere to ride, and a blocked-then-fixed owner never learned what else the check saw.
 
-`SITE_BUILDER_ENABLED` outside dev/test/staging needs `SITE_QA_GATE=enforce` (`app/core/config.py`, the production validator, unchanged), so this had to land before the builder can run for real.
+When this shipped, `SITE_BUILDER_ENABLED` outside dev/test/staging needed `SITE_QA_GATE=enforce`. **Changed 2026-12-30:** the gate is optional in every environment (`docs/sop/site_builder_qa_optional.md`).
 
 ## How
 | Decision | Why / alternative rejected |

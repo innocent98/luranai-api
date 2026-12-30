@@ -912,6 +912,7 @@ Docs: SOP `docs/sop/site_builder_core.md`; FE guide `docs/fe-integration-guide-s
 - [x] (B2) `publish()`, `create_version` and `restore` run the full vendored contract validator (publish and restore migrate older specs first)
 - [x] (B2) publish rate limit (20/min per user); failed jobs count toward a monthly cap (10) so induced failures cannot burn tokens
 - [x] **B4** (2026-12-19): a site whose tenant lost `can_publish_site` is suspended (`plan_lapsed`) after `SITE_PLAN_GRACE_DAYS` (default 14; Adebayo decides the final value), reversible on re-upgrade. See the B4 section
+- [x] 2026-12-30 **Publish QA gate is optional** (owner: no budget for a QA server): production may run `SITE_QA_GATE=off`, so the gate part of the GA blocker below no longer applies. SOP `docs/sop/site_builder_qa_optional.md`.
 - [ ] **GA BLOCKER, hard gate before `SITE_BUILDER_ENABLED` can be true (B5)**: fuzzy brand blocklist (done, B5-2 PR), publish QA gate (seam, fail-closed policy and the real HTTP client done on `feature/site-qa-service`; **the QA service itself is not deployed yet**: runbook `docs/runbook/qa-service.md`, then `SITE_QA_GATE=enforce` + `SITE_QA_URL` + `SITE_QA_TOKEN` on staging and production; production now also refuses to start with the builder on and no https QA URL or a token under 32 characters), account-state audit (done)
 - [ ] Extend `GET /tenant/entitlements` with the builder features when the dashboard needs them
 

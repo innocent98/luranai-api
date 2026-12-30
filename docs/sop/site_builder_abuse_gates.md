@@ -1,5 +1,7 @@
 # SOP: Site Builder abuse gates (B5-2)
 
+> **Changed 2026-12-30:** production no longer refuses the builder with `SITE_QA_GATE=off`; where this document says it does, see `site_builder_qa_optional.md`.
+
 **What shipped.** The gates that must be in place before `SITE_BUILDER_ENABLED` can be true: a fuzzy brand/impersonation check (generation, publish, address check), an account-state gate and audit, a publish-time QA gate seam, a daily publish cap, and the public "Report this site" endpoint with a staff queue. Branch `feature/site-builder-abuse-gates`, PR to `develop` (number in the checklist). One small migration (`sb23_site_report_overflow`, a counter column on `site_reports`). Reviewed by Opus: the second pass (below) fixed the findings.
 
 ## Why

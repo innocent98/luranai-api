@@ -317,7 +317,7 @@ HTTP 200
 
 > **Updated for chat-built (bundle) sites:** the 422 `qa_blocked` and 503 `qa_unavailable` below are now built with the backend's own sentence per finding code (never the worker's text), a `page` that is a path (`/`, `/menu`), an `element`, `retryable` on the 503, and a passing publish returns `quality_check`. The current shapes, from a live run, are in `docs/fe-integration-guide-site-chat.md` (`POST /sites/{site_id}/publish`). The bodies below are the SiteSpec-era capture and keep the worker's wording.
 
-Off by default until the QA service is deployed (server setting `SITE_QA_GATE`; it must be on before the builder is switched on in production). When on, publishing waits for the QA worker's verdict on the exact draft being published.
+Off by default until the QA service is deployed (server setting `SITE_QA_GATE`; optional since 2026-12-30: production may run with it off, and then no publish check runs). When on, publishing waits for the QA worker's verdict on the exact draft being published.
 `qa_blocked` carries the findings (at most 25), a summary and `not_verified` (what the check could not prove: show it, never imply a clean pass beyond it). `qa_unavailable` means the worker was down or timed out: it is **never** treated as a pass, and the site is not published. Retry later.
 
 *Capture `91-publish-qa-unavailable.json`. The API ran with SITE_QA_GATE=enforce and no QA client wired: fail closed, nothing was published.*
