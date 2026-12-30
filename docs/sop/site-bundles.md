@@ -23,7 +23,7 @@ The builder now writes each site as a **bundle**: pages of sections (HTML), one 
 | `secret-field-name` | a control (or a `<luran-form>` `name`/`fields` entry) named like a secret: password, pin, cvv, cvc, card, otp, bvn, ssn, passcode (matched on whole words, so `shipping`, `spinner`, `classname` pass) |
 | `inline-script`, `external-script` | any `<script>`; with `src` it is `external-script` |
 | `event-handler-attr` | any `on*` attribute; SVG `<animate>`/`<set>` targeting `on*` or `href` |
-| `external-iframe` | `<iframe>` that is not `https://www.youtube-nocookie.com/...` or `https://www.google.com/maps/...`; any `srcdoc` |
+| `external-iframe` | `<iframe>` that is not `https://www.youtube-nocookie.com/embed/<id>`, `https://player.vimeo.com/video/<digits>` or `https://www.google.com/maps/...`; any `srcdoc` (see `site-video-embeds.md`) |
 | `form-action-external` | `action`/`formaction` that is absolute or protocol-relative |
 | `meta-refresh` | `<meta http-equiv=refresh>` |
 | `javascript-url` | `javascript:` or `vbscript:` in any URL attribute, `style` or stylesheet |
