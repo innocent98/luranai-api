@@ -22,13 +22,32 @@ SCRIPT_SCHEMES = frozenset({"javascript", "vbscript"})
 OPAQUE_SCHEMES = frozenset({"data", "blob", "filesystem"})
 # Words as long as a YouTube video id that the player reads as "a playlist" or "a live channel".
 NOT_VIDEO_IDS = frozenset({"videoseries", "live_stream"})
+# Player settings that change how a video plays, never which one. A query such as `list=` or
+# `playlist=` turns a player to other videos, so only these names are allowed.
+_YOUTUBE_SETTINGS = (
+    "autoplay|cc_lang_pref|cc_load_policy|color|controls|end|feature|fs|hl|iv_load_policy|loop"
+    "|modestbranding|mute|playsinline|rel|si|start|t"
+)
+_VIMEO_SETTINGS = (
+    "app_id|autopause|autoplay|badge|byline|color|controls|dnt|loop|muted|pip|player_id"
+    "|playsinline|portrait|quality|speed|texttrack|title|transparent"
+)
+
+
+def _query_of(settings: str, extra: str = "") -> re.Pattern[str]:
+    return re.compile(rf"(?:(?:{extra}(?:{settings})=[A-Za-z0-9_-]{{0,64}})(?:&|$))*")
+
+
 # The video players a page may embed (`bundle/video.py` writes them): exact host, the path of one
-# video, and the only query allowed. Anything else in a query can turn a player to other videos.
-_PLAYERS: dict[str, tuple[re.Pattern[str], re.Pattern[str] | None]] = {
-    "www.youtube-nocookie.com": (re.compile(r"/embed/([A-Za-z0-9_-]{11})"), None),
+# video, and the queries allowed.
+_PLAYERS: dict[str, tuple[re.Pattern[str], re.Pattern[str]]] = {
+    "www.youtube-nocookie.com": (
+        re.compile(r"/embed/([A-Za-z0-9_-]{11})"),
+        _query_of(_YOUTUBE_SETTINGS),
+    ),
     "player.vimeo.com": (
         re.compile(r"/video/([0-9]{1,12})"),
-        re.compile(r"h=[0-9a-fA-F]{6,20}"),  # the key of an unlisted video
+        _query_of(_VIMEO_SETTINGS, extra="h=[0-9a-fA-F]{6,20}|"),  # the key of an unlisted video
     ),
 }
 
@@ -76,7 +95,7 @@ def is_image_data_url(info: UrlInfo) -> bool:
     )
 
 
-def _climbs(path: str) -> bool:
+def climbs(path: str) -> bool:
     """A `.` or `..` segment, however it is spelled (`%2e%2e`, `..%2f`, a backslash)."""
     for _ in range(3):
         path = unquote(path)
@@ -84,12 +103,12 @@ def _climbs(path: str) -> bool:
 
 
 def is_frame_allowed(info: UrlInfo) -> bool:
-    if info.kind != "absolute" or info.scheme != "https" or _climbs(info.path):
+    if info.kind != "absolute" or info.scheme != "https" or climbs(info.path):
         return False
     if player := _PLAYERS.get(info.host or ""):
         path, query = player
         found = path.fullmatch(info.path)
         if not found or found.group(1) in NOT_VIDEO_IDS:
             return False
-        return not info.query or bool(query and query.fullmatch(info.query))
+        return query.fullmatch(info.query) is not None
     return info.host == "www.google.com" and info.path.startswith("/maps/")

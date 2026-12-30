@@ -396,12 +396,13 @@ def test_a_map_is_not_taken_for_a_video():
         f"{EMBED}x",
         f"{EMBED}{YT}x",
         f"{EMBED}{YT}?list=PL123",
-        f"{EMBED}{YT}?autoplay=1",
         f"{EMBED}videoseries",
         f"{EMBED}videoseries?list=PL123",
         f"{EMBED}live_stream?channel=UC123",
-        "https://player.vimeo.com/video/76979871?autoplay=1",
-        "https://player.vimeo.com/video/76979871?h=8272103f6e&autoplay=1",
+        "https://player.vimeo.com/video/76979871?h=zz",
+        f"{EMBED}{YT}?rel=0&list=PL123",
+        f"{EMBED}{YT}?rel=0&playlist={YT}",
+        f"{EMBED}{YT}?origin=https://evil.test",
     ],
 )
 def test_the_scan_refuses_a_player_that_can_show_something_else(src):
@@ -450,3 +451,18 @@ def test_expanding_stays_fast_on_the_largest_section(markup):
 def test_markup_far_over_the_size_limit_is_left_for_the_scan_to_refuse():
     markup = marker(f"https://youtu.be/{YT}") + "a" * 100_000
     assert expand_videos(markup) == markup
+
+
+# A page saved before the player rules were tightened keeps its harmless player settings.
+@pytest.mark.parametrize(
+    "src",
+    [
+        f"{EMBED}{YT}?rel=0",
+        f"{EMBED}{YT}?rel=0&amp;start=30&amp;autoplay=1",
+        f"{EMBED}{YT}?si=Ab_12-cd&amp;controls=0&amp;modestbranding=1&amp;playsinline=1",
+        "https://player.vimeo.com/video/76979871?h=8272103f6e&amp;title=0&amp;byline=0",
+        "https://player.vimeo.com/video/76979871?dnt=1",
+    ],
+)
+def test_the_scan_accepts_harmless_player_settings(src):
+    assert rules(f'<iframe src="{src}"></iframe>') == set()
