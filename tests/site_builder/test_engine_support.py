@@ -498,3 +498,15 @@ def test_the_owners_whatsapp_and_share_links_are_grounded(href):
 def test_the_owners_own_whatsapp_message_link_is_grounded():
     said = brief("chat link https://wa.me/message/ABCDEFGHIJ please")
     assert claims('<a href="https://wa.me/message/ABCDEFGHIJ">Chat</a>', said) == []
+
+
+@pytest.mark.parametrize(
+    "href",
+    [
+        "https://wa.me/2348099999999?phone=2348035550199",
+        "https://api.whatsapp.com/send?phone=2348099999999&phone=2348035550199",
+        "https://api.whatsapp.com/send?phone=2348035550199&phone=2348099999999",
+    ],
+)
+def test_every_number_in_a_whatsapp_link_must_be_the_owners(href):
+    assert claims(f'<a href="{href}">Chat</a>', MY_SITE) == ["phone"]

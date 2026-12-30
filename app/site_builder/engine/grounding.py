@@ -345,9 +345,10 @@ def _link_claims(
             info = parse_url("https://" + written[web.end() :] if web else written)
             host = info.host or ""
             if host in _WHATSAPP_HOSTS:
-                number = info.path + " ".join(parse_qs(info.query).get("phone", []))
-                digits = re.sub(r"\D", "", number)
-                if digits and digits[-9:] not in phones:
+                # each number on its own: joined, the owner's would cover for a stranger's before it
+                numbers = [info.path, *parse_qs(info.query).get("phone", [])]
+                found = [d for d in (re.sub(r"\D", "", n) for n in numbers) if d]
+                if any(digits[-9:] not in phones for digits in found):
                     kind, shown = "phone", href
                 elif info.path.startswith(("/message/", "/qr/")) and low not in corpus:
                     kind, shown = "link", href  # a chat link that names its person by a code
