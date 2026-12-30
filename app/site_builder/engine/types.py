@@ -17,8 +17,8 @@ def noop_emit(_event: Event) -> None:
     return None
 
 
-# Failure codes. The first group is shared with the spec generator (`generator.py`) so the failed-job
-# caps in `usage.py` and the job messages in `jobs.py` keep one vocabulary.
+# Failure codes, stored on the job row. The failed-job caps in `usage.py` read the first group, so the
+# names must not change.
 INVALID_OUTPUT = "invalid_output"
 CLAIMS_NOT_GROUNDED = "claims_not_grounded"
 MODEL_ERROR = "model_error"

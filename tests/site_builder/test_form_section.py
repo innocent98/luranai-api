@@ -14,13 +14,11 @@ import pytest
 
 from app.db.models.site import VersionAuthor, VersionSource
 from app.services.entitlements import get_entitlements
-from app.site_builder.blueprints import load_blueprint
 from app.site_builder.contract import validate_site_spec
 from app.site_builder.edit_engine import apply_edit_ops, evaluate_edit_safety
 from app.site_builder.edit_prompt import system_prompt as edit_system_prompt
 from app.site_builder.errors import SiteError
 from app.site_builder.linter import ground_contact, lint_spec
-from app.site_builder.prompt import build_system_prompt
 from app.site_builder.schema_tools import describe_schema, strict_response_format
 from app.site_builder.service import SiteService
 from tests.entitlements.helpers import make_tenant
@@ -182,12 +180,10 @@ def test_the_edit_engine_accepts_an_added_form_and_refuses_a_malformed_one():
     assert {e.code for e in bad.errors} == {"malformed_op"}
 
 
-# --- the AI writer ----------------------------------------------------------------------------
+# --- the AI writer and the linter ----------------------------------------------------------------------------
 
 
-def test_the_generator_is_told_not_to_add_a_form_and_the_linter_enforces_it():
-    prompt = build_system_prompt(load_blueprint("salon_services"), "n0nce")
-    assert "never add a `form` section" in prompt
+def test_the_linter_refuses_a_generated_form():
     b = copy.deepcopy(brief("glow-salon"))
     doc, _ = ground_contact(generated("glow-salon"), b)
     assert "form_not_allowed" not in {f.code for f in lint_spec(doc, b)}

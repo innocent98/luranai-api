@@ -232,7 +232,7 @@ def test_the_worker_registers_the_delivery_job_and_the_lapse_sweep():
     names = {
         getattr(f, "name", getattr(f, "__name__", "")) for f in worker.WorkerSettings.functions
     }
-    assert {"run_site_generation", revalidate.JOB_FUNCTION} <= names
+    assert {"run_site_chat_job", revalidate.JOB_FUNCTION} <= names
     cron_names = {c.name for c in worker.WorkerSettings.cron_jobs}
     assert any("sweep_site_plan_lapses" in n for n in cron_names)
     assert worker.WorkerSettings.max_tries == 1  # model calls are never re-run automatically

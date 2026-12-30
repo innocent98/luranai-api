@@ -58,14 +58,6 @@ def test_slugs_with_a_brand_joined_to_a_word_are_reserved():
         assert slugs.validate_slug(slug) is None, slug
 
 
-def test_the_brief_description_is_not_checked():
-    brief = {
-        "business": {"name": "Amina Foods", "description": "We accept Paystack and Flutterwave"}
-    }
-    texts, lead = brands.identity_texts_of_brief(brief)
-    assert brands.check_fields(texts, None, lead) == []
-
-
 # --- M3: the prominent fields are covered -------------------------------------------------------
 
 

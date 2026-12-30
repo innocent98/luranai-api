@@ -18,7 +18,6 @@ from tests.site_builder.public_helpers import (  # noqa: F401 - fixture
     public_api_settings,
     published_site,
 )
-from tests.site_builder.sb_fixtures import raw_brief
 
 ADMIN = "/api/v1/platform/site-builder"
 REPORTS = "/api/v1/public/site-reports"
@@ -72,32 +71,6 @@ def test_a_vetted_tenant_is_exempt(monkeypatch):
 
 
 # --- generation and publish ----------------------------------------------------------------------
-
-
-def _brief_named(name: str) -> dict:
-    brief = raw_brief("glow-salon")
-    brief["business"]["name"] = name
-    return brief
-
-
-def test_generation_refuses_an_impersonating_business_name(pg_client, db_session, monkeypatch):
-    from app.site_builder import jobs
-
-    async def no_queue(job_id):  # pragma: no cover - must not be reached
-        raise AssertionError("a refused brief must not be queued")
-
-    monkeypatch.setattr(jobs, "enqueue_generation", no_queue)
-    _, _, headers = new_tenant(db_session)
-    site = create_site(pg_client, headers, name="Glow Beauty Lounge")
-    r = pg_client.post(
-        f"{URL}/{site['id']}/generate",
-        json={"brief": _brief_named("PayPal Nigeria Support")},
-        headers={**headers, "Idempotency-Key": "brand-0001"},
-    )
-    assert r.status_code == 422, r.text
-    body = r.json()
-    assert body["code"] == "brand_not_allowed" and body["where"] == ["business name"]
-    assert "paypal" in body["message"]
 
 
 def test_publish_refuses_a_site_that_poses_as_a_brand(pg_client, db_session):

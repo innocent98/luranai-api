@@ -1,5 +1,8 @@
 # Site Builder generation (B2): contract validator, generator, claim grounding, queue (2026-12-18)
 
+> **Removed 2026-12-30:** the generator and `POST /sites/{site_id}/generate` described here no longer exist.
+> See [remove_spec_generator.md](remove_spec_generator.md). The contract validator and the job queue remain.
+
 **What shipped:** the production generator for the AI Site Builder in `luran-api`. A brief goes in, a validated SiteSpec comes out as a new draft version, through an arq job on a **dedicated queue** with a POST that starts it and a GET that polls it. Six launch blueprints, strict structured outputs with validate-and-repair, a **claim-grounding hard gate**, an intake scrubber for prompt injection, per-job cost and latency on the ledger, the vendored TypeScript contract with a full Python validator behind the version store, and a benchmark runner for the frozen 20-brief set.
 
 Branch `feature/site-builder-generation`, stacked on `feature/site-builder-core` (PR [#278](https://github.com/innocent98/luranai-api/pull/278)). PR: see the checklist entry. FE guide: `docs/fe-integration-guide-site-builder-generation.md` (38 live captures). Ships dark: `SITE_BUILDER_ENABLED=false`.
