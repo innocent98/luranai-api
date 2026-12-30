@@ -351,6 +351,7 @@ def _link_claims(
     page, section_id = where
     known = _hosts_in(corpus)
     phones = {re.sub(r"\D", "", m.group(0))[-9:] for m in PHONE_RUN_RE.finditer(corpus)}
+    mails = {m.group(0) for m in EMAIL_RE.finditer(corpus)}  # whole addresses, not substrings
     for raw in links:
         # the address as a browser reads it, whichever kind it is
         written = _URL_DROPPED.sub("", raw).strip(_EDGES)
@@ -358,18 +359,29 @@ def _link_claims(
         low = href.lower()
         kind, shown = "", href
         if low.startswith(("tel:", "sms:")):
-            number = href.split(":", 1)[1].split("?", 1)[0].removeprefix("//")
-            if number and not _is_owners_number(number, phones):
+            number, *extras = re.split(r"[?&;]", href.split(":", 1)[1])
+            number = number.removeprefix("//")
+            # only the message text may follow: other fields can name more people
+            if any(e and e.partition("=")[0].lower() != "body" for e in extras) or (
+                number and not _is_owners_number(number, phones)
+            ):
                 kind = "phone"
         elif low.startswith("whatsapp:"):
-            query = href.partition("?")[2]
-            kind = _chat_claim(written, "/send", query, owners, phones)
+            target, _, query = href.split(":", 1)[1].lstrip("/").partition("?")
+            if target.rstrip("/").lower() == "send":
+                kind = _chat_claim(written, "/send", query, owners, phones)
+            elif not _is_owners_number(target, phones):
+                kind = "link"  # a group, a chat code or a stranger
         elif low.startswith("mailto:"):
             address, _, query = href.split(":", 1)[1].partition("?")
             params = parse_qs(query.lower())
-            to = [address, *(a for key in ("to", "cc", "bcc") for a in params.get(key, []))]
-            if strangers := [a for a in to if a and a.lower() not in corpus]:
-                kind, shown = "email", strangers[0].lower()
+            fields = [
+                unquote(address),
+                *(v for k in ("to", "cc", "bcc") for v in params.get(k, [])),
+            ]
+            to = [a.strip().lower() for field in fields for a in field.split(",")]
+            if strangers := [a for a in to if a and a not in mails]:
+                kind, shown = "email", strangers[0]
         else:
             # not folded: folding look-alike letters would turn another site's name into the owner's
             web = _WEB_START.match(written)

@@ -51,14 +51,14 @@ An independent review and the automated commit review ran before the merge. Each
 | A generated page could go full screen by script | `js-forbidden` |
 | Expanding markers was quadratic | Linear |
 | **Older:** the safety scan could be blinded. A `<!--` inside an attribute or `<! ...>`, a comment after a lone `<`, or a `<textarea>`, `<title>` or `<iframe>` holding `<` hid the real elements after it (a password box, a script or an outside frame could pass; the page's security policy still blocked scripts and outside frames) | `strip_comments` removes only what a browser reads as a comment; markup that could be read two ways is refused (`bundle/html_rules.py`) |
-| **Older:** a written link passed as the owner's: a backslash, extra slashes, a tab, a look-alike letter, a second `href`, two numbers run together in a WhatsApp, call or text link, `?to=`/`?bcc=` on an email link | `_link_claims` reads the address as a browser does and accepts only one plain number or address, each the owner's. A WhatsApp catalogue or message link must be one the owner wrote in full |
+| **Older:** a written link passed as the owner's: a backslash, extra slashes, a tab, a look-alike letter, a second `href`, two numbers run together in a WhatsApp, call or text link, `?to=`/`?bcc=` on an email link, part of the owner's email address, extra recipients on a text link, a `whatsapp://` group or chat code | `_link_claims` reads the address as a browser does and accepts only one plain number or address, each the owner's. A WhatsApp catalogue or message link must be one the owner wrote in full |
 
 ## In the dashboard preview
 The **"Watch video" button does nothing in the preview**: the preview frame is sandboxed without permission to open a new tab, and that stays. It opens on the published page. (From the frame's settings; not tried in a browser.)
 
 ## Verification
 - `tests/site_builder/test_video_embeds.py`, written first: 49 of the first 75 failed against an empty converter.
-- The 30 test files that exercise this code (bundle scan, engine, grounding, patch, publish): 2,245 pass. Some need Postgres (a throwaway one was used); the form rate-limit tests need a fresh Redis. `ruff`, `black`.
+- The 30 test files that exercise this code (bundle scan, engine, grounding, patch, publish): 2,260 pass. Some need Postgres (a throwaway one was used); the form rate-limit tests need a fresh Redis. `ruff`, `black`.
 - The safety scan was compared with headless Chromium on 200,000 random hostile fragments: it objected to every one where the browser built a password box, a card field, a script, an event handler, an outside frame, image or form.
 - Real players in a local browser with the renderer's real page headers (not staging): YouTube played on the published page (1100 px and 375 px, no sideways scroll) and in a copy of the dashboard's frame; without the player's referrer setting it showed Error 153. Vimeo played on the published page, and in the dashboard frame only with luran-dashboard#195's `allow`. Automated browsers show Vimeo's "Rights issue" unless the copy-protection module is left on.
 - **No paid model call was made.** Whether the real model writes the marker when asked is untested.
@@ -74,6 +74,7 @@ Revert this PR. Pages already saved keep their players. YouTube ones pass the ol
 ## Follow-ups
 - On staging: ask the builder to add a YouTube, a Vimeo and another link; check the marker, the preview, publish, and a phone.
 - The publish check warns on a page with videos (heavier than the mobile budget; one Vimeo request refused). It does not block.
+- Phone numbers are matched on their last 9 digits (so `0803…` equals `+234803…`), as the whole grounding check always has: a number in another country with the same 9 digits would pass. Closing it needs each business's country.
 - A YouTube start time (`t=90`) in the link is not carried into the player.
 - In "Select" mode a click on a video plays it instead of selecting the section.
 - The first build sees the link only if it is in the request or the owner's recent messages, like any other fact.

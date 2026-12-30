@@ -557,3 +557,42 @@ def test_the_owners_number_is_grounded_however_it_is_written(href):
 def test_the_owners_own_catalogue_link_is_grounded():
     said = brief("our catalogue: https://wa.me/c/2348035550199.")
     assert claims('<a href="https://wa.me/c/2348035550199">Shop</a>', said) == []
+
+
+@pytest.mark.parametrize(
+    "href",
+    [
+        "whatsapp://chat?code=ABCDEFGHIJ",
+        "whatsapp://message/ABCDEFGHIJ",
+        "whatsapp:2348099999999",
+        "sms:?addresses=2348099999999",
+        f"sms:{OWNERS}?addresses={OTHERS}",
+        f"sms:{OWNERS}&to={OTHERS}",
+    ],
+)
+def test_another_way_to_name_a_stranger_is_claimed(href):
+    assert claims(f'<a href="{href}">Chat</a>', MY_SITE) != []
+
+
+@pytest.mark.parametrize(
+    "href",
+    ["whatsapp:2348035550199", f"sms:{OWNERS}&body=Hi%202", "sms:?&body=Look"],
+)
+def test_the_owners_text_links_are_grounded(href):
+    assert claims(f'<a href="{href}">Chat</a>', MY_SITE) == []
+
+
+@pytest.mark.parametrize(
+    "href, expected",
+    [
+        ("mailto:hello@mama.com", []),
+        ("mailto:Hello%40mama.com?subject=Order", []),
+        ("mailto:hello@mama.com,sales@mama.com", []),
+        ("mailto:llo@mama.com", ["email"]),  # part of the owner's address
+        ("mailto:hello@mama.co", ["email"]),
+        ("mailto:hello@mama.com,llo@mama.com", ["email"]),
+    ],
+)
+def test_an_email_link_must_go_to_an_address_the_owner_wrote_in_full(href, expected):
+    said = brief("write to Hello@mama.com or sales@mama.com.")
+    assert claims(f'<a href="{href}">Write</a>', said) == expected
