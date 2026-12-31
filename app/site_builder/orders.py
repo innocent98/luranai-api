@@ -118,6 +118,7 @@ CHECKOUT_MESSAGES: dict[str, str] = {
     "price_changed": "The price of something in your cart changed. Check the new total, then pay.",
     "delivery_required": "Choose delivery or pickup for your order, then pay.",
     "unknown_delivery": "That delivery choice is no longer offered. Choose another one, then pay.",
+    "delivery_unavailable": "This shop's delivery prices need updating. Please contact the shop to order.",
     "invalid_discount_code": shop.BAD_CODE_MESSAGE,
     "order_too_small": "This total is too small to pay for online. Remove the discount code or add another item.",
 }
@@ -362,12 +363,15 @@ def _replay(
     lines: list,
     delivery: str | None,
     code: str | None,
+    expected_total: int | None,
+    expected_currency: str | None,
 ) -> dict[str, str] | None:
     """The answer to give again when this visitor already used this Idempotency-Key on this site in the
     last SITE_CHECKOUT_IDEMPOTENCY_HOURS: the same order's `{authorization_url, reference}`. None when the
     key is new (or its earlier order failed to start, so a retry is a fresh attempt).
 
-    "The same" is the same items, delivery choice and code as SENT. It is answered before anything is
+    "The same" is the same items, delivery choice and code as SENT, and, where the retry says what total
+    or currency it showed, the earlier order's. It is answered before anything is
     priced or counted, so a zone removed since, or a last code use taken (by this very order), does not
     turn a double click into a refusal."""
     _lock_visitor(db, site, visitor_hash)  # a double click's second request waits for the first
@@ -391,8 +395,12 @@ def _replay(
     if earlier.delivery_id is not None:
         same_delivery = delivery == earlier.delivery_id
     else:  # the shop had no choices to make then, so what was sent was ignored
-        same_delivery = delivery is None or not any(shop.delivery_options(db, site.tenant_id))
-    if sent != kept or not same_delivery or code != earlier.discount_code:
+        same_delivery = delivery is None or not shop.has_delivery(db, site.tenant_id)
+    # a total the earlier order is not for: the buyer's page shows something else than it would charge
+    same_total = (expected_total is None or expected_total == earlier.amount_minor) and (
+        expected_currency is None or expected_currency == earlier.currency
+    )
+    if sent != kept or not same_delivery or code != earlier.discount_code or not same_total:
         raise PublicApiError(
             422,
             "idempotency_key_reused",
@@ -448,22 +456,35 @@ def _enforce_caps(db: Session, site: Site, visitor_hash: str) -> None:
 
 
 def _usable_code(
-    db: Session, tenant_id: UUID, code: str, *, visitor_hash: str, lock: bool = False
+    db: Session,
+    tenant_id: UUID,
+    code: str,
+    *,
+    currency: str,
+    visitor_hash: str,
+    lock: bool = False,
 ) -> SiteDiscountCode:
-    row = shop.usable_code(db, tenant_id, code, visitor_hash=visitor_hash, lock=lock)
+    row = shop.usable_code(
+        db, tenant_id, code, currency=currency, visitor_hash=visitor_hash, lock=lock
+    )
     if row is None:
         raise _invalid("invalid_discount_code", CHECKOUT_MESSAGES["invalid_discount_code"])
     return row
 
 
-def _chosen_delivery(db: Session, tenant_id: UUID, sent: str | None) -> shop.Delivery:
-    """The delivery a new order is for. A shop with no zones and no pickup ignores what was sent."""
-    zones, pickup_enabled = shop.delivery_options(db, tenant_id)
-    if not zones and not pickup_enabled:
+def _chosen_delivery(
+    db: Session, tenant_id: UUID, currency: str, sent: str | None
+) -> shop.Delivery:
+    """The delivery a new order is for. A shop with no zones and no pickup ignores what was sent; one
+    whose only choices are priced in another currency takes no order."""
+    choices = shop.delivery_choices(db, tenant_id, currency)
+    if choices.unavailable:
+        raise _invalid("delivery_unavailable", CHECKOUT_MESSAGES["delivery_unavailable"], 409)
+    if not choices.zones and not choices.pickup_enabled:
         return shop.NO_DELIVERY
     if sent is None:
         raise _invalid("delivery_required", CHECKOUT_MESSAGES["delivery_required"])
-    delivery = shop.find_delivery(zones, pickup_enabled, sent)
+    delivery = shop.find_delivery(choices, sent)
     if delivery is None:
         raise _invalid("unknown_delivery", CHECKOUT_MESSAGES["unknown_delivery"])
     return delivery
@@ -488,27 +509,33 @@ def quote_checkout(
     error here: the quote leaves it out (and says so for the code)."""
     lines = parse_cart(raw.get("items"))
     items, currency, items_minor = price_cart(db, site.tenant_id, lines)
-    zones, pickup_enabled = shop.delivery_options(db, site.tenant_id)
+    choices = shop.delivery_choices(db, site.tenant_id, currency)
     sent = shop.sent_delivery(raw.get("delivery"))
-    found = shop.find_delivery(zones, pickup_enabled, sent) if sent else None
+    found = shop.find_delivery(choices, sent) if sent else None
     delivery = found or shop.NO_DELIVERY
     typed = shop.sent_code(raw.get("discount_code"))
     code = None
     if typed is not None:
-        code = shop.usable_code(db, site.tenant_id, typed, visitor_hash=visitor_hash)
+        code = shop.usable_code(
+            db, site.tenant_id, typed, currency=currency, visitor_hash=visitor_hash
+        )
     discount = shop.discount_for(code.kind, code.value, items_minor) if code else 0
+    total = items_minor - discount + delivery.fee_minor
+    if total > MAX_ORDER_MINOR:  # as at checkout: never show a total that Pay would refuse
+        raise _invalid("order_too_large", CHECKOUT_MESSAGES["order_too_large"])
     return {
         "currency": currency,
         "items_minor": items_minor,
         "discount_minor": discount,
         "delivery_minor": delivery.fee_minor,
-        "total_minor": items_minor - discount + delivery.fee_minor,
+        "total_minor": total,
         "lines": [
             {k: i[k] for k in ("name", "qty", "unit_amount_minor", "line_amount_minor")}
             for i in items
         ],
-        "delivery_options": zones,
-        "pickup_enabled": pickup_enabled,
+        "delivery_options": choices.zones,
+        "pickup_enabled": choices.pickup_enabled,
+        "delivery_unavailable": choices.unavailable,  # checkout would answer 409
         "delivery": delivery.id,
         "discount": code.code if code else None,
         "discount_error": shop.BAD_CODE_MESSAGE if typed is not None and code is None else None,
@@ -543,15 +570,27 @@ def create_checkout(
     delivery_sent = shop.sent_delivery(raw.get("delivery"))
     code_sent = shop.sent_code(raw.get("discount_code"))
     if idempotency_hash:
-        replay = _replay(db, site, visitor_hash, idempotency_hash, lines, delivery_sent, code_sent)
+        replay = _replay(
+            db,
+            site,
+            visitor_hash,
+            idempotency_hash,
+            lines,
+            delivery_sent,
+            code_sent,
+            expected_total,
+            expected_currency,
+        )
         if replay is not None:
             return replay, True
     items, currency, items_minor = price_cart(db, site.tenant_id, lines)
-    delivery = _chosen_delivery(db, site.tenant_id, delivery_sent)
+    delivery = _chosen_delivery(db, site.tenant_id, currency, delivery_sent)
     _require_address(delivery, buyer)
     code = None
     if code_sent is not None:
-        code = _usable_code(db, site.tenant_id, code_sent, visitor_hash=visitor_hash)
+        code = _usable_code(
+            db, site.tenant_id, code_sent, currency=currency, visitor_hash=visitor_hash
+        )
     discount_minor = shop.discount_for(code.kind, code.value, items_minor) if code else 0
     amount_minor = items_minor - discount_minor + delivery.fee_minor
     if amount_minor <= 0:
@@ -567,7 +606,14 @@ def create_checkout(
         # Looked at again under the code's row lock, which is kept until the order below (the new
         # hold) is committed: two buyers cannot take the last use. Taken after the visitor's lock, so
         # one visitor's two requests cannot wait on each other.
-        code = _usable_code(db, site.tenant_id, code.code, visitor_hash=visitor_hash, lock=True)
+        code = _usable_code(
+            db,
+            site.tenant_id,
+            code.code,
+            currency=currency,
+            visitor_hash=visitor_hash,
+            lock=True,
+        )
 
     reference = f"lo-{secrets.token_hex(16)}"
     order = SiteOrder(

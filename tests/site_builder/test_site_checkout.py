@@ -207,7 +207,7 @@ def test_a_repeat_of_an_order_is_answered_again_even_after_a_price_change(
     assert first.status_code == 201, first.text
     rice.price = 9_000
     db_session.commit()
-    again = post_checkout(pg_client, host, {**body, "expected_currency": "USD"}, ip=ip, **key)
+    again = post_checkout(pg_client, host, body, ip=ip, **key)
     assert again.status_code == 201 and again.json() == first.json()
     assert again.headers["Idempotent-Replayed"] == "true"
     other_key = {"Idempotency-Key": "buyer-attempt-0002"}

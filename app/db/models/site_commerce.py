@@ -79,6 +79,8 @@ class SiteShopSettings(Base):
     )
     # [{id, name, fee_minor}]; `id` is made by the server and survives edits.
     delivery_zones: Mapped[list] = mapped_column(ITEMS_JSON, nullable=False, default=list)
+    # what the zone fees are in: the catalogue currency when they were saved
+    currency: Mapped[str] = mapped_column(String(3), nullable=False)
     pickup_enabled: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=sa_false()
     )
@@ -108,6 +110,8 @@ class SiteDiscountCode(Base):
         _str_enum(DiscountKind, "ck_site_discount_codes_kind"), nullable=False
     )
     value: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    # the catalogue currency when the code was made; it only matters to a fixed amount
+    currency: Mapped[str] = mapped_column(String(3), nullable=False)
     ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     max_uses: Mapped[int] = mapped_column(Integer, nullable=False)
     used_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")

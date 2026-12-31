@@ -1206,6 +1206,7 @@ def _seed_every_tenant_scoped_table(db_session, tenant: Tenant, agent: User) -> 
         SiteShopSettings(
             tenant_id=tenant.id,
             delivery_zones=[{"id": "z1", "name": "Island", "fee_minor": 100}],
+            currency="NGN",
         ),
         "site_shop_settings",
     )
@@ -1215,6 +1216,7 @@ def _seed_every_tenant_scoped_table(db_session, tenant: Tenant, agent: User) -> 
             code="PURGEME",
             kind=DiscountKind.PERCENT,
             value=10,
+            currency="NGN",
             ends_at=utcnow_aware(),
             max_uses=1,
         ),

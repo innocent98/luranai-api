@@ -7,9 +7,9 @@ Create Date: 2026-12-31
 Docs: docs/sop/site-shop-delivery-discounts.md.
 
 * `site_shop_settings`: one row per tenant: `delivery_zones` (JSONB `[{id, name, fee_minor}]`) and
-  `pickup_enabled`.
+  `pickup_enabled`, and the `currency` the fees were saved in.
 * `site_discount_codes`: the owner's codes, unique per tenant. `value` is a percentage (1 to 90) or an
-  amount in minor units.
+  amount in minor units, with the `currency` it was made in.
 * `site_orders` gains `discount_code_id` (SET NULL), `discount_code`, `discount_minor`, `delivery_id`,
   `delivery_name`, `delivery_fee_minor`. Existing orders read as no discount and no delivery fee.
 
@@ -64,6 +64,7 @@ def upgrade() -> None:
                 primary_key=True,
             ),
             sa.Column("delivery_zones", postgresql.JSONB(astext_type=sa.Text()), nullable=False),
+            sa.Column("currency", sa.String(3), nullable=False),
             sa.Column("pickup_enabled", sa.Boolean(), nullable=False, server_default=sa.false()),
             sa.Column(
                 "updated_at",
@@ -86,6 +87,7 @@ def upgrade() -> None:
             sa.Column("code", sa.String(24), nullable=False),
             sa.Column("kind", sa.String(20), nullable=False),
             sa.Column("value", sa.BigInteger(), nullable=False),
+            sa.Column("currency", sa.String(3), nullable=False),
             sa.Column("ends_at", sa.DateTime(timezone=True), nullable=False),
             sa.Column("max_uses", sa.Integer(), nullable=False),
             sa.Column("used_count", sa.Integer(), nullable=False, server_default="0"),

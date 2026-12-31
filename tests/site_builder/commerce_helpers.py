@@ -228,13 +228,14 @@ ISLAND = {"id": "zone-island", "name": "Island", "fee_minor": 250_000}
 MAINLAND = {"id": "zone-mainland", "name": "Mainland", "fee_minor": 150_000}
 
 
-def set_shop(db, tenant, *, zones=(), pickup=False):
+def set_shop(db, tenant, *, zones=(), pickup=False, currency="NGN"):
     row = db.get(SiteShopSettings, tenant.id)
     if row is None:
         row = SiteShopSettings(tenant_id=tenant.id)
         db.add(row)
     row.delivery_zones = [dict(z) for z in zones]
     row.pickup_enabled = pickup
+    row.currency = currency
     db.commit()
     return row
 
@@ -250,12 +251,14 @@ def make_code(
     used_count=0,
     active=True,
     ends_at=None,
+    currency="NGN",
 ):
     row = SiteDiscountCode(
         tenant_id=tenant.id,
         code=code,
         kind=kind,
         value=value,
+        currency=currency,
         max_uses=max_uses,
         used_count=used_count,
         active=active,
@@ -264,6 +267,12 @@ def make_code(
     db.add(row)
     db.commit()
     return row
+
+
+def set_currency(db, tenant, currency: str) -> None:
+    """The owner changes the catalogue's currency (the settings row must exist)."""
+    db.query(TenantOfferingsSettings).filter_by(tenant_id=tenant.id).one().currency = currency
+    db.commit()
 
 
 def post_quote(client, host: str, body: dict, ip: str | None = None, **headers):

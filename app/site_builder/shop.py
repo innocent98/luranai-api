@@ -5,10 +5,13 @@ Money rules (the Opus review starts here):
 * Integer minor units only. A percentage rounds DOWN to a whole minor unit, a fixed discount is capped
   at the items, and neither ever touches the delivery fee.
 * Every lookup is by the site's own tenant: another tenant's zone id or code never applies.
+* Amounts an owner typed carry the currency they were typed in. After the catalogue changes currency,
+  a fixed code is a bad code and the zones are not offered (never offered as free) until they are
+  saved again. A percentage and pickup have no currency.
 * A code's uses are `used_count` (paid orders) plus its HOLDS: orders made in the last 24 hours that
   could still be paid, which is pending, expired AND declined (a later verify can turn each of those
-  paid), but not one Paystack never started. One visitor may hold MAX_HOLDS_PER_VISITOR of them per
-  code, so one person cannot sit on every use. All of it is read under the code's row lock before an
+  paid), but not one Paystack never started. One visitor may hold `visitor_hold_limit` of them per
+  code (2, or a tenth of a large code's uses), so one person cannot sit on every use. All of it is read under the code's row lock before an
   order is stored, so two buyers cannot take the last use. `count_use` moves `used_count`; only `orders.verify_order` calls it, inside the order's own locked
   step. **The order is always locked before the code.**
 """
@@ -45,7 +48,7 @@ MAX_CODES = 100
 MAX_USES = 100_000
 MAX_PERCENT = 90
 HOLD_WINDOW = timedelta(hours=24)
-MAX_HOLDS_PER_VISITOR = 2  # unpaid orders with one code, within HOLD_WINDOW
+MIN_HOLDS_PER_VISITOR = 2  # unpaid orders with one code, within HOLD_WINDOW; see visitor_hold_limit
 # One message for unknown, inactive, ended and used up: a guesser learns nothing from the difference.
 BAD_CODE_MESSAGE = "That code is not valid or has ended."
 # What a buyer sent that cannot be a zone id or a code. It equals neither.
@@ -93,15 +96,38 @@ def get_shop(db: Session, tenant_id: UUID) -> SiteShopSettings | None:
     ).scalar_one_or_none()
 
 
-def delivery_options(db: Session, tenant_id: UUID) -> tuple[list[dict[str, Any]], bool]:
-    """`(zones, pickup_enabled)` of the tenant's shop."""
+@dataclass(frozen=True)
+class Choices:
+    """What a buyer may choose between."""
+
+    zones: list[dict[str, Any]]
+    pickup_enabled: bool
+    # the shop has zones, all priced in another currency, and no pickup: nothing can be ordered
+    unavailable: bool = False
+
+
+def _zones(row: SiteShopSettings | None) -> list[dict[str, Any]]:
+    return [
+        {"id": z["id"], "name": z["name"], "fee_minor": z["fee_minor"]}
+        for z in (row.delivery_zones if row else [])
+    ]
+
+
+def delivery_choices(db: Session, tenant_id: UUID, currency: str) -> Choices:
+    """The shop's choices for an order in `currency`."""
     row = get_shop(db, tenant_id)
     if row is None:
-        return [], False
-    zones = [
-        {"id": z["id"], "name": z["name"], "fee_minor": z["fee_minor"]} for z in row.delivery_zones
-    ]
-    return zones, row.pickup_enabled
+        return Choices([], False)
+    zones = _zones(row)
+    if zones and row.currency != currency:
+        return Choices([], row.pickup_enabled, unavailable=not row.pickup_enabled)
+    return Choices(zones, row.pickup_enabled)
+
+
+def has_delivery(db: Session, tenant_id: UUID) -> bool:
+    """Whether the shop has any zone or pickup set up, in whatever currency."""
+    row = get_shop(db, tenant_id)
+    return row is not None and bool(row.delivery_zones or row.pickup_enabled)
 
 
 def sent_delivery(raw: Any) -> str | None:
@@ -113,26 +139,40 @@ def sent_delivery(raw: Any) -> str | None:
     return raw.strip() or None
 
 
-def find_delivery(zones: list[dict[str, Any]], pickup_enabled: bool, sent: str) -> Delivery | None:
+def find_delivery(choices: Choices, sent: str) -> Delivery | None:
     """The choice `sent` names among this shop's own, or None."""
     if sent == PICKUP:
-        return Delivery(PICKUP, PICKUP_NAME, 0) if pickup_enabled else None
-    for zone in zones:
+        return Delivery(PICKUP, PICKUP_NAME, 0) if choices.pickup_enabled else None
+    for zone in choices.zones:
         if zone["id"] == sent:
             return Delivery(zone["id"], zone["name"], zone["fee_minor"])
     return None
 
 
 def shop_dict(db: Session, tenant_id: UUID, currency: str) -> dict[str, Any]:
-    zones, pickup_enabled = delivery_options(db, tenant_id)
-    return {"delivery_zones": zones, "pickup_enabled": pickup_enabled, "currency": currency}
+    """The owner's view: every saved zone, with the currency they were saved in (None without zones),
+    beside the catalogue's `currency`."""
+    row = get_shop(db, tenant_id)
+    zones = _zones(row)
+    return {
+        "delivery_zones": zones,
+        "pickup_enabled": row is not None and row.pickup_enabled,
+        "currency": currency,
+        "zones_currency": row.currency if zones else None,
+    }
 
 
 def save_shop(
-    db: Session, tenant_id: UUID, zones: list[dict[str, Any]], pickup_enabled: bool
+    db: Session,
+    tenant_id: UUID,
+    zones: list[dict[str, Any]],
+    pickup_enabled: bool,
+    *,
+    currency: str,
 ) -> SiteShopSettings:
-    """Replace the tenant's zones. A zone sent with its id keeps it; one sent without is new. An id the
-    shop does not have (another tenant's, or one already removed) is refused. The caller commits."""
+    """Replace the tenant's zones, whose fees are in `currency`. A zone sent with its id keeps it; one
+    sent without is new. An id the shop does not have (another tenant's, or one already removed) is
+    refused. The caller commits."""
     if len(zones) > MAX_ZONES:
         raise _invalid(f"A shop can have at most {MAX_ZONES} delivery zones.")
     _lock_tenant(db, tenant_id, "site-shop-settings")
@@ -162,6 +202,7 @@ def save_shop(
         row = SiteShopSettings(tenant_id=tenant_id)
         db.add(row)
     row.delivery_zones = kept
+    row.currency = currency
     row.pickup_enabled = pickup_enabled
     db.flush()
     return row
@@ -204,10 +245,21 @@ def _holds(db: Session, code_id: UUID, visitor_hash: str, now: datetime) -> tupl
     return total, mine
 
 
+def visitor_hold_limit(max_uses: int) -> int:
+    """Many buyers can share one address (carrier NAT), so a large code allows each a tenth of it."""
+    return max(MIN_HOLDS_PER_VISITOR, max_uses // 10)
+
+
 def usable_code(
-    db: Session, tenant_id: UUID, code: str, *, visitor_hash: str, lock: bool = False
+    db: Session,
+    tenant_id: UUID,
+    code: str,
+    *,
+    currency: str,
+    visitor_hash: str,
+    lock: bool = False,
 ) -> SiteDiscountCode | None:
-    """The tenant's `code` if a new order by this visitor may use it now, else None.
+    """The tenant's `code` if a new order in `currency` by this visitor may use it now, else None.
 
     With `lock` the code row stays locked until the transaction ends: the caller stores its order (the
     new hold) before anybody else can count. The holds are counted AFTER the lock is held, so they
@@ -223,8 +275,10 @@ def usable_code(
     now = datetime.now(UTC)
     if row is None or not row.active or _aware(row.ends_at) <= now:
         return None
+    if row.kind == DiscountKind.FIXED and row.currency != currency:
+        return None
     total, mine = _holds(db, row.id, visitor_hash, now)
-    if row.used_count + total >= row.max_uses or mine >= MAX_HOLDS_PER_VISITOR:
+    if row.used_count + total >= row.max_uses or mine >= visitor_hold_limit(row.max_uses):
         return None
     return row
 
@@ -257,6 +311,7 @@ def code_dict(row: SiteDiscountCode) -> dict[str, Any]:
         "code": row.code,
         "kind": row.kind.value,
         "value": row.value,
+        "currency": row.currency,
         "ends_at": _aware(row.ends_at).isoformat(),
         "max_uses": row.max_uses,
         "used_count": row.used_count,
@@ -291,6 +346,7 @@ def create_code(
     code: str,
     kind: str,
     value: int,
+    currency: str,
     ends_at: datetime,
     max_uses: int,
     active: bool,
@@ -327,6 +383,7 @@ def create_code(
         code=typed.upper(),
         kind=kind,
         value=value,
+        currency=currency,
         ends_at=ends_at,
         max_uses=max_uses,
         active=active,

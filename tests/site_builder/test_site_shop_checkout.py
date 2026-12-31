@@ -12,13 +12,14 @@ from uuid import uuid4
 import pytest
 
 from app.db.models.site_commerce import OrderStatus, SiteDiscountCode, SiteOrder
-from app.site_builder import orders
+from app.site_builder import collections, orders
 from app.utils import http_rate_limiter as limiters
 from tests.site_builder.commerce_helpers import (
     BUYER,
     ISLAND,
     MAINLAND,
     ORDERS_URL,
+    SHOP_URL,
     _checkout_settings,  # noqa: F401  (autouse fixture)
     checkout_body,
     fresh_ip,
@@ -29,6 +30,7 @@ from tests.site_builder.commerce_helpers import (
     paystack,  # noqa: F401  (fixture)
     post_checkout,
     post_quote,
+    set_currency,
     set_keys,
     set_shop,
 )
@@ -137,6 +139,7 @@ def test_a_quote_prices_items_delivery_and_discount_and_stores_nothing(
         ],
         "delivery_options": [ISLAND, MAINLAND],
         "pickup_enabled": True,
+        "delivery_unavailable": False,
         "delivery": ISLAND["id"],
         "discount": "SAVE10",
         "discount_error": None,
@@ -167,6 +170,7 @@ def test_a_quote_without_zones_or_pickup_offers_nothing(pg_client, db_session, s
     set_shop(db_session, shop.tenant)
     body = quote(pg_client, shop, delivery="pickup").json()
     assert body["delivery_options"] == [] and body["pickup_enabled"] is False
+    assert body["delivery_unavailable"] is False  # nothing to choose is not a fault
     assert body["delivery"] is None and body["delivery_minor"] == 0
     assert body["discount"] is None and body["discount_error"] is None
 
@@ -212,8 +216,8 @@ def test_a_quote_is_only_for_the_secure_host_with_the_renderer_key(pg_client, sh
 
 
 def test_a_quote_has_its_own_limits(pg_client, shop, monkeypatch):
-    assert limiters.site_checkout_quote_ip_limiter.max_calls == 15
-    assert limiters.site_checkout_quote_site_limiter.max_calls == 90
+    assert limiters.site_checkout_quote_ip_limiter.max_calls == 30
+    assert limiters.site_checkout_quote_site_limiter.max_calls == 300
     monkeypatch.setattr(limiters.site_checkout_quote_ip_limiter, "max_calls", 2)
     ip = fresh_ip()
     body = {"items": [{"offering_id": str(shop.rice.id), "qty": 1}]}
@@ -221,7 +225,7 @@ def test_a_quote_has_its_own_limits(pg_client, shop, monkeypatch):
     assert codes == [200, 200, 429]
     # quoting does not use up the visitor's checkout allowance
     assert buy(pg_client, shop, ip=ip).status_code == 201
-    monkeypatch.setattr(limiters.site_checkout_quote_ip_limiter, "max_calls", 15)
+    monkeypatch.setattr(limiters.site_checkout_quote_ip_limiter, "max_calls", 30)
     monkeypatch.setattr(limiters.site_checkout_quote_site_limiter, "max_calls", 1)
     codes = [post_quote(pg_client, shop.host, body).status_code for _ in range(2)]
     assert codes[-1] == 429
@@ -485,9 +489,9 @@ def test_only_an_order_that_could_still_be_paid_holds_a_use(
 # --- one visitor cannot sit on every use ------------------------------------------------------------------
 
 
-def test_one_visitor_holds_at_most_two_uses_of_a_code(pg_client, db_session, shop, paystack):
-    make_code(db_session, shop.tenant, "MANY", max_uses=100)
-    make_code(db_session, shop.tenant, "OTHER", max_uses=100)
+def test_one_visitor_holds_at_most_two_uses_of_a_small_code(pg_client, db_session, shop, paystack):
+    make_code(db_session, shop.tenant, "MANY", max_uses=20)
+    make_code(db_session, shop.tenant, "OTHER", max_uses=20)
     ip = fresh_ip()
     assert buy(pg_client, shop, discount_code="MANY", ip=ip).status_code == 201
     assert quote(pg_client, shop, discount_code="MANY", ip=ip).json()["discount"] == "MANY"
@@ -512,7 +516,7 @@ def test_one_visitor_holds_at_most_two_uses_of_a_code(pg_client, db_session, sho
 
 
 def test_paid_and_old_orders_do_not_count_against_a_visitor(pg_client, db_session, shop, paystack):
-    make_code(db_session, shop.tenant, "MANY", max_uses=100)
+    make_code(db_session, shop.tenant, "MANY", max_uses=20)
     ip = fresh_ip()
     first = buy(pg_client, shop, discount_code="MANY", ip=ip).json()["reference"]
     assert buy(pg_client, shop, discount_code="MANY", ip=ip).status_code == 201
@@ -525,6 +529,125 @@ def test_paid_and_old_orders_do_not_count_against_a_visitor(pg_client, db_sessio
         order.created_at = datetime.now(UTC) - timedelta(hours=25)
     db_session.commit()
     assert buy(pg_client, shop, discount_code="MANY", ip=ip).status_code == 201
+
+
+@pytest.mark.parametrize(("max_uses", "limit"), [(1, 2), (29, 2), (30, 3), (59, 5)])
+def test_a_visitors_holds_scale_with_the_size_of_the_code(
+    pg_client, db_session, shop, max_uses, limit
+):
+    """A tenth of the code's uses, never fewer than 2: buyers behind one address are not locked out of
+    a large code."""
+    code = make_code(db_session, shop.tenant, "BIG", max_uses=max_uses)
+    ip = fresh_ip()
+
+    def hold(n):
+        for _ in range(n):
+            order = make_order(
+                db_session,
+                shop.tenant,
+                shop.site,
+                reference=f"lo-{uuid4().hex}",
+                visitor_hash=collections.ip_hash(ip),
+            )
+            order.discount_code_id = code.id
+        db_session.commit()
+
+    def discount():
+        return quote(pg_client, shop, discount_code="BIG", ip=ip).json()["discount"]
+
+    hold(min(limit, max_uses) - 1)
+    assert discount() == "BIG"
+    hold(1)
+    # a one-use code is used up before the visitor's limit is reached
+    assert discount() is None
+
+
+# --- the shop changed its currency ------------------------------------------------------------------------
+
+OUTDATED = "This shop's delivery prices need updating. Please contact the shop to order."
+
+
+def test_a_fixed_code_in_another_currency_is_a_bad_code(pg_client, db_session, shop, paystack):
+    set_shop(db_session, shop.tenant)
+    make_code(db_session, shop.tenant, "OLD", kind="fixed", value=200_000)
+    set_currency(db_session, shop.tenant, "USD")
+    body = quote(pg_client, shop, discount_code="OLD").json()
+    assert body["currency"] == "USD"
+    assert body["discount"] is None and body["discount_error"] == BAD_CODE
+    assert body["discount_minor"] == 0 and body["total_minor"] == 500_000
+    r = refused(pg_client, db_session, paystack, shop, "invalid_discount_code", discount_code="OLD")
+    assert r.json()["error"]["message"] == BAD_CODE
+
+
+@pytest.mark.parametrize(("kind", "value"), [("percent", 10), ("fixed", 50_000)])
+def test_a_code_that_fits_the_new_currency_works(pg_client, db_session, shop, kind, value):
+    """A percentage has no currency; a fixed code made after the change is in the new one."""
+    set_shop(db_session, shop.tenant)
+    made_in = "NGN" if kind == "percent" else "USD"
+    make_code(db_session, shop.tenant, "DEAL", kind=kind, value=value, currency=made_in)
+    set_currency(db_session, shop.tenant, "USD")
+    assert quote(pg_client, shop, discount_code="DEAL").json()["discount_minor"] == 50_000
+    assert buy(pg_client, shop, discount_code="DEAL").status_code == 201
+    (order,) = orders_of(db_session, shop.tenant)
+    assert order.currency == "USD" and order.amount_minor == 450_000
+
+
+def test_zones_in_another_currency_are_not_offered_but_pickup_is(
+    pg_client, db_session, shop, paystack
+):
+    set_currency(db_session, shop.tenant, "USD")
+    body = quote(pg_client, shop, delivery=ISLAND["id"]).json()
+    assert body["delivery_options"] == [] and body["pickup_enabled"] is True
+    assert body["delivery_unavailable"] is False
+    assert body["delivery"] is None and body["delivery_minor"] == 0
+    refused(pg_client, db_session, paystack, shop, "unknown_delivery")
+    refused(pg_client, db_session, paystack, shop, "delivery_required", delivery=None)
+    assert buy(pg_client, shop, delivery="pickup").status_code == 201
+    (order,) = orders_of(db_session, shop.tenant)
+    assert order.currency == "USD" and order.amount_minor == 500_000
+
+
+@pytest.mark.parametrize("sent", [ISLAND["id"], "pickup", "anything", None])
+def test_a_shop_left_with_no_delivery_choice_refuses_the_checkout(
+    pg_client, db_session, shop, paystack, sent
+):
+    """Never a free delivery: the fees typed for the old currency are not charged, nor dropped."""
+    set_shop(db_session, shop.tenant, zones=[ISLAND, MAINLAND], pickup=False)
+    set_currency(db_session, shop.tenant, "USD")
+    body = quote(pg_client, shop, delivery=sent).json()
+    assert body["delivery_options"] == [] and body["pickup_enabled"] is False
+    assert body["delivery_unavailable"] is True
+    assert body["delivery"] is None and body["delivery_minor"] == 0
+    r = refused(
+        pg_client, db_session, paystack, shop, "delivery_unavailable", status=409, delivery=sent
+    )
+    assert r.json()["error"]["message"] == OUTDATED
+
+
+def test_saving_the_zones_again_offers_them_in_the_new_currency(pg_client, db_session, shop):
+    set_currency(db_session, shop.tenant, "USD")
+    r = pg_client.put(
+        SHOP_URL,
+        json={"delivery_zones": [{**ISLAND, "fee_minor": 500}], "pickup_enabled": False},
+        headers=shop.headers,
+    )
+    # the fixture's zone ids are kept
+    assert r.status_code == 200, r.text
+    body = quote(pg_client, shop, delivery=ISLAND["id"]).json()
+    assert body["delivery"] == ISLAND["id"] and body["delivery_minor"] == 500
+    assert body["delivery_unavailable"] is False
+
+
+# --- the quote's ceiling -------------------------------------------------------------------------------
+
+
+def test_a_quote_over_the_order_ceiling_is_refused_like_checkout(pg_client, db_session, shop):
+    big = make_offering(db_session, shop.tenant, name="Land", price=100_000_000)
+    at = quote(pg_client, shop, lines=[(big, 1)])
+    assert at.status_code == 200 and at.json()["total_minor"] == 10_000_000_000
+    over = quote(pg_client, shop, lines=[(big, 1)], delivery=ISLAND["id"])
+    assert over.status_code == 422, over.text
+    assert over.json()["error"]["code"] == "order_too_large"
 
 
 # --- counting a use, once --------------------------------------------------------------------------------
@@ -680,6 +803,26 @@ def test_a_repeat_on_a_shop_without_delivery_matches_whatever_is_sent(pg_client,
     first = buy(pg_client, shop, delivery="x", ip=ip, headers=key)
     again = buy(pg_client, shop, delivery=None, ip=ip, headers=key)
     assert again.status_code == 201 and again.json() == first.json()
+
+
+@pytest.mark.parametrize(
+    "changed",
+    [{"expected_total_minor": 699_999}, {"expected_currency": "USD"}],
+)
+def test_the_same_key_with_another_shown_total_is_refused(
+    pg_client, db_session, shop, paystack, changed
+):
+    ip, key = fresh_ip(), {"Idempotency-Key": IDEM}
+    seen = {"expected_total_minor": 750_000, "expected_currency": "NGN"}
+    first = buy(pg_client, shop, ip=ip, headers=key, **seen)
+    assert first.status_code == 201, first.text
+    r = buy(pg_client, shop, ip=ip, headers=key, **{**seen, **changed})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "idempotency_key_reused", r.text
+    for same in (seen, {}, {"expected_currency": "ngn"}):
+        again = buy(pg_client, shop, ip=ip, headers=key, **same)
+        assert again.status_code == 201 and again.json() == first.json(), again.text
+    assert len(orders_of(db_session, shop.tenant)) == 1
+    assert len(paystack.calls_to("/transaction/initialize")) == 1
 
 
 # --- what the buyer and the owner see ---------------------------------------------------------------------

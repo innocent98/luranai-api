@@ -197,7 +197,7 @@ def test_the_visitor_limit_is_checked_again_under_the_lock(pg_engine, world, pay
         world.db, world.tenant, world.site, reference=f"lo-{uuid4().hex}", visitor_hash="visitor-a"
     )
     order.discount_code_id = world.code_id
-    world.code.max_uses = 100
+    world.code.max_uses = 20  # a visitor's limit stays 2
     world.db.commit()
     results = race(
         pg_engine,

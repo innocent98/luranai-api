@@ -368,8 +368,8 @@ class Settings(BaseSettings):
     SITE_CHECKOUT_SITE_PER_MINUTE: int = 30
     # The quote (the total the checkout page shows) stores nothing and calls nobody, so it is allowed
     # more often; limited because it says whether a discount code is good.
-    SITE_CHECKOUT_QUOTE_IP_PER_MINUTE: int = 15
-    SITE_CHECKOUT_QUOTE_SITE_PER_MINUTE: int = 90
+    SITE_CHECKOUT_QUOTE_IP_PER_MINUTE: int = 30
+    SITE_CHECKOUT_QUOTE_SITE_PER_MINUTE: int = 300
     # Unpaid orders one visitor (hashed address) may have open on a site within the last hour. Per visitor,
     # never shop-wide: a shop-wide quota would let one abuser lock every real buyer out.
     SITE_CHECKOUT_MAX_PENDING_PER_VISITOR: int = 10

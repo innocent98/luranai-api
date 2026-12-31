@@ -10,7 +10,13 @@ from app.db.models.audit import AuditLog
 from app.db.models.site_commerce import SiteDiscountCode, SiteShopSettings
 from app.db.models.user import UserRole
 from app.site_builder import shop
-from tests.site_builder.commerce_helpers import CODES_URL, SHOP_URL, make_code
+from tests.site_builder.commerce_helpers import (
+    CODES_URL,
+    SHOP_URL,
+    make_code,
+    make_offering,
+    set_currency,
+)
 from tests.site_builder.conftest import new_tenant
 from tests.site_builder.public_helpers import public_api_settings  # noqa: F401
 
@@ -60,7 +66,14 @@ def test_a_shop_with_nothing_saved_has_no_zones_and_no_pickup(pg_client, owner):
     _, headers = owner
     r = pg_client.get(SHOP_URL, headers=headers)
     assert r.status_code == 200, r.text
-    assert r.json() == {"data": {"delivery_zones": [], "pickup_enabled": False, "currency": "NGN"}}
+    assert r.json() == {
+        "data": {
+            "delivery_zones": [],
+            "pickup_enabled": False,
+            "currency": "NGN",
+            "zones_currency": None,
+        }
+    }
 
 
 def test_saving_zones_gives_each_a_server_made_id_that_stays(pg_client, db_session, owner):
@@ -160,6 +173,28 @@ def test_shop_settings_are_the_callers_own(pg_client, db_session, owner):
     assert db_session.get(SiteShopSettings, other.id) is None
 
 
+def test_zones_and_codes_keep_the_currency_they_were_saved_in(pg_client, db_session, owner):
+    tenant, headers = owner
+    make_offering(db_session, tenant, currency="NGN")
+    saved = put_shop(pg_client, headers, [{"name": "Island", "fee_minor": 150_000}])
+    assert saved.json()["data"]["zones_currency"] == "NGN"
+    old = post_code(pg_client, headers, kind="fixed", value=200_000).json()["data"]
+    assert old["currency"] == "NGN"
+
+    set_currency(db_session, tenant, "USD")
+    data = pg_client.get(SHOP_URL, headers=headers).json()["data"]
+    assert data["currency"] == "USD" and data["zones_currency"] == "NGN"
+    assert data["delivery_zones"] == saved.json()["data"]["delivery_zones"]  # still shown
+    r = pg_client.patch(f"{CODES_URL}/{old['id']}", json={"active": False}, headers=headers)
+    assert r.json()["data"]["currency"] == "NGN"
+    new = post_code(pg_client, headers, code="NEW", kind="fixed", value=5).json()["data"]
+    assert new["currency"] == "USD"
+
+    again = put_shop(pg_client, headers, data["delivery_zones"])
+    assert again.json()["data"]["zones_currency"] == "USD"
+    assert put_shop(pg_client, headers, []).json()["data"]["zones_currency"] is None
+
+
 # --- discount codes -------------------------------------------------------------------------------------
 
 
@@ -175,12 +210,14 @@ def test_creating_a_code_stores_it_upper_case_and_lists_it(pg_client, db_session
         "kind",
         "value",
         "ends_at",
+        "currency",
         "max_uses",
         "used_count",
         "active",
         "created_at",
     }
     assert data["code"] == "XMAS-25" and data["kind"] == "percent" and data["value"] == 10
+    assert data["currency"] == "NGN"
     assert data["used_count"] == 0 and data["active"] is True and data["max_uses"] == 5
     assert datetime.fromisoformat(data["ends_at"]) == datetime.fromisoformat(ends)
     listed = pg_client.get(CODES_URL, headers=headers).json()["data"]

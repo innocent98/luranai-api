@@ -50,7 +50,11 @@ def put_shop_settings(
 ):
     _require_plan(db, user)
     row = shop.save_shop(
-        db, user.tenant_id, [z.model_dump() for z in body.delivery_zones], body.pickup_enabled
+        db,
+        user.tenant_id,
+        [z.model_dump() for z in body.delivery_zones],
+        body.pickup_enabled,
+        currency=orders.catalogue_currency(db, user.tenant_id),
     )
     zones = len(row.delivery_zones)
     db.commit()
@@ -80,7 +84,12 @@ def create_discount_code(
     user: UserResponse = Depends(get_current_tenant_admin),
 ):
     _require_plan(db, user)
-    row = shop.create_code(db, user.tenant_id, **body.model_dump())
+    row = shop.create_code(
+        db,
+        user.tenant_id,
+        currency=orders.catalogue_currency(db, user.tenant_id),
+        **body.model_dump(),
+    )
     db.commit()
     _audit(
         db,
