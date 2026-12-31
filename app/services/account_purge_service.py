@@ -285,7 +285,12 @@ from app.db.models.site import (
 )
 from app.db.models.site_chat import SiteBrief, SiteChatAttachment, SiteMessage, SiteThread
 from app.services.offering_media import destroy_assets
-from app.db.models.site_commerce import SiteOrder, SitePaymentSettings
+from app.db.models.site_commerce import (
+    SiteDiscountCode,
+    SiteOrder,
+    SitePaymentSettings,
+    SiteShopSettings,
+)
 from app.site_builder.cleanup import queue_asset_deletions
 from app.site_builder.domains import retire_site_domains
 from app.site_builder.slugs import retire_slug
@@ -450,6 +455,9 @@ class AccountPurgeService:
         self.db.execute(delete(SiteAddressChange).where(SiteAddressChange.tenant_id == tenant_id))
         # Orders carry the buyers' details and the payment settings the tenant's Paystack secret key.
         self.db.execute(delete(SiteOrder).where(SiteOrder.tenant_id == tenant_id))
+        # after the orders that point at them (the same order as a verify locks: order, then code)
+        self.db.execute(delete(SiteDiscountCode).where(SiteDiscountCode.tenant_id == tenant_id))
+        self.db.execute(delete(SiteShopSettings).where(SiteShopSettings.tenant_id == tenant_id))
         self.db.execute(
             delete(SitePaymentSettings).where(SitePaymentSettings.tenant_id == tenant_id)
         )

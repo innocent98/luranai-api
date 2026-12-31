@@ -1,4 +1,5 @@
-"""Site Builder commerce: a tenant's own Paystack keys and the orders placed on their sites.
+"""Site Builder commerce: a tenant's own Paystack keys, their delivery choices and discount codes, and
+the orders placed on their sites.
 
 Money goes straight to the tenant's Paystack account (their keys, their disputes); Luran never holds
 funds. See docs/sop/site-payments.md.
@@ -9,7 +10,9 @@ funds. See docs/sop/site-payments.md.
 * `site_orders` is the order: a server-priced snapshot of the cart. `amount_minor` is an integer in
   the currency's minor unit (kobo for NGN); there is no float anywhere on the money path. The buyer's
   details are customer PII, so they are `EncryptedJSON`; `items` carries only catalogue facts.
-* Both tables carry `tenant_id` (ON DELETE CASCADE) like every Site Builder table.
+* `site_shop_settings` holds the delivery zones and the pickup switch; `site_discount_codes` the
+  owner's codes. `used_count` only moves when an order is paid (`orders.verify_order`).
+* Every table carries `tenant_id` (ON DELETE CASCADE) like every Site Builder table.
 """
 
 import enum
@@ -26,8 +29,10 @@ from sqlalchemy import (
     Index,
     Integer,
     String,
+    UniqueConstraint,
     false as sa_false,
     func,
+    true as sa_true,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
@@ -52,6 +57,61 @@ class OrderStatus(str, enum.Enum):
     )
     EXPIRED = "expired"  # still pending after 24 hours (a late successful verify can still flip it)
     MISMATCH = "mismatch"  # Paystack took money but amount or currency differ from our total
+
+
+class DiscountKind(str, enum.Enum):
+    PERCENT = "percent"  # `value` is 1 to 90
+    FIXED = "fixed"  # `value` is an amount in minor units
+
+
+class SiteShopSettings(Base):
+    """One row per tenant: how the tenant's sites get orders to buyers."""
+
+    __tablename__ = "site_shop_settings"
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True
+    )
+    # [{id, name, fee_minor}]; `id` is made by the server and survives edits.
+    delivery_zones: Mapped[list] = mapped_column(ITEMS_JSON, nullable=False, default=list)
+    pickup_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=sa_false()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
+class SiteDiscountCode(Base):
+    """A code the owner hands out. Never deleted (orders point at it); it is switched off instead."""
+
+    __tablename__ = "site_discount_codes"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "code", name="uq_site_discount_codes_tenant_code"),
+        CheckConstraint("value > 0", name="ck_site_discount_codes_value_positive"),
+        CheckConstraint("kind <> 'percent' OR value <= 90", name="ck_site_discount_codes_percent"),
+        CheckConstraint("max_uses BETWEEN 1 AND 100000", name="ck_site_discount_codes_max_uses"),
+        CheckConstraint("used_count >= 0", name="ck_site_discount_codes_used_count"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False
+    )
+    code: Mapped[str] = mapped_column(String(24), nullable=False)  # stored upper-case
+    kind: Mapped[DiscountKind] = mapped_column(
+        _str_enum(DiscountKind, "ck_site_discount_codes_kind"), nullable=False
+    )
+    value: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    max_uses: Mapped[int] = mapped_column(Integer, nullable=False)
+    used_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    active: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=sa_true()
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
 
 
 class SitePaymentSettings(Base):
@@ -85,6 +145,10 @@ class SiteOrder(Base, UUIDMixin):
     __tablename__ = "site_orders"
     __table_args__ = (
         CheckConstraint("amount_minor > 0", name="ck_site_orders_amount_positive"),
+        CheckConstraint("discount_minor >= 0", name="ck_site_orders_discount_not_negative"),
+        CheckConstraint("delivery_fee_minor >= 0", name="ck_site_orders_delivery_not_negative"),
+        # the orders still holding a use of a code
+        Index("ix_site_orders_code_holds", "discount_code_id", "status", "created_at"),
         Index("ix_site_orders_inbox", "tenant_id", "site_id", "status", "created_at"),
         Index("ix_site_orders_status_created", "status", "created_at"),
         Index("ix_site_orders_visitor", "site_id", "visitor_hash", "created_at"),
@@ -110,7 +174,25 @@ class SiteOrder(Base, UUIDMixin):
     # recognisable after the owner swaps keys).
     mode: Mapped[PaymentMode] = mapped_column(_str_enum(PaymentMode, "ck_site_orders_mode"))
     currency: Mapped[str] = mapped_column(String(3), nullable=False)
+    # What the buyer is charged: items - discount_minor + delivery_fee_minor.
     amount_minor: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    discount_code_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey(
+            "site_discount_codes.id", ondelete="SET NULL", name="fk_site_orders_discount_code"
+        ),
+        nullable=True,
+    )
+    # The code and the delivery choice as they were when the order was made.
+    discount_code: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    discount_minor: Mapped[int] = mapped_column(
+        BigInteger, nullable=False, default=0, server_default="0"
+    )
+    # The zone id or "pickup" the buyer chose (never shown): an idempotent retry is compared with it.
+    delivery_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    delivery_name: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    delivery_fee_minor: Mapped[int] = mapped_column(
+        BigInteger, nullable=False, default=0, server_default="0"
+    )
     buyer: Mapped[dict] = mapped_column(EncryptedJSON, nullable=False)
     # [{offering_id, name, qty, unit_amount_minor, line_amount_minor}] as priced when the order was made.
     items: Mapped[list] = mapped_column(ITEMS_JSON, nullable=False)
