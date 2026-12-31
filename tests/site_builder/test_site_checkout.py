@@ -135,6 +135,88 @@ def test_a_price_sent_by_the_browser_is_ignored(pg_client, db_session, shop, pay
     assert paystack.calls_to("/transaction/initialize")[0]["json"]["amount"] == 250_000
 
 
+# --- the total the buyer was shown ----------------------------------------------------------------------
+
+PRICE_CHANGED = "The price of something in your cart changed. Check the new total, then pay."
+
+
+def test_the_total_the_buyer_saw_is_accepted_when_it_is_still_the_price(
+    pg_client, db_session, shop
+):
+    tenant, site, host, rice, cake = shop
+    r = post_checkout(pg_client, host, checkout_body((rice, 2), expected_total_minor=500_000))
+    assert r.status_code == 201, r.text
+    (order,) = orders_of(db_session, tenant)
+    assert order.amount_minor == 500_000
+
+
+@pytest.mark.parametrize("seen", [499_999, 500_001, 0, 10**30])
+def test_a_total_that_is_no_longer_the_price_creates_nothing(
+    pg_client, db_session, paystack, shop, seen
+):
+    tenant, site, host, rice, cake = shop
+    body = checkout_body((rice, 2), expected_total_minor=seen)
+    r = refused(pg_client, db_session, paystack, tenant, host, body, "price_changed", status=409)
+    assert r.json() == {"error": {"code": "price_changed", "message": PRICE_CHANGED}}
+
+
+@pytest.mark.parametrize("seen", ["500000", 500000.0, True, False, -1, None, [], {}])
+def test_a_total_that_is_not_a_whole_number_is_refused(pg_client, db_session, paystack, shop, seen):
+    tenant, site, host, rice, cake = shop
+    body = checkout_body((rice, 2), expected_total_minor=seen)
+    r = refused(pg_client, db_session, paystack, tenant, host, body, "validation_failed")
+    assert r.json()["error"]["details"] == {"fields": {"expected_total_minor": "invalid"}}
+
+
+@pytest.mark.parametrize("seen", ["NGN", "ngn"])
+def test_the_currency_the_buyer_saw_is_accepted_in_either_case(pg_client, shop, seen):
+    tenant, site, host, rice, cake = shop
+    body = checkout_body((rice, 1), expected_total_minor=250_000, expected_currency=seen)
+    r = post_checkout(pg_client, host, body)
+    assert r.status_code == 201, r.text
+
+
+def test_a_shop_that_changed_currency_creates_nothing(pg_client, db_session, paystack, shop):
+    """The same number in another currency is another price."""
+    tenant, site, host, rice, cake = shop
+    body = checkout_body((rice, 1), expected_total_minor=250_000, expected_currency="USD")
+    r = refused(pg_client, db_session, paystack, tenant, host, body, "price_changed", status=409)
+    assert r.json() == {"error": {"code": "price_changed", "message": PRICE_CHANGED}}
+
+
+@pytest.mark.parametrize(
+    "seen", ["", "NG", "NGNN", " NGN", "N1N", "\u20a6\u20a6\u20a6", 566, True, None, []]
+)
+def test_a_currency_that_is_not_three_letters_is_refused(
+    pg_client, db_session, paystack, shop, seen
+):
+    tenant, site, host, rice, cake = shop
+    body = checkout_body((rice, 1), expected_currency=seen)
+    r = refused(pg_client, db_session, paystack, tenant, host, body, "validation_failed")
+    assert r.json()["error"]["details"] == {"fields": {"expected_currency": "invalid"}}
+
+
+def test_a_repeat_of_an_order_is_answered_again_even_after_a_price_change(
+    pg_client, db_session, shop, paystack
+):
+    """The order already exists at the price the buyer saw: a retry must lead back to it."""
+    tenant, site, host, rice, cake = shop
+    body = checkout_body((rice, 1), expected_total_minor=250_000, expected_currency="NGN")
+    ip, key = fresh_ip(), {"Idempotency-Key": "buyer-attempt-0001"}
+    first = post_checkout(pg_client, host, body, ip=ip, **key)
+    assert first.status_code == 201, first.text
+    rice.price = 9_000
+    db_session.commit()
+    again = post_checkout(pg_client, host, {**body, "expected_currency": "USD"}, ip=ip, **key)
+    assert again.status_code == 201 and again.json() == first.json()
+    assert again.headers["Idempotent-Replayed"] == "true"
+    other_key = {"Idempotency-Key": "buyer-attempt-0002"}
+    fresh = post_checkout(pg_client, host, body, ip=ip, **other_key)
+    assert fresh.status_code == 409 and fresh.json()["error"]["code"] == "price_changed"
+    assert len(orders_of(db_session, tenant)) == 1
+    assert len(paystack.calls_to("/transaction/initialize")) == 1
+
+
 def test_duplicate_lines_are_merged_and_the_total_is_exact(pg_client, db_session, shop):
     tenant, site, host, rice, cake = shop
     r = post_checkout(pg_client, host, checkout_body((cake, 3), (cake, 4)))

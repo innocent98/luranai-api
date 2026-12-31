@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 import secrets
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
@@ -86,6 +87,7 @@ STOP_NOTES = ("key_changed", "keys_removed")
 # How long after its last look an unpaid or uncheckable order still blocks deleting its site.
 UNPAID_ORDER_HOLD = timedelta(days=7)
 CAP_WINDOW = timedelta(hours=1)
+_CURRENCY_CODE = re.compile(r"[A-Za-z]{3}")
 _LIMITS = {"name": 120, "phone": 30, "email": 254, "address": 500, "note": 500}
 
 
@@ -111,6 +113,7 @@ CHECKOUT_MESSAGES: dict[str, str] = {
     "checkout_busy": "You already have unpaid orders open. Finish paying for one, or try again in about ten minutes.",
     "checkout_in_progress": "Your payment is still being set up. One moment.",
     "idempotency_key_reused": "Your cart changed. Please try paying again.",
+    "price_changed": "The price of something in your cart changed. Check the new total, then pay.",
 }
 
 
@@ -304,6 +307,28 @@ def price_cart(
     return items, currency, total
 
 
+def parse_expected(raw: dict[str, Any]) -> tuple[int | None, str | None]:
+    """`(expected_total_minor, expected_currency)`: what the buyer's page showed, both optional. They
+    are only ever compared with the server's own pricing, never used to set it."""
+    total = raw.get("expected_total_minor")
+    currency = raw.get("expected_currency")
+    errors: dict[str, str] = {}
+    if "expected_total_minor" in raw and (type(total) is not int or total < 0):
+        errors["expected_total_minor"] = "invalid"  # `type`, because True is an int to isinstance
+    if "expected_currency" in raw and not (
+        isinstance(currency, str) and _CURRENCY_CODE.fullmatch(currency)
+    ):
+        errors["expected_currency"] = "invalid"
+    if errors:
+        raise PublicApiError(
+            422,
+            "validation_failed",
+            "Please check the highlighted fields.",
+            details={"fields": errors},
+        )
+    return total, currency.upper() if currency else None
+
+
 # --- creating a checkout -------------------------------------------------------------------------------
 
 
@@ -412,7 +437,8 @@ def create_checkout(
     idempotency_hash: str | None = None,
 ) -> tuple[dict[str, str], bool]:
     """Price the cart, store the order, start the Paystack payment. Returns what the buyer needs:
-    `({authorization_url, reference}, replayed)`. Nothing is stored for a refused cart. With an
+    `({authorization_url, reference}, replayed)`. Nothing is stored for a refused cart, nor (409
+    `price_changed`) when a new order would not be for the total or currency the buyer was shown. With an
     `idempotency_hash` the same key from the same visitor returns the first order again (`replayed`). `host` is the (already
     verified) site host the buyer is on: Paystack sends them back to it."""
     keys = payments.get_settings(db, site.tenant_id)
@@ -425,11 +451,16 @@ def create_checkout(
         raise PublicApiError(409, "payments_test_mode", CHECKOUT_MESSAGES["payments_test_mode"])
     lines = parse_cart(raw.get("items"))
     buyer = clean_buyer(raw.get("buyer"))
+    expected_total, expected_currency = parse_expected(raw)
     if idempotency_hash:
         replay = _replay(db, site, visitor_hash, idempotency_hash, lines)
         if replay is not None:
             return replay, True
     items, currency, amount_minor = price_cart(db, site.tenant_id, lines)
+    if (expected_total is not None and expected_total != amount_minor) or (
+        expected_currency is not None and expected_currency != currency
+    ):
+        raise _invalid("price_changed", CHECKOUT_MESSAGES["price_changed"], 409)
     _enforce_caps(db, site, visitor_hash)
 
     reference = f"lo-{secrets.token_hex(16)}"
