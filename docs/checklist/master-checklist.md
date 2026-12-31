@@ -1051,7 +1051,7 @@ SOP: `docs/sop/site_builder_custom_domains.md` (stage 1 section). FE guide: `doc
 - [x] Edge: nginx catch-all + `deploy/cert-sync.sh` (`luran-sites` branch `feature/custom-domain-edge`; script tested with stubs, the nginx rehearsal runs in CI only)
 - [x] Dashboard: Domains panel (`luran-dashboard` branch `feature/site-own-address`)
 - [ ] Review, merge, deploy to staging
-- [ ] Owner: install on the server (`luran-sites` runbook Step 10), set the four `SITE_DOMAIN_*` settings and the target DNS record, try a real domain
+- [ ] Owner: install on the server (`luran-sites` `docs/runbook/custom-domains-edge.md`), set the four `SITE_DOMAIN_*` settings and the target DNS record, try a real domain
 - [ ] Stage 2: serve `secure.<domain>` (checkout and sign-in)
 
 ## Site Builder, custom domains (Release 1 backend) — MERGED 2026-12-19 (#300), migration `sb25` applied on staging; edge TLS NOT built

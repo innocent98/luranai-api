@@ -3,7 +3,7 @@
 > **Superseded 2026-12-31.** This describes an earlier option (Caddy on-demand TLS behind an nginx split). The built
 > design is **one added nginx catch-all plus a scheduled script** in the `luran-sites` repo (`deploy/cert-sync.sh`),
 > fed by `GET /api/v1/internal/site-domains/certificates`. Runbook: `luran-sites`
-> `docs/runbook/renderer-staging.md` Step 10; background: `docs/sop/site-custom-domain-certificates.md` there. Built,
+> `docs/runbook/custom-domains-edge.md`; background: `docs/sop/site-custom-domain-certificates.md` there. Built,
 > not yet installed or tried on staging. The comparison below is kept for the record.
 
 **Status:** recommendation for the lead and the owner. Nothing here is built or deployed: the backend ships the

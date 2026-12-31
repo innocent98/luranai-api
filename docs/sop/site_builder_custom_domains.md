@@ -136,7 +136,7 @@ their registrar.
 (the `secure` lookup, `certificate_hostnames`), `app/api/v1/endpoints/site_domain_ask.py` (the list, same edge key and
 limiter as `ask`). No migration, no new setting. Server side in `luran-sites`: one added nginx catch-all
 (`deploy/edge/luran-sites-custom.conf`) and a script on a 2-minute timer (`deploy/cert-sync.sh`); runbook
-`docs/runbook/renderer-staging.md` Step 10, background `docs/sop/site-custom-domain-certificates.md`.
+`docs/runbook/custom-domains-edge.md`, background `docs/sop/site-custom-domain-certificates.md`.
 
 **Verification.** Tests: `test_domains_policy.py`, `test_domains_api.py`, `test_domains_security.py` (210 domain
 tests passed when the list landed). Captures from the running app with a fake DNS zone and TLS probe (all four
@@ -153,7 +153,7 @@ too.
 * **Downgrade drift (remaining part):** a tenant that loses `custom_domain` keeps its already-active domains serving
   (new and unfinished claims are blocked, see above). Decide whether the lapse job should disable them.
 * **Staff UI** to lift a hold or reassign a disputed name (today SQL).
-* **Install on staging** (owner): the edge is built in `luran-sites` (runbook Step 10) but not installed; set
+* **Install on staging** (owner): the edge is built in `luran-sites` (runbook `docs/runbook/custom-domains-edge.md`) but not installed; set
   `SITE_DOMAIN_CNAME_TARGET`, `SITE_DOMAIN_EDGE_IPS`, `SITE_DOMAIN_ASK_KEYS`, `SITE_DOMAIN_TLS_PROBE_ADDRESS`, create
   the DNS record for the target name, then try a real domain end to end.
 * **Stage 2:** serve `secure.<domain>` and list it for certificates.
