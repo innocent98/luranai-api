@@ -276,7 +276,7 @@ Call `GET /sites/slug-check?slug=<typed>&site_id=<this site>` while typing (debo
 }
 ```
 
-`reason` for a taken, reserved or still-forwarding address is always `"unavailable"` (never says which). A badly formed one is `too_short`, `too_long` or `invalid_characters` *(capture `09`)*. Treat `available: true` as a hint only: the `PATCH` can still answer `slug_taken` if someone took it in between.
+`reason` for a taken, reserved or still-forwarding address is always `"unavailable"` (never says which). Since 2026-12-31 `secure`, `secure-...` and `...-secure` are reserved too (they read as a checkout host); captures and suggestions in `docs/fe-integration-guide-site-payments.md` section 7b. A badly formed one is `too_short`, `too_long` or `invalid_characters` *(capture `09`)*. Treat `available: true` as a hint only: the `PATCH` can still answer `slug_taken` if someone took it in between.
 
 ### 4.5 After saving
 

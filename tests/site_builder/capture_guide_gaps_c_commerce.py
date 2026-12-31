@@ -36,9 +36,9 @@ from tests.site_builder.commerce_helpers import (
 from tests.entitlements.helpers import make_user
 from tests.site_builder.conftest import new_tenant
 from tests.site_builder.public_helpers import (  # noqa: F401  (autouse fixture + helpers)
-    host_of,
     public_api_settings,
     published_site,
+    secure_host_of,
 )
 from tests.site_builder.test_chat_api import HoldingRunner, make_project
 
@@ -49,7 +49,7 @@ SHOWN = {"X-Renderer-Key": "<renderer key>", "X-Luran-Client-Ip": "<visitor ip>"
 def shop(client, db, **kw):
     tenant, _user, headers, site = published_site(client, db, **kw)
     set_keys(db, tenant)
-    return tenant, headers, host_of(site)
+    return tenant, headers, secure_host_of(site)  # checkout is refused on the public host
 
 
 def test_return_states_and_status_notes(pg_client, db_session, paystack, monkeypatch):  # noqa: F811
@@ -57,7 +57,9 @@ def test_return_states_and_status_notes(pg_client, db_session, paystack, monkeyp
     cap = Recorder("site-payments/gaps")
     tenant, headers, host = shop(pg_client, db_session, name="Mama Nkechi Kitchen")
     rice = make_offering(db_session, tenant, name="Jollof rice (family pack)", price=2500)
-    curl = "/api/v1/public/sites/mama-tolu.sites.test/checkout/return?reference=lo-<reference>"
+    curl = (
+        "/api/v1/public/sites/mama-tolu--secure.sites.test/checkout/return?reference=lo-<reference>"
+    )
 
     def order():
         r = post_checkout(pg_client, host, checkout_body((rice, 2)))
@@ -171,7 +173,7 @@ def test_checkout_refusals(pg_client, db_session, paystack, monkeypatch):  # noq
     tenant, _headers, host = shop(pg_client, db_session, name="Glow Salon")
     rice = make_offering(db_session, tenant, name="Hair oil", price=2500)
     cake = make_offering(db_session, tenant, name="Shea butter", price=1500)
-    url = "/api/v1/public/sites/mama-tolu.sites.test/checkout"
+    url = "/api/v1/public/sites/mama-tolu--secure.sites.test/checkout"
     cart = checkout_body((rice, 1))
 
     def refuse(name, r, note=None, request=None, headers=None):

@@ -36,6 +36,7 @@ from app.schemas.site_collection import PublicSubmit
 from app.services.enhanced_audit_service import EnhancedAuditService
 from app.site_builder import collections, public
 from app.site_builder.hosts import normalise_host, resolve_host, site_hosts
+from app.site_builder.secure_hosts import resolve_secure_host
 from app.site_builder.public_errors import (
     PublicApiError,
     site_not_found,
@@ -136,6 +137,28 @@ def by_host(
     if public.matches_etag(request.headers.get("if-none-match"), etag):
         return Response(status_code=status.HTTP_304_NOT_MODIFIED, headers=headers)
     return JSONResponse(payload, headers=headers)
+
+
+@router.get("/secure-host")
+def secure_host(host: str | None = Query(default=None), db: Session = Depends(get_db)):
+    """Which site a secure host belongs to, and whether it may sell right now. Never cached: a
+    takedown must show at once.
+
+    Anything that is not a secure host of a site is a 404 in the public error envelope, whatever is
+    wrong with it (so no length limit on `host` here): the renderer reads any other answer as an
+    outage."""
+    clean = normalise_host(host)
+    site = resolve_secure_host(db, clean) if clean else None
+    if site is None:
+        raise site_not_found()
+    return JSONResponse(
+        {
+            "siteId": str(site.id),
+            "publicHost": site_hosts(db, site)[1],
+            "state": "published" if public.is_serving(db, site) else "offline",
+        },
+        headers=_NO_STORE,
+    )
 
 
 def _site(db: Session, raw: str) -> Site | None:

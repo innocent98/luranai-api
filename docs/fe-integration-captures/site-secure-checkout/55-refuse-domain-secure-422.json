@@ -1,0 +1,20 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/api/v1/sites/00000000-0000-4000-8000-000000000001/domains",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": {
+      "hostname": "secure.example-glow-salon.com"
+    }
+  },
+  "status": 422,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "code": "domain_secure_reserved",
+    "message": "Add your main address (for example www.yourbusiness.com). The secure. address is set up with it."
+  }
+}

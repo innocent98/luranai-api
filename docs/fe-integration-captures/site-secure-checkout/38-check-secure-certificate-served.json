@@ -1,0 +1,70 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/api/v1/sites/00000000-0000-4000-8000-000000000001/domains/00000000-0000-4000-8000-000000000006/check",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": null
+  },
+  "status": 200,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "data": {
+      "id": "00000000-0000-4000-8000-000000000006",
+      "site_id": "00000000-0000-4000-8000-000000000001",
+      "hostname": "www.example-glow-salon.com",
+      "status": "active",
+      "is_apex": false,
+      "is_primary": true,
+      "next_step": "none",
+      "records": {
+        "proof": {
+          "type": "TXT",
+          "name": "_luran-verify.www.example-glow-salon.com",
+          "value": "luran-site-verify=PLACEHOLDER-TOKEN-1",
+          "status": "found"
+        },
+        "routing": {
+          "type": "CNAME",
+          "name": "www.example-glow-salon.com",
+          "value": "cname.sites.example.test",
+          "note": null,
+          "status": "ok"
+        },
+        "secure": {
+          "type": "CNAME",
+          "name": "secure.example-glow-salon.com",
+          "value": "cname.sites.example.test",
+          "status": "ok"
+        }
+      },
+      "seen": {
+        "proof_values": [
+          "luran-site-verify=PLACEHOLDER-TOKEN-1"
+        ],
+        "cname": [
+          "cname.sites.example.test"
+        ],
+        "addresses": []
+      },
+      "tls": {
+        "status": "active",
+        "detail": "certificate_served"
+      },
+      "failure": null,
+      "claim_expires_at": null,
+      "proof_lost_at": null,
+      "proof_grace_ends_at": null,
+      "verified_at": "2026-12-31T12:14:01.366346+00:00",
+      "active_at": "2026-12-31T12:14:01.366346+00:00",
+      "last_checked_at": "2026-12-31T12:14:01.430564+00:00",
+      "check_count": 3,
+      "created_at": "2026-12-31T12:14:01.218339+00:00",
+      "updated_at": "2026-12-31T12:14:01.432157+00:00"
+    }
+  },
+  "note": "The reading has no field for the secure. certificate: it looks the same as capture 34."
+}

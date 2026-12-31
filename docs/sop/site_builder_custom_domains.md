@@ -66,7 +66,7 @@ decision doc).
 | Race: a real two-thread claim of one name on Postgres (Barrier), the add-race IntegrityError path, DB-level uniqueness per status | in `test_domains_security.py` |
 | Every refusal path; every error code; holds (permanent, time-boxed, finite default, lapsed-proof ends, never-served, abuse only when a report was actioned, open report and bare suspension not, site delete, account purge); a timed-out check backs off, a completed one resets, the next look follows the new state, a failed claim leaves the queue, the plan gate uses the locked row's status (deterministic stale-read race test, mutation-checked), `FOR NO KEY UPDATE` on the cap lock, the migration over pre-existing rows; sweep starvation (60 refused claims plus a good one), backoff on errors; a slow resolver capped at its budget; no row lock held during the lookup (second real connection); per-tenant in-flight cap; hostname CHECK; IDNA deviations; takedown, deactivated tenant and lapse deny ask and by-host; ask auth variants, short keys, rate limit; sweep (bounded, outage, proof gone); probe target | in the same files |
 | Migration round trip upgrade, downgrade, upgrade with a legacy row, one head | passed on a scratch Postgres |
-| Live: 69 captures against the running app (fake DNS zone and fake TLS probe file-backed), 37 `gaps-*` through the test client | `docs/fe-integration-captures/site-domains/` |
+| Live: 68 captures against the running app (fake DNS zone and fake TLS probe file-backed), 37 `gaps-*` through the test client | `docs/fe-integration-captures/site-domains/` |
 | Not live: real DNS over the network, real certificates, timers (claim expiry, proof grace), rate limits at volume, the sweep cadence | marked in the FE guide |
 | Existing-area regression (public API, sites API, slug hold, abuse gates, sb10/sb24 migration tests, account purge) | 141 passed; 6 failures are Redis-dependent rate-limit tests with no local Redis, left to CI |
 | `ruff check app/`, `black --check app/` | pass |
@@ -156,7 +156,7 @@ too.
 * **Install on staging** (owner): the edge is built in `luran-sites` (runbook `docs/runbook/custom-domains-edge.md`) but not installed; set
   `SITE_DOMAIN_CNAME_TARGET`, `SITE_DOMAIN_EDGE_IPS`, `SITE_DOMAIN_ASK_KEYS`, `SITE_DOMAIN_TLS_PROBE_ADDRESS`, create
   the DNS record for the target name, then try a real domain end to end.
-* **Stage 2:** serve `secure.<domain>` and list it for certificates.
+* ~~**Stage 2:** serve `secure.<domain>` and list it for certificates.~~ Built 2026-12-31: `docs/sop/site_secure_checkout.md` (the rows above about `secure.` not being served or listed describe stage 1).
 * Decide whether a suspended or lapsed site's own domain should keep a certificate so visitors see the
   "unavailable" page instead of a browser error.
 * **Dashboard UI:** the Domains panel is built on the `feature/site-own-address` branch of `luran-dashboard`, not

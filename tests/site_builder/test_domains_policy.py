@@ -116,6 +116,11 @@ def test_look_alike_and_hidden_characters_are_refused(raw):
         "SECURE.MamaKitchen.NG.",
         "secure.mamakitchen.com.ng",
         "secure.www.theirshop.com",
+        # the renderer serves only checkout on a `--secure` first label, so such a site would 404
+        "shop--secure.mybiz.com",
+        "SHOP--Secure.MyBiz.com.",
+        "shop--secure.com",
+        "a--secure.store.mybiz.com.ng",
     ],
 )
 def test_the_secure_address_of_a_domain_is_kept_for_it(raw):
@@ -130,6 +135,8 @@ def test_the_secure_address_of_a_domain_is_kept_for_it(raw):
         "www.secure.com",
         "securely.theirshop.com",
         "shop.secure.theirshop.com",
+        "shop-secure.mybiz.com",
+        "shop--secured.mybiz.com",
     ],
 )
 def test_a_name_that_merely_contains_secure_is_accepted(raw):

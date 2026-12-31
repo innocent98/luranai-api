@@ -35,9 +35,9 @@ from tests.site_builder.commerce_helpers import (
 )
 from tests.site_builder.conftest import URL, create_site, new_tenant
 from tests.site_builder.public_helpers import (  # noqa: F401  (autouse fixture + helpers)
-    host_of,
     public_api_settings,
     published_site,
+    secure_host_of,
 )
 from tests.site_builder.test_bundle_form_intake import (
     ORDER,
@@ -77,7 +77,7 @@ def rec(name, response, *, method, url, body=None, headers=None, host="", note=N
     }
     text = json.dumps(doc, indent=2, ensure_ascii=False)
     if host:
-        text = text.replace(host, "glow-salon.sites.test")
+        text = text.replace(host, "glow-salon--secure.sites.test")  # only checkout passes a host
     (OUT / f"{name}.json").write_text(text + "\n")
     return response
 
@@ -185,7 +185,7 @@ def test_capture_checkout_messages(pg_client, db_session, paystack, monkeypatch)
     monkeypatch.setattr(settings, "SITE_CHECKOUT_FALLBACK_EMAIL_DOMAIN", "")
     tenant, user, headers, site = published_site(pg_client, db_session, name="Glow Salon")
     set_keys(db_session, tenant)
-    host = host_of(site)
+    host = secure_host_of(site)  # checkout is refused on the public host
     rice = make_offering(db_session, tenant, name="Hair oil (200ml)", price=2500)
     sold_out = make_offering(
         db_session, tenant, name="Silk bonnet", availability=OfferingAvailability.OUT_OF_STOCK

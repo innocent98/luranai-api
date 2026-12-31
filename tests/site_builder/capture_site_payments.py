@@ -43,6 +43,7 @@ from tests.site_builder.public_helpers import (  # noqa: F401  (autouse fixture 
     host_of,
     public_api_settings,
     published_site,
+    secure_host_of,
 )
 
 OUT = Path(__file__).resolve().parents[2] / "docs" / "fe-integration-captures" / "site-payments"
@@ -50,7 +51,12 @@ HOST_RE = re.compile(r"[a-z0-9-]+\.sites\.test")
 
 
 def _scrub(text: str, host: str) -> str:
-    return text.replace(host, "mama-nkechi.sites.test") if host else text
+    """`host` is the public host: its secure host is relabelled with it."""
+    if not host:
+        return text
+    slug = host.split(".", 1)[0]
+    text = text.replace(f"{slug}--secure.", "mama-nkechi--secure.")
+    return text.replace(host, "mama-nkechi.sites.test")
 
 
 def _mask_keys(body):
@@ -111,6 +117,7 @@ def test_capture(pg_client, db_session, paystack, monkeypatch):
     monkeypatch.setattr(settings, "SITE_CHECKOUT_FALLBACK_EMAIL_DOMAIN", "")
     tenant, user, headers, site = published_site(pg_client, db_session, name="Mama Nkechi Kitchen")
     host = host_of(site)
+    secure = secure_host_of(site)  # checkout is made there; the public host refuses it
     auth = {"Authorization": "Bearer <tenant admin token>"}
 
     # --- settings ---------------------------------------------------------------------------------
@@ -192,13 +199,13 @@ def test_capture(pg_client, db_session, paystack, monkeypatch):
     set_keys(db_session, tenant)
     rice = make_offering(db_session, tenant, name="Jollof rice (family pack)", price=2500)
     cake = make_offering(db_session, tenant, name="Birthday cake", price=15999)
-    url = f"/api/v1/public/sites/{host}/checkout"
+    url = f"/api/v1/public/sites/{secure}/checkout"
     req = checkout_body((rice, 2), (cake, 1))
     hdr = renderer_headers("203.0.113.7")
     shown = {**hdr}
     ok = rec(
         "10-checkout-201",
-        post_checkout(pg_client, host, req, ip="203.0.113.7"),
+        post_checkout(pg_client, secure, req, ip="203.0.113.7"),
         method="POST",
         url=url,
         body=req,
@@ -210,7 +217,7 @@ def test_capture(pg_client, db_session, paystack, monkeypatch):
     def refuse(name, body_, status=None, **kw):
         r = rec(
             name,
-            post_checkout(pg_client, host, body_, ip=kw.get("ip")),
+            post_checkout(pg_client, secure, body_, ip=kw.get("ip")),
             method="POST",
             url=url,
             body=body_,
@@ -255,7 +262,7 @@ def test_capture(pg_client, db_session, paystack, monkeypatch):
     refuse("19-checkout-test-keys-in-production-409", checkout_body((rice, 1)), ip="203.0.113.9")
     monkeypatch.setattr(settings, "ENVIRONMENT", "test")
     # the cart's visibility check, and a double-clicked cart
-    curl = f"{url}/config"
+    curl = f"/api/v1/public/sites/{host}/checkout/config"
     rec(
         "60-checkout-config-enabled-200",
         get_config(pg_client, host, ip="203.0.113.50"),
@@ -276,7 +283,7 @@ def test_capture(pg_client, db_session, paystack, monkeypatch):
     sent = {**shown, **idem}
     rec(
         "63-checkout-idempotent-first-201",
-        post_checkout(pg_client, host, one, ip="203.0.113.51", **idem),
+        post_checkout(pg_client, secure, one, ip="203.0.113.51", **idem),
         method="POST",
         url=url,
         body=one,
@@ -285,7 +292,7 @@ def test_capture(pg_client, db_session, paystack, monkeypatch):
     )
     rec(
         "64-checkout-idempotent-replay-201",
-        post_checkout(pg_client, host, one, ip="203.0.113.51", **idem),
+        post_checkout(pg_client, secure, one, ip="203.0.113.51", **idem),
         method="POST",
         url=url,
         body=one,
@@ -295,7 +302,7 @@ def test_capture(pg_client, db_session, paystack, monkeypatch):
     other_cart = checkout_body((cake, 1))
     rec(
         "65-checkout-idempotent-different-cart-422",
-        post_checkout(pg_client, host, other_cart, ip="203.0.113.51", **idem),
+        post_checkout(pg_client, secure, other_cart, ip="203.0.113.51", **idem),
         method="POST",
         url=url,
         body=other_cart,
@@ -305,7 +312,7 @@ def test_capture(pg_client, db_session, paystack, monkeypatch):
     badkey = {"Idempotency-Key": "short"}
     rec(
         "66-checkout-idempotent-invalid-key-422",
-        post_checkout(pg_client, host, one, ip="203.0.113.52", **badkey),
+        post_checkout(pg_client, secure, one, ip="203.0.113.52", **badkey),
         method="POST",
         url=url,
         body=one,
@@ -317,7 +324,7 @@ def test_capture(pg_client, db_session, paystack, monkeypatch):
     db_session.commit()
     rec(
         "67-checkout-idempotent-in-progress-409",
-        post_checkout(pg_client, host, one, ip="203.0.113.51", **idem),
+        post_checkout(pg_client, secure, one, ip="203.0.113.51", **idem),
         method="POST",
         url=url,
         body=one,
@@ -336,10 +343,10 @@ def test_capture(pg_client, db_session, paystack, monkeypatch):
     monkeypatch.setattr(settings, "ENVIRONMENT", "test")
 
     # --- return page ------------------------------------------------------------------------------
-    rurl = f"/api/v1/public/sites/{host}/checkout/return"
+    rurl = f"/api/v1/public/sites/{secure}/checkout/return"
     rec(
         "20-return-pending",
-        get_return(pg_client, host, reference),
+        get_return(pg_client, secure, reference),
         method="GET",
         url=f"{rurl}?reference={reference}",
         headers=shown,
@@ -348,7 +355,7 @@ def test_capture(pg_client, db_session, paystack, monkeypatch):
     paystack.set_paid(reference, 2_099_900)
     rec(
         "21-return-paid",
-        get_return(pg_client, host, reference),
+        get_return(pg_client, secure, reference),
         method="GET",
         url=f"{rurl}?reference={reference}",
         headers=shown,
@@ -356,7 +363,7 @@ def test_capture(pg_client, db_session, paystack, monkeypatch):
     )
     rec(
         "22-return-unknown-reference-404",
-        get_return(pg_client, host, "lo-" + "0" * 32),
+        get_return(pg_client, secure, "lo-" + "0" * 32),
         method="GET",
         url=f"{rurl}?reference=lo-{'0' * 32}",
         headers=shown,
@@ -435,7 +442,7 @@ def test_capture(pg_client, db_session, paystack, monkeypatch):
         url=PAY_URL,
         headers=auth,
     )
-    gone = post_checkout(pg_client, host, checkout_body((rice, 1)), ip="203.0.113.8")
+    gone = post_checkout(pg_client, secure, checkout_body((rice, 1)), ip="203.0.113.8")
     rec(
         "51-checkout-payments-not-configured-409",
         gone,

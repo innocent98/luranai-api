@@ -4,7 +4,8 @@ Rules (also the contract's `SiteSpec.slug`): 3 to 40 characters, lower-case lett
 hyphens, starting and ending with a letter or digit. Double hyphens are refused (`xn--` is the
 punycode prefix and `--` has no use in a brand name). A slug is unique across all tenants, never on
 the reserved list, and never contains a protected brand token (a free site must not be able to be
-`paypal-login`). Impersonation beyond exact tokens is the abuse stream's job.
+`paypal-login`). Impersonation beyond exact tokens is the abuse stream's job. Nor may a slug start
+`secure-` or end `-secure`: it would read as another shop's `<slug>--secure` checkout host.
 """
 
 import re
@@ -45,7 +46,7 @@ RESERVED_SLUGS = frozenset("""
     test testing staging stage preview previews demo sandbox beta alpha prod production internal
     login signin sign-in signup sign-up register logout auth oauth sso account accounts billing
     payment payments pay checkout invoice invoices pricing plans store shop sites site sitebuilder
-    builder editor widget widgets chat embed webhook webhooks callback callbacks redirect go
+    builder editor widget widgets chat embed webhook webhooks callback callbacks redirect go secure
     privacy terms legal security abuse report reports takedown postmaster hostmaster webmaster
     noreply no-reply localhost null undefined void
     """.split())
@@ -59,7 +60,7 @@ def validate_slug(slug: str) -> str | None:
         return "too_long"
     if not _SLUG_RE.match(slug):
         return "invalid_characters"
-    if slug in RESERVED_SLUGS:
+    if slug in RESERVED_SLUGS or slug.startswith("secure-") or slug.endswith("-secure"):
         return "reserved"
     # System words stay on the whole-word list above. Brand names go through the same policy as a
     # site name (app/site_builder/brands.py): "kuda-kitchen" is an address, "kudabank-login",
@@ -251,6 +252,20 @@ def brand_message(words: list[str]) -> str:
     )
 
 
+def _join_secure(base: str) -> str:
+    """ "secure-homes" -> "securehomes": the hyphen is what makes it read as a secure host."""
+    return "secure" + base.removeprefix("secure-") if base.startswith("secure-") else base
+
+
+def _usable_base(base: str) -> str:
+    """A base derived from a name, made acceptable so that no business is refused an address over its
+    own name: a leading `secure-` loses its hyphen, and a reserved or unusable base gets "-site"."""
+    base = _join_secure(base)
+    if validate_slug(base) in ("reserved", "invalid_characters"):
+        base = _join_secure(f"{base[: MAX_LEN - 5].rstrip('-')}-site")
+    return base
+
+
 def _candidates(base: str):
     yield base
     for n in range(2, 10):
@@ -268,11 +283,18 @@ def suggestions(
 ) -> list[str]:
     """Free, valid alternatives to a taken or reserved slug."""
     base = slugify(base)
+    secure_prefixed = base.startswith("secure-")
+    if not brand_words(base):  # joined first, "securepaypal" would hide the word to drop
+        base = _join_secure(base)
     if validate_slug(base) == "reserved":
         words = brand_words(base)
         # Drop the offending word ("the-firs-lodge" -> "the-lodge"); a system word gets "-site".
         stripped = "-".join(p for p in base.split("-") if p not in words).strip("-")
-        base = stripped if words and len(stripped) >= MIN_LEN else f"{base}-site"[:MAX_LEN]
+        if words and len(stripped) >= MIN_LEN:
+            base = stripped
+        base = _usable_base(base)  # what is left may still be a system word ("secure")
+        if secure_prefixed and brand_words(base):  # "secure-kuda" joined reads as the brand
+            base = "securesite"
     out: list[str] = []
     for cand in _candidates(base):
         if (
@@ -343,8 +365,7 @@ def allocate_slug(
         base = slugify(fallback_name)
     if len(base) < MIN_LEN:
         base = f"site-{secrets.token_hex(3)}"
-    if validate_slug(base) == "reserved" or validate_slug(base) == "invalid_characters":
-        base = f"{base}-site"[:MAX_LEN].strip("-")
+    base = _usable_base(base)
     for cand in _candidates(base):
         if validate_slug(cand) is None and not is_taken(db, cand, tenant_id):
             return cand

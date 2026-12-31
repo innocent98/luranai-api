@@ -1,0 +1,8 @@
+{
+  "note": "Read from the request the backend sent to the MOCK Paystack; cut to callback_url and currency. The redirect by the real Paystack is NOT LIVE.",
+  "paystack_initialize_request": {
+    "callback_url": "https://mama-nkechi-kitchen--secure.sites.example.test/_luran/checkout/return",
+    "amount": 500000,
+    "currency": "NGN"
+  }
+}

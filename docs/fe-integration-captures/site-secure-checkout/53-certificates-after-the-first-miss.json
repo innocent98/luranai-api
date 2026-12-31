@@ -1,0 +1,21 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "/api/v1/internal/site-domains/certificates",
+    "headers": {
+      "X-Edge-Key": "<edge key>"
+    },
+    "body": null
+  },
+  "status": 200,
+  "response_headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json"
+  },
+  "response": {
+    "hostnames": [
+      "secure.example-glow-salon.com",
+      "www.example-glow-salon.com"
+    ]
+  }
+}

@@ -1,12 +1,15 @@
 """Site checkout, public side: what the renderer calls for a buyer, and Paystack's webhook.
 
 * `POST /api/v1/public/sites/{host}/checkout`: price the cart on the server and start a Paystack
-  payment with the TENANT's key. The tenant is derived from the host, never from the request.
-* `GET /api/v1/public/sites/{host}/checkout/config`: `{enabled, currency, mode_ok}`, cacheable for a minute:
-  whether the renderer should show a cart at all (no key material, not even the key's mode).
+  payment with the TENANT's key. The tenant is derived from the host, never from the request, and the
+  host must be a SECURE one (`secure_hosts`): a page that carries AI or owner code cannot take buyer
+  details.
+* `GET /api/v1/public/sites/{host}/checkout/config`: `{enabled, currency, mode_ok, checkout_url}`,
+  cacheable for a minute: whether the renderer should show a cart at all (no key material, not even
+  the key's mode) and where its button goes.
 * `GET /api/v1/public/sites/{host}/checkout/return?reference=`: the buyer's return page asks for the
-  order's state; the server verifies with Paystack before answering (a reference of another host is a
-  404, and nothing personal beyond the buyer's own name is returned).
+  order's state; the server verifies with Paystack before answering (a reference of another site is a
+  404, and nothing personal beyond the buyer's own name is returned). Either kind of host.
 * `POST /api/v1/public/site-checkout/webhook`: Paystack's signed event. NEVER trusted by itself: a
   valid signature only makes us run the same server-side verify as the return page and the poller.
 
@@ -39,6 +42,7 @@ from app.db.models.site_commerce import SitePaymentSettings
 from app.site_builder import collections, orders, payments, public
 from app.site_builder.hosts import normalise_host, resolve_host, site_hosts
 from app.site_builder.public_errors import PublicApiError, site_not_found
+from app.site_builder.secure_hosts import resolve_secure_host
 from app.utils.http_rate_limiter import (
     site_checkout_ip_limiter,
     site_checkout_return_ip_limiter,
@@ -52,15 +56,22 @@ webhook_router = APIRouter()
 CHECKOUT_RETRY_AFTER_S = 60
 
 
-def _site_for_host(db: Session, raw_host: str, *, serving: bool) -> tuple[Site, str]:
-    """The site this host belongs to (404 for anything else, whatever the reason). `serving` also
-    requires it to be showing to visitors now: creating a checkout does, reading an order back does
-    not (a buyer who already paid must still see their order if the site lapsed meanwhile)."""
+def _site_for_host(
+    db: Session, raw_host: str, *, serving: bool, public_host: bool, secure_host: bool
+) -> tuple[Site, str]:
+    """The site this host belongs to (404 for anything else, whatever the reason). `public_host` and
+    `secure_host` say which kinds of host the route answers on. `serving` also requires the site to
+    be showing to visitors now: creating a checkout does, reading an order back does not (a buyer who
+    already paid must still see their order if the site lapsed meanwhile)."""
     host = normalise_host(raw_host)
     if host is None:
         raise PublicApiError(400, "invalid_host", "The host is missing or not a valid hostname.")
-    site = resolve_host(db, host)
-    if site is None or host not in site_hosts(db, site)[0]:
+    site = resolve_secure_host(db, host) if secure_host else None
+    if site is None and public_host:
+        site = resolve_host(db, host)
+        if site is not None and host not in site_hosts(db, site)[0]:
+            site = None
+    if site is None:
         raise site_not_found()
     if serving and not public.is_serving(db, site):
         raise site_not_found()
@@ -103,7 +114,9 @@ async def create_checkout(
     body = await _read_body(request)
     raw = _json_object(body)
     ip = _client_ip(x_luran_client_ip)
-    site, clean_host = await run_in_threadpool(_site_for_host, db, host, serving=True)
+    site, clean_host = await run_in_threadpool(
+        _site_for_host, db, host, serving=True, public_host=False, secure_host=True
+    )
     idempotency_hash = None
     if idempotency_key is not None:
         if not IDEMPOTENCY_KEY.match(idempotency_key.strip()):
@@ -141,14 +154,15 @@ async def checkout_config(
     db: Session = Depends(get_db),
     x_luran_client_ip: str | None = Header(default=None),
 ):
-    """Should the renderer show a cart? Same host resolution as the checkout (404 for anything that is not
-    showing to visitors). Answers only `{enabled, currency, mode_ok}`; nothing about the keys."""
+    """Should the renderer show a cart? Asked for a public host (404 for anything that is not showing
+    to visitors). Answers only `{enabled, currency, mode_ok, checkout_url}`; nothing about the keys.
+    """
     ip = _client_ip(x_luran_client_ip)
     if not await _take(site_checkout_return_ip_limiter, collections.ip_hash(ip)):
         raise _checkout_limited()
 
     def _read() -> dict[str, Any]:
-        site, _ = _site_for_host(db, host, serving=True)
+        site, _ = _site_for_host(db, host, serving=True, public_host=True, secure_host=False)
         return orders.checkout_config(db, site)
 
     return JSONResponse(await run_in_threadpool(_read), headers=CONFIG_CACHE)
@@ -166,7 +180,7 @@ async def checkout_return(
         raise _checkout_limited()
 
     def _read() -> dict[str, Any]:
-        site, _ = _site_for_host(db, host, serving=False)
+        site, _ = _site_for_host(db, host, serving=False, public_host=True, secure_host=True)
         order = orders.get_by_reference(db, reference)
         if order is None or order.site_id != site.id:  # another host's reference is just not found
             raise PublicApiError(404, "order_not_found", "No order with that reference.")

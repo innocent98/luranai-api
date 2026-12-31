@@ -1,0 +1,25 @@
+{
+  "request": {
+    "method": "PATCH",
+    "url": "/api/v1/sites/00000000-0000-4000-8000-000000000004",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": {
+      "slug": "kola-bakes-secure"
+    }
+  },
+  "status": 409,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "code": "slug_taken",
+    "message": "That address is not available.",
+    "suggestions": [
+      "kola-bakes-secure-site",
+      "kola-bakes-secure-site-2",
+      "kola-bakes-secure-site-3"
+    ]
+  }
+}

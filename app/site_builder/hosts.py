@@ -10,13 +10,15 @@ plain lowercase DNS name (IDN as punycode) of valid labels, never an address, a 
 from __future__ import annotations
 
 import re
+from datetime import UTC, datetime
+from uuid import UUID
 
 import idna
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.db.models.site import DomainStatus, Site, SiteDomain
+from app.db.models.site import DomainStatus, Site, SiteDomain, SiteRetiredDomain
 
 _LABEL = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
 _NUMERIC_TLD = re.compile(r"^[0-9]+$")
@@ -67,6 +69,18 @@ def on_platform_domain(host: str) -> bool:
     (subdomains map to sites by slug) and must never be claimed as a tenant's custom domain."""
     base = base_domain()
     return bool(base) and (host == base or host.endswith("." + base))
+
+
+def hold_blocks(hold: SiteRetiredDomain, tenant_id: UUID, now: datetime) -> bool:
+    """Does the hold on a retired domain keep it from `tenant_id`? An abuse hold keeps it from
+    everyone; any other from everyone but the former tenant, until `reserved_until` (None = for good).
+    """
+    until = hold.reserved_until
+    if until is not None and until.tzinfo is None:
+        until = until.replace(tzinfo=UTC)
+    return hold.abuse_hold or (
+        hold.former_tenant_id != tenant_id and (until is None or until > now)
+    )
 
 
 def custom_domain_error(raw: str | None) -> str | None:

@@ -310,6 +310,30 @@ def test_a_report_can_name_the_site_by_its_address_name(pg_client, db_session, p
     assert db_session.query(SiteReport).count() == 1
 
 
+@pytest.mark.parametrize("custom", [False, True])
+def test_a_report_can_name_the_checkout_address(pg_client, db_session, public_api_settings, custom):
+    """It is the address a cheated buyer has in front of them."""
+    from app.db.models.site import DomainKind, DomainStatus, SiteDomain
+
+    tenant, _, _, site = published_site(pg_client, db_session)
+    host = host_of(site).replace(".", "--secure.", 1)
+    if custom:
+        db_session.add(
+            SiteDomain(
+                site_id=UUID(site["id"]),
+                tenant_id=tenant.id,
+                hostname="www.shop.example",
+                kind=DomainKind.CUSTOM,
+                status=DomainStatus.ACTIVE,
+            )
+        )
+        db_session.commit()
+        host = "secure.shop.example"
+    assert _report(pg_client, f"https://{host}/_luran/checkout?items=1").status_code == 202
+    (row,) = db_session.query(SiteReport).all()
+    assert str(row.site_id) == site["id"]
+
+
 def test_the_honeypot_and_repeats_store_nothing_extra(pg_client, db_session, public_api_settings):
     _, _, _, site = published_site(pg_client, db_session)
     assert _report(pg_client, site["slug"], hp="http://spam").status_code == 202

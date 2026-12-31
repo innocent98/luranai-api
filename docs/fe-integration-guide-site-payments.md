@@ -4,6 +4,14 @@
 
 Backend: branch `feature/site-payments-backend` (PR to `develop`). SOP: `docs/sop/site-payments.md`. Consumers: the renderer's `<luran-checkout>` part and `/_luran/checkout` routes (luran-sites, stream S6b) and the dashboard (Settings > Payments, Orders; S6b).
 
+> **2026-12-31: checkout moved to a secure address.** A checkout can no longer be made on a site's public host.
+> Sections 1, 2a, 4, 4a, 5, 7a and 7b say what changed; their captures are in
+> `docs/fe-integration-captures/site-secure-checkout/`, written by `scripts/capture_site_secure_checkout.py` (the app
+> running on localhost; Paystack, DNS and the certificate probe faked; ids, references and tokens replaced by numbered
+> placeholders). Older captures in `site-payments/` and `site-naming-checkout/` were taken before the move: their request
+> URL shows the public host. Their bodies are still the current ones, except `checkout/config`, which gained
+> `checkout_url` (captures `60` and `61` are superseded by `01`, `02`). **Deploy the API and the renderer together.**
+
 > **2026-12-30:** states and refusals that were missing are now captured (`docs/fe-integration-captures/site-payments/gaps/`
 > and `site-naming-checkout/gaps/`, written by `tests/site_builder/capture_guide_gaps_c_commerce.py`; Paystack still a mock),
 > and the buyer messages in the table of section 4 are the current ones (captured in `site-naming-checkout/10` to `21`;
@@ -15,17 +23,66 @@ Backend: branch `feature/site-payments-backend` (PR to `develop`). SOP: `docs/so
 
 A tenant pays nothing to Luran for taking payments: they paste their OWN Paystack keys in Settings > Payments, and buyers on their published site pay them directly through Paystack's hosted page. Luran prices the cart from the tenant's catalogue, starts the payment, confirms it with Paystack, and shows the owner the order. Luran never holds funds; refunds and disputes happen in the owner's Paystack dashboard.
 
-Buyer journey (renderer): cart in `localStorage["luran-cart"]` -> buyer form -> `POST checkout` -> redirect to `authorization_url` (Paystack) -> Paystack sends the buyer to `https://<site host>/_luran/checkout/return?reference=...` -> that page calls `GET checkout/return` until the order settles.
+Buyer journey (renderer): cart in `localStorage["luran-cart"]` on the public site -> "Checkout" button -> the browser goes to `checkout_url` (section 4a) on the **secure address**, where a Luran-written page takes the buyer's details -> `POST checkout` -> redirect to `authorization_url` (Paystack) -> Paystack sends the buyer to `https://<secure host>/_luran/checkout/return?reference=...` -> that page calls `GET checkout/return` until the order settles. The pages that carry the shop's own or AI-written code never see the buyer's details.
 
 ## 2. Two error shapes, and the auth of each family
 
 | Family | Paths | Auth | Error body |
 |---|---|---|---|
 | Tenant API (dashboard) | `/api/v1/site-payments`, `/api/v1/site-orders` | tenant admin bearer token (support agents and viewers get 403) | **flat** `{"code": "...", "message": "..."}`, except the role 403, which is `{"detail": "Not enough permissions. Tenant admin access required."}` |
-| Public API (renderer server only) | `/api/v1/public/sites/{host}/checkout`, `.../checkout/return` | `X-Renderer-Key` + `X-Luran-Client-Ip` (the visitor's address) | **enveloped** `{"error": {"code": "...", "message": "...", "details": {...}}}` |
+| Public API (renderer server only) | `/api/v1/public/sites/{host}/checkout`, `.../checkout/config`, `.../checkout/return`, `/api/v1/public/sites/secure-host` | `X-Renderer-Key` + `X-Luran-Client-Ip` (the visitor's address) | **enveloped** `{"error": {"code": "...", "message": "...", "details": {...}}}` |
 | Paystack webhook | `/api/v1/public/site-checkout/webhook` | none (the signature is the credential) | enveloped like the public API |
 
 Traps: the same word (`code`) sits at the top level in one family and under `error` in the other. The browser never calls the public API directly: the renderer's server routes relay it (like forms) and add the two headers. Amounts everywhere are **integers in minor units** (`amount_minor: 2099900` is NGN 20,999.00): divide by 100 only for display, never send or compute a float.
+
+## 2a. The secure address
+
+Every site has a second host that serves only Luran-written pages. Two shapes, nothing else:
+
+| Shape | When |
+|---|---|
+| `<slug>--secure.<sites domain>` | every site, always |
+| `secure.<their domain>` | beside an **active** custom domain (`secure.example-shop.com` for `www.example-shop.com` and for `example-shop.com`), once its DNS record and certificate are in place (section 7a) |
+
+What answers where (`{host}` in the URL of each call):
+
+| Call | public host | secure host |
+|---|---|---|
+| `GET checkout/config` | 200 (`02`) | **404** (`03`) |
+| `POST checkout` | **404** (`11`) | 201 (`10`, `39b`) |
+| `GET checkout/return` | 200 (`22`) | 200 (`20`, `21`) |
+| `GET secure-host?host=` | **404** (`06`) | 200 (`04`, `05`, `39a`) |
+
+The refusal is the same everywhere, status 404 (`11`):
+
+```json
+{"error": {"code": "site_not_found", "message": "No site is mapped to this host."}}
+```
+
+**The renderer's own public host** also refuses an old page's `POST /_luran/checkout`: 410 `checkout_moved`, "This shop's checkout has moved. Refresh the page. If you still see this, contact the shop to order." That is the renderer's answer, not the API's: **not captured here**, the text is from `luran-sites` `src/app/lsb/checkout/[host]/route.ts`.
+
+### `GET /api/v1/public/sites/secure-host?host=<secure host>` (renderer key)
+
+How the renderer learns whose secure host it is serving. Status 200, `Cache-Control: no-store` (`04`):
+
+```json
+{"siteId": "00000000-0000-4000-8000-000000000001", "publicHost": "mama-nkechi-kitchen.sites.example.test", "state": "published"}
+```
+
+| `state` | Meaning |
+|---|---|
+| `published` | the shop may sell |
+| `offline` | the site is not showing to visitors: never published (`05`), taken down or lapsed. Sell nothing. A buyer can still read an order back (section 5) |
+
+`publicHost` is the site's main address (its custom domain when one is primary, `39a`). Anything that is not a secure host of a site, including a public host, is 404 `site_not_found` (`06`).
+
+**A renamed site keeps its old secure host** for as long as its old address redirects, so a buyer who was paying during the rename still reaches the order: the lookup on the old host answers with the new `publicHost` (`24`), the return page on the old host still shows the order (`25`), and `checkout/config` hands new carts the new secure URL (`26`):
+
+```json
+{"siteId": "00000000-0000-4000-8000-000000000004", "publicHost": "kola-bakes-lagos.sites.example.test", "state": "published"}
+```
+
+An abuse report that pastes a secure URL is accepted like any other (`27`, 202; the answer never says whether the address exists).
 
 ## 3. Dashboard: Settings > Payments (`/api/v1/site-payments`)
 
@@ -63,20 +120,53 @@ Request `{"public_key": "pk_test_...", "secret_key": "sk_test_..."}` (both requi
 
 ## 4. Renderer: creating a checkout (`POST /api/v1/public/sites/{host}/checkout`)
 
-`{host}` is the site host the buyer is on (platform subdomain or custom domain); the tenant is derived from it, never from the body. Headers: `X-Renderer-Key`, `X-Luran-Client-Ip` (a valid IP, else 400), `Content-Type: application/json`. Body up to 16 KB.
+`{host}` is the **secure host** the buyer is on (section 2a); the public host is a 404 (`11`). The tenant is derived from it, never from the body. Headers: `X-Renderer-Key`, `X-Luran-Client-Ip` (a valid IP, else 400), `Content-Type: application/json`. Body up to 16 KB.
 
-Request (capture `10`):
+`POST /api/v1/public/sites/mama-nkechi-kitchen--secure.sites.example.test/checkout`, request (`site-secure-checkout/10`):
 ```json
-{"items": [{"offering_id": "d108743c-37c0-4fd0-a66b-b2cb37e263cf", "qty": 2}, {"offering_id": "5c488bbc-36be-41b2-8df9-bf22d628a723", "qty": 1}],
- "buyer": {"name": "Ada Obi", "phone": "+2348012345678", "email": "ada@example.com", "address": "12 Allen Avenue, Ikeja", "note": "Call at the gate"}}
+{
+  "items": [
+    {
+      "offering_id": "00000000-0000-4000-8000-000000000003",
+      "qty": 2
+    }
+  ],
+  "buyer": {
+    "name": "Ada Obi",
+    "phone": "+2348012345678",
+    "email": "ada@example.com",
+    "address": "12 Allen Avenue, Ikeja",
+    "note": "Call at the gate"
+  },
+  "expected_total_minor": 500000,
+  "expected_currency": "NGN"
+}
 ```
 Send **only** `offering_id` and `qty` per line. Prices, totals and amounts in the body are ignored (the server prices from the catalogue); an optional per-line `currency` is only checked against the catalogue and refused if it differs. `qty`: whole number 1 to 50 (the same offering twice counts together); at most 40 lines. Buyer: `name` (required, up to 120), `phone` (required, 7 to 15 digits, `+0-9 ()-.`), `email` (**required** unless the platform configured a fallback mailbox: Paystack needs one for the receipt), `address` and `note` optional (up to 500 each).
 
-Response 201 (capture `10`; `authorization_url` is a Paystack-shaped placeholder from the mock: **real shape pending**):
+Response 201 (`site-secure-checkout/10`; `authorization_url` is a Paystack-shaped placeholder from the mock: **real shape pending**):
 ```json
-{"authorization_url": "https://checkout.paystack.com/62627cfc", "reference": "lo-a29b7ef23a5b9269ffce367362627cfc"}
+{"authorization_url": "https://checkout.paystack.com/mock-1", "reference": "lo-00000000000000000000000000000001"}
 ```
 Redirect the buyer to `authorization_url` (full page navigation) and remember `reference`. Headers: `Cache-Control: no-store`.
+
+### The total the buyer was shown (`expected_total_minor`, `expected_currency`)
+
+Both optional, and the renderer should always send them: the integer total in minor units and the three-letter currency **the page showed**. The server never prices from them; it only compares them with its own pricing, and when a **new** order would differ it creates nothing and charges nothing.
+
+Price raised after the page was drawn (`12`), or the shop's currency is not the one shown (`13`): status **409**
+```json
+{"error": {"code": "price_changed", "message": "The price of something in your cart changed. Check the new total, then pay."}}
+```
+
+* On 409 `price_changed`: read the catalogue again (bypass any cache), show the new total, and let the buyer press Pay again. **Never resend with the new total without showing it.** It is a 409 with no `details`: the new total is not in the answer.
+* A repeat with the same `Idempotency-Key` of an order **already made** returns that order (201, `Idempotent-Replayed: true`, `16`) even if the price has changed since: the buyer pays the price they were shown.
+* **Omit a field rather than send `null`.** A present `null`, a string total, a decimal, a negative number or a currency that is not exactly three letters is 422 (`14`, then `15`):
+
+```text
+{"error": {"code": "validation_failed", "message": "Please check the highlighted fields.", "details": {"fields": {"expected_total_minor": "invalid", "expected_currency": "invalid"}}}}
+{"error": {"code": "validation_failed", "message": "Please check the highlighted fields.", "details": {"fields": {"expected_total_minor": "invalid"}}}}
+```
 
 Errors (public envelope, captures in brackets). Copy the `message` to the buyer as is: they are written for shoppers.
 
@@ -90,9 +180,10 @@ Errors (public envelope, captures in brackets). Copy the `message` to the buyer 
 | 422 | `currency_not_supported` | the shop's currency cannot be paid online (only NGN, GHS, ZAR, KES, USD) |
 | 422 | `empty_cart`, `too_many_items`, `order_too_large` | cart rules (40 lines, total above NGN 100,000,000) [`15`] |
 | 422 | `validation_failed` | `details.fields` maps each bad buyer field to `required`, `invalid` or `too_long` [`14`]: `{"fields": {"name": "required", "phone": "invalid", "email": "invalid"}}` |
+| 409 | `price_changed` | "The price of something in your cart changed. Check the new total, then pay." Nothing was stored or charged (see above) [`site-secure-checkout/12`, `13`] |
 | 409 | `payments_test_mode` | "This shop is not taking real payments yet. Please contact the shop to order." Production only: the shop saved Paystack TEST keys but the site is published, so checkout is refused rather than showing buyers a checkout that takes no money. Render no checkout |
 | 409 | `payments_not_configured` | "This shop has not connected a payment account yet, so it cannot take payments online. Please contact the shop to order." Render no checkout |
-| 404 | `site_not_found` | host unknown, unpublished, suspended or lapsed |
+| 404 | `site_not_found` | host unknown, unpublished (`07`), suspended or lapsed, **or a public host** (`11`): "No site is mapped to this host." |
 | 429 | `rate_limited` | "Too many attempts. Wait a minute, then try again." `Retry-After: 60`, `details.retryAfterSeconds`; limits: 6 per minute per visitor per site, 30 per minute per site |
 | 429 | `checkout_busy` | "You already have unpaid orders open. Finish paying for one, or try again in about ten minutes." This visitor already has 10 unpaid orders open in the last hour (2 if the shop is flooded with unpaid orders); it never closes the shop for other buyers (`Retry-After: 600`) |
 | 502 | `payment_provider_error` | the order is marked failed. `details.reason` = `refused`: "The payment service did not accept this order. The total may be very small, or the shop's account may not take this currency. Please contact the shop." (do not offer a retry). `unreachable`: "We could not reach the payment service. You have not been charged. Please try again in a minute." (offer a retry) |
@@ -110,22 +201,28 @@ The request-level refusals, captured (`site-naming-checkout/gaps/05` to `09`, pu
 | 413 | `{"error": {"code": "payload_too_large", "message": "The submission is too large."}}` | body over 16 KB |
 
 **UX the renderer must surface**
-* The buyer pays the **shop**, on Paystack's page; say so near the pay button. Show the total the server returns on the return page, not a total computed in the browser: the catalogue can change between add-to-cart and checkout, and the server's price wins.
+* The buyer pays the **shop**, on Paystack's page; say so near the pay button. Send the total you showed as `expected_total_minor` (above), and on the return page show the total the server returns: the catalogue can change between add-to-cart and checkout, and the server's price wins.
 * Disable the pay button after a click and send an `Idempotency-Key` (section 4a): without one a double click makes two orders.
 * Never put buyer data or the reference in a URL you share, log or send to analytics.
 
 ## 4a. Renderer: should the page show a cart? (`GET /api/v1/public/sites/{host}/checkout/config`)
 
-Call it when the page is rendered; hide the cart and the "Buy" buttons unless `enabled` is `true`. Same auth (`X-Renderer-Key`) and the same host resolution as the checkout (a host that is not showing to visitors is a 404 `site_not_found`, capture `62`). Answer (captures `60`, `61`), status 200, `Cache-Control: public, max-age=60`:
+Call it when the page is rendered; hide the cart and the "Buy" buttons unless `enabled` is `true`. Same auth (`X-Renderer-Key`, `X-Luran-Client-Ip`). `{host}` is the **public** host; a secure host (`site-secure-checkout/03`), an unknown host or a site that is not showing to visitors (`site-payments/62`) is 404 `site_not_found`. Status 200, `Cache-Control: public, max-age=60` (`02`):
 ```json
-{"enabled": true, "currency": "NGN", "mode_ok": true}
+{"enabled": true, "currency": "NGN", "mode_ok": true, "checkout_url": "https://mama-nkechi-kitchen--secure.sites.example.test/_luran/checkout"}
 ```
-and when the shop cannot take payments (no keys saved, **or** Paystack TEST keys on a production site, **or** a currency checkout cannot charge):
+and when the shop cannot take payments (no keys saved (`01`), **or** Paystack TEST keys on a production site, **or** a currency checkout cannot charge):
 ```json
-{"enabled": false, "currency": null, "mode_ok": false}
+{"enabled": false, "currency": null, "mode_ok": false, "checkout_url": null}
 ```
+`checkout_url` is where the cart's "Checkout" button must navigate (a full page navigation, the renderer adds its own cart query). **Use it as given; never build it from the host.** It is the platform secure host unless the shop's own `secure.` name is ready (`39`):
+```json
+{"enabled": true, "currency": "NGN", "mode_ok": true, "checkout_url": "https://secure.example-glow-salon.com/_luran/checkout"}
+```
+It is `null` exactly when `enabled` is `false`, and when the platform has no sites domain configured (from the code, not captured).
+
 * `enabled` is the only field to act on. `currency` is the shop's ISO currency when enabled, else `null`. `mode_ok` always equals `enabled` (it exists so the shape can grow): "no keys" and "test keys in production" look identical on purpose, and nothing about the keys, not even their mode, is ever returned.
-* Cached for a minute: after the owner saves keys the cart can take up to 60 seconds to appear. Do not retry in a loop; a 429 `rate_limited` (30 a minute per visitor) means wait.
+* Cached for a minute: after the owner saves keys the cart can take up to 60 seconds to appear, and a changed `checkout_url` takes as long to reach carts (longer where the renderer holds the answer itself). Do not retry in a loop; a 429 `rate_limited` (30 a minute per visitor) means wait.
 * Even when `enabled` is `true`, handle the checkout's own errors (section 4): the keys can be removed between the check and the click.
 
 **Idempotency-Key (optional header on the checkout POST)**
@@ -145,7 +242,7 @@ Send `Idempotency-Key: <a fresh UUID per cart>` on `POST /checkout`, and send th
 
 ## 5. Renderer: the return page (`GET /api/v1/public/sites/{host}/checkout/return?reference=...`)
 
-Paystack sends the buyer to `https://<host>/_luran/checkout/return?reference=lo-...&trxref=lo-...`. The renderer page reads `reference` and asks (each call verifies with Paystack server-side, at most once every 5 seconds per order). Same headers as above. A reference of another host, an unknown one and a malformed one are all the same 404 (capture `22`):
+Paystack is told to send the buyer back to `https://<the secure host the checkout was made on>/_luran/checkout/return` (read from what the backend sent the mock, `10a` and `39c`; the `?reference=lo-...&trxref=lo-...` Paystack appends is its documented behaviour, **not live**). The API answers this call on either kind of host of the same site; a reference of another site is 404 (`23`). The renderer page reads `reference` and asks (each call verifies with Paystack server-side, at most once every 5 seconds per order). Same headers as above. A reference of another host, an unknown one and a malformed one are all the same 404 (capture `22`):
 ```json
 {"error": {"code": "order_not_found", "message": "No order with that reference."}}
 ```
@@ -216,6 +313,60 @@ A bad cursor is **422** `{"code": "invalid_cursor", "message": "That page cursor
 
 Paystack calls it (not the renderer or the dashboard): FE work is only to show `webhook_url` (section 3). Behaviour, for support: HMAC-SHA512 signature of the raw body with the tenant's secret in `x-paystack-signature`; a good `charge.success` makes the server run its own verify; **the event never marks anything paid by itself**. Answers (captures `40`, `41`, `42`): `200 {"status": "ok"}`, `200 {"status": "ignored"}` for everything else: other events, junk, an unknown reference **and a bad signature** (identical answers on purpose, so the URL cannot be used to find out which references exist, and a Paystack account shared with other products does not see this URL fail). Capture `41`. Real Paystack event bodies are **contract draft, real captures pending** (the capture uses the documented shape).
 
+## 7a. Dashboard: checkout on the shop's own domain (`records.secure`)
+
+The domain object is unchanged in shape (`docs/fe-integration-guide-site-domains.md` section 2); `records.secure` now matters, because checkout opens on `secure.<domain>` when it is ready. When added (`30`):
+```json
+{
+  "type": "CNAME",
+  "name": "secure.example-glow-salon.com",
+  "value": "cname.sites.example.test",
+  "status": "not_checked"
+}
+```
+
+| Step | `records.secure.status` | `checkout_url` given to carts | In the certificate list | Capture |
+|---|---|---|---|---|
+| domain active, no `secure.` record | `missing` | platform secure host | no | `31`, `32`, `33` |
+| record published, certificate not yet served | `ok` | platform secure host | **yes** | `34`, `35`, `36` |
+| certificate served | `ok` (reading looks the same) | `https://secure.<domain>/_luran/checkout` | yes | `38`, `39` |
+| a DNS outage during a check | stays `ok` | unchanged (from the code) | unchanged (from the code) | `50` |
+| owner deleted the record, first check that misses it | stays `ok` | unchanged: `https://secure.<domain>/_luran/checkout` | yes | `51`, `52`, `53` |
+| a second miss at least 5 minutes later | `missing` | platform secure host again | no | `51a`, `52a`, `53a` |
+
+The certificate list (`GET /api/v1/internal/site-domains/certificates`, called by the server's certificate script, never by the FE) now carries the `secure.` names (`36`):
+```json
+{"hostnames": ["secure.example-glow-salon.com", "www.example-glow-salon.com"]}
+```
+
+* **A deleted record is not shown at once.** For a serving `secure.` name one "no record" answer is not believed: pressing **Check now** again straight away still reads `ok` (`51`); it turns `missing` on a look at least 5 minutes after the first miss (`51a`). The sweep does that look by itself. In the capture the 5 minutes were not waited: the stored time of the first miss was moved back in the local database.
+* **Checkout works without the record.** Never show a missing `secure` record as a broken domain or a broken shop.
+* **The reading has no field for the `secure.` certificate**, so the dashboard cannot say "checkout is now on your domain". Say "after the record is found, checkout moves to secure.<domain> once its certificate is ready".
+* After the owner adds the record, tell them to press **Check now**: an active domain without it is otherwise looked at once a day. While the record is there without a certificate it is rechecked every 5 minutes, and once serving every hour (timers from the code, **not captured**).
+* Two different shops can hold `example-shop.com` and `www.example-shop.com`. The `secure.` name then belongs to the **bare** domain's shop. The `www.` shop's reading still says `records.secure.status = "ok"` (`56`) but its carts keep the platform secure host (`57`); nothing in the reading explains why.
+
+Refused as a domain, status 422 (`54` for `shop--secure.example-mybiz.com`, `55` for `secure.example-glow-salon.com`):
+```json
+{"code": "domain_secure_reserved", "message": "Add your main address (for example www.yourbusiness.com). The secure. address is set up with it."}
+```
+
+## 7b. Site addresses that are now refused
+
+`secure`, anything starting `secure-` and anything ending `-secure` cannot be chosen as a site address (it would read as another shop's checkout host). Sites that already have such an address keep it. The slug check answers `unavailable`, never "reserved" (`40`, `41`, `42`):
+```text
+{"data": {"slug": "secure", "available": false, "reason": "unavailable", "suggestions": ["securesite", "securesite-2", "securesite-3"]}}
+{"data": {"slug": "mama-nkechi-secure", "available": false, "reason": "unavailable", "suggestions": ["mama-nkechi-secure-site", "mama-nkechi-secure-site-2", "mama-nkechi-secure-site-3"]}}
+{"data": {"slug": "secure-mama-nkechi", "available": false, "reason": "unavailable", "suggestions": ["securemama-nkechi", "securemama-nkechi-2", "securemama-nkechi-3"]}}
+```
+A rename to one is 409 (`43`):
+```json
+{"code": "slug_taken", "message": "That address is not available.", "suggestions": ["kola-bakes-secure-site", "kola-bakes-secure-site-2", "kola-bakes-secure-site-3"]}
+```
+A business whose **name** ends that way is not refused: its derived address is changed for it (`44`, a site named "Acme Secure"):
+```json
+{"data": {"name": "Acme Secure", "slug": "acme-secure-site"}}
+```
+
 ## 8. Verification table
 
 | Behaviour | Status |
@@ -224,7 +375,7 @@ Paystack calls it (not the renderer or the dashboard): FE work is only to show `
 | Paystack accepting or rejecting a key, `GET /balance` shape | **not live**: mocked from Paystack's documented shape; real capture pending |
 | Checkout creation: pricing, all refusals, buyer validation, limits, order stored encrypted | **verified live** (real app, Postgres) |
 | Paystack `transaction/initialize` answer and the real `authorization_url` | **not live**: mocked; real capture pending |
-| Callback URL actually sent (`https://<host>/_luran/checkout/return`) | verified in the request the backend sent to the (mock) Paystack; the redirect itself **not live** |
+| Callback URL actually sent (`https://<secure host>/_luran/checkout/return`) | verified in the request the backend sent to the (mock) Paystack; the redirect itself **not live** |
 | Return page states `pending`/`paid`/404/`failed`/`mismatch`/`expired`, and `pending` after a key change or removal | **verified live** with Paystack mocked (captures `20` to `22`, `gaps/01` to `08`; expiry by setting the order's age back and calling the poller) |
 | Poller (every 2 min, 24 h expiry) | verified by tests that call the poller directly and by a test that the cron is registered; the arq schedule **not run live** |
 | Webhook signature, replay, never-trusted | verified live with signatures computed locally; **real Paystack events not live** |
@@ -235,3 +386,11 @@ Paystack calls it (not the renderer or the dashboard): FE work is only to show `
 | Per-visitor cap, backstop, test keys refused in production, no-echo 422, identical webhook answers, key-change flag | **verified live** (real app, Postgres; captures `08`, `18`, `19`, `41`) |
 | Fee pass-through (`requested_amount` on a successful verify) | **not live, and not confirmed from Paystack's docs**: the field is present in Paystack's sample verify responses but its meaning when fees are passed on is inferred; tested with a hand-made fixture. The strict equality path is kept whenever the field is absent. Confirm with a TEST-mode payment |
 | A full test-mode payment through Paystack's hosted page | **not done**: planned by the lead (S6a T5) |
+| Public host refused for checkout, secure host accepted, config refused on the secure host, `checkout_url` null/platform/own name | **verified live** on the running app (`site-secure-checkout/01` to `11`, `39`, `39b`) |
+| `price_changed` (total, currency), `expected_*` validation, replay after a price change | **verified live** (`12` to `16`; Paystack mocked) |
+| `secure-host` lookup: published, offline (never published), not a secure host; old host after a rename; another shop's reference | **verified live** (`04` to `06`, `23` to `27`, `39a`). Offline because suspended or lapsed: tests only |
+| `records.secure` through add, missing, found, serving, outage, deletion; certificate list; `www.` beside another shop's bare domain | **verified live** with **fake DNS and a fake certificate probe** (`30` to `39`, `50` to `57`, with `51a` to `53a`). The gap before the second miss was made by ageing the stored time, not waited. No real DNS record or certificate was used |
+| Refused domains and site addresses | **verified live** (`40` to `44`, `54`, `55`) |
+| The 5 minute and 1 hour rechecks, including the sweep doing the second look; the edge `ask` endpoint's answer for a `secure.` name | **not captured**: tests (`test_domains_security.py`, `test_secure_hosts.py`) |
+| The renderer's 410 `checkout_moved` and its pages | **not captured here**: renderer tests |
+| Buyer to Paystack and back on a secure address, real edge, real certificate | **not done** |

@@ -2,7 +2,8 @@
 
 Every capture goes into a `gaps/` sub-folder (or `site-bundle-errors/`): the older capture scripts delete
 `*.json` in their own folder when rerun, and `test_chat_api_contract.py` reads `site-chat/*.json`.
-Ids are replaced by labels (or `<uuid>`), site hosts by `mama-tolu.sites.test`, keys by placeholders.
+Ids are replaced by labels (or `<uuid>`), site hosts by `mama-tolu.sites.test`
+(`mama-tolu--secure.sites.test` for the secure one), keys by placeholders.
 """
 
 import json
@@ -11,7 +12,7 @@ from pathlib import Path
 
 CAPTURES = Path(__file__).resolve().parents[2] / "docs" / "fe-integration-captures"
 UUID_RE = re.compile(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b")
-HOST_RE = re.compile(r"\b[a-z0-9-]+\.sites\.test\b")
+HOST_RE = re.compile(r"\b[a-z0-9-]+?(--secure)?\.sites\.test\b")
 
 
 class Recorder:
@@ -27,7 +28,7 @@ class Recorder:
         for real, shown in self.refs.items():
             text = text.replace(real, shown)
         text = UUID_RE.sub("<uuid>", text)
-        text = HOST_RE.sub("mama-tolu.sites.test", text)
+        text = HOST_RE.sub(r"mama-tolu\1.sites.test", text)
         text = re.sub(r"pk_live_[A-Za-z0-9_-]{8,}", "pk_live_<placeholder>", text)
         text = re.sub(r"pt=[A-Za-z0-9_.-]+", "pt=<redacted-token>", text)
         text = re.sub(r"\blo-[0-9a-f]{32}\b", "lo-<reference>", text)
