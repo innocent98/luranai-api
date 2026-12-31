@@ -570,6 +570,16 @@ site_checkout_site_limiter = RedisRateLimiter(
     max_calls=max(1, settings.SITE_CHECKOUT_SITE_PER_MINUTE),
     window_seconds=60,
 )
+site_checkout_quote_ip_limiter = RedisRateLimiter(
+    key_prefix="http_site_checkout_quote_ip",
+    max_calls=max(1, settings.SITE_CHECKOUT_QUOTE_IP_PER_MINUTE),
+    window_seconds=60,
+)
+site_checkout_quote_site_limiter = RedisRateLimiter(
+    key_prefix="http_site_checkout_quote_site",
+    max_calls=max(1, settings.SITE_CHECKOUT_QUOTE_SITE_PER_MINUTE),
+    window_seconds=60,
+)
 site_checkout_return_ip_limiter = RedisRateLimiter(
     key_prefix="http_site_checkout_return_ip",
     max_calls=max(1, settings.SITE_CHECKOUT_RETURN_IP_PER_MINUTE),

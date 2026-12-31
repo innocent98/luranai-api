@@ -495,22 +495,19 @@ def test_the_buyer_text_is_stored_as_typed_not_as_markup(pg_client, db_session, 
     assert order.buyer["note"] == "<img src=x onerror=alert(1)>"
 
 
-def test_email_and_address_and_note_are_optional_when_a_fallback_mailbox_is_configured(
-    pg_client, db_session, shop, paystack, monkeypatch
+def test_address_and_note_are_optional_in_a_shop_without_delivery(
+    pg_client, db_session, shop, paystack
 ):
     tenant, site, host, rice, cake = shop
-    monkeypatch.setattr(settings, "SITE_CHECKOUT_FALLBACK_EMAIL_DOMAIN", "orders.example.com")
-    buyer = {"name": "Ada Obi", "phone": "08012345678"}
+    buyer = {k: BUYER[k] for k in ("name", "phone", "email")}
     r = post_checkout(pg_client, host, checkout_body((rice, 1), buyer=buyer))
     assert r.status_code == 201, r.text
     (order,) = orders_of(db_session, tenant)
-    assert paystack.calls_to("/transaction/initialize")[0]["json"]["email"] == (
-        f"{order.reference}@orders.example.com"
-    )
-    assert order.buyer.get("email") in (None, "")
+    assert order.buyer == buyer
+    assert paystack.calls_to("/transaction/initialize")[0]["json"]["email"] == BUYER["email"]
 
 
-def test_without_a_fallback_mailbox_an_email_is_required(pg_client, db_session, paystack, shop):
+def test_an_email_is_required(pg_client, db_session, paystack, shop):
     tenant, site, host, rice, cake = shop
     buyer = {"name": "Ada Obi", "phone": "08012345678"}
     r = refused(

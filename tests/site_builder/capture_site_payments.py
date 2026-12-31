@@ -114,7 +114,6 @@ def rec(name, response, *, method, url, body=None, headers=None, host=""):
 
 
 def test_capture(pg_client, db_session, paystack, monkeypatch):
-    monkeypatch.setattr(settings, "SITE_CHECKOUT_FALLBACK_EMAIL_DOMAIN", "")
     tenant, user, headers, site = published_site(pg_client, db_session, name="Mama Nkechi Kitchen")
     host = host_of(site)
     secure = secure_host_of(site)  # checkout is made there; the public host refuses it

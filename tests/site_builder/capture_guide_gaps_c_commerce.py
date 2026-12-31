@@ -53,7 +53,6 @@ def shop(client, db, **kw):
 
 
 def test_return_states_and_status_notes(pg_client, db_session, paystack, monkeypatch):  # noqa: F811
-    monkeypatch.setattr(settings, "SITE_CHECKOUT_FALLBACK_EMAIL_DOMAIN", "")
     cap = Recorder("site-payments/gaps")
     tenant, headers, host = shop(pg_client, db_session, name="Mama Nkechi Kitchen")
     rice = make_offering(db_session, tenant, name="Jollof rice (family pack)", price=2500)
@@ -168,7 +167,6 @@ def test_dashboard_refusals(pg_client, db_session, paystack, monkeypatch):  # no
 
 
 def test_checkout_refusals(pg_client, db_session, paystack, monkeypatch):  # noqa: F811
-    monkeypatch.setattr(settings, "SITE_CHECKOUT_FALLBACK_EMAIL_DOMAIN", "")
     cap = Recorder("site-naming-checkout/gaps")
     tenant, _headers, host = shop(pg_client, db_session, name="Glow Salon")
     rice = make_offering(db_session, tenant, name="Hair oil", price=2500)

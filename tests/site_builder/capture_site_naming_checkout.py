@@ -182,7 +182,6 @@ def test_capture_naming(pg_client, db_session, engine):
 
 
 def test_capture_checkout_messages(pg_client, db_session, paystack, monkeypatch):
-    monkeypatch.setattr(settings, "SITE_CHECKOUT_FALLBACK_EMAIL_DOMAIN", "")
     tenant, user, headers, site = published_site(pg_client, db_session, name="Glow Salon")
     set_keys(db_session, tenant)
     host = secure_host_of(site)  # checkout is refused on the public host
