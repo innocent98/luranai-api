@@ -1082,6 +1082,18 @@ SOP: `docs/sop/site-shop-delivery-discounts.md`. FE guide: `docs/fe-integration-
 - [ ] Follow-up: a shop can only ever create 100 codes (no delete; ended ones count)
 - [ ] Follow-up: many addresses can still hold a code's uses for 24 h; the use limit is soft for late payments
 
+## Site Builder, shop slice C: order stages, emails, tracking link — API BUILT 2026-12-31, not merged, not deployed
+SOP: `docs/sop/site_order_stages.md`. FE guide: `docs/fe-integration-guide-site-payments.md` (5, 6a, 6b). Branch `feature/site-order-stages` in `luran`, migration `sb35_site_order_stages`.
+- [x] C1 API: stages (`POST /site-orders/{id}/stage`), queue rows from the paid step, backfill
+- [x] C2 API: private tracking link and `orders/track`
+- [x] C3 API: order emails on the main worker, behind `SITE_ORDER_EMAILS_ENABLED` (off)
+- [x] Return page no longer returns `buyer_name`; email name filtering hardened (phone spacing, brand names)
+- [x] Captures from the running app (Paystack and SMTP faked), FE guide, SOP
+- [ ] Renderer tracking page and dashboard stage buttons tried against this API
+- [ ] PR, CI, review, merge; deploy (migration, API and main worker, flag off), renderer, then flag on, dashboard
+- [ ] SMTP click tracking off; a real email received and its link opened
+- [ ] Owner decisions: buyer replies, link lifetime (90 days), owner "new paid order" email
+
 ## Site Builder, custom domains (Release 1 backend) — MERGED 2026-12-19 (#300), migration `sb25` applied on staging; edge TLS NOT built
 Docs: SOP `docs/sop/site_builder_custom_domains.md`; TLS decision `docs/sop/site-custom-domains-tls.md` (recommends Caddy on-demand TLS behind the nginx edge for R1, Cloudflare for SaaS later); FE guide `docs/fe-integration-guide-site-domains.md` (59 live captures against a fake DNS zone and fake TLS probe). Migration `sb25_site_custom_domains`. Ships dark with the builder. No renderer change needed.
 - [x] Owner API: add, list, get, re-check, make primary, remove (`/sites/{id}/domains...`), Professional-and-up gate, cap 10, hourly limits, 10 s cooldown

@@ -1,0 +1,20 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/api/v1/public/sites/mama-nkechi-kitchen--secure.sites.example.test/orders/track",
+    "headers": {},
+    "body": {
+      "token": "PLACEHOLDER-TRACKING-TOKEN-1"
+    }
+  },
+  "status": 401,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "error": {
+      "code": "unauthorized",
+      "message": "Missing or invalid renderer key."
+    }
+  }
+}

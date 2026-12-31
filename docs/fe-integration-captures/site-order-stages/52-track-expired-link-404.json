@@ -1,0 +1,24 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/api/v1/public/sites/mama-nkechi-kitchen--secure.sites.example.test/orders/track",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>",
+      "X-Luran-Client-Ip": "<visitor ip>"
+    },
+    "body": {
+      "token": "PLACEHOLDER-TRACKING-TOKEN-2"
+    }
+  },
+  "status": 404,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "error": {
+      "code": "order_not_found",
+      "message": "This link is no longer valid."
+    }
+  },
+  "note": "The link's expiry was moved into the past in the local database."
+}

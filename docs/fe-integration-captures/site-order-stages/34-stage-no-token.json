@@ -1,0 +1,17 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/api/v1/site-orders/00000000-0000-4000-8000-000000000001/stage",
+    "headers": {},
+    "body": {
+      "stage": "packed"
+    }
+  },
+  "status": 401,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "detail": "Could not validate credentials"
+  }
+}
