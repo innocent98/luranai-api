@@ -47,6 +47,9 @@ REFERENCE = re.compile(r"^[A-Za-z0-9.=-]{8,64}$")
 # Currencies a Paystack merchant can take that all have a 100-unit minor unit (kobo, pesewa, cent).
 SUPPORTED_CURRENCIES = frozenset({"NGN", "GHS", "ZAR", "KES", "USD"})
 MINOR_PER_MAJOR = 100
+# A sanity ceiling on one order, and so on any amount an owner types in (minor units): 100,000,000
+# naira. Paystack has its own per-merchant limits; this only stops an absurd cart from being sent.
+MAX_ORDER_MINOR = 10_000_000_000
 
 
 class PaystackError(Exception):
