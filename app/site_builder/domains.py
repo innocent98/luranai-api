@@ -57,10 +57,12 @@ from app.db.models.site import (
 )
 from app.services.enhanced_audit_service import EnhancedAuditService
 from app.services.entitlements import require_feature, tenant_has
-from app.site_builder import dns_check, domain_policy, revalidate, tls_probe
+from app.site_builder import dns_check, domain_policy, revalidate, secure_hosts, tls_probe
 from app.site_builder.errors import SiteError
 
 TOKEN_BYTES = 24  # 32 URL-safe characters
+# How soon to look again while the `secure.` record is there without a certificate.
+SECURE_TLS_RECHECK = timedelta(minutes=5)
 RETRY_AFTER_DAYS_HINT = 1
 
 
@@ -239,6 +241,7 @@ class Observation:
     addresses: list[str] = field(default_factory=list)
     secure: str | None = None  # the `secure.` record, looked at with routing; decides nothing
     tls: tls_probe.TlsResult | None = None
+    secure_tls: tls_probe.TlsResult | None = None  # the certificate of the `secure.` name
     timed_out: bool = False  # the lookups ran out of time (or broke): nothing was learned
 
 
@@ -251,8 +254,8 @@ def _gather(
 ) -> Observation:
     """The network half of a check. Touches no database. Looks only where the state machine will
     look: routing once the proof is found or the name is already bound, the edge only when the
-    claim could move to (or sits in) `pending_tls`. The `secure.` record comes last: `decided` is
-    handed everything the status depends on first, so that lookup cannot cost the check."""
+    claim could move to (or sits in) `pending_tls`. The `secure.` record and its certificate come
+    last: `decided` is handed everything learned before each, so they cannot cost the check."""
     observation = Observation()
     proof, seen = dns_check.proof_status(slot.hostname, slot.token or "", resolver)
     observation.proof, observation.proof_values = proof, seen
@@ -265,13 +268,20 @@ def _gather(
         decided(replace(observation, secure="unknown"))
         secure = domain_policy.secure_hostname(slot.hostname)
         observation.secure = dns_check.routing_status(secure, resolver)[0]
+        # Only for a domain that is (or with this check becomes) active: no other may be issued one.
+        serving = slot.status == DomainStatus.ACTIVE or (
+            observation.tls is not None and observation.tls.ok is True
+        )
+        if observation.secure == "ok" and serving:
+            decided(replace(observation))
+            observation.secure_tls = probe.probe(secure)
     return observation
 
 
 def gather_bounded(slot: Slot, allow_forward: bool) -> Observation:
     """`_gather` with a ceiling on the total time (`SITE_DOMAIN_CHECK_BUDGET_S`). Past it, the check
-    learns nothing (everything `unknown`), unless only the `secure.` lookup was still pending: then
-    the rest stands. The lookup thread is left to finish on its own: it holds no connection and no
+    learns nothing (everything `unknown`), unless only the `secure.` name was still being looked at:
+    then the rest stands. The lookup thread is left to finish on its own: it holds no connection and no
     lock, its own timeouts end it, and being a daemon thread it cannot delay a shutdown."""
     outcome: dict = {}
     finished = threading.Event()
@@ -560,12 +570,15 @@ class DomainService:
         if row.status in (DomainStatus.VERIFIED, DomainStatus.PENDING_TLS, DomainStatus.ACTIVE):
             routing = observation.routing or "unknown"
             report["routing"] = routing
-            report["secure"] = observation.secure or "unknown"
+            _note_secure(report, observation)
             report["cname"], report["addresses"] = observation.cname, observation.addresses
             if allow_forward and routing == "ok" and row.status == DomainStatus.VERIFIED:
                 row.status, row.tls_status = DomainStatus.PENDING_TLS, "pending"
             # an ACTIVE domain whose routing record vanished is only reported: nothing reaches us
             # through it, and flipping a live site off over one failed lookup would be worse.
+        else:  # no longer bound: what we knew about its `secure.` name must not outlive that
+            report.pop("secure", None)
+            report.pop("secure_tls", None)
 
         if allow_forward and row.status == DomainStatus.PENDING_TLS:
             result = observation.tls
@@ -584,6 +597,13 @@ class DomainService:
         # When to look again follows the state the row is in NOW (a claim that just became
         # verified is polled every 5 minutes, not the 30 of the state it left), and the failure streak.
         row.next_check_at = _next_check(row.status, now, row.check_failures)
+        if (
+            row.status == DomainStatus.ACTIVE
+            and report.get("secure") == "ok"
+            and report.get("secure_tls") != "ok"
+            and not row.check_failures
+        ):
+            row.next_check_at = now + SECURE_TLS_RECHECK
         self.db.flush()
         after = row.status
         if before == DomainStatus.ACTIVE and after != DomainStatus.ACTIVE:
@@ -789,6 +809,23 @@ class DomainService:
         revalidate.site_changed(self.db, row.site_id, hosts=(row.hostname,))
 
 
+def _note_secure(report: dict, observation: Observation) -> None:
+    """Record what was seen of the `secure.` name. An answer we could not get never replaces an "ok":
+    the edge DELETES the certificate of a name the list stops naming, and a DNS outage is no proof.
+    """
+    seen = observation.secure or "unknown"
+    if seen != "unknown" or report.get("secure") != "ok":
+        report["secure"] = seen
+    if report["secure"] != "ok":
+        report.pop("secure_tls", None)
+        return
+    result = observation.secure_tls
+    if result is not None and result.ok is not None:
+        report["secure_tls"] = "ok" if result.ok else "failed"
+    else:
+        report.setdefault("secure_tls", "unknown")
+
+
 def _expired(row: SiteDomain, now: datetime) -> bool:
     deadline = _aware(row.claim_expires_at)
     return deadline is not None and now >= deadline
@@ -918,11 +955,11 @@ CERTIFICATE_STATUSES = (DomainStatus.PENDING_TLS, DomainStatus.ACTIVE)
 
 def may_issue_certificate(db: Session, raw_host: str | None) -> bool:
     """May the edge obtain a certificate for this host? Yes only for a custom domain that is bound to
-    a tenant, routed to us, and whose site is not taken down. A suspended site, a lapsed account or
-    a deactivated tenant gets nothing, so a takedown also stops new certificates."""
-    from app.site_builder import lapse
+    a tenant, routed to us, and whose site is not taken down, and for the `secure.` name of an ACTIVE
+    one whose record we have seen. A suspended site, a lapsed account or a deactivated tenant gets
+    nothing, so a takedown also stops new certificates. The ONE predicate behind `ask` and the list.
+    """
     from app.site_builder.hosts import normalise_host
-    from app.db.models.tenant import Tenant, TenantStatus
 
     host = normalise_host(raw_host)
     if host is None or domain_policy.is_reserved(host):
@@ -934,7 +971,17 @@ def may_issue_certificate(db: Session, raw_host: str | None) -> bool:
         )
     ).scalar_one_or_none()
     if row is None:
-        return False
+        row = secure_hosts.secure_domain(db, host)
+        if row is None or (row.dns_report or {}).get("secure") != "ok":
+            return False
+    return _may_hold_certificate(db, row)
+
+
+def _may_hold_certificate(db: Session, row: SiteDomain) -> bool:
+    """Do the site and account behind this bound domain still allow a certificate?"""
+    from app.site_builder import lapse
+    from app.db.models.tenant import Tenant, TenantStatus
+
     site = db.get(Site, row.site_id)
     if site is None or site.status == SiteStatus.SUSPENDED:
         return False
@@ -952,10 +999,17 @@ def certificate_hostnames(db: Session) -> list[str]:
     """Every name the edge may hold a certificate for, sorted: exactly those
     `may_issue_certificate` allows. The edge DELETES the certificate of any name missing here, so
     nothing is caught: an error fails the whole call instead of shortening the list."""
-    candidates = db.scalars(
-        select(SiteDomain.hostname).where(SiteDomain.status.in_(CERTIFICATE_STATUSES))
+    rows = db.execute(
+        select(SiteDomain.hostname, SiteDomain.status).where(
+            SiteDomain.status.in_(CERTIFICATE_STATUSES)
+        )
     ).all()
-    return sorted({host for host in candidates if may_issue_certificate(db, host)})
+    candidates = {row.hostname for row in rows} | {
+        domain_policy.secure_hostname(row.hostname)
+        for row in rows
+        if row.status == DomainStatus.ACTIVE
+    }
+    return sorted(host for host in candidates if may_issue_certificate(db, host))
 
 
 # --- the periodic sweep ------------------------------------------------------------------------------

@@ -34,6 +34,7 @@ from tests.site_builder.public_helpers import (  # noqa: F401  (autouse fixture 
     host_of,
     public_api_settings,
     published_site,
+    secure_host_of,
 )
 
 
@@ -44,7 +45,7 @@ def shop(pg_client, db_session, paystack):
     set_keys(db_session, tenant)
     rice = make_offering(db_session, tenant, name="Jollof rice (family pack)", price=2500)
     cake = make_offering(db_session, tenant, name="Birthday cake", price=15999)
-    return tenant, site, host_of(site), rice, cake
+    return tenant, site, secure_host_of(site), rice, cake
 
 
 def orders_of(db, tenant):
@@ -497,7 +498,7 @@ def test_an_offering_is_priced_for_the_tenant_who_owns_the_host_only(
     tenant, site, host, rice, cake = shop
     tenant_b, _, _, site_b = published_site(pg_client, db_session, name="Other Shop")
     set_keys(db_session, tenant_b)
-    r = post_checkout(pg_client, host_of(site_b), checkout_body((rice, 1)))
+    r = post_checkout(pg_client, secure_host_of(site_b), checkout_body((rice, 1)))
     assert r.status_code == 422 and r.json()["error"]["code"] == "unknown_offering"
     assert paystack.calls_to("/transaction/initialize") == []
 
@@ -824,9 +825,14 @@ def test_live_keys_work_in_production_and_the_order_records_the_mode(
 
 def test_config_with_keys_is_enabled_and_names_the_currency(pg_client, shop):
     tenant, site, host, rice, cake = shop
-    r = get_config(pg_client, host)
+    r = get_config(pg_client, host_of(site))
     assert r.status_code == 200
-    assert r.json() == {"enabled": True, "currency": "NGN", "mode_ok": True}
+    assert r.json() == {
+        "enabled": True,
+        "currency": "NGN",
+        "mode_ok": True,
+        "checkout_url": f"https://{host}/_luran/checkout",
+    }
     assert r.headers["cache-control"] == "public, max-age=60"
 
 
@@ -834,20 +840,22 @@ def test_config_without_keys_is_disabled(pg_client, db_session, shop):
     tenant, site, host, rice, cake = shop
     db_session.delete(db_session.get(SitePaymentSettings, tenant.id))
     db_session.commit()
-    assert get_config(pg_client, host).json() == {
+    assert get_config(pg_client, host_of(site)).json() == {
         "enabled": False,
         "currency": None,
         "mode_ok": False,
+        "checkout_url": None,
     }
 
 
 def test_config_with_test_keys_in_production_is_disabled(pg_client, shop, monkeypatch):
     tenant, site, host, rice, cake = shop
     monkeypatch.setattr(settings, "ENVIRONMENT", "production")
-    assert get_config(pg_client, host).json() == {
+    assert get_config(pg_client, host_of(site)).json() == {
         "enabled": False,
         "currency": None,
         "mode_ok": False,
+        "checkout_url": None,
     }
 
 
@@ -857,10 +865,11 @@ def test_config_with_live_keys_in_production_is_enabled(pg_client, db_session, s
     tenant, site, host, rice, cake = shop
     set_keys(db_session, tenant, mode=PaymentMode.LIVE, secret=LIVE_SECRET)
     monkeypatch.setattr(settings, "ENVIRONMENT", "production")
-    assert get_config(pg_client, host).json() == {
+    assert get_config(pg_client, host_of(site)).json() == {
         "enabled": True,
         "currency": "NGN",
         "mode_ok": True,
+        "checkout_url": f"https://{host}/_luran/checkout",
     }
 
 
@@ -870,10 +879,10 @@ def test_config_cannot_tell_no_keys_from_test_keys_in_production(
     """Nothing about the key, not even its mode, is visible from outside."""
     tenant, site, host, rice, cake = shop
     monkeypatch.setattr(settings, "ENVIRONMENT", "production")
-    with_test_keys = get_config(pg_client, host).json()
+    with_test_keys = get_config(pg_client, host_of(site)).json()
     db_session.delete(db_session.get(SitePaymentSettings, tenant.id))
     db_session.commit()
-    assert get_config(pg_client, host).json() == with_test_keys
+    assert get_config(pg_client, host_of(site)).json() == with_test_keys
 
 
 def test_config_for_an_unknown_host_is_404(pg_client, shop):
@@ -886,27 +895,34 @@ def test_config_for_a_site_that_is_not_showing_is_404(pg_client, db_session, sho
     row = db_session.get(Site, UUID(site["id"]))
     row.status = SiteStatus.SUSPENDED
     db_session.commit()
-    assert get_config(pg_client, host).status_code == 404
+    assert get_config(pg_client, host_of(site)).status_code == 404
 
 
 def test_config_needs_the_renderer_key(pg_client, shop):
     tenant, site, host, rice, cake = shop
-    assert pg_client.get(f"/api/v1/public/sites/{host}/checkout/config").status_code in (401, 403)
+    assert pg_client.get(f"/api/v1/public/sites/{host_of(site)}/checkout/config").status_code in (
+        401,
+        403,
+    )
 
 
 def test_config_body_holds_nothing_key_shaped(pg_client, shop):
     tenant, site, host, rice, cake = shop
-    body = get_config(pg_client, host).text
-    assert set(get_config(pg_client, host).json()) == {"enabled", "currency", "mode_ok"}
+    body = get_config(pg_client, host_of(site)).text
+    fields = get_config(pg_client, host_of(site)).json()
+    assert set(fields) == {"enabled", "currency", "mode_ok", "checkout_url"}
+    # the URL is the secure host and nothing else (its test domain would trip the search below)
+    url = f"https://{host}/_luran/checkout"
+    assert fields["checkout_url"] == url and url in body
     for fragment in (SECRET, SECRET[-4:], PUBLIC, "sk_", "pk_", "test", "live", "paystack"):
-        assert fragment not in body
+        assert fragment not in body.replace(url, "")
 
 
 def test_config_is_rate_limited_per_visitor(pg_client, shop, monkeypatch):
     tenant, site, host, rice, cake = shop
     monkeypatch.setattr(limiters.site_checkout_return_ip_limiter, "max_calls", 2)
     ip = fresh_ip()
-    codes = [get_config(pg_client, host, ip=ip).status_code for _ in range(3)]
+    codes = [get_config(pg_client, host_of(site), ip=ip).status_code for _ in range(3)]
     monkeypatch.setattr(limiters.site_checkout_return_ip_limiter, "max_calls", 100)
     assert codes == [200, 200, 429]
 

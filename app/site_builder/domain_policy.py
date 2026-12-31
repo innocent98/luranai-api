@@ -111,7 +111,10 @@ def apex_of(host: str) -> bool:
 
 def secure_hostname(hostname: str) -> str:
     """The `secure.` name that goes with `hostname`: beside `www`, under any other name."""
-    return f"{SECURE_LABEL}.{hostname.removeprefix('www.')}"
+    # Only a `www` ABOVE the registrable name is dropped: in `www.com` (or `www.github.io`) it is the
+    # name itself, and `secure.com` belongs to somebody else.
+    above = _with_private().extract_str(hostname).subdomain
+    return f"{SECURE_LABEL}.{hostname.removeprefix('www.') if above else hostname}"
 
 
 def _fail(status: int, code: str, message: str) -> SiteError:

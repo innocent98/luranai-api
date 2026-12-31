@@ -45,7 +45,7 @@ RESERVED_SLUGS = frozenset("""
     test testing staging stage preview previews demo sandbox beta alpha prod production internal
     login signin sign-in signup sign-up register logout auth oauth sso account accounts billing
     payment payments pay checkout invoice invoices pricing plans store shop sites site sitebuilder
-    builder editor widget widgets chat embed webhook webhooks callback callbacks redirect go
+    builder editor widget widgets chat embed webhook webhooks callback callbacks redirect go secure
     privacy terms legal security abuse report reports takedown postmaster hostmaster webmaster
     noreply no-reply localhost null undefined void
     """.split())

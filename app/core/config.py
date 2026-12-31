@@ -382,8 +382,8 @@ class Settings(BaseSettings):
     SITE_CHECKOUT_RETURN_IP_PER_MINUTE: int = 30
     SITE_CHECKOUT_RETURN_MIN_INTERVAL_S: int = 5
     SITE_CHECKOUT_WEBHOOK_IP_PER_MINUTE: int = 120
-    # Where Paystack sends the buyer after paying. `{host}` is the site host the checkout was made on
-    # (a platform subdomain or a custom domain), which the renderer serves at `/_luran/checkout/return`.
+    # Where Paystack sends the buyer after paying. `{host}` is the secure host the checkout was made on
+    # (`app/site_builder/secure_hosts.py`), which the renderer serves at `/_luran/checkout/return`.
     SITE_CHECKOUT_CALLBACK_TEMPLATE: str = "https://{host}/_luran/checkout/return"
     # Paystack insists on an email. A buyer who gave none gets `<reference>@<this domain>` when it is
     # set (a mailbox the platform controls); left empty, an email is required at checkout.

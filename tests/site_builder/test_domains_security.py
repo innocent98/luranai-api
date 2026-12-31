@@ -26,6 +26,7 @@ from app.db.models.tenant import Tenant, TenantStatus
 from app.site_builder import dns_check, domains, takedown
 from app.site_builder.dns_check import FakeZone
 from app.site_builder.errors import SiteError
+from app.site_builder.tls_probe import TlsResult
 from tests.entitlements.helpers import make_tenant
 from tests.site_builder.conftest import URL, create_site, new_tenant
 from tests.site_builder.domain_helpers import (  # noqa: F401  (fixtures)
@@ -630,7 +631,7 @@ def test_certificates_lists_only_routed_and_serving_names_in_order(
     routed = claim("shop.mamakitchen.ng")  # pending_tls
     publish_proof(zone, routed)
     point_at_us(zone, routed)
-    zone.cname_records["secure.mamakitchen.ng"] = [TARGET]  # not listed until stage 2
+    zone.cname_records["secure.mamakitchen.ng"] = [TARGET]  # www is not checked again: not yet seen
     check(pg_client, headers, site["id"], routed["id"])
     claim("claimed.mamakitchen.ng")  # pending_dns
     proven = claim("proven.mamakitchen.ng")  # verified
@@ -757,6 +758,210 @@ def test_certificates_is_never_a_short_or_empty_200_when_a_lookup_fails(
     client = TestClient(pg_client.app, raise_server_exceptions=False)
     r = client.get(CERTIFICATES, headers=_bearer())
     assert r.status_code == 500 and "hostnames" not in r.text
+
+
+# --- the secure. name: its certificate and its check ----------------------------------------------------
+
+WWW, SECURE = "www.mamakitchen.ng", "secure.mamakitchen.ng"
+
+
+def _secured(client, headers, zone, probe, site_id, *, tls=TLS_OK):
+    """`www.` active with the `secure.` record published and seen; `tls` is what the edge answers."""
+    domain = make_active(client, headers, zone, probe, site_id, WWW)
+    zone.cname_records[SECURE] = [TARGET]
+    probe.results[SECURE] = tls
+    check(client, headers, site_id, domain["id"])
+    return domain
+
+
+def _due_in(row) -> timedelta:
+    due = row.next_check_at
+    return (due if due.tzinfo else due.replace(tzinfo=UTC)) - datetime.now(UTC)
+
+
+def _about(value: timedelta, expected: timedelta) -> bool:
+    return abs(value - expected) < timedelta(minutes=1)
+
+
+def test_the_secure_name_is_listed_only_once_its_record_is_seen(
+    pg_client, db_session, zone, probe, owner
+):
+    _, _, headers = owner
+    site = create_site(pg_client, headers)
+    domain = make_active(pg_client, headers, zone, probe, site["id"], WWW)
+    assert _certificates(pg_client) == {"hostnames": [WWW]}
+    assert _ask(pg_client, SECURE, **_bearer()).status_code == 403
+    zone.cname_records[SECURE] = [TARGET]
+    check(pg_client, headers, site["id"], domain["id"])
+    assert _certificates(pg_client) == {"hostnames": [SECURE, WWW]}
+    assert _ask(pg_client, SECURE, **_bearer()).status_code == 200
+    del zone.cname_records[SECURE]
+    check(pg_client, headers, site["id"], domain["id"])
+    assert _certificates(pg_client) == {"hostnames": [WWW]}
+
+
+def test_a_domain_not_yet_active_has_no_certificate_for_its_secure_name(
+    pg_client, db_session, zone, probe, owner
+):
+    _, _, headers = owner
+    site = create_site(pg_client, headers)
+    domain = add_domain(pg_client, headers, site["id"], WWW)
+    publish_proof(zone, domain)
+    point_at_us(zone, domain)
+    zone.cname_records[SECURE] = [TARGET]
+    check(pg_client, headers, site["id"], domain["id"])
+    assert _row(db_session, domain["id"]).status == DomainStatus.PENDING_TLS
+    assert _certificates(pg_client) == {"hostnames": [WWW]}
+    assert not domains.may_issue_certificate(db_session, SECURE)
+    assert SECURE not in probe.calls
+
+
+def test_the_secure_name_stops_with_the_site_and_the_account(pg_client, db_session, zone, probe):
+    tenant, _, headers, site = published_site(pg_client, db_session)
+    _secured(pg_client, headers, zone, probe, site["id"])
+    assert _certificates(pg_client) == {"hostnames": [SECURE, WWW]}
+    takedown.suspend(
+        db_session, site["id"], reason="phishing report", admin_id=uuid4(), admin_email="a@x.test"
+    )
+    assert _certificates(pg_client) == {"hostnames": []}
+    assert not domains.may_issue_certificate(db_session, SECURE)
+    takedown.unsuspend(
+        db_session, site["id"], reason="resolved", admin_id=uuid4(), admin_email="a@x.test"
+    )
+    db_session.get(Tenant, tenant.id).status = TenantStatus.SUSPENDED
+    db_session.commit()
+    assert _certificates(pg_client) == {"hostnames": []}
+
+
+def test_a_served_secure_name_is_kept_when_the_plan_is_lost(
+    pg_client, db_session, zone, probe, owner
+):
+    tenant, _, headers = owner
+    site = create_site(pg_client, headers)
+    _secured(pg_client, headers, zone, probe, site["id"])
+    _lose_the_plan(db_session, tenant)
+    assert _certificates(pg_client) == {"hostnames": [SECURE, WWW]}
+
+
+def test_a_secure_name_shared_by_two_sites_follows_the_bare_domains_site(db_session):
+    """The certificate answers for the shop the name resolves to, not for whichever row is kindest."""
+    rows = {}
+    for name, status in (("mamakitchen.ng", SiteStatus.SUSPENDED), (WWW, SiteStatus.PUBLISHED)):
+        tenant = make_tenant(db_session, "professional")
+        site = Site(tenant_id=tenant.id, name="S", slug=f"s-{uuid4().hex[:8]}", status=status)
+        db_session.add(site)
+        db_session.flush()
+        rows[name] = SiteDomain(
+            site_id=site.id,
+            tenant_id=tenant.id,
+            hostname=name,
+            kind=DomainKind.CUSTOM,
+            status=DomainStatus.ACTIVE,
+            dns_report={"secure": "ok"},
+        )
+        db_session.add(rows[name])
+    db_session.commit()
+    assert not domains.may_issue_certificate(db_session, SECURE)
+    assert domains.certificate_hostnames(db_session) == [WWW]
+
+
+def test_the_secure_certificate_is_probed_and_recorded(pg_client, db_session, zone, probe, owner):
+    _, _, headers = owner
+    site = create_site(pg_client, headers)
+    domain = _secured(pg_client, headers, zone, probe, site["id"])
+    row = _row(db_session, domain["id"])
+    assert row.dns_report["secure"] == "ok" and row.dns_report["secure_tls"] == "ok"
+    assert probe.calls.count(SECURE) == 1
+    assert _about(_due_in(row), timedelta(hours=24))
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        TlsResult(False, "handshake_failed"),
+        TlsResult(False, "certificate_not_valid_for_host"),
+        TlsResult(None, "edge_unreachable"),
+    ],
+)
+def test_until_the_secure_certificate_is_served_the_next_check_is_in_five_minutes(
+    pg_client, db_session, zone, probe, owner, answer
+):
+    _, _, headers = owner
+    site = create_site(pg_client, headers)
+    domain = _secured(pg_client, headers, zone, probe, site["id"], tls=answer)
+    row = _row(db_session, domain["id"])
+    assert row.status == DomainStatus.ACTIVE and row.dns_report["secure_tls"] != "ok"
+    assert _about(_due_in(row), timedelta(minutes=5))
+    assert _certificates(pg_client) == {"hostnames": [SECURE, WWW]}  # the edge must try for it
+    probe.results[SECURE] = TLS_OK
+    counts = domains.sweep(db_session, now=datetime.now(UTC) + timedelta(minutes=6))
+    assert counts["checked"] == 1
+    row = _row(db_session, domain["id"])
+    assert row.dns_report["secure_tls"] == "ok"
+    assert _due_in(row) > timedelta(hours=23)
+
+
+def test_a_missing_secure_record_is_not_probed_and_not_hurried(
+    pg_client, db_session, zone, probe, owner
+):
+    _, _, headers = owner
+    site = create_site(pg_client, headers)
+    domain = make_active(pg_client, headers, zone, probe, site["id"], WWW)
+    row = _row(db_session, domain["id"])
+    assert row.dns_report["secure"] == "missing" and "secure_tls" not in row.dns_report
+    assert SECURE not in probe.calls
+    assert _about(_due_in(row), timedelta(hours=24))
+
+
+def test_removing_the_record_forgets_the_certificate_answer(
+    pg_client, db_session, zone, probe, owner
+):
+    _, _, headers = owner
+    site = create_site(pg_client, headers)
+    domain = _secured(pg_client, headers, zone, probe, site["id"])
+    del zone.cname_records[SECURE]
+    check(pg_client, headers, site["id"], domain["id"])
+    assert "secure_tls" not in _row(db_session, domain["id"]).dns_report
+
+
+def test_a_dns_outage_does_not_take_the_secure_certificate_away(
+    pg_client, db_session, zone, probe, owner
+):
+    """The edge DELETES the certificate of a name the list stops naming: a lookup that failed is not
+    evidence that the record is gone."""
+    _, _, headers = owner
+    site = create_site(pg_client, headers)
+    domain = _secured(pg_client, headers, zone, probe, site["id"])
+    zone.down = True
+    check(pg_client, headers, site["id"], domain["id"])
+    row = _row(db_session, domain["id"])
+    assert row.dns_report["secure"] == "ok" and row.dns_report["secure_tls"] == "ok"
+    assert _certificates(pg_client) == {"hostnames": [SECURE, WWW]}
+
+
+def test_a_hanging_secure_probe_costs_neither_the_check_nor_the_record(
+    pg_client, db_session, zone, probe, owner, monkeypatch
+):
+    _, _, headers = owner
+    site = create_site(pg_client, headers)
+    released = threading.Event()
+    answer = probe.probe
+
+    def slow(host):
+        if host == SECURE:
+            released.wait(10)  # far past the check budget
+        return answer(host)
+
+    monkeypatch.setattr(probe, "probe", slow)
+    monkeypatch.setattr(settings, "SITE_DOMAIN_CHECK_BUDGET_S", 0.5)
+    try:
+        domain = _secured(pg_client, headers, zone, probe, site["id"])
+    finally:
+        released.set()
+    row = _row(db_session, domain["id"])
+    assert row.status == DomainStatus.ACTIVE and row.check_failures == 0
+    assert row.dns_report["secure"] == "ok" and row.dns_report.get("secure_tls") != "ok"
+    assert _about(_due_in(row), timedelta(minutes=5))
 
 
 # --- the periodic sweep ---------------------------------------------------------------------------------

@@ -72,6 +72,10 @@ def host_of(site: dict) -> str:
     return f"{site['slug']}.{BASE}"
 
 
+def secure_host_of(site: dict) -> str:
+    return f"{site['slug']}--secure.{BASE}"
+
+
 def by_host(client, host, key=KEY, **headers):
     return client.get(
         "/api/v1/public/sites/by-host", params={"host": host}, headers=renderer(key, **headers)

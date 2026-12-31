@@ -39,6 +39,7 @@ from tests.site_builder.public_helpers import (  # noqa: F401  (autouse fixture 
     host_of,
     public_api_settings,
     published_site,
+    secure_host_of,
 )
 
 WEBHOOK = "/api/v1/public/site-checkout/webhook"
@@ -856,7 +857,7 @@ def test_a_new_order_records_the_key_and_a_first_check_time(pg_client, db_sessio
 
     tenant, site, host = shop
     rice = make_offering(db_session, tenant)
-    post_checkout(pg_client, host, checkout_body((rice, 1)))
+    post_checkout(pg_client, secure_host_of(site), checkout_body((rice, 1)))
     order = db_session.query(SiteOrder).filter_by(tenant_id=tenant.id).one()
     assert order.key_fingerprint == payments.key_fingerprint(SECRET)
     assert order.next_check_at is not None and order.visitor_hash

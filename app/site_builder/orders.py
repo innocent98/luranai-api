@@ -61,6 +61,7 @@ from app.site_builder.collections import (
 from app.site_builder.errors import SiteError
 from app.site_builder.payments import MINOR_PER_MAJOR, PaystackError
 from app.site_builder.public_errors import PublicApiError
+from app.site_builder.secure_hosts import checkout_host
 
 MAX_LINES = 40
 MAX_QTY = 50
@@ -490,7 +491,8 @@ def create_checkout(
 
 
 def checkout_config(db: Session, site: Site) -> dict[str, Any]:
-    """What the renderer needs to decide whether to show a cart: `{enabled, currency, mode_ok}`.
+    """What the renderer needs to decide whether to show a cart:
+    `{enabled, currency, mode_ok, checkout_url}`.
 
     `enabled` = the tenant saved Paystack keys AND those keys may take payments here (live keys, or not
     production) AND the shop's currency is one checkout can charge. Nothing about the keys is returned,
@@ -503,7 +505,13 @@ def checkout_config(db: Session, site: Site) -> dict[str, Any]:
     currency = catalogue_currency(db, site.tenant_id) if usable else None
     if currency is not None and currency not in payments.SUPPORTED_CURRENCIES:
         usable, currency = False, None
-    return {"enabled": usable, "currency": currency, "mode_ok": usable}
+    host = checkout_host(db, site) if usable else None
+    return {
+        "enabled": usable,
+        "currency": currency,
+        "mode_ok": usable,
+        "checkout_url": f"https://{host}/_luran/checkout" if host else None,
+    }
 
 
 # --- verifying a payment -------------------------------------------------------------------------------
