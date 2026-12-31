@@ -2078,3 +2078,108 @@ def test_a_look_by_the_sweep_starts_the_check_cooldown(db_session, aged_claim, m
     with pytest.raises(SiteError) as refused:
         domains.DomainService(db_session).check(*aged_claim.ids, domains.Actor("system"))
     assert refused.value.code == "check_too_soon"
+
+
+# --- the securing wait is paced from the routing record, however late it was added --------------------
+
+
+@pytest.mark.parametrize(
+    "routed, wait",
+    [(timedelta(minutes=29), SOON), (timedelta(minutes=30), MINUTES[5])],
+)
+def test_the_certificate_wait_ages_from_when_the_name_was_routed(routed, wait):
+    report = {"routed_at": (datetime.now(UTC) - routed).isoformat()}
+    old = {"created": timedelta(days=9), "verified": timedelta(days=8)}
+    assert _wait(DomainStatus.PENDING_TLS, report=report, **old) == wait
+
+
+def test_only_the_certificate_wait_is_paced_from_the_routing_record():
+    report = {"routed_at": datetime.now(UTC).isoformat()}
+    old = {"created": timedelta(days=9), "verified": timedelta(days=8)}
+    assert _wait(DomainStatus.VERIFIED, report=report, **old) == MINUTES[5]
+    assert _wait(DomainStatus.PENDING_DNS, report=report, **old) == MINUTES[30]
+
+
+def test_a_routing_record_added_late_is_still_followed_every_minute(
+    pg_client, db_session, zone, probe, owner
+):
+    tenant, _, headers = owner
+    site = create_site(pg_client, headers)
+    d = add_domain(pg_client, headers, site["id"], "www.mamakitchen.ng")
+    publish_proof(zone, d)
+    out = check(pg_client, headers, site["id"], d["id"])
+    assert out["status"] == "verified" and out["routed_at"] is None
+    _age(db_session, d["id"], created=timedelta(days=2), verified=timedelta(days=2))
+
+    point_at_us(zone, d)  # the certificate is not there yet
+    routed = datetime.now(UTC)
+    assert domains.sweep(db_session, now=routed + timedelta(minutes=6))["checked"] == 1
+    row = _row(db_session, d["id"])
+    assert row.status == DomainStatus.PENDING_TLS
+    assert datetime.fromisoformat(row.dns_report["routed_at"]) == routed + timedelta(minutes=6)
+    assert _aware_utc(row.next_check_at) == routed + timedelta(minutes=6) + SOON
+
+    later = routed + timedelta(minutes=7)
+    domains.sweep(db_session, now=later)  # still waiting: the moment is not moved
+    row = _row(db_session, d["id"])
+    assert datetime.fromisoformat(row.dns_report["routed_at"]) == routed + timedelta(minutes=6)
+    assert _aware_utc(row.next_check_at) == later + SOON
+    assert domains.view(row)["routed_at"] == row.dns_report["routed_at"]
+
+    probe.results[d["hostname"]] = TLS_OK
+    served = domains.DomainService(db_session).check(
+        tenant.id,
+        site["id"],
+        d["id"],
+        domains.Actor("system"),
+        now=later + timedelta(minutes=1),
+        enforce_cooldown=False,
+    )
+    assert served.status == DomainStatus.ACTIVE
+    assert datetime.fromisoformat(domains.view(served)["routed_at"]) == routed + timedelta(
+        minutes=6
+    )
+
+
+def test_the_routing_moment_is_forgotten_with_the_binding_and_recorded_afresh(
+    pg_client, db_session, zone, probe, owner
+):
+    _, _, headers = owner
+    site = create_site(pg_client, headers)
+    d = make_active(pg_client, headers, zone, probe, site["id"], "www.mamakitchen.ng")
+    first = d["routed_at"]  # straight to active in one check: recorded on the way
+    assert first is not None
+    row = _row(db_session, d["id"])
+    row.proof_lost_at = datetime.now(UTC) - timedelta(days=30)
+    db_session.commit()
+    zone.txt_records.clear()
+    out = check(pg_client, headers, site["id"], d["id"])
+    assert out["status"] == "failed" and out["routed_at"] is None
+    assert "routed_at" not in _row(db_session, d["id"]).dns_report
+
+    publish_proof(zone, d)
+    probe.results.clear()
+    out = check(pg_client, headers, site["id"], d["id"])
+    assert out["status"] == "pending_tls"
+    assert datetime.fromisoformat(out["routed_at"]) > datetime.fromisoformat(first)
+
+
+@pytest.mark.parametrize(
+    "status, shown",
+    [
+        (DomainStatus.PENDING_DNS, False),
+        (DomainStatus.VERIFIED, False),
+        (DomainStatus.PENDING_TLS, True),
+        (DomainStatus.ACTIVE, True),
+        (DomainStatus.FAILED, False),
+    ],
+)
+def test_routed_at_is_shown_only_while_it_means_something(status, shown):
+    moment = "2026-12-31T12:00:00+00:00"
+    row = SiteDomain(
+        hostname="www.mamakitchen.ng",
+        status=status,
+        is_apex=False,
+        dns_report={"routed_at": moment},
+    )
+    assert domains.view(row)["routed_at"] == (moment if shown else None)

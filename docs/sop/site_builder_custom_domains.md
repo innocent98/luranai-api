@@ -180,7 +180,8 @@ minutes after its certificate was installed.
 | `status` | Age | Due again after |
 |---|---|---|
 | `pending_dns` | from `created_at`: < 30 min / < 2 h / < 24 h / older | 50 s / 5 min / 10 min / 30 min |
-| `verified`, `pending_tls` | from `verified_at` (else `created_at`): < 30 min / older | 50 s / 5 min |
+| `verified` | from `verified_at` (else `created_at`): < 30 min / older | 50 s / 5 min |
+| `pending_tls` | from `dns_report.routed_at` (else `verified_at`, else `created_at`): < 30 min / older | 50 s / 5 min |
 | `active` | any | unchanged: 24 h, 1 h or 5 min for the `secure.` name |
 
 | Decision | Why / rejected alternative |
@@ -188,25 +189,27 @@ minutes after its certificate was installed.
 | "Every minute" is 50 s | a full 60 s would miss the next tick over a little jitter and become 2 minutes |
 | The failure back-off (doubling, at most a day) applies on top of the age interval | a broken row still backs away; a young one starts from 100 s instead of an hour |
 | The sweep starts no new row after 40 s (`SWEEP_BUDGET_S`); the check is before anything is written to the row | runs a minute apart must not pile up on the worker slots that website builds need. Rows not reached stay due, oldest first |
+| The move into `pending_tls` records `dns_report.routed_at`; it is dropped when the row leaves the bound states and set afresh by a later move | counting from `verified_at` left a routing record added more than 30 minutes after the proof on the 5 minute step, so "no site at this address" could still last about 5 minutes. A column was rejected: no migration needed |
 | `SWEEP_INTERVALS` stays: the swept statuses and the slowest interval of each; `CLAIM_PACE` holds the faster steps | no new setting or migration |
 
 **What's involved.** `app/site_builder/domains.py` (`_interval`, `_next_check`, `CLAIM_PACE`, `sweep`),
-`app/workers/site_builder.py` (the cron). No migration, setting, response shape, permission, plan, certificate, hold
-or rate-limit change.
+`app/workers/site_builder.py` (the cron). Domain objects gain `routed_at` (`view`; `null` unless `pending_tls` or
+`active`) for the dashboard; there is no response schema class to change. No migration, setting, permission, plan,
+certificate, hold or rate-limit change.
 
 **Behaviour to know.**
 
 * The sweep stamps `last_checked_at`, which "Check now" also reads for its cooldown
   (`SITE_DOMAIN_CHECK_COOLDOWN_S`, 10 s). For a new claim, looked at about once a minute, a press can now often answer
-  429 `check_too_soon`. The cooldown logic was left as it was.
+  429 `check_too_soon`. The cooldown logic was deliberately left as it is.
 * With a run every minute, the 5 minute `secure.` rechecks now happen after about 5 minutes; they used to wait for the
   next 10-minute run.
-* A claim whose routing record is added more than 30 minutes after its proof is due every 5 minutes, so "no site at
-  this address" can still last up to about 5 minutes.
+* A name still without a certificate 30 minutes after it was routed is due every 5 minutes. A claim already in
+  `pending_tls` at deploy time has no `routed_at` and is paced from `verified_at`.
 
 **Verification.** Tests only (`tests/site_builder/test_domains_security.py`): each age step, back-off, active
 unchanged, every place that sets the next look, the 40 s limit leaving rows untouched, the cron, the cooldown after a
-sweep. The domain test files pass on a scratch Postgres and Redis. Not run live or on staging.
+sweep, `routed_at` (recorded, kept, dropped, recorded afresh, shown). The domain test files pass on a scratch Postgres and Redis. Not run live or on staging.
 
 **Operate / roll back.** Nothing to set: deploy the API and the site-builder worker. Roll back by reverting; no data
 changes. If lookups are slow and rows fall behind, they are delayed, not lost.

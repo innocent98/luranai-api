@@ -202,6 +202,12 @@ def view(row: SiteDomain) -> dict:
             else None
         ),
         "verified_at": _iso(row.verified_at),
+        # when the name was found routed to us: what the wait for a certificate is counted from
+        "routed_at": (
+            report.get("routed_at")
+            if row.status in (DomainStatus.PENDING_TLS, DomainStatus.ACTIVE)
+            else None
+        ),
         "active_at": _iso(row.active_at),
         "last_checked_at": _iso(row.last_checked_at),
         "check_count": row.check_count,
@@ -348,10 +354,13 @@ def _interval(row: SiteDomain, now: datetime) -> timedelta | None:
             return SECURE_RECHECK
     if row.status not in CLAIM_PACE:
         return slowest
-    # An unproven claim ages from when it was added, a proven one from when the proof was found.
+    # An unproven claim ages from when it was added, a proven one from when the proof was found, and
+    # the wait for a certificate from when the name was routed to us (however late that was).
     since = row.created_at
     if row.status != DomainStatus.PENDING_DNS:
         since = row.verified_at or since
+    if row.status == DomainStatus.PENDING_TLS and report and report.get("routed_at"):
+        since = datetime.fromisoformat(report["routed_at"])
     age = now - _aware(since)
     return next((every for under, every in CLAIM_PACE[row.status] if age < under), slowest)
 
@@ -598,9 +607,11 @@ class DomainService:
             report["cname"], report["addresses"] = observation.cname, observation.addresses
             if allow_forward and routing == "ok" and row.status == DomainStatus.VERIFIED:
                 row.status, row.tls_status = DomainStatus.PENDING_TLS, "pending"
+                report["routed_at"] = now.isoformat()
             # an ACTIVE domain whose routing record vanished is only reported: nothing reaches us
             # through it, and flipping a live site off over one failed lookup would be worse.
-        else:  # no longer bound: what we knew about its `secure.` name must not outlive that
+        else:  # no longer bound: what we knew about its routing and `secure.` name must not stay
+            report.pop("routed_at", None)
             report.pop("secure", None)
             report.pop("secure_tls", None)
             report.pop("secure_missed_at", None)
