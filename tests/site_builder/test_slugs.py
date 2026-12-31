@@ -174,6 +174,23 @@ def test_a_refused_secure_address_comes_with_others_that_work(db_session, wanted
     assert offered and all(slugs.validate_slug(s) is None for s in offered), offered
 
 
+@pytest.mark.parametrize(
+    "wanted,first",
+    [
+        ("secure-paypal", "securesite"),
+        ("secure-firs-lodge", "securelodge"),
+        # no one word is the problem, but joined it reads as the brand ("securekuda")
+        ("secure-kuda", "securesite"),
+        ("secure-whatsapp", "securesite"),
+    ],
+)
+def test_the_brand_word_is_dropped_before_the_secure_hyphen(db_session, wanted, first):
+    """Joining first would glue "secure" to the brand and hide the word to drop."""
+    offered = slugs.suggestions(db_session, wanted)
+    assert len(offered) == 3 and offered[0] == first, offered
+    assert all(slugs.validate_slug(s) is None for s in offered), offered
+
+
 def test_a_site_for_a_business_called_secure_can_be_created(pg_client, db_session):
     from tests.site_builder.conftest import create_site, new_tenant
 

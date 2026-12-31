@@ -45,6 +45,8 @@ class Answer:
 
     values: tuple[str, ...] = ()
     failed: bool = False
+    # one of A / AAAA did not answer, so `values` may be short
+    partial: bool = field(default=False, compare=False)
 
 
 class Resolver(Protocol):
@@ -125,7 +127,8 @@ class PublicResolver:
         v4, v6 = self._lookup(name, "A"), self._lookup(name, "AAAA")
         values = (*v4.values, *v6.values)
         # "none" from one family says nothing about the one that did not answer
-        return Answer(values, failed=not values and (v4.failed or v6.failed))
+        partial = v4.failed or v6.failed
+        return Answer(values, failed=not values and partial, partial=partial)
 
 
 @dataclass
@@ -207,7 +210,8 @@ def routing_status(host: str, resolver: Resolver | None = None) -> tuple[str, di
     Routed when its CNAME chain reaches `SITE_DOMAIN_CNAME_TARGET`, or when every address it resolves
     to is one of our edge addresses (the apex case: A/AAAA records or an ALIAS flattened by the DNS
     host). An address outside that set, even next to ours, is a mismatch: records for another server
-    would send part of the traffic (and a certificate challenge) elsewhere.
+    would send part of the traffic (and a certificate challenge) elsewhere. When the lookup of our own
+    target did not fully answer, that set may be short, so an address outside it is `unknown`.
     """
     resolver = resolver or get_resolver()
     target = target_host()
@@ -224,14 +228,15 @@ def routing_status(host: str, resolver: Resolver | None = None) -> tuple[str, di
         if name == target:
             return "ok", seen
     allowed = edge_ips()
+    short = False
     if target:
         targets = resolver.addresses(target)
-        if not targets.failed:
-            allowed |= set(targets.values)
+        short = targets.failed or targets.partial
+        allowed |= set(targets.values)
     result = resolver.addresses(host)
     if result.failed:
         return "unknown", seen
     seen["addresses"] = list(result.values)[:10]
     if result.values and allowed and set(result.values) <= allowed:
         return "ok", seen
-    return "missing", seen
+    return ("unknown" if result.values and short else "missing"), seen

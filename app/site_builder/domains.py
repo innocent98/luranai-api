@@ -62,7 +62,8 @@ from app.site_builder.errors import SiteError
 from app.site_builder.hosts import hold_blocks
 
 TOKEN_BYTES = 24  # 32 URL-safe characters
-# How soon to look again while the `secure.` record is there without a certificate.
+# How soon to look again while the `secure.` record is there without a certificate. Also how long after
+# a "no record" answer for a serving `secure.` name a second one must come before it is believed.
 SECURE_TLS_RECHECK = timedelta(minutes=5)
 # How often a `secure.` name that serves is looked at again: carts are sent to it, so a deleted record
 # must not go unnoticed for the day an active domain otherwise waits.
@@ -579,7 +580,7 @@ class DomainService:
         if row.status in (DomainStatus.VERIFIED, DomainStatus.PENDING_TLS, DomainStatus.ACTIVE):
             routing = observation.routing or "unknown"
             report["routing"] = routing
-            _note_secure(report, observation)
+            _note_secure(report, observation, now)
             report["cname"], report["addresses"] = observation.cname, observation.addresses
             if allow_forward and routing == "ok" and row.status == DomainStatus.VERIFIED:
                 row.status, row.tls_status = DomainStatus.PENDING_TLS, "pending"
@@ -588,6 +589,7 @@ class DomainService:
         else:  # no longer bound: what we knew about its `secure.` name must not outlive that
             report.pop("secure", None)
             report.pop("secure_tls", None)
+            report.pop("secure_missed_at", None)
 
         if allow_forward and row.status == DomainStatus.PENDING_TLS:
             result = observation.tls
@@ -609,10 +611,14 @@ class DomainService:
         if (
             row.status == DomainStatus.ACTIVE
             and report.get("secure") == "ok"
-            and report.get("secure_tls") != "ok"
             and not row.check_failures
         ):
-            row.next_check_at = now + SECURE_TLS_RECHECK
+            missed = report.get("secure_missed_at")
+            if missed:  # the second look, at its own time even if someone pressed "check" since
+                due = datetime.fromisoformat(missed) + SECURE_TLS_RECHECK
+                row.next_check_at = due if due > now else now + SECURE_TLS_RECHECK
+            elif report.get("secure_tls") != "ok":
+                row.next_check_at = now + SECURE_TLS_RECHECK
         self.db.flush()
         after = row.status
         if before == DomainStatus.ACTIVE and after != DomainStatus.ACTIVE:
@@ -812,11 +818,20 @@ class DomainService:
         revalidate.site_changed(self.db, row.site_id, hosts=(row.hostname,))
 
 
-def _note_secure(report: dict, observation: Observation) -> None:
-    """Record what was seen of the `secure.` name. An answer we could not get never replaces an "ok":
-    the edge DELETES the certificate of a name the list stops naming, and a DNS outage is no proof.
+def _note_secure(report: dict, observation: Observation, now: datetime) -> None:
+    """Record what was seen of the `secure.` name. The edge DELETES the certificate of a name the list
+    stops naming, so for a name whose certificate is "ok": an answer we could not get changes nothing,
+    and "no record" counts only when seen again `SECURE_TLS_RECHECK` later (a DNS host move can leave
+    a short gap). `secure_missed_at` is when the first such answer came.
     """
     seen = observation.secure or "unknown"
+    if seen == "ok":
+        report.pop("secure_missed_at", None)
+    elif seen == "missing" and report.get("secure") == "ok" and report.get("secure_tls") == "ok":
+        first = datetime.fromisoformat(report.setdefault("secure_missed_at", now.isoformat()))
+        if now - first < SECURE_TLS_RECHECK:
+            return
+        del report["secure_missed_at"]
     if seen != "unknown" or report.get("secure") != "ok":
         report["secure"] = seen
     if report["secure"] != "ok":

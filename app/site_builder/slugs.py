@@ -282,7 +282,10 @@ def suggestions(
     site_id: UUID | None = None,
 ) -> list[str]:
     """Free, valid alternatives to a taken or reserved slug."""
-    base = _join_secure(slugify(base))
+    base = slugify(base)
+    secure_prefixed = base.startswith("secure-")
+    if not brand_words(base):  # joined first, "securepaypal" would hide the word to drop
+        base = _join_secure(base)
     if validate_slug(base) == "reserved":
         words = brand_words(base)
         # Drop the offending word ("the-firs-lodge" -> "the-lodge"); a system word gets "-site".
@@ -290,6 +293,8 @@ def suggestions(
         if words and len(stripped) >= MIN_LEN:
             base = stripped
         base = _usable_base(base)  # what is left may still be a system word ("secure")
+        if secure_prefixed and brand_words(base):  # "secure-kuda" joined reads as the brand
+            base = "securesite"
     out: list[str] = []
     for cand in _candidates(base):
         if (

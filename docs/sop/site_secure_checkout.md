@@ -23,9 +23,10 @@ A site's public pages run code the owner or the AI wrote. Any of it could read t
 | `checkout_url` uses `secure.<domain>` only once its record **and** certificate are seen | carts never go to a name that would show a browser error |
 | The page sends `expected_total_minor` / `expected_currency`; a difference is 409 `price_changed` | nobody is sent to pay a total they were not shown. Compared only, never used to price |
 | `www.<rest>` gets no `secure.<rest>` when another tenant has or holds `<rest>` | the `secure.` record lives in the bare domain's zone |
-| `secure`, `secure-*`, `*-secure` slugs and `--secure` domains are refused | they read as a checkout host |
+| `secure`, `secure-*`, `*-secure` slugs and `--secure` domains are refused; `secure-<brand>` is still offered other addresses | they read as a checkout host |
 | A renamed site's old `--secure` host keeps resolving | a buyer paying during a rename still sees the order |
 | While the record is there without a certificate: recheck every 5 minutes; serving: hourly | carts are sent there, so a deleted record must be noticed |
+| A serving `secure.` name is dropped only after "no record" twice, at least 5 minutes apart (`dns_report.secure_missed_at`; the sweep runs every 10 minutes). If our own target cannot be fully looked up, an address record is `unknown`, not `missing` | the edge deletes a delisted certificate; a DNS host move or a resolver fault is not proof |
 
 Rejected: a separate Luran checkout domain for every shop (the shop's own name matters to buyers); reusing tenant theme
 CSS on the secure pages (that CSS is the thing being kept out).

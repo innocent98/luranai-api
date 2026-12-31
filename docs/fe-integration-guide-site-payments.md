@@ -331,7 +331,7 @@ The domain object is unchanged in shape (`docs/fe-integration-guide-site-domains
 | record published, certificate not yet served | `ok` | platform secure host | **yes** | `34`, `35`, `36` |
 | certificate served | `ok` (reading looks the same) | `https://secure.<domain>/_luran/checkout` | yes | `38`, `39` |
 | a DNS outage during a check | stays `ok` | unchanged (from the code) | unchanged (from the code) | `50` |
-| owner deleted the record | `missing` | platform secure host again | no | `51`, `52`, `53` |
+| owner deleted the record | first check: stays `ok`; a second at least 5 minutes later: `missing` | unchanged, then platform secure host again | yes, then no | `51`, `52`, `53` show the end state (captured before the two-check rule; the delay is from tests only) |
 
 The certificate list (`GET /api/v1/internal/site-domains/certificates`, called by the server's certificate script, never by the FE) now carries the `secure.` names (`36`):
 ```json

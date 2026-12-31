@@ -911,9 +911,17 @@ def test_a_deleted_secure_record_is_noticed_within_the_hour(
     del zone.cname_records[SECURE]
     counts = domains.sweep(db_session, now=datetime.now(UTC) + timedelta(minutes=61))
     assert counts["checked"] == 1
+    # one "no record" answer is not believed yet: the certificate stays, and we look again soon
+    row = _row(db_session, domain["id"])
+    assert row.dns_report["secure"] == "ok" and row.dns_report["secure_tls"] == "ok"
+    assert _certificates(pg_client) == {"hostnames": [SECURE, WWW]}
+    assert _about(_due_in(row), timedelta(minutes=66))  # five minutes after that sweep
+    domains.sweep(db_session, now=datetime.now(UTC) + timedelta(minutes=67))
     row = _row(db_session, domain["id"])
     assert row.dns_report["secure"] == "missing" and "secure_tls" not in row.dns_report
-    assert _about(_due_in(row), timedelta(hours=24, minutes=61))  # a day after that sweep
+    assert "secure_missed_at" not in row.dns_report
+    assert _certificates(pg_client) == {"hostnames": [WWW]}
+    assert _about(_due_in(row), timedelta(hours=24, minutes=67))  # a day after that sweep
 
 
 def test_a_ready_secure_name_whose_check_breaks_backs_off_from_an_hour(
@@ -954,7 +962,121 @@ def test_removing_the_record_forgets_the_certificate_answer(
     domain = _secured(pg_client, headers, zone, probe, site["id"])
     del zone.cname_records[SECURE]
     check(pg_client, headers, site["id"], domain["id"])
+    domains.sweep(db_session, now=datetime.now(UTC) + timedelta(minutes=6))
     assert "secure_tls" not in _row(db_session, domain["id"]).dns_report
+
+
+def test_pressing_check_twice_does_not_count_as_two_misses(
+    pg_client, db_session, zone, probe, owner
+):
+    """An owner moving DNS presses the button again and again: the second look must be later."""
+    _, _, headers = owner
+    site = create_site(pg_client, headers)
+    domain = _secured(pg_client, headers, zone, probe, site["id"])
+    del zone.cname_records[SECURE]
+    check(pg_client, headers, site["id"], domain["id"])
+    first = _row(db_session, domain["id"]).dns_report["secure_missed_at"]
+    check(pg_client, headers, site["id"], domain["id"])
+    row = _row(db_session, domain["id"])
+    assert row.dns_report["secure"] == "ok" and row.dns_report["secure_tls"] == "ok"
+    assert row.dns_report["secure_missed_at"] == first
+    assert _about(_due_in(row), timedelta(minutes=5))
+
+
+def test_a_good_answer_forgets_the_earlier_miss(pg_client, db_session, zone, probe, owner):
+    _, _, headers = owner
+    site = create_site(pg_client, headers)
+    domain = _secured(pg_client, headers, zone, probe, site["id"])
+    del zone.cname_records[SECURE]
+    check(pg_client, headers, site["id"], domain["id"])
+    assert "secure_missed_at" in _row(db_session, domain["id"]).dns_report
+    zone.cname_records[SECURE] = [TARGET]
+    check(pg_client, headers, site["id"], domain["id"])
+    row = _row(db_session, domain["id"])
+    assert "secure_missed_at" not in row.dns_report
+    assert _about(_due_in(row), timedelta(hours=1))
+    del zone.cname_records[SECURE]
+    domains.sweep(db_session, now=datetime.now(UTC) + timedelta(minutes=61))
+    assert _row(db_session, domain["id"]).dns_report["secure"] == "ok"  # a first miss again
+
+
+def test_unbinding_forgets_the_earlier_miss(pg_client, db_session, zone, probe, owner):
+    _, _, headers = owner
+    site = create_site(pg_client, headers)
+    domain = _secured(pg_client, headers, zone, probe, site["id"])
+    del zone.cname_records[SECURE]
+    check(pg_client, headers, site["id"], domain["id"])
+    row = _row(db_session, domain["id"])
+    assert "secure_missed_at" in row.dns_report
+    row.proof_lost_at = datetime.now(UTC) - timedelta(days=30)
+    db_session.commit()
+    zone.txt_records.clear()
+    check(pg_client, headers, site["id"], domain["id"])
+    row = _row(db_session, domain["id"])
+    assert row.status == DomainStatus.FAILED
+    assert not {"secure", "secure_tls", "secure_missed_at"} & set(row.dns_report)
+
+
+def test_a_secure_name_without_a_certificate_is_dropped_at_the_first_miss(
+    pg_client, db_session, zone, probe, owner
+):
+    _, _, headers = owner
+    site = create_site(pg_client, headers)
+    domain = _secured(
+        pg_client, headers, zone, probe, site["id"], tls=TlsResult(False, "handshake_failed")
+    )
+    del zone.cname_records[SECURE]
+    check(pg_client, headers, site["id"], domain["id"])
+    row = _row(db_session, domain["id"])
+    assert row.dns_report["secure"] == "missing" and "secure_missed_at" not in row.dns_report
+    assert _certificates(pg_client) == {"hostnames": [WWW]}
+
+
+# --- a `secure.` name pointed by address records while our own target cannot be looked up ---------------
+
+
+class _TargetTrouble(FakeZone):
+    """A zone where looking up OUR target fails, wholly or for one address family."""
+
+    def __init__(self, answer, **kwargs):
+        super().__init__(**kwargs)
+        self.answer = answer
+
+    def addresses(self, name):
+        return self.answer if name == TARGET else super().addresses(name)
+
+
+@pytest.mark.parametrize(
+    "target",
+    [
+        dns_check.Answer(failed=True),
+        dns_check.Answer((EDGE_IP,), partial=True),  # one family answered
+    ],
+)
+def test_an_address_we_cannot_compare_is_unknown_not_missing(target):
+    zone = _TargetTrouble(target, address_records={SECURE: ["203.0.113.99"]})
+    assert dns_check.routing_status(SECURE, zone)[0] == "unknown"
+    zone.address_records[SECURE] = [EDGE_IP]  # one of our configured addresses: no doubt
+    assert dns_check.routing_status(SECURE, zone)[0] == "ok"
+    del zone.address_records[SECURE]  # no record at all is a definite answer whatever our side says
+    assert dns_check.routing_status(SECURE, zone)[0] == "missing"
+
+
+def test_an_address_elsewhere_is_missing_when_the_target_lookup_is_whole():
+    zone = _TargetTrouble(dns_check.Answer((EDGE_IP,)), address_records={SECURE: ["203.0.113.99"]})
+    assert dns_check.routing_status(SECURE, zone)[0] == "missing"
+
+
+@pytest.mark.parametrize("broken", ["A", "AAAA"])
+def test_the_resolver_says_when_one_address_family_did_not_answer(monkeypatch, broken):
+    def lookup(self, name, rdtype):
+        if rdtype == broken:
+            return dns_check.Answer(failed=True)
+        return dns_check.Answer((EDGE_IP,))
+
+    monkeypatch.setattr(dns_check.PublicResolver, "_lookup", lookup)
+    answer = dns_check.PublicResolver().addresses(TARGET)
+    assert answer.values == (EDGE_IP,) and answer.partial and not answer.failed
 
 
 def test_a_dns_outage_does_not_take_the_secure_certificate_away(
