@@ -15,7 +15,8 @@ Safety properties (each has a test in tests/site_builder/test_domains*.py):
    control); a PROVEN name is held by one tenant at a time, enforced by the partial unique index
    `uq_site_domains_bound_hostname`, so two simultaneous proofs cannot both win.
 3. Only `active` serves (`hosts.resolve_host`); only `pending_tls` and `active` may be issued a
-   certificate (`ask`). A suspended site, a lapsed plan or a deactivated tenant stops both.
+   certificate (`ask`, and the list the edge keeps certificates for, `certificate_hostnames`). A
+   suspended site, a lapsed plan or a deactivated tenant stops both.
 4. The proof must stay in DNS. A domain whose TXT record has been missing for
    `SITE_DOMAIN_PROOF_GRACE_DAYS` stops being served (the owner may have lost the domain to someone
    whose DNS now points at us). A DNS outage never counts as "missing".
@@ -910,7 +911,9 @@ def _may_advance(db: Session, tenant_id: UUID) -> bool:
     return tenant_has(db, tenant_id, "custom_domain")
 
 
-# --- TLS "ask" ---------------------------------------------------------------------------------------
+# --- TLS certificates ---------------------------------------------------------------------------------
+
+CERTIFICATE_STATUSES = (DomainStatus.PENDING_TLS, DomainStatus.ACTIVE)
 
 
 def may_issue_certificate(db: Session, raw_host: str | None) -> bool:
@@ -927,7 +930,7 @@ def may_issue_certificate(db: Session, raw_host: str | None) -> bool:
     row = db.execute(
         select(SiteDomain).where(
             SiteDomain.hostname == host,
-            SiteDomain.status.in_((DomainStatus.PENDING_TLS, DomainStatus.ACTIVE)),
+            SiteDomain.status.in_(CERTIFICATE_STATUSES),
         )
     ).scalar_one_or_none()
     if row is None:
@@ -943,6 +946,16 @@ def may_issue_certificate(db: Session, raw_host: str | None) -> bool:
     if site.status == SiteStatus.PUBLISHED and lapse.stored_view(site).offline:
         return False
     return True
+
+
+def certificate_hostnames(db: Session) -> list[str]:
+    """Every name the edge may hold a certificate for, sorted: exactly those
+    `may_issue_certificate` allows. The edge DELETES the certificate of any name missing here, so
+    nothing is caught: an error fails the whole call instead of shortening the list."""
+    candidates = db.scalars(
+        select(SiteDomain.hostname).where(SiteDomain.status.in_(CERTIFICATE_STATUSES))
+    ).all()
+    return sorted({host for host in candidates if may_issue_certificate(db, host)})
 
 
 # --- the periodic sweep ------------------------------------------------------------------------------

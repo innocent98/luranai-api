@@ -1,12 +1,22 @@
-"""The edge's TLS "ask" question: may we obtain a certificate for this host? (`/api/v1/internal/site-domains/ask`)
+"""What the edge may get TLS certificates for (`/api/v1/internal/site-domains/...`).
+
+`GET /ask?domain=<host>` is the "ask" question: may we obtain a certificate for this host?
 
 Caddy's `on_demand_tls { ask <url> }` (and an nginx/OpenResty equivalent) calls this before it asks a
 certificate authority for a name it has never seen; without it anyone could point a domain at the edge
-and make us issue certificates for it until the CA rate limit bites. `GET ?domain=<host>`:
+and make us issue certificates for it until the CA rate limit bites.
 
 * `200 {"allowed": true}` only for a custom domain that is proven, routed to us and whose site is
   not taken down (`domains.may_issue_certificate`). Anything else is `403 {"allowed": false}`: the
   answer never says WHY, so it cannot be used to probe who is a customer.
+
+`GET /certificates` is the same answer for every name at once, for an edge that gets certificates
+ahead of time: `200 {"hostnames": [...]}`, sorted (`domains.certificate_hostnames`). The edge
+deletes the certificates of names that are no longer listed, so it must only act on a `200`: any
+failure while building the list is an error response, never a shorter list.
+
+Both routes:
+
 * Callers authenticate with a shared secret from `SITE_DOMAIN_ASK_KEYS` (up to two, each at least 32
   characters, so one can be rotated by overlap), as `Authorization: Bearer <key>`, as the password of
   `Authorization: Basic` (what a URL like `http://edge:<key>@api:8000/...` makes Go's HTTP client
@@ -84,12 +94,7 @@ async def require_edge_key(request: Request) -> None:
     raise PublicApiError(401, "unauthorized", "Missing or invalid edge key.")
 
 
-@router.get("/ask", dependencies=[Depends(require_edge_key)])
-async def ask(
-    request: Request,
-    domain: str | None = Query(default=None, max_length=300),
-    db: Session = Depends(get_db),
-):
+async def _rate_limit(request: Request) -> None:
     ip = request.client.host if request.client else "unknown"
     try:
         await enforce_identifier_limit_nonblocking(site_domain_ask_rate_limiter, f"ip:{ip}")
@@ -99,5 +104,21 @@ async def ask(
         raise PublicApiError(
             429, "rate_limited", "Too many requests.", headers={"Retry-After": "60"}
         ) from exc
+
+
+@router.get("/ask", dependencies=[Depends(require_edge_key)])
+async def ask(
+    request: Request,
+    domain: str | None = Query(default=None, max_length=300),
+    db: Session = Depends(get_db),
+):
+    await _rate_limit(request)
     allowed = await run_in_threadpool(domains.may_issue_certificate, db, domain)
     return JSONResponse({"allowed": allowed}, status_code=200 if allowed else 403, headers=_HEADERS)
+
+
+@router.get("/certificates", dependencies=[Depends(require_edge_key)])
+async def certificates(request: Request, db: Session = Depends(get_db)):
+    await _rate_limit(request)
+    hostnames = await run_in_threadpool(domains.certificate_hostnames, db)
+    return JSONResponse({"hostnames": hostnames}, headers=_HEADERS)

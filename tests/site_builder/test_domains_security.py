@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -567,6 +568,195 @@ def test_ask_is_rate_limited_per_caller(pg_client, monkeypatch):
     monkeypatch.setattr(limiters.site_domain_ask_rate_limiter, "try_acquire", full)
     r = _ask(pg_client, "www.mamakitchen.ng", **_bearer())
     assert r.status_code == 429
+
+
+# --- the names the edge may hold certificates for -------------------------------------------------------
+# The script on the server DELETES the certificate of any name this list stops naming.
+
+
+CERTIFICATES = "/api/v1/internal/site-domains/certificates"
+
+
+def _certificates(client, key=ASK_KEY):
+    r = client.get(CERTIFICATES, headers=_bearer(key))
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_certificates_does_not_exist_until_a_key_is_configured(pg_client, monkeypatch):
+    monkeypatch.setattr(settings, "SITE_DOMAIN_ASK_KEYS", "")
+    assert pg_client.get(CERTIFICATES).status_code == 404
+    assert pg_client.get(CERTIFICATES, headers=_bearer()).status_code == 404
+    monkeypatch.setattr(settings, "SITE_DOMAIN_ASK_KEYS", "short-key")
+    assert pg_client.get(CERTIFICATES, headers=_bearer("short-key")).status_code == 404
+
+
+def test_certificates_needs_the_edge_key(pg_client):
+    from tests.site_builder.public_helpers import KEY
+
+    assert pg_client.get(CERTIFICATES).status_code == 401
+    wrong = _bearer("wrong-key-wrong-key-wrong-key-wrong-key")
+    refused = pg_client.get(CERTIFICATES, headers=wrong)
+    assert refused.status_code == 401 and "hostnames" not in refused.json()
+    assert pg_client.get(CERTIFICATES, headers=_bearer(KEY)).status_code == 401  # renderer's key
+    for key in (ASK_KEY, ASK_KEY2):
+        r = pg_client.get(CERTIFICATES, headers=_bearer(key))
+        assert r.status_code == 200 and r.json() == {"hostnames": []}
+        assert r.headers["cache-control"] == "no-store"
+
+
+def test_certificates_is_rate_limited_like_ask(pg_client, monkeypatch):
+    from app.utils import http_rate_limiter as limiters
+
+    async def full(identifier):
+        return False
+
+    monkeypatch.setattr(limiters.site_domain_ask_rate_limiter, "try_acquire", full)
+    r = pg_client.get(CERTIFICATES, headers=_bearer())
+    assert r.status_code == 429 and r.json()["error"]["code"] == "rate_limited"
+
+
+def test_certificates_lists_only_routed_and_serving_names_in_order(
+    pg_client, db_session, zone, probe, owner, monkeypatch
+):
+    monkeypatch.setattr(settings, "SITE_DOMAIN_MAX_PER_TENANT", 20)
+    _, _, headers = owner
+    site = create_site(pg_client, headers)
+
+    def claim(host):
+        return add_domain(pg_client, headers, site["id"], host)
+
+    make_active(pg_client, headers, zone, probe, site["id"], "www.mamakitchen.ng")
+    routed = claim("shop.mamakitchen.ng")  # pending_tls
+    publish_proof(zone, routed)
+    point_at_us(zone, routed)
+    zone.cname_records["secure.mamakitchen.ng"] = [TARGET]  # not listed until stage 2
+    check(pg_client, headers, site["id"], routed["id"])
+    claim("claimed.mamakitchen.ng")  # pending_dns
+    proven = claim("proven.mamakitchen.ng")  # verified
+    publish_proof(zone, proven)
+    check(pg_client, headers, site["id"], proven["id"])
+    gone = make_active(pg_client, headers, zone, probe, site["id"], "gone.mamakitchen.ng")
+    assert "gone.mamakitchen.ng" in _certificates(pg_client)["hostnames"]
+    pg_client.delete(domains_url(site["id"], gone["id"]), headers=headers)  # removed
+
+    assert _row(db_session, routed["id"]).status == DomainStatus.PENDING_TLS
+    assert _row(db_session, proven["id"]).status == DomainStatus.VERIFIED
+    assert _certificates(pg_client) == {"hostnames": ["shop.mamakitchen.ng", "www.mamakitchen.ng"]}
+
+
+def test_certificates_drops_a_suspended_site_and_a_deactivated_tenant(
+    pg_client, db_session, zone, probe
+):
+    tenant, _, a, site = published_site(pg_client, db_session)
+    make_active(pg_client, a, zone, probe, site["id"], "www.mamakitchen.ng")
+    takedown.suspend(
+        db_session, site["id"], reason="phishing report", admin_id=uuid4(), admin_email="a@x.test"
+    )
+    assert _certificates(pg_client) == {"hostnames": []}
+    takedown.unsuspend(
+        db_session, site["id"], reason="resolved", admin_id=uuid4(), admin_email="a@x.test"
+    )
+    assert _certificates(pg_client) == {"hostnames": ["www.mamakitchen.ng"]}
+    db_session.get(Tenant, tenant.id).status = TenantStatus.SUSPENDED
+    db_session.commit()
+    assert _certificates(pg_client) == {"hostnames": []}
+
+
+def test_certificates_keeps_a_served_name_but_not_a_waiting_one_when_the_plan_is_lost(
+    pg_client, db_session, zone, probe, owner
+):
+    tenant, _, headers = owner
+    site = create_site(pg_client, headers)
+    make_active(pg_client, headers, zone, probe, site["id"], "www.mamakitchen.ng")
+    waiting = add_domain(pg_client, headers, site["id"], "shop.mamakitchen.ng")
+    publish_proof(zone, waiting)
+    point_at_us(zone, waiting)
+    check(pg_client, headers, site["id"], waiting["id"])
+    assert _certificates(pg_client) == {"hostnames": ["shop.mamakitchen.ng", "www.mamakitchen.ng"]}
+    _lose_the_plan(db_session, tenant)
+    assert _certificates(pg_client) == {"hostnames": ["www.mamakitchen.ng"]}
+
+
+def test_certificates_and_may_issue_certificate_agree_in_every_state(pg_client, db_session):
+    """Every domain status, on every kind of site, for every kind of tenant. The expected names are
+    spelled out here too, so the list and the predicate cannot drift together unnoticed."""
+    long_ago = datetime.now(UTC) - timedelta(days=settings.SITE_PLAN_GRACE_DAYS + 1)
+    sites = {
+        "draft": {"status": SiteStatus.DRAFT},
+        "published": {"status": SiteStatus.PUBLISHED},
+        "in-grace": {"status": SiteStatus.PUBLISHED, "plan_lapsed_at": datetime.now(UTC)},
+        "offline": {"status": SiteStatus.PUBLISHED, "plan_lapsed_at": long_ago},
+        "suspended": {"status": SiteStatus.SUSPENDED},
+    }
+    hosts, expected = [], []
+    for tier in ("professional", "lite"):
+        for tenant_status in (TenantStatus.ACTIVE, TenantStatus.SUSPENDED):
+            tenant = make_tenant(db_session, tier)
+            tenant.status = tenant_status
+            for kind, values in sites.items():
+                site = Site(tenant_id=tenant.id, name="S", slug=f"s-{uuid4().hex[:8]}", **values)
+                db_session.add(site)
+                db_session.flush()
+                for state in DomainStatus:
+                    host = (
+                        f"{state.value}.{kind}.{tier}.{tenant_status.value}.mamakitchen.ng"
+                    ).replace("_", "-")
+                    db_session.add(
+                        SiteDomain(
+                            site_id=site.id,
+                            tenant_id=tenant.id,
+                            hostname=host,
+                            kind=DomainKind.CUSTOM,
+                            status=state,
+                        )
+                    )
+                    hosts.append(host)
+                    if (
+                        tenant_status == TenantStatus.ACTIVE
+                        and kind not in ("offline", "suspended")
+                        and (
+                            state == DomainStatus.ACTIVE
+                            or (state == DomainStatus.PENDING_TLS and tier == "professional")
+                        )
+                    ):
+                        expected.append(host)
+    # a platform name is never listed, whatever its row says
+    db_session.add(
+        SiteDomain(
+            site_id=site.id,
+            tenant_id=tenant.id,
+            hostname="mama.sites.test",
+            kind=DomainKind.CUSTOM,
+            status=DomainStatus.ACTIVE,
+        )
+    )
+    hosts.append("mama.sites.test")
+    db_session.commit()
+    listed = _certificates(pg_client)["hostnames"]
+    assert expected and listed == sorted(expected)
+    assert listed == sorted(h for h in hosts if domains.may_issue_certificate(db_session, h))
+
+
+def test_certificates_is_never_a_short_or_empty_200_when_a_lookup_fails(
+    pg_client, db_session, zone, probe, owner, monkeypatch
+):
+    """The edge would delete the certificates of every name missing from the answer."""
+    _, _, headers = owner
+    site = create_site(pg_client, headers)
+    make_active(pg_client, headers, zone, probe, site["id"], "a.mamakitchen.ng")
+    make_active(pg_client, headers, zone, probe, site["id"], "b.mamakitchen.ng")
+    real = domains.may_issue_certificate
+
+    def broken(db, host):
+        if host == "b.mamakitchen.ng":
+            raise RuntimeError("the database went away")
+        return real(db, host)
+
+    monkeypatch.setattr(domains, "may_issue_certificate", broken)
+    client = TestClient(pg_client.app, raise_server_exceptions=False)
+    r = client.get(CERTIFICATES, headers=_bearer())
+    assert r.status_code == 500 and "hostnames" not in r.text
 
 
 # --- the periodic sweep ---------------------------------------------------------------------------------
