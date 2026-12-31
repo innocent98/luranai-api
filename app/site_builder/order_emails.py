@@ -6,8 +6,8 @@ neither the network nor Redis: it is called from inside the locked paid step.
 
 What an email may say (Luran's mail server sends it, so it must be useless to a scammer):
 
-* A shop controls two things in it, its name and its item names, both through `mail_text`. A name that
-  poses as a brand becomes "Shop".
+* A shop controls two things in it, its name and its item names, both through `mail_text`. One that
+  poses as a brand becomes "Shop" or "Item".
 * Nothing a buyer typed (name, address, phone, note): anyone can type a stranger's email at checkout.
 * No delivery zone name and no discount code, only "Delivery", "Pickup" and "Discount".
 """
@@ -19,6 +19,7 @@ import unicodedata
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
+from uuid import UUID
 
 from sqlalchemy.orm import Session
 
@@ -63,8 +64,9 @@ _ADDRESS = re.compile(
     r"|(?:[0-9a-f]{0,4}:){2,}[0-9a-f]{0,4}",  # IPv6
     re.IGNORECASE,
 )
-# Seven or more digits, also when spaced out the way a phone number is written.
-_DIGIT_RUN = re.compile(r"\+?\d(?:[\s\-.()/]{0,2}\d){6,}")
+# Seven or more digits with anything but letters between them: however a phone number is spaced out.
+# (No cap on the separators, which padding would get past; the two classes cannot overlap.)
+_DIGIT_RUN = re.compile(r"\+?\d(?:[\W_]*\d){6,}")
 
 
 def _has_domain(word: str) -> bool:
@@ -99,11 +101,12 @@ def mail_text(value: Any, limit: int, fallback: str) -> str:
     return shown if any(c.isalnum() for c in shown) else fallback
 
 
-def shop_name(site: Site) -> str:
-    """The site's name as an email shows it."""
-    name = mail_text(site.name, 60, "Shop")
-    named = {"shop name": site.name, "shop name shown": name}
-    return "Shop" if brands.check_fields(named, site.tenant_id, lead=set(named)) else name
+def _name(value: Any, tenant_id: UUID, limit: int, fallback: str) -> str:
+    """A name a shop typed, as an email shows it: `mail_text`, and `fallback` when it poses as a brand
+    either as typed or as shown (dropping a word can put "Bank" next to a bank's name)."""
+    shown = mail_text(value, limit, fallback)
+    named = {"name": value, "name shown": shown}
+    return fallback if brands.check_fields(named, tenant_id, lead=set(named)) else shown
 
 
 # --- one message ---------------------------------------------------------------------------------------
@@ -138,12 +141,12 @@ def _money(currency: str, amount_minor: int) -> str:
 def compose(kind: EmailKind, order: SiteOrder, site: Site, link: str | None) -> Message:
     """The email of `kind` about `order`. `link` is the buyer's private tracking link; the owner's
     email gets the dashboard instead and nothing about the buyer."""
-    shop = shop_name(site)
+    shop = _name(site.name, site.tenant_id, 60, "Shop")
     heading, intro = _HEADINGS[kind]
     intro = intro.format(shop=shop)
     items = [
         {
-            "name": mail_text(i["name"], 80, "Item"),
+            "name": _name(i["name"], order.tenant_id, 80, "Item"),
             "qty": i["qty"],
             "amount": _money(order.currency, i["line_amount_minor"]),
         }

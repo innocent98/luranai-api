@@ -27,7 +27,7 @@ from app.db.models.site_commerce import (
 from app.db.models.tenant import Tenant, TenantStatus
 from app.db.models.user import UserRole
 from app.services.email_service import EmailService
-from app.site_builder import order_emails, order_links, orders
+from app.site_builder import brands, order_emails, order_links, orders
 from app.workers import site_order_emails as worker
 from tests.entitlements.helpers import make_tenant, make_user
 from tests.site_builder.commerce_helpers import (
@@ -371,6 +371,92 @@ def test_a_shop_name_that_poses_as_a_brand_is_not_used(db_session, outbox, name)
     worker.send_due(db_session, now=later())
     assert outbox.sent[0]["from_name"] == "Shop via Luran"
     assert outbox.sent[0]["subject"] == "Shop: Order received"
+
+
+@pytest.mark.parametrize(
+    "separator",
+    [" ", "-", " - ", ".", "/", "–", " — ", ",", ", ", "_", "*", " * ", " | ", "•", "~", ") (", "·"]
+    + [" -=-=-=- "],  # padding does not help
+)
+def test_a_phone_number_is_dropped_however_it_is_spaced(separator):
+    typed = f"Cake call {separator.join(['0801', '234', '5678'])} now"
+    assert order_emails.mail_text(typed, 80, "Item") == "Cake call now"
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Cake 12 inch, serves 20",
+        "Cake (2 layers), 10 - 12 servings",
+        "Size 40, 41, 42 sandals",
+        "Ankara fabric 6 yards x 2",
+        "Data plan 1.5GB - 30 days",
+        "Generator 3,500 watts, 2 stroke",
+        "Wig 14/16/18 inches",
+    ],
+)
+def test_sizes_and_prices_in_a_name_survive(name):
+    assert order_emails.mail_text(name, 80, "Item") == name
+
+
+@pytest.mark.parametrize("name", ["MTN data 1.5GB", "Apple iPhone 14 pouch", "Kuda Kitchen stew"])
+def test_an_item_that_only_mentions_a_brand_keeps_its_name(db_session, shop, name):
+    tenant, _, site = shop
+    item = {
+        "offering_id": str(uuid4()),
+        "name": name,
+        "qty": 1,
+        "unit_amount_minor": 500_000,
+        "line_amount_minor": 500_000,
+    }
+    order = paid_order(db_session, tenant, site, items=[item])
+    message = order_emails.compose(EmailKind.PAID_BUYER, order, site, None)
+    assert f"1 x {name}: NGN 5,000.00" in message.text
+
+
+# Each reads as harmless as typed (something removable sits between the two words), and as a brand posing
+# once it is removed.
+JOINED = [
+    "Kuda http://x.example/a Bank",
+    "Kuda www.a.very.long.example Bank",
+    "Wema mail@a.very.long.example MFB",
+]
+
+
+@pytest.mark.parametrize("name", JOINED)
+def test_a_brand_joined_by_cleaning_is_not_used(db_session, outbox, name):
+    assert brands.check_fields({"raw": name}, lead={"raw"}) == []  # the raw text alone passes
+    tenant, _, site = new_shop(db_session, name)
+    item = {
+        "offering_id": str(uuid4()),
+        "name": name,
+        "qty": 1,
+        "unit_amount_minor": 500_000,
+        "line_amount_minor": 500_000,
+    }
+    queue(db_session, paid_order(db_session, tenant, site, items=[item]), EmailKind.PAID_BUYER)
+    worker.send_due(db_session, now=later())
+    mail = outbox.sent[0]
+    assert mail["from_name"] == "Shop via Luran"
+    assert "1 x Item: NGN 5,000.00" in mail["text"]
+    for part in (mail["subject"], mail["html"], mail["text"]):
+        assert "Kuda" not in part and "Wema" not in part
+
+
+@pytest.mark.parametrize("name", ["PayPal", "Paystack Verification", "p\u0430ypal credit"])
+def test_an_item_name_that_poses_as_a_brand_is_not_used(db_session, shop, outbox, name):
+    tenant, _, site = shop
+    item = {
+        "offering_id": str(uuid4()),
+        "name": name,
+        "qty": 2,
+        "unit_amount_minor": 250_000,
+        "line_amount_minor": 500_000,
+    }
+    queue(db_session, paid_order(db_session, tenant, site, items=[item]), EmailKind.PAID_BUYER)
+    worker.send_due(db_session, now=later())
+    assert "2 x Item: NGN 5,000.00" in outbox.sent[0]["text"]
+    assert name not in outbox.sent[0]["html"]
 
 
 # --- who gets nothing ---------------------------------------------------------------------------------
