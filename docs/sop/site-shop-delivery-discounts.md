@@ -1,0 +1,59 @@
+# Site shop: delivery zones, pickup and discount codes (API, 2026-12-31)
+
+**What shipped:** a shop can charge a delivery fee by zone, offer pickup, and hand out discount codes. Branch `feature/site-shop-delivery` (stacked on `feature/site-secure-checkout`). Migration `sb34_site_shop_delivery`. The renderer and dashboard are separate branches against the same contract. No FE guide or live captures yet. Extends `site-payments.md`.
+
+**Why:** a checkout could only charge for the items. Sellers need to charge for delivery and run promotions, and the server has to compute every total.
+
+## How it works
+
+| Step | What happens |
+|---|---|
+| Owner | `GET/PUT /site-payments/shop-settings`, `GET/POST /site-payments/discount-codes`, `PATCH .../{id}` (`active`, `ends_at`, `max_uses` only; no delete). Tenant admin; writing also needs `site_publish` and the builder switched on. Writes are audited. |
+| Quote | `POST /public/sites/{host}/checkout/quote` (secure host, renderer key; 15/min per visitor, 90/min per site). Stores nothing, holds nothing, calls nobody. A bad code or delivery choice is left out, not an error. |
+| Checkout | `delivery` and `discount_code` added. Total = items - discount + delivery. With a zone chosen the buyer's address is required; email is always required. |
+| Paid | `verify_order` counts the code use in the same commit that marks the order paid. |
+
+## Money rules (each has a test)
+
+| Rule | Where | Tests |
+|---|---|---|
+| Integers only; percent rounds down; fixed is capped at items; delivery is never discounted | `shop.discount_for`, `orders.create_checkout` | `test_the_discount_is_taken_off...`, `test_a_percentage_rounds_down` |
+| Another tenant's zone id or code never applies | `shop.find_delivery`, `shop.usable_code` | `test_another_tenants_zone_never_applies`, `test_a_bad_code_refuses_the_checkout[THEIRS]` |
+| Uses = `used_count` + pending orders made in the last 24 h, both read under the code's row lock before the order is stored | `shop.usable_code(lock=True)` | `test_two_buyers_cannot_both_take_the_last_use`, `test_a_checkout_that_waited_behind_a_payment...` |
+| A use is counted once | `orders.verify_order` -> `shop.count_use` | `test_two_verifies_of_one_order_count_one_use`, `test_two_orders_paid_at_once_are_both_counted` |
+| Locks: visitor advisory lock, then code (checkout); order, then code (verify, purge). Never code then order | `orders.py` | `test_the_order_is_locked_before_the_code` |
+| A replay is answered before anything is priced or counted | `orders._replay` | `test_a_double_click_on_the_last_use...` (and the simultaneous one) |
+
+## Decisions
+
+| Decision | Why |
+|---|---|
+| A buyer's own earlier pending order still holds its use | Strict on purpose: otherwise one code could be spent many times by opening many payments. |
+| A payment arriving after its hold ended is honoured and counted | The money has been taken at the discounted price; `used_count` may pass `max_uses`. |
+| `site_orders.delivery_id` (internal, never returned) | Needed to compare a retry's delivery choice; a zone's name can change. |
+| Pickup is stored as `delivery_name = "Pickup"`, fee 0 | The buyer view and export show one field for the choice. |
+| `SITE_CHECKOUT_FALLBACK_EMAIL_DOMAIN` removed | Email is now required. |
+
+## What's involved
+
+| File | Change |
+|---|---|
+| `app/site_builder/shop.py` | New: delivery and code rules, owner reads and writes |
+| `app/site_builder/orders.py` | Totals, quote, holds, counting, views and CSV |
+| `app/api/v1/endpoints/site_shop.py`, `site_checkout.py` | Owner routes; quote route |
+| `app/db/models/site_commerce.py`, `alembic/versions/sb34_site_shop_delivery.py` | Two tables, six `site_orders` columns |
+| `app/services/account_purge_service.py` | Purges both new tables |
+| Config | `SITE_CHECKOUT_QUOTE_IP_PER_MINUTE` (15), `SITE_CHECKOUT_QUOTE_SITE_PER_MINUTE` (90), both optional |
+
+## Verification
+
+The test files `tests/site_builder/test_site_shop_{settings,checkout,concurrency}.py` (the concurrency ones use separate Postgres connections and real row locks), `tests/migrations/test_sb34_site_shop_delivery.py`, and the existing checkout, verification, orders, keys and purge tests. Upgrade, downgrade to `sb33` and upgrade again were run on a scratch database. Not yet exercised against Paystack or the renderer.
+
+## Operate / roll back
+
+Run `alembic upgrade head` before the new code serves. `alembic downgrade sb33_site_chat_attachments` drops both tables and the order's discount and delivery columns (**lossy**; the charged `amount_minor` stays).
+
+## Follow-ups
+
+* Anybody who knows a code can hold its uses for 24 h by opening payments they never finish (bounded by the checkout limits).
+* FE integration guide with live captures; `fe-integration-guide-site-payments.md` still says the email can be optional.
