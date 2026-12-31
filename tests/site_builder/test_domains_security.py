@@ -3,6 +3,7 @@
 import base64
 import threading
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -1476,9 +1477,8 @@ def test_a_row_that_keeps_erroring_is_pushed_back_and_does_not_block_the_next(
     counts = domains.sweep(db_session)
     assert counts["errors"] == 1 and counts["checked"] == 1
     row = _row(db_session, bad["id"])
-    assert row.check_failures == 1 and _aware_utc(row.next_check_at) > before + timedelta(
-        minutes=30
-    )
+    assert row.check_failures == 1
+    assert before + 2 * SOON <= _aware_utc(row.next_check_at) <= datetime.now(UTC) + 2 * SOON
     assert _row(db_session, good["id"]).status == DomainStatus.VERIFIED
     assert domains.sweep(db_session)["errors"] == 0  # not due again yet
 
@@ -1820,21 +1820,18 @@ def test_a_check_that_runs_to_the_end_resets_the_streak(pg_client, db_session, z
 
 
 def test_the_next_look_follows_the_state_the_row_moved_to(pg_client, db_session, zone, owner):
-    """A claim that has just been verified is polled every few minutes (it is waiting for the
-    routing record), not at the slow pace of the state it left."""
+    """A claim that has just been verified is polled about once a minute (it is waiting for the
+    routing record), not at the slower pace of the state it left."""
     _, _, headers = owner
     site = create_site(pg_client, headers)
     d = add_domain(pg_client, headers, site["id"], "www.mamakitchen.ng")
-    before = datetime.now(UTC)
-    first = _row(db_session, d["id"])
-    assert first.status == DomainStatus.PENDING_DNS
+    _age(db_session, d["id"], created=timedelta(hours=3))  # pending_dns: every 10 minutes by now
     publish_proof(zone, d)
+    before = datetime.now(UTC)
     out = check(pg_client, headers, site["id"], d["id"])
     assert out["status"] == "verified"
     due = _aware_utc(_row(db_session, d["id"]).next_check_at)
-    fast = domains.SWEEP_INTERVALS[DomainStatus.VERIFIED]
-    assert before + fast <= due <= datetime.now(UTC) + fast
-    assert due < before + domains.SWEEP_INTERVALS[DomainStatus.PENDING_DNS]
+    assert before + SOON <= due <= datetime.now(UTC) + SOON
 
 
 def test_a_failed_claim_leaves_the_sweep_queue(pg_client, db_session, zone, owner):
@@ -1903,3 +1900,181 @@ def test_a_row_that_failed_since_the_unlocked_read_does_not_get_the_serving_pass
     r = pg_client.post(domains_url(site["id"], d["id"], "check"), headers=headers)
     assert r.status_code in (402, 403), r.text
     assert _row(db_session, d["id"]).status == DomainStatus.FAILED  # not re-bound without the plan
+
+
+# --- how soon the sweep looks again: quick while a claim is new, slower as it ages -----------------------
+
+SOON = timedelta(seconds=50)  # "every minute": short of 60 s, so a once-a-minute cron never skips
+MINUTES = {n: timedelta(minutes=n) for n in (5, 10, 30)}
+
+
+def _claim_aged(now, status, *, created, verified=None, failures=0, report=None) -> SiteDomain:
+    return SiteDomain(
+        status=status,
+        created_at=now - created,
+        verified_at=None if verified is None else now - verified,
+        check_failures=failures,
+        dns_report=report,
+    )
+
+
+def _wait(status, **kwargs) -> timedelta:
+    now = datetime.now(UTC)
+    return domains._next_check(_claim_aged(now, status, **kwargs), now) - now
+
+
+def _age(db, domain_id, *, created=None, verified=None) -> None:
+    row = _row(db, domain_id)
+    if created is not None:
+        row.created_at = datetime.now(UTC) - created
+    if verified is not None:
+        row.verified_at = datetime.now(UTC) - verified
+    db.commit()
+
+
+@pytest.mark.parametrize(
+    "age, wait",
+    [
+        (timedelta(0), SOON),
+        (timedelta(minutes=29, seconds=59), SOON),
+        (timedelta(minutes=30), MINUTES[5]),
+        (timedelta(hours=1, minutes=59), MINUTES[5]),
+        (timedelta(hours=2), MINUTES[10]),
+        (timedelta(hours=23, minutes=59), MINUTES[10]),
+        (timedelta(hours=24), MINUTES[30]),
+        (timedelta(days=6), MINUTES[30]),
+    ],
+)
+def test_an_unproven_claim_is_looked_at_less_often_as_it_ages(age, wait):
+    assert _wait(DomainStatus.PENDING_DNS, created=age) == wait
+
+
+@pytest.mark.parametrize("status", [DomainStatus.VERIFIED, DomainStatus.PENDING_TLS])
+@pytest.mark.parametrize(
+    "age, wait",
+    [
+        (timedelta(0), SOON),
+        (timedelta(minutes=29, seconds=59), SOON),
+        (timedelta(minutes=30), MINUTES[5]),
+        (timedelta(days=30), MINUTES[5]),
+    ],
+)
+def test_a_proven_claim_ages_from_the_proof_not_from_when_it_was_added(status, age, wait):
+    assert _wait(status, created=timedelta(days=60), verified=age) == wait
+    assert _wait(status, created=age) == wait  # no `verified_at`: the claim's own age
+
+
+def test_a_young_claim_that_keeps_failing_still_doubles_up_to_a_day():
+    young = {"created": timedelta(minutes=1)}
+    for failures in (1, 2, 3):
+        assert _wait(DomainStatus.PENDING_DNS, failures=failures, **young) == SOON * 2**failures
+    old = {"created": timedelta(days=3)}
+    assert _wait(DomainStatus.PENDING_DNS, failures=1, **old) == timedelta(hours=1)
+    assert _wait(DomainStatus.PENDING_DNS, failures=20, **old) == timedelta(days=1)
+
+
+@pytest.mark.parametrize("age", [timedelta(0), timedelta(days=90)])
+def test_how_often_an_active_domain_is_looked_at_does_not_depend_on_its_age(age):
+    assert _wait(DomainStatus.ACTIVE, created=age, verified=age) == timedelta(hours=24)
+    ready = {"secure": "ok", "secure_tls": "ok"}
+    assert _wait(DomainStatus.ACTIVE, created=age, report=ready) == timedelta(hours=1)
+    assert domains._next_check(SiteDomain(status=DomainStatus.FAILED), datetime.now(UTC)) is None
+
+
+@pytest.fixture
+def aged_claim(pg_client, db_session, zone, owner):
+    """An unproven claim added three hours ago: looked at every 10 minutes."""
+    tenant, _, headers = owner
+    site = create_site(pg_client, headers)
+    d = add_domain(pg_client, headers, site["id"], "www.mamakitchen.ng")
+    _age(db_session, d["id"], created=timedelta(hours=3))
+    return SimpleNamespace(id=d["id"], ids=(tenant.id, site["id"], d["id"]))
+
+
+def test_a_check_paces_the_next_look_by_age_before_and_after_the_lookups(
+    db_session, aged_claim, monkeypatch
+):
+    real, stamped = domains.gather_bounded, []
+    now = datetime.now(UTC)
+
+    def spy(slot, forward):
+        stamped.append(_aware_utc(_row(db_session, aged_claim.id).next_check_at))
+        return real(slot, forward)
+
+    monkeypatch.setattr(domains, "gather_bounded", spy)
+    domains.DomainService(db_session).check(
+        *aged_claim.ids, domains.Actor("system"), now=now, enforce_cooldown=False
+    )
+    assert stamped == [now + MINUTES[10]]
+    assert _aware_utc(_row(db_session, aged_claim.id).next_check_at) == now + MINUTES[10]
+
+
+def test_the_sweep_paces_the_next_look_by_age_before_and_after_the_lookups(
+    db_session, aged_claim, monkeypatch
+):
+    real, stamped = domains.gather_bounded, []
+    now = datetime.now(UTC)
+
+    def spy(slot, forward):
+        stamped.append(_aware_utc(_row(db_session, aged_claim.id).next_check_at))
+        return real(slot, forward)
+
+    monkeypatch.setattr(domains, "gather_bounded", spy)
+    assert domains.sweep(db_session, now=now)["checked"] == 1
+    assert stamped == [now + MINUTES[10]]
+    assert _aware_utc(_row(db_session, aged_claim.id).next_check_at) == now + MINUTES[10]
+
+
+def test_the_sweep_back_off_doubles_the_interval_for_the_age(
+    db_session, aged_claim, monkeypatch, soft_undo
+):
+    def broken(*_args, **_kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(domains, "gather_bounded", broken)
+    now = datetime.now(UTC)
+    assert domains.sweep(db_session, now=now)["errors"] == 1
+    assert _aware_utc(_row(db_session, aged_claim.id).next_check_at) == now + 2 * MINUTES[10]
+
+
+def test_a_sweep_out_of_time_leaves_the_rest_due_and_untouched(
+    pg_client, db_session, zone, owner, monkeypatch
+):
+    _, _, headers = owner
+    site = create_site(pg_client, headers)
+    ids = [
+        add_domain(pg_client, headers, site["id"], f"d{i}.mamakitchen.ng")["id"] for i in range(5)
+    ]
+    clock = {"now": 1000.0}
+    real = domains.gather_bounded
+
+    def fifteen_seconds(slot, forward):
+        clock["now"] += 15
+        return real(slot, forward)
+
+    monkeypatch.setattr(domains, "time", SimpleNamespace(monotonic=lambda: clock["now"]))
+    monkeypatch.setattr(domains, "gather_bounded", fifteen_seconds)
+    assert domains.sweep(db_session)["checked"] == 3  # started at 0 s, 15 s and 30 s; not at 45 s
+    left = [r for r in (_row(db_session, i) for i in ids) if r.last_checked_at is None]
+    assert len(left) == 2
+    for i in (r.id for r in left):
+        row = _row(db_session, i)
+        assert row.next_check_at is None and not row.check_count and not row.check_failures
+    assert domains.sweep(db_session)["checked"] == 2  # the next run takes exactly those
+    assert [_row(db_session, i).check_count for i in ids] == [1] * 5
+
+
+def test_the_domain_sweep_runs_every_minute():
+    from app.workers.site_builder import WorkerSettings
+
+    (job,) = [j for j in WorkerSettings.cron_jobs if j.name == "cron:sweep_site_domains"]
+    assert job.minute == set(range(60)) and job.second == 0
+
+
+def test_a_look_by_the_sweep_starts_the_check_cooldown(db_session, aged_claim, monkeypatch):
+    """The sweep stamps `last_checked_at` too, so "Check now" just after it is told to wait."""
+    monkeypatch.setattr(settings, "SITE_DOMAIN_CHECK_COOLDOWN_S", 10)
+    assert domains.sweep(db_session)["checked"] == 1
+    with pytest.raises(SiteError) as refused:
+        domains.DomainService(db_session).check(*aged_claim.ids, domains.Actor("system"))
+    assert refused.value.code == "check_too_soon"
