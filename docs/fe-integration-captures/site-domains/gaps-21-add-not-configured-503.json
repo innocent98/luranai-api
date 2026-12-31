@@ -3,12 +3,12 @@
   "note": "SITE_DOMAIN_CNAME_TARGET left empty.",
   "request": {
     "method": "POST",
-    "path": "/api/v1/sites/d683d4ef-b82b-4926-b991-7ae06b1c5445/domains",
+    "path": "/api/v1/sites/2429a055-a997-4188-946f-78e53d5869c3/domains",
     "headers": {
       "Authorization": "<jwt-placeholder>"
     },
     "body": {
-      "hostname": "x.example-glow-salon.ng"
+      "hostname": "x.example-glow-salon.com"
     }
   },
   "response": {

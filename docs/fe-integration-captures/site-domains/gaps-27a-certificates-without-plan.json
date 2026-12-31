@@ -1,0 +1,24 @@
+{
+  "scenario": "gaps-27a-certificates-without-plan",
+  "note": "The account was moved to Lite (no custom domains) directly in the database. The active name stays listed; the pending_tls one does not.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/internal/site-domains/certificates",
+    "headers": {
+      "Authorization": "Bearer <edge-key-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "hostnames": [
+        "www.example-glow-salon.com"
+      ]
+    }
+  }
+}

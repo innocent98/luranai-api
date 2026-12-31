@@ -1,0 +1,24 @@
+{
+  "scenario": "25a-certificates-routed-name-listed",
+  "note": "The www domain is pending_tls (listed); the apex claim is unproven (not listed).",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/internal/site-domains/certificates",
+    "headers": {
+      "X-Edge-Key": "<edge-key-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "hostnames": [
+        "www.example-glow-salon.com"
+      ]
+    }
+  }
+}

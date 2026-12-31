@@ -12,7 +12,9 @@ from a JSON zone file this script edits like an owner editing their DNS:
 
 with SITE_BUILDER_ENABLED=true, SITES_BASE_DOMAIN=sites.example.test, SITE_RENDERER_KEYS,
 SITE_DOMAIN_CNAME_TARGET=cname.sites.example.test, SITE_DOMAIN_EDGE_IPS=203.0.113.10,
-SITE_DOMAIN_ASK_KEYS and SITE_DOMAIN_CHECK_COOLDOWN_S=3.
+SITE_DOMAIN_ASK_KEYS and SITE_DOMAIN_CHECK_COOLDOWN_S=3. The database must hold no domains yet (the first
+capture is the EMPTY certificate list). For the certificate list's "no key configured" 404, start a second API
+with SITE_DOMAIN_ASK_KEYS empty and give its address in CAPTURE_API_NOKEY (skipped, and said so, without it).
 
 NOT LIVE, and said so wherever it matters: real DNS (the zone is a file) and a real certificate (the
 TLS probe answers from the same file). A claim that EXPIRES (7 days), the proof-lost grace (7 days),
@@ -73,6 +75,16 @@ def _write(name, payload, out=None):
     print(f"{_n['i']:02d} {name}", flush=True)
 
 
+def _shown_header(name, value, path):
+    if name == "X-Renderer-Key" and value:
+        return "<renderer-key-placeholder>"
+    if name == "X-Edge-Key":
+        return "<edge-key-placeholder>"
+    if name != "Authorization":
+        return value
+    return "Bearer <edge-key-placeholder>" if "/internal/" in path else "<jwt-placeholder>"
+
+
 def record(
     name,
     method,
@@ -85,25 +97,19 @@ def record(
     note="",
     write=True,
     out=None,
+    base=None,
 ):
     h = {"Authorization": f"Bearer {token}"} if token else {}
     if key is not None:
         h["X-Renderer-Key"] = key
     h.update(headers or {})
-    r = http.request(method, API + path, headers=h, json=body)
+    r = http.request(method, (base or API) + path, headers=h, json=body)
     try:
         resp_body = r.json() if r.content else None
     except ValueError:
         resp_body = r.text
     if write:
-        shown = {
-            k: (
-                "<jwt-placeholder>"
-                if k == "Authorization"
-                else ("<renderer-key-placeholder>" if k == "X-Renderer-Key" and v else v)
-            )
-            for k, v in h.items()
-        }
+        shown = {k: _shown_header(k, v, path) for k, v in h.items()}
         request = {"method": method, "path": path, "headers": shown}
         if body is not None:
             request["body"] = _shorten(body)
@@ -172,7 +178,9 @@ def login(email):
         import redis
 
         url = os.environ["REDIS_URL"]
-        assert url.startswith("redis://localhost") and url.endswith("/15"), "throwaway Redis only"
+        assert url.startswith("redis://localhost") and url.endswith(
+            ("/1", "/15")
+        ), "throwaway Redis only"
         redis.Redis.from_url(url).flushdb()
         time.sleep(1)
     r.raise_for_status()
@@ -183,7 +191,9 @@ def flush_limits():
     import redis
 
     url = os.environ["REDIS_URL"]
-    assert url.startswith("redis://localhost") and url.endswith("/15"), "throwaway Redis only"
+    assert url.startswith("redis://localhost") and url.endswith(
+        ("/1", "/15")
+    ), "throwaway Redis only"
     # only the rate-limit keys: the worker's queue lives in the same db
     r = redis.Redis.from_url(url)
     for k in r.scan_iter("http_*"):
@@ -230,6 +240,7 @@ EDGE_IP = "203.0.113.10"
 TARGET = "cname.sites.example.test"
 ASK_KEY = os.environ.get("ASK_KEY", "live-edge-ask-key-0123456789abcdef-001")
 ASK = "/api/v1/internal/site-domains/ask"
+CERTS = "/api/v1/internal/site-domains/certificates"
 D = "/domains"
 
 
@@ -303,6 +314,13 @@ def ask(name, host, key=ASK_KEY, **kw):
     return record(name, "GET", f"{ASK}?domain={host}", headers=headers, **kw)
 
 
+def certificates(name, key=ASK_KEY, **kw):
+    headers = (
+        {"X-Edge-Key": key} if key else {}
+    )  # the header deploy/cert-sync.sh (luran-sites) sends
+    return record(name, "GET", CERTS, headers=headers, **kw)
+
+
 # --- scenarios ---------------------------------------------------------------------------------------------
 
 tenant_a, tok_a, site_a = seed_published_site("a")
@@ -312,10 +330,22 @@ flush_limits()
 tok_l = login(email_l)
 site_l = http.post(API + S, json={"name": "Lite Shop"}, headers=auth(tok_l)).json()["data"]
 A = site_a["id"]
-HOST = "www.example-glow-salon.ng"
-APEX = "example-glow-salon.ng"
+HOST = "www.example-glow-salon.com"
+APEX = "example-glow-salon.com"
+SECURE = f"secure.{APEX}"
 SUB = site_a["public_url"]
 
+certificates("00a-certificates-empty", note="No domain exists yet.")
+certificates("00b-certificates-no-key-401", key=None)
+certificates("00c-certificates-wrong-key-401", key="wrong-key-wrong-key-wrong-key-wrong-key")
+if os.environ.get("CAPTURE_API_NOKEY"):
+    certificates(
+        "00d-certificates-no-key-configured-404",
+        base=os.environ["CAPTURE_API_NOKEY"],
+        note="A second API process started with SITE_DOMAIN_ASK_KEYS empty.",
+    )
+else:
+    print("CAPTURE_API_NOKEY not set: the certificate list's 404 was NOT captured")
 record("01-list-empty", "GET", f"{S}/{A}{D}", token=tok_a)
 record("02-unauthenticated", "GET", f"{S}/{A}{D}")
 r = add(
@@ -342,9 +372,9 @@ add(
     note="Same name again (case and trailing dot ignored).",
 )
 for n, host in (
-    ("06-refuse-wildcard", "*.example-glow-salon.ng"),
+    ("06-refuse-wildcard", "*.example-glow-salon.com"),
     ("07-refuse-platform-domain", "shop.sites.example.test"),
-    ("08-refuse-url", "https://www.example-glow-salon.ng/home"),
+    ("08-refuse-url", "https://www.example-glow-salon.com/home"),
     ("09-refuse-public-suffix", "co.uk"),
     ("10-refuse-internal-name", "shop.internal"),
     ("11-refuse-brand-lookalike", "kudabank-login.com"),
@@ -352,9 +382,16 @@ for n, host in (
     ("13-refuse-our-own-domain", "app.luranai.com"),
 ):
     add(n, tok_a, A, host)
+add(
+    "13a-refuse-secure-address",
+    tok_a,
+    A,
+    "secure.example-glow-salon.com",
+    note="The secure. address is set up with the main one and cannot be claimed by itself.",
+)
 record("14-refuse-missing-hostname", "POST", f"{S}/{A}{D}", token=tok_a, body={})
-add("15-lite-plan-refused", tok_l, site_l["id"], "www.example-lite-shop.ng")
-add("16-other-tenants-site-404", tok_b, A, "www.example-rival.ng")
+add("15-lite-plan-refused", tok_l, site_l["id"], "www.example-lite-shop.com")
+add("16-other-tenants-site-404", tok_b, A, "www.example-rival.com")
 record("17-other-tenants-domain-404", "GET", f"{S}/{site_b['id']}{D}/{www['id']}", token=tok_b)
 record("18-list", "GET", f"{S}/{A}{D}", token=tok_a)
 
@@ -392,9 +429,13 @@ check_rec(
     note="The CNAME is in place; no certificate yet (the probe is not satisfied).",
 )
 ask("25-ask-pending-tls-allowed", HOST)
-ask("26-ask-unknown-host-403", "www.never-added-example.ng")
+ask("26-ask-unknown-host-403", "www.never-added-example.com")
 ask("27-ask-no-key-401", HOST, key=None)
 ask("28-ask-wrong-key-401", HOST, key="wrong-key-wrong-key-wrong-key-wrong-key")
+certificates(
+    "25a-certificates-routed-name-listed",
+    note="The www domain is pending_tls (listed); the apex claim is unproven (not listed).",
+)
 by_host("29-renderer-pending-tls-404", HOST)
 zone(tls_ok=[HOST])
 check_rec(
@@ -411,6 +452,14 @@ by_host(
 )
 record("33-renderer-hosts-of-site", "GET", f"{P}/{A}/hosts", key=KEY)
 record("34-get-domain", "GET", f"{S}/{A}{D}/{www['id']}", token=tok_a)
+zone(cname={SECURE: [TARGET]})
+check_rec(
+    "34a-check-secure-record-published",
+    tok_a,
+    A,
+    www["id"],
+    note="The owner added the secure. CNAME too (written to the fake zone).",
+)
 
 # a second domain (apex) and the main address
 zone(
@@ -430,10 +479,15 @@ by_host("37-renderer-www-redirects-to-apex", HOST)
 record(
     "38-primary-of-pending-409",
     "POST",
-    f"{S}/{A}{D}/{add('37a-add-blog-pending', tok_a, A, 'blog.example-glow-salon.ng').json()['data']['id']}/primary",
+    f"{S}/{A}{D}/{add('37a-add-blog-pending', tok_a, A, 'blog.example-glow-salon.com').json()['data']['id']}/primary",
     token=tok_a,
 )
 record("39-list-with-two-live", "GET", f"{S}/{A}{D}", token=tok_a)
+certificates(
+    "39a-certificates-two-live-secure-not-listed",
+    note="Both live names, sorted. The secure. record is published; no secure. name is listed. "
+    "The unproven blog claim is not listed.",
+)
 
 # trouble: DNS outage, the proof disappears
 zone(down=True)
@@ -458,6 +512,10 @@ zone(txt={apex["records"]["proof"]["name"]: [apex["records"]["proof"]["value"]]}
 suspend_site(A)
 by_host("42-renderer-suspended-site-on-custom-domain", HOST)
 ask("43-ask-suspended-site-403", HOST)
+certificates(
+    "43a-certificates-suspended-site-empty",
+    note="The only site with domains is taken down: every one of its names leaves the list.",
+)
 suspend_site(A, on=False)
 by_host("44-renderer-unsuspended", HOST)
 
@@ -465,6 +523,7 @@ by_host("44-renderer-unsuspended", HOST)
 record("45-remove-domain", "DELETE", f"{S}/{A}{D}/{www['id']}", token=tok_a)
 by_host("46-renderer-after-removal-404", HOST)
 ask("47-ask-after-removal-403", HOST)
+certificates("47a-certificates-after-removal", note="The removed www name is gone; the apex stays.")
 record("48-get-removed-404", "GET", f"{S}/{A}{D}/{www['id']}", token=tok_a)
 rival = add(
     "49-rival-adds-the-removed-name",
@@ -489,7 +548,7 @@ zone(
 check_rec("52-former-owner-reclaims", tok_a, A, again["id"])
 
 # two tenants prove the same name at once (both tokens in one DNS panel)
-shared = "shared.example-glow-salon.ng"
+shared = "shared.example-glow-salon.com"
 ra = add("53-claim-by-a", tok_a, A, shared).json()["data"]
 rb = add(
     "54-claim-by-b",
@@ -515,8 +574,8 @@ flush_limits()
 tok_c = login(email_c)
 site_c = http.post(API + S, json={"name": "Cap Shop"}, headers=auth(tok_c)).json()["data"]
 for i in range(10):
-    add(f"cap-{i}", tok_c, site_c["id"], f"d{i}.example-cap-shop.ng", write=False)
-add("57-cap-reached", tok_c, site_c["id"], "d10.example-cap-shop.ng")
+    add(f"cap-{i}", tok_c, site_c["id"], f"d{i}.example-cap-shop.com", write=False)
+add("57-cap-reached", tok_c, site_c["id"], "d10.example-cap-shop.com")
 
 # the audit trail the owner's actions left (read straight from the database)
 from sqlalchemy import select

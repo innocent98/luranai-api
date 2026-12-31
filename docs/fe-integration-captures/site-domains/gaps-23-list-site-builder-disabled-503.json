@@ -3,7 +3,7 @@
   "note": "SITE_BUILDER_ENABLED=false.",
   "request": {
     "method": "GET",
-    "path": "/api/v1/sites/d683d4ef-b82b-4926-b991-7ae06b1c5445/domains",
+    "path": "/api/v1/sites/2429a055-a997-4188-946f-78e53d5869c3/domains",
     "headers": {
       "Authorization": "<jwt-placeholder>"
     }

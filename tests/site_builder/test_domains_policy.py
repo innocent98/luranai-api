@@ -109,6 +109,46 @@ def test_look_alike_and_hidden_characters_are_refused(raw):
     assert refusal(raw) in ("domain_idn_unsafe", "domain_invalid", "domain_reserved")
 
 
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "secure.theirshop.com",
+        "SECURE.MamaKitchen.NG.",
+        "secure.mamakitchen.com.ng",
+        "secure.www.theirshop.com",
+    ],
+)
+def test_the_secure_address_of_a_domain_is_kept_for_it(raw):
+    assert refusal(raw) == "domain_secure_reserved"
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "secure.com",  # a business whose domain IS the word
+        "secure.com.ng",
+        "www.secure.com",
+        "securely.theirshop.com",
+        "shop.secure.theirshop.com",
+    ],
+)
+def test_a_name_that_merely_contains_secure_is_accepted(raw):
+    assert domain_policy.clean(raw) == raw
+
+
+@pytest.mark.parametrize(
+    "hostname,expected",
+    [
+        ("www.shop.example", "secure.shop.example"),
+        ("shop.example", "secure.shop.example"),
+        ("store.shop.example", "secure.store.shop.example"),
+        ("wwwshop.example", "secure.wwwshop.example"),
+    ],
+)
+def test_the_secure_name_sits_beside_www_not_under_it(hostname, expected):
+    assert domain_policy.secure_hostname(hostname) == expected
+
+
 def test_a_brand_exempt_tenant_may_use_a_brand_name(monkeypatch):
     monkeypatch.setattr(
         settings, "SITE_BRAND_EXEMPT_TENANTS", "11111111-1111-1111-1111-111111111111"

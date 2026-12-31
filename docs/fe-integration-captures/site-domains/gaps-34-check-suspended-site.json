@@ -3,7 +3,7 @@
   "note": "The site was suspended with the platform takedown endpoint first.",
   "request": {
     "method": "POST",
-    "path": "/api/v1/sites/c510aaab-a483-413f-81a6-75c044b72fda/domains/eba6e5fd-77c1-4304-917a-b3429f761edb/check",
+    "path": "/api/v1/sites/cc0adfe6-0788-4d9e-9457-8b9c9185985d/domains/6c891102-29fe-433b-8f69-c69d7143cb0d/check",
     "headers": {
       "Authorization": "<jwt-placeholder>"
     }
@@ -16,9 +16,9 @@
     },
     "body": {
       "data": {
-        "id": "eba6e5fd-77c1-4304-917a-b3429f761edb",
-        "site_id": "c510aaab-a483-413f-81a6-75c044b72fda",
-        "hostname": "www.example-glow-salon.ng",
+        "id": "6c891102-29fe-433b-8f69-c69d7143cb0d",
+        "site_id": "cc0adfe6-0788-4d9e-9457-8b9c9185985d",
+        "hostname": "www.example-glow-salon.com",
         "status": "pending_dns",
         "is_apex": false,
         "is_primary": false,
@@ -26,15 +26,21 @@
         "records": {
           "proof": {
             "type": "TXT",
-            "name": "_luran-verify.www.example-glow-salon.ng",
-            "value": "luran-site-verify=PwVtNAhdHuOulVE2nO1f0D-Kih9mGs2F",
+            "name": "_luran-verify.www.example-glow-salon.com",
+            "value": "luran-site-verify=DoPPhjvrf23kZ92iQWtu1ITNMWfNsP4h",
             "status": "missing"
           },
           "routing": {
             "type": "CNAME",
-            "name": "www.example-glow-salon.ng",
+            "name": "www.example-glow-salon.com",
             "value": "cname.sites.example.test",
             "note": null,
+            "status": "not_checked"
+          },
+          "secure": {
+            "type": "CNAME",
+            "name": "secure.example-glow-salon.com",
+            "value": "cname.sites.example.test",
             "status": "not_checked"
           }
         },
@@ -48,15 +54,15 @@
           "detail": null
         },
         "failure": null,
-        "claim_expires_at": "2027-01-06T11:45:16.883017+00:00",
+        "claim_expires_at": "2027-01-07T12:08:18.065825+01:00",
         "proof_lost_at": null,
         "proof_grace_ends_at": null,
         "verified_at": null,
         "active_at": null,
-        "last_checked_at": "2026-12-30T11:45:16.919752+00:00",
+        "last_checked_at": "2026-12-31T12:08:18.109275+01:00",
         "check_count": 1,
-        "created_at": "2026-12-30T11:45:16.357398+00:00",
-        "updated_at": "2026-12-30T11:45:16.357398+00:00"
+        "created_at": "2026-12-31T12:08:17.510924+01:00",
+        "updated_at": "2026-12-31T12:08:17.510924+01:00"
       }
     }
   }

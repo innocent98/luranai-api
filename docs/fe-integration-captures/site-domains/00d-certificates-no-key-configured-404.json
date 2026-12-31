@@ -1,0 +1,24 @@
+{
+  "scenario": "00d-certificates-no-key-configured-404",
+  "note": "A second API process started with SITE_DOMAIN_ASK_KEYS empty.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/internal/site-domains/certificates",
+    "headers": {
+      "X-Edge-Key": "<edge-key-placeholder>"
+    }
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "error": {
+        "code": "not_found",
+        "message": "Not found."
+      }
+    }
+  }
+}

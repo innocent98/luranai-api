@@ -3,12 +3,12 @@
   "note": "Account status set to suspended directly in the database.",
   "request": {
     "method": "POST",
-    "path": "/api/v1/sites/4be72736-062f-4450-a826-f63f755ce06b/domains",
+    "path": "/api/v1/sites/4770c6f8-f250-42da-b5f6-54fbfca23f5d/domains",
     "headers": {
       "Authorization": "<jwt-placeholder>"
     },
     "body": {
-      "hostname": "new.example-glow-salon.ng"
+      "hostname": "new.example-glow-salon.com"
     }
   },
   "response": {

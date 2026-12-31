@@ -1043,6 +1043,17 @@ Docs: SOP `docs/sop/staging-deploy-automation.md`. No migration, no luran-sites 
 - [ ] luran-sites: a test that pins `/parts/manifest.json` on the renderer host (the runbook's network name and re-attach steps were fixed in luran-sites#33)
 
 
+## Site Builder, own web address (stage 1) — BUILT 2026-12-31, not yet installed or tried on staging; not merged
+
+SOP: `docs/sop/site_builder_custom_domains.md` (stage 1 section). FE guide: `docs/fe-integration-guide-site-domains.md`.
+
+- [x] API: `records.secure` CNAME on every domain, 422 `domain_secure_reserved`, certificate list for the edge (branch `feature/site-own-address`)
+- [x] Edge: nginx catch-all + `deploy/cert-sync.sh` (`luran-sites` branch `feature/custom-domain-edge`; script tested with stubs, the nginx rehearsal runs in CI only)
+- [x] Dashboard: Domains panel (`luran-dashboard` branch `feature/site-own-address`)
+- [ ] Review, merge, deploy to staging
+- [ ] Owner: install on the server (`luran-sites` `docs/runbook/custom-domains-edge.md`), set the four `SITE_DOMAIN_*` settings and the target DNS record, try a real domain
+- [ ] Stage 2: serve `secure.<domain>` (checkout and sign-in)
+
 ## Site Builder, custom domains (Release 1 backend) — MERGED 2026-12-19 (#300), migration `sb25` applied on staging; edge TLS NOT built
 Docs: SOP `docs/sop/site_builder_custom_domains.md`; TLS decision `docs/sop/site-custom-domains-tls.md` (recommends Caddy on-demand TLS behind the nginx edge for R1, Cloudflare for SaaS later); FE guide `docs/fe-integration-guide-site-domains.md` (59 live captures against a fake DNS zone and fake TLS probe). Migration `sb25_site_custom_domains`. Ships dark with the builder. No renderer change needed.
 - [x] Owner API: add, list, get, re-check, make primary, remove (`/sites/{id}/domains...`), Professional-and-up gate, cap 10, hourly limits, 10 s cooldown
@@ -1054,8 +1065,8 @@ Docs: SOP `docs/sop/site_builder_custom_domains.md`; TLS decision `docs/sop/site
 - [x] Edge `ask` endpoint (`/internal/site-domains/ask`, edge keys, rate limited) and background sweep
 - [x] Tests (policy 62, api about 40, security 42, migration 3); migration round trip on scratch Postgres; live captures
 - [x] Review and merge the PR; run `alembic upgrade` on staging
-- [ ] Infra: edge TLS for custom names (Caddy on-demand + nginx SNI split), stable edge IP, `SITE_DOMAIN_CNAME_TARGET`, `SITE_DOMAIN_EDGE_IPS`, `SITE_DOMAIN_ASK_KEYS`, `SITE_DOMAIN_TLS_PROBE_ADDRESS`; real-DNS and real-certificate live check
-- [ ] Dashboard: Domains UI from the FE guide
+- [ ] Infra: edge TLS for custom names (built as nginx + certbot, see "own web address" above; not installed), stable edge IP, `SITE_DOMAIN_CNAME_TARGET`, `SITE_DOMAIN_EDGE_IPS`, `SITE_DOMAIN_ASK_KEYS`, `SITE_DOMAIN_TLS_PROBE_ADDRESS`; real-DNS and real-certificate live check
+- [ ] Dashboard: Domains UI from the FE guide (built, not merged: see "own web address" above)
 - [ ] Owner decisions: hold lifetime, who handles `domain_in_use` / `domain_unavailable` disputes (no staff UI yet)
 - [x] Opus re-review fixes (2026-12-19): abuse hold only from an actioned report (a bare suspension no longer), a timed-out check backs off, next look follows the new state, `FOR NO KEY UPDATE` cap lock, hostname CHECK added NOT VALID then validated with a pre-flight tidy-up, deterministic stale-row race test
 - [x] Opus review fixes (2026-12-19): sweep cannot be starved (`next_check_at`, refused claims become `failed`), abuse hold only for suspended or actioned (not open reports), finite hold default (60 days; lapsed-proof holds end), DNS/TLS lookups outside the row lock with an 8 s budget and a per-tenant in-flight cap, IDNA 2008, hostname CHECK, ON CONFLICT retirements, tenant-locked cap, READ COMMITTED guard

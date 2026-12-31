@@ -3,7 +3,7 @@
   "note": "",
   "request": {
     "method": "GET",
-    "path": "/api/v1/public/sites/by-host?host=www.example-glow-salon.ng",
+    "path": "/api/v1/public/sites/by-host?host=www.example-glow-salon.com",
     "headers": {
       "X-Renderer-Key": "<renderer-key-placeholder>"
     }
@@ -11,29 +11,32 @@
   "response": {
     "status": 200,
     "headers": {
-      "etag": "\"v-ce5b7954-7e93d8faad20\"",
+      "etag": "\"v-e7919dec-35b69f6c2951\"",
       "cache-control": "no-cache",
       "vary": "X-Renderer-Key, Origin",
       "content-type": "application/json"
     },
     "body": {
       "state": "suspended",
-      "siteId": "e4990c08-d8fe-472b-ba13-3cea9cf42b28",
-      "versionId": "ce5b7954-7fe8-4372-8c64-eaf654744ab6",
-      "etag": "\"v-ce5b7954-7e93d8faad20\"",
+      "siteId": "04a4ab0d-0b02-4bf3-b682-2af79a9d41ec",
+      "versionId": "e7919dec-1ea2-4299-b4cf-27f5f4455c47",
+      "etag": "\"v-e7919dec-35b69f6c2951\"",
       "schemaVersion": 1,
-      "host": "www.example-glow-salon.ng",
-      "primaryHost": "example-glow-salon.ng",
+      "host": "www.example-glow-salon.com",
+      "primaryHost": "example-glow-salon.com",
       "publishedAt": null,
       "suspended": true,
       "suspension": {
         "reason": "abuse",
-        "since": "2026-12-19T13:43:10Z"
+        "since": "2026-12-31T11:07:37Z"
       },
       "plan": {
-        "poweredByRequired": true
+        "poweredByRequired": false
       },
       "spec": null,
+      "bundle": null,
+      "partsHash": null,
+      "widget": null,
       "bound": null
     }
   }

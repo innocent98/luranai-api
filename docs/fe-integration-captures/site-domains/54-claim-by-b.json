@@ -3,12 +3,12 @@
   "note": "Two tenants may hold an unproven claim to one name; neither can see the other's.",
   "request": {
     "method": "POST",
-    "path": "/api/v1/sites/c9706b1e-315f-4358-bb39-11fbd216c7fd/domains",
+    "path": "/api/v1/sites/9c2c09d7-bec0-4e0d-8c02-8456a58e3683/domains",
     "headers": {
       "Authorization": "<jwt-placeholder>"
     },
     "body": {
-      "hostname": "shared.example-glow-salon.ng"
+      "hostname": "shared.example-glow-salon.com"
     }
   },
   "response": {
@@ -19,9 +19,9 @@
     },
     "body": {
       "data": {
-        "id": "57b4578c-1527-410a-b5a4-8cf389a5c892",
-        "site_id": "c9706b1e-315f-4358-bb39-11fbd216c7fd",
-        "hostname": "shared.example-glow-salon.ng",
+        "id": "488bcd92-4e96-40b4-a6cf-532a39eee6e7",
+        "site_id": "9c2c09d7-bec0-4e0d-8c02-8456a58e3683",
+        "hostname": "shared.example-glow-salon.com",
         "status": "pending_dns",
         "is_apex": false,
         "is_primary": false,
@@ -29,15 +29,21 @@
         "records": {
           "proof": {
             "type": "TXT",
-            "name": "_luran-verify.shared.example-glow-salon.ng",
-            "value": "luran-site-verify=tftCqlQVhSD4txeD_nXU1vMd_sdzFEkS",
+            "name": "_luran-verify.shared.example-glow-salon.com",
+            "value": "luran-site-verify=YQY9UWMN9UGAwPEXYJk5mQ08j3SxtWQ4",
             "status": "not_checked"
           },
           "routing": {
             "type": "CNAME",
-            "name": "shared.example-glow-salon.ng",
+            "name": "shared.example-glow-salon.com",
             "value": "cname.sites.example.test",
             "note": null,
+            "status": "not_checked"
+          },
+          "secure": {
+            "type": "CNAME",
+            "name": "secure.shared.example-glow-salon.com",
+            "value": "cname.sites.example.test",
             "status": "not_checked"
           }
         },
@@ -51,15 +57,15 @@
           "detail": null
         },
         "failure": null,
-        "claim_expires_at": "2026-12-26T13:43:17.525303+00:00",
+        "claim_expires_at": "2027-01-07T12:07:44.275574+01:00",
         "proof_lost_at": null,
         "proof_grace_ends_at": null,
         "verified_at": null,
         "active_at": null,
         "last_checked_at": null,
         "check_count": 0,
-        "created_at": "2026-12-19T13:43:17.512507+00:00",
-        "updated_at": "2026-12-19T13:43:17.512507+00:00"
+        "created_at": "2026-12-31T12:07:44.270769+01:00",
+        "updated_at": "2026-12-31T12:07:44.270769+01:00"
       }
     }
   }

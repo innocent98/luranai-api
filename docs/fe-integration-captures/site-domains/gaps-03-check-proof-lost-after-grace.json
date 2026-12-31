@@ -3,7 +3,7 @@
   "note": "TXT record removed, `proof_lost_at` set back 8 days in the database, then 'Check now'.",
   "request": {
     "method": "POST",
-    "path": "/api/v1/sites/3be511aa-3bbb-4b51-bc66-c8467f189ae1/domains/88aaddff-a434-4afa-94dd-7585caad7b36/check",
+    "path": "/api/v1/sites/e1c8602f-ff60-4095-842a-ac7817893de8/domains/fb93f8a0-1928-4378-93e6-6764ece0b9fb/check",
     "headers": {
       "Authorization": "<jwt-placeholder>"
     }
@@ -16,9 +16,9 @@
     },
     "body": {
       "data": {
-        "id": "88aaddff-a434-4afa-94dd-7585caad7b36",
-        "site_id": "3be511aa-3bbb-4b51-bc66-c8467f189ae1",
-        "hostname": "www.example-glow-salon.ng",
+        "id": "fb93f8a0-1928-4378-93e6-6764ece0b9fb",
+        "site_id": "e1c8602f-ff60-4095-842a-ac7817893de8",
+        "hostname": "www.example-glow-salon.com",
         "status": "failed",
         "is_apex": false,
         "is_primary": false,
@@ -26,16 +26,22 @@
         "records": {
           "proof": {
             "type": "TXT",
-            "name": "_luran-verify.www.example-glow-salon.ng",
-            "value": "luran-site-verify=f6CcTM4cJBQY-OieFtSWD8SBkKPBb-mG",
+            "name": "_luran-verify.www.example-glow-salon.com",
+            "value": "luran-site-verify=PHteyGfJRs-NrTQuA58HAFGZAmSJ9hod",
             "status": "missing"
           },
           "routing": {
             "type": "CNAME",
-            "name": "www.example-glow-salon.ng",
+            "name": "www.example-glow-salon.com",
             "value": "cname.sites.example.test",
             "note": null,
             "status": "ok"
+          },
+          "secure": {
+            "type": "CNAME",
+            "name": "secure.example-glow-salon.com",
+            "value": "cname.sites.example.test",
+            "status": "missing"
           }
         },
         "seen": {
@@ -54,14 +60,14 @@
           "message": "The verification record is no longer in your DNS, so this domain stopped being served. Add the record back and check again."
         },
         "claim_expires_at": null,
-        "proof_lost_at": "2026-12-22T11:45:03.432763+00:00",
-        "proof_grace_ends_at": "2026-12-29T11:45:03.432763+00:00",
-        "verified_at": "2026-12-30T11:45:03.363782+00:00",
-        "active_at": "2026-12-30T11:45:03.363782+00:00",
-        "last_checked_at": "2026-12-30T11:45:03.457292+00:00",
+        "proof_lost_at": "2026-12-23T12:08:03.766559+01:00",
+        "proof_grace_ends_at": "2026-12-30T12:08:03.766559+01:00",
+        "verified_at": "2026-12-31T12:08:03.745122+01:00",
+        "active_at": "2026-12-31T12:08:03.745122+01:00",
+        "last_checked_at": "2026-12-31T12:08:03.773275+01:00",
         "check_count": 3,
-        "created_at": "2026-12-30T11:45:02.728256+00:00",
-        "updated_at": "2026-12-30T11:45:02.728256+00:00"
+        "created_at": "2026-12-31T12:08:03.217377+01:00",
+        "updated_at": "2026-12-31T12:08:03.217377+01:00"
       }
     }
   }

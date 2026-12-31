@@ -5,7 +5,8 @@ it with a DNS TXT record, point it at us, and have it served: `pending_dns` → 
 (or `failed`). Endpoints to add, list, get, re-check, make primary and remove; a background sweep that advances
 claims; an internal TLS `ask` endpoint for the edge; retirement holds; audit log. PR: `feature/site-custom-domains`
 into `develop` (not merged). Migration `sb25_site_custom_domains`. TLS decision: `docs/sop/site-custom-domains-tls.md`.
-FE guide: `docs/fe-integration-guide-site-domains.md` (59 live captures).
+FE guide: `docs/fe-integration-guide-site-domains.md` (live captures, re-run 2026-12-31). **Later:** the `secure.` record and the certificate list, section
+"Own web address, stage 1" below.
 
 ## Why
 Phase 6 of the Site Builder plan: a business wants `www.theirshop.com`, not a platform subdomain. The risk is not the
@@ -45,7 +46,7 @@ after removal.
 | TLS probe (`EdgeProbe`, `FakeProbe`) | `app/site_builder/tls_probe.py` |
 | State machine, service, holds, sweep, `may_issue_certificate` | `app/site_builder/domains.py` |
 | Owner API (`/sites/{id}/domains...`) | `app/api/v1/endpoints/site_domains.py`, `app/schemas/site_domain.py` |
-| Edge ask (`/internal/site-domains/ask`) | `app/api/v1/endpoints/site_domain_ask.py` |
+| Edge ask and certificate list (`/internal/site-domains/ask`, `/certificates`) | `app/api/v1/endpoints/site_domain_ask.py` |
 | Router wiring; rate limiters | `app/api/v1/api.py`, `app/utils/http_rate_limiter.py` |
 | Site delete and tenant purge retire domains | `app/site_builder/service.py`, `app/services/account_purge_service.py` |
 | Sweep cron `sweep_site_domains` (every 10 minutes, batch 50: pending_dns every 30 min, verified/pending_tls every 5 min, active every 24 h) | `app/workers/site_builder.py` |
@@ -65,7 +66,7 @@ decision doc).
 | Race: a real two-thread claim of one name on Postgres (Barrier), the add-race IntegrityError path, DB-level uniqueness per status | in `test_domains_security.py` |
 | Every refusal path; every error code; holds (permanent, time-boxed, finite default, lapsed-proof ends, never-served, abuse only when a report was actioned, open report and bare suspension not, site delete, account purge); a timed-out check backs off, a completed one resets, the next look follows the new state, a failed claim leaves the queue, the plan gate uses the locked row's status (deterministic stale-read race test, mutation-checked), `FOR NO KEY UPDATE` on the cap lock, the migration over pre-existing rows; sweep starvation (60 refused claims plus a good one), backoff on errors; a slow resolver capped at its budget; no row lock held during the lookup (second real connection); per-tenant in-flight cap; hostname CHECK; IDNA deviations; takedown, deactivated tenant and lapse deny ask and by-host; ask auth variants, short keys, rate limit; sweep (bounded, outage, proof gone); probe target | in the same files |
 | Migration round trip upgrade, downgrade, upgrade with a legacy row, one head | passed on a scratch Postgres |
-| Live: 59 captures against the running app (fake DNS zone and fake TLS probe file-backed) | `docs/fe-integration-captures/site-domains/` |
+| Live: 69 captures against the running app (fake DNS zone and fake TLS probe file-backed), 37 `gaps-*` through the test client | `docs/fe-integration-captures/site-domains/` |
 | Not live: real DNS over the network, real certificates, timers (claim expiry, proof grace), rate limits at volume, the sweep cadence | marked in the FE guide |
 | Existing-area regression (public API, sites API, slug hold, abuse gates, sb10/sb24 migration tests, account purge) | 141 passed; 6 failures are Redis-dependent rate-limit tests with no local Redis, left to CI |
 | `ruff check app/`, `black --check app/` | pass |
@@ -94,19 +95,72 @@ decision doc).
 | A few accounts fill the sweep with refused or erroring claims | refused claims become `failed` and leave the queue; errors back off; live domains keep their daily proof re-read |
 | A slow or hostile resolver | the check gives up after 8 s with nothing decided and holds no lock, connection or (after the lookup thread's own timeouts) thread |
 | CNAME left dangling to us after removal | by-host 404 and ask 403 (live captures 46-47); a certificate already issued is never served |
-| Site is taken down, tenant deactivated, plan lapsed | by-host reflects the takedown; ask answers 403 so no new certificate; domain not deleted |
+| Site is taken down, tenant deactivated, plan lapsed | by-host reflects the takedown; ask answers 403 and the name leaves the certificate list, so its HTTPS stops; domain not deleted |
 | SSRF through the name we resolve | public resolvers only, name guard, size caps; no HTTP fetch of tenant hosts; the probe connects only to our edge |
 | IDN homograph, mixed scripts, zero-width characters, brand lookalike | refused before storing |
 | Wildcard, public suffix, our own domain, internal TLD | refused |
 | Flood of adds or checks | per-tenant cap, hourly limits, cooldown; ask limited per caller |
 | Stolen ask key | attacker only learns allowed/denied for names; cannot add domains; two rotating keys |
 
+## Own web address, stage 1 (2026-12-31)
+
+**What shipped.** Every domain object now carries `records.secure` (a CNAME for `secure.<domain>`), adding a
+`secure.` name is refused (422 `domain_secure_reserved`), and the edge can read the full list of names it may hold
+certificates for (`GET /api/v1/internal/site-domains/certificates`). Branch `feature/site-own-address`, commits
+`9e411830` and `8db6dac9`. **Built, not yet installed or tried on staging.**
+
+**Why.** Release 1 (below) could claim and prove a domain but nothing got it a certificate. And checkout and visitor
+sign-in (stage 2) will be served on `secure.<domain>`: asking for that record now saves every owner a second trip to
+their registrar.
+
+| Decision | Why / rejected alternative |
+|---|---|
+| `secure.` sits beside `www` and under any other name, so `example.com` and `www.example.com` share it | one record per business domain |
+| `records.secure` is reported only: it never moves `status`, and a lookup that fails or overruns is `unknown` while the rest of the check stands | nothing is served on it yet, so it must not hold a domain back |
+| A name whose first label is `secure` is refused unless it is a root domain | `secure.<their domain>` stays reserved; `secure.com` is somebody's ordinary business name |
+| The edge gets a **list** and obtains certificates ahead of time, instead of asking per handshake | nginx + certbot are already on the VPS; no second process has to share ports 80 and 443 |
+| The list is exactly the names `may_issue_certificate` allows, sorted; any failure while building it is a 500, never a shorter list | the edge removes the certificate of anything missing |
+| No `secure.` name is listed until stage 2 | nothing serves it |
+
+**Behaviour to know (follows from the list).**
+
+* **An unlisted name loses its certificate:** the server stops serving it within 2 minutes (certbot's copy is deleted
+  after 7 days off the list).
+* **Suspended sites, deactivated or suspended accounts, and sites lapsed past the 14-day grace are unlisted**, so
+  their own domain stops serving HTTPS. Visitors get a browser security error, not the "unavailable" page. The same
+  holds for a removed or `failed` domain (for example `proof_lost`).
+* Losing only the `custom_domain` feature keeps an `active` domain listed; a `pending_tls` one is dropped.
+* A site that is only unpublished or a draft stays listed.
+
+**What's involved.** `app/site_builder/domain_policy.py` (`secure_hostname`, the refusal), `app/site_builder/domains.py`
+(the `secure` lookup, `certificate_hostnames`), `app/api/v1/endpoints/site_domain_ask.py` (the list, same edge key and
+limiter as `ask`). No migration, no new setting. Server side in `luran-sites`: one added nginx catch-all
+(`deploy/edge/luran-sites-custom.conf`) and a script on a 2-minute timer (`deploy/cert-sync.sh`); runbook
+`docs/runbook/custom-domains-edge.md`, background `docs/sop/site-custom-domain-certificates.md`.
+
+**Verification.** Tests: `test_domains_policy.py`, `test_domains_api.py`, `test_domains_security.py` (210 domain
+tests passed when the list landed). Captures from the running app with a fake DNS zone and TLS probe (all four
+`secure` statuses, the 422, the list empty / filled / 401 / 404); deactivated and lapsed lists through the test client.
+See the FE guide's verification table. **Not verified:** real DNS, real certificates, the script on the server.
+
+**Operate / roll back.** Nothing new to set beyond Release 1's settings; the list needs `SITE_DOMAIN_ASK_KEYS`
+(404 without one). The script calls the API on the server's loopback address; the public API vhost must not serve
+`/api/v1/internal/`. Rolling the API back to before this removes the route: the script then changes nothing (it acts
+only on a 200), so certificates already installed keep being served but stop following takedowns. Disable its timer
+too.
+
 ## Follow-ups
 * **Downgrade drift (remaining part):** a tenant that loses `custom_domain` keeps its already-active domains serving
   (new and unfinished claims are blocked, see above). Decide whether the lapse job should disable them.
 * **Staff UI** to lift a hold or reassign a disputed name (today SQL).
-* **Edge/TLS build** (infra, see `docs/sop/site-custom-domains-tls.md`), including `SITE_DOMAIN_TLS_PROBE_ADDRESS`.
-* **Dashboard UI** for the guide (statuses, DNS instructions, banners); nothing in `luran-dashboard` yet.
+* **Install on staging** (owner): the edge is built in `luran-sites` (runbook `docs/runbook/custom-domains-edge.md`) but not installed; set
+  `SITE_DOMAIN_CNAME_TARGET`, `SITE_DOMAIN_EDGE_IPS`, `SITE_DOMAIN_ASK_KEYS`, `SITE_DOMAIN_TLS_PROBE_ADDRESS`, create
+  the DNS record for the target name, then try a real domain end to end.
+* **Stage 2:** serve `secure.<domain>` and list it for certificates.
+* Decide whether a suspended or lapsed site's own domain should keep a certificate so visitors see the
+  "unavailable" page instead of a browser error.
+* **Dashboard UI:** the Domains panel is built on the `feature/site-own-address` branch of `luran-dashboard`, not
+  merged.
 * `tls_failed` is not produced; the probe detail is informational.
 * Renderer: none. Cloudflare-proxied records fail the routing check by design.
 * Hold defaults (60 days; permanent abuse holds) are a guess: revisit once support has a rhythm. `SITE_DOMAIN_RETIRE_HOLD_DAYS=0` makes removal holds permanent again.

@@ -3,12 +3,12 @@
   "note": "The site was suspended with the platform takedown endpoint first.",
   "request": {
     "method": "POST",
-    "path": "/api/v1/sites/c510aaab-a483-413f-81a6-75c044b72fda/domains",
+    "path": "/api/v1/sites/cc0adfe6-0788-4d9e-9457-8b9c9185985d/domains",
     "headers": {
       "Authorization": "<jwt-placeholder>"
     },
     "body": {
-      "hostname": "x.example-glow-salon.ng"
+      "hostname": "x.example-glow-salon.com"
     }
   },
   "response": {

@@ -3,7 +3,7 @@
   "note": "The rival really controls the DNS, but a once-served name is held for its former tenant.",
   "request": {
     "method": "POST",
-    "path": "/api/v1/sites/c9706b1e-315f-4358-bb39-11fbd216c7fd/domains/b5cea2ea-b2ce-4e94-9e7f-957314702bad/check",
+    "path": "/api/v1/sites/9c2c09d7-bec0-4e0d-8c02-8456a58e3683/domains/c084647f-8dce-41f4-a71f-3c1fb0881b58/check",
     "headers": {
       "Authorization": "<jwt-placeholder>"
     }

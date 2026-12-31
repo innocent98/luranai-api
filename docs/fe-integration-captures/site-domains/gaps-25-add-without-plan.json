@@ -3,12 +3,12 @@
   "note": "The account was moved to Lite (no custom domains) directly in the database.",
   "request": {
     "method": "POST",
-    "path": "/api/v1/sites/c2b317a8-b27e-41de-8b72-53f361f1fbdc/domains",
+    "path": "/api/v1/sites/30f70100-5008-455b-8213-a9a6cdbdc29a/domains",
     "headers": {
       "Authorization": "<jwt-placeholder>"
     },
     "body": {
-      "hostname": "y.example-glow-salon.ng"
+      "hostname": "y.example-glow-salon.com"
     }
   },
   "response": {

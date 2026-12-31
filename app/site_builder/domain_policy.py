@@ -13,6 +13,7 @@ Refused, and the code the owner sees:
 | `domain_public_suffix`  | a public suffix itself (`co.uk`, `github.io`): nobody owns it                   |
 | `domain_reserved`       | the sites domain and its subdomains, Luran's own domains, a brand impersonation |
 | `domain_idn_unsafe`     | hidden characters or a label mixing alphabets (the classic look-alike domain)  |
+| `domain_secure_reserved` | `secure.<domain>`: set up beside the main address, never claimed by itself     |
 
 Punycode: the name is normalised to its ASCII form (`xn--...`) before anything is stored, so the
 unique index and the renderer's host lookup compare one spelling. An IDN label is allowed when it is
@@ -56,6 +57,8 @@ INTERNAL_TLDS = frozenset(
     }
 )
 _LABEL_WILDCARD = re.compile(r"(^|\.)\*")
+# `secure.<domain>` will serve checkout and sign-in; owners publish its record with the main one.
+SECURE_LABEL = "secure"
 
 
 @lru_cache(maxsize=1)
@@ -104,6 +107,11 @@ def apex_of(host: str) -> bool:
     carry a CNAME, so it is pointed with A/AAAA records or an ALIAS/ANAME."""
     ext = _icann().extract_str(host)
     return bool(ext.suffix) and bool(ext.domain) and not ext.subdomain
+
+
+def secure_hostname(hostname: str) -> str:
+    """The `secure.` name that goes with `hostname`: beside `www`, under any other name."""
+    return f"{SECURE_LABEL}.{hostname.removeprefix('www.')}"
 
 
 def _fail(status: int, code: str, message: str) -> SiteError:
@@ -177,6 +185,14 @@ def clean(raw: str | None, tenant_id: UUID | str | None = None) -> str:
             "domain_reserved",
             "That domain reads as a well-known bank, payment or government name. "
             "If it really is yours, contact support.",
+        )
+    # Only under a domain: the apex `secure.com` is somebody's ordinary business name.
+    if host.split(".", 1)[0] == SECURE_LABEL and not apex_of(host):
+        raise _fail(
+            422,
+            "domain_secure_reserved",
+            "Add your main address (for example www.yourbusiness.com). "
+            "The secure. address is set up with it.",
         )
     return host
 
