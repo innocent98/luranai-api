@@ -1,0 +1,48 @@
+{
+  "request": {
+    "method": "PUT",
+    "url": "/api/v1/site-payments/shop-settings",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": {
+      "delivery_zones": [
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "name": "Lagos Island",
+          "fee_minor": 300000
+        },
+        {
+          "name": "Ikorodu",
+          "fee_minor": 0
+        }
+      ],
+      "pickup_enabled": true,
+      "currency": "NGN"
+    }
+  },
+  "status": 200,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "data": {
+      "delivery_zones": [
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "name": "Lagos Island",
+          "fee_minor": 300000
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000004",
+          "name": "Ikorodu",
+          "fee_minor": 0
+        }
+      ],
+      "pickup_enabled": true,
+      "currency": "NGN",
+      "zones_currency": "NGN"
+    }
+  },
+  "note": "Island kept by id and changed, Mainland left out (removed), Ikorodu sent without id."
+}

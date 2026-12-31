@@ -142,8 +142,10 @@ from app.db.models.site_collection import (
 from app.db.models.site_commerce import (
     OrderStatus,
     PaymentMode,
+    SiteDiscountCode,
     SiteOrder,
     SitePaymentSettings,
+    SiteShopSettings,
 )
 from app.db.models.kb_writer_usage import KbWriterUsage
 from app.db.models.sales_agent_config import TenantSalesAgentConfig
@@ -335,8 +337,10 @@ __all__ = [
     "SiteEntry",
     "OrderStatus",
     "PaymentMode",
+    "SiteDiscountCode",
     "SiteOrder",
     "SitePaymentSettings",
+    "SiteShopSettings",
     "VersionAuthor",
     "VersionSource",
     "SiteJobKind",

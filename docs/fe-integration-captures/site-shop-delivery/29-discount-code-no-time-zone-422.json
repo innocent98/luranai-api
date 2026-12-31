@@ -1,0 +1,25 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/api/v1/site-payments/discount-codes",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": {
+      "code": "OTHER",
+      "kind": "percent",
+      "value": 10,
+      "ends_at": "2027-12-31T23:59:59",
+      "max_uses": 100,
+      "currency": "NGN"
+    }
+  },
+  "status": 422,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "code": "invalid_request",
+    "message": "Some of what you sent is missing or not valid. Check it and try again."
+  }
+}

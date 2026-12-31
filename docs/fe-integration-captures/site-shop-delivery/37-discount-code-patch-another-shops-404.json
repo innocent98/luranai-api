@@ -1,0 +1,20 @@
+{
+  "request": {
+    "method": "PATCH",
+    "url": "/api/v1/site-payments/discount-codes/00000000-0000-4000-8000-000000000008",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": {
+      "active": false
+    }
+  },
+  "status": 404,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "code": "discount_code_not_found",
+    "message": "Discount code not found"
+  }
+}

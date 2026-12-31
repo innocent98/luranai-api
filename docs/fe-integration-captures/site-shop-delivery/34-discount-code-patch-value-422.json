@@ -1,0 +1,20 @@
+{
+  "request": {
+    "method": "PATCH",
+    "url": "/api/v1/site-payments/discount-codes/00000000-0000-4000-8000-000000000008",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": {
+      "value": 5
+    }
+  },
+  "status": 422,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "code": "invalid_request",
+    "message": "Some of what you sent is missing or not valid. Check it and try again."
+  }
+}

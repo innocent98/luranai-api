@@ -1,0 +1,54 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "/api/v1/site-payments/discount-codes",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": null
+  },
+  "status": 200,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "data": [
+      {
+        "id": "00000000-0000-4000-8000-000000000009",
+        "code": "LASTYEAR",
+        "kind": "percent",
+        "value": 10,
+        "currency": "NGN",
+        "ends_at": "2026-01-01T00:00:00+00:00",
+        "max_uses": 100,
+        "used_count": 0,
+        "active": true,
+        "created_at": "2026-12-31T13:36:27.439395+00:00"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000008",
+        "code": "NAIRA1000",
+        "kind": "fixed",
+        "value": 100000,
+        "currency": "NGN",
+        "ends_at": "2027-12-31T23:59:59+00:00",
+        "max_uses": 100,
+        "used_count": 0,
+        "active": true,
+        "created_at": "2026-12-31T13:36:27.372223+00:00"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "code": "SAVE10",
+        "kind": "percent",
+        "value": 10,
+        "currency": "NGN",
+        "ends_at": "2027-12-31T23:59:59+00:00",
+        "max_uses": 100,
+        "used_count": 0,
+        "active": true,
+        "created_at": "2026-12-31T13:36:27.359255+00:00"
+      }
+    ]
+  }
+}

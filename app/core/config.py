@@ -366,6 +366,10 @@ class Settings(BaseSettings):
     SITE_PAYMENT_KEYS_PER_HOUR: int = 10
     SITE_CHECKOUT_IP_PER_MINUTE: int = 6
     SITE_CHECKOUT_SITE_PER_MINUTE: int = 30
+    # The quote (the total the checkout page shows) stores nothing and calls nobody, so it is allowed
+    # more often; limited because it says whether a discount code is good.
+    SITE_CHECKOUT_QUOTE_IP_PER_MINUTE: int = 30
+    SITE_CHECKOUT_QUOTE_SITE_PER_MINUTE: int = 300
     # Unpaid orders one visitor (hashed address) may have open on a site within the last hour. Per visitor,
     # never shop-wide: a shop-wide quota would let one abuser lock every real buyer out.
     SITE_CHECKOUT_MAX_PENDING_PER_VISITOR: int = 10
@@ -385,9 +389,6 @@ class Settings(BaseSettings):
     # Where Paystack sends the buyer after paying. `{host}` is the secure host the checkout was made on
     # (`app/site_builder/secure_hosts.py`), which the renderer serves at `/_luran/checkout/return`.
     SITE_CHECKOUT_CALLBACK_TEMPLATE: str = "https://{host}/_luran/checkout/return"
-    # Paystack insists on an email. A buyer who gave none gets `<reference>@<this domain>` when it is
-    # set (a mailbox the platform controls); left empty, an email is required at checkout.
-    SITE_CHECKOUT_FALLBACK_EMAIL_DOMAIN: str = ""
     # A pending order is re-verified every poll (2 minutes) for this long, then marked expired.
     SITE_CHECKOUT_PENDING_TTL_HOURS: int = 24
     # One visitor may use at most this percentage of a form's daily allowance, so a rival cannot use

@@ -44,6 +44,10 @@ Status and code are the contract; the message is what the API sends (the rendere
 | `checkout_in_progress` | 409 | Your payment is still being set up. One moment. |
 | `idempotency_key_reused` | 422 | Your cart changed. Please try paying again. |
 | `rate_limited` | 429 | Too many attempts. Wait a minute, then try again. |
+| `delivery_required` | 422 | Choose delivery or pickup for your order, then pay. |
+| `unknown_delivery` | 422 | That delivery choice is no longer offered. Choose another one, then pay. |
+| `invalid_discount_code` | 422 | That code is not valid or has ended. |
+| `order_too_small` | 422 | This total is too small to pay for online. Remove the discount code or add another item. |
 ## What's involved
 
 * Backend: `app/site_builder/naming.py` (new), `chat/service.py` (`create_project`), `service.py` (`create(..., slug_fallback)`), `slugs.py` (`slugify` cut, `allocate_slug(fallback_name)`), `bundle/forms.py`, `bundle/html_rules.py`, `engine/prompts/design_guide.md`, `orders.py` (`CHECKOUT_MESSAGES`, `payment_provider_error` details), `api/v1/endpoints/site_checkout.py` (rate-limit wording), vendored `contract/` and `tests/site_builder/bundle_corpus/` (`sync_site_contract.py`). No migration, no new setting.

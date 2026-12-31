@@ -1,0 +1,32 @@
+{
+  "request": {
+    "method": "PUT",
+    "url": "/api/v1/site-payments/shop-settings",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": {
+      "delivery_zones": [
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "name": "Island",
+          "fee_minor": 250000
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000005",
+          "name": "Mainland",
+          "fee_minor": 150000
+        }
+      ],
+      "pickup_enabled": true
+    }
+  },
+  "status": 422,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "code": "invalid_request",
+    "message": "Some of what you sent is missing or not valid. Check it and try again."
+  }
+}

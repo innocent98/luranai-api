@@ -65,8 +65,11 @@ from app.db.models.site_collection import SiteCollection, SiteEntry
 from app.db.models.site_commerce import (
     OrderStatus,
     PaymentMode,
+    DiscountKind,
+    SiteDiscountCode,
     SiteOrder,
     SitePaymentSettings,
+    SiteShopSettings,
 )
 from app.db.models.site import (
     AssetSource,
@@ -1198,6 +1201,26 @@ def _seed_every_tenant_scoped_table(db_session, tenant: Tenant, agent: User) -> 
             mode=PaymentMode.TEST,
         ),
         "site_payment_settings",
+    )
+    _add(
+        SiteShopSettings(
+            tenant_id=tenant.id,
+            delivery_zones=[{"id": "z1", "name": "Island", "fee_minor": 100}],
+            currency="NGN",
+        ),
+        "site_shop_settings",
+    )
+    _add(
+        SiteDiscountCode(
+            tenant_id=tenant.id,
+            code="PURGEME",
+            kind=DiscountKind.PERCENT,
+            value=10,
+            currency="NGN",
+            ends_at=utcnow_aware(),
+            max_uses=1,
+        ),
+        "site_discount_codes",
     )
     _add(
         SiteOrder(

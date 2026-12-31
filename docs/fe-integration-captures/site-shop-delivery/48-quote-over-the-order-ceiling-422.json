@@ -1,0 +1,30 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/api/v1/public/sites/mama-nkechi-kitchen--secure.sites.example.test/checkout/quote",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>",
+      "X-Luran-Client-Ip": "<visitor ip>"
+    },
+    "body": {
+      "items": [
+        {
+          "offering_id": "00000000-0000-4000-8000-000000000012",
+          "qty": 50
+        }
+      ],
+      "delivery": "00000000-0000-4000-8000-000000000002"
+    }
+  },
+  "status": 422,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "error": {
+      "code": "order_too_large",
+      "message": "This order is too large to pay for online. Please order a smaller amount or contact the shop."
+    }
+  },
+  "note": "The items are exactly the ceiling; the delivery fee takes the total over it."
+}

@@ -1,0 +1,27 @@
+{
+  "request": {
+    "method": "PUT",
+    "url": "/api/v1/site-payments/shop-settings",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": {
+      "delivery_zones": [
+        {
+          "name": "Island",
+          "fee_minor": -1
+        }
+      ],
+      "pickup_enabled": true,
+      "currency": "NGN"
+    }
+  },
+  "status": 422,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "code": "invalid_request",
+    "message": "A delivery fee must be zero or more, and not absurdly large."
+  }
+}

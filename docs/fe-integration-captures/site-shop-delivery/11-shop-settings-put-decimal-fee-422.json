@@ -1,0 +1,27 @@
+{
+  "request": {
+    "method": "PUT",
+    "url": "/api/v1/site-payments/shop-settings",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": {
+      "delivery_zones": [
+        {
+          "name": "Island",
+          "fee_minor": 2500.5
+        }
+      ],
+      "pickup_enabled": true,
+      "currency": "NGN"
+    }
+  },
+  "status": 422,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "code": "invalid_request",
+    "message": "Some of what you sent is missing or not valid. Check it and try again."
+  }
+}

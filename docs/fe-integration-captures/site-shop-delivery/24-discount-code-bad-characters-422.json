@@ -1,0 +1,25 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/api/v1/site-payments/discount-codes",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": {
+      "code": "10% off",
+      "kind": "percent",
+      "value": 10,
+      "ends_at": "2027-12-31T23:59:59Z",
+      "max_uses": 100,
+      "currency": "NGN"
+    }
+  },
+  "status": 422,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "code": "invalid_request",
+    "message": "A code is 3 to 24 letters, numbers or dashes."
+  }
+}

@@ -40,6 +40,7 @@ from app.api.v1.endpoints import (
     site_collections,
     site_orders,
     site_payments,
+    site_shop,
     site_export,
     site_domain_ask,
     site_domains,
@@ -374,6 +375,7 @@ api_router.include_router(sites.router, prefix="/sites", tags=["sites"])
 api_router.include_router(site_chat.router, tags=["site-chat"])
 api_router.include_router(site_collections.router, prefix="/sites", tags=["site-collections"])
 api_router.include_router(site_payments.router, prefix="/site-payments", tags=["site-payments"])
+api_router.include_router(site_shop.router, prefix="/site-payments", tags=["site-payments"])
 api_router.include_router(site_orders.router, prefix="/site-orders", tags=["site-orders"])
 api_router.include_router(site_export.router, prefix="/sites", tags=["site-export"])
 api_router.include_router(site_domains.router, prefix="/sites", tags=["site-domains"])

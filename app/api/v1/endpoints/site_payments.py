@@ -10,6 +10,7 @@ encrypted and is never returned: `GET` answers with the mode and the last four c
 
 from collections.abc import Callable, Coroutine
 from typing import Any
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.exceptions import RequestValidationError
@@ -35,18 +36,17 @@ class _NoEchoRoute(APIRoute):
     secret key, so a malformed body gets a fixed message instead and nothing the caller sent is reflected.
     """
 
+    message = "Send public_key and secret_key as text, exactly as Paystack shows them."
+
     def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
         original = super().get_route_handler()
+        message = self.message
 
         async def handler(request: Request) -> Response:
             try:
                 return await original(request)
             except RequestValidationError:
-                raise SiteError(
-                    422,
-                    "invalid_request",
-                    "Send public_key and secret_key as text, exactly as Paystack shows them.",
-                ) from None
+                raise SiteError(422, "invalid_request", message) from None
 
         return handler
 
@@ -74,15 +74,24 @@ async def _limit_key_saves(user: UserResponse = Depends(get_current_tenant_admin
         ) from exc
 
 
-def _audit(db: Session, user: UserResponse, action: str, description: str, **meta) -> None:
-    """A record of who changed the keys and when (never the keys, not even their last characters)."""
+def _audit(
+    db: Session,
+    user: UserResponse,
+    action: str,
+    description: str,
+    *,
+    target_type: str = "site_payment_settings",
+    target_id: UUID | None = None,
+    **meta,
+) -> None:
+    """A record of who changed what and when (never the keys, not even their last characters)."""
     EnhancedAuditService(db).log_action(
         action_type=action,
         performed_by_type="tenant_admin",
         performed_by_id=user.id,
         performed_by_name=user.email,
-        target_type="site_payment_settings",
-        target_id=user.tenant_id,
+        target_type=target_type,
+        target_id=target_id or user.tenant_id,
         description=description,
         severity="medium",
         metadata=meta,

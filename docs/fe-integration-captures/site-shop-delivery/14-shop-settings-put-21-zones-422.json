@@ -1,0 +1,107 @@
+{
+  "request": {
+    "method": "PUT",
+    "url": "/api/v1/site-payments/shop-settings",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": {
+      "delivery_zones": [
+        {
+          "name": "Zone 0",
+          "fee_minor": 1
+        },
+        {
+          "name": "Zone 1",
+          "fee_minor": 1
+        },
+        {
+          "name": "Zone 2",
+          "fee_minor": 1
+        },
+        {
+          "name": "Zone 3",
+          "fee_minor": 1
+        },
+        {
+          "name": "Zone 4",
+          "fee_minor": 1
+        },
+        {
+          "name": "Zone 5",
+          "fee_minor": 1
+        },
+        {
+          "name": "Zone 6",
+          "fee_minor": 1
+        },
+        {
+          "name": "Zone 7",
+          "fee_minor": 1
+        },
+        {
+          "name": "Zone 8",
+          "fee_minor": 1
+        },
+        {
+          "name": "Zone 9",
+          "fee_minor": 1
+        },
+        {
+          "name": "Zone 10",
+          "fee_minor": 1
+        },
+        {
+          "name": "Zone 11",
+          "fee_minor": 1
+        },
+        {
+          "name": "Zone 12",
+          "fee_minor": 1
+        },
+        {
+          "name": "Zone 13",
+          "fee_minor": 1
+        },
+        {
+          "name": "Zone 14",
+          "fee_minor": 1
+        },
+        {
+          "name": "Zone 15",
+          "fee_minor": 1
+        },
+        {
+          "name": "Zone 16",
+          "fee_minor": 1
+        },
+        {
+          "name": "Zone 17",
+          "fee_minor": 1
+        },
+        {
+          "name": "Zone 18",
+          "fee_minor": 1
+        },
+        {
+          "name": "Zone 19",
+          "fee_minor": 1
+        },
+        {
+          "name": "Zone 20",
+          "fee_minor": 1
+        }
+      ],
+      "pickup_enabled": true,
+      "currency": "NGN"
+    }
+  },
+  "status": 422,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "code": "invalid_request",
+    "message": "A shop can have at most 20 delivery zones."
+  }
+}

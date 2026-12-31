@@ -2,9 +2,12 @@
 
 Money rules (the Opus review starts here):
 
-* **The server prices the cart.** The browser says which offerings and how many; every amount comes from
-  the catalogue, in whole currency units times 100 (integer minor units, no float anywhere). Anything
-  else a browser sends (prices, totals, amounts) is never read.
+* **The server prices the cart.** The browser says which offerings and how many, which delivery choice
+  and which discount code; every amount comes from the catalogue (whole currency units times 100) and the
+  shop's own settings (`shop.py`), in integer minor units, no float anywhere. The charge is
+  items - discount + delivery. Anything else a browser sends (prices, totals, amounts) is never read.
+* A discount code's use is held by an order that could still be paid and counted once, when
+  `verify_order` moves the order to paid. **The order row is always locked before the code row.**
 * **"Paid" is only ever set by `verify_order`**, which asks Paystack with the tenant's secret key and
   requires status `success` AND the amount AND the currency to equal what we stored. A webhook, a
   return page and the poller all call it; none of them is trusted on its own.
@@ -43,13 +46,15 @@ from app.db.models.offering import (
 )
 from app.db.models.site import Site
 from app.db.models.site_commerce import (
+    NEVER_STARTED_NOTES,
     OrderStatus,
     PaymentMode,
+    SiteDiscountCode,
     SiteOrder,
     SitePaymentSettings,
 )
 from app.services.enhanced_audit_service import EnhancedAuditService
-from app.site_builder import payments
+from app.site_builder import payments, shop
 from app.site_builder.bound import _poses_as_brand
 from app.site_builder.collections import (
     _CONTROL,
@@ -60,15 +65,12 @@ from app.site_builder.collections import (
     _encode_cursor,
 )
 from app.site_builder.errors import SiteError
-from app.site_builder.payments import MINOR_PER_MAJOR, PaystackError
+from app.site_builder.payments import MAX_ORDER_MINOR, MINOR_PER_MAJOR, PaystackError
 from app.site_builder.public_errors import PublicApiError
 from app.site_builder.secure_hosts import checkout_host
 
 MAX_LINES = 40
 MAX_QTY = 50
-# A sanity ceiling on one order (minor units): 100,000,000 naira. Paystack has its own per-merchant
-# limits; this only stops an absurd cart from being sent.
-MAX_ORDER_MINOR = 10_000_000_000
 DEFAULT_CURRENCY = "NGN"
 DEFAULT_PAGE = 25
 MAX_PAGE = 100
@@ -114,6 +116,11 @@ CHECKOUT_MESSAGES: dict[str, str] = {
     "checkout_in_progress": "Your payment is still being set up. One moment.",
     "idempotency_key_reused": "Your cart changed. Please try paying again.",
     "price_changed": "The price of something in your cart changed. Check the new total, then pay.",
+    "delivery_required": "Choose delivery or pickup for your order, then pay.",
+    "unknown_delivery": "That delivery choice is no longer offered. Choose another one, then pay.",
+    "delivery_unavailable": "This shop's delivery prices need updating. Please contact the shop to order.",
+    "invalid_discount_code": shop.BAD_CODE_MESSAGE,
+    "order_too_small": "This total is too small to pay for online. Remove the discount code or add another item.",
 }
 
 
@@ -143,9 +150,10 @@ def _clean(value: Any) -> str | None:
 
 
 def clean_buyer(raw: Any) -> dict[str, str]:
-    """The buyer as stored: name and phone required, email needed for Paystack's receipt (unless a
-    fallback mailbox is configured), address and note optional. Control characters are removed; the
-    text is otherwise kept as typed (whoever shows it must render it as text)."""
+    """The buyer as stored: name, phone and email (Paystack's receipt goes there) required, note
+    optional. The address is optional here and required later for delivery to a zone
+    (`create_checkout`). Control characters are removed; the text is otherwise kept as typed (whoever
+    shows it must render it as text)."""
     errors: dict[str, str] = {}
     if not isinstance(raw, dict):
         raise PublicApiError(
@@ -165,7 +173,7 @@ def clean_buyer(raw: Any) -> dict[str, str]:
             errors[field] = "too_long"
         elif text:
             out[field] = text
-        elif field in ("name", "phone"):
+        elif field in ("name", "phone", "email"):
             errors[field] = "required"
     phone = out.get("phone")
     if phone and "phone" not in errors:
@@ -175,8 +183,6 @@ def clean_buyer(raw: Any) -> dict[str, str]:
     email = out.get("email")
     if email and "email" not in errors and not _EMAIL.match(email):
         errors["email"] = "invalid"
-    if not email and "email" not in errors and not settings.SITE_CHECKOUT_FALLBACK_EMAIL_DOMAIN:
-        errors["email"] = "required"
     if errors:
         raise PublicApiError(
             422,
@@ -350,11 +356,24 @@ def _lock_visitor(db: Session, site: Site, visitor_hash: str) -> None:
 
 
 def _replay(
-    db: Session, site: Site, visitor_hash: str, idempotency_hash: str, lines: list
+    db: Session,
+    site: Site,
+    visitor_hash: str,
+    idempotency_hash: str,
+    lines: list,
+    delivery: str | None,
+    code: str | None,
+    expected_total: int | None,
+    expected_currency: str | None,
 ) -> dict[str, str] | None:
     """The answer to give again when this visitor already used this Idempotency-Key on this site in the
     last SITE_CHECKOUT_IDEMPOTENCY_HOURS: the same order's `{authorization_url, reference}`. None when the
-    key is new (or its earlier order failed to start, so a retry is a fresh attempt)."""
+    key is new (or its earlier order failed to start, so a retry is a fresh attempt).
+
+    "The same" is the same items, delivery choice and code as SENT, and, where the retry says what total
+    or currency it showed, the earlier order's. It is answered before anything is
+    priced or counted, so a zone removed since, or a last code use taken (by this very order), does not
+    turn a double click into a refusal."""
     _lock_visitor(db, site, visitor_hash)  # a double click's second request waits for the first
     since = datetime.now(UTC) - timedelta(hours=settings.SITE_CHECKOUT_IDEMPOTENCY_HOURS)
     earlier = db.execute(
@@ -373,7 +392,15 @@ def _replay(
         return None
     sent = {str(offering_id): qty for offering_id, qty, _ in lines}
     kept = {str(i.get("offering_id")): i.get("qty") for i in earlier.items}
-    if sent != kept:
+    if earlier.delivery_id is not None:
+        same_delivery = delivery == earlier.delivery_id
+    else:  # the shop had no choices to make then, so what was sent was ignored
+        same_delivery = delivery is None or not shop.has_delivery(db, site.tenant_id)
+    # a total the earlier order is not for: the buyer's page shows something else than it would charge
+    same_total = (expected_total is None or expected_total == earlier.amount_minor) and (
+        expected_currency is None or expected_currency == earlier.currency
+    )
+    if sent != kept or not same_delivery or code != earlier.discount_code or not same_total:
         raise PublicApiError(
             422,
             "idempotency_key_reused",
@@ -428,6 +455,93 @@ def _enforce_caps(db: Session, site: Site, visitor_hash: str) -> None:
         )
 
 
+def _usable_code(
+    db: Session,
+    tenant_id: UUID,
+    code: str,
+    *,
+    currency: str,
+    visitor_hash: str,
+    lock: bool = False,
+) -> SiteDiscountCode:
+    row = shop.usable_code(
+        db, tenant_id, code, currency=currency, visitor_hash=visitor_hash, lock=lock
+    )
+    if row is None:
+        raise _invalid("invalid_discount_code", CHECKOUT_MESSAGES["invalid_discount_code"])
+    return row
+
+
+def _chosen_delivery(
+    db: Session, tenant_id: UUID, currency: str, sent: str | None
+) -> shop.Delivery:
+    """The delivery a new order is for. A shop with no zones and no pickup ignores what was sent; one
+    whose only choices are priced in another currency takes no order."""
+    choices = shop.delivery_choices(db, tenant_id, currency)
+    if choices.unavailable:
+        raise _invalid("delivery_unavailable", CHECKOUT_MESSAGES["delivery_unavailable"], 409)
+    if not choices.zones and not choices.pickup_enabled:
+        return shop.NO_DELIVERY
+    if sent is None:
+        raise _invalid("delivery_required", CHECKOUT_MESSAGES["delivery_required"])
+    delivery = shop.find_delivery(choices, sent)
+    if delivery is None:
+        raise _invalid("unknown_delivery", CHECKOUT_MESSAGES["unknown_delivery"])
+    return delivery
+
+
+def _require_address(delivery: shop.Delivery, buyer: dict[str, str]) -> None:
+    """Delivery to a zone needs somewhere to go; pickup, and a shop with no delivery choices, do not."""
+    if delivery.id not in (None, shop.PICKUP) and not buyer.get("address"):
+        raise PublicApiError(
+            422,
+            "validation_failed",
+            "Please check the highlighted fields.",
+            details={"fields": {"address": "required"}},
+        )
+
+
+def quote_checkout(
+    db: Session, site: Site, raw: dict[str, Any], visitor_hash: str
+) -> dict[str, Any]:
+    """What a checkout of `raw` would charge this visitor, for the page to show. Stores nothing and holds no code
+    use. A cart is refused as at checkout; a delivery choice or a code that does not apply is not an
+    error here: the quote leaves it out (and says so for the code)."""
+    lines = parse_cart(raw.get("items"))
+    items, currency, items_minor = price_cart(db, site.tenant_id, lines)
+    choices = shop.delivery_choices(db, site.tenant_id, currency)
+    sent = shop.sent_delivery(raw.get("delivery"))
+    found = shop.find_delivery(choices, sent) if sent else None
+    delivery = found or shop.NO_DELIVERY
+    typed = shop.sent_code(raw.get("discount_code"))
+    code = None
+    if typed is not None:
+        code = shop.usable_code(
+            db, site.tenant_id, typed, currency=currency, visitor_hash=visitor_hash
+        )
+    discount = shop.discount_for(code.kind, code.value, items_minor) if code else 0
+    total = items_minor - discount + delivery.fee_minor
+    if total > MAX_ORDER_MINOR:  # as at checkout: never show a total that Pay would refuse
+        raise _invalid("order_too_large", CHECKOUT_MESSAGES["order_too_large"])
+    return {
+        "currency": currency,
+        "items_minor": items_minor,
+        "discount_minor": discount,
+        "delivery_minor": delivery.fee_minor,
+        "total_minor": total,
+        "lines": [
+            {k: i[k] for k in ("name", "qty", "unit_amount_minor", "line_amount_minor")}
+            for i in items
+        ],
+        "delivery_options": choices.zones,
+        "pickup_enabled": choices.pickup_enabled,
+        "delivery_unavailable": choices.unavailable,  # checkout would answer 409
+        "delivery": delivery.id,
+        "discount": code.code if code else None,
+        "discount_error": shop.BAD_CODE_MESSAGE if typed is not None and code is None else None,
+    }
+
+
 def create_checkout(
     db: Session,
     site: Site,
@@ -437,7 +551,8 @@ def create_checkout(
     idempotency_hash: str | None = None,
 ) -> tuple[dict[str, str], bool]:
     """Price the cart, store the order, start the Paystack payment. Returns what the buyer needs:
-    `({authorization_url, reference}, replayed)`. Nothing is stored for a refused cart, nor (409
+    `({authorization_url, reference}, replayed)`. Nothing is stored for a refused cart, delivery choice,
+    missing address or code, nor (409
     `price_changed`) when a new order would not be for the total or currency the buyer was shown. With an
     `idempotency_hash` the same key from the same visitor returns the first order again (`replayed`). `host` is the (already
     verified) site host the buyer is on: Paystack sends them back to it."""
@@ -452,16 +567,53 @@ def create_checkout(
     lines = parse_cart(raw.get("items"))
     buyer = clean_buyer(raw.get("buyer"))
     expected_total, expected_currency = parse_expected(raw)
+    delivery_sent = shop.sent_delivery(raw.get("delivery"))
+    code_sent = shop.sent_code(raw.get("discount_code"))
     if idempotency_hash:
-        replay = _replay(db, site, visitor_hash, idempotency_hash, lines)
+        replay = _replay(
+            db,
+            site,
+            visitor_hash,
+            idempotency_hash,
+            lines,
+            delivery_sent,
+            code_sent,
+            expected_total,
+            expected_currency,
+        )
         if replay is not None:
             return replay, True
-    items, currency, amount_minor = price_cart(db, site.tenant_id, lines)
+    items, currency, items_minor = price_cart(db, site.tenant_id, lines)
+    delivery = _chosen_delivery(db, site.tenant_id, currency, delivery_sent)
+    _require_address(delivery, buyer)
+    code = None
+    if code_sent is not None:
+        code = _usable_code(
+            db, site.tenant_id, code_sent, currency=currency, visitor_hash=visitor_hash
+        )
+    discount_minor = shop.discount_for(code.kind, code.value, items_minor) if code else 0
+    amount_minor = items_minor - discount_minor + delivery.fee_minor
+    if amount_minor <= 0:
+        raise _invalid("order_too_small", CHECKOUT_MESSAGES["order_too_small"])
+    if amount_minor > MAX_ORDER_MINOR:
+        raise _invalid("order_too_large", CHECKOUT_MESSAGES["order_too_large"])
     if (expected_total is not None and expected_total != amount_minor) or (
         expected_currency is not None and expected_currency != currency
     ):
         raise _invalid("price_changed", CHECKOUT_MESSAGES["price_changed"], 409)
     _enforce_caps(db, site, visitor_hash)
+    if code is not None:
+        # Looked at again under the code's row lock, which is kept until the order below (the new
+        # hold) is committed: two buyers cannot take the last use. Taken after the visitor's lock, so
+        # one visitor's two requests cannot wait on each other.
+        code = _usable_code(
+            db,
+            site.tenant_id,
+            code.code,
+            currency=currency,
+            visitor_hash=visitor_hash,
+            lock=True,
+        )
 
     reference = f"lo-{secrets.token_hex(16)}"
     order = SiteOrder(
@@ -472,6 +624,12 @@ def create_checkout(
         mode=keys.mode,
         currency=currency,
         amount_minor=amount_minor,
+        discount_code_id=code.id if code else None,
+        discount_code=code.code if code else None,
+        discount_minor=discount_minor,
+        delivery_id=delivery.id,
+        delivery_name=delivery.name,
+        delivery_fee_minor=delivery.fee_minor,
         buyer=buyer,
         items=items,
         visitor_hash=visitor_hash,
@@ -482,14 +640,13 @@ def create_checkout(
     db.add(order)
     db.commit()  # the order exists before Paystack hears of it, so a crash cannot lose a payment
 
-    email = buyer.get("email") or f"{reference}@{settings.SITE_CHECKOUT_FALLBACK_EMAIL_DOMAIN}"
     try:
         url = payments.initialize_transaction(
             keys.secret_key,
             reference=reference,
             amount_minor=amount_minor,
             currency=currency,
-            email=email,
+            email=buyer["email"],
             callback_url=settings.SITE_CHECKOUT_CALLBACK_TEMPLATE.format(host=host),
             metadata={"order_reference": reference, "site_id": str(site.id)},
         )
@@ -609,7 +766,7 @@ def verify_order(db: Session, order: SiteOrder, *, now: datetime | None = None) 
     amount or currency on a successful charge is `mismatch` (the owner is told). A failed or reversed
     charge is `failed`. Anything unclear, and any error, leaves the order exactly as it was (only the
     check time moves). Safe to call any number of times, from any number of places: `paid_at` is set
-    once and the owner hears about a payment once.
+    once, a discount code's use is counted once and the owner hears about a payment once.
     """
     now = now or datetime.now(UTC)
     if order.status in (OrderStatus.PAID, OrderStatus.MISMATCH):
@@ -661,6 +818,9 @@ def verify_order(db: Session, order: SiteOrder, *, now: datetime | None = None) 
                 if locked.paid_at is None:
                     locked.paid_at = now
                 transitioned = "paid"
+                if locked.discount_code_id is not None:
+                    # under the order's lock, in the same commit; a late payment counts too
+                    shop.count_use(db, locked.discount_code_id)
                 if charged != locked.amount_minor:
                     details = {"charged_amount_minor": charged}  # the customer also paid a fee
         elif result["status"] in ("failed", "reversed") and locked.status == OrderStatus.PENDING:
@@ -679,6 +839,9 @@ def buyer_view(order: SiteOrder) -> dict[str, Any]:
         "status": order.status.value,
         "currency": order.currency,
         "amount_minor": order.amount_minor,
+        "discount_minor": order.discount_minor,
+        "delivery_name": order.delivery_name,
+        "delivery_fee_minor": order.delivery_fee_minor,
         "items": [
             {
                 "name": i["name"],
@@ -809,9 +972,7 @@ def holds_money(db: Session, site_id: UUID, *, now: datetime | None = None) -> b
         func.coalesce(SiteOrder.last_checked_at, SiteOrder.created_at) <= now - UNPAID_ORDER_HOLD
     )
     note = func.coalesce(SiteOrder.status_note, "")
-    never_started = and_(
-        SiteOrder.status == OrderStatus.FAILED, note.in_(("init_failed", "key_rejected"))
-    )
+    never_started = and_(SiteOrder.status == OrderStatus.FAILED, note.in_(NEVER_STARTED_NOTES))
     given_up = or_(
         SiteOrder.status == OrderStatus.EXPIRED,
         and_(SiteOrder.status == OrderStatus.FAILED, note == "failed"),
@@ -838,6 +999,10 @@ def order_dict(order: SiteOrder) -> dict[str, Any]:
         "mode": order.mode.value,
         "currency": order.currency,
         "amount_minor": order.amount_minor,
+        "discount_code": order.discount_code,
+        "discount_minor": order.discount_minor,
+        "delivery_name": order.delivery_name,
+        "delivery_fee_minor": order.delivery_fee_minor,
         "buyer": order.buyer,
         "items": order.items,
         "created_at": _aware(order.created_at).isoformat(),
@@ -941,6 +1106,10 @@ CSV_HEADER = [
     "buyer_email",
     "buyer_address",
     "buyer_note",
+    "discount_code",
+    "discount",
+    "delivery_name",
+    "delivery_fee",
 ]
 
 
@@ -971,5 +1140,14 @@ def export_csv(
         ]
         cells.append(_csv_cell(buyer.get("phone")))
         cells += [_csv_cell(buyer.get(k)) for k in ("email", "address", "note")]
+        cells += [
+            _csv_cell(v)
+            for v in (
+                order.discount_code,
+                money(order.discount_minor),
+                order.delivery_name,
+                money(order.delivery_fee_minor),
+            )
+        ]
         writer.writerow(cells)
         yield buffer.getvalue()

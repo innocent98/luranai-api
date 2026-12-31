@@ -4,6 +4,8 @@
   payment with the TENANT's key. The tenant is derived from the host, never from the request, and the
   host must be a SECURE one (`secure_hosts`): a page that carries AI or owner code cannot take buyer
   details.
+* `POST /api/v1/public/sites/{host}/checkout/quote`: the total for a cart, delivery choice and discount
+  code, for the checkout page to show. Secure hosts only; stores nothing.
 * `GET /api/v1/public/sites/{host}/checkout/config`: `{enabled, currency, mode_ok, checkout_url}`,
   cacheable for a minute: whether the renderer should show a cart at all (no key material, not even
   the key's mode) and where its button goes.
@@ -45,6 +47,8 @@ from app.site_builder.public_errors import PublicApiError, site_not_found
 from app.site_builder.secure_hosts import resolve_secure_host
 from app.utils.http_rate_limiter import (
     site_checkout_ip_limiter,
+    site_checkout_quote_ip_limiter,
+    site_checkout_quote_site_limiter,
     site_checkout_return_ip_limiter,
     site_checkout_site_limiter,
     site_checkout_webhook_ip_limiter,
@@ -140,6 +144,32 @@ async def create_checkout(
     )
     headers = {**_NO_STORE, **({"Idempotent-Replayed": "true"} if replayed else {})}
     return JSONResponse(result, status_code=201, headers=headers)
+
+
+@router.post("/{host}/checkout/quote")
+async def quote_checkout(
+    host: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    x_luran_client_ip: str | None = Header(default=None),
+):
+    """What this cart, delivery choice and code come to, as the server would charge it. Stores nothing
+    and holds no code use. Secure hosts only, like the checkout it prices."""
+    if "application/json" not in (request.headers.get("content-type") or "").lower():
+        raise PublicApiError(415, "unsupported_media_type", "Send application/json.")
+    raw = _json_object(await _read_body(request))
+    ip = _client_ip(x_luran_client_ip)
+    site, _ = await run_in_threadpool(
+        _site_for_host, db, host, serving=True, public_host=False, secure_host=True
+    )
+    ip_digest = collections.ip_hash(ip)
+    if not (
+        await _take(site_checkout_quote_ip_limiter, f"{site.id}:{ip_digest}")
+        and await _take(site_checkout_quote_site_limiter, str(site.id))
+    ):
+        raise _checkout_limited()
+    result = await run_in_threadpool(orders.quote_checkout, db, site, raw, ip_digest)
+    return JSONResponse(result, headers=_NO_STORE)
 
 
 CONFIG_CACHE = {

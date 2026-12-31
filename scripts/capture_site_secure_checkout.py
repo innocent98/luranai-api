@@ -52,7 +52,6 @@ for _key, _value in {
     "SITE_DOMAIN_ASK_KEYS": EDGE_KEY,
     "SITE_DOMAIN_CHECK_COOLDOWN_S": 0,
     "SITE_CHECKOUT_RETURN_MIN_INTERVAL_S": 0,
-    "SITE_CHECKOUT_FALLBACK_EMAIL_DOMAIN": "",
 }.items():
     setattr(settings, _key, _value)
 

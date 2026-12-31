@@ -1,0 +1,46 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/api/v1/public/sites/mama-nkechi-kitchen--secure.sites.example.test/checkout/quote",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>",
+      "X-Luran-Client-Ip": "<visitor ip>"
+    },
+    "body": {
+      "items": [
+        {
+          "offering_id": "00000000-0000-4000-8000-000000000001",
+          "qty": 2
+        }
+      ],
+      "delivery": "pickup"
+    }
+  },
+  "status": 200,
+  "response_headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json"
+  },
+  "response": {
+    "currency": "NGN",
+    "items_minor": 500000,
+    "discount_minor": 0,
+    "delivery_minor": 0,
+    "total_minor": 500000,
+    "lines": [
+      {
+        "name": "Jollof rice (family pack)",
+        "qty": 2,
+        "unit_amount_minor": 250000,
+        "line_amount_minor": 500000
+      }
+    ],
+    "delivery_options": [],
+    "pickup_enabled": false,
+    "delivery_unavailable": false,
+    "delivery": null,
+    "discount": null,
+    "discount_error": null
+  },
+  "note": "No Paystack keys saved, no zones, no pickup."
+}

@@ -6,6 +6,7 @@ No network and no real key anywhere: every key below is an obvious placeholder, 
 
 import json
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from itertools import count
 from uuid import uuid4
 
@@ -21,7 +22,12 @@ from app.db.models.offering import (
     OfferingStatus,
     TenantOfferingsSettings,
 )
-from app.db.models.site_commerce import PaymentMode, SitePaymentSettings
+from app.db.models.site_commerce import (
+    PaymentMode,
+    SiteDiscountCode,
+    SitePaymentSettings,
+    SiteShopSettings,
+)
 from app.site_builder import payments
 
 # Placeholders, never real keys. The secret is long and distinctive so a leak is easy to grep for.
@@ -36,6 +42,8 @@ REJECTED_SECRET = _SK + "test" + "_PLACEHOLDERrejected0123456789abcd"
 
 PAY_URL = "/api/v1/site-payments"
 ORDERS_URL = "/api/v1/site-orders"
+SHOP_URL = f"{PAY_URL}/shop-settings"
+CODES_URL = f"{PAY_URL}/discount-codes"
 
 _ips = count(10)
 
@@ -214,6 +222,65 @@ def make_offering(
     db.add(offering)
     db.commit()
     return offering
+
+
+ISLAND = {"id": "zone-island", "name": "Island", "fee_minor": 250_000}
+MAINLAND = {"id": "zone-mainland", "name": "Mainland", "fee_minor": 150_000}
+
+
+def set_shop(db, tenant, *, zones=(), pickup=False, currency="NGN"):
+    row = db.get(SiteShopSettings, tenant.id)
+    if row is None:
+        row = SiteShopSettings(tenant_id=tenant.id)
+        db.add(row)
+    row.delivery_zones = [dict(z) for z in zones]
+    row.pickup_enabled = pickup
+    row.currency = currency
+    db.commit()
+    return row
+
+
+def make_code(
+    db,
+    tenant,
+    code="SAVE10",
+    *,
+    kind="percent",
+    value=10,
+    max_uses=10,
+    used_count=0,
+    active=True,
+    ends_at=None,
+    currency="NGN",
+):
+    row = SiteDiscountCode(
+        tenant_id=tenant.id,
+        code=code,
+        kind=kind,
+        value=value,
+        currency=currency,
+        max_uses=max_uses,
+        used_count=used_count,
+        active=active,
+        ends_at=ends_at or datetime.now(UTC) + timedelta(days=30),
+    )
+    db.add(row)
+    db.commit()
+    return row
+
+
+def set_currency(db, tenant, currency: str) -> None:
+    """The owner changes the catalogue's currency (the settings row must exist)."""
+    db.query(TenantOfferingsSettings).filter_by(tenant_id=tenant.id).one().currency = currency
+    db.commit()
+
+
+def post_quote(client, host: str, body: dict, ip: str | None = None, **headers):
+    return client.post(
+        f"/api/v1/public/sites/{host}/checkout/quote",
+        json=body,
+        headers={**renderer_headers(ip), **headers},
+    )
 
 
 BUYER = {
