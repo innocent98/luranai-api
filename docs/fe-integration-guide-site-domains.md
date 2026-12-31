@@ -1,7 +1,7 @@
 # Site Builder: custom domains — frontend integration guide
 
 Every request and response below is copied from a REAL response captured against the running app
-(`scripts/capture_site_domains.py`, files in `docs/fe-integration-captures/site-domains/`, 69 captures).
+(`scripts/capture_site_domains.py`, files in `docs/fe-integration-captures/site-domains/`, 68 captures; the old certificate-list capture `39a` was replaced, see 8.1).
 The 37 `gaps-*.json` files in the same folder (failed states, plan and account gates, limits) come from
 `tests/site_builder/capture_guide_gaps_b_domains.py`: the same app through its test client (real routing, auth,
 Postgres and Redis limiters; fake DNS and TLS probe; timers forced by setting a date back in the database).
@@ -12,6 +12,11 @@ from throwaway local data and change on every run. Where something could not be 
 
 **State of the feature (2026-12-31):** built, not yet installed on the server or tried on staging. The part that
 gets certificates lives in `luran-sites` (`deploy/cert-sync.sh`).
+
+**Changed 2026-12-31, checkout on the secure address:** `secure.<domain>` is now served (checkout opens there once
+its record and certificate are in place) and the certificate list carries it. Details and captures:
+`docs/fe-integration-guide-site-payments.md` sections 2a, 7a and 7b. The captures in this guide were taken before that
+change; the domain object's shape did not change.
 
 **Changed for "own web address" stage 1:** every domain object has a third DNS record, `records.secure`; a new
 422 `domain_secure_reserved`; a new internal certificate list (section 8, the FE never calls it); and an address
@@ -25,7 +30,7 @@ through a small state machine while the owner edits DNS at their registrar:
 
 1. The owner types the address. We hand back three DNS records to create: a **TXT proof** record (proves they own
    the name), a **routing** record (a CNAME to us, or A/ALIAS for a root domain) and a **secure** record (a CNAME
-   for `secure.<their domain>`, which nothing serves yet: see section 5, item 2).
+   for `secure.<their domain>`, where checkout opens once it is ready: see section 5, item 2).
 2. We look the records up (on a timer, and when the owner presses "Check now").
 3. When both are right and the certificate is issued, the address goes **active** and the website is served on it.
 
@@ -1110,9 +1115,10 @@ These are surprising if shown silently. Treat each as an explicit instruction.
    `alias_target` (ALIAS/ANAME/CNAME-flattening at hosts that support it), and the `note`. Suggest `www.` as the
    main address for owners whose DNS host has neither.
 2. **Ask for the `secure.` record with the other two.** Show all three records together, with copy buttons. Say that
-   `secure.` is for checkout and sign-in **later**: today nothing answers on it and no certificate is issued for it,
-   so opening it in a browser fails. Never treat a `missing` `secure` record as the domain not working, and never
-   block or warn on it as an error. When the owner has both `www.` and the root domain, the two rows show the same
+   with it, buyers check out on `secure.<their domain>`; without it (or until its certificate is ready) they check out
+   on a Luran secure address, so selling still works. It is not sign-in yet. Never treat a `missing` `secure` record as
+   the domain not working, and never block or warn on it as an error. Timers and the captured steps:
+   `docs/fe-integration-guide-site-payments.md` section 7a. When the owner has both `www.` and the root domain, the two rows show the same
    record: create it once.
 3. **The TXT proof record must stay in DNS.** It is not a one-time step. If it disappears from a live domain, the
    domain keeps serving for a grace period (`SITE_DOMAIN_PROOF_GRACE_DAYS`, default 7 days) and `next_step` becomes
@@ -1174,7 +1180,7 @@ Flat shape `{ "code", "message", ... }`. Every `message` below is safe to show t
 | 409 | `claim_expired` | check on a claim that expired (`gaps-02`) |
 | 409 | `site_suspended` | add on a suspended site (`gaps-33`). A re-check of an existing claim is not refused (`gaps-34`) |
 | 422 | `domain_invalid`, `domain_wildcard`, `domain_public_suffix`, `domain_internal`, `domain_reserved`, `domain_idn_unsafe` | refused names |
-| 422 | `domain_secure_reserved` | the name starts with `secure.` under a domain (`secure.example.com`); add the main address instead |
+| 422 | `domain_secure_reserved` | the name starts with `secure.` under a domain (`secure.example.com`), or its first label ends `--secure` (`shop--secure.example.com`, `site-secure-checkout/54`); add the main address instead |
 | 422 | none: `{"detail": [...]}` | body missing or wrong type (FastAPI validation) |
 | 429 | `check_too_soon` (+ `retry_after_seconds`, header `retry-after`) | re-check cooldown (a check that was refused with 409 also starts it) |
 | 429 | `check_busy` (+ `retry_after_seconds`, header `retry-after`) | this account already has checks running; try again in a few seconds (`gaps-13`) |
@@ -2509,7 +2515,8 @@ hold a certificate for. The script on the server (`luran-sites` `deploy/cert-syn
 gets certificates for listed names and **stops serving the certificate of any name that is no longer listed**.
 
 Listed: a `pending_tls` or `active` domain whose site is not suspended and not lapsed past grace, whose account is
-active, and (for `pending_tls` only) whose plan still has custom domains. No `secure.` name is listed until stage 2.
+active, and (for `pending_tls` only) whose plan still has custom domains. Also listed: the `secure.` name of an
+`active` domain whose `secure` record is `ok`, under the same site and account conditions.
 
 The answer is complete or it is an error: any failure while building it is a 500, never a shorter list (**NOT LIVE**,
 tests only: `test_certificates_is_never_a_short_or_empty_200_when_a_lookup_fails`). The 429 of this route was not
@@ -2546,7 +2553,7 @@ content-type: application/json
 }
 ```
 
-*Capture `39a-certificates-two-live-secure-not-listed.json`. Both live names. The `secure.` record is published and no `secure.` name is listed; the unproven blog claim is not either.*
+*Capture `site-secure-checkout/36-certificates-with-the-secure-name.json`. An active `www` domain whose `secure.` record is found: its `secure.` name is listed too.*
 
 ```
 GET /api/v1/internal/site-domains/certificates
@@ -2557,7 +2564,7 @@ cache-control: no-store
 content-type: application/json
 {
   "hostnames": [
-    "example-glow-salon.com",
+    "secure.example-glow-salon.com",
     "www.example-glow-salon.com"
   ]
 }
@@ -2938,7 +2945,7 @@ this is what the capture read straight from the database:
 | Ask endpoint 200 / 403 / 401 cases and suspended and removed denials | verified live (23, 25-28, 43, 47) |
 | `records.secure`: `not_checked`, `missing`, `ok`, `unknown`; never changes `status`; same record for root and `www`; 422 `domain_secure_reserved` | verified live against the fake DNS zone (03, 04, 24, 30, 34a, 36, 40, 13a) |
 | A `secure.` lookup that alone overruns the budget; `secure.com` accepted | **NOT LIVE**, tests only |
-| Certificate list: empty, listed names, `secure.` not listed, suspended and removed names gone, 401 (no key, wrong key), 404 (no key configured) | verified live (00a-00d, 25a, 39a, 43a, 47a) |
+| Certificate list: empty, listed names, `secure.` name listed once its record is found, suspended and removed names gone, 401 (no key, wrong key), 404 (no key configured) | verified live (00a-00d, 25a, 43a, 47a, `site-secure-checkout/33`, `36`, `53`) |
 | Certificate list: deactivated account, plan lost, lapsed past grace | verified through the test client (`gaps-18a`, `gaps-27a`, `gaps-31a`) |
 | Certificate list: 500 instead of a short list, 429 | **NOT LIVE**, tests only |
 | The server script, nginx, Let's Encrypt; an unlisted name losing HTTPS | **NOT LIVE**: not installed or tried on staging |

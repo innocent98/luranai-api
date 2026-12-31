@@ -1,0 +1,21 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "/api/v1/public/sites/secure-host?host=mama-nkechi-kitchen.sites.example.test",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>",
+      "X-Luran-Client-Ip": "<visitor ip>"
+    },
+    "body": null
+  },
+  "status": 404,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "error": {
+      "code": "site_not_found",
+      "message": "No site is mapped to this host."
+    }
+  }
+}

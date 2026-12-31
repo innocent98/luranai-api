@@ -484,8 +484,8 @@ record(
 )
 record("39-list-with-two-live", "GET", f"{S}/{A}{D}", token=tok_a)
 certificates(
-    "39a-certificates-two-live-secure-not-listed",
-    note="Both live names, sorted. The secure. record is published; no secure. name is listed. "
+    "39a-certificates-two-live-and-the-secure-name",
+    note="Both live names and their secure. name (its record is published), sorted. "
     "The unproven blog claim is not listed.",
 )
 

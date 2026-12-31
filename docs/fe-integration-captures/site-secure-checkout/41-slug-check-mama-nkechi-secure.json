@@ -1,0 +1,26 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "/api/v1/sites/slug-check?slug=mama-nkechi-secure",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": null
+  },
+  "status": 200,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "data": {
+      "slug": "mama-nkechi-secure",
+      "available": false,
+      "reason": "unavailable",
+      "suggestions": [
+        "mama-nkechi-secure-site",
+        "mama-nkechi-secure-site-2",
+        "mama-nkechi-secure-site-3"
+      ]
+    }
+  }
+}

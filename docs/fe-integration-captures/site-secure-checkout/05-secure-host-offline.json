@@ -1,0 +1,22 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "/api/v1/public/sites/secure-host?host=mama-nkechi-events--secure.sites.example.test",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>",
+      "X-Luran-Client-Ip": "<visitor ip>"
+    },
+    "body": null
+  },
+  "status": 200,
+  "response_headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json"
+  },
+  "response": {
+    "siteId": "00000000-0000-4000-8000-000000000002",
+    "publicHost": "mama-nkechi-events.sites.example.test",
+    "state": "offline"
+  },
+  "note": "A site that was never published."
+}

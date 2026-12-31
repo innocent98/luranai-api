@@ -1,0 +1,26 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "/api/v1/sites/slug-check?slug=secure",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": null
+  },
+  "status": 200,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "data": {
+      "slug": "secure",
+      "available": false,
+      "reason": "unavailable",
+      "suggestions": [
+        "securesite",
+        "securesite-2",
+        "securesite-3"
+      ]
+    }
+  }
+}

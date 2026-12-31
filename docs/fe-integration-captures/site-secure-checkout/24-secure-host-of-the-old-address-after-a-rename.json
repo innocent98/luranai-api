@@ -1,0 +1,22 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "/api/v1/public/sites/secure-host?host=kola-bakes--secure.sites.example.test",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>",
+      "X-Luran-Client-Ip": "<visitor ip>"
+    },
+    "body": null
+  },
+  "status": 200,
+  "response_headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json"
+  },
+  "response": {
+    "siteId": "00000000-0000-4000-8000-000000000004",
+    "publicHost": "kola-bakes-lagos.sites.example.test",
+    "state": "published"
+  },
+  "note": "The site was renamed from kola-bakes to kola-bakes-lagos."
+}

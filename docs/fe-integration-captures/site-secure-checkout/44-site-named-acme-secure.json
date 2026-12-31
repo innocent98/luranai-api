@@ -1,0 +1,21 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "/api/v1/sites/00000000-0000-4000-8000-000000000005",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": null
+  },
+  "status": 200,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "data": {
+      "name": "Acme Secure",
+      "slug": "acme-secure-site"
+    }
+  },
+  "note": "Created with POST /api/v1/sites {'name': 'Acme Secure'}; cut to name and slug."
+}

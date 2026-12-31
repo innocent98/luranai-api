@@ -1052,7 +1052,19 @@ SOP: `docs/sop/site_builder_custom_domains.md` (stage 1 section). FE guide: `doc
 - [x] Dashboard: Domains panel (`luran-dashboard` branch `feature/site-own-address`)
 - [ ] Review, merge, deploy to staging
 - [ ] Owner: install on the server (`luran-sites` `docs/runbook/custom-domains-edge.md`), set the four `SITE_DOMAIN_*` settings and the target DNS record, try a real domain
-- [ ] Stage 2: serve `secure.<domain>` (checkout and sign-in)
+- [ ] Stage 2: serve `secure.<domain>` (checkout: see the next section; sign-in is slice D)
+
+## Site Builder, shop slice A: checkout on a secure address — BUILT 2026-12-31, not merged, not deployed
+SOP: `docs/sop/site_secure_checkout.md`. FE guide: `docs/fe-integration-guide-site-payments.md` (2a, 7a, 7b). Branch `feature/site-secure-checkout` in `luran` and `luran-sites`.
+- [x] A1 API: which host is a site's secure host, `checkout_url`, checkout only there, certificate names
+- [x] A2-A4 renderer: secure pages (no JavaScript), checkout and return, the cart hands over
+- [x] Security review and fixes (price check `price_changed`, rename, `www.` ownership, refused look-alike names)
+- [x] A5 captures from the running app (Paystack, DNS, TLS faked), FE guide, SOP
+- [ ] Edge rehearsal check for the secure host: written, runs first in CI
+- [ ] Review, merge, deploy API and renderer together, republish staging sites
+- [ ] Real edge certificate and Paystack TEST-mode payment through the secure pages
+- [ ] Before real shops: "from"/on-request items must not show as payable
+- [ ] Slices B (delivery, discounts), C (order stages, emails), D (buyer sign-in), E (options, stock), F (product pages)
 
 ## Site Builder, custom domains (Release 1 backend) — MERGED 2026-12-19 (#300), migration `sb25` applied on staging; edge TLS NOT built
 Docs: SOP `docs/sop/site_builder_custom_domains.md`; TLS decision `docs/sop/site-custom-domains-tls.md` (recommends Caddy on-demand TLS behind the nginx edge for R1, Cloudflare for SaaS later); FE guide `docs/fe-integration-guide-site-domains.md` (59 live captures against a fake DNS zone and fake TLS probe). Migration `sb25_site_custom_domains`. Ships dark with the builder. No renderer change needed.
