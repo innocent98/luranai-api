@@ -331,13 +331,15 @@ The domain object is unchanged in shape (`docs/fe-integration-guide-site-domains
 | record published, certificate not yet served | `ok` | platform secure host | **yes** | `34`, `35`, `36` |
 | certificate served | `ok` (reading looks the same) | `https://secure.<domain>/_luran/checkout` | yes | `38`, `39` |
 | a DNS outage during a check | stays `ok` | unchanged (from the code) | unchanged (from the code) | `50` |
-| owner deleted the record | first check: stays `ok`; a second at least 5 minutes later: `missing` | unchanged, then platform secure host again | yes, then no | `51`, `52`, `53` show the end state (captured before the two-check rule; the delay is from tests only) |
+| owner deleted the record, first check that misses it | stays `ok` | unchanged: `https://secure.<domain>/_luran/checkout` | yes | `51`, `52`, `53` |
+| a second miss at least 5 minutes later | `missing` | platform secure host again | no | `51a`, `52a`, `53a` |
 
 The certificate list (`GET /api/v1/internal/site-domains/certificates`, called by the server's certificate script, never by the FE) now carries the `secure.` names (`36`):
 ```json
 {"hostnames": ["secure.example-glow-salon.com", "www.example-glow-salon.com"]}
 ```
 
+* **A deleted record is not shown at once.** For a serving `secure.` name one "no record" answer is not believed: pressing **Check now** again straight away still reads `ok` (`51`); it turns `missing` on a look at least 5 minutes after the first miss (`51a`). The sweep does that look by itself. In the capture the 5 minutes were not waited: the stored time of the first miss was moved back in the local database.
 * **Checkout works without the record.** Never show a missing `secure` record as a broken domain or a broken shop.
 * **The reading has no field for the `secure.` certificate**, so the dashboard cannot say "checkout is now on your domain". Say "after the record is found, checkout moves to secure.<domain> once its certificate is ready".
 * After the owner adds the record, tell them to press **Check now**: an active domain without it is otherwise looked at once a day. While the record is there without a certificate it is rechecked every 5 minutes, and once serving every hour (timers from the code, **not captured**).
@@ -387,8 +389,8 @@ A business whose **name** ends that way is not refused: its derived address is c
 | Public host refused for checkout, secure host accepted, config refused on the secure host, `checkout_url` null/platform/own name | **verified live** on the running app (`site-secure-checkout/01` to `11`, `39`, `39b`) |
 | `price_changed` (total, currency), `expected_*` validation, replay after a price change | **verified live** (`12` to `16`; Paystack mocked) |
 | `secure-host` lookup: published, offline (never published), not a secure host; old host after a rename; another shop's reference | **verified live** (`04` to `06`, `23` to `27`, `39a`). Offline because suspended or lapsed: tests only |
-| `records.secure` through add, missing, found, serving, outage, deletion; certificate list; `www.` beside another shop's bare domain | **verified live** with **fake DNS and a fake certificate probe** (`30` to `39`, `50` to `57`). No real DNS record or certificate was used |
+| `records.secure` through add, missing, found, serving, outage, deletion; certificate list; `www.` beside another shop's bare domain | **verified live** with **fake DNS and a fake certificate probe** (`30` to `39`, `50` to `57`, with `51a` to `53a`). The gap before the second miss was made by ageing the stored time, not waited. No real DNS record or certificate was used |
 | Refused domains and site addresses | **verified live** (`40` to `44`, `54`, `55`) |
-| The 5 minute and 1 hour rechecks; the edge `ask` endpoint's answer for a `secure.` name | **not captured**: tests (`test_domains_security.py`, `test_secure_hosts.py`) |
+| The 5 minute and 1 hour rechecks, including the sweep doing the second look; the edge `ask` endpoint's answer for a `secure.` name | **not captured**: tests (`test_domains_security.py`, `test_secure_hosts.py`) |
 | The renderer's 410 `checkout_moved` and its pages | **not captured here**: renderer tests |
 | Buyer to Paystack and back on a secure address, real edge, real certificate | **not done** |

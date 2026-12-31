@@ -21,6 +21,7 @@ import sys
 import threading
 import time
 import uuid
+from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -183,6 +184,20 @@ def callback(name: str) -> None:
             },
         },
     )
+
+
+def age_first_miss(domain_id: str) -> None:
+    """Stand in for the wait: move the first "no record" answer back past the gap a second needs."""
+    from app.db.models.site import SiteDomain
+    from app.db.session import SessionLocal
+    from app.site_builder.domains import SECURE_TLS_RECHECK
+
+    with SessionLocal() as s:
+        row = s.get(SiteDomain, uuid.UUID(domain_id))
+        first = datetime.fromisoformat(row.dns_report["secure_missed_at"])
+        earlier = first - SECURE_TLS_RECHECK - timedelta(minutes=1)
+        row.dns_report = {**row.dns_report, "secure_missed_at": earlier.isoformat()}
+        s.commit()
 
 
 # --- setting up ------------------------------------------------------------------------------------------
@@ -608,9 +623,34 @@ def domain_scenarios(tenant_a, token_a, site, rice, tenant_c, token_c) -> None:
     )
     zone.down = False
     del zone.cname_records[secure]
-    rec("51-check-after-the-secure-record-was-deleted", "POST", check, token=token_a, expect=200)
-    rec("52-config-after-the-secure-record-was-deleted", "GET", config, ip=visitor(), expect=200)
-    rec("53-certificates-after-the-secure-record-was-deleted", "GET", certificates, edge=True)
+    r = rec(
+        "51-check-first-miss-of-the-deleted-secure-record",
+        "POST",
+        check,
+        token=token_a,
+        expect=200,
+        note="The secure. CNAME is gone. One missed lookup of a serving name is not believed: still `ok`.",
+    )
+    assert secure_record(r)["status"] == "ok", r.text
+    r = rec("52-config-after-the-first-miss", "GET", config, ip=visitor(), expect=200)
+    assert r.json()["checkout_url"] == f"https://{secure}/_luran/checkout", r.text
+    r = rec("53-certificates-after-the-first-miss", "GET", certificates, edge=True, expect=200)
+    assert secure in r.json()["hostnames"], r.text
+
+    age_first_miss(domain["id"])
+    r = rec(
+        "51a-check-second-miss-5-minutes-later",
+        "POST",
+        check,
+        token=token_a,
+        expect=200,
+        note="The wait is not real: the stored time of the first miss was moved back in the local database.",
+    )
+    assert secure_record(r)["status"] == "missing", r.text
+    r = rec("52a-config-after-the-second-miss", "GET", config, ip=visitor(), expect=200)
+    assert r.json()["checkout_url"] != f"https://{secure}/_luran/checkout", r.text
+    r = rec("53a-certificates-after-the-second-miss", "GET", certificates, edge=True, expect=200)
+    assert secure not in r.json()["hostnames"], r.text
 
     for n, name in (("54", "shop--secure.example-mybiz.com"), ("55", secure)):
         rec(

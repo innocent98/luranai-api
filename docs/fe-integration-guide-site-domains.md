@@ -2945,7 +2945,7 @@ this is what the capture read straight from the database:
 | Ask endpoint 200 / 403 / 401 cases and suspended and removed denials | verified live (23, 25-28, 43, 47) |
 | `records.secure`: `not_checked`, `missing`, `ok`, `unknown`; never changes `status`; same record for root and `www`; 422 `domain_secure_reserved` | verified live against the fake DNS zone (03, 04, 24, 30, 34a, 36, 40, 13a) |
 | A `secure.` lookup that alone overruns the budget; `secure.com` accepted | **NOT LIVE**, tests only |
-| Certificate list: empty, listed names, `secure.` name listed once its record is found, suspended and removed names gone, 401 (no key, wrong key), 404 (no key configured) | verified live (00a-00d, 25a, 43a, 47a, `site-secure-checkout/33`, `36`, `53`) |
+| Certificate list: empty, listed names, `secure.` name listed once its record is found, suspended and removed names gone, 401 (no key, wrong key), 404 (no key configured) | verified live (00a-00d, 25a, 43a, 47a, `site-secure-checkout/33`, `36`, `53`, `53a`) |
 | Certificate list: deactivated account, plan lost, lapsed past grace | verified through the test client (`gaps-18a`, `gaps-27a`, `gaps-31a`) |
 | Certificate list: 500 instead of a short list, 429 | **NOT LIVE**, tests only |
 | The server script, nginx, Let's Encrypt; an unlisted name losing HTTPS | **NOT LIVE**: not installed or tried on staging |

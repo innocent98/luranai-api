@@ -38,7 +38,7 @@
           "type": "CNAME",
           "name": "secure.example-glow-salon.com",
           "value": "cname.sites.example.test",
-          "status": "missing"
+          "status": "ok"
         }
       },
       "seen": {
@@ -58,12 +58,13 @@
       "claim_expires_at": null,
       "proof_lost_at": null,
       "proof_grace_ends_at": null,
-      "verified_at": "2026-12-31T12:14:01.366346+00:00",
-      "active_at": "2026-12-31T12:14:01.366346+00:00",
-      "last_checked_at": "2026-12-31T12:14:01.480408+00:00",
+      "verified_at": "2026-12-31T12:33:52.098365+00:00",
+      "active_at": "2026-12-31T12:33:52.098365+00:00",
+      "last_checked_at": "2026-12-31T12:33:52.229966+00:00",
       "check_count": 5,
-      "created_at": "2026-12-31T12:14:01.218339+00:00",
-      "updated_at": "2026-12-31T12:14:01.482032+00:00"
+      "created_at": "2026-12-31T12:33:51.908159+00:00",
+      "updated_at": "2026-12-31T12:33:52.231879+00:00"
     }
-  }
+  },
+  "note": "The secure. CNAME is gone. One missed lookup of a serving name is not believed: still `ok`."
 }
