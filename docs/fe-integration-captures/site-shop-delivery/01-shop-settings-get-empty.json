@@ -1,0 +1,22 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "/api/v1/site-payments/shop-settings",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": null
+  },
+  "status": 200,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "data": {
+      "delivery_zones": [],
+      "pickup_enabled": false,
+      "currency": "NGN",
+      "zones_currency": null
+    }
+  }
+}

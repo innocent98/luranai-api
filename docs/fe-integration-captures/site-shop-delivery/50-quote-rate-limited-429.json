@@ -1,0 +1,33 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/api/v1/public/sites/mama-nkechi-kitchen--secure.sites.example.test/checkout/quote",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>",
+      "X-Luran-Client-Ip": "<visitor ip>"
+    },
+    "body": {
+      "items": [
+        {
+          "offering_id": "00000000-0000-4000-8000-000000000001",
+          "qty": 2
+        }
+      ]
+    }
+  },
+  "status": 429,
+  "response_headers": {
+    "retry-after": "60",
+    "content-type": "application/json"
+  },
+  "response": {
+    "error": {
+      "code": "rate_limited",
+      "message": "Too many attempts. Wait a minute, then try again.",
+      "details": {
+        "retryAfterSeconds": 60
+      }
+    }
+  },
+  "note": "The 31st quote in a minute from one visitor."
+}

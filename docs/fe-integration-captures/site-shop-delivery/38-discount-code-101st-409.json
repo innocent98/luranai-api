@@ -1,0 +1,26 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/api/v1/site-payments/discount-codes",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": {
+      "code": "ONE-MORE",
+      "kind": "percent",
+      "value": 10,
+      "ends_at": "2027-12-31T23:59:59Z",
+      "max_uses": 100,
+      "currency": "NGN"
+    }
+  },
+  "status": 409,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "code": "discount_code_limit",
+    "message": "You can have at most 100 discount codes."
+  },
+  "note": "The shop already has 100 codes."
+}

@@ -1,0 +1,37 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/api/v1/public/sites/mama-nkechi-kitchen--secure.sites.example.test/checkout",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>",
+      "X-Luran-Client-Ip": "<visitor ip>"
+    },
+    "body": {
+      "items": [
+        {
+          "offering_id": "00000000-0000-4000-8000-000000000001",
+          "qty": 2
+        }
+      ],
+      "buyer": {
+        "name": "Ada Obi",
+        "phone": "+2348012345678",
+        "email": "ada@example.com",
+        "address": "12 Allen Avenue, Ikeja",
+        "note": "Call at the gate"
+      },
+      "delivery": "00000000-0000-4000-8000-000000000002",
+      "discount_code": "NOPE"
+    }
+  },
+  "status": 422,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "error": {
+      "code": "invalid_discount_code",
+      "message": "That code is not valid or has ended."
+    }
+  }
+}

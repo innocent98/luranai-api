@@ -1,0 +1,17 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "/api/v1/site-payments/shop-settings",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": null
+  },
+  "status": 403,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "detail": "Not enough permissions. Tenant admin access required."
+  }
+}

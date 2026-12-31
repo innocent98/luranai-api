@@ -1,0 +1,38 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/api/v1/public/sites/mama-nkechi-kitchen--secure.sites.example.test/checkout",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>",
+      "X-Luran-Client-Ip": "<visitor ip>"
+    },
+    "body": {
+      "items": [
+        {
+          "offering_id": "00000000-0000-4000-8000-000000000001",
+          "qty": 2
+        }
+      ],
+      "buyer": {
+        "name": "Ada Obi",
+        "phone": "+2348012345678",
+        "email": "ada@example.com",
+        "address": "12 Allen Avenue, Ikeja",
+        "note": "Call at the gate"
+      },
+      "delivery": "00000000-0000-4000-8000-000000000002",
+      "expected_total_minor": 500000,
+      "expected_currency": "NGN"
+    }
+  },
+  "status": 409,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "error": {
+      "code": "price_changed",
+      "message": "The price of something in your cart changed. Check the new total, then pay."
+    }
+  }
+}

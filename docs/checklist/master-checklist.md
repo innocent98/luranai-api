@@ -1054,17 +1054,33 @@ SOP: `docs/sop/site_builder_custom_domains.md` (stage 1 section). FE guide: `doc
 - [ ] Owner: install on the server (`luran-sites` `docs/runbook/custom-domains-edge.md`), set the four `SITE_DOMAIN_*` settings and the target DNS record, try a real domain
 - [ ] Stage 2: serve `secure.<domain>` (checkout: see the next section; sign-in is slice D)
 
-## Site Builder, shop slice A: checkout on a secure address — BUILT 2026-12-31, not merged, not deployed
+## Site Builder, shop slice A: checkout on a secure address — MERGED 2026-12-31 (#349) to develop
 SOP: `docs/sop/site_secure_checkout.md`. FE guide: `docs/fe-integration-guide-site-payments.md` (2a, 7a, 7b). Branch `feature/site-secure-checkout` in `luran` and `luran-sites`.
 - [x] A1 API: which host is a site's secure host, `checkout_url`, checkout only there, certificate names
 - [x] A2-A4 renderer: secure pages (no JavaScript), checkout and return, the cart hands over
 - [x] Security review and fixes (price check `price_changed`, rename, `www.` ownership, refused look-alike names)
 - [x] A5 captures from the running app (Paystack, DNS, TLS faked), FE guide, SOP
 - [ ] Edge rehearsal check for the secure host: written, runs first in CI
-- [ ] Review, merge, deploy API and renderer together, republish staging sites
+- [x] Review and merge (#349)
+- [ ] Deploy API and renderer together, republish staging sites
 - [ ] Real edge certificate and Paystack TEST-mode payment through the secure pages
 - [ ] Before real shops: "from"/on-request items must not show as payable
-- [ ] Slices B (delivery, discounts), C (order stages, emails), D (buyer sign-in), E (options, stock), F (product pages)
+- [ ] Slices C (order stages, emails), D (buyer sign-in), E (options, stock), F (product pages); slice B is the next section
+
+## Site Builder, shop slice B: delivery, pickup and discount codes — BUILT 2026-12-31, not merged, not deployed
+SOP: `docs/sop/site-shop-delivery-discounts.md`. FE guide: `docs/fe-integration-guide-site-payments.md` (3a, 3b, 4b, 4c, 5a). Branch `feature/site-shop-delivery` in `luran`, `luran-sites` and `luran-dashboard`.
+- [x] B1 API: tables (`sb34_site_shop_delivery`), owner endpoints for delivery settings and discount codes
+- [x] B2 API: quote endpoint, delivery and code at checkout, use holds, order views and CSV, email required
+- [x] Money review and fixes (holds, currency of fees and codes, replay with another total, quote limits and ceiling)
+- [x] Second review: saves name the currency the form showed, else 409 `currency_changed`
+- [x] Captures from the running app (Paystack faked), FE guide, SOP
+- [x] Renderer (`luran-sites`) and dashboard (`luran-dashboard`) built on their branches against mocks
+- [ ] Renderer and dashboard tried against this API
+- [ ] PRs, CI, merge; deploy API (migration first), then renderer, then dashboard
+- [ ] Paystack TEST-mode payment with a zone and a code
+- [ ] Follow-up: `checkout/config` says `enabled: true` while checkout answers 409 `delivery_unavailable`
+- [ ] Follow-up: a shop can only ever create 100 codes (no delete; ended ones count)
+- [ ] Follow-up: many addresses can still hold a code's uses for 24 h; the use limit is soft for late payments
 
 ## Site Builder, custom domains (Release 1 backend) — MERGED 2026-12-19 (#300), migration `sb25` applied on staging; edge TLS NOT built
 Docs: SOP `docs/sop/site_builder_custom_domains.md`; TLS decision `docs/sop/site-custom-domains-tls.md` (recommends Caddy on-demand TLS behind the nginx edge for R1, Cloudflare for SaaS later); FE guide `docs/fe-integration-guide-site-domains.md` (59 live captures against a fake DNS zone and fake TLS probe). Migration `sb25_site_custom_domains`. Ships dark with the builder. No renderer change needed.

@@ -1,6 +1,10 @@
 # Site shop: delivery zones, pickup and discount codes (API, 2026-12-31)
 
-**What shipped:** a shop can charge a delivery fee by zone, offer pickup, and hand out discount codes. Branch `feature/site-shop-delivery` (stacked on `feature/site-secure-checkout`). Migration `sb34_site_shop_delivery`. The renderer and dashboard are separate branches against the same contract. No FE guide or live captures yet. Extends `site-payments.md`.
+**What shipped:** a shop can charge a delivery fee by zone, offer pickup, and hand out discount codes. Branch `feature/site-shop-delivery` (stacked on `feature/site-secure-checkout`). Migration `sb34_site_shop_delivery`. The renderer and dashboard are separate branches against the same contract. Extends `site-payments.md`.
+
+**Commits:** `0d02c50b` (tables), `49d36137` (owner endpoints), `e0790900` (checkout, quote), `d8b7fc1c`, `28e130bf`, `168b95da` (review fixes), `33717af6` (saves name their currency). No PR yet.
+
+**FE guide:** `docs/fe-integration-guide-site-payments.md` (3a, 3b, 4b, 4c, 5a). Captures: `docs/fe-integration-captures/site-shop-delivery/`, written by `scripts/capture_site_shop_delivery.py`.
 
 **Why:** a checkout could only charge for the items. Sellers need to charge for delivery and run promotions, and the server has to compute every total.
 
@@ -8,7 +12,7 @@
 
 | Step | What happens |
 |---|---|
-| Owner | `GET/PUT /site-payments/shop-settings`, `GET/POST /site-payments/discount-codes`, `PATCH .../{id}` (`active`, `ends_at`, `max_uses` only; no delete). Tenant admin; writing also needs `site_publish` and the builder switched on. Writes are audited. |
+| Owner | `GET/PUT /site-payments/shop-settings`, `GET/POST /site-payments/discount-codes`, `PATCH .../{id}` (`active`, `ends_at`, `max_uses` only; no delete). Tenant admin; writing also needs `site_publish` and the builder switched on. `PUT shop-settings` and `POST discount-codes` also need `currency` (see below). Writes are audited. |
 | Quote | `POST /public/sites/{host}/checkout/quote` (secure host, renderer key; 30/min per visitor, 300/min per site). Stores nothing, holds nothing, calls nobody. A bad code or delivery choice is left out, not an error. A total over the order ceiling is `order_too_large`, as at checkout. `delivery_unavailable: true` when checkout would answer 409 for that reason. |
 | Checkout | `delivery` and `discount_code` added. Total = items - discount + delivery. With a zone chosen the buyer's address is required; email is always required. |
 | Paid | `verify_order` counts the code use in the same commit that marks the order paid. |
@@ -36,6 +40,8 @@ Zone fees and codes store the `currency` they were saved in (the catalogue's at 
 | Delivery zones, pickup on | Zones are not offered, never treated as free; pickup still works | `test_zones_in_another_currency_are_not_offered...` |
 | Delivery zones, pickup off | Quote has empty `delivery_options` and `delivery_unavailable: true`; checkout answers 409 `delivery_unavailable`: "This shop's delivery prices need updating. Please contact the shop to order." | `test_a_shop_left_with_no_delivery_choice...` |
 
+**A save must say which currency the owner's form showed.** `PUT shop-settings` and `POST discount-codes` require `currency` (three letters, any case). If it is not the catalogue's, nothing is saved and the answer is 409 `currency_changed`: "Your shop's currency changed. Reload the page and check the amounts." Without it, a stale page (the dashboard caches settings for a minute, or a second tab) stamped old-currency numbers with the new currency. `PATCH` changes no amount and is unchanged. Check: `site_shop._shown_currency`; tests `test_a_stale_page_cannot_stamp_old_fees_with_the_new_currency`, `test_a_stale_page_cannot_make_a_code_in_the_new_currency`.
+
 The owner sees `zones_currency` (null without zones) in `GET shop-settings` and `currency` on each code. Saving the zones again (any `PUT` with zones) stores the current currency, **with the fee numbers as sent**, so the owner must re-price them. A fixed code cannot be re-priced: make a new one.
 
 ## Decisions
@@ -62,7 +68,7 @@ The owner sees `zones_currency` (null without zones) in `GET shop-settings` and 
 
 ## Verification
 
-The test files `tests/site_builder/test_site_shop_{settings,checkout,concurrency}.py` (the concurrency ones use separate Postgres connections and real row locks), `tests/migrations/test_sb34_site_shop_delivery.py`, and the existing checkout, verification, orders, keys and purge tests. Upgrade, downgrade to `sb33` and upgrade again were run on a scratch database. Not yet exercised against Paystack or the renderer.
+The test files `tests/site_builder/test_site_shop_{settings,checkout,concurrency}.py` (the concurrency ones use separate Postgres connections and real row locks), `tests/migrations/test_sb34_site_shop_delivery.py`, and the existing checkout, verification, orders, keys and purge tests. Upgrade, downgrade to `sb33` and upgrade again were run on a scratch database. After the currency fix the three shop files pass (196). Live captures of the running app (Paystack faked) cover the owner routes, quote, checkout, return page, orders, CSV, holds, the late payment past the limit and the currency change. Not yet exercised against Paystack, the renderer or the dashboard.
 
 ## Operate / roll back
 
@@ -74,4 +80,7 @@ The test files `tests/site_builder/test_site_shop_{settings,checkout,concurrency
 
 * Somebody with many addresses can still hold a code's uses for 24 h (bounded per address and by the checkout limits).
 * The per-visitor hold limit is per address, so buyers behind one shared (carrier NAT) address share it (on a small code it is still 2).
-* FE integration guide with live captures; `fe-integration-guide-site-payments.md` still says the email can be optional.
+* The dashboard must send `currency` in both bodies and handle 409 `currency_changed`; without it every save is 422.
+* `checkout/config` still says `enabled: true` while every checkout answers 409 `delivery_unavailable` (capture `137a`).
+* A shop can only ever create 100 codes: there is no delete, and ended or switched-off codes count.
+* Changing the currency does not clear the saved fees; an owner who saves the old numbers as they are charges them in the new currency.

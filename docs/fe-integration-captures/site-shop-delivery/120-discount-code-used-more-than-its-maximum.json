@@ -1,0 +1,31 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "/api/v1/site-payments/discount-codes",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": null
+  },
+  "status": 200,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "data": [
+      {
+        "id": "00000000-0000-4000-8000-000000000016",
+        "code": "LATE",
+        "kind": "percent",
+        "value": 10,
+        "currency": "NGN",
+        "ends_at": "2027-12-31T23:59:59+00:00",
+        "max_uses": 1,
+        "used_count": 2,
+        "active": true,
+        "created_at": "2026-12-31T13:36:29.060515+00:00"
+      }
+    ]
+  },
+  "note": "One order was made, then 25 hours passed (its age was moved back in the local database), a second buyer took the use, and both paid. Cut to LATE."
+}

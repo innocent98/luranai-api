@@ -1,0 +1,49 @@
+{
+  "request": {
+    "method": "PUT",
+    "url": "/api/v1/site-payments/shop-settings",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": {
+      "delivery_zones": [
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "name": "Island",
+          "fee_minor": 250000
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000005",
+          "name": "Mainland",
+          "fee_minor": 150000
+        }
+      ],
+      "pickup_enabled": true,
+      "currency": "usd"
+    }
+  },
+  "status": 200,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "data": {
+      "delivery_zones": [
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "name": "Island",
+          "fee_minor": 250000
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000005",
+          "name": "Mainland",
+          "fee_minor": 150000
+        }
+      ],
+      "pickup_enabled": true,
+      "currency": "USD",
+      "zones_currency": "USD"
+    }
+  },
+  "note": "A reloaded page that sends the old numbers as they are: the zones are now USD."
+}

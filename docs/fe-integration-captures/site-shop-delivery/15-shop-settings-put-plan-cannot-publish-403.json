@@ -1,0 +1,24 @@
+{
+  "request": {
+    "method": "PUT",
+    "url": "/api/v1/site-payments/shop-settings",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": {
+      "delivery_zones": [],
+      "pickup_enabled": true,
+      "currency": "NGN"
+    }
+  },
+  "status": 403,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "code": "feature_not_in_plan",
+    "feature": "site_publish",
+    "min_tier": "lite",
+    "message": "Your plan does not include publishing a website. Upgrade to Lite to use it."
+  }
+}
