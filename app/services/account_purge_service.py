@@ -179,6 +179,7 @@ conversation_sessions (cascades messages + tickets via their own
     tenant_automation_configs, tenant_actions (cascades action_executions),
     action_secrets, flows (cascades flow_executions), audit_reports
     (cascades audit_entries), processing_jobs, billing_review_flags,
+    site_order_emails, site_order_links (before site_orders; neither holds buyer data),
     enterprise_offers, payment_transactions, subscription_history, promotional_grants, audit_logs (tenant-scoped
     rows only — a NULL tenant_id row is a platform-level action, not this
     tenant's), analytics_metrics, tenant_ai_configs, tenant_capabilities,
@@ -288,6 +289,8 @@ from app.services.offering_media import destroy_assets
 from app.db.models.site_commerce import (
     SiteDiscountCode,
     SiteOrder,
+    SiteOrderEmail,
+    SiteOrderLink,
     SitePaymentSettings,
     SiteShopSettings,
 )
@@ -454,6 +457,8 @@ class AccountPurgeService:
         self.db.execute(delete(SiteSlugAlias).where(SiteSlugAlias.tenant_id == tenant_id))
         self.db.execute(delete(SiteAddressChange).where(SiteAddressChange.tenant_id == tenant_id))
         # Orders carry the buyers' details and the payment settings the tenant's Paystack secret key.
+        self.db.execute(delete(SiteOrderEmail).where(SiteOrderEmail.tenant_id == tenant_id))
+        self.db.execute(delete(SiteOrderLink).where(SiteOrderLink.tenant_id == tenant_id))
         self.db.execute(delete(SiteOrder).where(SiteOrder.tenant_id == tenant_id))
         # after the orders that point at them (the same order as a verify locks: order, then code)
         self.db.execute(delete(SiteDiscountCode).where(SiteDiscountCode.tenant_id == tenant_id))

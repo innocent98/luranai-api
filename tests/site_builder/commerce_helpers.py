@@ -357,6 +357,8 @@ def make_order(
     check_failed=False,
     idempotency_hash=None,
     authorization_url=None,
+    stage=None,
+    stage_updated_at=None,
 ):
     """An order row as checkout would have made it (without calling Paystack)."""
     from uuid import UUID
@@ -392,6 +394,8 @@ def make_order(
         check_failed=check_failed,
         idempotency_hash=idempotency_hash,
         authorization_url=authorization_url,
+        stage=stage,
+        stage_updated_at=stage_updated_at,
     )
     if created_at is not None:
         order.created_at = created_at

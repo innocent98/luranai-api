@@ -17,6 +17,8 @@ Money rules (the Opus review starts here):
   order whose last look failed is never expired (an outage must not cost a seller a sale).
 * When the merchant passes Paystack's fee on to the customer, `amount` (charged) includes the fee and
   `requested_amount` is the price: the price must equal the stored amount and the charge must cover it.
+* The move to `paid` also sets the order's first `stage` and queues the two "you have an order" emails,
+  in the same commit. It only adds rows: no new lock, and no network or Redis call.
 * Customer PII (the buyer) is `EncryptedJSON`; nothing here puts it in a log line, an exception, an
   audit record or a Paystack request (except the buyer's email, which Paystack needs for its receipt).
 """
@@ -47,6 +49,8 @@ from app.db.models.offering import (
 from app.db.models.site import Site
 from app.db.models.site_commerce import (
     NEVER_STARTED_NOTES,
+    EmailKind,
+    OrderStage,
     OrderStatus,
     PaymentMode,
     SiteDiscountCode,
@@ -54,7 +58,7 @@ from app.db.models.site_commerce import (
     SitePaymentSettings,
 )
 from app.services.enhanced_audit_service import EnhancedAuditService
-from app.site_builder import payments, shop
+from app.site_builder import order_emails, payments, shop
 from app.site_builder.bound import _poses_as_brand
 from app.site_builder.collections import (
     _CONTROL,
@@ -814,10 +818,14 @@ def verify_order(db: Session, order: SiteOrder, *, now: datetime | None = None) 
                 transitioned = "mismatch"
                 details = {"reason": "amount_mismatch", "received_amount_minor": charged}
             else:
+                # Every column of the order in one update: a second update of the row in this
+                # transaction would re-check its foreign key to `sites` and wait on a site delete.
                 locked.status, locked.status_note = OrderStatus.PAID, None
+                locked.stage, locked.stage_updated_at = OrderStage.RECEIVED, now
                 if locked.paid_at is None:
                     locked.paid_at = now
                 transitioned = "paid"
+                order_emails.queue(db, locked, EmailKind.PAID_BUYER, EmailKind.PAID_OWNER)
                 if locked.discount_code_id is not None:
                     # under the order's lock, in the same commit; a late payment counts too
                     shop.count_use(db, locked.discount_code_id)
@@ -986,10 +994,73 @@ def holds_money(db: Session, site_id: UUID, *, now: datetime | None = None) -> b
     ).scalar_one()
 
 
+# --- fulfilment ----------------------------------------------------------------------------------------
+
+# Forward only; a stage may be skipped (pickup never ships). `cancelled` ends any stage before delivery.
+_STAGE_RANK = {
+    OrderStage.RECEIVED: 0,
+    OrderStage.PACKED: 1,
+    OrderStage.SHIPPED: 2,
+    OrderStage.DELIVERED: 3,
+    OrderStage.CANCELLED: 4,
+}
+_CLOSED = (OrderStage.DELIVERED, OrderStage.CANCELLED)
+
+
+def stage_of(order: SiteOrder) -> tuple[OrderStage | None, datetime | None]:
+    """`(stage, since)` of an order: `(None, None)` unless it is paid."""
+    if order.status != OrderStatus.PAID:
+        return None, None
+    if order.stage is None:  # marked paid by a container that did not know about stages yet
+        return OrderStage.RECEIVED, _aware(order.paid_at) if order.paid_at else None
+    since = order.stage_updated_at
+    return order.stage, _aware(since) if since else None
+
+
+def set_stage(
+    db: Session, tenant_id: UUID, order_id: UUID, stage: OrderStage
+) -> tuple[SiteOrder, OrderStage | None]:
+    """Move a paid order to `stage` and queue its email. Returns `(order, the stage it left)`, the
+    second None when it was already there (nothing is queued). Decided under the order's row lock, so
+    two people acting at once cannot both move it."""
+    order = db.execute(
+        select(SiteOrder)
+        .where(SiteOrder.tenant_id == tenant_id, SiteOrder.id == order_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).scalar_one_or_none()
+    refusal: tuple[int, str, str] | None = None
+    current: OrderStage | None = None
+    if order is None:
+        refusal = (404, "order_not_found", "Order not found")
+    elif order.status != OrderStatus.PAID:
+        refusal = (409, "order_not_paid", "Only a paid order can be moved.")
+    else:
+        current, _ = stage_of(order)
+        if stage != current and current in _CLOSED:
+            refusal = (
+                409,
+                "order_closed",
+                "This order is delivered or cancelled. It cannot change.",
+            )
+        elif _STAGE_RANK[stage] < _STAGE_RANK[current]:
+            refusal = (409, "stage_not_forward", "An order can only move forward.")
+    if refusal is not None or stage == current:
+        db.commit()  # nothing changed: this only lets go of the row lock before answering
+        if refusal is not None:
+            raise SiteError(*refusal)
+        return order, None
+    order.stage, order.stage_updated_at = stage, datetime.now(UTC)
+    order_emails.queue(db, order, EmailKind(stage.value))
+    db.commit()
+    return order, current
+
+
 # --- the owner's view ---------------------------------------------------------------------------------
 
 
 def order_dict(order: SiteOrder) -> dict[str, Any]:
+    stage, since = stage_of(order)
     return {
         "id": str(order.id),
         "site_id": str(order.site_id),
@@ -1007,6 +1078,8 @@ def order_dict(order: SiteOrder) -> dict[str, Any]:
         "items": order.items,
         "created_at": _aware(order.created_at).isoformat(),
         "paid_at": _aware(order.paid_at).isoformat() if order.paid_at else None,
+        "stage": stage.value if stage else None,
+        "stage_updated_at": since.isoformat() if since else None,
     }
 
 
@@ -1110,6 +1183,7 @@ CSV_HEADER = [
     "discount",
     "delivery_name",
     "delivery_fee",
+    "stage",
 ]
 
 
@@ -1124,6 +1198,7 @@ def export_csv(
         buffer.seek(0)
         buffer.truncate()
         buyer = order.buyer or {}
+        stage, _ = stage_of(order)
         cells = [
             _csv_cell(v)
             for v in (
@@ -1147,6 +1222,7 @@ def export_csv(
                 money(order.discount_minor),
                 order.delivery_name,
                 money(order.delivery_fee_minor),
+                stage.value if stage else "",
             )
         ]
         writer.writerow(cells)
