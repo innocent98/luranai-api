@@ -57,7 +57,9 @@ def test_wrong_secret_stale_and_future_timestamps_are_rejected(client, queue, co
     assert _post(client, ev, secret="not-the-secret").status_code == 401
     now = int(time.time())
     assert _post(client, ev, ts=now - 301).status_code == 401  # stale (replay)
-    assert _post(client, ev, ts=now + 301).status_code == 401  # too far in the future
+    # Well past the edge: the server reads the clock after this test does, so +301
+    # becomes +300 (accepted) when a second ticks over in between.
+    assert _post(client, ev, ts=now + 360).status_code == 401  # too far in the future
     assert _post(client, ev, ts=now - 200).status_code == 200  # inside the 5 min window
     assert len(queue.events) == 1
 
