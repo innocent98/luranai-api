@@ -5,9 +5,11 @@ Money rules (the Opus review starts here):
 * Integer minor units only. A percentage rounds DOWN to a whole minor unit, a fixed discount is capped
   at the items, and neither ever touches the delivery fee.
 * Every lookup is by the site's own tenant: another tenant's zone id or code never applies.
-* A code's uses are `used_count` (paid orders) plus its HOLDS: pending orders made in the last 24 hours.
-  Both are read under the code's row lock before an order is stored, so two buyers cannot take the last
-  use. `count_use` moves `used_count`; only `orders.verify_order` calls it, inside the order's own locked
+* A code's uses are `used_count` (paid orders) plus its HOLDS: orders made in the last 24 hours that
+  could still be paid, which is pending, expired AND declined (a later verify can turn each of those
+  paid), but not one Paystack never started. One visitor may hold MAX_HOLDS_PER_VISITOR of them per
+  code, so one person cannot sit on every use. All of it is read under the code's row lock before an
+  order is stored, so two buyers cannot take the last use. `count_use` moves `used_count`; only `orders.verify_order` calls it, inside the order's own locked
   step. **The order is always locked before the code.**
 """
 
@@ -20,10 +22,11 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func, select, text
+from sqlalchemy import and_, func, or_, select, text
 from sqlalchemy.orm import Session
 
 from app.db.models.site_commerce import (
+    NEVER_STARTED_NOTES,
     DiscountKind,
     OrderStatus,
     SiteDiscountCode,
@@ -42,6 +45,7 @@ MAX_CODES = 100
 MAX_USES = 100_000
 MAX_PERCENT = 90
 HOLD_WINDOW = timedelta(hours=24)
+MAX_HOLDS_PER_VISITOR = 2  # unpaid orders with one code, within HOLD_WINDOW
 # One message for unknown, inactive, ended and used up: a guesser learns nothing from the difference.
 BAD_CODE_MESSAGE = "That code is not valid or has ended."
 # What a buyer sent that cannot be a zone id or a code. It equals neither.
@@ -178,22 +182,32 @@ def sent_code(raw: Any) -> str | None:
     return typed.upper() if _CODE.fullmatch(typed) else UNUSABLE
 
 
-def _holds(db: Session, code_id: UUID, now: datetime) -> int:
-    return db.execute(
-        select(func.count())
+def _holds(db: Session, code_id: UUID, visitor_hash: str, now: datetime) -> tuple[int, int]:
+    """`(everybody's, this visitor's)` holds on a code. Paid orders are not holds (they are in
+    `used_count`); nor are mismatched ones."""
+    could_still_be_paid = or_(
+        SiteOrder.status.in_((OrderStatus.PENDING, OrderStatus.EXPIRED)),
+        and_(
+            SiteOrder.status == OrderStatus.FAILED,
+            func.coalesce(SiteOrder.status_note, "").notin_(NEVER_STARTED_NOTES),
+        ),
+    )
+    total, mine = db.execute(
+        select(func.count(), func.count().filter(SiteOrder.visitor_hash == visitor_hash))
         .select_from(SiteOrder)
         .where(
             SiteOrder.discount_code_id == code_id,
-            SiteOrder.status == OrderStatus.PENDING,
             SiteOrder.created_at >= now - HOLD_WINDOW,
+            could_still_be_paid,
         )
-    ).scalar_one()
+    ).one()
+    return total, mine
 
 
 def usable_code(
-    db: Session, tenant_id: UUID, code: str, *, lock: bool = False
+    db: Session, tenant_id: UUID, code: str, *, visitor_hash: str, lock: bool = False
 ) -> SiteDiscountCode | None:
-    """The tenant's `code` if a new order may use it now, else None.
+    """The tenant's `code` if a new order by this visitor may use it now, else None.
 
     With `lock` the code row stays locked until the transaction ends: the caller stores its order (the
     new hold) before anybody else can count. The holds are counted AFTER the lock is held, so they
@@ -209,7 +223,8 @@ def usable_code(
     now = datetime.now(UTC)
     if row is None or not row.active or _aware(row.ends_at) <= now:
         return None
-    if row.used_count + _holds(db, row.id, now) >= row.max_uses:
+    total, mine = _holds(db, row.id, visitor_hash, now)
+    if row.used_count + total >= row.max_uses or mine >= MAX_HOLDS_PER_VISITOR:
         return None
     return row
 

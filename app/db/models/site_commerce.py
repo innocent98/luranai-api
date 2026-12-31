@@ -59,6 +59,11 @@ class OrderStatus(str, enum.Enum):
     MISMATCH = "mismatch"  # Paystack took money but amount or currency differ from our total
 
 
+# `status_note`s of a FAILED order that Paystack never started: the buyer got no payment link, so it can
+# never be paid. Any other order that is not paid or mismatched still can be.
+NEVER_STARTED_NOTES = ("init_failed", "key_rejected")
+
+
 class DiscountKind(str, enum.Enum):
     PERCENT = "percent"  # `value` is 1 to 90
     FIXED = "fixed"  # `value` is an amount in minor units

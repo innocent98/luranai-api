@@ -191,6 +191,26 @@ def test_a_simultaneous_double_click_on_the_last_use_is_one_order(pg_engine, wor
     assert len(paystack.calls_to("/transaction/initialize")) == 1
 
 
+def test_the_visitor_limit_is_checked_again_under_the_lock(pg_engine, world, paystack):
+    """Both requests pass the first look (one hold); only one may make the visitor's second."""
+    order = make_order(
+        world.db, world.tenant, world.site, reference=f"lo-{uuid4().hex}", visitor_hash="visitor-a"
+    )
+    order.discount_code_id = world.code_id
+    world.code.max_uses = 100
+    world.db.commit()
+    results = race(
+        pg_engine,
+        CODE_LOCK,
+        {"id": world.code_id},
+        [checkout(world, "visitor-a"), checkout(world, "visitor-a")],
+    )
+    refusals = [r for r in results if isinstance(r, PublicApiError)]
+    assert [r.code for r in refusals] == ["invalid_discount_code"], results
+    _, rows = state(world)
+    assert len(rows) == 2
+
+
 def test_two_verifies_of_one_order_count_one_use(pg_engine, world, paystack):
     order = make_order(world.db, world.tenant, world.site, reference=f"lo-{uuid4().hex}")
     order.discount_code_id = world.code_id

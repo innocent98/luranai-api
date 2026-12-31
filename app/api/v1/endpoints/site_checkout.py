@@ -162,12 +162,13 @@ async def quote_checkout(
     site, _ = await run_in_threadpool(
         _site_for_host, db, host, serving=True, public_host=False, secure_host=True
     )
+    ip_digest = collections.ip_hash(ip)
     if not (
-        await _take(site_checkout_quote_ip_limiter, f"{site.id}:{collections.ip_hash(ip)}")
+        await _take(site_checkout_quote_ip_limiter, f"{site.id}:{ip_digest}")
         and await _take(site_checkout_quote_site_limiter, str(site.id))
     ):
         raise _checkout_limited()
-    result = await run_in_threadpool(orders.quote_checkout, db, site, raw)
+    result = await run_in_threadpool(orders.quote_checkout, db, site, raw, ip_digest)
     return JSONResponse(result, headers=_NO_STORE)
 
 

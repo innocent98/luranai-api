@@ -76,12 +76,12 @@ def buy(pg_client, shop, *, lines=None, ip=None, headers=None, **extra):
     return post_checkout(pg_client, shop.host, body, ip=ip, **(headers or {}))
 
 
-def quote(pg_client, shop, *, lines=None, host=None, **extra):
+def quote(pg_client, shop, *, lines=None, host=None, ip=None, **extra):
     body = {
         "items": [{"offering_id": str(o.id), "qty": q} for o, q in (lines or [(shop.rice, 2)])],
         **extra,
     }
-    return post_quote(pg_client, host or shop.host, body)
+    return post_quote(pg_client, host or shop.host, body, ip=ip)
 
 
 def refused(pg_client, db_session, paystack, shop, code, *, status=422, **kwargs):
@@ -435,6 +435,96 @@ def test_uses_and_holds_add_up(pg_client, db_session, shop):
     make_code(db_session, shop.tenant, "THREE", max_uses=3, used_count=2)
     assert buy(pg_client, shop, discount_code="THREE").status_code == 201
     assert buy(pg_client, shop, discount_code="THREE").status_code == 422
+
+
+@pytest.mark.parametrize("outcome", ["failed", "reversed"])
+def test_a_declined_order_still_holds_its_use(pg_client, db_session, shop, paystack, outcome):
+    """It can still turn paid (Paystack lets the buyer try again on the same page), so its use must not
+    be given to somebody else meanwhile."""
+    code = make_code(db_session, shop.tenant, "ONCE", max_uses=1)
+    ref = buy(pg_client, shop, discount_code="ONCE").json()["reference"]
+    order = orders.get_by_reference(db_session, ref)
+    paystack.set_paid(ref, order.amount_minor, status=outcome)
+    assert orders.verify_order(db_session, order).status == OrderStatus.FAILED
+    r = buy(pg_client, shop, discount_code="ONCE", ip=fresh_ip())
+    assert r.status_code == 422 and r.json()["error"]["code"] == "invalid_discount_code", r.text
+    assert quote(pg_client, shop, discount_code="ONCE").json()["discount_error"] == BAD_CODE
+    assert paid(db_session, paystack, ref).status == OrderStatus.PAID
+    assert used(db_session, code) == 1
+    assert len(orders_of(db_session, shop.tenant)) == 1
+
+
+@pytest.mark.parametrize(
+    ("status", "note", "holds"),
+    [
+        ("pending", None, True),
+        ("pending", "key_changed", True),
+        ("expired", "unpaid_after_ttl", True),
+        ("failed", "failed", True),
+        ("failed", "reversed", True),
+        ("failed", "init_failed", False),  # the buyer never got a payment link
+        ("failed", "key_rejected", False),
+        ("mismatch", "amount_mismatch", False),
+        ("paid", None, False),  # counted in used_count instead
+    ],
+)
+def test_only_an_order_that_could_still_be_paid_holds_a_use(
+    pg_client, db_session, shop, status, note, holds
+):
+    code = make_code(db_session, shop.tenant, "ONCE", max_uses=1)
+    order = make_order(db_session, shop.tenant, shop.site, status=status, status_note=note)
+    order.discount_code_id = code.id
+    db_session.commit()
+    body = quote(pg_client, shop, discount_code="ONCE").json()
+    assert body["discount"] == (None if holds else "ONCE"), body
+    order.created_at = datetime.now(UTC) - timedelta(hours=24, minutes=1)
+    db_session.commit()
+    assert quote(pg_client, shop, discount_code="ONCE").json()["discount"] == "ONCE"
+
+
+# --- one visitor cannot sit on every use ------------------------------------------------------------------
+
+
+def test_one_visitor_holds_at_most_two_uses_of_a_code(pg_client, db_session, shop, paystack):
+    make_code(db_session, shop.tenant, "MANY", max_uses=100)
+    make_code(db_session, shop.tenant, "OTHER", max_uses=100)
+    ip = fresh_ip()
+    assert buy(pg_client, shop, discount_code="MANY", ip=ip).status_code == 201
+    assert quote(pg_client, shop, discount_code="MANY", ip=ip).json()["discount"] == "MANY"
+    key = {"Idempotency-Key": IDEM}
+    second = buy(pg_client, shop, discount_code="MANY", ip=ip, headers=key)
+    assert second.status_code == 201, second.text
+
+    r = buy(pg_client, shop, discount_code="MANY", ip=ip)
+    assert r.status_code == 422 and r.json()["error"]["code"] == "invalid_discount_code", r.text
+    assert r.json()["error"]["message"] == BAD_CODE
+    body = quote(pg_client, shop, discount_code="MANY", ip=ip).json()
+    assert body["discount"] is None and body["discount_error"] == BAD_CODE
+    # a replay is still answered; other codes, other visitors and no code at all are untouched
+    again = buy(pg_client, shop, discount_code="MANY", ip=ip, headers=key)
+    assert again.status_code == 201 and again.json() == second.json()
+    assert quote(pg_client, shop, discount_code="OTHER", ip=ip).json()["discount"] == "OTHER"
+    other = fresh_ip()
+    assert quote(pg_client, shop, discount_code="MANY", ip=other).json()["discount"] == "MANY"
+    assert buy(pg_client, shop, discount_code="MANY", ip=other).status_code == 201
+    assert buy(pg_client, shop, ip=ip).status_code == 201
+    assert len(orders_of(db_session, shop.tenant)) == 4
+
+
+def test_paid_and_old_orders_do_not_count_against_a_visitor(pg_client, db_session, shop, paystack):
+    make_code(db_session, shop.tenant, "MANY", max_uses=100)
+    ip = fresh_ip()
+    first = buy(pg_client, shop, discount_code="MANY", ip=ip).json()["reference"]
+    assert buy(pg_client, shop, discount_code="MANY", ip=ip).status_code == 201
+    assert buy(pg_client, shop, discount_code="MANY", ip=ip).status_code == 422
+    paid(db_session, paystack, first)
+    third = buy(pg_client, shop, discount_code="MANY", ip=ip)
+    assert third.status_code == 201, third.text
+    assert buy(pg_client, shop, discount_code="MANY", ip=ip).status_code == 422
+    for order in orders_of(db_session, shop.tenant):
+        order.created_at = datetime.now(UTC) - timedelta(hours=25)
+    db_session.commit()
+    assert buy(pg_client, shop, discount_code="MANY", ip=ip).status_code == 201
 
 
 # --- counting a use, once --------------------------------------------------------------------------------

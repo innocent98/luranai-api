@@ -6,8 +6,8 @@ Money rules (the Opus review starts here):
   and which discount code; every amount comes from the catalogue (whole currency units times 100) and the
   shop's own settings (`shop.py`), in integer minor units, no float anywhere. The charge is
   items - discount + delivery. Anything else a browser sends (prices, totals, amounts) is never read.
-* A discount code's use is held by a pending order and counted once, when `verify_order` moves the order
-  to paid. **The order row is always locked before the code row.**
+* A discount code's use is held by an order that could still be paid and counted once, when
+  `verify_order` moves the order to paid. **The order row is always locked before the code row.**
 * **"Paid" is only ever set by `verify_order`**, which asks Paystack with the tenant's secret key and
   requires status `success` AND the amount AND the currency to equal what we stored. A webhook, a
   return page and the poller all call it; none of them is trusted on its own.
@@ -46,6 +46,7 @@ from app.db.models.offering import (
 )
 from app.db.models.site import Site
 from app.db.models.site_commerce import (
+    NEVER_STARTED_NOTES,
     OrderStatus,
     PaymentMode,
     SiteDiscountCode,
@@ -447,9 +448,9 @@ def _enforce_caps(db: Session, site: Site, visitor_hash: str) -> None:
 
 
 def _usable_code(
-    db: Session, tenant_id: UUID, code: str, *, lock: bool = False
+    db: Session, tenant_id: UUID, code: str, *, visitor_hash: str, lock: bool = False
 ) -> SiteDiscountCode:
-    row = shop.usable_code(db, tenant_id, code, lock=lock)
+    row = shop.usable_code(db, tenant_id, code, visitor_hash=visitor_hash, lock=lock)
     if row is None:
         raise _invalid("invalid_discount_code", CHECKOUT_MESSAGES["invalid_discount_code"])
     return row
@@ -479,8 +480,10 @@ def _require_address(delivery: shop.Delivery, buyer: dict[str, str]) -> None:
         )
 
 
-def quote_checkout(db: Session, site: Site, raw: dict[str, Any]) -> dict[str, Any]:
-    """What a checkout of `raw` would charge, for the page to show. Stores nothing and holds no code
+def quote_checkout(
+    db: Session, site: Site, raw: dict[str, Any], visitor_hash: str
+) -> dict[str, Any]:
+    """What a checkout of `raw` would charge this visitor, for the page to show. Stores nothing and holds no code
     use. A cart is refused as at checkout; a delivery choice or a code that does not apply is not an
     error here: the quote leaves it out (and says so for the code)."""
     lines = parse_cart(raw.get("items"))
@@ -490,7 +493,9 @@ def quote_checkout(db: Session, site: Site, raw: dict[str, Any]) -> dict[str, An
     found = shop.find_delivery(zones, pickup_enabled, sent) if sent else None
     delivery = found or shop.NO_DELIVERY
     typed = shop.sent_code(raw.get("discount_code"))
-    code = shop.usable_code(db, site.tenant_id, typed) if typed is not None else None
+    code = None
+    if typed is not None:
+        code = shop.usable_code(db, site.tenant_id, typed, visitor_hash=visitor_hash)
     discount = shop.discount_for(code.kind, code.value, items_minor) if code else 0
     return {
         "currency": currency,
@@ -544,7 +549,9 @@ def create_checkout(
     items, currency, items_minor = price_cart(db, site.tenant_id, lines)
     delivery = _chosen_delivery(db, site.tenant_id, delivery_sent)
     _require_address(delivery, buyer)
-    code = _usable_code(db, site.tenant_id, code_sent) if code_sent is not None else None
+    code = None
+    if code_sent is not None:
+        code = _usable_code(db, site.tenant_id, code_sent, visitor_hash=visitor_hash)
     discount_minor = shop.discount_for(code.kind, code.value, items_minor) if code else 0
     amount_minor = items_minor - discount_minor + delivery.fee_minor
     if amount_minor <= 0:
@@ -560,7 +567,7 @@ def create_checkout(
         # Looked at again under the code's row lock, which is kept until the order below (the new
         # hold) is committed: two buyers cannot take the last use. Taken after the visitor's lock, so
         # one visitor's two requests cannot wait on each other.
-        code = _usable_code(db, site.tenant_id, code.code, lock=True)
+        code = _usable_code(db, site.tenant_id, code.code, visitor_hash=visitor_hash, lock=True)
 
     reference = f"lo-{secrets.token_hex(16)}"
     order = SiteOrder(
@@ -919,9 +926,7 @@ def holds_money(db: Session, site_id: UUID, *, now: datetime | None = None) -> b
         func.coalesce(SiteOrder.last_checked_at, SiteOrder.created_at) <= now - UNPAID_ORDER_HOLD
     )
     note = func.coalesce(SiteOrder.status_note, "")
-    never_started = and_(
-        SiteOrder.status == OrderStatus.FAILED, note.in_(("init_failed", "key_rejected"))
-    )
+    never_started = and_(SiteOrder.status == OrderStatus.FAILED, note.in_(NEVER_STARTED_NOTES))
     given_up = or_(
         SiteOrder.status == OrderStatus.EXPIRED,
         and_(SiteOrder.status == OrderStatus.FAILED, note == "failed"),

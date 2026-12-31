@@ -19,7 +19,9 @@
 |---|---|---|
 | Integers only; percent rounds down; fixed is capped at items; delivery is never discounted | `shop.discount_for`, `orders.create_checkout` | `test_the_discount_is_taken_off...`, `test_a_percentage_rounds_down` |
 | Another tenant's zone id or code never applies | `shop.find_delivery`, `shop.usable_code` | `test_another_tenants_zone_never_applies`, `test_a_bad_code_refuses_the_checkout[THEIRS]` |
-| Uses = `used_count` + pending orders made in the last 24 h, both read under the code's row lock before the order is stored | `shop.usable_code(lock=True)` | `test_two_buyers_cannot_both_take_the_last_use`, `test_a_checkout_that_waited_behind_a_payment...` |
+| Uses = `used_count` + holds, read under the code's row lock before the order is stored. A hold is an order made in the last 24 h that could still be paid: pending, expired, or declined/reversed; not `init_failed` / `key_rejected` (no payment link), not mismatch | `shop.usable_code(lock=True)` | `test_a_declined_order_still_holds_its_use`, `test_only_an_order_that_could_still_be_paid...` |
+| One visitor holds at most 2 orders per code in the window; a third reads as a bad code, in quote and checkout | `shop.MAX_HOLDS_PER_VISITOR` | `test_one_visitor_holds_at_most_two_uses...`, `test_the_visitor_limit_is_checked_again_under_the_lock` |
+| Two buyers cannot take the last use | `shop.usable_code` | `test_two_buyers_cannot_both_take_the_last_use`, `test_a_checkout_that_waited_behind_a_payment...` |
 | A use is counted once | `orders.verify_order` -> `shop.count_use` | `test_two_verifies_of_one_order_count_one_use`, `test_two_orders_paid_at_once_are_both_counted` |
 | Locks: visitor advisory lock, then code (checkout); order, then code (verify, purge). Never code then order | `orders.py` | `test_the_order_is_locked_before_the_code` |
 | A replay is answered before anything is priced or counted | `orders._replay` | `test_a_double_click_on_the_last_use...` (and the simultaneous one) |
@@ -28,7 +30,8 @@
 
 | Decision | Why |
 |---|---|
-| A buyer's own earlier pending order still holds its use | Strict on purpose: otherwise one code could be spent many times by opening many payments. |
+| A buyer's own earlier unpaid or declined order still holds its use | Strict on purpose: otherwise one code could be spent twice (Paystack's page lets a declined buyer try again, and a later verify turns the order paid). |
+| Declined card, then retry from the shop | With free uses left and fewer than 2 holds of their own, a new order gets the discount. With a one-use (or otherwise full) code, or after two unfinished orders, the code reads "not valid or has ended" for 24 h: they can pay on the first Paystack page, pay without the code, or wait. |
 | A payment arriving after its hold ended is honoured and counted | The money has been taken at the discounted price; `used_count` may pass `max_uses`. |
 | `site_orders.delivery_id` (internal, never returned) | Needed to compare a retry's delivery choice; a zone's name can change. |
 | Pickup is stored as `delivery_name = "Pickup"`, fee 0 | The buyer view and export show one field for the choice. |
@@ -55,5 +58,6 @@ Run `alembic upgrade head` before the new code serves. `alembic downgrade sb33_s
 
 ## Follow-ups
 
-* Anybody who knows a code can hold its uses for 24 h by opening payments they never finish (bounded by the checkout limits).
+* Somebody with many addresses can still hold a code's uses for 24 h (2 per address, bounded by the checkout limits).
+* The 2-per-visitor limit is per address, so buyers behind one shared (carrier NAT) address share it.
 * FE integration guide with live captures; `fe-integration-guide-site-payments.md` still says the email can be optional.
