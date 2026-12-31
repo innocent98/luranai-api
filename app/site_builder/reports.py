@@ -26,6 +26,7 @@ from app.db.models.site import ReportReason, ReportStatus, Site, SiteReport, Sit
 from app.services.enhanced_audit_service import EnhancedAuditService
 from app.site_builder.errors import SiteError
 from app.site_builder.hosts import normalise_host, resolve_host
+from app.site_builder.secure_hosts import resolve_secure_host
 
 MAX_DETAILS = 1000
 
@@ -60,7 +61,7 @@ def find_site(db: Session, target: str) -> Site | None:
     raw = (target or "").strip()
     host = normalise_host(raw.split("//", 1)[-1].split("/", 1)[0].split("?", 1)[0]) if raw else None
     if host:
-        site = resolve_host(db, host)
+        site = resolve_host(db, host) or resolve_secure_host(db, host)
         if site is not None:
             return site
     slug = raw.lower()

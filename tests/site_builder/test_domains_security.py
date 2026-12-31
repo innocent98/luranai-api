@@ -872,7 +872,7 @@ def test_the_secure_certificate_is_probed_and_recorded(pg_client, db_session, zo
     row = _row(db_session, domain["id"])
     assert row.dns_report["secure"] == "ok" and row.dns_report["secure_tls"] == "ok"
     assert probe.calls.count(SECURE) == 1
-    assert _about(_due_in(row), timedelta(hours=24))
+    assert _about(_due_in(row), timedelta(hours=1))
 
 
 @pytest.mark.parametrize(
@@ -898,7 +898,40 @@ def test_until_the_secure_certificate_is_served_the_next_check_is_in_five_minute
     assert counts["checked"] == 1
     row = _row(db_session, domain["id"])
     assert row.dns_report["secure_tls"] == "ok"
-    assert _due_in(row) > timedelta(hours=23)
+    assert _about(_due_in(row), timedelta(hours=1, minutes=6))  # an hour after that sweep
+
+
+def test_a_deleted_secure_record_is_noticed_within_the_hour(
+    pg_client, db_session, zone, probe, owner
+):
+    """Carts are sent to the `secure.` name: a day is too long to send them nowhere."""
+    _, _, headers = owner
+    site = create_site(pg_client, headers)
+    domain = _secured(pg_client, headers, zone, probe, site["id"])
+    del zone.cname_records[SECURE]
+    counts = domains.sweep(db_session, now=datetime.now(UTC) + timedelta(minutes=61))
+    assert counts["checked"] == 1
+    row = _row(db_session, domain["id"])
+    assert row.dns_report["secure"] == "missing" and "secure_tls" not in row.dns_report
+    assert _about(_due_in(row), timedelta(hours=24, minutes=61))  # a day after that sweep
+
+
+def test_a_ready_secure_name_whose_check_breaks_backs_off_from_an_hour(
+    pg_client, db_session, zone, probe, owner, monkeypatch
+):
+    _, _, headers = owner
+    site = create_site(pg_client, headers)
+    domain = _secured(pg_client, headers, zone, probe, site["id"])
+
+    def broken(*_args, **_kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(domains, "gather_bounded", broken)
+    monkeypatch.setattr(domains, "_undo", lambda db: db.expire_all())
+    domains.sweep(db_session, now=datetime.now(UTC) + timedelta(minutes=61))
+    row = _row(db_session, domain["id"])
+    assert row.check_failures == 1
+    assert _about(_due_in(row), timedelta(hours=2, minutes=61))  # two hours after that sweep
 
 
 def test_a_missing_secure_record_is_not_probed_and_not_hurried(

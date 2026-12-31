@@ -11,10 +11,19 @@ from uuid import UUID, uuid4
 import pytest
 
 from app.core.config import settings
-from app.db.models.site import DomainKind, DomainStatus, Site, SiteDomain, SiteStatus
+from app.db.models.site import (
+    BOUND_DOMAIN_STATUSES,
+    DomainKind,
+    DomainStatus,
+    Site,
+    SiteDomain,
+    SiteRetiredDomain,
+    SiteSlugAlias,
+    SiteStatus,
+)
 from app.db.models.site_commerce import SiteOrder
 from app.db.models.tenant import Tenant, TenantStatus
-from app.site_builder import secure_hosts
+from app.site_builder import addresses, domains, secure_hosts
 from app.site_builder.domain_policy import secure_hostname
 from app.site_builder.slugs import validate_slug
 from tests.entitlements.helpers import make_tenant
@@ -152,20 +161,28 @@ def test_nothing_else_on_the_sites_domain_is_a_secure_host(db_session, shape):
     assert secure_hosts.resolve_secure_host(db_session, host) is None
 
 
-def test_an_old_address_has_no_secure_host(db_session):
-    """A redirecting address of a renamed site is not one of the two shapes."""
-    from app.db.models.site import SiteSlugAlias
-
-    site = make_site(db_session)
-    db_session.add(
+def _alias(db, site, slug, *, days):
+    db.add(
         SiteSlugAlias(
-            slug="old-name",
+            slug=slug,
             site_id=site.id,
             tenant_id=site.tenant_id,
-            expires_at=datetime.now(UTC) + timedelta(days=5),
+            expires_at=datetime.now(UTC) + timedelta(days=days),
         )
     )
-    db_session.commit()
+    db.commit()
+
+
+def test_an_old_address_keeps_its_secure_host_while_it_redirects(db_session):
+    """A buyer who is paying when the owner renames the site comes back to the old secure host."""
+    site = make_site(db_session)
+    _alias(db_session, site, "old-name", days=5)
+    assert secure_hosts.resolve_secure_host(db_session, f"old-name--secure.{BASE}").id == site.id
+
+
+def test_an_expired_old_address_has_no_secure_host(db_session):
+    site = make_site(db_session)
+    _alias(db_session, site, "old-name", days=-1)
     assert secure_hosts.resolve_secure_host(db_session, f"old-name--secure.{BASE}") is None
 
 
@@ -238,6 +255,86 @@ def test_when_two_sites_share_a_secure_name_the_bare_domain_has_it(db_session, f
     assert secure_hosts.checkout_host(db_session, bare) == "secure.shop.example"
     # the other shop is never sent to a host that would sell the first shop's goods
     assert secure_hosts.checkout_host(db_session, www) == f"{www.slug}--secure.{BASE}"
+
+
+def _hold(db, hostname, tenant_id, *, until, abuse=False):
+    db.add(
+        SiteRetiredDomain(
+            hostname=hostname,
+            former_tenant_id=tenant_id,
+            reserved_until=until,
+            abuse_hold=abuse,
+        )
+    )
+    db.commit()
+
+
+def _assert_www_owns_nothing(db, site):
+    """No host, no checkout URL and no certificate for `secure.shop.example`."""
+    assert secure_hosts.resolve_secure_host(db, "secure.shop.example") is None
+    assert secure_hosts.checkout_host(db, site) == f"{site.slug}--secure.{BASE}"
+    assert not domains.may_issue_certificate(db, "secure.shop.example")
+    assert domains.certificate_hostnames(db) == ["www.shop.example"]
+
+
+def _assert_www_owns_the_secure_name(db, site):
+    assert secure_hosts.resolve_secure_host(db, "secure.shop.example").id == site.id
+    assert secure_hosts.checkout_host(db, site) == "secure.shop.example"
+    assert domains.certificate_hostnames(db) == ["secure.shop.example", "www.shop.example"]
+
+
+@pytest.mark.parametrize("status", [s for s in BOUND_DOMAIN_STATUSES if s != DomainStatus.ACTIVE])
+def test_www_owns_no_secure_name_while_another_tenant_has_the_bare_domain_bound(db_session, status):
+    """The bare domain's owner has proved it but is not live yet: `secure.` is already theirs."""
+    www, bare = make_site(db_session), make_site(db_session)
+    add_row(db_session, www, "www.shop.example", primary=True, report=dict(READY))
+    add_row(db_session, bare, "shop.example", status=status)
+    # (a bare name waiting for its certificate is listed itself; its `secure.` name is nobody's yet)
+    assert secure_hosts.resolve_secure_host(db_session, "secure.shop.example") is None
+    assert secure_hosts.checkout_host(db_session, www) == f"{www.slug}--secure.{BASE}"
+    assert not domains.may_issue_certificate(db_session, "secure.shop.example")
+    assert "secure.shop.example" not in domains.certificate_hostnames(db_session)
+
+
+@pytest.mark.parametrize(
+    "status", [DomainStatus.PENDING_DNS, DomainStatus.FAILED, DomainStatus.REMOVED]
+)
+def test_an_unproven_claim_on_the_bare_domain_takes_nothing_from_www(db_session, status):
+    """Anyone can type a name in: only a PROVEN claim counts."""
+    www, stranger = make_site(db_session), make_site(db_session)
+    add_row(db_session, www, "www.shop.example", primary=True, report=dict(READY))
+    add_row(db_session, stranger, "shop.example", status=status)
+    _assert_www_owns_the_secure_name(db_session, www)
+
+
+def test_the_same_tenants_bare_claim_takes_nothing_from_www(db_session):
+    www = make_site(db_session)
+    add_row(db_session, www, "www.shop.example", primary=True, report=dict(READY))
+    add_row(db_session, www, "shop.example", status=DomainStatus.VERIFIED)
+    _assert_www_owns_the_secure_name(db_session, www)
+
+
+@pytest.mark.parametrize(
+    "days, abuse, own, blocked",
+    [
+        (None, False, False, True),  # held for good
+        (5, False, False, True),
+        (-1, False, False, False),  # the hold has ended
+        (None, False, True, False),  # held for this very tenant
+        (-1, True, False, True),  # an abuse hold never ends, for anybody
+        (-1, True, True, True),
+    ],
+)
+def test_www_owns_no_secure_name_while_the_bare_domain_is_held(
+    db_session, days, abuse, own, blocked
+):
+    www = make_site(db_session)
+    add_row(db_session, www, "www.shop.example", primary=True, report=dict(READY))
+    holder = www.tenant_id if own else make_tenant(db_session, "professional").id
+    until = None if days is None else datetime.now(UTC) + timedelta(days=days)
+    _hold(db_session, "shop.example", holder, until=until, abuse=abuse)
+    check = _assert_www_owns_nothing if blocked else _assert_www_owns_the_secure_name
+    check(db_session, www)
 
 
 # --- where checkout happens -----------------------------------------------------------------------------
@@ -414,6 +511,26 @@ def test_a_secure_host_takes_the_checkout_and_the_buyer_returns_to_it(
     assert init["json"]["callback_url"] == f"https://{host}/_luran/checkout/return"
     back = get_return(pg_client, host, r.json()["reference"])
     assert back.status_code == 200 and back.json()["order"]["status"] == "pending"
+
+
+def test_a_buyer_comes_back_to_the_old_secure_host_of_a_renamed_shop(
+    pg_client, db_session, shop, paystack
+):
+    tenant, site, rice = shop
+    _, _, _, other = published_site(pg_client, db_session, name="Other Shop")
+    old = secure_host_of(site)
+    order = make_order(db_session, tenant, site)
+    theirs = db_session.get(Site, UUID(other["id"]))
+    theirs_order = make_order(db_session, db_session.get(Tenant, theirs.tenant_id), other)
+    row = db_session.get(Site, UUID(site["id"]))
+    addresses.rename(db_session, row, "a-brand-new-name")
+    db_session.commit()
+    back = get_return(pg_client, old, order.reference)
+    assert back.status_code == 200, back.text
+    assert back.json()["order"]["reference"] == order.reference
+    assert lookup(pg_client, old).json()["siteId"] == site["id"]
+    assert post_checkout(pg_client, old, checkout_body((rice, 1))).status_code == 201
+    assert get_return(pg_client, old, theirs_order.reference).status_code == 404
 
 
 def test_another_shops_secure_host_does_not_show_the_order(pg_client, db_session, shop):

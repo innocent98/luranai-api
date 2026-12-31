@@ -368,6 +368,40 @@ def test_a_resolver_error_is_unknown_and_nxdomain_is_missing(monkeypatch):
     assert got.failed is False and got.values == ()
 
 
+@pytest.mark.parametrize("broken", ["A", "AAAA"])
+def test_no_address_and_one_lookup_that_failed_is_unknown_not_missing(monkeypatch, broken):
+    """The other family answering "none" says nothing about the one that did not answer."""
+    import dns.exception
+    import dns.resolver
+
+    def resolve(_self, name, rdtype, **_kwargs):
+        if rdtype == broken:
+            raise dns.exception.Timeout()
+        return []
+
+    monkeypatch.setattr(dns.resolver.Resolver, "resolve", resolve)
+    resolver = dns_check.PublicResolver()
+    assert resolver.addresses("secure.mamakitchen.ng") == dns_check.Answer(failed=True)
+    assert dns_check.routing_status("secure.mamakitchen.ng", resolver)[0] == "unknown"
+
+
+def test_an_address_from_one_family_is_an_answer_even_if_the_other_failed(monkeypatch):
+    import dns.exception
+    import dns.resolver
+
+    class Rec:
+        address = "203.0.113.10"
+
+    def resolve(_self, name, rdtype, **_kwargs):
+        if rdtype == "AAAA":
+            raise dns.exception.Timeout()
+        return [Rec()]
+
+    monkeypatch.setattr(dns.resolver.Resolver, "resolve", resolve)
+    got = dns_check.PublicResolver().addresses("secure.mamakitchen.ng")
+    assert got == dns_check.Answer(("203.0.113.10",))
+
+
 # --- routing and the certificate --------------------------------------------------------------------------
 
 

@@ -123,7 +123,9 @@ class PublicResolver:
 
     def addresses(self, name: str) -> Answer:
         v4, v6 = self._lookup(name, "A"), self._lookup(name, "AAAA")
-        return Answer((*v4.values, *v6.values), failed=v4.failed and v6.failed)
+        values = (*v4.values, *v6.values)
+        # "none" from one family says nothing about the one that did not answer
+        return Answer(values, failed=not values and (v4.failed or v6.failed))
 
 
 @dataclass

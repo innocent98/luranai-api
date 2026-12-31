@@ -59,10 +59,14 @@ from app.services.enhanced_audit_service import EnhancedAuditService
 from app.services.entitlements import require_feature, tenant_has
 from app.site_builder import dns_check, domain_policy, revalidate, secure_hosts, tls_probe
 from app.site_builder.errors import SiteError
+from app.site_builder.hosts import hold_blocks
 
 TOKEN_BYTES = 24  # 32 URL-safe characters
 # How soon to look again while the `secure.` record is there without a certificate.
 SECURE_TLS_RECHECK = timedelta(minutes=5)
+# How often a `secure.` name that serves is looked at again: carts are sent to it, so a deleted record
+# must not go unnoticed for the day an active domain otherwise waits.
+SECURE_RECHECK = timedelta(hours=1)
 RETRY_AFTER_DAYS_HINT = 1
 
 
@@ -332,12 +336,17 @@ def _admission(tenant_id: UUID):
                 _in_flight.pop(tenant_id, None)
 
 
-def _next_check(status: DomainStatus, now: datetime, failures: int = 0) -> datetime | None:
+def _next_check(
+    status: DomainStatus, now: datetime, failures: int = 0, report: dict | None = None
+) -> datetime | None:
     """When the sweep should look at the row again; each failure in a row doubles the wait (at most
     a day), so a row that keeps failing cannot sit at the head of the queue."""
     interval = SWEEP_INTERVALS.get(status)
     if interval is None:
         return None
+    if status == DomainStatus.ACTIVE and report is not None:
+        if report.get("secure") == "ok" and report.get("secure_tls") == "ok":
+            interval = SECURE_RECHECK
     wait = min(interval * (2 ** max(0, min(failures or 0, 10))), timedelta(days=1))
     return now + max(wait, interval)
 
@@ -510,7 +519,7 @@ class DomainService:
         slot = Slot.of(row)
         row.last_checked_at = now
         row.check_count = (row.check_count or 0) + 1
-        row.next_check_at = _next_check(row.status, now, row.check_failures)
+        row.next_check_at = _next_check(row.status, now, row.check_failures, row.dns_report)
         self.db.commit()  # releases the row lock and the connection before any network call
         return slot
 
@@ -596,7 +605,7 @@ class DomainService:
         row.dns_report = report
         # When to look again follows the state the row is in NOW (a claim that just became
         # verified is polled every 5 minutes, not the 30 of the state it left), and the failure streak.
-        row.next_check_at = _next_check(row.status, now, row.check_failures)
+        row.next_check_at = _next_check(row.status, now, row.check_failures, report)
         if (
             row.status == DomainStatus.ACTIVE
             and report.get("secure") == "ok"
@@ -662,13 +671,7 @@ class DomainService:
             .where(SiteRetiredDomain.hostname == row.hostname)
             .execution_options(populate_existing=True)
         ).scalar_one_or_none()
-        if hold is None:
-            return
-        until = _aware(hold.reserved_until)
-        blocked = hold.abuse_hold or (
-            hold.former_tenant_id != row.tenant_id and (until is None or until > now)
-        )
-        if blocked:
+        if hold is not None and hold_blocks(hold, row.tenant_id, now):
             raise SiteError(
                 409,
                 "domain_unavailable",
@@ -756,7 +759,7 @@ class DomainService:
         slot = Slot.of(row)
         row.last_checked_at = now
         row.check_count = (row.check_count or 0) + 1
-        row.next_check_at = _next_check(row.status, now, failures)
+        row.next_check_at = _next_check(row.status, now, failures, row.dns_report)
         self.db.commit()
         return slot, failures
 
@@ -766,7 +769,7 @@ class DomainService:
         if row is None or row.status not in SWEEP_INTERVALS:
             return
         row.check_failures = failures + 1
-        row.next_check_at = _next_check(row.status, now, row.check_failures)
+        row.next_check_at = _next_check(row.status, now, row.check_failures, row.dns_report)
         self.db.commit()
 
     def _park(self, slot: Slot, code: str, now: datetime) -> None:
