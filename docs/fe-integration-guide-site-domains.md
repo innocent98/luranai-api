@@ -10,8 +10,12 @@ captured hostnames are obviously fake (`*.example-glow-salon.com`, `*.example.te
 from throwaway local data and change on every run. Where something could not be exercised live it is marked
 **NOT LIVE** and says where the shape came from. See the verification table at the end.
 
-**State of the feature (2026-12-31):** built, not yet installed on the server or tried on staging. The part that
+**State of the feature (2026-12-31):** installed on staging and tried there with a real domain. The part that
 gets certificates lives in `luran-sites` (`deploy/cert-sync.sh`).
+
+**Changed 2026-12-31, faster automatic checks (not yet deployed):** the background job looks at a new claim about
+every minute, then less often as it ages (section 4). No endpoint or response shape changed. The captures were not
+re-taken; the new timing is covered by tests only.
 
 **Changed 2026-12-31, checkout on the secure address:** `secure.<domain>` is now served (checkout opens there once
 its record and certificate are in place) and the certificate list carries it. Details and captures:
@@ -272,9 +276,9 @@ content-type: application/json
 
 ### 3.3 Re-check
 
-`POST .../check` does the DNS lookup **now**. It is also run automatically by a background job (every few minutes
-for unfinished domains, daily for active ones), so the owner does not have to press it; it just makes the feedback
-instant. Before any record exists:
+`POST .../check` does the DNS lookup **now**. It is also run automatically by a background job (about every minute
+while a claim is new, less often as it ages, daily for active ones: section 4), so the owner does not have to press
+it; it just makes the feedback instant. Before any record exists:
 
 *Capture `19-check-before-any-dns.json`. Nothing published yet: still pending, and what was seen is shown.*
 
@@ -1055,7 +1059,7 @@ content-type: application/json
 
 | `status` | Meaning | `next_step` | What the FE shows |
 |---|---|---|---|
-| `pending_dns` | claimed; proof record not found yet | `add_proof_record` | the TXT record to copy (name, type, value), the routing record, and "we check automatically every few minutes" |
+| `pending_dns` | claimed; proof record not found yet | `add_proof_record` | the TXT record to copy (name, type, value), the routing record, and "we check automatically" |
 | `verified` | proof found; routing not right yet | `add_routing_record` | the routing record, `seen.cname` / `seen.addresses` ("we found X, expected Y") |
 | `pending_tls` | proof and routing right; waiting for the certificate | `wait_for_certificate` | "Almost there, securing your address" (usually minutes) |
 | `active` | served | `none` | the address, a "Make main address" action if not primary; a warning if `next_step` is `restore_proof_record` |
@@ -1066,6 +1070,27 @@ Polling: while any domain is `pending_dns`, `verified` or `pending_tls`, refresh
 while the page is open, and offer "Check now" (rate limited, see section 6). Stop polling when every domain is
 `active` or `failed`. DNS changes can take minutes to hours to spread, so tell the owner that "not found yet" is
 normal and to leave the page, we keep checking.
+
+**How often the background job looks on its own.** It runs every minute. These are the gaps between two looks at one
+domain (**NOT LIVE**: from the code and its tests; not yet deployed):
+
+| `status` | Age | Looked at again after |
+|---|---|---|
+| `pending_dns` | counted from `created_at`: under 30 minutes | about 1 minute |
+| | 30 minutes to 2 hours | 5 minutes |
+| | 2 hours to 24 hours | 10 minutes |
+| | older | 30 minutes |
+| `verified`, `pending_tls` | counted from `verified_at`: under 30 minutes | about 1 minute |
+| | older | 5 minutes |
+| `active` | any | 24 hours (sooner for the `secure.` record: `fe-integration-guide-site-payments.md` section 7a) |
+
+A look that fails or runs out of time doubles the gap for each failure in a row, up to a day. With many domains
+waiting, a look can come later than this. Do not show a countdown, and do not promise "within a minute".
+
+Because the job's look counts as a check, `last_checked_at` and `check_count` change without the owner doing
+anything, and **"Check now" can answer 429 `check_too_soon` on the owner's first press** if the job has just looked
+(10 seconds by default; more likely while the claim is new). Do not show that as a failure: say "just checked",
+reload the domain, and enable the button again after `retry_after_seconds`.
 
 A claim that is never proven expires: after `claim_expires_at` (7 days by default) the domain becomes `failed` with
 `failure.code: "claim_expired"`, `next_step: "add_again"`. The check (or the background job) that notices it
@@ -1163,9 +1188,12 @@ These are surprising if shown silently. Treat each as an explicit instruction.
 10. **Limits:** 10 domains per account (`domain_limit_reached`, `limit` in the body), 20 adds per hour, 60 checks per
    hour and the per-domain cooldown. Show `limit` in the message.
 11. **A lookalike or reserved name is refused at add time** with a message safe to show verbatim (section 6).
-12. **A new address is not ready until `status` is `active`.** Between the certificate being installed and the domain turning `active`, the address shows the renderer's "There is no site at this address" page. The sweep runs every 10 minutes, so this can last about that long.
+12. **A new address is not ready until `status` is `active`.** Between the certificate being installed and the domain turning `active`, the address shows the renderer's "There is no site at this address" page. Seen on staging 2026-12-31, when the job ran every 10 minutes (staging still does until this change is deployed).
+    With the change, the job looks about every minute for the first 30 minutes after the proof was found, so the gap
+    should be about a minute; if the proof was found longer ago (the routing record was added later), up to about
+    5 minutes (**NOT LIVE**, tests only).
     While `pending_tls`, tell the owner to wait before opening or sharing the address. "Check now" should turn it active
-    sooner once the certificate is there (read from the code, not tried on staging). Seen on staging 2026-12-31.
+    sooner once the certificate is there (read from the code, not tried on staging).
 
 ## 6. Errors the FE must handle
 
@@ -1186,7 +1214,7 @@ Flat shape `{ "code", "message", ... }`. Every `message` below is safe to show t
 | 422 | `domain_invalid`, `domain_wildcard`, `domain_public_suffix`, `domain_internal`, `domain_reserved`, `domain_idn_unsafe` | refused names |
 | 422 | `domain_secure_reserved` | the name starts with `secure.` under a domain (`secure.example.com`), or its first label ends `--secure` (`shop--secure.example.com`, `site-secure-checkout/54`); add the main address instead |
 | 422 | none: `{"detail": [...]}` | body missing or wrong type (FastAPI validation) |
-| 429 | `check_too_soon` (+ `retry_after_seconds`, header `retry-after`) | re-check cooldown (a check that was refused with 409 also starts it) |
+| 429 | `check_too_soon` (+ `retry_after_seconds`, header `retry-after`) | re-check cooldown (a check that was refused with 409 also starts it, and so does a look by the background job: section 4) |
 | 429 | `check_busy` (+ `retry_after_seconds`, header `retry-after`) | this account already has checks running; try again in a few seconds (`gaps-13`) |
 | 403 | `account_not_active` | the account is suspended or deactivated: add and re-check are refused, the list still reads (`gaps-14` to `gaps-16`) |
 | 429 | `rate_limited` (+ `retry_after_seconds`, header `retry-after`) | 20 adds / 60 checks per hour per user; refused requests count too (`gaps-19`, `gaps-20`) |
@@ -2961,6 +2989,7 @@ this is what the capture read straight from the database:
 | Claim expiry and the end of the proof-lost grace (both 7 days), recovery, and the hold after a lapsed proof | verified live (`gaps-01` to `gaps-07`); the dates were set back in the database rather than waited for |
 | The background job advancing a claim, failing it with `domain_in_use` / `domain_unavailable`, recovery | verified live (`gaps-08` to `gaps-12`), job function called directly |
 | The job's schedule, batching, back-off and starvation protection | **NOT LIVE**, tests only (no FE-visible shape) |
+| How often the job looks by age (section 4), its every-minute run and 40 s limit, and its look starting the "Check now" cooldown | **NOT LIVE**, tests only; not yet deployed |
 | 429 `rate_limited` and `check_busy`; 503 `custom_domains_unavailable` and `site_builder_disabled` | verified live (`gaps-13`, `gaps-19` to `gaps-23`); `check_busy` with the limit lowered to 1 |
 | Plan lost after claiming: add and re-check 403, job does not advance, ask denies unfinished claims, active domains keep serving | verified live (`gaps-24` to `gaps-29`) |
 | A check gives up after 8 s with `unknown` | verified live with a fake resolver that stalls (`gaps-32`) |

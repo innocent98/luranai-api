@@ -28,7 +28,7 @@ after removal.
 | Refusals before anything is stored (`domain_policy.clean`): wildcard, URL/port/path/space, public suffix (private PSL too), internal TLDs, platform base domain and subdomains, `SITE_DOMAIN_RESERVED`, our own hosts and CNAME target, bank/payment/government lookalikes (`brands`), mixed-alphabet and hidden-character IDNs | reuses the site-slug gates (`brands`) so a domain cannot say what a slug may not |
 | Cap 10 per tenant (enforced under a `FOR NO KEY UPDATE` row lock on the tenant, so parallel adds cannot pass it and unrelated inserts that reference the tenant are not blocked), add 20/h, check 60/h, per-domain cooldown 10 s (429 with `retry-after`; a refused check still counts), at most 2 checks per tenant in flight per process (429 `check_busy`), claim lifetime 7 days | each check is a DNS lookup; adds are free for an attacker |
 | A check holds **no database lock or connection while it waits for DNS or the edge**: (1) lock the row, enforce the cooldown, stamp the check, commit; (2) look up DNS and the edge in a bounded daemon thread (`SITE_DOMAIN_CHECK_BUDGET_S`, 8 s in total; past it everything is `unknown`, nothing is decided and the row's failure streak grows so it backs off); (3) lock again, check the row is still the one we looked at (status and token), apply. The sweep does the same | a slow or hostile resolver used to pin a row lock, a pooled connection and a worker thread for up to about 70 s (second review) |
-| The sweep writes a row's `next_check_at` (with a doubling backoff after errors **and after checks that ran out of time**, at most a day) and commits it BEFORE the lookups, then moves it again after the check by the state the row ended in (a claim that just became verified is looked at in 5 minutes, not the 30 of `pending_dns`); a name refused for a claim (`domain_in_use`, `domain_unavailable`) moves the claim to `failed` with that code (`next_step: contact_support`) and out of the sweep | before, a refused row was rolled back, its `last_checked_at` never saved, and it stayed at the head of a 50-row batch: a few paid accounts could starve activations and the daily proof re-read of live domains (second review) |
+| The sweep writes a row's `next_check_at` (with a doubling backoff after errors **and after checks that ran out of time**, at most a day) and commits it BEFORE the lookups, then moves it again after the check by the state the row ended in (a claim that just became verified is looked at in about a minute, not at the pace of `pending_dns`: see "Faster automatic checks" below); a name refused for a claim (`domain_in_use`, `domain_unavailable`) moves the claim to `failed` with that code (`next_step: contact_support`) and out of the sweep | before, a refused row was rolled back, its `last_checked_at` never saved, and it stayed at the head of a 50-row batch: a few paid accounts could starve activations and the daily proof re-read of live domains (second review) |
 | Account purge and site delete retire the site's domains (hold for those that served) | same retirement hold as slugs |
 | A domain that stops serving because its proof lapsed (`proof_lost`) is retired exactly like a removed one (`_fail` calls `retire_domain`) | found in the post-commit security review: otherwise letting the proof lapse sidestepped the abuse hold and the former-tenant hold. The former tenant can still come back with its own proof |
 | `_bind` re-checks the hold after the unique-index flush, inside its savepoint, and refuses to run unless the transaction is READ COMMITTED (`SHOW transaction_isolation`) | a removal writes its hold in the same transaction that frees the name; a rival's bind waits on the index and would pass a check made before the commit (review finding, test `test_a_hold_that_appears_while_the_name_is_being_bound_still_wins`) |
@@ -49,7 +49,7 @@ after removal.
 | Edge ask and certificate list (`/internal/site-domains/ask`, `/certificates`) | `app/api/v1/endpoints/site_domain_ask.py` |
 | Router wiring; rate limiters | `app/api/v1/api.py`, `app/utils/http_rate_limiter.py` |
 | Site delete and tenant purge retire domains | `app/site_builder/service.py`, `app/services/account_purge_service.py` |
-| Sweep cron `sweep_site_domains` (every 10 minutes, batch 50: pending_dns every 30 min, verified/pending_tls every 5 min, active every 24 h) | `app/workers/site_builder.py` |
+| Sweep cron `sweep_site_domains` (every minute, batch 50, no new row after 40 s; how often a row is due: "Faster automatic checks" below) | `app/workers/site_builder.py` |
 | Dependency `dnspython` made explicit | `pyproject.toml`, `poetry.lock` (content hash only) |
 | Live-capture script and fake DNS/TLS for the stub | `scripts/capture_site_domains.py`, `tests/fakes/live_stub.py` (`--fake-dns`) |
 
@@ -158,7 +158,7 @@ were reported by the session that watched the deploy; they were not re-run while
 domain `active` by 17:06; checked at 17:09: the address answers 200 and `secure.<domain>` answers 303, both with a
 trusted Let's Encrypt certificate.
 
-**Found:** Between the certificate being installed and the domain turning `active`, the address shows the renderer's "There is no site at this address" page. The sweep runs every 10 minutes, so this can last about that long.
+**Found:** Between the certificate being installed and the domain turning `active`, the address shows the renderer's "There is no site at this address" page. The sweep ran every 10 minutes, so this could last about that long. **Fixed on branch `fix/site-domain-faster-checks`, not yet deployed** (next section).
 
 **Not verified:** a root (apex) domain, removal or takedown on the server, certificate renewal.
 
@@ -168,13 +168,59 @@ trusted Let's Encrypt certificate.
 only on a 200), so certificates already installed keep being served but stop following takedowns. Disable its timer
 too.
 
+## Faster automatic checks (2026-12-31)
+
+**What shipped.** A new claim is checked about every minute without the owner pressing anything, then less often as
+it ages. Branch `fix/site-domain-faster-checks`. **Not yet merged or deployed.**
+
+**Why.** The sweep ran every 10 minutes and a claim was due again after 5 or 30 minutes. Owners saw nothing happen and
+did not know to press "Check now"; a new address also showed "There is no site at this address" for up to about 10
+minutes after its certificate was installed.
+
+| `status` | Age | Due again after |
+|---|---|---|
+| `pending_dns` | from `created_at`: < 30 min / < 2 h / < 24 h / older | 50 s / 5 min / 10 min / 30 min |
+| `verified`, `pending_tls` | from `verified_at` (else `created_at`): < 30 min / older | 50 s / 5 min |
+| `active` | any | unchanged: 24 h, 1 h or 5 min for the `secure.` name |
+
+| Decision | Why / rejected alternative |
+|---|---|
+| "Every minute" is 50 s | a full 60 s would miss the next tick over a little jitter and become 2 minutes |
+| The failure back-off (doubling, at most a day) applies on top of the age interval | a broken row still backs away; a young one starts from 100 s instead of an hour |
+| The sweep starts no new row after 40 s (`SWEEP_BUDGET_S`); the check is before anything is written to the row | runs a minute apart must not pile up on the worker slots that website builds need. Rows not reached stay due, oldest first |
+| `SWEEP_INTERVALS` stays: the swept statuses and the slowest interval of each; `CLAIM_PACE` holds the faster steps | no new setting or migration |
+
+**What's involved.** `app/site_builder/domains.py` (`_interval`, `_next_check`, `CLAIM_PACE`, `sweep`),
+`app/workers/site_builder.py` (the cron). No migration, setting, response shape, permission, plan, certificate, hold
+or rate-limit change.
+
+**Behaviour to know.**
+
+* The sweep stamps `last_checked_at`, which "Check now" also reads for its cooldown
+  (`SITE_DOMAIN_CHECK_COOLDOWN_S`, 10 s). For a new claim, looked at about once a minute, a press can now often answer
+  429 `check_too_soon`. The cooldown logic was left as it was.
+* With a run every minute, the 5 minute `secure.` rechecks now happen after about 5 minutes; they used to wait for the
+  next 10-minute run.
+* A claim whose routing record is added more than 30 minutes after its proof is due every 5 minutes, so "no site at
+  this address" can still last up to about 5 minutes.
+
+**Verification.** Tests only (`tests/site_builder/test_domains_security.py`): each age step, back-off, active
+unchanged, every place that sets the next look, the 40 s limit leaving rows untouched, the cron, the cooldown after a
+sweep. The domain test files pass on a scratch Postgres and Redis. Not run live or on staging.
+
+**Operate / roll back.** Nothing to set: deploy the API and the site-builder worker. Roll back by reverting; no data
+changes. If lookups are slow and rows fall behind, they are delayed, not lost.
+
 ## Follow-ups
 * **Downgrade drift (remaining part):** a tenant that loses `custom_domain` keeps its already-active domains serving
   (new and unfinished claims are blocked, see above). Decide whether the lapse job should disable them.
 * **Staff UI** to lift a hold or reassign a disputed name (today SQL).
 * ~~**Install on staging** (owner).~~ Done 2026-12-31 (see Verification above).
-* **"No site here" while a new domain waits to turn active** (see Verification): sweep `pending_tls` more often, or
-  have the renderer say the address is nearly ready.
+* ~~**"No site here" while a new domain waits to turn active**: sweep `pending_tls` more often.~~ Fixed on
+  `fix/site-domain-faster-checks`, not yet deployed ("Faster automatic checks" above). It is shorter, not gone: the
+  renderer could still say the address is nearly ready.
+* Check the new timing on staging with a real domain after deploying.
+* "Check now" can be refused because the sweep just looked: consider not counting the sweep's look in the cooldown.
 * ~~**Stage 2:** serve `secure.<domain>` and list it for certificates.~~ Built 2026-12-31: `docs/sop/site_secure_checkout.md` (the rows above about `secure.` not being served or listed describe stage 1).
 * Decide whether a suspended or lapsed site's own domain should keep a certificate so visitors see the
   "unavailable" page instead of a browser error.

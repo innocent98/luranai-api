@@ -26,7 +26,7 @@ A site's public pages run code the owner or the AI wrote. Any of it could read t
 | `secure`, `secure-*`, `*-secure` slugs and `--secure` domains are refused; `secure-<brand>` is still offered other addresses | they read as a checkout host |
 | A renamed site's old `--secure` host keeps resolving | a buyer paying during a rename still sees the order |
 | While the record is there without a certificate: recheck every 5 minutes; serving: hourly | carts are sent there, so a deleted record must be noticed |
-| A serving `secure.` name is dropped only after "no record" twice, at least 5 minutes apart (`dns_report.secure_missed_at`; the sweep runs every 10 minutes). If our own target cannot be fully looked up, an address record is `unknown`, not `missing` | the edge deletes a delisted certificate; a DNS host move or a resolver fault is not proof |
+| A serving `secure.` name is dropped only after "no record" twice, at least 5 minutes apart (`dns_report.secure_missed_at`; the sweep runs every minute, see `site_builder_custom_domains.md`, "Faster automatic checks"; not yet deployed). If our own target cannot be fully looked up, an address record is `unknown`, not `missing` | the edge deletes a delisted certificate; a DNS host move or a resolver fault is not proof |
 
 Rejected: a separate Luran checkout domain for every shop (the shop's own name matters to buyers); reusing tenant theme
 CSS on the secure pages (that CSS is the thing being kept out).
@@ -72,7 +72,8 @@ orders are unchanged. `secure.` certificates are removed by the script once the 
 * Items priced "from" or on request show as payable and are refused only at Pay: needs a price mode in the public data,
   before any real shop (planned with product options).
 * TLS recheck has no backoff (5 minutes for as long as a certificate fails); back off to 1 hour after a day.
-* The domain sweep does about 300 rows an hour, so hourly rechecks slip beyond about 300 serving `secure.` names.
+* The domain sweep takes at most 50 rows a run, a run a minute, and starts none after 40 s: about 3000 rows an hour with
+  fast lookups, far fewer with slow ones. Unfinished claims share that room, so hourly rechecks slip when it is full.
 * A `www.` shop whose bare domain is another tenant's still reads `records.secure.status = ok`, with no explanation.
 * A custom domain removed before it was ever active leaves no hold, and holds end after 60 days (accepted: it also
   needs a leftover `secure.` record and proof of `www`).
