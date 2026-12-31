@@ -1090,7 +1090,8 @@ domain (**NOT LIVE**: from the code and its tests; not yet deployed):
 | `active` | any | 24 hours (sooner for the `secure.` record: `fe-integration-guide-site-payments.md` section 7a) |
 
 A look that fails or runs out of time doubles the gap for each failure in a row, up to a day. So does a look at a
-domain not yet `active` whose proof lookup goes unanswered (`records.proof.status: "unknown"`), so after a nameserver
+domain not yet `active` whose proof or routing lookup goes unanswered (`records.proof.status` or
+`records.routing.status: "unknown"`), so after a nameserver
 problem the next automatic look can be a long way off; "Check now" looks at once, and a look that gets an answer
 resets the gap. One run of the job takes at most 3 domains of one account, so an account with many waiting domains,
 or a busy queue, is looked at later than this. Do not show a countdown, and do not promise "within a minute".
@@ -2998,7 +2999,7 @@ this is what the capture read straight from the database:
 | The background job advancing a claim, failing it with `domain_in_use` / `domain_unavailable`, recovery | verified live (`gaps-08` to `gaps-12`), job function called directly |
 | The job's schedule, batching, back-off and starvation protection | **NOT LIVE**, tests only (no FE-visible shape) |
 | How often the job looks by age (section 4), its every-minute run and 40 s limit, and its look starting the "Check now" cooldown | **NOT LIVE**, tests only; not yet deployed |
-| An unanswered proof lookup backing off a domain not yet `active`; at most 3 domains of one account per run | **NOT LIVE**, tests only; not yet deployed |
+| An unanswered proof or routing lookup backing off a domain not yet `active`; at most 3 domains of one account per run | **NOT LIVE**, tests only; not yet deployed |
 | `routed_at`: set on the move to `pending_tls`, shown on `pending_tls` and `active`, `null` otherwise, dropped with the binding | **NOT LIVE**, tests only; not in any capture; not yet deployed |
 | 429 `rate_limited` and `check_busy`; 503 `custom_domains_unavailable` and `site_builder_disabled` | verified live (`gaps-13`, `gaps-19` to `gaps-23`); `check_busy` with the limit lowered to 1 |
 | Plan lost after claiming: add and re-check 403, job does not advance, ask denies unfinished claims, active domains keep serving | verified live (`gaps-24` to `gaps-29`) |

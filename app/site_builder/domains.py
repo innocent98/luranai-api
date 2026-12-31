@@ -621,10 +621,11 @@ class DomainService:
                     self._activate(row, now)
                 elif result.ok is False:
                     row.tls_status = "pending"
-        # A check that ran out of time, or a claim whose proof lookup went unanswered, counts as a
-        # failure so the row backs off like one that errors; otherwise the streak is over. A serving
-        # domain keeps its pace on an unanswered proof, so it does not put off its `secure.` checks.
-        failed = observation.timed_out or (proof == "unknown" and row.status != DomainStatus.ACTIVE)
+        # A check that ran out of time, or a claim whose proof or routing lookup went unanswered,
+        # counts as a failure so the row backs off like one that errors; otherwise the streak is
+        # over. A serving domain keeps its pace then, so it does not put off its `secure.` checks.
+        unanswered = "unknown" in (proof, observation.routing)
+        failed = observation.timed_out or (unanswered and row.status != DomainStatus.ACTIVE)
         row.check_failures = (row.check_failures or 0) + 1 if failed else 0
         self._commit(row, before, actor, report, now)
 

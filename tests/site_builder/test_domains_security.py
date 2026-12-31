@@ -2280,3 +2280,52 @@ def test_one_account_gets_three_rows_a_run_and_does_not_crowd_out_the_others(
         assert _aware_utc(row.next_check_at) == now - timedelta(minutes=10)
     assert sum(_row(db_session, i).check_count or 0 for i in few) == 1
     assert domains.sweep(db_session, now=now)["checked"] == 3  # the 2 skipped and the other 1
+
+
+class _SilentRouting(FakeZone):
+    """The proof answers; the lookups of the owner's own name go unanswered."""
+
+    def cname(self, name):
+        return super().cname(name) if name == TARGET else dns_check.Answer(failed=True)
+
+    def addresses(self, name):
+        return super().addresses(name) if name == TARGET else dns_check.Answer(failed=True)
+
+
+def _silent_routing(zone) -> None:
+    dns_check.set_resolver(
+        _SilentRouting(txt_records=zone.txt_records, address_records={TARGET: [EDGE_IP]})
+    )
+
+
+def test_an_unanswered_routing_lookup_backs_off_a_claim_and_decides_nothing(
+    pg_client, db_session, zone, owner
+):
+    _, _, headers = owner
+    site = create_site(pg_client, headers)
+    d = add_domain(pg_client, headers, site["id"], "www.mamakitchen.ng")
+    publish_proof(zone, d)
+    _silent_routing(zone)
+    for failures in (1, 2):
+        before = datetime.now(UTC)
+        out = check(pg_client, headers, site["id"], d["id"])
+        row = _row(db_session, d["id"])
+        assert out["status"] == "verified" and out["records"]["routing"]["status"] == "unknown"
+        assert row.check_failures == failures and out["routed_at"] is None
+        assert _aware_utc(row.next_check_at) >= before + SOON * 2**failures
+    dns_check.set_resolver(zone)
+    check(pg_client, headers, site["id"], d["id"])  # "no record" is an answer
+    assert _row(db_session, d["id"]).check_failures == 0
+
+
+def test_an_unanswered_routing_lookup_leaves_a_serving_domain_as_it_was(
+    pg_client, db_session, zone, probe, owner
+):
+    _, _, headers = owner
+    site = create_site(pg_client, headers)
+    d = make_active(pg_client, headers, zone, probe, site["id"], "www.mamakitchen.ng")
+    _silent_routing(zone)
+    out = check(pg_client, headers, site["id"], d["id"])
+    row = _row(db_session, d["id"])
+    assert out["status"] == "active" and out["records"]["routing"]["status"] == "unknown"
+    assert row.check_failures == 0 and _about(_due_in(row), timedelta(hours=24))
