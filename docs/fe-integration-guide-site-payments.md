@@ -733,8 +733,8 @@ The CSV export gains `stage` as its **last** column, empty for an unpaid order (
 ```
 
 **UX the dashboard must surface**
-* **Every move sends the buyer an email that cannot be unsent** (once order emails are switched on). Ask before
-  moving, and say so.
+* **A move sends the buyer an email that cannot be unsent** (once order emails are switched on). Ask before
+  moving, and say so. If the order moves on again before an earlier email has gone out, only the later one is sent.
 * **Cancelling does not refund.** Say it next to the button: the owner refunds in their own Paystack dashboard. The
   buyer's email says the same.
 * Offer only the moves in the table; on a 409, reload the order (someone else moved it).
@@ -779,9 +779,11 @@ and sends it **in the body** (never in a URL to the API, so no access log holds 
 One per order and stage: `Order received` to the buyer and `New paid order` to the oldest active tenant admin when
 paid, then one to the buyer for each move. Nothing is sent until `SITE_ORDER_EMAILS_ENABLED` is on. Sender name
 `<shop> via Luran`, no Reply-To, `[TEST] ` before the subject of a test order. They never contain anything the buyer
-typed, a delivery zone name or a discount code; a shop or item name that carries a link, an address or a phone
-number has it removed, and one that poses as a bank or payment brand reads `Shop` or `Item`. So an email's item name
-can differ from the order's. The owner's plain text and the buyer's cancellation, as handed to the (faked) SMTP call
+typed, a delivery zone name or a discount code. A shop or item name that carries a link, an address or a phone
+number has it removed. It reads `Shop` or `Item` instead when it still holds nine or more digits, or names a bank,
+payment service, government body or well-known app anywhere in it (`Kuda Kitchen`, `Order on WhatsApp` and
+`DSTV subscription` included), or names Luran. So an email's names can differ from the order's: tell the owner if
+their shop name is one of these. A failed send is retried after 1 minute, 10 minutes, then hourly for 72 hours. The owner's plain text and the buyer's cancellation, as handed to the (faked) SMTP call
 (`os/60`):
 ```text
 New paid order

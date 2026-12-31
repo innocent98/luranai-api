@@ -7,14 +7,18 @@ Site Builder's, whose slots model jobs can fill.
   is taken again after 10 minutes), which is better than never.
 * A site may have SITE_ORDER_EMAILS_PER_SITE_PER_DAY rows claimed in any 24 hours, counted under an
   advisory lock on the site; past that all its queued rows wait an hour.
-* A failure is retried after 1 and then 10 minutes; the third ends it. Queued longer than 72 hours, a
-  row is dropped as `skipped`.
+* A failure is retried after 1 minute, 10 minutes, then hourly until the row is 72 hours old, when it
+  is `failed`; a row that old and never tried is `skipped`. Five failures in a row end the run.
+* One run at a time (a Redis lock with an expiry; not a database session lock, which transaction
+  pooling would not keep), so a slow mail server holds one of the worker's job slots, not several.
+* A stage's news is dropped once the order is past that stage.
 * A log line carries an order id and an error class: never an address, a token or a link.
 """
 
 from __future__ import annotations
 
 import asyncio
+import secrets
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -47,14 +51,24 @@ BATCH = 50
 # A run starts no new send after this long: a mail server that hangs must not hold the main worker's
 # job slots (chat messages run on them too).
 RUN_BUDGET_S = 45
-MAX_ATTEMPTS = 3
 RETRY_AFTER = (timedelta(minutes=1), timedelta(minutes=10))
+RETRY_EVERY = timedelta(hours=1)  # after those
+MAX_FAILURES_IN_A_ROW = 5  # the mail server is down: leave the rest queued, untried
+RUN_LOCK_KEY = "site-order-emails:run"
+# Outlives a run: the budget, plus a last send to a server that stalls at every step (30 s each).
+RUN_LOCK_TTL_S = 300
+_RELEASE = "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end"
 STALE_AFTER = timedelta(minutes=10)
 TOO_OLD = timedelta(hours=72)
 LIMIT_WINDOW = timedelta(hours=24)
 DEFER = timedelta(hours=1)
-# A later stage's news is stale once the order is cancelled.
-_MOVES = (EmailKind.PACKED, EmailKind.SHIPPED, EmailKind.DELIVERED)
+# The stage each mail reports, and how far along each stage is: news the order is past is stale.
+_REPORTS = {
+    EmailKind.PACKED: OrderStage.PACKED,
+    EmailKind.SHIPPED: OrderStage.SHIPPED,
+    EmailKind.DELIVERED: OrderStage.DELIVERED,
+}
+_RANK = {stage: rank for rank, stage in enumerate(OrderStage)}  # declared in order, cancelled last
 
 
 @dataclass
@@ -100,21 +114,26 @@ def _unwanted(db: Session, row: SiteOrderEmail) -> bool:
         return True
     if tenant is None or tenant.status != TenantStatus.ACTIVE:
         return True
-    if row.kind in _MOVES and order.stage == OrderStage.CANCELLED:
+    reported = _REPORTS.get(row.kind)
+    if reported is not None and order.stage is not None and _RANK[order.stage] > _RANK[reported]:
         return True
     return _recipient(db, row.kind, order) is None
 
 
-def _over_limit(db: Session, site_id: UUID, at: datetime) -> bool:
+def _over_limit(db: Session, row: SiteOrderEmail, at: datetime) -> bool:
     """Counted under the site's lock (until the commit), so two runs cannot both take the last one."""
     db.execute(
         text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
-        {"key": site_lock_key(site_id)},
+        {"key": site_lock_key(row.site_id)},
     )
     claimed = db.execute(
         select(func.count())
         .select_from(SiteOrderEmail)
-        .where(SiteOrderEmail.site_id == site_id, SiteOrderEmail.claimed_at > at - LIMIT_WINDOW)
+        .where(
+            SiteOrderEmail.site_id == row.site_id,
+            SiteOrderEmail.claimed_at > at - LIMIT_WINDOW,
+            SiteOrderEmail.id != row.id,  # a retry already has its place
+        )
     ).scalar_one()
     return claimed >= settings.SITE_ORDER_EMAILS_PER_SITE_PER_DAY
 
@@ -169,11 +188,11 @@ def _claim(db: Session, at: datetime, seen: list[UUID]) -> _Claim | bool:
         return False
     seen.append(row.id)
     claim: _Claim | bool = True
-    if row.created_at <= at - TOO_OLD or _unwanted(db, row):
+    if row.created_at <= at - TOO_OLD:
+        row.status = EmailStatus.FAILED if row.attempts else EmailStatus.SKIPPED
+    elif _unwanted(db, row):
         row.status = EmailStatus.SKIPPED
-    elif row.attempts >= MAX_ATTEMPTS:  # it was `sending` when a run died, the last time allowed
-        row.status = EmailStatus.FAILED
-    elif _over_limit(db, row.site_id, at):
+    elif _over_limit(db, row, at):
         _defer(db, row, at)
     else:
         row.status, row.claimed_at = EmailStatus.SENDING, at
@@ -218,11 +237,12 @@ def _finish(db: Session, claim: _Claim, sent: bool, at: datetime) -> None:
     if row is not None and row.status == EmailStatus.SENDING and row.claimed_at == claim.at:
         if sent:
             row.status = EmailStatus.SENT
-        elif row.attempts >= MAX_ATTEMPTS:
+        elif row.created_at <= at - TOO_OLD:
             row.status = EmailStatus.FAILED
         else:
             row.status = EmailStatus.QUEUED
-            row.next_attempt_at = at + RETRY_AFTER[row.attempts - 1]
+            early = row.attempts <= len(RETRY_AFTER)
+            row.next_attempt_at = at + (RETRY_AFTER[row.attempts - 1] if early else RETRY_EVERY)
     db.commit()
 
 
@@ -235,6 +255,7 @@ def send_due(
         return stats
     started = clock()
     seen: list[UUID] = []
+    failures = 0  # in a row
     for _ in range(BATCH):
         if clock() - started >= RUN_BUDGET_S:
             break
@@ -264,10 +285,13 @@ def send_due(
             )
         _finish(db, claim, sent, now or datetime.now(UTC))
         stats["sent" if sent else "not_sent"] += 1
+        failures = 0 if sent else failures + 1
         if not sent:
             logger.warning(
                 "site order email {} for order {} was not sent", claim.kind.value, claim.order_id
             )
+        if failures >= MAX_FAILURES_IN_A_ROW:
+            break
     return stats
 
 
@@ -284,5 +308,15 @@ def _run() -> dict[str, int]:
 
 
 async def send_site_order_emails(ctx: dict[str, Any]) -> dict[str, int]:
-    """The cron job. The whole run is blocking (database and SMTP), so it has its own thread."""
-    return await asyncio.to_thread(_run)
+    """The cron job. The whole run is blocking (database and SMTP), so it has its own thread. A run
+    that cannot take the lock leaves: the one holding it is sending."""
+    idle = {"sent": 0, "not_sent": 0}
+    if not settings.SITE_ORDER_EMAILS_ENABLED:
+        return idle
+    redis, token = ctx["redis"], secrets.token_hex(16)
+    if not await redis.set(RUN_LOCK_KEY, token, nx=True, ex=RUN_LOCK_TTL_S):
+        return idle
+    try:
+        return await asyncio.to_thread(_run)
+    finally:
+        await redis.eval(_RELEASE, 1, RUN_LOCK_KEY, token)  # only if it is still ours

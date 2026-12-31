@@ -280,6 +280,19 @@ _PIECE_LENGTHS = sorted({len(p) for p in _PIECES})
 _ANY_BRAND = re.compile(
     "|".join(sorted({re.escape(_CANON[b]) for b in _DISGUISABLE}, key=len, reverse=True))
 )
+# For `named_in`: the brands that could be read as the one writing, and the forms looked for INSIDE a
+# longer word ("PaystackRefunds"). Long names only, and not "revolut", which is inside "revolution".
+# Ours is short and sits inside ordinary Yoruba words ("Oluranti"), so it counts only where a word
+# starts or ends with it ("LuranBilling", "BillingLuran").
+OURS = frozenset({"luran", "luranai"})
+_NAMEABLE = DISTINCTIVE | GOVERNMENT | FINANCIAL
+_INSIDE: dict[str, str] = {
+    form: b
+    for b in _NAMEABLE - OURS - {"revolut"}
+    if len(b) >= 6
+    for form in (_CANON[b], _squeeze(_CANON[b]))
+}
+_OUR_EDGE = _canon("luran")
 
 
 def _disguised(token: str) -> list[str]:
@@ -429,6 +442,24 @@ def _mentions(tokens: list[str]) -> set[str]:
     for token in dict.fromkeys(tokens):
         found.update(_disguised(token))
     return found & FINANCIAL
+
+
+def named_in(text: str | None) -> set[str]:
+    """Every distinctive, financial or government brand standing anywhere in `text`: a word, joined
+    words, a one-letter slip, a disguise, or buried in a longer word. Far stricter than `find`, which
+    gates a tenant's own site: this is for text that goes out under OUR name (an email), where any
+    mention can read as that brand writing."""
+    if not text or not isinstance(text, str):
+        return set()
+    tokens = _tokens(text)
+    found = {occ.brand for occ in _whole_words(tokens)}
+    for token in dict.fromkeys(tokens):
+        for form in (token, _squeeze(token)):
+            found.update(_disguised(form))
+            found.update(brand for inside, brand in _INSIDE.items() if inside in form)
+            if form.startswith(_OUR_EDGE) or form.endswith(_OUR_EDGE):
+                found.add("luran")
+    return found & _NAMEABLE
 
 
 def has_financial_word(text: str | None) -> list[str]:

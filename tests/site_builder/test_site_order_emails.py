@@ -1,6 +1,7 @@
 """Slice C: the order emails. One per order and stage, a bounded number per site and day, nothing a
 stranger can be scammed with, and nothing personal in a log. SMTP is the only thing replaced."""
 
+import asyncio
 import logging
 import re
 import threading
@@ -9,6 +10,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
+import redis.asyncio as aioredis
 from loguru import logger
 from sqlalchemy import delete, select, text
 from sqlalchemy.exc import IntegrityError
@@ -47,6 +49,7 @@ class Outbox:
         self.ok = True
         self.raises = False
         self.delay = 0.0
+        self.results: list[bool] = []  # used up first, then `ok`
 
     def __call__(self, to_email, subject, html_content, text_content=None, **kw) -> bool:
         time.sleep(self.delay)
@@ -54,7 +57,7 @@ class Outbox:
         self.sent.append(mail | kw)
         if self.raises:
             raise RuntimeError(f"refused {to_email} {text_content}")
-        return self.ok
+        return self.results.pop(0) if self.results else self.ok
 
 
 @pytest.fixture
@@ -227,6 +230,7 @@ def test_limit_200_defers_not_drops(db_session, shop, outbox):
 
 
 def test_retry_then_failed(db_session, shop, outbox):
+    """1 minute, 10 minutes, then every hour while the row is under 72 hours old."""
     tenant, _, site = shop
     order = paid_order(db_session, tenant, site)
     queue(db_session, order, EmailKind.PAID_BUYER)
@@ -242,36 +246,85 @@ def test_retry_then_failed(db_session, shop, outbox):
     assert run(seconds=59)[0] == 1
     assert run(minutes=1) == (2, "queued", 2, start + timedelta(minutes=11))
     assert run(minutes=10)[0] == 2
-    assert run(minutes=11)[:3] == (3, "failed", 3)
-    assert run(hours=2)[:3] == (3, "failed", 3)
-    assert len({LINK.search(m["text"]).group(2) for m in outbox.sent}) == 3
+    assert run(minutes=11) == (3, "queued", 3, start + timedelta(minutes=71))
+    assert run(minutes=70)[0] == 3
+    assert run(minutes=71) == (4, "queued", 4, start + timedelta(minutes=131))
+    assert run(hours=71)[:3] == (5, "queued", 5)
+    assert run(hours=72, minutes=1)[:3] == (5, "failed", 5)
+    assert run(hours=80)[:3] == (5, "failed", 5)
+    assert len({LINK.search(m["text"]).group(2) for m in outbox.sent}) == 5
+
+
+def test_a_long_outage_loses_nothing(db_session, shop, outbox):
+    tenant, _, site = shop
+    order = paid_order(db_session, tenant, site)
+    queue(db_session, order, EmailKind.PAID_BUYER)
+    outbox.ok = False
+    start = later()
+    for minutes in (0, 1, 11, 71, 131, 191):
+        worker.send_due(db_session, now=start + timedelta(minutes=minutes))
+    outbox.ok = True
+    worker.send_due(db_session, now=start + timedelta(minutes=251))
+    assert statuses(db_session, order) == {"paid_buyer": "sent"}
+    assert rows(db_session, order)["paid_buyer"].attempts == 7
+
+
+def test_a_retry_does_not_count_against_itself(db_session, shop, outbox, monkeypatch):
+    monkeypatch.setattr(settings, "SITE_ORDER_EMAILS_PER_SITE_PER_DAY", 1)
+    tenant, _, site = shop
+    order = paid_order(db_session, tenant, site)
+    queue(db_session, order, EmailKind.PAID_BUYER)
+    outbox.results = [False]
+    start = later()
+    worker.send_due(db_session, now=start)
+    worker.send_due(db_session, now=start + timedelta(minutes=1))
+    assert statuses(db_session, order) == {"paid_buyer": "sent"}
+
+
+def test_five_failures_in_a_row_end_the_run(db_session, shop, outbox):
+    tenant, _, site = shop
+    orders_queued = [paid_order(db_session, tenant, site) for _ in range(12)]
+    for order in orders_queued:
+        queue(db_session, order, EmailKind.PAID_BUYER)
+    at = later()
+    # four fail, one goes, then the server is down: the count starts again after a success
+    outbox.results = [False] * 4 + [True]
+    outbox.ok = False
+    worker.send_due(db_session, now=at)
+    assert len(outbox.sent) == 10
+    tried = [rows(db_session, o)["paid_buyer"].attempts for o in orders_queued]
+    assert sorted(tried) == [0] * 2 + [1] * 10
 
 
 def test_a_stuck_send_is_taken_again_and_an_old_one_is_dropped(db_session, shop, outbox):
     tenant, _, site = shop
     now = later()
 
-    def stuck(kind, attempts, minutes, age=timedelta(0)):
+    def row_of(status, attempts, *, claimed_minutes=None, age=timedelta(0)):
         order = paid_order(db_session, tenant, site)
-        queue(db_session, order, kind)
-        row = rows(db_session, order)[kind.value]
-        row.status, row.attempts = EmailStatus.SENDING, attempts
-        row.claimed_at = now - timedelta(minutes=minutes)
+        queue(db_session, order, EmailKind.PACKED)
+        row = rows(db_session, order)["packed"]
+        row.status, row.attempts = status, attempts
+        if claimed_minutes is not None:
+            row.claimed_at = now - timedelta(minutes=claimed_minutes)
         row.created_at = now - age
         db_session.commit()
         return order
 
-    crashed = stuck(EmailKind.PACKED, 1, minutes=11)
-    in_flight = stuck(EmailKind.PACKED, 1, minutes=9)
-    given_up = stuck(EmailKind.PACKED, 3, minutes=11)
-    old = stuck(EmailKind.SHIPPED, 1, minutes=11, age=timedelta(hours=73))
+    old = timedelta(hours=73)
+    crashed = row_of(EmailStatus.SENDING, 1, claimed_minutes=11)
+    crashed_often = row_of(EmailStatus.SENDING, 9, claimed_minutes=11)
+    in_flight = row_of(EmailStatus.SENDING, 1, claimed_minutes=9)
+    tried_and_old = row_of(EmailStatus.SENDING, 1, claimed_minutes=11, age=old)
+    never_tried = row_of(EmailStatus.QUEUED, 0, age=old)
     worker.send_due(db_session, now=now)
-    assert len(outbox.sent) == 1
+    assert len(outbox.sent) == 2
     assert statuses(db_session, crashed) == {"packed": "sent"}
     assert rows(db_session, crashed)["packed"].attempts == 2
+    assert statuses(db_session, crashed_often) == {"packed": "sent"}
     assert statuses(db_session, in_flight) == {"packed": "sending"}
-    assert statuses(db_session, given_up) == {"packed": "failed"}
-    assert statuses(db_session, old) == {"shipped": "skipped"}
+    assert statuses(db_session, tried_and_old) == {"packed": "failed"}
+    assert statuses(db_session, never_tried) == {"packed": "skipped"}
 
 
 def test_a_slow_mail_server_ends_the_run(db_session, shop, outbox):
@@ -399,7 +452,7 @@ def test_sizes_and_prices_in_a_name_survive(name):
     assert order_emails.mail_text(name, 80, "Item") == name
 
 
-@pytest.mark.parametrize("name", ["MTN data 1.5GB", "Apple iPhone 14 pouch", "Kuda Kitchen stew"])
+@pytest.mark.parametrize("name", ["MTN data 1.5GB", "Apple iPhone 14 pouch"])
 def test_an_item_that_only_mentions_a_brand_keeps_its_name(db_session, shop, name):
     tenant, _, site = shop
     item = {
@@ -412,6 +465,225 @@ def test_an_item_that_only_mentions_a_brand_keeps_its_name(db_session, shop, nam
     order = paid_order(db_session, tenant, site, items=[item])
     message = order_emails.compose(EmailKind.PAID_BUYER, order, site, None)
     assert f"1 x {name}: NGN 5,000.00" in message.text
+
+
+@pytest.mark.parametrize(
+    "typed",
+    [
+        "0803x555x1234",
+        "Cake 0803x555x1234",
+        "Cake 0803o555o123",
+        "❶❷❸❹❺❻❼❽❾",
+        "八九〇一二三四五六",
+        "Cake 八x九x〇x一x二x三x四x五x六",
+        "Cake ➀➁➂➃ x ➄➅➆➇➈",
+    ],
+)
+def test_nine_digits_in_a_name_are_a_phone_number_whatever_they_look_like(typed):
+    assert order_emails.mail_text(typed, 80, "Item") == "Item"
+
+
+@pytest.mark.parametrize(
+    "typed, shown",
+    [
+        ("Cake call ❶❷❸❹ ❺❻❼ now", "Cake call now"),
+        ("Cake call 八九〇一-二三四 now", "Cake call now"),
+        ("Lot 1234x5678 tiles", "Lot 1234x5678 tiles"),  # eight digits
+        ("Size 40-45 sandals, N5,000", "Size 40-45 sandals, N5,000"),
+        ("一号 fabric, 6 yards", "一号 fabric, 6 yards"),
+    ],
+)
+def test_the_digit_rules_leave_short_numbers(typed, shown):
+    assert order_emails.mail_text(typed, 80, "Item") == shown
+
+
+# --- brands: under Luran's own sender address a mention is enough ------------------------------------
+
+POSING = [
+    "Luran Security Team",
+    "Luran Billing",
+    "PayPal Billing",
+    "Paystack Refunds",
+    "GTBank Alerts",
+    "LuranBilling",
+    "Lur4n Support",
+    "L U R A N Desk",
+    "Lu-ran Desk",
+    "Lúrán Desk",
+    "PayPaI Billing",
+    "PaystackRefunds",
+    "GTBankAlerts",
+    "Access Bank Alerts",
+    "E.F.C.C Desk",
+    "Message from Flutterwave about you",
+    "BillingLuran",
+    "TheRealPaystack",
+]
+HONEST = [
+    "Mama Nkechi Kitchen",
+    "Alluring Fabrics",
+    "Plural Goods",
+    "Apple Tree Bakery",
+    "MTN data 1.5GB",
+    "Ọ̀ṣun beads, 2.5kg",
+    "Lagos Island Stripes",
+    # "luran" and "revolut" sit inside ordinary names and words
+    "Oluranti Kitchen",
+    "Olúrànlọ́wọ́ Stores",
+    "Revolution Hair",
+]
+
+
+def composed(db, shop, name, item_name):
+    tenant, _, site = shop
+    site.name = name
+    db.commit()
+    item = {
+        "offering_id": str(uuid4()),
+        "name": item_name,
+        "qty": 1,
+        "unit_amount_minor": 500_000,
+        "line_amount_minor": 500_000,
+    }
+    order = paid_order(db, tenant, site, items=[item])
+    return order_emails.compose(EmailKind.PAID_BUYER, order, site, None)
+
+
+@pytest.mark.parametrize("name", POSING)
+def test_a_brand_anywhere_in_a_name_is_not_printed(db_session, shop, name):
+    message = composed(db_session, shop, name, name)
+    assert message.from_name == "Shop via Luran"
+    assert message.subject == "Shop: Order received"
+    assert "1 x Item: NGN 5,000.00" in message.text
+
+
+@pytest.mark.parametrize("name", HONEST)
+def test_an_honest_name_is_printed(db_session, shop, name):
+    message = composed(db_session, shop, name, name)
+    assert message.from_name == f"{name} via Luran"
+    assert f"1 x {name}: NGN 5,000.00" in message.text
+
+
+def test_a_staff_vetted_tenant_may_name_a_brand_but_not_us(db_session, shop, monkeypatch):
+    tenant, _, _ = shop
+    monkeypatch.setattr(settings, "SITE_BRAND_EXEMPT_TENANTS", str(tenant.id))
+    assert composed(db_session, shop, "GTBank Agent", "GTBank token").from_name == (
+        "GTBank Agent via Luran"
+    )
+    ours = composed(db_session, shop, "Luran Billing", "Luran plan")
+    assert ours.from_name == "Shop via Luran" and "1 x Item:" in ours.text
+
+
+# --- a later stage overtakes an earlier mail ------------------------------------------------------------
+
+
+def test_a_stage_mail_behind_the_order_is_not_sent(db_session, shop, outbox):
+    tenant, _, site = shop
+    shipped = paid_order(db_session, tenant, site, stage="shipped")
+    queue(db_session, shipped, EmailKind.PAID_BUYER, EmailKind.PACKED, EmailKind.SHIPPED)
+    delivered = paid_order(db_session, tenant, site, stage="delivered")
+    queue(db_session, delivered, EmailKind.PACKED, EmailKind.SHIPPED, EmailKind.DELIVERED)
+    worker.send_due(db_session, now=later())
+    assert statuses(db_session, shipped) == {
+        "paid_buyer": "sent",
+        "packed": "skipped",
+        "shipped": "sent",
+    }
+    assert statuses(db_session, delivered) == {
+        "packed": "skipped",
+        "shipped": "skipped",
+        "delivered": "sent",
+    }
+
+
+def test_a_retry_overtaken_by_the_next_stage_is_dropped(db_session, shop, outbox):
+    tenant, _, site = shop
+    order = paid_order(db_session, tenant, site, stage="packed")
+    queue(db_session, order, EmailKind.PACKED)
+    outbox.results = [False]
+    start = later()
+    worker.send_due(db_session, now=start)
+    orders.set_stage(db_session, tenant.id, order.id, OrderStage.SHIPPED)
+    worker.send_due(db_session, now=start + timedelta(minutes=1))
+    assert statuses(db_session, order) == {"packed": "skipped", "shipped": "sent"}
+    assert [m["subject"].split(": ")[1] for m in outbox.sent] == [
+        "Your order is packed",
+        "Your order has shipped",
+    ]
+
+
+# --- one run at a time ----------------------------------------------------------------------------------
+
+
+def with_redis(scenario):
+    async def main():
+        client = aioredis.from_url(settings.REDIS_URL)
+        try:
+            await client.delete(worker.RUN_LOCK_KEY)
+            return await scenario(client)
+        finally:
+            await client.delete(worker.RUN_LOCK_KEY)
+            await client.aclose()
+
+    return asyncio.run(main())
+
+
+def test_a_run_holds_a_lock_and_a_second_one_leaves(monkeypatch):
+    seen: list = []
+
+    async def scenario(client):
+        def run():
+            seen.append("ran")
+            return {"sent": 1, "not_sent": 0}
+
+        monkeypatch.setattr(worker, "_run", run)
+        await client.set(worker.RUN_LOCK_KEY, "another run", ex=60)
+        assert await worker.send_site_order_emails({"redis": client}) == {"sent": 0, "not_sent": 0}
+        assert seen == [] and await client.get(worker.RUN_LOCK_KEY) == b"another run"
+        await client.delete(worker.RUN_LOCK_KEY)
+
+        assert (await worker.send_site_order_emails({"redis": client}))["sent"] == 1
+        assert seen == ["ran"] and await client.get(worker.RUN_LOCK_KEY) is None
+
+    with_redis(scenario)
+
+
+def test_the_lock_expires_by_itself_and_only_its_owner_releases_it(monkeypatch):
+    async def scenario(client):
+        loop = asyncio.get_running_loop()
+
+        def run():
+            ttl = asyncio.run_coroutine_threadsafe(client.ttl(worker.RUN_LOCK_KEY), loop).result(5)
+            assert worker.RUN_BUDGET_S + 4 * 30 < ttl <= worker.RUN_LOCK_TTL_S
+            # it expired and another run took it: ours must not free theirs
+            taken = client.set(worker.RUN_LOCK_KEY, "the next run", ex=60)
+            asyncio.run_coroutine_threadsafe(taken, loop).result(5)
+            raise RuntimeError("the run died")
+
+        monkeypatch.setattr(worker, "_run", run)
+        with pytest.raises(RuntimeError):
+            await worker.send_site_order_emails({"redis": client})
+        assert await client.get(worker.RUN_LOCK_KEY) == b"the next run"
+
+    with_redis(scenario)
+
+
+def test_a_dead_run_releases_its_lock(monkeypatch):
+    async def scenario(client):
+        def run():
+            raise RuntimeError("boom")
+
+        monkeypatch.setattr(worker, "_run", run)
+        with pytest.raises(RuntimeError):
+            await worker.send_site_order_emails({"redis": client})
+        assert await client.get(worker.RUN_LOCK_KEY) is None
+
+    with_redis(scenario)
+
+
+def test_flag_off_takes_no_lock(monkeypatch):
+    monkeypatch.setattr(settings, "SITE_ORDER_EMAILS_ENABLED", False)
+    assert asyncio.run(worker.send_site_order_emails({})) == {"sent": 0, "not_sent": 0}
 
 
 # Each reads as harmless as typed (something removable sits between the two words), and as a brand posing

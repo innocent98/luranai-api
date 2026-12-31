@@ -6,7 +6,8 @@
 page and the dashboard's buttons are separate work against the same contract.
 
 **Commits:** `d219c612` (stages), `c5784b06` (tracking link), `93ab73c1` (emails), `a7f68eee` (return page drops
-`buyer_name`), `1129fe60` (review fixes to what an email may carry).
+`buyer_name`), `1129fe60` (review fixes to what an email may carry), then a second review's fixes (brands, digits,
+retries, run lock, overtaken stages).
 
 **FE guide:** `docs/fe-integration-guide-site-payments.md` (5, 6a, 6b). Captures:
 `docs/fe-integration-captures/site-order-stages/`, written by `scripts/capture_site_order_stages.py`.
@@ -29,23 +30,42 @@ page and the dashboard's buttons are separate work against the same contract.
 |---|---|
 | Switch | `SITE_ORDER_EMAILS_ENABLED`, default **false**: rows queue, nothing is sent |
 | Claim | one row at a time, `FOR UPDATE SKIP LOCKED`, buyers before owners, at most 50 a run |
-| Run budget | no new send is started 45 s into a run, so a hanging mail server cannot keep filling the main worker's 5 job slots (chat messages use them) |
-| Per site | `SITE_ORDER_EMAILS_PER_SITE_PER_DAY` = 200 claimed in any 24 h, counted under an advisory lock on the site; past it all the site's queued rows move on 1 h |
-| Failure | retry after 1 min, then 10 min; the third ends as `failed` |
+| One run at a time | Redis `SET site-order-emails:run NX EX 300`, released only by its owner; a run that cannot take it exits. Not a session advisory lock: pgbouncer pools per transaction |
+| Run budget | no new send is started 45 s into a run, so a hanging mail server holds one of the main worker's 5 job slots (chat messages use them) for a bounded time |
+| Outage | five failures in a row end the run; the other rows stay queued and untried |
+| Per site | `SITE_ORDER_EMAILS_PER_SITE_PER_DAY` = 200 rows claimed in any 24 h (a retry does not count twice), counted under an advisory lock on the site; past it all the site's queued rows move on 1 h |
+| Failure | retry after 1 min, 10 min, then hourly until the row is 72 h old, then `failed` |
 | Crash | a `sending` row older than 10 min is taken again (may send twice, better than never) |
-| Age | queued more than 72 h → `skipped` |
-| Skipped | site suspended; tenant not active; no buyer email (buyer row) or no active admin (owner row); `packed`/`shipped`/`delivered` on a cancelled order. Unpublished and lapsed shops **do** send |
+| Age | 72 h old: `failed` if it was ever tried, `skipped` if never (flag off, over the limit) |
+| Skipped | site suspended; tenant not active; no buyer email (buyer row) or no active admin (owner row); a `packed`/`shipped`/`delivered` mail the order is already past (a later stage, or cancelled). Unpublished and lapsed shops **do** send |
 | Unreadable row | logged, left queued, the run carries on |
 
 ## What an email may carry
 
 Luran's mail server sends it, and anyone can type a stranger's address at checkout, so it must be useless to a
 scammer. A shop controls only its name and item names. Both lose control and invisible characters, any word with a
-link or address in it, and any run of 7+ digits however it is spaced; a name that poses as a brand (as typed or as
-shown) becomes `Shop` / `Item`. Nothing the buyer typed, no zone name, no discount code. No Reply-To.
+link or address in it, and any run of 7+ digits however it is spaced; any Unicode numeric character counts as a
+digit (`❼`, `七`). A name becomes `Shop` / `Item` when (as typed or as shown):
 
-Known false positives, accepted: a price or code of 7+ digits inside a name (`Sofa 1,500,000`) is removed; a
-size list such as `40, 41, 42, 43` is too.
+* nine or more digits are still in it, whatever separates them;
+* a distinctive, financial or government brand of `brands.py` appears anywhere in it (`brands.named_in`, the same
+  look-alike normalisation as the publish gate). Staff-exempt tenants (`SITE_BRAND_EXEMPT_TENANTS`) are let through;
+* it names Luran (no exemption);
+* it poses as any other brand (the publish gate's `check_fields`).
+
+Nothing the buyer typed, no zone name, no discount code. No Reply-To.
+
+Known false positives, accepted:
+
+| Name | Result |
+|---|---|
+| `Sofa 1,500,000`, `Size 40, 41, 42, 43` | the digit run is removed |
+| `iPhone 14 128GB 2023` (nine digits) | `Item` |
+| `Kuda Kitchen`, `Uba Fabrics`, `Order on WhatsApp`, `DSTV subscription` | `Shop` / `Item` |
+
+Honest limits: `luran` counts where a word starts or ends with it, not mid-word (`Oluranti` is a name), and
+`revolut` only as a word of its own or beside a service word (`Revolution`). A brand buried in the middle of a made-up
+word can pass.
 
 ## Tracking link
 
@@ -90,8 +110,10 @@ and the links (every emailed link stops working).
 
 ## Notes
 
-* A queue row's foreign key takes `FOR KEY SHARE` on the tenant row. It can only wait behind the one
-  `FOR UPDATE` on tenants (`subscription_service.py`), which locks no order, so no deadlock.
+* A queue row's foreign key takes `FOR KEY SHARE` on the tenant row, so the paid step can wait behind any
+  `FOR UPDATE` on that row. There are several: billing checkout, both billing webhook handlers, enterprise offers, the
+  currency override and the trial-to-free landing. None of them locks an order, and none holds the tenant lock across a
+  provider call, so the wait is short and cannot deadlock.
 
 ## Follow-ups
 

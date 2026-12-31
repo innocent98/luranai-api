@@ -7,7 +7,8 @@ neither the network nor Redis: it is called from inside the locked paid step.
 What an email may say (Luran's mail server sends it, so it must be useless to a scammer):
 
 * A shop controls two things in it, its name and its item names, both through `mail_text`. One that
-  poses as a brand becomes "Shop" or "Item".
+  names a bank, payment service, government body or well-known app ANYWHERE, or names us, or poses as
+  any other brand, becomes "Shop" or "Item": the sender is our own address.
 * Nothing a buyer typed (name, address, phone, note): anyone can type a stranger's email at checkout.
 * No delivery zone name and no discount code, only "Delivery", "Pickup" and "Discount".
 """
@@ -67,6 +68,23 @@ _ADDRESS = re.compile(
 # Seven or more digits with anything but letters between them: however a phone number is spaced out.
 # (No cap on the separators, which padding would get past; the two classes cannot overlap.)
 _DIGIT_RUN = re.compile(r"\+?\d(?:[\W_]*\d){6,}")
+# Letters can be between them too ("0803x555x1234"): a name still holding this many is not printed.
+_MAX_DIGITS = 9
+
+
+def _is_number(char: str) -> bool:
+    """Any character that means a number: "7", but also "❼" and "七"."""
+    return unicodedata.numeric(char, None) is not None
+
+
+def _without_digit_runs(text: str) -> str:
+    mask = "".join("0" if _is_number(c) else c for c in text)  # one for one: the spans still fit
+    kept, end = [], 0
+    for run in _DIGIT_RUN.finditer(mask):
+        kept.append(text[end : run.start()])
+        end = run.end()
+    kept.append(text[end:])
+    return " ".join(kept)
 
 
 def _has_domain(word: str) -> bool:
@@ -85,7 +103,7 @@ def _has_domain(word: str) -> bool:
 def mail_text(value: Any, limit: int, fallback: str) -> str:
     """`value` as it may appear in an email: one line, NFKC, no control or invisible character, no
     word a mail client could turn into a link or an address, no phone-length run of digits, at most
-    `limit` characters; `fallback` when nothing is left."""
+    `limit` characters; `fallback` when nothing is left or nine digits still are."""
     if not isinstance(value, str):
         return fallback
     # NFKC folds the full-width forms; the ideographic full stop it leaves is a dot to a mail client
@@ -97,14 +115,21 @@ def mail_text(value: Any, limit: int, fallback: str) -> str:
     )
     words = [w for w in kept.split() if not (_ADDRESS.search(w) or _has_domain(w))]
     # digits go after the words: dropping a word can bring two halves of a number together
-    shown = " ".join(_DIGIT_RUN.sub(" ", " ".join(words)).split())[:limit].rstrip()
+    shown = " ".join(_without_digit_runs(" ".join(words)).split())
+    if sum(map(_is_number, shown)) >= _MAX_DIGITS:
+        return fallback
+    shown = shown[:limit].rstrip()
     return shown if any(c.isalnum() for c in shown) else fallback
 
 
 def _name(value: Any, tenant_id: UUID, limit: int, fallback: str) -> str:
-    """A name a shop typed, as an email shows it: `mail_text`, and `fallback` when it poses as a brand
-    either as typed or as shown (dropping a word can put "Bank" next to a bank's name)."""
+    """A name a shop typed, as an email shows it: `mail_text`, and `fallback` when it names or poses as
+    a brand, either as typed or as shown (dropping a word can join two halves of one). Staff-vetted
+    tenants may name brands, never ours."""
     shown = mail_text(value, limit, fallback)
+    mentioned = brands.named_in(value) | brands.named_in(shown)
+    if mentioned & brands.OURS or (mentioned and not brands.exempt(tenant_id)):
+        return fallback
     named = {"name": value, "name shown": shown}
     return fallback if brands.check_fields(named, tenant_id, lead=set(named)) else shown
 
