@@ -13,7 +13,7 @@ Refused, and the code the owner sees:
 | `domain_public_suffix`  | a public suffix itself (`co.uk`, `github.io`): nobody owns it                   |
 | `domain_reserved`       | the sites domain and its subdomains, Luran's own domains, a brand impersonation |
 | `domain_idn_unsafe`     | hidden characters or a label mixing alphabets (the classic look-alike domain)  |
-| `domain_secure_reserved` | `secure.<domain>`: set up beside the main address, never claimed by itself     |
+| `domain_secure_reserved` | `secure.<domain>` (set up beside the main address) and `<name>--secure.<domain>`|
 
 Punycode: the name is normalised to its ASCII form (`xn--...`) before anything is stored, so the
 unique index and the renderer's host lookup compare one spelling. An IDN label is allowed when it is
@@ -189,8 +189,10 @@ def clean(raw: str | None, tenant_id: UUID | str | None = None) -> str:
             "That domain reads as a well-known bank, payment or government name. "
             "If it really is yours, contact support.",
         )
-    # Only under a domain: the apex `secure.com` is somebody's ordinary business name.
-    if host.split(".", 1)[0] == SECURE_LABEL and not apex_of(host):
+    # `secure.` only under a domain: the apex `secure.com` is somebody's ordinary business name.
+    # `--secure` anywhere first: the renderer serves nothing but checkout on such a host.
+    first = host.split(".", 1)[0]
+    if first.endswith(f"--{SECURE_LABEL}") or (first == SECURE_LABEL and not apex_of(host)):
         raise _fail(
             422,
             "domain_secure_reserved",

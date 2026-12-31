@@ -36,6 +36,15 @@ from tests.entitlements.helpers import make_tenant
         ("opaypos", "reserved"),
         ("firsrefund", "reserved"),
         ("whatsapp-orders", None),  # a channel word, not an impersonation: same policy as names
+        # these read like a shop's `--secure` checkout host
+        ("victim-secure", "reserved"),
+        ("secure-victim", "reserved"),
+        ("a-shop-secure", "reserved"),
+        ("my-secure-shop", None),
+        ("securely-yours", None),
+        ("securehomes", None),
+        ("insecure", None),
+        ("shop-secured", None),
     ],
 )
 def test_validate_slug(slug, reason):
@@ -135,3 +144,38 @@ def test_a_retired_address_is_not_handed_to_another_tenant(db_session):
     db_session.flush()
     assert slugs.allocate_slug(db_session, None, "Glow Salon", other.id).startswith("glow-salon-")
     assert slugs.allocate_slug(db_session, None, "Glow Salon", former.id) == "glow-salon"
+
+
+@pytest.mark.parametrize(
+    "name,expected",
+    [
+        ("Acme Secure", "acme-secure-site"),
+        ("Secure Homes", "securehomes"),
+        ("Secure", "securesite"),
+        ("Secure Acme Secure", "secureacme-secure-site"),
+        ("A" * 33 + " Secure", None),  # 40 characters: the suffix is added without overflowing
+        ("A" * 33 + " Secure Services", None),  # cut right after "-secure"
+    ],
+)
+def test_a_business_called_secure_still_gets_an_address(db_session, name, expected):
+    slug = slugs.allocate_slug(db_session, None, name)
+    assert slugs.validate_slug(slug) is None, (name, slug)
+    assert not slug.startswith("site-"), "the address should still come from the name"
+    if expected:
+        assert slug == expected
+
+
+@pytest.mark.parametrize("wanted", ["victim-secure", "secure-victim", "secure", "paypal-secure"])
+def test_a_refused_secure_address_comes_with_others_that_work(db_session, wanted):
+    with pytest.raises(SiteError) as refused:
+        slugs.allocate_slug(db_session, wanted, "x")
+    assert refused.value.code == "slug_taken"
+    offered = refused.value.extra["suggestions"]
+    assert offered and all(slugs.validate_slug(s) is None for s in offered), offered
+
+
+def test_a_site_for_a_business_called_secure_can_be_created(pg_client, db_session):
+    from tests.site_builder.conftest import create_site, new_tenant
+
+    _, _, headers = new_tenant(db_session)
+    assert create_site(pg_client, headers, name="Acme Secure")["slug"] == "acme-secure-site"
