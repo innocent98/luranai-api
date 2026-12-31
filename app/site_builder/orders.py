@@ -865,6 +865,19 @@ def buyer_view(order: SiteOrder) -> dict[str, Any]:
     }
 
 
+def tracking_view(order: SiteOrder) -> dict[str, Any]:
+    """What the tracking page may see: where the order is and what was bought. No buyer field at all,
+    not even the name: an order email gets forwarded, and its link with it."""
+    stage, since = stage_of(order)
+    seen = buyer_view(order)
+    del seen["buyer_name"], seen["created_at"]
+    return {
+        **seen,
+        "stage": stage.value if stage else None,
+        "stage_updated_at": since.isoformat() if since else None,
+    }
+
+
 def verify_for_buyer(db: Session, order: SiteOrder, *, now: datetime | None = None) -> SiteOrder:
     """The return page's verify: skipped for a settled order and for one checked a moment ago, so the
     page cannot be used to hammer the tenant's Paystack account."""

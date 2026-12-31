@@ -391,6 +391,8 @@ class Settings(BaseSettings):
     SITE_CHECKOUT_CALLBACK_TEMPLATE: str = "https://{host}/_luran/checkout/return"
     # A pending order is re-verified every poll (2 minutes) for this long, then marked expired.
     SITE_CHECKOUT_PENDING_TTL_HOURS: int = 24
+    # Order emails and the private tracking link (docs/sop/site_order_stages.md). How long a link works.
+    SITE_ORDER_LINK_DAYS: int = 90
     # One visitor may use at most this percentage of a form's daily allowance, so a rival cannot use
     # the whole day up from a handful of addresses.
     SITE_FORM_VISITOR_SHARE_PERCENT: int = 10
