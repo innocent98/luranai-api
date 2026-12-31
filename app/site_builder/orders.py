@@ -840,8 +840,8 @@ def verify_order(db: Session, order: SiteOrder, *, now: datetime | None = None) 
 
 
 def buyer_view(order: SiteOrder) -> dict[str, Any]:
-    """What the buyer's return page may see: the order's state and what they bought, plus their own
-    first name field back. The reference is the only key, so it carries nothing else personal."""
+    """What the buyer's return page may see: the order's state and what was bought. No buyer field at
+    all: the reference is the only key, and it is printed in emails that get forwarded."""
     return {
         "reference": order.reference,
         "status": order.status.value,
@@ -859,18 +859,17 @@ def buyer_view(order: SiteOrder) -> dict[str, Any]:
             }
             for i in order.items
         ],
-        "buyer_name": (order.buyer or {}).get("name"),
         "created_at": _aware(order.created_at).isoformat(),
         "paid_at": _aware(order.paid_at).isoformat() if order.paid_at else None,
     }
 
 
 def tracking_view(order: SiteOrder) -> dict[str, Any]:
-    """What the tracking page may see: where the order is and what was bought. No buyer field at all,
-    not even the name: an order email gets forwarded, and its link with it."""
+    """What the tracking page may see: where the order is and what was bought. No buyer field at all:
+    an order email gets forwarded, and its link with it."""
     stage, since = stage_of(order)
     seen = buyer_view(order)
-    del seen["buyer_name"], seen["created_at"]
+    del seen["created_at"]
     return {
         **seen,
         "stage": stage.value if stage else None,

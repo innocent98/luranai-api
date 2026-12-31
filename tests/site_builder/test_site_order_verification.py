@@ -21,7 +21,7 @@ from app.db.models.site_commerce import (
     SiteOrder,
     SitePaymentSettings,
 )
-from app.site_builder import orders, payments
+from app.site_builder import order_links, orders, payments
 from tests.site_builder.commerce_helpers import (
     BUYER,
     LIVE_SECRET,
@@ -297,7 +297,6 @@ def test_the_return_page_verifies_and_shows_the_state(pg_client, db_session, sho
         "delivery_name",
         "delivery_fee_minor",
         "items",
-        "buyer_name",
         "created_at",
         "paid_at",
     }
@@ -306,15 +305,29 @@ def test_the_return_page_verifies_and_shows_the_state(pg_client, db_session, sho
     assert r.headers["cache-control"] == "no-store"
 
 
-def test_the_return_page_exposes_no_personal_data_beyond_the_buyers_name(
+def test_the_return_and_tracking_answers_carry_no_buyer_field(
     pg_client, db_session, shop, paystack
 ):
+    """The reference is printed in emails that get forwarded, and it is all the return page needs:
+    neither it nor a tracking link may answer with anything about who ordered."""
     tenant, site, host = shop
     order = make_order(db_session, tenant, site)
-    text = get_return(pg_client, host, order.reference).text
-    for private in (BUYER["phone"], BUYER["email"], BUYER["address"], BUYER["note"]):
-        assert private not in text
-    assert str(order.id) not in text and str(tenant.id) not in text
+    paystack.set_paid(order.reference, order.amount_minor)
+    returned = get_return(pg_client, host, order.reference)
+    token = order_links.mint(db_session, reload(db_session, order))
+    db_session.commit()
+    secure = f"{host.split('.', 1)[0]}--secure.{host.split('.', 1)[1]}"
+    tracked = pg_client.post(
+        f"/api/v1/public/sites/{secure}/orders/track",
+        json={"token": token},
+        headers=renderer_headers(),
+    )
+    for answer in (returned, tracked):
+        assert answer.status_code == 200, answer.text
+        assert not [key for key in answer.json()["order"] if key.startswith("buyer")]
+        for private in BUYER.values():
+            assert private not in answer.text
+        assert str(order.id) not in answer.text and str(tenant.id) not in answer.text
 
 
 def test_a_reference_of_another_host_is_a_404(pg_client, db_session, shop, paystack):

@@ -11,7 +11,7 @@
   the key's mode) and where its button goes.
 * `GET /api/v1/public/sites/{host}/checkout/return?reference=`: the buyer's return page asks for the
   order's state; the server verifies with Paystack before answering (a reference of another site is a
-  404, and nothing personal beyond the buyer's own name is returned). Either kind of host.
+  404, and no buyer field is returned). Either kind of host.
 * `POST /api/v1/public/sites/{host}/orders/track` `{token}`: the order a private tracking link opens
   (`order_links`). Secure hosts only; nothing about the buyer is returned.
 * `POST /api/v1/public/site-checkout/webhook`: Paystack's signed event. NEVER trusted by itself: a

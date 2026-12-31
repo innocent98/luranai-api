@@ -578,11 +578,15 @@ Paystack is told to send the buyer back to `https://<the secure host the checkou
 ```json
 {"error": {"code": "order_not_found", "message": "No order with that reference."}}
 ```
+> **2026-12-31: `buyer_name` was removed from this answer.** No buyer field is returned at all (the reference is
+> printed in order emails that get forwarded). The two bodies below and the older capture files still show it:
+> they were recorded before the change.
+
 Still unpaid (capture `20`) and paid (capture `21`), status 200, `Cache-Control: no-store`:
 ```json
 {"order": {"reference": "lo-a29b7ef23a5b9269ffce367362627cfc", "status": "pending", "currency": "NGN", "amount_minor": 2099900, "items": [{"name": "Jollof rice (family pack)", "qty": 2, "unit_amount_minor": 250000, "line_amount_minor": 500000}, {"name": "Birthday cake", "qty": 1, "unit_amount_minor": 1599900, "line_amount_minor": 1599900}], "buyer_name": "Ada Obi", "created_at": "2026-12-20T22:39:52.775647+00:00", "paid_at": null}}
 ```
-The paid body is identical with `"status": "paid"` and `paid_at` set. Only the buyer's own name is returned (no phone, email, address, note, order id or tenant id).
+The paid body is identical with `"status": "paid"` and `paid_at` set. No buyer field, order id or tenant id is returned.
 
 **Since delivery and discounts** the body also has `discount_minor`, `delivery_name` and `delivery_fee_minor` (`sd/81`; the two bodies above were captured before):
 ```json
