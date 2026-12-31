@@ -9,7 +9,7 @@ second, Luran-written address per site, served as plain HTML forms with no JavaS
 | Repo | Branch | Commits |
 |---|---|---|
 | `luran` (API) | `feature/site-secure-checkout` (on `feature/site-own-address`) | `f2174ad9`, `113295b6`, `180d2619`, `1be607d4`, plus the docs and capture commit |
-| `luran-sites` (renderer) | `feature/site-secure-checkout` (on `feature/custom-domain-edge`) | `e927e52` to `5e46f21`, plus the rehearsal commit |
+| `luran-sites` (renderer) | `feature/site-secure-checkout` (on `feature/custom-domain-edge`) | `e927e52` to `7e1bbc8` (the last is the edge check, evidence and server notes) |
 
 ## Why
 A site's public pages run code the owner or the AI wrote. Any of it could read the name, phone and address a buyer typed.
@@ -45,6 +45,8 @@ No migration, no new setting.
 * API: related site-builder test files passed (1124 after the security fixes); the full suite is CI's.
 * Renderer: touched test files (`src/secure`, `src/proxy*`, checkout), type check and eslint passed.
 * Captures from the API running on localhost with Paystack, DNS and the certificate probe faked.
+* Renderer against its mock API: HTTP captures and screenshots of the whole way (`luran-sites`
+  `docs/evidence/site-checkout-part/`), and the new rehearsal assertions run against `next dev`.
 * Opus security review of the slice: no Critical; its findings and the `www.` issue were fixed, then re-reviewed.
 * **Not done:** real edge and certificate for a `secure.` name, real Paystack round trip through the secure pages
   (including that its page does not redirect on to another host, which `form-action` would block), Safari and Firefox,
