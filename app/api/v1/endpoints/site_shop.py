@@ -17,6 +17,7 @@ from app.schemas.site_commerce import DiscountCodeCreate, DiscountCodePatch, Sho
 from app.schemas.user import UserResponse
 from app.services.entitlements import require_feature
 from app.site_builder import orders, shop
+from app.site_builder.errors import SiteError
 
 
 class _ShopRoute(_NoEchoRoute):
@@ -29,6 +30,19 @@ _WRITE = [Depends(require_site_builder_enabled)]
 
 def _require_plan(db: Session, user: UserResponse) -> None:
     require_feature(db, user.tenant_id, "site_publish")
+
+
+def _shown_currency(db: Session, tenant_id: UUID, shown: str) -> str:
+    """The catalogue's currency, refused when the owner's form showed another: the amounts sent were
+    typed in that one."""
+    currency = orders.catalogue_currency(db, tenant_id)
+    if shown.upper() != currency:
+        raise SiteError(
+            409,
+            "currency_changed",
+            "Your shop's currency changed. Reload the page and check the amounts.",
+        )
+    return currency
 
 
 def _settings_body(db: Session, tenant_id: UUID) -> dict:
@@ -54,7 +68,7 @@ def put_shop_settings(
         user.tenant_id,
         [z.model_dump() for z in body.delivery_zones],
         body.pickup_enabled,
-        currency=orders.catalogue_currency(db, user.tenant_id),
+        currency=_shown_currency(db, user.tenant_id, body.currency),
     )
     zones = len(row.delivery_zones)
     db.commit()
@@ -87,8 +101,8 @@ def create_discount_code(
     row = shop.create_code(
         db,
         user.tenant_id,
-        currency=orders.catalogue_currency(db, user.tenant_id),
-        **body.model_dump(),
+        currency=_shown_currency(db, user.tenant_id, body.currency),
+        **body.model_dump(exclude={"currency"}),
     )
     db.commit()
     _audit(

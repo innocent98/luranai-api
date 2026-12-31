@@ -4,7 +4,7 @@ Only types and hard size caps live here; business rules (key shape, quantities, 
 in the service so every violation comes back in the module's own error body.
 """
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictBool, StrictInt
 
@@ -18,6 +18,10 @@ class PaymentKeysPut(BaseModel):
 
 # Money and counts are Strict*: a float, a string or `true` is refused, never rounded or coerced.
 
+# The currency the owner's form showed beside the amounts typed, so a stale page cannot have its
+# numbers stored under another currency.
+ShownCurrency = Annotated[str, Field(pattern=r"^[A-Za-z]{3}$")]
+
 
 class DeliveryZoneIn(BaseModel):
     model_config = ConfigDict(extra="forbid", str_max_length=400)
@@ -28,12 +32,13 @@ class DeliveryZoneIn(BaseModel):
 
 
 class ShopSettingsPut(BaseModel):
-    """Replaces the whole list, so both fields are required."""
+    """Replaces the whole list, so every field is required."""
 
     model_config = ConfigDict(extra="forbid")
 
     delivery_zones: list[DeliveryZoneIn] = Field(max_length=100)
     pickup_enabled: StrictBool
+    currency: ShownCurrency
 
 
 class DiscountCodeCreate(BaseModel):
@@ -45,6 +50,7 @@ class DiscountCodeCreate(BaseModel):
     ends_at: AwareDatetime
     max_uses: StrictInt
     active: StrictBool = True
+    currency: ShownCurrency
 
 
 class DiscountCodePatch(BaseModel):

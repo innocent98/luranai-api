@@ -27,10 +27,9 @@ def owner(db_session):
     return tenant, headers
 
 
-def put_shop(client, headers, zones, pickup=False):
-    return client.put(
-        SHOP_URL, json={"delivery_zones": zones, "pickup_enabled": pickup}, headers=headers
-    )
+def put_shop(client, headers, zones, pickup=False, currency="NGN"):
+    body = {"delivery_zones": zones, "pickup_enabled": pickup, "currency": currency}
+    return client.put(SHOP_URL, json=body, headers=headers)
 
 
 def later(days=10) -> str:
@@ -44,6 +43,7 @@ def code_body(**over):
         "value": 10,
         "ends_at": later(),
         "max_uses": 5,
+        "currency": "NGN",  # what the owner's form showed
         **over,
     }
 
@@ -153,9 +153,14 @@ def test_the_same_id_twice_is_refused(pg_client, owner):
     assert r.status_code == 422 and r.json()["code"] == "invalid_request"
 
 
-def test_both_fields_must_be_sent(pg_client, owner):
+def test_every_field_must_be_sent(pg_client, owner):
     _, headers = owner
-    for body in ({"delivery_zones": []}, {"pickup_enabled": True}, {}):
+    for body in (
+        {"delivery_zones": [], "currency": "NGN"},
+        {"pickup_enabled": True, "currency": "NGN"},
+        {"delivery_zones": [], "pickup_enabled": True},
+        {},
+    ):
         r = pg_client.put(SHOP_URL, json=body, headers=headers)
         assert r.status_code == 422 and r.json()["code"] == "invalid_request", r.text
 
@@ -187,12 +192,76 @@ def test_zones_and_codes_keep_the_currency_they_were_saved_in(pg_client, db_sess
     assert data["delivery_zones"] == saved.json()["data"]["delivery_zones"]  # still shown
     r = pg_client.patch(f"{CODES_URL}/{old['id']}", json={"active": False}, headers=headers)
     assert r.json()["data"]["currency"] == "NGN"
-    new = post_code(pg_client, headers, code="NEW", kind="fixed", value=5).json()["data"]
-    assert new["currency"] == "USD"
+    new = post_code(pg_client, headers, code="NEW", kind="fixed", value=5, currency="USD")
+    assert new.json()["data"]["currency"] == "USD"
 
-    again = put_shop(pg_client, headers, data["delivery_zones"])
+    again = put_shop(pg_client, headers, data["delivery_zones"], currency="USD")
     assert again.json()["data"]["zones_currency"] == "USD"
-    assert put_shop(pg_client, headers, []).json()["data"]["zones_currency"] is None
+    assert put_shop(pg_client, headers, [], currency="USD").json()["data"]["zones_currency"] is None
+
+
+# --- a save from a page showing another currency ---------------------------------------------------------
+
+CHANGED = {
+    "code": "currency_changed",
+    "message": "Your shop's currency changed. Reload the page and check the amounts.",
+}
+
+
+def test_a_stale_page_cannot_stamp_old_fees_with_the_new_currency(pg_client, db_session, owner):
+    tenant, headers = owner
+    make_offering(db_session, tenant, currency="NGN")
+    saved = put_shop(pg_client, headers, [{"name": "Island", "fee_minor": 150_000}]).json()["data"]
+
+    set_currency(db_session, tenant, "USD")
+    r = put_shop(pg_client, headers, saved["delivery_zones"], pickup=True, currency="NGN")
+
+    assert r.status_code == 409, r.text
+    assert r.json() == CHANGED
+    data = pg_client.get(SHOP_URL, headers=headers).json()["data"]
+    assert data == {**saved, "currency": "USD"}  # still NGN fees, pickup still off
+    assert len(audit(db_session, tenant, "site_shop_settings_saved")) == 1
+
+
+@pytest.mark.parametrize("kind", ["fixed", "percent"])
+def test_a_stale_page_cannot_make_a_code_in_the_new_currency(pg_client, db_session, owner, kind):
+    tenant, headers = owner
+    make_offering(db_session, tenant, currency="NGN")
+    set_currency(db_session, tenant, "USD")
+
+    r = post_code(pg_client, headers, kind=kind, currency="NGN")
+
+    assert r.status_code == 409, r.text
+    assert r.json() == CHANGED
+    assert db_session.query(SiteDiscountCode).filter_by(tenant_id=tenant.id).count() == 0
+
+
+def test_the_shown_currency_may_be_in_any_case(pg_client, owner):
+    _, headers = owner
+    assert put_shop(pg_client, headers, [], currency="ngn").status_code == 200
+    r = post_code(pg_client, headers, currency="Ngn")
+    assert r.status_code == 201 and r.json()["data"]["currency"] == "NGN", r.text
+
+
+@pytest.mark.parametrize("currency", [None, "", "NG", "NAIRA", "N1N", " NGN", "NGN\n", 566])
+def test_a_currency_that_is_not_three_letters_is_refused(pg_client, db_session, owner, currency):
+    tenant, headers = owner
+    for r in (
+        put_shop(pg_client, headers, [], currency=currency),
+        post_code(pg_client, headers, currency=currency),
+    ):
+        assert r.status_code == 422 and r.json()["code"] == "invalid_request", r.text
+    assert db_session.get(SiteShopSettings, tenant.id) is None
+    assert db_session.query(SiteDiscountCode).filter_by(tenant_id=tenant.id).count() == 0
+
+
+def test_a_code_without_a_currency_is_refused(pg_client, db_session, owner):
+    tenant, headers = owner
+    body = code_body()
+    del body["currency"]
+    r = pg_client.post(CODES_URL, json=body, headers=headers)
+    assert r.status_code == 422 and r.json()["code"] == "invalid_request", r.text
+    assert db_session.query(SiteDiscountCode).filter_by(tenant_id=tenant.id).count() == 0
 
 
 # --- discount codes -------------------------------------------------------------------------------------

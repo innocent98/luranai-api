@@ -633,7 +633,11 @@ def test_saving_the_zones_again_offers_them_in_the_new_currency(pg_client, db_se
     set_currency(db_session, shop.tenant, "USD")
     r = pg_client.put(
         SHOP_URL,
-        json={"delivery_zones": [{**ISLAND, "fee_minor": 500}], "pickup_enabled": False},
+        json={
+            "delivery_zones": [{**ISLAND, "fee_minor": 500}],
+            "pickup_enabled": False,
+            "currency": "USD",
+        },
         headers=shop.headers,
     )
     # the fixture's zone ids are kept
