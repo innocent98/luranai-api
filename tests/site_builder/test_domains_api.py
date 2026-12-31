@@ -1,5 +1,6 @@
 """Custom domains (tenant API): who may add, the proof, the routing, the certificate, serving."""
 
+import threading
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
@@ -505,6 +506,87 @@ def test_proving_ownership_clears_the_expiry(pg_client, db_session, zone, owner)
 
 
 # --- primary host -----------------------------------------------------------------------------------------
+
+
+# --- the secure. record ---------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("hostname", ["www.mamakitchen.ng", "mamakitchen.ng"])
+def test_a_new_domain_is_given_the_secure_record_to_publish(pg_client, zone, owner, hostname):
+    _, _, headers = owner
+    site = create_site(pg_client, headers)
+    added = add_domain(pg_client, headers, site["id"], hostname)
+    assert added["records"]["secure"] == {
+        "type": "CNAME",
+        "name": "secure.mamakitchen.ng",
+        "value": TARGET,
+        "status": "not_checked",
+    }
+
+
+def test_the_secure_record_is_reported_but_never_holds_the_domain_back(
+    pg_client, zone, probe, owner
+):
+    _, _, headers = owner
+    site = create_site(pg_client, headers)
+    d = make_active(pg_client, headers, zone, probe, site["id"], "www.mamakitchen.ng")
+    assert d["records"]["secure"]["status"] == "missing"
+
+    zone.cname_records["secure.mamakitchen.ng"] = [TARGET]
+    again = check(pg_client, headers, site["id"], d["id"])
+    assert again["status"] == "active" and again["records"]["secure"]["status"] == "ok"
+
+    del zone.cname_records["secure.mamakitchen.ng"]
+    gone = check(pg_client, headers, site["id"], d["id"])
+    assert gone["status"] == "active" and gone["records"]["secure"]["status"] == "missing"
+
+
+def test_the_secure_name_is_not_looked_up_before_the_routing_is(pg_client, zone, owner):
+    _, _, headers = owner
+    site = create_site(pg_client, headers)
+    d = add_domain(pg_client, headers, site["id"], "www.mamakitchen.ng")
+    checked = check(pg_client, headers, site["id"], d["id"])  # no proof published
+    assert checked["records"]["secure"]["status"] == "not_checked"
+    assert not [name for _kind, name in zone.queried if name.startswith("secure.")]
+
+
+@pytest.mark.parametrize("trouble", ["fails", "hangs", "raises"])
+def test_a_broken_secure_lookup_is_unknown_and_decides_nothing(
+    pg_client, zone, probe, owner, monkeypatch, trouble
+):
+    _, _, headers = owner
+    site = create_site(pg_client, headers)
+    released = threading.Event()
+    lookup = zone.cname
+
+    def cname(name):
+        if not name.startswith("secure."):
+            return lookup(name)
+        if trouble == "raises":
+            raise RuntimeError("resolver broke")
+        if trouble == "hangs":
+            released.wait(10)  # far past the check budget
+        return dns_check.Answer(failed=True)
+
+    monkeypatch.setattr(zone, "cname", cname)
+    monkeypatch.setattr(settings, "SITE_DOMAIN_CHECK_BUDGET_S", 0.5)
+    try:
+        d = make_active(pg_client, headers, zone, probe, site["id"], "www.mamakitchen.ng")
+    finally:
+        released.set()
+    assert d["records"]["routing"]["status"] == "ok"
+    assert d["records"]["secure"]["status"] == "unknown"
+
+
+def test_the_secure_address_itself_cannot_be_added(pg_client, zone, owner):
+    _, _, headers = owner
+    site = create_site(pg_client, headers)
+    body = add_domain(pg_client, headers, site["id"], "secure.mamakitchen.ng", expect=422)
+    assert body["code"] == "domain_secure_reserved"
+    assert body["message"] == (
+        "Add your main address (for example www.yourbusiness.com). "
+        "The secure. address is set up with it."
+    )
 
 
 def test_primary_is_the_first_domain_to_go_live_and_can_be_changed(

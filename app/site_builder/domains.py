@@ -29,8 +29,9 @@ from __future__ import annotations
 
 import secrets
 import threading
+from collections.abc import Callable
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
@@ -161,6 +162,13 @@ def view(row: SiteDomain) -> dict:
                 "status": proof_status,
             },
             "routing": {**_routing_instructions(row), "status": routing_status},
+            # asked for now, served later: reported only, it never moves `status`
+            "secure": {
+                "type": "CNAME",
+                "name": domain_policy.secure_hostname(row.hostname),
+                "value": dns_check.target_host(),
+                "status": report.get("secure", "not_checked"),
+            },
         },
         "seen": {
             "proof_values": report.get("proof_values", []),
@@ -228,14 +236,22 @@ class Observation:
     routing: str | None = None  # ok | missing | unknown (None: not looked at)
     cname: list[str] = field(default_factory=list)
     addresses: list[str] = field(default_factory=list)
+    secure: str | None = None  # the `secure.` record, looked at with routing; decides nothing
     tls: tls_probe.TlsResult | None = None
     timed_out: bool = False  # the lookups ran out of time (or broke): nothing was learned
 
 
-def _gather(slot: Slot, allow_forward: bool, resolver, probe) -> Observation:
+def _gather(
+    slot: Slot,
+    allow_forward: bool,
+    resolver,
+    probe,
+    decided: Callable[[Observation], None],
+) -> Observation:
     """The network half of a check. Touches no database. Looks only where the state machine will
     look: routing once the proof is found or the name is already bound, the edge only when the
-    claim could move to (or sits in) `pending_tls`."""
+    claim could move to (or sits in) `pending_tls`. The `secure.` record comes last: `decided` is
+    handed everything the status depends on first, so that lookup cannot cost the check."""
     observation = Observation()
     proof, seen = dns_check.proof_status(slot.hostname, slot.token or "", resolver)
     observation.proof, observation.proof_values = proof, seen
@@ -245,32 +261,36 @@ def _gather(slot: Slot, allow_forward: bool, resolver, probe) -> Observation:
         observation.cname, observation.addresses = route_seen["cname"], route_seen["addresses"]
         if allow_forward and routing == "ok" and slot.status != DomainStatus.ACTIVE:
             observation.tls = probe.probe(slot.hostname)
+        decided(replace(observation, secure="unknown"))
+        secure = domain_policy.secure_hostname(slot.hostname)
+        observation.secure = dns_check.routing_status(secure, resolver)[0]
     return observation
 
 
 def gather_bounded(slot: Slot, allow_forward: bool) -> Observation:
     """`_gather` with a ceiling on the total time (`SITE_DOMAIN_CHECK_BUDGET_S`). Past it, the check
-    learns nothing (everything `unknown`) and the lookup thread is left to finish on its own: it
-    holds no connection and no lock, its own timeouts end it, and being a daemon thread it cannot
-    delay a shutdown."""
+    learns nothing (everything `unknown`), unless only the `secure.` lookup was still pending: then
+    the rest stands. The lookup thread is left to finish on its own: it holds no connection and no
+    lock, its own timeouts end it, and being a daemon thread it cannot delay a shutdown."""
     outcome: dict = {}
     finished = threading.Event()
     resolver, probe = dns_check.get_resolver(), tls_probe.get_probe()
 
+    def decided(observation: Observation) -> None:
+        outcome["decided"] = observation
+
     def run() -> None:
         try:
-            outcome["observation"] = _gather(slot, allow_forward, resolver, probe)
+            outcome["observation"] = _gather(slot, allow_forward, resolver, probe, decided)
         except Exception:  # noqa: BLE001 - a broken lookup is "unknown", never a verdict
             logger.exception("domain check lookup failed for {}", slot.id)
-            outcome["observation"] = Observation(timed_out=True)
         finally:
             finished.set()
 
     threading.Thread(target=run, name="domain-check", daemon=True).start()
     if not finished.wait(max(0.5, float(settings.SITE_DOMAIN_CHECK_BUDGET_S))):
         logger.warning("domain check for {} ran out of time", slot.id)
-        return Observation(timed_out=True)
-    return outcome.get("observation") or Observation(timed_out=True)
+    return outcome.get("observation") or outcome.get("decided") or Observation(timed_out=True)
 
 
 _in_flight: dict[UUID, int] = {}
@@ -539,6 +559,7 @@ class DomainService:
         if row.status in (DomainStatus.VERIFIED, DomainStatus.PENDING_TLS, DomainStatus.ACTIVE):
             routing = observation.routing or "unknown"
             report["routing"] = routing
+            report["secure"] = observation.secure or "unknown"
             report["cname"], report["addresses"] = observation.cname, observation.addresses
             if allow_forward and routing == "ok" and row.status == DomainStatus.VERIFIED:
                 row.status, row.tls_status = DomainStatus.PENDING_TLS, "pending"
