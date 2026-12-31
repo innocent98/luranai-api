@@ -3,7 +3,7 @@
   "note": "The account was moved to Lite (no custom domains) directly in the database.",
   "request": {
     "method": "POST",
-    "path": "/api/v1/sites/c2b317a8-b27e-41de-8b72-53f361f1fbdc/domains/ed6ec0fe-250b-474d-bdff-9784c7f306c1/check",
+    "path": "/api/v1/sites/30f70100-5008-455b-8213-a9a6cdbdc29a/domains/9d8a4c33-b612-4291-956d-b82b38d8524c/check",
     "headers": {
       "Authorization": "<jwt-placeholder>"
     }

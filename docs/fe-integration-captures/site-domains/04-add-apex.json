@@ -3,12 +3,12 @@
   "note": "A root domain gets different routing instructions (no CNAME).",
   "request": {
     "method": "POST",
-    "path": "/api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains",
+    "path": "/api/v1/sites/04a4ab0d-0b02-4bf3-b682-2af79a9d41ec/domains",
     "headers": {
       "Authorization": "<jwt-placeholder>"
     },
     "body": {
-      "hostname": "example-glow-salon.ng"
+      "hostname": "example-glow-salon.com"
     }
   },
   "response": {
@@ -19,9 +19,9 @@
     },
     "body": {
       "data": {
-        "id": "76571f9a-aa40-4723-ab4e-bbe760d59ef4",
-        "site_id": "e4990c08-d8fe-472b-ba13-3cea9cf42b28",
-        "hostname": "example-glow-salon.ng",
+        "id": "e599fb59-0a67-40de-ae33-ee919ea47591",
+        "site_id": "04a4ab0d-0b02-4bf3-b682-2af79a9d41ec",
+        "hostname": "example-glow-salon.com",
         "status": "pending_dns",
         "is_apex": true,
         "is_primary": false,
@@ -29,18 +29,24 @@
         "records": {
           "proof": {
             "type": "TXT",
-            "name": "_luran-verify.example-glow-salon.ng",
-            "value": "luran-site-verify=HN8EB7FmB5vQdxJNmOx7BCJzzhDl6YfB",
+            "name": "_luran-verify.example-glow-salon.com",
+            "value": "luran-site-verify=G4tnVfOJqMk7RWoGL6NR9pBtnpOFlnL5",
             "status": "not_checked"
           },
           "routing": {
             "type": "A or ALIAS",
-            "name": "example-glow-salon.ng",
+            "name": "example-glow-salon.com",
             "values": [
               "203.0.113.10"
             ],
             "alias_target": "cname.sites.example.test",
-            "note": "A root domain cannot use a CNAME. Point it at the addresses above with A/AAAA records, or use your DNS host's ALIAS/ANAME/CNAME-flattening record to cname.sites.example.test. Many people use www.example-glow-salon.ng as the main address instead.",
+            "note": "A root domain cannot use a CNAME. Point it at the addresses above with A/AAAA records, or use your DNS host's ALIAS/ANAME/CNAME-flattening record to cname.sites.example.test. Many people use www.example-glow-salon.com as the main address instead.",
+            "status": "not_checked"
+          },
+          "secure": {
+            "type": "CNAME",
+            "name": "secure.example-glow-salon.com",
+            "value": "cname.sites.example.test",
             "status": "not_checked"
           }
         },
@@ -54,15 +60,15 @@
           "detail": null
         },
         "failure": null,
-        "claim_expires_at": "2026-12-26T13:42:47.380391+00:00",
+        "claim_expires_at": "2027-01-07T12:07:11.527957+01:00",
         "proof_lost_at": null,
         "proof_grace_ends_at": null,
         "verified_at": null,
         "active_at": null,
         "last_checked_at": null,
         "check_count": 0,
-        "created_at": "2026-12-19T13:42:47.374499+00:00",
-        "updated_at": "2026-12-19T13:42:47.374499+00:00"
+        "created_at": "2026-12-31T12:07:11.524017+01:00",
+        "updated_at": "2026-12-31T12:07:11.524017+01:00"
       }
     }
   }

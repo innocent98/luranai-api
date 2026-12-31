@@ -3,7 +3,7 @@
   "note": "Immediately again: the cooldown answers 429 before any lookup.",
   "request": {
     "method": "POST",
-    "path": "/api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains/435de665-569f-487f-ae6e-7712d43f3ce1/check",
+    "path": "/api/v1/sites/04a4ab0d-0b02-4bf3-b682-2af79a9d41ec/domains/8bc1df10-f425-4579-aad9-c962624b1523/check",
     "headers": {
       "Authorization": "<jwt-placeholder>"
     }

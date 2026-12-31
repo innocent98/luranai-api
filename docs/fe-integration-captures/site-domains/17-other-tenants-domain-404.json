@@ -3,7 +3,7 @@
   "note": "",
   "request": {
     "method": "GET",
-    "path": "/api/v1/sites/c9706b1e-315f-4358-bb39-11fbd216c7fd/domains/435de665-569f-487f-ae6e-7712d43f3ce1",
+    "path": "/api/v1/sites/9c2c09d7-bec0-4e0d-8c02-8456a58e3683/domains/8bc1df10-f425-4579-aad9-c962624b1523",
     "headers": {
       "Authorization": "<jwt-placeholder>"
     }

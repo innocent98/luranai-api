@@ -1,0 +1,22 @@
+{
+  "scenario": "00a-certificates-empty",
+  "note": "No domain exists yet.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/internal/site-domains/certificates",
+    "headers": {
+      "X-Edge-Key": "<edge-key-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "hostnames": []
+    }
+  }
+}

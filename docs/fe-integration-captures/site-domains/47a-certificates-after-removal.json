@@ -1,0 +1,24 @@
+{
+  "scenario": "47a-certificates-after-removal",
+  "note": "The removed www name is gone; the apex stays.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/internal/site-domains/certificates",
+    "headers": {
+      "X-Edge-Key": "<edge-key-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "hostnames": [
+        "example-glow-salon.com"
+      ]
+    }
+  }
+}

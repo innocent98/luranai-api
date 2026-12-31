@@ -3,7 +3,7 @@
   "note": "Account status set to suspended directly in the database.",
   "request": {
     "method": "POST",
-    "path": "/api/v1/sites/4be72736-062f-4450-a826-f63f755ce06b/domains/8f8233bf-29a4-4f59-8f9d-480f08df6dd8/check",
+    "path": "/api/v1/sites/4770c6f8-f250-42da-b5f6-54fbfca23f5d/domains/9a026413-e380-42d0-a6da-de75bbeac380/check",
     "headers": {
       "Authorization": "<jwt-placeholder>"
     }

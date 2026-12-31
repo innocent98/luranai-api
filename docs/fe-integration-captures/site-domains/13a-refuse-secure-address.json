@@ -1,0 +1,25 @@
+{
+  "scenario": "13a-refuse-secure-address",
+  "note": "The secure. address is set up with the main one and cannot be claimed by itself.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sites/04a4ab0d-0b02-4bf3-b682-2af79a9d41ec/domains",
+    "headers": {
+      "Authorization": "<jwt-placeholder>"
+    },
+    "body": {
+      "hostname": "secure.example-glow-salon.com"
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "code": "domain_secure_reserved",
+      "message": "Add your main address (for example www.yourbusiness.com). The secure. address is set up with it."
+    }
+  }
+}

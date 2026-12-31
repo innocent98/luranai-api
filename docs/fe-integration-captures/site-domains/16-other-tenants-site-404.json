@@ -3,12 +3,12 @@
   "note": "",
   "request": {
     "method": "POST",
-    "path": "/api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains",
+    "path": "/api/v1/sites/04a4ab0d-0b02-4bf3-b682-2af79a9d41ec/domains",
     "headers": {
       "Authorization": "<jwt-placeholder>"
     },
     "body": {
-      "hostname": "www.example-rival.ng"
+      "hostname": "www.example-rival.com"
     }
   },
   "response": {

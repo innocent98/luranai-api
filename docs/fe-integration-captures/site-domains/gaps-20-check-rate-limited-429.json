@@ -3,7 +3,7 @@
   "note": "Check 61 within an hour (cooldown set to 0 here).",
   "request": {
     "method": "POST",
-    "path": "/api/v1/sites/68de9935-1c1f-43a2-8b28-ebf9e2e6a8ac/domains/6b0eee9d-9074-4528-b140-8db3462cc12b/check",
+    "path": "/api/v1/sites/5a11f261-38e7-4a67-a720-13eeaf2101b8/domains/f28b8c09-2aea-43bc-bd25-6b4cc44802c4/check",
     "headers": {
       "Authorization": "<jwt-placeholder>"
     }

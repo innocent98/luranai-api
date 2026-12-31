@@ -3,12 +3,12 @@
   "note": "",
   "request": {
     "method": "POST",
-    "path": "/api/v1/sites/a60d9c4f-f555-4e36-9f08-0371888bf240/domains",
+    "path": "/api/v1/sites/e56cf157-4cf3-45ce-9000-d008f1e2d402/domains",
     "headers": {
       "Authorization": "<jwt-placeholder>"
     },
     "body": {
-      "hostname": "d10.example-cap-shop.ng"
+      "hostname": "d10.example-cap-shop.com"
     }
   },
   "response": {

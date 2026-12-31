@@ -3,7 +3,7 @@
   "note": "The account was moved to Lite (no custom domains) directly in the database.",
   "request": {
     "method": "GET",
-    "path": "/api/v1/internal/site-domains/ask?domain=shop.example-glow-salon.ng",
+    "path": "/api/v1/internal/site-domains/ask?domain=shop.example-glow-salon.com",
     "headers": {
       "Authorization": "Bearer <edge-key-placeholder>"
     }

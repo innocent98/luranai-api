@@ -1,14 +1,21 @@
 # Site Builder: custom domains — frontend integration guide
 
 Every request and response below is copied from a REAL response captured against the running app
-(`scripts/capture_site_domains.py`, files in `docs/fe-integration-captures/site-domains/`, 59 captures).
-The 34 `gaps-*.json` files in the same folder (failed states, plan and account gates, limits) come from
+(`scripts/capture_site_domains.py`, files in `docs/fe-integration-captures/site-domains/`, 69 captures).
+The 37 `gaps-*.json` files in the same folder (failed states, plan and account gates, limits) come from
 `tests/site_builder/capture_guide_gaps_b_domains.py`: the same app through its test client (real routing, auth,
 Postgres and Redis limiters; fake DNS and TLS probe; timers forced by setting a date back in the database).
 The first script empties the folder, so run the second one after it. The
-captured hostnames are obviously fake (`*.example-glow-salon.ng`, `*.example.test`); IDs, tokens and timestamps are
+captured hostnames are obviously fake (`*.example-glow-salon.com`, `*.example.test`; no real DNS is queried); IDs, tokens and timestamps are
 from throwaway local data and change on every run. Where something could not be exercised live it is marked
 **NOT LIVE** and says where the shape came from. See the verification table at the end.
+
+**State of the feature (2026-12-31):** built, not yet installed on the server or tried on staging. The part that
+gets certificates lives in `luran-sites` (`deploy/cert-sync.sh`).
+
+**Changed for "own web address" stage 1:** every domain object has a third DNS record, `records.secure`; a new
+422 `domain_secure_reserved`; a new internal certificate list (section 8, the FE never calls it); and an address
+that leaves that list loses HTTPS (section 5, item 9).
 
 ## 1. What this is
 
@@ -16,8 +23,9 @@ A site owner on Professional or higher can put their published website on their 
 (`www.theirshop.com`) instead of `their-shop.<sites domain>`. Connecting an address is a **claim** that moves
 through a small state machine while the owner edits DNS at their registrar:
 
-1. The owner types the address. We hand back two DNS records to create: a **TXT proof** record (proves they own
-   the name) and a **routing** record (a CNAME to us, or A/ALIAS for a root domain).
+1. The owner types the address. We hand back three DNS records to create: a **TXT proof** record (proves they own
+   the name), a **routing** record (a CNAME to us, or A/ALIAS for a root domain) and a **secure** record (a CNAME
+   for `secure.<their domain>`, which nothing serves yet: see section 5, item 2).
 2. We look the records up (on a timer, and when the owner presses "Check now").
 3. When both are right and the certificate is issued, the address goes **active** and the website is served on it.
 
@@ -27,7 +35,7 @@ The backend never serves anything for an address that has not proven ownership.
 |---|---|---|
 | Dashboard (FE) | `/api/v1/sites/{siteId}/domains...` | the owner's JWT. **Reads: any signed-in user of the tenant. Writes (add, check, make primary, remove): tenant admin** |
 | Renderer (server) | existing `GET /api/v1/public/sites/by-host` | `X-Renderer-Key`; **no renderer change was needed** (section 7) |
-| Edge / TLS server | `GET /api/v1/internal/site-domains/ask` | an edge key; **never the FE** (section 8) |
+| Edge / TLS server | `GET /api/v1/internal/site-domains/certificates` and `/ask` | an edge key; **never the FE** (section 8) |
 
 The tenant API answers `{ "data": ... }`. Its errors are flat `{ "code", "message", ... }`. Two exceptions you will
 meet: an unauthenticated call is `{ "detail": "Could not validate credentials" }` and a malformed body is FastAPI's
@@ -45,6 +53,7 @@ Every endpoint that returns a domain returns the same shape. Fields the FE shoul
 | `is_primary` | the address visitors are sent to; the platform address redirects to it |
 | `records.proof` | `{type, name, value, status}`: the TXT record to create. `status`: `not_checked`, `found`, `missing`, `unknown` |
 | `records.routing` | what to point the name at. **Nesting trap:** a normal subdomain has `value` (a CNAME target); a root domain has `values` (an array of IPs) **and** `alias_target` instead, and a `note` explaining it. `status`: `not_checked`, `ok`, `missing`, `unknown` |
+| `records.secure` | `{type, name, value, status}`, always a `CNAME`, for root domains too (the name is `secure.<domain>`: beside `www`, under any other name, so `example.com` and `www.example.com` get the **same** record). `status`: `not_checked`, `ok`, `missing`, `unknown`. **It never changes `status` or `next_step`.** No `note` and no `values` here |
 | `seen` | what our lookup actually saw: `proof_values`, `cname`, `addresses` (arrays). Show it in a "what we found" panel so the owner can spot a typo |
 | `tls` | `{status: none/pending/active, detail}`; `detail` is a short machine string (`not_configured`, `certificate_served`) or `null` |
 | `failure` | `null`, or `{code, message}` **only while `status` is `failed`** |
@@ -52,7 +61,7 @@ Every endpoint that returns a domain returns the same shape. Fields the FE shoul
 | `proof_lost_at`, `proof_grace_ends_at` | set when a proven domain's TXT record has gone missing (section 5) |
 | `verified_at`, `active_at`, `last_checked_at`, `check_count` | timestamps (ISO-8601, UTC) and a counter |
 
-`records.proof.status` and `records.routing.status` are **null-safe strings, never booleans**: do not treat "not
+`records.proof.status`, `records.routing.status` and `records.secure.status` are **null-safe strings, never booleans**: do not treat "not
 `found`" as "wrong". `unknown` means our DNS lookup itself failed (an outage); nothing changes status on `unknown`.
 
 ## 3. Endpoints
@@ -71,7 +80,7 @@ Every endpoint that returns a domain returns the same shape. Fields the FE shoul
 *Capture `01-list-empty.json`.*
 
 ```
-GET /api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains
+GET /api/v1/sites/04a4ab0d-0b02-4bf3-b682-2af79a9d41ec/domains
 Authorization: <jwt-placeholder>
 
 HTTP 200
@@ -84,7 +93,7 @@ content-type: application/json
 *Capture `02-unauthenticated.json`.*
 
 ```
-GET /api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains
+GET /api/v1/sites/04a4ab0d-0b02-4bf3-b682-2af79a9d41ec/domains
 
 HTTP 401
 content-type: application/json
@@ -100,20 +109,20 @@ The owner types the address. Case and a trailing dot are ignored (`WWW.Example.C
 *Capture `03-add-www.json`. An owner adds the address they want. Nothing is looked up and nothing is served yet.*
 
 ```
-POST /api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains
+POST /api/v1/sites/04a4ab0d-0b02-4bf3-b682-2af79a9d41ec/domains
 Authorization: <jwt-placeholder>
 
 {
-  "hostname": "www.example-glow-salon.ng"
+  "hostname": "www.example-glow-salon.com"
 }
 
 HTTP 201
 content-type: application/json
 {
   "data": {
-    "id": "435de665-569f-487f-ae6e-7712d43f3ce1",
-    "site_id": "e4990c08-d8fe-472b-ba13-3cea9cf42b28",
-    "hostname": "www.example-glow-salon.ng",
+    "id": "8bc1df10-f425-4579-aad9-c962624b1523",
+    "site_id": "04a4ab0d-0b02-4bf3-b682-2af79a9d41ec",
+    "hostname": "www.example-glow-salon.com",
     "status": "pending_dns",
     "is_apex": false,
     "is_primary": false,
@@ -121,15 +130,21 @@ content-type: application/json
     "records": {
       "proof": {
         "type": "TXT",
-        "name": "_luran-verify.www.example-glow-salon.ng",
-        "value": "luran-site-verify=cxVoBDsG4Hc_rV0mHLOLOS20V7fEs5zZ",
+        "name": "_luran-verify.www.example-glow-salon.com",
+        "value": "luran-site-verify=jQ3Hy0AZ92rwbpFTP0ij0Uu_Vn6u8K8G",
         "status": "not_checked"
       },
       "routing": {
         "type": "CNAME",
-        "name": "www.example-glow-salon.ng",
+        "name": "www.example-glow-salon.com",
         "value": "cname.sites.example.test",
         "note": null,
+        "status": "not_checked"
+      },
+      "secure": {
+        "type": "CNAME",
+        "name": "secure.example-glow-salon.com",
+        "value": "cname.sites.example.test",
         "status": "not_checked"
       }
     },
@@ -143,15 +158,15 @@ content-type: application/json
       "detail": null
     },
     "failure": null,
-    "claim_expires_at": "2026-12-26T13:42:47.361374+00:00",
+    "claim_expires_at": "2027-01-07T12:07:11.509485+01:00",
     "proof_lost_at": null,
     "proof_grace_ends_at": null,
     "verified_at": null,
     "active_at": null,
     "last_checked_at": null,
     "check_count": 0,
-    "created_at": "2026-12-19T13:42:47.215205+00:00",
-    "updated_at": "2026-12-19T13:42:47.215205+00:00"
+    "created_at": "2026-12-31T12:07:11.471856+01:00",
+    "updated_at": "2026-12-31T12:07:11.471856+01:00"
   }
 }
 ```
@@ -162,20 +177,20 @@ and the plain-language `note` to show:
 *Capture `04-add-apex.json`. A root domain gets different routing instructions (no CNAME).*
 
 ```
-POST /api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains
+POST /api/v1/sites/04a4ab0d-0b02-4bf3-b682-2af79a9d41ec/domains
 Authorization: <jwt-placeholder>
 
 {
-  "hostname": "example-glow-salon.ng"
+  "hostname": "example-glow-salon.com"
 }
 
 HTTP 201
 content-type: application/json
 {
   "data": {
-    "id": "76571f9a-aa40-4723-ab4e-bbe760d59ef4",
-    "site_id": "e4990c08-d8fe-472b-ba13-3cea9cf42b28",
-    "hostname": "example-glow-salon.ng",
+    "id": "e599fb59-0a67-40de-ae33-ee919ea47591",
+    "site_id": "04a4ab0d-0b02-4bf3-b682-2af79a9d41ec",
+    "hostname": "example-glow-salon.com",
     "status": "pending_dns",
     "is_apex": true,
     "is_primary": false,
@@ -183,18 +198,24 @@ content-type: application/json
     "records": {
       "proof": {
         "type": "TXT",
-        "name": "_luran-verify.example-glow-salon.ng",
-        "value": "luran-site-verify=HN8EB7FmB5vQdxJNmOx7BCJzzhDl6YfB",
+        "name": "_luran-verify.example-glow-salon.com",
+        "value": "luran-site-verify=G4tnVfOJqMk7RWoGL6NR9pBtnpOFlnL5",
         "status": "not_checked"
       },
       "routing": {
         "type": "A or ALIAS",
-        "name": "example-glow-salon.ng",
+        "name": "example-glow-salon.com",
         "values": [
           "203.0.113.10"
         ],
         "alias_target": "cname.sites.example.test",
-        "note": "A root domain cannot use a CNAME. Point it at the addresses above with A/AAAA records, or use your DNS host's ALIAS/ANAME/CNAME-flattening record to cname.sites.example.test. Many people use www.example-glow-salon.ng as the main address instead.",
+        "note": "A root domain cannot use a CNAME. Point it at the addresses above with A/AAAA records, or use your DNS host's ALIAS/ANAME/CNAME-flattening record to cname.sites.example.test. Many people use www.example-glow-salon.com as the main address instead.",
+        "status": "not_checked"
+      },
+      "secure": {
+        "type": "CNAME",
+        "name": "secure.example-glow-salon.com",
+        "value": "cname.sites.example.test",
         "status": "not_checked"
       }
     },
@@ -208,29 +229,32 @@ content-type: application/json
       "detail": null
     },
     "failure": null,
-    "claim_expires_at": "2026-12-26T13:42:47.380391+00:00",
+    "claim_expires_at": "2027-01-07T12:07:11.527957+01:00",
     "proof_lost_at": null,
     "proof_grace_ends_at": null,
     "verified_at": null,
     "active_at": null,
     "last_checked_at": null,
     "check_count": 0,
-    "created_at": "2026-12-19T13:42:47.374499+00:00",
-    "updated_at": "2026-12-19T13:42:47.374499+00:00"
+    "created_at": "2026-12-31T12:07:11.524017+01:00",
+    "updated_at": "2026-12-31T12:07:11.524017+01:00"
   }
 }
 ```
+
+Both answers carry the same `records.secure` (`secure.example-glow-salon.com`). The `secure.` address itself is
+not something the owner adds; it is refused (422 `domain_secure_reserved`, capture `13a`, section 6.2).
 
 Adding the same name again (same tenant):
 
 *Capture `05-add-duplicate.json`. Same name again (case and trailing dot ignored).*
 
 ```
-POST /api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains
+POST /api/v1/sites/04a4ab0d-0b02-4bf3-b682-2af79a9d41ec/domains
 Authorization: <jwt-placeholder>
 
 {
-  "hostname": "WWW.EXAMPLE-GLOW-SALON.NG."
+  "hostname": "WWW.EXAMPLE-GLOW-SALON.COM."
 }
 
 HTTP 409
@@ -250,16 +274,16 @@ instant. Before any record exists:
 *Capture `19-check-before-any-dns.json`. Nothing published yet: still pending, and what was seen is shown.*
 
 ```
-POST /api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains/435de665-569f-487f-ae6e-7712d43f3ce1/check
+POST /api/v1/sites/04a4ab0d-0b02-4bf3-b682-2af79a9d41ec/domains/8bc1df10-f425-4579-aad9-c962624b1523/check
 Authorization: <jwt-placeholder>
 
 HTTP 200
 content-type: application/json
 {
   "data": {
-    "id": "435de665-569f-487f-ae6e-7712d43f3ce1",
-    "site_id": "e4990c08-d8fe-472b-ba13-3cea9cf42b28",
-    "hostname": "www.example-glow-salon.ng",
+    "id": "8bc1df10-f425-4579-aad9-c962624b1523",
+    "site_id": "04a4ab0d-0b02-4bf3-b682-2af79a9d41ec",
+    "hostname": "www.example-glow-salon.com",
     "status": "pending_dns",
     "is_apex": false,
     "is_primary": false,
@@ -267,15 +291,21 @@ content-type: application/json
     "records": {
       "proof": {
         "type": "TXT",
-        "name": "_luran-verify.www.example-glow-salon.ng",
-        "value": "luran-site-verify=cxVoBDsG4Hc_rV0mHLOLOS20V7fEs5zZ",
+        "name": "_luran-verify.www.example-glow-salon.com",
+        "value": "luran-site-verify=jQ3Hy0AZ92rwbpFTP0ij0Uu_Vn6u8K8G",
         "status": "missing"
       },
       "routing": {
         "type": "CNAME",
-        "name": "www.example-glow-salon.ng",
+        "name": "www.example-glow-salon.com",
         "value": "cname.sites.example.test",
         "note": null,
+        "status": "not_checked"
+      },
+      "secure": {
+        "type": "CNAME",
+        "name": "secure.example-glow-salon.com",
+        "value": "cname.sites.example.test",
         "status": "not_checked"
       }
     },
@@ -289,15 +319,15 @@ content-type: application/json
       "detail": null
     },
     "failure": null,
-    "claim_expires_at": "2026-12-26T13:42:47.361374+00:00",
+    "claim_expires_at": "2027-01-07T12:07:11.509485+01:00",
     "proof_lost_at": null,
     "proof_grace_ends_at": null,
     "verified_at": null,
     "active_at": null,
-    "last_checked_at": "2026-12-19T13:42:50.799383+00:00",
+    "last_checked_at": "2026-12-31T12:07:14.887013+01:00",
     "check_count": 1,
-    "created_at": "2026-12-19T13:42:47.215205+00:00",
-    "updated_at": "2026-12-19T13:42:50.788954+00:00"
+    "created_at": "2026-12-31T12:07:11.471856+01:00",
+    "updated_at": "2026-12-31T12:07:14.892553+01:00"
   }
 }
 ```
@@ -309,7 +339,7 @@ passed:
 *Capture `20-check-too-soon.json`. Immediately again: the cooldown answers 429 before any lookup.*
 
 ```
-POST /api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains/435de665-569f-487f-ae6e-7712d43f3ce1/check
+POST /api/v1/sites/04a4ab0d-0b02-4bf3-b682-2af79a9d41ec/domains/8bc1df10-f425-4579-aad9-c962624b1523/check
 Authorization: <jwt-placeholder>
 
 HTTP 429
@@ -328,16 +358,16 @@ The owner has added the TXT record. We found it and the status moves to `verifie
 *Capture `21-check-proof-found-no-routing.json`. The owner added the TXT record (written to the fake zone).*
 
 ```
-POST /api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains/435de665-569f-487f-ae6e-7712d43f3ce1/check
+POST /api/v1/sites/04a4ab0d-0b02-4bf3-b682-2af79a9d41ec/domains/8bc1df10-f425-4579-aad9-c962624b1523/check
 Authorization: <jwt-placeholder>
 
 HTTP 200
 content-type: application/json
 {
   "data": {
-    "id": "435de665-569f-487f-ae6e-7712d43f3ce1",
-    "site_id": "e4990c08-d8fe-472b-ba13-3cea9cf42b28",
-    "hostname": "www.example-glow-salon.ng",
+    "id": "8bc1df10-f425-4579-aad9-c962624b1523",
+    "site_id": "04a4ab0d-0b02-4bf3-b682-2af79a9d41ec",
+    "hostname": "www.example-glow-salon.com",
     "status": "verified",
     "is_apex": false,
     "is_primary": false,
@@ -345,21 +375,27 @@ content-type: application/json
     "records": {
       "proof": {
         "type": "TXT",
-        "name": "_luran-verify.www.example-glow-salon.ng",
-        "value": "luran-site-verify=cxVoBDsG4Hc_rV0mHLOLOS20V7fEs5zZ",
+        "name": "_luran-verify.www.example-glow-salon.com",
+        "value": "luran-site-verify=jQ3Hy0AZ92rwbpFTP0ij0Uu_Vn6u8K8G",
         "status": "found"
       },
       "routing": {
         "type": "CNAME",
-        "name": "www.example-glow-salon.ng",
+        "name": "www.example-glow-salon.com",
         "value": "cname.sites.example.test",
         "note": null,
+        "status": "missing"
+      },
+      "secure": {
+        "type": "CNAME",
+        "name": "secure.example-glow-salon.com",
+        "value": "cname.sites.example.test",
         "status": "missing"
       }
     },
     "seen": {
       "proof_values": [
-        "luran-site-verify=cxVoBDsG4Hc_rV0mHLOLOS20V7fEs5zZ"
+        "luran-site-verify=jQ3Hy0AZ92rwbpFTP0ij0Uu_Vn6u8K8G"
       ],
       "cname": [],
       "addresses": []
@@ -372,12 +408,12 @@ content-type: application/json
     "claim_expires_at": null,
     "proof_lost_at": null,
     "proof_grace_ends_at": null,
-    "verified_at": "2026-12-19T13:42:54.073707+00:00",
+    "verified_at": "2026-12-31T12:07:18.126781+01:00",
     "active_at": null,
-    "last_checked_at": "2026-12-19T13:42:54.073707+00:00",
+    "last_checked_at": "2026-12-31T12:07:18.126781+01:00",
     "check_count": 2,
-    "created_at": "2026-12-19T13:42:47.215205+00:00",
-    "updated_at": "2026-12-19T13:42:54.066275+00:00"
+    "created_at": "2026-12-31T12:07:11.471856+01:00",
+    "updated_at": "2026-12-31T12:07:18.129019+01:00"
   }
 }
 ```
@@ -389,16 +425,16 @@ result:
 *Capture `24-check-routed-waiting-for-certificate.json`. The CNAME is in place; no certificate yet (the probe is not satisfied).*
 
 ```
-POST /api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains/435de665-569f-487f-ae6e-7712d43f3ce1/check
+POST /api/v1/sites/04a4ab0d-0b02-4bf3-b682-2af79a9d41ec/domains/8bc1df10-f425-4579-aad9-c962624b1523/check
 Authorization: <jwt-placeholder>
 
 HTTP 200
 content-type: application/json
 {
   "data": {
-    "id": "435de665-569f-487f-ae6e-7712d43f3ce1",
-    "site_id": "e4990c08-d8fe-472b-ba13-3cea9cf42b28",
-    "hostname": "www.example-glow-salon.ng",
+    "id": "8bc1df10-f425-4579-aad9-c962624b1523",
+    "site_id": "04a4ab0d-0b02-4bf3-b682-2af79a9d41ec",
+    "hostname": "www.example-glow-salon.com",
     "status": "pending_tls",
     "is_apex": false,
     "is_primary": false,
@@ -406,21 +442,27 @@ content-type: application/json
     "records": {
       "proof": {
         "type": "TXT",
-        "name": "_luran-verify.www.example-glow-salon.ng",
-        "value": "luran-site-verify=cxVoBDsG4Hc_rV0mHLOLOS20V7fEs5zZ",
+        "name": "_luran-verify.www.example-glow-salon.com",
+        "value": "luran-site-verify=jQ3Hy0AZ92rwbpFTP0ij0Uu_Vn6u8K8G",
         "status": "found"
       },
       "routing": {
         "type": "CNAME",
-        "name": "www.example-glow-salon.ng",
+        "name": "www.example-glow-salon.com",
         "value": "cname.sites.example.test",
         "note": null,
         "status": "ok"
+      },
+      "secure": {
+        "type": "CNAME",
+        "name": "secure.example-glow-salon.com",
+        "value": "cname.sites.example.test",
+        "status": "missing"
       }
     },
     "seen": {
       "proof_values": [
-        "luran-site-verify=cxVoBDsG4Hc_rV0mHLOLOS20V7fEs5zZ"
+        "luran-site-verify=jQ3Hy0AZ92rwbpFTP0ij0Uu_Vn6u8K8G"
       ],
       "cname": [
         "cname.sites.example.test"
@@ -435,12 +477,12 @@ content-type: application/json
     "claim_expires_at": null,
     "proof_lost_at": null,
     "proof_grace_ends_at": null,
-    "verified_at": "2026-12-19T13:42:54.073707+00:00",
+    "verified_at": "2026-12-31T12:07:18.126781+01:00",
     "active_at": null,
-    "last_checked_at": "2026-12-19T13:42:57.361103+00:00",
+    "last_checked_at": "2026-12-31T12:07:21.364391+01:00",
     "check_count": 3,
-    "created_at": "2026-12-19T13:42:47.215205+00:00",
-    "updated_at": "2026-12-19T13:42:57.353227+00:00"
+    "created_at": "2026-12-31T12:07:11.471856+01:00",
+    "updated_at": "2026-12-31T12:07:21.366753+01:00"
   }
 }
 ```
@@ -450,16 +492,16 @@ Certificate served: the domain is **active**, and being the site's first domain 
 *Capture `30-check-active.json`. The certificate is served (stood in for by the fake probe): the domain is live and is the main address.*
 
 ```
-POST /api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains/435de665-569f-487f-ae6e-7712d43f3ce1/check
+POST /api/v1/sites/04a4ab0d-0b02-4bf3-b682-2af79a9d41ec/domains/8bc1df10-f425-4579-aad9-c962624b1523/check
 Authorization: <jwt-placeholder>
 
 HTTP 200
 content-type: application/json
 {
   "data": {
-    "id": "435de665-569f-487f-ae6e-7712d43f3ce1",
-    "site_id": "e4990c08-d8fe-472b-ba13-3cea9cf42b28",
-    "hostname": "www.example-glow-salon.ng",
+    "id": "8bc1df10-f425-4579-aad9-c962624b1523",
+    "site_id": "04a4ab0d-0b02-4bf3-b682-2af79a9d41ec",
+    "hostname": "www.example-glow-salon.com",
     "status": "active",
     "is_apex": false,
     "is_primary": true,
@@ -467,21 +509,27 @@ content-type: application/json
     "records": {
       "proof": {
         "type": "TXT",
-        "name": "_luran-verify.www.example-glow-salon.ng",
-        "value": "luran-site-verify=cxVoBDsG4Hc_rV0mHLOLOS20V7fEs5zZ",
+        "name": "_luran-verify.www.example-glow-salon.com",
+        "value": "luran-site-verify=jQ3Hy0AZ92rwbpFTP0ij0Uu_Vn6u8K8G",
         "status": "found"
       },
       "routing": {
         "type": "CNAME",
-        "name": "www.example-glow-salon.ng",
+        "name": "www.example-glow-salon.com",
         "value": "cname.sites.example.test",
         "note": null,
         "status": "ok"
+      },
+      "secure": {
+        "type": "CNAME",
+        "name": "secure.example-glow-salon.com",
+        "value": "cname.sites.example.test",
+        "status": "missing"
       }
     },
     "seen": {
       "proof_values": [
-        "luran-site-verify=cxVoBDsG4Hc_rV0mHLOLOS20V7fEs5zZ"
+        "luran-site-verify=jQ3Hy0AZ92rwbpFTP0ij0Uu_Vn6u8K8G"
       ],
       "cname": [
         "cname.sites.example.test"
@@ -496,29 +544,32 @@ content-type: application/json
     "claim_expires_at": null,
     "proof_lost_at": null,
     "proof_grace_ends_at": null,
-    "verified_at": "2026-12-19T13:42:54.073707+00:00",
-    "active_at": "2026-12-19T13:43:00.653658+00:00",
-    "last_checked_at": "2026-12-19T13:43:00.653658+00:00",
+    "verified_at": "2026-12-31T12:07:18.126781+01:00",
+    "active_at": "2026-12-31T12:07:24.624174+01:00",
+    "last_checked_at": "2026-12-31T12:07:24.624174+01:00",
     "check_count": 4,
-    "created_at": "2026-12-19T13:42:47.215205+00:00",
-    "updated_at": "2026-12-19T13:43:00.645239+00:00"
+    "created_at": "2026-12-31T12:07:11.471856+01:00",
+    "updated_at": "2026-12-31T12:07:24.628193+01:00"
   }
 }
 ```
 
-*Capture `34-get-domain.json`.*
+In the captures so far `records.secure.status` is `missing` while the domain is already `active`: it holds nothing
+back. Once the owner publishes the `secure.` CNAME, the next check says `ok`:
+
+*Capture `34a-check-secure-record-published.json`. The owner added the `secure.` CNAME too (written to the fake zone).*
 
 ```
-GET /api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains/435de665-569f-487f-ae6e-7712d43f3ce1
+POST /api/v1/sites/04a4ab0d-0b02-4bf3-b682-2af79a9d41ec/domains/8bc1df10-f425-4579-aad9-c962624b1523/check
 Authorization: <jwt-placeholder>
 
 HTTP 200
 content-type: application/json
 {
   "data": {
-    "id": "435de665-569f-487f-ae6e-7712d43f3ce1",
-    "site_id": "e4990c08-d8fe-472b-ba13-3cea9cf42b28",
-    "hostname": "www.example-glow-salon.ng",
+    "id": "8bc1df10-f425-4579-aad9-c962624b1523",
+    "site_id": "04a4ab0d-0b02-4bf3-b682-2af79a9d41ec",
+    "hostname": "www.example-glow-salon.com",
     "status": "active",
     "is_apex": false,
     "is_primary": true,
@@ -526,21 +577,27 @@ content-type: application/json
     "records": {
       "proof": {
         "type": "TXT",
-        "name": "_luran-verify.www.example-glow-salon.ng",
-        "value": "luran-site-verify=cxVoBDsG4Hc_rV0mHLOLOS20V7fEs5zZ",
+        "name": "_luran-verify.www.example-glow-salon.com",
+        "value": "luran-site-verify=jQ3Hy0AZ92rwbpFTP0ij0Uu_Vn6u8K8G",
         "status": "found"
       },
       "routing": {
         "type": "CNAME",
-        "name": "www.example-glow-salon.ng",
+        "name": "www.example-glow-salon.com",
         "value": "cname.sites.example.test",
         "note": null,
+        "status": "ok"
+      },
+      "secure": {
+        "type": "CNAME",
+        "name": "secure.example-glow-salon.com",
+        "value": "cname.sites.example.test",
         "status": "ok"
       }
     },
     "seen": {
       "proof_values": [
-        "luran-site-verify=cxVoBDsG4Hc_rV0mHLOLOS20V7fEs5zZ"
+        "luran-site-verify=jQ3Hy0AZ92rwbpFTP0ij0Uu_Vn6u8K8G"
       ],
       "cname": [
         "cname.sites.example.test"
@@ -555,12 +612,81 @@ content-type: application/json
     "claim_expires_at": null,
     "proof_lost_at": null,
     "proof_grace_ends_at": null,
-    "verified_at": "2026-12-19T13:42:54.073707+00:00",
-    "active_at": "2026-12-19T13:43:00.653658+00:00",
-    "last_checked_at": "2026-12-19T13:43:00.653658+00:00",
+    "verified_at": "2026-12-31T12:07:18.126781+01:00",
+    "active_at": "2026-12-31T12:07:24.624174+01:00",
+    "last_checked_at": "2026-12-31T12:07:27.904820+01:00",
+    "check_count": 5,
+    "created_at": "2026-12-31T12:07:11.471856+01:00",
+    "updated_at": "2026-12-31T12:07:27.907169+01:00"
+  }
+}
+```
+
+The `secure.` record is only looked at when the routing record is (`verified`, `pending_tls`, `active`); before
+that it is `not_checked`. A DNS outage makes it `unknown` (capture `40`, section 6.4). **NOT LIVE** (tests only): if
+the `secure.` lookup alone overruns the check's time budget, `secure` is `unknown` and the rest of the check stands.
+
+*Capture `34-get-domain.json`.*
+
+```
+GET /api/v1/sites/04a4ab0d-0b02-4bf3-b682-2af79a9d41ec/domains/8bc1df10-f425-4579-aad9-c962624b1523
+Authorization: <jwt-placeholder>
+
+HTTP 200
+content-type: application/json
+{
+  "data": {
+    "id": "8bc1df10-f425-4579-aad9-c962624b1523",
+    "site_id": "04a4ab0d-0b02-4bf3-b682-2af79a9d41ec",
+    "hostname": "www.example-glow-salon.com",
+    "status": "active",
+    "is_apex": false,
+    "is_primary": true,
+    "next_step": "none",
+    "records": {
+      "proof": {
+        "type": "TXT",
+        "name": "_luran-verify.www.example-glow-salon.com",
+        "value": "luran-site-verify=jQ3Hy0AZ92rwbpFTP0ij0Uu_Vn6u8K8G",
+        "status": "found"
+      },
+      "routing": {
+        "type": "CNAME",
+        "name": "www.example-glow-salon.com",
+        "value": "cname.sites.example.test",
+        "note": null,
+        "status": "ok"
+      },
+      "secure": {
+        "type": "CNAME",
+        "name": "secure.example-glow-salon.com",
+        "value": "cname.sites.example.test",
+        "status": "missing"
+      }
+    },
+    "seen": {
+      "proof_values": [
+        "luran-site-verify=jQ3Hy0AZ92rwbpFTP0ij0Uu_Vn6u8K8G"
+      ],
+      "cname": [
+        "cname.sites.example.test"
+      ],
+      "addresses": []
+    },
+    "tls": {
+      "status": "active",
+      "detail": "certificate_served"
+    },
+    "failure": null,
+    "claim_expires_at": null,
+    "proof_lost_at": null,
+    "proof_grace_ends_at": null,
+    "verified_at": "2026-12-31T12:07:18.126781+01:00",
+    "active_at": "2026-12-31T12:07:24.624174+01:00",
+    "last_checked_at": "2026-12-31T12:07:24.624174+01:00",
     "check_count": 4,
-    "created_at": "2026-12-19T13:42:47.215205+00:00",
-    "updated_at": "2026-12-19T13:43:00.645239+00:00"
+    "created_at": "2026-12-31T12:07:11.471856+01:00",
+    "updated_at": "2026-12-31T12:07:24.628193+01:00"
   }
 }
 ```
@@ -571,16 +697,16 @@ A root domain whose records are already in place goes straight from `pending_dns
 *Capture `35-apex-check-straight-to-active.json`. Every step that can run does: proof, address records and certificate in one check.*
 
 ```
-POST /api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains/76571f9a-aa40-4723-ab4e-bbe760d59ef4/check
+POST /api/v1/sites/04a4ab0d-0b02-4bf3-b682-2af79a9d41ec/domains/e599fb59-0a67-40de-ae33-ee919ea47591/check
 Authorization: <jwt-placeholder>
 
 HTTP 200
 content-type: application/json
 {
   "data": {
-    "id": "76571f9a-aa40-4723-ab4e-bbe760d59ef4",
-    "site_id": "e4990c08-d8fe-472b-ba13-3cea9cf42b28",
-    "hostname": "example-glow-salon.ng",
+    "id": "e599fb59-0a67-40de-ae33-ee919ea47591",
+    "site_id": "04a4ab0d-0b02-4bf3-b682-2af79a9d41ec",
+    "hostname": "example-glow-salon.com",
     "status": "active",
     "is_apex": true,
     "is_primary": false,
@@ -588,24 +714,30 @@ content-type: application/json
     "records": {
       "proof": {
         "type": "TXT",
-        "name": "_luran-verify.example-glow-salon.ng",
-        "value": "luran-site-verify=HN8EB7FmB5vQdxJNmOx7BCJzzhDl6YfB",
+        "name": "_luran-verify.example-glow-salon.com",
+        "value": "luran-site-verify=G4tnVfOJqMk7RWoGL6NR9pBtnpOFlnL5",
         "status": "found"
       },
       "routing": {
         "type": "A or ALIAS",
-        "name": "example-glow-salon.ng",
+        "name": "example-glow-salon.com",
         "values": [
           "203.0.113.10"
         ],
         "alias_target": "cname.sites.example.test",
-        "note": "A root domain cannot use a CNAME. Point it at the addresses above with A/AAAA records, or use your DNS host's ALIAS/ANAME/CNAME-flattening record to cname.sites.example.test. Many people use www.example-glow-salon.ng as the main address instead.",
+        "note": "A root domain cannot use a CNAME. Point it at the addresses above with A/AAAA records, or use your DNS host's ALIAS/ANAME/CNAME-flattening record to cname.sites.example.test. Many people use www.example-glow-salon.com as the main address instead.",
+        "status": "ok"
+      },
+      "secure": {
+        "type": "CNAME",
+        "name": "secure.example-glow-salon.com",
+        "value": "cname.sites.example.test",
         "status": "ok"
       }
     },
     "seen": {
       "proof_values": [
-        "luran-site-verify=HN8EB7FmB5vQdxJNmOx7BCJzzhDl6YfB"
+        "luran-site-verify=G4tnVfOJqMk7RWoGL6NR9pBtnpOFlnL5"
       ],
       "cname": [],
       "addresses": [
@@ -620,12 +752,12 @@ content-type: application/json
     "claim_expires_at": null,
     "proof_lost_at": null,
     "proof_grace_ends_at": null,
-    "verified_at": "2026-12-19T13:43:04.067082+00:00",
-    "active_at": "2026-12-19T13:43:04.067082+00:00",
-    "last_checked_at": "2026-12-19T13:43:04.067082+00:00",
+    "verified_at": "2026-12-31T12:07:31.135430+01:00",
+    "active_at": "2026-12-31T12:07:31.135430+01:00",
+    "last_checked_at": "2026-12-31T12:07:31.135430+01:00",
     "check_count": 1,
-    "created_at": "2026-12-19T13:42:47.374499+00:00",
-    "updated_at": "2026-12-19T13:43:04.058490+00:00"
+    "created_at": "2026-12-31T12:07:11.524017+01:00",
+    "updated_at": "2026-12-31T12:07:31.139717+01:00"
   }
 }
 ```
@@ -638,16 +770,16 @@ then redirect to it.
 *Capture `36-make-apex-primary.json`.*
 
 ```
-POST /api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains/76571f9a-aa40-4723-ab4e-bbe760d59ef4/primary
+POST /api/v1/sites/04a4ab0d-0b02-4bf3-b682-2af79a9d41ec/domains/e599fb59-0a67-40de-ae33-ee919ea47591/primary
 Authorization: <jwt-placeholder>
 
 HTTP 200
 content-type: application/json
 {
   "data": {
-    "id": "76571f9a-aa40-4723-ab4e-bbe760d59ef4",
-    "site_id": "e4990c08-d8fe-472b-ba13-3cea9cf42b28",
-    "hostname": "example-glow-salon.ng",
+    "id": "e599fb59-0a67-40de-ae33-ee919ea47591",
+    "site_id": "04a4ab0d-0b02-4bf3-b682-2af79a9d41ec",
+    "hostname": "example-glow-salon.com",
     "status": "active",
     "is_apex": true,
     "is_primary": true,
@@ -655,24 +787,30 @@ content-type: application/json
     "records": {
       "proof": {
         "type": "TXT",
-        "name": "_luran-verify.example-glow-salon.ng",
-        "value": "luran-site-verify=HN8EB7FmB5vQdxJNmOx7BCJzzhDl6YfB",
+        "name": "_luran-verify.example-glow-salon.com",
+        "value": "luran-site-verify=G4tnVfOJqMk7RWoGL6NR9pBtnpOFlnL5",
         "status": "found"
       },
       "routing": {
         "type": "A or ALIAS",
-        "name": "example-glow-salon.ng",
+        "name": "example-glow-salon.com",
         "values": [
           "203.0.113.10"
         ],
         "alias_target": "cname.sites.example.test",
-        "note": "A root domain cannot use a CNAME. Point it at the addresses above with A/AAAA records, or use your DNS host's ALIAS/ANAME/CNAME-flattening record to cname.sites.example.test. Many people use www.example-glow-salon.ng as the main address instead.",
+        "note": "A root domain cannot use a CNAME. Point it at the addresses above with A/AAAA records, or use your DNS host's ALIAS/ANAME/CNAME-flattening record to cname.sites.example.test. Many people use www.example-glow-salon.com as the main address instead.",
+        "status": "ok"
+      },
+      "secure": {
+        "type": "CNAME",
+        "name": "secure.example-glow-salon.com",
+        "value": "cname.sites.example.test",
         "status": "ok"
       }
     },
     "seen": {
       "proof_values": [
-        "luran-site-verify=HN8EB7FmB5vQdxJNmOx7BCJzzhDl6YfB"
+        "luran-site-verify=G4tnVfOJqMk7RWoGL6NR9pBtnpOFlnL5"
       ],
       "cname": [],
       "addresses": [
@@ -687,12 +825,12 @@ content-type: application/json
     "claim_expires_at": null,
     "proof_lost_at": null,
     "proof_grace_ends_at": null,
-    "verified_at": "2026-12-19T13:43:04.067082+00:00",
-    "active_at": "2026-12-19T13:43:04.067082+00:00",
-    "last_checked_at": "2026-12-19T13:43:04.067082+00:00",
+    "verified_at": "2026-12-31T12:07:31.135430+01:00",
+    "active_at": "2026-12-31T12:07:31.135430+01:00",
+    "last_checked_at": "2026-12-31T12:07:31.135430+01:00",
     "check_count": 1,
-    "created_at": "2026-12-19T13:42:47.374499+00:00",
-    "updated_at": "2026-12-19T13:43:04.128790+00:00"
+    "created_at": "2026-12-31T12:07:11.524017+01:00",
+    "updated_at": "2026-12-31T12:07:31.163826+01:00"
   }
 }
 ```
@@ -700,7 +838,7 @@ content-type: application/json
 *Capture `38-primary-of-pending-409.json`.*
 
 ```
-POST /api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains/3e3728cb-794e-4b5b-8523-c8929c3fcf91/primary
+POST /api/v1/sites/04a4ab0d-0b02-4bf3-b682-2af79a9d41ec/domains/3f28e832-6707-458c-a14c-5071f9204e79/primary
 Authorization: <jwt-placeholder>
 
 HTTP 409
@@ -714,7 +852,7 @@ content-type: application/json
 *Capture `39-list-with-two-live.json`.*
 
 ```
-GET /api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains
+GET /api/v1/sites/04a4ab0d-0b02-4bf3-b682-2af79a9d41ec/domains
 Authorization: <jwt-placeholder>
 
 HTTP 200
@@ -722,9 +860,9 @@ content-type: application/json
 {
   "data": [
     {
-      "id": "435de665-569f-487f-ae6e-7712d43f3ce1",
-      "site_id": "e4990c08-d8fe-472b-ba13-3cea9cf42b28",
-      "hostname": "www.example-glow-salon.ng",
+      "id": "8bc1df10-f425-4579-aad9-c962624b1523",
+      "site_id": "04a4ab0d-0b02-4bf3-b682-2af79a9d41ec",
+      "hostname": "www.example-glow-salon.com",
       "status": "active",
       "is_apex": false,
       "is_primary": false,
@@ -732,21 +870,27 @@ content-type: application/json
       "records": {
         "proof": {
           "type": "TXT",
-          "name": "_luran-verify.www.example-glow-salon.ng",
-          "value": "luran-site-verify=cxVoBDsG4Hc_rV0mHLOLOS20V7fEs5zZ",
+          "name": "_luran-verify.www.example-glow-salon.com",
+          "value": "luran-site-verify=jQ3Hy0AZ92rwbpFTP0ij0Uu_Vn6u8K8G",
           "status": "found"
         },
         "routing": {
           "type": "CNAME",
-          "name": "www.example-glow-salon.ng",
+          "name": "www.example-glow-salon.com",
           "value": "cname.sites.example.test",
           "note": null,
+          "status": "ok"
+        },
+        "secure": {
+          "type": "CNAME",
+          "name": "secure.example-glow-salon.com",
+          "value": "cname.sites.example.test",
           "status": "ok"
         }
       },
       "seen": {
         "proof_values": [
-          "luran-site-verify=cxVoBDsG4Hc_rV0mHLOLOS20V7fEs5zZ"
+          "luran-site-verify=jQ3Hy0AZ92rwbpFTP0ij0Uu_Vn6u8K8G"
         ],
         "cname": [
           "cname.sites.example.test"
@@ -761,17 +905,17 @@ content-type: application/json
       "claim_expires_at": null,
       "proof_lost_at": null,
       "proof_grace_ends_at": null,
-      "verified_at": "2026-12-19T13:42:54.073707+00:00",
-      "active_at": "2026-12-19T13:43:00.653658+00:00",
-      "last_checked_at": "2026-12-19T13:43:00.653658+00:00",
-      "check_count": 4,
-      "created_at": "2026-12-19T13:42:47.215205+00:00",
-      "updated_at": "2026-12-19T13:43:04.128790+00:00"
+      "verified_at": "2026-12-31T12:07:18.126781+01:00",
+      "active_at": "2026-12-31T12:07:24.624174+01:00",
+      "last_checked_at": "2026-12-31T12:07:27.904820+01:00",
+      "check_count": 5,
+      "created_at": "2026-12-31T12:07:11.471856+01:00",
+      "updated_at": "2026-12-31T12:07:31.163826+01:00"
     },
     {
-      "id": "76571f9a-aa40-4723-ab4e-bbe760d59ef4",
-      "site_id": "e4990c08-d8fe-472b-ba13-3cea9cf42b28",
-      "hostname": "example-glow-salon.ng",
+      "id": "e599fb59-0a67-40de-ae33-ee919ea47591",
+      "site_id": "04a4ab0d-0b02-4bf3-b682-2af79a9d41ec",
+      "hostname": "example-glow-salon.com",
       "status": "active",
       "is_apex": true,
       "is_primary": true,
@@ -779,24 +923,30 @@ content-type: application/json
       "records": {
         "proof": {
           "type": "TXT",
-          "name": "_luran-verify.example-glow-salon.ng",
-          "value": "luran-site-verify=HN8EB7FmB5vQdxJNmOx7BCJzzhDl6YfB",
+          "name": "_luran-verify.example-glow-salon.com",
+          "value": "luran-site-verify=G4tnVfOJqMk7RWoGL6NR9pBtnpOFlnL5",
           "status": "found"
         },
         "routing": {
           "type": "A or ALIAS",
-          "name": "example-glow-salon.ng",
+          "name": "example-glow-salon.com",
           "values": [
             "203.0.113.10"
           ],
           "alias_target": "cname.sites.example.test",
-          "note": "A root domain cannot use a CNAME. Point it at the addresses above with A/AAAA records, or use your DNS host's ALIAS/ANAME/CNAME-flattening record to cname.sites.example.test. Many people use www.example-glow-salon.ng as the main address instead.",
+          "note": "A root domain cannot use a CNAME. Point it at the addresses above with A/AAAA records, or use your DNS host's ALIAS/ANAME/CNAME-flattening record to cname.sites.example.test. Many people use www.example-glow-salon.com as the main address instead.",
+          "status": "ok"
+        },
+        "secure": {
+          "type": "CNAME",
+          "name": "secure.example-glow-salon.com",
+          "value": "cname.sites.example.test",
           "status": "ok"
         }
       },
       "seen": {
         "proof_values": [
-          "luran-site-verify=HN8EB7FmB5vQdxJNmOx7BCJzzhDl6YfB"
+          "luran-site-verify=G4tnVfOJqMk7RWoGL6NR9pBtnpOFlnL5"
         ],
         "cname": [],
         "addresses": [
@@ -811,17 +961,17 @@ content-type: application/json
       "claim_expires_at": null,
       "proof_lost_at": null,
       "proof_grace_ends_at": null,
-      "verified_at": "2026-12-19T13:43:04.067082+00:00",
-      "active_at": "2026-12-19T13:43:04.067082+00:00",
-      "last_checked_at": "2026-12-19T13:43:04.067082+00:00",
+      "verified_at": "2026-12-31T12:07:31.135430+01:00",
+      "active_at": "2026-12-31T12:07:31.135430+01:00",
+      "last_checked_at": "2026-12-31T12:07:31.135430+01:00",
       "check_count": 1,
-      "created_at": "2026-12-19T13:42:47.374499+00:00",
-      "updated_at": "2026-12-19T13:43:04.128790+00:00"
+      "created_at": "2026-12-31T12:07:11.524017+01:00",
+      "updated_at": "2026-12-31T12:07:31.163826+01:00"
     },
     {
-      "id": "3e3728cb-794e-4b5b-8523-c8929c3fcf91",
-      "site_id": "e4990c08-d8fe-472b-ba13-3cea9cf42b28",
-      "hostname": "blog.example-glow-salon.ng",
+      "id": "3f28e832-6707-458c-a14c-5071f9204e79",
+      "site_id": "04a4ab0d-0b02-4bf3-b682-2af79a9d41ec",
+      "hostname": "blog.example-glow-salon.com",
       "status": "pending_dns",
       "is_apex": false,
       "is_primary": false,
@@ -829,15 +979,21 @@ content-type: application/json
       "records": {
         "proof": {
           "type": "TXT",
-          "name": "_luran-verify.blog.example-glow-salon.ng",
-          "value": "luran-site-verify=Y3xiozl8ZnNFEadIawMi-wihm_XEmXe2",
+          "name": "_luran-verify.blog.example-glow-salon.com",
+          "value": "luran-site-verify=ZubP3I-f2_mpgrjevEmeadWWUE9-eddd",
           "status": "not_checked"
         },
         "routing": {
           "type": "CNAME",
-          "name": "blog.example-glow-salon.ng",
+          "name": "blog.example-glow-salon.com",
           "value": "cname.sites.example.test",
           "note": null,
+          "status": "not_checked"
+        },
+        "secure": {
+          "type": "CNAME",
+          "name": "secure.blog.example-glow-salon.com",
+          "value": "cname.sites.example.test",
           "status": "not_checked"
         }
       },
@@ -851,15 +1007,15 @@ content-type: application/json
         "detail": null
       },
       "failure": null,
-      "claim_expires_at": "2026-12-26T13:43:04.183411+00:00",
+      "claim_expires_at": "2027-01-07T12:07:31.196262+01:00",
       "proof_lost_at": null,
       "proof_grace_ends_at": null,
       "verified_at": null,
       "active_at": null,
       "last_checked_at": null,
       "check_count": 0,
-      "created_at": "2026-12-19T13:43:04.172872+00:00",
-      "updated_at": "2026-12-19T13:43:04.172872+00:00"
+      "created_at": "2026-12-31T12:07:31.191893+01:00",
+      "updated_at": "2026-12-31T12:07:31.191893+01:00"
     }
   ]
 }
@@ -870,7 +1026,7 @@ content-type: application/json
 *Capture `45-remove-domain.json`.*
 
 ```
-DELETE /api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains/435de665-569f-487f-ae6e-7712d43f3ce1
+DELETE /api/v1/sites/04a4ab0d-0b02-4bf3-b682-2af79a9d41ec/domains/8bc1df10-f425-4579-aad9-c962624b1523
 Authorization: <jwt-placeholder>
 
 HTTP 204
@@ -879,7 +1035,7 @@ HTTP 204
 *Capture `48-get-removed-404.json`.*
 
 ```
-GET /api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains/435de665-569f-487f-ae6e-7712d43f3ce1
+GET /api/v1/sites/04a4ab0d-0b02-4bf3-b682-2af79a9d41ec/domains/8bc1df10-f425-4579-aad9-c962624b1523
 Authorization: <jwt-placeholder>
 
 HTTP 404
@@ -913,7 +1069,7 @@ answers 200 with the failed domain; every later check answers 409 `claim_expired
 *Capture `gaps-01-check-claim-expired.json`. Expiry date set back in the database, then "Check now". Other fields trimmed here; the file has them.*
 
 ```
-POST /api/v1/sites/e700b14d-641d-4692-bcb1-f76e9c797952/domains/2a5e0425-edcc-4872-a8c0-83d9eefb5283/check
+POST /api/v1/sites/53cf99cb-bc08-425c-8a69-b112fd8e8cc3/domains/6db8f985-d469-4810-9a59-50312bbe68c0/check
 Authorization: <jwt-placeholder>
 
 HTTP 200
@@ -926,7 +1082,7 @@ content-type: application/json
       "code": "claim_expired",
       "message": "The proof record was not found in time. Remove this domain and add it again."
     },
-    "claim_expires_at": "2026-12-30T11:44:02.687734+00:00",
+    "claim_expires_at": "2026-12-31T12:07:03.185564+01:00",
     "check_count": 1
   }
 }
@@ -935,7 +1091,7 @@ content-type: application/json
 *Capture `gaps-02-check-again-409-claim-expired.json`. The next check on it.*
 
 ```
-POST /api/v1/sites/e700b14d-641d-4692-bcb1-f76e9c797952/domains/2a5e0425-edcc-4872-a8c0-83d9eefb5283/check
+POST /api/v1/sites/53cf99cb-bc08-425c-8a69-b112fd8e8cc3/domains/6db8f985-d469-4810-9a59-50312bbe68c0/check
 Authorization: <jwt-placeholder>
 
 HTTP 409
@@ -953,39 +1109,53 @@ These are surprising if shown silently. Treat each as an explicit instruction.
 1. **Root domains need A or ALIAS, not CNAME.** For `is_apex: true` show `records.routing.values` (A/AAAA) *or* the
    `alias_target` (ALIAS/ANAME/CNAME-flattening at hosts that support it), and the `note`. Suggest `www.` as the
    main address for owners whose DNS host has neither.
-2. **The TXT proof record must stay in DNS.** It is not a one-time step. If it disappears from a live domain, the
+2. **Ask for the `secure.` record with the other two.** Show all three records together, with copy buttons. Say that
+   `secure.` is for checkout and sign-in **later**: today nothing answers on it and no certificate is issued for it,
+   so opening it in a browser fails. Never treat a `missing` `secure` record as the domain not working, and never
+   block or warn on it as an error. When the owner has both `www.` and the root domain, the two rows show the same
+   record: create it once.
+3. **The TXT proof record must stay in DNS.** It is not a one-time step. If it disappears from a live domain, the
    domain keeps serving for a grace period (`SITE_DOMAIN_PROOF_GRACE_DAYS`, default 7 days) and `next_step` becomes
    `restore_proof_record`, `proof_lost_at` and `proof_grace_ends_at` are set. Show a banner with the deadline. After
    the deadline the domain stops being served (`failed`, `failure.code: "proof_lost"`). Putting the record back and
    pressing "Check now" restores it, **for the same account**: a domain that stopped serving is held like a removed
-   one (item 5), so someone else who now controls that DNS gets `domain_unavailable` and must go through support.
+   one (item 6), so someone else who now controls that DNS gets `domain_unavailable` and must go through support.
+   The address also loses its certificate (item 9), so visitors get a browser error, not a page.
    A DNS outage on our side (`unknown`) never starts the clock.
-3. **Cloudflare orange cloud breaks the routing check.** If the owner's DNS is on Cloudflare, the CNAME must be
+4. **Cloudflare orange cloud breaks the routing check.** If the owner's DNS is on Cloudflare, the CNAME must be
    "DNS only" (grey cloud). A proxied record resolves to Cloudflare's addresses, not ours, and shows `routing.status:
-   missing` with those addresses in `seen.addresses`. Say so next to the routing record.
-4. **The first domain to go active becomes the main address, and the platform address redirects to it.** After that,
+   missing` with those addresses in `seen.addresses`. Say so next to the routing record. The same applies to the
+   `secure.` record.
+5. **The first domain to go active becomes the main address, and the platform address redirects to it.** After that,
    anyone visiting `their-shop.<sites domain>` is sent (308) to the custom address. Tell the owner before they
    connect their first domain, and remember it when you show "your website address" (use `primaryHost` from the
    site's hosts, not the platform subdomain). Capture 32 below shows this.
-5. **Removing a domain is not instantly undoable.** A domain that was ever active is *held* for its former owner:
+6. **Removing a domain is not instantly undoable.** A domain that was ever active is *held* for its former owner:
    nobody else can connect it (they get `domain_unavailable`), and the former owner can reconnect it by adding it
    again. Say "this address stays reserved for you". The hold lasts 60 days by default (configurable; a hold on a site that had a report actioned has no end until support lifts it). A single open report from a visitor does not hold your address against you.
-6. **A rival claiming your name is not told anything at add time.** Two accounts may both claim an unproven name;
+7. **A rival claiming your name is not told anything at add time.** Two accounts may both claim an unproven name;
    the **first to prove DNS control wins** and the second gets `domain_in_use` at check time. If the owner is sure
    the name is theirs and cannot get in, the only route is support (`domain_in_use` and `domain_unavailable` both say
    "contact support"; show a link).
-7. **Plan.** Adding needs the `custom_domain` feature (Professional and up). After a downgrade, domains that are
+8. **Plan.** Adding needs the `custom_domain` feature (Professional and up). After a downgrade, domains that are
    already active keep serving, but a claim that is not active yet cannot be finished: `POST .../check` answers
    403 `feature_not_in_plan`, the background job does not move it forward (it still expires after 7 days, and a verified name whose TXT record stays gone is released), and no certificate is approved for it. Show the upgrade
    prompt on that error and keep the claim in the list. An already active domain still checks and still gets
    certificates (captures `gaps-24` to `gaps-29`, section 6.5). Trap: such a waiting claim can show
    `records.proof.status: "found"` while `next_step` is still `add_proof_record` (the job read the record but
    may not bind it), so check the plan before telling the owner to add the record again.
-8. **Suspended sites** keep their custom address but show the suspension page (section 7); the TLS "ask" answer is
-   `allowed: false` for a suspended site, so a *new* certificate will not be issued while suspended.
-9. **Limits:** 10 domains per account (`domain_limit_reached`, `limit` in the body), 20 adds per hour, 60 checks per
+9. **A suspended, deactivated or long-lapsed site's own address stops working over HTTPS.** The server only holds
+   certificates for the names in the certificate list (section 8). A taken-down site, a suspended or deactivated
+   account, a plan lapsed past the 14-day grace and a `failed` domain are not listed, so within a couple of minutes
+   the certificate stops being served: visitors get a **browser security error, not our "unavailable" page** (the
+   by-host answers in section 7 still say `suspended`, but the browser never gets that far on the custom address).
+   Tell the owner their own address is offline until the problem is fixed. (The Luran address does not redirect while a
+   site is suspended or lapsed; it shows the unavailable page itself.) After recovery the address comes back by itself
+   within a few minutes. **NOT LIVE:** the certificate side is from
+   `luran-sites` `deploy/cert-sync.sh`, not yet installed anywhere; the list leaving these names out is captured.
+10. **Limits:** 10 domains per account (`domain_limit_reached`, `limit` in the body), 20 adds per hour, 60 checks per
    hour and the per-domain cooldown. Show `limit` in the message.
-10. **A lookalike or reserved name is refused at add time** with a message safe to show verbatim (section 6).
+11. **A lookalike or reserved name is refused at add time** with a message safe to show verbatim (section 6).
 
 ## 6. Errors the FE must handle
 
@@ -1004,6 +1174,7 @@ Flat shape `{ "code", "message", ... }`. Every `message` below is safe to show t
 | 409 | `claim_expired` | check on a claim that expired (`gaps-02`) |
 | 409 | `site_suspended` | add on a suspended site (`gaps-33`). A re-check of an existing claim is not refused (`gaps-34`) |
 | 422 | `domain_invalid`, `domain_wildcard`, `domain_public_suffix`, `domain_internal`, `domain_reserved`, `domain_idn_unsafe` | refused names |
+| 422 | `domain_secure_reserved` | the name starts with `secure.` under a domain (`secure.example.com`); add the main address instead |
 | 422 | none: `{"detail": [...]}` | body missing or wrong type (FastAPI validation) |
 | 429 | `check_too_soon` (+ `retry_after_seconds`, header `retry-after`) | re-check cooldown (a check that was refused with 409 also starts it) |
 | 429 | `check_busy` (+ `retry_after_seconds`, header `retry-after`) | this account already has checks running; try again in a few seconds (`gaps-13`) |
@@ -1017,11 +1188,11 @@ Flat shape `{ "code", "message", ... }`. Every `message` below is safe to show t
 *Capture `15-lite-plan-refused.json`.*
 
 ```
-POST /api/v1/sites/3ee93334-26c6-45c0-9dde-c11cf3990249/domains
+POST /api/v1/sites/410e57ba-bf70-4102-bd7d-e0130697b5d1/domains
 Authorization: <jwt-placeholder>
 
 {
-  "hostname": "www.example-lite-shop.ng"
+  "hostname": "www.example-lite-shop.com"
 }
 
 HTTP 403
@@ -1037,11 +1208,11 @@ content-type: application/json
 *Capture `16-other-tenants-site-404.json`.*
 
 ```
-POST /api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains
+POST /api/v1/sites/04a4ab0d-0b02-4bf3-b682-2af79a9d41ec/domains
 Authorization: <jwt-placeholder>
 
 {
-  "hostname": "www.example-rival.ng"
+  "hostname": "www.example-rival.com"
 }
 
 HTTP 404
@@ -1055,7 +1226,7 @@ content-type: application/json
 *Capture `17-other-tenants-domain-404.json`.*
 
 ```
-GET /api/v1/sites/c9706b1e-315f-4358-bb39-11fbd216c7fd/domains/435de665-569f-487f-ae6e-7712d43f3ce1
+GET /api/v1/sites/9c2c09d7-bec0-4e0d-8c02-8456a58e3683/domains/8bc1df10-f425-4579-aad9-c962624b1523
 Authorization: <jwt-placeholder>
 
 HTTP 404
@@ -1073,11 +1244,11 @@ Show `message` as is. The field `code` lets you highlight the input.
 *Capture `06-refuse-wildcard.json`.*
 
 ```
-POST /api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains
+POST /api/v1/sites/04a4ab0d-0b02-4bf3-b682-2af79a9d41ec/domains
 Authorization: <jwt-placeholder>
 
 {
-  "hostname": "*.example-glow-salon.ng"
+  "hostname": "*.example-glow-salon.com"
 }
 
 HTTP 422
@@ -1091,7 +1262,7 @@ content-type: application/json
 *Capture `07-refuse-platform-domain.json`.*
 
 ```
-POST /api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains
+POST /api/v1/sites/04a4ab0d-0b02-4bf3-b682-2af79a9d41ec/domains
 Authorization: <jwt-placeholder>
 
 {
@@ -1109,11 +1280,11 @@ content-type: application/json
 *Capture `08-refuse-url.json`.*
 
 ```
-POST /api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains
+POST /api/v1/sites/04a4ab0d-0b02-4bf3-b682-2af79a9d41ec/domains
 Authorization: <jwt-placeholder>
 
 {
-  "hostname": "https://www.example-glow-salon.ng/home"
+  "hostname": "https://www.example-glow-salon.com/home"
 }
 
 HTTP 422
@@ -1127,7 +1298,7 @@ content-type: application/json
 *Capture `09-refuse-public-suffix.json`.*
 
 ```
-POST /api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains
+POST /api/v1/sites/04a4ab0d-0b02-4bf3-b682-2af79a9d41ec/domains
 Authorization: <jwt-placeholder>
 
 {
@@ -1145,7 +1316,7 @@ content-type: application/json
 *Capture `10-refuse-internal-name.json`.*
 
 ```
-POST /api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains
+POST /api/v1/sites/04a4ab0d-0b02-4bf3-b682-2af79a9d41ec/domains
 Authorization: <jwt-placeholder>
 
 {
@@ -1163,7 +1334,7 @@ content-type: application/json
 *Capture `11-refuse-brand-lookalike.json`.*
 
 ```
-POST /api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains
+POST /api/v1/sites/04a4ab0d-0b02-4bf3-b682-2af79a9d41ec/domains
 Authorization: <jwt-placeholder>
 
 {
@@ -1181,7 +1352,7 @@ content-type: application/json
 *Capture `12-refuse-mixed-alphabets.json`.*
 
 ```
-POST /api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains
+POST /api/v1/sites/04a4ab0d-0b02-4bf3-b682-2af79a9d41ec/domains
 Authorization: <jwt-placeholder>
 
 {
@@ -1199,7 +1370,7 @@ content-type: application/json
 *Capture `13-refuse-our-own-domain.json`.*
 
 ```
-POST /api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains
+POST /api/v1/sites/04a4ab0d-0b02-4bf3-b682-2af79a9d41ec/domains
 Authorization: <jwt-placeholder>
 
 {
@@ -1214,12 +1385,32 @@ content-type: application/json
 }
 ```
 
+*Capture `13a-refuse-secure-address.json`. The `secure.` address is set up with the main one and cannot be claimed by itself.*
+
+```
+POST /api/v1/sites/04a4ab0d-0b02-4bf3-b682-2af79a9d41ec/domains
+Authorization: <jwt-placeholder>
+
+{
+  "hostname": "secure.example-glow-salon.com"
+}
+
+HTTP 422
+content-type: application/json
+{
+  "code": "domain_secure_reserved",
+  "message": "Add your main address (for example www.yourbusiness.com). The secure. address is set up with it."
+}
+```
+
+A business whose domain **is** the word (`secure.com`, `www.secure.com`) is not refused (**NOT LIVE**, tests only).
+
 **Body validation uses FastAPI's shape, not ours** (nesting trap: `detail` is an array):
 
 *Capture `14-refuse-missing-hostname.json`.*
 
 ```
-POST /api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains
+POST /api/v1/sites/04a4ab0d-0b02-4bf3-b682-2af79a9d41ec/domains
 Authorization: <jwt-placeholder>
 
 {}
@@ -1246,11 +1437,11 @@ content-type: application/json
 *Capture `57-cap-reached.json`.*
 
 ```
-POST /api/v1/sites/a60d9c4f-f555-4e36-9f08-0371888bf240/domains
+POST /api/v1/sites/e56cf157-4cf3-45ce-9000-d008f1e2d402/domains
 Authorization: <jwt-placeholder>
 
 {
-  "hostname": "d10.example-cap-shop.ng"
+  "hostname": "d10.example-cap-shop.com"
 }
 
 HTTP 409
@@ -1268,20 +1459,20 @@ about the other:
 *Capture `54-claim-by-b.json`. Two tenants may hold an unproven claim to one name; neither can see the other's.*
 
 ```
-POST /api/v1/sites/c9706b1e-315f-4358-bb39-11fbd216c7fd/domains
+POST /api/v1/sites/9c2c09d7-bec0-4e0d-8c02-8456a58e3683/domains
 Authorization: <jwt-placeholder>
 
 {
-  "hostname": "shared.example-glow-salon.ng"
+  "hostname": "shared.example-glow-salon.com"
 }
 
 HTTP 201
 content-type: application/json
 {
   "data": {
-    "id": "57b4578c-1527-410a-b5a4-8cf389a5c892",
-    "site_id": "c9706b1e-315f-4358-bb39-11fbd216c7fd",
-    "hostname": "shared.example-glow-salon.ng",
+    "id": "488bcd92-4e96-40b4-a6cf-532a39eee6e7",
+    "site_id": "9c2c09d7-bec0-4e0d-8c02-8456a58e3683",
+    "hostname": "shared.example-glow-salon.com",
     "status": "pending_dns",
     "is_apex": false,
     "is_primary": false,
@@ -1289,15 +1480,21 @@ content-type: application/json
     "records": {
       "proof": {
         "type": "TXT",
-        "name": "_luran-verify.shared.example-glow-salon.ng",
-        "value": "luran-site-verify=tftCqlQVhSD4txeD_nXU1vMd_sdzFEkS",
+        "name": "_luran-verify.shared.example-glow-salon.com",
+        "value": "luran-site-verify=YQY9UWMN9UGAwPEXYJk5mQ08j3SxtWQ4",
         "status": "not_checked"
       },
       "routing": {
         "type": "CNAME",
-        "name": "shared.example-glow-salon.ng",
+        "name": "shared.example-glow-salon.com",
         "value": "cname.sites.example.test",
         "note": null,
+        "status": "not_checked"
+      },
+      "secure": {
+        "type": "CNAME",
+        "name": "secure.shared.example-glow-salon.com",
+        "value": "cname.sites.example.test",
         "status": "not_checked"
       }
     },
@@ -1311,15 +1508,15 @@ content-type: application/json
       "detail": null
     },
     "failure": null,
-    "claim_expires_at": "2026-12-26T13:43:17.525303+00:00",
+    "claim_expires_at": "2027-01-07T12:07:44.275574+01:00",
     "proof_lost_at": null,
     "proof_grace_ends_at": null,
     "verified_at": null,
     "active_at": null,
     "last_checked_at": null,
     "check_count": 0,
-    "created_at": "2026-12-19T13:43:17.512507+00:00",
-    "updated_at": "2026-12-19T13:43:17.512507+00:00"
+    "created_at": "2026-12-31T12:07:44.270769+01:00",
+    "updated_at": "2026-12-31T12:07:44.270769+01:00"
   }
 }
 ```
@@ -1330,16 +1527,16 @@ tokens, since the test zone had both), only the claimant's own matches:
 *Capture `55-first-proof-wins.json`.*
 
 ```
-POST /api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains/2adca8af-644b-401f-be84-c4c3f6ad174e/check
+POST /api/v1/sites/04a4ab0d-0b02-4bf3-b682-2af79a9d41ec/domains/b74d6393-6011-46a7-bc7d-8cf9e7ca96c4/check
 Authorization: <jwt-placeholder>
 
 HTTP 200
 content-type: application/json
 {
   "data": {
-    "id": "2adca8af-644b-401f-be84-c4c3f6ad174e",
-    "site_id": "e4990c08-d8fe-472b-ba13-3cea9cf42b28",
-    "hostname": "shared.example-glow-salon.ng",
+    "id": "b74d6393-6011-46a7-bc7d-8cf9e7ca96c4",
+    "site_id": "04a4ab0d-0b02-4bf3-b682-2af79a9d41ec",
+    "hostname": "shared.example-glow-salon.com",
     "status": "verified",
     "is_apex": false,
     "is_primary": false,
@@ -1347,22 +1544,28 @@ content-type: application/json
     "records": {
       "proof": {
         "type": "TXT",
-        "name": "_luran-verify.shared.example-glow-salon.ng",
-        "value": "luran-site-verify=VMUrg4H064r6iA8csyq0J5pc_AcrTvDE",
+        "name": "_luran-verify.shared.example-glow-salon.com",
+        "value": "luran-site-verify=kIOjUq2RgE0IlBJKJAFwcmSlZKN_3y_R",
         "status": "found"
       },
       "routing": {
         "type": "CNAME",
-        "name": "shared.example-glow-salon.ng",
+        "name": "shared.example-glow-salon.com",
         "value": "cname.sites.example.test",
         "note": null,
+        "status": "missing"
+      },
+      "secure": {
+        "type": "CNAME",
+        "name": "secure.shared.example-glow-salon.com",
+        "value": "cname.sites.example.test",
         "status": "missing"
       }
     },
     "seen": {
       "proof_values": [
-        "luran-site-verify=VMUrg4H064r6iA8csyq0J5pc_AcrTvDE",
-        "luran-site-verify=tftCqlQVhSD4txeD_nXU1vMd_sdzFEkS"
+        "luran-site-verify=kIOjUq2RgE0IlBJKJAFwcmSlZKN_3y_R",
+        "luran-site-verify=YQY9UWMN9UGAwPEXYJk5mQ08j3SxtWQ4"
       ],
       "cname": [],
       "addresses": []
@@ -1375,12 +1578,12 @@ content-type: application/json
     "claim_expires_at": null,
     "proof_lost_at": null,
     "proof_grace_ends_at": null,
-    "verified_at": "2026-12-19T13:43:20.761342+00:00",
+    "verified_at": "2026-12-31T12:07:47.496370+01:00",
     "active_at": null,
-    "last_checked_at": "2026-12-19T13:43:20.761342+00:00",
+    "last_checked_at": "2026-12-31T12:07:47.496370+01:00",
     "check_count": 1,
-    "created_at": "2026-12-19T13:43:17.465947+00:00",
-    "updated_at": "2026-12-19T13:43:20.752089+00:00"
+    "created_at": "2026-12-31T12:07:44.252817+01:00",
+    "updated_at": "2026-12-31T12:07:47.499419+01:00"
   }
 }
 ```
@@ -1390,7 +1593,7 @@ The second claimant's check is refused:
 *Capture `56-second-proof-is-refused-name-in-use.json`.*
 
 ```
-POST /api/v1/sites/c9706b1e-315f-4358-bb39-11fbd216c7fd/domains/57b4578c-1527-410a-b5a4-8cf389a5c892/check
+POST /api/v1/sites/9c2c09d7-bec0-4e0d-8c02-8456a58e3683/domains/488bcd92-4e96-40b4-a6cf-532a39eee6e7/check
 Authorization: <jwt-placeholder>
 
 HTTP 409
@@ -1406,20 +1609,20 @@ A removed name is held for its former owner. A rival can still add it (so nothin
 *Capture `49-rival-adds-the-removed-name.json`. Adding is allowed (and tells the rival nothing about who held it).*
 
 ```
-POST /api/v1/sites/c9706b1e-315f-4358-bb39-11fbd216c7fd/domains
+POST /api/v1/sites/9c2c09d7-bec0-4e0d-8c02-8456a58e3683/domains
 Authorization: <jwt-placeholder>
 
 {
-  "hostname": "www.example-glow-salon.ng"
+  "hostname": "www.example-glow-salon.com"
 }
 
 HTTP 201
 content-type: application/json
 {
   "data": {
-    "id": "b5cea2ea-b2ce-4e94-9e7f-957314702bad",
-    "site_id": "c9706b1e-315f-4358-bb39-11fbd216c7fd",
-    "hostname": "www.example-glow-salon.ng",
+    "id": "c084647f-8dce-41f4-a71f-3c1fb0881b58",
+    "site_id": "9c2c09d7-bec0-4e0d-8c02-8456a58e3683",
+    "hostname": "www.example-glow-salon.com",
     "status": "pending_dns",
     "is_apex": false,
     "is_primary": false,
@@ -1427,15 +1630,21 @@ content-type: application/json
     "records": {
       "proof": {
         "type": "TXT",
-        "name": "_luran-verify.www.example-glow-salon.ng",
-        "value": "luran-site-verify=wCFSwGybTY8nV0FLlcAjhLT3jFTpmlFi",
+        "name": "_luran-verify.www.example-glow-salon.com",
+        "value": "luran-site-verify=rTWo4rwUDn6X-Ln54DWIkU3-C0UcBqWK",
         "status": "not_checked"
       },
       "routing": {
         "type": "CNAME",
-        "name": "www.example-glow-salon.ng",
+        "name": "www.example-glow-salon.com",
         "value": "cname.sites.example.test",
         "note": null,
+        "status": "not_checked"
+      },
+      "secure": {
+        "type": "CNAME",
+        "name": "secure.example-glow-salon.com",
+        "value": "cname.sites.example.test",
         "status": "not_checked"
       }
     },
@@ -1449,15 +1658,15 @@ content-type: application/json
       "detail": null
     },
     "failure": null,
-    "claim_expires_at": "2026-12-26T13:43:10.897315+00:00",
+    "claim_expires_at": "2027-01-07T12:07:37.759260+01:00",
     "proof_lost_at": null,
     "proof_grace_ends_at": null,
     "verified_at": null,
     "active_at": null,
     "last_checked_at": null,
     "check_count": 0,
-    "created_at": "2026-12-19T13:43:10.887005+00:00",
-    "updated_at": "2026-12-19T13:43:10.887005+00:00"
+    "created_at": "2026-12-31T12:07:37.755440+01:00",
+    "updated_at": "2026-12-31T12:07:37.755440+01:00"
   }
 }
 ```
@@ -1465,7 +1674,7 @@ content-type: application/json
 *Capture `50-rival-proves-dns-but-name-is-held.json`. The rival really controls the DNS, but a once-served name is held for its former tenant.*
 
 ```
-POST /api/v1/sites/c9706b1e-315f-4358-bb39-11fbd216c7fd/domains/b5cea2ea-b2ce-4e94-9e7f-957314702bad/check
+POST /api/v1/sites/9c2c09d7-bec0-4e0d-8c02-8456a58e3683/domains/c084647f-8dce-41f4-a71f-3c1fb0881b58/check
 Authorization: <jwt-placeholder>
 
 HTTP 409
@@ -1481,16 +1690,16 @@ The former owner re-adds it and reconnects with the same DNS records working:
 *Capture `52-former-owner-reclaims.json`.*
 
 ```
-POST /api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains/c04f2bf6-e1c1-41a0-b602-784a6a2b8ae1/check
+POST /api/v1/sites/04a4ab0d-0b02-4bf3-b682-2af79a9d41ec/domains/28d60f1f-d83f-4d3e-885d-d03d00cb4b08/check
 Authorization: <jwt-placeholder>
 
 HTTP 200
 content-type: application/json
 {
   "data": {
-    "id": "c04f2bf6-e1c1-41a0-b602-784a6a2b8ae1",
-    "site_id": "e4990c08-d8fe-472b-ba13-3cea9cf42b28",
-    "hostname": "www.example-glow-salon.ng",
+    "id": "28d60f1f-d83f-4d3e-885d-d03d00cb4b08",
+    "site_id": "04a4ab0d-0b02-4bf3-b682-2af79a9d41ec",
+    "hostname": "www.example-glow-salon.com",
     "status": "active",
     "is_apex": false,
     "is_primary": false,
@@ -1498,21 +1707,27 @@ content-type: application/json
     "records": {
       "proof": {
         "type": "TXT",
-        "name": "_luran-verify.www.example-glow-salon.ng",
-        "value": "luran-site-verify=osnHkkNxzjjT-yl6gH_e15m6lxp8HmdL",
+        "name": "_luran-verify.www.example-glow-salon.com",
+        "value": "luran-site-verify=3sBso1CXgMN2hN6v28nAMfJWyIX9fOP_",
         "status": "found"
       },
       "routing": {
         "type": "CNAME",
-        "name": "www.example-glow-salon.ng",
+        "name": "www.example-glow-salon.com",
         "value": "cname.sites.example.test",
         "note": null,
+        "status": "ok"
+      },
+      "secure": {
+        "type": "CNAME",
+        "name": "secure.example-glow-salon.com",
+        "value": "cname.sites.example.test",
         "status": "ok"
       }
     },
     "seen": {
       "proof_values": [
-        "luran-site-verify=osnHkkNxzjjT-yl6gH_e15m6lxp8HmdL"
+        "luran-site-verify=3sBso1CXgMN2hN6v28nAMfJWyIX9fOP_"
       ],
       "cname": [
         "cname.sites.example.test"
@@ -1527,12 +1742,12 @@ content-type: application/json
     "claim_expires_at": null,
     "proof_lost_at": null,
     "proof_grace_ends_at": null,
-    "verified_at": "2026-12-19T13:43:17.416548+00:00",
-    "active_at": "2026-12-19T13:43:17.416548+00:00",
-    "last_checked_at": "2026-12-19T13:43:17.416548+00:00",
+    "verified_at": "2026-12-31T12:07:44.225000+01:00",
+    "active_at": "2026-12-31T12:07:44.225000+01:00",
+    "last_checked_at": "2026-12-31T12:07:44.225000+01:00",
     "check_count": 1,
-    "created_at": "2026-12-19T13:43:14.142864+00:00",
-    "updated_at": "2026-12-19T13:43:17.407650+00:00"
+    "created_at": "2026-12-31T12:07:40.991939+01:00",
+    "updated_at": "2026-12-31T12:07:44.229229+01:00"
   }
 }
 ```
@@ -1544,16 +1759,16 @@ A DNS outage on our resolvers is `unknown` and changes nothing (the domain keeps
 *Capture `40-dns-outage-changes-nothing.json`. Lookups failed: the answer is `unknown`, the status is untouched.*
 
 ```
-POST /api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains/76571f9a-aa40-4723-ab4e-bbe760d59ef4/check
+POST /api/v1/sites/04a4ab0d-0b02-4bf3-b682-2af79a9d41ec/domains/e599fb59-0a67-40de-ae33-ee919ea47591/check
 Authorization: <jwt-placeholder>
 
 HTTP 200
 content-type: application/json
 {
   "data": {
-    "id": "76571f9a-aa40-4723-ab4e-bbe760d59ef4",
-    "site_id": "e4990c08-d8fe-472b-ba13-3cea9cf42b28",
-    "hostname": "example-glow-salon.ng",
+    "id": "e599fb59-0a67-40de-ae33-ee919ea47591",
+    "site_id": "04a4ab0d-0b02-4bf3-b682-2af79a9d41ec",
+    "hostname": "example-glow-salon.com",
     "status": "active",
     "is_apex": true,
     "is_primary": true,
@@ -1561,18 +1776,24 @@ content-type: application/json
     "records": {
       "proof": {
         "type": "TXT",
-        "name": "_luran-verify.example-glow-salon.ng",
-        "value": "luran-site-verify=HN8EB7FmB5vQdxJNmOx7BCJzzhDl6YfB",
+        "name": "_luran-verify.example-glow-salon.com",
+        "value": "luran-site-verify=G4tnVfOJqMk7RWoGL6NR9pBtnpOFlnL5",
         "status": "unknown"
       },
       "routing": {
         "type": "A or ALIAS",
-        "name": "example-glow-salon.ng",
+        "name": "example-glow-salon.com",
         "values": [
           "203.0.113.10"
         ],
         "alias_target": "cname.sites.example.test",
-        "note": "A root domain cannot use a CNAME. Point it at the addresses above with A/AAAA records, or use your DNS host's ALIAS/ANAME/CNAME-flattening record to cname.sites.example.test. Many people use www.example-glow-salon.ng as the main address instead.",
+        "note": "A root domain cannot use a CNAME. Point it at the addresses above with A/AAAA records, or use your DNS host's ALIAS/ANAME/CNAME-flattening record to cname.sites.example.test. Many people use www.example-glow-salon.com as the main address instead.",
+        "status": "unknown"
+      },
+      "secure": {
+        "type": "CNAME",
+        "name": "secure.example-glow-salon.com",
+        "value": "cname.sites.example.test",
         "status": "unknown"
       }
     },
@@ -1589,12 +1810,12 @@ content-type: application/json
     "claim_expires_at": null,
     "proof_lost_at": null,
     "proof_grace_ends_at": null,
-    "verified_at": "2026-12-19T13:43:04.067082+00:00",
-    "active_at": "2026-12-19T13:43:04.067082+00:00",
-    "last_checked_at": "2026-12-19T13:43:07.435822+00:00",
+    "verified_at": "2026-12-31T12:07:31.135430+01:00",
+    "active_at": "2026-12-31T12:07:31.135430+01:00",
+    "last_checked_at": "2026-12-31T12:07:34.437529+01:00",
     "check_count": 2,
-    "created_at": "2026-12-19T13:42:47.374499+00:00",
-    "updated_at": "2026-12-19T13:43:07.427415+00:00"
+    "created_at": "2026-12-31T12:07:11.524017+01:00",
+    "updated_at": "2026-12-31T12:07:34.441083+01:00"
   }
 }
 ```
@@ -1605,16 +1826,16 @@ The TXT record is removed from DNS: the domain keeps serving for the grace perio
 *Capture `41-proof-record-removed-grace-starts.json`. The TXT record is gone: still serving, `proof_lost_at` starts a 7-day clock.*
 
 ```
-POST /api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains/76571f9a-aa40-4723-ab4e-bbe760d59ef4/check
+POST /api/v1/sites/04a4ab0d-0b02-4bf3-b682-2af79a9d41ec/domains/e599fb59-0a67-40de-ae33-ee919ea47591/check
 Authorization: <jwt-placeholder>
 
 HTTP 200
 content-type: application/json
 {
   "data": {
-    "id": "76571f9a-aa40-4723-ab4e-bbe760d59ef4",
-    "site_id": "e4990c08-d8fe-472b-ba13-3cea9cf42b28",
-    "hostname": "example-glow-salon.ng",
+    "id": "e599fb59-0a67-40de-ae33-ee919ea47591",
+    "site_id": "04a4ab0d-0b02-4bf3-b682-2af79a9d41ec",
+    "hostname": "example-glow-salon.com",
     "status": "active",
     "is_apex": true,
     "is_primary": true,
@@ -1622,18 +1843,24 @@ content-type: application/json
     "records": {
       "proof": {
         "type": "TXT",
-        "name": "_luran-verify.example-glow-salon.ng",
-        "value": "luran-site-verify=HN8EB7FmB5vQdxJNmOx7BCJzzhDl6YfB",
+        "name": "_luran-verify.example-glow-salon.com",
+        "value": "luran-site-verify=G4tnVfOJqMk7RWoGL6NR9pBtnpOFlnL5",
         "status": "missing"
       },
       "routing": {
         "type": "A or ALIAS",
-        "name": "example-glow-salon.ng",
+        "name": "example-glow-salon.com",
         "values": [
           "203.0.113.10"
         ],
         "alias_target": "cname.sites.example.test",
-        "note": "A root domain cannot use a CNAME. Point it at the addresses above with A/AAAA records, or use your DNS host's ALIAS/ANAME/CNAME-flattening record to cname.sites.example.test. Many people use www.example-glow-salon.ng as the main address instead.",
+        "note": "A root domain cannot use a CNAME. Point it at the addresses above with A/AAAA records, or use your DNS host's ALIAS/ANAME/CNAME-flattening record to cname.sites.example.test. Many people use www.example-glow-salon.com as the main address instead.",
+        "status": "ok"
+      },
+      "secure": {
+        "type": "CNAME",
+        "name": "secure.example-glow-salon.com",
+        "value": "cname.sites.example.test",
         "status": "ok"
       }
     },
@@ -1650,14 +1877,14 @@ content-type: application/json
     },
     "failure": null,
     "claim_expires_at": null,
-    "proof_lost_at": "2026-12-19T13:43:10.680963+00:00",
-    "proof_grace_ends_at": "2026-12-26T13:43:10.680963+00:00",
-    "verified_at": "2026-12-19T13:43:04.067082+00:00",
-    "active_at": "2026-12-19T13:43:04.067082+00:00",
-    "last_checked_at": "2026-12-19T13:43:10.680963+00:00",
+    "proof_lost_at": "2026-12-31T12:07:37.654898+01:00",
+    "proof_grace_ends_at": "2027-01-07T12:07:37.654898+01:00",
+    "verified_at": "2026-12-31T12:07:31.135430+01:00",
+    "active_at": "2026-12-31T12:07:31.135430+01:00",
+    "last_checked_at": "2026-12-31T12:07:37.654898+01:00",
     "check_count": 3,
-    "created_at": "2026-12-19T13:42:47.374499+00:00",
-    "updated_at": "2026-12-19T13:43:10.675114+00:00"
+    "created_at": "2026-12-31T12:07:11.524017+01:00",
+    "updated_at": "2026-12-31T12:07:37.657421+01:00"
   }
 }
 ```
@@ -1669,7 +1896,7 @@ is now held.
 *Capture `gaps-03-check-proof-lost-after-grace.json`. `proof_lost_at` set back 8 days in the database, then "Check now". Other fields trimmed here; the file has them.*
 
 ```
-POST /api/v1/sites/3be511aa-3bbb-4b51-bc66-c8467f189ae1/domains/88aaddff-a434-4afa-94dd-7585caad7b36/check
+POST /api/v1/sites/e1c8602f-ff60-4095-842a-ac7817893de8/domains/fb93f8a0-1928-4378-93e6-6764ece0b9fb/check
 Authorization: <jwt-placeholder>
 
 HTTP 200
@@ -1682,8 +1909,8 @@ content-type: application/json
       "code": "proof_lost",
       "message": "The verification record is no longer in your DNS, so this domain stopped being served. Add the record back and check again."
     },
-    "proof_lost_at": "2026-12-22T11:45:03.432763+00:00",
-    "proof_grace_ends_at": "2026-12-29T11:45:03.432763+00:00",
+    "proof_lost_at": "2026-12-23T12:08:03.766559+01:00",
+    "proof_grace_ends_at": "2026-12-30T12:08:03.766559+01:00",
     "is_primary": false,
     "records": {
       "proof": {
@@ -1697,7 +1924,7 @@ content-type: application/json
 *Capture `gaps-04-renderer-after-proof-lost-404.json`.*
 
 ```
-GET /api/v1/public/sites/by-host?host=www.example-glow-salon.ng
+GET /api/v1/public/sites/by-host?host=www.example-glow-salon.com
 X-Renderer-Key: <renderer-key-placeholder>
 
 HTTP 404
@@ -1713,7 +1940,7 @@ content-type: application/json
 *Capture `gaps-05-ask-after-proof-lost-403.json`.*
 
 ```
-GET /api/v1/internal/site-domains/ask?domain=www.example-glow-salon.ng
+GET /api/v1/internal/site-domains/ask?domain=www.example-glow-salon.com
 Authorization: Bearer <edge-key-placeholder>
 
 HTTP 403
@@ -1727,7 +1954,7 @@ content-type: application/json
 *Capture `gaps-06-check-proof-back-active-again.json`. The record is back and the same owner checks. Other fields trimmed here; the file has them.*
 
 ```
-POST /api/v1/sites/3be511aa-3bbb-4b51-bc66-c8467f189ae1/domains/88aaddff-a434-4afa-94dd-7585caad7b36/check
+POST /api/v1/sites/e1c8602f-ff60-4095-842a-ac7817893de8/domains/fb93f8a0-1928-4378-93e6-6764ece0b9fb/check
 Authorization: <jwt-placeholder>
 
 HTTP 200
@@ -1745,7 +1972,7 @@ content-type: application/json
 *Capture `gaps-07-rival-of-lapsed-proof-409-domain-unavailable.json`. The proof lapsed again and another account proves DNS control.*
 
 ```
-POST /api/v1/sites/6507e32e-c27d-4d27-92d2-530b624353c1/domains/ef861169-5409-4323-9a28-17287098907c/check
+POST /api/v1/sites/e8c2c446-0686-429c-90d6-eb319c00cff2/domains/1c86f626-4fdd-4b3b-8fc3-80ed6aabf1d2/check
 Authorization: <jwt-placeholder>
 
 HTTP 409
@@ -1763,7 +1990,7 @@ All from the `gaps-*` run (see the top of this guide for what was faked or force
 *Capture `gaps-08-get-after-sweep-active.json`. The background job (called directly) takes a proven, routed claim to `active` with no "Check now". Other fields trimmed here; the file has them.*
 
 ```
-GET /api/v1/sites/9a4adb49-a7d5-449b-8e10-f887b005921b/domains/40459301-2f39-499f-baf9-fe44ba75111f
+GET /api/v1/sites/e0c176e3-d0ee-4afc-a0a0-d2de81506ccf/domains/d977aa13-89bf-4fb3-8332-0a1cfa967117
 Authorization: <jwt-placeholder>
 
 HTTP 200
@@ -1785,7 +2012,7 @@ content-type: application/json
 *Capture `gaps-09-get-after-sweep-domain-in-use.json`. Another account proved the name first; what the owner reads after the job ran. Other fields trimmed here; the file has them.*
 
 ```
-GET /api/v1/sites/abc53b9c-1f6c-428d-9ff2-43250b5423ef/domains/2c996a7c-cad1-4427-bf29-0c3424917126
+GET /api/v1/sites/e9e499ff-8c3e-4ce7-9437-1c9b5a539352/domains/ee0eb033-9f05-451b-bf9b-07debbd402a6
 Authorization: <jwt-placeholder>
 
 HTTP 200
@@ -1798,7 +2025,7 @@ content-type: application/json
       "code": "domain_in_use",
       "message": "This domain is already connected to another Luran account. If it is yours, contact support."
     },
-    "claim_expires_at": "2027-01-06T11:45:04.372759+00:00"
+    "claim_expires_at": "2027-01-07T12:08:04.734328+01:00"
   }
 }
 ```
@@ -1806,7 +2033,7 @@ content-type: application/json
 *Capture `gaps-10-check-failed-claim-409-domain-in-use.json`. "Check now" on that failed claim while the other account still holds the name.*
 
 ```
-POST /api/v1/sites/abc53b9c-1f6c-428d-9ff2-43250b5423ef/domains/2c996a7c-cad1-4427-bf29-0c3424917126/check
+POST /api/v1/sites/e9e499ff-8c3e-4ce7-9437-1c9b5a539352/domains/ee0eb033-9f05-451b-bf9b-07debbd402a6/check
 Authorization: <jwt-placeholder>
 
 HTTP 409
@@ -1820,7 +2047,7 @@ content-type: application/json
 *Capture `gaps-11-check-failed-claim-recovers.json`. "Check now" after the other account removed its claim: the failed claim recovers. Other fields trimmed here; the file has them.*
 
 ```
-POST /api/v1/sites/abc53b9c-1f6c-428d-9ff2-43250b5423ef/domains/2c996a7c-cad1-4427-bf29-0c3424917126/check
+POST /api/v1/sites/e9e499ff-8c3e-4ce7-9437-1c9b5a539352/domains/ee0eb033-9f05-451b-bf9b-07debbd402a6/check
 Authorization: <jwt-placeholder>
 
 HTTP 200
@@ -1837,7 +2064,7 @@ content-type: application/json
 *Capture `gaps-12-get-after-sweep-domain-unavailable.json`. The name once served another account and is held. Other fields trimmed here; the file has them.*
 
 ```
-GET /api/v1/sites/abc53b9c-1f6c-428d-9ff2-43250b5423ef/domains/e69eb8e9-9a40-4da6-8165-dc41c0da1896
+GET /api/v1/sites/e9e499ff-8c3e-4ce7-9437-1c9b5a539352/domains/b06c9364-d1fe-470d-859b-a5ccd6fbabea
 Authorization: <jwt-placeholder>
 
 HTTP 200
@@ -1857,7 +2084,7 @@ content-type: application/json
 *Capture `gaps-13-check-busy-429.json`. In-flight limit lowered to 1 and the slot held by the script.*
 
 ```
-POST /api/v1/sites/128b23ca-4d70-403a-b409-8a449078988d/domains/4b44b4c1-d18f-4aac-8d77-4ca1b36dde2d/check
+POST /api/v1/sites/6970cff2-b3df-4615-bbd8-822c029c277b/domains/64c5e150-d6ad-41b9-b060-b97cac1d0c17/check
 Authorization: <jwt-placeholder>
 
 HTTP 429
@@ -1873,7 +2100,7 @@ content-type: application/json
 *Capture `gaps-14-check-deactivated-account.json`. Account suspended directly in the database.*
 
 ```
-POST /api/v1/sites/4be72736-062f-4450-a826-f63f755ce06b/domains/8f8233bf-29a4-4f59-8f9d-480f08df6dd8/check
+POST /api/v1/sites/4770c6f8-f250-42da-b5f6-54fbfca23f5d/domains/9a026413-e380-42d0-a6da-de75bbeac380/check
 Authorization: <jwt-placeholder>
 
 HTTP 403
@@ -1887,9 +2114,9 @@ content-type: application/json
 *Capture `gaps-15-add-deactivated-account.json`.*
 
 ```
-POST /api/v1/sites/4be72736-062f-4450-a826-f63f755ce06b/domains
+POST /api/v1/sites/4770c6f8-f250-42da-b5f6-54fbfca23f5d/domains
 Authorization: <jwt-placeholder>
-{"hostname": "new.example-glow-salon.ng"}
+{"hostname": "new.example-glow-salon.com"}
 
 HTTP 403
 content-type: application/json
@@ -1902,9 +2129,9 @@ content-type: application/json
 *Capture `gaps-19-add-rate-limited-429.json`. The 21st add within an hour.*
 
 ```
-POST /api/v1/sites/68de9935-1c1f-43a2-8b28-ebf9e2e6a8ac/domains
+POST /api/v1/sites/5a11f261-38e7-4a67-a720-13eeaf2101b8/domains
 Authorization: <jwt-placeholder>
-{"hostname": "late.example-cap-shop.ng"}
+{"hostname": "late.example-cap-shop.com"}
 
 HTTP 429
 retry-after: 3600
@@ -1919,7 +2146,7 @@ content-type: application/json
 *Capture `gaps-20-check-rate-limited-429.json`. The 61st check within an hour (cooldown set to 0 for the run).*
 
 ```
-POST /api/v1/sites/68de9935-1c1f-43a2-8b28-ebf9e2e6a8ac/domains/6b0eee9d-9074-4528-b140-8db3462cc12b/check
+POST /api/v1/sites/5a11f261-38e7-4a67-a720-13eeaf2101b8/domains/f28b8c09-2aea-43bc-bd25-6b4cc44802c4/check
 Authorization: <jwt-placeholder>
 
 HTTP 429
@@ -1935,9 +2162,9 @@ content-type: application/json
 *Capture `gaps-21-add-not-configured-503.json`. No CNAME target configured.*
 
 ```
-POST /api/v1/sites/d683d4ef-b82b-4926-b991-7ae06b1c5445/domains
+POST /api/v1/sites/2429a055-a997-4188-946f-78e53d5869c3/domains
 Authorization: <jwt-placeholder>
-{"hostname": "x.example-glow-salon.ng"}
+{"hostname": "x.example-glow-salon.com"}
 
 HTTP 503
 content-type: application/json
@@ -1950,7 +2177,7 @@ content-type: application/json
 *Capture `gaps-23-list-site-builder-disabled-503.json`. Site Builder switched off.*
 
 ```
-GET /api/v1/sites/d683d4ef-b82b-4926-b991-7ae06b1c5445/domains
+GET /api/v1/sites/2429a055-a997-4188-946f-78e53d5869c3/domains
 Authorization: <jwt-placeholder>
 
 HTTP 503
@@ -1964,7 +2191,7 @@ content-type: application/json
 *Capture `gaps-24-check-unfinished-claim-without-plan.json`. Plan moved to Lite; "Check now" on a `pending_tls` claim.*
 
 ```
-POST /api/v1/sites/c2b317a8-b27e-41de-8b72-53f361f1fbdc/domains/ed6ec0fe-250b-474d-bdff-9784c7f306c1/check
+POST /api/v1/sites/30f70100-5008-455b-8213-a9a6cdbdc29a/domains/9d8a4c33-b612-4291-956d-b82b38d8524c/check
 Authorization: <jwt-placeholder>
 
 HTTP 403
@@ -1980,7 +2207,7 @@ content-type: application/json
 *Capture `gaps-29-check-active-domain-without-plan.json`. The same account's active domain still checks fine. Other fields trimmed here; the file has them.*
 
 ```
-POST /api/v1/sites/c2b317a8-b27e-41de-8b72-53f361f1fbdc/domains/f0d989aa-46d0-44d4-bf31-d6d87ee28cbc/check
+POST /api/v1/sites/30f70100-5008-455b-8213-a9a6cdbdc29a/domains/fe42e5ca-c9bb-4b97-a3ea-64e2fd24215d/check
 Authorization: <jwt-placeholder>
 
 HTTP 200
@@ -1997,9 +2224,9 @@ content-type: application/json
 *Capture `gaps-33-add-suspended-site-409.json`. Site taken down first.*
 
 ```
-POST /api/v1/sites/c510aaab-a483-413f-81a6-75c044b72fda/domains
+POST /api/v1/sites/cc0adfe6-0788-4d9e-9457-8b9c9185985d/domains
 Authorization: <jwt-placeholder>
-{"hostname": "x.example-glow-salon.ng"}
+{"hostname": "x.example-glow-salon.com"}
 
 HTTP 409
 content-type: application/json
@@ -2014,7 +2241,7 @@ content-type: application/json
 *Capture `gaps-32-check-dns-too-slow-unknown.json`. Fake resolver that never answers in time; the request took 8.0 s. Other fields trimmed here; the file has them.*
 
 ```
-POST /api/v1/sites/95f563c6-ec55-45ca-ad73-06e7bfd32aa8/domains/c8ef8b37-01a4-4d4d-99d5-4c1343972777/check
+POST /api/v1/sites/0807bbe5-6f21-447d-8350-68d843afb959/domains/6f0d8f75-7db2-4b57-868b-10f992fe2fbf/check
 Authorization: <jwt-placeholder>
 
 HTTP 200
@@ -2044,7 +2271,7 @@ No renderer change was needed. The renderer already treats any host that is not 
 *Capture `22-renderer-before-active-404.json`.*
 
 ```
-GET /api/v1/public/sites/by-host?host=www.example-glow-salon.ng
+GET /api/v1/public/sites/by-host?host=www.example-glow-salon.com
 X-Renderer-Key: <renderer-key-placeholder>
 
 HTTP 404
@@ -2060,7 +2287,7 @@ content-type: application/json
 *Capture `29-renderer-pending-tls-404.json`.*
 
 ```
-GET /api/v1/public/sites/by-host?host=www.example-glow-salon.ng
+GET /api/v1/public/sites/by-host?host=www.example-glow-salon.com
 X-Renderer-Key: <renderer-key-placeholder>
 
 HTTP 404
@@ -2079,26 +2306,26 @@ capture has it all):
 *Capture `31-renderer-serves-custom-domain.json`.*
 
 ```
-GET /api/v1/public/sites/by-host?host=www.example-glow-salon.ng
+GET /api/v1/public/sites/by-host?host=www.example-glow-salon.com
 X-Renderer-Key: <renderer-key-placeholder>
 
 HTTP 200
-etag: "v-ce5b7954-259aa2c6445d"
+etag: "v-e7919dec-a731851c5583"
 cache-control: no-cache
 content-type: application/json
 {
   "state": "published",
-  "siteId": "e4990c08-d8fe-472b-ba13-3cea9cf42b28",
-  "versionId": "ce5b7954-7fe8-4372-8c64-eaf654744ab6",
-  "etag": "\"v-ce5b7954-259aa2c6445d\"",
+  "siteId": "04a4ab0d-0b02-4bf3-b682-2af79a9d41ec",
+  "versionId": "e7919dec-1ea2-4299-b4cf-27f5f4455c47",
+  "etag": "\"v-e7919dec-a731851c5583\"",
   "schemaVersion": 1,
-  "host": "www.example-glow-salon.ng",
-  "primaryHost": "www.example-glow-salon.ng",
-  "publishedAt": "2026-12-19T13:42:45Z",
+  "host": "www.example-glow-salon.com",
+  "primaryHost": "www.example-glow-salon.com",
+  "publishedAt": "2026-12-31T11:07:09Z",
   "suspended": false,
   "suspension": null,
   "plan": {
-    "poweredByRequired": true
+    "poweredByRequired": false
   },
   "spec": "<trimmed here: the full page spec, see the capture file>",
   "bound": "<trimmed here: see the capture file>"
@@ -2114,22 +2341,22 @@ GET /api/v1/public/sites/by-host?host=glow-salon-a.sites.example.test
 X-Renderer-Key: <renderer-key-placeholder>
 
 HTTP 200
-etag: "v-ce5b7954-48156c9ddd25"
+etag: "v-e7919dec-c0d575a4ead5"
 cache-control: no-cache
 content-type: application/json
 {
   "state": "published",
-  "siteId": "e4990c08-d8fe-472b-ba13-3cea9cf42b28",
-  "versionId": "ce5b7954-7fe8-4372-8c64-eaf654744ab6",
-  "etag": "\"v-ce5b7954-48156c9ddd25\"",
+  "siteId": "04a4ab0d-0b02-4bf3-b682-2af79a9d41ec",
+  "versionId": "e7919dec-1ea2-4299-b4cf-27f5f4455c47",
+  "etag": "\"v-e7919dec-c0d575a4ead5\"",
   "schemaVersion": 1,
   "host": "glow-salon-a.sites.example.test",
-  "primaryHost": "www.example-glow-salon.ng",
-  "publishedAt": "2026-12-19T13:42:45Z",
+  "primaryHost": "www.example-glow-salon.com",
+  "publishedAt": "2026-12-31T11:07:09Z",
   "suspended": false,
   "suspension": null,
   "plan": {
-    "poweredByRequired": true
+    "poweredByRequired": false
   },
   "spec": "<trimmed here: the full page spec, see the capture file>",
   "bound": "<trimmed here: see the capture file>"
@@ -2139,19 +2366,19 @@ content-type: application/json
 *Capture `33-renderer-hosts-of-site.json`.*
 
 ```
-GET /api/v1/public/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/hosts
+GET /api/v1/public/sites/04a4ab0d-0b02-4bf3-b682-2af79a9d41ec/hosts
 X-Renderer-Key: <renderer-key-placeholder>
 
 HTTP 200
 cache-control: no-store
 content-type: application/json
 {
-  "siteId": "e4990c08-d8fe-472b-ba13-3cea9cf42b28",
+  "siteId": "04a4ab0d-0b02-4bf3-b682-2af79a9d41ec",
   "hosts": [
     "glow-salon-a.sites.example.test",
-    "www.example-glow-salon.ng"
+    "www.example-glow-salon.com"
   ],
-  "primaryHost": "www.example-glow-salon.ng"
+  "primaryHost": "www.example-glow-salon.com"
 }
 ```
 
@@ -2160,26 +2387,26 @@ After the owner switches the main address to the root domain, the `www` host's `
 *Capture `37-renderer-www-redirects-to-apex.json`.*
 
 ```
-GET /api/v1/public/sites/by-host?host=www.example-glow-salon.ng
+GET /api/v1/public/sites/by-host?host=www.example-glow-salon.com
 X-Renderer-Key: <renderer-key-placeholder>
 
 HTTP 200
-etag: "v-ce5b7954-7d0a14885b6d"
+etag: "v-e7919dec-527db1f57d13"
 cache-control: no-cache
 content-type: application/json
 {
   "state": "published",
-  "siteId": "e4990c08-d8fe-472b-ba13-3cea9cf42b28",
-  "versionId": "ce5b7954-7fe8-4372-8c64-eaf654744ab6",
-  "etag": "\"v-ce5b7954-7d0a14885b6d\"",
+  "siteId": "04a4ab0d-0b02-4bf3-b682-2af79a9d41ec",
+  "versionId": "e7919dec-1ea2-4299-b4cf-27f5f4455c47",
+  "etag": "\"v-e7919dec-527db1f57d13\"",
   "schemaVersion": 1,
-  "host": "www.example-glow-salon.ng",
-  "primaryHost": "example-glow-salon.ng",
-  "publishedAt": "2026-12-19T13:42:45Z",
+  "host": "www.example-glow-salon.com",
+  "primaryHost": "example-glow-salon.com",
+  "publishedAt": "2026-12-31T11:07:09Z",
   "suspended": false,
   "suspension": null,
   "plan": {
-    "poweredByRequired": true
+    "poweredByRequired": false
   },
   "spec": "<trimmed here: the full page spec, see the capture file>",
   "bound": "<trimmed here: see the capture file>"
@@ -2191,31 +2418,34 @@ A taken-down (suspended) site answers on its custom domain with the suspended st
 *Capture `42-renderer-suspended-site-on-custom-domain.json`.*
 
 ```
-GET /api/v1/public/sites/by-host?host=www.example-glow-salon.ng
+GET /api/v1/public/sites/by-host?host=www.example-glow-salon.com
 X-Renderer-Key: <renderer-key-placeholder>
 
 HTTP 200
-etag: "v-ce5b7954-7e93d8faad20"
+etag: "v-e7919dec-35b69f6c2951"
 cache-control: no-cache
 content-type: application/json
 {
   "state": "suspended",
-  "siteId": "e4990c08-d8fe-472b-ba13-3cea9cf42b28",
-  "versionId": "ce5b7954-7fe8-4372-8c64-eaf654744ab6",
-  "etag": "\"v-ce5b7954-7e93d8faad20\"",
+  "siteId": "04a4ab0d-0b02-4bf3-b682-2af79a9d41ec",
+  "versionId": "e7919dec-1ea2-4299-b4cf-27f5f4455c47",
+  "etag": "\"v-e7919dec-35b69f6c2951\"",
   "schemaVersion": 1,
-  "host": "www.example-glow-salon.ng",
-  "primaryHost": "example-glow-salon.ng",
+  "host": "www.example-glow-salon.com",
+  "primaryHost": "example-glow-salon.com",
   "publishedAt": null,
   "suspended": true,
   "suspension": {
     "reason": "abuse",
-    "since": "2026-12-19T13:43:10Z"
+    "since": "2026-12-31T11:07:37Z"
   },
   "plan": {
-    "poweredByRequired": true
+    "poweredByRequired": false
   },
   "spec": null,
+  "bundle": null,
+  "partsHash": null,
+  "widget": null,
   "bound": null
 }
 ```
@@ -2223,26 +2453,26 @@ content-type: application/json
 *Capture `44-renderer-unsuspended.json`.*
 
 ```
-GET /api/v1/public/sites/by-host?host=www.example-glow-salon.ng
+GET /api/v1/public/sites/by-host?host=www.example-glow-salon.com
 X-Renderer-Key: <renderer-key-placeholder>
 
 HTTP 200
-etag: "v-ce5b7954-7d0a14885b6d"
+etag: "v-e7919dec-527db1f57d13"
 cache-control: no-cache
 content-type: application/json
 {
   "state": "published",
-  "siteId": "e4990c08-d8fe-472b-ba13-3cea9cf42b28",
-  "versionId": "ce5b7954-7fe8-4372-8c64-eaf654744ab6",
-  "etag": "\"v-ce5b7954-7d0a14885b6d\"",
+  "siteId": "04a4ab0d-0b02-4bf3-b682-2af79a9d41ec",
+  "versionId": "e7919dec-1ea2-4299-b4cf-27f5f4455c47",
+  "etag": "\"v-e7919dec-527db1f57d13\"",
   "schemaVersion": 1,
-  "host": "www.example-glow-salon.ng",
-  "primaryHost": "example-glow-salon.ng",
-  "publishedAt": "2026-12-19T13:42:45Z",
+  "host": "www.example-glow-salon.com",
+  "primaryHost": "example-glow-salon.com",
+  "publishedAt": "2026-12-31T11:07:09Z",
   "suspended": false,
   "suspension": null,
   "plan": {
-    "poweredByRequired": true
+    "poweredByRequired": false
   },
   "spec": "<trimmed here: the full page spec, see the capture file>",
   "bound": "<trimmed here: see the capture file>"
@@ -2254,7 +2484,7 @@ After removal the host is a 404 again:
 *Capture `46-renderer-after-removal-404.json`.*
 
 ```
-GET /api/v1/public/sites/by-host?host=www.example-glow-salon.ng
+GET /api/v1/public/sites/by-host?host=www.example-glow-salon.com
 X-Renderer-Key: <renderer-key-placeholder>
 
 HTTP 404
@@ -2267,22 +2497,208 @@ content-type: application/json
 }
 ```
 
-## 8. The TLS "ask" endpoint (infra only, the FE never calls it)
+## 8. The edge's two endpoints (infra only, the FE never calls them)
 
-`GET /api/v1/internal/site-domains/ask?domain=<host>` is what an on-demand-TLS edge (Caddy `ask`, an nginx
-lua hook) calls before it obtains a certificate for a hostname. It answers 200 `{"allowed": true}` **only** for a
-`pending_tls` or `active` domain whose site is not suspended, whose account is active and whose plan is not past the
-lapse grace; otherwise 403 `{"allowed": false}`. It needs an edge key (`SITE_DOMAIN_ASK_KEYS`); with no key
-configured the route is a 404. The design and the alternatives are in `docs/sop/site-custom-domains-tls.md`.
+Both need an edge key (`SITE_DOMAIN_ASK_KEYS`, sent as `Authorization: Bearer`, the password of `Basic`, or
+`X-Edge-Key`); with no key configured both routes are a 404. Both are rate limited per caller.
 
-Note on the captured request header: the capture script scrubs every `Authorization` value to the label shown, so it
-reads `<jwt-placeholder>`; for this route the value is the **edge key** sent as a Bearer token, not a user JWT.
+### 8.1 The certificate list
+
+`GET /api/v1/internal/site-domains/certificates` answers `{"hostnames": [...]}`, sorted: every name the server may
+hold a certificate for. The script on the server (`luran-sites` `deploy/cert-sync.sh`) reads it every 2 minutes,
+gets certificates for listed names and **stops serving the certificate of any name that is no longer listed**.
+
+Listed: a `pending_tls` or `active` domain whose site is not suspended and not lapsed past grace, whose account is
+active, and (for `pending_tls` only) whose plan still has custom domains. No `secure.` name is listed until stage 2.
+
+The answer is complete or it is an error: any failure while building it is a 500, never a shorter list (**NOT LIVE**,
+tests only: `test_certificates_is_never_a_short_or_empty_200_when_a_lookup_fails`). The 429 of this route was not
+captured (shape from `test_certificates_is_rate_limited_like_ask`: `{"error": {...}}` as on the 401, with code
+`rate_limited`).
+
+*Capture `00a-certificates-empty.json`. No domain exists yet.*
+
+```
+GET /api/v1/internal/site-domains/certificates
+X-Edge-Key: <edge-key-placeholder>
+
+HTTP 200
+cache-control: no-store
+content-type: application/json
+{
+  "hostnames": []
+}
+```
+
+*Capture `25a-certificates-routed-name-listed.json`. The `www` domain is `pending_tls` (listed); the root claim is unproven (not listed).*
+
+```
+GET /api/v1/internal/site-domains/certificates
+X-Edge-Key: <edge-key-placeholder>
+
+HTTP 200
+cache-control: no-store
+content-type: application/json
+{
+  "hostnames": [
+    "www.example-glow-salon.com"
+  ]
+}
+```
+
+*Capture `39a-certificates-two-live-secure-not-listed.json`. Both live names. The `secure.` record is published and no `secure.` name is listed; the unproven blog claim is not either.*
+
+```
+GET /api/v1/internal/site-domains/certificates
+X-Edge-Key: <edge-key-placeholder>
+
+HTTP 200
+cache-control: no-store
+content-type: application/json
+{
+  "hostnames": [
+    "example-glow-salon.com",
+    "www.example-glow-salon.com"
+  ]
+}
+```
+
+*Capture `43a-certificates-suspended-site-empty.json`. The only site with domains is taken down.*
+
+```
+GET /api/v1/internal/site-domains/certificates
+X-Edge-Key: <edge-key-placeholder>
+
+HTTP 200
+cache-control: no-store
+content-type: application/json
+{
+  "hostnames": []
+}
+```
+
+*Capture `47a-certificates-after-removal.json`. The owner removed `www`.*
+
+```
+GET /api/v1/internal/site-domains/certificates
+X-Edge-Key: <edge-key-placeholder>
+
+HTTP 200
+cache-control: no-store
+content-type: application/json
+{
+  "hostnames": [
+    "example-glow-salon.com"
+  ]
+}
+```
+
+The next three are from the `gaps-*` run (test client, see the top of this guide):
+
+*Capture `gaps-18a-certificates-deactivated-account.json`. Account suspended in the database.*
+
+```
+GET /api/v1/internal/site-domains/certificates
+Authorization: Bearer <edge-key-placeholder>
+
+HTTP 200
+cache-control: no-store
+content-type: application/json
+{
+  "hostnames": []
+}
+```
+
+*Capture `gaps-27a-certificates-without-plan.json`. Plan moved to Lite: the active name stays, the `pending_tls` one goes.*
+
+```
+GET /api/v1/internal/site-domains/certificates
+Authorization: Bearer <edge-key-placeholder>
+
+HTTP 200
+cache-control: no-store
+content-type: application/json
+{
+  "hostnames": [
+    "www.example-glow-salon.com"
+  ]
+}
+```
+
+*Capture `gaps-31a-certificates-plan-lapsed.json`. Subscription cancelled, grace clock set back 15 days.*
+
+```
+GET /api/v1/internal/site-domains/certificates
+Authorization: Bearer <edge-key-placeholder>
+
+HTTP 200
+cache-control: no-store
+content-type: application/json
+{
+  "hostnames": []
+}
+```
+
+Refusals:
+
+*Capture `00b-certificates-no-key-401.json`.*
+
+```
+GET /api/v1/internal/site-domains/certificates
+
+HTTP 401
+content-type: application/json
+{
+  "error": {
+    "code": "unauthorized",
+    "message": "Missing or invalid edge key."
+  }
+}
+```
+
+*Capture `00c-certificates-wrong-key-401.json`.*
+
+```
+GET /api/v1/internal/site-domains/certificates
+X-Edge-Key: <edge-key-placeholder>
+
+HTTP 401
+content-type: application/json
+{
+  "error": {
+    "code": "unauthorized",
+    "message": "Missing or invalid edge key."
+  }
+}
+```
+
+*Capture `00d-certificates-no-key-configured-404.json`. A second API process started with `SITE_DOMAIN_ASK_KEYS` empty.*
+
+```
+GET /api/v1/internal/site-domains/certificates
+X-Edge-Key: <edge-key-placeholder>
+
+HTTP 404
+content-type: application/json
+{
+  "error": {
+    "code": "not_found",
+    "message": "Not found."
+  }
+}
+```
+
+### 8.2 The one-name "ask"
+
+`GET /api/v1/internal/site-domains/ask?domain=<host>` is the same decision for one name, for an on-demand-TLS edge
+(Caddy `ask`). The built design does not use it (nginx plus the script above); it stays for that alternative. It
+answers 200 `{"allowed": true}` for exactly the listed names, otherwise 403 `{"allowed": false}`.
 
 *Capture `25-ask-pending-tls-allowed.json`.*
 
 ```
-GET /api/v1/internal/site-domains/ask?domain=www.example-glow-salon.ng
-Authorization: <jwt-placeholder>
+GET /api/v1/internal/site-domains/ask?domain=www.example-glow-salon.com
+Authorization: Bearer <edge-key-placeholder>
 
 HTTP 200
 cache-control: no-store
@@ -2295,8 +2711,8 @@ content-type: application/json
 *Capture `23-ask-verified-not-routed-403.json`.*
 
 ```
-GET /api/v1/internal/site-domains/ask?domain=www.example-glow-salon.ng
-Authorization: <jwt-placeholder>
+GET /api/v1/internal/site-domains/ask?domain=www.example-glow-salon.com
+Authorization: Bearer <edge-key-placeholder>
 
 HTTP 403
 cache-control: no-store
@@ -2309,8 +2725,8 @@ content-type: application/json
 *Capture `26-ask-unknown-host-403.json`.*
 
 ```
-GET /api/v1/internal/site-domains/ask?domain=www.never-added-example.ng
-Authorization: <jwt-placeholder>
+GET /api/v1/internal/site-domains/ask?domain=www.never-added-example.com
+Authorization: Bearer <edge-key-placeholder>
 
 HTTP 403
 cache-control: no-store
@@ -2323,7 +2739,7 @@ content-type: application/json
 *Capture `27-ask-no-key-401.json`.*
 
 ```
-GET /api/v1/internal/site-domains/ask?domain=www.example-glow-salon.ng
+GET /api/v1/internal/site-domains/ask?domain=www.example-glow-salon.com
 
 HTTP 401
 content-type: application/json
@@ -2338,8 +2754,8 @@ content-type: application/json
 *Capture `28-ask-wrong-key-401.json`.*
 
 ```
-GET /api/v1/internal/site-domains/ask?domain=www.example-glow-salon.ng
-Authorization: <jwt-placeholder>
+GET /api/v1/internal/site-domains/ask?domain=www.example-glow-salon.com
+Authorization: Bearer <edge-key-placeholder>
 
 HTTP 401
 content-type: application/json
@@ -2354,8 +2770,8 @@ content-type: application/json
 *Capture `43-ask-suspended-site-403.json`.*
 
 ```
-GET /api/v1/internal/site-domains/ask?domain=www.example-glow-salon.ng
-Authorization: <jwt-placeholder>
+GET /api/v1/internal/site-domains/ask?domain=www.example-glow-salon.com
+Authorization: Bearer <edge-key-placeholder>
 
 HTTP 403
 cache-control: no-store
@@ -2368,8 +2784,8 @@ content-type: application/json
 *Capture `47-ask-after-removal-403.json`.*
 
 ```
-GET /api/v1/internal/site-domains/ask?domain=www.example-glow-salon.ng
-Authorization: <jwt-placeholder>
+GET /api/v1/internal/site-domains/ask?domain=www.example-glow-salon.com
+Authorization: Bearer <edge-key-placeholder>
 
 HTTP 403
 cache-control: no-store
@@ -2380,17 +2796,17 @@ content-type: application/json
 ```
 
 A deactivated or suspended **account**, and a plan lapsed past the 14-day grace period, also take the custom
-address offline and stop certificates. Losing only the custom-domain feature keeps an active domain's
-certificate renewing but refuses a first one.
+address offline and remove it from the list (section 5, item 9). Losing only the custom-domain feature keeps an
+active domain listed but refuses a first certificate.
 
 *Capture `gaps-17-renderer-deactivated-account.json`. Account suspended in the database. Other fields trimmed here; the file has them.*
 
 ```
-GET /api/v1/public/sites/by-host?host=www.example-glow-salon.ng
+GET /api/v1/public/sites/by-host?host=www.example-glow-salon.com
 X-Renderer-Key: <renderer-key-placeholder>
 
 HTTP 200
-etag: "v-e093e5d1-84e301d0c43b"
+etag: "v-3644bec5-e4f49249eb16"
 cache-control: no-cache
 content-type: application/json
 {
@@ -2398,7 +2814,7 @@ content-type: application/json
   "suspended": true,
   "suspension": {
     "reason": "abuse",
-    "since": "2026-12-30T11:45:04Z"
+    "since": "2026-12-31T11:08:05Z"
   }
 }
 ```
@@ -2406,7 +2822,7 @@ content-type: application/json
 *Capture `gaps-18-ask-deactivated-account-403.json`.*
 
 ```
-GET /api/v1/internal/site-domains/ask?domain=www.example-glow-salon.ng
+GET /api/v1/internal/site-domains/ask?domain=www.example-glow-salon.com
 Authorization: Bearer <edge-key-placeholder>
 
 HTTP 403
@@ -2420,11 +2836,11 @@ content-type: application/json
 *Capture `gaps-30-renderer-plan-lapsed-offline.json`. Subscription cancelled, grace clock set back 15 days. Other fields trimmed here; the file has them.*
 
 ```
-GET /api/v1/public/sites/by-host?host=www.example-glow-salon.ng
+GET /api/v1/public/sites/by-host?host=www.example-glow-salon.com
 X-Renderer-Key: <renderer-key-placeholder>
 
 HTTP 200
-etag: "v-4e58339c-039035fd11a0"
+etag: "v-239b998b-e9d114e8f3f7"
 cache-control: no-cache
 content-type: application/json
 {
@@ -2432,7 +2848,7 @@ content-type: application/json
   "suspended": true,
   "suspension": {
     "reason": "plan_lapsed",
-    "since": "2026-12-29T11:45:07Z"
+    "since": "2026-12-30T11:08:08Z"
   },
   "spec": null,
   "bound": null
@@ -2442,7 +2858,7 @@ content-type: application/json
 *Capture `gaps-31-ask-plan-lapsed-403.json`.*
 
 ```
-GET /api/v1/internal/site-domains/ask?domain=www.example-glow-salon.ng
+GET /api/v1/internal/site-domains/ask?domain=www.example-glow-salon.com
 Authorization: Bearer <edge-key-placeholder>
 
 HTTP 403
@@ -2456,7 +2872,7 @@ content-type: application/json
 *Capture `gaps-26-ask-unfinished-claim-without-plan-403.json`. Plan moved to Lite: a first certificate is refused.*
 
 ```
-GET /api/v1/internal/site-domains/ask?domain=shop.example-glow-salon.ng
+GET /api/v1/internal/site-domains/ask?domain=shop.example-glow-salon.com
 Authorization: Bearer <edge-key-placeholder>
 
 HTTP 403
@@ -2470,7 +2886,7 @@ content-type: application/json
 *Capture `gaps-27-ask-active-domain-without-plan-200.json`. Plan moved to Lite: an active domain keeps its certificate.*
 
 ```
-GET /api/v1/internal/site-domains/ask?domain=www.example-glow-salon.ng
+GET /api/v1/internal/site-domains/ask?domain=www.example-glow-salon.com
 Authorization: Bearer <edge-key-placeholder>
 
 HTTP 200
@@ -2520,6 +2936,12 @@ this is what the capture read straight from the database:
 | Status path `pending_dns` → `verified` → `pending_tls` → `active`; apex straight to active; first domain becomes primary | verified live against a **file-backed fake DNS zone and fake TLS probe** (19-36). The record shapes and the state machine are real; the DNS answers are staged |
 | Renderer by-host 404 before active, serves when active, `primaryHost` redirect targets, suspended state, recovery, 404 after removal | verified live (22, 29, 31-33, 37, 42, 44, 46) |
 | Ask endpoint 200 / 403 / 401 cases and suspended and removed denials | verified live (23, 25-28, 43, 47) |
+| `records.secure`: `not_checked`, `missing`, `ok`, `unknown`; never changes `status`; same record for root and `www`; 422 `domain_secure_reserved` | verified live against the fake DNS zone (03, 04, 24, 30, 34a, 36, 40, 13a) |
+| A `secure.` lookup that alone overruns the budget; `secure.com` accepted | **NOT LIVE**, tests only |
+| Certificate list: empty, listed names, `secure.` not listed, suspended and removed names gone, 401 (no key, wrong key), 404 (no key configured) | verified live (00a-00d, 25a, 39a, 43a, 47a) |
+| Certificate list: deactivated account, plan lost, lapsed past grace | verified through the test client (`gaps-18a`, `gaps-27a`, `gaps-31a`) |
+| Certificate list: 500 instead of a short list, 429 | **NOT LIVE**, tests only |
+| The server script, nginx, Let's Encrypt; an unlisted name losing HTTPS | **NOT LIVE**: not installed or tried on staging |
 | Removal hold, rival blocked, former owner reclaims; two claimants and first proof wins | verified live (49-52, 53-56) |
 | DNS outage changes nothing; TXT removed starts the grace period | verified live (40-41) |
 | **Real DNS** (public resolvers over the network) | **NOT LIVE**: the live run used a staged zone. The resolver is unit-tested (`tests/site_builder/test_domains_policy.py`, `test_domains_security.py`) |

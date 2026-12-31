@@ -3,7 +3,7 @@
   "note": "'Check now' on that failed claim while the other account still holds the name.",
   "request": {
     "method": "POST",
-    "path": "/api/v1/sites/abc53b9c-1f6c-428d-9ff2-43250b5423ef/domains/2c996a7c-cad1-4427-bf29-0c3424917126/check",
+    "path": "/api/v1/sites/e9e499ff-8c3e-4ce7-9437-1c9b5a539352/domains/ee0eb033-9f05-451b-bf9b-07debbd402a6/check",
     "headers": {
       "Authorization": "<jwt-placeholder>"
     }

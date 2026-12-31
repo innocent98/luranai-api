@@ -3,7 +3,7 @@
   "note": "The certificate is served (stood in for by the fake probe): the domain is live and is the main address.",
   "request": {
     "method": "POST",
-    "path": "/api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains/435de665-569f-487f-ae6e-7712d43f3ce1/check",
+    "path": "/api/v1/sites/04a4ab0d-0b02-4bf3-b682-2af79a9d41ec/domains/8bc1df10-f425-4579-aad9-c962624b1523/check",
     "headers": {
       "Authorization": "<jwt-placeholder>"
     }
@@ -16,9 +16,9 @@
     },
     "body": {
       "data": {
-        "id": "435de665-569f-487f-ae6e-7712d43f3ce1",
-        "site_id": "e4990c08-d8fe-472b-ba13-3cea9cf42b28",
-        "hostname": "www.example-glow-salon.ng",
+        "id": "8bc1df10-f425-4579-aad9-c962624b1523",
+        "site_id": "04a4ab0d-0b02-4bf3-b682-2af79a9d41ec",
+        "hostname": "www.example-glow-salon.com",
         "status": "active",
         "is_apex": false,
         "is_primary": true,
@@ -26,21 +26,27 @@
         "records": {
           "proof": {
             "type": "TXT",
-            "name": "_luran-verify.www.example-glow-salon.ng",
-            "value": "luran-site-verify=cxVoBDsG4Hc_rV0mHLOLOS20V7fEs5zZ",
+            "name": "_luran-verify.www.example-glow-salon.com",
+            "value": "luran-site-verify=jQ3Hy0AZ92rwbpFTP0ij0Uu_Vn6u8K8G",
             "status": "found"
           },
           "routing": {
             "type": "CNAME",
-            "name": "www.example-glow-salon.ng",
+            "name": "www.example-glow-salon.com",
             "value": "cname.sites.example.test",
             "note": null,
             "status": "ok"
+          },
+          "secure": {
+            "type": "CNAME",
+            "name": "secure.example-glow-salon.com",
+            "value": "cname.sites.example.test",
+            "status": "missing"
           }
         },
         "seen": {
           "proof_values": [
-            "luran-site-verify=cxVoBDsG4Hc_rV0mHLOLOS20V7fEs5zZ"
+            "luran-site-verify=jQ3Hy0AZ92rwbpFTP0ij0Uu_Vn6u8K8G"
           ],
           "cname": [
             "cname.sites.example.test"
@@ -55,12 +61,12 @@
         "claim_expires_at": null,
         "proof_lost_at": null,
         "proof_grace_ends_at": null,
-        "verified_at": "2026-12-19T13:42:54.073707+00:00",
-        "active_at": "2026-12-19T13:43:00.653658+00:00",
-        "last_checked_at": "2026-12-19T13:43:00.653658+00:00",
+        "verified_at": "2026-12-31T12:07:18.126781+01:00",
+        "active_at": "2026-12-31T12:07:24.624174+01:00",
+        "last_checked_at": "2026-12-31T12:07:24.624174+01:00",
         "check_count": 4,
-        "created_at": "2026-12-19T13:42:47.215205+00:00",
-        "updated_at": "2026-12-19T13:43:00.645239+00:00"
+        "created_at": "2026-12-31T12:07:11.471856+01:00",
+        "updated_at": "2026-12-31T12:07:24.628193+01:00"
       }
     }
   }

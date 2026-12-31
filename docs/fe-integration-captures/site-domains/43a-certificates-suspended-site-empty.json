@@ -1,0 +1,22 @@
+{
+  "scenario": "43a-certificates-suspended-site-empty",
+  "note": "The only site with domains is taken down: every one of its names leaves the list.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/internal/site-domains/certificates",
+    "headers": {
+      "X-Edge-Key": "<edge-key-placeholder>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "body": {
+      "hostnames": []
+    }
+  }
+}

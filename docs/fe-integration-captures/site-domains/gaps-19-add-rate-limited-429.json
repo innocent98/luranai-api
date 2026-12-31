@@ -3,12 +3,12 @@
   "note": "Request 21 to add within an hour (refused ones count).",
   "request": {
     "method": "POST",
-    "path": "/api/v1/sites/68de9935-1c1f-43a2-8b28-ebf9e2e6a8ac/domains",
+    "path": "/api/v1/sites/5a11f261-38e7-4a67-a720-13eeaf2101b8/domains",
     "headers": {
       "Authorization": "<jwt-placeholder>"
     },
     "body": {
-      "hostname": "late.example-cap-shop.ng"
+      "hostname": "late.example-cap-shop.com"
     }
   },
   "response": {

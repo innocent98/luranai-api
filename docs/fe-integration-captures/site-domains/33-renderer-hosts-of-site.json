@@ -3,7 +3,7 @@
   "note": "",
   "request": {
     "method": "GET",
-    "path": "/api/v1/public/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/hosts",
+    "path": "/api/v1/public/sites/04a4ab0d-0b02-4bf3-b682-2af79a9d41ec/hosts",
     "headers": {
       "X-Renderer-Key": "<renderer-key-placeholder>"
     }
@@ -16,12 +16,12 @@
       "content-type": "application/json"
     },
     "body": {
-      "siteId": "e4990c08-d8fe-472b-ba13-3cea9cf42b28",
+      "siteId": "04a4ab0d-0b02-4bf3-b682-2af79a9d41ec",
       "hosts": [
         "glow-salon-a.sites.example.test",
-        "www.example-glow-salon.ng"
+        "www.example-glow-salon.com"
       ],
-      "primaryHost": "www.example-glow-salon.ng"
+      "primaryHost": "www.example-glow-salon.com"
     }
   }
 }

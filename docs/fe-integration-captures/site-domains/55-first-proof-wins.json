@@ -3,7 +3,7 @@
   "note": "",
   "request": {
     "method": "POST",
-    "path": "/api/v1/sites/e4990c08-d8fe-472b-ba13-3cea9cf42b28/domains/2adca8af-644b-401f-be84-c4c3f6ad174e/check",
+    "path": "/api/v1/sites/04a4ab0d-0b02-4bf3-b682-2af79a9d41ec/domains/b74d6393-6011-46a7-bc7d-8cf9e7ca96c4/check",
     "headers": {
       "Authorization": "<jwt-placeholder>"
     }
@@ -16,9 +16,9 @@
     },
     "body": {
       "data": {
-        "id": "2adca8af-644b-401f-be84-c4c3f6ad174e",
-        "site_id": "e4990c08-d8fe-472b-ba13-3cea9cf42b28",
-        "hostname": "shared.example-glow-salon.ng",
+        "id": "b74d6393-6011-46a7-bc7d-8cf9e7ca96c4",
+        "site_id": "04a4ab0d-0b02-4bf3-b682-2af79a9d41ec",
+        "hostname": "shared.example-glow-salon.com",
         "status": "verified",
         "is_apex": false,
         "is_primary": false,
@@ -26,22 +26,28 @@
         "records": {
           "proof": {
             "type": "TXT",
-            "name": "_luran-verify.shared.example-glow-salon.ng",
-            "value": "luran-site-verify=VMUrg4H064r6iA8csyq0J5pc_AcrTvDE",
+            "name": "_luran-verify.shared.example-glow-salon.com",
+            "value": "luran-site-verify=kIOjUq2RgE0IlBJKJAFwcmSlZKN_3y_R",
             "status": "found"
           },
           "routing": {
             "type": "CNAME",
-            "name": "shared.example-glow-salon.ng",
+            "name": "shared.example-glow-salon.com",
             "value": "cname.sites.example.test",
             "note": null,
+            "status": "missing"
+          },
+          "secure": {
+            "type": "CNAME",
+            "name": "secure.shared.example-glow-salon.com",
+            "value": "cname.sites.example.test",
             "status": "missing"
           }
         },
         "seen": {
           "proof_values": [
-            "luran-site-verify=VMUrg4H064r6iA8csyq0J5pc_AcrTvDE",
-            "luran-site-verify=tftCqlQVhSD4txeD_nXU1vMd_sdzFEkS"
+            "luran-site-verify=kIOjUq2RgE0IlBJKJAFwcmSlZKN_3y_R",
+            "luran-site-verify=YQY9UWMN9UGAwPEXYJk5mQ08j3SxtWQ4"
           ],
           "cname": [],
           "addresses": []
@@ -54,12 +60,12 @@
         "claim_expires_at": null,
         "proof_lost_at": null,
         "proof_grace_ends_at": null,
-        "verified_at": "2026-12-19T13:43:20.761342+00:00",
+        "verified_at": "2026-12-31T12:07:47.496370+01:00",
         "active_at": null,
-        "last_checked_at": "2026-12-19T13:43:20.761342+00:00",
+        "last_checked_at": "2026-12-31T12:07:47.496370+01:00",
         "check_count": 1,
-        "created_at": "2026-12-19T13:43:17.465947+00:00",
-        "updated_at": "2026-12-19T13:43:20.752089+00:00"
+        "created_at": "2026-12-31T12:07:44.252817+01:00",
+        "updated_at": "2026-12-31T12:07:47.499419+01:00"
       }
     }
   }

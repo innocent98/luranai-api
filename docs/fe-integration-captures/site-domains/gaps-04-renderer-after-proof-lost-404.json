@@ -3,7 +3,7 @@
   "note": "Same run as gaps-03.",
   "request": {
     "method": "GET",
-    "path": "/api/v1/public/sites/by-host?host=www.example-glow-salon.ng",
+    "path": "/api/v1/public/sites/by-host?host=www.example-glow-salon.com",
     "headers": {
       "X-Renderer-Key": "<renderer-key-placeholder>"
     }

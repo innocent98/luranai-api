@@ -3,7 +3,7 @@
   "note": "Subscription cancelled and the grace clock set back 15 days in the database.",
   "request": {
     "method": "GET",
-    "path": "/api/v1/internal/site-domains/ask?domain=www.example-glow-salon.ng",
+    "path": "/api/v1/internal/site-domains/ask?domain=www.example-glow-salon.com",
     "headers": {
       "Authorization": "Bearer <edge-key-placeholder>"
     }

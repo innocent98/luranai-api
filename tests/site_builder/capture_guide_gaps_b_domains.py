@@ -30,7 +30,8 @@ TARGET = "cname.sites.example.test"
 EDGE_IP = "203.0.113.10"
 ASK_KEY = "edge-ask-key-one-0123456789abcdef-xyz"
 ASK = "/api/v1/internal/site-domains/ask"
-WWW = "www.example-glow-salon.ng"
+CERTS = "/api/v1/internal/site-domains/certificates"
+WWW = "www.example-glow-salon.com"
 
 
 @pytest.fixture(autouse=True)
@@ -113,6 +114,10 @@ def ask(client, host):
     return client.get(ASK, params={"domain": host}, headers={"Authorization": f"Bearer {ASK_KEY}"})
 
 
+def certificates(client):
+    return client.get(CERTS, headers={"Authorization": f"Bearer {ASK_KEY}"})
+
+
 def test_claim_expired(pg_client, db_session, zone, probe):
     _, _, h = new_tenant(db_session)
     site = create_site(pg_client, h, name="Glow Salon")
@@ -189,7 +194,7 @@ def test_the_sweep(pg_client, db_session, zone, probe):
 
     _, _, b = new_tenant(db_session)
     site_b = create_site(pg_client, b, name="Rival Salon")
-    shared = "shared.example-glow-salon.ng"
+    shared = "shared.example-glow-salon.com"
     mine = add(pg_client, a, site_a, shared)
     prove(zone, mine)
     assert check(pg_client, a, site_a, mine).json()["data"]["status"] == "verified"
@@ -216,9 +221,9 @@ def test_the_sweep(pg_client, db_session, zone, probe):
     )
     assert r.status_code == 200, r.text
 
-    served = make_active(pg_client, a, zone, probe, site_a, "held.example-glow-salon.ng")
+    served = make_active(pg_client, a, zone, probe, site_a, "held.example-glow-salon.com")
     assert pg_client.delete(url(site_a, served["id"]), headers=a).status_code == 204
-    claim = add(pg_client, b, site_b, "held.example-glow-salon.ng")
+    claim = add(pg_client, b, site_b, "held.example-glow-salon.com")
     prove(zone, claim)
     counts = domains.sweep(db_session)
     r = rec(
@@ -252,12 +257,16 @@ def test_deactivated_account(pg_client, db_session, zone, probe):
     rec("gaps-14-check-deactivated-account", check(pg_client, h, site, d), note)
     rec(
         "gaps-15-add-deactivated-account",
-        pg_client.post(url(site), json={"hostname": "new.example-glow-salon.ng"}, headers=h),
+        pg_client.post(url(site), json={"hostname": "new.example-glow-salon.com"}, headers=h),
         note,
     )
     rec("gaps-16-list-deactivated-account", pg_client.get(url(site), headers=h), note)
     rec("gaps-17-renderer-deactivated-account", by_host(pg_client, WWW), note)
     rec("gaps-18-ask-deactivated-account-403", ask(pg_client, WWW), note, edge_key=True)
+    r = rec(
+        "gaps-18a-certificates-deactivated-account", certificates(pg_client), note, edge_key=True
+    )
+    assert r.json() == {"hostnames": []}, r.text
 
 
 def test_hourly_limits(pg_client, db_session, zone, probe):
@@ -265,10 +274,10 @@ def test_hourly_limits(pg_client, db_session, zone, probe):
     site = create_site(pg_client, h, name="Glow Salon")
     first = add(pg_client, h, site, WWW)
     for i in range(1, settings.SITE_DOMAIN_ADD_PER_HOUR):
-        pg_client.post(url(site), json={"hostname": f"d{i}.example-cap-shop.ng"}, headers=h)
+        pg_client.post(url(site), json={"hostname": f"d{i}.example-cap-shop.com"}, headers=h)
     r = rec(
         "gaps-19-add-rate-limited-429",
-        pg_client.post(url(site), json={"hostname": "late.example-cap-shop.ng"}, headers=h),
+        pg_client.post(url(site), json={"hostname": "late.example-cap-shop.com"}, headers=h),
         f"Request {settings.SITE_DOMAIN_ADD_PER_HOUR + 1} to add within an hour (refused ones count).",
     )
     assert r.status_code == 429, r.text
@@ -290,7 +299,7 @@ def test_not_configured(pg_client, db_session, zone, probe, monkeypatch):
     note = "SITE_DOMAIN_CNAME_TARGET left empty."
     rec(
         "gaps-21-add-not-configured-503",
-        pg_client.post(url(site), json={"hostname": "x.example-glow-salon.ng"}, headers=h),
+        pg_client.post(url(site), json={"hostname": "x.example-glow-salon.com"}, headers=h),
         note,
     )
     rec("gaps-22-check-not-configured-503", check(pg_client, h, site, d), note)
@@ -307,11 +316,11 @@ def test_not_configured(pg_client, db_session, zone, probe, monkeypatch):
 def test_plan_lost(pg_client, db_session, zone, probe):
     tenant, _, h, site = published_site(pg_client, db_session, name="Glow Salon")
     served = make_active(pg_client, h, zone, probe, site, WWW)
-    shop = add(pg_client, h, site, "shop.example-glow-salon.ng")
+    shop = add(pg_client, h, site, "shop.example-glow-salon.com")
     prove(zone, shop)
     zone.cname_records[shop["hostname"]] = [TARGET]
     assert check(pg_client, h, site, shop).json()["data"]["status"] == "pending_tls"
-    blog = add(pg_client, h, site, "blog.example-glow-salon.ng")
+    blog = add(pg_client, h, site, "blog.example-glow-salon.com")
     tenant.subscription_tier = "lite"
     db_session.commit()
     note = "The account was moved to Lite (no custom domains) directly in the database."
@@ -319,7 +328,7 @@ def test_plan_lost(pg_client, db_session, zone, probe):
     assert r.json()["code"] == "feature_not_in_plan", r.text
     rec(
         "gaps-25-add-without-plan",
-        pg_client.post(url(site), json={"hostname": "y.example-glow-salon.ng"}, headers=h),
+        pg_client.post(url(site), json={"hostname": "y.example-glow-salon.com"}, headers=h),
         note,
     )
     rec(
@@ -335,6 +344,13 @@ def test_plan_lost(pg_client, db_session, zone, probe):
         edge_key=True,
     )
     assert r.status_code == 200
+    r = rec(
+        "gaps-27a-certificates-without-plan",
+        certificates(pg_client),
+        note + " The active name stays listed; the pending_tls one does not.",
+        edge_key=True,
+    )
+    assert r.json() == {"hostnames": [served["hostname"]]}, r.text
     prove(zone, blog)
     row(db_session, blog).next_check_at = ago(hours=1)
     db_session.commit()
@@ -360,6 +376,8 @@ def test_lapsed_past_grace(pg_client, db_session, zone, probe):
     assert r.json()["suspension"]["reason"] == "plan_lapsed", r.text
     r = rec("gaps-31-ask-plan-lapsed-403", ask(pg_client, WWW), note, edge_key=True)
     assert r.status_code == 403
+    r = rec("gaps-31a-certificates-plan-lapsed", certificates(pg_client), note, edge_key=True)
+    assert r.json() == {"hostnames": []}, r.text
 
 
 class _SlowZone(FakeZone):
@@ -402,7 +420,7 @@ def test_suspended_site(pg_client, db_session, zone, probe, super_admin_token):
     note = "The site was suspended with the platform takedown endpoint first."
     r = rec(
         "gaps-33-add-suspended-site-409",
-        pg_client.post(url(site), json={"hostname": "x.example-glow-salon.ng"}, headers=h),
+        pg_client.post(url(site), json={"hostname": "x.example-glow-salon.com"}, headers=h),
         note,
     )
     assert r.json()["code"] == "site_suspended"

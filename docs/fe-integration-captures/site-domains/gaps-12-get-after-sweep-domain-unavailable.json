@@ -3,7 +3,7 @@
   "note": "The name once served another account and is held; sweep job (called directly): {'checked': 0, 'expired': 0, 'failed': 1, 'activated': 0, 'errors': 1}.",
   "request": {
     "method": "GET",
-    "path": "/api/v1/sites/abc53b9c-1f6c-428d-9ff2-43250b5423ef/domains/e69eb8e9-9a40-4da6-8165-dc41c0da1896",
+    "path": "/api/v1/sites/e9e499ff-8c3e-4ce7-9437-1c9b5a539352/domains/b06c9364-d1fe-470d-859b-a5ccd6fbabea",
     "headers": {
       "Authorization": "<jwt-placeholder>"
     }
@@ -16,9 +16,9 @@
     },
     "body": {
       "data": {
-        "id": "e69eb8e9-9a40-4da6-8165-dc41c0da1896",
-        "site_id": "abc53b9c-1f6c-428d-9ff2-43250b5423ef",
-        "hostname": "held.example-glow-salon.ng",
+        "id": "b06c9364-d1fe-470d-859b-a5ccd6fbabea",
+        "site_id": "e9e499ff-8c3e-4ce7-9437-1c9b5a539352",
+        "hostname": "held.example-glow-salon.com",
         "status": "failed",
         "is_apex": false,
         "is_primary": false,
@@ -26,15 +26,21 @@
         "records": {
           "proof": {
             "type": "TXT",
-            "name": "_luran-verify.held.example-glow-salon.ng",
-            "value": "luran-site-verify=HQgAKppudAUXItuCq9m_aubz1fOkpDvR",
+            "name": "_luran-verify.held.example-glow-salon.com",
+            "value": "luran-site-verify=XRmaoVC8yUlpHT_1NhLgBOWVXXkMSL7N",
             "status": "not_checked"
           },
           "routing": {
             "type": "CNAME",
-            "name": "held.example-glow-salon.ng",
+            "name": "held.example-glow-salon.com",
             "value": "cname.sites.example.test",
             "note": null,
+            "status": "not_checked"
+          },
+          "secure": {
+            "type": "CNAME",
+            "name": "secure.held.example-glow-salon.com",
+            "value": "cname.sites.example.test",
             "status": "not_checked"
           }
         },
@@ -51,15 +57,15 @@
           "code": "domain_unavailable",
           "message": "This domain cannot be connected right now. Contact support."
         },
-        "claim_expires_at": "2027-01-06T11:45:04.462565+00:00",
+        "claim_expires_at": "2027-01-07T12:08:04.835829+01:00",
         "proof_lost_at": null,
         "proof_grace_ends_at": null,
         "verified_at": null,
         "active_at": null,
-        "last_checked_at": "2026-12-30T11:45:04.465392+00:00",
+        "last_checked_at": "2026-12-31T12:08:04.839207+01:00",
         "check_count": 1,
-        "created_at": "2026-12-30T11:45:03.824285+00:00",
-        "updated_at": "2026-12-30T11:45:03.824285+00:00"
+        "created_at": "2026-12-31T12:08:04.114511+01:00",
+        "updated_at": "2026-12-31T12:08:04.114511+01:00"
       }
     }
   }

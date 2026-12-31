@@ -3,7 +3,7 @@
   "note": "Same run.",
   "request": {
     "method": "GET",
-    "path": "/api/v1/internal/site-domains/ask?domain=www.example-glow-salon.ng",
+    "path": "/api/v1/internal/site-domains/ask?domain=www.example-glow-salon.com",
     "headers": {
       "Authorization": "Bearer <edge-key-placeholder>"
     }

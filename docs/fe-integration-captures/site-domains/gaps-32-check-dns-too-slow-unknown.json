@@ -3,7 +3,7 @@
   "note": "Fake resolver that never answers in time; the request took 8.0 s (budget 8.0 s).",
   "request": {
     "method": "POST",
-    "path": "/api/v1/sites/95f563c6-ec55-45ca-ad73-06e7bfd32aa8/domains/c8ef8b37-01a4-4d4d-99d5-4c1343972777/check",
+    "path": "/api/v1/sites/0807bbe5-6f21-447d-8350-68d843afb959/domains/6f0d8f75-7db2-4b57-868b-10f992fe2fbf/check",
     "headers": {
       "Authorization": "<jwt-placeholder>"
     }
@@ -16,9 +16,9 @@
     },
     "body": {
       "data": {
-        "id": "c8ef8b37-01a4-4d4d-99d5-4c1343972777",
-        "site_id": "95f563c6-ec55-45ca-ad73-06e7bfd32aa8",
-        "hostname": "www.example-glow-salon.ng",
+        "id": "6f0d8f75-7db2-4b57-868b-10f992fe2fbf",
+        "site_id": "0807bbe5-6f21-447d-8350-68d843afb959",
+        "hostname": "www.example-glow-salon.com",
         "status": "pending_dns",
         "is_apex": false,
         "is_primary": false,
@@ -26,15 +26,21 @@
         "records": {
           "proof": {
             "type": "TXT",
-            "name": "_luran-verify.www.example-glow-salon.ng",
-            "value": "luran-site-verify=l_t_OiFVfqvu59gYRMHawLlvmP2jpFO_",
+            "name": "_luran-verify.www.example-glow-salon.com",
+            "value": "luran-site-verify=c8BfnO2I7azYxGVbz0kle2-v67gl2_AC",
             "status": "unknown"
           },
           "routing": {
             "type": "CNAME",
-            "name": "www.example-glow-salon.ng",
+            "name": "www.example-glow-salon.com",
             "value": "cname.sites.example.test",
             "note": null,
+            "status": "not_checked"
+          },
+          "secure": {
+            "type": "CNAME",
+            "name": "secure.example-glow-salon.com",
+            "value": "cname.sites.example.test",
             "status": "not_checked"
           }
         },
@@ -48,15 +54,15 @@
           "detail": null
         },
         "failure": null,
-        "claim_expires_at": "2027-01-06T11:45:08.092759+00:00",
+        "claim_expires_at": "2027-01-07T12:08:09.187027+01:00",
         "proof_lost_at": null,
         "proof_grace_ends_at": null,
         "verified_at": null,
         "active_at": null,
-        "last_checked_at": "2026-12-30T11:45:08.101678+00:00",
+        "last_checked_at": "2026-12-31T12:08:09.204146+01:00",
         "check_count": 1,
-        "created_at": "2026-12-30T11:45:07.838427+00:00",
-        "updated_at": "2026-12-30T11:45:07.838427+00:00"
+        "created_at": "2026-12-31T12:08:08.923042+01:00",
+        "updated_at": "2026-12-31T12:08:08.923042+01:00"
       }
     }
   }

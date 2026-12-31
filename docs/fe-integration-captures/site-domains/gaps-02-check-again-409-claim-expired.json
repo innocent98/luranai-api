@@ -3,7 +3,7 @@
   "note": "A second check on the expired claim.",
   "request": {
     "method": "POST",
-    "path": "/api/v1/sites/e700b14d-641d-4692-bcb1-f76e9c797952/domains/2a5e0425-edcc-4872-a8c0-83d9eefb5283/check",
+    "path": "/api/v1/sites/53cf99cb-bc08-425c-8a69-b112fd8e8cc3/domains/6db8f985-d469-4810-9a59-50312bbe68c0/check",
     "headers": {
       "Authorization": "<jwt-placeholder>"
     }

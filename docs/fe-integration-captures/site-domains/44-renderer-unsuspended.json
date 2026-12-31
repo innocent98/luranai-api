@@ -3,7 +3,7 @@
   "note": "",
   "request": {
     "method": "GET",
-    "path": "/api/v1/public/sites/by-host?host=www.example-glow-salon.ng",
+    "path": "/api/v1/public/sites/by-host?host=www.example-glow-salon.com",
     "headers": {
       "X-Renderer-Key": "<renderer-key-placeholder>"
     }
@@ -11,24 +11,24 @@
   "response": {
     "status": 200,
     "headers": {
-      "etag": "\"v-ce5b7954-7d0a14885b6d\"",
+      "etag": "\"v-e7919dec-527db1f57d13\"",
       "cache-control": "no-cache",
       "vary": "X-Renderer-Key, Origin",
       "content-type": "application/json"
     },
     "body": {
       "state": "published",
-      "siteId": "e4990c08-d8fe-472b-ba13-3cea9cf42b28",
-      "versionId": "ce5b7954-7fe8-4372-8c64-eaf654744ab6",
-      "etag": "\"v-ce5b7954-7d0a14885b6d\"",
+      "siteId": "04a4ab0d-0b02-4bf3-b682-2af79a9d41ec",
+      "versionId": "e7919dec-1ea2-4299-b4cf-27f5f4455c47",
+      "etag": "\"v-e7919dec-527db1f57d13\"",
       "schemaVersion": 1,
-      "host": "www.example-glow-salon.ng",
-      "primaryHost": "example-glow-salon.ng",
-      "publishedAt": "2026-12-19T13:42:45Z",
+      "host": "www.example-glow-salon.com",
+      "primaryHost": "example-glow-salon.com",
+      "publishedAt": "2026-12-31T11:07:09Z",
       "suspended": false,
       "suspension": null,
       "plan": {
-        "poweredByRequired": true
+        "poweredByRequired": false
       },
       "spec": {
         "nav": [
@@ -48,7 +48,7 @@
         "chat": {
           "enabled": true,
           "greeting": "Hi there. What service or appointment question can we help with?",
-          "tenantId": "53eb2ff2-768c-43a3-81c2-d0fd266e5429",
+          "tenantId": "fe851581-dd99-45cf-b472-fc785252c6ed",
           "publicKey": "pk_live_<throwaway-local-key>"
         },
         "meta": {
@@ -630,6 +630,9 @@
         },
         "schema_version": 1
       },
+      "bundle": null,
+      "partsHash": null,
+      "widget": null,
       "bound": {
         "offerings": [],
         "reviews": {
