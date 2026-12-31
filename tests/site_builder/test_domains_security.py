@@ -1172,12 +1172,11 @@ def test_the_sweep_stops_serving_a_domain_whose_proof_is_gone(
     assert _row(db_session, d["id"]).status == DomainStatus.FAILED
 
 
-def test_the_sweep_is_bounded(pg_client, db_session, zone, owner, monkeypatch):
-    _, _, headers = owner
-    monkeypatch.setattr(settings, "SITE_DOMAIN_MAX_PER_TENANT", 20)
-    site = create_site(pg_client, headers)
-    for i in range(6):
-        add_domain(pg_client, headers, site["id"], f"d{i}.mamakitchen.ng")
+def test_the_sweep_is_bounded(pg_client, db_session, zone, owner):
+    for tenant_no, headers in enumerate((owner[2], new_tenant(db_session)[2])):
+        site = create_site(pg_client, headers, name=f"Shop {tenant_no}")
+        for i in range(3):
+            add_domain(pg_client, headers, site["id"], f"d{tenant_no}-{i}.mamakitchen.ng")
     assert domains.sweep(db_session, batch=4)["checked"] == 4
     assert (
         domains.sweep(db_session, batch=4)["checked"] == 2
@@ -1444,7 +1443,7 @@ def test_rows_the_name_is_refused_for_cannot_starve_the_sweep(
         zone.txt_records[dns_check.proof_name(host)] = [dns_check.proof_value(token)]
         tokens.append(token)
     db_session.commit()
-    for _ in range(3):  # a few runs of 50
+    for _ in range(21):  # 61 claims of one account, 3 a run
         domains.sweep(db_session)
     assert _row(db_session, good["id"]).status == DomainStatus.ACTIVE
     failed = (
@@ -2040,11 +2039,13 @@ def test_the_sweep_back_off_doubles_the_interval_for_the_age(
 def test_a_sweep_out_of_time_leaves_the_rest_due_and_untouched(
     pg_client, db_session, zone, owner, monkeypatch
 ):
-    _, _, headers = owner
-    site = create_site(pg_client, headers)
-    ids = [
-        add_domain(pg_client, headers, site["id"], f"d{i}.mamakitchen.ng")["id"] for i in range(5)
-    ]
+    ids = []  # two accounts, so the per-account limit is not what stops the run
+    for tenant_no, (headers, claims) in enumerate(((owner[2], 3), (new_tenant(db_session)[2], 2))):
+        site = create_site(pg_client, headers, name=f"Shop {tenant_no}")
+        ids += [
+            add_domain(pg_client, headers, site["id"], f"d{tenant_no}-{i}.mamakitchen.ng")["id"]
+            for i in range(claims)
+        ]
     clock = {"now": 1000.0}
     real = domains.gather_bounded
 
@@ -2183,3 +2184,99 @@ def test_routed_at_is_shown_only_while_it_means_something(status, shown):
         dns_report={"routed_at": moment},
     )
     assert domains.view(row)["routed_at"] == (moment if shown else None)
+
+
+# --- a lookup nobody answers must back off, and one account must not use up a run --------------------
+
+
+class _SilentProof(FakeZone):
+    """The proof lookup goes unanswered (within the check's budget); everything else answers."""
+
+    def txt(self, name):
+        return dns_check.Answer(failed=True)
+
+
+def test_an_unanswered_proof_lookup_backs_off_and_decides_nothing(
+    pg_client, db_session, zone, owner
+):
+    _, _, headers = owner
+    site = create_site(pg_client, headers)
+    d = add_domain(pg_client, headers, site["id"], "www.mamakitchen.ng")
+    dns_check.set_resolver(_SilentProof(address_records={TARGET: [EDGE_IP]}))
+    for failures in (1, 2):
+        before = datetime.now(UTC)
+        out = check(pg_client, headers, site["id"], d["id"])
+        row = _row(db_session, d["id"])
+        assert out["status"] == "pending_dns" and out["records"]["proof"]["status"] == "unknown"
+        assert row.check_failures == failures and row.proof_lost_at is None
+        assert _aware_utc(row.next_check_at) >= before + SOON * 2**failures
+    dns_check.set_resolver(zone)
+    check(pg_client, headers, site["id"], d["id"])
+    assert _row(db_session, d["id"]).check_failures == 0  # answered again
+
+
+def test_an_unanswered_proof_lookup_backs_off_a_proven_claim_too(
+    pg_client, db_session, zone, probe, owner
+):
+    _, _, headers = owner
+    site = create_site(pg_client, headers)
+    d = add_domain(pg_client, headers, site["id"], "www.mamakitchen.ng")
+    publish_proof(zone, d)
+    point_at_us(zone, d)
+    check(pg_client, headers, site["id"], d["id"])
+    silent = _SilentProof(address_records={TARGET: [EDGE_IP]}, cname_records=zone.cname_records)
+    dns_check.set_resolver(silent)
+    out = check(pg_client, headers, site["id"], d["id"])
+    assert out["status"] == "pending_tls"
+    assert _row(db_session, d["id"]).check_failures == 1
+
+    probe.results[d["hostname"]] = TLS_OK  # it can still finish: then it keeps a serving pace
+    out = check(pg_client, headers, site["id"], d["id"])
+    assert out["status"] == "active" and _row(db_session, d["id"]).check_failures == 0
+
+
+def test_an_unanswered_proof_lookup_does_not_put_off_a_serving_secure_name(
+    pg_client, db_session, zone, probe, owner
+):
+    _, _, headers = owner
+    site = create_site(pg_client, headers)
+    domain = _secured(
+        pg_client, headers, zone, probe, site["id"], tls=TlsResult(False, "handshake_failed")
+    )
+    dns_check.set_resolver(
+        _SilentProof(address_records={TARGET: [EDGE_IP]}, cname_records=zone.cname_records)
+    )
+    check(pg_client, headers, site["id"], domain["id"])
+    row = _row(db_session, domain["id"])
+    assert row.status == DomainStatus.ACTIVE and row.check_failures == 0
+    assert _about(_due_in(row), timedelta(minutes=5))
+
+
+def test_one_account_gets_three_rows_a_run_and_does_not_crowd_out_the_others(
+    pg_client, db_session, zone, owner
+):
+    now = datetime.now(UTC)
+    claims = []
+    for tenant_no, (headers, count, overdue) in enumerate(
+        ((owner[2], 5, 10), (new_tenant(db_session)[2], 2, 1))
+    ):
+        site = create_site(pg_client, headers, name=f"Shop {tenant_no}")
+        ids = []
+        for i in range(count):
+            host = f"d{tenant_no}-{i}.mamakitchen.ng"
+            ids.append(add_domain(pg_client, headers, site["id"], host)["id"])
+            row = _row(db_session, ids[-1])
+            row.next_check_at = now - timedelta(minutes=overdue)
+            db_session.commit()
+        claims.append(ids)
+    many, few = claims
+
+    # the first account's rows are all the longest overdue, and 4 of them would fill this batch
+    assert domains.sweep(db_session, now=now, batch=4)["checked"] == 4
+    skipped = [r for r in (_row(db_session, i) for i in many) if r.last_checked_at is None]
+    assert len(skipped) == 2
+    for row in skipped:
+        assert not row.check_count and not row.check_failures
+        assert _aware_utc(row.next_check_at) == now - timedelta(minutes=10)
+    assert sum(_row(db_session, i).check_count or 0 for i in few) == 1
+    assert domains.sweep(db_session, now=now)["checked"] == 3  # the 2 skipped and the other 1

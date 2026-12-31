@@ -72,8 +72,8 @@ orders are unchanged. `secure.` certificates are removed by the script once the 
 * Items priced "from" or on request show as payable and are refused only at Pay: needs a price mode in the public data,
   before any real shop (planned with product options).
 * TLS recheck has no backoff (5 minutes for as long as a certificate fails); back off to 1 hour after a day.
-* The domain sweep takes at most 50 rows a run, a run a minute, and starts none after 40 s: about 3000 rows an hour with
-  fast lookups, far fewer with slow ones. Unfinished claims share that room, so hourly rechecks slip when it is full.
+* The domain sweep takes at most 50 rows a run (3 of one tenant), a run a minute, and starts none after 40 s: about
+  3000 rows an hour with fast lookups, far fewer with slow ones. Unfinished claims share that room, so hourly rechecks slip when it is full.
 * A `www.` shop whose bare domain is another tenant's still reads `records.secure.status = ok`, with no explanation.
 * A custom domain removed before it was ever active leaves no hold, and holds end after 60 days (accepted: it also
   needs a leftover `secure.` record and proof of `www`).

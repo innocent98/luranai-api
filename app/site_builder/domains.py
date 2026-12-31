@@ -38,7 +38,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 from loguru import logger
-from sqlalchemy import case, or_, select, text
+from sqlalchemy import case, func, or_, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -585,9 +585,6 @@ class DomainService:
 
         proof, seen = observation.proof, observation.proof_values
         report["proof"], report["proof_values"] = proof, seen
-        # A check that learned nothing (it ran out of time) counts as a failure so the row backs
-        # off like one that errors; only a check that ran to the end resets the streak.
-        row.check_failures = (row.check_failures or 0) + 1 if observation.timed_out else 0
         if proof == "found":
             row.proof_lost_at = None
             if allow_forward and row.status in (DomainStatus.PENDING_DNS, DomainStatus.FAILED):
@@ -624,6 +621,11 @@ class DomainService:
                     self._activate(row, now)
                 elif result.ok is False:
                     row.tls_status = "pending"
+        # A check that ran out of time, or a claim whose proof lookup went unanswered, counts as a
+        # failure so the row backs off like one that errors; otherwise the streak is over. A serving
+        # domain keeps its pace on an unanswered proof, so it does not put off its `secure.` checks.
+        failed = observation.timed_out or (proof == "unknown" and row.status != DomainStatus.ACTIVE)
+        row.check_failures = (row.check_failures or 0) + 1 if failed else 0
         self._commit(row, before, actor, report, now)
 
     def _commit(
@@ -1080,8 +1082,11 @@ CLAIM_PACE = {
     DomainStatus.PENDING_TLS: _BOUND_PACE,
 }
 SWEEP_BATCH = 50
-# The sweep starts no new row after this many seconds, so runs a minute apart do not pile up and
-# take the worker slots that website-building jobs need. What is left stays due.
+# Rows of one tenant looked at per run, so one account's slow lookups cannot use up the run.
+SWEEP_PER_TENANT = 3
+# Each run starts no new row after this many seconds (what is left stays due), to hand its worker
+# slot back to website-building jobs. Runs queued while every slot was busy can still overlap; rows
+# are safe then, as a locked row is skipped and a row is taken only if it is still due.
 SWEEP_BUDGET_S = 40
 
 
@@ -1095,7 +1100,7 @@ def sweep(db: Session, now: datetime | None = None, batch: int = SWEEP_BATCH) ->
     """Keep claims moving without the owner pressing a button, and keep the proof honest: advance
     waiting claims, expire unproven ones, re-read the TXT proof of live domains once a day and stop
     serving a domain whose proof has been gone past the grace period. Bounded per run, in rows
-    (`batch`) and in time (`SWEEP_BUDGET_S`).
+    (`batch`, and `SWEEP_PER_TENANT` of one tenant) and in time (`SWEEP_BUDGET_S`).
 
     A row's next look (`next_check_at`) is written and committed BEFORE its lookups, so a row that
     errors, times out or is refused cannot stay at the head of the queue and starve the others.
@@ -1106,15 +1111,29 @@ def sweep(db: Session, now: datetime | None = None, batch: int = SWEEP_BATCH) ->
     started = time.monotonic()
     now = now or datetime.now(UTC)
     counts = {"checked": 0, "expired": 0, "failed": 0, "activated": 0, "errors": 0}
+    # Each tenant's rows are numbered oldest-due first and cut BEFORE the batch limit, so the ones
+    # left for later take no room from other tenants.
+    oldest = (SiteDomain.next_check_at.asc().nullsfirst(), SiteDomain.id)
+    turns = (
+        select(
+            SiteDomain.id,
+            SiteDomain.next_check_at,
+            func.row_number()
+            .over(partition_by=SiteDomain.tenant_id, order_by=oldest)
+            .label("turn"),
+        )
+        .where(
+            SiteDomain.kind == DomainKind.CUSTOM,
+            SiteDomain.status.in_(list(SWEEP_INTERVALS)),
+            or_(SiteDomain.next_check_at.is_(None), SiteDomain.next_check_at <= now),
+        )
+        .subquery()
+    )
     due = (
         db.execute(
-            select(SiteDomain.id)
-            .where(
-                SiteDomain.kind == DomainKind.CUSTOM,
-                SiteDomain.status.in_(list(SWEEP_INTERVALS)),
-                or_(SiteDomain.next_check_at.is_(None), SiteDomain.next_check_at <= now),
-            )
-            .order_by(SiteDomain.next_check_at.asc().nullsfirst(), SiteDomain.id)
+            select(turns.c.id)
+            .where(turns.c.turn <= SWEEP_PER_TENANT)
+            .order_by(turns.c.next_check_at.asc().nullsfirst(), turns.c.id)
             .limit(batch)
         )
         .scalars()

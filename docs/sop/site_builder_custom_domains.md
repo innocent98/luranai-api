@@ -188,7 +188,9 @@ minutes after its certificate was installed.
 |---|---|
 | "Every minute" is 50 s | a full 60 s would miss the next tick over a little jitter and become 2 minutes |
 | The failure back-off (doubling, at most a day) applies on top of the age interval | a broken row still backs away; a young one starts from 100 s instead of an hour |
-| The sweep starts no new row after 40 s (`SWEEP_BUDGET_S`); the check is before anything is written to the row | runs a minute apart must not pile up on the worker slots that website builds need. Rows not reached stay due, oldest first |
+| A claim (not `active`) whose proof lookup is `unknown` counts as a failure, like a check that ran out of time | found in review: a nameserver that never answers fails inside the 8 s budget (about 6 s), so the row was retried every 50 s for good. Active domains are left out: their pace is 5 minutes or slower, and counting it would put a pending `secure.` certificate check off by a day after one blip |
+| A run takes at most 3 rows of one tenant (`SWEEP_PER_TENANT`), cut in the query before the batch limit | found in review: one tenant's 10 slow claims exceeded the 40 s and starved everyone. Cutting in the query means the rows left out take no room in the batch of 50 and are not written to |
+| The sweep starts no new row after 40 s (`SWEEP_BUDGET_S`); the check is before anything is written to the row | a run hands its worker slot back to website builds. Rows not reached stay due, oldest first. Runs queued while all slots are busy can still overlap; `skip_locked` and the due check keep rows safe |
 | The move into `pending_tls` records `dns_report.routed_at`; it is dropped when the row leaves the bound states and set afresh by a later move | counting from `verified_at` left a routing record added more than 30 minutes after the proof on the 5 minute step, so "no site at this address" could still last about 5 minutes. A column was rejected: no migration needed |
 | `SWEEP_INTERVALS` stays: the swept statuses and the slowest interval of each; `CLAIM_PACE` holds the faster steps | no new setting or migration |
 
@@ -209,10 +211,15 @@ certificate, hold or rate-limit change.
 
 **Verification.** Tests only (`tests/site_builder/test_domains_security.py`): each age step, back-off, active
 unchanged, every place that sets the next look, the 40 s limit leaving rows untouched, the cron, the cooldown after a
-sweep, `routed_at` (recorded, kept, dropped, recorded afresh, shown). The domain test files pass on a scratch Postgres and Redis. Not run live or on staging.
+sweep, `routed_at` (recorded, kept, dropped, recorded afresh, shown), the unanswered-proof back-off and the
+per-tenant limit. The domain test files pass on a scratch Postgres and Redis. Not run live or on staging.
 
 **Operate / roll back.** Nothing to set: deploy the API and the site-builder worker. Roll back by reverting; no data
 changes. If lookups are slow and rows fall behind, they are delayed, not lost.
+
+**Limits that remain.** After a resolver outage on our side, claims have backed off (up to a day) until their next
+look or a "Check now". A claim whose proof answers while its routing lookup goes unanswered is not backed off; the
+3-per-tenant limit bounds what it can take from a run.
 
 ## Follow-ups
 * **Downgrade drift (remaining part):** a tenant that loses `custom_domain` keeps its already-active domains serving
