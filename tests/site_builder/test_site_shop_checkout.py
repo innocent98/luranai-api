@@ -531,13 +531,18 @@ def test_paid_and_old_orders_do_not_count_against_a_visitor(pg_client, db_sessio
     assert buy(pg_client, shop, discount_code="MANY", ip=ip).status_code == 201
 
 
-@pytest.mark.parametrize(("max_uses", "limit"), [(1, 2), (29, 2), (30, 3), (59, 5)])
-def test_a_visitors_holds_scale_with_the_size_of_the_code(
-    pg_client, db_session, shop, max_uses, limit
+@pytest.mark.parametrize(
+    ("max_uses", "used", "limit"),
+    [(1, 0, 2), (29, 0, 2), (30, 0, 3), (59, 0, 5), (100, 70, 3), (100, 95, 2), (100000, 0, 20)],
+)
+def test_a_visitors_holds_scale_with_the_uses_left(
+    pg_client, db_session, shop, max_uses, used, limit
 ):
-    """A tenth of the code's uses, never fewer than 2: buyers behind one address are not locked out of
-    a large code."""
+    """A tenth of the uses left, at least 2 and at most 20: buyers behind one address are not locked
+    out of a large code, and one address cannot tie up what is left of it."""
     code = make_code(db_session, shop.tenant, "BIG", max_uses=max_uses)
+    code.used_count = used
+    db_session.commit()
     ip = fresh_ip()
 
     def hold(n):

@@ -49,6 +49,7 @@ MAX_USES = 100_000
 MAX_PERCENT = 90
 HOLD_WINDOW = timedelta(hours=24)
 MIN_HOLDS_PER_VISITOR = 2  # unpaid orders with one code, within HOLD_WINDOW; see visitor_hold_limit
+MAX_HOLDS_PER_VISITOR = 20
 # One message for unknown, inactive, ended and used up: a guesser learns nothing from the difference.
 BAD_CODE_MESSAGE = "That code is not valid or has ended."
 # What a buyer sent that cannot be a zone id or a code. It equals neither.
@@ -245,9 +246,10 @@ def _holds(db: Session, code_id: UUID, visitor_hash: str, now: datetime) -> tupl
     return total, mine
 
 
-def visitor_hold_limit(max_uses: int) -> int:
-    """Many buyers can share one address (carrier NAT), so a large code allows each a tenth of it."""
-    return max(MIN_HOLDS_PER_VISITOR, max_uses // 10)
+def visitor_hold_limit(uses_left: int) -> int:
+    """Many buyers can share one address (carrier NAT), so one address may hold a tenth of the uses
+    left, within fixed bounds: it can neither tie up what remains nor hundreds of a large code."""
+    return min(MAX_HOLDS_PER_VISITOR, max(MIN_HOLDS_PER_VISITOR, uses_left // 10))
 
 
 def usable_code(
@@ -278,7 +280,9 @@ def usable_code(
     if row.kind == DiscountKind.FIXED and row.currency != currency:
         return None
     total, mine = _holds(db, row.id, visitor_hash, now)
-    if row.used_count + total >= row.max_uses or mine >= visitor_hold_limit(row.max_uses):
+    if row.used_count + total >= row.max_uses or mine >= visitor_hold_limit(
+        row.max_uses - row.used_count
+    ):
         return None
     return row
 
