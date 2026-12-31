@@ -1,0 +1,582 @@
+"""Slice C: the order emails. One per order and stage, a bounded number per site and day, nothing a
+stranger can be scammed with, and nothing personal in a log. SMTP is the only thing replaced."""
+
+import logging
+import re
+import threading
+import time
+from datetime import UTC, datetime, timedelta
+from uuid import uuid4
+
+import pytest
+from loguru import logger
+from sqlalchemy import delete, select, text
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import sessionmaker
+
+from app.core.config import Settings, settings
+from app.db.models.audit import AuditLog
+from app.db.models.site import Site, SiteStatus
+from app.db.models.site_commerce import (
+    EmailKind,
+    EmailStatus,
+    OrderStage,
+    SiteOrderEmail,
+    SiteOrderLink,
+)
+from app.db.models.tenant import Tenant, TenantStatus
+from app.db.models.user import UserRole
+from app.services.email_service import EmailService
+from app.site_builder import order_emails, order_links, orders
+from app.workers import site_order_emails as worker
+from tests.entitlements.helpers import make_tenant, make_user
+from tests.site_builder.commerce_helpers import (
+    BUYER,
+    _checkout_settings,  # noqa: F401  (autouse fixture)
+    make_order,
+)
+from tests.site_builder.public_helpers import public_api_settings  # noqa: F401  (autouse fixture)
+from tests.site_builder.test_site_shop_concurrency import race
+
+LINK = re.compile(r"https://([a-z0-9.-]+)/_luran/order\?t=([A-Za-z0-9_-]{43})")
+
+
+class Outbox:
+    def __init__(self) -> None:
+        self.sent: list[dict] = []
+        self.ok = True
+        self.raises = False
+        self.delay = 0.0
+
+    def __call__(self, to_email, subject, html_content, text_content=None, **kw) -> bool:
+        time.sleep(self.delay)
+        mail = {"to": to_email, "subject": subject, "html": html_content, "text": text_content}
+        self.sent.append(mail | kw)
+        if self.raises:
+            raise RuntimeError(f"refused {to_email} {text_content}")
+        return self.ok
+
+
+@pytest.fixture
+def outbox(monkeypatch):
+    box = Outbox()
+    monkeypatch.setattr(EmailService, "_send_email", lambda self, *a, **kw: box(*a, **kw))
+    return box
+
+
+@pytest.fixture(autouse=True)
+def emails_on(monkeypatch):
+    monkeypatch.setattr(settings, "SITE_ORDER_EMAILS_ENABLED", True)
+    monkeypatch.setattr(settings, "FRONTEND_URL", "https://app.example.test/")
+
+
+def later(**delta) -> datetime:
+    return datetime.now(UTC) + timedelta(seconds=1) + timedelta(**delta)
+
+
+def new_shop(db, name="Mama Nkechi Kitchen"):
+    tenant = make_tenant(db, "professional")
+    admin, _ = make_user(db, tenant)
+    site = Site(id=uuid4(), tenant_id=tenant.id, name=name, slug=f"shop-{uuid4().hex[:12]}")
+    db.add(site)
+    db.commit()
+    return tenant, admin, site
+
+
+@pytest.fixture
+def shop(db_session):
+    return new_shop(db_session)
+
+
+def paid_order(db, tenant, site, **kw):
+    kw.setdefault("stage", "received")
+    return make_order(
+        db,
+        tenant,
+        site,
+        status="paid",
+        paid_at=datetime.now(UTC),
+        mode=kw.pop("mode", "live"),
+        **kw,
+    )
+
+
+def queue(db, order, *kinds) -> None:
+    order_emails.queue(db, order, *kinds)
+    db.commit()
+
+
+PAID = (EmailKind.PAID_BUYER, EmailKind.PAID_OWNER)
+
+
+def rows(db, order) -> dict[str, SiteOrderEmail]:
+    found = db.execute(
+        select(SiteOrderEmail)
+        .where(SiteOrderEmail.order_id == order.id)
+        .execution_options(populate_existing=True)
+    ).scalars()
+    return {row.kind.value: row for row in found}
+
+
+def statuses(db, order) -> dict[str, str]:
+    return {kind: row.status.value for kind, row in rows(db, order).items()}
+
+
+def test_one_per_order_and_stage(db_session, shop, outbox):
+    tenant, admin, site = shop
+    order = paid_order(db_session, tenant, site)
+    # the owner's row is queued first: the buyer's still goes first
+    queue(db_session, order, EmailKind.PAID_OWNER)
+    queue(db_session, order, EmailKind.PAID_BUYER)
+    worker.send_due(db_session, now=later())
+    worker.send_due(db_session, now=later())  # nothing is left
+    buyer, owner = outbox.sent
+    assert (buyer["to"], owner["to"]) == (BUYER["email"], admin.email)
+    assert buyer["subject"] == "Mama Nkechi Kitchen: Order received"
+    assert owner["subject"] == "Mama Nkechi Kitchen: New paid order"
+    assert buyer["from_name"] == owner["from_name"] == "Mama Nkechi Kitchen via Luran"
+    assert "reply_to" not in buyer and "reply_to" not in owner
+
+    host, token = LINK.search(buyer["text"]).groups()
+    assert host == f"{site.slug}--secure.sites.test"
+    assert order_links.find(db_session, site.id, token).id == order.id
+    assert token in buyer["html"]
+    for part in (buyer["text"], buyer["html"]):
+        assert order.reference in part and "Jollof rice (family pack)" in part
+        assert "NGN 5,000.00" in part and "refund" not in part.lower()
+    for part in (owner["text"], owner["html"]):
+        assert order.reference in part and "NGN 5,000.00" in part
+        assert "https://app.example.test/dashboard/orders" in part
+        assert "/_luran/order" not in part
+        for value in BUYER.values():
+            assert value not in part
+
+    orders.set_stage(db_session, tenant.id, order.id, OrderStage.PACKED)
+    orders.set_stage(db_session, tenant.id, order.id, OrderStage.PACKED)  # a double click
+    worker.send_due(db_session, now=later())
+    orders.set_stage(db_session, tenant.id, order.id, OrderStage.CANCELLED)
+    worker.send_due(db_session, now=later())
+    packed, cancelled = outbox.sent[2:]
+    assert packed["subject"] == "Mama Nkechi Kitchen: Your order is packed"
+    assert cancelled["subject"] == "Mama Nkechi Kitchen: Your order was cancelled"
+    refund = "This email does not refund you. The shop handles refunds."
+    assert refund in cancelled["text"] and refund in cancelled["html"]
+    again = LINK.search(packed["text"]).group(2)
+    assert again != token  # every send makes a new link, and the old one still works
+    assert order_links.find(db_session, site.id, token).id == order.id
+    assert statuses(db_session, order) == dict.fromkeys(
+        ("paid_buyer", "paid_owner", "packed", "cancelled"), "sent"
+    )
+    with pytest.raises(IntegrityError):
+        queue(db_session, order, EmailKind.PACKED)
+    db_session.rollback()
+
+
+def test_a_test_order_says_so_in_the_subject(db_session, shop, outbox):
+    tenant, _, site = shop
+    queue(db_session, paid_order(db_session, tenant, site, mode="test"), EmailKind.SHIPPED)
+    worker.send_due(db_session, now=later())
+    assert outbox.sent[0]["subject"] == "[TEST] Mama Nkechi Kitchen: Your order has shipped"
+
+
+def test_limit_200_defers_not_drops(db_session, shop, outbox):
+    assert Settings.model_fields["SITE_ORDER_EMAILS_PER_SITE_PER_DAY"].default == 200
+    tenant, _, site = shop
+    now = later()
+    for n in range(199):  # sent in the last day
+        earlier = paid_order(db_session, tenant, site)
+        db_session.add(
+            SiteOrderEmail(
+                tenant_id=tenant.id,
+                site_id=site.id,
+                order_id=earlier.id,
+                kind=EmailKind.PAID_BUYER,
+                status=EmailStatus.SENT,
+                attempts=1,
+                claimed_at=now - timedelta(hours=1, seconds=n),
+            )
+        )
+    db_session.commit()
+    first = paid_order(db_session, tenant, site)
+    second = paid_order(db_session, tenant, site)
+    queue(db_session, first, *PAID)
+    queue(db_session, second, *PAID)
+    other_tenant, _, other_site = new_shop(db_session, "Second Shop")
+    elsewhere = paid_order(db_session, other_tenant, other_site)
+    queue(db_session, elsewhere, EmailKind.PAID_BUYER)
+
+    at = later()
+    worker.send_due(db_session, now=at)
+    assert len(outbox.sent) == 2  # the 200th of this shop, and the other shop's: not clogged
+    assert statuses(db_session, elsewhere) == {"paid_buyer": "sent"}
+    waiting = [
+        row
+        for order in (first, second)
+        for row in rows(db_session, order).values()
+        if row.status == EmailStatus.QUEUED
+    ]
+    assert len(waiting) == 3
+    for row in waiting:
+        assert row.next_attempt_at == at + timedelta(hours=1)
+        assert row.attempts == 0 and row.claimed_at is None
+
+    worker.send_due(db_session, now=at + timedelta(hours=25))
+    assert len(outbox.sent) == 5
+    assert statuses(db_session, first) == statuses(db_session, second)
+    assert set(statuses(db_session, first).values()) == {"sent"}
+
+
+def test_retry_then_failed(db_session, shop, outbox):
+    tenant, _, site = shop
+    order = paid_order(db_session, tenant, site)
+    queue(db_session, order, EmailKind.PAID_BUYER)
+    outbox.ok = False
+    start = later()
+
+    def run(**delta):
+        worker.send_due(db_session, now=start + timedelta(**delta))
+        row = rows(db_session, order)["paid_buyer"]
+        return len(outbox.sent), row.status.value, row.attempts, row.next_attempt_at
+
+    assert run() == (1, "queued", 1, start + timedelta(minutes=1))
+    assert run(seconds=59)[0] == 1
+    assert run(minutes=1) == (2, "queued", 2, start + timedelta(minutes=11))
+    assert run(minutes=10)[0] == 2
+    assert run(minutes=11)[:3] == (3, "failed", 3)
+    assert run(hours=2)[:3] == (3, "failed", 3)
+    assert len({LINK.search(m["text"]).group(2) for m in outbox.sent}) == 3
+
+
+def test_a_stuck_send_is_taken_again_and_an_old_one_is_dropped(db_session, shop, outbox):
+    tenant, _, site = shop
+    now = later()
+
+    def stuck(kind, attempts, minutes, age=timedelta(0)):
+        order = paid_order(db_session, tenant, site)
+        queue(db_session, order, kind)
+        row = rows(db_session, order)[kind.value]
+        row.status, row.attempts = EmailStatus.SENDING, attempts
+        row.claimed_at = now - timedelta(minutes=minutes)
+        row.created_at = now - age
+        db_session.commit()
+        return order
+
+    crashed = stuck(EmailKind.PACKED, 1, minutes=11)
+    in_flight = stuck(EmailKind.PACKED, 1, minutes=9)
+    given_up = stuck(EmailKind.PACKED, 3, minutes=11)
+    old = stuck(EmailKind.SHIPPED, 1, minutes=11, age=timedelta(hours=73))
+    worker.send_due(db_session, now=now)
+    assert len(outbox.sent) == 1
+    assert statuses(db_session, crashed) == {"packed": "sent"}
+    assert rows(db_session, crashed)["packed"].attempts == 2
+    assert statuses(db_session, in_flight) == {"packed": "sending"}
+    assert statuses(db_session, given_up) == {"packed": "failed"}
+    assert statuses(db_session, old) == {"shipped": "skipped"}
+
+
+def test_a_slow_mail_server_ends_the_run(db_session, shop, outbox):
+    """The main worker has five slots, shared with chat jobs: a run must not hold one for long."""
+    tenant, _, site = shop
+    for _ in range(3):
+        queue(db_session, paid_order(db_session, tenant, site), EmailKind.PAID_BUYER)
+    ticks = iter(range(0, 1000, 30))
+    worker.send_due(db_session, now=later(), clock=lambda: next(ticks))
+    assert len(outbox.sent) == 1
+    worker.send_due(db_session, now=later())
+    assert len(outbox.sent) == 3
+
+
+# --- what may be in an email --------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "typed, shown",
+    [
+        ("Jollof rice (family pack)", "Jollof rice (family pack)"),
+        ("Ọ̀ṣun beads, 2.5kg", "Ọ̀ṣun beads, 2.5kg"),
+        ("Rice http://x now", "Rice now"),
+        ("Rice see://here", "Rice"),
+        ("Win mail@evil now", "Win now"),
+        ("Go to WWW.evil now", "Go to now"),
+        ("visit evil.com/login today", "visit today"),
+        ("visit (bit.ly) today", "visit today"),
+        ("visit evil。com today", "visit today"),
+        ("visit evil．com today", "visit today"),
+        ("visit ev\u200bil\u2060.\u00adcom today", "visit today"),
+        ("visit evil.\u034fcom today", "visit today"),
+        ("visit пример.рф today", "visit today"),
+        ("visit evil.xn--p1ai today", "visit today"),
+        ("server 10.0.0.1 up", "server up"),
+        ("server fe80::1ff:23 up", "server up"),
+        ("call 08012345678 now", "call now"),
+        ("call +234 (801) 234-5678 now", "call now"),
+        ("call ０８０１２３４５６７８ now", "call now"),
+        ("call 0801 evil.com 2345 now", "call now"),
+        ("Size 42 shoe", "Size 42 shoe"),
+        ("line one\r\nBcc: x\ttwo\u2028three\u202eflip", "line one Bcc: x two threeflip"),
+        ("evil.com", "Item"),
+        ("\u200b\u3164", "Item"),
+        ("x" * 100, "x" * 80),
+        (None, "Item"),
+    ],
+)
+def test_mail_text(typed, shown):
+    assert order_emails.mail_text(typed, 80, "Item") == shown
+
+
+def test_links_brands_and_buyer_text_stripped(db_session, outbox):
+    name = "Kemi Cakes http://evil.example call 0801 234 5678 " + "very " * 12
+    tenant, _, site = new_shop(db_session, name)
+    item = {
+        "offering_id": str(uuid4()),
+        "name": "<b>Cake</b> claim at www.evil.example or pay@evil.example",
+        "qty": 1,
+        "unit_amount_minor": 500_000,
+        "line_amount_minor": 500_000,
+    }
+    order = paid_order(db_session, tenant, site, items=[item], amount_minor=700_000)
+    order.delivery_id, order.delivery_name = "zone-1", "Zone visit evil.example"
+    order.delivery_fee_minor = 250_000
+    order.discount_code, order.discount_minor = "FREEMONEY", 50_000
+    db_session.commit()
+    queue(db_session, order, *PAID)
+    worker.send_due(db_session, now=later())
+    assert len(outbox.sent) == 2
+    for mail in outbox.sent:
+        shown = mail["from_name"].removesuffix(" via Luran")
+        assert shown.startswith("Kemi Cakes call very") and len(shown) <= 60
+        assert mail["subject"] == f"{shown}: " + mail["subject"].split(": ")[-1]
+        everything = " ".join((mail["subject"], mail["from_name"], mail["html"], mail["text"]))
+        for bad in ("evil", "0801", "FREEMONEY", "Zone"):
+            assert bad not in everything
+        assert "<b>" not in mail["html"]  # escaped (in the plain part it is only text)
+        for value in BUYER.values():
+            assert value not in everything
+        assert "&lt;b&gt;Cake&lt;/b&gt; claim at or" in mail["html"]
+        assert "Delivery" in mail["text"] and "Discount" in mail["text"]
+
+    # pickup is said as such
+    collect = paid_order(db_session, tenant, site)
+    collect.delivery_id, collect.delivery_name = "pickup", "Pickup at our evil.example desk"
+    db_session.commit()
+    queue(db_session, collect, EmailKind.PAID_BUYER)
+    worker.send_due(db_session, now=later())
+    assert "Pickup" in outbox.sent[-1]["text"] and "Delivery" not in outbox.sent[-1]["text"]
+
+
+@pytest.mark.parametrize("name", ["PayPal", "GTBank Verify", "p\u0430ypal deals", "evil.com"])
+def test_a_shop_name_that_poses_as_a_brand_is_not_used(db_session, outbox, name):
+    tenant, _, site = new_shop(db_session, name)
+    queue(db_session, paid_order(db_session, tenant, site), EmailKind.PAID_BUYER)
+    worker.send_due(db_session, now=later())
+    assert outbox.sent[0]["from_name"] == "Shop via Luran"
+    assert outbox.sent[0]["subject"] == "Shop: Order received"
+
+
+# --- who gets nothing ---------------------------------------------------------------------------------
+
+
+def test_suspended_site_skips(db_session, outbox):
+    def shop_with_order(**order_kw):
+        tenant, admin, site = new_shop(db_session)
+        order = paid_order(db_session, tenant, site, **order_kw)
+        return tenant, admin, site, order
+
+    _, _, suspended, first = shop_with_order()
+    suspended.status = SiteStatus.SUSPENDED
+    gone_tenant, _, _, second = shop_with_order()
+    gone_tenant.status = TenantStatus.SUSPENDED
+    _, _, _, no_email = shop_with_order(buyer={"name": "Ada", "phone": "+2348012345678"})
+    _, _, _, cancelled = shop_with_order(stage="cancelled")
+    _, no_admin, _, ownerless = shop_with_order()
+    no_admin.role = UserRole.SUPPORT_AGENT
+    db_session.commit()
+
+    for order in (first, second, no_email, ownerless):
+        queue(db_session, order, *PAID)
+    queue(db_session, cancelled, EmailKind.PACKED, EmailKind.SHIPPED, EmailKind.CANCELLED)
+    queue(db_session, cancelled, EmailKind.DELIVERED)
+    worker.send_due(db_session, now=later())
+
+    both = {"paid_buyer": "skipped", "paid_owner": "skipped"}
+    assert statuses(db_session, first) == statuses(db_session, second) == both
+    assert statuses(db_session, no_email) == {"paid_buyer": "skipped", "paid_owner": "sent"}
+    assert statuses(db_session, ownerless) == {"paid_buyer": "sent", "paid_owner": "skipped"}
+    assert statuses(db_session, cancelled) == {
+        "packed": "skipped",
+        "shipped": "skipped",
+        "delivered": "skipped",
+        "cancelled": "sent",
+    }
+    assert len(outbox.sent) == 3
+
+
+def test_the_oldest_active_admin_is_the_owner_told(db_session, outbox):
+    tenant, first, site = new_shop(db_session)
+    second, _ = make_user(db_session, tenant)
+    first.created_at = datetime.now(UTC) - timedelta(days=2)
+    second.created_at = datetime.now(UTC) - timedelta(days=1)
+    db_session.commit()
+    for admin in (first, second):
+        order = paid_order(db_session, tenant, site)
+        queue(db_session, order, EmailKind.PAID_OWNER)
+        worker.send_due(db_session, now=later())
+        assert outbox.sent[-1]["to"] == admin.email
+        admin.is_active = False
+        db_session.commit()
+
+
+def test_an_unpublished_shop_still_tells_its_buyer(db_session, shop, outbox):
+    tenant, _, site = shop
+    assert site.status == SiteStatus.DRAFT
+    queue(db_session, paid_order(db_session, tenant, site), EmailKind.SHIPPED)
+    worker.send_due(db_session, now=later())
+    assert len(outbox.sent) == 1
+
+
+def test_flag_off_sends_nothing(db_session, shop, outbox, monkeypatch):
+    assert Settings.model_fields["SITE_ORDER_EMAILS_ENABLED"].default is False
+    monkeypatch.setattr(settings, "SITE_ORDER_EMAILS_ENABLED", False)
+    tenant, _, site = shop
+    order = paid_order(db_session, tenant, site)
+    queue(db_session, order, *PAID)
+    worker.send_due(db_session, now=later())
+    assert outbox.sent == []
+    assert statuses(db_session, order) == {"paid_buyer": "queued", "paid_owner": "queued"}
+    assert (
+        db_session.execute(select(SiteOrderLink).where(SiteOrderLink.order_id == order.id)).first()
+        is None
+    )
+
+
+def test_the_cron_is_on_the_main_worker_every_minute():
+    from app.workers.document_processor import WorkerSettings
+    from app.workers.site_builder import WorkerSettings as BuilderSettings
+
+    job = next(c for c in WorkerSettings.cron_jobs if c.coroutine is worker.send_site_order_emails)
+    assert job.minute == set(range(60)) and not job.run_at_startup
+    assert all(c.coroutine is not worker.send_site_order_emails for c in BuilderSettings.cron_jobs)
+
+
+# --- real connections ---------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def world(pg_engine):
+    """A committed shop on its own connections; removed afterwards."""
+    factory = sessionmaker(bind=pg_engine)
+    db = factory()
+    tenant, admin, site = new_shop(db)
+    for row in (tenant, admin, site):
+        db.refresh(row)
+
+    class World:
+        pass
+
+    w = World()
+    w.factory, w.db, w.tenant, w.site, w.admin_email = factory, db, tenant, site, admin.email
+    w.tenant_id, w.site_id = tenant.id, site.id
+    yield w
+    db.close()
+    clean = factory()
+    clean.execute(delete(AuditLog).where(AuditLog.tenant_id == w.tenant_id))
+    clean.execute(delete(Tenant).where(Tenant.id == w.tenant_id))
+    clean.commit()
+    clean.close()
+
+
+def queued_orders(world, count: int, *kinds) -> list:
+    made = []
+    for _ in range(count):
+        order = paid_order(world.db, world.tenant, world.site)
+        queue(world.db, order, *kinds)
+        made.append(order.id)
+    return made
+
+
+def run_once(world):
+    def call():
+        with world.factory() as db:
+            return worker.send_due(db, now=later())
+
+    return call
+
+
+def site_rows(world) -> list[SiteOrderEmail]:
+    with world.factory() as db:
+        return list(
+            db.execute(select(SiteOrderEmail).where(SiteOrderEmail.site_id == world.site_id))
+            .scalars()
+            .all()
+        )
+
+
+def test_two_runs_never_exceed_limit(pg_engine, world, outbox, monkeypatch):
+    monkeypatch.setattr(settings, "SITE_ORDER_EMAILS_PER_SITE_PER_DAY", 1)
+    queued_orders(world, 2, EmailKind.PAID_BUYER)
+    # both runs hold a row of their own and wait to count the site's: then one at a time
+    race(
+        pg_engine,
+        "SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))",
+        {"key": worker.site_lock_key(world.site_id)},
+        [run_once(world), run_once(world)],
+    )
+    assert len(outbox.sent) == 1
+    assert sorted(r.status.value for r in site_rows(world)) == ["queued", "sent"]
+
+    # and unstaged: whatever the interleaving, never more than the limit, and nothing is lost
+    monkeypatch.setattr(settings, "SITE_ORDER_EMAILS_PER_SITE_PER_DAY", 4)
+    queued_orders(world, 4, *PAID)
+    outbox.delay = 0.02
+    threads = [threading.Thread(target=run_once(world)) for _ in range(3)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=60)
+    assert not any(t.is_alive() for t in threads)
+    assert len(outbox.sent) == 4
+    found = [r.status.value for r in site_rows(world)]
+    assert sorted(found) == ["queued"] * 6 + ["sent"] * 4
+
+
+def test_no_address_or_token_in_logs(world, outbox, caplog):
+    first, second = queued_orders(world, 2, EmailKind.PAID_BUYER)
+    lines: list[str] = []
+    sink = logger.add(lambda message: lines.append(str(message)), level="DEBUG")
+    caplog.set_level(logging.DEBUG)
+    try:
+        outbox.raises = True  # an SMTP library error that quotes the address and the message
+        run_once(world)()
+        outbox.raises, outbox.ok = False, False
+        with world.factory() as db:
+            worker.send_due(db, now=later(minutes=2))
+    finally:
+        logger.remove(sink)
+    assert len(outbox.sent) == 4
+    said = "".join(lines) + caplog.text
+    assert str(first) in said and str(second) in said and "RuntimeError" in said
+    for secret in (BUYER["email"], world.admin_email, BUYER["name"], "/_luran/order", "?t="):
+        assert secret not in said
+    for mail in outbox.sent:
+        assert LINK.search(mail["text"]).group(2) not in said
+    assert {r.status.value for r in site_rows(world)} == {"queued"}
+    assert [r.attempts for r in site_rows(world)] == [2, 2]
+    with world.factory() as db:
+        assert db.execute(text("SELECT 1")).scalar_one() == 1
+
+
+def test_one_bad_row_does_not_stop_the_rest(world, outbox, monkeypatch):
+    """A row that cannot even be read (say a buyer that will not decrypt) is first in every run."""
+    bad, good = queued_orders(world, 2, EmailKind.PAID_BUYER)
+    real = worker._unwanted
+
+    def unwanted(db, row):
+        if row.order_id == bad:
+            raise ValueError("cannot read this one")
+        return real(db, row)
+
+    monkeypatch.setattr(worker, "_unwanted", unwanted)
+    run_once(world)()
+    assert len(outbox.sent) == 1
+    found = {r.order_id: r.status.value for r in site_rows(world)}
+    assert found == {bad: "queued", good: "sent"}

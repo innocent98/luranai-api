@@ -1,17 +1,36 @@
-"""Emails about a site order: what is queued, and when.
+"""Emails about a site order: what is queued, and what one says.
 
 The queue is our own table (`site_order_emails`), written in the same transaction as the change it
-reports, with no address in it. `app.workers.site_order_emails` sends what is queued. Nothing here
-reaches the network or Redis: it is called from inside the locked paid step.
+reports, with no address in it. `app.workers.site_order_emails` sends what is queued. `queue` reaches
+neither the network nor Redis: it is called from inside the locked paid step.
+
+What an email may say (Luran's mail server sends it, so it must be useless to a scammer):
+
+* A shop controls two things in it, its name and its item names, both through `mail_text`. A name that
+  poses as a brand becomes "Shop".
+* Nothing a buyer typed (name, address, phone, note): anyone can type a stranger's email at checkout.
+* No delivery zone name and no discount code, only "Delivery", "Pickup" and "Discount".
 """
 
 from __future__ import annotations
 
+import re
+import unicodedata
+from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.db.models.site_commerce import EmailKind, SiteOrder, SiteOrderEmail
+from app.core.config import settings
+from app.db.models.site import Site
+from app.db.models.site_commerce import EmailKind, PaymentMode, SiteOrder, SiteOrderEmail
+from app.site_builder import brands
+from app.site_builder.payments import MINOR_PER_MAJOR
+from app.site_builder.shop import PICKUP
+
+# Route in luran-dashboard: app/(en)/(dashboard)/dashboard/orders/page.tsx
+_ORDERS_PATH = "/dashboard/orders"
 
 
 def queue(db: Session, order: SiteOrder, *kinds: EmailKind) -> None:
@@ -29,3 +48,145 @@ def queue(db: Session, order: SiteOrder, *kinds: EmailKind) -> None:
                 created_at=now,
             )
         )
+
+
+# --- what a shop's words may carry into an email -------------------------------------------------------
+
+# Characters that show as nothing but are not in a "C" category.
+_INVISIBLE = frozenset(
+    [0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x2800, 0x3164, 0xFFA0]
+    + [*range(0x180B, 0x1810), *range(0xFE00, 0xFE10), *range(0xE0100, 0xE01F0)]
+)
+_ADDRESS = re.compile(
+    r"://|@|www\."
+    r"|(?:\d{1,3}\.){3}\d{1,3}"  # IPv4
+    r"|(?:[0-9a-f]{0,4}:){2,}[0-9a-f]{0,4}",  # IPv6
+    re.IGNORECASE,
+)
+# Seven or more digits, also when spaced out the way a phone number is written.
+_DIGIT_RUN = re.compile(r"\+?\d(?:[\s\-.()/]{0,2}\d){6,}")
+
+
+def _has_domain(word: str) -> bool:
+    """`name.tld` anywhere in `word`, in any alphabet."""
+    labels = word.split(".")
+    for before, after in zip(labels, labels[1:], strict=False):
+        if not before:
+            continue
+        if after.lower().startswith("xn--") or (
+            len(after) >= 2 and all(unicodedata.category(c)[0] in "LM" for c in after[:2])
+        ):
+            return True
+    return False
+
+
+def mail_text(value: Any, limit: int, fallback: str) -> str:
+    """`value` as it may appear in an email: one line, NFKC, no control or invisible character, no
+    word a mail client could turn into a link or an address, no phone-length run of digits, at most
+    `limit` characters; `fallback` when nothing is left."""
+    if not isinstance(value, str):
+        return fallback
+    # NFKC folds the full-width forms; the ideographic full stop it leaves is a dot to a mail client
+    folded = unicodedata.normalize("NFKC", value).replace("\u3002", ".")
+    kept = "".join(
+        " " if c.isspace() else c
+        for c in folded
+        if c.isspace() or not (unicodedata.category(c)[0] == "C" or ord(c) in _INVISIBLE)
+    )
+    words = [w for w in kept.split() if not (_ADDRESS.search(w) or _has_domain(w))]
+    # digits go after the words: dropping a word can bring two halves of a number together
+    shown = " ".join(_DIGIT_RUN.sub(" ", " ".join(words)).split())[:limit].rstrip()
+    return shown if any(c.isalnum() for c in shown) else fallback
+
+
+def shop_name(site: Site) -> str:
+    """The site's name as an email shows it."""
+    name = mail_text(site.name, 60, "Shop")
+    named = {"shop name": site.name, "shop name shown": name}
+    return "Shop" if brands.check_fields(named, site.tenant_id, lead=set(named)) else name
+
+
+# --- one message ---------------------------------------------------------------------------------------
+
+_HEADINGS = {
+    EmailKind.PAID_BUYER: ("Order received", "{shop} has received your payment."),
+    EmailKind.PAID_OWNER: ("New paid order", "A customer paid for an order on {shop}."),
+    EmailKind.PACKED: ("Your order is packed", "{shop} has packed your order."),
+    EmailKind.SHIPPED: ("Your order has shipped", "{shop} has sent your order."),
+    EmailKind.DELIVERED: (
+        "Your order was delivered",
+        "{shop} has marked your order as delivered.",
+    ),
+    EmailKind.CANCELLED: ("Your order was cancelled", "{shop} has cancelled your order."),
+}
+_NOTES = {EmailKind.CANCELLED: "This email does not refund you. The shop handles refunds."}
+
+
+@dataclass(frozen=True)
+class Message:
+    subject: str
+    from_name: str
+    context: dict[str, Any]
+    text: str
+
+
+def _money(currency: str, amount_minor: int) -> str:
+    whole, minor = divmod(amount_minor, MINOR_PER_MAJOR)
+    return f"{currency} {whole:,}.{minor:02d}"
+
+
+def compose(kind: EmailKind, order: SiteOrder, site: Site, link: str | None) -> Message:
+    """The email of `kind` about `order`. `link` is the buyer's private tracking link; the owner's
+    email gets the dashboard instead and nothing about the buyer."""
+    shop = shop_name(site)
+    heading, intro = _HEADINGS[kind]
+    intro = intro.format(shop=shop)
+    items = [
+        {
+            "name": mail_text(i["name"], 80, "Item"),
+            "qty": i["qty"],
+            "amount": _money(order.currency, i["line_amount_minor"]),
+        }
+        for i in order.items
+    ]
+    lines: list[tuple[str, str]] = []
+    if order.discount_minor:
+        lines.append(("Discount", "-" + _money(order.currency, order.discount_minor)))
+    if order.delivery_id is not None or order.delivery_fee_minor:
+        label = "Pickup" if order.delivery_id == PICKUP else "Delivery"
+        lines.append((label, _money(order.currency, order.delivery_fee_minor)))
+    total = _money(order.currency, order.amount_minor)
+    link_label = "See your order"
+    if kind == EmailKind.PAID_OWNER:
+        base = (settings.FRONTEND_URL or "").strip().rstrip("/")
+        link, link_label = (f"{base}{_ORDERS_PATH}" if base else None), "Open your orders"
+    note = _NOTES.get(kind)
+
+    text = [heading, "", intro, f"Reference: {order.reference}", ""]
+    text += [f"{i['qty']} x {i['name']}: {i['amount']}" for i in items]
+    text += [f"{label}: {amount}" for label, amount in lines]
+    text.append(f"Total: {total}")
+    if link:
+        text += ["", f"{link_label}: {link}"]
+    if note:
+        text += ["", note]
+    text += ["", f"Sent by Luran for {shop}."]
+
+    test = "[TEST] " if order.mode == PaymentMode.TEST else ""
+    return Message(
+        subject=f"{test}{shop}: {heading}",
+        from_name=f"{shop} via Luran",
+        context={
+            "shop": shop,
+            "heading": heading,
+            "intro": intro,
+            "reference": order.reference,
+            "items": items,
+            "lines": lines,
+            "total": total,
+            "link": link,
+            "link_label": link_label,
+            "note": note,
+        },
+        text="\n".join(text),
+    )

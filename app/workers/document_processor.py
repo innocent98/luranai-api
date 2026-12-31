@@ -1331,6 +1331,8 @@ class WorkerSettings:
 
     from app.auditor.pipeline import run_website_audit  # type: ignore[misc]
 
+    from app.workers.site_order_emails import send_site_order_emails  # type: ignore[misc]
+
     from app.workers.sales_notifications import (  # type: ignore[misc]
         send_rep_alert,
         send_slack_notification,
@@ -1411,6 +1413,8 @@ class WorkerSettings:
     from arq.cron import cron  # type: ignore[misc]
 
     cron_jobs = [
+        # Site shop order emails - every minute (does nothing while SITE_ORDER_EMAILS_ENABLED is off)
+        cron(send_site_order_emails, minute=set(range(60)), run_at_startup=False, max_tries=1),
         # Auto-abandon inactive conversations - every 5 minutes
         cron(
             auto_abandon_inactive_conversations,

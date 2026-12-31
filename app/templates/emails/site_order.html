@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{ heading }}</title>
+</head>
+<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; color: #1f2937; line-height: 1.5; max-width: 560px; margin: 0 auto; padding: 24px;">
+  <h1 style="font-size: 20px; margin: 0 0 4px;">{{ shop }}</h1>
+  <h2 style="font-size: 16px; margin: 0 0 16px;">{{ heading }}</h2>
+  <p>{{ intro }}</p>
+  <p>Reference: <strong>{{ reference }}</strong></p>
+  <table style="width: 100%; border-collapse: collapse; margin: 16px 0;">
+    {% for item in items %}
+    <tr>
+      <td style="padding: 8px 0; border-bottom: 1px solid #e5e7eb;">{{ item.qty }} x {{ item.name }}</td>
+      <td style="padding: 8px 0; border-bottom: 1px solid #e5e7eb; text-align: right; white-space: nowrap;">{{ item.amount }}</td>
+    </tr>
+    {% endfor %}
+    {% for label, amount in lines %}
+    <tr>
+      <td style="padding: 8px 0 0;">{{ label }}</td>
+      <td style="padding: 8px 0 0; text-align: right; white-space: nowrap;">{{ amount }}</td>
+    </tr>
+    {% endfor %}
+    <tr>
+      <td style="padding: 12px 0 0; font-weight: bold;">Total</td>
+      <td style="padding: 12px 0 0; text-align: right; font-weight: bold; white-space: nowrap;">{{ total }}</td>
+    </tr>
+  </table>
+  {% if link %}<p><a href="{{ link }}">{{ link_label }}</a></p>{% endif %}
+  {% if note %}<p>{{ note }}</p>{% endif %}
+  <p style="color: #6b7280; font-size: 12px; margin-top: 32px;">Sent by Luran for {{ shop }}.</p>
+</body>
+</html>
