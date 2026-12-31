@@ -1158,10 +1158,14 @@ These are surprising if shown silently. Treat each as an explicit instruction.
    Tell the owner their own address is offline until the problem is fixed. (The Luran address does not redirect while a
    site is suspended or lapsed; it shows the unavailable page itself.) After recovery the address comes back by itself
    within a few minutes. **NOT LIVE:** the certificate side is from
-   `luran-sites` `deploy/cert-sync.sh`, not yet installed anywhere; the list leaving these names out is captured.
+   `luran-sites` `deploy/cert-sync.sh` (installed on staging; removing a certificate has not been tried there); the list
+   leaving these names out is captured.
 10. **Limits:** 10 domains per account (`domain_limit_reached`, `limit` in the body), 20 adds per hour, 60 checks per
    hour and the per-domain cooldown. Show `limit` in the message.
 11. **A lookalike or reserved name is refused at add time** with a message safe to show verbatim (section 6).
+12. **A new address is not ready until `status` is `active`.** Between the certificate being installed and the domain turning `active`, the address shows the renderer's "There is no site at this address" page. The sweep runs every 10 minutes, so this can last about that long.
+    While `pending_tls`, tell the owner to wait before opening or sharing the address. "Check now" should turn it active
+    sooner once the certificate is there (read from the code, not tried on staging). Seen on staging 2026-12-31.
 
 ## 6. Errors the FE must handle
 
@@ -2948,11 +2952,12 @@ this is what the capture read straight from the database:
 | Certificate list: empty, listed names, `secure.` name listed once its record is found, suspended and removed names gone, 401 (no key, wrong key), 404 (no key configured) | verified live (00a-00d, 25a, 43a, 47a, `site-secure-checkout/33`, `36`, `53`, `53a`) |
 | Certificate list: deactivated account, plan lost, lapsed past grace | verified through the test client (`gaps-18a`, `gaps-27a`, `gaps-31a`) |
 | Certificate list: 500 instead of a short list, 429 | **NOT LIVE**, tests only |
-| The server script, nginx, Let's Encrypt; an unlisted name losing HTTPS | **NOT LIVE**: not installed or tried on staging |
+| The server script, nginx, Let's Encrypt | seen working on staging 2026-12-31 with a real domain (subdomain form); observed, not captured |
+| An unlisted name losing HTTPS; certificate renewal | **NOT LIVE**: not tried on staging |
 | Removal hold, rival blocked, former owner reclaims; two claimants and first proof wins | verified live (49-52, 53-56) |
 | DNS outage changes nothing; TXT removed starts the grace period | verified live (40-41) |
-| **Real DNS** (public resolvers over the network) | **NOT LIVE**: the live run used a staged zone. The resolver is unit-tested (`tests/site_builder/test_domains_policy.py`, `test_domains_security.py`) |
-| **Real certificate issuance and the real TLS probe** | **NOT LIVE**: no edge exists in the build environment; `tls.detail: "certificate_served"` came from a fake probe |
+| **Real DNS** (public resolvers over the network) | seen working on staging 2026-12-31, not captured; the captures used a staged zone. The resolver is unit-tested (`tests/site_builder/test_domains_policy.py`, `test_domains_security.py`) |
+| **Real certificate issuance and the real TLS probe** | seen working on staging 2026-12-31 (domain reached `active`), not captured; in the captures `tls.detail: "certificate_served"` came from a fake probe |
 | Claim expiry and the end of the proof-lost grace (both 7 days), recovery, and the hold after a lapsed proof | verified live (`gaps-01` to `gaps-07`); the dates were set back in the database rather than waited for |
 | The background job advancing a claim, failing it with `domain_in_use` / `domain_unavailable`, recovery | verified live (`gaps-08` to `gaps-12`), job function called directly |
 | The job's schedule, batching, back-off and starvation protection | **NOT LIVE**, tests only (no FE-visible shape) |

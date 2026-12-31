@@ -107,7 +107,7 @@ decision doc).
 **What shipped.** Every domain object now carries `records.secure` (a CNAME for `secure.<domain>`), adding a
 `secure.` name is refused (422 `domain_secure_reserved`), and the edge can read the full list of names it may hold
 certificates for (`GET /api/v1/internal/site-domains/certificates`). Branch `feature/site-own-address`, commits
-`9e411830` and `8db6dac9`. **Built, not yet installed or tried on staging.**
+`9e411830` and `8db6dac9`. **Merged, installed and proven with a real domain on staging 2026-12-31.**
 
 **Why.** Release 1 (below) could claim and prove a domain but nothing got it a certificate. And checkout and visitor
 sign-in (stage 2) will be served on `secure.<domain>`: asking for that record now saves every owner a second trip to
@@ -141,7 +141,26 @@ limiter as `ask`). No migration, no new setting. Server side in `luran-sites`: o
 **Verification.** Tests: `test_domains_policy.py`, `test_domains_api.py`, `test_domains_security.py` (210 domain
 tests passed when the list landed). Captures from the running app with a fake DNS zone and TLS probe (all four
 `secure` statuses, the 422, the list empty / filled / 401 / 404); deactivated and lapsed lists through the test client.
-See the FE guide's verification table. **Not verified:** real DNS, real certificates, the script on the server.
+See the FE guide's verification table.
+
+**Staging install, 2026-12-31** (renderer `sha-0c7f8a8`). The owner ran the edge runbook, steps 1-5. These results
+were reported by the session that watched the deploy; they were not re-run while writing this.
+
+| Check on staging | Result |
+|---|---|
+| `/api/v1/internal/` on the public API host (blocked in `/etc/nginx/sites-available/luran`) | 404 |
+| New nginx vhosts; API on port 8001 | installed. `nginx -t` passed with `protocol options redefined for 0.0.0.0:443` warnings (`luran-sites-staging:24`, another project's site file): server blocks on one address and port declare different `listen` options (such as `http2`), and nginx applies them to the whole socket. Every host checked still answered; which block differs was not investigated. |
+| `luran-cert-sync` service and timer | service ran clean, timer enabled |
+| From outside: staging API, sites, a test site, another project's site on the same server | all 200 |
+| A name nobody has connected | refused at TLS |
+
+**Real domain test, 2026-12-31** (a domain the owner controls, subdomain form). Certificate issued about 16:58 WAT and the
+domain `active` by 17:06; checked at 17:09: the address answers 200 and `secure.<domain>` answers 303, both with a
+trusted Let's Encrypt certificate.
+
+**Found:** Between the certificate being installed and the domain turning `active`, the address shows the renderer's "There is no site at this address" page. The sweep runs every 10 minutes, so this can last about that long.
+
+**Not verified:** a root (apex) domain, removal or takedown on the server, certificate renewal.
 
 **Operate / roll back.** Nothing new to set beyond Release 1's settings; the list needs `SITE_DOMAIN_ASK_KEYS`
 (404 without one). The script calls the API on the server's loopback address; the public API vhost must not serve
@@ -153,9 +172,9 @@ too.
 * **Downgrade drift (remaining part):** a tenant that loses `custom_domain` keeps its already-active domains serving
   (new and unfinished claims are blocked, see above). Decide whether the lapse job should disable them.
 * **Staff UI** to lift a hold or reassign a disputed name (today SQL).
-* **Install on staging** (owner): the edge is built in `luran-sites` (runbook `docs/runbook/custom-domains-edge.md`) but not installed; set
-  `SITE_DOMAIN_CNAME_TARGET`, `SITE_DOMAIN_EDGE_IPS`, `SITE_DOMAIN_ASK_KEYS`, `SITE_DOMAIN_TLS_PROBE_ADDRESS`, create
-  the DNS record for the target name, then try a real domain end to end.
+* ~~**Install on staging** (owner).~~ Done 2026-12-31 (see Verification above).
+* **"No site here" while a new domain waits to turn active** (see Verification): sweep `pending_tls` more often, or
+  have the renderer say the address is nearly ready.
 * ~~**Stage 2:** serve `secure.<domain>` and list it for certificates.~~ Built 2026-12-31: `docs/sop/site_secure_checkout.md` (the rows above about `secure.` not being served or listed describe stage 1).
 * Decide whether a suspended or lapsed site's own domain should keep a certificate so visitors see the
   "unavailable" page instead of a browser error.
