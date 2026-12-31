@@ -141,7 +141,7 @@ def test_the_buyer_is_encrypted_at_rest(db_session, owner):
     raw = db_session.execute(
         text("SELECT buyer FROM site_orders WHERE tenant_id = :t"), {"t": tenant.id}
     ).scalar_one()
-    assert BUYER["phone"] not in raw and BUYER["email"] not in raw and "Ada" not in raw
+    assert BUYER["phone"] not in raw and BUYER["email"] not in raw and BUYER["name"] not in raw
 
 
 def test_csv_export_has_one_row_per_order_and_whole_unit_amounts(pg_client, db_session, owner):
