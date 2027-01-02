@@ -590,6 +590,13 @@ site_checkout_webhook_ip_limiter = RedisRateLimiter(
     max_calls=max(1, settings.SITE_CHECKOUT_WEBHOOK_IP_PER_MINUTE),
     window_seconds=60,
 )
+# Buyer sign-in, per visitor and site: the cheap gate in front of the limits counted in the database.
+site_sign_in_ip_limiter = RedisRateLimiter(
+    key_prefix="http_site_sign_in_ip", max_calls=20, window_seconds=60
+)
+site_account_ip_limiter = RedisRateLimiter(
+    key_prefix="http_site_account_ip", max_calls=60, window_seconds=60
+)
 
 # One visitor's share of one form's daily allowance (a bounded fraction, so no single visitor key can
 # use the whole day up for the business's real customers).

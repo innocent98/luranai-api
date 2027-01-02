@@ -35,6 +35,7 @@ from app.api.v1.endpoints import (
     public_channels,
     reviews,
     sales,
+    site_accounts,
     site_checkout,
     site_chat,
     site_collections,
@@ -387,6 +388,9 @@ api_router.include_router(
 api_router.include_router(site_public.router, prefix="/public/sites", tags=["site-builder-public"])
 api_router.include_router(
     site_checkout.router, prefix="/public/sites", tags=["site-builder-public"]
+)
+api_router.include_router(
+    site_accounts.router, prefix="/public/sites", tags=["site-builder-public"]
 )
 api_router.include_router(
     site_checkout.webhook_router, prefix="/public/site-checkout", tags=["site-builder-public"]

@@ -190,6 +190,11 @@ def _name(value: Any, tenant_id: UUID, limit: int, fallback: str) -> str:
     return fallback if brands.check_fields(named, tenant_id, lead=set(named)) else shown
 
 
+def shop_name(site: Site) -> str:
+    """The shop's name as an email of ours may show it."""
+    return _name(site.name, site.tenant_id, 60, "Shop")
+
+
 # --- one message ---------------------------------------------------------------------------------------
 
 _HEADINGS = {
@@ -222,7 +227,7 @@ def _money(currency: str, amount_minor: int) -> str:
 def compose(kind: EmailKind, order: SiteOrder, site: Site, link: str | None) -> Message:
     """The email of `kind` about `order`. `link` is the buyer's private tracking link; the owner's
     email gets the dashboard instead and nothing about the buyer."""
-    shop = _name(site.name, site.tenant_id, 60, "Shop")
+    shop = shop_name(site)
     heading, intro = _HEADINGS[kind]
     intro = intro.format(shop=shop)
     items = [
