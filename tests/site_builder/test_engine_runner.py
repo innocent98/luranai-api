@@ -58,7 +58,8 @@ def queue(db, tenant, site, kind=SiteJobKind.GENERATE, **request):
         kind,
         site_id=site.id,
         user_id=None,
-        idempotency_key=f"k-{id(request)}-{kind.value}-{len(request)}-{site.id}",
+        # never from id(request): a freed dict's id is reused, and the second job is then the first
+        idempotency_key=f"k-{uuid.uuid4().hex}",
         request=request,
     )
     db.commit()

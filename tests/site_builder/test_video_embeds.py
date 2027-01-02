@@ -1,6 +1,7 @@
 """Video on a site: the model writes `<div data-luran-video="the pasted link">`, code turns it into a
 YouTube or Vimeo player, or a "Watch video" button for any other link (nothing is embedded then)."""
 
+import gc
 import time
 
 import pytest
@@ -433,19 +434,36 @@ def test_a_playlist_link_becomes_a_button(link):
 # -- it cannot be made slow ---------------------------------------------------------------------------
 
 
+def _seconds_to_expand(markup: str) -> float:
+    """CPU time, best of 5, garbage collector off: a busy runner or a collection of the whole
+    suite's heap then does not count against the code."""
+    taken = []
+    gc.disable()
+    try:
+        for _ in range(5):
+            started = time.process_time()
+            expand_videos(markup)
+            taken.append(time.process_time() - started)
+    finally:
+        gc.enable()
+    return min(taken)
+
+
+# Each builds its markup from a number of quarters: 4 is the largest section.
 @pytest.mark.parametrize(
     "markup",
     [
-        "<b>" * 13_000 + f'<iframe src="{EMBED}{YT}"></iframe>',
-        "<b>" * 6_000 + "</x>" * 5_000 + marker(f"https://youtu.be/{YT}"),
-        marker(f"https://youtu.be/{YT}") * 600,
-        f'<iframe src="{EMBED}{YT}"></iframe>' * 500,
+        lambda n: "<b>" * (3_250 * n) + f'<iframe src="{EMBED}{YT}"></iframe>',
+        lambda n: "<b>" * (1_500 * n) + "</x>" * (1_250 * n) + marker(f"https://youtu.be/{YT}"),
+        lambda n: marker(f"https://youtu.be/{YT}") * (150 * n),
+        lambda n: f'<iframe src="{EMBED}{YT}"></iframe>' * (125 * n),
     ],
+    ids=["unclosed-tags", "stray-end-tags", "many-markers", "many-iframes"],
 )
 def test_expanding_stays_fast_on_the_largest_section(markup):
-    started = time.monotonic()
-    expand_videos(markup)
-    assert time.monotonic() - started < 1.0
+    quarter, full = _seconds_to_expand(markup(1)), _seconds_to_expand(markup(4))
+    assert full < 10 * quarter  # four times the input: linear work is 4x, quadratic 16x
+    assert full < 5.0  # about 0.1 s when measured; only catches a gross slowdown
 
 
 def test_markup_far_over_the_size_limit_is_left_for_the_scan_to_refuse():
