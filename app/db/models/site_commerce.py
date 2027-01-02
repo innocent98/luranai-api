@@ -12,6 +12,9 @@ funds. See docs/sop/site-payments.md.
   details are customer PII, so they are `EncryptedJSON`; `items` carries only catalogue facts.
 * `site_shop_settings` holds the delivery zones and the pickup switch; `site_discount_codes` the
   owner's codes. `used_count` only moves when an order is paid (`orders.verify_order`).
+* A paid order has a `stage` the owner moves forward. `site_order_emails` is the queue of emails about
+  it (no address in it: the recipient is read when it is sent) and `site_order_links` the hashes of the
+  private tracking links sent to the buyer (never a token).
 * Every table carries `tenant_id` (ON DELETE CASCADE) like every Site Builder table.
 """
 
@@ -20,11 +23,13 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import (
+    CHAR,
     JSON,
     BigInteger,
     Boolean,
     CheckConstraint,
     DateTime,
+    Enum as SQLEnum,
     ForeignKey,
     Index,
     Integer,
@@ -67,6 +72,33 @@ NEVER_STARTED_NOTES = ("init_failed", "key_rejected")
 class DiscountKind(str, enum.Enum):
     PERCENT = "percent"  # `value` is 1 to 90
     FIXED = "fixed"  # `value` is an amount in minor units
+
+
+class OrderStage(str, enum.Enum):
+    """Where a paid order is, in order; `cancelled` ends it from any earlier stage."""
+
+    RECEIVED = "received"  # set by the paid step
+    PACKED = "packed"
+    SHIPPED = "shipped"
+    DELIVERED = "delivered"
+    CANCELLED = "cancelled"
+
+
+class EmailKind(str, enum.Enum):
+    PAID_BUYER = "paid_buyer"
+    PAID_OWNER = "paid_owner"
+    PACKED = "packed"
+    SHIPPED = "shipped"
+    DELIVERED = "delivered"
+    CANCELLED = "cancelled"
+
+
+class EmailStatus(str, enum.Enum):
+    QUEUED = "queued"
+    SENDING = "sending"
+    SENT = "sent"
+    FAILED = "failed"
+    SKIPPED = "skipped"
 
 
 class SiteShopSettings(Base):
@@ -231,3 +263,78 @@ class SiteOrder(Base, UUIDMixin):
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Null until paid. A paid order with no stage (marked paid by a container older than this column)
+    # reads as `received`.
+    stage: Mapped[OrderStage | None] = mapped_column(
+        SQLEnum(
+            OrderStage,
+            name="ck_site_orders_stage",
+            native_enum=False,
+            create_constraint=True,
+            length=10,
+            values_callable=lambda x: [e.value for e in x],
+        ),
+        nullable=True,
+    )
+    stage_updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class SiteOrderEmail(Base):
+    """One email about one order, sent by the cron in `app.workers.site_order_emails`. It holds no
+    address, name or token: everything personal is read from the order when it is sent."""
+
+    __tablename__ = "site_order_emails"
+    __table_args__ = (
+        UniqueConstraint("order_id", "kind", name="uq_site_order_emails_order_kind"),
+        Index("ix_site_order_emails_due", "status", "next_attempt_at"),
+        Index("ix_site_order_emails_site_claimed", "site_id", "claimed_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False
+    )
+    # No foreign key to `sites` on purpose: it would lock the site row from inside the paid step, the
+    # other way round from a site delete (site, then orders), and could deadlock with it.
+    site_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    order_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("site_orders.id", ondelete="CASCADE"), nullable=False
+    )
+    kind: Mapped[EmailKind] = mapped_column(
+        _str_enum(EmailKind, "ck_site_order_emails_kind"), nullable=False
+    )
+    status: Mapped[EmailStatus] = mapped_column(
+        _str_enum(EmailStatus, "ck_site_order_emails_status"),
+        nullable=False,
+        default=EmailStatus.QUEUED,
+        server_default=EmailStatus.QUEUED.value,
+    )
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    next_attempt_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    # When a run last took it to send: the daily limit per site counts these.
+    claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class SiteOrderLink(Base):
+    """A private tracking link: the SHA-256 of its token, never the token."""
+
+    __tablename__ = "site_order_links"
+
+    token_sha256: Mapped[str] = mapped_column(CHAR(64), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False
+    )
+    order_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("site_orders.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

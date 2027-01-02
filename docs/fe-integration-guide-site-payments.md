@@ -4,6 +4,11 @@
 
 Backend: branch `feature/site-payments-backend` (PR to `develop`). SOP: `docs/sop/site-payments.md`. Consumers: the renderer's `<luran-checkout>` part and `/_luran/checkout` routes (luran-sites, stream S6b) and the dashboard (Settings > Payments, Orders; S6b).
 
+> **2026-12-31 (order stages): new sections 6a (the owner moves an order) and 6b (the buyer's tracking link and
+> emails); orders gain `stage` and `stage_updated_at`, the CSV a `stage` column, and the return page no longer returns
+> `buyer_name`.** Order bodies captured earlier lack the two fields. **Deploy order: API (migrate, restart the API and
+> the main worker, emails off), renderer, then switch emails on, then dashboard.**
+
 > **2026-12-31 (later): delivery zones, pickup and discount codes.** New: sections 3a (delivery settings), 3b
 > (discount codes), 4b (quote), 4c (delivery and code at checkout) and 5a (code uses). Sections 4, 4a, 5 and 6
 > changed. **`sd/NN` means the file `docs/fe-integration-captures/site-shop-delivery/NN-*.json`**, written by
@@ -578,17 +583,19 @@ Paystack is told to send the buyer back to `https://<the secure host the checkou
 ```json
 {"error": {"code": "order_not_found", "message": "No order with that reference."}}
 ```
-Still unpaid (capture `20`) and paid (capture `21`), status 200, `Cache-Control: no-store`:
+Still unpaid (`os/01`) and paid (`os/02`), status 200, `Cache-Control: no-store`. These two were captured after
+`buyer_name` was removed: **no buyer field is returned** (the reference is printed in order emails that get
+forwarded). Capture files and bodies elsewhere in this guide that still show `buyer_name` are older.
 ```json
-{"order": {"reference": "lo-a29b7ef23a5b9269ffce367362627cfc", "status": "pending", "currency": "NGN", "amount_minor": 2099900, "items": [{"name": "Jollof rice (family pack)", "qty": 2, "unit_amount_minor": 250000, "line_amount_minor": 500000}, {"name": "Birthday cake", "qty": 1, "unit_amount_minor": 1599900, "line_amount_minor": 1599900}], "buyer_name": "Ada Obi", "created_at": "2026-12-20T22:39:52.775647+00:00", "paid_at": null}}
+{"order": {"reference": "lo-00000000000000000000000000000001", "status": "pending", "currency": "NGN", "amount_minor": 750000, "discount_minor": 0, "delivery_name": "Island", "delivery_fee_minor": 250000, "items": [{"name": "Jollof rice (family pack)", "qty": 2, "unit_amount_minor": 250000, "line_amount_minor": 500000}], "created_at": "2026-12-31T17:31:00.636126+00:00", "paid_at": null}}
 ```
-The paid body is identical with `"status": "paid"` and `paid_at` set. Only the buyer's own name is returned (no phone, email, address, note, order id or tenant id).
-
-**Since delivery and discounts** the body also has `discount_minor`, `delivery_name` and `delivery_fee_minor` (`sd/81`; the two bodies above were captured before):
 ```json
-{"order": {"reference": "lo-00000000000000000000000000000003", "status": "paid", "currency": "NGN", "amount_minor": 700000, "discount_minor": 50000, "delivery_name": "Island", "delivery_fee_minor": 250000, "items": [{"name": "Jollof rice (family pack)", "qty": 2, "unit_amount_minor": 250000, "line_amount_minor": 500000}], "buyer_name": "Ada Obi", "created_at": "2026-12-31T13:36:28.803209+00:00", "paid_at": "2026-12-31T13:36:28.882284+00:00"}}
+{"order": {"reference": "lo-00000000000000000000000000000002", "status": "paid", "currency": "NGN", "amount_minor": 750000, "discount_minor": 0, "delivery_name": "Island", "delivery_fee_minor": 250000, "items": [{"name": "Jollof rice (family pack)", "qty": 2, "unit_amount_minor": 250000, "line_amount_minor": 500000}], "created_at": "2026-12-31T17:31:00.604130+00:00", "paid_at": "2026-12-31T17:31:00.663810+00:00"}}
 ```
-`delivery_name` is `null` with `delivery_fee_minor` 0 when the order had no delivery choice (`sd/83`), and `"Pickup"` with 0 for pickup (`sd/110`). The code itself is not returned. The items no longer add up to `amount_minor` by themselves: show items, minus `discount_minor`, plus `delivery_fee_minor`, then `amount_minor` as the total.
+No buyer field, order id or tenant id is returned. `delivery_name` is `null` with `delivery_fee_minor` 0 when the
+order had no delivery choice (`sd/83`), and `"Pickup"` with 0 for pickup (`sd/110`). The discount code itself is
+not returned. The items do not add up to `amount_minor` by themselves: show items, minus `discount_minor`, plus
+`delivery_fee_minor`, then `amount_minor` as the total.
 
 A `pending` order can also stay `pending` for good if the owner removed or swapped their Paystack keys after the order was started (the server can no longer ask Paystack about it). The return page cannot tell: keep the normal "still waiting" message and the reference.
 
@@ -659,7 +666,7 @@ An order with neither has `"discount_code": null, "discount_minor": 0, "delivery
 "lo-00000000000000000000000000000001,2026-12-31T13:36:25.933199+00:00,,pending,test,NGN,5000.00,2 x Jollof rice (family pack),Ada Obi,+2348012345678,ada@example.com,,Call at the gate,,0.00,,0.00"
 "lo-00000000000000000000000000000003,2026-12-31T13:36:28.803209+00:00,2026-12-31T13:36:28.882284+00:00,paid,test,NGN,7000.00,2 x Jollof rice (family pack),Ada Obi,+2348012345678,ada@example.com,\"12 Allen Avenue, Ikeja\",Call at the gate,SAVE10,500.00,Island,2500.00"
 ```
-`discount` and `delivery_fee` are whole units with two decimals, `0.00` when none; `discount_code` and `delivery_name` are empty. Show the discount and delivery on the order detail, so the items and the total can be reconciled. `GET /api/v1/site-orders/{id}` (capture `31`) returns the order under `data`. `buyer.email`, `address` and `note` are absent when the buyer left them out (not `null`). `status_note` explains non-paid endings: `amount_mismatch`, `currency_mismatch`, `init_failed`, `key_rejected`, `failed`, `reversed`, `unpaid_after_ttl`; otherwise `null`.
+(Since order stages there is one more column after these, `stage`: section 6a.) `discount` and `delivery_fee` are whole units with two decimals, `0.00` when none; `discount_code` and `delivery_name` are empty. Show the discount and delivery on the order detail, so the items and the total can be reconciled. `GET /api/v1/site-orders/{id}` (capture `31`) returns the order under `data`. `buyer.email`, `address` and `note` are absent when the buyer left them out (not `null`). `status_note` explains non-paid endings: `amount_mismatch`, `currency_mismatch`, `init_failed`, `key_rejected`, `failed`, `reversed`, `unpaid_after_ttl`; otherwise `null`.
 
 `GET /api/v1/site-orders/export.csv?site_id=&status=` (capture `32`): `text/csv`, `Content-Disposition: attachment; filename="orders.csv"`, oldest first, up to 10,000 rows. Header row: `reference,created_at,paid_at,status,mode,currency,amount,items,buyer_name,buyer_phone,buyer_email,buyer_address,buyer_note`. `amount` is a decimal in whole units (`20999.00`). A text cell that starts with `=`, `+`, `-` or `@`, or with a TAB or a carriage return, or with any of those four after leading whitespace (a space, TAB, newline or no-break space, for example ` =1+1`), is prefixed with `'` so a spreadsheet will not run it as a formula (capture `33`: a buyer name ` =1+1` is exported as `' =1+1`, a phone `\t+234...` as `'\t+234...`, `\r@SUM(1)` as a quoted `"'\r@SUM(1)"`). Text that only contains those characters, or has leading whitespace before ordinary text, is exported as typed, and a plain `+234...` phone number (digits, spaces, `()-.`) is left without the apostrophe. The apostrophe is part of the cell text when read as raw CSV: show it as-is in any in-app preview, do not strip it. Download it with the user's token and save the stream: do not put the token in a URL.
 
@@ -681,7 +688,137 @@ A bad cursor is **422** `{"code": "invalid_cursor", "message": "That page cursor
 * An order with `status_note` `key_changed` or `keys_removed` (it stays `pending`) was started with Paystack keys that are no longer on file, so it can no longer be checked here: tell the owner to look the reference up in their Paystack dashboard. An `expired` order only means Paystack had not confirmed it 24 hours on (or an outage prevented the check): **re-check `expired` orders in the Paystack dashboard before fulfilling them elsewhere**; the poller only re-checks `pending` orders, a late payment is picked up when the buyer returns or the webhook fires.
 * When the shop passes Paystack's fee on to the customer the buyer pays slightly more than the order total; the order is still `paid` and `amount_minor` stays the order total.
 * Show `mode`: a `test` order is not real money. Highlight `mismatch` rows ("Customer was charged a different amount: check your Paystack dashboard and contact them") and show `paid_at`.
-* Paid and mismatch orders also write a notice in the owner's audit log (action `site_order_paid` / `site_order_mismatch`); there is no e-mail or WhatsApp alert yet.
+* Paid and mismatch orders also write a notice in the owner's audit log (action `site_order_paid` / `site_order_mismatch`); the owner also gets the `New paid order` email once order emails are on (section 6b); there is no WhatsApp alert.
+
+## 6a. Dashboard: order stages (`POST /api/v1/site-orders/{order_id}/stage`)
+
+**`os/NN` means the file `docs/fe-integration-captures/site-order-stages/NN-*.json`**, written by
+`scripts/capture_site_order_stages.py` (the app on localhost; Paystack faked; the SMTP call faked; ids, references
+and tracking tokens replaced by numbered placeholders). SOP `docs/sop/site_order_stages.md`.
+
+Every order (list, `GET /{id}`, and this call) now has **`stage`** and **`stage_updated_at`**, both `null` until the
+order is paid. A paid order starts at `received` (orders paid before this release too).
+
+| `stage` | Owner may move it to |
+|---|---|
+| `received` | `packed`, `shipped`, `delivered`, `cancelled` |
+| `packed` | `shipped`, `delivered`, `cancelled` |
+| `shipped` | `delivered`, `cancelled` |
+| `delivered`, `cancelled` | nothing: final |
+
+Skipping forward is allowed. `status` (the payment) is separate and never changes here: a cancelled order is still
+`paid`. An unpaid order (`os/11`) has `"stage": null, "stage_updated_at": null`.
+
+Tenant admin. Body `{"stage": "packed" | "shipped" | "delivered" | "cancelled"}` and nothing else. No plan gate and
+no kill switch. Success is 200 with the order under `data` (`os/20`):
+```json
+{"data": {"id": "00000000-0000-4000-8000-000000000001", "site_id": "00000000-0000-4000-8000-000000000002", "reference": "lo-00000000000000000000000000000002", "status": "paid", "status_note": null, "mode": "test", "currency": "NGN", "amount_minor": 750000, "discount_code": null, "discount_minor": 0, "delivery_name": "Island", "delivery_fee_minor": 250000, "buyer": {"name": "Ada Obi", "phone": "+2348012345678", "email": "ada@example.com", "address": "12 Allen Avenue, Ikeja", "note": "Call at the gate"}, "items": [{"qty": 2, "name": "Jollof rice (family pack)", "offering_id": "00000000-0000-4000-8000-000000000003", "line_amount_minor": 500000, "unit_amount_minor": 250000}], "created_at": "2026-12-31T17:31:00.604130+00:00", "paid_at": "2026-12-31T17:31:00.663810+00:00", "stage": "packed", "stage_updated_at": "2026-12-31T17:31:00.753502+00:00"}}
+```
+
+The same stage again is also 200 with the order unchanged (`os/21`), and sends nothing: a double click is safe.
+
+| Status | When | Body |
+|---|---|---|
+| 409 | the order is not paid (`os/12`) | `{"code": "order_not_paid", "message": "Only a paid order can be moved."}` |
+| 409 | an earlier stage (`os/23`) | `{"code": "stage_not_forward", "message": "An order can only move forward."}` |
+| 409 | the order is delivered or cancelled (`os/26`, `os/28`) | `{"code": "order_closed", "message": "This order is delivered or cancelled. It cannot change."}` |
+| 404 | unknown order (`os/29`), or another shop's (`os/30`) | `{"code": "order_not_found", "message": "Order not found"}` |
+| 422 | not one of the four (`os/31`), or an extra field (`os/32`) | `{"code": "invalid_request", "message": "Send stage as one of packed, shipped, delivered or cancelled."}` |
+| 401 | no token (`os/34`) | `{"detail": "Could not validate credentials"}` |
+| 403 | not a tenant admin | **not captured**: covered by tests |
+
+The CSV export gains `stage` as its **last** column, empty for an unpaid order (`os/36`):
+```text
+"reference,created_at,paid_at,status,mode,currency,amount,items,buyer_name,buyer_phone,buyer_email,buyer_address,buyer_note,discount_code,discount,delivery_name,delivery_fee,stage"
+```
+
+**UX the dashboard must surface**
+* **A move sends the buyer an email that cannot be unsent** (once order emails are switched on). Ask before
+  moving, and say so. If the order moves on again before an earlier email has gone out, only the later one is sent.
+* **Cancelling does not refund.** Say it next to the button: the owner refunds in their own Paystack dashboard. The
+  buyer's email says the same.
+* Offer only the moves in the table; on a 409, reload the order (someone else moved it).
+* A buyer with no email on the order gets nothing; show the move as done, not as "buyer notified".
+
+## 6b. Renderer: the tracking page (`POST /api/v1/public/sites/{secure host}/orders/track`)
+
+Each order email to a buyer links to `https://<secure host>/_luran/order?t=<43 characters>`. The renderer takes `t`
+and sends it **in the body** (never in a URL to the API, so no access log holds it). Secure hosts only, the same
+`X-Renderer-Key` and `X-Luran-Client-Ip` headers as the other checkout calls. 200, `Cache-Control: no-store`
+(`os/13`, `os/24`):
+```json
+{"order": {"reference": "lo-00000000000000000000000000000002", "status": "paid", "currency": "NGN", "amount_minor": 750000, "discount_minor": 0, "delivery_name": "Island", "delivery_fee_minor": 250000, "items": [{"name": "Jollof rice (family pack)", "qty": 2, "unit_amount_minor": 250000, "line_amount_minor": 500000}], "paid_at": "2026-12-31T17:31:00.663810+00:00", "stage": "received", "stage_updated_at": "2026-12-31T17:31:00.663810+00:00"}}
+```
+```json
+{"order": {"reference": "lo-00000000000000000000000000000002", "status": "paid", "currency": "NGN", "amount_minor": 750000, "discount_minor": 0, "delivery_name": "Island", "delivery_fee_minor": 250000, "items": [{"name": "Jollof rice (family pack)", "qty": 2, "unit_amount_minor": 250000, "line_amount_minor": 500000}], "paid_at": "2026-12-31T17:31:00.663810+00:00", "stage": "shipped", "stage_updated_at": "2026-12-31T17:31:00.777746+00:00"}}
+```
+
+`os/40` and `os/41` are the same shape with `delivered` and `cancelled`. There is **no buyer field** and no
+`created_at` (unlike the return page). Show the stage as progress (`received`, `packed`, `shipped`, `delivered`), or
+"cancelled" by itself. `stage_updated_at` is when the current stage began. There is nothing to poll fast: load on open.
+
+| Status | When | Body |
+|---|---|---|
+| 404 | unknown, malformed, missing, expired or another shop's link (`os/42` to `45`, `52`): one answer | `{"error": {"code": "order_not_found", "message": "This link is no longer valid."}}` |
+| 404 | asked on a public host (`os/46`) | `{"error": {"code": "site_not_found", "message": "No site is mapped to this host."}}` |
+| 400 | the host is not a hostname (`os/47`) | `{"error": {"code": "invalid_host", "message": "The host is missing or not a valid hostname."}}` |
+| 401 | no renderer key (`os/48`) | `{"error": {"code": "unauthorized", "message": "Missing or invalid renderer key."}}` |
+| 415 | not `application/json` (`os/49`) | `{"error": {"code": "unsupported_media_type", "message": "Send application/json."}}` |
+| 422 | not JSON (`os/50`) | `{"error": {"code": "invalid_json", "message": "The request body is not valid JSON."}}` |
+| 429 | more than 30 a minute from one visitor, shared with the return page (`os/53`) | `{"error": {"code": "rate_limited", "message": "Too many attempts. Wait a minute, then try again.", "details": {"retryAfterSeconds": 60}}}` |
+| 413 | a body over 16 KB | **not captured**: the shared body limit, code `payload_too_large` |
+
+* A link works for **90 days** from the email it came in. Every email carries a new link and older ones keep working
+  until their own expiry. Show the 404 as "This link is no longer valid. Use the link in your latest order email."
+* An unpublished, lapsed or **suspended** shop still answers (`os/51`): the buyer has paid. The renderer decides what
+  it shows around it.
+* Render item names as **text**: the shop typed them.
+
+### The emails (for reference; the API sends them)
+
+One per order and stage: `Order received` to the buyer and `New paid order` to the oldest active tenant admin when
+paid, then one to the buyer for each move. Nothing is sent until `SITE_ORDER_EMAILS_ENABLED` is on. Sender name
+`<shop> via Luran`, no Reply-To, `[TEST] ` before the subject of a test order. They never contain anything the buyer
+typed, a delivery zone name or a discount code. A shop or item name that carries a link, an address or a phone
+number has it removed. It reads `Shop` or `Item` instead when it still holds nine or more digits, or names a bank,
+payment service, government body or well-known app anywhere in it (`Kuda Kitchen`, `Order on WhatsApp` and
+`DSTV subscription` included), or names Luran; an ordinary-word brand counts beside a word like "billing"
+(`Apple Billing`; `Apple Juice` is fine), and any name with a Greek, Cyrillic or unusual Latin letter (`ø`, `ł`,
+`ɛ`; Yoruba, Igbo and Hausa letters are fine). So an email's names can differ from the order's: tell the owner if their
+shop name is one of these. A failed send is retried after 1 and 10 minutes, then 1, 3, 8 and 24 hours, then once
+more before the 72nd hour, and then given up. The owner's plain text and the buyer's cancellation, as handed to the (faked) SMTP call
+(`os/60`):
+```text
+New paid order
+
+A customer paid for an order on Mama Nkechi Kitchen.
+Reference: lo-00000000000000000000000000000002
+
+2 x Jollof rice (family pack): NGN 5,000.00
+Delivery: NGN 2,500.00
+Total: NGN 7,500.00
+
+Open your orders: https://dashboard.example.test/dashboard/orders
+
+Sent by Luran for Mama Nkechi Kitchen.
+```
+```text
+Your order was cancelled
+
+Mama Nkechi Kitchen has cancelled your order.
+Reference: lo-00000000000000000000000000000003
+
+2 x Jollof rice (family pack): NGN 5,000.00
+Delivery: NGN 2,500.00
+Total: NGN 7,500.00
+
+See your order: https://mama-nkechi-kitchen--secure.sites.example.test/_luran/order?t=PLACEHOLDER-TRACKING-TOKEN-7
+
+This email does not refund you. The shop handles refunds.
+
+Sent by Luran for Mama Nkechi Kitchen.
+```
+
 
 ## 7. Paystack webhook (`POST /api/v1/public/site-checkout/webhook`), optional
 
@@ -777,3 +914,7 @@ A business whose **name** ends that way is not refused: its derived address is c
 | Holds, per-visitor minimum of 2, decline, late payment past the limit | **verified live** with Paystack faked (`sd/100` to `120`; one order's age moved back in the database) |
 | Per-visitor tenth and maximum of 20; expired and reversed orders holding; `init_failed` and `mismatch` holding nothing; two buyers racing for the last use | **not captured**: tests (`test_site_shop_checkout.py`, `test_site_shop_concurrency.py`) |
 | Renderer's and dashboard's own delivery and discount pages against this API | **not done** |
+| Order stages: every move and refusal in 6a except 403; the CSV column; the return page without `buyer_name` | **verified live** (`os/01` to `36`; Paystack mocked) |
+| Tracking link: the answers and refusals in 6b except 413; a suspended shop | **verified live** (`os/13`, `24`, `40` to `53`; the link was taken from the email handed to a faked SMTP call; the expiry was moved back in the database) |
+| Order emails really delivered, their HTML in mail clients, SMTP click tracking | **not done**: SMTP faked (`os/60`) |
+| Renderer's tracking page and dashboard's stage buttons against this API | **not done** |

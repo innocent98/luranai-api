@@ -1,0 +1,27 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/api/v1/public/sites/mama-nkechi-kitchen--secure.sites.example.test/orders/track",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>",
+      "X-Luran-Client-Ip": "<visitor ip>"
+    },
+    "body": {
+      "token": "PLACEHOLDER-TRACKING-TOKEN-1"
+    }
+  },
+  "status": 429,
+  "response_headers": {
+    "retry-after": "60",
+    "content-type": "application/json"
+  },
+  "response": {
+    "error": {
+      "code": "rate_limited",
+      "message": "Too many attempts. Wait a minute, then try again.",
+      "details": {
+        "retryAfterSeconds": 60
+      }
+    }
+  }
+}

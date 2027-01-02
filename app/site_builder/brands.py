@@ -45,6 +45,7 @@ import re
 import unicodedata
 from dataclasses import dataclass
 from functools import lru_cache
+from itertools import accumulate
 from typing import Any
 from uuid import UUID
 
@@ -148,6 +149,7 @@ _APOSTROPHES = str.maketrans("", "", "'`´ʻʼʹ’‘")  # inside a word they j
 _RUNS = re.compile(r"(.)\1+")
 _WORD = re.compile(r"[a-z]+")
 _DROP = {"Cf", "Mn", "Me", "Cc"}  # format (zero-width), combining marks, control characters
+_UNSEEN = _DROP - {"Cc"}  # for `readable`: a line break still separates words
 
 
 def _enclosed_letters() -> dict[int, str]:
@@ -280,6 +282,28 @@ _PIECE_LENGTHS = sorted({len(p) for p in _PIECES})
 _ANY_BRAND = re.compile(
     "|".join(sorted({re.escape(_CANON[b]) for b in _DISGUISABLE}, key=len, reverse=True))
 )
+# For `named_in` (text sent under OUR name): the brands that could be read as the one writing, and the
+# forms looked for INSIDE a longer word ("PaystackRefunds"): long names only, and not "revolut", which
+# is inside "revolution".
+OURS = frozenset({"luran", "luranai"})
+_NAMEABLE = DISTINCTIVE | GOVERNMENT | FINANCIAL
+_INSIDE: dict[str, str] = {
+    form: b
+    for b in _NAMEABLE - OURS - {"revolut"}
+    if len(b) >= 6
+    for form in (_CANON[b], _squeeze(_CANON[b]))
+}
+# Words a phishing mail adds to a name: split off a glued one ("cbnalerts"), and next to a brand that
+# is also an ordinary word ("Stripe Billing", "Visa Card Alerts") they make it that brand writing.
+_EMAIL_WORDS = sorted(
+    {_canon(w) for w in """billing bill bills alert alerts refund refunds desk team security account
+        accounts payment payments support helpdesk verification verify login""".split()},
+    key=len,
+    reverse=True,
+)
+# A word STARTING like this holds no "luran" of ours: the Yoruba names and words in Olúràn- ("Oluranti",
+# "Oluranmi"; at least two more letters, so "Oluran Security" is not one), and "allurance".
+_HONEST = re.compile(f"{_canon('oluran')}(?=[a-z]{{2}})|{_canon('allurance')}")
 
 
 def _disguised(token: str) -> list[str]:
@@ -429,6 +453,105 @@ def _mentions(tokens: list[str]) -> set[str]:
     for token in dict.fromkeys(tokens):
         found.update(_disguised(token))
     return found & FINANCIAL
+
+
+# --- text sent under our own name -------------------------------------------------------------
+# Stricter than `find`, which gates a tenant's own site and is not changed by any of this. A blocklist:
+# it raises the cost of posing as somebody, it cannot stop every look-alike.
+
+
+def readable(text: str) -> str:
+    """`text` with marks dropped and joined words pulled apart at a capital or a digit ("EFCCRefunds",
+    "PayPal24")."""
+    plain = unicodedata.normalize("NFD", unicodedata.normalize("NFKC", text[:MAX_SCANNED]))
+    plain = "".join(c for c in plain if unicodedata.category(c) not in _UNSEEN)
+    out: list[str] = []
+    for i, char in enumerate(plain):
+        before, after = plain[i - 1] if i else "", plain[i + 1 : i + 2]
+        if (
+            (char.isupper() and (before.islower() or (before.isupper() and after.islower())))
+            or (char.isdigit() and before.isalpha())
+            or (char.isalpha() and before.isdigit())
+        ):
+            out.append(" ")
+        out.append(char)
+    return "".join(out)
+
+
+def _without_email_words(tokens: list[str]) -> list[str]:
+    """`tokens` with each of `_EMAIL_WORDS` glued to a word's start or end made a word of its own."""
+    out: list[str] = []
+    for token in tokens:
+        head: list[str] = []
+        tail: list[str] = []
+        while True:
+            for word in _EMAIL_WORDS:
+                if len(token) < len(word) + 2:
+                    continue
+                if token.endswith(word):
+                    tail.insert(0, word)
+                    token = token[: -len(word)]
+                    break
+                if token.startswith(word):
+                    head.append(word)
+                    token = token[len(word) :]
+                    break
+            else:
+                break
+        out += [*head, token, *tail]
+    return out
+
+
+def _without_honest(token: str) -> str:
+    """`token` with the honest beginning it has, if any, blanked out."""
+    match = _HONEST.match(token)
+    return "_" * len(match[0]) + token[match.end() :] if match else token
+
+
+def _spelled(tokens: list[str], name: str) -> bool:
+    """Is `name` there once the separators are taken out: inside one word, or over several and starting
+    or ending where a word does ("Lu ran" is ours; "Tolu Randle" is two names)."""
+    joined = "".join(tokens)
+    edges = set(accumulate(map(len, tokens), initial=0))
+    for match in re.finditer(name, joined):
+        start, end = match.span()
+        if start in edges or end in edges or not any(start < edge < end for edge in edges):
+            return True
+    return False
+
+
+def _named(tokens: list[str]) -> set[str]:
+    found = {occ.brand for occ in _whole_words(tokens)} & _NAMEABLE
+    for token in dict.fromkeys(tokens):
+        for form in (token, _squeeze(token)):
+            found.update(_disguised(form))
+            found.update(brand for inside, brand in _INSIDE.items() if inside in form)
+    ours = [_without_honest(t) for t in tokens]  # word by word, before any joining
+    if any(_spelled(w, _canon("luran")) for w in (ours, [_squeeze(t) for t in ours])):
+        found.add("luran")
+    # the CBN, by its everyday name, doubled letters and all
+    if any(_spelled(w, _canon("centralbank")) for w in (tokens, [_squeeze(t) for t in tokens])):
+        found.add("cbn")
+    for i, token in enumerate(tokens):
+        brand = _BY_CANON.get(token) or _BY_SQUEEZED.get(_squeeze(token))
+        near = tokens[max(0, i - 2) : i] + tokens[i + 1 : i + 3]
+        if brand in ORDINARY and any(word in _EMAIL_WORDS for word in near):
+            found.add(brand)
+    return found
+
+
+def named_in(text: str | None) -> set[str]:
+    """Every brand `text` could be read as writing as: any distinctive, financial or government one
+    standing anywhere in it (a word, joined words, a one-letter slip, a disguise, buried in a longer
+    word), and an ordinary-word one beside a word like "billing". For email text only: any mention there
+    can read as that brand writing."""
+    if not text or not isinstance(text, str):
+        return set()
+    found: set[str] = set()
+    for form in (text, readable(text)):  # as typed, and with joined words apart
+        tokens = _tokens(form)
+        found |= _named(tokens) | _named(_without_email_words(tokens))
+    return found
 
 
 def has_financial_word(text: str | None) -> list[str]:

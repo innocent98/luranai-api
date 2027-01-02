@@ -1,0 +1,20 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/api/v1/site-orders/00000000-0000-4000-8000-000000000006/stage",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": {
+      "stage": "packed"
+    }
+  },
+  "status": 404,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "code": "order_not_found",
+    "message": "Order not found"
+  }
+}

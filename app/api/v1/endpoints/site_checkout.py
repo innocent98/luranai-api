@@ -11,7 +11,9 @@
   the key's mode) and where its button goes.
 * `GET /api/v1/public/sites/{host}/checkout/return?reference=`: the buyer's return page asks for the
   order's state; the server verifies with Paystack before answering (a reference of another site is a
-  404, and nothing personal beyond the buyer's own name is returned). Either kind of host.
+  404, and no buyer field is returned). Either kind of host.
+* `POST /api/v1/public/sites/{host}/orders/track` `{token}`: the order a private tracking link opens
+  (`order_links`). Secure hosts only; nothing about the buyer is returned.
 * `POST /api/v1/public/site-checkout/webhook`: Paystack's signed event. NEVER trusted by itself: a
   valid signature only makes us run the same server-side verify as the return page and the poller.
 
@@ -41,7 +43,7 @@ from app.api.v1.endpoints.site_public import (
 )
 from app.db.models.site import Site
 from app.db.models.site_commerce import SitePaymentSettings
-from app.site_builder import collections, orders, payments, public
+from app.site_builder import collections, order_links, orders, payments, public
 from app.site_builder.hosts import normalise_host, resolve_host, site_hosts
 from app.site_builder.public_errors import PublicApiError, site_not_found
 from app.site_builder.secure_hosts import resolve_secure_host
@@ -215,6 +217,32 @@ async def checkout_return(
         if order is None or order.site_id != site.id:  # another host's reference is just not found
             raise PublicApiError(404, "order_not_found", "No order with that reference.")
         return orders.buyer_view(orders.verify_for_buyer(db, order))
+
+    return JSONResponse({"order": await run_in_threadpool(_read)}, headers=_NO_STORE)
+
+
+@router.post("/{host}/orders/track")
+async def track_order(
+    host: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    x_luran_client_ip: str | None = Header(default=None),
+):
+    """The order a tracking link opens, on the SECURE host of its own site only, whether or not the
+    shop is showing. The token is in the body so that no access log holds it."""
+    if "application/json" not in (request.headers.get("content-type") or "").lower():
+        raise PublicApiError(415, "unsupported_media_type", "Send application/json.")
+    ip = _client_ip(x_luran_client_ip)
+    if not await _take(site_checkout_return_ip_limiter, collections.ip_hash(ip)):
+        raise _checkout_limited()
+    token = _json_object(await _read_body(request)).get("token")
+
+    def _read() -> dict[str, Any]:
+        site, _ = _site_for_host(db, host, serving=False, public_host=False, secure_host=True)
+        order = order_links.find(db, site.id, token)
+        if order is None:
+            raise PublicApiError(404, "order_not_found", "This link is no longer valid.")
+        return orders.tracking_view(order)
 
     return JSONResponse({"order": await run_in_threadpool(_read)}, headers=_NO_STORE)
 

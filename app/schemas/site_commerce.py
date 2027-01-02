@@ -61,3 +61,11 @@ class DiscountCodePatch(BaseModel):
     active: StrictBool = None
     ends_at: AwareDatetime = None
     max_uses: StrictInt = None
+
+
+class OrderStagePut(BaseModel):
+    """`received` is not here: only the paid step sets it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    stage: Literal["packed", "shipped", "delivered", "cancelled"]

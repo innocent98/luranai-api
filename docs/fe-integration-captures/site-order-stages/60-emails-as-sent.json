@@ -1,0 +1,41 @@
+{
+  "note": "NOT LIVE: the SMTP call was faked. Subject, sender name and plain-text body of what the worker handed to it (each also has an HTML part).",
+  "emails": [
+    {
+      "to": "ada@example.com",
+      "from_name": "Mama Nkechi Kitchen via Luran",
+      "subject": "[TEST] Mama Nkechi Kitchen: Order received",
+      "text": "Order received\n\nMama Nkechi Kitchen has received your payment.\nReference: lo-00000000000000000000000000000002\n\n2 x Jollof rice (family pack): NGN 5,000.00\nDelivery: NGN 2,500.00\nTotal: NGN 7,500.00\n\nSee your order: https://mama-nkechi-kitchen--secure.sites.example.test/_luran/order?t=PLACEHOLDER-TRACKING-TOKEN-1\n\nSent by Luran for Mama Nkechi Kitchen."
+    },
+    {
+      "to": "owner-a-7d58c9@example.com",
+      "from_name": "Mama Nkechi Kitchen via Luran",
+      "subject": "[TEST] Mama Nkechi Kitchen: New paid order",
+      "text": "New paid order\n\nA customer paid for an order on Mama Nkechi Kitchen.\nReference: lo-00000000000000000000000000000002\n\n2 x Jollof rice (family pack): NGN 5,000.00\nDelivery: NGN 2,500.00\nTotal: NGN 7,500.00\n\nOpen your orders: https://dashboard.example.test/dashboard/orders\n\nSent by Luran for Mama Nkechi Kitchen."
+    },
+    {
+      "to": "ada@example.com",
+      "from_name": "Mama Nkechi Kitchen via Luran",
+      "subject": "[TEST] Mama Nkechi Kitchen: Your order is packed",
+      "text": "Your order is packed\n\nMama Nkechi Kitchen has packed your order.\nReference: lo-00000000000000000000000000000002\n\n2 x Jollof rice (family pack): NGN 5,000.00\nDelivery: NGN 2,500.00\nTotal: NGN 7,500.00\n\nSee your order: https://mama-nkechi-kitchen--secure.sites.example.test/_luran/order?t=PLACEHOLDER-TRACKING-TOKEN-4\n\nSent by Luran for Mama Nkechi Kitchen."
+    },
+    {
+      "to": "ada@example.com",
+      "from_name": "Mama Nkechi Kitchen via Luran",
+      "subject": "[TEST] Mama Nkechi Kitchen: Your order has shipped",
+      "text": "Your order has shipped\n\nMama Nkechi Kitchen has sent your order.\nReference: lo-00000000000000000000000000000002\n\n2 x Jollof rice (family pack): NGN 5,000.00\nDelivery: NGN 2,500.00\nTotal: NGN 7,500.00\n\nSee your order: https://mama-nkechi-kitchen--secure.sites.example.test/_luran/order?t=PLACEHOLDER-TRACKING-TOKEN-5\n\nSent by Luran for Mama Nkechi Kitchen."
+    },
+    {
+      "to": "ada@example.com",
+      "from_name": "Mama Nkechi Kitchen via Luran",
+      "subject": "[TEST] Mama Nkechi Kitchen: Your order was delivered",
+      "text": "Your order was delivered\n\nMama Nkechi Kitchen has marked your order as delivered.\nReference: lo-00000000000000000000000000000002\n\n2 x Jollof rice (family pack): NGN 5,000.00\nDelivery: NGN 2,500.00\nTotal: NGN 7,500.00\n\nSee your order: https://mama-nkechi-kitchen--secure.sites.example.test/_luran/order?t=PLACEHOLDER-TRACKING-TOKEN-6\n\nSent by Luran for Mama Nkechi Kitchen."
+    },
+    {
+      "to": "ada@example.com",
+      "from_name": "Mama Nkechi Kitchen via Luran",
+      "subject": "[TEST] Mama Nkechi Kitchen: Your order was cancelled",
+      "text": "Your order was cancelled\n\nMama Nkechi Kitchen has cancelled your order.\nReference: lo-00000000000000000000000000000003\n\n2 x Jollof rice (family pack): NGN 5,000.00\nDelivery: NGN 2,500.00\nTotal: NGN 7,500.00\n\nSee your order: https://mama-nkechi-kitchen--secure.sites.example.test/_luran/order?t=PLACEHOLDER-TRACKING-TOKEN-7\n\nThis email does not refund you. The shop handles refunds.\n\nSent by Luran for Mama Nkechi Kitchen."
+    }
+  ]
+}

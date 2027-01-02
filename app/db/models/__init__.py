@@ -140,10 +140,15 @@ from app.db.models.site_collection import (
     SiteEntry,
 )
 from app.db.models.site_commerce import (
+    EmailKind,
+    EmailStatus,
+    OrderStage,
     OrderStatus,
     PaymentMode,
     SiteDiscountCode,
     SiteOrder,
+    SiteOrderEmail,
+    SiteOrderLink,
     SitePaymentSettings,
     SiteShopSettings,
 )
@@ -339,6 +344,11 @@ __all__ = [
     "PaymentMode",
     "SiteDiscountCode",
     "SiteOrder",
+    "SiteOrderEmail",
+    "SiteOrderLink",
+    "OrderStage",
+    "EmailKind",
+    "EmailStatus",
     "SitePaymentSettings",
     "SiteShopSettings",
     "VersionAuthor",
