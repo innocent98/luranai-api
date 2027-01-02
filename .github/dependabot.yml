@@ -3,6 +3,9 @@ updates:
   # Dependabot reads Poetry projects (pyproject.toml + poetry.lock) through the "pip" ecosystem.
   - package-ecosystem: "pip"
     directory: "/"
+    # Update PRs go to staging (develop) first; production gets them with a release.
+    # GitHub reads this file from main, so it applies once this line is on main.
+    target-branch: "develop"
     schedule:
       interval: "monthly"
     open-pull-requests-limit: 2
