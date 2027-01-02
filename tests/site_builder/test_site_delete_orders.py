@@ -2,12 +2,14 @@
 
 import threading
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from uuid import UUID, uuid4
 
 import pytest
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session, sessionmaker
 
+from app.core.config import settings
 from app.db.models.site import Site, SiteRetiredSlug
 from app.db.models.site_commerce import (
     OrderStatus,
@@ -17,10 +19,12 @@ from app.db.models.site_commerce import (
     SiteSession,
 )
 from app.db.models.tenant import Tenant
-from app.site_builder import orders
+from app.site_builder import buyer_signin, orders
 from app.site_builder.errors import SiteError
+from app.site_builder.public_errors import PublicApiError
 from app.site_builder.service import SiteService
 from tests.entitlements.helpers import make_tenant
+from tests.site_builder.buyer_helpers import PEPPER, make_link, new_shop
 from tests.site_builder.commerce_helpers import (
     _checkout_settings,  # noqa: F401  (autouse fixture)
     get_return,
@@ -262,3 +266,74 @@ def test_delete_removes_accounts(pg_client, db_session, shop):
     assert len(_rows(db_session, SiteAccount, other)) == 1
     assert len(_rows(db_session, SiteSession, other)) == 1
     assert _rows(db_session, SiteLoginLink, other)[0].email == "ada@example.com"
+
+
+def test_sign_in_racing_site_delete_leaves_no_orphan(pg_engine, monkeypatch):
+    """A link confirmed while its site is being deleted must not leave an account or a session behind
+    (there is no foreign key to `sites` to remove them later). The confirm is paused half way."""
+    monkeypatch.setattr(settings, "SITE_SIGN_IN_ENABLED", True)
+    monkeypatch.setattr(settings, "SITE_BUYER_EMAIL_PEPPER", PEPPER)
+    factory = sessionmaker(bind=pg_engine)
+    db = factory()
+    tenant, site = new_shop(db, keys=False)
+    tenant_id, site_id = tenant.id, site.id
+    token = make_link(db, site)
+    half_way, go_on = threading.Event(), threading.Event()
+    real_lock = buyer_signin.lock
+
+    def paused_lock(session, key):
+        real_lock(session, key)
+        half_way.set()  # the site is locked and nothing is written yet
+        assert go_on.wait(timeout=30)
+
+    monkeypatch.setattr(buyer_signin, "lock", paused_lock)
+    results: dict = {}
+
+    def confirm() -> None:
+        session = factory()
+        try:
+            mine = session.get(Site, site_id)
+            results["confirm"] = buyer_signin.consume(session, mine, token, None)
+        except BaseException as exc:  # noqa: BLE001 - reported to the test thread
+            results["confirm"] = exc
+        finally:
+            session.close()
+
+    def remove() -> None:
+        session = factory()
+        try:
+            SiteService(session).delete(tenant_id, site_id)
+            session.commit()
+            results["delete"] = "deleted"
+        except BaseException as exc:  # noqa: BLE001
+            results["delete"] = exc
+        finally:
+            session.close()
+
+    confirming, deleting = threading.Thread(target=confirm), threading.Thread(target=remove)
+    try:
+        confirming.start()
+        assert half_way.wait(timeout=30)
+        deleting.start()
+        deleting.join(timeout=1)
+        assert deleting.is_alive(), "the delete did not wait for the sign-in"
+        go_on.set()
+        confirming.join(timeout=30)
+        deleting.join(timeout=30)
+        assert results["delete"] == "deleted", results
+        assert isinstance(results["confirm"], tuple), results
+        db.rollback()
+        for model in (SiteAccount, SiteSession):
+            assert _rows(db, model, site_id) == []
+        assert [r.email for r in _rows(db, SiteLoginLink, site_id)] == [None]
+        # and one that starts after the delete finds no site
+        with pytest.raises(PublicApiError) as gone:
+            buyer_signin.consume(db, SimpleNamespace(id=site_id, tenant_id=tenant_id), token, None)
+        assert gone.value.code == "site_not_found"
+    finally:
+        go_on.set()
+        db.rollback()
+        db.execute(delete(SiteRetiredSlug).where(SiteRetiredSlug.former_tenant_id == tenant_id))
+        db.execute(delete(Tenant).where(Tenant.id == tenant_id))
+        db.commit()
+        db.close()

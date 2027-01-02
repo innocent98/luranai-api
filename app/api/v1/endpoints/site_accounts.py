@@ -6,6 +6,10 @@ address in its path or query** (the access log records both): a link token and a
 the JSON body, a session in `X-Luran-Session`.
 
 * `POST account/link` `{email}`: always 202 `{"ok": true}` for a well-formed address.
+* `POST account/link/peek` `{token}` -> `{email}`, changes nothing; `POST account/link/consume`
+  `{token}` -> `{session, expires_at}`, once. 404 `link_invalid` for anything else.
+* `GET account` -> `{account, orders}`; `PUT account` `{name, phone, addresses}` -> `{account}`;
+  `POST account/sign-out` `{everywhere}` and `POST account/delete` `{}` -> 204. 401 `session_expired`.
 
 Common errors: 400 `invalid_host`, 404 `site_not_found`, 404 `sign_in_unavailable` (switched off, or
 not a shop; it never depends on the address), 415, 422 `invalid_json`, 429 `rate_limited`.
@@ -34,7 +38,7 @@ from app.api.v1.endpoints.site_public import (
 from app.db.models.site import Site
 from app.site_builder import buyer_keys, buyer_signin, collections
 from app.site_builder.public_errors import PublicApiError
-from app.utils.http_rate_limiter import site_sign_in_ip_limiter
+from app.utils.http_rate_limiter import site_account_ip_limiter, site_sign_in_ip_limiter
 
 RETRY_AFTER_S = 60
 
@@ -117,3 +121,99 @@ async def ask_for_link(
         raise _invalid({"email": "invalid" if sent else "required"})
     await run_in_threadpool(buyer_signin.request_link, db, site, email, ip_digest)
     return JSONResponse({"ok": True}, status_code=202)
+
+
+async def _open(db: Session, host: str, x_luran_client_ip: str | None) -> Site:
+    """The site, for every call but the link request: gated per visitor too."""
+    ip_digest = collections.ip_hash(_client_ip(x_luran_client_ip))
+    site = await run_in_threadpool(_open_site, db, host)
+    await _gate(site_account_ip_limiter, site, ip_digest)
+    return site
+
+
+@router.post("/{host}/account/link/peek")
+async def peek_link(
+    host: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    x_luran_client_ip: str | None = Header(default=None),
+):
+    raw = await _json_body(request)
+    site = await _open(db, host, x_luran_client_ip)
+    email = await run_in_threadpool(buyer_signin.peek, db, site, raw.get("token"))
+    return JSONResponse({"email": email})
+
+
+@router.post("/{host}/account/link/consume")
+async def consume_link(
+    host: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    x_luran_client_ip: str | None = Header(default=None),
+    x_luran_session: str | None = Header(default=None),
+):
+    raw = await _json_body(request)
+    site = await _open(db, host, x_luran_client_ip)
+    session, expires_at = await run_in_threadpool(
+        buyer_signin.consume, db, site, raw.get("token"), x_luran_session
+    )
+    return JSONResponse({"session": session, "expires_at": expires_at.isoformat()})
+
+
+@router.get("/{host}/account")
+async def get_account(
+    host: str,
+    db: Session = Depends(get_db),
+    x_luran_client_ip: str | None = Header(default=None),
+    x_luran_session: str | None = Header(default=None),
+):
+    site = await _open(db, host, x_luran_client_ip)
+    return JSONResponse(
+        await run_in_threadpool(buyer_signin.account_view, db, site, x_luran_session)
+    )
+
+
+@router.put("/{host}/account")
+async def put_account(
+    host: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    x_luran_client_ip: str | None = Header(default=None),
+    x_luran_session: str | None = Header(default=None),
+):
+    raw = await _json_body(request)
+    site = await _open(db, host, x_luran_client_ip)
+    return JSONResponse(
+        await run_in_threadpool(buyer_signin.save_profile, db, site, x_luran_session, raw)
+    )
+
+
+@router.post("/{host}/account/sign-out", status_code=204)
+async def sign_out(
+    host: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    x_luran_client_ip: str | None = Header(default=None),
+    x_luran_session: str | None = Header(default=None),
+):
+    raw = await _json_body(request)
+    site = await _open(db, host, x_luran_client_ip)
+    everywhere = raw.get("everywhere", False)
+    if not isinstance(everywhere, bool):
+        raise _invalid({"everywhere": "invalid"})
+    await run_in_threadpool(buyer_signin.sign_out, db, site, x_luran_session, everywhere=everywhere)
+    return Response(status_code=204)
+
+
+@router.post("/{host}/account/delete", status_code=204)
+async def delete_account(
+    host: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    x_luran_client_ip: str | None = Header(default=None),
+    x_luran_session: str | None = Header(default=None),
+):
+    await _json_body(request)  # `{}`: a JSON body, like every other change
+    site = await _open(db, host, x_luran_client_ip)
+    await run_in_threadpool(buyer_signin.delete_account, db, site, x_luran_session)
+    return Response(status_code=204)

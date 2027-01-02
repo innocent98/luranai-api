@@ -1,5 +1,10 @@
 """Buyer sign-in by emailed link on a site's secure address.
 
+* A link is **consumed** only by `consume` (the confirm click), once, by one atomic update; `peek`
+  changes nothing. An account is made there, never when a link is asked for. Of a link or session
+  token only the SHA-256 is stored.
+* A stranger can type your address at checkout, so nothing on an account is filled from an order, and
+  an order shows no buyer field. Orders appear only once the address is proven.
 * **Asking** (`request_link`) only queues a row. It never makes an account and always answers the same
   way, whether or not the address has one. The limits are counted in the database (the Redis limiters
   fail open), under advisory locks taken in one order: client address, mailbox, site, platform. The
@@ -9,14 +14,22 @@
   strangers.
 * Every transaction here that writes first locks its site row `FOR KEY SHARE` (`lock_site`): the sign-in
   tables have no foreign key to `sites`, so this is what stops a row being added behind a site delete.
+  Rows are then taken in one order: links, account, sessions. Whatever changes one account or its links
+  also holds that address's advisory lock, so two confirms cannot deadlock.
 """
 
 from __future__ import annotations
 
+import hashlib
+import re
+import secrets
+import unicodedata
 from datetime import UTC, datetime, timedelta
-from uuid import UUID
+from typing import Any
+from uuid import UUID, uuid4
 
 from sqlalchemy import case, delete, exists, func, select, text, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -31,7 +44,8 @@ from app.db.models.site_commerce import (
     SiteSession,
 )
 from app.db.models.tenant import Tenant, TenantStatus
-from app.site_builder import buyer_keys, payments
+from app.site_builder import buyer_keys, orders, payments
+from app.site_builder.collections import _PHONE_CHARS
 from app.site_builder.public_errors import PublicApiError, site_not_found
 
 ADDRESS_PER_HOUR = 30  # per site; mobile networks share addresses
@@ -40,6 +54,13 @@ MAILBOX_SITE_DAY = 10
 MAILBOX_DAY = 20  # over all sites
 SITE_UNKNOWN_DAY = 200
 HOUR, QUARTER, DAY = timedelta(hours=1), timedelta(minutes=15), timedelta(days=1)
+
+TOKEN = re.compile(r"[A-Za-z0-9_-]{43}")  # `secrets.token_urlsafe(32)`: link and session tokens
+SESSION_LIFE = timedelta(days=30)  # from sign-in; using it does not extend it
+SESSIONS_KEPT = 10
+ORDERS_SHOWN = 50
+MAX_ADDRESSES = 5
+_LIMITS = {"name": 120, "phone": 30, "address": 500}
 
 
 def available() -> bool:
@@ -193,3 +214,286 @@ def forget_site(db: Session, site_id: UUID) -> None:
             .where(model.site_id == site_id)
             .execution_options(synchronize_session=False)
         )
+
+
+# --- the link ------------------------------------------------------------------------------------------
+
+
+def _digest(token: Any) -> str | None:
+    """The stored form of a token, or None for anything that is not shaped like one."""
+    if not isinstance(token, str) or not TOKEN.fullmatch(token):
+        return None
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _link_invalid() -> PublicApiError:
+    """One answer for a malformed, unknown, used or expired link and another site's."""
+    return PublicApiError(404, "link_invalid", "This link is no longer valid.")
+
+
+def _usable(site_id: UUID, digest: str, now: datetime) -> tuple:
+    return (
+        SiteLoginLink.token_sha256 == digest,
+        SiteLoginLink.site_id == site_id,
+        SiteLoginLink.used_at.is_(None),
+        SiteLoginLink.expires_at > now,
+    )
+
+
+def _link_email(db: Session, site_id: UUID, token: Any, now: datetime) -> tuple[str, str]:
+    """`(address, token hash)` of a link that can be confirmed now, or `link_invalid`."""
+    digest = _digest(token)
+    email = None
+    if digest is not None:
+        email = db.execute(
+            select(SiteLoginLink.email).where(*_usable(site_id, digest, now))
+        ).scalar_one_or_none()
+    if email is None:
+        raise _link_invalid()
+    return email, digest
+
+
+def peek(db: Session, site: Site, token: Any, *, now: datetime | None = None) -> str:
+    """The address a link signs in, for the confirm page to name. Changes nothing."""
+    return _link_email(db, site.id, token, now or datetime.now(UTC))[0]
+
+
+def account_lock_key(site_id: UUID, email_hash: str) -> str:
+    return f"site-account:{site_id}:{email_hash}"
+
+
+def consume(
+    db: Session, site: Site, token: Any, old_session: Any, *, now: datetime | None = None
+) -> tuple[str, datetime]:
+    """Confirm a link: `(session token, expires_at)`. Makes the account on the first sign-in, voids the
+    address's other links, ends the session the browser sent with the request (whoever's it was, on this
+    site) and keeps the newest SESSIONS_KEPT. Commits."""
+    now = now or datetime.now(UTC)
+    site_id, tenant_id = site.id, site.tenant_id
+    lock_site(db, site_id)
+    email, digest = _link_email(db, site_id, token, now)
+    email_hash = buyer_keys.email_hash(site_id, email)
+    lock(db, account_lock_key(site_id, email_hash))
+    taken = db.execute(  # the one use: a second confirm finds `used_at` set
+        update(SiteLoginLink)
+        .where(*_usable(site_id, digest, now))
+        .values(used_at=now, email=None)
+        .returning(SiteLoginLink.id)
+        .execution_options(synchronize_session=False)
+    ).first()
+    if taken is None:
+        db.rollback()
+        raise _link_invalid()
+    db.execute(
+        update(SiteLoginLink)
+        .where(
+            SiteLoginLink.mailbox_hash == buyer_keys.mailbox_hash(email),
+            SiteLoginLink.site_id == site_id,
+            SiteLoginLink.used_at.is_(None),
+        )
+        .values(used_at=now, email=None)
+        .execution_options(synchronize_session=False)
+    )
+    account_id = db.execute(
+        insert(SiteAccount)
+        .values(
+            id=uuid4(),
+            tenant_id=tenant_id,
+            site_id=site_id,
+            email=email,
+            email_hash=email_hash,
+            created_at=now,
+            last_sign_in_at=now,
+        )
+        .on_conflict_do_update(
+            index_elements=[SiteAccount.site_id, SiteAccount.email_hash],
+            set_={"last_sign_in_at": now},
+        )
+        .returning(SiteAccount.id)
+    ).scalar_one()
+
+    replaced = _digest(old_session)
+    if replaced is not None:
+        db.execute(
+            delete(SiteSession)
+            .where(SiteSession.token_sha256 == replaced, SiteSession.site_id == site_id)
+            .execution_options(synchronize_session=False)
+        )
+    session = secrets.token_urlsafe(32)
+    expires_at = now + SESSION_LIFE
+    db.add(
+        SiteSession(
+            token_sha256=_digest(session),
+            tenant_id=tenant_id,
+            site_id=site_id,
+            account_id=account_id,
+            created_at=now,
+            expires_at=expires_at,
+        )
+    )
+    db.flush()
+    others = (SiteSession.account_id == account_id, SiteSession.token_sha256 != _digest(session))
+    newest = (
+        select(SiteSession.token_sha256)
+        .where(*others)
+        .order_by(SiteSession.created_at.desc(), SiteSession.token_sha256)
+        .limit(SESSIONS_KEPT - 1)
+    )
+    db.execute(
+        delete(SiteSession)
+        .where(*others, SiteSession.token_sha256.notin_(newest))
+        .execution_options(synchronize_session=False)
+    )
+    db.commit()
+    return session, expires_at
+
+
+# --- the signed-in buyer -------------------------------------------------------------------------------
+
+
+def session_account(db: Session, site_id: UUID, session: Any) -> SiteAccount:
+    """The account a session on THIS site belongs to, or 401 `session_expired` (none sent, unknown,
+    revoked, expired or another site's: one answer)."""
+    digest = _digest(session)
+    account = None
+    if digest is not None:
+        account = db.execute(
+            select(SiteAccount)
+            .join(SiteSession, SiteSession.account_id == SiteAccount.id)
+            .where(
+                SiteSession.token_sha256 == digest,
+                SiteSession.site_id == site_id,
+                SiteSession.expires_at > datetime.now(UTC),
+                SiteAccount.site_id == site_id,
+            )
+            .execution_options(populate_existing=True)
+        ).scalar_one_or_none()
+    if account is None:
+        raise PublicApiError(401, "session_expired", "Please sign in again.")
+    return account
+
+
+def _locked_account(db: Session, site_id: UUID, session: Any) -> SiteAccount:
+    """The session's account, for a change: under the site's and the address's locks, and read again
+    once they are held."""
+    lock_site(db, site_id)
+    account = session_account(db, site_id, session)
+    lock(db, account_lock_key(site_id, account.email_hash))
+    return session_account(db, site_id, session)
+
+
+def profile(account: SiteAccount) -> dict[str, Any]:
+    return {
+        "email": account.email,
+        "name": account.name,
+        "phone": account.phone,
+        "addresses": list(account.addresses or []),
+    }
+
+
+def account_view(db: Session, site: Site, session: Any) -> dict[str, Any]:
+    """The account page: what the buyer saved, and the orders paid with the proven address on this
+    site, newest first. No buyer field of any order."""
+    account = session_account(db, site.id, session)
+    rows = db.execute(
+        select(SiteOrder)
+        .where(
+            SiteOrder.site_id == site.id,
+            SiteOrder.buyer_email_hash == account.email_hash,
+            SiteOrder.status == OrderStatus.PAID,
+        )
+        .order_by(SiteOrder.created_at.desc(), SiteOrder.id)
+        .limit(ORDERS_SHOWN)
+    ).scalars()
+    return {
+        "account": profile(account),
+        "orders": [
+            {**orders.tracking_view(order), "test": order.mode == PaymentMode.TEST}
+            for order in rows
+        ],
+    }
+
+
+def _field(value: Any, limit: int) -> tuple[str, str | None]:
+    """`(cleaned text, problem)` of one text the buyer typed; None and "" are empty."""
+    if value is None:
+        return "", None
+    if not isinstance(value, str) or any(unicodedata.category(c) == "Cs" for c in value):
+        return "", "invalid"  # a lone surrogate cannot be stored
+    cleaned = orders._clean(value) or ""
+    return cleaned, "too_long" if len(cleaned) > limit else None
+
+
+def parse_profile(raw: dict[str, Any]) -> tuple[str | None, str | None, list[str]]:
+    """`(name, phone, addresses)` of a `PUT account` body. It replaces: what is left out is cleared."""
+    errors: dict[str, str] = {}
+    name, problem = _field(raw.get("name"), _LIMITS["name"])
+    if problem:
+        errors["name"] = problem
+    phone, problem = _field(raw.get("phone"), _LIMITS["phone"])
+    digits = sum(c.isdigit() for c in phone)
+    if not problem and phone and (not _PHONE_CHARS.match(phone) or not 7 <= digits <= 15):
+        problem = "invalid"
+    if problem:
+        errors["phone"] = problem
+    addresses: list[str] = []
+    sent = raw.get("addresses")
+    if sent is not None and not isinstance(sent, list):
+        errors["addresses"] = "invalid"
+    elif sent and len(sent) > MAX_ADDRESSES:
+        errors["addresses"] = "too_many"
+    else:
+        for value in sent or []:
+            address, problem = _field(value, _LIMITS["address"])
+            if problem or value is None:
+                errors["addresses"] = problem or "invalid"
+            elif address:
+                addresses.append(address)
+    if errors:
+        raise PublicApiError(
+            422,
+            "validation_failed",
+            "Please check the highlighted fields.",
+            details={"fields": errors},
+        )
+    return name or None, phone or None, addresses
+
+
+def save_profile(db: Session, site: Site, session: Any, raw: dict[str, Any]) -> dict[str, Any]:
+    account = _locked_account(db, site.id, session)
+    name, phone, addresses = parse_profile(raw)
+    account.name, account.phone, account.addresses = name, phone, addresses
+    view = {"account": profile(account)}
+    db.commit()
+    return view
+
+
+def sign_out(db: Session, site: Site, session: Any, *, everywhere: bool) -> None:
+    account = _locked_account(db, site.id, session)
+    which = (
+        SiteSession.account_id == account.id
+        if everywhere
+        else SiteSession.token_sha256 == _digest(session)
+    )
+    db.execute(delete(SiteSession).where(which).execution_options(synchronize_session=False))
+    db.commit()
+
+
+def delete_account(db: Session, site: Site, session: Any) -> None:
+    """The account and its sessions go and its links are voided. Orders stay with the shop; the same
+    address signing in again sees them again."""
+    site_id = site.id
+    account = _locked_account(db, site_id, session)
+    db.execute(
+        update(SiteLoginLink)
+        .where(SiteLoginLink.site_id == site_id, SiteLoginLink.email_hash == account.email_hash)
+        .values(_voided(datetime.now(UTC)))
+        .execution_options(synchronize_session=False)
+    )
+    for statement in (
+        delete(SiteSession).where(SiteSession.account_id == account.id),
+        delete(SiteAccount).where(SiteAccount.id == account.id),
+    ):
+        db.execute(statement.execution_options(synchronize_session=False))
+    db.expunge(account)
+    db.commit()
