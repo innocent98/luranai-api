@@ -1,0 +1,27 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/public/sites/mama-tolu--secure.sites.test/checkout",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>",
+      "X-Luran-Client-Ip": "<visitor ip>"
+    },
+    "body": {
+      "items": [
+        {
+          "offering_id": "<L variant id>",
+          "qty": 2
+        }
+      ],
+      "buyer": "<buyer: name, phone, email, address, note>"
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "authorization_url": "https://checkout.paystack.com/04b72477",
+      "reference": "lo-<reference>"
+    }
+  },
+  "note": "Paystack is a mock. "
+}

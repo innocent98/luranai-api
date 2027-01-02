@@ -1,0 +1,45 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/site-orders/<order id>",
+    "headers": {
+      "Authorization": "Bearer <tenant admin access token>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "id": "<order id>",
+        "site_id": "<site id>",
+        "reference": "lo-<reference>",
+        "status": "paid",
+        "status_note": null,
+        "mode": "test",
+        "currency": "NGN",
+        "amount_minor": 950000,
+        "discount_code": null,
+        "discount_minor": 0,
+        "delivery_name": null,
+        "delivery_fee_minor": 0,
+        "buyer": "<buyer: name, phone, email, address, note>",
+        "items": [
+          {
+            "qty": 1,
+            "name": "Adire shirt (L, Red)",
+            "variant_id": "<L variant id>",
+            "offering_id": "<item id>",
+            "line_amount_minor": 950000,
+            "unit_amount_minor": 950000
+          }
+        ],
+        "oversold": true,
+        "created_at": "2027-01-02T11:18:37.929417+00:00",
+        "paid_at": "2027-01-02T11:18:39.448124+00:00",
+        "stage": "received",
+        "stage_updated_at": "2027-01-02T11:18:39.448124+00:00"
+      }
+    }
+  },
+  "note": "Paystack is a mock. The second buyer of the last two paid after the first."
+}

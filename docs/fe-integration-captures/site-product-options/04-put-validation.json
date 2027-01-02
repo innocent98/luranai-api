@@ -1,0 +1,55 @@
+{
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/offerings/<item id>/options",
+    "headers": {
+      "Authorization": "Bearer <tenant admin access token>"
+    },
+    "body": {
+      "names": [
+        "Size"
+      ],
+      "variants": [
+        {
+          "values": [
+            "L"
+          ],
+          "price": 0,
+          "stock": -1
+        },
+        {
+          "values": [
+            "l"
+          ],
+          "price": 5,
+          "image_id": "<uuid>"
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "code": "validation",
+      "message": "Some fields are not valid.",
+      "errors": [
+        {
+          "field": "variants.0.price",
+          "code": "price_out_of_range"
+        },
+        {
+          "field": "variants.0.stock",
+          "code": "stock_invalid"
+        },
+        {
+          "field": "variants.1.values",
+          "code": "duplicate"
+        },
+        {
+          "field": "variants.1.image_id",
+          "code": "image_not_found"
+        }
+      ]
+    }
+  }
+}

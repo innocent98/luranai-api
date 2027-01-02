@@ -1,0 +1,15 @@
+{
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/offerings/<item id>/options",
+    "headers": {
+      "Authorization": "Bearer <tenant admin access token>"
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "detail": "Not enough permissions. Tenant admin access required."
+    }
+  }
+}

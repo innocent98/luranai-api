@@ -1,0 +1,28 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/public/sites/mama-tolu--secure.sites.test/checkout",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>",
+      "X-Luran-Client-Ip": "<visitor ip>"
+    },
+    "body": {
+      "items": [
+        {
+          "offering_id": "<item id>",
+          "qty": 1
+        }
+      ],
+      "buyer": "<buyer: name, phone, email, address, note>"
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "error": {
+        "code": "not_purchasable",
+        "message": "Adire shirt comes in more than one option. Remove it from your cart, choose one in the shop, and try again."
+      }
+    }
+  }
+}

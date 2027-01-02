@@ -1,0 +1,55 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/offerings/import/preview",
+    "headers": {
+      "Authorization": "Bearer <tenant admin access token>"
+    },
+    "body": {
+      "format": "csv",
+      "content": "name,price,description\nAdire shirt,100,Hand dyed adire\n",
+      "mode": "upsert"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "rows": [
+          {
+            "row": 1,
+            "status": "update",
+            "parsed": {
+              "kind": "product",
+              "name": "Adire shirt",
+              "price_mode": "from",
+              "price": 8500,
+              "availability": "in_stock",
+              "category": null,
+              "description": "Hand dyed adire",
+              "keywords": null,
+              "price_note": null,
+              "quantity": null,
+              "negotiable": false,
+              "external_ref": null
+            },
+            "errors": [],
+            "notes": [
+              {
+                "field": "price",
+                "code": "offering_has_options"
+              }
+            ],
+            "target": "#1"
+          }
+        ],
+        "summary": {
+          "create": 0,
+          "update": 1,
+          "error": 0,
+          "over_limit_by": 0
+        }
+      }
+    }
+  }
+}

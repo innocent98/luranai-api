@@ -1,0 +1,30 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/public/sites/mama-tolu--secure.sites.test/checkout",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>",
+      "X-Luran-Client-Ip": "<visitor ip>"
+    },
+    "body": {
+      "items": [
+        {
+          "offering_id": "<M variant id>",
+          "qty": 1
+        }
+      ],
+      "buyer": "<buyer: name, phone, email, address, note>",
+      "expected_total_minor": 1,
+      "expected_currency": "NGN"
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "error": {
+        "code": "price_changed",
+        "message": "The price of something in your cart changed. Check the new total, then pay."
+      }
+    }
+  }
+}

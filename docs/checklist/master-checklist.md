@@ -1110,6 +1110,14 @@ SOP: `docs/sop/site_buyer_sign_in.md`. FE guide: `docs/fe-integration-guide-site
 - [ ] SMTP click tracking off; a real sign-in email received and its link used
 - [ ] Follow-up: per-shop view of skipped or failed sign-in mail; `site_order_emails` still retries refused recipients
 
+## Site Builder, shop slice E: product options and stock — API BUILT 2027-01-02, not merged, not deployed
+
+- [x] E2 API: combinations (data, owner `PUT /offerings/{id}/options`), buying by combination id, stock taken on payment with an `oversold` flag, public data behind `X-Renderer-Features: options`, export, import, purge (`feature/site-product-options`, `sb37_site_offering_options`; SOP `docs/sop/site_product_options.md`, FE guide and captures)
+- [ ] E1 renderer (`luran-sites`, its own branch): option pickers, "From X", sold out, variant id in the cart
+- [ ] E3 dashboard: options editor, "Sold more than you had" badge
+- [ ] E4 chat, WhatsApp and price guard know the combinations (separate API PR with the real-model check)
+- [ ] PR, CI, review, deploy API and workers together
+
 ## Site Builder, custom domains (Release 1 backend) — MERGED 2026-12-19 (#300), migration `sb25` applied on staging; edge TLS NOT built
 Docs: SOP `docs/sop/site_builder_custom_domains.md`; TLS decision `docs/sop/site-custom-domains-tls.md` (recommends Caddy on-demand TLS behind the nginx edge for R1, Cloudflare for SaaS later); FE guide `docs/fe-integration-guide-site-domains.md` (59 live captures against a fake DNS zone and fake TLS probe). Migration `sb25_site_custom_domains`. Ships dark with the builder. No renderer change needed.
 - [x] Owner API: add, list, get, re-check, make primary, remove (`/sites/{id}/domains...`), Professional-and-up gate, cap 10, hourly limits, 10 s cooldown

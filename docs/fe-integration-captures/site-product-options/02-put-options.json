@@ -1,0 +1,121 @@
+{
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/offerings/<item id>/options",
+    "headers": {
+      "Authorization": "Bearer <tenant admin access token>"
+    },
+    "body": {
+      "names": [
+        "Size",
+        "Colour"
+      ],
+      "variants": [
+        {
+          "values": [
+            "L",
+            "Red"
+          ],
+          "price": 9500,
+          "stock": 2,
+          "image_id": "<photo id>"
+        },
+        {
+          "values": [
+            "M",
+            "Red"
+          ],
+          "price": 9000,
+          "stock": 5
+        },
+        {
+          "values": [
+            "S",
+            "Red"
+          ],
+          "price": 8500,
+          "stock": 0
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "id": "<item id>",
+        "seq": 1,
+        "ref": "#1",
+        "kind": "product",
+        "name": "Adire shirt",
+        "description": "Hand dyed",
+        "category": null,
+        "keywords": null,
+        "price_mode": "from",
+        "price": 8500,
+        "price_note": null,
+        "availability": "in_stock",
+        "quantity": null,
+        "negotiable": false,
+        "status": "active",
+        "external_ref": null,
+        "images": [
+          {
+            "id": "<photo id>",
+            "url": "https://res.cloudinary.com/example/image/upload/v1/luran/offerings/shirt-red.jpg",
+            "thumb_url": "https://res.cloudinary.com/example/image/upload/c_limit,w_400,q_auto,f_jpg/v1/luran/offerings/shirt-red.jpg",
+            "gallery_url": "https://res.cloudinary.com/example/image/upload/c_limit,w_1000,q_auto,f_jpg/v1/luran/offerings/shirt-red.jpg",
+            "position": 0,
+            "width": 1200,
+            "height": 900,
+            "bytes": 240000
+          }
+        ],
+        "photo_count": 1,
+        "cover_url": "https://res.cloudinary.com/example/image/upload/c_limit,w_400,q_auto,f_jpg/v1/luran/offerings/shirt-red.jpg",
+        "options": {
+          "names": [
+            "Size",
+            "Colour"
+          ],
+          "variants": [
+            {
+              "id": "<L variant id>",
+              "values": [
+                "L",
+                "Red"
+              ],
+              "price": 9500,
+              "stock": 2,
+              "image_id": "<photo id>"
+            },
+            {
+              "id": "<M variant id>",
+              "values": [
+                "M",
+                "Red"
+              ],
+              "price": 9000,
+              "stock": 5,
+              "image_id": null
+            },
+            {
+              "id": "<S variant id>",
+              "values": [
+                "S",
+                "Red"
+              ],
+              "price": 8500,
+              "stock": 0,
+              "image_id": null
+            }
+          ]
+        },
+        "availability_changed_at": "2027-01-02T11:18:38.586179+00:00",
+        "archived_at": null,
+        "created_at": "2027-01-02T11:18:38.586179+00:00",
+        "updated_at": "2027-01-02T11:18:38.612160+00:00"
+      }
+    }
+  }
+}
