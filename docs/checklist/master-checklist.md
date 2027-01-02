@@ -1050,6 +1050,7 @@ SOP: `docs/sop/site_builder_custom_domains.md` (stage 1 section). FE guide: `doc
 - [x] API: `records.secure` CNAME on every domain, 422 `domain_secure_reserved`, certificate list for the edge (branch `feature/site-own-address`)
 - [x] Edge: nginx catch-all + `deploy/cert-sync.sh` (`luran-sites` branch `feature/custom-domain-edge`; script tested with stubs, the nginx rehearsal runs in CI only)
 - [x] Dashboard: Domains panel (`luran-dashboard` branch `feature/site-own-address`)
+- [x] 2026-12-31: faster automatic checks of a new address (branch `fix/site-domain-faster-checks`; tests only, **not yet merged or deployed**)
 - [ ] Review, merge, deploy to staging
 - [ ] Owner: install on the server (`luran-sites` `docs/runbook/custom-domains-edge.md`), set the four `SITE_DOMAIN_*` settings and the target DNS record, try a real domain
 - [ ] Stage 2: serve `secure.<domain>` (checkout: see the next section; sign-in is slice D)
