@@ -1,0 +1,31 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "/api/v1/site-customers?site_id=00000000-0000-4000-8000-000000000001&limit=1",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": null
+  },
+  "status": 200,
+  "response_headers": {
+    "content-type": "application/json",
+    "cache-control": "no-store"
+  },
+  "response": {
+    "data": [
+      {
+        "id": "00000000-0000-4000-8000-000000000004",
+        "site_id": "00000000-0000-4000-8000-000000000001",
+        "email": "bola@example.com",
+        "name": null,
+        "phone": null,
+        "created_at": "2027-01-02T10:27:34.433028+00:00",
+        "last_sign_in_at": "2027-01-02T10:27:34.433028+00:00",
+        "paid_orders": 0,
+        "last_order_at": null
+      }
+    ],
+    "next_cursor": "MjAyNy0wMS0wMlQxMDoyNzozNC40MzMwMjgrMDA6MDB8NjVhMzNmOGUtZDZjMi00ZGYwLTk2NWEtYmRlZDRmMDMxY2Mw"
+  }
+}

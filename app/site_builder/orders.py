@@ -58,7 +58,7 @@ from app.db.models.site_commerce import (
     SitePaymentSettings,
 )
 from app.services.enhanced_audit_service import EnhancedAuditService
-from app.site_builder import order_emails, payments, shop
+from app.site_builder import buyer_keys, order_emails, payments, shop
 from app.site_builder.bound import _poses_as_brand
 from app.site_builder.collections import (
     _CONTROL,
@@ -553,13 +553,15 @@ def create_checkout(
     raw: dict[str, Any],
     visitor_hash: str,
     idempotency_hash: str | None = None,
+    account_email: str | None = None,
 ) -> tuple[dict[str, str], bool]:
     """Price the cart, store the order, start the Paystack payment. Returns what the buyer needs:
     `({authorization_url, reference}, replayed)`. Nothing is stored for a refused cart, delivery choice,
     missing address or code, nor (409
     `price_changed`) when a new order would not be for the total or currency the buyer was shown. With an
     `idempotency_hash` the same key from the same visitor returns the first order again (`replayed`). `host` is the (already
-    verified) site host the buyer is on: Paystack sends them back to it."""
+    verified) site host the buyer is on: Paystack sends them back to it. `account_email` is the address of
+    a signed-in buyer (`buyer_signin.checkout_email`) and replaces whatever the body says."""
     keys = payments.get_settings(db, site.tenant_id)
     if keys is None:
         raise PublicApiError(
@@ -569,7 +571,10 @@ def create_checkout(
         # test keys on a published site in production would hand buyers a checkout that takes no money
         raise PublicApiError(409, "payments_test_mode", CHECKOUT_MESSAGES["payments_test_mode"])
     lines = parse_cart(raw.get("items"))
-    buyer = clean_buyer(raw.get("buyer"))
+    sent_buyer = raw.get("buyer")
+    if account_email is not None and isinstance(sent_buyer, dict):
+        sent_buyer = {**sent_buyer, "email": account_email}
+    buyer = clean_buyer(sent_buyer)
     expected_total, expected_currency = parse_expected(raw)
     delivery_sent = shop.sent_delivery(raw.get("delivery"))
     code_sent = shop.sent_code(raw.get("discount_code"))
@@ -635,6 +640,7 @@ def create_checkout(
         delivery_name=delivery.name,
         delivery_fee_minor=delivery.fee_minor,
         buyer=buyer,
+        buyer_email_hash=buyer_keys.order_hash(site.id, buyer["email"]),
         items=items,
         visitor_hash=visitor_hash,
         key_fingerprint=payments.key_fingerprint(keys.secret_key),

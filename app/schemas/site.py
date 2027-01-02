@@ -3,7 +3,7 @@
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 
 class SiteCreate(BaseModel):
@@ -14,6 +14,12 @@ class SiteCreate(BaseModel):
         None, max_length=60, description="Wanted address; derived from the name if omitted"
     )
     blueprint: str | None = Field(None, max_length=40)
+
+
+class BuyerSignInPut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    required: StrictBool
 
 
 class SitePatch(BaseModel):

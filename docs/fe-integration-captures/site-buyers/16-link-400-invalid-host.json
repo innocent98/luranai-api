@@ -1,0 +1,22 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/api/v1/public/sites/bad_host!/account/link",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>",
+      "X-Luran-Client-Ip": "<visitor ip>"
+    },
+    "body": {}
+  },
+  "status": 400,
+  "response_headers": {
+    "content-type": "application/json",
+    "cache-control": "no-store"
+  },
+  "response": {
+    "error": {
+      "code": "invalid_host",
+      "message": "The host is missing or not a valid hostname."
+    }
+  }
+}

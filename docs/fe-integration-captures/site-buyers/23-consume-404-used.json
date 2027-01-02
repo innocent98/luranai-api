@@ -1,0 +1,25 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/api/v1/public/sites/mama-nkechi-kitchen--secure.sites.example.test/account/link/consume",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>",
+      "X-Luran-Client-Ip": "<visitor ip>"
+    },
+    "body": {
+      "token": "PLACEHOLDER-TOKEN-1"
+    }
+  },
+  "status": 404,
+  "response_headers": {
+    "content-type": "application/json",
+    "cache-control": "no-store"
+  },
+  "response": {
+    "error": {
+      "code": "link_invalid",
+      "message": "This link is no longer valid."
+    }
+  },
+  "note": "The link was used by 22. The same body answers a malformed, unknown or expired link and another site's."
+}

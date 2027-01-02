@@ -1,0 +1,17 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/api/v1/public/sites/mama-nkechi-kitchen--secure.sites.example.test/account/delete",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>",
+      "X-Luran-Client-Ip": "<visitor ip>",
+      "X-Luran-Session": "PLACEHOLDER-TOKEN-5"
+    },
+    "body": {}
+  },
+  "status": 204,
+  "response_headers": {
+    "cache-control": "no-store"
+  },
+  "response": null
+}

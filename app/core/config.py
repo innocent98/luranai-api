@@ -397,6 +397,27 @@ class Settings(BaseSettings):
     SITE_ORDER_EMAILS_ENABLED: bool = False
     # Emails one site may have sent in any 24 hours; the rest wait (Luran's mail server is shared).
     SITE_ORDER_EMAILS_PER_SITE_PER_DAY: int = 200
+    # Buyer sign-in by emailed link on a site's secure address. Off: its routes answer
+    # `sign_in_unavailable`, a site's "buyers must sign in" is ignored and nothing is sent.
+    SITE_SIGN_IN_ENABLED: bool = False
+    # Keys the hashes of buyers' addresses (`openssl rand -hex 32`). Required, at least 32 characters,
+    # to switch sign-in on outside dev and test. Set once and NEVER change it: the hashes are how
+    # accounts and orders are found.
+    SITE_BUYER_EMAIL_PEPPER: str = ""
+    # For addresses with no account or paid order on the site, over all sites in 24 hours: the request
+    # count past which they get nothing, and the most such mails actually sent.
+    SITE_SIGN_IN_PLATFORM_DAILY: int = 500
+    # Sign-in requests one visitor may make for ONE site in 24 hours; over it the answer is 429.
+    SITE_SIGN_IN_VISITOR_SITE_DAILY: int = 100
+    # Sign-in requests one visitor (a client address, which a mobile network shares) may make in 24
+    # hours, over all sites. Any address counts; over it the answer is 429.
+    SITE_SIGN_IN_VISITOR_DAILY: int = 1000
+    # Of those, how many may still send mail once the visitor asks for an address with no account or
+    # paid order on the site; over it such an address quietly gets nothing.
+    SITE_SIGN_IN_VISITOR_UNKNOWN_DAILY: int = 100
+    # Sign-in mails actually sent in 24 hours, to known buyers too: the sender skips what is over.
+    SITE_SIGN_IN_SITE_DAILY_SENDS: int = 500
+    SITE_SIGN_IN_PLATFORM_DAILY_SENDS: int = 1500
     # One visitor may use at most this percentage of a form's daily allowance, so a rival cannot use
     # the whole day up from a handful of addresses.
     SITE_FORM_VISITOR_SHARE_PERCENT: int = 10
@@ -847,6 +868,20 @@ class Settings(BaseSettings):
             if host:
                 hosts.add(host.lower())
         return hosts
+
+    @model_validator(mode="after")
+    def _buyer_sign_in_has_a_pepper(self) -> "Settings":
+        """Without a real pepper the stored address hashes could be guessed, and changing it later
+        would lose every account's orders."""
+        if (
+            self.SITE_SIGN_IN_ENABLED
+            and self.ENVIRONMENT.strip().lower() not in _UNDEPLOYED_ENVIRONMENTS
+            and len(self.SITE_BUYER_EMAIL_PEPPER) < 32
+        ):
+            raise ValueError(
+                "SITE_SIGN_IN_ENABLED needs SITE_BUYER_EMAIL_PEPPER of at least 32 characters"
+            )
+        return self
 
     @model_validator(mode="after")
     def _renderer_settings_are_complete_in_production(self) -> "Settings":

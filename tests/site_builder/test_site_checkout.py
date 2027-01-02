@@ -911,6 +911,7 @@ def test_config_with_keys_is_enabled_and_names_the_currency(pg_client, shop):
         "currency": "NGN",
         "mode_ok": True,
         "checkout_url": f"https://{host}/_luran/checkout",
+        "account_url": None,
     }
     assert r.headers["cache-control"] == "public, max-age=60"
 
@@ -924,6 +925,7 @@ def test_config_without_keys_is_disabled(pg_client, db_session, shop):
         "currency": None,
         "mode_ok": False,
         "checkout_url": None,
+        "account_url": None,
     }
 
 
@@ -935,6 +937,7 @@ def test_config_with_test_keys_in_production_is_disabled(pg_client, shop, monkey
         "currency": None,
         "mode_ok": False,
         "checkout_url": None,
+        "account_url": None,
     }
 
 
@@ -949,6 +952,7 @@ def test_config_with_live_keys_in_production_is_enabled(pg_client, db_session, s
         "currency": "NGN",
         "mode_ok": True,
         "checkout_url": f"https://{host}/_luran/checkout",
+        "account_url": None,
     }
 
 
@@ -989,7 +993,7 @@ def test_config_body_holds_nothing_key_shaped(pg_client, shop):
     tenant, site, host, rice, cake = shop
     body = get_config(pg_client, host_of(site)).text
     fields = get_config(pg_client, host_of(site)).json()
-    assert set(fields) == {"enabled", "currency", "mode_ok", "checkout_url"}
+    assert set(fields) == {"enabled", "currency", "mode_ok", "checkout_url", "account_url"}
     # the URL is the secure host and nothing else (its test domain would trip the search below)
     url = f"https://{host}/_luran/checkout"
     assert fields["checkout_url"] == url and url in body

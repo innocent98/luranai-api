@@ -34,6 +34,7 @@ from app.site_builder import (
     account_state,
     addresses,
     brands,
+    buyer_signin,
     domains,
     lapse,
     orders,
@@ -374,6 +375,7 @@ class SiteService:
                 "This site has orders with a payment made, in progress or recently attempted, so it "
                 "cannot be deleted. You can keep it unpublished.",
             )
+        buyer_signin.forget_site(self.db, site.id)  # no foreign key would do it
         set_chat_key_active(self.db, site, False)
         uploads = [
             u
@@ -987,6 +989,7 @@ class SiteService:
                 and site.draft_version_id != site.published_version_id
             ),
             "public_url": public_url(site),
+            "buyers_must_sign_in": site.buyers_must_sign_in,
             "published_at": site.published_at.isoformat() if site.published_at else None,
             "plan_lapse": self._plan_lapse(site),
             "suspended_at": site.suspended_at.isoformat() if site.suspended_at else None,

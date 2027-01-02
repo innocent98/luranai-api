@@ -1,0 +1,22 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "/api/v1/public/sites/mama-nkechi-kitchen--secure.sites.example.test/account",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>",
+      "X-Luran-Client-Ip": "<visitor ip>"
+    },
+    "body": null
+  },
+  "status": 401,
+  "response_headers": {
+    "content-type": "application/json",
+    "cache-control": "no-store"
+  },
+  "response": {
+    "error": {
+      "code": "session_expired",
+      "message": "Please sign in again."
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "/api/v1/sites/00000000-0000-4000-8000-000000000001",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": null
+  },
+  "status": 200,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "data": {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "buyers_must_sign_in": true
+    }
+  },
+  "note": "The response is the whole site; only two of its fields are kept here."
+}

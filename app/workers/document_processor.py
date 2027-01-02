@@ -1332,6 +1332,10 @@ class WorkerSettings:
     from app.auditor.pipeline import run_website_audit  # type: ignore[misc]
 
     from app.workers.site_order_emails import send_site_order_emails  # type: ignore[misc]
+    from app.workers.site_sign_in_emails import (  # type: ignore[misc]
+        fill_site_order_hashes,
+        send_site_sign_in_emails,
+    )
 
     from app.workers.sales_notifications import (  # type: ignore[misc]
         send_rep_alert,
@@ -1415,6 +1419,15 @@ class WorkerSettings:
     cron_jobs = [
         # Site shop order emails - every minute (does nothing while SITE_ORDER_EMAILS_ENABLED is off)
         cron(send_site_order_emails, minute=set(range(60)), run_at_startup=False, max_tries=1),
+        # Site shop sign-in links - every 10 seconds (sends nothing while SITE_SIGN_IN_ENABLED is off)
+        cron(
+            send_site_sign_in_emails,
+            second={0, 10, 20, 30, 40, 50},
+            run_at_startup=False,
+            max_tries=1,
+        ),
+        # Site shop: hash the address of orders that have none - every minute
+        cron(fill_site_order_hashes, minute=set(range(60)), run_at_startup=False, max_tries=1),
         # Auto-abandon inactive conversations - every 5 minutes
         cron(
             auto_abandon_inactive_conversations,

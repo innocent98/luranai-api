@@ -1,0 +1,23 @@
+{
+  "request": {
+    "method": "PUT",
+    "url": "/api/v1/sites/00000000-0000-4000-8000-000000000003/buyer-sign-in",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": {
+      "required": true
+    }
+  },
+  "status": 200,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "data": {
+      "required": true,
+      "available": false
+    }
+  },
+  "note": "A published site with no payment keys: the setting is saved, sign-in does not work there."
+}

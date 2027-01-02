@@ -1,0 +1,15 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "/api/v1/site-customers",
+    "headers": {},
+    "body": null
+  },
+  "status": 401,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "detail": "Could not validate credentials"
+  }
+}

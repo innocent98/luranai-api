@@ -180,6 +180,7 @@ conversation_sessions (cascades messages + tickets via their own
     action_secrets, flows (cascades flow_executions), audit_reports
     (cascades audit_entries), processing_jobs, billing_review_flags,
     site_order_emails, site_order_links (before site_orders; neither holds buyer data),
+    site_login_links, site_sessions, site_accounts,
     enterprise_offers, payment_transactions, subscription_history, promotional_grants, audit_logs (tenant-scoped
     rows only — a NULL tenant_id row is a platform-level action, not this
     tenant's), analytics_metrics, tenant_ai_configs, tenant_capabilities,
@@ -287,11 +288,14 @@ from app.db.models.site import (
 from app.db.models.site_chat import SiteBrief, SiteChatAttachment, SiteMessage, SiteThread
 from app.services.offering_media import destroy_assets
 from app.db.models.site_commerce import (
+    SiteAccount,
     SiteDiscountCode,
+    SiteLoginLink,
     SiteOrder,
     SiteOrderEmail,
     SiteOrderLink,
     SitePaymentSettings,
+    SiteSession,
     SiteShopSettings,
 )
 from app.site_builder.cleanup import queue_asset_deletions
@@ -417,6 +421,9 @@ class AccountPurgeService:
         # commit by `site_builder.cleanup.flush_pending`, which retries failures), then
         # the ledger, reports, domains and assets, then both version pointers are cleared so the
         # versions and the sites can go. The generation ledger holds the tenant's brief digests.
+        # The site rows first: anything that writes a buyer's account or session locks its site, so
+        # nothing can add one behind the deletes below (no foreign key would remove it later).
+        self.db.execute(select(Site.id).where(Site.tenant_id == tenant_id).with_for_update()).all()
         site_assets = (
             self.db.execute(
                 select(SiteAsset.cloudinary_public_id).where(
@@ -463,6 +470,10 @@ class AccountPurgeService:
         # after the orders that point at them (the same order as a verify locks: order, then code)
         self.db.execute(delete(SiteDiscountCode).where(SiteDiscountCode.tenant_id == tenant_id))
         self.db.execute(delete(SiteShopSettings).where(SiteShopSettings.tenant_id == tenant_id))
+        # Buyers' accounts on the tenant's sites: their addresses, links and sessions.
+        self.db.execute(delete(SiteLoginLink).where(SiteLoginLink.tenant_id == tenant_id))
+        self.db.execute(delete(SiteSession).where(SiteSession.tenant_id == tenant_id))
+        self.db.execute(delete(SiteAccount).where(SiteAccount.tenant_id == tenant_id))
         self.db.execute(
             delete(SitePaymentSettings).where(SitePaymentSettings.tenant_id == tenant_id)
         )

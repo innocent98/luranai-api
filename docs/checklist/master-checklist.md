@@ -1095,6 +1095,21 @@ SOP: `docs/sop/site_order_stages.md`. FE guide: `docs/fe-integration-guide-site-
 - [ ] SMTP click tracking off; a real email received and its link opened
 - [ ] Owner decisions: buyer replies, link lifetime (90 days), owner "new paid order" email
 
+## Site Builder, shop slice D: buyer sign-in, account, customer list — API BUILT 2027-01-02, not merged, not deployed
+SOP: `docs/sop/site_buyer_sign_in.md`. FE guide: `docs/fe-integration-guide-site-buyers.md`. Branch `feature/site-buyer-sign-in` in `luran` (stacked on slice C), migration `sb36_site_buyer_accounts`.
+- [x] D1 API: tables, address and mailbox hashes
+- [x] D2 API: ask for a link, limits, sender on the main worker
+- [x] D3 API: peek, consume, session, account, sign out, delete
+- [x] D4 API: checkout under a session, owner's "buyers must sign in" switch, hash fill for older orders
+- [x] D5 API: customer list and CSV export
+- [x] Review fixes: limits cannot reveal accounts or be used to lock buyers out; ceilings on mail sent; refused recipients
+- [x] Independent review fixes: domains kept as `xn--`, higher visitor limits for shared mobile addresses, an unreadable row cannot stop sign-in mail, index for the platform count, `available` is per site
+- [x] Captures from the running app (Paystack and SMTP faked), FE guide, SOP
+- [ ] Renderer pages and dashboard screens tried against this API
+- [ ] PR, CI, review, merge; deploy (pepper first, migration, API and main worker, flag off), renderer, then flag on, dashboard
+- [ ] SMTP click tracking off; a real sign-in email received and its link used
+- [ ] Follow-up: per-shop view of skipped or failed sign-in mail; `site_order_emails` still retries refused recipients
+
 ## Site Builder, custom domains (Release 1 backend) — MERGED 2026-12-19 (#300), migration `sb25` applied on staging; edge TLS NOT built
 Docs: SOP `docs/sop/site_builder_custom_domains.md`; TLS decision `docs/sop/site-custom-domains-tls.md` (recommends Caddy on-demand TLS behind the nginx edge for R1, Cloudflare for SaaS later); FE guide `docs/fe-integration-guide-site-domains.md` (59 live captures against a fake DNS zone and fake TLS probe). Migration `sb25_site_custom_domains`. Ships dark with the builder. No renderer change needed.
 - [x] Owner API: add, list, get, re-check, make primary, remove (`/sites/{id}/domains...`), Professional-and-up gate, cap 10, hourly limits, 10 s cooldown

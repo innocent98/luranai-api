@@ -1,0 +1,49 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "/api/v1/public/sites/mama-nkechi-kitchen--secure.sites.example.test/account",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>",
+      "X-Luran-Client-Ip": "<visitor ip>",
+      "X-Luran-Session": "PLACEHOLDER-TOKEN-3"
+    },
+    "body": null
+  },
+  "status": 200,
+  "response_headers": {
+    "content-type": "application/json",
+    "cache-control": "no-store"
+  },
+  "response": {
+    "account": {
+      "email": "ada@example.com",
+      "name": null,
+      "phone": null,
+      "addresses": []
+    },
+    "orders": [
+      {
+        "reference": "lo-00000000000000000000000000000001",
+        "status": "paid",
+        "currency": "NGN",
+        "amount_minor": 500000,
+        "discount_minor": 0,
+        "delivery_name": null,
+        "delivery_fee_minor": 0,
+        "items": [
+          {
+            "name": "Jollof rice (family pack)",
+            "qty": 2,
+            "unit_amount_minor": 250000,
+            "line_amount_minor": 500000
+          }
+        ],
+        "paid_at": "2027-01-02T10:27:34.043020+00:00",
+        "stage": "received",
+        "stage_updated_at": "2027-01-02T10:27:34.043020+00:00",
+        "test": true
+      }
+    ]
+  },
+  "note": "The order was placed as a guest before the account existed. No buyer field of it is returned, and nothing on the account is filled from it."
+}

@@ -35,6 +35,8 @@ from app.api.v1.endpoints import (
     public_channels,
     reviews,
     sales,
+    site_accounts,
+    site_customers,
     site_checkout,
     site_chat,
     site_collections,
@@ -372,11 +374,13 @@ api_router.include_router(offerings.router, prefix="/offerings", tags=["offering
 
 # Site Builder (tenant API; ships dark behind SITE_BUILDER_ENABLED)
 api_router.include_router(sites.router, prefix="/sites", tags=["sites"])
+api_router.include_router(sites.buyer_router, prefix="/sites", tags=["sites"])
 api_router.include_router(site_chat.router, tags=["site-chat"])
 api_router.include_router(site_collections.router, prefix="/sites", tags=["site-collections"])
 api_router.include_router(site_payments.router, prefix="/site-payments", tags=["site-payments"])
 api_router.include_router(site_shop.router, prefix="/site-payments", tags=["site-payments"])
 api_router.include_router(site_orders.router, prefix="/site-orders", tags=["site-orders"])
+api_router.include_router(site_customers.router, prefix="/site-customers", tags=["site-customers"])
 api_router.include_router(site_export.router, prefix="/sites", tags=["site-export"])
 api_router.include_router(site_domains.router, prefix="/sites", tags=["site-domains"])
 api_router.include_router(
@@ -387,6 +391,9 @@ api_router.include_router(
 api_router.include_router(site_public.router, prefix="/public/sites", tags=["site-builder-public"])
 api_router.include_router(
     site_checkout.router, prefix="/public/sites", tags=["site-builder-public"]
+)
+api_router.include_router(
+    site_accounts.router, prefix="/public/sites", tags=["site-builder-public"]
 )
 api_router.include_router(
     site_checkout.webhook_router, prefix="/public/site-checkout", tags=["site-builder-public"]

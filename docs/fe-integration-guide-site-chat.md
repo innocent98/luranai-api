@@ -28,6 +28,10 @@
 `docs/superpowers/specs/2026-12-20-site-builder-chat-first-design.md` (sections 5.1, 5.4, 5.7, 6.1).
 **Machine-readable:** `docs/openapi/site-chat.openapi.json` (OpenAPI 3.1, generated from the models).
 
+> **`buyers_must_sign_in`** (boolean, since buyer sign-in) is on every site and project object: project list and get,
+> restore, and publish `data`. See `docs/fe-integration-guide-site-buyers.md`. The captured examples below predate it;
+> the shape here comes from the response model and `tests/site_builder/test_chat_api.py`, not from a new capture.
+
 ## 1. What this is, in your terms
 
 A customer opens **Websites**, types what their business is in one box, and the AI builds the whole site; they refine

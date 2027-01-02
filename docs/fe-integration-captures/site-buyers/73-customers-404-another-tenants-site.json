@@ -1,0 +1,18 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "/api/v1/site-customers?site_id=00000000-0000-4000-8000-000000000001",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": null
+  },
+  "status": 404,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "code": "site_not_found",
+    "message": "Site not found"
+  }
+}

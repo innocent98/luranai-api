@@ -1,0 +1,29 @@
+{
+  "request": {
+    "method": "PUT",
+    "url": "/api/v1/sites/00000000-0000-4000-8000-000000000001/buyer-sign-in",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": {
+      "required": "yes"
+    }
+  },
+  "status": 422,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "detail": [
+      {
+        "type": "bool_type",
+        "loc": [
+          "body",
+          "required"
+        ],
+        "msg": "Input should be a valid boolean",
+        "input": "yes"
+      }
+    ]
+  }
+}

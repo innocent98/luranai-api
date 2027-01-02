@@ -1,0 +1,23 @@
+{
+  "request": {
+    "method": "PUT",
+    "url": "/api/v1/sites/00000000-0000-4000-8000-000000000003/buyer-sign-in",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": {
+      "required": true
+    }
+  },
+  "status": 403,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "code": "feature_not_in_plan",
+    "feature": "site_publish",
+    "min_tier": "lite",
+    "message": "Your plan does not include publishing a website. Upgrade to Lite to use it."
+  },
+  "note": "The tenant's plan was set to free in the local database."
+}

@@ -15,6 +15,9 @@ funds. See docs/sop/site-payments.md.
 * A paid order has a `stage` the owner moves forward. `site_order_emails` is the queue of emails about
   it (no address in it: the recipient is read when it is sent) and `site_order_links` the hashes of the
   private tracking links sent to the buyer (never a token).
+* Buyer sign-in: `site_accounts` (one per site and address), `site_login_links` (the emailed links: a
+  send queue and the ledger of the send limits) and `site_sessions`. A buyer's address is stored
+  encrypted beside a keyed hash (`buyer_keys`); of a link or session token only the SHA-256 is kept.
 * Every table carries `tenant_id` (ON DELETE CASCADE) like every Site Builder table.
 """
 
@@ -37,6 +40,7 @@ from sqlalchemy import (
     UniqueConstraint,
     false as sa_false,
     func,
+    text,
     true as sa_true,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -195,6 +199,8 @@ class SiteOrder(Base, UUIDMixin):
         Index("ix_site_orders_visitor", "site_id", "visitor_hash", "created_at"),
         Index("ix_site_orders_due", "status", "next_check_at"),
         Index("ix_site_orders_idem", "site_id", "idempotency_hash"),
+        Index("ix_site_orders_buyer_email", "site_id", "buyer_email_hash", "created_at"),
+        Index("ix_site_orders_unhashed", "id", postgresql_where=text("buyer_email_hash IS NULL")),
     )
 
     tenant_id: Mapped[uuid.UUID] = mapped_column(
@@ -235,6 +241,9 @@ class SiteOrder(Base, UUIDMixin):
         BigInteger, nullable=False, default=0, server_default="0"
     )
     buyer: Mapped[dict] = mapped_column(EncryptedJSON, nullable=False)
+    # `buyer_keys.order_hash` of the buyer's address: how a signed-in buyer's orders are found. Null =
+    # not hashed yet (the fill job does it), "" = the order has no address.
+    buyer_email_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     # [{offering_id, name, qty, unit_amount_minor, line_amount_minor}] as priced when the order was made.
     items: Mapped[list] = mapped_column(ITEMS_JSON, nullable=False)
     # Why a non-paid terminal state was reached: amount_mismatch, currency_mismatch, init_failed, ...
@@ -333,6 +342,110 @@ class SiteOrderLink(Base):
     )
     order_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("site_orders.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class SiteAccount(Base):
+    """A buyer's account on ONE site, made when an emailed link is confirmed (never when one is asked
+    for). Name, phone and addresses are only what the signed-in buyer saved: never filled from orders.
+    """
+
+    __tablename__ = "site_accounts"
+    __table_args__ = (
+        UniqueConstraint("site_id", "email_hash", name="uq_site_accounts_site_email"),
+        Index("ix_site_accounts_tenant_created", "tenant_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False
+    )
+    # No foreign key to `sites` on any sign-in table, as for the order emails: inserting would lock the
+    # site row from inside a transaction that also locks other rows. A site delete removes these itself.
+    site_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    email: Mapped[str] = mapped_column(EncryptedString, nullable=False)
+    email_hash: Mapped[str] = mapped_column(CHAR(64), nullable=False)
+    name: Mapped[str | None] = mapped_column(EncryptedString, nullable=True)
+    phone: Mapped[str | None] = mapped_column(EncryptedString, nullable=True)
+    addresses: Mapped[list | None] = mapped_column(EncryptedJSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    last_sign_in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class SiteLoginLink(Base):
+    """One request for a sign-in link. It is the send queue (`app.workers.site_sign_in_emails`) and,
+    for 7 days, the ledger the send limits count. The address is dropped once the link is used or
+    expired."""
+
+    __tablename__ = "site_login_links"
+    __table_args__ = (
+        UniqueConstraint("token_sha256", name="uq_site_login_links_token"),
+        Index("ix_site_login_links_mailbox", "mailbox_hash", "created_at"),
+        Index("ix_site_login_links_site", "site_id", "created_at"),
+        Index("ix_site_login_links_ip", "ip_hash", "created_at"),
+        Index("ix_site_login_links_status", "status", "created_at"),
+        Index("ix_site_login_links_created", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False
+    )
+    site_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    email: Mapped[str | None] = mapped_column(EncryptedString, nullable=True)
+    email_hash: Mapped[str] = mapped_column(CHAR(64), nullable=False)  # this address on this site
+    mailbox_hash: Mapped[str] = mapped_column(CHAR(64), nullable=False)  # this address anywhere
+    ip_hash: Mapped[str] = mapped_column(CHAR(64), nullable=False)
+    # Did the address have an account or a paid order on the site when it asked? Only the site and
+    # platform caps look at it.
+    known: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=sa_false()
+    )
+    # A limit turned the request away: nothing is sent and no address is kept. The row still counts
+    # toward the asking visitor's own limits (so 429 says nothing about the address), never toward
+    # the mailbox, site or platform caps.
+    refused: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=sa_false()
+    )
+    # Set by the sender just before the email goes out.
+    token_sha256: Mapped[str | None] = mapped_column(CHAR(64), nullable=True)
+    status: Mapped[EmailStatus] = mapped_column(
+        _str_enum(EmailStatus, "ck_site_login_links_status"),
+        nullable=False,
+        default=EmailStatus.QUEUED,
+        server_default=EmailStatus.QUEUED.value,
+    )
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class SiteSession(Base):
+    """A signed-in browser: the SHA-256 of its token, never the token."""
+
+    __tablename__ = "site_sessions"
+    __table_args__ = (
+        Index("ix_site_sessions_account", "account_id"),
+        Index("ix_site_sessions_site", "site_id"),
+    )
+
+    token_sha256: Mapped[str] = mapped_column(CHAR(64), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False
+    )
+    site_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("site_accounts.id", ondelete="CASCADE"), nullable=False
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
