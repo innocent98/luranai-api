@@ -22,6 +22,7 @@ from app.api.deps import get_current_tenant_admin, get_current_user, get_db
 from app.core.config import settings
 from app.db.models.site import SiteGenerationJob, SiteStatus
 from app.schemas.site import (
+    BuyerSignInPut,
     EditRequest,
     OpsRequest,
     PreviewTokenRequest,
@@ -32,10 +33,11 @@ from app.schemas.site import (
     UndoRequest,
 )
 from app.schemas.user import UserResponse
-from app.services.entitlements import get_entitlements_for_tenant_id
+from app.services.enhanced_audit_service import EnhancedAuditService
+from app.services.entitlements import get_entitlements_for_tenant_id, require_feature
 from app.site_builder import addresses, edits, jobs, preview, revalidate
 from app.site_builder.hosts import subdomain_host
-from app.site_builder import account_state, qa, qa_findings
+from app.site_builder import account_state, buyer_signin, qa, qa_findings
 from app.site_builder.bundle.samples import parse_confirmation
 from app.site_builder.cleanup import flush_pending
 from app.site_builder.errors import SiteError, site_not_found
@@ -59,6 +61,8 @@ def require_site_builder_enabled() -> None:
 
 
 router = APIRouter(dependencies=[Depends(require_site_builder_enabled)])
+# Outside the kill switch: an owner may always turn a sign-in requirement OFF.
+buyer_router = APIRouter()
 
 
 async def _take_slug_probe(user_id: object) -> None:
@@ -205,6 +209,42 @@ def patch_site(
             db, site.id, hosts=tuple(h for h in (old_host, new_host, *forwarding) if h)
         )
     return {"data": {**service.site_dict(site), "address": service.address_info(site)}}
+
+
+@buyer_router.put("/{site_id}/buyer-sign-in")
+def put_buyer_sign_in(
+    site_id: UUID,
+    body: BuyerSignInPut,
+    db: Session = Depends(get_db),
+    user: UserResponse = Depends(get_current_tenant_admin),
+):
+    """Must buyers sign in before they can order from this site? Turning it on needs the builder, a
+    plan that can publish and sign-in switched on; turning it off needs none of them."""
+    site = SiteService(db).get(user.tenant_id, site_id, for_update=True)
+    if body.required:
+        require_site_builder_enabled()
+        require_feature(db, user.tenant_id, "site_publish")
+        if not buyer_signin.available():
+            raise SiteError(
+                409, "sign_in_unavailable", "Sign-in for buyers is not switched on yet."
+            )
+    changed = site.buyers_must_sign_in != body.required
+    site.buyers_must_sign_in = body.required
+    db.commit()
+    if changed:
+        EnhancedAuditService(db).log_action(
+            action_type="site_buyer_sign_in_changed",
+            performed_by_type="tenant_admin",
+            performed_by_id=user.id,
+            performed_by_name=user.email,
+            target_type="site",
+            target_id=site_id,
+            description="Buyer sign-in requirement changed",
+            severity="medium",
+            metadata={"required": body.required},
+            tenant_id=user.tenant_id,
+        )
+    return {"data": {"required": body.required, "available": buyer_signin.available()}}
 
 
 @router.get("/{site_id}/address")

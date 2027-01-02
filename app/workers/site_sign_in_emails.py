@@ -1,4 +1,5 @@
-"""Sends the queued sign-in links (`site_login_links`). A cron every 10 seconds on the MAIN worker.
+"""The MAIN worker's buyer sign-in jobs: sending the queued links (`site_login_links`, every 10
+seconds) and hashing the addresses of orders that have none (`fill_order_hashes`, every minute).
 
 Order mail's queue cannot carry these (it needs an order and waits up to a minute), so the link row is
 its own queue.
@@ -38,7 +39,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.db.models.site import Site
-from app.db.models.site_commerce import EmailStatus, SiteLoginLink, SiteSession
+from app.db.models.site_commerce import EmailStatus, SiteLoginLink, SiteOrder, SiteSession
 from app.db.session import SessionLocal
 from app.services.email_service import EmailService
 from app.site_builder import buyer_keys, buyer_signin, order_emails
@@ -53,6 +54,7 @@ LINK_LIFE = timedelta(minutes=10)
 TOO_OLD = timedelta(minutes=10)
 KEEP = timedelta(days=7)  # the send limits look back one day
 MAX_FAILURES_IN_A_ROW = 5
+FILL_BATCH = 200
 RUN_LOCK_KEY = "site-sign-in-emails:run"
 RUN_LOCK_TTL_S = 180  # outlives the budget plus a last send that stalls at every step
 _RELEASE = "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end"
@@ -313,3 +315,59 @@ async def send_site_sign_in_emails(ctx: dict[str, Any]) -> dict[str, int]:
         return await asyncio.to_thread(_run)
     finally:
         await redis.eval(_RELEASE, 1, RUN_LOCK_KEY, token)  # only if it is still ours
+
+
+def fill_order_hashes(db: Session, *, batch: int = FILL_BATCH) -> int:
+    """Set `buyer_email_hash` on up to `batch` orders that have none: those placed before sign-in, and
+    those an old container writes during a deploy. "" marks an order that holds no usable address. One
+    that cannot be read is left as it is and passed over: with a wrong key on the worker, marking it
+    would lose it from its buyer's account for good. Runs with the sign-in switch off too."""
+    if buyer_keys.pepper() is None:
+        return 0
+    filled, unread, after = 0, 0, None
+    while filled < batch:
+        stmt = select(SiteOrder.id).where(SiteOrder.buyer_email_hash.is_(None))
+        if after is not None:
+            stmt = stmt.where(SiteOrder.id > after)
+        stmt = stmt.order_by(SiteOrder.id).limit(batch - filled).with_for_update(skip_locked=True)
+        page = list(db.execute(stmt).scalars())
+        if not page:
+            break
+        for order_id in page:
+            try:
+                site_id, buyer = db.execute(
+                    select(SiteOrder.site_id, SiteOrder.buyer).where(SiteOrder.id == order_id)
+                ).one()
+                value = buyer_keys.order_hash(site_id, buyer.get("email"))
+            except Exception:  # noqa: BLE001 - one unreadable order must not stop the rest
+                unread += 1
+                continue
+            db.execute(
+                update(SiteOrder)
+                .where(SiteOrder.id == order_id)
+                .values(buyer_email_hash=value)
+                .execution_options(synchronize_session=False)
+            )
+            filled += 1
+        after = page[-1]
+    db.commit()
+    if unread:
+        logger.error("site orders: {} could not be read, so their address is not hashed", unread)
+    return filled
+
+
+def _fill() -> int:
+    db = SessionLocal()
+    try:
+        return fill_order_hashes(db)
+    except Exception as exc:  # noqa: BLE001 - a traceback here could quote a query's values
+        db.rollback()
+        logger.error("site order address hashing failed ({})", type(exc).__name__)
+        return 0
+    finally:
+        db.close()
+
+
+async def fill_site_order_hashes(ctx: dict[str, Any]) -> int:
+    """The cron job."""
+    return await asyncio.to_thread(_fill)

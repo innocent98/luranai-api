@@ -6,8 +6,10 @@
   details.
 * `POST /api/v1/public/sites/{host}/checkout/quote`: the total for a cart, delivery choice and discount
   code, for the checkout page to show. Secure hosts only; stores nothing.
-* `GET /api/v1/public/sites/{host}/checkout/config`: `{enabled, currency, mode_ok, checkout_url}`,
-  cacheable for a minute: whether the renderer should show a cart at all (no key material, not even
+* A signed-in buyer's checkout carries `X-Luran-Session` (`site_accounts`): 401 `session_expired` for
+  one that does not resolve, 401 `sign_in_required` for a guest where the site asks for sign-in.
+* `GET /api/v1/public/sites/{host}/checkout/config`: `{enabled, currency, mode_ok, checkout_url,
+  account_url}`, cacheable for a minute: whether the renderer should show a cart at all (no key material, not even
   the key's mode) and where its button goes.
 * `GET /api/v1/public/sites/{host}/checkout/return?reference=`: the buyer's return page asks for the
   order's state; the server verifies with Paystack before answering (a reference of another site is a
@@ -43,7 +45,7 @@ from app.api.v1.endpoints.site_public import (
 )
 from app.db.models.site import Site
 from app.db.models.site_commerce import SitePaymentSettings
-from app.site_builder import collections, order_links, orders, payments, public
+from app.site_builder import buyer_signin, collections, order_links, orders, payments, public
 from app.site_builder.hosts import normalise_host, resolve_host, site_hosts
 from app.site_builder.public_errors import PublicApiError, site_not_found
 from app.site_builder.secure_hosts import resolve_secure_host
@@ -114,6 +116,7 @@ async def create_checkout(
     db: Session = Depends(get_db),
     x_luran_client_ip: str | None = Header(default=None),
     idempotency_key: str | None = Header(default=None),
+    x_luran_session: str | None = Header(default=None),
 ):
     if "application/json" not in (request.headers.get("content-type") or "").lower():
         raise PublicApiError(415, "unsupported_media_type", "Send application/json.")
@@ -141,8 +144,17 @@ async def create_checkout(
     ):
         raise _checkout_limited()
 
+    # before any replay: a signed-out buyer gets no earlier answer back either
+    account_email = await run_in_threadpool(buyer_signin.checkout_email, db, site, x_luran_session)
     result, replayed = await run_in_threadpool(
-        orders.create_checkout, db, site, clean_host, raw, ip_digest, idempotency_hash
+        orders.create_checkout,
+        db,
+        site,
+        clean_host,
+        raw,
+        ip_digest,
+        idempotency_hash,
+        account_email,
     )
     headers = {**_NO_STORE, **({"Idempotent-Replayed": "true"} if replayed else {})}
     return JSONResponse(result, status_code=201, headers=headers)
@@ -187,7 +199,8 @@ async def checkout_config(
     x_luran_client_ip: str | None = Header(default=None),
 ):
     """Should the renderer show a cart? Asked for a public host (404 for anything that is not showing
-    to visitors). Answers only `{enabled, currency, mode_ok, checkout_url}`; nothing about the keys.
+    to visitors). Answers only `{enabled, currency, mode_ok, checkout_url, account_url}`; nothing about
+    the keys. `account_url` is null unless the site offers buyer sign-in.
     """
     ip = _client_ip(x_luran_client_ip)
     if not await _take(site_checkout_return_ip_limiter, collections.ip_hash(ip)):
@@ -195,7 +208,10 @@ async def checkout_config(
 
     def _read() -> dict[str, Any]:
         site, _ = _site_for_host(db, host, serving=True, public_host=True, secure_host=False)
-        return orders.checkout_config(db, site)
+        return {
+            **orders.checkout_config(db, site),
+            "account_url": buyer_signin.account_url(db, site),
+        }
 
     return JSONResponse(await run_in_threadpool(_read), headers=CONFIG_CACHE)
 

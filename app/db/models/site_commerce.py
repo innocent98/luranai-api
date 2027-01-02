@@ -40,6 +40,7 @@ from sqlalchemy import (
     UniqueConstraint,
     false as sa_false,
     func,
+    text,
     true as sa_true,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -199,6 +200,7 @@ class SiteOrder(Base, UUIDMixin):
         Index("ix_site_orders_due", "status", "next_check_at"),
         Index("ix_site_orders_idem", "site_id", "idempotency_hash"),
         Index("ix_site_orders_buyer_email", "site_id", "buyer_email_hash", "created_at"),
+        Index("ix_site_orders_unhashed", "id", postgresql_where=text("buyer_email_hash IS NULL")),
     )
 
     tenant_id: Mapped[uuid.UUID] = mapped_column(

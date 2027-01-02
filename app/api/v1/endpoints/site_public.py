@@ -34,7 +34,7 @@ from app.db.models.site import Site, SiteVersion
 from app.db.models.site_collection import CollectionStatus, SiteCollection
 from app.schemas.site_collection import PublicSubmit
 from app.services.enhanced_audit_service import EnhancedAuditService
-from app.site_builder import collections, public
+from app.site_builder import buyer_signin, collections, public
 from app.site_builder.hosts import normalise_host, resolve_host, site_hosts
 from app.site_builder.secure_hosts import resolve_secure_host
 from app.site_builder.public_errors import (
@@ -139,6 +139,11 @@ def by_host(
     return JSONResponse(payload, headers=headers)
 
 
+def _sign_in(db: Session, site: Site) -> dict[str, bool]:
+    offered = buyer_signin.sign_in_open(db, site)
+    return {"enabled": offered, "required": offered and site.buyers_must_sign_in}
+
+
 @router.get("/secure-host")
 def secure_host(host: str | None = Query(default=None), db: Session = Depends(get_db)):
     """Which site a secure host belongs to, and whether it may sell right now. Never cached: a
@@ -156,6 +161,7 @@ def secure_host(host: str | None = Query(default=None), db: Session = Depends(ge
             "siteId": str(site.id),
             "publicHost": site_hosts(db, site)[1],
             "state": "published" if public.is_serving(db, site) else "offline",
+            "signIn": _sign_in(db, site),
         },
         headers=_NO_STORE,
     )

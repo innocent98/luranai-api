@@ -373,6 +373,7 @@ api_router.include_router(offerings.router, prefix="/offerings", tags=["offering
 
 # Site Builder (tenant API; ships dark behind SITE_BUILDER_ENABLED)
 api_router.include_router(sites.router, prefix="/sites", tags=["sites"])
+api_router.include_router(sites.buyer_router, prefix="/sites", tags=["sites"])
 api_router.include_router(site_chat.router, tags=["site-chat"])
 api_router.include_router(site_collections.router, prefix="/sites", tags=["site-collections"])
 api_router.include_router(site_payments.router, prefix="/site-payments", tags=["site-payments"])

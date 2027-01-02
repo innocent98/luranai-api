@@ -56,6 +56,7 @@ from app.db.models.tenant import Tenant, TenantStatus
 from app.site_builder import buyer_keys, orders, payments
 from app.site_builder.collections import _PHONE_CHARS
 from app.site_builder.public_errors import PublicApiError, site_not_found
+from app.site_builder.secure_hosts import checkout_host
 
 # A "visitor" is a client address (an IPv6 /64); mobile networks share them.
 ADDRESS_PER_HOUR = 30  # one visitor on one site
@@ -104,6 +105,12 @@ def sign_in_open(db: Session, site: Site) -> bool:
         return False
     tenant = db.get(Tenant, site.tenant_id)
     return tenant is not None and tenant.status == TenantStatus.ACTIVE and _sells(db, site)
+
+
+def account_url(db: Session, site: Site) -> str | None:
+    """The account page on the secure address, for a site that offers sign-in."""
+    host = checkout_host(db, site) if sign_in_open(db, site) else None
+    return f"https://{host}/_luran/account" if host else None
 
 
 def lock_site(db: Session, site_id: UUID) -> None:
@@ -390,6 +397,24 @@ def consume(
 # --- the signed-in buyer -------------------------------------------------------------------------------
 
 
+def _session_expired() -> PublicApiError:
+    return PublicApiError(401, "session_expired", "Please sign in again.")
+
+
+def checkout_email(db: Session, site: Site, session: str | None) -> str | None:
+    """At checkout: the signed-in buyer's address, which replaces the typed one, or None for a guest.
+    A session that was sent and does not resolve is `session_expired` (the renderer drops its cookie),
+    also while sign-in is switched off. A guest is `sign_in_required` where the site asks for it and
+    sign-in is on."""
+    if session is not None:
+        if not available():
+            raise _session_expired()
+        return session_account(db, site.id, session).email
+    if site.buyers_must_sign_in and available():
+        raise PublicApiError(401, "sign_in_required", "Sign in to order from this shop.")
+    return None
+
+
 def session_account(db: Session, site_id: UUID, session: Any) -> SiteAccount:
     """The account a session on THIS site belongs to, or 401 `session_expired` (none sent, unknown,
     revoked, expired or another site's: one answer)."""
@@ -408,7 +433,7 @@ def session_account(db: Session, site_id: UUID, session: Any) -> SiteAccount:
             .execution_options(populate_existing=True)
         ).scalar_one_or_none()
     if account is None:
-        raise PublicApiError(401, "session_expired", "Please sign in again.")
+        raise _session_expired()
     return account
 
 

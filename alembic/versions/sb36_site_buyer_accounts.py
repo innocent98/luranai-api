@@ -29,6 +29,7 @@ depends_on: str | Sequence[str] | None = None
 
 STATUSES = "'queued', 'sending', 'sent', 'failed', 'skipped'"
 ORDER_INDEX = "ix_site_orders_buyer_email"
+UNHASHED_INDEX = "ix_site_orders_unhashed"  # what the hash job still has to do
 
 
 def _tenant() -> sa.Column:
@@ -64,8 +65,16 @@ def upgrade() -> None:
                 "buyers_must_sign_in", sa.Boolean(), nullable=False, server_default=sa.false()
             ),
         )
-    if ORDER_INDEX not in {i["name"] for i in sa.inspect(op.get_bind()).get_indexes("site_orders")}:
+    order_indexes = {i["name"] for i in sa.inspect(op.get_bind()).get_indexes("site_orders")}
+    if ORDER_INDEX not in order_indexes:
         op.create_index(ORDER_INDEX, "site_orders", ["site_id", "buyer_email_hash", "created_at"])
+    if UNHASHED_INDEX not in order_indexes:
+        op.create_index(
+            UNHASHED_INDEX,
+            "site_orders",
+            ["id"],
+            postgresql_where=sa.text("buyer_email_hash IS NULL"),
+        )
 
     if "site_accounts" not in tables:
         op.create_table(
@@ -144,8 +153,9 @@ def downgrade() -> None:
             op.drop_table(name)
     if "site_orders" in tables:
         indexes = {i["name"] for i in sa.inspect(op.get_bind()).get_indexes("site_orders")}
-        if ORDER_INDEX in indexes:
-            op.drop_index(ORDER_INDEX, table_name="site_orders")
+        for name in (ORDER_INDEX, UNHASHED_INDEX):
+            if name in indexes:
+                op.drop_index(name, table_name="site_orders")
         if "buyer_email_hash" in _columns("site_orders"):
             op.drop_column("site_orders", "buyer_email_hash")
     if "sites" in tables and "buyers_must_sign_in" in _columns("sites"):

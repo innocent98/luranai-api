@@ -394,7 +394,13 @@ def test_secure_host_answers_for_both_shapes(pg_client, db_session, shop):
     row = db_session.get(Site, UUID(site["id"]))
     r = lookup(pg_client, secure_host_of(site))
     assert r.status_code == 200, r.text
-    assert r.json() == {"siteId": site["id"], "publicHost": host_of(site), "state": "published"}
+    sign_in_off = {"enabled": False, "required": False}
+    assert r.json() == {
+        "siteId": site["id"],
+        "publicHost": host_of(site),
+        "state": "published",
+        "signIn": sign_in_off,
+    }
     assert r.headers["cache-control"] == "no-store"
     add_row(db_session, row, "www.shop.example", primary=True)
     custom = lookup(pg_client, "SECURE.Shop.Example.")
@@ -402,6 +408,7 @@ def test_secure_host_answers_for_both_shapes(pg_client, db_session, shop):
         "siteId": site["id"],
         "publicHost": "www.shop.example",
         "state": "published",
+        "signIn": sign_in_off,
     }
 
 
@@ -569,4 +576,5 @@ def test_the_config_has_no_checkout_url_when_the_shop_cannot_take_payments(
         "currency": None,
         "mode_ok": False,
         "checkout_url": None,
+        "account_url": None,
     }

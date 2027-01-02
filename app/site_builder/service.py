@@ -989,6 +989,7 @@ class SiteService:
                 and site.draft_version_id != site.published_version_id
             ),
             "public_url": public_url(site),
+            "buyers_must_sign_in": site.buyers_must_sign_in,
             "published_at": site.published_at.isoformat() if site.published_at else None,
             "plan_lapse": self._plan_lapse(site),
             "suspended_at": site.suspended_at.isoformat() if site.suspended_at else None,
