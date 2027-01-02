@@ -130,7 +130,9 @@ def _name(value: Any, tenant_id: UUID, limit: int, fallback: str) -> str:
     mentioned = brands.named_in(value) | brands.named_in(shown)
     if mentioned & brands.OURS or (mentioned and not brands.exempt(tenant_id)):
         return fallback
-    named = {"name": value, "name shown": shown}
+    named = {"name": value, "name shown": shown, "name shown, read": brands.readable(shown)}
+    if isinstance(value, str):
+        named["name, read"] = brands.readable(value)
     return fallback if brands.check_fields(named, tenant_id, lead=set(named)) else shown
 
 

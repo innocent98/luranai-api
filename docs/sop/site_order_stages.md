@@ -6,8 +6,9 @@
 page and the dashboard's buttons are separate work against the same contract.
 
 **Commits:** `d219c612` (stages), `c5784b06` (tracking link), `93ab73c1` (emails), `a7f68eee` (return page drops
-`buyer_name`), `1129fe60` (review fixes to what an email may carry), then a second review's fixes (brands, digits,
-retries, run lock, overtaken stages).
+`buyer_name`), `1129fe60` (review fixes to what an email may carry), `2e207612` (second review: brands, digits,
+retries, run lock, overtaken stages), then the third (joined and look-alike brand names, attempts charged to the
+limit, sparse retries, outage rule).
 
 **FE guide:** `docs/fe-integration-guide-site-payments.md` (5, 6a, 6b). Captures:
 `docs/fe-integration-captures/site-order-stages/`, written by `scripts/capture_site_order_stages.py`.
@@ -32,9 +33,9 @@ retries, run lock, overtaken stages).
 | Claim | one row at a time, `FOR UPDATE SKIP LOCKED`, buyers before owners, at most 50 a run |
 | One run at a time | Redis `SET site-order-emails:run NX EX 300`, released only by its owner; a run that cannot take it exits. Not a session advisory lock: pgbouncer pools per transaction |
 | Run budget | no new send is started 45 s into a run, so a hanging mail server holds one of the main worker's 5 job slots (chat messages use them) for a bounded time |
-| Outage | five failures in a row end the run; the other rows stay queued and untried |
-| Per site | `SITE_ORDER_EMAILS_PER_SITE_PER_DAY` = 200 rows claimed in any 24 h (a retry does not count twice), counted under an advisory lock on the site; past it all the site's queued rows move on 1 h |
-| Failure | retry after 1 min, 10 min, then hourly until the row is 72 h old, then `failed` |
+| Outage | five failures in a row **over at least three shops** end the run; one shop's bad addresses stop nobody |
+| Per site | `SITE_ORDER_EMAILS_PER_SITE_PER_DAY` = 200 **attempts** in any 24 h (the sum of `attempts` over the rows claimed in that time), counted under an advisory lock on the site; past it all the site's queued rows move on 1 h |
+| Failure | retry after 1 and 10 min, then 1, 3, 8, 24 and 48 h, never past hour 71 of the row's life; then `failed` (8 attempts at most) |
 | Crash | a `sending` row older than 10 min is taken again (may send twice, better than never) |
 | Age | 72 h old: `failed` if it was ever tried, `skipped` if never (flag off, over the limit) |
 | Skipped | site suspended; tenant not active; no buyer email (buyer row) or no active admin (owner row); a `packed`/`shipped`/`delivered` mail the order is already past (a later stage, or cancelled). Unpublished and lapsed shops **do** send |
@@ -48,9 +49,13 @@ link or address in it, and any run of 7+ digits however it is spaced; any Unicod
 digit (`❼`, `七`). A name becomes `Shop` / `Item` when (as typed or as shown):
 
 * nine or more digits are still in it, whatever separates them;
-* a distinctive, financial or government brand of `brands.py` appears anywhere in it (`brands.named_in`, the same
-  look-alike normalisation as the publish gate). Staff-exempt tenants (`SITE_BRAND_EXEMPT_TENANTS`) are let through;
-* it names Luran (no exemption);
+* a distinctive, financial or government brand of `brands.py` appears anywhere in it, or "Central Bank"
+  (`brands.named_in`: the publish gate's look-alike normalisation, plus small-capital and stroked Latin letters,
+  words split at capitals and digits, and words like "alerts" split off a glued name). Staff-exempt tenants
+  (`SITE_BRAND_EXEMPT_TENANTS`) are let through;
+* an ordinary-word brand (Apple, Stripe, Visa, MTN, ...) stands within two words of "billing", "alerts",
+  "security", "desk" and the like;
+* it names Luran, also spelled across words (no exemption);
 * it poses as any other brand (the publish gate's `check_fields`).
 
 Nothing the buyer typed, no zone name, no discount code. No Reply-To.
@@ -63,9 +68,13 @@ Known false positives, accepted:
 | `iPhone 14 128GB 2023` (nine digits) | `Item` |
 | `Kuda Kitchen`, `Uba Fabrics`, `Order on WhatsApp`, `DSTV subscription` | `Shop` / `Item` |
 
-Honest limits: `luran` counts where a word starts or ends with it, not mid-word (`Oluranti` is a name), and
-`revolut` only as a word of its own or beside a service word (`Revolution`). A brand buried in the middle of a made-up
-word can pass.
+`oluranti`, `oluranto`, `oluranlowo` and `allurance` are let through although they hold "luran"; `revolut` is not
+looked for inside longer words (`Revolution`). The publish gate for a tenant's own site is unchanged.
+
+**A blocklist cannot stop every look-alike.** Spelled-out numbers, brands that are not on the list and tricks nobody
+has thought of will get through, and this list is not meant to grow with each one. The real limits are that an email
+goes out only for a paid order (production refuses test keys; the money goes to the shop's own Paystack account, so
+each one costs at least the fees), the daily cap per shop, and staff takedown (a suspended site sends nothing).
 
 ## Tracking link
 

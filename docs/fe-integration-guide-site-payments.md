@@ -782,8 +782,10 @@ paid, then one to the buyer for each move. Nothing is sent until `SITE_ORDER_EMA
 typed, a delivery zone name or a discount code. A shop or item name that carries a link, an address or a phone
 number has it removed. It reads `Shop` or `Item` instead when it still holds nine or more digits, or names a bank,
 payment service, government body or well-known app anywhere in it (`Kuda Kitchen`, `Order on WhatsApp` and
-`DSTV subscription` included), or names Luran. So an email's names can differ from the order's: tell the owner if
-their shop name is one of these. A failed send is retried after 1 minute, 10 minutes, then hourly for 72 hours. The owner's plain text and the buyer's cancellation, as handed to the (faked) SMTP call
+`DSTV subscription` included), or names Luran; an ordinary-word brand counts beside a word like "billing"
+(`Apple Billing`; `Apple Juice` is fine). So an email's names can differ from the order's: tell the owner if their
+shop name is one of these. A failed send is retried after 1 and 10 minutes, then 1, 3, 8 and 24 hours, then once
+more before the 72nd hour, and then given up. The owner's plain text and the buyer's cancellation, as handed to the (faked) SMTP call
 (`os/60`):
 ```text
 New paid order

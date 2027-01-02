@@ -230,29 +230,38 @@ def test_limit_200_defers_not_drops(db_session, shop, outbox):
 
 
 def test_retry_then_failed(db_session, shop, outbox):
-    """1 minute, 10 minutes, then every hour while the row is under 72 hours old."""
+    """Sparse retries (1 min, 10 min, 1, 3, 8, 24, 48 h), none past 71 hours, then `failed`."""
     tenant, _, site = shop
     order = paid_order(db_session, tenant, site)
     queue(db_session, order, EmailKind.PAID_BUYER)
     outbox.ok = False
-    start = later()
+    created = rows(db_session, order)["paid_buyer"].created_at
+    at = later()
 
-    def run(**delta):
-        worker.send_due(db_session, now=start + timedelta(**delta))
+    def run(when):
+        worker.send_due(db_session, now=when)
         row = rows(db_session, order)["paid_buyer"]
         return len(outbox.sent), row.status.value, row.attempts, row.next_attempt_at
 
-    assert run() == (1, "queued", 1, start + timedelta(minutes=1))
-    assert run(seconds=59)[0] == 1
-    assert run(minutes=1) == (2, "queued", 2, start + timedelta(minutes=11))
-    assert run(minutes=10)[0] == 2
-    assert run(minutes=11) == (3, "queued", 3, start + timedelta(minutes=71))
-    assert run(minutes=70)[0] == 3
-    assert run(minutes=71) == (4, "queued", 4, start + timedelta(minutes=131))
-    assert run(hours=71)[:3] == (5, "queued", 5)
-    assert run(hours=72, minutes=1)[:3] == (5, "failed", 5)
-    assert run(hours=80)[:3] == (5, "failed", 5)
-    assert len({LINK.search(m["text"]).group(2) for m in outbox.sent}) == 5
+    gaps = [
+        timedelta(minutes=1),
+        timedelta(minutes=10),
+        timedelta(hours=1),
+        timedelta(hours=3),
+        timedelta(hours=8),
+        timedelta(hours=24),
+    ]
+    for attempt, gap in enumerate(gaps, start=1):
+        assert run(at) == (attempt, "queued", attempt, at + gap)
+        assert run(at + gap - timedelta(seconds=1))[0] == attempt
+        at += gap
+    # the 48 hour wait would end past the row's life: the last try is brought forward
+    last = created + timedelta(hours=71)
+    assert run(at) == (7, "queued", 7, last)
+    assert run(last - timedelta(seconds=1))[0] == 7
+    assert run(last)[:3] == (8, "failed", 8)
+    assert run(created + timedelta(hours=80))[:3] == (8, "failed", 8)
+    assert len({LINK.search(m["text"]).group(2) for m in outbox.sent}) == 8
 
 
 def test_a_long_outage_loses_nothing(db_session, shop, outbox):
@@ -261,39 +270,83 @@ def test_a_long_outage_loses_nothing(db_session, shop, outbox):
     queue(db_session, order, EmailKind.PAID_BUYER)
     outbox.ok = False
     start = later()
-    for minutes in (0, 1, 11, 71, 131, 191):
+    for minutes in (0, 1, 11, 71, 251, 731):
         worker.send_due(db_session, now=start + timedelta(minutes=minutes))
     outbox.ok = True
-    worker.send_due(db_session, now=start + timedelta(minutes=251))
+    worker.send_due(db_session, now=start + timedelta(minutes=2171))  # 36 hours on
     assert statuses(db_session, order) == {"paid_buyer": "sent"}
     assert rows(db_session, order)["paid_buyer"].attempts == 7
 
 
-def test_a_retry_does_not_count_against_itself(db_session, shop, outbox, monkeypatch):
-    monkeypatch.setattr(settings, "SITE_ORDER_EMAILS_PER_SITE_PER_DAY", 1)
+def test_every_attempt_is_charged_to_the_daily_limit(db_session, shop, outbox, monkeypatch):
+    monkeypatch.setattr(settings, "SITE_ORDER_EMAILS_PER_SITE_PER_DAY", 3)
     tenant, _, site = shop
-    order = paid_order(db_session, tenant, site)
-    queue(db_session, order, EmailKind.PAID_BUYER)
-    outbox.results = [False]
+    bad = paid_order(db_session, tenant, site)
+    queue(db_session, bad, EmailKind.PAID_BUYER)
+    outbox.ok = False
     start = later()
     worker.send_due(db_session, now=start)
-    worker.send_due(db_session, now=start + timedelta(minutes=1))
-    assert statuses(db_session, order) == {"paid_buyer": "sent"}
+    worker.send_due(db_session, now=start + timedelta(minutes=1))  # two of the three used
+    good = paid_order(db_session, tenant, site)
+    other = paid_order(db_session, tenant, site)
+    queue(db_session, good, EmailKind.PAID_BUYER)
+    queue(db_session, other, EmailKind.PAID_BUYER)
+    outbox.ok = True
+    worker.send_due(db_session, now=start + timedelta(minutes=2))
+    assert len(outbox.sent) == 3
+    worker.send_due(db_session, now=start + timedelta(minutes=12))  # the bad one's retry waits too
+    assert len(outbox.sent) == 3
+    assert rows(db_session, bad)["paid_buyer"].attempts == 2
+    assert sorted([statuses(db_session, o)["paid_buyer"] for o in (good, other)]) == [
+        "queued",
+        "sent",
+    ]
 
 
-def test_five_failures_in_a_row_end_the_run(db_session, shop, outbox):
-    tenant, _, site = shop
-    orders_queued = [paid_order(db_session, tenant, site) for _ in range(12)]
-    for order in orders_queued:
-        queue(db_session, order, EmailKind.PAID_BUYER)
-    at = later()
+def queued_in_turn(db, shops: int, each: int) -> list:
+    """`each` buyer rows for each of `shops` shops, queued A, B, C, A, B, C..."""
+    made = [new_shop(db, f"Shop number {chr(65 + n)}") for n in range(shops)]
+    out = []
+    for _ in range(each):
+        for tenant, _, site in made:
+            order = paid_order(db, tenant, site)
+            queue(db, order, EmailKind.PAID_BUYER)
+            out.append(order)
+    return out
+
+
+def tried(db, queued) -> int:
+    return sum(rows(db, o)["paid_buyer"].attempts for o in queued)
+
+
+@pytest.mark.parametrize("shops", [1, 2])
+def test_bad_addresses_at_one_or_two_shops_stop_nobody(db_session, outbox, shops):
+    queued = queued_in_turn(db_session, shops, 8 // shops)
+    outbox.ok = False
+    worker.send_due(db_session, now=later())
+    assert len(outbox.sent) == tried(db_session, queued) == 8
+
+
+def test_five_failures_in_a_row_over_three_shops_end_the_run(db_session, outbox):
+    queued = queued_in_turn(db_session, 3, 4)
     # four fail, one goes, then the server is down: the count starts again after a success
     outbox.results = [False] * 4 + [True]
     outbox.ok = False
-    worker.send_due(db_session, now=at)
-    assert len(outbox.sent) == 10
-    tried = [rows(db_session, o)["paid_buyer"].attempts for o in orders_queued]
-    assert sorted(tried) == [0] * 2 + [1] * 10
+    worker.send_due(db_session, now=later())
+    assert len(outbox.sent) == tried(db_session, queued) == 10
+
+
+def test_the_third_shop_completes_the_outage(db_session, outbox):
+    made = [new_shop(db_session, f"Shop number {n}") for n in "ABC"]
+    queued = []
+    for tenant, _, site in made:  # all of A's first, then B's, then C's
+        for _ in range(4):
+            order = paid_order(db_session, tenant, site)
+            queue(db_session, order, EmailKind.PAID_BUYER)
+            queued.append(order)
+    outbox.ok = False
+    worker.send_due(db_session, now=later())
+    assert len(outbox.sent) == 9
 
 
 def test_a_stuck_send_is_taken_again_and_an_old_one_is_dropped(db_session, shop, outbox):
@@ -313,7 +366,8 @@ def test_a_stuck_send_is_taken_again_and_an_old_one_is_dropped(db_session, shop,
 
     old = timedelta(hours=73)
     crashed = row_of(EmailStatus.SENDING, 1, claimed_minutes=11)
-    crashed_often = row_of(EmailStatus.SENDING, 9, claimed_minutes=11)
+    crashed_often = row_of(EmailStatus.SENDING, 7, claimed_minutes=11)
+    out_of_tries = row_of(EmailStatus.SENDING, 8, claimed_minutes=11)
     in_flight = row_of(EmailStatus.SENDING, 1, claimed_minutes=9)
     tried_and_old = row_of(EmailStatus.SENDING, 1, claimed_minutes=11, age=old)
     never_tried = row_of(EmailStatus.QUEUED, 0, age=old)
@@ -322,6 +376,7 @@ def test_a_stuck_send_is_taken_again_and_an_old_one_is_dropped(db_session, shop,
     assert statuses(db_session, crashed) == {"packed": "sent"}
     assert rows(db_session, crashed)["packed"].attempts == 2
     assert statuses(db_session, crashed_often) == {"packed": "sent"}
+    assert statuses(db_session, out_of_tries) == {"packed": "failed"}
     assert statuses(db_session, in_flight) == {"packed": "sending"}
     assert statuses(db_session, tried_and_old) == {"packed": "failed"}
     assert statuses(db_session, never_tried) == {"packed": "skipped"}
@@ -518,6 +573,35 @@ POSING = [
     "Message from Flutterwave about you",
     "BillingLuran",
     "TheRealPaystack",
+    # joined words
+    "EFCCRefunds",
+    "GTBankAlerts",
+    "PayPalBilling",
+    "PAYPALBILLING",
+    "efccrefunds",
+    "UBAAlerts",
+    "CBNAlerts",
+    "EFCCAlerts",
+    "OPayAlerts",
+    "ubaalerts",
+    "MyLuranBills",
+    "PayPal24",
+    "xxluranyy",
+    # ordinary words that are brands, beside a service word
+    "Stripe Billing",
+    "StripeBilling",
+    "Visa Card Alerts",
+    "Apple Billing",
+    "MTN Alerts",
+    "mtnalerts",
+    # look-alike Latin letters
+    "ʟᴜʀᴀɴ Desk",
+    "Łuran Desk",
+    "Luɾan Desk",
+    "ᴘᴀʏᴘᴀʟ help",
+    # the central bank by its name
+    "Central Bank",
+    "CentralBank Alerts",
 ]
 HONEST = [
     "Mama Nkechi Kitchen",
@@ -531,6 +615,18 @@ HONEST = [
     "Oluranti Kitchen",
     "Olúrànlọ́wọ́ Stores",
     "Revolution Hair",
+    "Olu Ranti Kitchen",
+    "McDonald Farm Eggs",
+    "Tolu Randle Stores",  # "lu" + "Ran" only where two names meet
+    "Apple Crumble Bakery",
+    "Central Bakery",
+    "Stripe polo shirt, 2 pieces",
+    "Visa photo prints",
+    "Glo Skin Care",
+    "iPhone 14 pouch",
+    "Data plan 1.5GB - 30 days",
+    "Generator 3,500 watts, 2 stroke",
+    "Samsung 55 inch 4K TV",
 ]
 
 

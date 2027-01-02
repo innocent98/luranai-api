@@ -5,10 +5,13 @@ Site Builder's, whose slots model jobs can fill.
 * One row is claimed at a time (`FOR UPDATE SKIP LOCKED`), buyers' before owners', and committed as
   `sending` before the mail server is spoken to. A crash can therefore send one twice (a `sending` row
   is taken again after 10 minutes), which is better than never.
-* A site may have SITE_ORDER_EMAILS_PER_SITE_PER_DAY rows claimed in any 24 hours, counted under an
-  advisory lock on the site; past that all its queued rows wait an hour.
-* A failure is retried after 1 minute, 10 minutes, then hourly until the row is 72 hours old, when it
-  is `failed`; a row that old and never tried is `skipped`. Five failures in a row end the run.
+* A site may have SITE_ORDER_EMAILS_PER_SITE_PER_DAY attempts in any 24 hours (those of the rows it
+  claimed in that time), counted under an advisory lock on the site; past that all its queued rows wait
+  an hour.
+* A failure is retried after 1 and 10 minutes, then 1, 3, 8, 24 and 48 hours, never past hour 71 of
+  the row's life; after that it is `failed`. A row 72 hours old and never tried is `skipped`.
+* Five failures in a row, over at least three shops, end the run: that is the mail server, not one
+  shop's bad addresses.
 * One run at a time (a Redis lock with an expiry; not a database session lock, which transaction
   pooling would not keep), so a slow mail server holds one of the worker's job slots, not several.
 * A stage's news is dropped once the order is past that stage.
@@ -51,9 +54,20 @@ BATCH = 50
 # A run starts no new send after this long: a mail server that hangs must not hold the main worker's
 # job slots (chat messages run on them too).
 RUN_BUDGET_S = 45
-RETRY_AFTER = (timedelta(minutes=1), timedelta(minutes=10))
-RETRY_EVERY = timedelta(hours=1)  # after those
-MAX_FAILURES_IN_A_ROW = 5  # the mail server is down: leave the rest queued, untried
+# After each failure in turn; sparse, because every attempt is mail sent in Luran's name.
+RETRY_AFTER = (
+    timedelta(minutes=1),
+    timedelta(minutes=10),
+    timedelta(hours=1),
+    timedelta(hours=3),
+    timedelta(hours=8),
+    timedelta(hours=24),
+    timedelta(hours=48),
+)
+LAST_TRY = timedelta(hours=71)  # of a row's life: no retry is later, so it is still young enough
+# This many failures in a row, over this many shops, mean the mail server is down: leave the rest.
+MAX_FAILURES_IN_A_ROW = 5
+MIN_SHOPS_IN_AN_OUTAGE = 3
 RUN_LOCK_KEY = "site-order-emails:run"
 # Outlives a run: the budget, plus a last send to a server that stalls at every step (30 s each).
 RUN_LOCK_TTL_S = 300
@@ -74,6 +88,7 @@ _RANK = {stage: rank for rank, stage in enumerate(OrderStage)}  # declared in or
 @dataclass
 class _Claim:
     row_id: UUID
+    site_id: UUID
     order_id: UUID
     kind: EmailKind
     at: datetime
@@ -126,16 +141,13 @@ def _over_limit(db: Session, row: SiteOrderEmail, at: datetime) -> bool:
         text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
         {"key": site_lock_key(row.site_id)},
     )
-    claimed = db.execute(
-        select(func.count())
-        .select_from(SiteOrderEmail)
-        .where(
+    attempts = db.execute(  # every try is charged, this row's earlier ones too
+        select(func.coalesce(func.sum(SiteOrderEmail.attempts), 0)).where(
             SiteOrderEmail.site_id == row.site_id,
             SiteOrderEmail.claimed_at > at - LIMIT_WINDOW,
-            SiteOrderEmail.id != row.id,  # a retry already has its place
         )
     ).scalar_one()
-    return claimed >= settings.SITE_ORDER_EMAILS_PER_SITE_PER_DAY
+    return attempts >= settings.SITE_ORDER_EMAILS_PER_SITE_PER_DAY
 
 
 def _defer(db: Session, row: SiteOrderEmail, at: datetime) -> None:
@@ -190,6 +202,8 @@ def _claim(db: Session, at: datetime, seen: list[UUID]) -> _Claim | bool:
     claim: _Claim | bool = True
     if row.created_at <= at - TOO_OLD:
         row.status = EmailStatus.FAILED if row.attempts else EmailStatus.SKIPPED
+    elif row.attempts > len(RETRY_AFTER):  # it was `sending` when a run died, on its last try
+        row.status = EmailStatus.FAILED
     elif _unwanted(db, row):
         row.status = EmailStatus.SKIPPED
     elif _over_limit(db, row, at):
@@ -197,7 +211,7 @@ def _claim(db: Session, at: datetime, seen: list[UUID]) -> _Claim | bool:
     else:
         row.status, row.claimed_at = EmailStatus.SENDING, at
         row.attempts += 1
-        claim = _Claim(row.id, row.order_id, row.kind, at)
+        claim = _Claim(row.id, row.site_id, row.order_id, row.kind, at)
     db.commit()
     return claim
 
@@ -237,12 +251,11 @@ def _finish(db: Session, claim: _Claim, sent: bool, at: datetime) -> None:
     if row is not None and row.status == EmailStatus.SENDING and row.claimed_at == claim.at:
         if sent:
             row.status = EmailStatus.SENT
-        elif row.created_at <= at - TOO_OLD:
+        elif row.attempts > len(RETRY_AFTER) or at >= row.created_at + LAST_TRY:
             row.status = EmailStatus.FAILED
         else:
             row.status = EmailStatus.QUEUED
-            early = row.attempts <= len(RETRY_AFTER)
-            row.next_attempt_at = at + (RETRY_AFTER[row.attempts - 1] if early else RETRY_EVERY)
+            row.next_attempt_at = min(at + RETRY_AFTER[row.attempts - 1], row.created_at + LAST_TRY)
     db.commit()
 
 
@@ -255,7 +268,7 @@ def send_due(
         return stats
     started = clock()
     seen: list[UUID] = []
-    failures = 0  # in a row
+    failures, shops = 0, set()  # in a row, and whose they were
     for _ in range(BATCH):
         if clock() - started >= RUN_BUDGET_S:
             break
@@ -285,12 +298,15 @@ def send_due(
             )
         _finish(db, claim, sent, now or datetime.now(UTC))
         stats["sent" if sent else "not_sent"] += 1
-        failures = 0 if sent else failures + 1
-        if not sent:
-            logger.warning(
-                "site order email {} for order {} was not sent", claim.kind.value, claim.order_id
-            )
-        if failures >= MAX_FAILURES_IN_A_ROW:
+        if sent:
+            failures, shops = 0, set()
+            continue
+        logger.warning(
+            "site order email {} for order {} was not sent", claim.kind.value, claim.order_id
+        )
+        failures += 1
+        shops.add(claim.site_id)
+        if failures >= MAX_FAILURES_IN_A_ROW and len(shops) >= MIN_SHOPS_IN_AN_OUTAGE:
             break
     return stats
 
