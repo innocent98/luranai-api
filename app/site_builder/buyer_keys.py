@@ -2,9 +2,10 @@
 
 * The address kept is the typed one, trimmed, with **only ASCII letters lowered**: full lower-casing
   folds some non-ASCII letters into ASCII ones (the Kelvin sign becomes "k"), which would make a
-  look-alike address the same account. Mail goes to exactly the string that is hashed.
+  look-alike address the same account.
   Only what can be mailed is accepted: an ASCII local part (not every mail server takes anything
-  else) and a well-formed domain, which may be non-ASCII and is then mailed in its IDNA form.
+  else) and a well-formed domain. A non-ASCII domain is converted to its ASCII (`xn--`) form, which
+  is what is stored, hashed, shown and mailed: a look-alike domain is seen for what it is.
 * `email_hash` includes the site, so accounts of two sites cannot be joined by comparing rows.
 * `mailbox_hash` does not, and is used only for the send limits. It is of the mailbox that receives
   the mail: `+tag` dropped, Gmail's dots ignored, `googlemail.com` read as `gmail.com`.
@@ -60,12 +61,6 @@ def _ascii_domain(domain: str) -> str | None:
     return domain if all(_LABEL.fullmatch(label) for label in labels) else None
 
 
-def delivery_address(email: str) -> str:
-    """What the mail server is given for a normalised address."""
-    local, _, domain = email.rpartition("@")
-    return f"{local}@{_ascii_domain(domain) or domain}"
-
-
 def normalise_email(value: Any) -> str | None:
     """The address to store, hash and send to, or None when `value` is not one. Anything holding a
     control, invisible or unassigned character (Unicode category C) is refused."""
@@ -77,9 +72,11 @@ def normalise_email(value: Any) -> str | None:
     if not _EMAIL.match(email):
         return None
     local, _, domain = email.partition("@")
-    if len(local) > MAX_LOCAL or not _LOCAL.fullmatch(local) or _ascii_domain(domain) is None:
+    domain = _ascii_domain(domain)
+    if len(local) > MAX_LOCAL or not _LOCAL.fullmatch(local) or domain is None:
         return None
-    return email
+    email = f"{local}@{domain}"
+    return email if len(email) <= MAX_EMAIL else None  # converting can lengthen it
 
 
 def _digest(*parts: str) -> str:
@@ -94,7 +91,8 @@ def email_hash(site_id: UUID, email: str) -> str:
 
 
 def mailbox_hash(email: str) -> str:
-    local, _, domain = delivery_address(email).rpartition("@")
+    """Of a normalised address."""
+    local, _, domain = email.rpartition("@")
     local = local.split("+", 1)[0] or local
     if domain in _GMAIL:
         local, domain = local.replace(".", ""), "gmail.com"

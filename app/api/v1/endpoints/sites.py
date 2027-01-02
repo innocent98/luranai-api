@@ -219,7 +219,8 @@ def put_buyer_sign_in(
     user: UserResponse = Depends(get_current_tenant_admin),
 ):
     """Must buyers sign in before they can order from this site? Turning it on needs the builder, a
-    plan that can publish and sign-in switched on; turning it off needs none of them."""
+    plan that can publish and sign-in switched on; turning it off needs none of them. `available` says
+    whether sign-in works for THIS site now: a buyer could be sent a link."""
     site = SiteService(db).get(user.tenant_id, site_id, for_update=True)
     if body.required:
         require_site_builder_enabled()
@@ -244,7 +245,8 @@ def put_buyer_sign_in(
             metadata={"required": body.required},
             tenant_id=user.tenant_id,
         )
-    return {"data": {"required": body.required, "available": buyer_signin.available()}}
+    available = buyer_signin.account_url(db, site) is not None
+    return {"data": {"required": body.required, "available": available}}
 
 
 @router.get("/{site_id}/address")

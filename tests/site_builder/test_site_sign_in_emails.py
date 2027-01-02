@@ -12,7 +12,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from loguru import logger
-from sqlalchemy import delete
+from sqlalchemy import delete, text
 from sqlalchemy.orm import sessionmaker
 
 from app.core.config import settings
@@ -27,6 +27,7 @@ from tests.site_builder.buyer_helpers import (  # noqa: F401  (fixtures)
     ask,
     link_rows,
     new_shop,
+    peek,
     sign_in_on,
 )
 from tests.site_builder.commerce_helpers import _checkout_settings  # noqa: F401  (autouse fixture)
@@ -415,11 +416,47 @@ def test_new_rows_go_before_retries(db_session, mail_server):
     assert mail_server.sent == ["second@example.com", "first@example.com"]
 
 
-def test_a_non_ascii_domain_is_mailed_in_its_ascii_form(db_session, mail_server):
-    site = queue(db_session, "ada@b\u00fccher.example")
+def test_a_look_alike_domain_is_mailed_and_confirmed_in_its_ascii_form(
+    pg_client, db_session, outbox
+):
+    _, site = new_shop(db_session)
+    assert ask(pg_client, site, "ada@gm\u0430il.com").status_code == 202  # a Cyrillic a
     worker.send_due(db_session, now=later())
-    assert mail_server.sent == ["ada@xn--bcher-kva.example"]
-    assert link_rows(db_session, site)[0].email == "ada@b\u00fccher.example"
+    (mail,) = outbox.sent
+    assert mail["to"].isascii() and mail["to"].startswith("ada@xn--")
+    assert only(db_session, site).email == mail["to"]
+    r = peek(pg_client, site, LINK.search(mail["text"]).group(2))
+    assert (r.status_code, r.json()) == (200, {"email": mail["to"]})
+
+
+def test_an_unreadable_row_is_failed_and_the_rest_are_sent(db_session, mail_server, monkeypatch):
+    # as on a server: the test default lets a value that is not ciphertext through as it is
+    monkeypatch.setenv("ENCRYPTION_MIGRATION_MODE", "false")
+    site = queue(db_session, "first@example.com", "second@example.com")
+    first = link_rows(db_session, site)[0].id
+    db_session.execute(
+        text("UPDATE site_login_links SET email = 'not-ciphertext' WHERE id = :id"), {"id": first}
+    )
+    db_session.commit()
+
+    assert worker.send_due(db_session, now=later()) == {"sent": 1, "not_sent": 0}
+
+    assert mail_server.sent == ["second@example.com"]
+    bad, good = link_rows(db_session, site)
+    assert (bad.status.value, bad.email, bad.token_sha256) == ("failed", None, None)
+    assert good.status.value == "sent"
+
+
+def test_tidy_runs_even_when_sending_fails(monkeypatch):
+    ran = []
+
+    def broken(db):
+        raise RuntimeError("no")
+
+    monkeypatch.setattr(worker, "send_due", broken)
+    monkeypatch.setattr(worker, "tidy", lambda db: ran.append(1))
+    assert worker._run() == {"sent": 0, "not_sent": 0}
+    assert ran == [1]
 
 
 # --- the ceiling on mails actually sent: for everyone, known buyers included ---------------------------

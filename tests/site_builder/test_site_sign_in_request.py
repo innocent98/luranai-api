@@ -376,7 +376,9 @@ def test_the_visitor_limit_over_all_sites(db_session):
     assert count(db_session, site_id=third.id) == 1
 
 
-def test_a_visitor_has_50_unknown_addresses_a_day(db_session):
+def test_a_visitors_unknown_addresses_a_day_are_a_setting(db_session, monkeypatch):
+    assert type(settings).model_fields["SITE_SIGN_IN_VISITOR_UNKNOWN_DAILY"].default == 500
+    monkeypatch.setattr(settings, "SITE_SIGN_IN_VISITOR_UNKNOWN_DAILY", 50)
     shops = [new_shop(db_session) for _ in range(2)]
     tenant, site = shops[0]
     account(db_session, tenant, site, "member@example.com")
@@ -439,6 +441,7 @@ def test_cap_minus_one_then_victim_then_own_says_nothing(db_session, monkeypatch
             db_session.commit()
         attacker = anyone()
         if cap == "visitor":  # two hours old: outside the hourly limits
+            monkeypatch.setattr(settings, "SITE_SIGN_IN_VISITOR_UNKNOWN_DAILY", 50)
             fill(db_session, tenant, site, 49, at=day, by=attacker)
         elif cap == "site":
             fill(db_session, tenant, site, 199, at=day)
@@ -495,10 +498,11 @@ def test_the_429_point_does_not_say_who_has_an_account(
     assert [status for status, _ in answers["known"]] == [202, 429, 429, 429, 429]
 
 
-def test_a_visitor_has_a_daily_limit_on_every_request(db_session):
-    """Known buyers are not held by the caps on unknown addresses, so without this one client could use
-    up a site's or the platform's send ceiling with accounts it holds."""
-    assert type(settings).model_fields["SITE_SIGN_IN_VISITOR_DAILY"].default == 100
+def test_over_the_daily_total_a_visitor_gets_429(db_session, monkeypatch):
+    """Known buyers are not held by the caps on unknown addresses, so this is what stops one client
+    using up the platform's send ceiling with accounts it holds. It ignores who is known."""
+    assert type(settings).model_fields["SITE_SIGN_IN_VISITOR_DAILY"].default == 1000
+    monkeypatch.setattr(settings, "SITE_SIGN_IN_VISITOR_DAILY", 100)
     tenant, site = new_shop(db_session)
     account(db_session, tenant, site, "member@example.com")
     visitor, at = anyone(), NOW + timedelta(days=900)
@@ -506,20 +510,46 @@ def test_a_visitor_has_a_daily_limit_on_every_request(db_session):
     fill(db_session, *new_shop(db_session), 99, known=True, at=at, by=visitor)
     request(db_session, site, "member@example.com", visitor=visitor, at=at)  # the 100th
     assert len(link_rows(db_session, site)) == 1
-    later = at + timedelta(minutes=20)
-    request(db_session, site, "member@example.com", visitor=visitor, at=later)  # quietly: no 429
+    for email in ("member@example.com", "stranger@example.com"):
+        with pytest.raises(PublicApiError) as over:
+            request(db_session, site, email, visitor=visitor, at=at + timedelta(minutes=20))
+        assert (over.value.status_code, over.value.code) == (429, "rate_limited")
     assert len(link_rows(db_session, site)) == 1
-    assert len(link_rows(db_session, site, refused=True)) == 1
+    assert link_rows(db_session, site, refused=True) == []
 
 
-def test_the_daily_limit_holds_known_and_unknown_alike(db_session, monkeypatch):
-    monkeypatch.setattr(settings, "SITE_SIGN_IN_VISITOR_DAILY", 2)
+def test_the_daily_429_does_not_say_who_has_an_account(pg_client, db_session, monkeypatch):
+    monkeypatch.setattr(settings, "SITE_SIGN_IN_VISITOR_DAILY", 100)
+    answers = {}
+    for kind, ip in (("known", "203.0.113.51"), ("unknown", "203.0.113.52")):
+        tenant, site = new_shop(db_session)
+        account(db_session, tenant, site, "member@example.com")
+        where = new_shop(db_session)
+        now = datetime.now(UTC)
+        fill(db_session, *where, 99, known=True, at=now, by=collections.ip_hash(ip))
+        victim = "member@example.com" if kind == "known" else "stranger@example.com"
+        replies = [ask(pg_client, site, e, ip=ip) for e in (victim, "own@example.com")]
+        answers[kind] = [(r.status_code, r.json()) for r in replies]
+    assert answers["known"] == answers["unknown"]
+    assert [status for status, _ in answers["known"]] == [202, 429]
+
+
+@pytest.mark.parametrize("cap", ["site", "platform"])
+def test_one_visitor_alone_is_still_held_by_the_cap(db_session, monkeypatch, cap):
+    """It adds at most 50 to what others see, but its own requests count in full against itself:
+    otherwise its 500 a day would pass the site's 200."""
+    day = NOW + timedelta(days=820 if cap == "site" else 830)
     tenant, site = new_shop(db_session)
-    account(db_session, tenant, site, "member@example.com")
-    for third in ("member@example.com", "c@example.com"):
-        visitor = anyone()
-        for i, email in enumerate(["a@example.com", "b@example.com", third]):
-            request(db_session, site, email, visitor=visitor, at=NOW + timedelta(minutes=16 * i))
-    mailed = [r.email for r in link_rows(db_session, site)]
-    assert sorted(mailed) == ["a@example.com"] * 2 + ["b@example.com"] * 2
-    assert len(link_rows(db_session, site, refused=True)) == 2
+    limit = 200
+    if cap == "platform":
+        monkeypatch.setattr(settings, "SITE_SIGN_IN_PLATFORM_DAILY", 60)
+        limit = 60
+    visitor = anyone()
+    fill(db_session, tenant, site, limit - 1, at=day, by=visitor)
+    request(db_session, site, "last@example.com", visitor=visitor, at=day)
+    request(db_session, site, "over@example.com", visitor=visitor, at=day)
+    request(db_session, site, "newcomer@example.com", visitor=anyone(), at=day)
+    assert sorted(r.email for r in link_rows(db_session, site) if r.email) == [
+        "last@example.com",
+        "newcomer@example.com",
+    ]

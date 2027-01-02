@@ -125,6 +125,8 @@ def upgrade() -> None:
             ("ix_site_login_links_status", "status"),
         ):
             op.create_index(name, "site_login_links", [column, "created_at"])
+        # the platform's daily count filters on the time alone
+        op.create_index("ix_site_login_links_created", "site_login_links", ["created_at"])
 
     if "site_sessions" not in tables:
         op.create_table(

@@ -102,8 +102,8 @@ def _over_ceiling(db: Session, row: SiteLoginLink, at: datetime) -> bool:
 def _claim(db: Session, at: datetime, seen: list[UUID]) -> _Claim | bool:
     """Take the next row to send. A `_Claim`; True when the row was settled without sending; False
     when there is none. Commits either way."""
-    row = db.execute(
-        select(SiteLoginLink)
+    row_id = db.execute(
+        select(SiteLoginLink.id)  # the id alone: a row that cannot be decrypted is still taken
         .where(
             or_(
                 and_(
@@ -123,12 +123,27 @@ def _claim(db: Session, at: datetime, seen: list[UUID]) -> _Claim | bool:
         .order_by(SiteLoginLink.attempts, SiteLoginLink.created_at)
         .limit(1)
         .with_for_update(skip_locked=True)
-        .execution_options(populate_existing=True)
     ).scalar_one_or_none()
-    if row is None:
+    if row_id is None:
         db.commit()
         return False
-    seen.append(row.id)
+    seen.append(row_id)
+    try:
+        row = db.execute(
+            select(SiteLoginLink)
+            .where(SiteLoginLink.id == row_id)
+            .execution_options(populate_existing=True)
+        ).scalar_one()
+    except Exception as exc:  # noqa: BLE001 - it would head the queue for ever
+        db.execute(
+            update(SiteLoginLink)
+            .where(SiteLoginLink.id == row_id)
+            .values(status=EmailStatus.FAILED, email=None, token_sha256=None)
+            .execution_options(synchronize_session=False)
+        )
+        db.commit()
+        logger.error("site sign-in email {} could not be read ({})", row_id, type(exc).__name__)
+        return True
     claim: _Claim | bool = True
     site = db.get(Site, row.site_id, populate_existing=True)
     if row.used_at is not None or row.email is None or row.created_at <= at - TOO_OLD:
@@ -177,7 +192,7 @@ def _send(claim: _Claim) -> tuple[bool, str | None]:
     )
     mailer = EmailService()
     sent = mailer.send_templated_email(
-        to_email=buyer_keys.delivery_address(claim.to),
+        to_email=claim.to,
         subject=f"{claim.shop}: sign in",
         template_name="site_sign_in.html",
         context={"shop": claim.shop, "link": claim.link},
@@ -293,14 +308,19 @@ def send_due(
 
 def _run() -> dict[str, int]:
     db = SessionLocal()
+    stats = {"sent": 0, "not_sent": 0}
     try:
-        stats = send_due(db)
-        tidy(db)
+        try:
+            stats = send_due(db)
+        except Exception as exc:  # noqa: BLE001 - a traceback here could quote a query's values
+            db.rollback()
+            logger.error("site sign-in email run failed ({})", type(exc).__name__)
+        try:
+            tidy(db)  # addresses are dropped on time whatever happened to the sending
+        except Exception as exc:  # noqa: BLE001 - as above
+            db.rollback()
+            logger.error("site sign-in tidy failed ({})", type(exc).__name__)
         return stats
-    except Exception as exc:  # noqa: BLE001 - a traceback here could quote a query's values
-        db.rollback()
-        logger.error("site sign-in email run failed ({})", type(exc).__name__)
-        return {"sent": 0, "not_sent": 0}
     finally:
         db.close()
 

@@ -18,6 +18,7 @@ from app.workers.document_processor import WorkerSettings
 from tests.entitlements.helpers import make_user
 from tests.site_builder.buyer_helpers import (  # noqa: F401  (fixtures)
     account_url,
+    new_shop,
     sign_in_on,
     signed_in,
 )
@@ -210,6 +211,22 @@ def test_owner_switch(pg_client, db_session, shop):
         )
     ).scalars()
     assert len(list(logged)) == 2
+
+
+@pytest.mark.parametrize(
+    "shop_kind, works", [({}, True), ({"keys": False}, False), ({"published": False}, False)]
+)
+def test_available_says_whether_sign_in_works_for_this_site(
+    pg_client, db_session, shop_kind, works
+):
+    tenant, site = new_shop(db_session, **shop_kind)
+    headers = make_user(db_session, tenant)[1]
+    for required in (True, False):
+        r = switch(pg_client, site.id, {"required": required}, headers)
+        assert (r.status_code, r.json()) == (
+            200,
+            {"data": {"required": required, "available": works}},
+        )
 
 
 def test_who_may_turn_it_on(pg_client, db_session, shop, monkeypatch):

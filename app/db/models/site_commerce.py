@@ -390,6 +390,7 @@ class SiteLoginLink(Base):
         Index("ix_site_login_links_site", "site_id", "created_at"),
         Index("ix_site_login_links_ip", "ip_hash", "created_at"),
         Index("ix_site_login_links_status", "status", "created_at"),
+        Index("ix_site_login_links_created", "created_at"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)

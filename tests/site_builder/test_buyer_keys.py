@@ -36,15 +36,23 @@ def test_only_ascii_letters_are_lowered_and_space_trimmed():
         "ada@fa\u00df.example",  # must not become fass.example
     ],
 )
-def test_non_ascii_domains_never_fold_into_ascii(look_alike):
+def test_a_non_ascii_domain_is_kept_in_its_ascii_form(look_alike):
+    """So a look-alike is shown as what it is: `xn--...`, never as the domain it imitates."""
     kept = buyer_keys.normalise_email(look_alike)
-    assert kept == look_alike
-    sent_to = buyer_keys.delivery_address(kept)
-    assert sent_to.isascii() and sent_to.startswith("ada@xn--")
+    assert kept.isascii() and kept.startswith("ada@xn--")
+    assert buyer_keys.normalise_email(kept) == kept
     site = uuid4()
     for plain in ("ada@example.com", "ada@bucher.example", "ada@fass.example"):
         assert buyer_keys.email_hash(site, kept) != buyer_keys.email_hash(site, plain)
-        assert sent_to != plain
+    # an order typed either way belongs to the one account
+    assert buyer_keys.order_hash(site, look_alike) == buyer_keys.email_hash(site, kept)
+
+
+def test_an_address_too_long_once_converted_is_refused():
+    domain = ".".join(["b\u00fccher" * 5] * 5) + ".example"
+    email = f"{'a' * 60}@{domain}"
+    assert len(email) <= 254
+    assert buyer_keys.normalise_email(email) is None
 
 
 @pytest.mark.parametrize(
@@ -59,7 +67,6 @@ def test_non_ascii_domains_never_fold_into_ascii(look_alike):
 )
 def test_ordinary_addresses_are_mailed_as_typed(good):
     assert buyer_keys.normalise_email(good) == good
-    assert buyer_keys.delivery_address(good) == good
 
 
 @pytest.mark.parametrize(
@@ -151,7 +158,6 @@ def test_the_shipped_default_is_off():
     [
         ("ada+news@example.com", "ada@example.com"),
         ("ada@gmail.com", "a.d.a+x@googlemail.com"),
-        ("ada@b\u00fccher.example", "ada@xn--bcher-kva.example"),
     ],
 )
 def test_one_mailbox_for_the_send_limits(one, other):

@@ -50,6 +50,8 @@ def test_round_trip(scratch_db):
     command.stamp(cfg, PRIOR)
     command.upgrade(cfg, REVISION)
     assert _present(scratch_db) == (TABLES, COLUMNS, True)
+    links = inspect(scratch_db).get_indexes("site_login_links")
+    assert ["created_at"] in [i["column_names"] for i in links]  # the platform's daily count
     with scratch_db.connect() as conn:
         diff = compare_metadata(MigrationContext.configure(conn), Base.metadata)
 

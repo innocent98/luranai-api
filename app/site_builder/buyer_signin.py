@@ -12,8 +12,10 @@
   refuses quietly still leaves a row (`refused`, with no address), and the caps on unknown addresses
   (visitor, site, platform) are COUNTED over every request, known or not, refused or not, and APPLIED
   to unknown addresses only. A known buyer is never held by them. One visitor adds at most
-  `VISITOR_UNKNOWN_DAY` to the site and platform counts, so one client cannot fill either alone.
-* `SITE_SIGN_IN_VISITOR_DAILY` holds every address, so one client cannot use up a send ceiling.
+  `VISITOR_SHARE` to the site and platform counts as others see them, so one client cannot fill
+  either alone; against itself its requests count in full, so the caps still bound what it can send.
+* The visitor's own limits that answer 429 (hourly, and `SITE_SIGN_IN_VISITOR_DAILY` in a day) count
+  every address and ignore who is known.
 * The mailbox limits apply to every address alike and count accepted requests. One visitor's share of
   a mailbox is less than the mailbox's whole, so nobody can lock a buyer out alone.
 * The ceilings on mail actually sent, for known buyers too, are the sender's
@@ -61,9 +63,8 @@ from app.site_builder.secure_hosts import checkout_host
 # A "visitor" is a client address (an IPv6 /64); mobile networks share them.
 ADDRESS_PER_HOUR = 30  # one visitor on one site
 VISITOR_PER_HOUR = 60  # one visitor over all sites
-# For unknown addresses (no account, no paid order); every request counts toward it. Also the most
-# one visitor adds to the site's and the platform's counts.
-VISITOR_UNKNOWN_DAY = 50
+# The most one visitor adds to the site's and the platform's counts, as others see them
+VISITOR_SHARE = 50
 VISITOR_MAILBOX_SITE_QUARTER = 2
 VISITOR_MAILBOX_SITE_DAY = 5
 VISITOR_MAILBOX_DAY = 10  # over all sites: half of what the mailbox takes
@@ -131,8 +132,8 @@ def request_link(
     db: Session, site: Site, email: str, visitor: str, *, now: datetime | None = None
 ) -> None:
     """Queue a sign-in email to `email` (already normalised) for the sender, or quietly do nothing when
-    a mailbox or cap limit is reached. Raises 429 only for the visitor's hourly limits, which count
-    every request answered 202. Commits."""
+    a mailbox or cap limit is reached. Raises 429 only for the visitor's hourly limits and daily total,
+    which count every request answered 202. Commits."""
     now = now or datetime.now(UTC)
     site_id, tenant_id = site.id, site.tenant_id
     email_hash = buyer_keys.email_hash(site_id, email)
@@ -149,12 +150,16 @@ def request_link(
             .where(*where, SiteLoginLink.created_at > now - window)
         ).scalar_one()
 
-    def everyone(window: timedelta, *where) -> int:
-        """Requests, each visitor counting for at most VISITOR_UNKNOWN_DAY of them."""
+    def others(window: timedelta, *where) -> int:
+        """Requests of everybody else, each visitor counting for at most VISITOR_SHARE of them."""
         each = (
-            select(func.least(func.count(), VISITOR_UNKNOWN_DAY).label("n"))
+            select(func.least(func.count(), VISITOR_SHARE).label("n"))
             .select_from(SiteLoginLink)
-            .where(*where, SiteLoginLink.created_at > now - window)
+            .where(
+                SiteLoginLink.ip_hash != visitor,
+                *where,
+                SiteLoginLink.created_at > now - window,
+            )
             .group_by(SiteLoginLink.ip_hash)
             .subquery()
         )
@@ -165,7 +170,12 @@ def request_link(
     box = SiteLoginLink.mailbox_hash == mailbox
     accepted = SiteLoginLink.refused.is_(False)
     # a visitor's own limits count refused requests too; nobody else's do
-    if asked(HOUR, mine, here) >= ADDRESS_PER_HOUR or asked(HOUR, mine) >= VISITOR_PER_HOUR:
+    # the day's total (`SITE_SIGN_IN_VISITOR_DAILY`) ignores who is known, so it can answer openly
+    if (
+        asked(HOUR, mine, here) >= ADDRESS_PER_HOUR
+        or asked(HOUR, mine) >= VISITOR_PER_HOUR
+        or asked(DAY, mine) >= settings.SITE_SIGN_IN_VISITOR_DAILY
+    ):
         db.commit()  # lets the locks go
         seconds = int(HOUR.total_seconds())
         raise PublicApiError(
@@ -191,7 +201,6 @@ def request_link(
             (QUARTER, VISITOR_MAILBOX_SITE_QUARTER, (mine, box, here)),
             (DAY, VISITOR_MAILBOX_SITE_DAY, (mine, box, here)),
             (DAY, VISITOR_MAILBOX_DAY, (mine, box)),
-            (DAY, settings.SITE_SIGN_IN_VISITOR_DAILY, (mine,)),  # any address, known or not
             (QUARTER, MAILBOX_SITE_QUARTER, (accepted, box, here)),
             (DAY, MAILBOX_SITE_DAY, (accepted, box, here)),
             (DAY, MAILBOX_DAY, (accepted, box)),
@@ -199,9 +208,10 @@ def request_link(
     )
     lock(db, "site-sign-in:platform")  # last
     # Counted for every address, so that both kinds do the same work and fill the same caps.
-    visitor_full = asked(DAY, mine) >= VISITOR_UNKNOWN_DAY
-    site_full = everyone(DAY, here) >= SITE_UNKNOWN_DAY
-    platform_full = everyone(DAY) >= settings.SITE_SIGN_IN_PLATFORM_DAILY
+    # The visitor's own requests count in full against itself: its share as others see it is less.
+    visitor_full = asked(DAY, mine) >= settings.SITE_SIGN_IN_VISITOR_UNKNOWN_DAILY
+    site_full = others(DAY, here) + asked(DAY, mine, here) >= SITE_UNKNOWN_DAY
+    platform_full = others(DAY) + asked(DAY, mine) >= settings.SITE_SIGN_IN_PLATFORM_DAILY
     if not refused and not known and (visitor_full or site_full or platform_full):
         refused = True
         if platform_full:
