@@ -52,7 +52,7 @@ from app.db.models.offering import (
     OfferingVariant,
     TenantOfferingsSettings,
 )
-from app.services.offering_service import load_variants, values_of
+from app.services.offering_service import load_variants, values_of, variant_label
 
 MAX_OFFERINGS = 200
 MAX_DESCRIPTION = 1000  # what the renderer receives, and exactly what the brand check reads
@@ -74,12 +74,15 @@ def _price(offering: Offering, currency: str) -> dict[str, Any] | None:
     return {"amount": offering.price, "currency": currency}
 
 
-def _option_text(offering: Offering, variants: list[OfferingVariant] | None) -> str | None:
-    """Every option name and value of an item as one text, each word once."""
-    words = list(offering.option_names or [])
-    for variant in variants or []:
-        words += [variant.value1, variant.value2]
-    return ", ".join(dict.fromkeys(w for w in words if w)) or None
+def _option_texts(offering: Offering, variants: list[OfferingVariant] | None) -> dict[str, str]:
+    """The option texts as a visitor reads them: the names, each combination's values, and each label
+    ("<name> (L, Red)"). Each is checked whole, so words that only clash once joined are seen."""
+    texts = {"option_names": ", ".join(offering.option_names or [])}
+    for i, variant in enumerate(variants or []):
+        values = values_of(offering, variant)
+        texts[f"values_{i}"] = ", ".join(values)
+        texts[f"label_{i}"] = variant_label(offering.name, values)
+    return texts
 
 
 def _poses_as_brand(
@@ -95,7 +98,7 @@ def _poses_as_brand(
             "name": offering.name,
             "category": offering.category,
             "description": (offering.description or "")[:MAX_DESCRIPTION],
-            "options": _option_text(offering, variants),
+            **_option_texts(offering, variants),
         },
         tenant_id,
     )

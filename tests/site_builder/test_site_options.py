@@ -184,6 +184,19 @@ def test_a_brand_posing_option_value_withholds_the_item(pg_client, db_session, s
     refused(pg_client, db_session, shop, paystack, body(line(shop.large)), "unknown_offering")
 
 
+@pytest.mark.parametrize("value", ["Refund Desk", "Official Support"])
+def test_a_label_that_only_poses_as_a_brand_once_joined_is_withheld(
+    pg_client, db_session, shop, paystack, value
+):
+    item = db_session.get(Offering, shop.shirt.id)
+    item.name = "Paystack"
+    db_session.get(OfferingVariant, shop.medium).value1 = value
+    db_session.commit()
+    names = [o["name"] for o in by_host(pg_client, host_of(shop.site)).json()["bound"]["offerings"]]
+    assert "Paystack" not in names
+    refused(pg_client, db_session, shop, paystack, body(line(shop.large)), "unknown_offering")
+
+
 # --- buying one combination -----------------------------------------------------------------------------
 
 
