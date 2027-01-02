@@ -1103,6 +1103,7 @@ SOP: `docs/sop/site_buyer_sign_in.md`. FE guide: `docs/fe-integration-guide-site
 - [x] D4 API: checkout under a session, owner's "buyers must sign in" switch, hash fill for older orders
 - [x] D5 API: customer list and CSV export
 - [x] Review fixes: limits cannot reveal accounts or be used to lock buyers out; ceilings on mail sent; refused recipients
+- [x] Independent review fixes: domains kept as `xn--`, higher visitor limits for shared mobile addresses, an unreadable row cannot stop sign-in mail, index for the platform count, `available` is per site
 - [x] Captures from the running app (Paystack and SMTP faked), FE guide, SOP
 - [ ] Renderer pages and dashboard screens tried against this API
 - [ ] PR, CI, review, merge; deploy (pepper first, migration, API and main worker, flag off), renderer, then flag on, dashboard

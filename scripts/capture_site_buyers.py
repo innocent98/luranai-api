@@ -196,6 +196,17 @@ def scenarios() -> None:
         "another site's.",
     )
 
+    forget_asks()
+    call("POST", ask, body={"email": "ada@gm\u0430il.com"}, ip=visitor())  # a Cyrillic a
+    public_call(
+        "24-peek-200-look-alike-domain",
+        "POST",
+        f"{ask}/peek",
+        200,
+        {"token": mailed_token()},
+        note="Asked for with a Cyrillic letter in the domain. The API answers the ASCII form.",
+    )
+
     # --- the account ---------------------------------------------------------------------------------
     public_call(
         "30-account-200",
@@ -256,6 +267,16 @@ def scenarios() -> None:
         note="The response is the whole site; only two of its fields are kept here.",
     )
     rec("54-switch-off-200", "PUT", sign_in_url, token=token, body={"required": False}, expect=200)
+    rec(
+        "54b-switch-on-200-not-a-shop",
+        "PUT",
+        f"{S}/{other['id']}/buyer-sign-in",
+        token=token_b,
+        body={"required": True},
+        expect=200,
+        note="A published site with no payment keys: the setting is saved, sign-in does not work there.",
+    )
+    call("PUT", f"{S}/{other['id']}/buyer-sign-in", token=token_b, body={"required": False})
     rec(
         "55-switch-404-another-tenants-site",
         "PUT",

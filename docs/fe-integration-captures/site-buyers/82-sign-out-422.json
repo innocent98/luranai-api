@@ -5,7 +5,7 @@
     "headers": {
       "X-Renderer-Key": "<renderer key>",
       "X-Luran-Client-Ip": "<visitor ip>",
-      "X-Luran-Session": "PLACEHOLDER-TOKEN-4"
+      "X-Luran-Session": "PLACEHOLDER-TOKEN-5"
     },
     "body": {
       "everywhere": "yes"

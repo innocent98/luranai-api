@@ -128,7 +128,8 @@ tests). Say so plainly: those buyers check out as guests.
 ```
 
 429, per hour, 30 on one site (60 over all sites), `Retry-After: 3600` [91]. The message differs; show it,
-or use `details.retryAfterSeconds`:
+or use `details.retryAfterSeconds`. The same body answers a visitor's 1000th-plus request in 24 hours
+(**Not captured**; from the tests). A visitor is a client address, which a mobile network shares:
 
 ```json
 {
@@ -190,6 +191,14 @@ Any link that cannot be used (malformed, unknown, expired, used, another site's)
 
 Then offer the email form again.
 
+**A domain with non-ASCII letters comes back in its `xn--` form**, here and everywhere else (account,
+customers, orders placed signed in), so a look-alike shows as what it is [24]. Print exactly what the API
+returns; never convert it back to Unicode.
+
+```json
+{"email": "ada@xn--gmil-63d.com"}
+```
+
 `POST account/link/consume` [22]:
 
 Request: `POST /api/v1/public/sites/mama-nkechi-kitchen--secure.sites.example.test/account/link/consume`
@@ -201,7 +210,7 @@ Request: `POST /api/v1/public/sites/mama-nkechi-kitchen--secure.sites.example.te
 Response 200:
 
 ```json
-{"session": "PLACEHOLDER-TOKEN-3", "expires_at": "2027-02-01T10:07:44.211296+00:00"}
+{"session": "PLACEHOLDER-TOKEN-3", "expires_at": "2027-02-01T10:27:34.234171+00:00"}
 ```
 
 Keep `session` in a `Secure; HttpOnly; SameSite=Lax` cookie on the secure host only, no longer than
@@ -237,9 +246,9 @@ ended. A buyer may hold 10 sessions; an 11th ends the oldest (**Not captured**; 
           "line_amount_minor": 500000
         }
       ],
-      "paid_at": "2027-01-02T10:07:44.022343+00:00",
+      "paid_at": "2027-01-02T10:27:34.043020+00:00",
       "stage": "received",
-      "stage_updated_at": "2027-01-02T10:07:44.022343+00:00",
+      "stage_updated_at": "2027-01-02T10:27:34.043020+00:00",
       "test": true
     }
   ]
@@ -405,9 +414,15 @@ Response 200:
 {"data": {"required": true, "available": true}}
 ```
 
-`available` says whether the server has the feature on. There is no GET for it: you learn it from this
-`PUT` (`false` after turning the switch off while the feature is off: **Not captured**, from the tests) or
-from the 409 below. Turning **off** is always allowed.
+`available` says whether sign-in **works for this site now** (a buyer could be sent a link): the feature
+is on, the site has been published, it is not suspended and it is a shop. There is no GET for it: you learn
+it from this `PUT`. Turning **off** is always allowed.
+
+The setting can be saved while `available` is false [54b]. Warn the owner then: buyers cannot sign in yet.
+
+```json
+{"data": {"required": true, "available": false}}
+```
 
 | Case | Status and body |
 |---|---|
@@ -433,8 +448,8 @@ reaching them.
       "email": "bola@example.com",
       "name": null,
       "phone": null,
-      "created_at": "2027-01-02T10:07:44.363697+00:00",
-      "last_sign_in_at": "2027-01-02T10:07:44.363697+00:00",
+      "created_at": "2027-01-02T10:27:34.433028+00:00",
+      "last_sign_in_at": "2027-01-02T10:27:34.433028+00:00",
       "paid_orders": 0,
       "last_order_at": null
     },
@@ -444,10 +459,10 @@ reaching them.
       "email": "ada@example.com",
       "name": "Ada Obi",
       "phone": "+2348012345678",
-      "created_at": "2027-01-02T10:07:44.211296+00:00",
-      "last_sign_in_at": "2027-01-02T10:07:44.211296+00:00",
+      "created_at": "2027-01-02T10:27:34.234171+00:00",
+      "last_sign_in_at": "2027-01-02T10:27:34.234171+00:00",
       "paid_orders": 1,
-      "last_order_at": "2027-01-02T10:07:44.002744+00:00"
+      "last_order_at": "2027-01-02T10:27:34.023046+00:00"
     }
   ],
   "next_cursor": null
@@ -465,13 +480,13 @@ A page of one, with a cursor [71]:
       "email": "bola@example.com",
       "name": null,
       "phone": null,
-      "created_at": "2027-01-02T10:07:44.363697+00:00",
-      "last_sign_in_at": "2027-01-02T10:07:44.363697+00:00",
+      "created_at": "2027-01-02T10:27:34.433028+00:00",
+      "last_sign_in_at": "2027-01-02T10:27:34.433028+00:00",
       "paid_orders": 0,
       "last_order_at": null
     }
   ],
-  "next_cursor": "MjAyNy0wMS0wMlQxMDowNzo0NC4zNjM2OTcrMDA6MDB8ZjA5ODBmODUtYTMyOS00NTM1LWE3YmUtNzEwZTZmOWI2Njdl"
+  "next_cursor": "MjAyNy0wMS0wMlQxMDoyNzozNC40MzMwMjgrMDA6MDB8NjVhMzNmOGUtZDZjMi00ZGYwLTk2NWEtYmRlZDRmMDMxY2Mw"
 }
 ```
 
@@ -488,8 +503,8 @@ save the blob; a plain link will not work. Body, one line per entry:
 ```json
 [
   "email,name,phone,created_at,last_sign_in_at,paid_orders,last_order_at,site_id",
-  "ada@example.com,Ada Obi,+2348012345678,2027-01-02T10:07:44.211296+00:00,2027-01-02T10:07:44.211296+00:00,1,2027-01-02T10:07:44.002744+00:00,00000000-0000-4000-8000-000000000001",
-  "bola@example.com,,,2027-01-02T10:07:44.363697+00:00,2027-01-02T10:07:44.363697+00:00,0,,00000000-0000-4000-8000-000000000001"
+  "ada@example.com,Ada Obi,+2348012345678,2027-01-02T10:27:34.234171+00:00,2027-01-02T10:27:34.234171+00:00,1,2027-01-02T10:27:34.023046+00:00,00000000-0000-4000-8000-000000000001",
+  "bola@example.com,,,2027-01-02T10:27:34.433028+00:00,2027-01-02T10:27:34.433028+00:00,0,,00000000-0000-4000-8000-000000000001"
 ]
 ```
 
@@ -510,8 +525,8 @@ A support agent or viewer gets 403 (**Not captured**; from the tests).
 | peek, consume, used link | yes (expired link: no, tests only) |
 | account get, put, 401, 422; sign-out; delete | yes (10-session cap: no, tests only) |
 | checkout with a session, both 401s | yes |
-| owner switch 200, 403, 404, 409, 422; site field | yes |
+| owner switch 200 (`available` true and false), 403, 404, 409, 422; site field | yes |
 | customers list, paging, export, 404, 422, 401 | yes (403 for other roles: no, tests only) |
-| silent limits (202, nothing sent), send ceilings | no, tests only |
+| silent limits (202, nothing sent), the daily 429, send ceilings | no, tests only |
 | a real email through the SMTP provider; the link opened from a mailbox | **no** |
 | the renderer's pages and the dashboard's screens | **no** |

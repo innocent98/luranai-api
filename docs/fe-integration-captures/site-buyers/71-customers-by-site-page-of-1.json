@@ -20,12 +20,12 @@
         "email": "bola@example.com",
         "name": null,
         "phone": null,
-        "created_at": "2027-01-02T10:07:44.363697+00:00",
-        "last_sign_in_at": "2027-01-02T10:07:44.363697+00:00",
+        "created_at": "2027-01-02T10:27:34.433028+00:00",
+        "last_sign_in_at": "2027-01-02T10:27:34.433028+00:00",
         "paid_orders": 0,
         "last_order_at": null
       }
     ],
-    "next_cursor": "MjAyNy0wMS0wMlQxMDowNzo0NC4zNjM2OTcrMDA6MDB8ZjA5ODBmODUtYTMyOS00NTM1LWE3YmUtNzEwZTZmOWI2Njdl"
+    "next_cursor": "MjAyNy0wMS0wMlQxMDoyNzozNC40MzMwMjgrMDA6MDB8NjVhMzNmOGUtZDZjMi00ZGYwLTk2NWEtYmRlZDRmMDMxY2Mw"
   }
 }

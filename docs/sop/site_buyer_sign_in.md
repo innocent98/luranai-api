@@ -9,7 +9,7 @@ dashboard's screens are separate work against the same contract.
 
 **Commits:** `2179bd65` (tables, hashes), `0f227ebe` (ask and send), `bf7705a1` (confirm, account),
 `16244fd9`, `d829360c`, `380d2110`, `b1ab9fd3` (four rounds of review fixes to the limits and the sender),
-`3bdc340f` (checkout, owner's switch, address fill), `3cbfee87` (customer list), then the captures and docs.
+`3bdc340f` (checkout, owner's switch, address fill), `3cbfee87` (customer list), then the captures and docs, then the\nindependent review's fixes (`0b6342eb`).
 
 **FE guide:** `docs/fe-integration-guide-site-buyers.md`. Captures:
 `docs/fe-integration-captures/site-buyers/`, written by `scripts/capture_site_buyers.py`.
@@ -36,8 +36,10 @@ production do not count. This is what stops a throwaway site from making Luran m
 
 * Stored encrypted; found by `HMAC-SHA256(pepper, site, address)`, so accounts of two sites cannot be joined.
 * Typed address, trimmed, **only ASCII letters lowered**. Refused: a non-ASCII local part, a malformed
-  domain, doubled or edge dots, more than 64 characters before the `@`. A non-ASCII domain is accepted and
-  mailed in its IDNA form.
+  domain, doubled or edge dots, more than 64 characters before the `@`.
+* A non-ASCII domain is converted to `xn--` form **before** it is stored, hashed, shown or mailed, so a
+  look-alike domain reads as one on the confirm page. The renderer prints what `peek` returns, unchanged
+  (checked on its `feature/site-buyer-sign-in`, `src/secure/sign-in.ts`).
 * `mailbox_hash` (limits only) is of the mailbox that receives: `+tag` dropped, Gmail dots ignored,
   `googlemail.com` read as `gmail.com`.
 * `site_orders.buyer_email_hash` is set at checkout. A main-worker cron each minute fills the nulls (older
@@ -46,20 +48,20 @@ production do not count. This is what stops a throwaway site from making Luran m
 
 ## Limits
 
-A "visitor" is a client address (an IPv6 /64). All are counted in the database under advisory locks
-(visitor, mailbox, site, platform), because the Redis limiters fail open.
+A "visitor" is a client address (an IPv6 /64), which mobile networks share. All are counted in the
+database under advisory locks (visitor, mailbox, site, platform), because the Redis limiters fail open.
 
 | Limit | Value | Applies to | Over it |
 |---|---|---|---|
 | Per-minute gate (Redis) | 20 link requests, 60 other calls, per visitor and site | everyone | 429 |
 | Visitor on one site | 30 an hour | everyone | 429 |
 | Visitor over all sites | 60 an hour | everyone | 429 |
-| Visitor over all sites (`SITE_SIGN_IN_VISITOR_DAILY`) | 100 a day | every address | 202, nothing sent |
-| Visitor and one mailbox, one site | 2 in 15 min, 5 a day | every address | 202, nothing |
+| Visitor over all sites (`SITE_SIGN_IN_VISITOR_DAILY`) | 1000 a day | every address | 429 |
+| Visitor and one mailbox, one site | 2 in 15 min, 5 a day | every address | 202, nothing sent |
 | Visitor and one mailbox, all sites | 10 a day | every address | 202, nothing |
 | Mailbox on one site | 3 in 15 min, 10 a day | every address | 202, nothing |
 | Mailbox, all sites | 20 a day | every address | 202, nothing |
-| Visitor | 50 requests a day | **unknown** addresses | 202, nothing |
+| Visitor (`SITE_SIGN_IN_VISITOR_UNKNOWN_DAILY`) | 500 requests a day | **unknown** addresses | 202, nothing |
 | Site | 200 requests a day | **unknown** addresses | 202, nothing |
 | Platform (`SITE_SIGN_IN_PLATFORM_DAILY`) | 500 requests a day | **unknown** addresses | 202, nothing, warning logged |
 | Mails sent, one site (`SITE_SIGN_IN_SITE_DAILY_SENDS`) | 500 in 24 h | everyone | row skipped by the sender |
@@ -67,12 +69,15 @@ A "visitor" is a client address (an IPv6 /64). All are counted in the database u
 
 Unknown = no account and no paid order on the site.
 
-**One rule keeps the answers silent about accounts:** the three unknown-address caps are *counted* over
-every request (known or not, refused or not) and *applied* only to unknown addresses. A request refused
+**One rule keeps the silent answers silent about accounts:** the three unknown-address caps are *counted*
+over every request (known or not, refused or not) and *applied* only to unknown addresses. A request refused
 quietly leaves a row with no address (`refused`). Without this, filling a cap to one short, asking for a
 victim and then for your own address showed whether the victim has an account, and so did the point where
-429 began. One visitor adds at most 50 to the site and platform counts; without that, refused requests let
-one client fill the platform cap.
+429 began. The 429 limits ignore who is known, so they can answer openly.
+
+**How one visitor counts toward the site and platform caps:** at most 50 as everybody else sees it (so one
+client cannot fill a cap), and in full against itself (so its 500 a day cannot pass the site's 200). The
+site and platform caps therefore bind a shared address before its own 500 does.
 
 The mailbox limits count accepted requests only. The send ceilings are the sender's, not the request's, so
 the 202 never shows them.
@@ -90,9 +95,11 @@ sign-ins use up the room for first-time buyers (200 a day on a site, 500 across 
 | Link | `https://<checkout host>/_luran/sign-in/confirm?t=<token>` |
 | Run | one at a time (Redis lock, 180 s), no new send after 45 s, at most 50 rows, new rows before retries |
 | Server failure | 3 tries at most; five in a row end the run |
+| Unreadable row | a row that cannot be decrypted is marked `failed` and the run goes on |
+| Tidy | runs whether or not the sending worked |
 | Recipient failure | 5xx on RCPT, or an address the server cannot take: `failed` at once; 4xx: retried. Neither counts toward the five |
 | Age | a row not sent within 10 minutes is skipped |
-| Tidy | address dropped once the link is used or expired; rows deleted after 7 days; expired sessions deleted |
+| Tidy does | address dropped once the link is used or expired; rows deleted after 7 days; expired sessions deleted |
 | Logs | row id and error class only |
 
 ## What's involved
@@ -105,14 +112,14 @@ sign-ins use up the room for first-time buyers (200 a day on a site, 500 across 
 | Worker | `app/workers/site_sign_in_emails.py`, `document_processor.py` (two crons) |
 | Mail | `app/templates/emails/site_sign_in.html`; `email_service.py` now says what a failed send was about |
 | Purge | `account_purge_service.py` deletes the three tables; a site delete voids its links and drops its accounts |
-| Config | `SITE_SIGN_IN_ENABLED`, `SITE_BUYER_EMAIL_PEPPER`, `SITE_SIGN_IN_VISITOR_DAILY`, `SITE_SIGN_IN_PLATFORM_DAILY`, `SITE_SIGN_IN_SITE_DAILY_SENDS`, `SITE_SIGN_IN_PLATFORM_DAILY_SENDS` |
+| Config | `SITE_SIGN_IN_ENABLED`, `SITE_BUYER_EMAIL_PEPPER`, `SITE_SIGN_IN_VISITOR_DAILY`, `SITE_SIGN_IN_VISITOR_UNKNOWN_DAILY`, `SITE_SIGN_IN_PLATFORM_DAILY`, `SITE_SIGN_IN_SITE_DAILY_SENDS`, `SITE_SIGN_IN_PLATFORM_DAILY_SENDS` |
 
 ## Departures from the plan
 
 | Plan | Built | Why |
 |---|---|---|
-| Caps counted over unknown addresses | Counted over every request, one visitor adding at most 50 | Stops account discovery; stops one client filling a cap |
-| No per-visitor limit over all sites | 60 an hour, 100 a day, plus the per-mailbox ones | One client could use up the platform's room, or lock a buyer out |
+| Caps counted over unknown addresses | Counted over every request, one visitor adding at most 50 for others | Stops account discovery; stops one client filling a cap |
+| No per-visitor limit over all sites | 60 an hour, 1000 a day, plus the per-mailbox ones | One client could use up the platform's room, or lock a buyer out |
 | No ceiling on mail sent | 500 a site, 1500 platform | Many accounts could drain the mail account |
 | Any normalised address | ASCII local part, well-formed domain | The mail server may not take anything else |
 | Columns as listed | `site_login_links.known` and `.refused` | Needed by the caps |
@@ -124,15 +131,18 @@ sign-ins use up the room for first-time buyers (200 a day on a site, 500 across 
   that shop: they also have to fill the unknown-address cap, then ask for the address and then for their own,
   and see whether mail comes. It costs hundreds of real sends from accounts they already hold on that shop
   and gives one answer a day.
-* A limit keyed on a client address is shared by everyone behind it (mobile networks, offices). Many buyers
-  of one shop behind one address can be held for an hour.
+* A limit keyed on a client address is shared by everyone behind it (mobile networks, offices): 30 asks an
+  hour on one shop and 60 over all shops bind first, then the site's 200 a day for first-time buyers.
+* **One client can still use up one shop's send ceiling** if it holds about 60 accounts on that shop and
+  also sends to 200 strangers (most of a day at 30 an hour). It cannot use up the platform's 1500.
+* Several addresses together can send more strangers' mail on one shop than its 200 (each sees only 50 of
+  the others: four reach 500), up to the send ceiling, which is the hard bound.
 * The mailbox limits can still be filled by several visitors together, which delays that buyer's next link.
-* Whoever controls many addresses can fill a site's or the platform's cap for unknown addresses, and
-  first-time buyers then get no link until the next day. Checkout as a guest is unaffected unless the shop
-  requires sign-in.
+* Four addresses can fill a site's cap for unknown addresses and ten the platform's; first-time buyers
+  then get no link until the next day. Checkout as a guest is unaffected unless the shop requires sign-in.
 * A request answered 429 is not recorded (it is 429 for every address alike).
-* A buyer whose address has a non-ASCII domain is sent the sign-in link in IDNA form, but order emails
-  (slice C) send to the typed form, which the mail server may refuse.
+* A **guest** who types a non-ASCII domain gets order emails (slice C) to the typed form, which the mail
+  server may refuse. A signed-in buyer's order carries the `xn--` form.
 * A buyer who clicks "send me a link" repeatedly uses up their own allowance, refused clicks included.
 
 ## Verification
