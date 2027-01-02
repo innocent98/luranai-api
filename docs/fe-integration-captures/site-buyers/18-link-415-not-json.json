@@ -1,0 +1,23 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/api/v1/public/sites/mama-nkechi-kitchen--secure.sites.example.test/account/link",
+    "headers": {
+      "Content-Type": "application/x-www-form-urlencoded",
+      "X-Renderer-Key": "<renderer key>",
+      "X-Luran-Client-Ip": "<visitor ip>"
+    },
+    "raw_body": "email=ada@example.com"
+  },
+  "status": 415,
+  "response_headers": {
+    "content-type": "application/json",
+    "cache-control": "no-store"
+  },
+  "response": {
+    "error": {
+      "code": "unsupported_media_type",
+      "message": "Send application/json."
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "request": {
+    "method": "PUT",
+    "url": "/api/v1/public/sites/mama-nkechi-kitchen--secure.sites.example.test/account",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>",
+      "X-Luran-Client-Ip": "<visitor ip>",
+      "X-Luran-Session": "PLACEHOLDER-TOKEN-3"
+    },
+    "body": {
+      "name": "Ada Obi",
+      "phone": "+2348012345678",
+      "addresses": [
+        "12 Allen Avenue, Ikeja"
+      ]
+    }
+  },
+  "status": 200,
+  "response_headers": {
+    "content-type": "application/json",
+    "cache-control": "no-store"
+  },
+  "response": {
+    "account": {
+      "email": "ada@example.com",
+      "name": "Ada Obi",
+      "phone": "+2348012345678",
+      "addresses": [
+        "12 Allen Avenue, Ikeja"
+      ]
+    }
+  }
+}

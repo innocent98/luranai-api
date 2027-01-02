@@ -1,0 +1,23 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "/api/v1/public/sites/mama-nkechi-kitchen.sites.example.test/checkout/config",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>",
+      "X-Luran-Client-Ip": "<visitor ip>"
+    },
+    "body": null
+  },
+  "status": 200,
+  "response_headers": {
+    "cache-control": "public, max-age=60",
+    "content-type": "application/json"
+  },
+  "response": {
+    "enabled": true,
+    "currency": "NGN",
+    "mode_ok": true,
+    "checkout_url": "https://mama-nkechi-kitchen--secure.sites.example.test/_luran/checkout",
+    "account_url": "https://mama-nkechi-kitchen--secure.sites.example.test/_luran/account"
+  }
+}

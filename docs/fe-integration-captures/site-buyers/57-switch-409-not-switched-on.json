@@ -1,0 +1,21 @@
+{
+  "request": {
+    "method": "PUT",
+    "url": "/api/v1/sites/00000000-0000-4000-8000-000000000001/buyer-sign-in",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": {
+      "required": true
+    }
+  },
+  "status": 409,
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "response": {
+    "code": "sign_in_unavailable",
+    "message": "Sign-in for buyers is not switched on yet."
+  },
+  "note": "SITE_SIGN_IN_ENABLED was set to false for this request."
+}

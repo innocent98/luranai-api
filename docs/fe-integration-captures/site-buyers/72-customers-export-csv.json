@@ -1,0 +1,21 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "/api/v1/site-customers/export.csv?site_id=00000000-0000-4000-8000-000000000001",
+    "headers": {
+      "Authorization": "Bearer <tenant admin token>"
+    },
+    "body": null
+  },
+  "status": 200,
+  "response_headers": {
+    "cache-control": "no-store",
+    "content-type": "text/csv; charset=utf-8"
+  },
+  "response": [
+    "email,name,phone,created_at,last_sign_in_at,paid_orders,last_order_at,site_id",
+    "ada@example.com,Ada Obi,+2348012345678,2027-01-02T10:07:44.211296+00:00,2027-01-02T10:07:44.211296+00:00,1,2027-01-02T10:07:44.002744+00:00,00000000-0000-4000-8000-000000000001",
+    "bola@example.com,,,2027-01-02T10:07:44.363697+00:00,2027-01-02T10:07:44.363697+00:00,0,,00000000-0000-4000-8000-000000000001"
+  ],
+  "note": "The CSV body, one list entry per line."
+}

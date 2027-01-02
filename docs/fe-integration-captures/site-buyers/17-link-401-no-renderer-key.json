@@ -1,0 +1,21 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/api/v1/public/sites/mama-nkechi-kitchen--secure.sites.example.test/account/link",
+    "headers": {},
+    "body": {
+      "email": "ada@example.com"
+    }
+  },
+  "status": 401,
+  "response_headers": {
+    "content-type": "application/json",
+    "cache-control": "no-store"
+  },
+  "response": {
+    "error": {
+      "code": "unauthorized",
+      "message": "Missing or invalid renderer key."
+    }
+  }
+}

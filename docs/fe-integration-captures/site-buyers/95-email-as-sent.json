@@ -1,0 +1,11 @@
+{
+  "note": "NOT LIVE: the SMTP call was faked. Subject, sender name and plain-text body of what the sender handed to it (it also has an HTML part).",
+  "emails": [
+    {
+      "to": "ada@example.com",
+      "from_name": "Mama Nkechi Kitchen via Luran",
+      "subject": "Mama Nkechi Kitchen: sign in",
+      "text": "Sign in to Mama Nkechi Kitchen\n\nOpen this link to sign in:\nhttps://mama-nkechi-kitchen--secure.sites.example.test/_luran/sign-in/confirm?t=PLACEHOLDER-TOKEN-1\n\nIt works once, for 10 minutes.\nIf you did not ask for this, ignore this email.\n\nSent by Luran for Mama Nkechi Kitchen."
+    }
+  ]
+}
