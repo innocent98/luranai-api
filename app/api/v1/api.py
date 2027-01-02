@@ -36,6 +36,7 @@ from app.api.v1.endpoints import (
     reviews,
     sales,
     site_accounts,
+    site_customers,
     site_checkout,
     site_chat,
     site_collections,
@@ -379,6 +380,7 @@ api_router.include_router(site_collections.router, prefix="/sites", tags=["site-
 api_router.include_router(site_payments.router, prefix="/site-payments", tags=["site-payments"])
 api_router.include_router(site_shop.router, prefix="/site-payments", tags=["site-payments"])
 api_router.include_router(site_orders.router, prefix="/site-orders", tags=["site-orders"])
+api_router.include_router(site_customers.router, prefix="/site-customers", tags=["site-customers"])
 api_router.include_router(site_export.router, prefix="/sites", tags=["site-export"])
 api_router.include_router(site_domains.router, prefix="/sites", tags=["site-domains"])
 api_router.include_router(
