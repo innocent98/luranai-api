@@ -113,6 +113,22 @@ _SYMBOLS = frozenset("\u20a6\u00d7\u00b0")
 # apostrophes are the ones that check already ignores.
 _HOOKED = str.maketrans("ɓɗƙƴƁƊƘƳ", "bdkyBDKY")
 _ALLOWED = frozenset("ɓɗƙƴƁƊƘƳʻʼʹ")
+# Where a kept sign is not being used as one, and so reads as a letter (N, x, o).
+_STRAY_SIGN = re.compile(
+    r"(?<=[^\W\d_])\u20a6|\u20a6(?!\s?\d)"  # the naira sign belongs in front of an amount
+    r"|(?<=[^\W\d_])\u00d7|\u00d7(?=[^\W\d_])"  # times stands apart, or between numbers
+    r"|(?<!\d)(?<!\d )\u00b0"  # degrees follow a number
+)
+
+
+def _mixes_scripts(word: str) -> bool:
+    """One word with both a Latin letter and one of `_OTHER_SCRIPTS`: how a look-alike is slipped in."""
+    other = {
+        unicodedata.name(c, "").split(" ")[0] in _OTHER_SCRIPTS
+        for c in word
+        if unicodedata.category(c)[0] == "L"
+    }
+    return len(other) == 2
 
 
 def _stray_symbol(char: str) -> bool:
@@ -144,10 +160,12 @@ def mail_text(value: Any, limit: int, fallback: str) -> str:
         for c in folded
         if c.isspace() or not (unicodedata.category(c)[0] == "C" or ord(c) in _INVISIBLE)
     )
+    kept = _STRAY_SIGN.sub(" ", kept)
     words = [w for w in kept.split() if not (_ADDRESS.search(w) or _has_domain(w))]
     # digits go after the words: dropping a word can bring two halves of a number together
     shown = " ".join(_without_digit_runs(" ".join(words)).split())
-    if sum(map(_is_number, shown)) >= _MAX_DIGITS or any(map(_only_looks_latin, shown)):
+    disguised = any(map(_only_looks_latin, shown)) or any(map(_mixes_scripts, shown.split()))
+    if sum(map(_is_number, shown)) >= _MAX_DIGITS or disguised:
         return fallback
     shown = shown[:limit].rstrip()
     return shown if any(c.isalnum() for c in shown) else fallback

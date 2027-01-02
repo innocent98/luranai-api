@@ -565,6 +565,15 @@ def test_the_digit_rules_leave_short_numbers(typed, shown):
         # a letter from a script nobody listed is refused; scripts that cannot pass for Latin stay
         ("\U00010422uran Desk", "Item"),
         ("\u0645\u0637\u0639\u0645 Lagos", "\u0645\u0637\u0639\u0645 Lagos"),
+        # the kept signs only where they are signs, never where they pass for a letter
+        ("Lura\u20a6 Billing", "Lura Billing"),
+        ("GTBa\u20a6k Alerts", "GTBa k Alerts"),
+        ("G\u00b0\u00b0gle", "G gle"),
+        ("FedE\u00d7 Notice", "FedE Notice"),
+        ("Bake at 30\u00b0C, \u20a6 500, L \u00d7 W", "Bake at 30\u00b0C, \u20a6 500, L \u00d7 W"),
+        # one word in two scripts is a disguise; separate words are a name
+        ("Lura\u0e01 Billing", "Item"),
+        ("Pay\u4e28Pal", "Item"),
     ],
 )
 def test_only_safe_characters_are_printed(typed, shown):

@@ -52,7 +52,8 @@ digit (`❼`, `七`). A name becomes `Shop` / `Item` when (as typed or as shown)
   Igbo), Hausa ɓ ɗ ƙ ƴ (read as b d k y by the brand check), and the scripts listed in `_OTHER_SCRIPTS` (Arabic,
   Chinese, Japanese, Korean, Hebrew, Thai, Ethiopic and the large Indic ones). A letter from any other script,
   Greek and Cyrillic among them, is refused. Apart from that, every non-ASCII symbol but ₦ × ° becomes a space, so
-  "£uran" or an emoji never reaches a mail;
+  "£uran" or an emoji never reaches a mail. The three kept signs also become spaces where they would read as a
+  letter, and one word mixing Latin letters with another listed script is refused;
 * nine or more digits are still in it, whatever separates them;
 * a distinctive, financial or government brand of `brands.py` appears anywhere in it, or "Central Bank"
   (`brands.named_in`: the publish gate's look-alike normalisation, plus words split at capitals and digits, and
