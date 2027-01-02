@@ -538,6 +538,24 @@ def test_the_ceiling_looks_back_one_day(db_session, outbox, monkeypatch):
     assert [m["to"] for m in outbox.sent] == ["a@example.com", "c@example.com"]
 
 
+@pytest.mark.parametrize("victim_known", [True, False])
+def test_the_last_send_to_a_stranger_does_not_tell_who_has_an_account(
+    pg_client, db_session, outbox, monkeypatch, victim_known
+):
+    tenant, site = new_shop(db_session)
+    ask(pg_client, site, "filler@example.com")
+    if victim_known:
+        member_asks(pg_client, db_session, tenant, site, "victim@example.com")
+    else:
+        ask(pg_client, site, "victim@example.com")
+    ask(pg_client, site, "own@example.com")
+    monkeypatch.setattr(buyer_signin, "SITE_UNKNOWN_DAY", 2)
+
+    worker.send_due(db_session, now=later())
+
+    assert sent_to(db_session, site) == ["sent", "sent", "skipped"]
+
+
 def test_unknown_addresses_stop_at_their_own_ceiling_on_a_site(
     pg_client, db_session, outbox, monkeypatch
 ):

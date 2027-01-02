@@ -62,13 +62,13 @@ database under advisory locks (visitor, mailbox, site, platform), because the Re
 | Visitor and one mailbox, all sites | 10 a day | every address | 202, nothing |
 | Mailbox on one site | 3 in 15 min, 10 a day | every address | 202, nothing |
 | Mailbox, all sites | 20 a day | every address | 202, nothing |
-| Visitor (`SITE_SIGN_IN_VISITOR_UNKNOWN_DAILY`) | 500 requests a day | **unknown** addresses | 202, nothing |
+| Visitor (`SITE_SIGN_IN_VISITOR_UNKNOWN_DAILY`) | 100 requests a day | **unknown** addresses | 202, nothing |
 | Site | 200 requests a day | **unknown** addresses | 202, nothing |
 | Platform (`SITE_SIGN_IN_PLATFORM_DAILY`) | 500 requests a day | **unknown** addresses | 202, nothing, warning logged |
 | Mails sent, one site (`SITE_SIGN_IN_SITE_DAILY_SENDS`) | 500 in 24 h | everyone | row skipped by the sender |
 | Mails sent, platform (`SITE_SIGN_IN_PLATFORM_DAILY_SENDS`) | 1500 in 24 h | everyone | row skipped by the sender |
-| Mails sent to unknown addresses, one site | 200 in 24 h | **unknown** | row skipped by the sender |
-| Mails sent to unknown addresses, platform (`SITE_SIGN_IN_PLATFORM_DAILY`) | 500 in 24 h | **unknown** | row skipped by the sender |
+| A mail to an unknown address, once the site has sent 200 in 24 h (all sends counted) | 200 | **unknown** | row skipped by the sender |
+| A mail to an unknown address, once the platform has sent 500 in 24 h (all sends counted; `SITE_SIGN_IN_PLATFORM_DAILY`) | 500 | **unknown** | row skipped by the sender |
 
 Unknown = no account and no paid order on the site.
 
@@ -130,16 +130,15 @@ the signals to raise `SITE_SIGN_IN_PLATFORM_DAILY`.
 
 ## Accepted residues (not closed, on purpose)
 
-* **A ceiling held one short tells whether one address has an account.** Someone sends to 199 unknown
-  addresses on a shop (from two client addresses), then from a third asks for the victim and for a fresh
-  address of their own: whether their own mail arrives says whether the victim has an account or a paid
-  order there. It needs no account, and gives one answer a day for each shop. The platform's 500 and the
-  500 / 1500 totals can be used the same way.
-* **One client address can stop first-time sign-ins on every shop for a day.** It may ask for 500 unknown
-  addresses in 24 hours (100 on each of five shops, most of a working day at 60 an hour), which is the
-  platform's whole ceiling for mail to unknown addresses. Known buyers are not affected. To close it, set
-  `SITE_SIGN_IN_VISITOR_UNKNOWN_DAILY` well under `SITE_SIGN_IN_PLATFORM_DAILY`.
-* Two client addresses (100 each) can do the same to one shop's 200.
+* **Knowing who has an account is made expensive, not impossible.** The sender counts every send towards each
+  ceiling, so the last mail goes the same way for a known or an unknown victim. What is left: an unknown address can
+  be refused by a request cap that a known one passes, so someone who holds a request cap and a send ceiling at their
+  edges at the same moment, from several client addresses, could still learn it about one address.
+* One client address can use at most 100 of the platform's 500 for unknown addresses; five or more together can
+  stop first-time sign-ins everywhere for a day. Two can do it to one shop's 200.
+* The sender counts every send towards the unknown-address ceilings, so a busy shop or platform (200 / 500 mails in a
+  day, known buyers included) stops mailing strangers until the day rolls over. Raise the two settings when real
+  traffic nears them.
 * One client address cannot use up a shop's 500 sends or the platform's 1500. Five or more that hold 30 or
   more accounts on a shop can use up that shop's 500, which also stops its known buyers.
 * A limit keyed on a client address is shared by everyone behind it (mobile networks, offices): after 30 in

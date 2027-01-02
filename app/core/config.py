@@ -414,7 +414,7 @@ class Settings(BaseSettings):
     SITE_SIGN_IN_VISITOR_DAILY: int = 1000
     # Of those, how many may still send mail once the visitor asks for an address with no account or
     # paid order on the site; over it such an address quietly gets nothing.
-    SITE_SIGN_IN_VISITOR_UNKNOWN_DAILY: int = 500
+    SITE_SIGN_IN_VISITOR_UNKNOWN_DAILY: int = 100
     # Sign-in mails actually sent in 24 hours, to known buyers too: the sender skips what is over.
     SITE_SIGN_IN_SITE_DAILY_SENDS: int = 500
     SITE_SIGN_IN_PLATFORM_DAILY_SENDS: int = 1500

@@ -9,8 +9,8 @@ its own queue.
 * One run at a time (a Redis lock with an expiry), so a slow mail server holds one of the worker's job
   slots, not several, and no new send starts after `RUN_BUDGET_S`.
 * Ceilings on mail actually sent in 24 hours, per site and for the platform
-  (`SITE_SIGN_IN_*_DAILY_SENDS`), known buyers included, and lower ones for unknown addresses (200 a
-  site, `SITE_SIGN_IN_PLATFORM_DAILY` over all): counted and claimed under one advisory lock, so two
+  (`SITE_SIGN_IN_*_DAILY_SENDS`), known buyers included. An unknown address stops at lower ones (200 a
+  site, `SITE_SIGN_IN_PLATFORM_DAILY` over all, every send counted): counted and claimed under one advisory lock, so two
   runs cannot pass them together. A row over a ceiling is `skipped`.
 * At most three tries; a row not sent within 10 minutes of the request is `skipped`. An address the
   mail server refuses for good is `failed` at once.
@@ -98,11 +98,12 @@ def _over_ceiling(db: Session, row: SiteLoginLink, at: datetime) -> bool:
         ((here,), settings.SITE_SIGN_IN_SITE_DAILY_SENDS),
         ((), settings.SITE_SIGN_IN_PLATFORM_DAILY_SENDS),
     ]
-    if not row.known:  # so that known buyers keep what is left of the two above
-        unknown = SiteLoginLink.known.is_(False)
+    # A stranger's address stops sooner, so known buyers keep the rest. Every send counts towards it,
+    # known or not: otherwise who gets the last mail would tell whether an address has an account.
+    if not row.known:
         ceilings += [
-            ((here, unknown), buyer_signin.SITE_UNKNOWN_DAY),
-            ((unknown,), settings.SITE_SIGN_IN_PLATFORM_DAILY),
+            ((here,), buyer_signin.SITE_UNKNOWN_DAY),
+            ((), settings.SITE_SIGN_IN_PLATFORM_DAILY),
         ]
     return any(_sends(db, since, others, *where) >= limit for where, limit in ceilings)
 

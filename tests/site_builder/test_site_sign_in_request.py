@@ -377,7 +377,7 @@ def test_the_visitor_limit_over_all_sites(db_session):
 
 
 def test_a_visitors_unknown_addresses_a_day_are_a_setting(db_session, monkeypatch):
-    assert type(settings).model_fields["SITE_SIGN_IN_VISITOR_UNKNOWN_DAILY"].default == 500
+    assert type(settings).model_fields["SITE_SIGN_IN_VISITOR_UNKNOWN_DAILY"].default == 100
     monkeypatch.setattr(settings, "SITE_SIGN_IN_VISITOR_UNKNOWN_DAILY", 50)
     shops = [new_shop(db_session) for _ in range(2)]
     tenant, site = shops[0]
@@ -518,8 +518,10 @@ def test_over_the_daily_total_a_visitor_gets_429(db_session, monkeypatch):
     assert link_rows(db_session, site, refused=True) == []
 
 
-def test_a_visitor_has_100_requests_a_day_on_one_site(db_session):
+def test_a_visitor_has_100_requests_a_day_on_one_site(db_session, monkeypatch):
     assert type(settings).model_fields["SITE_SIGN_IN_VISITOR_SITE_DAILY"].default == 100
+    # out of the way: this is the per-shop limit, not the one on strangers over all shops
+    monkeypatch.setattr(settings, "SITE_SIGN_IN_VISITOR_UNKNOWN_DAILY", 500)
     tenant, site = new_shop(db_session)
     account(db_session, tenant, site, "member@example.com")
     visitor, at = anyone(), NOW + timedelta(days=920)
