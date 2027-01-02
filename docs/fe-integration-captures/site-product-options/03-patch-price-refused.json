@@ -1,0 +1,19 @@
+{
+  "request": {
+    "method": "PATCH",
+    "path": "/api/v1/offerings/<item id>",
+    "headers": {
+      "Authorization": "Bearer <tenant admin access token>"
+    },
+    "body": {
+      "price": 100
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "code": "offering_has_options",
+      "message": "This item has options, so its price comes from them. Change the option prices."
+    }
+  }
+}

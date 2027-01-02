@@ -209,6 +209,10 @@ _HEADINGS = {
     EmailKind.CANCELLED: ("Your order was cancelled", "{shop} has cancelled your order."),
 }
 _NOTES = {EmailKind.CANCELLED: "This email does not refund you. The shop handles refunds."}
+_OVERSOLD_NOTE = (
+    "This order is for more than you had in stock, or for an option that is no longer listed. Check "
+    "your stock, and refund the buyer for anything you cannot send."
+)
 
 
 @dataclass(frozen=True)
@@ -232,7 +236,8 @@ def compose(kind: EmailKind, order: SiteOrder, site: Site, link: str | None) -> 
     intro = intro.format(shop=shop)
     items = [
         {
-            "name": _name(i["name"], order.tenant_id, 80, "Item"),
+            # a line with options is longer, and its values at the end must not be cut off
+            "name": _name(i["name"], order.tenant_id, 250 if i.get("variant_id") else 80, "Item"),
             "qty": i["qty"],
             "amount": _money(order.currency, i["line_amount_minor"]),
         }
@@ -250,6 +255,8 @@ def compose(kind: EmailKind, order: SiteOrder, site: Site, link: str | None) -> 
         base = (settings.FRONTEND_URL or "").strip().rstrip("/")
         link, link_label = (f"{base}{_ORDERS_PATH}" if base else None), "Open your orders"
     note = _NOTES.get(kind)
+    if kind == EmailKind.PAID_OWNER and order.oversold:
+        note = _OVERSOLD_NOTE
 
     text = [heading, "", intro, f"Reference: {order.reference}", ""]
     text += [f"{i['qty']} x {i['name']}: {i['amount']}" for i in items]

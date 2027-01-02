@@ -1809,6 +1809,7 @@ Response `400` (capture `76-downgrade-blocked-by-catalog.json`)
 | `name_formula` (a name that starts with `=`, `+`, `-` or `@` once invisible characters are removed) | create, patch, import rows | tests only (import preview `name_formula`: see the row below) |
 | `stale_after_days_invalid`, `currency_invalid` | settings | live |
 | `name_too_long` (over 120), `description_too_long` (over 2,000), `category_too_long` (60), `keywords_too_long` (200), `price_note_too_long` (60), `quantity_invalid` (below 0 or above 2,147,483,647; also a CSV `quantity` cell) | create, patch, import rows | tests only |
+| `variant_not_found`, `duplicate` (`variants.N.id`), `stock_required` (`variants.N.stock`) and the other option field codes | `PUT /offerings/{id}/options` ([product options guide](fe-integration-guide-site-product-options.md)) | live |
 | `price_invalid`, `name_formula`, `duplicate_in_file`, `external_ref_taken`, `ambiguous_name`, `kind_invalid`, `availability_invalid`, `price_mode_invalid`, `negotiable_invalid` | import rows | `price_invalid` live; the rest tests only |
 
 Top-level module error codes (shape 1):
@@ -1816,6 +1817,8 @@ Top-level module error codes (shape 1):
 | `code` | Status | Extra keys | Seen live |
 |---|---|---|---|
 | `offering_not_found` | 404 | | live |
+| `offering_has_options` (PATCH of `price` or `price_mode` on an item with options) | 409 | | live |
+| `offering_variant_limit` | 409 | `limit`, `used` | live |
 | `offering_limit` | 409 | `limit`, `used` (import adds `can_add`) | live |
 | `offering_image_limit` | 409 | `limit`, `used` | live |
 | `offering_image_not_found` | 404 | | live |

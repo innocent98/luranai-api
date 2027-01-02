@@ -1,0 +1,38 @@
+{
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/offerings/<item id>/options",
+    "headers": {
+      "Authorization": "Bearer <tenant admin access token>"
+    },
+    "body": {
+      "names": [
+        "Size",
+        "Colour"
+      ],
+      "variants": [
+        {
+          "values": [
+            "Large",
+            "Red"
+          ],
+          "price": 9900
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "code": "validation",
+      "message": "Some fields are not valid.",
+      "errors": [
+        {
+          "field": "variants.0.stock",
+          "code": "stock_required"
+        }
+      ]
+    }
+  },
+  "note": "A rename sent without the row's id is a new row, and must say its stock."
+}

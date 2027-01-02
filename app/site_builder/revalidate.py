@@ -224,9 +224,14 @@ _STATUS_KEY = "site_status_tenants"
 
 
 def _watched_models() -> tuple[type, ...]:
-    from app.db.models.offering import Offering, OfferingImage, TenantOfferingsSettings
+    from app.db.models.offering import (
+        Offering,
+        OfferingImage,
+        OfferingVariant,
+        TenantOfferingsSettings,
+    )
 
-    return (Offering, OfferingImage, TenantOfferingsSettings)
+    return (Offering, OfferingImage, OfferingVariant, TenantOfferingsSettings)
 
 
 def _after_flush(session: Session, _ctx) -> None:

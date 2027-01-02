@@ -245,6 +245,7 @@ class SiteOrder(Base, UUIDMixin):
     # not hashed yet (the fill job does it), "" = the order has no address.
     buyer_email_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     # [{offering_id, name, qty, unit_amount_minor, line_amount_minor}] as priced when the order was made.
+    # A line bought by a combination of options also has `variant_id`, and its name carries the values.
     items: Mapped[list] = mapped_column(ITEMS_JSON, nullable=False)
     # Why a non-paid terminal state was reached: amount_mismatch, currency_mismatch, init_failed, ...
     status_note: Mapped[str | None] = mapped_column(String(40), nullable=True)
@@ -287,6 +288,11 @@ class SiteOrder(Base, UUIDMixin):
     )
     stage_updated_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
+    )
+    # Set by the paid step when a line asked for more than was in stock by then: the money was taken,
+    # so the owner is told and refunds what cannot be sent.
+    oversold: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=sa_false()
     )
 
 

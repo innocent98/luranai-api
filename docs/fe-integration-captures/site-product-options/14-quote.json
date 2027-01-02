@@ -1,0 +1,53 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/public/sites/mama-tolu--secure.sites.test/checkout/quote",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>",
+      "X-Luran-Client-Ip": "<visitor ip>"
+    },
+    "body": {
+      "items": [
+        {
+          "offering_id": "<L variant id>",
+          "qty": 2
+        },
+        {
+          "offering_id": "<M variant id>",
+          "qty": 1
+        }
+      ],
+      "buyer": "<buyer: name, phone, email, address, note>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "currency": "NGN",
+      "items_minor": 2800000,
+      "discount_minor": 0,
+      "delivery_minor": 0,
+      "total_minor": 2800000,
+      "lines": [
+        {
+          "name": "Adire shirt (L, Red)",
+          "qty": 2,
+          "unit_amount_minor": 950000,
+          "line_amount_minor": 1900000
+        },
+        {
+          "name": "Adire shirt (M, Red)",
+          "qty": 1,
+          "unit_amount_minor": 900000,
+          "line_amount_minor": 900000
+        }
+      ],
+      "delivery_options": [],
+      "pickup_enabled": false,
+      "delivery_unavailable": false,
+      "delivery": null,
+      "discount": null,
+      "discount_error": null
+    }
+  }
+}

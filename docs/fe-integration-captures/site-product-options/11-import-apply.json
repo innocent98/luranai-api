@@ -1,0 +1,36 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/offerings/import",
+    "headers": {
+      "Authorization": "Bearer <tenant admin access token>"
+    },
+    "body": {
+      "format": "csv",
+      "content": "name,price,description\nAdire shirt,100,Hand dyed adire\n",
+      "mode": "upsert"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "created": 0,
+        "updated": 1,
+        "skipped": 0,
+        "errors": [],
+        "notes": [
+          {
+            "row": 1,
+            "notes": [
+              {
+                "field": "price",
+                "code": "offering_has_options"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

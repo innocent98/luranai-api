@@ -1,0 +1,19 @@
+{
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/offerings/<item id>/options",
+    "headers": {
+      "Authorization": "Bearer <tenant admin access token>"
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "code": "offering_variant_limit",
+      "message": "You can have 1,000 option combinations across all items. 998 are used by other items, so this item can have 2.",
+      "limit": 1000,
+      "used": 998
+    }
+  },
+  "note": "Another item held 998 combinations (inserted rows) and the request sent 3."
+}

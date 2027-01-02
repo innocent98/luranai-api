@@ -99,6 +99,7 @@ from app.db.models.offering import (
     OfferingMiss,
     OfferingPriceMode,
     OfferingStatus,
+    OfferingVariant,
     TenantOfferingsSettings,
 )
 from app.db.models.site import (
@@ -283,6 +284,7 @@ __all__ = [
     # Offerings catalog
     "Offering",
     "OfferingImage",
+    "OfferingVariant",
     "OfferingActivityDay",
     "OfferingMiss",
     "OfferingKind",

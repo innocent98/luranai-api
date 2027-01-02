@@ -113,6 +113,13 @@ async def require_renderer_key(
 router = APIRouter(dependencies=[Depends(require_renderer_key)])
 
 _JSON_HEADERS = {"Vary": "X-Renderer-Key"}
+_BOUND_HEADERS = {"Vary": "X-Renderer-Key, X-Renderer-Features"}
+
+
+def _reads_options(x_renderer_features: str | None = Header(default=None)) -> bool:
+    """`X-Renderer-Features: options`: the renderer understands item options. One deployed before
+    them sends nothing and gets the shape it knows."""
+    return "options" in {f.strip() for f in (x_renderer_features or "").split(",")}
 
 
 @router.get("/by-host")
@@ -120,6 +127,7 @@ def by_host(
     request: Request,
     host: str | None = Query(default=None, max_length=300),
     db: Session = Depends(get_db),
+    with_options: bool = Depends(_reads_options),
 ):
     """Resolve a host to the site it serves and what to show (state, spec, bound data)."""
     clean = normalise_host(host)
@@ -129,11 +137,11 @@ def by_host(
     if site is None:
         raise site_not_found()
     try:
-        payload = public.build(db, site, clean)
+        payload = public.build(db, site, clean, with_options=with_options)
     except ValueError as exc:  # a stored spec that no longer validates: an incident, not a 500 page
         raise PublicApiError(500, "internal_error", "Something went wrong on our side.") from exc
     etag = payload["etag"]
-    headers = {"ETag": etag, "Cache-Control": "no-cache", **_JSON_HEADERS}
+    headers = {"ETag": etag, "Cache-Control": "no-cache", **_BOUND_HEADERS}
     if public.matches_etag(request.headers.get("if-none-match"), etag):
         return Response(status_code=status.HTTP_304_NOT_MODIFIED, headers=headers)
     return JSONResponse(payload, headers=headers)
@@ -186,7 +194,12 @@ def site_hosts_route(site_id: str, db: Session = Depends(get_db)):
 
 
 @router.get("/{site_id}/versions/{version_id}")
-def site_version(site_id: str, version_id: str, db: Session = Depends(get_db)):
+def site_version(
+    site_id: str,
+    version_id: str,
+    db: Session = Depends(get_db),
+    with_options: bool = Depends(_reads_options),
+):
     """One version of a site for the editor's preview iframe (state `draft`). The renderer calls
     this only after verifying a signed preview token for exactly this site and version."""
     site = _site(db, site_id)
@@ -205,10 +218,10 @@ def site_version(site_id: str, version_id: str, db: Session = Depends(get_db)):
 
     host = subdomain_host(site.slug) or f"{site.slug}.invalid"
     try:
-        payload = public.build(db, site, host, version=version)
+        payload = public.build(db, site, host, version=version, with_options=with_options)
     except ValueError as exc:
         raise PublicApiError(500, "internal_error", "Something went wrong on our side.") from exc
-    return JSONResponse(payload, headers={"Cache-Control": "no-store", **_JSON_HEADERS})
+    return JSONResponse(payload, headers={"Cache-Control": "no-store", **_BOUND_HEADERS})
 
 
 # --- form submissions (public-api.md section 4) --------------------------------------------------------

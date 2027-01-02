@@ -251,6 +251,7 @@ from app.db.models.offering import (
     OfferingActivityDay,
     OfferingImage,
     OfferingMiss,
+    OfferingVariant,
     TenantOfferingsSettings,
 )
 from app.db.models.billing_flag import BillingReviewFlag
@@ -407,8 +408,7 @@ class AccountPurgeService:
         self.db.execute(
             delete(LeadOfferingInterest).where(LeadOfferingInterest.tenant_id == tenant_id)
         )
-        self.db.execute(delete(OfferingImage).where(OfferingImage.tenant_id == tenant_id))
-        self.db.execute(delete(Offering).where(Offering.tenant_id == tenant_id))
+        # The items, their photos and combinations go after the site orders, further down.
         self.db.execute(delete(OfferingMiss).where(OfferingMiss.tenant_id == tenant_id))
         self.db.execute(
             delete(OfferingActivityDay).where(OfferingActivityDay.tenant_id == tenant_id)
@@ -467,6 +467,11 @@ class AccountPurgeService:
         self.db.execute(delete(SiteOrderEmail).where(SiteOrderEmail.tenant_id == tenant_id))
         self.db.execute(delete(SiteOrderLink).where(SiteOrderLink.tenant_id == tenant_id))
         self.db.execute(delete(SiteOrder).where(SiteOrder.tenant_id == tenant_id))
+        # Catalogue rows after the orders: a payment being confirmed locks its order and then the
+        # combinations, and deleting a photo or an item writes those too (set null, cascade).
+        self.db.execute(delete(OfferingVariant).where(OfferingVariant.tenant_id == tenant_id))
+        self.db.execute(delete(OfferingImage).where(OfferingImage.tenant_id == tenant_id))
+        self.db.execute(delete(Offering).where(Offering.tenant_id == tenant_id))
         # after the orders that point at them (the same order as a verify locks: order, then code)
         self.db.execute(delete(SiteDiscountCode).where(SiteDiscountCode.tenant_id == tenant_id))
         self.db.execute(delete(SiteShopSettings).where(SiteShopSettings.tenant_id == tenant_id))

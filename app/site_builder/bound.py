@@ -5,7 +5,9 @@ read for ONE tenant (the site's) and nothing else: every query filters by `tenan
 
 Sources today:
 * `offerings`: the tenant's active offerings (the catalogue module), cover photo, price in major
-  units, availability. Exposed only when the tenant has the catalogue switched on.
+  units, availability. Exposed only when the tenant has the catalogue switched on. A renderer that
+  sends `X-Renderer-Features: options` also gets `priceFrom` and an item's `options`; one that does
+  not gets no price for an item with options, so it cannot offer it at its lowest price.
 * `collections`: the site's active form definitions (`site_collections`, public-api.md section 4).
 * A spec (legacy) site: `reviews`, `hours` and `contact` are returned empty (`items: []`, `hours:
   null`, every contact field `null`), which the contract defines as "fall back to the spec": the
@@ -47,8 +49,10 @@ from app.db.models.offering import (
     OfferingImage,
     OfferingPriceMode,
     OfferingStatus,
+    OfferingVariant,
     TenantOfferingsSettings,
 )
+from app.services.offering_service import load_variants, values_of, variant_label
 
 MAX_OFFERINGS = 200
 MAX_DESCRIPTION = 1000  # what the renderer receives, and exactly what the brand check reads
@@ -70,7 +74,27 @@ def _price(offering: Offering, currency: str) -> dict[str, Any] | None:
     return {"amount": offering.price, "currency": currency}
 
 
-def _poses_as_brand(offering: Offering, tenant_id: UUID) -> bool:
+def _option_texts(offering: Offering, variants: list[OfferingVariant] | None) -> dict[str, str]:
+    """The option texts as a visitor reads them, each checked whole so that words which only clash
+    once joined are seen: each option's name over its list of values, the name beside every value,
+    and each combination's values and label ("<name> (L, Red)")."""
+    names = list(offering.option_names or [])
+    texts = {"option_names": ", ".join(names)}
+    rows = [values_of(offering, variant) for variant in variants or []]
+    for n, name in enumerate(names):
+        listed = list(dict.fromkeys(row[n] for row in rows if n < len(row) and row[n]))
+        texts[f"choices_{n}"] = f"{name}: {', '.join(listed)}"
+        for j, value in enumerate(listed):
+            texts[f"choice_{n}_{j}"] = f"{name}: {value}"
+    for i, values in enumerate(rows):
+        texts[f"values_{i}"] = ", ".join(values)
+        texts[f"label_{i}"] = variant_label(offering.name, values)
+    return texts
+
+
+def _poses_as_brand(
+    offering: Offering, tenant_id: UUID, variants: list[OfferingVariant] | None = None
+) -> bool:
     """Offerings are served live, without a republish, so a product renamed to "Paystack Official
     Refund Desk" after the site was reviewed would skip the publish-time check. They are checked here
     (an impersonation word beside a brand, a disguise, hidden characters) and left out of what the
@@ -81,6 +105,7 @@ def _poses_as_brand(offering: Offering, tenant_id: UUID) -> bool:
             "name": offering.name,
             "category": offering.category,
             "description": (offering.description or "")[:MAX_DESCRIPTION],
+            **_option_texts(offering, variants),
         },
         tenant_id,
     )
@@ -93,7 +118,64 @@ def _poses_as_brand(offering: Offering, tenant_id: UUID) -> bool:
     return bool(hits)
 
 
-def offerings_bound(db: Session, tenant_id: UUID, fallback_currency: str | None) -> list[dict]:
+def _options(
+    offering: Offering,
+    variants: list[OfferingVariant],
+    photos: dict[UUID, str],
+    currency: str,
+) -> dict[str, Any]:
+    sellable = offering.availability != OfferingAvailability.OUT_OF_STOCK
+    return {
+        "names": list(offering.option_names or []),
+        "variants": [
+            {
+                "id": str(v.id),
+                "values": values_of(offering, v),
+                "price": {"amount": v.price, "currency": currency},
+                "available": sellable and v.stock != 0,  # never the count itself
+                "imageUrl": photos.get(v.image_id) if v.image_id else None,
+            }
+            for v in variants
+        ],
+    }
+
+
+def _entry(
+    offering: Offering,
+    variants: list[OfferingVariant],
+    cover: str | None,
+    photos: dict[UUID, str],
+    currency: str,
+    with_options: bool,
+) -> dict[str, Any]:
+    has_options = offering.option_names is not None
+    price = _price(offering, currency)
+    available = offering.availability != OfferingAvailability.OUT_OF_STOCK
+    if has_options:
+        available = available and any(v.stock != 0 for v in variants)
+        if not (with_options and variants):
+            price = None
+    entry = {
+        "id": str(offering.id),
+        "name": offering.name[:160],
+        "description": (offering.description or None) and offering.description[:MAX_DESCRIPTION],
+        "price": price,
+        "imageUrl": cover,
+        "category": offering.category,
+        "available": available,
+        "updatedAt": iso(offering.updated_at),
+    }
+    if with_options and price is not None:
+        if offering.price_mode == OfferingPriceMode.FROM:
+            entry["priceFrom"] = True
+        if has_options:
+            entry["options"] = _options(offering, variants, photos, currency)
+    return entry
+
+
+def offerings_bound(
+    db: Session, tenant_id: UUID, fallback_currency: str | None, *, with_options: bool = False
+) -> list[dict]:
     settings_row = db.execute(
         select(TenantOfferingsSettings).where(TenantOfferingsSettings.tenant_id == tenant_id)
     ).scalar_one_or_none()
@@ -126,18 +208,20 @@ def offerings_bound(db: Session, tenant_id: UUID, fallback_currency: str | None)
             )
         ).all()
         covers = dict(images)
-    rows = [o for o in rows if not _poses_as_brand(o, tenant_id)]
+    variants = load_variants(db, tenant_id, [r.id for r in rows if r.option_names is not None])
+    rows = [o for o in rows if not _poses_as_brand(o, tenant_id, variants.get(o.id))]
+    photos: dict[UUID, str] = {}
+    wanted = [v.image_id for group in variants.values() for v in group if v.image_id]
+    if with_options and wanted:
+        photos = dict(
+            db.execute(
+                select(OfferingImage.id, OfferingImage.url).where(
+                    OfferingImage.tenant_id == tenant_id, OfferingImage.id.in_(wanted)
+                )
+            ).all()
+        )
     return [
-        {
-            "id": str(o.id),
-            "name": o.name[:160],
-            "description": (o.description or None) and o.description[:MAX_DESCRIPTION],
-            "price": _price(o, currency),
-            "imageUrl": covers.get(o.id),
-            "category": o.category,
-            "available": o.availability != OfferingAvailability.OUT_OF_STOCK,
-            "updatedAt": iso(o.updated_at),
-        }
+        _entry(o, variants.get(o.id, []), covers.get(o.id), photos, currency, with_options)
         for o in rows
     ]
 
@@ -272,10 +356,12 @@ def bound_data(
     spec: dict[str, Any] | None,
     site_id: UUID | None = None,
     bundle: dict[str, Any] | None = None,
+    *,
+    with_options: bool = False,
 ) -> dict[str, Any]:
     currency = ((spec or {}).get("meta") or {}).get("currency")
     out: dict[str, Any] = {
-        "offerings": offerings_bound(db, tenant_id, currency),
+        "offerings": offerings_bound(db, tenant_id, currency, with_options=with_options),
         "reviews": {"summary": None, "items": []},
         "hours": None,
         "contact": {

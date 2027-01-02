@@ -1,0 +1,58 @@
+{
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/offerings/<item id>/options",
+    "headers": {
+      "Authorization": "Bearer <tenant admin access token>"
+    },
+    "body": {
+      "names": [
+        "Size",
+        "Colour"
+      ],
+      "variants": [
+        {
+          "id": "<L variant id>",
+          "values": [
+            "L",
+            "Red"
+          ],
+          "price": 9900
+        },
+        {
+          "id": "<L variant id>",
+          "values": [
+            "M",
+            "Red"
+          ],
+          "price": 9900
+        },
+        {
+          "id": "<uuid>",
+          "values": [
+            "S",
+            "Red"
+          ],
+          "price": 9900
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "code": "validation",
+      "message": "Some fields are not valid.",
+      "errors": [
+        {
+          "field": "variants.1.id",
+          "code": "duplicate"
+        },
+        {
+          "field": "variants.2.id",
+          "code": "variant_not_found"
+        }
+      ]
+    }
+  }
+}

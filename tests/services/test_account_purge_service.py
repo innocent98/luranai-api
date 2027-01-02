@@ -104,6 +104,7 @@ from app.db.models.offering import (
     OfferingKind,
     OfferingMiss,
     OfferingPriceMode,
+    OfferingVariant,
     TenantOfferingsSettings,
 )
 from app.db.models.notification_log import NotifChannel, NotificationLog, NotifEvent
@@ -1070,6 +1071,12 @@ def _seed_every_tenant_scoped_table(db_session, tenant: Tenant, agent: User) -> 
             position=0,
         ),
         "offering_images",
+    )
+    _add(
+        OfferingVariant(
+            tenant_id=tenant.id, offering_id=offering.id, value1="L", price=12_000, position=0
+        ),
+        "offering_variants",
     )
     _add(
         LeadOfferingInterest(

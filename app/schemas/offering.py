@@ -47,6 +47,29 @@ class OfferingPatch(BaseModel):
     status: Status | None = None
 
 
+class VariantPut(BaseModel):
+    """One combination. Send `id` for a row the item already has, so it survives a rename. `stock` left
+    out keeps the count it has and `null` makes it unlimited (a new row added to an item that has
+    options must send it); `image_id` left out keeps its photo and `null` removes it."""
+
+    id: UUID | None = None
+    values: list[str] = Field(max_length=2)
+    price: int
+    stock: int | None = None
+    image_id: UUID | None = None
+
+
+class OptionsPut(BaseModel):
+    """The whole set of an item's options. Empty `names` and `variants` removes them, and then
+    `price_mode` (with `price`, unless it is "on_request") says how the item is priced again."""
+
+    names: list[str] = Field(max_length=2)
+    # The service enforces the real limit with the module's own error body.
+    variants: list[VariantPut] = Field(max_length=500)
+    price: int | None = None
+    price_mode: PriceMode | None = None
+
+
 class ImageOrder(BaseModel):
     """The photo ids in their new order (first = cover)."""
 

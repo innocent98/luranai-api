@@ -19,6 +19,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    JSON,
     String,
     Text,
     UniqueConstraint,
@@ -102,6 +103,10 @@ class Offering(Base, UUIDMixin, TimestampMixin):
         _str_enum(OfferingAvailability, "ck_offerings_availability")
     )
     quantity: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # One or two option names ("Size", "Colour"). Set = the item is sold by its `OfferingVariant`
+    # rows: `price` is then the lowest of theirs and `price_mode` is `from`, both written only by
+    # `offering_options`, so a reader that knows nothing of options never quotes a wrong price.
+    option_names: Mapped[list | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     negotiable: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false"
     )
@@ -143,6 +148,36 @@ class OfferingImage(Base, UUIDMixin):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+
+class OfferingVariant(Base):
+    """One combination of an item's options: its own price, stock and photo. Its id is what a cart
+    names, so it survives edits as long as its values do."""
+
+    __tablename__ = "offering_variants"
+    __table_args__ = (
+        # Values are also compared without regard to case in the service (`offering_options`).
+        UniqueConstraint("offering_id", "value1", "value2", name="uq_offering_variants_values"),
+        CheckConstraint(f"price > 0 AND price <= {MAX_PRICE}", name="ck_offering_variants_price"),
+        CheckConstraint("stock IS NULL OR stock >= 0", name="ck_offering_variants_stock"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("tenants.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    offering_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("offerings.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    value1: Mapped[str] = mapped_column(String(40), nullable=False)
+    value2: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    price: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    # null = unlimited. Only the move of an order to `paid` and the owner change it.
+    stock: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    image_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("offering_images.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
 class OfferingActivityDay(Base):

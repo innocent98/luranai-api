@@ -1,0 +1,25 @@
+{
+  "request": {
+    "method": "-",
+    "path": "(the owner's paid-order email)"
+  },
+  "response": {
+    "status": 0,
+    "body": [
+      "New paid order",
+      "",
+      "A customer paid for an order on Mama Nkechi Kitchen.",
+      "Reference: lo-<reference>",
+      "",
+      "1 x Adire shirt (L, Red): NGN 9,500.00",
+      "Total: NGN 9,500.00",
+      "",
+      "Open your orders: http://localhost:3000/dashboard/orders",
+      "",
+      "This order is for more than you had in stock, or for an option that is no longer listed. Check your stock, and refund the buyer for anything you cannot send.",
+      "",
+      "Sent by Luran for Mama Nkechi Kitchen."
+    ]
+  },
+  "note": "Composed by the app, not sent. Not an HTTP response."
+}

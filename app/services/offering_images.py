@@ -22,7 +22,12 @@ from sqlalchemy.orm import Session
 from app.db.models.offering import OfferingImage, OfferingStatus
 from app.services.image_moderation import moderate_image
 from app.services.offering_media import destroy_assets
-from app.services.offering_service import OfferingError, OfferingService, image_to_dict
+from app.services.offering_service import (
+    OfferingError,
+    OfferingService,
+    image_to_dict,
+    lock_variants,
+)
 from app.utils.cloudinary_client import cloudinary_manager
 
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
@@ -252,6 +257,7 @@ class OfferingImageService:
             self.db.commit()  # nothing written: just release the row lock
             raise OfferingError(404, "offering_image_not_found", "Photo not found")
         public_id = target.cloudinary_public_id
+        lock_variants(self.db, tenant_id, item.id)  # the delete clears their `image_id`
         self.db.delete(target)
         self.db.flush()
         self._rewrite_positions(item.id, [i.id for i in images if i.id != image_id])

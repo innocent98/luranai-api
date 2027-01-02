@@ -1,0 +1,16 @@
+{
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/offerings/<item id>/options",
+    "headers": {
+      "Authorization": "Bearer <tenant admin access token>"
+    }
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "code": "offering_not_found",
+      "message": "Offering not found"
+    }
+  }
+}

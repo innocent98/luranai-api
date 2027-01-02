@@ -1,0 +1,18 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/site-orders/export.csv",
+    "headers": {
+      "Authorization": "Bearer <tenant admin access token>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": [
+      "reference,created_at,paid_at,status,mode,currency,amount,items,buyer_name,buyer_phone,buyer_email,buyer_address,buyer_note,discount_code,discount,delivery_name,delivery_fee,stage,oversold",
+      "lo-<reference>,2027-01-02T11:18:37.929417+00:00,2027-01-02T11:18:39.448124+00:00,paid,test,NGN,9500.00,\"1 x Adire shirt (L, Red)\",Ada Obi,<phone>,<email>,\"12 Allen Avenue, Ikeja\",Call at the gate,,0.00,,0.00,received,yes",
+      "lo-<reference>,2027-01-02T11:18:37.929417+00:00,2027-01-02T11:18:39.440879+00:00,paid,test,NGN,19000.00,\"2 x Adire shirt (L, Red)\",Ada Obi,<phone>,<email>,\"12 Allen Avenue, Ikeja\",Call at the gate,,0.00,,0.00,received,"
+    ]
+  },
+  "note": "One string per line of the file."
+}
