@@ -209,6 +209,27 @@ def test_captures(pg_client, db_session, paystack, monkeypatch):  # noqa: F811
     bound("12-bound-with-header", "", **{"X-Renderer-Features": "options"})
     bound("13-bound-without-header", "A renderer from before options.")
 
+    # a second photo, for the gallery: every photo of the item, the cover first
+    back = OfferingImage(
+        offering_id=item["id"],
+        tenant_id=tenant.id,
+        url=PHOTO.replace("shirt-red", "shirt-back"),
+        cloudinary_public_id="luran/offerings/shirt-back",
+        position=1,
+        width=1200,
+        height=900,
+        bytes=180_000,
+    )
+    db.add(back)
+    db.commit()
+    bound(
+        "31-bound-with-gallery",
+        "The second photo is an inserted row.",
+        **{"X-Renderer-Features": "options, gallery"},
+    )
+    db.delete(back)
+    db.commit()
+
     def cart(*lines, **extra):
         return {
             "items": [{"offering_id": i, "qty": q} for i, q in lines],

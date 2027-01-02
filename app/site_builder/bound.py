@@ -7,7 +7,9 @@ Sources today:
 * `offerings`: the tenant's active offerings (the catalogue module), cover photo, price in major
   units, availability. Exposed only when the tenant has the catalogue switched on. A renderer that
   sends `X-Renderer-Features: options` also gets `priceFrom` and an item's `options`; one that does
-  not gets no price for an item with options, so it cannot offer it at its lowest price.
+  not gets no price for an item with options, so it cannot offer it at its lowest price. One that
+  sends `gallery` (the header lists several features, comma separated) also gets each item's
+  `images`: every photo, the cover first.
 * `collections`: the site's active form definitions (`site_collections`, public-api.md section 4).
 * A spec (legacy) site: `reviews`, `hours` and `contact` are returned empty (`items: []`, `hours:
   null`, every contact field `null`), which the contract defines as "fall back to the spec": the
@@ -57,6 +59,7 @@ from app.services.offering_service import load_variants, values_of, variant_labe
 MAX_OFFERINGS = 200
 MAX_DESCRIPTION = 1000  # what the renderer receives, and exactly what the brand check reads
 DEFAULT_CURRENCY = "NGN"
+MAX_IMAGES = 20  # the most the contract's `images` takes (plans allow far fewer per item)
 
 
 def iso(value: datetime | None) -> str:
@@ -173,8 +176,29 @@ def _entry(
     return entry
 
 
+def _galleries(db: Session, tenant_id: UUID, offering_ids: list[UUID]) -> dict[UUID, list[str]]:
+    """Each item's photo addresses in the owner's order (position 0, the cover, first)."""
+    out: dict[UUID, list[str]] = {}
+    if offering_ids:
+        for offering_id, url in db.execute(
+            select(OfferingImage.offering_id, OfferingImage.url)
+            .where(
+                OfferingImage.tenant_id == tenant_id,
+                OfferingImage.offering_id.in_(offering_ids),
+            )
+            .order_by(OfferingImage.offering_id, OfferingImage.position)
+        ):
+            out.setdefault(offering_id, []).append(url)
+    return out
+
+
 def offerings_bound(
-    db: Session, tenant_id: UUID, fallback_currency: str | None, *, with_options: bool = False
+    db: Session,
+    tenant_id: UUID,
+    fallback_currency: str | None,
+    *,
+    with_options: bool = False,
+    with_gallery: bool = False,
 ) -> list[dict]:
     settings_row = db.execute(
         select(TenantOfferingsSettings).where(TenantOfferingsSettings.tenant_id == tenant_id)
@@ -220,10 +244,15 @@ def offerings_bound(
                 )
             ).all()
         )
-    return [
+    entries = [
         _entry(o, variants.get(o.id, []), covers.get(o.id), photos, currency, with_options)
         for o in rows
     ]
+    if with_gallery:
+        galleries = _galleries(db, tenant_id, [o.id for o in rows])
+        for offering, entry in zip(rows, entries, strict=True):
+            entry["images"] = galleries.get(offering.id, [])[:MAX_IMAGES]
+    return entries
 
 
 # --- the parts a bundle's pages place ------------------------------------------------------
@@ -358,10 +387,13 @@ def bound_data(
     bundle: dict[str, Any] | None = None,
     *,
     with_options: bool = False,
+    with_gallery: bool = False,
 ) -> dict[str, Any]:
     currency = ((spec or {}).get("meta") or {}).get("currency")
     out: dict[str, Any] = {
-        "offerings": offerings_bound(db, tenant_id, currency, with_options=with_options),
+        "offerings": offerings_bound(
+            db, tenant_id, currency, with_options=with_options, with_gallery=with_gallery
+        ),
         "reviews": {"summary": None, "items": []},
         "hours": None,
         "contact": {
