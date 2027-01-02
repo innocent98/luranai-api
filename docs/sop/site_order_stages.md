@@ -8,7 +8,7 @@ page and the dashboard's buttons are separate work against the same contract.
 **Commits:** `d219c612` (stages), `c5784b06` (tracking link), `93ab73c1` (emails), `a7f68eee` (return page drops
 `buyer_name`), `1129fe60` (review fixes to what an email may carry), `2e207612` (second review: brands, digits,
 retries, run lock, overtaken stages), then the third (joined and look-alike brand names, attempts charged to the
-limit, sparse retries, outage rule).
+limit, sparse retries, outage rule) and the fourth and fifth (only listed characters are printed).
 
 **FE guide:** `docs/fe-integration-guide-site-payments.md` (5, 6a, 6b). Captures:
 `docs/fe-integration-captures/site-order-stages/`, written by `scripts/capture_site_order_stages.py`.
@@ -48,9 +48,11 @@ scammer. A shop controls only its name and item names. Both lose control and inv
 link or address in it, and any run of 7+ digits however it is spaced; any Unicode numeric character counts as a
 digit (`❼`, `七`). A name becomes `Shop` / `Item` when (as typed or as shown):
 
-* it has a letter that only looks Latin: any Latin, Greek, Cyrillic, modifier-letter (or Armenian, Cherokee, Coptic,
-  Georgian, Lisu, Canadian) letter that is not plain Latin under its accents. Yoruba and Igbo tone and dot letters
-  pass, as do Hausa ɓ ɗ ƙ ƴ (read as b d k y by the brand check) and scripts such as Arabic and Chinese;
+* it has a letter that could pass for Latin. Kept: plain Latin letters under their accents and tone marks (Yoruba,
+  Igbo), Hausa ɓ ɗ ƙ ƴ (read as b d k y by the brand check), and the scripts listed in `_OTHER_SCRIPTS` (Arabic,
+  Chinese, Japanese, Korean, Hebrew, Thai, Ethiopic and the large Indic ones). A letter from any other script,
+  Greek and Cyrillic among them, is refused. Apart from that, every non-ASCII symbol but ₦ × ° becomes a space, so
+  "£uran" or an emoji never reaches a mail;
 * nine or more digits are still in it, whatever separates them;
 * a distinctive, financial or government brand of `brands.py` appears anywhere in it, or "Central Bank"
   (`brands.named_in`: the publish gate's look-alike normalisation, plus words split at capitals and digits, and

@@ -100,23 +100,30 @@ def _has_domain(word: str) -> bool:
     return False
 
 
-# Scripts with letters that pass for Latin ones, by the first word of a character's Unicode name
-# ("MODIFIER": superscript-like letters). No blocklist can read every such spelling, so a name using one
-# is not printed at all. Arabic, Chinese and the like cannot imitate Latin and are left alone.
-_LOOKALIKE_SCRIPTS = frozenset(
-    "LATIN GREEK CYRILLIC MODIFIER ARMENIAN CHEROKEE LISU COPTIC GEORGIAN CANADIAN".split()
+# Scripts that cannot pass for Latin, by the first word of a character's Unicode name. A letter from any
+# other script is refused unless it is a plain Latin one under its marks: no blocklist reads every
+# look-alike spelling, so what is printed is listed instead.
+_OTHER_SCRIPTS = frozenset(
+    "ARABIC BENGALI CJK DEVANAGARI ETHIOPIC GUJARATI GURMUKHI HANGUL HEBREW HIRAGANA IDEOGRAPHIC "
+    "KANNADA KATAKANA KATAKANA-HIRAGANA MALAYALAM TAMIL TELUGU THAI".split()
 )
+# The only non-ASCII symbols printed: others can stand in for letters ("\u00a3uran") and become spaces.
+_SYMBOLS = frozenset("\u20a6\u00d7\u00b0")
 # Hausa's hooked letters are real spelling: printed, and read as b d k y by the brand check. The
 # apostrophes are the ones that check already ignores.
 _HOOKED = str.maketrans("ɓɗƙƴƁƊƘƳ", "bdkyBDKY")
 _ALLOWED = frozenset("ɓɗƙƴƁƊƘƳʻʼʹ")
 
 
+def _stray_symbol(char: str) -> bool:
+    return not (char.isascii() or char in _SYMBOLS) and unicodedata.category(char)[0] == "S"
+
+
 def _only_looks_latin(char: str) -> bool:
     """A letter that is not, under its accents and tone marks, a plain Latin one, but could pass."""
     if char.isascii() or char in _ALLOWED or not unicodedata.category(char).startswith("L"):
         return False
-    if unicodedata.name(char, "").split(" ")[0] not in _LOOKALIKE_SCRIPTS:
+    if unicodedata.name(char, "").split(" ")[0] in _OTHER_SCRIPTS:
         return False
     parts = unicodedata.normalize("NFKD", char)
     return not "".join(c for c in parts if unicodedata.category(c)[0] != "M").isascii()
@@ -124,7 +131,8 @@ def _only_looks_latin(char: str) -> bool:
 
 def mail_text(value: Any, limit: int, fallback: str) -> str:
     """`value` as it may appear in an email: one line, NFKC, no control or invisible character, no
-    word a mail client could turn into a link or an address, no phone-length run of digits, at most
+    word a mail client could turn into a link or an address, no phone-length run of digits, no symbol
+    that could stand in for a letter, at most
     `limit` characters; `fallback` when nothing is left, nine digits still are, or a letter only
     looks Latin."""
     if not isinstance(value, str):
@@ -132,7 +140,7 @@ def mail_text(value: Any, limit: int, fallback: str) -> str:
     # NFKC folds the full-width forms; the ideographic full stop it leaves is a dot to a mail client
     folded = unicodedata.normalize("NFKC", value).replace("\u3002", ".")
     kept = "".join(
-        " " if c.isspace() else c
+        " " if c.isspace() or _stray_symbol(c) else c
         for c in folded
         if c.isspace() or not (unicodedata.category(c)[0] == "C" or ord(c) in _INVISIBLE)
     )

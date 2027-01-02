@@ -529,7 +529,8 @@ def _named(tokens: list[str]) -> set[str]:
     ours = [_without_honest(t) for t in tokens]  # word by word, before any joining
     if any(_spelled(w, _canon("luran")) for w in (ours, [_squeeze(t) for t in ours])):
         found.add("luran")
-    if _spelled(tokens, _canon("centralbank")):  # the CBN, by its everyday name
+    # the CBN, by its everyday name, doubled letters and all
+    if any(_spelled(w, _canon("centralbank")) for w in (tokens, [_squeeze(t) for t in tokens])):
         found.add("cbn")
     for i, token in enumerate(tokens):
         brand = _BY_CANON.get(token) or _BY_SQUEEZED.get(_squeeze(token))

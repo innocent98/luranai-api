@@ -553,6 +553,24 @@ def test_the_digit_rules_leave_short_numbers(typed, shown):
     assert order_emails.mail_text(typed, 80, "Item") == shown
 
 
+@pytest.mark.parametrize(
+    "typed, shown",
+    [
+        # a symbol can stand in for a letter, so only the naira, times and degree signs are printed
+        ("\u00a3uran Billing", "uran Billing"),
+        ("\u20b1ayPal Billing", "ayPal Billing"),
+        ("\U0001f15b\U0001f164\U0001f161\U0001f150\U0001f15d", "Item"),
+        ("Mama Nkechi Kitchen \U0001f372", "Mama Nkechi Kitchen"),
+        ("Rug 6\u00d74, \u20a65,000 at 30\u00b0", "Rug 6\u00d74, \u20a65,000 at 30\u00b0"),
+        # a letter from a script nobody listed is refused; scripts that cannot pass for Latin stay
+        ("\U00010422uran Desk", "Item"),
+        ("\u0645\u0637\u0639\u0645 Lagos", "\u0645\u0637\u0639\u0645 Lagos"),
+    ],
+)
+def test_only_safe_characters_are_printed(typed, shown):
+    assert order_emails.mail_text(typed, 80, "Item") == shown
+
+
 # --- brands: under Luran's own sender address a mention is enough ------------------------------------
 
 POSING = [
@@ -603,6 +621,8 @@ POSING = [
     # the central bank by its name
     "Central Bank",
     "CentralBank Alerts",
+    "Centrall Bank Alerts",
+    "Centraal Bank",
     # an honest word must not be read across two words and hide ours
     "Info Lurantickets",
     "Hello Lurantokens",
