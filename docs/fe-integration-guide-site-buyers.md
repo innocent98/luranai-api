@@ -128,8 +128,9 @@ tests). Say so plainly: those buyers check out as guests.
 ```
 
 429, per hour, 30 on one site (60 over all sites), `Retry-After: 3600` [91]. The message differs; show it,
-or use `details.retryAfterSeconds`. The same body answers a visitor's 1000th-plus request in 24 hours
-(**Not captured**; from the tests). A visitor is a client address, which a mobile network shares:
+or use `details.retryAfterSeconds`. The same body answers a visitor's 101st request for one shop in
+24 hours, or 1001st over all shops (**Not captured**; from the tests). A visitor is a client address,
+which a mobile network shares:
 
 ```json
 {
