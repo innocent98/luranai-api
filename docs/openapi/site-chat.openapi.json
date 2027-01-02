@@ -1449,6 +1449,12 @@
             "description": "The in-flight job (build, edit or image), or null.",
             "title": "Active Job Id"
           },
+          "buyers_must_sign_in": {
+            "default": false,
+            "description": "The shop only takes orders from signed-in buyers (`PUT /sites/{id}/buyer-sign-in`).",
+            "title": "Buyers Must Sign In",
+            "type": "boolean"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -2108,6 +2114,12 @@
             ],
             "description": "The legacy template the site was started from; null for chat-built sites.",
             "title": "Blueprint"
+          },
+          "buyers_must_sign_in": {
+            "default": false,
+            "description": "The shop only takes orders from signed-in buyers (`PUT /sites/{id}/buyer-sign-in`).",
+            "title": "Buyers Must Sign In",
+            "type": "boolean"
           },
           "created_at": {
             "format": "date-time",

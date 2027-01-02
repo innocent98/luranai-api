@@ -209,6 +209,10 @@ class ProjectOut(_Strict):
     published_version_no: int | None
     has_unpublished_changes: bool
     public_url: str | None
+    buyers_must_sign_in: bool = Field(
+        False,
+        description="The shop only takes orders from signed-in buyers (`PUT /sites/{id}/buyer-sign-in`).",
+    )
     published_at: datetime | None
     plan_lapse: PlanLapse | None
     suspended_at: datetime | None
@@ -243,6 +247,10 @@ class SiteOut(_Strict):
     published_version_no: int | None
     has_unpublished_changes: bool
     public_url: str | None
+    buyers_must_sign_in: bool = Field(
+        False,
+        description="The shop only takes orders from signed-in buyers (`PUT /sites/{id}/buyer-sign-in`).",
+    )
     published_at: datetime | None
     plan_lapse: PlanLapse | None
     suspended_at: datetime | None
