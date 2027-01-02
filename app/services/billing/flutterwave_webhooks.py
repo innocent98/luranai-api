@@ -69,12 +69,9 @@ def _not_out_of_order():
     Those rows are only a record of a payment; they must never act as the tenant's latest
     payment (expected amount, e-mail mapping).
     """
-    # ``paystack_data`` is the legacy home of the flag, read until scripts/migrate_paystack_data.py ran.
-    return func.coalesce(
-        PaymentTransaction.billing_meta["out_of_order"].as_boolean(),
-        PaymentTransaction.paystack_data["out_of_order"].as_boolean(),
-        False,
-    ).is_(False)
+    return func.coalesce(PaymentTransaction.billing_meta["out_of_order"].as_boolean(), False).is_(
+        False
+    )
 
 
 def _provider_id(value: object) -> str | None:

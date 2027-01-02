@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Backfill: encrypt authorization_code and migrate paystack_data to paystack_data_encrypted.
+"""Backfill: encrypt authorization_code (re-save every row that has one).
 
-Idempotent — rows with paystack_data_encrypted already set are skipped.
+Idempotent. It used to also copy a stripped paystack_data into paystack_data_encrypted; that
+column no longer exists in the model (dropped by pay02_drop_paystack_data). Payload data of a
+pre-encryption dump is handled in docs/sop/paystack_data_encryption.md.
 
 Usage:
     ENCRYPTION_KEY=<key> ENCRYPTION_MIGRATION_MODE=true \
     poetry run python scripts/backfill_encrypt_payments.py
 """
 
-import json
 import sys
 from pathlib import Path
 
@@ -19,7 +20,7 @@ from sqlalchemy.orm import load_only, sessionmaker
 from sqlalchemy.orm.attributes import flag_modified
 
 from app.core.config import settings
-from app.db.models.payment import PaymentTransaction, strip_paystack_data
+from app.db.models.payment import PaymentTransaction
 
 
 def main():
@@ -38,8 +39,6 @@ def main():
                 load_only(
                     PaymentTransaction.id,
                     PaymentTransaction.authorization_code,
-                    PaymentTransaction.paystack_data,
-                    PaymentTransaction.paystack_data_encrypted,
                 )
             )
         )
@@ -53,11 +52,6 @@ def main():
 
         if txn.authorization_code:
             flag_modified(txn, "authorization_code")
-            changed = True
-
-        if txn.paystack_data and not txn.paystack_data_encrypted:
-            stripped = strip_paystack_data(txn.paystack_data)
-            txn.paystack_data_encrypted = json.dumps(stripped)
             changed = True
 
         if changed:

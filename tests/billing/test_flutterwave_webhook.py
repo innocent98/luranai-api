@@ -836,7 +836,6 @@ def test_out_of_order_renewal_below_the_current_price_is_recorded_success(
     assert (row.status, row.error_message) == ("success", None)
     assert len(_history(db_session, tenant, "renewal_out_of_order")) == 1
     assert row.billing_meta == {"out_of_order": True}
-    assert row.paystack_data == {"out_of_order": True}  # non-PII rollback mirror
 
 
 def test_out_of_order_renewal_below_the_price_floor_is_stored_failed(pg_client, db_session, fw):

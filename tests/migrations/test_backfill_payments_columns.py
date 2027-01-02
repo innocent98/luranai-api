@@ -59,5 +59,4 @@ def _run_script_and_capture_sql() -> str:
 def test_payments_backfill_selects_only_the_columns_it_needs():
     sql = _run_script_and_capture_sql()
     assert "payment_transactions.provider" not in sql
-    for needed in ("authorization_code", "paystack_data", "paystack_data_encrypted"):
-        assert f"payment_transactions.{needed}" in sql
+    assert "payment_transactions.authorization_code" in sql

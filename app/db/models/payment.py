@@ -186,16 +186,7 @@ class PaymentTransaction(Base):
         comment="Paystack authorization code (for recurring) — encrypted at rest",
     )
 
-    # Provider payload and billing bookkeeping
-    paystack_data: Mapped[dict | None] = mapped_column(
-        JSON(none_as_null=True),
-        nullable=True,
-        comment=(
-            "DEPRECATED. Holds only a mirror of billing_meta (non-PII flags) for rollback "
-            "compatibility; never a provider payload. Old payloads are cleared by "
-            "scripts/migrate_paystack_data.py; the column is dropped in a later release."
-        ),
-    )
+    # Provider payload (stripped, encrypted) and billing bookkeeping
     paystack_data_encrypted: Mapped[str | None] = mapped_column(
         EncryptedString,
         nullable=True,
@@ -239,10 +230,6 @@ class PaymentTransaction(Base):
     @validates("billing_meta")
     def _validate_billing_meta(self, _key: str, value: dict | None) -> dict | None:
         checked = validate_billing_meta(value)
-        # Expand/contract (removed by pay02 together with the column): the same non-PII flags are
-        # mirrored into the legacy ``paystack_data`` so an older api/worker container, or a
-        # rolled-back release, still finds them. Only whitelisted keys ever get here.
-        self.paystack_data = dict(checked) if checked else None
         return checked
 
 

@@ -318,7 +318,6 @@ def test_initialize_usd_upgrade_applies_credit(pg_client, db_session, fw_sent):
     assert fw_sent[0]["amount"] == "32.50"
     (row,) = _rows(db_session, tenant)
     assert row.amount == 3250
-    assert row.paystack_data == row.billing_meta  # non-PII rollback mirror (old code reads it)
     assert row.billing_meta == {
         "upgrade_credit_minor": 750,
         "credit_period_start": (NOW - timedelta(days=15)).isoformat(),

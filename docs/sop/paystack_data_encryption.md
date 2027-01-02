@@ -94,9 +94,26 @@ $R python /app/scripts/migrate_paystack_data.py --verify
 - *`CARD_FINGERPRINT_KEY`:* set once, never change (see above); rotating it blinds same-card flags for earlier payments.
 - *PR 2 is the point of no return for the mirror:* it needs every api and worker container already on this release's image.
 
+## PR 2 (stacked on PR 1): drop the plaintext column
+
+**Do not merge before PR 1 is in prod on every container, `migrate_paystack_data.py --verify` has exited 0 there, and it has soaked** (suggested: at least one full billing cycle of webhooks with no plaintext written; re-run `--verify` right before merging).
+
+| Piece | Change |
+|---|---|
+| `alembic/versions/pay02_drop_paystack_data.py` | drops `payment_transactions.paystack_data`. **Guard:** refuses (RuntimeError, row count only, nothing dropped) if any row still holds a provider payload (a payload with any key outside the bookkeeping whitelist, or a non-object), so a skipped data move cannot lose data. Bookkeeping-only mirrors are not payloads and do not block it. Downgrade re-adds the column empty. |
+| Model and readers | `paystack_data` and the model's mirror write removed; `get_billing_meta`, the fraud check and `_not_out_of_order` read only the new columns (fallbacks and `legacy_billing_meta` removed). **Needs every api and worker container already on PR 1's image**: an older container would write and read the removed column and fail. After this, rollback to the previous release is no longer possible for pending credited/offer rows. |
+| `scripts/migrate_paystack_data.py` + its tests + Dockerfile `COPY` | removed (they need the column). The tool lives in PR 1's release. |
+| `scripts/backfill_encrypt_payments.py` | no longer copies `paystack_data` into `paystack_data_encrypted` (restore tooling; keeps re-saving `authorization_code`) |
+
+Tested: bounded 896-test run over billing, referral fraud, charge.success, the backfill regression and rotation tests; scratch Postgres 15: `upgrade head` refuses with 1 plaintext row (stays at `pay01`), succeeds after it is cleared, `downgrade -1` and `upgrade head` round trip, `alembic check` shows no `paystack_data` diff.
+
+**Restoring a pre-encryption or pre-PR-1 dump** onto this release: its rows may still hold plaintext payloads, so `upgrade head` stops at `pay02` with the guard error. Either run the migrate script from the PR 1 release against the restored DB first (preferred, keeps the stripped copy and fingerprints), or, if the payloads are not needed, `UPDATE payment_transactions SET paystack_data = NULL` before `upgrade head`.
+
+**Roll back PR 2:** revert the PR and `alembic downgrade pay01_billing_meta_card_fp` (column comes back empty); nothing in PR 1's data depends on it.
+
 ## Follow-ups
 
-- PR 2: drop `paystack_data`, the mirror and the fallbacks (stacked on this PR, do not merge until this has soaked in prod and every container runs this release).
+- Merge PR 2 after the soak (above).
 - `payment_transactions.customer_email` and `customer_code` are still plaintext columns (PII, used in lookups): needs its own change.
 - `logger.error(f"... {e}")` in `app/api/v1/endpoints/webhooks.py` and `webhook_handler_service.py` can log text taken from the payload: review and redact.
 - The `PaystackService.create_subscription` response shape should be captured live once and added to the downgrade test.
