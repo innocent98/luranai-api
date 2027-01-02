@@ -538,6 +538,46 @@ def test_the_ceiling_looks_back_one_day(db_session, outbox, monkeypatch):
     assert [m["to"] for m in outbox.sent] == ["a@example.com", "c@example.com"]
 
 
+def test_unknown_addresses_stop_at_their_own_ceiling_on_a_site(
+    pg_client, db_session, outbox, monkeypatch
+):
+    """Counted on mail actually sent, so no arrangement of requests passes it. Known buyers keep the
+    rest of the site's ceiling."""
+    assert buyer_signin.SITE_UNKNOWN_DAY == 200
+    tenant, site = new_shop(db_session)
+    _, other = new_shop(db_session)
+    for i in range(3):
+        ask(pg_client, site, f"s{i}@example.com")
+    ask(pg_client, other, "x@example.com")
+    member_asks(pg_client, db_session, tenant, site, "member@example.com")
+    # after asking, so that only the sender is held by it
+    monkeypatch.setattr(buyer_signin, "SITE_UNKNOWN_DAY", 2)
+
+    worker.send_due(db_session, now=later())
+
+    assert sent_to(db_session, site) == ["sent", "sent", "skipped", "sent"]
+    assert sent_to(db_session, other) == ["sent"]
+    assert link_rows(db_session, site)[2].email is None
+
+
+def test_unknown_addresses_stop_at_their_own_ceiling_over_all_sites(
+    pg_client, db_session, outbox, monkeypatch
+):
+    shops = [new_shop(db_session) for _ in range(2)]
+    for i in range(3):
+        ask(pg_client, shops[i % 2][1], f"s{i}@example.com")
+    member_asks(pg_client, db_session, *shops[0], "member@example.com")
+    monkeypatch.setattr(settings, "SITE_SIGN_IN_PLATFORM_DAILY", 2)
+
+    worker.send_due(db_session, now=later())
+
+    assert [m["to"] for m in outbox.sent] == [
+        "s0@example.com",
+        "s1@example.com",
+        "member@example.com",
+    ]
+
+
 def test_two_runs_at_once_cannot_pass_the_ceiling(pg_engine, monkeypatch):
     factory = sessionmaker(bind=pg_engine)
     db = factory()

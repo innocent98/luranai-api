@@ -404,8 +404,11 @@ class Settings(BaseSettings):
     # to switch sign-in on outside dev and test. Set once and NEVER change it: the hashes are how
     # accounts and orders are found.
     SITE_BUYER_EMAIL_PEPPER: str = ""
-    # Sign-in emails a day, over all sites, to addresses with no account or paid order on the site.
+    # For addresses with no account or paid order on the site, over all sites in 24 hours: the request
+    # count past which they get nothing, and the most such mails actually sent.
     SITE_SIGN_IN_PLATFORM_DAILY: int = 500
+    # Sign-in requests one visitor may make for ONE site in 24 hours; over it the answer is 429.
+    SITE_SIGN_IN_VISITOR_SITE_DAILY: int = 100
     # Sign-in requests one visitor (a client address, which a mobile network shares) may make in 24
     # hours, over all sites. Any address counts; over it the answer is 429.
     SITE_SIGN_IN_VISITOR_DAILY: int = 1000
