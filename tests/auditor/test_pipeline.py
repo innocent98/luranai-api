@@ -68,6 +68,25 @@ async def _fake_renderer(url):
     )
 
 
+@pytest.fixture(autouse=True)
+def _ex_com_resolves():
+    """The crawl guards resolve the host again at fetch time, so without this the run depends on DNS.
+
+    Only ``ex.com`` is stubbed (its pages are faked anyway); any other host still meets the real guard.
+    A test that patches the guard itself wins over this one.
+    """
+    from app.utils.network_security import resolve_and_validate_host as real
+
+    def fake(hostname, allowed_hostnames=None):
+        return "93.184.216.34" if hostname == "ex.com" else real(hostname, allowed_hostnames)
+
+    with (
+        patch("app.auditor.discovery.resolve_and_validate_host", fake),
+        patch("app.auditor.crawler.resolve_and_validate_host", fake),
+    ):
+        yield
+
+
 _PROF = {
     "summary": "fintech",
     "industry": "fintech",
