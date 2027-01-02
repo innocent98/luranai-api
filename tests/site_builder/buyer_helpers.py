@@ -53,10 +53,11 @@ def ask(client, site, email="ada@example.com", ip=None):
     )
 
 
-def link_rows(db, site) -> list[SiteLoginLink]:
+def link_rows(db, site, *, refused=False) -> list[SiteLoginLink]:
+    """The links to be mailed; with `refused`, the requests a limit turned away."""
     stmt = (
         select(SiteLoginLink)
-        .where(SiteLoginLink.site_id == site.id)
+        .where(SiteLoginLink.site_id == site.id, SiteLoginLink.refused.is_(refused))
         .order_by(SiteLoginLink.created_at, SiteLoginLink.id)
         .execution_options(populate_existing=True)
     )

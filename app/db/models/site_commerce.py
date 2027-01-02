@@ -404,6 +404,12 @@ class SiteLoginLink(Base):
     known: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=sa_false()
     )
+    # A limit turned the request away: nothing is sent and no address is kept. The row still counts
+    # toward the asking visitor's own limits (so 429 says nothing about the address), never toward
+    # the mailbox, site or platform caps.
+    refused: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=sa_false()
+    )
     # Set by the sender just before the email goes out.
     token_sha256: Mapped[str | None] = mapped_column(CHAR(64), nullable=True)
     status: Mapped[EmailStatus] = mapped_column(

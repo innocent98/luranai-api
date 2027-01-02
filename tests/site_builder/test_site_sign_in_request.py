@@ -47,7 +47,8 @@ def anyone() -> str:
 
 
 def count(db, **where) -> int:
-    stmt = select(func.count()).select_from(SiteLoginLink)
+    """Accepted requests: those that send a link."""
+    stmt = select(func.count()).select_from(SiteLoginLink).where(SiteLoginLink.refused.is_(False))
     for name, value in where.items():
         stmt = stmt.where(getattr(SiteLoginLink, name) == value)
     return db.execute(stmt).scalar_one()
@@ -341,13 +342,14 @@ def test_tagged_and_dotted_forms_share_one_mailbox_limit(db_session):
 
 def test_one_visitor_cannot_lock_a_buyer_out(db_session):
     _, site = new_shop(db_session)
-    for minutes, rows in ((0, 2), (16, 4), (32, 5), (48, 5)):  # 2 in 15 minutes, 5 a day
+    # 2 in 15 minutes and 5 a day, and a refused ask is one of the five
+    for minutes, rows in ((0, 2), (16, 4), (32, 4), (48, 4)):
         for _ in range(3):
             request(db_session, site, at=NOW + timedelta(minutes=minutes))
         assert count(db_session, site_id=site.id) == rows, minutes
     # the buyer, elsewhere, still gets a link
     request(db_session, site, visitor="b" * 64, at=NOW + timedelta(minutes=48))
-    assert count(db_session, site_id=site.id) == 6
+    assert count(db_session, site_id=site.id) == 5
 
 
 def test_one_visitor_cannot_use_up_a_mailbox_across_sites(db_session):
@@ -399,3 +401,56 @@ def test_a_full_platform_cap_is_logged_without_the_address(db_session, monkeypat
     (line,) = lines
     assert line.startswith("WARNING") and "platform" in line
     assert "private" not in line and "a" * 64 not in line
+
+
+def test_a_refused_request_keeps_no_address(db_session):
+    _, site = new_shop(db_session)
+    for _ in range(3):
+        request(db_session, site)
+    (row,) = link_rows(db_session, site, refused=True)
+    assert (row.email, row.token_sha256, row.status.value) == (None, None, "skipped")
+    assert row.ip_hash == "a" * 64
+    assert row.mailbox_hash == buyer_keys.mailbox_hash("ada@example.com")
+
+
+@pytest.mark.parametrize("cap", ["platform", "site"])
+def test_refused_requests_do_not_use_up_the_caps(db_session, monkeypatch, cap):
+    day = NOW + timedelta(days=500 if cap == "platform" else 600)
+    tenant, site = new_shop(db_session)
+    if cap == "platform":
+        monkeypatch.setattr(settings, "SITE_SIGN_IN_PLATFORM_DAILY", 4)
+    else:
+        fill(db_session, tenant, site, 196, at=day)
+    for _ in range(6):  # three accepted, three refused by the mailbox limit
+        request(db_session, site, visitor=anyone(), at=day)
+    assert len(link_rows(db_session, site, refused=True)) == 3
+    request(db_session, site, "one-more@example.com", visitor=anyone(), at=day)
+    assert "one-more@example.com" in {r.email for r in link_rows(db_session, site)}
+
+
+@pytest.mark.parametrize("cap", ["platform", "site"])
+@pytest.mark.parametrize(
+    ("hourly", "already"), [("on_one_site", 29), ("over_all_sites", 59)], ids=["site", "all"]
+)
+def test_the_429_point_does_not_say_who_has_an_account(
+    pg_client, db_session, monkeypatch, cap, hourly, already
+):
+    """A full cap for unknown addresses refuses quietly. The visitor's own count must still move, or
+    429 would start at a different place for an address with an account."""
+    if cap == "platform":
+        monkeypatch.setattr(settings, "SITE_SIGN_IN_PLATFORM_DAILY", 0)
+    answers = {}
+    for kind in ("known", "unknown"):
+        tenant, site = new_shop(db_session)
+        account(db_session, tenant, site, "member@example.com")
+        if cap == "site":
+            fill(db_session, tenant, site, 200)
+        email = "member@example.com" if kind == "known" else "stranger@example.com"
+        ip = "203.0.113.41" if kind == "known" else "203.0.113.42"
+        soon = datetime.now(UTC) + timedelta(minutes=90)  # `fill` puts rows 2 hours earlier
+        where = (tenant, site) if hourly == "on_one_site" else new_shop(db_session)
+        fill(db_session, *where, already, known=True, at=soon, by=collections.ip_hash(ip))
+        replies = [ask(pg_client, site, email, ip=ip) for _ in range(5)]
+        answers[kind] = [(r.status_code, r.json()) for r in replies]
+    assert answers["known"] == answers["unknown"]
+    assert [status for status, _ in answers["known"]] == [202, 429, 429, 429, 429]

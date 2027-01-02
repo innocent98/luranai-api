@@ -8,7 +8,9 @@
 * **Asking** (`request_link`) only queues a row. It never makes an account and always answers the same
   way, whether or not the address has one. The limits are counted in the database (the Redis limiters
   fail open), under advisory locks taken in one order: visitor, mailbox, site, platform. A request a
-  limit refuses leaves no row, so it counts toward nothing. One visitor's share of a mailbox is less
+  limit refuses quietly still leaves a row (`refused`, with no address): it counts toward that
+  visitor's own limits and no other, so the point where 429 starts is the same whether or not an
+  address has an account, even while a cap for unknown addresses is full. One visitor's share of a mailbox is less
   than the mailbox's whole, so nobody can lock a buyer out alone. The account or paid order of an
   address changes one thing only: the caps on unknown addresses, which exist to stop mail to strangers,
   do not hold it.
@@ -116,7 +118,8 @@ def request_link(
     db: Session, site: Site, email: str, visitor: str, *, now: datetime | None = None
 ) -> None:
     """Queue a sign-in email to `email` (already normalised) for the sender, or quietly do nothing when
-    a mailbox or cap limit is reached. Raises 429 only for the visitor's hourly limits. Commits."""
+    a mailbox or cap limit is reached. Raises 429 only for the visitor's hourly limits, which count
+    every request answered 202. Commits."""
     now = now or datetime.now(UTC)
     site_id, tenant_id = site.id, site.tenant_id
     email_hash = buyer_keys.email_hash(site_id, email)
@@ -136,7 +139,8 @@ def request_link(
     mine = SiteLoginLink.ip_hash == visitor
     here = SiteLoginLink.site_id == site_id
     box = SiteLoginLink.mailbox_hash == mailbox
-    unknown = SiteLoginLink.known.is_(False)
+    accepted = SiteLoginLink.refused.is_(False)
+    # a visitor's own limits count refused requests too; nobody else's do
     if asked(HOUR, mine, here) >= ADDRESS_PER_HOUR or asked(HOUR, mine) >= VISITOR_PER_HOUR:
         db.commit()  # lets the locks go
         seconds = int(HOUR.total_seconds())
@@ -147,20 +151,6 @@ def request_link(
             details={"retryAfterSeconds": seconds},
             headers={"Retry-After": str(seconds)},
         )
-    if any(
-        asked(window, *where) >= limit
-        for window, limit, where in (
-            (QUARTER, VISITOR_MAILBOX_SITE_QUARTER, (mine, box, here)),
-            (DAY, VISITOR_MAILBOX_SITE_DAY, (mine, box, here)),
-            (DAY, VISITOR_MAILBOX_DAY, (mine, box)),
-            (QUARTER, MAILBOX_SITE_QUARTER, (box, here)),
-            (DAY, MAILBOX_SITE_DAY, (box, here)),
-            (DAY, MAILBOX_DAY, (box,)),
-        )
-    ):
-        db.commit()
-        return
-
     known = db.execute(
         select(
             exists().where(SiteAccount.site_id == site_id, SiteAccount.email_hash == email_hash)
@@ -171,29 +161,41 @@ def request_link(
             )
         )
     ).scalar_one()
-    if not known:
-        if (
-            asked(DAY, mine, unknown) >= VISITOR_UNKNOWN_DAY
-            or asked(DAY, here, unknown) >= SITE_UNKNOWN_DAY
-        ):
-            db.commit()
-            return
-        lock(db, "site-sign-in:platform")  # last, and only on this path
-        if asked(DAY, unknown) >= settings.SITE_SIGN_IN_PLATFORM_DAILY:
-            db.commit()
-            logger.warning(
-                "site sign-in: the platform's daily cap for unknown addresses is reached"
-            )
-            return
+    refused = any(
+        asked(window, *where) >= limit
+        for window, limit, where in (
+            (QUARTER, VISITOR_MAILBOX_SITE_QUARTER, (mine, box, here)),
+            (DAY, VISITOR_MAILBOX_SITE_DAY, (mine, box, here)),
+            (DAY, VISITOR_MAILBOX_DAY, (mine, box)),
+            (QUARTER, MAILBOX_SITE_QUARTER, (accepted, box, here)),
+            (DAY, MAILBOX_SITE_DAY, (accepted, box, here)),
+            (DAY, MAILBOX_DAY, (accepted, box)),
+        )
+    )
+    if not refused and not known:
+        unknown = (accepted, SiteLoginLink.known.is_(False))
+        refused = (
+            asked(DAY, mine, *unknown) >= VISITOR_UNKNOWN_DAY
+            or asked(DAY, here, *unknown) >= SITE_UNKNOWN_DAY
+        )
+        if not refused:
+            lock(db, "site-sign-in:platform")  # last, and only on this path
+            refused = asked(DAY, *unknown) >= settings.SITE_SIGN_IN_PLATFORM_DAILY
+            if refused:
+                logger.warning(
+                    "site sign-in: the platform's daily cap for unknown addresses is reached"
+                )
     db.add(
         SiteLoginLink(
             tenant_id=tenant_id,
             site_id=site_id,
-            email=email,
+            email=None if refused else email,
             email_hash=email_hash,
             mailbox_hash=mailbox,
             ip_hash=visitor,
             known=known,
+            refused=refused,
+            status=EmailStatus.SKIPPED if refused else EmailStatus.QUEUED,
             created_at=now,
         )
     )

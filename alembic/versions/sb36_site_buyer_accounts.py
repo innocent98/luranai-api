@@ -98,6 +98,7 @@ def upgrade() -> None:
             sa.Column("mailbox_hash", sa.CHAR(64), nullable=False),
             sa.Column("ip_hash", sa.CHAR(64), nullable=False),
             sa.Column("known", sa.Boolean(), nullable=False, server_default=sa.false()),
+            sa.Column("refused", sa.Boolean(), nullable=False, server_default=sa.false()),
             sa.Column("token_sha256", sa.CHAR(64), nullable=True),
             sa.Column("status", sa.String(20), nullable=False, server_default="queued"),
             sa.Column("attempts", sa.Integer(), nullable=False, server_default="0"),
