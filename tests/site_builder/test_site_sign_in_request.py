@@ -493,3 +493,33 @@ def test_the_429_point_does_not_say_who_has_an_account(
         answers[kind] = [(r.status_code, r.json()) for r in replies]
     assert answers["known"] == answers["unknown"]
     assert [status for status, _ in answers["known"]] == [202, 429, 429, 429, 429]
+
+
+def test_a_visitor_has_a_daily_limit_on_every_request(db_session):
+    """Known buyers are not held by the caps on unknown addresses, so without this one client could use
+    up a site's or the platform's send ceiling with accounts it holds."""
+    assert type(settings).model_fields["SITE_SIGN_IN_VISITOR_DAILY"].default == 100
+    tenant, site = new_shop(db_session)
+    account(db_session, tenant, site, "member@example.com")
+    visitor, at = anyone(), NOW + timedelta(days=900)
+    # over all sites; two hours old, so no hourly limit
+    fill(db_session, *new_shop(db_session), 99, known=True, at=at, by=visitor)
+    request(db_session, site, "member@example.com", visitor=visitor, at=at)  # the 100th
+    assert len(link_rows(db_session, site)) == 1
+    later = at + timedelta(minutes=20)
+    request(db_session, site, "member@example.com", visitor=visitor, at=later)  # quietly: no 429
+    assert len(link_rows(db_session, site)) == 1
+    assert len(link_rows(db_session, site, refused=True)) == 1
+
+
+def test_the_daily_limit_holds_known_and_unknown_alike(db_session, monkeypatch):
+    monkeypatch.setattr(settings, "SITE_SIGN_IN_VISITOR_DAILY", 2)
+    tenant, site = new_shop(db_session)
+    account(db_session, tenant, site, "member@example.com")
+    for third in ("member@example.com", "c@example.com"):
+        visitor = anyone()
+        for i, email in enumerate(["a@example.com", "b@example.com", third]):
+            request(db_session, site, email, visitor=visitor, at=NOW + timedelta(minutes=16 * i))
+    mailed = [r.email for r in link_rows(db_session, site)]
+    assert sorted(mailed) == ["a@example.com"] * 2 + ["b@example.com"] * 2
+    assert len(link_rows(db_session, site, refused=True)) == 2

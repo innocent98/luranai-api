@@ -406,6 +406,8 @@ class Settings(BaseSettings):
     SITE_BUYER_EMAIL_PEPPER: str = ""
     # Sign-in emails a day, over all sites, to addresses with no account or paid order on the site.
     SITE_SIGN_IN_PLATFORM_DAILY: int = 500
+    # Sign-in requests one visitor may make in 24 hours, over all sites and for any address.
+    SITE_SIGN_IN_VISITOR_DAILY: int = 100
     # Sign-in mails actually sent in 24 hours, to known buyers too: the sender skips what is over.
     SITE_SIGN_IN_SITE_DAILY_SENDS: int = 500
     SITE_SIGN_IN_PLATFORM_DAILY_SENDS: int = 1500

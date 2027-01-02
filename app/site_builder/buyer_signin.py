@@ -13,6 +13,7 @@
   (visitor, site, platform) are COUNTED over every request, known or not, refused or not, and APPLIED
   to unknown addresses only. A known buyer is never held by them. One visitor adds at most
   `VISITOR_UNKNOWN_DAY` to the site and platform counts, so one client cannot fill either alone.
+* `SITE_SIGN_IN_VISITOR_DAILY` holds every address, so one client cannot use up a send ceiling.
 * The mailbox limits apply to every address alike and count accepted requests. One visitor's share of
   a mailbox is less than the mailbox's whole, so nobody can lock a buyer out alone.
 * The ceilings on mail actually sent, for known buyers too, are the sender's
@@ -183,6 +184,7 @@ def request_link(
             (QUARTER, VISITOR_MAILBOX_SITE_QUARTER, (mine, box, here)),
             (DAY, VISITOR_MAILBOX_SITE_DAY, (mine, box, here)),
             (DAY, VISITOR_MAILBOX_DAY, (mine, box)),
+            (DAY, settings.SITE_SIGN_IN_VISITOR_DAILY, (mine,)),  # any address, known or not
             (QUARTER, MAILBOX_SITE_QUARTER, (accepted, box, here)),
             (DAY, MAILBOX_SITE_DAY, (accepted, box, here)),
             (DAY, MAILBOX_DAY, (accepted, box)),
