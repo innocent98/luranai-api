@@ -406,6 +406,9 @@ class Settings(BaseSettings):
     SITE_BUYER_EMAIL_PEPPER: str = ""
     # Sign-in emails a day, over all sites, to addresses with no account or paid order on the site.
     SITE_SIGN_IN_PLATFORM_DAILY: int = 500
+    # Sign-in mails actually sent in 24 hours, to known buyers too: the sender skips what is over.
+    SITE_SIGN_IN_SITE_DAILY_SENDS: int = 500
+    SITE_SIGN_IN_PLATFORM_DAILY_SENDS: int = 1500
     # One visitor may use at most this percentage of a form's daily allowance, so a rival cannot use
     # the whole day up from a handful of addresses.
     SITE_FORM_VISITOR_SHARE_PERCENT: int = 10

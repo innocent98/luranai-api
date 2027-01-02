@@ -66,8 +66,9 @@ def account(db, tenant, site, email="ada@example.com") -> SiteAccount:
     return row
 
 
-def fill(db, tenant, site, n, *, known=False, at=NOW, by="f" * 64) -> None:
-    """`n` earlier requests on the site, each for another address."""
+def fill(db, tenant, site, n, *, known=False, at=NOW, by=None) -> None:
+    """`n` earlier requests on the site, each for another address; from one visitor with `by`, else
+    each from its own."""
     for i in range(n):
         db.add(
             SiteLoginLink(
@@ -75,7 +76,7 @@ def fill(db, tenant, site, n, *, known=False, at=NOW, by="f" * 64) -> None:
                 site_id=site.id,
                 email_hash=f"{uuid4().hex}{i:032d}",
                 mailbox_hash=f"{uuid4().hex}{i:032d}",
-                ip_hash=by,
+                ip_hash=by or anyone(),
                 known=known,
                 created_at=at - timedelta(hours=2),
             )
@@ -413,19 +414,57 @@ def test_a_refused_request_keeps_no_address(db_session):
     assert row.mailbox_hash == buyer_keys.mailbox_hash("ada@example.com")
 
 
-@pytest.mark.parametrize("cap", ["platform", "site"])
-def test_refused_requests_do_not_use_up_the_caps(db_session, monkeypatch, cap):
-    day = NOW + timedelta(days=500 if cap == "platform" else 600)
+def test_refused_requests_do_not_use_up_the_mailbox_limit(db_session):
+    _, site = new_shop(db_session)
+    for _ in range(6):  # three accepted, three refused by the mailbox's 15 minute limit
+        request(db_session, site, visitor=anyone())
+    for _ in range(8):
+        request(db_session, site, visitor=anyone(), at=NOW + timedelta(minutes=16))
+    # a refused one counted would have used the day's 10 sooner
+    assert count(db_session, site_id=site.id) == 6
+
+
+@pytest.mark.parametrize("cap", ["visitor", "site", "platform"])
+def test_cap_minus_one_then_victim_then_own_says_nothing(db_session, monkeypatch, cap):
+    """Known addresses are not held by the caps on unknown ones, but they are counted by them: filling
+    a cap to one short, asking for somebody, then asking for your own address must end the same way
+    whether or not that somebody has an account."""
+    own_gets_mail = {}
+    for i, victim in enumerate(("known", "unknown")):
+        day = NOW + timedelta(days=700 + 10 * i)  # a platform day of its own
+        tenant, site = new_shop(db_session)
+        account(db_session, tenant, site, "victim@example.com")
+        if victim == "unknown":
+            db_session.execute(delete(SiteAccount).where(SiteAccount.site_id == site.id))
+            db_session.commit()
+        attacker = anyone()
+        if cap == "visitor":  # two hours old: outside the hourly limits
+            fill(db_session, tenant, site, 49, at=day, by=attacker)
+        elif cap == "site":
+            fill(db_session, tenant, site, 199, at=day)
+        else:
+            monkeypatch.setattr(settings, "SITE_SIGN_IN_PLATFORM_DAILY", 5)
+            fill(db_session, tenant, site, 4, at=day)
+        request(db_session, site, "victim@example.com", visitor=attacker, at=day)
+        request(db_session, site, "attacker@example.com", visitor=attacker, at=day)
+        own_gets_mail[victim] = "attacker@example.com" in {
+            r.email for r in link_rows(db_session, site)
+        }
+    assert own_gets_mail == {"known": False, "unknown": False}
+
+
+@pytest.mark.parametrize("cap", ["site", "platform"])
+def test_one_visitor_counts_for_at_most_fifty_of_a_cap(db_session, monkeypatch, cap):
+    """Refused requests count, so without a ceiling one client could fill a cap alone."""
+    day = NOW + timedelta(days=800 if cap == "site" else 810)
     tenant, site = new_shop(db_session)
     if cap == "platform":
-        monkeypatch.setattr(settings, "SITE_SIGN_IN_PLATFORM_DAILY", 4)
+        monkeypatch.setattr(settings, "SITE_SIGN_IN_PLATFORM_DAILY", 60)
+        fill(db_session, tenant, site, 300, at=day, by="e" * 64)
     else:
-        fill(db_session, tenant, site, 196, at=day)
-    for _ in range(6):  # three accepted, three refused by the mailbox limit
-        request(db_session, site, visitor=anyone(), at=day)
-    assert len(link_rows(db_session, site, refused=True)) == 3
-    request(db_session, site, "one-more@example.com", visitor=anyone(), at=day)
-    assert "one-more@example.com" in {r.email for r in link_rows(db_session, site)}
+        fill(db_session, tenant, site, 300, at=day, by="e" * 64)
+    request(db_session, site, "newcomer@example.com", visitor=anyone(), at=day)
+    assert [r.email for r in link_rows(db_session, site) if r.email] == ["newcomer@example.com"]
 
 
 @pytest.mark.parametrize("cap", ["platform", "site"])

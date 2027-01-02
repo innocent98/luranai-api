@@ -7,6 +7,9 @@ its own queue.
   the mail server hears of it, so a link that arrives always works, and only its hash is ever stored.
 * One run at a time (a Redis lock with an expiry), so a slow mail server holds one of the worker's job
   slots, not several, and no new send starts after `RUN_BUDGET_S`.
+* Ceilings on mail actually sent in 24 hours, per site and for the platform
+  (`SITE_SIGN_IN_*_DAILY_SENDS`), known buyers included: counted and claimed under one advisory lock,
+  so two runs cannot pass them together. A row over a ceiling is `skipped`.
 * At most three tries; a row not sent within 10 minutes of the request is `skipped`. An address the
   mail server refuses for good is `failed` at once.
 * Rows never tried go first. A run stops after `MAX_FAILURES_IN_A_ROW` failures that are about the
@@ -30,9 +33,10 @@ from typing import Any
 from uuid import UUID
 
 from loguru import logger
-from sqlalchemy import and_, delete, or_, select, update
+from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.db.models.site import Site
 from app.db.models.site_commerce import EmailStatus, SiteLoginLink, SiteSession
 from app.db.session import SessionLocal
@@ -65,6 +69,32 @@ class _Claim:
 
 def _skip(row: SiteLoginLink) -> None:
     row.status, row.email, row.token_sha256 = EmailStatus.SKIPPED, None, None
+
+
+def _sends(db: Session, since: datetime, *where) -> int:
+    """Sign-in mails sent, or being sent, since `since`."""
+    return db.execute(
+        select(func.count())
+        .select_from(SiteLoginLink)
+        .where(
+            SiteLoginLink.status.in_((EmailStatus.SENDING, EmailStatus.SENT)),
+            SiteLoginLink.claimed_at > since,
+            SiteLoginLink.created_at > since - TOO_OLD,  # the index
+            *where,
+        )
+    ).scalar_one()
+
+
+def _over_ceiling(db: Session, row: SiteLoginLink, at: datetime) -> bool:
+    """Would sending `row` pass a ceiling? The lock is held until the claim commits."""
+    buyer_signin.lock(db, "site-sign-in:sends")
+    since = at - timedelta(days=1)
+    others = SiteLoginLink.id != row.id
+    return (
+        _sends(db, since, others, SiteLoginLink.site_id == row.site_id)
+        >= settings.SITE_SIGN_IN_SITE_DAILY_SENDS
+        or _sends(db, since, others) >= settings.SITE_SIGN_IN_PLATFORM_DAILY_SENDS
+    )
 
 
 def _claim(db: Session, at: datetime, seen: list[UUID]) -> _Claim | bool:
@@ -107,6 +137,9 @@ def _claim(db: Session, at: datetime, seen: list[UUID]) -> _Claim | bool:
         _skip(row)
     elif (host := checkout_host(db, site)) is None:
         _skip(row)
+    elif _over_ceiling(db, row, at):
+        _skip(row)
+        logger.warning("site sign-in: a daily send ceiling is reached; link {} skipped", row.id)
     else:
         token = secrets.token_urlsafe(32)
         row.token_sha256 = hashlib.sha256(token.encode()).hexdigest()

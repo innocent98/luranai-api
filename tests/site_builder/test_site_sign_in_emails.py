@@ -6,19 +6,25 @@ import hashlib
 import logging
 import re
 import smtplib
+import threading
+import time
 from datetime import UTC, datetime, timedelta
 
 import pytest
 from loguru import logger
+from sqlalchemy import delete
+from sqlalchemy.orm import sessionmaker
 
 from app.core.config import settings
 from app.db.models.site import SiteStatus
-from app.db.models.site_commerce import SiteSession
+from app.db.models.site_commerce import SiteAccount, SiteSession
+from app.db.models.tenant import Tenant
 from app.services import email_service
 from app.services.email_service import EmailService
-from app.site_builder import buyer_signin
+from app.site_builder import buyer_keys, buyer_signin
 from app.workers import site_sign_in_emails as worker
 from tests.site_builder.buyer_helpers import (  # noqa: F401  (fixtures)
+    ask,
     link_rows,
     new_shop,
     sign_in_on,
@@ -414,3 +420,132 @@ def test_a_non_ascii_domain_is_mailed_in_its_ascii_form(db_session, mail_server)
     worker.send_due(db_session, now=later())
     assert mail_server.sent == ["ada@xn--bcher-kva.example"]
     assert link_rows(db_session, site)[0].email == "ada@b\u00fccher.example"
+
+
+# --- the ceiling on mails actually sent: for everyone, known buyers included ---------------------------
+
+
+def member_asks(client, db, tenant, site, email):
+    db.add(
+        SiteAccount(
+            tenant_id=tenant.id,
+            site_id=site.id,
+            email=email,
+            email_hash=buyer_keys.email_hash(site.id, email),
+        )
+    )
+    db.commit()
+    r = ask(client, site, email)
+    assert (r.status_code, r.json()) == (202, {"ok": True})
+
+
+def sent_to(db, site) -> list[str]:
+    return [r.status.value for r in link_rows(db, site)]
+
+
+def test_a_known_buyer_stops_at_the_mailbox_limit(pg_client, db_session, outbox):
+    tenant, site = new_shop(db_session)
+    member_asks(pg_client, db_session, tenant, site, "member@example.com")
+    for _ in range(5):
+        r = ask(pg_client, site, "member@example.com")
+        assert (r.status_code, r.json()) == (202, {"ok": True})
+    worker.send_due(db_session, now=later())
+    assert len(outbox.sent) == 3
+
+
+def test_known_buyers_together_stop_at_the_sites_ceiling(
+    pg_client, db_session, outbox, monkeypatch
+):
+    monkeypatch.setattr(settings, "SITE_SIGN_IN_SITE_DAILY_SENDS", 3)
+    tenant, site = new_shop(db_session)
+    _, other = new_shop(db_session)
+    for i in range(5):  # the answer is the same whether or not it will be sent
+        member_asks(pg_client, db_session, tenant, site, f"m{i}@example.com")
+    ask(pg_client, other, "x@example.com")
+    lines: list[str] = []
+    sink = logger.add(lines.append, level="WARNING", format="{level} {message} {extra}")
+    try:
+        worker.send_due(db_session, now=later())
+    finally:
+        logger.remove(sink)
+    assert sent_to(db_session, site) == ["sent"] * 3 + ["skipped"] * 2
+    assert all(r.email is None for r in link_rows(db_session, site)[3:])
+    assert sent_to(db_session, other) == ["sent"]
+    assert len([line for line in lines if "ceiling" in line]) == 2
+    assert "@example.com" not in "".join(lines)
+    r = ask(pg_client, site, "m4@example.com")
+    assert (r.status_code, r.json()) == (202, {"ok": True})
+
+
+def test_known_buyers_together_stop_at_the_platform_ceiling(
+    pg_client, db_session, outbox, monkeypatch
+):
+    monkeypatch.setattr(settings, "SITE_SIGN_IN_PLATFORM_DAILY_SENDS", 3)
+    shops = [new_shop(db_session) for _ in range(2)]
+    for i in range(6):
+        member_asks(pg_client, db_session, *shops[i % 2], f"m{i}@example.com")
+    worker.send_due(db_session, now=later())
+    assert len(outbox.sent) == 3
+
+
+def test_the_ceiling_looks_back_one_day(db_session, outbox, monkeypatch):
+    monkeypatch.setattr(settings, "SITE_SIGN_IN_SITE_DAILY_SENDS", 1)
+    now = datetime.now(UTC)
+    _, site = new_shop(db_session)
+    for email, at in [("a@example.com", now), ("b@example.com", now + timedelta(hours=23))]:
+        buyer_signin.request_link(db_session, site, email, "a" * 64, now=at)
+        worker.send_due(db_session, now=at + timedelta(seconds=1))
+    late = now + timedelta(hours=25)
+    buyer_signin.request_link(db_session, site, "c@example.com", "a" * 64, now=late)
+    worker.send_due(db_session, now=late)
+    assert [m["to"] for m in outbox.sent] == ["a@example.com", "c@example.com"]
+
+
+def test_two_runs_at_once_cannot_pass_the_ceiling(pg_engine, monkeypatch):
+    factory = sessionmaker(bind=pg_engine)
+    db = factory()
+    tenant, site = new_shop(db)
+    tenant_id = tenant.id
+    sent: list = []
+    monkeypatch.setattr(EmailService, "_send_email", lambda self, *a, **kw: sent.append(1) or True)
+    monkeypatch.setattr(settings, "SITE_SIGN_IN_SITE_DAILY_SENDS", 1)
+    real = worker._sends
+
+    def slow_count(*a, **kw):
+        found = real(*a, **kw)
+        time.sleep(0.2)  # room for the other run to count the same
+        return found
+
+    monkeypatch.setattr(worker, "_sends", slow_count)
+    errors: list = []
+
+    def run() -> None:
+        session = factory()
+        try:
+            worker.send_due(session)
+        except BaseException as exc:  # noqa: BLE001 - reported to the test thread
+            errors.append(exc)
+        finally:
+            session.close()
+
+    try:
+        for i in range(2):
+            buyer_signin.request_link(db, site, f"p{i}@example.com", f"{i:064d}")
+        threads = [threading.Thread(target=run) for _ in range(2)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=60)
+        assert errors == [] and not any(t.is_alive() for t in threads)
+        assert len(sent) == 1
+    finally:
+        db.rollback()
+        db.execute(delete(Tenant).where(Tenant.id == tenant_id))  # cascades
+        db.commit()
+        db.close()
+
+
+def test_the_shipped_ceilings():
+    fields = type(settings).model_fields
+    assert fields["SITE_SIGN_IN_SITE_DAILY_SENDS"].default == 500
+    assert fields["SITE_SIGN_IN_PLATFORM_DAILY_SENDS"].default == 1500

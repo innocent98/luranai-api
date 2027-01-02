@@ -7,13 +7,16 @@
   an order shows no buyer field. Orders appear only once the address is proven.
 * **Asking** (`request_link`) only queues a row. It never makes an account and always answers the same
   way, whether or not the address has one. The limits are counted in the database (the Redis limiters
-  fail open), under advisory locks taken in one order: visitor, mailbox, site, platform. A request a
-  limit refuses quietly still leaves a row (`refused`, with no address): it counts toward that
-  visitor's own limits and no other, so the point where 429 starts is the same whether or not an
-  address has an account, even while a cap for unknown addresses is full. One visitor's share of a mailbox is less
-  than the mailbox's whole, so nobody can lock a buyer out alone. The account or paid order of an
-  address changes one thing only: the caps on unknown addresses, which exist to stop mail to strangers,
-  do not hold it.
+  fail open), under advisory locks taken in one order: visitor, mailbox, site, platform.
+* **Nothing a caller can see may depend on whether an address has an account.** So a request a limit
+  refuses quietly still leaves a row (`refused`, with no address), and the caps on unknown addresses
+  (visitor, site, platform) are COUNTED over every request, known or not, refused or not, and APPLIED
+  to unknown addresses only. A known buyer is never held by them. One visitor adds at most
+  `VISITOR_UNKNOWN_DAY` to the site and platform counts, so one client cannot fill either alone.
+* The mailbox limits apply to every address alike and count accepted requests. One visitor's share of
+  a mailbox is less than the mailbox's whole, so nobody can lock a buyer out alone.
+* The ceilings on mail actually sent, for known buyers too, are the sender's
+  (`workers.site_sign_in_emails`), so that a request's answer never shows them.
 * Sign-in exists only for a **shop** (`sign_in_open`), so a throwaway site cannot make Luran mail
   strangers.
 * Every transaction here that writes first locks its site row `FOR KEY SHARE` (`lock_site`): the sign-in
@@ -56,14 +59,16 @@ from app.site_builder.public_errors import PublicApiError, site_not_found
 # A "visitor" is a client address (an IPv6 /64); mobile networks share them.
 ADDRESS_PER_HOUR = 30  # one visitor on one site
 VISITOR_PER_HOUR = 60  # one visitor over all sites
-VISITOR_UNKNOWN_DAY = 50  # one visitor, addresses with no account or paid order, over all sites
+# For unknown addresses (no account, no paid order); every request counts toward it. Also the most
+# one visitor adds to the site's and the platform's counts.
+VISITOR_UNKNOWN_DAY = 50
 VISITOR_MAILBOX_SITE_QUARTER = 2
 VISITOR_MAILBOX_SITE_DAY = 5
 VISITOR_MAILBOX_DAY = 10  # over all sites: half of what the mailbox takes
 MAILBOX_SITE_QUARTER = 3
 MAILBOX_SITE_DAY = 10
 MAILBOX_DAY = 20  # over all sites
-SITE_UNKNOWN_DAY = 200
+SITE_UNKNOWN_DAY = 200  # requests on a site in a day after which unknown addresses get nothing
 HOUR, QUARTER, DAY = timedelta(hours=1), timedelta(minutes=15), timedelta(days=1)
 
 TOKEN = re.compile(r"[A-Za-z0-9_-]{43}")  # `secrets.token_urlsafe(32)`: link and session tokens
@@ -136,6 +141,17 @@ def request_link(
             .where(*where, SiteLoginLink.created_at > now - window)
         ).scalar_one()
 
+    def everyone(window: timedelta, *where) -> int:
+        """Requests, each visitor counting for at most VISITOR_UNKNOWN_DAY of them."""
+        each = (
+            select(func.least(func.count(), VISITOR_UNKNOWN_DAY).label("n"))
+            .select_from(SiteLoginLink)
+            .where(*where, SiteLoginLink.created_at > now - window)
+            .group_by(SiteLoginLink.ip_hash)
+            .subquery()
+        )
+        return db.execute(select(func.coalesce(func.sum(each.c.n), 0))).scalar_one()
+
     mine = SiteLoginLink.ip_hash == visitor
     here = SiteLoginLink.site_id == site_id
     box = SiteLoginLink.mailbox_hash == mailbox
@@ -172,19 +188,17 @@ def request_link(
             (DAY, MAILBOX_DAY, (accepted, box)),
         )
     )
-    if not refused and not known:
-        unknown = (accepted, SiteLoginLink.known.is_(False))
-        refused = (
-            asked(DAY, mine, *unknown) >= VISITOR_UNKNOWN_DAY
-            or asked(DAY, here, *unknown) >= SITE_UNKNOWN_DAY
-        )
-        if not refused:
-            lock(db, "site-sign-in:platform")  # last, and only on this path
-            refused = asked(DAY, *unknown) >= settings.SITE_SIGN_IN_PLATFORM_DAILY
-            if refused:
-                logger.warning(
-                    "site sign-in: the platform's daily cap for unknown addresses is reached"
-                )
+    lock(db, "site-sign-in:platform")  # last
+    # Counted for every address, so that both kinds do the same work and fill the same caps.
+    visitor_full = asked(DAY, mine) >= VISITOR_UNKNOWN_DAY
+    site_full = everyone(DAY, here) >= SITE_UNKNOWN_DAY
+    platform_full = everyone(DAY) >= settings.SITE_SIGN_IN_PLATFORM_DAILY
+    if not refused and not known and (visitor_full or site_full or platform_full):
+        refused = True
+        if platform_full:
+            logger.warning(
+                "site sign-in: the platform's daily cap for unknown addresses is reached"
+            )
     db.add(
         SiteLoginLink(
             tenant_id=tenant_id,
