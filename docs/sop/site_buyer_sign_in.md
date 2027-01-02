@@ -134,6 +134,10 @@ the signals to raise `SITE_SIGN_IN_PLATFORM_DAILY`.
   ceiling, so the last mail goes the same way for a known or an unknown victim. What is left: an unknown address can
   be refused by a request cap that a known one passes, so someone who holds a request cap and a send ceiling at their
   edges at the same moment, from several client addresses, could still learn it about one address.
+* Because known buyers' sends count towards the strangers' ceilings, someone holding many accounts can stop
+  first-time sign-ins on a shop, or on the platform, for a day. The upper 500 / 1500 ceilings skip rows without
+  counting them, so the same knowledge can be had there with more effort. The limit arithmetic is closed at this
+  point: change it again only for a new kind of harm, not a new arrangement of these.
 * One client address can use at most 100 of the platform's 500 for unknown addresses; five or more together can
   stop first-time sign-ins everywhere for a day. Two can do it to one shop's 200.
 * The sender counts every send towards the unknown-address ceilings, so a busy shop or platform (200 / 500 mails in a
