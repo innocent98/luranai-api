@@ -341,6 +341,14 @@
                       "variants"
                     ],
                     "additionalProperties": false
+                  },
+                  "images": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 1000
+                    }
                   }
                 },
                 "required": [

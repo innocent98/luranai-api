@@ -69,6 +69,10 @@ overwrites the count, so the dashboard should send only stock the owner changed.
 The renderer sends `X-Renderer-Features: options`; only by-host and the version preview serve `bound`, and
 both read it (`Vary` includes it). So the API and the renderer can deploy in either order.
 
+Shop slice F added a second feature to the same header (comma separated): `gallery` adds `images` (every
+photo, cover first, at most 20) to each item; without it nothing changes (`app/site_builder/bound.py`
+`_galleries`, `tests/site_builder/test_site_options.py`).
+
 | | With the header | Without |
 |---|---|---|
 | Item with options | `price` (lowest), `priceFrom: true`, `options` | `price: null` (no cart button) |

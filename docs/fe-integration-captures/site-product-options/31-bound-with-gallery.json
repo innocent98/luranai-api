@@ -1,0 +1,85 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public/sites/by-host?host=mama-tolu.sites.test",
+    "headers": {
+      "X-Renderer-Key": "<renderer key>",
+      "X-Renderer-Features": "options, gallery"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "bound": {
+        "offerings": [
+          {
+            "id": "<item id>",
+            "name": "Adire shirt",
+            "description": "Hand dyed adire",
+            "price": {
+              "amount": 8500,
+              "currency": "NGN"
+            },
+            "imageUrl": "https://res.cloudinary.com/example/image/upload/v1/luran/offerings/shirt-red.jpg",
+            "category": null,
+            "available": true,
+            "updatedAt": "2027-01-02T12:00:59Z",
+            "priceFrom": true,
+            "options": {
+              "names": [
+                "Size",
+                "Colour"
+              ],
+              "variants": [
+                {
+                  "id": "<L variant id>",
+                  "values": [
+                    "L",
+                    "Red"
+                  ],
+                  "price": {
+                    "amount": 9500,
+                    "currency": "NGN"
+                  },
+                  "available": true,
+                  "imageUrl": "https://res.cloudinary.com/example/image/upload/v1/luran/offerings/shirt-red.jpg"
+                },
+                {
+                  "id": "<M variant id>",
+                  "values": [
+                    "M",
+                    "Red"
+                  ],
+                  "price": {
+                    "amount": 9000,
+                    "currency": "NGN"
+                  },
+                  "available": true,
+                  "imageUrl": null
+                },
+                {
+                  "id": "<S variant id>",
+                  "values": [
+                    "S",
+                    "Red"
+                  ],
+                  "price": {
+                    "amount": 8500,
+                    "currency": "NGN"
+                  },
+                  "available": false,
+                  "imageUrl": null
+                }
+              ]
+            },
+            "images": [
+              "https://res.cloudinary.com/example/image/upload/v1/luran/offerings/shirt-red.jpg",
+              "https://res.cloudinary.com/example/image/upload/v1/luran/offerings/shirt-back.jpg"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "note": "The second photo is an inserted row. Only `bound.offerings` of the answer is kept."
+}

@@ -116,10 +116,12 @@ _JSON_HEADERS = {"Vary": "X-Renderer-Key"}
 _BOUND_HEADERS = {"Vary": "X-Renderer-Key, X-Renderer-Features"}
 
 
-def _reads_options(x_renderer_features: str | None = Header(default=None)) -> bool:
-    """`X-Renderer-Features: options`: the renderer understands item options. One deployed before
-    them sends nothing and gets the shape it knows."""
-    return "options" in {f.strip() for f in (x_renderer_features or "").split(",")}
+def _renderer_reads(x_renderer_features: str | None = Header(default=None)) -> dict[str, bool]:
+    """`X-Renderer-Features: options, gallery`: what the renderer understands beyond the first
+    contract (item options; every photo of an item), as `public.build` takes it. A renderer deployed
+    before a feature does not name it and gets the shape it knows."""
+    features = {f.strip() for f in (x_renderer_features or "").split(",")}
+    return {"with_options": "options" in features, "with_gallery": "gallery" in features}
 
 
 @router.get("/by-host")
@@ -127,7 +129,7 @@ def by_host(
     request: Request,
     host: str | None = Query(default=None, max_length=300),
     db: Session = Depends(get_db),
-    with_options: bool = Depends(_reads_options),
+    reads: dict[str, bool] = Depends(_renderer_reads),
 ):
     """Resolve a host to the site it serves and what to show (state, spec, bound data)."""
     clean = normalise_host(host)
@@ -137,7 +139,7 @@ def by_host(
     if site is None:
         raise site_not_found()
     try:
-        payload = public.build(db, site, clean, with_options=with_options)
+        payload = public.build(db, site, clean, **reads)
     except ValueError as exc:  # a stored spec that no longer validates: an incident, not a 500 page
         raise PublicApiError(500, "internal_error", "Something went wrong on our side.") from exc
     etag = payload["etag"]
@@ -198,7 +200,7 @@ def site_version(
     site_id: str,
     version_id: str,
     db: Session = Depends(get_db),
-    with_options: bool = Depends(_reads_options),
+    reads: dict[str, bool] = Depends(_renderer_reads),
 ):
     """One version of a site for the editor's preview iframe (state `draft`). The renderer calls
     this only after verifying a signed preview token for exactly this site and version."""
@@ -218,7 +220,7 @@ def site_version(
 
     host = subdomain_host(site.slug) or f"{site.slug}.invalid"
     try:
-        payload = public.build(db, site, host, version=version, with_options=with_options)
+        payload = public.build(db, site, host, version=version, **reads)
     except ValueError as exc:
         raise PublicApiError(500, "internal_error", "Something went wrong on our side.") from exc
     return JSONResponse(payload, headers={"Cache-Control": "no-store", **_BOUND_HEADERS})

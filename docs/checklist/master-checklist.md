@@ -1118,6 +1118,12 @@ SOP: `docs/sop/site_buyer_sign_in.md`. FE guide: `docs/fe-integration-guide-site
 - [ ] E4 chat, WhatsApp and price guard know the combinations (separate API PR with the real-model check)
 - [ ] PR, CI, review, deploy API and workers together
 
+## Site Builder, shop slice F: product pages and search — BUILT 2027-01-02, not merged, not deployed
+
+- [x] API: `X-Renderer-Features: gallery` adds `images` (every photo, cover first) to public catalogue items (`feature/site-shop-pages`; SOP `docs/sop/site_product_options.md`, FE guide and capture 31)
+- [x] Renderer: `/_luran/shop` and item pages (`luran-sites` `feature/site-shop-pages`, SOP `docs/sop/site_shop_pages.md` there)
+- [ ] PR, CI, review, deploy; check on staging
+
 ## Site Builder, custom domains (Release 1 backend) — MERGED 2026-12-19 (#300), migration `sb25` applied on staging; edge TLS NOT built
 Docs: SOP `docs/sop/site_builder_custom_domains.md`; TLS decision `docs/sop/site-custom-domains-tls.md` (recommends Caddy on-demand TLS behind the nginx edge for R1, Cloudflare for SaaS later); FE guide `docs/fe-integration-guide-site-domains.md` (59 live captures against a fake DNS zone and fake TLS probe). Migration `sb25_site_custom_domains`. Ships dark with the builder. No renderer change needed.
 - [x] Owner API: add, list, get, re-check, make primary, remove (`/sites/{id}/domains...`), Professional-and-up gate, cap 10, hourly limits, 10 s cooldown

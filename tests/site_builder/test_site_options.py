@@ -9,6 +9,7 @@ from sqlalchemy import event
 from app.db.models.offering import (
     Offering,
     OfferingAvailability,
+    OfferingImage,
     OfferingPriceMode,
     OfferingStatus,
     OfferingVariant,
@@ -495,3 +496,51 @@ def test_the_account_purge_deletes_the_combinations(db_session, shop, monkeypatc
     )
     AccountPurgeService(db_session).purge_tenant(shop.tenant.id)
     assert db_session.query(OfferingVariant).filter_by(tenant_id=shop.tenant.id).count() == 0
+
+
+# --- every photo of an item ------------------------------------------------------------------------------
+
+BACK = "https://picsum.photos/seed/shirt-back/600"
+
+
+def add_photo(db, shop, offering, url, position):
+    db.add(
+        OfferingImage(
+            offering_id=offering.id,
+            tenant_id=shop.tenant.id,
+            url=url,
+            cloudinary_public_id=f"photo-{position}",
+            position=position,
+        )
+    )
+    db.commit()
+
+
+def test_a_renderer_that_reads_the_gallery_gets_every_photo_cover_first(
+    pg_client, db_session, shop
+):
+    add_photo(db_session, shop, shop.shirt, BACK, 1)
+    make_offering(db_session, shop.tenant, name="Jam", price=700)
+    host = host_of(shop.site)
+    asked = by_host(pg_client, host, **{"X-Renderer-Features": "options, gallery"})
+    item = shirt_of(asked)
+    assert item["images"] == [PHOTO, BACK] and item["imageUrl"] == PHOTO
+    assert item["options"]["names"] == ["Size", "Colour"], "both features at once"
+    jam = next(o for o in asked.json()["bound"]["offerings"] if o["name"] == "Jam")
+    assert jam["images"] == []
+    assert "X-Renderer-Features" in asked.headers["vary"]
+    # a renderer that does not ask gets the body it got before
+    for features in ({}, {"X-Renderer-Features": "options"}):
+        plain = by_host(pg_client, host, **features)
+        assert "images" not in shirt_of(plain)
+        assert plain.headers["etag"] != asked.headers["etag"]
+    only = shirt_of(by_host(pg_client, host, **{"X-Renderer-Features": "gallery"}))
+    assert only["images"] == [PHOTO, BACK] and only["price"] is None and "options" not in only
+
+
+def test_the_preview_route_sends_the_gallery_too(pg_client, db_session, shop):
+    site = db_session.get(Site, shop.site["id"])
+    url = f"/api/v1/public/sites/{site.id}/versions/{site.published_version_id}"
+    assert "images" not in shirt_of(pg_client.get(url, headers=renderer()))
+    asked = pg_client.get(url, headers=renderer(**{"X-Renderer-Features": "gallery"}))
+    assert shirt_of(asked)["images"] == [PHOTO]

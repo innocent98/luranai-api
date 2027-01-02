@@ -519,6 +519,23 @@ Without it [13], an item with options has no price, so there must be no cart but
 }
 ```
 
+### Every photo of an item: `X-Renderer-Features: options, gallery`
+
+The header lists features, comma separated. With `gallery`, each item of `bound.offerings` also has
+`images`: every photo, the cover first (the same address as `imageUrl`), at most 20, `[]` for an item
+with none. Without it the key is **absent** and the body is otherwise as above. It works with or without
+`options`. Both keys of an item with two photos, from capture [31] (the rest of the item is as in [12]):
+
+```json
+{
+  "imageUrl": "https://res.cloudinary.com/example/image/upload/v1/luran/offerings/shirt-red.jpg",
+  "images": [
+    "https://res.cloudinary.com/example/image/upload/v1/luran/offerings/shirt-red.jpg",
+    "https://res.cloudinary.com/example/image/upload/v1/luran/offerings/shirt-back.jpg"
+  ]
+}
+```
+
 * `available: false` on a combination: show "Sold out". On the item: every combination is sold out, or the
   owner marked the item out of stock.
 * `imageUrl` is `null` when the combination has no photo of its own: keep the item's photo.
@@ -614,6 +631,7 @@ accepted and marked for the owner; the buyer sees a normal paid order.
 | Save, edit, remove options; `id` matching, `stock_required`, wrong ids; validation, limits, roles; PATCH refusal; import notes | captured, and tests |
 | Values differing only in case; rows trading values; a removed option flagging a paid order | tests only |
 | Public data with and without the header | captured, and tests (schema validated) |
+| `images` with `gallery`, on by-host and the version preview | by-host captured; both routes tested |
 | Quote, checkout, every refusal above | captured, and tests |
 | Stock down on payment, oversold flag, order view, CSV, email text | captured with a mock Paystack, and tests |
 | Deleting a photo clears the combination's `image_id`; idempotent retry with the same combination | tests only |
