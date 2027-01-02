@@ -75,11 +75,18 @@ def _price(offering: Offering, currency: str) -> dict[str, Any] | None:
 
 
 def _option_texts(offering: Offering, variants: list[OfferingVariant] | None) -> dict[str, str]:
-    """The option texts as a visitor reads them: the names, each combination's values, and each label
-    ("<name> (L, Red)"). Each is checked whole, so words that only clash once joined are seen."""
-    texts = {"option_names": ", ".join(offering.option_names or [])}
-    for i, variant in enumerate(variants or []):
-        values = values_of(offering, variant)
+    """The option texts as a visitor reads them, each checked whole so that words which only clash
+    once joined are seen: each option's name over its list of values, the name beside every value,
+    and each combination's values and label ("<name> (L, Red)")."""
+    names = list(offering.option_names or [])
+    texts = {"option_names": ", ".join(names)}
+    rows = [values_of(offering, variant) for variant in variants or []]
+    for n, name in enumerate(names):
+        listed = list(dict.fromkeys(row[n] for row in rows if n < len(row) and row[n]))
+        texts[f"choices_{n}"] = f"{name}: {', '.join(listed)}"
+        for j, value in enumerate(listed):
+            texts[f"choice_{n}_{j}"] = f"{name}: {value}"
+    for i, values in enumerate(rows):
         texts[f"values_{i}"] = ", ".join(values)
         texts[f"label_{i}"] = variant_label(offering.name, values)
     return texts

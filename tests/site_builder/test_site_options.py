@@ -197,6 +197,24 @@ def test_a_label_that_only_poses_as_a_brand_once_joined_is_withheld(
     refused(pg_client, db_session, shop, paystack, body(line(shop.large)), "unknown_offering")
 
 
+@pytest.mark.parametrize("case", ["name_then_value", "value_then_next_value"])
+def test_a_selector_that_reads_as_a_brand_withholds_the_item(
+    pg_client, db_session, shop, paystack, case
+):
+    item = db_session.get(Offering, shop.shirt.id)
+    if case == "name_then_value":
+        item.option_names = ["Paystack", item.option_names[1]]
+        db_session.get(OfferingVariant, shop.medium).value1 = "Refund Desk"
+    else:
+        # the first two rows, so the two words sit next to each other in the list
+        db_session.get(OfferingVariant, shop.large).value1 = "Paystack"
+        db_session.get(OfferingVariant, shop.small).value1 = "Refund Desk"
+    db_session.commit()
+    names = [o["name"] for o in by_host(pg_client, host_of(shop.site)).json()["bound"]["offerings"]]
+    assert "Shirt" not in names
+    refused(pg_client, db_session, shop, paystack, body(line(shop.large)), "unknown_offering")
+
+
 # --- buying one combination -----------------------------------------------------------------------------
 
 
