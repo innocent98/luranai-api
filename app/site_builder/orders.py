@@ -6,6 +6,11 @@ Money rules (the Opus review starts here):
   and which discount code; every amount comes from the catalogue (whole currency units times 100) and the
   shop's own settings (`shop.py`), in integer minor units, no float anywhere. The charge is
   items - discount + delivery. Anything else a browser sends (prices, totals, amounts) is never read.
+* A line's `offering_id` is a buyable id: an item without options, or ONE combination of an item with
+  them (the order line then keeps the item as `offering_id` and the combination as `variant_id`). An
+  item with options is never sold by its own id, whose price is only the lowest.
+* Stock of combinations is checked at checkout and taken only in the move to `paid`
+  (`option_stock.take`), after the order row and before the discount code row.
 * A discount code's use is held by an order that could still be paid and counted once, when
   `verify_order` moves the order to paid. **The order row is always locked before the code row.**
 * **"Paid" is only ever set by `verify_order`**, which asks Paystack with the tenant's secret key and
@@ -44,6 +49,7 @@ from app.db.models.offering import (
     OfferingAvailability,
     OfferingPriceMode,
     OfferingStatus,
+    OfferingVariant,
     TenantOfferingsSettings,
 )
 from app.db.models.site import Site
@@ -58,7 +64,8 @@ from app.db.models.site_commerce import (
     SitePaymentSettings,
 )
 from app.services.enhanced_audit_service import EnhancedAuditService
-from app.site_builder import buyer_keys, order_emails, payments, shop
+from app.services.offering_service import load_variants, values_of, variant_label
+from app.site_builder import buyer_keys, option_stock, order_emails, payments, shop
 from app.site_builder.bound import _poses_as_brand
 from app.site_builder.collections import (
     _CONTROL,
@@ -134,6 +141,18 @@ def offering_unavailable_message(name: str) -> str:
 
 def not_purchasable_message(name: str) -> str:
     return f"{name[:60]} cannot be paid for online (it has no fixed price). Please contact the shop to order it."
+
+
+def choose_option_message(name: str) -> str:
+    return (
+        f"{name[:60]} comes in more than one option. Remove it from your cart, choose one in the "
+        "shop, and try again."
+    )
+
+
+def out_of_stock_message(line_name: str) -> str:
+    """Names the line, never how many are left. The renderer reads the name out of this sentence."""
+    return f"{line_name} does not have enough in stock."
 
 
 def _invalid(code: str, message: str, status: int = 422) -> PublicApiError:
@@ -255,53 +274,87 @@ def price_cart(
 ) -> tuple[list[dict[str, Any]], str, int]:
     """Price `lines` from the catalogue: `(items, currency, amount_minor)`. Raises PublicApiError.
 
-    Another tenant's offering, a missing, archived or hidden one all answer `unknown_offering` (the
-    same body), so the response says nothing about what exists elsewhere."""
+    An id is a combination of an item's options or an item without options. Another tenant's, a
+    missing, removed, archived or hidden one all answer `unknown_offering` (the same body), so the
+    response says nothing about what exists elsewhere."""
     settings_row = db.execute(
         select(TenantOfferingsSettings).where(TenantOfferingsSettings.tenant_id == tenant_id)
     ).scalar_one_or_none()
     catalogue_hidden = settings_row is not None and not settings_row.enabled
+    ids = [oid for oid, _, _ in lines]
+    # One statement, so a combination and its item are read as they were at the same moment.
+    variants = {
+        variant.id: (variant, item)
+        for variant, item in db.execute(
+            select(OfferingVariant, Offering)
+            .join(Offering, Offering.id == OfferingVariant.offering_id)
+            .where(
+                OfferingVariant.tenant_id == tenant_id,
+                Offering.tenant_id == tenant_id,
+                OfferingVariant.id.in_(ids),
+            )
+        )
+    }
     found = {
         o.id: o
         for o in db.execute(
             select(Offering).where(
-                Offering.tenant_id == tenant_id, Offering.id.in_([oid for oid, _, _ in lines])
+                Offering.tenant_id == tenant_id,
+                Offering.id.in_([i for i in ids if i not in variants]),
             )
         ).scalars()
     }
+    # every combination of the items involved: their texts are part of the brand check
+    siblings = load_variants(
+        db,
+        tenant_id,
+        [item.id for _, item in variants.values()]
+        + [item.id for item in found.values() if item.option_names is not None],
+    )
     default = catalogue_currency(db, tenant_id)
     items: list[dict[str, Any]] = []
     currencies: set[str] = set()
     total = 0
     for oid, qty, sent_currency in lines:
-        offering = found.get(oid)
+        variant, offering = variants.get(oid, (None, found.get(oid)))
         if (
             catalogue_hidden
             or offering is None
             or offering.status != OfferingStatus.ACTIVE
             or offering.archived_at is not None
-            or _poses_as_brand(offering, tenant_id)
+            or (variant is not None and offering.option_names is None)
+            or _poses_as_brand(offering, tenant_id, siblings.get(offering.id))
         ):
             raise _invalid("unknown_offering", CHECKOUT_MESSAGES["unknown_offering"])
         if offering.availability not in _BUYABLE:
             raise _invalid("offering_unavailable", offering_unavailable_message(offering.name))
-        if (
-            offering.price_mode != OfferingPriceMode.FIXED
-            or offering.price is None
-            or offering.price <= 0
-        ):
-            raise _invalid("not_purchasable", not_purchasable_message(offering.name))
+        if variant is None:
+            if offering.option_names is not None:
+                raise _invalid("not_purchasable", choose_option_message(offering.name))
+            if (
+                offering.price_mode != OfferingPriceMode.FIXED
+                or offering.price is None
+                or offering.price <= 0
+            ):
+                raise _invalid("not_purchasable", not_purchasable_message(offering.name))
+            name, price = offering.name[:160], offering.price
+        else:
+            name = variant_label(offering.name, values_of(offering, variant))
+            price = variant.price
+            if variant.stock is not None and qty > variant.stock:
+                raise _invalid("out_of_stock", out_of_stock_message(name))
         currency = offering_currency(db, offering, default).upper()
         currencies.add(currency)
         if sent_currency is not None and sent_currency != currency:
             raise _invalid("mixed_currency", CHECKOUT_MESSAGES["mixed_currency"])
-        unit = int(offering.price) * MINOR_PER_MAJOR
+        unit = int(price) * MINOR_PER_MAJOR
         line_total = unit * qty
         total += line_total
         items.append(
             {
                 "offering_id": str(offering.id),
-                "name": offering.name[:160],
+                **({"variant_id": str(variant.id)} if variant is not None else {}),
+                "name": name,
                 "qty": qty,
                 "unit_amount_minor": unit,
                 "line_amount_minor": line_total,
@@ -395,7 +448,8 @@ def _replay(
     if earlier is None:
         return None
     sent = {str(offering_id): qty for offering_id, qty, _ in lines}
-    kept = {str(i.get("offering_id")): i.get("qty") for i in earlier.items}
+    # what was sent for a line is its combination where it has one
+    kept = {str(i.get("variant_id") or i.get("offering_id")): i.get("qty") for i in earlier.items}
     if earlier.delivery_id is not None:
         same_delivery = delivery == earlier.delivery_id
     else:  # the shop had no choices to make then, so what was sent was ignored
@@ -826,6 +880,7 @@ def verify_order(db: Session, order: SiteOrder, *, now: datetime | None = None) 
             else:
                 # Every column of the order in one update: a second update of the row in this
                 # transaction would re-check its foreign key to `sites` and wait on a site delete.
+                locked.oversold = option_stock.take(db, locked.tenant_id, locked.items)
                 locked.status, locked.status_note = OrderStatus.PAID, None
                 locked.stage, locked.stage_updated_at = OrderStage.RECEIVED, now
                 if locked.paid_at is None:
@@ -837,6 +892,8 @@ def verify_order(db: Session, order: SiteOrder, *, now: datetime | None = None) 
                     shop.count_use(db, locked.discount_code_id)
                 if charged != locked.amount_minor:
                     details = {"charged_amount_minor": charged}  # the customer also paid a fee
+                if locked.oversold:
+                    details = {**details, "oversold": True}
         elif result["status"] in ("failed", "reversed") and locked.status == OrderStatus.PENDING:
             locked.status, locked.status_note = OrderStatus.FAILED, result["status"]
     db.commit()
@@ -1094,6 +1151,7 @@ def order_dict(order: SiteOrder) -> dict[str, Any]:
         "delivery_fee_minor": order.delivery_fee_minor,
         "buyer": order.buyer,
         "items": order.items,
+        "oversold": order.oversold,
         "created_at": _aware(order.created_at).isoformat(),
         "paid_at": _aware(order.paid_at).isoformat() if order.paid_at else None,
         "stage": stage.value if stage else None,
@@ -1202,6 +1260,7 @@ CSV_HEADER = [
     "delivery_name",
     "delivery_fee",
     "stage",
+    "oversold",
 ]
 
 
@@ -1241,6 +1300,7 @@ def export_csv(
                 order.delivery_name,
                 money(order.delivery_fee_minor),
                 stage.value if stage else "",
+                "yes" if order.oversold else "",
             )
         ]
         writer.writerow(cells)

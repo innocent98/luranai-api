@@ -16,12 +16,14 @@ from app.schemas.offering import (
     ImportRequest,
     OfferingCreate,
     OfferingPatch,
+    OptionsPut,
     SettingsPatch,
 )
 from app.schemas.user import UserResponse
 from app.services.entitlements import get_entitlements_for_tenant_id
 from app.services.offering_import import OfferingImportService
 from app.services.offering_images import MAX_UPLOAD_BYTES, OfferingImageService
+from app.services.offering_options import OfferingOptionsService
 from app.services.offering_settings import OfferingSettingsService
 from app.services.offering_service import (
     DEFAULT_PAGE_SIZE,
@@ -188,6 +190,17 @@ def delete_offering(
     else:
         service.archive(user.tenant_id, offering_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.put("/{offering_id}/options")
+def put_offering_options(
+    offering_id: UUID,
+    body: OptionsPut,
+    db: Session = Depends(get_db),
+    user: UserResponse = Depends(get_current_tenant_admin),
+):
+    """Replace the item's options and their combinations (matched by values, so ids survive)."""
+    return {"data": OfferingOptionsService(db).replace(user.tenant_id, offering_id, body)}
 
 
 # ----------------------------------------------------------------------------- photos

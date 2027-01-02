@@ -29,6 +29,7 @@ from app.db.models.offering import (
     TenantOfferingsSettings,
 )
 from app.db.models.site import Site, SiteAsset, SiteStatus, SiteVersion
+from app.services.offering_service import load_variants, values_of
 from app.site_builder import lapse
 from app.site_builder.bound import DEFAULT_CURRENCY, iso
 from app.site_builder.errors import SiteError
@@ -117,9 +118,10 @@ def _offerings(db: Session, tenant_id: UUID) -> tuple[list[dict[str, Any]], set[
         ).scalars()
     )
     images: dict[UUID, list[str]] = {}
+    urls: dict[UUID, str] = {}  # photo id to address, for the combinations
     if rows:
-        for oid, url in db.execute(
-            select(OfferingImage.offering_id, OfferingImage.url)
+        for image_id, oid, url in db.execute(
+            select(OfferingImage.id, OfferingImage.offering_id, OfferingImage.url)
             .where(
                 OfferingImage.tenant_id == tenant_id,
                 OfferingImage.offering_id.in_([r.id for r in rows]),
@@ -127,6 +129,8 @@ def _offerings(db: Session, tenant_id: UUID) -> tuple[list[dict[str, Any]], set[
             .order_by(OfferingImage.offering_id, OfferingImage.position)
         ):
             images.setdefault(oid, []).append(url)
+            urls[image_id] = url
+    variants = load_variants(db, tenant_id, [r.id for r in rows])
     out = [
         {
             "name": o.name,
@@ -139,6 +143,22 @@ def _offerings(db: Session, tenant_id: UUID) -> tuple[list[dict[str, Any]], set[
             "price_note": o.price_note,
             "availability": o.availability.value,
             "images": images.get(o.id, []),
+            "options": (
+                None
+                if o.option_names is None
+                else {
+                    "names": list(o.option_names),
+                    "variants": [
+                        {
+                            "values": values_of(o, v),
+                            "price": v.price,
+                            "stock": v.stock,
+                            "image": urls.get(v.image_id),
+                        }
+                        for v in variants.get(o.id, [])
+                    ],
+                }
+            ),
         }
         for o in rows
     ]

@@ -138,9 +138,11 @@ def build(
     *,
     version: SiteVersion | None = None,
     now: datetime | None = None,
+    with_options: bool = False,
 ) -> dict[str, Any]:
     """The by-host body for `site` seen on `host`. With `version`, the draft-preview body for that
-    version (state `draft`) unless the site is suspended."""
+    version (state `draft`) unless the site is suspended. `with_options`: the renderer said it reads
+    item options (see `bound`)."""
     now = now or datetime.now(UTC)
     may_publish = lapse.tenant_may_publish(db, site.tenant_id)
     lapse.start_clock_if_needed(db, site, may_publish, now)
@@ -211,7 +213,11 @@ def build(
         "bundle": bundle,
         "partsHash": parts_hash,
         "widget": _widget(db, site, state, bundle),
-        "bound": (bound_data(db, site.tenant_id, spec, site.id, bundle=bundle) if live else None),
+        "bound": (
+            bound_data(db, site.tenant_id, spec, site.id, bundle=bundle, with_options=with_options)
+            if live
+            else None
+        ),
     }
     # Stock photos the page shows, with the photographer credit the provider asks for (Unsplash requires it).
     # Present only when the page uses one, so the body of every other site is unchanged.

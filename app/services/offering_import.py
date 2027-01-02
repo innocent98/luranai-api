@@ -10,6 +10,8 @@ Decisions (the spec left them to the builder):
   `ambiguous_name`). Another tenant's rows are never matched.
 * On an update a blank cell or an absent column leaves the stored value alone (pasting a partial
   list must not wipe descriptions); only fields the row actually provides change.
+* An item with options takes its price from them: a row never changes its `price` or `price_mode`,
+  and says so in the row's `notes` (`offering_has_options`).
 * The whole import is one transaction: any bad row refuses everything (`import_has_errors`)
   unless `skip_errors` is set. The plan cap is checked on the creates plus reactivations before
   anything is written (`offering_limit`, with how many fit).
@@ -322,6 +324,8 @@ class PlannedRow:
     status: str  # create | update | error
     parsed: dict[str, Any] | None = None
     errors: list[dict[str, str]] = field(default_factory=list)
+    # What a good row will not do ([{field, code}]); the rest of the row is still applied.
+    notes: list[dict[str, str]] = field(default_factory=list)
     target: Offering | None = None
     values: dict[str, Any] = field(default_factory=dict)
 
@@ -332,6 +336,8 @@ class PlannedRow:
             "parsed": self.parsed,
             "errors": self.errors,
         }
+        if self.notes:
+            out["notes"] = self.notes
         if self.target is not None:
             out["target"] = f"#{self.target.seq}"
         return out
@@ -442,6 +448,16 @@ def build_plan(
                 )
             seen_targets.add(target.id)
 
+        notes: list[dict[str, str]] = []
+        if target is not None and target.option_names is not None:
+            kept = _current(target)
+            notes = [
+                {"field": name, "code": "offering_has_options"}
+                for name in ("price", "price_mode")
+                if name in fields and fields[name] != kept[name]
+            ]
+            fields = {k: v for k, v in fields.items() if k not in ("price", "price_mode")}
+
         candidate = (
             _merge_for_update(_current(target), fields)
             if target is not None
@@ -460,6 +476,7 @@ def build_plan(
                 number,
                 "update" if target is not None else "create",
                 parsed=parsed,
+                notes=notes,
                 target=target,
                 values=clean,
             )
@@ -616,9 +633,13 @@ class OfferingImportService:
             ) from None
         self.offerings.record_activity(tenant_id)
         self.db.commit()
-        return {
+        result: dict[str, Any] = {
             "created": created,
             "updated": updated,
             "skipped": len(plan.errored),
             "errors": _row_errors(plan),
         }
+        notes = [{"row": r.row, "notes": r.notes} for r in plan.rows if r.notes]
+        if notes:
+            result["notes"] = notes
+        return result

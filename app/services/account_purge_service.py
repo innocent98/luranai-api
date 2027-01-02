@@ -251,6 +251,7 @@ from app.db.models.offering import (
     OfferingActivityDay,
     OfferingImage,
     OfferingMiss,
+    OfferingVariant,
     TenantOfferingsSettings,
 )
 from app.db.models.billing_flag import BillingReviewFlag
@@ -407,6 +408,7 @@ class AccountPurgeService:
         self.db.execute(
             delete(LeadOfferingInterest).where(LeadOfferingInterest.tenant_id == tenant_id)
         )
+        self.db.execute(delete(OfferingVariant).where(OfferingVariant.tenant_id == tenant_id))
         self.db.execute(delete(OfferingImage).where(OfferingImage.tenant_id == tenant_id))
         self.db.execute(delete(Offering).where(Offering.tenant_id == tenant_id))
         self.db.execute(delete(OfferingMiss).where(OfferingMiss.tenant_id == tenant_id))

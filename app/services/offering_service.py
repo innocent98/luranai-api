@@ -26,6 +26,7 @@ from app.db.models.offering import (
     OfferingKind,
     OfferingPriceMode,
     OfferingStatus,
+    OfferingVariant,
     TenantOfferingsSettings,
 )
 from app.db.models.sales_agent_config import TenantSalesAgentConfig
@@ -191,7 +192,76 @@ def image_to_dict(image: OfferingImage) -> dict[str, Any]:
     }
 
 
-def offering_to_dict(item: Offering, images: list[OfferingImage] | None = None) -> dict[str, Any]:
+# --- options: an item's combinations ---------------------------------------------------------
+
+
+def values_of(item: Offering, variant: OfferingVariant) -> list[str]:
+    """The combination's values, one per option name of its item."""
+    return [variant.value1, variant.value2][: len(item.option_names or [])]
+
+
+def variant_label(name: str, values: list[str]) -> str:
+    """`Shirt (L, Red)`: how a combination is named on an order, in its emails and in refusals."""
+    return f"{name} ({', '.join(values)})"
+
+
+def load_variants(
+    db: Session, tenant_id: UUID, item_ids: list[UUID]
+) -> dict[UUID, list[OfferingVariant]]:
+    """The combinations of the given items, in the owner's order."""
+    if not item_ids:
+        return {}
+    rows = db.execute(
+        select(OfferingVariant)
+        .where(OfferingVariant.tenant_id == tenant_id, OfferingVariant.offering_id.in_(item_ids))
+        .order_by(OfferingVariant.position, OfferingVariant.id)
+    ).scalars()
+    grouped: dict[UUID, list[OfferingVariant]] = {}
+    for row in rows:
+        grouped.setdefault(row.offering_id, []).append(row)
+    return grouped
+
+
+def lock_variants(db: Session, tenant_id: UUID, offering_id: UUID) -> list[OfferingVariant]:
+    """One item's combinations locked FOR UPDATE in id order. Everything that writes or deletes them
+    takes them this way, as the paid step does (`site_builder.option_stock`), so the two cannot deadlock.
+    """
+    return list(
+        db.execute(
+            select(OfferingVariant)
+            .where(
+                OfferingVariant.tenant_id == tenant_id, OfferingVariant.offering_id == offering_id
+            )
+            .order_by(OfferingVariant.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        ).scalars()
+    )
+
+
+def options_to_dict(item: Offering, variants: list[OfferingVariant]) -> dict[str, Any] | None:
+    if item.option_names is None:
+        return None
+    return {
+        "names": list(item.option_names),
+        "variants": [
+            {
+                "id": str(v.id),
+                "values": values_of(item, v),
+                "price": v.price,
+                "stock": v.stock,
+                "image_id": str(v.image_id) if v.image_id else None,
+            }
+            for v in sorted(variants, key=lambda v: v.position)
+        ],
+    }
+
+
+def offering_to_dict(
+    item: Offering,
+    images: list[OfferingImage] | None = None,
+    variants: list[OfferingVariant] | None = None,
+) -> dict[str, Any]:
     photos = [image_to_dict(i) for i in sorted(images or [], key=lambda i: i.position)]
     return {
         "id": str(item.id),
@@ -213,6 +283,7 @@ def offering_to_dict(item: Offering, images: list[OfferingImage] | None = None) 
         "images": photos,
         "photo_count": len(photos),
         "cover_url": photos[0]["thumb_url"] if photos else None,
+        "options": options_to_dict(item, variants or []),
         "availability_changed_at": _iso(item.availability_changed_at),
         "archived_at": _iso(item.archived_at),
         "created_at": _iso(item.created_at),
@@ -336,7 +407,11 @@ class OfferingService:
         return grouped
 
     def serialize(self, item: Offering) -> dict[str, Any]:
-        return offering_to_dict(item, self._images_by_item([item.id]).get(item.id, []))
+        return offering_to_dict(
+            item,
+            self._images_by_item([item.id]).get(item.id, []),
+            load_variants(self.db, item.tenant_id, [item.id]).get(item.id, []),
+        )
 
     def get_row(self, tenant_id: UUID, offering_id: UUID) -> Offering:
         item = self.db.execute(
@@ -414,7 +489,8 @@ class OfferingService:
         next_cursor = str(rows[limit - 1].seq) if len(rows) > limit else None
         rows = rows[:limit]
         images = self._images_by_item([r.id for r in rows])
-        data = [offering_to_dict(r, images.get(r.id, [])) for r in rows]
+        variants = load_variants(self.db, tenant_id, [r.id for r in rows])
+        data = [offering_to_dict(r, images.get(r.id, []), variants.get(r.id, [])) for r in rows]
         meta = {
             "next_cursor": next_cursor,
             "total": total,
@@ -466,7 +542,18 @@ class OfferingService:
     def patch(self, tenant_id: UUID, offering_id: UUID, changes: dict[str, Any]) -> dict[str, Any]:
         """Partial update. `changes` holds only the fields the caller sent (explicit None clears)."""
         entitlements = self.require_write(tenant_id)
-        item = self.get_row(tenant_id, offering_id)
+        status = changes.pop("status", None)
+        # Locked, and the settings row first (the order every writer takes them in): an edit of the
+        # options cannot slip in between reading the item here and writing it.
+        if status == "active":
+            self.lock_settings(tenant_id)
+        item = self.get_row_locked(tenant_id, offering_id)
+        if item.option_names is not None and {"price", "price_mode"} & changes.keys():
+            raise OfferingError(
+                409,
+                "offering_has_options",
+                "This item has options, so its price comes from them. Change the option prices.",
+            )
 
         current = {
             "kind": item.kind.value,
@@ -481,7 +568,6 @@ class OfferingService:
             "quantity": item.quantity,
             "negotiable": item.negotiable,
         }
-        status = changes.pop("status", None)
         candidate = {**current, **changes}
         # Switching to "on request" without a price sheds the old one; the reverse needs one.
         if candidate["price_mode"] == "on_request" and "price" not in changes:
@@ -494,7 +580,6 @@ class OfferingService:
 
         now = _now()
         if status == "active" and item.status != OfferingStatus.ACTIVE:
-            self.lock_settings(tenant_id)
             self._check_cap(tenant_id, entitlements)
             item.status = OfferingStatus.ACTIVE
             item.archived_at = None
@@ -536,7 +621,7 @@ class OfferingService:
     def hard_delete(self, tenant_id: UUID, offering_id: UUID) -> None:
         """Delete the row (photos cascade), then destroy the photo assets (best-effort)."""
         self.require_write(tenant_id)
-        item = self.get_row(tenant_id, offering_id)
+        item = self.get_row_locked(tenant_id, offering_id)  # the item before its combinations
         public_ids = list(
             self.db.execute(
                 select(OfferingImage.cloudinary_public_id).where(
@@ -544,6 +629,7 @@ class OfferingService:
                 )
             ).scalars()
         )
+        lock_variants(self.db, tenant_id, item.id)  # the cascade deletes them
         self.db.delete(item)
         self.record_activity(tenant_id)
         self.db.commit()

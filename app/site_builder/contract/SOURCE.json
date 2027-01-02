@@ -1,11 +1,11 @@
 {
-  "commit": "baaeec9b246913bf41a804e96cc03f92f18682d0",
+  "commit": "85dadc9ac6a6f53f7ab5897b7ad2e46c19f71241",
   "files": {
     "app/site_builder/contract/schema/brief.schema.json": "4f2a78deeffae7fdfd3e869c8dda6bcd300574c4abf2642e2085e2b21cc3f1d3",
     "app/site_builder/contract/schema/bundle-v1.schema.json": "66f3ee29dc3c15fc4d0c9c94880dfcf9e6dde1be80ddf7357c947ccce0d3f8df",
     "app/site_builder/contract/schema/edit-ops.schema.json": "71ed2491143c6751da2cedcbdb452e93e8fd9067fad408c6c62cb8cfee134a58",
-    "app/site_builder/contract/schema/public-api-bound.schema.json": "e1d0366faf853dce14b991d3314d95170b5ab984df571e01bf4d031522db1205",
-    "app/site_builder/contract/schema/public-api-by-host.schema.json": "e811c90945931dbce5b927206c625e9465b332bec4007e972a223cd2a2f228b5",
+    "app/site_builder/contract/schema/public-api-bound.schema.json": "eded65221a630dc40f2b9bdbfc5e06815f761ec2ec936c51a38ea0c57adb80bc",
+    "app/site_builder/contract/schema/public-api-by-host.schema.json": "6593be2525de24aeec1fd1576673ff5a0cbe6d032ea235edfdd723563be6f320",
     "app/site_builder/contract/schema/public-api-revalidate.schema.json": "cc22feba4fdde797b9f4c84dfb585717b9a9ea7f1405c83ce71989d9c320db36",
     "app/site_builder/contract/schema/site-spec.schema.json": "368610bf73616ecc7d93853c6326e1355ff8b42f17017b84cc6f89362d1e199f",
     "tests/site_builder/bundle_corpus/README.md": "8bab6d9998b5c4e78cb22d3fabecb5ec7b8887669e7c6e3aa812ccca82ba7071",
@@ -335,6 +335,6 @@
   },
   "note": "Vendored from a branch commit: re-sync from tag contract-v1 once it exists.",
   "repository": "innocent98/luran-sites",
-  "synced_at": "2026-12-25T06:59:33Z",
+  "synced_at": "2027-01-02T11:03:13Z",
   "tag": null
 }

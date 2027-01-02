@@ -187,8 +187,8 @@ def test_the_csv_ends_with_the_stage(pg_client, db_session, owner):
     make_order(db_session, tenant, site)
     text_ = pg_client.get(f"{ORDERS_URL}/export.csv", headers=headers).text
     header, *rows = list(csv.reader(io.StringIO(text_)))
-    assert header[-1] == "stage"
-    assert sorted(row[-1] for row in rows) == ["", "shipped"]
+    assert header[-2:] == ["stage", "oversold"]  # new columns are added at the end
+    assert sorted(row[-2] for row in rows) == ["", "shipped"]
 
 
 def test_other_tenant_404(pg_client, db_session, owner):
