@@ -5,6 +5,7 @@ import asyncio
 import hashlib
 import logging
 import re
+import smtplib
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -13,6 +14,7 @@ from loguru import logger
 from app.core.config import settings
 from app.db.models.site import SiteStatus
 from app.db.models.site_commerce import SiteSession
+from app.services import email_service
 from app.services.email_service import EmailService
 from app.site_builder import buyer_signin
 from app.workers import site_sign_in_emails as worker
@@ -271,3 +273,144 @@ def test_the_main_worker_runs_it_every_ten_seconds():
     (job,) = [j for j in WorkerSettings.cron_jobs if j.name.endswith("send_site_sign_in_emails")]
     assert job.second == {0, 10, 20, 30, 40, 50}
     assert job.minute is None and job.max_tries == 1
+
+
+class MailServer:
+    """Stands in for `smtplib.SMTP`. `refuse` maps an address to what sending to it raises."""
+
+    def __init__(self):
+        self.refuse: dict[str, Exception] = {}
+        self.on_connect: Exception | None = None
+        self.on_login: Exception | None = None
+        self.sent: list[str] = []
+        self.tried: list[str] = []
+
+    def __call__(self, *a, **kw):
+        if self.on_connect:
+            raise self.on_connect
+        return self
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def starttls(self, **kw):
+        pass
+
+    def login(self, *a):
+        if self.on_login:
+            raise self.on_login
+
+    def send_message(self, msg):
+        self.tried.append(msg["To"])
+        if msg["To"] in self.refuse:
+            raise self.refuse[msg["To"]]
+        self.sent.append(msg["To"])
+
+
+@pytest.fixture
+def mail_server(monkeypatch):
+    server = MailServer()
+    monkeypatch.setattr(email_service.smtplib, "SMTP", server)
+    for name, value in [
+        ("SMTP_PORT", 587),
+        ("SMTP_HOST", "mail.test"),
+        ("SMTP_USER", "u"),
+        ("SMTP_PASSWORD", "p"),
+    ]:
+        monkeypatch.setattr(settings, name, value)
+    return server
+
+
+def queue(db, *emails):
+    """One shop with a link asked for each address, oldest first."""
+    _, site = new_shop(db)
+    start = datetime.now(UTC) - timedelta(seconds=len(emails))
+    for i, email in enumerate(emails):
+        buyer_signin.request_link(db, site, email, f"{i:064d}", now=start + timedelta(seconds=i))
+    return site
+
+
+def states(db, site) -> list[tuple[str, int, bool]]:
+    return [(r.status.value, r.attempts, r.email is not None) for r in link_rows(db, site)]
+
+
+def refused(code: int) -> Exception:
+    return smtplib.SMTPRecipientsRefused({"x@example.com": (code, b"no")})
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        refused(550),
+        refused(501),
+        smtplib.SMTPNotSupportedError("SMTPUTF8"),
+        UnicodeEncodeError("ascii", "x", 0, 1, "no"),
+    ],
+    ids=["550", "501", "needs-utf8", "encoding"],
+)
+def test_a_bad_recipient_fails_at_once_and_holds_nobody_up(db_session, mail_server, error):
+    bad = [f"bad{i}@example.com" for i in range(7)]
+    site = queue(db_session, *bad, "ada@example.com")
+    mail_server.refuse = dict.fromkeys(bad, error)
+
+    assert worker.send_due(db_session, now=later()) == {"sent": 1, "not_sent": 7}
+
+    assert mail_server.sent == ["ada@example.com"]
+    assert states(db_session, site)[:7] == [("failed", 1, False)] * 7
+    assert all(r.token_sha256 is None for r in link_rows(db_session, site)[:7])
+    worker.send_due(db_session, now=later(seconds=30))
+    assert len(mail_server.tried) == 8
+
+
+@pytest.mark.parametrize("code", [450, 452])
+def test_a_temporary_refusal_is_retried_and_holds_nobody_up(db_session, mail_server, code):
+    bad = [f"full{i}@example.com" for i in range(7)]
+    site = queue(db_session, *bad, "ada@example.com")
+    mail_server.refuse = dict.fromkeys(bad, refused(code))
+    assert worker.send_due(db_session, now=later()) == {"sent": 1, "not_sent": 7}
+    assert states(db_session, site)[:7] == [("queued", 1, True)] * 7
+
+
+@pytest.mark.parametrize(
+    "case",
+    ["connect", "login", "auth_unsupported", "closing_421", "sender", "data"],
+)
+def test_a_server_that_cannot_send_stops_the_run(db_session, mail_server, case):
+    emails = [f"p{i}@example.com" for i in range(8)]
+    site = queue(db_session, *emails)
+    if case == "connect":
+        mail_server.on_connect = ConnectionRefusedError()
+    elif case == "login":
+        mail_server.on_login = smtplib.SMTPAuthenticationError(535, b"no")
+    elif case == "auth_unsupported":
+        mail_server.on_login = smtplib.SMTPNotSupportedError("AUTH")
+    else:
+        error = {
+            "closing_421": refused(421),
+            "sender": smtplib.SMTPSenderRefused(553, b"no", "a@example.com"),
+            "data": smtplib.SMTPDataError(554, b"no"),
+        }[case]
+        mail_server.refuse = dict.fromkeys(emails, error)
+
+    assert worker.send_due(db_session, now=later()) == {"sent": 0, "not_sent": 5}
+
+    assert states(db_session, site) == [("queued", 1, True)] * 5 + [("queued", 0, True)] * 3
+
+
+def test_new_rows_go_before_retries(db_session, mail_server):
+    site = queue(db_session, "first@example.com", "second@example.com")
+    first = link_rows(db_session, site)[0]
+    first.attempts, first.claimed_at = 1, datetime.now(UTC) - timedelta(minutes=1)
+    db_session.commit()
+    worker.send_due(db_session, now=later())
+    assert mail_server.sent == ["second@example.com", "first@example.com"]
+
+
+def test_a_non_ascii_domain_is_mailed_in_its_ascii_form(db_session, mail_server):
+    site = queue(db_session, "ada@b\u00fccher.example")
+    worker.send_due(db_session, now=later())
+    assert mail_server.sent == ["ada@xn--bcher-kva.example"]
+    assert link_rows(db_session, site)[0].email == "ada@b\u00fccher.example"

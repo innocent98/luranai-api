@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
+from loguru import logger
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.orm import sessionmaker
 
@@ -40,6 +41,11 @@ def request(db, site, email="ada@example.com", visitor="a" * 64, at=NOW) -> None
     buyer_signin.request_link(db, site, email, visitor, now=at)
 
 
+def anyone() -> str:
+    """A visitor not seen before, where the limit under test is not the visitor's."""
+    return uuid4().hex * 2
+
+
 def count(db, **where) -> int:
     stmt = select(func.count()).select_from(SiteLoginLink)
     for name, value in where.items():
@@ -59,7 +65,7 @@ def account(db, tenant, site, email="ada@example.com") -> SiteAccount:
     return row
 
 
-def fill(db, tenant, site, n, *, known=False, at=NOW) -> None:
+def fill(db, tenant, site, n, *, known=False, at=NOW, by="f" * 64) -> None:
     """`n` earlier requests on the site, each for another address."""
     for i in range(n):
         db.add(
@@ -68,7 +74,7 @@ def fill(db, tenant, site, n, *, known=False, at=NOW) -> None:
                 site_id=site.id,
                 email_hash=f"{uuid4().hex}{i:032d}",
                 mailbox_hash=f"{uuid4().hex}{i:032d}",
-                ip_hash="f" * 64,
+                ip_hash=by,
                 known=known,
                 created_at=at - timedelta(hours=2),
             )
@@ -109,12 +115,12 @@ def test_limits_per_mailbox_address_site(db_session):
     _, site = new_shop(db_session)
     # 3 in 15 minutes
     for _ in range(5):
-        request(db_session, site)
+        request(db_session, site, visitor=anyone())
     assert count(db_session, site_id=site.id) == 3
     # 10 a day
     for quarter in range(1, 5):
         for _ in range(5):
-            request(db_session, site, at=NOW + timedelta(minutes=16 * quarter))
+            request(db_session, site, visitor=anyone(), at=NOW + timedelta(minutes=16 * quarter))
     assert count(db_session, site_id=site.id) == 10
     request(db_session, site, at=NOW + timedelta(hours=25))  # a day on, it works again
     assert count(db_session, site_id=site.id) == 11
@@ -125,7 +131,7 @@ def test_the_mailbox_limit_over_all_sites(db_session):
     for hour in range(3):
         for site in shops:
             for _ in range(3):
-                request(db_session, site, at=NOW + timedelta(hours=hour))
+                request(db_session, site, visitor=anyone(), at=NOW + timedelta(hours=hour))
     # 27 asked, each site under its own limit of 10: the mailbox gets 20
     assert count(db_session, mailbox_hash=buyer_keys.mailbox_hash("ada@example.com")) == 20
 
@@ -177,7 +183,7 @@ def test_known_buyer_passes_a_full_site_cap(db_session, monkeypatch):
     assert all(r.known for r in link_rows(db_session, site) if r.email)
     # the mailbox limits still hold for a known buyer
     for _ in range(5):
-        request(db_session, site, "member@example.com")
+        request(db_session, site, "member@example.com", visitor=anyone())
     assert sum(r.email == "member@example.com" for r in link_rows(db_session, site)) == 3
 
 
@@ -320,3 +326,76 @@ def test_parallel_requests_never_exceed_limit(pg_engine):
         db.execute(delete(Tenant).where(Tenant.id == tenant_id))  # cascades
         db.commit()
         db.close()
+
+
+def test_tagged_and_dotted_forms_share_one_mailbox_limit(db_session):
+    _, site = new_shop(db_session)
+    forms = ("ada@gmail.com", "a.da+shop@gmail.com", "ada@googlemail.com", "ad.a+x@gmail.com")
+    for email in forms:
+        request(db_session, site, email, visitor=anyone())
+    rows = link_rows(db_session, site)
+    assert {r.email for r in rows} == set(forms[:3])  # the address typed is the one mailed
+    assert {r.mailbox_hash for r in rows} == {buyer_keys.mailbox_hash("ada@gmail.com")}
+    assert len({r.email_hash for r in rows}) == 3  # and each stays its own account
+
+
+def test_one_visitor_cannot_lock_a_buyer_out(db_session):
+    _, site = new_shop(db_session)
+    for minutes, rows in ((0, 2), (16, 4), (32, 5), (48, 5)):  # 2 in 15 minutes, 5 a day
+        for _ in range(3):
+            request(db_session, site, at=NOW + timedelta(minutes=minutes))
+        assert count(db_session, site_id=site.id) == rows, minutes
+    # the buyer, elsewhere, still gets a link
+    request(db_session, site, visitor="b" * 64, at=NOW + timedelta(minutes=48))
+    assert count(db_session, site_id=site.id) == 6
+
+
+def test_one_visitor_cannot_use_up_a_mailbox_across_sites(db_session):
+    visitor = anyone()
+    shops = [new_shop(db_session)[1] for _ in range(6)]
+    for i, site in enumerate(shops):
+        for _ in range(2):
+            request(db_session, site, visitor=visitor, at=NOW + timedelta(minutes=16 * i))
+    assert count(db_session, ip_hash=visitor) == 10
+
+
+def test_the_visitor_limit_over_all_sites(db_session):
+    shops = [new_shop(db_session) for _ in range(3)]
+    visitor = anyone()
+    for tenant, site in shops[:2]:  # 30 known buyers on each, half an hour ago
+        fill(db_session, tenant, site, 30, known=True, at=NOW + timedelta(minutes=90), by=visitor)
+    third = shops[2][1]
+    with pytest.raises(PublicApiError) as refused:
+        request(db_session, third, "one-more@example.com", visitor=visitor)
+    assert (refused.value.status_code, refused.value.code) == (429, "rate_limited")
+    assert count(db_session, ip_hash=visitor) == 60
+    request(db_session, third, "one-more@example.com", visitor=anyone())
+    assert count(db_session, site_id=third.id) == 1
+
+
+def test_a_visitor_has_50_unknown_addresses_a_day(db_session):
+    shops = [new_shop(db_session) for _ in range(2)]
+    tenant, site = shops[0]
+    account(db_session, tenant, site, "member@example.com")
+    visitor = anyone()
+    for i in range(60):  # spread over hours, so the hourly limits are not what stops it
+        at = NOW + timedelta(minutes=5 * i)
+        request(db_session, shops[i % 2][1], f"s{i}@example.com", visitor=visitor, at=at)
+    assert count(db_session, ip_hash=visitor) == 50
+    # a buyer the shop knows is not held by it
+    request(db_session, site, "member@example.com", visitor=visitor, at=NOW + timedelta(hours=6))
+    assert count(db_session, ip_hash=visitor) == 51
+
+
+def test_a_full_platform_cap_is_logged_without_the_address(db_session, monkeypatch):
+    monkeypatch.setattr(settings, "SITE_SIGN_IN_PLATFORM_DAILY", 0)
+    _, site = new_shop(db_session)
+    lines: list[str] = []
+    sink = logger.add(lines.append, level="WARNING", format="{level} {message} {extra}")
+    try:
+        request(db_session, site, "private@example.com", at=NOW + timedelta(days=800))
+    finally:
+        logger.remove(sink)
+    (line,) = lines
+    assert line.startswith("WARNING") and "platform" in line
+    assert "private" not in line and "a" * 64 not in line

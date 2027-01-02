@@ -7,7 +7,10 @@ its own queue.
   the mail server hears of it, so a link that arrives always works, and only its hash is ever stored.
 * One run at a time (a Redis lock with an expiry), so a slow mail server holds one of the worker's job
   slots, not several, and no new send starts after `RUN_BUDGET_S`.
-* At most three tries; a row not sent within 10 minutes of the request is `skipped`.
+* At most three tries; a row not sent within 10 minutes of the request is `skipped`. An address the
+  mail server refuses for good is `failed` at once.
+* Rows never tried go first. A run stops after `MAX_FAILURES_IN_A_ROW` failures that are about the
+  mail server; one about a recipient counts for nothing, so bad addresses cannot hold up the queue.
 * `tidy` drops the address of a link once it is used or expired, deletes rows after 7 days and expired
   sessions. It runs with the switch off too.
 * A log line carries a row id and an error class: never an address, a token or a link.
@@ -34,7 +37,7 @@ from app.db.models.site import Site
 from app.db.models.site_commerce import EmailStatus, SiteLoginLink, SiteSession
 from app.db.session import SessionLocal
 from app.services.email_service import EmailService
-from app.site_builder import buyer_signin, order_emails
+from app.site_builder import buyer_keys, buyer_signin, order_emails
 from app.site_builder.secure_hosts import checkout_host
 
 BATCH = 50
@@ -85,7 +88,7 @@ def _claim(db: Session, at: datetime, seen: list[UUID]) -> _Claim | bool:
             ),
             SiteLoginLink.id.notin_(seen),
         )
-        .order_by(SiteLoginLink.created_at)
+        .order_by(SiteLoginLink.attempts, SiteLoginLink.created_at)
         .limit(1)
         .with_for_update(skip_locked=True)
         .execution_options(populate_existing=True)
@@ -121,8 +124,8 @@ def _claim(db: Session, at: datetime, seen: list[UUID]) -> _Claim | bool:
     return claim
 
 
-def _send(claim: _Claim) -> bool:
-    """The whole email is fixed text: the shop's cleaned name is the only thing a tenant controls,
+def _send(claim: _Claim) -> tuple[bool, str | None]:
+    """`(sent, what a failure was about)`; see `EmailService.recipient_failure`. The whole email is fixed text: the shop's cleaned name is the only thing a tenant controls,
     and nothing a visitor typed is in it but the address it goes to."""
     text = "\n".join(
         [
@@ -137,17 +140,19 @@ def _send(claim: _Claim) -> bool:
             f"Sent by Luran for {claim.shop}.",
         ]
     )
-    return EmailService().send_templated_email(
-        to_email=claim.to,
+    mailer = EmailService()
+    sent = mailer.send_templated_email(
+        to_email=buyer_keys.delivery_address(claim.to),
         subject=f"{claim.shop}: sign in",
         template_name="site_sign_in.html",
         context={"shop": claim.shop, "link": claim.link},
         text_content=text,
         from_name=f"{claim.shop} via Luran",
     )
+    return sent, None if sent else mailer.recipient_failure
 
 
-def _finish(db: Session, claim: _Claim, sent: bool) -> None:
+def _finish(db: Session, claim: _Claim, sent: bool, failure: str | None) -> None:
     row = db.execute(
         select(SiteLoginLink)
         .where(SiteLoginLink.id == claim.row_id)
@@ -157,6 +162,8 @@ def _finish(db: Session, claim: _Claim, sent: bool) -> None:
     if row is not None and row.status == EmailStatus.SENDING and row.claimed_at == claim.at:
         if sent:
             row.status = EmailStatus.SENT
+        elif failure == "permanent":  # nothing was delivered, so nothing is kept
+            row.status, row.email, row.token_sha256 = EmailStatus.FAILED, None, None
         elif row.attempts >= MAX_TRIES:
             # the address and hash stay until the link expires: the server may have taken the mail
             row.status = EmailStatus.FAILED
@@ -233,14 +240,17 @@ def send_due(
         if claim is True:
             continue
         try:
-            sent = _send(claim)
+            sent, failure = _send(claim)
         except Exception as exc:  # noqa: BLE001 - one bad row must not stop the rest
-            sent = False
+            sent, failure = False, None
             # the class only: the message of a mail error can quote what was sent
             logger.error("site sign-in email {} failed ({})", claim.row_id, type(exc).__name__)
-        _finish(db, claim, sent)
+        _finish(db, claim, sent, failure)
         stats["sent" if sent else "not_sent"] += 1
-        failures = 0 if sent else failures + 1
+        if sent:
+            failures = 0
+        elif failure is None:  # the server, not this recipient
+            failures += 1
         if not sent:
             logger.warning("site sign-in email {} was not sent", claim.row_id)
     return stats

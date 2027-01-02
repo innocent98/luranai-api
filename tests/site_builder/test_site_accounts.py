@@ -163,6 +163,16 @@ def test_signing_in_again_keeps_one_account_and_voids_other_links(pg_client, db_
     assert all(r.email is None and r.used_at for r in link_rows(db_session, site))
 
 
+def test_a_tagged_address_is_its_own_account_and_keeps_the_others_link(pg_client, db_session):
+    """They share one mailbox for the send limits only."""
+    _, site = new_shop(db_session)
+    plain = make_link(db_session, site, "ada@example.com")
+    tagged = make_link(db_session, site, "ada+x@example.com")
+    assert consume(pg_client, site, tagged).is_success
+    assert consume(pg_client, site, plain).is_success
+    assert len(accounts(db_session, site)) == 2
+
+
 def test_the_session_sent_with_a_sign_in_is_ended_and_ten_are_kept(pg_client, db_session):
     _, site = new_shop(db_session)
     first = signed_in(pg_client, db_session, site)

@@ -31,8 +31,28 @@ def header_text(value: str) -> str:
     return " ".join("".join(c if c.isprintable() else " " for c in value).split())
 
 
+def _recipient_failure(exc: Exception, stage: str) -> str | None:
+    """Is a failed send about this recipient or message rather than the mail server? "permanent" (it
+    can never be sent), "temporary", or None for the server."""
+    if stage == "build":
+        return "permanent" if isinstance(exc, ValueError) else None
+    if stage != "send":
+        return None  # connecting, TLS or login: nothing to do with who it was for
+    if isinstance(exc, smtplib.SMTPRecipientsRefused):
+        codes = [code for code, _ in exc.recipients.values()]
+        if all(500 <= code < 600 for code in codes):
+            return "permanent"
+        return None if 421 in codes else "temporary"  # 421: the server is closing
+    if isinstance(exc, smtplib.SMTPNotSupportedError | UnicodeError):  # it cannot take the address
+        return "permanent"
+    return None
+
+
 class EmailService:
     """Service for sending transactional emails with HTML templates."""
+
+    # what the last failed send was about (`_recipient_failure`); None after a success
+    recipient_failure: str | None = None
 
     def __init__(self) -> None:
         """Initialize email service with Jinja2 template engine."""
@@ -70,6 +90,8 @@ class EmailService:
         Returns:
             True if sent successfully, False otherwise
         """
+        self.recipient_failure = None
+        stage = "build"
         try:
             sender = f"{settings.EMAILS_FROM_NAME} <{settings.EMAILS_FROM_EMAIL}>"
             if from_name and header_text(from_name):
@@ -106,6 +128,7 @@ class EmailService:
 
             # Send email based on configuration
             # Note: Port 465 uses SSL (implicit), port 587 uses STARTTLS
+            stage = "connect"
             if settings.SMTP_PORT == 465:
                 # Use SSL (implicit TLS)
                 context = ssl.create_default_context()
@@ -117,6 +140,7 @@ class EmailService:
                 ) as server:
                     if settings.SMTP_USER and settings.SMTP_PASSWORD:
                         server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+                    stage = "send"
                     server.send_message(msg)
             else:
                 # Use STARTTLS (port 587)
@@ -128,12 +152,14 @@ class EmailService:
                         server.starttls(context=context)
                     if settings.SMTP_USER and settings.SMTP_PASSWORD:
                         server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+                    stage = "send"
                     server.send_message(msg)
 
             logger.info("Email sent successfully")
             return True
 
-        except Exception:
+        except Exception as exc:
+            self.recipient_failure = _recipient_failure(exc, stage)
             logger.error("Failed to send email")
             return False
 

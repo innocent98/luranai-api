@@ -7,9 +7,11 @@
   an order shows no buyer field. Orders appear only once the address is proven.
 * **Asking** (`request_link`) only queues a row. It never makes an account and always answers the same
   way, whether or not the address has one. The limits are counted in the database (the Redis limiters
-  fail open), under advisory locks taken in one order: client address, mailbox, site, platform. The
-  account or paid order of an address changes one thing only: the site and platform caps, which exist to
-  stop mail to strangers, do not hold it.
+  fail open), under advisory locks taken in one order: visitor, mailbox, site, platform. A request a
+  limit refuses leaves no row, so it counts toward nothing. One visitor's share of a mailbox is less
+  than the mailbox's whole, so nobody can lock a buyer out alone. The account or paid order of an
+  address changes one thing only: the caps on unknown addresses, which exist to stop mail to strangers,
+  do not hold it.
 * Sign-in exists only for a **shop** (`sign_in_open`), so a throwaway site cannot make Luran mail
   strangers.
 * Every transaction here that writes first locks its site row `FOR KEY SHARE` (`lock_site`): the sign-in
@@ -28,6 +30,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
+from loguru import logger
 from sqlalchemy import case, delete, exists, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
@@ -48,7 +51,13 @@ from app.site_builder import buyer_keys, orders, payments
 from app.site_builder.collections import _PHONE_CHARS
 from app.site_builder.public_errors import PublicApiError, site_not_found
 
-ADDRESS_PER_HOUR = 30  # per site; mobile networks share addresses
+# A "visitor" is a client address (an IPv6 /64); mobile networks share them.
+ADDRESS_PER_HOUR = 30  # one visitor on one site
+VISITOR_PER_HOUR = 60  # one visitor over all sites
+VISITOR_UNKNOWN_DAY = 50  # one visitor, addresses with no account or paid order, over all sites
+VISITOR_MAILBOX_SITE_QUARTER = 2
+VISITOR_MAILBOX_SITE_DAY = 5
+VISITOR_MAILBOX_DAY = 10  # over all sites: half of what the mailbox takes
 MAILBOX_SITE_QUARTER = 3
 MAILBOX_SITE_DAY = 10
 MAILBOX_DAY = 20  # over all sites
@@ -107,13 +116,13 @@ def request_link(
     db: Session, site: Site, email: str, visitor: str, *, now: datetime | None = None
 ) -> None:
     """Queue a sign-in email to `email` (already normalised) for the sender, or quietly do nothing when
-    a mailbox or cap limit is reached. Raises 429 only for the client address limit. Commits."""
+    a mailbox or cap limit is reached. Raises 429 only for the visitor's hourly limits. Commits."""
     now = now or datetime.now(UTC)
     site_id, tenant_id = site.id, site.tenant_id
     email_hash = buyer_keys.email_hash(site_id, email)
     mailbox = buyer_keys.mailbox_hash(email)
     lock_site(db, site_id)
-    lock(db, f"site-sign-in:address:{site_id}:{visitor}")
+    lock(db, f"site-sign-in:visitor:{visitor}")
     lock(db, f"site-sign-in:mailbox:{mailbox}")
     lock(db, f"site-sign-in:site:{site_id}")
 
@@ -124,10 +133,11 @@ def request_link(
             .where(*where, SiteLoginLink.created_at > now - window)
         ).scalar_one()
 
-    if (
-        asked(HOUR, SiteLoginLink.ip_hash == visitor, SiteLoginLink.site_id == site_id)
-        >= ADDRESS_PER_HOUR
-    ):
+    mine = SiteLoginLink.ip_hash == visitor
+    here = SiteLoginLink.site_id == site_id
+    box = SiteLoginLink.mailbox_hash == mailbox
+    unknown = SiteLoginLink.known.is_(False)
+    if asked(HOUR, mine, here) >= ADDRESS_PER_HOUR or asked(HOUR, mine) >= VISITOR_PER_HOUR:
         db.commit()  # lets the locks go
         seconds = int(HOUR.total_seconds())
         raise PublicApiError(
@@ -137,11 +147,16 @@ def request_link(
             details={"retryAfterSeconds": seconds},
             headers={"Retry-After": str(seconds)},
         )
-    this_site = (SiteLoginLink.mailbox_hash == mailbox, SiteLoginLink.site_id == site_id)
-    if (
-        asked(QUARTER, *this_site) >= MAILBOX_SITE_QUARTER
-        or asked(DAY, *this_site) >= MAILBOX_SITE_DAY
-        or asked(DAY, SiteLoginLink.mailbox_hash == mailbox) >= MAILBOX_DAY
+    if any(
+        asked(window, *where) >= limit
+        for window, limit, where in (
+            (QUARTER, VISITOR_MAILBOX_SITE_QUARTER, (mine, box, here)),
+            (DAY, VISITOR_MAILBOX_SITE_DAY, (mine, box, here)),
+            (DAY, VISITOR_MAILBOX_DAY, (mine, box)),
+            (QUARTER, MAILBOX_SITE_QUARTER, (box, here)),
+            (DAY, MAILBOX_SITE_DAY, (box, here)),
+            (DAY, MAILBOX_DAY, (box,)),
+        )
     ):
         db.commit()
         return
@@ -157,13 +172,18 @@ def request_link(
         )
     ).scalar_one()
     if not known:
-        unknown = SiteLoginLink.known.is_(False)
-        if asked(DAY, unknown, SiteLoginLink.site_id == site_id) >= SITE_UNKNOWN_DAY:
+        if (
+            asked(DAY, mine, unknown) >= VISITOR_UNKNOWN_DAY
+            or asked(DAY, here, unknown) >= SITE_UNKNOWN_DAY
+        ):
             db.commit()
             return
         lock(db, "site-sign-in:platform")  # last, and only on this path
         if asked(DAY, unknown) >= settings.SITE_SIGN_IN_PLATFORM_DAILY:
             db.commit()
+            logger.warning(
+                "site sign-in: the platform's daily cap for unknown addresses is reached"
+            )
             return
     db.add(
         SiteLoginLink(
@@ -287,7 +307,8 @@ def consume(
     db.execute(
         update(SiteLoginLink)
         .where(
-            SiteLoginLink.mailbox_hash == buyer_keys.mailbox_hash(email),
+            SiteLoginLink.mailbox_hash == buyer_keys.mailbox_hash(email),  # the index
+            SiteLoginLink.email_hash == email_hash,  # this address, not its other forms
             SiteLoginLink.site_id == site_id,
             SiteLoginLink.used_at.is_(None),
         )

@@ -9,8 +9,10 @@ from app.core.config import Settings, settings
 from app.site_builder import buyer_keys
 from tests.site_builder.buyer_helpers import PEPPER, sign_in_on  # noqa: F401  (fixture)
 
+pytestmark = pytest.mark.usefixtures("sign_in_on")
 
-def test_hash_differs_per_site(sign_in_on):
+
+def test_hash_differs_per_site():
     one, two = uuid4(), uuid4()
     email = "ada@example.com"
     assert buyer_keys.email_hash(one, email) != buyer_keys.email_hash(two, email)
@@ -21,26 +23,43 @@ def test_hash_differs_per_site(sign_in_on):
         assert len(digest) == 64 and email not in digest
 
 
-def test_only_ascii_letters_are_lowered_and_space_trimmed(sign_in_on):
+def test_only_ascii_letters_are_lowered_and_space_trimmed():
     assert buyer_keys.normalise_email("  Ada.OBI@Example.COM \n") == "ada.obi@example.com"
-    assert buyer_keys.normalise_email("ÀDA@example.com") == "Àda@example.com"
+    assert buyer_keys.normalise_email("ada@BÜcher.example") is None  # not a valid domain name
 
 
 @pytest.mark.parametrize(
     "look_alike",
     [
-        "\u212a@example.com",  # KELVIN SIGN: full lower-casing turns it into "k"
-        "\u0130da@example.com",  # dotted capital I
-        "ad\u0430@example.com",  # Cyrillic a
-        "\uff41da@example.com",  # full-width a
+        "ada@ex\u0430mple.com",  # Cyrillic a: a different domain, with its own account
+        "ada@b\u00fccher.example",
+        "ada@fa\u00df.example",  # must not become fass.example
     ],
 )
-def test_non_ascii_never_folds_into_ascii(sign_in_on, look_alike):
+def test_non_ascii_domains_never_fold_into_ascii(look_alike):
     kept = buyer_keys.normalise_email(look_alike)
-    assert kept is not None and not kept.isascii()
+    assert kept == look_alike
+    sent_to = buyer_keys.delivery_address(kept)
+    assert sent_to.isascii() and sent_to.startswith("ada@xn--")
     site = uuid4()
-    for plain in ("k@example.com", "ida@example.com", "ada@example.com"):
+    for plain in ("ada@example.com", "ada@bucher.example", "ada@fass.example"):
         assert buyer_keys.email_hash(site, kept) != buyer_keys.email_hash(site, plain)
+        assert sent_to != plain
+
+
+@pytest.mark.parametrize(
+    "good",
+    [
+        "ada@example.com",
+        "ada.obi+shop@mail.example.co.uk",
+        "o'brien@example-shop.com",
+        "a_b-c=d@r3---x.example.com",
+        "ada@xn--bcher-kva.example",
+    ],
+)
+def test_ordinary_addresses_are_mailed_as_typed(good):
+    assert buyer_keys.normalise_email(good) == good
+    assert buyer_keys.delivery_address(good) == good
 
 
 @pytest.mark.parametrize(
@@ -59,6 +78,25 @@ def test_non_ascii_never_folds_into_ascii(sign_in_on, look_alike):
         "a\ud800@example.com",  # a lone surrogate, which JSON can carry
         "a\x00@example.com",
         "x" * 250 + "@example.com",
+        "x" * 65 + "@example.com",
+        # cannot be delivered
+        "a@example..com",
+        "a@.example.com",
+        "a@example.com.",
+        "a@-example.com",
+        "a@example-.com",
+        "a@exa_mple.com",
+        "a@" + "x" * 64 + ".com",
+        "a@192.168.10.11",
+        "a..b@example.com",
+        ".a@example.com",
+        "a.@example.com",
+        # the local part must be ASCII: not every mail server takes anything else
+        "\u212a@example.com",  # KELVIN SIGN: full lower-casing turns it into "k"
+        "\u0130da@example.com",  # dotted capital I
+        "ad\u0430@example.com",  # Cyrillic a
+        "\uff41da@example.com",  # full-width a
+        "ada@\u212a.example",
     ],
 )
 def test_refused_addresses(bad):
@@ -70,7 +108,7 @@ def test_no_pepper_no_hash(monkeypatch):
     assert buyer_keys.order_hash(uuid4(), "ada@example.com") is None
 
 
-def test_order_hash(sign_in_on):
+def test_order_hash():
     site = uuid4()
     assert buyer_keys.order_hash(site, " Ada@Example.com ") == buyer_keys.email_hash(
         site, "ada@example.com"
@@ -106,3 +144,29 @@ def test_the_shipped_default_is_off():
     assert Settings.model_fields["SITE_SIGN_IN_ENABLED"].default is False
     assert Settings.model_fields["SITE_BUYER_EMAIL_PEPPER"].default == ""
     assert Settings.model_fields["SITE_SIGN_IN_PLATFORM_DAILY"].default == 500
+
+
+@pytest.mark.parametrize(
+    ("one", "other"),
+    [
+        ("ada+news@example.com", "ada@example.com"),
+        ("ada@gmail.com", "a.d.a+x@googlemail.com"),
+        ("ada@b\u00fccher.example", "ada@xn--bcher-kva.example"),
+    ],
+)
+def test_one_mailbox_for_the_send_limits(one, other):
+    assert buyer_keys.mailbox_hash(one) == buyer_keys.mailbox_hash(other)
+    site = uuid4()
+    assert buyer_keys.email_hash(site, one) != buyer_keys.email_hash(site, other)
+
+
+@pytest.mark.parametrize(
+    ("one", "other"),
+    [
+        ("a.da@example.com", "ada@example.com"),  # dots are ignored by Gmail only
+        ("+one@example.com", "+two@example.com"),
+        ("ada@gmail.com", "ada@example.com"),
+    ],
+)
+def test_different_mailboxes(one, other):
+    assert buyer_keys.mailbox_hash(one) != buyer_keys.mailbox_hash(other)
