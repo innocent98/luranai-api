@@ -2,13 +2,20 @@
 
 import threading
 from datetime import UTC, datetime, timedelta
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.models.site import Site, SiteRetiredSlug
-from app.db.models.site_commerce import OrderStatus, SiteOrder
+from app.db.models.site_commerce import (
+    OrderStatus,
+    SiteAccount,
+    SiteLoginLink,
+    SiteOrder,
+    SiteSession,
+)
 from app.db.models.tenant import Tenant
 from app.site_builder import orders
 from app.site_builder.errors import SiteError
@@ -194,3 +201,64 @@ def test_a_payment_being_recorded_is_waited_for_not_deleted(pg_engine):
         setup.query(SiteRetiredSlug).filter(SiteRetiredSlug.slug == slug).delete()
         setup.commit()
         setup.close()
+
+
+def _buyer_rows(db, tenant, site_id) -> None:
+    """One account with a session and a sign-in link still waiting to be sent."""
+    account = SiteAccount(
+        id=uuid4(),
+        tenant_id=tenant.id,
+        site_id=site_id,
+        email="ada@example.com",
+        email_hash=uuid4().hex * 2,
+    )
+    db.add(account)
+    db.flush()
+    db.add(
+        SiteSession(
+            token_sha256=uuid4().hex * 2,
+            tenant_id=tenant.id,
+            site_id=site_id,
+            account_id=account.id,
+            expires_at=datetime.now(UTC) + timedelta(days=30),
+        )
+    )
+    db.add(
+        SiteLoginLink(
+            tenant_id=tenant.id,
+            site_id=site_id,
+            email="ada@example.com",
+            email_hash=account.email_hash,
+            mailbox_hash=uuid4().hex * 2,
+            ip_hash=uuid4().hex * 2,
+            token_sha256=uuid4().hex * 2,
+            expires_at=datetime.now(UTC) + timedelta(minutes=10),
+        )
+    )
+    db.commit()
+
+
+def _rows(db, model, site_id) -> list:
+    stmt = select(model).where(model.site_id == site_id).execution_options(populate_existing=True)
+    return list(db.execute(stmt).scalars())
+
+
+def test_delete_removes_accounts(pg_client, db_session, shop):
+    tenant, headers, site = shop
+    site_id = UUID(site["id"])
+    other = uuid4()
+    _buyer_rows(db_session, tenant, site_id)
+    _buyer_rows(db_session, tenant, other)  # another site's rows stay
+
+    r = pg_client.delete(f"{URL}/{site['id']}", headers=headers)
+
+    assert r.status_code == 204, r.text
+    assert _rows(db_session, SiteAccount, site_id) == []
+    assert _rows(db_session, SiteSession, site_id) == []
+    # the link stays as the ledger of the send limits, holding no address and opening nothing
+    (link,) = _rows(db_session, SiteLoginLink, site_id)
+    assert (link.email, link.token_sha256, link.status.value) == (None, None, "skipped")
+    assert link.used_at is not None
+    assert len(_rows(db_session, SiteAccount, other)) == 1
+    assert len(_rows(db_session, SiteSession, other)) == 1
+    assert _rows(db_session, SiteLoginLink, other)[0].email == "ada@example.com"

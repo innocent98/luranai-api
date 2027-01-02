@@ -211,6 +211,10 @@ class Site(Base, UUIDMixin, TimestampMixin):
     chat_key_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("api_keys.id", ondelete="SET NULL"), nullable=True, index=True
     )
+    # Checkout asks for a signed-in buyer (only while buyer sign-in is switched on).
+    buyers_must_sign_in: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
 
 
 class SiteVersion(Base, UUIDMixin):

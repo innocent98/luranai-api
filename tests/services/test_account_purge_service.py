@@ -67,9 +67,12 @@ from app.db.models.site_commerce import (
     PaymentMode,
     DiscountKind,
     SiteDiscountCode,
+    SiteAccount,
+    SiteLoginLink,
     SiteOrder,
     SiteOrderEmail,
     SiteOrderLink,
+    SiteSession,
     EmailKind,
     SitePaymentSettings,
     SiteShopSettings,
@@ -1255,6 +1258,38 @@ def _seed_every_tenant_scoped_table(db_session, tenant: Tenant, agent: User) -> 
             expires_at=utcnow_aware(),
         ),
         "site_order_links",
+    )
+    account_id = uuid4()
+    _add(
+        SiteAccount(
+            id=account_id,
+            tenant_id=tenant.id,
+            site_id=site.id,
+            email="buyer@example.com",
+            email_hash=uuid4().hex * 2,
+        ),
+        "site_accounts",
+    )
+    _add(
+        SiteLoginLink(
+            tenant_id=tenant.id,
+            site_id=site.id,
+            email="buyer@example.com",
+            email_hash=uuid4().hex * 2,
+            mailbox_hash=uuid4().hex * 2,
+            ip_hash=uuid4().hex * 2,
+        ),
+        "site_login_links",
+    )
+    _add(
+        SiteSession(
+            token_sha256=uuid4().hex * 2,
+            tenant_id=tenant.id,
+            site_id=site.id,
+            account_id=account_id,
+            expires_at=utcnow_aware(),
+        ),
+        "site_sessions",
     )
     _add(
         OfferingActivityDay(tenant_id=tenant.id, day=utcnow_aware().date()),

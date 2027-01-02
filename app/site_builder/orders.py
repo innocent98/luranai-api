@@ -58,7 +58,7 @@ from app.db.models.site_commerce import (
     SitePaymentSettings,
 )
 from app.services.enhanced_audit_service import EnhancedAuditService
-from app.site_builder import order_emails, payments, shop
+from app.site_builder import buyer_keys, order_emails, payments, shop
 from app.site_builder.bound import _poses_as_brand
 from app.site_builder.collections import (
     _CONTROL,
@@ -635,6 +635,7 @@ def create_checkout(
         delivery_name=delivery.name,
         delivery_fee_minor=delivery.fee_minor,
         buyer=buyer,
+        buyer_email_hash=buyer_keys.order_hash(site.id, buyer["email"]),
         items=items,
         visitor_hash=visitor_hash,
         key_fingerprint=payments.key_fingerprint(keys.secret_key),
