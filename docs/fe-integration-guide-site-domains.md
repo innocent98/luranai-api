@@ -10,8 +10,13 @@ captured hostnames are obviously fake (`*.example-glow-salon.com`, `*.example.te
 from throwaway local data and change on every run. Where something could not be exercised live it is marked
 **NOT LIVE** and says where the shape came from. See the verification table at the end.
 
-**State of the feature (2026-12-31):** built, not yet installed on the server or tried on staging. The part that
+**State of the feature (2026-12-31):** installed on staging and tried there with a real domain. The part that
 gets certificates lives in `luran-sites` (`deploy/cert-sync.sh`).
+
+**Changed 2026-12-31, faster automatic checks (not yet deployed):** the background job looks at a new claim about
+every minute, then less often as it ages (section 4). Every domain object gains one field, `routed_at` (section 2);
+no endpoint changed. The captures were not re-taken, so **they do not show `routed_at`**; the field and the new timing
+come from the code and its tests only.
 
 **Changed 2026-12-31, checkout on the secure address:** `secure.<domain>` is now served (checkout opens there once
 its record and certificate are in place) and the certificate list carries it. Details and captures:
@@ -65,9 +70,11 @@ Every endpoint that returns a domain returns the same shape. Fields the FE shoul
 | `claim_expires_at` | while unproven (`pending_dns`): the claim lapses then. `null` once the proof is found. **It stays set on a claim that failed without ever being proven** (`claim_expired`, `domain_in_use`, `domain_unavailable`), so do not show a countdown from it unless `status` is `pending_dns` |
 | `proof_lost_at`, `proof_grace_ends_at` | set when a proven domain's TXT record has gone missing (section 5) |
 | `verified_at`, `active_at`, `last_checked_at`, `check_count` | timestamps (ISO-8601, UTC) and a counter |
+| `routed_at` | **NOT LIVE: taken from tests, not in the captured bodies.** When we found the name pointing at us and started waiting for its certificate (ISO-8601 with offset). Present on every domain object: a string only while `status` is `pending_tls` or `active`, otherwise `null`. Can also be `null` on those two for a domain routed before this field existed. Use it to show how long "securing your address" has taken |
 
 `records.proof.status`, `records.routing.status` and `records.secure.status` are **null-safe strings, never booleans**: do not treat "not
-`found`" as "wrong". `unknown` means our DNS lookup itself failed (an outage); nothing changes status on `unknown`.
+`found`" as "wrong". `unknown` means our DNS lookup itself failed (an outage); nothing changes status on `unknown`
+(it does slow the automatic looks: section 4).
 
 ## 3. Endpoints
 
@@ -272,9 +279,9 @@ content-type: application/json
 
 ### 3.3 Re-check
 
-`POST .../check` does the DNS lookup **now**. It is also run automatically by a background job (every few minutes
-for unfinished domains, daily for active ones), so the owner does not have to press it; it just makes the feedback
-instant. Before any record exists:
+`POST .../check` does the DNS lookup **now**. It is also run automatically by a background job (about every minute
+while a claim is new, less often as it ages, daily for active ones: section 4), so the owner does not have to press
+it; it just makes the feedback instant. Before any record exists:
 
 *Capture `19-check-before-any-dns.json`. Nothing published yet: still pending, and what was seen is shown.*
 
@@ -1055,7 +1062,7 @@ content-type: application/json
 
 | `status` | Meaning | `next_step` | What the FE shows |
 |---|---|---|---|
-| `pending_dns` | claimed; proof record not found yet | `add_proof_record` | the TXT record to copy (name, type, value), the routing record, and "we check automatically every few minutes" |
+| `pending_dns` | claimed; proof record not found yet | `add_proof_record` | the TXT record to copy (name, type, value), the routing record, and "we check automatically" |
 | `verified` | proof found; routing not right yet | `add_routing_record` | the routing record, `seen.cname` / `seen.addresses` ("we found X, expected Y") |
 | `pending_tls` | proof and routing right; waiting for the certificate | `wait_for_certificate` | "Almost there, securing your address" (usually minutes) |
 | `active` | served | `none` | the address, a "Make main address" action if not primary; a warning if `next_step` is `restore_proof_record` |
@@ -1066,6 +1073,33 @@ Polling: while any domain is `pending_dns`, `verified` or `pending_tls`, refresh
 while the page is open, and offer "Check now" (rate limited, see section 6). Stop polling when every domain is
 `active` or `failed`. DNS changes can take minutes to hours to spread, so tell the owner that "not found yet" is
 normal and to leave the page, we keep checking.
+
+**How often the background job looks on its own.** It runs every minute. These are the gaps between two looks at one
+domain (**NOT LIVE**: from the code and its tests; not yet deployed):
+
+| `status` | Age | Looked at again after |
+|---|---|---|
+| `pending_dns` | counted from `created_at`: under 30 minutes | about 1 minute |
+| | 30 minutes to 2 hours | 5 minutes |
+| | 2 hours to 24 hours | 10 minutes |
+| | older | 30 minutes |
+| `verified` | counted from `verified_at`: under 30 minutes | about 1 minute |
+| | older | 5 minutes |
+| `pending_tls` | counted from `routed_at` (else `verified_at`): under 30 minutes | about 1 minute |
+| | older | 5 minutes |
+| `active` | any | 24 hours (sooner for the `secure.` record: `fe-integration-guide-site-payments.md` section 7a) |
+
+A look that fails or runs out of time doubles the gap for each failure in a row, up to a day. So does a look at a
+domain not yet `active` whose proof or routing lookup goes unanswered (`records.proof.status` or
+`records.routing.status: "unknown"`), so after a nameserver
+problem the next automatic look can be a long way off; "Check now" looks at once, and a look that gets an answer
+resets the gap. One run of the job takes at most 3 domains of one account, so an account with many waiting domains,
+or a busy queue, is looked at later than this. Do not show a countdown, and do not promise "within a minute".
+
+Because the job's look counts as a check, `last_checked_at` and `check_count` change without the owner doing
+anything, and **"Check now" can answer 429 `check_too_soon` on the owner's first press** if the job has just looked
+(10 seconds by default; more likely while the claim is new). Do not show that as a failure: say "just checked",
+reload the domain, and enable the button again after `retry_after_seconds`.
 
 A claim that is never proven expires: after `claim_expires_at` (7 days by default) the domain becomes `failed` with
 `failure.code: "claim_expired"`, `next_step: "add_again"`. The check (or the background job) that notices it
@@ -1158,10 +1192,17 @@ These are surprising if shown silently. Treat each as an explicit instruction.
    Tell the owner their own address is offline until the problem is fixed. (The Luran address does not redirect while a
    site is suspended or lapsed; it shows the unavailable page itself.) After recovery the address comes back by itself
    within a few minutes. **NOT LIVE:** the certificate side is from
-   `luran-sites` `deploy/cert-sync.sh`, not yet installed anywhere; the list leaving these names out is captured.
+   `luran-sites` `deploy/cert-sync.sh` (installed on staging; removing a certificate has not been tried there); the list
+   leaving these names out is captured.
 10. **Limits:** 10 domains per account (`domain_limit_reached`, `limit` in the body), 20 adds per hour, 60 checks per
    hour and the per-domain cooldown. Show `limit` in the message.
 11. **A lookalike or reserved name is refused at add time** with a message safe to show verbatim (section 6).
+12. **A new address is not ready until `status` is `active`.** Between the certificate being installed and the domain turning `active`, the address shows the renderer's "There is no site at this address" page. Seen on staging 2026-12-31, when the job ran every 10 minutes (staging still does until this change is deployed).
+    With the change, the job looks about every minute for the first 30 minutes after the name was found pointing at us
+    (`routed_at`), however late that record was added, so the gap should be about a minute; after 30 minutes of waiting
+    for the certificate, up to about 5 minutes (**NOT LIVE**, tests only).
+    While `pending_tls`, tell the owner to wait before opening or sharing the address. "Check now" should turn it active
+    sooner once the certificate is there (read from the code, not tried on staging).
 
 ## 6. Errors the FE must handle
 
@@ -1182,7 +1223,7 @@ Flat shape `{ "code", "message", ... }`. Every `message` below is safe to show t
 | 422 | `domain_invalid`, `domain_wildcard`, `domain_public_suffix`, `domain_internal`, `domain_reserved`, `domain_idn_unsafe` | refused names |
 | 422 | `domain_secure_reserved` | the name starts with `secure.` under a domain (`secure.example.com`), or its first label ends `--secure` (`shop--secure.example.com`, `site-secure-checkout/54`); add the main address instead |
 | 422 | none: `{"detail": [...]}` | body missing or wrong type (FastAPI validation) |
-| 429 | `check_too_soon` (+ `retry_after_seconds`, header `retry-after`) | re-check cooldown (a check that was refused with 409 also starts it) |
+| 429 | `check_too_soon` (+ `retry_after_seconds`, header `retry-after`) | re-check cooldown (a check that was refused with 409 also starts it, and so does a look by the background job: section 4) |
 | 429 | `check_busy` (+ `retry_after_seconds`, header `retry-after`) | this account already has checks running; try again in a few seconds (`gaps-13`) |
 | 403 | `account_not_active` | the account is suspended or deactivated: add and re-check are refused, the list still reads (`gaps-14` to `gaps-16`) |
 | 429 | `rate_limited` (+ `retry_after_seconds`, header `retry-after`) | 20 adds / 60 checks per hour per user; refused requests count too (`gaps-19`, `gaps-20`) |
@@ -2948,14 +2989,18 @@ this is what the capture read straight from the database:
 | Certificate list: empty, listed names, `secure.` name listed once its record is found, suspended and removed names gone, 401 (no key, wrong key), 404 (no key configured) | verified live (00a-00d, 25a, 43a, 47a, `site-secure-checkout/33`, `36`, `53`, `53a`) |
 | Certificate list: deactivated account, plan lost, lapsed past grace | verified through the test client (`gaps-18a`, `gaps-27a`, `gaps-31a`) |
 | Certificate list: 500 instead of a short list, 429 | **NOT LIVE**, tests only |
-| The server script, nginx, Let's Encrypt; an unlisted name losing HTTPS | **NOT LIVE**: not installed or tried on staging |
+| The server script, nginx, Let's Encrypt | seen working on staging 2026-12-31 with a real domain (subdomain form); observed, not captured |
+| An unlisted name losing HTTPS; certificate renewal | **NOT LIVE**: not tried on staging |
 | Removal hold, rival blocked, former owner reclaims; two claimants and first proof wins | verified live (49-52, 53-56) |
 | DNS outage changes nothing; TXT removed starts the grace period | verified live (40-41) |
-| **Real DNS** (public resolvers over the network) | **NOT LIVE**: the live run used a staged zone. The resolver is unit-tested (`tests/site_builder/test_domains_policy.py`, `test_domains_security.py`) |
-| **Real certificate issuance and the real TLS probe** | **NOT LIVE**: no edge exists in the build environment; `tls.detail: "certificate_served"` came from a fake probe |
+| **Real DNS** (public resolvers over the network) | seen working on staging 2026-12-31, not captured; the captures used a staged zone. The resolver is unit-tested (`tests/site_builder/test_domains_policy.py`, `test_domains_security.py`) |
+| **Real certificate issuance and the real TLS probe** | seen working on staging 2026-12-31 (domain reached `active`), not captured; in the captures `tls.detail: "certificate_served"` came from a fake probe |
 | Claim expiry and the end of the proof-lost grace (both 7 days), recovery, and the hold after a lapsed proof | verified live (`gaps-01` to `gaps-07`); the dates were set back in the database rather than waited for |
 | The background job advancing a claim, failing it with `domain_in_use` / `domain_unavailable`, recovery | verified live (`gaps-08` to `gaps-12`), job function called directly |
 | The job's schedule, batching, back-off and starvation protection | **NOT LIVE**, tests only (no FE-visible shape) |
+| How often the job looks by age (section 4), its every-minute run and 40 s limit, and its look starting the "Check now" cooldown | **NOT LIVE**, tests only; not yet deployed |
+| An unanswered proof or routing lookup backing off a domain not yet `active`; at most 3 domains of one account per run | **NOT LIVE**, tests only; not yet deployed |
+| `routed_at`: set on the move to `pending_tls`, shown on `pending_tls` and `active`, `null` otherwise, dropped with the binding | **NOT LIVE**, tests only; not in any capture; not yet deployed |
 | 429 `rate_limited` and `check_busy`; 503 `custom_domains_unavailable` and `site_builder_disabled` | verified live (`gaps-13`, `gaps-19` to `gaps-23`); `check_busy` with the limit lowered to 1 |
 | Plan lost after claiming: add and re-check 403, job does not advance, ask denies unfinished claims, active domains keep serving | verified live (`gaps-24` to `gaps-29`) |
 | A check gives up after 8 s with `unknown` | verified live with a fake resolver that stalls (`gaps-32`) |

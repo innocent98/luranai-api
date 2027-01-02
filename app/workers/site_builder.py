@@ -177,7 +177,7 @@ class WorkerSettings:
     cron_jobs = [
         cron(reap_stalled_site_jobs, minute={0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55}),
         cron(sweep_site_plan_lapses, minute={3, 13, 23, 33, 43, 53}),
-        cron(sweep_site_domains, minute={1, 11, 21, 31, 41, 51}),
+        cron(sweep_site_domains, minute=set(range(60))),  # young claims are due every minute
         cron(purge_expired_site_entries, hour={2}, minute={17}),
         cron(purge_unsent_chat_pictures, hour={3}, minute={27}),
         cron(poll_site_orders, minute=set(range(0, 60, 2)), run_at_startup=False),

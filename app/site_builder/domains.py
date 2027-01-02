@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import secrets
 import threading
+import time
 from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
@@ -37,7 +38,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 from loguru import logger
-from sqlalchemy import case, or_, select, text
+from sqlalchemy import case, func, or_, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -201,6 +202,12 @@ def view(row: SiteDomain) -> dict:
             else None
         ),
         "verified_at": _iso(row.verified_at),
+        # when the name was found routed to us: what the wait for a certificate is counted from
+        "routed_at": (
+            report.get("routed_at")
+            if row.status in (DomainStatus.PENDING_TLS, DomainStatus.ACTIVE)
+            else None
+        ),
         "active_at": _iso(row.active_at),
         "last_checked_at": _iso(row.last_checked_at),
         "check_count": row.check_count,
@@ -337,18 +344,34 @@ def _admission(tenant_id: UUID):
                 _in_flight.pop(tenant_id, None)
 
 
-def _next_check(
-    status: DomainStatus, now: datetime, failures: int = 0, report: dict | None = None
-) -> datetime | None:
+def _interval(row: SiteDomain, now: datetime) -> timedelta | None:
+    """How soon to look at the row again when nothing is failing (`None`: it is not swept). A claim
+    not serving yet is looked at often while its owner is likely to be watching, then less."""
+    slowest = SWEEP_INTERVALS.get(row.status)
+    report = row.dns_report
+    if row.status == DomainStatus.ACTIVE and report is not None:
+        if report.get("secure") == "ok" and report.get("secure_tls") == "ok":
+            return SECURE_RECHECK
+    if row.status not in CLAIM_PACE:
+        return slowest
+    # An unproven claim ages from when it was added, a proven one from when the proof was found, and
+    # the wait for a certificate from when the name was routed to us (however late that was).
+    since = row.created_at
+    if row.status != DomainStatus.PENDING_DNS:
+        since = row.verified_at or since
+    if row.status == DomainStatus.PENDING_TLS and report and report.get("routed_at"):
+        since = datetime.fromisoformat(report["routed_at"])
+    age = now - _aware(since)
+    return next((every for under, every in CLAIM_PACE[row.status] if age < under), slowest)
+
+
+def _next_check(row: SiteDomain, now: datetime) -> datetime | None:
     """When the sweep should look at the row again; each failure in a row doubles the wait (at most
     a day), so a row that keeps failing cannot sit at the head of the queue."""
-    interval = SWEEP_INTERVALS.get(status)
+    interval = _interval(row, now)
     if interval is None:
         return None
-    if status == DomainStatus.ACTIVE and report is not None:
-        if report.get("secure") == "ok" and report.get("secure_tls") == "ok":
-            interval = SECURE_RECHECK
-    wait = min(interval * (2 ** max(0, min(failures or 0, 10))), timedelta(days=1))
+    wait = min(interval * (2 ** max(0, min(row.check_failures or 0, 10))), timedelta(days=1))
     return now + max(wait, interval)
 
 
@@ -520,7 +543,7 @@ class DomainService:
         slot = Slot.of(row)
         row.last_checked_at = now
         row.check_count = (row.check_count or 0) + 1
-        row.next_check_at = _next_check(row.status, now, row.check_failures, row.dns_report)
+        row.next_check_at = _next_check(row, now)
         self.db.commit()  # releases the row lock and the connection before any network call
         return slot
 
@@ -562,9 +585,6 @@ class DomainService:
 
         proof, seen = observation.proof, observation.proof_values
         report["proof"], report["proof_values"] = proof, seen
-        # A check that learned nothing (it ran out of time) counts as a failure so the row backs
-        # off like one that errors; only a check that ran to the end resets the streak.
-        row.check_failures = (row.check_failures or 0) + 1 if observation.timed_out else 0
         if proof == "found":
             row.proof_lost_at = None
             if allow_forward and row.status in (DomainStatus.PENDING_DNS, DomainStatus.FAILED):
@@ -584,9 +604,11 @@ class DomainService:
             report["cname"], report["addresses"] = observation.cname, observation.addresses
             if allow_forward and routing == "ok" and row.status == DomainStatus.VERIFIED:
                 row.status, row.tls_status = DomainStatus.PENDING_TLS, "pending"
+                report["routed_at"] = now.isoformat()
             # an ACTIVE domain whose routing record vanished is only reported: nothing reaches us
             # through it, and flipping a live site off over one failed lookup would be worse.
-        else:  # no longer bound: what we knew about its `secure.` name must not outlive that
+        else:  # no longer bound: what we knew about its routing and `secure.` name must not stay
+            report.pop("routed_at", None)
             report.pop("secure", None)
             report.pop("secure_tls", None)
             report.pop("secure_missed_at", None)
@@ -599,6 +621,12 @@ class DomainService:
                     self._activate(row, now)
                 elif result.ok is False:
                     row.tls_status = "pending"
+        # A check that ran out of time, or a claim whose proof or routing lookup went unanswered,
+        # counts as a failure so the row backs off like one that errors; otherwise the streak is
+        # over. A serving domain keeps its pace then, so it does not put off its `secure.` checks.
+        unanswered = "unknown" in (proof, observation.routing)
+        failed = observation.timed_out or (unanswered and row.status != DomainStatus.ACTIVE)
+        row.check_failures = (row.check_failures or 0) + 1 if failed else 0
         self._commit(row, before, actor, report, now)
 
     def _commit(
@@ -606,8 +634,9 @@ class DomainService:
     ) -> None:
         row.dns_report = report
         # When to look again follows the state the row is in NOW (a claim that just became
-        # verified is polled every 5 minutes, not the 30 of the state it left), and the failure streak.
-        row.next_check_at = _next_check(row.status, now, row.check_failures, report)
+        # verified is polled about once a minute, not at the pace of the state it left), its age in
+        # that state, and the failure streak.
+        row.next_check_at = _next_check(row, now)
         if (
             row.status == DomainStatus.ACTIVE
             and report.get("secure") == "ok"
@@ -765,7 +794,7 @@ class DomainService:
         slot = Slot.of(row)
         row.last_checked_at = now
         row.check_count = (row.check_count or 0) + 1
-        row.next_check_at = _next_check(row.status, now, failures, row.dns_report)
+        row.next_check_at = _next_check(row, now)
         self.db.commit()
         return slot, failures
 
@@ -775,7 +804,7 @@ class DomainService:
         if row is None or row.status not in SWEEP_INTERVALS:
             return
         row.check_failures = failures + 1
-        row.next_check_at = _next_check(row.status, now, row.check_failures, row.dns_report)
+        row.next_check_at = _next_check(row, now)
         self.db.commit()
 
     def _park(self, slot: Slot, code: str, now: datetime) -> None:
@@ -1032,13 +1061,34 @@ def certificate_hostnames(db: Session) -> list[str]:
 
 # --- the periodic sweep ------------------------------------------------------------------------------
 
+# The statuses the sweep visits, each with its slowest interval.
 SWEEP_INTERVALS = {
     DomainStatus.PENDING_DNS: timedelta(minutes=30),
     DomainStatus.VERIFIED: timedelta(minutes=5),
     DomainStatus.PENDING_TLS: timedelta(minutes=5),
     DomainStatus.ACTIVE: timedelta(hours=24),
 }
+# "Every minute": short of 60 s, so a once-a-minute cron never skips a tick over a little jitter.
+SOON = timedelta(seconds=50)
+# For a claim not serving yet, by age: (younger than, look again after). Older than the last step:
+# the status's interval above.
+_BOUND_PACE = ((timedelta(minutes=30), SOON),)
+CLAIM_PACE = {
+    DomainStatus.PENDING_DNS: (
+        (timedelta(minutes=30), SOON),
+        (timedelta(hours=2), timedelta(minutes=5)),
+        (timedelta(hours=24), timedelta(minutes=10)),
+    ),
+    DomainStatus.VERIFIED: _BOUND_PACE,
+    DomainStatus.PENDING_TLS: _BOUND_PACE,
+}
 SWEEP_BATCH = 50
+# Rows of one tenant looked at per run, so one account's slow lookups cannot use up the run.
+SWEEP_PER_TENANT = 3
+# Each run starts no new row after this many seconds (what is left stays due), to hand its worker
+# slot back to website-building jobs. Runs queued while every slot was busy can still overlap; rows
+# are safe then, as a locked row is skipped and a row is taken only if it is still due.
+SWEEP_BUDGET_S = 40
 
 
 def _undo(db: Session) -> None:
@@ -1050,7 +1100,8 @@ def _undo(db: Session) -> None:
 def sweep(db: Session, now: datetime | None = None, batch: int = SWEEP_BATCH) -> dict[str, int]:
     """Keep claims moving without the owner pressing a button, and keep the proof honest: advance
     waiting claims, expire unproven ones, re-read the TXT proof of live domains once a day and stop
-    serving a domain whose proof has been gone past the grace period. Bounded per run.
+    serving a domain whose proof has been gone past the grace period. Bounded per run, in rows
+    (`batch`, and `SWEEP_PER_TENANT` of one tenant) and in time (`SWEEP_BUDGET_S`).
 
     A row's next look (`next_check_at`) is written and committed BEFORE its lookups, so a row that
     errors, times out or is refused cannot stay at the head of the queue and starve the others.
@@ -1058,17 +1109,32 @@ def sweep(db: Session, now: datetime | None = None, batch: int = SWEEP_BATCH) ->
     code and leave the sweep; the owner can re-check after the other claim is gone."""
     if not dns_check.target_host():
         return {"checked": 0}
+    started = time.monotonic()
     now = now or datetime.now(UTC)
     counts = {"checked": 0, "expired": 0, "failed": 0, "activated": 0, "errors": 0}
+    # Each tenant's rows are numbered oldest-due first and cut BEFORE the batch limit, so the ones
+    # left for later take no room from other tenants.
+    oldest = (SiteDomain.next_check_at.asc().nullsfirst(), SiteDomain.id)
+    turns = (
+        select(
+            SiteDomain.id,
+            SiteDomain.next_check_at,
+            func.row_number()
+            .over(partition_by=SiteDomain.tenant_id, order_by=oldest)
+            .label("turn"),
+        )
+        .where(
+            SiteDomain.kind == DomainKind.CUSTOM,
+            SiteDomain.status.in_(list(SWEEP_INTERVALS)),
+            or_(SiteDomain.next_check_at.is_(None), SiteDomain.next_check_at <= now),
+        )
+        .subquery()
+    )
     due = (
         db.execute(
-            select(SiteDomain.id)
-            .where(
-                SiteDomain.kind == DomainKind.CUSTOM,
-                SiteDomain.status.in_(list(SWEEP_INTERVALS)),
-                or_(SiteDomain.next_check_at.is_(None), SiteDomain.next_check_at <= now),
-            )
-            .order_by(SiteDomain.next_check_at.asc().nullsfirst(), SiteDomain.id)
+            select(turns.c.id)
+            .where(turns.c.turn <= SWEEP_PER_TENANT)
+            .order_by(turns.c.next_check_at.asc().nullsfirst(), turns.c.id)
             .limit(batch)
         )
         .scalars()
@@ -1076,6 +1142,8 @@ def sweep(db: Session, now: datetime | None = None, batch: int = SWEEP_BATCH) ->
     )
     service = DomainService(db)
     for domain_id in due:
+        if time.monotonic() - started >= SWEEP_BUDGET_S:
+            break  # before anything is written to the row: it stays due for the next run
         slot, failures = service._take_sweep_slot(domain_id, now)
         if slot is None:
             continue
