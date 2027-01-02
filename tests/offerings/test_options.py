@@ -184,7 +184,9 @@ def test_the_limit_across_a_tenants_items(pg_client, admin, monkeypatch):
         2,
     )
     # the item's own combinations do not count against it
-    assert put(pg_client, headers, first["id"], ["Size"], [v("S"), v("M"), v("L")]).is_success
+    assert put(
+        pg_client, headers, first["id"], ["Size"], [v("S", stock=None), v("M"), v("L")]
+    ).is_success
 
 
 @pytest.mark.parametrize(
@@ -269,3 +271,158 @@ def test_an_import_never_changes_the_price_of_an_item_with_options(pg_client, db
 
 def test_a_change_to_a_combination_purges_the_renderers_cache():
     assert OfferingVariant in revalidate._watched_models()
+
+
+# --- a variant's id: what survives a rename ----------------------------------------------------------
+
+
+def three_sizes(pg_client, db_session, tenant, headers) -> tuple[dict, str, dict]:
+    item = create(pg_client, headers)
+    add_photos(db_session, tenant, db_session.get(Offering, item["id"]), 1)
+    (photo,) = photo_ids(db_session, item["id"])
+    data = put(
+        pg_client,
+        headers,
+        item["id"],
+        ["Size"],
+        [v("L", stock=3, image_id=photo), v("M", stock=4), v("S", stock=5)],
+    ).json()["data"]
+    return item, photo, by_values(data)
+
+
+def test_a_row_sent_with_its_id_keeps_it_through_a_rename_and_a_new_option(
+    pg_client, db_session, admin
+):
+    tenant, headers = admin
+    item, photo, before = three_sizes(pg_client, db_session, tenant, headers)
+    ids = {k[0]: x["id"] for k, x in before.items()}
+
+    r = put(
+        pg_client,
+        headers,
+        item["id"],
+        ["Size", "Colour"],
+        [
+            v("Large", "Red", id=ids["L"]),
+            v("M", "Red", id=ids["M"]),
+            v("S", "Red", id=ids["S"]),
+        ],
+    )
+
+    assert r.status_code == 200, r.text
+    after = by_values(r.json()["data"])
+    large = after[("Large", "Red")]
+    assert (large["id"], large["stock"], large["image_id"]) == (ids["L"], 3, photo)
+    assert {x["id"] for x in after.values()} == set(ids.values())
+    assert sorted(x["stock"] for x in after.values()) == [3, 4, 5]
+    swapped = put(
+        pg_client,
+        headers,
+        item["id"],
+        ["Colour", "Size"],  # the options change places
+        [
+            v("Red", "Large", id=ids["L"]),
+            v("Red", "M", id=ids["M"]),
+            v("Red", "S", id=ids["S"]),
+        ],
+    )
+    assert swapped.status_code == 200, swapped.text
+    assert by_values(swapped.json()["data"])[("Red", "Large")]["id"] == ids["L"]
+
+
+def test_two_rows_may_swap_values_and_take_a_deleted_rows(pg_client, db_session, admin):
+    tenant, headers = admin
+    item, _, before = three_sizes(pg_client, db_session, tenant, headers)
+    ids = {k[0]: x["id"] for k, x in before.items()}
+
+    r = put(pg_client, headers, item["id"], ["Size"], [v("M", id=ids["L"]), v("L", id=ids["M"])])
+
+    assert r.status_code == 200, r.text
+    assert [
+        (x["id"], x["values"], x["stock"]) for x in r.json()["data"]["options"]["variants"]
+    ] == [
+        (ids["L"], ["M"], 3),
+        (ids["M"], ["L"], 4),
+    ]
+    r = put(  # the row that had "L" gives it up to a new one
+        pg_client,
+        headers,
+        item["id"],
+        ["Size"],
+        [v("XL", id=ids["M"]), v("L", stock=1)],
+    )
+    assert r.status_code == 200, r.text
+    after = by_values(r.json()["data"])
+    assert after[("XL",)]["id"] == ids["M"] and after[("L",)]["stock"] == 1
+    assert after[("L",)]["id"] not in ids.values()
+
+
+def test_a_new_row_on_an_item_with_options_says_what_its_stock_is(pg_client, db_session, admin):
+    tenant, headers = admin
+    item, _, before = three_sizes(pg_client, db_session, tenant, headers)
+
+    # a rename sent without the id is a new row: it must not come out unlimited by accident
+    r = put(pg_client, headers, item["id"], ["Size"], [v("Large"), v("M"), v("S")])
+    assert r.status_code == 422, r.text
+    assert r.json() == {
+        "code": "validation",
+        "message": "Some fields are not valid.",
+        "errors": [{"field": "variants.0.stock", "code": "stock_required"}],
+    }
+    now = pg_client.get(f"{URL}/{item['id']}", headers=headers).json()["data"]
+    assert by_values(now) == before
+
+    r = put(pg_client, headers, item["id"], ["Size"], [v("M"), v("XL", stock=None)])
+    assert r.status_code == 200, r.text
+    assert [x["stock"] for x in r.json()["data"]["options"]["variants"]] == [4, None]
+
+
+def test_an_id_that_is_not_one_of_this_items_is_refused(pg_client, db_session, admin):
+    tenant, headers = admin
+    item, _, before = three_sizes(pg_client, db_session, tenant, headers)
+    other = create(pg_client, headers, name="Other")
+    sibling = put(pg_client, headers, other["id"], ["Size"], [v("L")]).json()["data"]
+    stranger_tenant = make_tenant(db_session, "professional")
+    _, stranger = make_user(db_session, stranger_tenant)
+    theirs = create(pg_client, stranger, name="Theirs")
+    foreign = put(pg_client, stranger, theirs["id"], ["Size"], [v("L", stock=9)]).json()["data"]
+    large = before[("L",)]["id"]
+
+    for wrong in (
+        str(uuid4()),
+        sibling["options"]["variants"][0]["id"],
+        foreign["options"]["variants"][0]["id"],
+    ):
+        r = put(pg_client, headers, item["id"], ["Size"], [v("L", id=wrong)])
+        assert r.status_code == 422, r.text
+        assert r.json()["errors"] == [{"field": "variants.0.id", "code": "variant_not_found"}]
+    r = put(pg_client, headers, item["id"], ["Size"], [v("L", id=large), v("M", id=large)])
+    assert r.json()["errors"] == [{"field": "variants.1.id", "code": "duplicate"}]
+    # nothing was written anywhere
+    now = pg_client.get(f"{URL}/{item['id']}", headers=headers).json()["data"]
+    assert by_values(now) == before
+    still = pg_client.get(f"{URL}/{theirs['id']}", headers=stranger).json()["data"]
+    assert still["options"] == foreign["options"]
+    # an item that has no options yet has no ids to name
+    plain = create(pg_client, headers, name="Plain")
+    r = put(pg_client, headers, plain["id"], ["Size"], [v("L", id=large)])
+    assert r.json()["errors"] == [{"field": "variants.0.id", "code": "variant_not_found"}]
+
+
+def test_a_value_is_spelled_the_way_it_first_was(pg_client, admin):
+    _, headers = admin
+    item = create(pg_client, headers)
+    r = put(
+        pg_client,
+        headers,
+        item["id"],
+        ["Size", "Colour"],
+        [v("XL", "Red"), v("xl", "Blue"), v("S", "red"), v("M", "RED")],
+    )
+    assert r.status_code == 200, r.text
+    assert [x["values"] for x in r.json()["data"]["options"]["variants"]] == [
+        ["XL", "Red"],
+        ["XL", "Blue"],
+        ["S", "Red"],
+        ["M", "Red"],
+    ]

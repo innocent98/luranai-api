@@ -118,11 +118,18 @@ Response 200 [02] (the full item, trimmed here):
 Rules:
 
 * `price` and `price_mode` of an item with options are the server's: lowest price, `from`.
-* Combinations are matched by their values, ignoring case, so ids survive edits and renaming an option.
+* **Send `id` for every row the item already has** (from `options.variants[].id`), and no `id` for a new
+  row. The row then keeps its id (which carts hold), count and photo through a renamed value, an added or
+  swapped option, or two rows trading values. A row without `id` is matched by its values, ignoring case;
+  if nothing matches it is a new row.
+* **A new row on an item that already has options must send `stock`** (`null` for not counted), or it is a
+  422 `stock_required`. The first save of an item without options may leave it out (not counted).
+* Values of one option that differ only in case are stored with the first spelling in the request
+  (`Red`, `red` become `Red`). Read the response back rather than keeping what was typed.
 * **`stock`: leave the key out to keep the count; `null` means not counted; a number sets it.** Send `stock`
   only for rows the owner changed, or an open editor will overwrite what orders have taken.
 * `image_id` follows the same rule (left out keeps it, `null` removes it). It must be a photo of this item.
-* A combination you do not send is deleted.
+* A combination matched by no row is deleted.
 * Up to 2 names (30 characters), 60 combinations an item (values 40 characters), 1,000 a tenant.
 * Sending the same body again is safe.
 
@@ -136,8 +143,9 @@ The edit below [26] shows it. After orders took both L shirts, this was sent:
   ],
   "variants": [
     {
+      "id": "<L variant id>",
       "values": [
-        "L",
+        "Large",
         "Red"
       ],
       "price": 9900
@@ -154,7 +162,7 @@ The edit below [26] shows it. After orders took both L shirts, this was sent:
 }
 ```
 
-L kept its id, its count (0) and its photo; M and S are gone; XL is new:
+"Large" is the old L: same id, count (0) and photo; M and S are gone; XL is new:
 
 ```json
 {
@@ -170,7 +178,7 @@ L kept its id, its count (0) and its photo; M and S are gone; XL is new:
         {
           "id": "<L variant id>",
           "values": [
-            "L",
+            "Large",
             "Red"
           ],
           "price": 9900,
@@ -244,9 +252,65 @@ The response has `"options": null`, `"price_mode": "fixed"`, `"price": 9000`.
 | `names.N` | `required`, `too_long` |
 | `variants` | `required`, `too_many_variants` [05] |
 | `variants.N.values` | `wrong_number_of_values`, `required`, `too_long`, `duplicate` |
+| `variants.N.id` | `variant_not_found` (not a row of this item: refetch it), `duplicate` (two rows with one id) |
 | `variants.N.price` | `price_out_of_range` |
-| `variants.N.stock` | `stock_invalid` |
+| `variants.N.stock` | `stock_invalid`, `stock_required` (a new row on an item that has options) |
 | `variants.N.image_id` | `image_not_found` |
+
+A rename sent without the row's `id` [29]:
+
+```json
+{
+  "names": [
+    "Size",
+    "Colour"
+  ],
+  "variants": [
+    {
+      "values": [
+        "Large",
+        "Red"
+      ],
+      "price": 9900
+    }
+  ]
+}
+```
+
+```json
+{
+  "code": "validation",
+  "message": "Some fields are not valid.",
+  "errors": [
+    {
+      "field": "variants.0.stock",
+      "code": "stock_required"
+    }
+  ]
+}
+```
+
+Wrong ids [30] (the second row repeats the first id, the third is unknown):
+
+```json
+{
+  "code": "validation",
+  "message": "Some fields are not valid.",
+  "errors": [
+    {
+      "field": "variants.1.id",
+      "code": "duplicate"
+    },
+    {
+      "field": "variants.2.id",
+      "code": "variant_not_found"
+    }
+  ]
+}
+```
+
+Every one of these has `code` `validation` and `message` "Some fields are not valid."; tell them apart by
+`errors[].field` and `errors[].code`.
 
 409, the tenant limit [06]:
 
@@ -361,11 +425,13 @@ Apply [11]; `notes` is there only when some row has one:
 }
 ```
 
-* Every order now has `oversold`. When `true`, show a clear badge: "Sold more than you had". The buyer has
-  paid; the owner must restock or refund by hand. Nothing refunds automatically.
+* Every order now has `oversold`. It is `true` when a line asked for more than was left, **or for an
+  option the item no longer has** when the payment arrived. Show a clear badge, for example "Check stock".
+  The buyer has paid; the owner must restock or refund by hand. Nothing refunds automatically.
 * The CSV export has a last column `oversold` (`yes` or empty) [23].
-* The "paid order" email to the owner ends with [24]: "This order is for more than you had in stock. Check
-  your stock, and refund the buyer for anything you cannot send."
+* The "paid order" email to the owner then says [24]: "This order is for more than you had in stock, or
+  for an option that is no longer listed. Check your stock, and refund the buyer for anything you cannot
+  send."
 * Cancelling an order does not put stock back.
 
 ## Renderer
@@ -545,7 +611,8 @@ accepted and marked for the owner; the buyer sees a normal paid order.
 
 | Behaviour | Checked |
 |---|---|
-| Save, edit, remove options; validation, limits, roles; PATCH refusal; import notes | captured, and tests |
+| Save, edit, remove options; `id` matching, `stock_required`, wrong ids; validation, limits, roles; PATCH refusal; import notes | captured, and tests |
+| Values differing only in case; rows trading values; a removed option flagging a paid order | tests only |
 | Public data with and without the header | captured, and tests (schema validated) |
 | Quote, checkout, every refusal above | captured, and tests |
 | Stock down on payment, oversold flag, order view, CSV, email text | captured with a mock Paystack, and tests |

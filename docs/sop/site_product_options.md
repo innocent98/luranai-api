@@ -26,6 +26,13 @@ A **buyable id** is an item's id (no options) or a combination's id (with option
 | Id of an item that has options | 422 `not_purchasable`, "Shirt comes in more than one option. Remove it from your cart, choose one in the shop, and try again." Checked on the options themselves, not only on the `from` price mode |
 | Removed combination, hidden or archived item, catalogue off, another tenant's id | 422 `unknown_offering`, one body for all |
 
+**A combination keeps its identity by `id`** in `PUT /offerings/{id}/options` (scoped to that item and
+tenant; 422 `variant_not_found` or `duplicate` at `variants.N.id`), and without one by its values. Before,
+renaming a value or adding an option made a new row with no count, which meant unlimited stock. So on an
+item that already has options a new row must send `stock` (422 `stock_required`). Values differing only in
+case are stored as first spelled. Rows can trade values: the deleted go and the renamed step aside before
+the final values are written (the unique constraint is checked row by row).
+
 The item's `price` is set by the server to the lowest combination price and `price_mode` to `from`.
 PATCHing either on such an item is 409 `offering_has_options`.
 
@@ -38,8 +45,9 @@ PATCHing either on such an item is 409 `offering_has_options`.
   (`orders.verify_order` calling `option_stock.take`), under row locks taken in id order, and stops at 0.
   A short line sets `site_orders.oversold`; the payment is kept. The owner's order views and CSV show it and
   the "paid order" email says so.
-* A mismatch or failed payment takes nothing. A combination removed between checkout and payment is skipped
-  (not flagged). Cancelling an order does not restock.
+* A mismatch or failed payment takes nothing. A line whose combination was removed between checkout and
+  payment takes nothing and also sets `oversold`; the owner's email says "no longer listed". Cancelling an
+  order does not restock.
 
 ## Locks
 
@@ -48,6 +56,7 @@ PATCHing either on such an item is 409 `offering_has_options`.
 | Owner: save options, PATCH to active | settings row, item row, then the item's combinations in id order |
 | Owner: delete item or photo | item row, then the item's combinations in id order |
 | Paid step | order row, the order's combinations in id order, discount code row |
+| Account purge | site orders, then combinations, photos, items, then discount codes |
 
 The paid step must write the order row only once per transaction: a second write re-checks the key to
 `sites` and can deadlock with a site delete. `option_stock.take` therefore runs with autoflush off.
@@ -89,7 +98,8 @@ Tests: `tests/offerings/test_options.py`, `tests/site_builder/test_site_options.
 last one, opposite line orders, double verify, an owner's save racing a payment or a delete of the item),
 `tests/migrations/test_sb37_site_offering_options.py`. The row lock and the autoflush guard were each
 removed once to see the matching test fail. Deleting an item deadlocked against an options save until it
-took the item row first; the test reproduced it. The full suite is CI's.
+took the item row first, and the account purge deadlocked against a payment while it removed the catalogue
+before the orders; a test reproduced each. The full suite is CI's.
 
 Not verified: a real Paystack charge (mocked), a real photo upload, the renderer against a running API, and
 the dashboard.

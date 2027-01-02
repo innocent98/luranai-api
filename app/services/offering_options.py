@@ -5,8 +5,11 @@ Rules:
 
 * With options, the item's own `price` is the lowest combination and its `price_mode` is `from`.
   Only this module writes them, so a reader that knows nothing of options never quotes a wrong price.
-* A combination is matched by its values (ignoring case), so its id, which carts name, survives an
-  edit. One that is no longer sent is deleted: a cart holding it is told the item is gone.
+* A combination is matched by the `id` sent with it, and without one by its values (ignoring case), so
+  its id, which carts name, and its stock survive an edit. One that is matched by neither is deleted:
+  a cart holding it is told the item is gone.
+* Once an item has combinations, a new one has to say what its stock is: a rename sent without the id
+  would otherwise come out as a new, unlimited row.
 * Locks, in this order: the tenant's settings row (the per-tenant limit), the item, its combinations
   by id. The paid step of an order locks combinations the same way (`site_builder.option_stock`), so an
   owner saving while a payment lands waits for it, or it waits for the owner.
@@ -59,6 +62,46 @@ def _clean(text: str, limit: int, field: str, errors: list[dict[str, str]]) -> s
     return cleaned
 
 
+def _spell_alike(values: list[list[str]]) -> list[list[str]]:
+    """Each option's values written as they first were, so "Red" and "red" are one choice."""
+    first: dict[tuple[int, str], str] = {}
+    return [
+        [first.setdefault((n, value.casefold()), value) for n, value in enumerate(row)]
+        for row in values
+    ]
+
+
+def _match(
+    rows: list[OfferingVariant], body: OptionsPut, values: list[list[str]]
+) -> list[OfferingVariant | None]:
+    """The row each sent combination keeps (None: a new one). `rows` are this item's own, so an id of
+    another item or tenant is unknown here. By id first; what is left is matched by values."""
+    errors: list[dict[str, str]] = []
+    by_id = {row.id: row for row in rows}
+    matched: list[OfferingVariant | None] = [None] * len(values)
+    claimed: set[UUID] = set()
+    for i, sent in enumerate(body.variants):
+        if sent.id is None:
+            continue
+        if sent.id not in by_id:
+            errors.append({"field": f"variants.{i}.id", "code": "variant_not_found"})
+        elif sent.id in claimed:
+            errors.append({"field": f"variants.{i}.id", "code": "duplicate"})
+        else:
+            matched[i] = by_id[sent.id]
+            claimed.add(sent.id)
+    by_values = {_key([r.value1, r.value2]): r for r in rows if r.id not in claimed}
+    for i, (sent, combination) in enumerate(zip(body.variants, values, strict=True)):
+        if sent.id is not None:
+            continue
+        matched[i] = by_values.pop(_key(combination), None)
+        if matched[i] is None and rows and "stock" not in sent.model_fields_set:
+            errors.append({"field": f"variants.{i}.stock", "code": "stock_required"})
+    if errors:
+        raise validation_error(errors)
+    return matched
+
+
 def _validate(body: OptionsPut, image_ids: set[UUID]) -> tuple[list[str], list[list[str]]]:
     """Cleaned option names and each combination's cleaned values, or the module's 422."""
     errors: list[dict[str, str]] = []
@@ -94,7 +137,7 @@ def _validate(body: OptionsPut, image_ids: set[UUID]) -> tuple[list[str], list[l
             errors.append({"field": f"{where}.image_id", "code": "image_not_found"})
     if errors:
         raise validation_error(errors)
-    return names, values
+    return names, _spell_alike(values)
 
 
 class OfferingOptionsService:
@@ -148,21 +191,36 @@ class OfferingOptionsService:
         )
         names, values = _validate(body, image_ids)
         self._check_tenant_limit(item, len(body.variants))
-        existing = {
-            _key([row.value1, row.value2]): row
-            for row in lock_variants(self.db, item.tenant_id, item.id)
-        }
-        for position, (sent, combination) in enumerate(zip(body.variants, values, strict=True)):
-            row = existing.pop(_key(combination), None)
+        rows = lock_variants(self.db, item.tenant_id, item.id)
+        matched = _match(rows, body, values)
+        self._free_values(rows, matched, values)
+        for position, (sent, row) in enumerate(zip(body.variants, matched, strict=True)):
             if row is None:
                 row = OfferingVariant(tenant_id=item.tenant_id, offering_id=item.id)
                 self.db.add(row)
-            self._apply(row, sent, combination, position)
-        for row in existing.values():
-            self.db.delete(row)
+            self._apply(row, sent, values[position], position)
         item.option_names = names
         item.price_mode = OfferingPriceMode.FROM
         item.price = min(v.price for v in body.variants)
+
+    def _free_values(
+        self,
+        rows: list[OfferingVariant],
+        matched: list[OfferingVariant | None],
+        values: list[list[str]],
+    ) -> None:
+        """An item's values are unique row by row as each is written, so before rows are renamed the
+        deleted ones go and the renamed ones step aside: two rows can then swap, or one take another's.
+        """
+        kept = {row.id for row in matched if row is not None}
+        for row in rows:
+            if row.id not in kept:
+                self.db.delete(row)
+        self.db.flush()
+        for row, combination in zip(matched, values, strict=True):
+            if row is not None and [row.value1, row.value2] != [*combination, ""][:2]:
+                row.value1 = row.id.hex  # unique, and replaced in the same transaction
+        self.db.flush()
 
     @staticmethod
     def _apply(row: OfferingVariant, sent: VariantPut, values: list[str], position: int) -> None:

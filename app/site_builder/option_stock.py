@@ -16,11 +16,11 @@ from app.db.models.offering import OfferingVariant
 
 def take(db: Session, tenant_id: UUID, items: list[dict[str, Any]]) -> bool:
     """Take a paid order's quantities off its combinations. True when any line asked for more than
-    was left (the count stops at zero).
+    was left (the count stops at zero), or for a combination the item no longer has: the owner has to
+    look at that order.
 
     The caller holds the order's row lock and commits. The combinations are locked in id order, so
-    two payments for the last one queue here and the second sees what the first left. One the owner
-    has since removed is skipped. Nothing is flushed: the caller may have unwritten columns on the
+    two payments for the last one queue here and the second sees what the first left. Nothing is flushed: the caller may have unwritten columns on the
     order, and writing its row twice in one transaction would re-check its key to `sites`.
     """
     wanted: dict[UUID, int] = {}
@@ -31,14 +31,18 @@ def take(db: Session, tenant_id: UUID, items: list[dict[str, Any]]) -> bool:
     if not wanted:
         return False
     with db.no_autoflush:
-        rows = db.execute(
-            select(OfferingVariant)
-            .where(OfferingVariant.tenant_id == tenant_id, OfferingVariant.id.in_(list(wanted)))
-            .order_by(OfferingVariant.id)
-            .with_for_update()
-            .execution_options(populate_existing=True)
-        ).scalars()
-        short = False
+        rows = (
+            db.execute(
+                select(OfferingVariant)
+                .where(OfferingVariant.tenant_id == tenant_id, OfferingVariant.id.in_(list(wanted)))
+                .order_by(OfferingVariant.id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
+            .scalars()
+            .all()
+        )
+        short = len(rows) < len(wanted)  # removed since the buyer checked out
         for row in rows:
             if row.stock is None:
                 continue

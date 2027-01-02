@@ -14,9 +14,10 @@ from app.db.models.offering import OfferingVariant
 from app.db.models.site import Site
 from app.db.models.site_commerce import OrderStatus, SiteOrder
 from app.db.models.tenant import Tenant
+from app.services.account_purge_service import AccountPurgeService
 from app.services.offering_options import OfferingOptionsService
 from app.services.offering_service import OfferingService
-from app.site_builder import orders
+from app.site_builder import option_stock, orders
 from tests.entitlements.helpers import make_tenant
 from tests.site_builder.commerce_helpers import (
     _checkout_settings,  # noqa: F401  (autouse fixture)
@@ -232,3 +233,47 @@ def test_deleting_the_item_while_its_options_are_being_saved(pg_engine, world, m
     assert not any(isinstance(r, BaseException) for r in results.values()), results
     stocks, _ = after(world)
     assert stocks == {}
+
+
+def test_purging_the_account_while_a_payment_is_confirmed(pg_engine, world, paystack, monkeypatch):
+    """The purge takes the orders before the combinations, as the paid step does: no deadlock."""
+    reference = order_for(world, paystack, paid_line(world.shirt_id, world.large))
+    holding, carry_on = threading.Event(), threading.Event()
+    take = option_stock.take
+
+    def pause(db, tenant_id, items):
+        holding.set()  # the order row is locked and the combinations are not asked for yet
+        assert carry_on.wait(20)
+        return take(db, tenant_id, items)
+
+    monkeypatch.setattr(option_stock, "take", pause)
+    results = {}
+
+    def purge():
+        db = world.factory()
+        try:
+            AccountPurgeService(db).purge_tenant(world.tenant_id)
+        finally:
+            db.close()
+
+    def run(name, call):
+        try:
+            results[name] = call()
+        except BaseException as exc:  # noqa: BLE001 - reported to the test thread
+            results[name] = exc
+
+    payer = threading.Thread(target=run, args=("verify", verify(world, reference)))
+    purger = threading.Thread(target=run, args=("purge", purge))
+    payer.start()
+    assert holding.wait(20), results
+    purger.start()
+    deadline = time.monotonic() + 20
+    while waiting_on_locks(pg_engine) < 1:
+        assert time.monotonic() < deadline, f"the purge never blocked: {results}"
+        time.sleep(0.05)
+    carry_on.set()
+    payer.join(timeout=30)
+    purger.join(timeout=30)
+    assert not any(isinstance(r, BaseException) for r in results.values()), results
+    assert results["verify"] == OrderStatus.PAID
+    assert after(world) == ({}, {})

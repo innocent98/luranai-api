@@ -210,8 +210,8 @@ _HEADINGS = {
 }
 _NOTES = {EmailKind.CANCELLED: "This email does not refund you. The shop handles refunds."}
 _OVERSOLD_NOTE = (
-    "This order is for more than you had in stock. Check your stock, and refund the buyer for "
-    "anything you cannot send."
+    "This order is for more than you had in stock, or for an option that is no longer listed. Check "
+    "your stock, and refund the buyer for anything you cannot send."
 )
 
 

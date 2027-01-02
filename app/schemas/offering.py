@@ -48,9 +48,11 @@ class OfferingPatch(BaseModel):
 
 
 class VariantPut(BaseModel):
-    """One combination. `stock` left out keeps the count it has (a new one is unlimited) and `null`
-    makes it unlimited; `image_id` left out keeps its photo and `null` removes it."""
+    """One combination. Send `id` for a row the item already has, so it survives a rename. `stock` left
+    out keeps the count it has and `null` makes it unlimited (a new row added to an item that has
+    options must send it); `image_id` left out keeps its photo and `null` removes it."""
 
+    id: UUID | None = None
     values: list[str] = Field(max_length=2)
     price: int
     stock: int | None = None

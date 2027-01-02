@@ -284,15 +284,31 @@ def test_captures(pg_client, db_session, paystack, monkeypatch):  # noqa: F811
         client.get(f"{URL}/{item['id']}", headers=owner),
         note="The L count is 0; it stopped at zero.",
     )
+    forgot = {
+        "names": ["Size", "Colour"],
+        "variants": [{"values": ["Large", "Red"], "price": 9900}],
+    }
+    save("29-put-rename-without-id", "PUT", f"{base}/options", put(forgot), request=forgot,
+         note="A rename sent without the row's id is a new row, and must say its stock.")  # fmt: skip
+    twice = {"id": large, "values": ["L", "Red"], "price": 9900}
+    wrong_ids = {
+        "names": ["Size", "Colour"],
+        "variants": [
+            twice,
+            {**twice, "values": ["M", "Red"]},
+            {"id": str(uuid4()), "values": ["S", "Red"], "price": 9900},
+        ],
+    }
+    save("30-put-wrong-ids", "PUT", f"{base}/options", put(wrong_ids), request=wrong_ids)
     keep = {
         "names": ["Size", "Colour"],
         "variants": [
-            {"values": ["L", "Red"], "price": 9900},
+            {"id": large, "values": ["Large", "Red"], "price": 9900},
             {"values": ["XL", "Red"], "price": 9900, "stock": 4},
         ],
     }
     save("26-put-edit", "PUT", f"{base}/options", put(keep), request=keep,
-         note="L keeps its id, stock and photo (not sent); M and S are gone; XL is new.")  # fmt: skip
+         note="L is renamed and keeps its id, stock and photo; M and S are gone; XL is new.")  # fmt: skip
     buy("27-checkout-removed-variant", cart((medium, 1)))
     remove = {"names": [], "variants": [], "price_mode": "fixed", "price": 9000}
     save("28-put-remove-options", "PUT", f"{base}/options", put(remove), request=remove)

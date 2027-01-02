@@ -442,9 +442,13 @@ def test_the_owner_saves_options_while_the_buyer_is_paying(pg_client, db_session
     )
     assert kept[("L", "Red")] == shop.large
     paid = pay(db_session, paystack, order)
-    # the buyer paid what they saw; the removed combination is skipped
+    # the buyer paid what they saw; the owner is told one line is for something no longer listed
     assert paid.status == OrderStatus.PAID and paid.amount_minor == 950_000
-    assert paid.oversold is False and stock_of(db_session, shop.large) == 1
+    assert paid.oversold is True and stock_of(db_session, shop.large) == 1
+    mail = order_emails.compose(
+        EmailKind.PAID_OWNER, paid, db_session.get(Site, shop.site["id"]), None
+    )
+    assert "an option that is no longer listed" in mail.text
 
 
 def test_a_payment_never_touches_another_tenants_stock(pg_client, db_session, shop, paystack):
@@ -464,7 +468,8 @@ def test_a_payment_never_touches_another_tenants_stock(pg_client, db_session, sh
             }
         ],
     )
-    assert pay(db_session, paystack, order).status == OrderStatus.PAID
+    paid = pay(db_session, paystack, order)
+    assert paid.status == OrderStatus.PAID and paid.oversold is True  # not one of this shop's
     assert stock_of(db_session, other.large) == 2
 
 
