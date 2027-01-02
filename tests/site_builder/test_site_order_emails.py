@@ -6,6 +6,7 @@ import logging
 import re
 import threading
 import time
+import unicodedata
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
@@ -608,6 +609,18 @@ POSING = [
     # letters the confusables map already reads: the plainer spelling must not override it
     "L\u028bran Billing",
     "\u028bBA Alerts",
+    # an honest word counts only where a word starts with it
+    "infolurantickets",
+    "INFOLURANTICKETS",
+    "hellolurantokens",
+    "OluranSecurity",
+    "oluransecurity",
+    # letters that only look Latin: not read, not printed
+    "Re\u028bolut Alerts",
+    "\u028bisa Card Alerts",
+    # Hausa hooked letters are read as the plain ones
+    "\u0198uda Bank",
+    "U\u0181A Alerts",
 ]
 HONEST = [
     "Mama Nkechi Kitchen",
@@ -633,6 +646,22 @@ HONEST = [
     "Data plan 1.5GB - 30 days",
     "Generator 3,500 watts, 2 stroke",
     "Samsung 55 inch 4K TV",
+    "Olurankinse Stores",
+    "Oluranwo Ventures",
+    "Olurànwọ́ Kitchen",
+    "Olurànṣẹ́ Logistics",
+    "Oluranmi Foods",
+    # Yoruba, Igbo and Hausa letters, and scripts that cannot pass for Latin
+    "Ẹ̀wà Àgọ̀yìn Kitchen",
+    "Ṣọ̀pọ̀ Ọjà Èkó",
+    "Ụlọ Ahịa Nkechi",
+    "Ofe Ọnụgbụ na Ṅụọ",
+    "Ɗan Kano Ƙamshi",
+    "Ɓaure da Ƴan uwa",
+    "\u02bcYar Gida Kitchen",
+    "Café Crème Brûlée",
+    "مطعم لاغوس",
+    "拉各斯小厨",
 ]
 
 
@@ -662,8 +691,27 @@ def test_a_brand_anywhere_in_a_name_is_not_printed(db_session, shop, name):
 @pytest.mark.parametrize("name", HONEST)
 def test_an_honest_name_is_printed(db_session, shop, name):
     message = composed(db_session, shop, name, name)
-    assert message.from_name == f"{name} via Luran"
-    assert f"1 x {name}: NGN 5,000.00" in message.text
+    shown = unicodedata.normalize("NFKC", name)
+    assert message.from_name == f"{shown} via Luran"
+    assert f"1 x {shown}: NGN 5,000.00" in message.text
+
+
+@pytest.mark.parametrize(
+    "typed",
+    [
+        "L\u028bran Billing",
+        "ʟᴜʀᴀɴ Desk",
+        "Łuran Desk",
+        "Smørrebrød",
+        "Παντοπωλείο",
+        "Магазин у дома",
+        "Cake ⲟ shop",  # Coptic
+        "Ꭺpple pie",  # Cherokee
+        "Beads ˢʰᵒᵖ ʘ",
+    ],
+)
+def test_a_letter_that_only_looks_latin_is_never_printed(typed):
+    assert order_emails.mail_text(typed, 80, "Item") == "Item"
 
 
 def test_a_staff_vetted_tenant_may_name_a_brand_but_not_us(db_session, shop, monkeypatch):

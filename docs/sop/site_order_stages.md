@@ -48,10 +48,13 @@ scammer. A shop controls only its name and item names. Both lose control and inv
 link or address in it, and any run of 7+ digits however it is spaced; any Unicode numeric character counts as a
 digit (`❼`, `七`). A name becomes `Shop` / `Item` when (as typed or as shown):
 
+* it has a letter that only looks Latin: any Latin, Greek, Cyrillic, modifier-letter (or Armenian, Cherokee, Coptic,
+  Georgian, Lisu, Canadian) letter that is not plain Latin under its accents. Yoruba and Igbo tone and dot letters
+  pass, as do Hausa ɓ ɗ ƙ ƴ (read as b d k y by the brand check) and scripts such as Arabic and Chinese;
 * nine or more digits are still in it, whatever separates them;
 * a distinctive, financial or government brand of `brands.py` appears anywhere in it, or "Central Bank"
-  (`brands.named_in`: the publish gate's look-alike normalisation, plus small-capital and stroked Latin letters,
-  words split at capitals and digits, and words like "alerts" split off a glued name). Staff-exempt tenants
+  (`brands.named_in`: the publish gate's look-alike normalisation, plus words split at capitals and digits, and
+  words like "alerts" split off a glued name). Staff-exempt tenants
   (`SITE_BRAND_EXEMPT_TENANTS`) are let through;
 * an ordinary-word brand (Apple, Stripe, Visa, MTN, ...) stands within two words of "billing", "alerts",
   "security", "desk" and the like;
@@ -67,8 +70,11 @@ Known false positives, accepted:
 | `Sofa 1,500,000`, `Size 40, 41, 42, 43` | the digit run is removed |
 | `iPhone 14 128GB 2023` (nine digits) | `Item` |
 | `Kuda Kitchen`, `Uba Fabrics`, `Order on WhatsApp`, `DSTV subscription` | `Shop` / `Item` |
+| `Global Visa Support`, `Apple Desk Lamp` (an ordinary-word brand beside "support", "desk") | `Shop` / `Item` |
+| A Greek or Russian name, `Smørrebrød`, `Łódź`, Twi or Ewe ɛ ɔ ƒ ʋ, `10Ω`, `µg` | `Shop` / `Item` |
 
-`oluranti`, `oluranto`, `oluranlowo` and `allurance`, each as one word, are let through although they hold "luran"; `revolut` is not
+A word starting with `oluran` and at least two more letters (the Yoruba names in Olúràn-), or with `allurance`,
+is let through although it holds "luran"; `revolut` is not
 looked for inside longer words (`Revolution`). The publish gate for a tenant's own site is unchanged.
 
 **A blocklist cannot stop every look-alike.** Spelled-out numbers, brands that are not on the list and tricks nobody

@@ -100,10 +100,33 @@ def _has_domain(word: str) -> bool:
     return False
 
 
+# Scripts with letters that pass for Latin ones, by the first word of a character's Unicode name
+# ("MODIFIER": superscript-like letters). No blocklist can read every such spelling, so a name using one
+# is not printed at all. Arabic, Chinese and the like cannot imitate Latin and are left alone.
+_LOOKALIKE_SCRIPTS = frozenset(
+    "LATIN GREEK CYRILLIC MODIFIER ARMENIAN CHEROKEE LISU COPTIC GEORGIAN CANADIAN".split()
+)
+# Hausa's hooked letters are real spelling: printed, and read as b d k y by the brand check. The
+# apostrophes are the ones that check already ignores.
+_HOOKED = str.maketrans("ɓɗƙƴƁƊƘƳ", "bdkyBDKY")
+_ALLOWED = frozenset("ɓɗƙƴƁƊƘƳʻʼʹ")
+
+
+def _only_looks_latin(char: str) -> bool:
+    """A letter that is not, under its accents and tone marks, a plain Latin one, but could pass."""
+    if char.isascii() or char in _ALLOWED or not unicodedata.category(char).startswith("L"):
+        return False
+    if unicodedata.name(char, "").split(" ")[0] not in _LOOKALIKE_SCRIPTS:
+        return False
+    parts = unicodedata.normalize("NFKD", char)
+    return not "".join(c for c in parts if unicodedata.category(c)[0] != "M").isascii()
+
+
 def mail_text(value: Any, limit: int, fallback: str) -> str:
     """`value` as it may appear in an email: one line, NFKC, no control or invisible character, no
     word a mail client could turn into a link or an address, no phone-length run of digits, at most
-    `limit` characters; `fallback` when nothing is left or nine digits still are."""
+    `limit` characters; `fallback` when nothing is left, nine digits still are, or a letter only
+    looks Latin."""
     if not isinstance(value, str):
         return fallback
     # NFKC folds the full-width forms; the ideographic full stop it leaves is a dot to a mail client
@@ -116,7 +139,7 @@ def mail_text(value: Any, limit: int, fallback: str) -> str:
     words = [w for w in kept.split() if not (_ADDRESS.search(w) or _has_domain(w))]
     # digits go after the words: dropping a word can bring two halves of a number together
     shown = " ".join(_without_digit_runs(" ".join(words)).split())
-    if sum(map(_is_number, shown)) >= _MAX_DIGITS:
+    if sum(map(_is_number, shown)) >= _MAX_DIGITS or any(map(_only_looks_latin, shown)):
         return fallback
     shown = shown[:limit].rstrip()
     return shown if any(c.isalnum() for c in shown) else fallback
@@ -127,12 +150,17 @@ def _name(value: Any, tenant_id: UUID, limit: int, fallback: str) -> str:
     a brand, either as typed or as shown (dropping a word can join two halves of one). Staff-vetted
     tenants may name brands, never ours."""
     shown = mail_text(value, limit, fallback)
-    mentioned = brands.named_in(value) | brands.named_in(shown)
+    typed = value.translate(_HOOKED) if isinstance(value, str) else ""
+    read = shown.translate(_HOOKED)
+    mentioned = brands.named_in(typed) | brands.named_in(read)
     if mentioned & brands.OURS or (mentioned and not brands.exempt(tenant_id)):
         return fallback
-    named = {"name": value, "name shown": shown, "name shown, read": brands.readable(shown)}
-    if isinstance(value, str):
-        named["name, read"] = brands.readable(value)
+    named = {
+        "name": typed,
+        "name, read": brands.readable(typed),
+        "name shown": read,
+        "name shown, read": brands.readable(read),
+    }
     return fallback if brands.check_fields(named, tenant_id, lead=set(named)) else shown
 
 

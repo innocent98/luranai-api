@@ -301,24 +301,9 @@ _EMAIL_WORDS = sorted(
     key=len,
     reverse=True,
 )
-# Honest words that hold "luran": Yoruba names and words ("Oluranti", "Oluranlowo"), and "allurance".
-_HONEST = re.compile(
-    "|".join(
-        sorted(
-            {
-                form
-                for w in ("oluranti", "oluranto", "oluranlowo", "allurance")
-                for form in (_canon(w), _squeeze(_canon(w)))
-            },
-            key=len,
-            reverse=True,
-        )
-    )
-)
-# "LATIN LETTER SMALL CAPITAL L", "LATIN SMALL LETTER L WITH STROKE": both read as "l".
-_LATIN_VARIANT = re.compile(
-    r"LATIN (?:(?:SMALL|CAPITAL) LETTER|LETTER SMALL CAPITAL) ([A-Z])(?: WITH .+)?"
-)
+# A word STARTING like this holds no "luran" of ours: the Yoruba names and words in Olúràn- ("Oluranti",
+# "Oluranmi"; at least two more letters, so "Oluran Security" is not one), and "allurance".
+_HONEST = re.compile(f"{_canon('oluran')}(?=[a-z]{{2}})|{_canon('allurance')}")
 
 
 def _disguised(token: str) -> list[str]:
@@ -475,27 +460,11 @@ def _mentions(tokens: list[str]) -> set[str]:
 # it raises the cost of posing as somebody, it cannot stop every look-alike.
 
 
-@lru_cache(maxsize=4096)
-def _plain_letter(char: str) -> str:
-    # where the confusables map has a reading (`_tokens` applies it), that one stands
-    if char.isascii() or ord(char) in _MAP:
-        return char
-    match = _LATIN_VARIANT.fullmatch(unicodedata.name(char, ""))
-    if match is None:
-        return char
-    return match[1] if char.isupper() else match[1].lower()
-
-
-def _plain_letters(text: str) -> str:
-    text = unicodedata.normalize("NFD", unicodedata.normalize("NFKC", text[:MAX_SCANNED]))
-    return "".join(_plain_letter(c) for c in text if unicodedata.category(c) not in _UNSEEN)
-
-
 def readable(text: str) -> str:
-    """`text` as a reader takes it: look-alike Latin letters (small capitals, stroked ones) made plain,
-    marks dropped, and joined words pulled apart at a capital or a digit ("EFCCRefunds", "PayPal24").
-    """
-    plain = _plain_letters(text)
+    """`text` with marks dropped and joined words pulled apart at a capital or a digit ("EFCCRefunds",
+    "PayPal24")."""
+    plain = unicodedata.normalize("NFD", unicodedata.normalize("NFKC", text[:MAX_SCANNED]))
+    plain = "".join(c for c in plain if unicodedata.category(c) not in _UNSEEN)
     out: list[str] = []
     for i, char in enumerate(plain):
         before, after = plain[i - 1] if i else "", plain[i + 1 : i + 2]
@@ -533,11 +502,15 @@ def _without_email_words(tokens: list[str]) -> list[str]:
     return out
 
 
-def _spelled(tokens: list[str], name: str, honest: re.Pattern[str] | None = None) -> bool:
+def _without_honest(token: str) -> str:
+    """`token` with the honest beginning it has, if any, blanked out."""
+    match = _HONEST.match(token)
+    return "_" * len(match[0]) + token[match.end() :] if match else token
+
+
+def _spelled(tokens: list[str], name: str) -> bool:
     """Is `name` there once the separators are taken out: inside one word, or over several and starting
     or ending where a word does ("Lu ran" is ours; "Tolu Randle" is two names)."""
-    if honest is not None:  # word by word: two words never make an honest one ("Info Lurantickets")
-        tokens = [honest.sub(lambda m: "_" * len(m[0]), token) for token in tokens]
     joined = "".join(tokens)
     edges = set(accumulate(map(len, tokens), initial=0))
     for match in re.finditer(name, joined):
@@ -553,11 +526,11 @@ def _named(tokens: list[str]) -> set[str]:
         for form in (token, _squeeze(token)):
             found.update(_disguised(form))
             found.update(brand for inside, brand in _INSIDE.items() if inside in form)
-    for words in (tokens, [_squeeze(t) for t in tokens]):
-        if _spelled(words, _canon("luran"), _HONEST):
-            found.add("luran")
-        if _spelled(words, _canon("centralbank")):  # the CBN, by its everyday name
-            found.add("cbn")
+    ours = [_without_honest(t) for t in tokens]  # word by word, before any joining
+    if any(_spelled(w, _canon("luran")) for w in (ours, [_squeeze(t) for t in ours])):
+        found.add("luran")
+    if _spelled(tokens, _canon("centralbank")):  # the CBN, by its everyday name
+        found.add("cbn")
     for i, token in enumerate(tokens):
         brand = _BY_CANON.get(token) or _BY_SQUEEZED.get(_squeeze(token))
         near = tokens[max(0, i - 2) : i] + tokens[i + 1 : i + 3]
@@ -574,8 +547,7 @@ def named_in(text: str | None) -> set[str]:
     if not text or not isinstance(text, str):
         return set()
     found: set[str] = set()
-    # the text as typed too, so the plainer spellings can only add matches
-    for form in (text, _plain_letters(text), readable(text)):
+    for form in (text, readable(text)):  # as typed, and with joined words apart
         tokens = _tokens(form)
         found |= _named(tokens) | _named(_without_email_words(tokens))
     return found
