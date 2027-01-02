@@ -477,7 +477,8 @@ def _mentions(tokens: list[str]) -> set[str]:
 
 @lru_cache(maxsize=4096)
 def _plain_letter(char: str) -> str:
-    if char.isascii():
+    # where the confusables map has a reading (`_tokens` applies it), that one stands
+    if char.isascii() or ord(char) in _MAP:
         return char
     match = _LATIN_VARIANT.fullmatch(unicodedata.name(char, ""))
     if match is None:
@@ -535,9 +536,9 @@ def _without_email_words(tokens: list[str]) -> list[str]:
 def _spelled(tokens: list[str], name: str, honest: re.Pattern[str] | None = None) -> bool:
     """Is `name` there once the separators are taken out: inside one word, or over several and starting
     or ending where a word does ("Lu ran" is ours; "Tolu Randle" is two names)."""
+    if honest is not None:  # word by word: two words never make an honest one ("Info Lurantickets")
+        tokens = [honest.sub(lambda m: "_" * len(m[0]), token) for token in tokens]
     joined = "".join(tokens)
-    if honest is not None:
-        joined = honest.sub(lambda m: "_" * len(m[0]), joined)
     edges = set(accumulate(map(len, tokens), initial=0))
     for match in re.finditer(name, joined):
         start, end = match.span()
@@ -573,7 +574,8 @@ def named_in(text: str | None) -> set[str]:
     if not text or not isinstance(text, str):
         return set()
     found: set[str] = set()
-    for form in (_plain_letters(text), readable(text)):
+    # the text as typed too, so the plainer spellings can only add matches
+    for form in (text, _plain_letters(text), readable(text)):
         tokens = _tokens(form)
         found |= _named(tokens) | _named(_without_email_words(tokens))
     return found

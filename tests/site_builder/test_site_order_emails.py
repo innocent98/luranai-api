@@ -602,6 +602,12 @@ POSING = [
     # the central bank by its name
     "Central Bank",
     "CentralBank Alerts",
+    # an honest word must not be read across two words and hide ours
+    "Info Lurantickets",
+    "Hello Lurantokens",
+    # letters the confusables map already reads: the plainer spelling must not override it
+    "L\u028bran Billing",
+    "\u028bBA Alerts",
 ]
 HONEST = [
     "Mama Nkechi Kitchen",

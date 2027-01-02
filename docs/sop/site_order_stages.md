@@ -68,7 +68,7 @@ Known false positives, accepted:
 | `iPhone 14 128GB 2023` (nine digits) | `Item` |
 | `Kuda Kitchen`, `Uba Fabrics`, `Order on WhatsApp`, `DSTV subscription` | `Shop` / `Item` |
 
-`oluranti`, `oluranto`, `oluranlowo` and `allurance` are let through although they hold "luran"; `revolut` is not
+`oluranti`, `oluranto`, `oluranlowo` and `allurance`, each as one word, are let through although they hold "luran"; `revolut` is not
 looked for inside longer words (`Revolution`). The publish gate for a tenant's own site is unchanged.
 
 **A blocklist cannot stop every look-alike.** Spelled-out numbers, brands that are not on the list and tricks nobody
